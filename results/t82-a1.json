@@ -1,0 +1,394 @@
+{
+ "task": "t82",
+ "attempt": 1,
+ "status": "landed",
+ "sha": {
+  "main": "1ddb783 (feat(bench): count the DOM APIs real-world suites call), on d1494fd",
+  "research": "08a929b on research/browser-mode-on-native-dom (research/browser-mode/data/2026-11-30-usage-gaps/)"
+ },
+ "main_measured": "1e9f30d (release binding without layout for the 12 harness suites; a release --features layout build for Vuetify/bits-ui)",
+ "gate": "Passed on 1ddb783, the tree pushed (7/7 exit 0): cargo fmt --check, pnpm -w check, typecheck, test, build, pack:js:check, test:consumer. Bench-only (packages/bench/src/realworld-usage-{hook,shim}.mjs + README section); no native-core, published package or workspace config touched. CI not run (billing).",
+ "what_ran": [
+  "12 harness suites (tanstack-react-query, tanstack-solid-query, nuxt-ui, element-plus, reka-ui-core, vueuse, lexical, ariakit, mantine, tldraw-editor, tldraw-ui, mui-material): bench:real:raw --dom=native-dom --runs=1 --warmup=0 with the usage preload and the Chromium-member probe; all exit 0, known failures skipped.",
+  "bits-ui 951affd8 browser project (research run-suite.sh, layout binding): 1578/1620 passed.",
+  "Vuetify 9a5ca3b9 browser project (vitest --pool=forks; threads crashed 'Worker exited unexpectedly'): 976/1491 passed. That is below t68's 1410, and the shim isn't the cause (none/counting/probe give the same 56/133 failures on a VSelect+VMenu+VVideo subset). It comes from main's install with the research configs, so Vuetify usage misses what the failing tests would have called.",
+  "Chromium 158 member list (playwright), static rg of the suites' sources for missing APIs, cross-reference with tests/compat/wpt/report.json at main and benchmarks/realworld-known-failures."
+ ],
+ "summary": [
+  "Instrumentation: a --import preload (off unless loaded) hooks @native-dom/runtime's load, wraps every method/accessor on the runtime's interfaces with counters (calls, windows, exceptions, args of selector/style/event/focus members). With NATIVE_DOM_USAGE_CHROMIUM it also installs a Proxy at the top of each runtime prototype chain that counts lookups and `in` checks of Chromium members native-dom lacks, returning what Object.prototype does (behavior-neutral, checked). 1276 members are used; 202 by 10 or more of the 14 suites.",
+  "Native-dom almost never throws where Chromium wouldn't: the only non-Chromium exception is bits-ui's insertRule of a :-webkit-autofill rule. The gaps are missing members and behavior differences.",
+  "Ranked gaps (details, WPT files and known failures in research ranked-gaps.json): 1 pseudo-element computed style (5 suites, 20.7k gCS(::before/::after) calls; Ariakit's 19 accessible-name known failures need Chromium triage; getComputedStyle-pseudo*.html 31 real-gap subtests). 2 UI event members movementX/Y, fromElement/toElement, PointerEvent angles, InputEvent.getTargetRanges (7 suites, 23.5k lookups; no failure listed). 3 single activation behavior / double submit (click in 12 suites; Event-dispatch-single-activation-behavior.html 26 real-gap, 5 form-double-submit files; Ariakit image-submitter known failure). 4 Element.currentCSSZoom / zoom (ariakit+vuetify 5.3k lookups; Vuetify zoom failures x7 from t68; resize-observer zoom files needs-layout). 5 text-control selectionchange/setRangeText (Selection 294k calls in 9 suites; selection/textcontrols/selectionchange.html 4 + 2 files; bits-ui pin-input failures, unverified). 6 Fullscreen API (ariakit reads fullscreenElement 2.8k times, Mantine). 7 HTML reflection/handlers: select.size, autocapitalize, nonce, Document.onreadystatechange (all 14 suites), webkit-prefixed animation/transition handlers (WPT 8 subtests). 8 document.fonts (3 suites). 9 Popover API methods (no runtime calls in passing tests; WPT top-layer files). 10 :-webkit-autofill/:autofill parsing (bits-ui). 11 execCommand, caret*FromPoint (lexical, low use).",
+  "Not gaps: setSelectionRange InvalidStateError on number/range/file (Chromium throws too), document.all (undetectable in Chromium, impossible via napi; undefined reads falsy), MUI's isLayoutSupported group, Ariakit's isBrowser group and the jsdom-geometry/serialization groups (layout binding or Chromium-following).",
+  "Performance leads for perf tasks: getComputedStyle 983k calls in 13 suites (Ariakit 442k); Element.matches 17.6M (Floating UI ':popover-open'/':modal' probes 146k); Vuetify reads Animation.effect/replaceState 15.6M times (getAnimations polling); checkVisibility 295k (reka-ui 231k); getBoundingClientRect 275k."
+ ],
+ "ranked_gaps": [
+  {
+   "rank": 1,
+   "gap": "Computed style of pseudo-elements (getComputedStyle(el, '::before'/'::after')): content and visibility as testing-library's accessible-name code reads them, and resolved values (width etc.)",
+   "suites": [
+    "ariakit",
+    "bits-ui",
+    "nuxt-ui",
+    "vuetify",
+    "mui-material"
+   ],
+   "calls": {
+    "getComputedStyle with a pseudo-element": 20684,
+    "getComputedStyle total (13 suites)": 983492
+   },
+   "known_failures": [
+    "ariakit: 19 'role or accessible name query fails' tests (needs triage against Chromium)"
+   ],
+   "wpt": {
+    "css/cssom/getComputedStyle-pseudo.html": "19 of 28 real-gap",
+    "css/cssom/getComputedStyle-pseudo-with-argument.html": "5 real-gap",
+    "css/cssom/getComputedStyle-pseudo-picker.html": "3",
+    "css/cssom/getComputedStyle-pseudo-picker-icon.html": "2",
+    "css/cssom/getComputedStyle-pseudo-checkmark.html": "2",
+    "css/selectors/webkit-pseudo-element.html": "3"
+   },
+   "confidence": "Ariakit link unverified: first run the 19 tests in Chromium (Ariakit has a browser project) to split native-dom deviations from tests calibrated on happy-dom, which ignores stylesheets",
+   "package": "A"
+  },
+  {
+   "rank": 2,
+   "gap": "UI event members: MouseEvent.movementX/movementY (and their init keys), legacy fromElement/toElement, PointerEvent.altitudeAngle/azimuthAngle, InputEvent.getTargetRanges()",
+   "suites": [
+    "mantine",
+    "mui-material",
+    "ariakit",
+    "tanstack-react-query",
+    "tldraw-ui",
+    "lexical",
+    "tldraw-editor"
+   ],
+   "calls": {
+    "movementX/Y lookups": 19606,
+    "fromElement/toElement lookups": 3596,
+    "getTargetRanges lookups (lexical)": 329
+   },
+   "known_failures": [],
+   "wpt": {
+    "note": "uievents is not in the manifest; no failing file maps here"
+   },
+   "confidence": "Missing members confirmed (`'movementX' in new MouseEvent('x')` is false); no listed failure depends on them, so the gain is fidelity for drag code (tldraw, Mantine sliders) that reads movement deltas",
+   "package": "B"
+  },
+  {
+   "rank": 3,
+   "gap": "Activation behavior: a click activates only the nearest activatable target, and a form submits once (image submitter, requestSubmit, default action vs preventDefault)",
+   "suites": [
+    "ariakit",
+    "element-plus",
+    "reka-ui-core",
+    "bits-ui",
+    "mui-material",
+    "lexical",
+    "mantine",
+    "vuetify"
+   ],
+   "calls": {
+    "HTMLElement.click (12 suites)": 1072,
+    "HTMLFormElement.requestSubmit/submit (8 suites)": 97
+   },
+   "known_failures": [
+    "ariakit: 'Enter on an image submitter submits the form twice' (1, not triaged)"
+   ],
+   "wpt": {
+    "dom/events/Event-dispatch-single-activation-behavior.html": "26 of 132 real-gap",
+    "html/semantics/forms/form-submission-0/form-double-submit-*.html": "5 files, 1 subtest each (worker did not finish)"
+   },
+   "confidence": "WPT failures are confirmed; the Ariakit link is likely (double submission) but untriaged",
+   "package": "C"
+  },
+  {
+   "rank": 4,
+   "gap": "CSS zoom: Element.currentCSSZoom and zoom applied to geometry",
+   "suites": [
+    "ariakit",
+    "vuetify"
+   ],
+   "calls": {
+    "currentCSSZoom lookups": 5310
+   },
+   "known_failures": [
+    "vuetify (t68 classification): html/body zoom in VOverlay x4, getElementBox zoom x3"
+   ],
+   "wpt": {
+    "resize-observer/zoom.html": "needs-layout 1",
+    "resize-observer/zoom-fractional.html": "needs-layout 3",
+    "intersection-observer/zoom-scaled-target.html": "needs-layout 1"
+   },
+   "confidence": "currentCSSZoom is missing (Vuetify's getElementBox and Ariakit read it, falling back to their own zoom math); the Vuetify tests also need layout to apply zoom",
+   "package": "D"
+  },
+  {
+   "rank": 5,
+   "gap": "Text-control selectionchange and setRangeText selection updates",
+   "suites": [
+    "lexical",
+    "ariakit",
+    "vuetify",
+    "bits-ui",
+    "mantine",
+    "reka-ui-core"
+   ],
+   "calls": {
+    "Selection members (9 suites)": 293878,
+    "setSelectionRange (9 suites)": 2795
+   },
+   "known_failures": [
+    "bits-ui (this run): pin-input 'should correctly replace characters when navigating with Arrow' x2, 'should cancel pending selection-sync timers', 'should handle backspace appropriately' (link unverified)"
+   ],
+   "wpt": {
+    "selection/textcontrols/selectionchange.html": "4 of 60 real-gap (setRangeText on empty controls fires selectionchange)",
+    "selection/textcontrols/selectionchange-on-shadow-dom.html": "1",
+    "selection/fire-selectionchange-event-on-document-if-textcontrol-element-is-in-shadow-tree.html": "1"
+   },
+   "confidence": "WPT gaps confirmed; bits-ui pin-input failures need triage",
+   "package": "E"
+  },
+  {
+   "rank": 6,
+   "gap": "Fullscreen API: document.fullscreenElement/fullscreenEnabled, Element.requestFullscreen, Document.exitFullscreen, fullscreenchange/fullscreenerror, :fullscreen (plus webkit-prefixed aliases Chromium keeps)",
+   "suites": [
+    "ariakit",
+    "mantine"
+   ],
+   "calls": {
+    "fullscreenElement lookups": 2827,
+    "requestFullscreen/exitFullscreen": 2
+   },
+   "known_failures": [],
+   "wpt": {
+    "css/selectors/invalidation/fullscreen-pseudo-class-in-has.html": "harness-limitation",
+    "dom/nodes/moveBefore/fullscreen-preserve.html": "real-gap 1"
+   },
+   "confidence": "Ariakit's dialog reads document.fullscreenElement on every open to pick its portal root; absence reads as no fullscreen, so today's behavior is right by accident. Mantine's use-fullscreen tests mock it",
+   "package": "F"
+  },
+  {
+   "rank": 7,
+   "gap": "HTML reflection and handler attributes: HTMLSelectElement.size, HTMLElement.autocapitalize, HTMLElement.nonce, Document.onreadystatechange, webkit-prefixed animation/transition event handlers",
+   "suites": [
+    "all 14 (onreadystatechange)",
+    "reka-ui-core",
+    "element-plus",
+    "nuxt-ui",
+    "vuetify",
+    "ariakit",
+    "bits-ui",
+    "mui-material"
+   ],
+   "calls": {
+    "onreadystatechange lookups": 4441,
+    "autocapitalize `in` checks (Vue's prop-or-attribute test)": 898,
+    "nonce lookups (reka-ui)": 1489,
+    "HTMLSelectElement.size lookups": 233
+   },
+   "known_failures": [],
+   "wpt": {
+    "dom/events/webkit-transition-end-event.html": "5 real-gap",
+    "dom/events/webkit-animation-end-event.html": "1",
+    "dom/events/webkit-animation-iteration-event.html": "1",
+    "dom/events/webkit-animation-start-event.html": "1",
+    "dom/nodes/moveBefore/nonce.html": "1",
+    "html/semantics/document-metadata/the-style-element/tentative/style-element-csp-nonce-allowed.html": "1"
+   },
+   "confidence": "All missing members confirmed. Vue decides between a property and an attribute with `key in el`, so a missing reflected property only changes which path sets the attribute; select.size feeds testing-library's role choice (listbox for size > 1)",
+   "package": "G"
+  },
+  {
+   "rank": 8,
+   "gap": "document.fonts (FontFaceSet: ready, status, check(), load(), loadingdone events)",
+   "suites": [
+    "mantine",
+    "ariakit",
+    "nuxt-ui"
+   ],
+   "calls": {
+    "Document.fonts lookups": 994
+   },
+   "known_failures": [],
+   "wpt": {
+    "css/cssom/cssom-fontfacerule-constructors.html": "2 real-gap"
+   },
+   "confidence": "Missing member confirmed; callers feature-detect it",
+   "package": "H"
+  },
+  {
+   "rank": 9,
+   "gap": "Popover API methods and events: showPopover/hidePopover/togglePopover, beforetoggle/toggle, top layer for popovers (the popover attribute and :popover-open parse already)",
+   "suites": [
+    "element-plus",
+    "ariakit",
+    "lexical (static references only)"
+   ],
+   "calls": {
+    "runtime lookups in passing tests": 0,
+    ":popover-open/:modal in matches() (Floating UI's top-layer probe, 6-8 suites)": 145990
+   },
+   "known_failures": [],
+   "wpt": {
+    "css/selectors/focus-within-toplayer-001.html": "3 real-gap",
+    "css/selectors/active-toplayer-001.html, hover-toplayer-001.html, toplayer-transition-001.html": "harness-limitation (showPopover is not a function)",
+    "dom/nodes/moveBefore/popover-preserve.html": "1",
+    "html/semantics/forms/customizable-combobox/datalist-popover.tentative.html": "1"
+   },
+   "confidence": "No suite test calls these today (sources reference them behind feature checks); ranks on WPT and static references",
+   "package": "I"
+  },
+  {
+   "rank": 10,
+   "gap": "Vendor pseudo-classes Chromium parses: :-webkit-autofill and :autofill (never match in a test page)",
+   "suites": [
+    "bits-ui"
+   ],
+   "calls": {
+    "CSSStyleSheet.insertRule SyntaxError": 1
+   },
+   "known_failures": [],
+   "wpt": {},
+   "confidence": "bits-ui's pin-input inserts a rule with :-webkit-autofill; native-dom throws and drops the rule where Chromium keeps it",
+   "package": "J"
+  },
+  {
+   "rank": 11,
+   "gap": "document.execCommand/queryCommandSupported, caretRangeFromPoint/caretPositionFromPoint",
+   "suites": [
+    "lexical",
+    "element-plus",
+    "tldraw (static references)"
+   ],
+   "calls": {
+    "caret*FromPoint lookups (lexical)": 4,
+    "execCommand lookups": 0
+   },
+   "known_failures": [],
+   "wpt": {
+    "custom-elements/reactions/Document.html": "9 real-gap (execCommand)",
+    "html/semantics/forms/constraints/input-maxlength-emoji.html": "1",
+    "css/cssom/caretPositionFromPoint*.html, caretRangeFromPoint*.html": "needs-layout"
+   },
+   "confidence": "Low use at runtime; caret*FromPoint needs layout",
+   "package": "K"
+  }
+ ],
+ "fix_packages": {
+  "A": {
+   "gaps": [
+    1
+   ],
+   "kind": "triage then fix",
+   "files": [
+    "packages/runtime/src/css.ts (pseudo-element computed declarations)",
+    "packages/native-core/src/ (Stylo pseudo-element cascade, the native computed-style entry points)"
+   ],
+   "done_when": "Ariakit's 19 accessible-name tests triaged against Chromium; the native-dom deviations fixed and their entries removed; getComputedStyle-pseudo*.html subtests pass that don't need layout"
+  },
+  "B": {
+   "gaps": [
+    2
+   ],
+   "files": [
+    "packages/runtime/src/events.ts (MouseEvent, PointerEvent, InputEvent)",
+    "packages/runtime/src/event-init.ts"
+   ]
+  },
+  "C": {
+   "gaps": [
+    3
+   ],
+   "files": [
+    "packages/runtime/src/forms.ts (activation behavior, submission)"
+   ],
+   "done_when": "Event-dispatch-single-activation-behavior.html and form-double-submit-*.html pass; Ariakit's image-submitter known failure removed"
+  },
+  "D": {
+   "gaps": [
+    4
+   ],
+   "files": [
+    "packages/runtime/src/geometry.ts",
+    "packages/runtime/src/layout.ts"
+   ],
+   "note": "currentCSSZoom from the computed zoom of the element and its ancestors works without layout; zoomed geometry needs the layout binding"
+  },
+  "E": {
+   "gaps": [
+    5
+   ],
+   "files": [
+    "packages/runtime/src/html-interaction.ts",
+    "packages/runtime/src/input-values.ts"
+   ],
+   "note": "range.ts holds Selection; touch it only for text-control selection"
+  },
+  "F": {
+   "gaps": [
+    6
+   ],
+   "files": [
+    "packages/runtime/src/fullscreen.ts (new)",
+    "one hook each in packages/runtime/src/index.ts' Document and Element"
+   ],
+   "note": ":fullscreen matching is a native-core selector change; leave it out or coordinate with J"
+  },
+  "G": {
+   "gaps": [
+    7
+   ],
+   "files": [
+    "packages/runtime/src/html-constants.ts (reflected attributes, event handler names)",
+    "packages/runtime/src/select-options.ts"
+   ]
+  },
+  "H": {
+   "gaps": [
+    8
+   ],
+   "files": [
+    "packages/runtime/src/font-face-set.ts (new)",
+    "one getter in packages/runtime/src/index.ts' Document"
+   ]
+  },
+  "I": {
+   "gaps": [
+    9
+   ],
+   "files": [
+    "packages/runtime/src/popover.ts (new)",
+    "packages/runtime/src/html-state.ts"
+   ]
+  },
+  "J": {
+   "gaps": [
+    10
+   ],
+   "files": [
+    "packages/native-core/src/ selector parsing (Stylo's non-standard pseudo-class list)"
+   ]
+  },
+  "K": {
+   "gaps": [
+    11
+   ],
+   "files": [
+    "packages/runtime/src/edit-commands.ts (new)"
+   ],
+   "note": "lowest value; caret*FromPoint needs layout"
+  },
+  "overlap_note": "index.ts is shared: F and H each add one hook there, and each package's other files are disjoint. Run F and H one after the other, or have one land the hooks first."
+ },
+ "gotchas": [
+  "NODE_OPTIONS=--import reaches Vitest's forks and threads workers and Jest's workers, and module.registerHooks (Node 22.15+) load hooks also see the runtime's ESM entry; pass both through the harness with --env=KEY=VALUE.",
+  "Short-lived forked workers exit before any timer fires and never emit 'exit': write per-worker files when the window closes (the env's teardown calls window._closeBeforeExit) and on SIGTERM.",
+  "The runtime brand-checks Element.prototype's localName getter on non-elements while tagging interfaces (thousands of caught TypeErrors per suite); ignore it in exception counts.",
+  "Runtime classes extend host built-ins (Array etc.): skip host prototypes when walking chains, or the shim wraps Array.prototype.push.",
+  "The research browser-mode configs turn layout on: with the default release binding every native-dom worker fails to start (checkLayoutBinding). Build --features layout into a separate --target-dir and copy the .so over the suite copy's .node with cp+mv (it's a hard link to the shared install).",
+  "Vuetify's research config crashed its threads pool ('Worker exited unexpectedly'); --pool=forks runs, at 976/1491 passing on main's install (t68 had 1410).",
+  "bits-ui setup: `npx svelte-kit sync` fails with 'could not determine executable'; use `pnpm exec svelte-kit sync` in tests/ and docs/.",
+  "The rm safety check refuses `rm -rf $U/$p`; use \"${U:?}\"/\"${p:?}\" or skip the rm."
+ ],
+ "wip_branch": "wip/perf-2-t82 (= 1ddb783, landed; can be deleted)"
+}
