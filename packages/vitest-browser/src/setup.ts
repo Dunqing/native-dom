@@ -6,7 +6,7 @@ import "@vitest/browser-playwright/dist/locators.js";
 import { selectorEngine } from "@vitest/browser/locators";
 import "@vitest/browser/dist/expect-element.js";
 import { beforeEach } from "vitest";
-import { installElementEngine, resetUser } from "./commands.js";
+import { installElementEngine, nativeWindowApi, resetUser } from "./commands.js";
 
 installElementEngine(selectorEngine);
 
@@ -33,6 +33,21 @@ function ensureTesterStyle() {
 }
 
 ensureTesterStyle();
+
+// Vitest's orchestrator sizes the tester iframe to browser.viewport (default
+// 414x896) before it runs a test file, so a file starts at that size even after
+// an earlier one called page.viewport(). Native-dom's window would otherwise
+// stay at its own 1024x768 default.
+function applyConfiguredViewport() {
+  const viewport = (globalThis as any).__vitest_browser_runner__?.config?.browser?.viewport;
+  const width = viewport?.width ?? 414;
+  const height = viewport?.height ?? 896;
+  const window = (globalThis as any).window;
+  if (window?._viewportWidth === width && window?._viewportHeight === height) return;
+  nativeWindowApi()?.setWindowSize({ width, height });
+}
+
+applyConfiguredViewport();
 
 beforeEach(() => {
   ensureTesterStyle();

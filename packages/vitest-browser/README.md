@@ -13,7 +13,7 @@ Moving a browser-mode suite, or keeping some tests on a real browser? See the [m
 - Clicks and hovers happen at the element's center (or the `position` you pass), on the element hit there, with `clientX`/`clientY` and the held modifier keys set.
 - Pointer input follows Chromium's order: `pointerout`, `pointerleave` (inner to outer), `pointerover`, `pointerenter` (outer to inner), then the mouse equivalents, then the move events; a press focuses the nearest click-focusable ancestor; `click` is a `PointerEvent` on the nearest common ancestor of the press and the release; `dblClick()` and `tripleClick()` send Chromium's click counts in `detail`; a disabled form control gets the pointer events but no mouse events or clicks.
 - The keyboard handles Chromium's editing shortcuts: `ControlOrMeta+V`, `+X` and `+C` paste, cut and copy through the clipboard (so `userEvent.paste()` works), and `Control+Backspace`/`Delete` delete a word.
-- `page.viewport()` resizes the window and re-evaluates media queries.
+- Each test file starts at `test.browser.viewport` (Vitest's default is 414×896), the size Vitest gives the tester iframe in Chromium; `page.viewport()` resizes the window and re-evaluates media queries.
 - CSS that a test imports is processed, as a browser loads it.
 
 Screenshots, `toMatchScreenshot()`, drag and drop and CDP need a real browser and throw `NeedsBrowserError`.

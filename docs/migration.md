@@ -394,6 +394,14 @@ it to be enabled. A test that now times out fails in
 Chromium too; fix the test (wait for the element, or pass `force: true` where Chromium
 would accept it).
 
+### Fix: the viewport is `browser.viewport`
+
+Each test file starts at `test.browser.viewport`, 414×896 unless you set it, as the tester
+iframe does in Chromium. Earlier versions ignored it and ran every file at native-dom's
+1024×768, so a test that passed only at that size (a breakpoint, or an element placed
+below y=768 that is now on screen) fails as it does in Chromium. Set `browser.viewport`
+to the size the tests expect; `page.viewport()` still resizes the window within a file.
+
 ### Fix: needs a real browser
 
 These throw `NeedsBrowserError` or can't match Chromium, and stay on a real browser:
