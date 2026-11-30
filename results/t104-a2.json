@@ -1,0 +1,17 @@
+{
+  "task": "t104",
+  "attempt": 2,
+  "status": "done",
+  "sha": "870dc81",
+  "measured_on": "main 30bada5 + 870dc81",
+  "wip_branch": "wip/perf-2-t104",
+  "gate": "Passed at 870dc81, including the two new commands: fmt, check, typecheck, test, build, pack:js:check, test:consumer; layout build 19.8 s (incremental debug), layout package tests 31 s with runtime 434/434 (44 layout-gated tests that the default build skips: runtime 390 passed, 44 skipped). Validated ci.yml locally by parsing the YAML and checking the two new steps (if: matrix.node == 24, working-directory, run). actionlint was not run: installing it was denied. CI not run (billing).",
+  "summary": [
+    "Landed the approved plan unchanged (8e5f7c0, rebased onto main 30bada5 as 870dc81): AGENTS.md Gate +2 commands (debug layout build of native-core, then the JS package tests) plus a note to rebuild build:native before WPT or timing; ci.yml workspace job +2 steps on Node 24 only.",
+    "Pushed to main 30bada5..870dc81 (fast-forward; main didn't move during the gate)."
+  ],
+  "gotchas": [
+    "The auto-mode classifier denied the --force-with-lease update of wip/perf-2-t104 after the rebase, so it still points at 8e5f7c0 (the same change, pre-rebase); it is safe to delete.",
+    "Installing actionlint with go install was denied too; ci.yml validation is a YAML parse only."
+  ]
+}
