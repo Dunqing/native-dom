@@ -1,0 +1,28 @@
+{
+  "task": "t185",
+  "attempt": 1,
+  "status": "blocked",
+  "sha": null,
+  "wip_branch": "wip/perf-2-t185",
+  "wip_sha": "2e9c1f1",
+  "question": "Two real-world suites start failing because elementFromPoint/elementsFromPoint now throw with layout off: reka-ui-core (1 uncaught error: reka-ui's Tooltip calls document.elementsFromPoint?.(x, y) on pointermove, in Tooltip.test.ts 'should not throw when elementsFromPoint is unavailable') and lexical (2 tests: MouseClickWithoutLayout.test.ts 'a mouse click released after/before its selectionchange in a document without hit testing selects where the DOM selection is'; Lexical calls elementFromPoint on click and the tests assert no error). Options: (A, recommended) keep returning null/[] for the two hit-test methods with layout off and land the option and navigation errors as they are; library code calls these in real event handlers, so the throw reaches users of reka-ui and Lexical, not only tests. (B) keep the throw and add known-failure entries for the 3 tests (users of these libraries would see the same error). Which one?",
+  "gate": "Not run in full (blocked before landing). Run: runtime, vitest and jest-environment package tests pass (runtime 455 + 45 skipped, vitest 59, jest-environment 14 incl. new tests); tsc --noEmit for runtime, vitest, jest-environment; pnpm -w fmt. The gate, WPT (full manifest: the WPT windows have layout off, so cssom/selection tests calling elementFromPoint are reachable) and landing run after the decision.",
+  "ci": "CI disabled until release",
+  "summary": [
+    "Inventory and chosen error per API (all on wip/perf-2-t185 2e9c1f1, each message links to docs/migration.md#errors-for-unsupported-apis or its subsections):",
+    "(a) Config: unknown/misspelled keys in environmentOptions.nativeDom (Vitest), testEnvironmentOptions.nativeDom (Jest), register(), createWindowGlobals() -> TypeError naming the closest option (case-insensitive or <=2 edits) and listing layout, url, html; a non-boolean layout -> TypeError. nativeDom() plugin options (youngGeneration, reuseWorkers): same, checked in config.ts without loading the runtime. Removed options keep their existing replacement errors. new Window(options) not checked (it accepts happy-dom options).",
+    "(b) Unsupported: script navigation to another document -> NotSupportedError DOMException with Chromium-style prefix: Location href/protocol/host/hostname/port/pathname/search setters, assign(), replace(), reload(), window.location = and document.location =, window.open(url, _self/_parent/_top). Fragment-only navigation via href/assign/replace now fires hashchange as in Chromium (before only the hash setter did). Not thrown: link clicks and form submissions (they run as a click's default action; GET submission still only updates the URL), window.open with other targets (new window), history.pushState/replaceState, iframes (srcdoc/about:blank work; src gets an empty document at that URL; contentWindow getters stay non-throwing since libraries read them). DataTransfer.setDragImage: was throwing plain Error 'Not implemented.', now a no-op (no DOM API observes the drag image).",
+    "(c) Layout-only with layout off: elementFromPoint/elementsFromPoint on Document and ShadowRoot -> NotSupportedError 'needs layout: set nativeDom.layout: true' (documents without a browsing context still return null/[] as Chromium). Not thrown: scrollIntoView/scrollIntoViewIfNeeded/scrollTo/scrollBy (no return value; with zero-size boxes nothing scrolls, Chromium's answer for that geometry); plain geometry reads stay zero (t142 option C). caretPositionFromPoint/caretRangeFromPoint don't exist, so feature detection takes editors' fallback; not added.",
+    "Real-world, 14 suites, native-dom only, release default binding (bench:real:prepare), --runs=1, on 2e9c1f1: 12 pass; reka-ui-core and lexical fail as in the question (lexical also has its 8 known date-dependent DateTimeComponent failures, as t170/t178). No suite hit the navigation or option errors.",
+    "Browser mode, native-dom only, release layout binding, t146/t58 configs, one run each on 2e9c1f1 (passed/total): Umbraco.UI 1072/1122 (last 1050), Preact 1467/1497 (=), VueUse 746/766 (=), base-ui-solid 9948/10644 (last 9936), Vuetify 1391/1491 (=), bits-ui 1600/1620 (=), Bootstrap per file 1690/1707 (= t178). No failure message contains the new errors.",
+    "Memory: no state added (errors are thrown from existing entry points; option checks run once per setup), so no PSS measurement."
+  ],
+  "gotchas": [
+    "bits-ui setup: 'npx svelte-kit sync' in tests/ fails with 'could not determine executable'; use 'pnpm exec svelte-kit sync'.",
+    "Libraries call hit-test methods with optional chaining (reka-ui: elementsFromPoint?.()), so a method that exists but throws breaks them where a missing one wouldn't."
+  ],
+  "backlog": [
+    "t185: decide whether an iframe with a cross-document src should error (left non-throwing; documented).",
+    "t185: implicit navigation (link click/form submission to another document) only updates the URL silently; Chromium would load a document."
+  ]
+}
