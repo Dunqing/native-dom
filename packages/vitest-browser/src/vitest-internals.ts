@@ -30,13 +30,8 @@ export interface VitestPackage {
   version: string;
 }
 
-/**
- * Throws unless every package is of the supported Vitest major.
- * `NATIVE_DOM_VITEST_BROWSER_ANY_VITEST=1` skips the check, unsupported: native-dom's
- * real-world harness pins a Vuetify commit that is still on Vitest 4.
- */
+/** Throws unless every package is of the supported Vitest major. */
 export function checkVitestVersions(packages: VitestPackage[]): void {
-  if (/^(1|true|yes)$/i.test(process.env.NATIVE_DOM_VITEST_BROWSER_ANY_VITEST ?? "")) return;
   const wrong = packages.filter(
     ({ version }) => Number.parseInt(version, 10) !== SUPPORTED_VITEST_MAJOR
   );

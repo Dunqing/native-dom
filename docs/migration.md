@@ -623,9 +623,9 @@ what fails, "do" is the change that makes the test portable.
 
 ### Vuetify (browser mode)
 
-- Expect: through `@native-dom/vitest-browser`, 1332 of the 1410 tests that pass in
-  Chromium pass (94.5%, at main `ad002d7`). The misses need a browser (CDP touch drag,
-  `AudioContext`, `Path2D`, video) or are 10 tests specific to Vitest 4.
+- Expect: through `@native-dom/vitest-browser` on Vitest 5, 1390 of the 1460 tests that
+  pass in Chromium pass (95.2%, at main `eda6740`). Most misses need a browser (CDP touch
+  drag, `AudioContext`, `Path2D`, video, CSS `zoom`).
 - Do: move the touch-drag and media tests to a [Chromium
   project](#fix-split-by-file-name). `isolate: false` with the reset passed the same tests
   as the default here (see [Reused workers](#reused-workers)).

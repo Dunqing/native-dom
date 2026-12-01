@@ -94,12 +94,11 @@ turns `test.browser` off for that project (see the package README). Decided
   in-process versions registered with `registerCommands()`, which take
   precedence.
 
-Through the package, at main ad002d7 with the release layout binding, 94.5% of
-Vuetify's (1332 of 1410, on its pinned Vitest 4; 10 of the misses are Vitest
-4-only) and 98.0% of bits-ui's (1580 of 1613) Chromium-passing browser tests
-pass. On the timed file sets native-dom is 1.12x (Vuetify) and 1.33x (bits-ui)
-faster than Chromium, and uses 1.61x and 1.18x less peak PSS; the research
-shim timed the same as the package on that build.
+Through the package with the release layout binding, 95.2% of Vuetify's
+Chromium-passing browser tests pass (1390 of 1460, on Vitest 5.1.2, main
+eda6740), and 98.0% of bits-ui's (1580 of 1613, main ad002d7). On the timed file
+sets native-dom is 1.20x (Vuetify, eda6740) and 1.33x (bits-ui, ad002d7) faster
+than Chromium, and uses 2.3x and 1.18x less peak PSS.
 
 ## Compare command
 
