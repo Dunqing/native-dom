@@ -840,8 +840,7 @@ impl<'a> Element for El<'a> {
             // There is no pointer, so nothing is hovered or active, and no
             // link has been visited.
             PseudoClass::Hover | PseudoClass::Active | PseudoClass::Visited => false,
-            // The runtime has no popover API, so no popover is showing.
-            PseudoClass::PopoverOpen => false,
+            PseudoClass::PopoverOpen => self.store.is_popover_open(self.id),
             PseudoClass::Modal => self.store.is_modal(self.id),
             PseudoClass::Open => {
                 data.namespace == ElementNamespace::Html

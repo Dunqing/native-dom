@@ -295,6 +295,18 @@ later `focus()`. Browser-mode actions (`userEvent.click()`, `keyboard()`, `tab()
 for real input and do. A test that expects a click through user-event to hide the ring
 needs browser mode, or `focus({ focusVisible: false })`.
 
+### Dialogs and popovers follow Chromium
+
+`<dialog>` and the popover API behave as in Chromium 158: `showModal()` and `show()` move
+focus into the dialog and `close()` moves it back, everything outside a modal dialog is
+inert, `close` and `toggle` events are tasks (await a timer before checking them), and
+`close()` without an argument keeps `returnValue`. As in Chromium, only the user's Escape
+closes a dialog or popover and only the user's clicks light dismiss a popover: dispatched
+events from `fireEvent` or `@testing-library/user-event` don't, and browser-mode actions
+(`userEvent.keyboard('{Escape}')`, `userEvent.click()`) do. jsdom and happy-dom fire
+`close` synchronously and don't move focus. A test that dismisses with a dispatched Escape
+needs browser mode, or `dialog.requestClose()` / `hidePopover()`.
+
 ### Fix: timer handles are Node `Timeout` objects
 
 `setTimeout()` and `setInterval()` return Node's `Timeout` objects, as under Vitest's jsdom

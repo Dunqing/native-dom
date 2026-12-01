@@ -811,11 +811,12 @@ fn matches_modal_and_open() {
     store.set_dialog_modal(dialog, true);
     assert_eq!(ids(&store, ":modal"), ["d"]);
     assert_eq!(ids(&store, "dialog:open"), ["d"]);
-    // Removing the open attribute without close() clears the modal flag,
-    // and adding it back does not restore it.
+    // As Chromium 158, removing the open attribute without close() keeps the
+    // modal flag; close() clears it.
     store.remove_attribute(dialog, "open").unwrap();
-    assert!(ids(&store, ":modal").is_empty());
+    assert_eq!(ids(&store, ":modal"), ["d"]);
     store.set_attribute(dialog, "open", "").unwrap();
+    store.set_dialog_modal(dialog, false);
     assert!(ids(&store, ":modal").is_empty());
     // A removed modal dialog stops being modal.
     store.set_dialog_modal(dialog, true);
@@ -823,6 +824,44 @@ fn matches_modal_and_open() {
     store.append_child(body, dialog).unwrap();
     assert!(ids(&store, ":modal").is_empty());
     assert_eq!(ids(&store, ":open"), ["x", "d"]);
+}
+
+#[test]
+fn matches_popover_open_and_hides_on_removal() {
+    let mut store = parse_html_document(
+        "<div id=a popover><div id=n popover></div></div><div id=b popover></div><div id=m popover=manual></div>",
+    )
+    .unwrap();
+    let body = store.body();
+    let ids = |store: &DocumentStore| -> Vec<String> {
+        query_selector_all(store, body, ":popover-open")
+            .unwrap()
+            .into_iter()
+            .map(|id| store.get_attribute(id, "id").unwrap().unwrap_or_default())
+            .collect()
+    };
+    let find = |store: &DocumentStore, id: &str| {
+        query_selector(store, body, &format!("#{id}"))
+            .unwrap()
+            .unwrap()
+    };
+    let (a, n, b, m) = (
+        find(&store, "a"),
+        find(&store, "n"),
+        find(&store, "b"),
+        find(&store, "m"),
+    );
+    assert!(ids(&store).is_empty());
+    for id in [a, m, n] {
+        store.set_popover_open(id, true);
+    }
+    assert_eq!(ids(&store), ["a", "n", "m"]);
+    // Removing an auto popover hides it and the auto popovers above it, not
+    // manual ones; others stay.
+    store.set_popover_open(b, true);
+    store.remove_child(body, a).unwrap();
+    assert!(!store.is_popover_open(a) && !store.is_popover_open(n) && !store.is_popover_open(b));
+    assert_eq!(ids(&store), ["m"]);
 }
 
 #[test]

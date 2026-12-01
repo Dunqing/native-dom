@@ -201,6 +201,10 @@ export function isFocusableArea(element: Element): boolean {
     case "textarea":
     case "iframe":
       return true;
+    // Chromium makes a dialog focusable (HTMLDialogElement::SupportsFocus): script can
+    // focus an open one, and the dialog focusing steps focus it when nothing inside can.
+    case "dialog":
+      return true;
     case "input":
       return (element.getAttribute("type") ?? "").trim().toLowerCase() !== "hidden";
     case "audio":
@@ -272,7 +276,63 @@ function focusDelegateFor(host: Element): Element | null {
   return null;
 }
 
-function isShadowIncludingInclusiveAncestor(ancestor: Node, node: Node): boolean {
+/** Whether `element` could take focus now (focusElement's checks). */
+function canFocus(element: Element): boolean {
+  if (delegatingShadowRoot(element)) {
+    return focusDelegateFor(element) !== null;
+  }
+  return (
+    isFocusableArea(element) &&
+    !(element instanceof HTMLElement && isDisabledFormElement(element)) &&
+    !isInertElement(element) &&
+    isRenderedForFocus(element)
+  );
+}
+
+/**
+ * The first element in `root`'s subtree (after `root`, shadow trees included, a host's
+ * shadow tree before its children) that `accept` takes.
+ */
+function firstInFlatSubtree(root: Element, accept: (element: Element) => boolean): Element | null {
+  const shadowRoot = (root as unknown as Record<symbol, unknown>)[elementShadowRootSymbol];
+  if (shadowRoot instanceof ShadowRoot) {
+    for (let child = shadowRoot.firstElementChild; child; child = child.nextElementSibling) {
+      const found = accept(child) ? child : firstInFlatSubtree(child, accept);
+      if (found) {
+        return found;
+      }
+    }
+  }
+  for (let child = root.firstElementChild; child; child = child.nextElementSibling) {
+    const found = accept(child) ? child : firstInFlatSubtree(child, accept);
+    if (found) {
+      return found;
+    }
+  }
+  return null;
+}
+
+/**
+ * What the dialog focusing steps focus, as Chromium 158 picks it: the first focusable
+ * descendant with an autofocus attribute, else the first focusable descendant (any
+ * focusable area, tabindex=-1 included; shadow trees included). Null for none: the
+ * dialog itself takes focus then.
+ */
+export function dialogFocusDelegate(dialog: Element): Element | null {
+  return (
+    popoverAutofocusDelegate(dialog) ?? firstInFlatSubtree(dialog, (element) => canFocus(element))
+  );
+}
+
+/** A popover's autofocus delegate: its first focusable descendant with autofocus. */
+export function popoverAutofocusDelegate(popover: Element): Element | null {
+  return firstInFlatSubtree(
+    popover,
+    (element) => element.hasAttribute("autofocus") && canFocus(element)
+  );
+}
+
+export function isShadowIncludingInclusiveAncestor(ancestor: Node, node: Node): boolean {
   for (let current: Node | null = node; current;) {
     if (current === ancestor) {
       return true;
@@ -542,7 +602,46 @@ export function reportInvalidIframeSandboxFlags(element: HTMLElement, value: str
   printer?._write(`Error while parsing the 'sandbox' attribute: ${description}`);
 }
 
+/** Documents that ever showed a modal dialog, so other documents skip the inert check. */
+const modalDocuments = new WeakSet<Document>();
+
+export function noteModalDocument(document: Document): void {
+  modalDocuments.add(document);
+}
+
+/** The topmost modal dialog, which blocks the rest of the document. */
+export function topmostModalDialog(document: Document): Element | null {
+  const ids: number[] = document._native.topLayer();
+  for (let index = ids.length - 1; index >= 0; index--) {
+    if (ids[index]! < 0) {
+      return document._wrap(-ids[index]!) as Element;
+    }
+  }
+  return null;
+}
+
+/**
+ * Whether a modal dialog blocks `element`: while one is open, everything outside the
+ * topmost modal dialog's subtree is inert, popovers shown above it included (Chromium
+ * 158). Costs one native call, only in documents that ever showed a modal dialog.
+ */
+export function isBlockedByModalDialog(element: Element): boolean {
+  const document = element.ownerDocument;
+  if (!document || !modalDocuments.has(document)) {
+    return false;
+  }
+  const modal = topmostModalDialog(document);
+  return modal !== null && !isShadowIncludingInclusiveAncestor(modal, element);
+}
+
+/**
+ * Whether `element` is inert: under an inert attribute, or outside the topmost modal
+ * dialog while one is open.
+ */
 function isInertElement(element: Element): boolean {
+  if (isBlockedByModalDialog(element)) {
+    return true;
+  }
   let current: Element | null = element;
   while (current) {
     if (current instanceof HTMLElement && current.inert) {

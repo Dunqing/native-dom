@@ -98,6 +98,13 @@ pub(crate) struct ControlState {
     pub(crate) playing: bool,
 }
 
+/// An element in the top layer: a modal dialog, or a showing popover.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct TopLayerEntry {
+    pub(crate) id: NodeId,
+    pub(crate) modal: bool,
+}
+
 #[derive(Clone, Debug)]
 pub struct DocumentStore {
     nodes: Vec<NodeSlot>,
@@ -130,9 +137,11 @@ pub struct DocumentStore {
     pub(crate) undefined_custom_elements: FxHashSet<NodeId>,
     /// Custom states from `ElementInternals.states`, which `:state()` matches.
     custom_states: FxHashMap<NodeId, Vec<String>>,
-    /// Dialogs whose "is modal" flag is set (`showModal()`), which `:modal`
-    /// matches. Few at once, so a list.
-    modal_dialogs: Vec<NodeId>,
+    /// The top layer, in the order elements entered it: dialogs whose "is
+    /// modal" flag is set (`showModal()`), which `:modal` matches, and showing
+    /// popovers, which `:popover-open` matches. Empty until a test uses either,
+    /// and few at once, so a list.
+    pub(crate) top_layer: Vec<TopLayerEntry>,
     /// Document fragments that are a template element's contents.
     /// Template contents fragments, each with its template element.
     template_contents: FxHashMap<NodeId, NodeId>,
@@ -301,7 +310,7 @@ impl DocumentStore {
             form_associated_custom_elements: FxHashSet::default(),
             undefined_custom_elements: FxHashSet::default(),
             custom_states: FxHashMap::default(),
-            modal_dialogs: Vec::new(),
+            top_layer: Vec::new(),
             template_contents: FxHashMap::default(),
             constructed_custom_elements: FxHashSet::default(),
             is_values: FxHashMap::default(),
@@ -369,7 +378,7 @@ impl DocumentStore {
             form_associated_custom_elements: FxHashSet::default(),
             undefined_custom_elements: FxHashSet::default(),
             custom_states: FxHashMap::default(),
-            modal_dialogs: Vec::new(),
+            top_layer: Vec::new(),
             template_contents: FxHashMap::default(),
             constructed_custom_elements: FxHashSet::default(),
             is_values: FxHashMap::default(),
@@ -527,13 +536,23 @@ impl DocumentStore {
         Ok(true)
     }
 
-    /// Sets or clears a dialog's "is modal" flag, which `:modal` matches.
+    /// Sets or clears a dialog's "is modal" flag, which `:modal` matches. A
+    /// modal dialog enters the top layer, above everything already in it.
     pub(crate) fn set_dialog_modal(&mut self, id: NodeId, modal: bool) {
-        let position = self.modal_dialogs.iter().position(|&dialog| dialog == id);
-        match (position, modal) {
-            (None, true) => self.modal_dialogs.push(id),
+        self.set_top_layer(id, TopLayerEntry { id, modal: true }, modal);
+    }
+
+    /// Sets or clears a popover's showing state, which `:popover-open` matches.
+    pub(crate) fn set_popover_open(&mut self, id: NodeId, open: bool) {
+        self.set_top_layer(id, TopLayerEntry { id, modal: false }, open);
+    }
+
+    fn set_top_layer(&mut self, id: NodeId, entry: TopLayerEntry, add: bool) {
+        let position = self.top_layer.iter().position(|e| *e == entry);
+        match (position, add) {
+            (None, true) => self.top_layer.push(entry),
             (Some(position), false) => {
-                self.modal_dialogs.swap_remove(position);
+                self.top_layer.remove(position);
             }
             _ => return,
         }
@@ -544,26 +563,44 @@ impl DocumentStore {
     /// Whether `:modal` matches: a dialog shown with `showModal()` that has
     /// not been closed or removed since. native-dom has no fullscreen.
     pub(crate) fn is_modal(&self, id: NodeId) -> bool {
-        self.modal_dialogs.contains(&id)
+        self.top_layer.contains(&TopLayerEntry { id, modal: true })
     }
 
-    /// The dialog removing steps: a modal dialog inside a removed subtree,
-    /// shadow trees included, leaves the top layer and stops being modal.
-    pub(super) fn modal_dialogs_before_remove(&mut self, removed: NodeId) {
+    /// Whether `:popover-open` matches: a popover in the showing state.
+    pub(crate) fn is_popover_open(&self, id: NodeId) -> bool {
+        self.top_layer.contains(&TopLayerEntry { id, modal: false })
+    }
+
+    /// The dialog and popover removing steps: a modal dialog or showing popover
+    /// inside a removed subtree, shadow trees included, leaves the top layer
+    /// (hidden without events). As hiding an auto popover hides the auto
+    /// popovers above it, those leave too.
+    pub(super) fn top_layer_before_remove(&mut self, removed: NodeId) {
         let mut index = 0;
-        while index < self.modal_dialogs.len() {
-            let dialog = self.modal_dialogs[index];
-            if self
-                .host_including_contains(removed, dialog)
-                .unwrap_or(true)
-            {
-                self.modal_dialogs.swap_remove(index);
+        let mut hide_auto_above = false;
+        while index < self.top_layer.len() {
+            let entry = self.top_layer[index];
+            let auto = !entry.modal && self.popover_is_auto(entry.id);
+            let inside = self
+                .host_including_contains(removed, entry.id)
+                .unwrap_or(true);
+            if inside || (hide_auto_above && auto) {
+                hide_auto_above |= auto;
+                self.top_layer.remove(index);
                 #[cfg(feature = "stylo")]
-                self.note_style_state(dialog);
+                self.note_style_state(entry.id);
             } else {
                 index += 1;
             }
         }
+    }
+
+    /// Whether an element's popover attribute is in the auto state.
+    fn popover_is_auto(&self, id: NodeId) -> bool {
+        self.attribute(id, "popover")
+            .ok()
+            .flatten()
+            .is_some_and(|value| value.is_empty() || value.eq_ignore_ascii_case("auto"))
     }
 
     pub(crate) fn set_selector_focus(&mut self, focus: Vec<NodeId>) {

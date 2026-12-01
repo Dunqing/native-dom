@@ -304,6 +304,27 @@ import {
   setSelectionToEnd,
   syncSelectionForCurrentValue
 } from "./html-interaction.js";
+import {
+  afterKeydown,
+  closeDialog,
+  dialogClosedBy,
+  hidePopover,
+  lightDismiss,
+  noteUserActivation,
+  popoverAttributeChanged,
+  popoverState,
+  popoverTargetElementOf,
+  requestCloseDialog,
+  buttonCommand,
+  CommandEvent,
+  commandForElementOf,
+  runButtonCommand,
+  runPopoverTargetActivation,
+  showDialog,
+  showPopover,
+  ToggleEvent,
+  togglePopover
+} from "./top-layer.js";
 import { installIndexedCollectionAccessors, toggleBooleanAttribute } from "./html-helpers.js";
 import {
   inputDateToValue,
@@ -699,6 +720,12 @@ export { FileReader } from "./file-reader.js";
 export { resetWindow, type WindowPendingTasks } from "./window-reset.js";
 export { hostLazyGlobalNames, isUntouchedHostGlobal } from "./host-globals.js";
 export { VisualViewport } from "./visual-viewport.js";
+export {
+  CommandEvent,
+  type CommandEventInit,
+  ToggleEvent,
+  type ToggleEventInit
+} from "./top-layer.js";
 export {
   Animation,
   AnimationEffect,
@@ -2902,6 +2929,8 @@ export class Window extends EventTarget {
   readonly Animation = Animation;
   readonly AnimationEffect = AnimationEffect;
   readonly AnimationPlaybackEvent = AnimationPlaybackEvent;
+  readonly ToggleEvent = ToggleEvent;
+  readonly CommandEvent = CommandEvent;
   readonly AnimationTimeline = AnimationTimeline;
   readonly DocumentTimeline = DocumentTimeline;
   readonly KeyframeEffect = KeyframeEffect;
@@ -3242,21 +3271,29 @@ export class Window extends EventTarget {
    * untrusted events but stands for the user's input, for the :focus-visible heuristics:
    * a keydown (before dispatching it), a Tab focus move (after it), and a primary press
    * whose mousedown wasn't cancelled, which focuses `focus` (the pressed focusable area,
-   * or none to blur) as Chromium's press does.
+   * or none to blur) as Chromium's press does. Also the user's Escape keydowns (close
+   * requests) and primary pointerdown/pointerup targets (light dismiss), for dialogs and
+   * popovers.
    */
   [USER_INPUT_SYMBOL](
     input:
       | { type: "keydown"; key?: string; ctrlKey?: boolean; metaKey?: boolean; altKey?: boolean }
       | { type: "tabFocus" }
       | { type: "press"; focus: Element | null }
+      | { type: "pointerdown" | "pointerup"; target: Element }
   ): void {
     const document = this.document;
     if (input.type === "keydown") {
       noteUserKeyboardInput(document, input);
+      // An Escape keydown is the user's close request once dispatched (afterKeydown).
+      noteUserActivation(document, input.key);
     } else if (input.type === "tabFocus") {
       document._noteUserInput("keyboardFocus");
-    } else {
+    } else if (input.type === "press") {
       notePointerPress(document, input.focus);
+    } else {
+      // The user's primary pointerdown and pointerup, for popover and dialog light dismiss.
+      lightDismiss(document, input.type, input.target);
     }
   }
 
@@ -9171,6 +9208,12 @@ export class Element extends Node {
       applyInputTypeChange(this, previousType);
       return;
     }
+    if (name?.length === 7 && this instanceof HTMLElement && asciiLowercase(name) === "popover") {
+      const oldValue = this.getAttribute("popover");
+      this.#setAttribute(name, value);
+      popoverAttributeChanged(this, oldValue);
+      return;
+    }
     this.#setAttribute(name, value);
     if (
       name?.length === 8 &&
@@ -9587,6 +9630,12 @@ export class Element extends Node {
       const previousType = canonicalInputType(this);
       this.#removeAttribute(name);
       applyInputTypeChange(this, previousType);
+      return;
+    }
+    if (name?.length === 7 && this instanceof HTMLElement && asciiLowercase(name) === "popover") {
+      const oldValue = this.getAttribute("popover");
+      this.#removeAttribute(name);
+      popoverAttributeChanged(this, oldValue);
       return;
     }
     this.#removeAttribute(name);
@@ -10415,10 +10464,7 @@ export class HTMLElement extends Element {
     if (value === null) {
       return null;
     }
-    if (value === "" || value === "auto") {
-      return "auto";
-    }
-    return value === "manual" ? "manual" : "manual";
+    return popoverState(this);
   }
 
   set popover(value: string | null) {
@@ -10429,8 +10475,20 @@ export class HTMLElement extends Element {
     setAttributeOf(this, "popover", String(value));
   }
 
+  showPopover(options?: { source?: HTMLElement | null }): void {
+    showPopover(this, "showPopover", options?.source ?? null);
+  }
+
+  hidePopover(): void {
+    hidePopover(this, true, true, "hidePopover");
+  }
+
+  togglePopover(options?: boolean | { force?: boolean; source?: HTMLElement | null }): boolean {
+    return togglePopover(this, options);
+  }
+
   get popoverTargetElement(): HTMLElement | null {
-    return htmlElementState.get(this)?.popoverTargetElement ?? null;
+    return popoverTargetElementOf(this, htmlElementState.get(this)?.popoverTargetElement);
   }
 
   set popoverTargetElement(value: HTMLElement | null) {
@@ -10440,6 +10498,39 @@ export class HTMLElement extends Element {
       );
     }
     getHTMLElementState(this).popoverTargetElement = value;
+    // As Chromium, setting an element sets the attribute to "" and null removes it.
+    if (value === null) {
+      removeAttributeOf(this, "popovertarget");
+    } else {
+      setAttributeOf(this, "popovertarget", "");
+    }
+  }
+
+  get commandForElement(): Element | null {
+    return commandForElementOf(this, htmlElementState.get(this)?.commandForElement);
+  }
+
+  set commandForElement(value: Element | null) {
+    if (value !== null && !(value instanceof Element)) {
+      throw new TypeError(
+        "Failed to set the 'commandForElement' property on 'HTMLButtonElement': Failed to convert value to 'Element'."
+      );
+    }
+    getHTMLElementState(this).commandForElement = value;
+    // As for popoverTargetElement, setting an element sets the attribute to "".
+    if (value === null) {
+      removeAttributeOf(this, "commandfor");
+    } else {
+      setAttributeOf(this, "commandfor", "");
+    }
+  }
+
+  get command(): string {
+    return buttonCommand(this);
+  }
+
+  set command(value: string) {
+    setAttributeOf(this, "command", String(value));
   }
 
   get popoverTargetAction(): string {
@@ -10472,50 +10563,27 @@ export class HTMLElement extends Element {
   }
 
   show(): void {
-    if (this.localName === "dialog" && this.open) {
-      if (this._document._native.isDialogModal(this._id)) {
-        throw new DOMException(
-          "Failed to execute 'show' on 'HTMLDialogElement': The dialog is already open as a modal dialog, and therefore cannot be opened as a non-modal dialog.",
-          "InvalidStateError"
-        );
-      }
-      return;
-    }
-    this.open = true;
+    showDialog(this, false);
   }
 
   showModal(): void {
-    const native = this._document._native;
-    if (this.open) {
-      if (native.isDialogModal(this._id)) {
-        return;
-      }
-      throw new DOMException(
-        "Failed to execute 'showModal' on 'HTMLDialogElement': The dialog is already open as a non-modal dialog, and therefore cannot be opened as a modal dialog.",
-        "InvalidStateError"
-      );
-    }
-    if (!native.isConnected(this._id)) {
-      throw new DOMException(
-        "Failed to execute 'showModal' on 'HTMLDialogElement': The element is not in a Document.",
-        "InvalidStateError"
-      );
-    }
-    this.open = true;
-    // The "is modal" flag, which `:modal` matches. Native code clears it when
-    // the open attribute or the dialog is removed.
-    native.setDialogModal(this._id, true);
+    showDialog(this, true);
   }
 
   close(returnValue?: string): void {
-    this.returnValue = returnValue === undefined ? "" : String(returnValue);
-    if (!this.open) {
-      return;
-    }
-    this.open = false;
-    if (this.localName === "dialog") {
-      this.dispatchEvent(new Event("close"));
-    }
+    closeDialog(this, returnValue === undefined ? null : String(returnValue));
+  }
+
+  requestClose(returnValue?: string): void {
+    requestCloseDialog(this, returnValue === undefined ? null : String(returnValue), false);
+  }
+
+  get closedBy(): string {
+    return dialogClosedBy(this);
+  }
+
+  set closedBy(value: string) {
+    setAttributeOf(this, "closedby", String(value));
   }
 
   get type(): string {
@@ -11322,6 +11390,10 @@ export class HTMLElement extends Element {
     if (event.type !== "click" || !(event instanceof MouseEvent)) {
       if (event.type === "input" && (this.localName === "input" || this.localName === "textarea")) {
         getHTMLElementState(this).valueEditedByUser = true;
+      } else if (event.type === "keydown") {
+        const notCanceled = super.dispatchEvent(event);
+        afterKeydown(this._document, event, notCanceled);
+        return notCanceled;
       }
       return super.dispatchEvent(event);
     }
@@ -11338,6 +11410,27 @@ export class HTMLElement extends Element {
       const result = super.dispatchEvent(event);
       if (result) {
         runActivationBehavior(target, this, event);
+        if (
+          (target.localName === "button" || target.localName === "input") &&
+          !isDisabledFormElement(target)
+        ) {
+          // A button's commandfor element takes the place of its popover target.
+          const commanded =
+            target.localName === "button" &&
+            (target.hasAttribute("commandfor") ||
+              htmlElementState.get(target)?.commandForElement) &&
+            !(
+              (target as HTMLButtonElement).form && (target as HTMLButtonElement).type === "submit"
+            ) &&
+            runButtonCommand(target);
+          if (
+            !commanded &&
+            (target.hasAttribute("popovertarget") ||
+              htmlElementState.get(target)?.popoverTargetElement)
+          ) {
+            runPopoverTargetActivation(target, this);
+          }
+        }
       }
       return result;
     }
@@ -11754,6 +11847,9 @@ const SHARED_HTML_ELEMENT_MEMBERS = [
   "checkValidity",
   "checked",
   "close",
+  "closedBy",
+  "command",
+  "commandForElement",
   "control",
   "defaultChecked",
   "defaultValue",
@@ -11780,6 +11876,7 @@ const SHARED_HTML_ELEMENT_MEMBERS = [
   "popoverTargetElement",
   "readOnly",
   "reportValidity",
+  "requestClose",
   "requestSubmit",
   "reset",
   "returnValue",
@@ -11910,6 +12007,8 @@ export class HTMLButtonElement extends HTMLElement {
 
 defineHTMLElementForwarders(HTMLButtonElement.prototype, [
   "checkValidity",
+  "command",
+  "commandForElement",
   "dispatchEvent",
   "form",
   "formAction",
@@ -12283,7 +12382,9 @@ export class HTMLDialogElement extends HTMLElement {
 
 defineHTMLElementForwarders(HTMLDialogElement.prototype, [
   "close",
+  "closedBy",
   "open",
+  "requestClose",
   "returnValue",
   "show",
   "showModal"

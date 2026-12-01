@@ -380,6 +380,8 @@ const additionalKeys = [
   "AnimationTimeline",
   "DocumentTimeline",
   "KeyframeEffect",
+  "ToggleEvent",
+  "CommandEvent",
   "getSelection",
   "matchMedia"
 ];

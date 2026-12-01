@@ -5082,13 +5082,13 @@
       ":open pseudo-class invalidation with details.open = true/false",
       ":open pseudo-class invalidation with dialog.open = true/false",
       ":open pseudo-class invalidation with dialog.show() + dialog.close()",
-      ":open pseudo-class invalidation with dialog.showModal() + dialog.close()"
-    ],
-    "fail": [
       ":open pseudo-class invalidation with dialog.show() + dialog.open = false",
       ":open pseudo-class invalidation with dialog.show() + dialog.requestClose()",
+      ":open pseudo-class invalidation with dialog.showModal() + dialog.close()",
       ":open pseudo-class invalidation with dialog.showModal() + dialog.open = false",
-      ":open pseudo-class invalidation with dialog.showModal() + dialog.requestClose()",
+      ":open pseudo-class invalidation with dialog.showModal() + dialog.requestClose()"
+    ],
+    "fail": [
       ":open pseudo-class invalidation with select.showPicker()"
     ]
   },
@@ -11760,15 +11760,16 @@
     ]
   },
   "dom/nodes/moveBefore/dialog-moveBefore-shadow-root.html": {
-    "pass": [],
-    "fail": [
-      "moveBefore into a shadow host with no matching slot clears :focus-within on old ancestors",
+    "pass": [
       "moveBefore of a shadow host containing an open non-modal dialog updates :focus-within",
-      "moveBefore of a slotted open non-modal dialog into its host's ShadowRoot clears :focus-within on the old slot",
       "moveBefore of an element containing an open non-modal dialog into a ShadowRoot updates :focus-within",
       "moveBefore of an open non-modal dialog into a ShadowRoot updates :focus-within",
-      "moveBefore of an open non-modal dialog into a slotted position updates :focus-within on the slot and host",
       "moveBefore of an open non-modal dialog out of a ShadowRoot updates :focus-within"
+    ],
+    "fail": [
+      "moveBefore into a shadow host with no matching slot clears :focus-within on old ancestors",
+      "moveBefore of a slotted open non-modal dialog into its host's ShadowRoot clears :focus-within on the old slot",
+      "moveBefore of an open non-modal dialog into a slotted position updates :focus-within on the slot and host"
     ]
   },
   "dom/nodes/moveBefore/fieldset-child-blur-event.html": 1,
@@ -15190,37 +15191,9 @@
       "(harness)"
     ]
   },
-  "html/interaction/focus/focusgroup/tentative/top-layer-inner-focusgroup.html": {
-    "pass": [],
-    "fail": [
-      "Focusable top-layer element with own focusgroup is not an outer entry",
-      "Inner focusgroup on a shown popover operates independently",
-      "Popover with own focusgroup is excluded from ancestor arrow navigation"
-    ]
-  },
-  "html/interaction/focus/focusgroup/tentative/top-layer-popover-excluded.html": {
-    "pass": [],
-    "fail": [
-      "Arrow keys do not navigate from inside a top-layer popover without own focusgroup",
-      "Arrow navigation skips a shown popover in ancestor focusgroup",
-      "Open popover splits an ancestor focusgroup into two segments",
-      "Popover as the first focusgroup child does not break Home/arrow navigation",
-      "Popover sibling of focusgroup does not interfere with arrow navigation",
-      "focusgroup=none popover inside focusgroup: arrows skip, Tab reaches"
-    ]
-  },
-  "html/interaction/focus/focusgroup/tentative/top-layer-popover-invoker.html": {
-    "pass": [],
-    "fail": [
-      "Arrow keys skip a popover opened by a focusgroup-item invoker",
-      "Shift+Tab from popover content opened by an invoker returns to the invoker",
-      "Tab and Shift+Tab on a tabindex=-1 popover invoker do not crash",
-      "Tab from a commandfor invoker reaches the popover even when it precedes the invoker",
-      "Tab from a focusgroup-item invoker enters the open popover",
-      "Tab from a popovertarget invoker reaches the popover even when it precedes the invoker",
-      "Tab from a showPopover source invoker reaches the popover even when it precedes the invoker"
-    ]
-  },
+  "html/interaction/focus/focusgroup/tentative/top-layer-inner-focusgroup.html": 0,
+  "html/interaction/focus/focusgroup/tentative/top-layer-popover-excluded.html": 0,
+  "html/interaction/focus/focusgroup/tentative/top-layer-popover-invoker.html": 0,
   "html/interaction/focus/focusgroup/tentative/untraversable-tabindex-minus-one.html": {
     "pass": [],
     "fail": [
@@ -17096,9 +17069,58 @@
   "html/semantics/forms/the-button-element/button-willvalidate-readonly-attribute.html": 1,
   "html/semantics/forms/the-button-element/button-willvalidate.html": 1,
   "html/semantics/forms/the-button-element/controls-inside-link-activation.tentative.html": {
-    "pass": [],
+    "pass": [
+      "<button> type=reset in form, added during click",
+      "<button> type=reset in form, present before click",
+      "<button> type=submit in form, added during click",
+      "<button> type=submit in form, present before click",
+      "<input type=checkbox> is checked and does not follow the link",
+      "<input type=image> in form submits and does not follow the link",
+      "<input type=radio> is checked and does not follow the link",
+      "<input> type=reset in form, added during click",
+      "<input> type=reset in form, present before click",
+      "<input> type=submit in form, added during click",
+      "<input> type=submit in form, present before click",
+      "Canceling the click prevents both the popover and the link",
+      "Inner label that gains a control during click clicks the control, and the outer link is not followed",
+      "Link that loses href during click on <button> is not followed",
+      "Link that loses href during click on <input> is not followed"
+    ],
     "fail": [
-      "<button>, no form follows the link"
+      "<button command> without commandfor follows the link",
+      "<button commandfor> without command follows the link",
+      "<button type=button>, in form follows the link",
+      "<button type=button>, no form follows the link",
+      "<button type=reset>, no form follows the link",
+      "<button type=submit>, no form follows the link",
+      "<button> commandfor/command=--custom, added during click",
+      "<button> commandfor/command=--custom, present before click",
+      "<button> commandfor/command=--custom, removed during click",
+      "<button> commandfor/command=show-popover, added during click",
+      "<button> commandfor/command=show-popover, present before click",
+      "<button> commandfor/command=show-popover, removed during click",
+      "<button> popovertarget, added during click",
+      "<button> popovertarget, present before click",
+      "<button> popovertarget, removed during click",
+      "<button> type=reset in form, removed during click",
+      "<button> type=submit in form, removed during click",
+      "<button>, no form follows the link",
+      "<input type=button>, in form follows the link",
+      "<input type=button>, no form follows the link",
+      "<input type=reset>, no form follows the link",
+      "<input type=submit>, no form follows the link",
+      "<input type=text> follows the link",
+      "<input> popovertarget, added during click",
+      "<input> popovertarget, present before click",
+      "<input> popovertarget, removed during click",
+      "<input> type=reset in form, removed during click",
+      "<input> type=submit in form, removed during click",
+      "Inner label that loses its control during click does not click it, and the outer link is followed",
+      "Inner link that gains href during click is followed instead of the outer link",
+      "Inner link that loses href during click is not followed, and the outer link is followed",
+      "Link that gains href during click on <button> is followed",
+      "Link that gains href during click on <input> is followed",
+      "Link that gains href during click on a <span> is followed"
     ]
   },
   "html/semantics/forms/the-datalist-element/datalistoptions.html": 2,
@@ -18919,7 +18941,10 @@
   "html/semantics/forms/the-select-element/customizable-select/select-pseudo-open-top-layer.html": {
     "pass": [],
     "fail": [
-      "Showing an unrelated auto popover closes the picker."
+      "Showing an unrelated auto popover closes the picker.",
+      "Showing an unrelated dialog closes the picker.",
+      "Showing an unrelated manual popover leaves the picker open.",
+      "Showing an unrelated modal dialog closes the picker."
     ]
   },
   "html/semantics/forms/the-select-element/customizable-select/select-pseudo-open.html": {

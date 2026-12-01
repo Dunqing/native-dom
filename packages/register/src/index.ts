@@ -459,6 +459,8 @@ export const nativeDomGlobalNames = [
   "AnimationTimeline",
   "DocumentTimeline",
   "KeyframeEffect",
+  "ToggleEvent",
+  "CommandEvent",
   "self",
   "location",
   "history",
@@ -681,6 +683,8 @@ export function createWindowGlobals(
   globals.set("AnimationTimeline", window.AnimationTimeline);
   globals.set("DocumentTimeline", window.DocumentTimeline);
   globals.set("KeyframeEffect", window.KeyframeEffect);
+  globals.set("ToggleEvent", window.ToggleEvent);
+  globals.set("CommandEvent", window.CommandEvent);
   globals.set("self", window.self);
   globals.set("location", window.location);
   globals.set("history", window.history);

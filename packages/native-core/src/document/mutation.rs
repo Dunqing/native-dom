@@ -557,8 +557,8 @@ impl DocumentStore {
         };
         self.ranges_before_remove(parent, child);
         self.node_iterators_before_remove(child);
-        if !self.modal_dialogs.is_empty() {
-            self.modal_dialogs_before_remove(child);
+        if !self.top_layer.is_empty() {
+            self.top_layer_before_remove(child);
         }
 
         if let Some(previous) = previous_sibling {

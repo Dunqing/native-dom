@@ -474,7 +474,7 @@ impl DocumentStore {
         }
         self.undefined_custom_elements.remove(&id);
         self.custom_states.remove(&id);
-        self.modal_dialogs.retain(|&dialog| dialog != id);
+        self.top_layer.retain(|entry| entry.id != id);
         self.template_contents.remove(&id);
         self.constructed_custom_elements.remove(&id);
         self.is_values.remove(&id);

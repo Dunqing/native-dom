@@ -1830,11 +1830,46 @@ impl NativeDocument {
         Ok(())
     }
 
-    /// Whether a dialog's "is modal" flag is set. Removing its open attribute
-    /// or removing it from the document clears the flag.
+    /// Whether a dialog's "is modal" flag is set. Removing it from the
+    /// document clears the flag; as Chromium, removing its open attribute
+    /// doesn't.
     #[napi]
     pub fn is_dialog_modal(&self, node_id: i64) -> Result<bool> {
         Ok(self.store.is_modal(decode_node_id(node_id)?))
+    }
+
+    /// Sets or clears a popover's showing state (`showPopover()`,
+    /// `hidePopover()`), which `:popover-open` matches.
+    #[napi]
+    pub fn set_popover_open(&mut self, node_id: i64, open: bool) -> Result<()> {
+        self.store.set_popover_open(decode_node_id(node_id)?, open);
+        Ok(())
+    }
+
+    /// Whether a popover is showing. Removing it from the document hides it,
+    /// and the auto popovers above it.
+    #[napi]
+    pub fn is_popover_open(&self, node_id: i64) -> Result<bool> {
+        Ok(self.store.is_popover_open(decode_node_id(node_id)?))
+    }
+
+    /// The top layer, bottom first, as node ids, each negated when the entry
+    /// is a modal dialog (positive for a showing popover). Empty in a document
+    /// that never showed either.
+    #[napi]
+    pub fn top_layer(&self) -> Vec<i64> {
+        self.store
+            .top_layer
+            .iter()
+            .map(|entry| {
+                let id = encode_node_id(entry.id);
+                if entry.modal {
+                    -id
+                } else {
+                    id
+                }
+            })
+            .collect()
     }
 
     /// The focused node and the shadow hosts through which focus is retargeted.

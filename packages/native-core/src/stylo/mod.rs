@@ -2582,8 +2582,13 @@ fn element_state(
     if matches!(&**local, "details" | "dialog") && attr("open").is_some() {
         state |= ElementState::OPEN;
     }
-    if store.is_modal(id) {
-        state |= ElementState::MODAL;
+    if !store.top_layer.is_empty() {
+        if store.is_modal(id) {
+            state |= ElementState::MODAL;
+        }
+        if store.is_popover_open(id) {
+            state |= ElementState::POPOVER_OPEN;
+        }
     }
     state
 }
@@ -3897,6 +3902,7 @@ mod tests {
         assert_eq!(width(&engine, &store, "c"), "3px");
         // close()
         store.remove_attribute(a, "open").unwrap();
+        store.set_dialog_modal(a, false);
         store.remove_attribute(c, "open").unwrap();
         engine.flush(&mut store, 0.0);
         assert_eq!(width(&engine, &store, "a"), "1px");

@@ -1,5 +1,5 @@
 import { FileList } from "./platform.js";
-import type { HTMLElement } from "./index.js";
+import type { Element, HTMLElement } from "./index.js";
 
 export interface HTMLElementState {
   checked?: boolean | null;
@@ -10,6 +10,7 @@ export interface HTMLElementState {
   /** A media element is playing, for `:playing` and `:paused`. */
   playing?: boolean;
   popoverTargetElement?: HTMLElement | null;
+  commandForElement?: Element | null;
   returnValue?: string;
   selected?: boolean | null;
   selectedIndex?: number | null;

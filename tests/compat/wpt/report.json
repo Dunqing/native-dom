@@ -3,7 +3,7 @@
     "repository": "https://github.com/web-platform-tests/wpt",
     "commit": "9b7a0c053ee44a9dac18000b6872596e5ff024ca"
   },
-  "generatedAt": "2026-12-01T10:48:15.007Z",
+  "generatedAt": "2026-12-01T14:18:00.621Z",
   "skippedFiles": {
     "reason": "XHTML tests need an XML parser for the test page",
     "count": 51
@@ -11,17 +11,17 @@
   "environments": {
     "native-dom": {
       "dom": "native-dom",
-      "durationMs": 1373840,
+      "durationMs": 1424664,
       "totals": {
         "files": 2631,
-        "subtests": 106582,
-        "pass": 99363,
+        "subtests": 106633,
+        "pass": 99409,
         "needs-layout": 386,
         "needs-navigation": 1433,
-        "real-gap": 4621,
-        "harness-limitation": 779,
-        "unexpected": 1,
-        "pass-record": 1,
+        "real-gap": 4616,
+        "harness-limitation": 789,
+        "unexpected": 16,
+        "pass-record": 16,
         "unclassified": 0
       },
       "folders": {
@@ -40,11 +40,11 @@
         "css/selectors": {
           "files": 300,
           "subtests": 5900,
-          "pass": 4741,
+          "pass": 4745,
           "needs-layout": 51,
           "needs-navigation": 429,
-          "real-gap": 632,
-          "harness-limitation": 47,
+          "real-gap": 624,
+          "harness-limitation": 51,
           "unexpected": 0,
           "pass-record": 0,
           "unclassified": 0
@@ -52,10 +52,10 @@
         "custom-elements": {
           "files": 204,
           "subtests": 4728,
-          "pass": 3901,
+          "pass": 3924,
           "needs-layout": 0,
           "needs-navigation": 45,
-          "real-gap": 710,
+          "real-gap": 687,
           "harness-limitation": 72,
           "unexpected": 0,
           "pass-record": 0,
@@ -76,13 +76,13 @@
         "dom/nodes": {
           "files": 369,
           "subtests": 10788,
-          "pass": 8427,
+          "pass": 8431,
           "needs-layout": 14,
           "needs-navigation": 597,
-          "real-gap": 1739,
+          "real-gap": 1735,
           "harness-limitation": 11,
-          "unexpected": 1,
-          "pass-record": 1,
+          "unexpected": 0,
+          "pass-record": 0,
           "unclassified": 0
         },
         "dom/ranges": {
@@ -127,10 +127,10 @@
           "pass": 202,
           "needs-layout": 16,
           "needs-navigation": 34,
-          "real-gap": 94,
-          "harness-limitation": 229,
-          "unexpected": 0,
-          "pass-record": 0,
+          "real-gap": 91,
+          "harness-limitation": 232,
+          "unexpected": 16,
+          "pass-record": 16,
           "unclassified": 0
         },
         "html/semantics/document-metadata": {
@@ -147,12 +147,12 @@
         },
         "html/semantics/forms": {
           "files": 522,
-          "subtests": 4662,
-          "pass": 3764,
+          "subtests": 4713,
+          "pass": 3779,
           "needs-layout": 23,
           "needs-navigation": 73,
-          "real-gap": 548,
-          "harness-limitation": 254,
+          "real-gap": 581,
+          "harness-limitation": 257,
           "unexpected": 0,
           "pass-record": 0,
           "unclassified": 0
@@ -3977,8 +3977,7 @@
           "subtests": 3,
           "pass": 0,
           "failureCounts": {
-            "harness-limitation": 1,
-            "real-gap": 2
+            "harness-limitation": 3
           },
           "failureSamples": [
             {
@@ -3990,14 +3989,14 @@
             {
               "name": "Clicking inside a popover should not propagate :active beyond the popover.",
               "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"TypeError: popover.showPopover is not a function\"",
-              "classification": "real-gap"
+              "message": "promise_test: Unhandled rejection with value: object \"Error: action_sequence() is not implemented by testdriver-vendor.js\"",
+              "classification": "harness-limitation"
             },
             {
               "name": "With nested top layer elements, :active should stop at the innermost top layer boundary.",
               "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"TypeError: nestPopover.showPopover is not a function\"",
-              "classification": "real-gap"
+              "message": "promise_test: Unhandled rejection with value: object \"Error: action_sequence() is not implemented by testdriver-vendor.js\"",
+              "classification": "harness-limitation"
             }
           ]
         },
@@ -5056,13 +5055,13 @@
             {
               "name": "Focusing inside a popover should not propagate :focus-within beyond the popover.",
               "status": "FAIL",
-              "message": "popover.showPopover is not a function",
+              "message": "assert_false: ancestor outside top layer should not match :focus-within expected false got true",
               "classification": "real-gap"
             },
             {
               "name": "With nested top layer elements, :focus-within should stop at the innermost top layer boundary.",
               "status": "FAIL",
-              "message": "nestPopover.showPopover is not a function",
+              "message": "assert_false: dialog (outer top layer) should not match :focus-within expected false got true",
               "classification": "real-gap"
             }
           ]
@@ -5283,8 +5282,7 @@
           "subtests": 3,
           "pass": 0,
           "failureCounts": {
-            "harness-limitation": 1,
-            "real-gap": 2
+            "harness-limitation": 3
           },
           "failureSamples": [
             {
@@ -5296,14 +5294,14 @@
             {
               "name": "Hovering inside a popover should not propagate :hover beyond the popover.",
               "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"TypeError: popover.showPopover is not a function\"",
-              "classification": "real-gap"
+              "message": "promise_test: Unhandled rejection with value: object \"Error: action_sequence() is not implemented by testdriver-vendor.js\"",
+              "classification": "harness-limitation"
             },
             {
               "name": "With nested top layer elements, :hover should stop at the innermost top layer boundary.",
               "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"TypeError: nestPopover.showPopover is not a function\"",
-              "classification": "real-gap"
+              "message": "promise_test: Unhandled rejection with value: object \"Error: action_sequence() is not implemented by testdriver-vendor.js\"",
+              "classification": "harness-limitation"
             }
           ]
         },
@@ -6648,27 +6646,15 @@
           "file": "css/selectors/invalidation/open-pseudo-class-in-has.html",
           "harness": "OK",
           "subtests": 9,
-          "pass": 4,
+          "pass": 8,
           "failureCounts": {
-            "real-gap": 5
+            "real-gap": 1
           },
           "failureSamples": [
             {
-              "name": ":open pseudo-class invalidation with dialog.show() + dialog.requestClose()",
+              "name": ":open pseudo-class invalidation with select.showPicker()",
               "status": "FAIL",
-              "message": "dialog.requestClose is not a function",
-              "classification": "real-gap"
-            },
-            {
-              "name": ":open pseudo-class invalidation with dialog.show() + dialog.open = false",
-              "status": "FAIL",
-              "message": "assert_equals: ancestor should be black expected \"rgb(0, 0, 0)\" but got \"rgb(0, 128, 0)\"",
-              "classification": "real-gap"
-            },
-            {
-              "name": ":open pseudo-class invalidation with dialog.showModal() + dialog.requestClose()",
-              "status": "FAIL",
-              "message": "dialog.requestClose is not a function",
+              "message": "promise_test: Unhandled rejection with value: object \"Error: element click intercepted error\"",
               "classification": "real-gap"
             }
           ]
@@ -7540,7 +7526,7 @@
             {
               "name": ":focus-within should be adjusted on ancestors when popover enters/exits top layer.",
               "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"TypeError: popover.showPopover is not a function\"",
+              "message": "assert_false: container should not match :focus-within after showPopover expected false got true",
               "classification": "real-gap"
             },
             {
@@ -7873,27 +7859,27 @@
           "file": "custom-elements/custom-element-reaction-queue.html",
           "harness": "OK",
           "subtests": 6,
-          "pass": 0,
+          "pass": 2,
           "failureCounts": {
-            "real-gap": 6
+            "real-gap": 4
           },
           "failureSamples": [
             {
-              "name": "Upgrading a custom element must invoke attributeChangedCallback and connectedCallback before start upgrading another element",
-              "status": "FAIL",
-              "message": "assert_equals: expected [stringifying object threw TypeError: Cannot read private member #localName from an object whose class did not declare it with type obje",
-              "classification": "real-gap"
-            },
-            {
               "name": "Upgrading a custom element must not invoke attributeChangedCallback for the attribute that is changed during upgrading",
               "status": "FAIL",
-              "message": "assert_equals: expected [stringifying object threw TypeError: Cannot read private member #localName from an object whose class did not declare it with type obje",
+              "message": "assert_equals: expected 2 but got 3",
               "classification": "real-gap"
             },
             {
               "name": "Upgrading a custom element must not invoke disconnectedCallback if the element is disconnected during upgrading",
               "status": "FAIL",
-              "message": "assert_equals: expected [stringifying object threw TypeError: Cannot read private member #localName from an object whose class did not declare it with type obje",
+              "message": "assert_equals: expected 2 but got 1",
+              "classification": "real-gap"
+            },
+            {
+              "name": "Upgrading a disconnected custom element must not invoke connectedCallback if the element is connected during upgrading",
+              "status": "FAIL",
+              "message": "assert_equals: expected 1 but got 2",
               "classification": "real-gap"
             }
           ]
@@ -7930,7 +7916,7 @@
         {
           "file": "custom-elements/CustomElementRegistry.html",
           "harness": "ERROR",
-          "harnessMessage": "assert_true: expected true got false",
+          "harnessMessage": "The custom element \"defined-during-upgrade\" has already been defined.",
           "subtests": 46,
           "pass": 45,
           "failureCounts": {
@@ -7949,24 +7935,7 @@
           "file": "custom-elements/customized-built-in-constructor-exceptions.html",
           "harness": "OK",
           "subtests": 5,
-          "pass": 3,
-          "failureCounts": {
-            "real-gap": 2
-          },
-          "failureSamples": [
-            {
-              "name": "Throwing exception in customized built-in constructor should not crash and should return correct element type (video)",
-              "status": "FAIL",
-              "message": "assert_true: expected true got false",
-              "classification": "real-gap"
-            },
-            {
-              "name": "Throwing exception in customized built-in constructor should not crash and should return correct element type (form)",
-              "status": "FAIL",
-              "message": "assert_true: expected true got false",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 5
         },
         {
           "file": "custom-elements/disconnected-callbacks.html",
@@ -8433,9 +8402,9 @@
           "file": "custom-elements/form-associated/ElementInternals-validation.html",
           "harness": "OK",
           "subtests": 14,
-          "pass": 10,
+          "pass": 11,
           "failureCounts": {
-            "real-gap": 4
+            "real-gap": 3
           },
           "failureSamples": [
             {
@@ -8451,9 +8420,9 @@
               "classification": "real-gap"
             },
             {
-              "name": "willValidate after upgrade (document.createElement)",
+              "name": "Custom control affects :valid :invalid for FORM and FIELDSET",
               "status": "FAIL",
-              "message": "Failed to read the 'willValidate' property from 'ElementInternals': The target element is not a form-associated custom element.",
+              "message": "assert_true: expected true got false",
               "classification": "real-gap"
             }
           ]
@@ -8707,19 +8676,19 @@
             {
               "name": "Detached upgrade, enabled",
               "status": "FAIL",
-              "message": "Failed to read the 'form' property from 'ElementInternals': The target element is not a form-associated custom element.",
+              "message": "assert_array_equals: Upgrade reactions lengths differ, expected array [\"associated\", Element node <form><upgrade-detached-enabled></upgrade-detached-enable...] ",
               "classification": "real-gap"
             },
             {
               "name": "Detached upgrade, disabled by attribute",
               "status": "FAIL",
-              "message": "Failed to read the 'form' property from 'ElementInternals': The target element is not a form-associated custom element.",
+              "message": "assert_array_equals: Upgrade reactions lengths differ, expected array [\"attribute\", \"disabled\", null, \"\", \"associated\", Element node <form><upgrade-detached-att",
               "classification": "real-gap"
             },
             {
               "name": "Detached upgrade, disabled by fieldset",
               "status": "FAIL",
-              "message": "Failed to read the 'form' property from 'ElementInternals': The target element is not a form-associated custom element.",
+              "message": "assert_array_equals: Upgrade reactions lengths differ, expected array [\"associated\", Element node <form><fieldset disabled=\"\"><upgrade-detached-fieldset></..., ",
               "classification": "real-gap"
             }
           ]
@@ -8968,13 +8937,13 @@
             {
               "name": "HTML parser must create a fallback HTMLUnknownElement when a custom element constructor returns a Text node",
               "status": "FAIL",
-              "message": "assert_true: The fallback element created by HTML parser must be an instance of HTMLUnknownElement expected true got false",
+              "message": "assert_false: HTML parser must NOT instantiate a custom element when the constructor returns a Text node expected false got true",
               "classification": "real-gap"
             },
             {
               "name": "HTML parser must create a fallback HTMLUnknownElement when a custom element constructor returns non-Element object",
               "status": "FAIL",
-              "message": "assert_true: The fallback element created by HTML parser must be an instance of HTMLUnknownElement expected true got false",
+              "message": "assert_false: HTML parser must NOT instantiate a custom element when the constructor returns a non-Element object expected false got true",
               "classification": "real-gap"
             },
             {
@@ -9165,18 +9134,7 @@
           "harness": "TIMEOUT",
           "harnessMessage": "runner timeout",
           "subtests": 1,
-          "pass": 0,
-          "failureCounts": {
-            "needs-navigation": 1
-          },
-          "failureSamples": [
-            {
-              "name": "this.matches(:defined) should not match during an upgrade",
-              "status": "FAIL",
-              "message": "assert_array_equals: expected property 0 to be Element node <my-custom-element-2></my-custom-element-2> but got Element node <my-custom-element-2></my-custom-el",
-              "classification": "needs-navigation"
-            }
-          ]
+          "pass": 1
         },
         {
           "file": "custom-elements/range-and-constructors.html",
@@ -9982,17 +9940,11 @@
           "file": "custom-elements/registries/constructor-from-another-window.window.js",
           "harness": "OK",
           "subtests": 3,
-          "pass": 0,
+          "pass": 1,
           "failureCounts": {
-            "real-gap": 3
+            "real-gap": 2
           },
           "failureSamples": [
-            {
-              "name": "Upgrade with another window's global registry and a constructor from this window",
-              "status": "FAIL",
-              "message": "assert_true: upgraded expected true got false",
-              "classification": "real-gap"
-            },
             {
               "name": "Upgrade with a scoped registry and a constructor from another window",
               "status": "FAIL",
@@ -10564,9 +10516,9 @@
           "harness": "TIMEOUT",
           "harnessMessage": "runner timeout",
           "subtests": 4,
-          "pass": 1,
+          "pass": 0,
           "failureCounts": {
-            "needs-navigation": 3
+            "needs-navigation": 4
           },
           "failureSamples": [
             {
@@ -10582,9 +10534,9 @@
               "classification": "needs-navigation"
             },
             {
-              "name": "A removed iframe's window keeps its document's registry after garbage collection",
+              "name": "define() on the initial about:blank document's registry after its window is reused upgrades nothing",
               "status": "FAIL",
-              "message": "assert_equals: document's registry expected (object) object \"[object CustomElementRegistry]\" but got (undefined) undefined",
+              "message": "assert_false: element in the old document expected false got true",
               "classification": "needs-navigation"
             }
           ]
@@ -10669,9 +10621,9 @@
           "file": "custom-elements/registries/scoped-custom-element-registry-customelementregistry-attribute.html",
           "harness": "OK",
           "subtests": 23,
-          "pass": 1,
+          "pass": 0,
           "failureCounts": {
-            "real-gap": 22
+            "real-gap": 23
           },
           "failureSamples": [
             {
@@ -11052,25 +11004,13 @@
           "file": "custom-elements/registries/upgrade.html",
           "harness": "OK",
           "subtests": 5,
-          "pass": 1,
+          "pass": 4,
           "failureCounts": {
-            "real-gap": 4
+            "real-gap": 1
           },
           "failureSamples": [
             {
-              "name": "Upgrading an element directly (example from the spec)",
-              "status": "FAIL",
-              "message": "assert_true: The element must now be upgraded expected true got false",
-              "classification": "real-gap"
-            },
-            {
-              "name": "Two elements as children of the upgraded node",
-              "status": "FAIL",
-              "message": "assert_true: element 1 must now be upgraded expected true got false",
-              "classification": "real-gap"
-            },
-            {
-              "name": "Two elements as descendants of the upgraded node",
+              "name": "Two elements as shadow-including descendants (and not descendants) of the upgraded node",
               "status": "FAIL",
               "message": "assert_true: element 1 must now be upgraded expected true got false",
               "classification": "real-gap"
@@ -11209,27 +11149,27 @@
           "file": "custom-elements/upgrading.html",
           "harness": "OK",
           "subtests": 28,
-          "pass": 12,
+          "pass": 19,
           "failureCounts": {
-            "real-gap": 16
+            "real-gap": 9
           },
           "failureSamples": [
             {
               "name": "If definition's disable shadow is true and element's shadow root is non-null, then throw a \"NotSupportedError\" DOMException.",
               "status": "FAIL",
-              "message": "assert_true: expected true got false",
-              "classification": "real-gap"
-            },
-            {
-              "name": "Infinite constructor recursion with appendChild should not be possible",
-              "status": "FAIL",
-              "message": "assert_equals: expected 4 but got 6",
+              "message": "assert_false: Upgrading should fail. expected false got true",
               "classification": "real-gap"
             },
             {
               "name": "Creating an element in the document of the template elements must not enqueue a custom element upgrade reaction because the document does not have a browsing context",
               "status": "FAIL",
               "message": "assert_false: expected false got true",
+              "classification": "real-gap"
+            },
+            {
+              "name": "Creating an element in the document of the template elements and inserting into the document must not enqueue a custom element upgrade reaction",
+              "status": "FAIL",
+              "message": "assert_equals: Inserting an element into a document without a browsing context must not enqueue a custom element upgrade reaction expected object \"[object HTMLE",
               "classification": "real-gap"
             }
           ]
@@ -11284,18 +11224,7 @@
           "file": "custom-elements/upgrading/Node-cloneNode.html",
           "harness": "OK",
           "subtests": 10,
-          "pass": 9,
-          "failureCounts": {
-            "real-gap": 1
-          },
-          "failureSamples": [
-            {
-              "name": "Inserting an element must not try to upgrade a custom element when it had already failed to upgrade once",
-              "status": "FAIL",
-              "message": "assert_array_equals: expected property 0 to be Element node <my-custom-element-throw-exception></my-custom-element-th... but got Element node <my-custom-element",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 10
         },
         {
           "file": "custom-elements/upgrading/upgrade-custom-element-error-event.html",
@@ -11330,53 +11259,13 @@
           "file": "custom-elements/upgrading/upgrading-enqueue-reactions.html",
           "harness": "OK",
           "subtests": 5,
-          "pass": 0,
-          "failureCounts": {
-            "real-gap": 5
-          },
-          "failureSamples": [
-            {
-              "name": "Upgrading a custom element must enqueue attributeChangedCallback on each attribute",
-              "status": "FAIL",
-              "message": "assert_equals: expected [stringifying object threw TypeError: Cannot read private member #localName from an object whose class did not declare it with type obje",
-              "classification": "real-gap"
-            },
-            {
-              "name": "Upgrading a custom element not must enqueue attributeChangedCallback on unobserved attributes",
-              "status": "FAIL",
-              "message": "assert_equals: expected [stringifying object threw TypeError: Cannot read private member #localName from an object whose class did not declare it with type obje",
-              "classification": "real-gap"
-            },
-            {
-              "name": "Upgrading a custom element must enqueue connectedCallback if the element in the document",
-              "status": "FAIL",
-              "message": "assert_equals: expected [stringifying object threw TypeError: Cannot read private member #localName from an object whose class did not declare it with type obje",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 5
         },
         {
           "file": "custom-elements/upgrading/upgrading-parser-created-element.html",
           "harness": "OK",
           "subtests": 6,
-          "pass": 4,
-          "failureCounts": {
-            "real-gap": 2
-          },
-          "failureSamples": [
-            {
-              "name": "Element.prototype.createElement must add an unresolved custom element to the upgrade candidates map",
-              "status": "FAIL",
-              "message": "assert_true: Calling customElements.define must upgrade existing custom elements expected true got false",
-              "classification": "real-gap"
-            },
-            {
-              "name": "Upgrading a custom element must throw an TypeError when the returned element is not SameValue as the upgraded element",
-              "status": "FAIL",
-              "message": "Cannot read properties of undefined (reading 'name')",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 6
         },
         {
           "file": "dom/events/AddEventListenerOptions-once.any.js",
@@ -16285,27 +16174,27 @@
           "file": "dom/nodes/moveBefore/dialog-moveBefore-shadow-root.html",
           "harness": "OK",
           "subtests": 7,
-          "pass": 0,
+          "pass": 4,
           "failureCounts": {
-            "real-gap": 7
+            "real-gap": 3
           },
           "failureSamples": [
             {
-              "name": "moveBefore of an open non-modal dialog into a ShadowRoot updates :focus-within",
+              "name": "moveBefore of a slotted open non-modal dialog into its host's ShadowRoot clears :focus-within on the old slot",
               "status": "FAIL",
-              "message": "assert_equals: expected Element node <button autofocus=\"\">Focus target</button> but got Element node <body>\n<script>\nfunction createDialogWithButton() {\n  con..",
+              "message": "assert_true: expected true got false",
               "classification": "real-gap"
             },
             {
-              "name": "moveBefore of an element containing an open non-modal dialog into a ShadowRoot updates :focus-within",
+              "name": "moveBefore of an open non-modal dialog into a slotted position updates :focus-within on the slot and host",
               "status": "FAIL",
-              "message": "assert_equals: expected Element node <button autofocus=\"\">Focus target</button> but got Element node <body>\n<script>\nfunction createDialogWithButton() {\n  con..",
+              "message": "assert_true: expected true got false",
               "classification": "real-gap"
             },
             {
-              "name": "moveBefore of an open non-modal dialog out of a ShadowRoot updates :focus-within",
+              "name": "moveBefore into a shadow host with no matching slot clears :focus-within on old ancestors",
               "status": "FAIL",
-              "message": "assert_equals: expected Element node <button autofocus=\"\">Focus target</button> but got null",
+              "message": "assert_false: expected false got true",
               "classification": "real-gap"
             }
           ]
@@ -16845,7 +16734,7 @@
             {
               "name": "when reparenting an open popover, it shouldn't be closed automatically",
               "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"TypeError: popover.showPopover is not a function\"",
+              "message": "assert_equals: expected Element node <div popover=\"\">\nPopover\n</div> but got null",
               "classification": "real-gap"
             }
           ]
@@ -17692,19 +17581,17 @@
         {
           "file": "dom/nodes/NodeList-static-length-getter-tampered-2.html",
           "harness": "TIMEOUT",
-          "harnessMessage": "runner timeout",
+          "harnessMessage": "worker did not finish",
           "subtests": 1,
           "pass": 0,
-          "expectedPass": 0,
-          "dropped": ["(harness)"],
           "failureCounts": {
             "real-gap": 1
           },
           "failureSamples": [
             {
-              "name": "NodeList (static collection) \"length\" getter tampered",
-              "status": "FAIL",
-              "message": "target.namedItem is not a function",
+              "name": "(harness)",
+              "status": "TIMEOUT",
+              "message": "worker did not finish",
               "classification": "real-gap"
             }
           ]
@@ -19991,8 +19878,7 @@
           "subtests": 2,
           "pass": 0,
           "failureCounts": {
-            "harness-limitation": 1,
-            "real-gap": 1
+            "harness-limitation": 2
           },
           "failureSamples": [
             {
@@ -20004,8 +19890,8 @@
             {
               "name": "Item inside a shown popover is excluded from ancestor focusgroup role inference",
               "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"TypeError: pop.showPopover is not a function\"",
-              "classification": "real-gap"
+              "message": "promise_test: Unhandled rejection with value: object \"Error: get_computed_role is a testdriver.js function which cannot be run in this context.\"",
+              "classification": "harness-limitation"
             }
           ]
         },
@@ -20804,20 +20690,20 @@
           "subtests": 2,
           "pass": 0,
           "failureCounts": {
-            "real-gap": 2
+            "harness-limitation": 2
           },
           "failureSamples": [
             {
               "name": "Setup sanity: Tab from invoker enters manual popover",
               "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"TypeError: pop.showPopover is not a function\"",
-              "classification": "real-gap"
+              "message": "promise_test: Unhandled rejection with value: object \"Error: action_sequence() is not implemented by testdriver-vendor.js\"",
+              "classification": "harness-limitation"
             },
             {
               "name": "Popover invoker: Shift+Tab from manual popover skips non-entry invoker",
               "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"TypeError: pop.showPopover is not a function\"",
-              "classification": "real-gap"
+              "message": "promise_test: Unhandled rejection with value: object \"Error: action_sequence() is not implemented by testdriver-vendor.js\"",
+              "classification": "harness-limitation"
             }
           ]
         },
@@ -22449,88 +22335,125 @@
         },
         {
           "file": "html/interaction/focus/focusgroup/tentative/top-layer-inner-focusgroup.html",
-          "harness": "OK",
+          "harness": "TIMEOUT",
+          "harnessMessage": "runner timeout",
           "subtests": 3,
           "pass": 0,
+          "expectedPass": 0,
+          "dropped": [
+            "Focusable top-layer element with own focusgroup is not an outer entry",
+            "Inner focusgroup on a shown popover operates independently",
+            "Popover with own focusgroup is excluded from ancestor arrow navigation"
+          ],
           "failureCounts": {
             "real-gap": 3
           },
           "failureSamples": [
             {
-              "name": "Popover with own focusgroup is excluded from ancestor arrow navigation",
-              "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"TypeError: pop.showPopover is not a function\"",
-              "classification": "real-gap"
+              "name": "Focusable top-layer element with own focusgroup is not an outer entry",
+              "status": "NOTRUN",
+              "message": "not run: harness TIMEOUT (runner timeout)",
+              "classification": "real-gap",
+              "missing": true
             },
             {
               "name": "Inner focusgroup on a shown popover operates independently",
-              "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"TypeError: pop.showPopover is not a function\"",
-              "classification": "real-gap"
+              "status": "NOTRUN",
+              "message": "not run: harness TIMEOUT (runner timeout)",
+              "classification": "real-gap",
+              "missing": true
             },
             {
-              "name": "Focusable top-layer element with own focusgroup is not an outer entry",
-              "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"TypeError: pop.showPopover is not a function\"",
-              "classification": "real-gap"
+              "name": "Popover with own focusgroup is excluded from ancestor arrow navigation",
+              "status": "NOTRUN",
+              "message": "not run: harness TIMEOUT (runner timeout)",
+              "classification": "real-gap",
+              "missing": true
             }
           ]
         },
         {
           "file": "html/interaction/focus/focusgroup/tentative/top-layer-popover-excluded.html",
-          "harness": "OK",
+          "harness": "TIMEOUT",
+          "harnessMessage": "runner timeout",
           "subtests": 6,
           "pass": 0,
+          "expectedPass": 0,
+          "dropped": [
+            "Arrow keys do not navigate from inside a top-layer popover without own focusgroup",
+            "Arrow navigation skips a shown popover in ancestor focusgroup",
+            "Open popover splits an ancestor focusgroup into two segments",
+            "Popover as the first focusgroup child does not break Home/arrow navigation",
+            "Popover sibling of focusgroup does not interfere with arrow navigation",
+            "focusgroup=none popover inside focusgroup: arrows skip, Tab reaches"
+          ],
           "failureCounts": {
             "real-gap": 6
           },
           "failureSamples": [
             {
-              "name": "Arrow navigation skips a shown popover in ancestor focusgroup",
-              "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"TypeError: pop.showPopover is not a function\"",
-              "classification": "real-gap"
-            },
-            {
               "name": "Arrow keys do not navigate from inside a top-layer popover without own focusgroup",
-              "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"TypeError: pop.showPopover is not a function\"",
-              "classification": "real-gap"
+              "status": "NOTRUN",
+              "message": "not run: harness TIMEOUT (runner timeout)",
+              "classification": "real-gap",
+              "missing": true
             },
             {
-              "name": "Popover as the first focusgroup child does not break Home/arrow navigation",
-              "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"TypeError: pop.showPopover is not a function\"",
-              "classification": "real-gap"
+              "name": "Arrow navigation skips a shown popover in ancestor focusgroup",
+              "status": "NOTRUN",
+              "message": "not run: harness TIMEOUT (runner timeout)",
+              "classification": "real-gap",
+              "missing": true
+            },
+            {
+              "name": "Open popover splits an ancestor focusgroup into two segments",
+              "status": "NOTRUN",
+              "message": "not run: harness TIMEOUT (runner timeout)",
+              "classification": "real-gap",
+              "missing": true
             }
           ]
         },
         {
           "file": "html/interaction/focus/focusgroup/tentative/top-layer-popover-invoker.html",
-          "harness": "OK",
+          "harness": "TIMEOUT",
+          "harnessMessage": "runner timeout",
           "subtests": 7,
           "pass": 0,
+          "expectedPass": 0,
+          "dropped": [
+            "Arrow keys skip a popover opened by a focusgroup-item invoker",
+            "Shift+Tab from popover content opened by an invoker returns to the invoker",
+            "Tab and Shift+Tab on a tabindex=-1 popover invoker do not crash",
+            "Tab from a commandfor invoker reaches the popover even when it precedes the invoker",
+            "Tab from a focusgroup-item invoker enters the open popover",
+            "Tab from a popovertarget invoker reaches the popover even when it precedes the invoker",
+            "Tab from a showPopover source invoker reaches the popover even when it precedes the invoker"
+          ],
           "failureCounts": {
             "real-gap": 7
           },
           "failureSamples": [
             {
               "name": "Arrow keys skip a popover opened by a focusgroup-item invoker",
-              "status": "FAIL",
-              "message": "assert_true: popover should be open after click expected true got false",
-              "classification": "real-gap"
-            },
-            {
-              "name": "Tab from a focusgroup-item invoker enters the open popover",
-              "status": "FAIL",
-              "message": "assert_true: popover should be open after click expected true got false",
-              "classification": "real-gap"
+              "status": "NOTRUN",
+              "message": "not run: harness TIMEOUT (runner timeout)",
+              "classification": "real-gap",
+              "missing": true
             },
             {
               "name": "Shift+Tab from popover content opened by an invoker returns to the invoker",
-              "status": "FAIL",
-              "message": "assert_true: popover should be open after click expected true got false",
-              "classification": "real-gap"
+              "status": "NOTRUN",
+              "message": "not run: harness TIMEOUT (runner timeout)",
+              "classification": "real-gap",
+              "missing": true
+            },
+            {
+              "name": "Tab and Shift+Tab on a tabindex=-1 popover invoker do not crash",
+              "status": "NOTRUN",
+              "message": "not run: harness TIMEOUT (runner timeout)",
+              "classification": "real-gap",
+              "missing": true
             }
           ]
         },
@@ -27307,16 +27230,27 @@
         },
         {
           "file": "html/semantics/forms/the-button-element/controls-inside-link-activation.tentative.html",
-          "harness": "ERROR",
-          "harnessMessage": "Test named '<button>, no form follows the link' specified 1 'cleanup' function, and 1 failed.",
-          "subtests": 1,
-          "pass": 0,
+          "harness": "OK",
+          "subtests": 49,
+          "pass": 15,
           "failureCounts": {
-            "real-gap": 1
+            "real-gap": 34
           },
           "failureSamples": [
             {
               "name": "<button>, no form follows the link",
+              "status": "FAIL",
+              "message": "assert_equals: link navigated expected true but got false",
+              "classification": "real-gap"
+            },
+            {
+              "name": "<button type=button>, no form follows the link",
+              "status": "FAIL",
+              "message": "assert_equals: link navigated expected true but got false",
+              "classification": "real-gap"
+            },
+            {
+              "name": "<button type=button>, in form follows the link",
               "status": "FAIL",
               "message": "assert_equals: link navigated expected true but got false",
               "classification": "real-gap"
@@ -31269,16 +31203,27 @@
         },
         {
           "file": "html/semantics/forms/the-select-element/customizable-select/select-pseudo-open-top-layer.html",
-          "harness": "ERROR",
-          "harnessMessage": "Test named 'Showing an unrelated auto popover closes the picker.' specified 1 'cleanup' function, and 1 failed.",
-          "subtests": 1,
+          "harness": "OK",
+          "subtests": 4,
           "pass": 0,
           "failureCounts": {
-            "harness-limitation": 1
+            "harness-limitation": 4
           },
           "failureSamples": [
             {
               "name": "Showing an unrelated auto popover closes the picker.",
+              "status": "FAIL",
+              "message": "promise_test: Unhandled rejection with value: object \"Error: element click intercepted error\"",
+              "classification": "harness-limitation"
+            },
+            {
+              "name": "Showing an unrelated manual popover leaves the picker open.",
+              "status": "FAIL",
+              "message": "promise_test: Unhandled rejection with value: object \"Error: element click intercepted error\"",
+              "classification": "harness-limitation"
+            },
+            {
+              "name": "Showing an unrelated dialog closes the picker.",
               "status": "FAIL",
               "message": "promise_test: Unhandled rejection with value: object \"Error: element click intercepted error\"",
               "classification": "harness-limitation"

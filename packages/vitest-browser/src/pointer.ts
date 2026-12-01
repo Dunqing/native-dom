@@ -143,7 +143,8 @@ const FOCUSABLE =
 
 /**
  * native-dom's user-input hook: the shim's events are untrusted, but they stand for the
- * user's input, which Chromium's :focus-visible heuristics follow.
+ * user's input, which Chromium's :focus-visible heuristics, close requests (Escape) and
+ * popover light dismiss follow.
  */
 export function userInputHook(): ((input: Record<string, unknown>) => void) | undefined {
   const ndWindow = w.document?._associatedWindow;
@@ -228,6 +229,8 @@ export function press(target: Element, point: Point, button = 0, clickCount = 1)
   pressedTarget = target;
   const extra = { button, detail: clickCount };
   const allowed = fire(target, "pointerdown", pointerInit(point, { button }), true);
+  // Popover and dialog light dismiss follow the user's primary pointerdown and pointerup.
+  if (button === 0) userInputHook()?.({ type: "pointerdown", target });
   if (inDisabledControl(target)) return;
   const mouseAllowed = allowed ? fire(target, "mousedown", init(point, extra), false) : false;
   if (mouseAllowed && button === 0) {
@@ -248,6 +251,7 @@ export function release(target: Element, point: Point, button = 0, clickCount = 
   moveIfNeeded(target, point);
   buttonsDown &= ~buttonBit(button);
   fire(target, "pointerup", pointerInit(point, { button }), true);
+  if (button === 0) userInputHook()?.({ type: "pointerup", target });
   const clickTarget = pressedTarget ? commonAncestor(pressedTarget, target) : null;
   pressedTarget = null;
   if (inDisabledControl(target)) return;

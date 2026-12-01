@@ -4124,14 +4124,18 @@ describe("runtime elements", () => {
     dialog.onclose = () => {
       closeCount++;
     };
+    // As Chromium, close() on a closed dialog keeps its returnValue.
     dialog.close("closed-before-open");
-    expect(dialog.returnValue).toBe("closed-before-open");
+    expect(dialog.returnValue).toBe("");
     expect(closeCount).toBe(0);
     window.document.body.append(dialog);
     dialog.showModal();
     dialog.close("ok");
     expect(dialog.open).toBe(false);
     expect(dialog.returnValue).toBe("ok");
+    // The close event is a task.
+    expect(closeCount).toBe(0);
+    await new Promise((resolve) => setTimeout(resolve, 0));
     expect(closeCount).toBe(2);
   });
 
@@ -4172,12 +4176,14 @@ describe("runtime elements", () => {
     expect(a.matches(":open")).toBe(false);
     expect(width(a)).toBe("1px");
 
-    // Removing the open attribute or the dialog clears the modal flag.
+    // As Chromium 158, removing the open attribute keeps the modal flag; close() or
+    // removing the dialog clears it.
     a.showModal();
     a.removeAttribute("open");
+    expect(a.matches(":modal")).toBe(true);
     a.setAttribute("open", "");
-    expect(a.matches(":modal")).toBe(false);
     a.close();
+    expect(a.matches(":modal")).toBe(false);
     a.showModal();
     a.remove();
     document.body.append(a);
