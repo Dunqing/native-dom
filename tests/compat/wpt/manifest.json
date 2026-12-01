@@ -75,7 +75,7 @@
     },
     {
       "file": "css/cssom/CSS-supports.html",
-      "reason": "8 of 11 subtests fail; first: assert_false: Invalid property should return false expected false got true"
+      "reason": "1 of 11 subtests fail; first: assert_false: Property names with leading/trailing spaces should return false expected false got true"
     },
     {
       "file": "css/cssom/CSSConditionRule-conditionText.html",
@@ -131,7 +131,7 @@
     },
     {
       "file": "css/cssom/CSSRule-type.html",
-      "reason": "6 of 14 subtests fail; first: Cannot read properties of null (reading 'type')"
+      "reason": "5 of 14 subtests fail; first: CSSNamespaceRule is not defined"
     },
     {
       "file": "css/cssom/CSSRuleList.html",
@@ -155,7 +155,7 @@
     },
     {
       "file": "css/cssom/CSSStyleSheet-constructable-baseURL.html",
-      "reason": "new CSSStyleSheet({baseURL}) with an invalid base URL does not throw NotAllowedError; Chromium throws."
+      "reason": "new CSSStyleSheet({baseURL}) with an invalid base URL does not throw NotAllowedError; Chromium 158 fails it too."
     },
     {
       "file": "css/cssom/CSSStyleSheet-constructable-disallow-import.tentative.html",
@@ -211,7 +211,7 @@
     },
     {
       "file": "css/cssom/StyleSheet-properties.html",
-      "reason": "25 of 35 subtests fail; first: assert_equals: expected (string) \"text/css\" but got (undefined) undefined"
+      "reason": "18 of 35 subtests fail; first: assert_equals: expected (string) \"text/css\" but got (undefined) undefined"
     },
     {
       "file": "css/cssom/StyleSheetList.html",
@@ -291,7 +291,7 @@
     },
     {
       "file": "css/cssom/cssom-ruleTypeAndOrder.html",
-      "reason": "2 of 7 subtests fail; first: Cannot read properties of undefined (reading 'type')"
+      "reason": "1 of 7 subtests fail; first: Cannot read properties of undefined (reading 'type')"
     },
     {
       "file": "css/cssom/cssstyledeclaration-cssfontrule.tentative.html",
@@ -450,10 +450,6 @@
       "reason": "2 of 2 subtests fail; first: assert_equals: Should be a page rule expected 6 but got 7"
     },
     {
-      "file": "css/cssom/selectorText-modification-restyle-002.html",
-      "reason": "1 of 2 subtests fail; first: Cannot read properties of undefined (reading '0')"
-    },
-    {
       "file": "css/cssom/serialize-all-longhands.html",
       "reason": "2 of 2 subtests fail; first: style is not iterable"
     },
@@ -471,7 +467,7 @@
     },
     {
       "file": "css/cssom/shorthand-values.html",
-      "reason": "3 of 21 subtests fail; first: assert_equals: expected \"border: 1px;\" but got \"border: 1px; border-top: 1px;\""
+      "reason": "2 of 20 subtests fail; first: assert_equals: expected \"border-right: 1px; border-bottom: 1px; border-left: 1px; border-image: none; border-top: 1px !important;\" but got \"border-right-width: "
     },
     {
       "file": "css/cssom/style-attr-stray-braces.tentative.html",
@@ -514,10 +510,6 @@
       "reason": "1 of 1 subtests fail; first: assert_equals: expected Element node <div id=\"div\" style=\" \">hell... but got null"
     },
     {
-      "file": "css/selectors/attribute-selectors/attribute-case/cssom.html",
-      "reason": "26 of 96 subtests fail; first: assert_equals: expected \"[foo=\\\"bar\\\"]\" but got \"[foo=\\\"bar\\\"] /* sanity check */\""
-    },
-    {
       "file": "css/selectors/attribute-selectors/attribute-case/syntax.html",
       "reason": "Selector parsing: '[foo i ='bar']' and two similar forms with whitespace before '=' are accepted; Chromium throws SyntaxError. The quirks-mode and XHTML iframes are not loaded, so their subtests fail too."
     },
@@ -539,7 +531,7 @@
     },
     {
       "file": "css/selectors/class-prefix-selector-matching-quirks.tentative.html",
-      "reason": "5 of 5 subtests fail; first: assert_equals: expected (string) \"BackCompat\" but got (undefined) undefined"
+      "reason": "3 of 5 subtests fail; first: Failed to execute 'matches' on 'HTMLDivElement': '.foo-*' is not a valid selector."
     },
     {
       "file": "css/selectors/class-prefix-selector-matching.tentative.html",
@@ -550,24 +542,12 @@
       "reason": "6 of 6 subtests fail; first: Failed to execute 'querySelectorAll' on 'Document': '.foo-*' is not a valid selector."
     },
     {
-      "file": "css/selectors/dir-pseudo-on-bdi-element.html",
-      "reason": "5 of 5 subtests fail; first: Failed to execute 'matches' on 'HTMLElement': ':dir(ltr)' is not a valid selector."
-    },
-    {
       "file": "css/selectors/dir-pseudo-on-input-element.html",
-      "reason": "20 of 20 subtests fail; first: Failed to execute 'matches' on 'HTMLInputElement': ':dir(ltr)' is not a valid selector."
-    },
-    {
-      "file": "css/selectors/dir-selector-querySelector.html",
-      "reason": "3 of 4 subtests fail; first: Failed to execute 'querySelector' on 'Document': ':dir(lol)' is not a valid selector."
+      "reason": "1 of 20 subtests fail; first: assert_equals: expected \"ltr\" but got \"rtl\""
     },
     {
       "file": "css/selectors/featureless-006.html",
-      "reason": "19 of 46 subtests fail; first: assert_equals: expected false but got true"
-    },
-    {
-      "file": "css/selectors/featureless-007.html",
-      "reason": "15 of 24 subtests fail; first: assert_equals: expected true but got false"
+      "reason": "3 of 46 subtests fail; first: assert_equals: expected true but got false"
     },
     {
       "file": "css/selectors/focus-display-none-001.html",
@@ -576,10 +556,6 @@
     {
       "file": "css/selectors/focus-visible-009.html",
       "reason": "1 of 1 subtests fail; first: assert_equals: Should have correct focused element expected Element node <button id=\"button\" autofocus=\"\" tabindex=\"-1\">I will be ... but got Element …"
-    },
-    {
-      "file": "css/selectors/focus-visible-014.html",
-      "reason": "1 of 1 subtests fail; first: assert_equals: backgroundColor for INPUT#input should be lime expected \"rgb(0, 255, 0)\" but got \"rgba(0, 0, 0, 0)\""
     },
     {
       "file": "css/selectors/focus-visible-017-2.html",
@@ -603,11 +579,7 @@
     },
     {
       "file": "css/selectors/focus-within-focus-move.html",
-      "reason": "2 of 2 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
-    },
-    {
-      "file": "css/selectors/focus-within-removal.html",
-      "reason": "2 of 2 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+      "reason": "1 of 1 subtests fail; first: assert_equals: activeElement after trying to focus sibling expected Element node <input id=\"outside\"></input> but got Element node <input id=\"tab\"></input>"
     },
     {
       "file": "css/selectors/focus-within-toplayer-001.html",
@@ -634,32 +606,8 @@
       "reason": "Missing API: HTMLElement.prototype.showPopover() is undefined; Chromium has it. The tests also drive input through testdriver.js."
     },
     {
-      "file": "css/selectors/i18n/lang-pseudo-class-disconnected.html",
-      "reason": "1 of 1 subtests fail; first: Failed to execute 'matches' on 'HTMLSpanElement': ':lang(zh)' is not a valid selector."
-    },
-    {
-      "file": "css/selectors/invalidation/focus-pseudo-classes-when-ancestor-changes.html",
-      "reason": "1 of 5 subtests fail; first: assert_equals: focused descendant is restyled expected \"rgb(255, 0, 0)\" but got \"rgb(0, 0, 0)\""
-    },
-    {
-      "file": "css/selectors/invalidation/has-css-nesting-shared.html",
-      "reason": "6 of 12 subtests fail; first: assert_equals: expected \"rgb(255, 0, 0)\" but got \"rgb(128, 128, 128)\""
-    },
-    {
-      "file": "css/selectors/invalidation/has-pseudo-element-subject-child-mutation.html",
-      "reason": "4 of 4 subtests fail; first: assert_equals: expected \"5px\" but got \"auto\""
-    },
-    {
-      "file": "css/selectors/invalidation/has-with-is-child-combinator.html",
-      "reason": "2 of 10 subtests fail; first: assert_equals: expected \"rgb(0, 128, 0)\" but got \"rgb(128, 128, 128)\""
-    },
-    {
       "file": "css/selectors/invalidation/has-with-nesting-parent-containing-complex.html",
       "reason": "37 of 37 subtests fail; first: assert_equals: expected (string) \"rgb(255, 255, 255)\" but got (undefined) undefined"
-    },
-    {
-      "file": "css/selectors/invalidation/has-with-pseudo-class.html",
-      "reason": "14 of 41 subtests fail; first: assert_equals: expected \"rgb(0, 128, 0)\" but got \"rgb(128, 128, 128)\""
     },
     {
       "file": "css/selectors/invalidation/heading-pseudo-class-in-has-with-headingoffset.html",
@@ -680,26 +628,6 @@
     {
       "file": "css/selectors/invalidation/host-has-shadow-tree-element-at-nonsubject-position.html",
       "reason": "1 of 1 subtests fail; first: Cannot read properties of null (reading 'getElementById')"
-    },
-    {
-      "file": "css/selectors/invalidation/host-pseudo-class-in-has.html",
-      "reason": "2 of 4 subtests fail; first: assert_equals: expected \"rgb(0, 128, 0)\" but got \"rgb(255, 0, 0)\""
-    },
-    {
-      "file": "css/selectors/invalidation/input-in-range-in-has-with-readonly.html",
-      "reason": "4 of 4 subtests fail; first: assert_equals: ancestor should be green (input is in-range) expected \"rgb(0, 128, 0)\" but got \"rgb(0, 0, 0)\""
-    },
-    {
-      "file": "css/selectors/invalidation/input-pseudo-classes-in-has.html",
-      "reason": "9 of 10 subtests fail; first: assert_equals: ancestor should be yellowgreen expected \"rgb(154, 205, 50)\" but got \"rgb(0, 128, 0)\""
-    },
-    {
-      "file": "css/selectors/invalidation/is-pseudo-containing-complex-in-has.html",
-      "reason": "95 of 476 subtests fail; first: assert_equals: expected \"rgb(255, 0, 0)\" but got \"rgb(128, 128, 128)\""
-    },
-    {
-      "file": "css/selectors/invalidation/is-pseudo-containing-sibling-relationship-in-has.html",
-      "reason": "1 of 21 subtests fail; first: assert_equals: expected \"rgb(255, 0, 0)\" but got \"rgb(0, 128, 0)\""
     },
     {
       "file": "css/selectors/invalidation/link-pseudo-class-in-has.html",
@@ -730,32 +658,16 @@
       "reason": "2 of 2 subtests fail; first: assert_equals: expected \"rgb(0, 255, 255)\" but got \"rgba(0, 0, 0, 0)\""
     },
     {
-      "file": "css/selectors/invalidation/placeholder-shown.html",
-      "reason": "2 of 4 subtests fail; first: assert_equals: expected \"rgb(0, 128, 0)\" but got \"rgb(255, 0, 0)\""
-    },
-    {
       "file": "css/selectors/invalidation/quirks-mode-stylesheet-dynamic-add-001.html",
       "reason": "1 of 1 subtests fail; first: assert_equals: expected \"rgb(255, 0, 0)\" but got \"rgba(0, 0, 0, 0)\""
-    },
-    {
-      "file": "css/selectors/invalidation/state-in-has.html",
-      "reason": "1 of 1 subtests fail; first: assert_equals: expected \"rgb(0, 255, 0)\" but got \"rgb(255, 0, 0)\""
     },
     {
       "file": "css/selectors/invalidation/target-pseudo-in-has.html",
       "reason": "1 of 1 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
     },
     {
-      "file": "css/selectors/is-where-error-recovery.html",
-      "reason": "1 of 1 subtests fail; first: assert_equals: test element should be blue expected \"rgb(0, 0, 255)\" but got \"rgb(0, 0, 0)\""
-    },
-    {
-      "file": "css/selectors/is-where-pseudo-classes.html",
-      "reason": "1 of 1 subtests fail; first: assert_equals: expected \"rgb(0, 128, 0)\" but got \"rgb(0, 0, 0)\""
-    },
-    {
       "file": "css/selectors/is-where-shadow.html",
-      "reason": "3 of 3 subtests fail; first: assert_equals: expected \"rgb(0, 128, 0)\" but got \"rgb(0, 0, 255)\""
+      "reason": "1 of 3 subtests fail; first: assert_equals: expected \"rgb(0, 128, 0)\" but got \"rgb(0, 0, 255)\""
     },
     {
       "file": "css/selectors/media/media-loading-state-timing.sub.html",
@@ -782,92 +694,32 @@
       "reason": "5 of 5 subtests fail; first: assert_unreached: :muted is not supported Reached unreachable code"
     },
     {
-      "file": "css/selectors/nth-child-large-anplusb-clamp.html",
-      "reason": "3 of 3 subtests fail; first: assert_equals: expected \":nth-child(2147483647)\" but got \":nth-child(99999999999999999999)\""
-    },
-    {
       "file": "css/selectors/nth-of-type-namespace.html",
       "reason": "1 of 3 subtests fail; first: assert_equals: span with namespace: http://dummy2/ should have a green color expected \"rgb(0, 128, 0)\" but got \"rgb(0, 0, 0)\""
     },
     {
-      "file": "css/selectors/parsing/invalid-pseudos.html",
-      "reason": "12 of 12 subtests fail; first: assert_throws_dom: \":-internal-animating-full-screen-transition\" should throw in insertRule function \"() => sheet.insertRule(selector + \"{}\")\" did not…"
-    },
-    {
-      "file": "css/selectors/parsing/parse-anplusb.html",
-      "reason": "104 of 112 subtests fail; first: assert_equals: expected \":nth-child(n)\" but got \":nth-child(1n+0)\""
-    },
-    {
-      "file": "css/selectors/parsing/parse-attribute.html",
-      "reason": "10 of 16 subtests fail; first: assert_equals: serialization should be canonical expected \"[att=\\\"val\\\"]\" but got \"[att=val]\""
-    },
-    {
-      "file": "css/selectors/parsing/parse-child.html",
-      "reason": "1 of 2 subtests fail; first: assert_equals: serialization should be canonical expected \"div ol > li p\" but got \"div ol>li p\""
-    },
-    {
       "file": "css/selectors/parsing/parse-class-prefix.tentative.html",
-      "reason": "14 of 16 subtests fail; first: Failed to execute 'querySelector' on 'Document': '.foo-*' is not a valid selector."
+      "reason": "11 of 16 subtests fail; first: Failed to execute 'querySelector' on 'Document': '.foo-*' is not a valid selector."
     },
     {
       "file": "css/selectors/parsing/parse-has-class-prefix.tentative.html",
-      "reason": "15 of 15 subtests fail; first: Failed to execute 'querySelector' on 'Document': ':has(.foo-*)' is not a valid selector."
-    },
-    {
-      "file": "css/selectors/parsing/parse-has-disallow-nesting-has-inside-has.html",
-      "reason": "1 of 2 subtests fail; first: assert_throws_dom: \".a:has(.b:has(.c))\" should throw in insertRule function \"() => sheet.insertRule(selector + \"{}\")\" did not throw"
-    },
-    {
-      "file": "css/selectors/parsing/parse-has-forgiving-selector.html",
-      "reason": "3 of 3 subtests fail; first: assert_equals: CSS.supports() reports the expected value expected false but got true"
+      "reason": "13 of 15 subtests fail; first: Failed to execute 'querySelector' on 'Document': ':has(.foo-*)' is not a valid selector."
     },
     {
       "file": "css/selectors/parsing/parse-has-slotted.tentative.html",
-      "reason": "23 of 23 subtests fail; first: Failed to execute 'querySelector' on 'Document': ':has-slotted(bar)' is not a valid selector."
-    },
-    {
-      "file": "css/selectors/parsing/parse-has.html",
-      "reason": "8 of 29 subtests fail; first: assert_equals: serialization should be canonical expected \":has(*)\" but got \"*|*:has(*)\""
+      "reason": "19 of 23 subtests fail; first: Failed to execute 'querySelector' on 'Document': ':has-slotted(bar)' is not a valid selector."
     },
     {
       "file": "css/selectors/parsing/parse-heading.html",
-      "reason": "28 of 28 subtests fail; first: Failed to execute 'querySelector' on 'Document': ':heading' is not a valid selector."
-    },
-    {
-      "file": "css/selectors/parsing/parse-is-where.html",
-      "reason": "23 of 45 subtests fail; first: assert_equals: serialization should be canonical expected \":is(div)\" but got \":is(div )\""
-    },
-    {
-      "file": "css/selectors/parsing/parse-is.html",
-      "reason": "2 of 6 subtests fail; first: assert_equals: serialization should be canonical expected \":is(ul, ol, .list) > [hidden]\" but got \":is(ul,ol,.list) > [hidden]\""
-    },
-    {
-      "file": "css/selectors/parsing/parse-not.html",
-      "reason": "10 of 26 subtests fail; first: assert_equals: serialization should be canonical expected \":not(*)\" but got \"*|*:not(*)\""
+      "reason": "10 of 28 subtests fail; first: Failed to execute 'querySelector' on 'Document': ':heading' is not a valid selector."
     },
     {
       "file": "css/selectors/parsing/parse-part.html",
-      "reason": "14 of 32 subtests fail; first: Failed to execute 'querySelector' on 'Document': ':lang(en)::part(foo)' is not a valid selector."
-    },
-    {
-      "file": "css/selectors/parsing/parse-slotted.html",
-      "reason": "10 of 19 subtests fail; first: assert_throws_dom: \"::slotted\" should throw in insertRule function \"() => sheet.insertRule(selector + \"{}\")\" did not throw"
-    },
-    {
-      "file": "css/selectors/parsing/parse-state.html",
-      "reason": "24 of 24 subtests fail; first: Failed to execute 'querySelector' on 'Document': ':state(--foo)' is not a valid selector."
-    },
-    {
-      "file": "css/selectors/parsing/parse-where.html",
-      "reason": "2 of 6 subtests fail; first: assert_equals: serialization should be canonical expected \":where(ul, ol, .list) > [hidden]\" but got \":where(ul,ol,.list) > [hidden]\""
-    },
-    {
-      "file": "css/selectors/placeholder-shown.html",
-      "reason": "7 of 7 subtests fail; first: assert_equals: No placeholder attribute expected \"rgb(0, 128, 0)\" but got \"rgb(0, 0, 0)\""
+      "reason": "4 of 32 subtests fail; first: Failed to parse the rule '::part(foo)::first-line{}'."
     },
     {
       "file": "css/selectors/selectors-4/lang-singleton-subtag-matching.html",
-      "reason": "10 of 10 subtests fail; first: Failed to execute 'querySelectorAll' on 'Document': ':lang(fr-x)' is not a valid selector."
+      "reason": "1 of 10 subtests fail; first: assert_equals: expected 3 but got 4"
     },
     {
       "file": "css/selectors/toplayer-transition-001.html",
@@ -876,10 +728,6 @@
     {
       "file": "css/selectors/webkit-pseudo-element.html",
       "reason": "3 of 6 subtests fail; first: assert_equals: expected \"rgb(0, 255, 0)\" but got \"rgb(255, 0, 0)\""
-    },
-    {
-      "file": "css/selectors/x-pseudo-element.html",
-      "reason": "1 of 1 subtests fail; first: assert_equals: expected \"rgb(0, 128, 0)\" but got \"rgb(255, 0, 0)\""
     },
     {
       "file": "custom-elements/CustomElementRegistry-getName.html",
@@ -891,15 +739,15 @@
     },
     {
       "file": "custom-elements/Document-createElement.html",
-      "reason": "28 of 36 subtests fail; first: Cannot read properties of null (reading 'name')"
+      "reason": "4 of 36 subtests fail; first: promise_test: Unhandled rejection with value: object \"TypeError: Cannot read properties of null (reading 'name')\""
     },
     {
       "file": "custom-elements/Document-createElementNS-prefix-timing.html",
-      "reason": "3 of 3 subtests fail; first: assert_equals: prefix should be null during constructor (set after construction per step 5.1.3.9) expected (object) null but got (undefined) undefined"
+      "reason": "2 of 3 subtests fail; first: assert_equals: prefix should be null during constructor (set after construction per step 5.1.3.9) expected (object) null but got (string) \"p\""
     },
     {
       "file": "custom-elements/Document-createElementNS.html",
-      "reason": "2 of 4 subtests fail; first: assert_true: expected true got false"
+      "reason": "1 of 4 subtests fail; first: assert_false: expected false got true"
     },
     {
       "file": "custom-elements/HTMLElement-attachInternals.html",
@@ -915,11 +763,11 @@
     },
     {
       "file": "custom-elements/adopted-callback.html",
-      "reason": "69 of 71 subtests fail; first: assert_array_equals: lengths differ, expected array [\"adopted\", Document node with 2 children, [...], \"connected\"] length 4, got [\"connected\"] length …"
+      "reason": "29 of 71 subtests fail; first: assert_array_equals: lengths differ, expected array [\"adopted\", Document node with 2 children, [...], \"connected\"] length 4, got [\"connected\"] length 1"
     },
     {
       "file": "custom-elements/attribute-changed-callback.html",
-      "reason": "13 of 13 subtests fail; first: assert_equals: expected (object) null but got (undefined) undefined"
+      "reason": "2 of 13 subtests fail; first: assert_equals: expected (string) \"http://www.w3.org/2000/svg\" but got (object) null"
     },
     {
       "file": "custom-elements/connected-callback-before-insertion-steps.html",
@@ -931,7 +779,7 @@
     },
     {
       "file": "custom-elements/connected-callbacks.html",
-      "reason": "29 of 40 subtests fail; first: assert_array_equals: lengths differ, expected array [\"connected\", Element node <my-custom-element></my-custom-element>] length 2, got [] length 0"
+      "reason": "5 of 40 subtests fail; first: promise_test: Unhandled rejection with value: \"Failed to fetch the document\""
     },
     {
       "file": "custom-elements/custom-element-reaction-queue.html",
@@ -943,7 +791,7 @@
     },
     {
       "file": "custom-elements/disconnected-callbacks.html",
-      "reason": "29 of 40 subtests fail; first: assert_array_equals: lengths differ, expected array [\"disconnected\", Element node <my-custom-element></my-custom-element>] length 2, got [] length 0"
+      "reason": "5 of 40 subtests fail; first: promise_test: Unhandled rejection with value: \"Failed to fetch the document\""
     },
     {
       "file": "custom-elements/element-internals-aria-element-reflection.html",
@@ -955,11 +803,11 @@
     },
     {
       "file": "custom-elements/element-internals-shadowroot.html",
-      "reason": "5 of 7 subtests fail; first: assert_true: expected true got false"
+      "reason": "4 of 7 subtests fail; first: assert_true: expected true got false"
     },
     {
       "file": "custom-elements/enqueue-custom-element-callback-reactions-inside-another-callback.html",
-      "reason": "8 of 8 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+      "reason": "7 of 8 subtests fail; first: assert_array_equals: lengths differ, expected array [\"begin\", \"connected\", \"disconnected\", \"end\"] length 4, got [\"begin\", \"disconnected\", \"end\"] length 3"
     },
     {
       "file": "custom-elements/form-associated/ElementInternals-NotSupportedError.html",
@@ -999,7 +847,7 @@
     },
     {
       "file": "custom-elements/form-associated/ElementInternals-validation.html",
-      "reason": "9 of 14 subtests fail; first: assert_false: false in DATALIST expected false got true"
+      "reason": "8 of 14 subtests fail; first: assert_false: false in DATALIST expected false got true"
     },
     {
       "file": "custom-elements/form-associated/disabled-delegatesFocus.html",
@@ -1031,11 +879,11 @@
     },
     {
       "file": "custom-elements/form-associated/form-disabled-callback.html",
-      "reason": "9 of 10 subtests fail; first: assert_true: expected true got false"
+      "reason": "8 of 10 subtests fail; first: assert_array_equals: lengths differ, expected array [true, false] length 2, got [] length 0"
     },
     {
       "file": "custom-elements/form-associated/form-disabled-legend.html",
-      "reason": "6 of 6 subtests fail; first: assert_true: in legend :enabled expected true got false"
+      "reason": "5 of 6 subtests fail; first: assert_array_equals: lengths differ, expected array [true] length 1, got [] length 0"
     },
     {
       "file": "custom-elements/form-associated/form-reset-callback.html",
@@ -1051,7 +899,7 @@
     },
     {
       "file": "custom-elements/htmlconstructor/newtarget.html",
-      "reason": "10 of 10 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+      "reason": "8 of 10 subtests fail; first: assert_equals: Must use the HTMLElement from the realm of NewTarget expected object \"[object HTMLElement]\" but got object \"[object Object]\""
     },
     {
       "file": "custom-elements/microtasks-and-constructors.html",
@@ -1071,7 +919,7 @@
     },
     {
       "file": "custom-elements/parser/parser-sets-attributes-after-built-in-constructor.html",
-      "reason": "9 of 9 subtests fail; first: not run: harness ERROR (Cannot read properties of undefined (reading 'length'))"
+      "reason": "1 of 1 subtests fail; first: Cannot read properties of undefined (reading 'length')"
     },
     {
       "file": "custom-elements/parser/parser-sets-attributes-and-children.html",
@@ -1079,7 +927,7 @@
     },
     {
       "file": "custom-elements/parser/parser-uses-constructed-element.html",
-      "reason": "2 of 2 subtests fail; first: assert_equals: HTML parser must not insert another instance of the custom element created before super() call expected null but got Element node <body…"
+      "reason": "1 of 1 subtests fail; first: Failed to construct 'HTMLElement': this instance is already constructed"
     },
     {
       "file": "custom-elements/parser/serializing-html-fragments-customized-builtins.html",
@@ -1090,24 +938,20 @@
       "reason": "2 of 2 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
     },
     {
-      "file": "custom-elements/range-and-constructors.html",
-      "reason": "2 of 2 subtests fail; first: Cannot read properties of undefined (reading 'createDocumentFragment')"
-    },
-    {
       "file": "custom-elements/reactions/Animation.html",
       "reason": "2 of 3 subtests fail; first: assert_array_equals: lengths differ, expected array [\"attributeChanged\"] length 1, got [] length 0"
     },
     {
       "file": "custom-elements/reactions/CSSStyleDeclaration.html",
-      "reason": "21 of 30 subtests fail; first: assert_equals: expected (object) null but got (undefined) undefined"
+      "reason": "8 of 30 subtests fail; first: assert_equals: expected (string) \"border-width: 1px;\" but got (object) null"
     },
     {
       "file": "custom-elements/reactions/Document.html",
-      "reason": "12 of 12 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+      "reason": "9 of 12 subtests fail; first: assert_array_equals: lengths differ, expected array [\"disconnected\"] length 1, got [] length 0"
     },
     {
       "file": "custom-elements/reactions/Element.html",
-      "reason": "23 of 47 subtests fail; first: assert_equals: expected (object) null but got (undefined) undefined"
+      "reason": "3 of 47 subtests fail; first: assert_array_equals: lengths differ, expected array [\"constructed\", \"attributeChanged\", \"connected\"] length 3, got [\"constructed\", \"connected\"] length 2"
     },
     {
       "file": "custom-elements/reactions/HTMLAnchorElement.html",
@@ -1115,7 +959,7 @@
     },
     {
       "file": "custom-elements/reactions/HTMLElement.html",
-      "reason": "22 of 22 subtests fail; first: assert_equals: expected (object) null but got (undefined) undefined"
+      "reason": "8 of 22 subtests fail; first: assert_array_equals: lengths differ, expected array [\"attributeChanged\"] length 1, got [] length 0"
     },
     {
       "file": "custom-elements/reactions/HTMLOptionElement.html",
@@ -1123,7 +967,7 @@
     },
     {
       "file": "custom-elements/reactions/HTMLOptionsCollection.html",
-      "reason": "6 of 6 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+      "reason": "1 of 6 subtests fail; first: assert_equals: expected \"<custom-element>two</custom-element>\" but got \"\""
     },
     {
       "file": "custom-elements/reactions/HTMLOutputElement.html",
@@ -1131,35 +975,27 @@
     },
     {
       "file": "custom-elements/reactions/HTMLSelectElement.html",
-      "reason": "7 of 7 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+      "reason": "2 of 7 subtests fail; first: assert_equals: expected \"<custom-element>two</custom-element>\" but got \"\""
     },
     {
       "file": "custom-elements/reactions/HTMLTableElement.html",
-      "reason": "10 of 10 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+      "reason": "2 of 10 subtests fail; first: assert_array_equals: lengths differ, expected array [\"constructed\"] length 1, got [] length 0"
     },
     {
       "file": "custom-elements/reactions/HTMLTitleElement.html",
       "reason": "1 of 1 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
     },
     {
-      "file": "custom-elements/reactions/Node.html",
-      "reason": "7 of 14 subtests fail; first: assert_equals: expected (object) null but got (undefined) undefined"
-    },
-    {
       "file": "custom-elements/reactions/ParentNode.html",
-      "reason": "2 of 4 subtests fail; first: assert_array_equals: lengths differ, expected array [\"disconnected\", \"adopted\", \"connected\"] length 3, got [\"disconnected\"] length 1"
+      "reason": "1 of 4 subtests fail; first: assert_array_equals: lengths differ, expected array [\"disconnected\", \"adopted\", \"connected\"] length 3, got [\"disconnected\", \"adopted\"] length 2"
     },
     {
       "file": "custom-elements/reactions/Range.html",
-      "reason": "6 of 10 subtests fail; first: assert_array_equals: lengths differ, expected array [\"constructed\", \"attributeChanged\"] length 2, got [\"constructed\"] length 1"
+      "reason": "1 of 10 subtests fail; first: assert_array_equals: lengths differ, expected array [\"constructed\", \"attributeChanged\"] length 2, got [\"constructed\"] length 1"
     },
     {
       "file": "custom-elements/reactions/ShadowRoot.html",
-      "reason": "3 of 3 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
-    },
-    {
-      "file": "custom-elements/reactions/customized-builtins/HTMLMeterElement.html",
-      "reason": "12 of 12 subtests fail; first: assert_equals: expected (object) null but got (undefined) undefined"
+      "reason": "1 of 3 subtests fail; first: assert_array_equals: lengths differ, expected array [\"constructed\"] length 1, got [] length 0"
     },
     {
       "file": "custom-elements/reactions/customized-builtins/HTMLTableColElement.html",
@@ -1326,16 +1162,12 @@
       "reason": "2 of 2 subtests fail; first: assert_array_equals: lengths differ, expected array [\"upgrade:root\", \"upgrade:shadow\", \"upgrade:nested\", \"upgrade:light\", \"upgrade:leaf\"] length 5, go…"
     },
     {
-      "file": "custom-elements/state/state-css-selector-shadow-dom.html",
-      "reason": "1 of 3 subtests fail; first: assert_equals: expected \"rgb(0, 255, 0)\" but got \"rgb(255, 0, 0)\""
-    },
-    {
       "file": "custom-elements/state/state-pseudo-class.html",
-      "reason": "3 of 8 subtests fail; first: assert_equals: expected \":state(\\\\(escaped\\\\ state)\" but got \":state( \\\\(escaped\\\\ state )\""
+      "reason": "1 of 8 subtests fail; first: assert_equals: ::part() followed by :state() expected \"0.5\" but got \"1\""
     },
     {
       "file": "custom-elements/throw-on-dynamic-markup-insertion-counter-construct.html",
-      "reason": "2 of 2 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+      "reason": "11 of 11 subtests fail; first: assert_true: Must synchronously instantiate a custom element expected true got false"
     },
     {
       "file": "custom-elements/throw-on-dynamic-markup-insertion-counter-reactions.html",
@@ -1343,7 +1175,7 @@
     },
     {
       "file": "custom-elements/upgrading.html",
-      "reason": "23 of 28 subtests fail; first: assert_true: expected true got false"
+      "reason": "16 of 28 subtests fail; first: assert_true: expected true got false"
     },
     {
       "file": "custom-elements/upgrading/Document-importNode.html",
@@ -1355,7 +1187,7 @@
     },
     {
       "file": "custom-elements/upgrading/Node-cloneNode.html",
-      "reason": "8 of 10 subtests fail; first: assert_true: expected true got false"
+      "reason": "1 of 10 subtests fail; first: assert_array_equals: expected property 0 to be Element node <my-custom-element-throw-exception></my-custom-element-th... but got Element node <my-custom-element"
     },
     {
       "file": "custom-elements/upgrading/upgrade-custom-element-error-event.html",
@@ -1367,31 +1199,23 @@
     },
     {
       "file": "custom-elements/upgrading/upgrading-parser-created-element.html",
-      "reason": "6 of 6 subtests fail; first: assert_true: Calling customElements.define must upgrade existing custom elements expected true got false"
-    },
-    {
-      "file": "dom/events/AddEventListenerOptions-signal.any.js",
-      "reason": "8 of 11 subtests fail; first: assert_equals: Aborting on the controller removes the listener expected 2 but got 3"
+      "reason": "2 of 6 subtests fail; first: assert_true: Calling customElements.define must upgrade existing custom elements expected true got false"
     },
     {
       "file": "dom/events/Body-FrameSet-Event-Handlers.html",
-      "reason": "45 of 48 subtests fail; first: assert_equals: Convert to function expected \"function\" but got \"object\""
+      "reason": "2 of 5 subtests fail; first: assert_equals: Convert to function expected \"function\" but got \"object\""
     },
     {
       "file": "dom/events/Event-dispatch-bubbles-false.html",
-      "reason": "2 of 5 subtests fail; first: assert_array_equals: targets expected property 0 to be object \"[object global]\" but got object \"[object Window]\" (expected array [object \"[object glob…"
+      "reason": "1 of 5 subtests fail; first: assert_array_equals: targets expected property 0 to be object \"[object global]\" but got object \"[object Window]\" (expected array [object \"[object global]\", Docu"
     },
     {
       "file": "dom/events/Event-dispatch-bubbles-true.html",
-      "reason": "2 of 5 subtests fail; first: assert_array_equals: targets expected property 0 to be object \"[object global]\" but got object \"[object Window]\" (expected array [object \"[object glob…"
+      "reason": "1 of 5 subtests fail; first: assert_array_equals: targets expected property 0 to be object \"[object global]\" but got object \"[object Window]\" (expected array [object \"[object global]\", Docu"
     },
     {
       "file": "dom/events/Event-dispatch-click.html",
       "reason": "4 of 32 subtests fail; first: assert_true: expected true got false"
-    },
-    {
-      "file": "dom/events/Event-dispatch-click.tentative.html",
-      "reason": "4 of 6 subtests fail; first: assert_false: expected false got true"
     },
     {
       "file": "dom/events/Event-dispatch-handlers-changed.html",
@@ -1431,23 +1255,19 @@
     },
     {
       "file": "dom/events/EventTarget-dispatchEvent.html",
-      "reason": "21 of 25 subtests fail; first: The event interface \"BeforeUnloadEvent\" is not supported."
+      "reason": "2 of 25 subtests fail; first: The event interface \"DeviceMotionEvent\" is not supported."
     },
     {
       "file": "dom/events/event-global-event-targets.html",
-      "reason": "5 of 5 subtests fail; first: assert_equals: window.event is set during dispatch expected (object) object \"[object Event]\" but got (undefined) undefined"
+      "reason": "2 of 5 subtests fail; first: The \"event\" argument must be an instance of Event. Received an instance of Event"
     },
     {
       "file": "dom/events/event-listener-not-fully-active-adopted-node.html",
-      "reason": "1 of 1 subtests fail; first: runner timeout"
+      "reason": "5 of 5 subtests fail; first: promise_test: Unhandled rejection with value: object \"TypeError: Cannot read properties of undefined (reading 'createElement')\""
     },
     {
       "file": "dom/events/event-listener-not-fully-active-callback.html",
-      "reason": "4 of 4 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
-    },
-    {
-      "file": "dom/events/label-default-action.html",
-      "reason": "1 of 1 subtests fail; first: assert_false: expected false got true"
+      "reason": "2 of 4 subtests fail; first: assert_equals: the callback runs while the iframe is attached expected 1 but got 0"
     },
     {
       "file": "dom/events/mouse-event-retarget.html",
@@ -1455,163 +1275,163 @@
     },
     {
       "file": "dom/events/non-cancelable-when-passive/non-passive-mousewheel-event-listener-on-body.html",
-      "reason": "2 of 2 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+      "reason": "1 of 1 subtests fail; first: runner timeout"
     },
     {
       "file": "dom/events/non-cancelable-when-passive/non-passive-mousewheel-event-listener-on-div.html",
-      "reason": "2 of 2 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+      "reason": "1 of 1 subtests fail; first: runner timeout"
     },
     {
       "file": "dom/events/non-cancelable-when-passive/non-passive-mousewheel-event-listener-on-document.html",
-      "reason": "2 of 2 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+      "reason": "1 of 1 subtests fail; first: runner timeout"
     },
     {
       "file": "dom/events/non-cancelable-when-passive/non-passive-mousewheel-event-listener-on-root.html",
-      "reason": "2 of 2 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+      "reason": "1 of 1 subtests fail; first: runner timeout"
     },
     {
       "file": "dom/events/non-cancelable-when-passive/non-passive-mousewheel-event-listener-on-window.html",
-      "reason": "2 of 2 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+      "reason": "1 of 1 subtests fail; first: runner timeout"
     },
     {
       "file": "dom/events/non-cancelable-when-passive/non-passive-touchmove-event-listener-on-body.html",
-      "reason": "2 of 2 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+      "reason": "1 of 1 subtests fail; first: runner timeout"
     },
     {
       "file": "dom/events/non-cancelable-when-passive/non-passive-touchmove-event-listener-on-div.html",
-      "reason": "2 of 2 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+      "reason": "1 of 1 subtests fail; first: runner timeout"
     },
     {
       "file": "dom/events/non-cancelable-when-passive/non-passive-touchmove-event-listener-on-document.html",
-      "reason": "2 of 2 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+      "reason": "1 of 1 subtests fail; first: runner timeout"
     },
     {
       "file": "dom/events/non-cancelable-when-passive/non-passive-touchmove-event-listener-on-root.html",
-      "reason": "2 of 2 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+      "reason": "1 of 1 subtests fail; first: runner timeout"
     },
     {
       "file": "dom/events/non-cancelable-when-passive/non-passive-touchmove-event-listener-on-window.html",
-      "reason": "2 of 2 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+      "reason": "1 of 1 subtests fail; first: runner timeout"
     },
     {
       "file": "dom/events/non-cancelable-when-passive/non-passive-touchstart-event-listener-on-body.html",
-      "reason": "2 of 2 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+      "reason": "1 of 1 subtests fail; first: runner timeout"
     },
     {
       "file": "dom/events/non-cancelable-when-passive/non-passive-touchstart-event-listener-on-div.html",
-      "reason": "2 of 2 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+      "reason": "1 of 1 subtests fail; first: runner timeout"
     },
     {
       "file": "dom/events/non-cancelable-when-passive/non-passive-touchstart-event-listener-on-document.html",
-      "reason": "2 of 2 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+      "reason": "1 of 1 subtests fail; first: runner timeout"
     },
     {
       "file": "dom/events/non-cancelable-when-passive/non-passive-touchstart-event-listener-on-root.html",
-      "reason": "2 of 2 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+      "reason": "1 of 1 subtests fail; first: runner timeout"
     },
     {
       "file": "dom/events/non-cancelable-when-passive/non-passive-touchstart-event-listener-on-window.html",
-      "reason": "2 of 2 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+      "reason": "1 of 1 subtests fail; first: runner timeout"
     },
     {
       "file": "dom/events/non-cancelable-when-passive/non-passive-wheel-event-listener-on-body.html",
-      "reason": "2 of 2 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+      "reason": "1 of 1 subtests fail; first: runner timeout"
     },
     {
       "file": "dom/events/non-cancelable-when-passive/non-passive-wheel-event-listener-on-div.html",
-      "reason": "2 of 2 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+      "reason": "1 of 1 subtests fail; first: runner timeout"
     },
     {
       "file": "dom/events/non-cancelable-when-passive/non-passive-wheel-event-listener-on-document.html",
-      "reason": "2 of 2 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+      "reason": "1 of 1 subtests fail; first: runner timeout"
     },
     {
       "file": "dom/events/non-cancelable-when-passive/non-passive-wheel-event-listener-on-root.html",
-      "reason": "2 of 2 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+      "reason": "1 of 1 subtests fail; first: runner timeout"
     },
     {
       "file": "dom/events/non-cancelable-when-passive/non-passive-wheel-event-listener-on-window.html",
-      "reason": "2 of 2 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+      "reason": "1 of 1 subtests fail; first: runner timeout"
     },
     {
       "file": "dom/events/non-cancelable-when-passive/passive-mousewheel-event-listener-on-body.html",
-      "reason": "2 of 2 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+      "reason": "1 of 1 subtests fail; first: runner timeout"
     },
     {
       "file": "dom/events/non-cancelable-when-passive/passive-mousewheel-event-listener-on-div.html",
-      "reason": "2 of 2 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+      "reason": "1 of 1 subtests fail; first: runner timeout"
     },
     {
       "file": "dom/events/non-cancelable-when-passive/passive-mousewheel-event-listener-on-document.html",
-      "reason": "2 of 2 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+      "reason": "1 of 1 subtests fail; first: runner timeout"
     },
     {
       "file": "dom/events/non-cancelable-when-passive/passive-mousewheel-event-listener-on-root.html",
-      "reason": "2 of 2 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+      "reason": "1 of 1 subtests fail; first: runner timeout"
     },
     {
       "file": "dom/events/non-cancelable-when-passive/passive-mousewheel-event-listener-on-window.html",
-      "reason": "2 of 2 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+      "reason": "1 of 1 subtests fail; first: runner timeout"
     },
     {
       "file": "dom/events/non-cancelable-when-passive/passive-touchmove-event-listener-on-body.html",
-      "reason": "2 of 2 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+      "reason": "1 of 1 subtests fail; first: runner timeout"
     },
     {
       "file": "dom/events/non-cancelable-when-passive/passive-touchmove-event-listener-on-div.html",
-      "reason": "2 of 2 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+      "reason": "1 of 1 subtests fail; first: runner timeout"
     },
     {
       "file": "dom/events/non-cancelable-when-passive/passive-touchmove-event-listener-on-document.html",
-      "reason": "2 of 2 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+      "reason": "1 of 1 subtests fail; first: runner timeout"
     },
     {
       "file": "dom/events/non-cancelable-when-passive/passive-touchmove-event-listener-on-root.html",
-      "reason": "2 of 2 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+      "reason": "1 of 1 subtests fail; first: runner timeout"
     },
     {
       "file": "dom/events/non-cancelable-when-passive/passive-touchmove-event-listener-on-window.html",
-      "reason": "2 of 2 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+      "reason": "1 of 1 subtests fail; first: runner timeout"
     },
     {
       "file": "dom/events/non-cancelable-when-passive/passive-touchstart-event-listener-on-body.html",
-      "reason": "2 of 2 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+      "reason": "1 of 1 subtests fail; first: runner timeout"
     },
     {
       "file": "dom/events/non-cancelable-when-passive/passive-touchstart-event-listener-on-div.html",
-      "reason": "2 of 2 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+      "reason": "1 of 1 subtests fail; first: runner timeout"
     },
     {
       "file": "dom/events/non-cancelable-when-passive/passive-touchstart-event-listener-on-document.html",
-      "reason": "2 of 2 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+      "reason": "1 of 1 subtests fail; first: runner timeout"
     },
     {
       "file": "dom/events/non-cancelable-when-passive/passive-touchstart-event-listener-on-root.html",
-      "reason": "2 of 2 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+      "reason": "1 of 1 subtests fail; first: runner timeout"
     },
     {
       "file": "dom/events/non-cancelable-when-passive/passive-touchstart-event-listener-on-window.html",
-      "reason": "2 of 2 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+      "reason": "1 of 1 subtests fail; first: runner timeout"
     },
     {
       "file": "dom/events/non-cancelable-when-passive/passive-wheel-event-listener-on-body.html",
-      "reason": "2 of 2 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+      "reason": "1 of 1 subtests fail; first: runner timeout"
     },
     {
       "file": "dom/events/non-cancelable-when-passive/passive-wheel-event-listener-on-div.html",
-      "reason": "2 of 2 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+      "reason": "1 of 1 subtests fail; first: runner timeout"
     },
     {
       "file": "dom/events/non-cancelable-when-passive/passive-wheel-event-listener-on-document.html",
-      "reason": "2 of 2 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+      "reason": "1 of 1 subtests fail; first: runner timeout"
     },
     {
       "file": "dom/events/non-cancelable-when-passive/passive-wheel-event-listener-on-root.html",
-      "reason": "2 of 2 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+      "reason": "1 of 1 subtests fail; first: runner timeout"
     },
     {
       "file": "dom/events/non-cancelable-when-passive/passive-wheel-event-listener-on-window.html",
-      "reason": "2 of 2 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
+      "reason": "1 of 1 subtests fail; first: runner timeout"
     },
     {
       "file": "dom/events/passive-by-default-non-node.html",
@@ -1619,7 +1439,7 @@
     },
     {
       "file": "dom/events/passive-by-default.html",
-      "reason": "52 of 120 subtests fail; first: assert_equals: defaultPrevented expected false but got true"
+      "reason": "8 of 100 subtests fail; first: assert_equals: defaultPrevented expected false but got true"
     },
     {
       "file": "dom/events/relatedTarget.window.js",
@@ -1655,7 +1475,7 @@
     },
     {
       "file": "dom/events/window-composed-path.html",
-      "reason": "1 of 1 subtests fail; first: assert_array_equals: lengths differ, expected array [] length 0, got [object \"[object Window]\"] length 1"
+      "reason": "the harness reports ERROR after 1 of 1 subtests pass: assert_array_equals: expected property 0 to be object \"[object global]\" but got object \"[object Window]\" (expected array [object \"[object global]\"] got [object \"[object Window]\"])"
     },
     {
       "file": "dom/nodes/CharacterData-surrogates.html",
@@ -1663,11 +1483,11 @@
     },
     {
       "file": "dom/nodes/Comment-constructor.html",
-      "reason": "2 of 16 subtests fail; first: assert_equals: expected \"null\" but got \"\""
+      "reason": "1 of 16 subtests fail; first: assert_equals: expected Document node with 1 child but got Document node with 2 children"
     },
     {
       "file": "dom/nodes/DOMImplementation-createDocument.html",
-      "reason": "251 of 434 subtests fail; first: assert_equals: expected null but got Element node <html><head></head><body></body></html>"
+      "reason": "1 of 434 subtests fail; first: assert_throws_js: function \"function() { document.implementation.createDocument(namespace, qualifiedName, doctype) }\" did not throw"
     },
     {
       "file": "dom/nodes/DOMImplementation-createDocumentType.html",
@@ -1679,11 +1499,11 @@
     },
     {
       "file": "dom/nodes/Document-characterSet-normalization-1.html",
-      "reason": "1 of 1 subtests fail; first: runner timeout"
+      "reason": "297 of 315 subtests fail; first: assert_equals: expected \"IBM866\" but got \"UTF-8\""
     },
     {
       "file": "dom/nodes/Document-characterSet-normalization-2.html",
-      "reason": "1 of 1 subtests fail; first: runner timeout"
+      "reason": "339 of 339 subtests fail; first: assert_equals: expected \"KOI8-R\" but got \"UTF-8\""
     },
     {
       "file": "dom/nodes/Document-cloneNode-base-url-xml.window.js",
@@ -1691,7 +1511,7 @@
     },
     {
       "file": "dom/nodes/Document-constructor.html",
-      "reason": "3 of 5 subtests fail; first: assert_false: Should not be an XMLDocument expected false got true"
+      "reason": "2 of 5 subtests fail; first: assert_false: Should not be an XMLDocument expected false got true"
     },
     {
       "file": "dom/nodes/Document-contentType/contentType/contenttype_datauri_02.html",
@@ -1703,7 +1523,7 @@
     },
     {
       "file": "dom/nodes/Document-createEvent.https.html",
-      "reason": "108 of 279 subtests fail; first: The event interface \"BeforeUnloadEvent\" is not supported."
+      "reason": "12 of 279 subtests fail; first: The event interface \"DeviceMotionEvent\" is not supported."
     },
     {
       "file": "dom/nodes/Document-implementation.html",
@@ -1711,11 +1531,7 @@
     },
     {
       "file": "dom/nodes/Element-closest.html",
-      "reason": "2 of 29 subtests fail; first: Failed to execute 'closest' on 'HTMLOptionElement': ':invalid' is not a valid selector."
-    },
-    {
-      "file": "dom/nodes/Element-matches-disabled-pseudo-class.html",
-      "reason": "8 of 11 subtests fail; first: assert_true: expected true got false"
+      "reason": "1 of 29 subtests fail; first: assert_equals: :has(> :scope) expected \"test3\" but got \"\""
     },
     {
       "file": "dom/nodes/Element-matches.html",
@@ -1739,7 +1555,7 @@
     },
     {
       "file": "dom/nodes/MutationObserver-attributes.html",
-      "reason": "3 of 42 subtests fail; first: assert_equals: attributeNamespace didn't match expected (string) \"http://example.org/\" but got (object) null"
+      "reason": "1 of 40 subtests fail; first: assert_equals: attributeNamespace didn't match expected (string) \"http://example.org/\" but got (object) null"
     },
     {
       "file": "dom/nodes/MutationObserver-callback-order.window.js",
@@ -1779,7 +1595,7 @@
     },
     {
       "file": "dom/nodes/Node-childNodes.html",
-      "reason": "4 of 6 subtests fail; first: assert_array_equals: expected property 0 to be \"present\" but was \"missing\" (expected array [Element node <p></p>] got object \"[object Object]\")"
+      "reason": "1 of 6 subtests fail; first: assert_equals: expected function \"function values() { [native code] }\" but got function \"[Symbol.iterator]() {\n\t\tconst self = NodeCollection.#target(this);\n\t\tle"
     },
     {
       "file": "dom/nodes/Node-cloneNode-document-allow-declarative-shadow-roots.window.js",
@@ -1787,11 +1603,11 @@
     },
     {
       "file": "dom/nodes/Node-cloneNode.html",
-      "reason": "7 of 135 subtests fail; first: Right-hand side of 'instanceof' is not an object"
+      "reason": "6 of 135 subtests fail; first: Right-hand side of 'instanceof' is not an object"
     },
     {
       "file": "dom/nodes/Node-lookupNamespaceURI.html",
-      "reason": "75 of 75 subtests fail; first: node.lookupNamespaceURI is not a function"
+      "reason": "8 of 75 subtests fail; first: assert_equals: expected (object) null but got (string) \"http://www.w3.org/XML/1998/namespace\""
     },
     {
       "file": "dom/nodes/NodeList-static-length-getter-tampered-1.html",
@@ -1847,11 +1663,11 @@
     },
     {
       "file": "dom/nodes/ParentNode-replaceChildren.html",
-      "reason": "16 of 31 subtests fail; first: assert_throws_dom: function \"() => insert(doc.createElement(\"a\"), doctype)\" did not throw"
+      "reason": "5 of 29 subtests fail; first: Failed to execute 'replaceChildren' on 'Node': Only one element on document allowed."
     },
     {
       "file": "dom/nodes/Text-constructor.html",
-      "reason": "2 of 16 subtests fail; first: assert_equals: expected \"null\" but got \"\""
+      "reason": "1 of 16 subtests fail; first: assert_equals: expected Document node with 1 child but got Document node with 2 children"
     },
     {
       "file": "dom/nodes/adoption.window.js",
@@ -1863,15 +1679,15 @@
     },
     {
       "file": "dom/nodes/attributes-namednodemap.html",
-      "reason": "3 of 8 subtests fail; first: assert_equals: expected (object) object \"[object Attr]\" but got (undefined) undefined"
+      "reason": "1 of 8 subtests fail; first: assert_equals: expected function \"item(index) {\n\t\treturn this[index] ?? null;\n\t}\" but got function \"function () { [native code] }\""
     },
     {
       "file": "dom/nodes/attributes.html",
-      "reason": "33 of 67 subtests fail; first: assert_throws_dom: toggleAttribute(\"\", true) function \"function() { el.toggleAttribute(invalid_names[i], true) }\" did not throw"
+      "reason": "30 of 67 subtests fail; first: assert_true: expected true got false"
     },
     {
       "file": "dom/nodes/case.html",
-      "reason": "31 of 285 subtests fail; first: assert_array_equals: lengths differ, expected array [Element node <abc></abc>, Element node <abc></abc>, Element node <abc></abc>] length 3, got objec…"
+      "reason": "4 of 285 subtests fail; first: assert_equals: localName expected \"Abc\" but got \"abc\""
     },
     {
       "file": "dom/nodes/getElementById-namespaced-id.html",
@@ -1879,11 +1695,11 @@
     },
     {
       "file": "dom/nodes/getElementsByClassName-14.htm",
-      "reason": "2 of 2 subtests fail; first: assert_array_equals: lengths differ, expected array [Element node <html class=\"a A\"><head> <title>document.getElementsByC..., Element node <body class…"
+      "reason": "1 of 2 subtests fail; first: assert_array_equals: lengths differ, expected array [Element node <html class=\"a A\"><head>\n  <title>document.getElementsByC..., Element node <body class=\"a a\">\n"
     },
     {
       "file": "dom/nodes/insert-adjacent.html",
-      "reason": "5 of 18 subtests fail; first: assert_throws_js: function \"function() { el.insertAdjacentElement('afterbegin', document.implementation.createDocumentType(\"html\")) }\" threw object \"H…"
+      "reason": "1 of 14 subtests fail; first: assert_throws_js: function \"function() {\n    el.insertAdjacentElement('afterbegin',\n    document.implementation.createDocumentType(\"html\"))\n  }\" threw object \"H"
     },
     {
       "file": "dom/nodes/insertion-removing-steps/Node-append-form-and-script-from-fragment.html",
@@ -1991,7 +1807,7 @@
     },
     {
       "file": "dom/nodes/moveBefore/live-range-updates.html",
-      "reason": "3 of 3 subtests fail; first: start is not defined"
+      "reason": "times out after 3 of 3 subtests pass"
     },
     {
       "file": "dom/nodes/moveBefore/modal-dialog.html",
@@ -2002,28 +1818,8 @@
       "reason": "4 of 4 subtests fail; first: assert_equals: global registry before the move expected (object) object \"[object CustomElementRegistry]\" but got (undefined) undefined"
     },
     {
-      "file": "dom/nodes/moveBefore/moveBefore-disconnected-id-map.html",
-      "reason": "1 of 4 subtests fail; first: assert_equals: expected (object) Element node <img name=\"shared-name\" data-document=\"\"></img> but got (undefined) undefined"
-    },
-    {
-      "file": "dom/nodes/moveBefore/moveBefore-id-map.html",
-      "reason": "1 of 4 subtests fail; first: assert_equals: expected (undefined) undefined but got (object) Element node <div id=\"target2\"></div>"
-    },
-    {
       "file": "dom/nodes/moveBefore/moveBefore-name-map.html",
-      "reason": "3 of 3 subtests fail; first: assert_equals: expected 0 but got 1"
-    },
-    {
-      "file": "dom/nodes/moveBefore/moveBefore-radio-groups.html",
-      "reason": "3 of 8 subtests fail; first: assert_false: group has a checked radio before the move expected false got true"
-    },
-    {
-      "file": "dom/nodes/moveBefore/moveBefore-shadow-boundary-id-change.html",
-      "reason": "1 of 2 subtests fail; first: assert_equals: expected (object) Element node <div id=\"moved-out-of-shadow\"></div> but got (undefined) undefined"
-    },
-    {
-      "file": "dom/nodes/moveBefore/moveBefore-shadow-host-id-map.html",
-      "reason": "2 of 4 subtests fail; first: assert_equals: expected (object) Element node <img name=\"shared-name\" data-document=\"\"></img> but got (undefined) undefined"
+      "reason": "2 of 3 subtests fail; first: assert_equals: expected 0 but got 1"
     },
     {
       "file": "dom/nodes/moveBefore/moveBefore-shadow-root.html",
@@ -2067,7 +1863,7 @@
     },
     {
       "file": "dom/nodes/name-validation.html",
-      "reason": "4 of 5 subtests fail; first: assert_throws_dom: document.createElementNS should throw an error for: code points: [115,109,97,108,108,69,109,111,106,105,55356,56726], string: \"smal…"
+      "reason": "2 of 5 subtests fail; first: assert_throws_dom: element.setAttributeNS should have thrown an error for: code points: [115,109,97,108,108,69,109,111,106,105,55356,56726], string: \"smallEmoji"
     },
     {
       "file": "dom/nodes/post-connection-steps-shadow-tree.html",
@@ -2079,7 +1875,7 @@
     },
     {
       "file": "dom/nodes/processing-instruction-attributes.html",
-      "reason": "751 of 755 subtests fail; first: assert_equals: expected 7 but got 8"
+      "reason": "729 of 755 subtests fail; first: assert_equals: expected 7 but got 8"
     },
     {
       "file": "dom/nodes/querySelector-empty-id.html",
@@ -2094,24 +1890,12 @@
       "reason": "6 of 6 subtests fail; first: Cannot read properties of undefined (reading 'before')"
     },
     {
-      "file": "dom/ranges/Range-cloneContents-around-shadow.html",
-      "reason": "8 of 25 subtests fail; first: assert_equals: expected null but got DocumentFragment node with 0 children"
-    },
-    {
       "file": "dom/ranges/Range-cloneContents-around-shadow.tentative.html",
       "reason": "1 of 5 subtests fail; first: assert_equals: expected \"<span>InnerText</span>\" but got \"\""
     },
     {
-      "file": "dom/ranges/Range-deleteContents-around-shadow.tentative.html",
-      "reason": "4 of 6 subtests fail; first: assert_equals: expected \"<span>InnerText</span>\" but got \"<span>Text</span>\""
-    },
-    {
       "file": "dom/ranges/Range-expand-shadow.tentative.html",
       "reason": "13 of 13 subtests fail; first: range.expand is not a function"
-    },
-    {
-      "file": "dom/ranges/Range-extractContents-around-shadow.html",
-      "reason": "8 of 44 subtests fail; first: assert_equals: expected null but got DocumentFragment node with 0 children"
     },
     {
       "file": "dom/ranges/Range-extractContents-around-shadow.tentative.html",
@@ -2202,16 +1986,12 @@
       "reason": "4 of 4 subtests fail: test environments put the named properties object in the global's prototype chain, but the global is not a Window, so it is not between Window.prototype and EventTarget.prototype. First: assert_equals: expected (object) Element node <span id=\"named1\"></span> but got (undefined) undefined"
     },
     {
-      "file": "html/interaction/focus/focus-management/focus-events.html",
-      "reason": "2 of 2 subtests fail; first: assert_true: blur event is trusted expected true got undefined"
-    },
-    {
       "file": "html/interaction/focus/focus-selection.html",
       "reason": "2 of 2 subtests fail; first: assert_equals: Selection range should have offset just before element after focusing input type = text expected 5 but got 0"
     },
     {
       "file": "html/interaction/focus/focusgroup/tentative/ax-role-inference-top-layer.html",
-      "reason": "1 of 2 subtests fail; first: promise_test: Unhandled rejection with value: object \"TypeError: pop.showPopover is not a function\""
+      "reason": "2 of 2 subtests fail; first: promise_test: Unhandled rejection with value: object \"Error: get_computed_role is a testdriver.js function which cannot be run in this context.\""
     },
     {
       "file": "html/interaction/focus/focusgroup/tentative/focusgroupstart-scope-owners.html",
@@ -2239,7 +2019,7 @@
     },
     {
       "file": "html/interaction/focus/focusreset/focusreset-cancelled-by-focus-update.tentative.html",
-      "reason": "8 of 13 subtests fail; first: assert_equals: re-inserting doesn't restore focus expected Element node <body><div id=\"log\">Running, 2 complete, 11 remain</div><... but got Element n…"
+      "reason": "7 of 13 subtests fail; first: assert_equals: focusreset is fired, as focus wasn't explicitly updated expected 1 but got 0"
     },
     {
       "file": "html/interaction/focus/focusreset/focusreset-moveBefore.tentative.html",
@@ -2251,7 +2031,7 @@
     },
     {
       "file": "html/interaction/focus/processing-model/focus-fixup-rule-disabled.tentative.html",
-      "reason": "2 of 7 subtests fail; first: assert_true: Element is disabled expected true got false"
+      "reason": "7 of 7 subtests fail; first: assert_equals: Element retains focus expected Element node <button id=\"button\" disabled=\"\">Button</button> but got Element node <body><div>\n  <button id=\"button"
     },
     {
       "file": "html/interaction/focus/processing-model/legend-focusable.html",
@@ -2450,80 +2230,16 @@
       "reason": "4 of 16 subtests fail; first: assert_equals: expected \"no event dispatched\" but got \"event dispatched\""
     },
     {
-      "file": "html/semantics/forms/constraints/form-validation-checkValidity.html",
-      "reason": "42 of 130 subtests fail; first: assert_true: The checkValidity method should be true. expected true got false"
-    },
-    {
-      "file": "html/semantics/forms/constraints/form-validation-reportValidity.html",
-      "reason": "42 of 130 subtests fail; first: assert_true: The reportValidity method should be true. expected true got false"
-    },
-    {
       "file": "html/semantics/forms/constraints/form-validation-validate.html",
-      "reason": "3 of 8 subtests fail; first: assert_true: The checkValidity method should be true. expected true got false"
-    },
-    {
-      "file": "html/semantics/forms/constraints/form-validation-validity-customError.html",
-      "reason": "4 of 8 subtests fail; first: assert_equals: The validationMessage attribute must be empty, when control is disabled. expected \"\" but got \"My custom error\""
-    },
-    {
-      "file": "html/semantics/forms/constraints/form-validation-validity-patternMismatch.html",
-      "reason": "19 of 85 subtests fail; first: assert_false: The validity.patternMismatch should be false. expected false got true"
-    },
-    {
-      "file": "html/semantics/forms/constraints/form-validation-validity-rangeOverflow-weekmonth.html",
-      "reason": "4 of 19 subtests fail; first: assert_true: The validity.rangeOverflow should be true. expected true got false"
-    },
-    {
-      "file": "html/semantics/forms/constraints/form-validation-validity-rangeOverflow.html",
-      "reason": "13 of 49 subtests fail; first: assert_true: The validity.rangeOverflow should be true. expected true got false"
-    },
-    {
-      "file": "html/semantics/forms/constraints/form-validation-validity-rangeUnderflow-weekmonth.html",
-      "reason": "4 of 19 subtests fail; first: assert_true: The validity.rangeUnderflow should be true. expected true got false"
-    },
-    {
-      "file": "html/semantics/forms/constraints/form-validation-validity-rangeUnderflow.html",
-      "reason": "13 of 47 subtests fail; first: assert_true: The validity.rangeUnderflow should be true. expected true got false"
+      "reason": "1 of 8 subtests fail; first: assert_equals: The invalid event will be fired if the checkValidity or reportValidity method are called. expected 4 but got 6"
     },
     {
       "file": "html/semantics/forms/constraints/form-validation-validity-stepMismatch.html",
-      "reason": "8 of 28 subtests fail; first: assert_true: The validity.stepMismatch should be true. expected true got false"
-    },
-    {
-      "file": "html/semantics/forms/constraints/form-validation-validity-typeMismatch.html",
-      "reason": "1 of 11 subtests fail; first: assert_false: The validity.typeMismatch should be false. expected false got true"
-    },
-    {
-      "file": "html/semantics/forms/constraints/form-validation-validity-valid-weekmonth.html",
-      "reason": "8 of 8 subtests fail; first: assert_false: The validity.valid should be false. expected false got true"
-    },
-    {
-      "file": "html/semantics/forms/constraints/form-validation-validity-valid.html",
-      "reason": "20 of 35 subtests fail; first: assert_true: The validity.valid should be true, when control is disabled. expected true got false"
-    },
-    {
-      "file": "html/semantics/forms/constraints/form-validation-validity-valueMissing.html",
-      "reason": "32 of 78 subtests fail; first: assert_false: The validity.valueMissing should be false, when control is disabled. expected false got true"
-    },
-    {
-      "file": "html/semantics/forms/constraints/form-validation-willValidate-datalist.html",
-      "reason": "17 of 17 subtests fail; first: assert_false: The willValidate attribute should be false if element has datalist parent. expected false got true"
-    },
-    {
-      "file": "html/semantics/forms/constraints/form-validation-willValidate.html",
-      "reason": "17 of 73 subtests fail; first: assert_false: The willValidate attribute should be false. expected false got true"
+      "reason": "1 of 28 subtests fail; first: assert_true: The validity.stepMismatch should be true. expected true got false"
     },
     {
       "file": "html/semantics/forms/constraints/input-maxlength-emoji.html",
       "reason": "1 of 1 subtests fail; first: document.execCommand is not a function"
-    },
-    {
-      "file": "html/semantics/forms/constraints/radio-group-valueMissing.html",
-      "reason": "2 of 2 subtests fail; first: assert_equals: expected false but got true"
-    },
-    {
-      "file": "html/semantics/forms/constraints/radio-valueMissing.html",
-      "reason": "3 of 6 subtests fail; first: assert_true: The radio4.validity.valueMissing should be true expected true got false"
     },
     {
       "file": "html/semantics/forms/customizable-combobox/customizable-combobox-beforefilter.tentative.html",
@@ -2539,15 +2255,11 @@
     },
     {
       "file": "html/semantics/forms/form-control-infrastructure/form-attribute-tree-mutations.html",
-      "reason": "6 of 7 subtests fail; first: assert_equals: expected Element node <form id=\"owner\"></form> but got null"
+      "reason": "3 of 7 subtests fail; first: assert_equals: expected Element node <form id=\"owner\"></form> but got null"
     },
     {
       "file": "html/semantics/forms/form-control-infrastructure/form-named-items-non-descendant.html",
       "reason": "4 of 4 subtests fail; first: assert_equals: expected (object) Element node <img name=\"pic\"></img> but got (undefined) undefined"
-    },
-    {
-      "file": "html/semantics/forms/form-control-infrastructure/form_attribute.html",
-      "reason": "21 of 100 subtests fail; first: assert_equals: expected null but got Element node <form id=\"form1\"><button form=\"\"></button></form>"
     },
     {
       "file": "html/semantics/forms/form-control-infrastructure/form_owner_and_table.html",
@@ -2562,12 +2274,8 @@
       "reason": "1 of 2 subtests fail; first: assert_equals: input.form should point to form expected Element node <form id=\"form1\"> </form> but got null"
     },
     {
-      "file": "html/semantics/forms/form-submission-0/FormDataEvent.window.js",
-      "reason": "2 of 2 subtests fail; first: assert_throws_js: Calling FormDataEvent constructor without 'new' must throw function \"() => { FormDataEvent('', {formData:fd}) }\" threw object \"Refer…"
-    },
-    {
       "file": "html/semantics/forms/form-submission-0/SubmitEvent.window.js",
-      "reason": "3 of 7 subtests fail; first: assert_throws_js: 0 arguments function \"() => { new SubmitEvent() }\" did not throw"
+      "reason": "1 of 6 subtests fail; first: assert_throws_js: Wrong type of submitter function \"() => { new SubmitEvent('foo', { submitter: 'bar' }) }\" did not throw"
     },
     {
       "file": "html/semantics/forms/form-submission-0/constructing-form-data-set.html",
@@ -2580,10 +2288,6 @@
     {
       "file": "html/semantics/forms/form-submission-0/multipart-formdata.window.js",
       "reason": "1 of 1 subtests fail; first: runner timeout"
-    },
-    {
-      "file": "html/semantics/forms/form-submission-0/newline-normalization.html",
-      "reason": "4 of 12 subtests fail; first: assert_equals: expected \"b\\nc\" but got \"\""
     },
     {
       "file": "html/semantics/forms/form-submission-0/submit-event-shadow-host.html",
@@ -2630,24 +2334,8 @@
       "reason": "1 of 1 subtests fail; first: assert_equals: option should reset dirtyness to false expected false but got true"
     },
     {
-      "file": "html/semantics/forms/resetting-a-form/reset-form.html",
-      "reason": "6 of 12 subtests fail; first: assert_equals: The textContent of the output element should be 'abc'. expected \"abc\" but got \"\""
-    },
-    {
       "file": "html/semantics/forms/setCustomValidity-normalize-newlines.html",
       "reason": "1 of 1 subtests fail; first: assert_equals: expected \"First line\\nSecond line\\nThird line\\nFourth line\" but got \"First line\\rSecond line\\r\\nThird line\\nFourth line\""
-    },
-    {
-      "file": "html/semantics/forms/textfieldselection/defaultSelection.html",
-      "reason": "Not a native-dom gap: the subtest names interpolate the element, which happy-dom stringifies as its markup, so happy-dom's 6 names count as not run here"
-    },
-    {
-      "file": "html/semantics/forms/textfieldselection/select-event.html",
-      "reason": "269 of 270 subtests fail; first: assert_true: isTrusted must be true expected true got undefined"
-    },
-    {
-      "file": "html/semantics/forms/textfieldselection/selection-after-content-change.html",
-      "reason": "12 of 18 subtests fail; first: assert_equals: selectionStart must not change expected 1 but got 5"
     },
     {
       "file": "html/semantics/forms/textfieldselection/selection-not-application.html",
@@ -2655,7 +2343,7 @@
     },
     {
       "file": "html/semantics/forms/textfieldselection/selection-start-end-extra.html",
-      "reason": "8 of 11 subtests fail; first: assert_equals: expected 0 but got 3"
+      "reason": "4 of 11 subtests fail; first: assert_equals: expected 0 but got 3"
     },
     {
       "file": "html/semantics/forms/the-button-element/button-click-submits-with-commandfor.html",
@@ -2686,28 +2374,8 @@
       "reason": "1 of 1 subtests fail; first: assert_equals: link navigated expected true but got false"
     },
     {
-      "file": "html/semantics/forms/the-datalist-element/datalistoptions.html",
-      "reason": "2 of 2 subtests fail; first: assert_array_equals: expected property 0 to be \"zero\" but got undefined (expected array [\"zero\", \"one\", \"two\", \"three\", \"\"] got [undefined, undefined,…"
-    },
-    {
       "file": "html/semantics/forms/the-datalist-element/input-list-detached.html",
       "reason": "1 of 1 subtests fail; first: assert_equals: expected Element node <datalist id=\"suggestions\"></datalist> but got null"
-    },
-    {
-      "file": "html/semantics/forms/the-fieldset-element/HTMLFieldSetElement.html",
-      "reason": "2 of 4 subtests fail; first: assert_equals: The elements attribute should be an HTMLCollection object expected function \"class { #document; #ids; /** A static list over a publishe…"
-    },
-    {
-      "file": "html/semantics/forms/the-fieldset-element/disabled-001.html",
-      "reason": "5 of 5 subtests fail; first: assert_false: fieldset is disabled so is input 'clubname' expected false got true"
-    },
-    {
-      "file": "html/semantics/forms/the-fieldset-element/disabled-003.html",
-      "reason": "2 of 2 subtests fail; first: assert_not_equals: got disallowed value Element node <input id=\"input1\"></input>"
-    },
-    {
-      "file": "html/semantics/forms/the-fieldset-element/disabled-nested-legend.html",
-      "reason": "3 of 4 subtests fail; first: assert_true: b expected true got false"
     },
     {
       "file": "html/semantics/forms/the-form-element/form-action-reflection-with-base-url.html",
@@ -2734,10 +2402,6 @@
       "reason": "1 of 3 subtests fail; first: assert_true: Should get a NodeList expected true got false"
     },
     {
-      "file": "html/semantics/forms/the-form-element/form-elements-nameditem-02.html",
-      "reason": "1 of 1 subtests fail; first: assert_array_equals: expected property 0 to be \"present\" but was \"missing\" (expected array [Element node <input type=\"radio\" name=\"radio0\" id=\"r0\" val…"
-    },
-    {
       "file": "html/semantics/forms/the-form-element/form-elements-sameobject.html",
       "reason": "1 of 1 subtests fail; first: assert_equals: expected object \"[object Object]\" but got object \"[object Object]\""
     },
@@ -2747,7 +2411,7 @@
     },
     {
       "file": "html/semantics/forms/the-form-element/form-indexed-element.html",
-      "reason": "2 of 2 subtests fail; first: assert_equals: expected (undefined) undefined but got (object) null"
+      "reason": "1 of 2 subtests fail; first: Cannot read properties of undefined (reading 'value')"
     },
     {
       "file": "html/semantics/forms/the-form-element/form-indexed-property-names.html",
@@ -2767,19 +2431,11 @@
     },
     {
       "file": "html/semantics/forms/the-input-element/color.html",
-      "reason": "15 of 28 subtests fail; first: assert_equals: expected \"#ffffff\" but got \"#FFFFFF\""
+      "reason": "13 of 28 subtests fail; first: assert_equals: expected \"#ffffff\" but got \"#000000\""
     },
     {
       "file": "html/semantics/forms/the-input-element/color.window.js",
-      "reason": "195 of 196 subtests fail; first: assert_equals: value is hex expected \"#000000\" but got \"\""
-    },
-    {
-      "file": "html/semantics/forms/the-input-element/date.html",
-      "reason": "1 of 6 subtests fail; first: assert_equals: expected \"\" but got \"invalid-date\""
-    },
-    {
-      "file": "html/semantics/forms/the-input-element/datetime-local-trailing-zeros.html",
-      "reason": "1 of 1 subtests fail; first: assert_equals: expected \"2022-04-19T12:34:56.01\" but got \"2022-04-19T12:34:56.010\""
+      "reason": "185 of 196 subtests fail; first: Colors do not match.\nActual:   #000000\nExpected: color(srgb 0 0 0).\nError: assert_array_approx_equals: Numeric parameters are approximately equal. lengths diffe"
     },
     {
       "file": "html/semantics/forms/the-input-element/default-type.html",
@@ -2790,24 +2446,8 @@
       "reason": "4 of 4 subtests fail; first: assert_equals: expected \"test@xn--exmle-hra.com\" but got \"test@exämle.com\""
     },
     {
-      "file": "html/semantics/forms/the-input-element/email.html",
-      "reason": "2 of 8 subtests fail; first: assert_true: expected true got false"
-    },
-    {
-      "file": "html/semantics/forms/the-input-element/files.html",
-      "reason": "23 of 24 subtests fail; first: assert_equals: files should be null expected null but got []"
-    },
-    {
-      "file": "html/semantics/forms/the-input-element/hidden.html",
-      "reason": "1 of 9 subtests fail; first: assert_equals: expected null but got []"
-    },
-    {
       "file": "html/semantics/forms/the-input-element/image-width-height.html",
       "reason": "2 of 3 subtests fail; first: assert_array_equals: expected property 0 to be 10 but got 0 (expected array [10, 20] got [0, 0])"
-    },
-    {
-      "file": "html/semantics/forms/the-input-element/input-stepup.html",
-      "reason": "1 of 53 subtests fail; first: assert_equals: expected 2000 but got 0"
     },
     {
       "file": "html/semantics/forms/the-input-element/input-type-change-value.html",
@@ -2822,10 +2462,6 @@
       "reason": "4 of 4 subtests fail; first: assert_throws_js: function \"() => input.valueAsNumber = value\" did not throw"
     },
     {
-      "file": "html/semantics/forms/the-input-element/input-valueasnumber.html",
-      "reason": "4 of 66 subtests fail; first: assert_equals: expected \"1969-12\" but got \"\""
-    },
-    {
       "file": "html/semantics/forms/the-input-element/maxlength.html",
       "reason": "1 of 5 subtests fail; first: assert_throws_dom: function \"function() { document.getElementById(\"assign-negative\").maxLength = -5; }\" did not throw"
     },
@@ -2834,20 +2470,12 @@
       "reason": "2 of 5 subtests fail; first: assert_equals: expected -1 but got -5"
     },
     {
-      "file": "html/semantics/forms/the-input-element/month.html",
-      "reason": "8 of 15 subtests fail; first: assert_equals: expected \"\" but got \"invalid-month\""
-    },
-    {
-      "file": "html/semantics/forms/the-input-element/number.html",
-      "reason": "7 of 34 subtests fail; first: assert_equals: expected \"\" but got \"1.\""
-    },
-    {
       "file": "html/semantics/forms/the-input-element/radio-focus-navigation-checked.html",
-      "reason": "1 of 5 subtests fail; first: assert_false: expected false got true"
+      "reason": "4 of 5 subtests fail; first: promise_test: Unhandled rejection with value: object \"Error: action_sequence() is not implemented by testdriver-vendor.js\""
     },
     {
       "file": "html/semantics/forms/the-input-element/radio-form-owner-reset.html",
-      "reason": "5 of 7 subtests fail; first: assert_false: The destination group's radio is unchecked expected false got true"
+      "reason": "4 of 7 subtests fail; first: assert_false: The destination group's radio is unchecked expected false got true"
     },
     {
       "file": "html/semantics/forms/the-input-element/radio-form-owner.html",
@@ -2859,155 +2487,43 @@
     },
     {
       "file": "html/semantics/forms/the-input-element/radio.html",
-      "reason": "4 of 12 subtests fail; first: assert_false: click()-initiated click event shouldn't be trusted expected false got undefined"
-    },
-    {
-      "file": "html/semantics/forms/the-input-element/range-2.html",
-      "reason": "3 of 5 subtests fail; first: assert_equals: expected \"60\" but got \"50\""
-    },
-    {
-      "file": "html/semantics/forms/the-input-element/range.html",
-      "reason": "11 of 25 subtests fail; first: assert_equals: expected \"visible\" but got \"\""
+      "reason": "3 of 12 subtests fail; first: assert_true: input event should be trusted expected true got false"
     },
     {
       "file": "html/semantics/forms/the-input-element/reset.html",
       "reason": "1 of 6 subtests fail; first: assert_equals: expected \"foobar\" but got \"barfoo\""
     },
     {
-      "file": "html/semantics/forms/the-input-element/selection-weekmonth.html",
-      "reason": "2 of 6 subtests fail; first: assert_throws_dom: function \"function() { input.selectionStart = 0; }\" did not throw"
-    },
-    {
-      "file": "html/semantics/forms/the-input-element/selection.html",
-      "reason": "15 of 42 subtests fail; first: assert_throws_dom: function \"function() { input.selectionStart = 0; }\" did not throw"
-    },
-    {
-      "file": "html/semantics/forms/the-input-element/telephone.html",
-      "reason": "3 of 13 subtests fail; first: assert_equals: expected \"01\" but got \"0\\n1\""
-    },
-    {
-      "file": "html/semantics/forms/the-input-element/text.html",
-      "reason": "2 of 18 subtests fail; first: assert_equals: expected null but got []"
-    },
-    {
-      "file": "html/semantics/forms/the-input-element/time-2.html",
-      "reason": "6 of 17 subtests fail; first: assert_equals: expected \"00:00:00\" but got \"00:00\""
-    },
-    {
-      "file": "html/semantics/forms/the-input-element/time-focus-dynamic-value-change.html",
-      "reason": "1 of 1 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
-    },
-    {
-      "file": "html/semantics/forms/the-input-element/time.html",
-      "reason": "1 of 32 subtests fail; first: assert_equals: expected \"12:00:00.000\" but got \"12:00\""
-    },
-    {
-      "file": "html/semantics/forms/the-input-element/type-change-state.html",
-      "reason": "168 of 380 subtests fail; first: assert_equals: input.value should be ' foobar ' after change of state expected \" foobar \" but got \" foo\\rbar \""
-    },
-    {
-      "file": "html/semantics/forms/the-input-element/url.html",
-      "reason": "2 of 4 subtests fail; first: assert_equals: expected \"aa\" but got \"a\\r\\na\""
-    },
-    {
-      "file": "html/semantics/forms/the-input-element/valueMode.html",
-      "reason": "2 of 40 subtests fail; first: assert_equals: expected \"foo\\0\" but got \"foo\\r\\r\\n\\n\\0\""
-    },
-    {
-      "file": "html/semantics/forms/the-label-element/disabled-labeled-control.html",
-      "reason": "4 of 8 subtests fail; first: assert_false: expected false got true"
-    },
-    {
       "file": "html/semantics/forms/the-label-element/forward-focus-to-associated-element.html",
-      "reason": "4 of 6 subtests fail; first: assert_unreached: Label should not receive focus Reached unreachable code"
-    },
-    {
-      "file": "html/semantics/forms/the-label-element/labels-live-attribute-changes.html",
-      "reason": "1 of 1 subtests fail; first: assert_array_equals: expected property 0 to be \"present\" but was \"missing\" (expected array [Element node <label for=\"live-labels-1\"></label>] got obje…"
-    },
-    {
-      "file": "html/semantics/forms/the-label-element/labels-live-label-removal.html",
-      "reason": "1 of 1 subtests fail; first: assert_array_equals: expected property 0 to be \"present\" but was \"missing\" (expected array [Element node <label for=\"control-for-removed-label\"></labe…"
-    },
-    {
-      "file": "html/semantics/forms/the-meter-element/meter-leading-plus-sign.html",
-      "reason": "7 of 12 subtests fail; first: assert_equals: expected 5 but got 1"
-    },
-    {
-      "file": "html/semantics/forms/the-meter-element/meter.html",
-      "reason": "24 of 50 subtests fail; first: assert_equals: meter value expected 3 but got 1"
+      "reason": "times out after 2 of 2 subtests pass"
     },
     {
       "file": "html/semantics/forms/the-option-element/option-element-constructor.html",
       "reason": "1 of 11 subtests fail; first: assert_false: expected false got true"
     },
     {
-      "file": "html/semantics/forms/the-option-element/option-form.html",
-      "reason": "1 of 1 subtests fail; first: assert_equals: expected Element node <form id=\"form\"> <select id=\"select\"> <optgro... but got null"
-    },
-    {
       "file": "html/semantics/forms/the-option-element/option-label.html",
-      "reason": "12 of 12 subtests fail; first: assert_equals: expected (string) \"\" but got (undefined) undefined"
+      "reason": "3 of 12 subtests fail; first: assert_equals: expected \"\" but got \"label\""
     },
     {
       "file": "html/semantics/forms/the-option-element/option-selected.html",
       "reason": "1 of 3 subtests fail; first: assert_equals: expected true but got false"
     },
     {
-      "file": "html/semantics/forms/the-option-element/option-text-recurse.html",
-      "reason": "6 of 11 subtests fail; first: assert_equals: expected \"font\" but got \" font \""
-    },
-    {
-      "file": "html/semantics/forms/the-option-element/option-text-spaces.html",
-      "reason": "44 of 50 subtests fail; first: assert_equals: expected \"text\" but got \" text\""
-    },
-    {
       "file": "html/semantics/forms/the-option-element/option-value.html",
-      "reason": "5 of 12 subtests fail; first: assert_equals: expected \"\" but got \"value\""
-    },
-    {
-      "file": "html/semantics/forms/the-output-element/mutations.window.js",
-      "reason": "4 of 6 subtests fail; first: assert_equals: .defaultValue after setting textContent expected \"x\" but got \"\""
-    },
-    {
-      "file": "html/semantics/forms/the-output-element/output-setcustomvalidity.html",
-      "reason": "1 of 2 subtests fail; first: assert_equals: expected \"\" but got \"custom error\""
+      "reason": "3 of 12 subtests fail; first: assert_equals: expected \"\" but got \"value\""
     },
     {
       "file": "html/semantics/forms/the-output-element/output.html",
-      "reason": "2 of 2 subtests fail; first: assert_equals: textContent is set to 5: defaultValue is updated expected \"5\" but got \"\""
-    },
-    {
-      "file": "html/semantics/forms/the-progress-element/progress-max-setting.html",
-      "reason": "1 of 1 subtests fail; first: assert_equals: Setting max to 0 should be ignored (IDL) expected 42 but got 1"
-    },
-    {
-      "file": "html/semantics/forms/the-progress-element/progress.html",
-      "reason": "1 of 11 subtests fail; first: assert_equals: expected 1 but got 2"
-    },
-    {
-      "file": "html/semantics/forms/the-progress-element/progress.window.js",
-      "reason": "2 of 2 subtests fail; first: assert_equals: expected 1 but got 2"
-    },
-    {
-      "file": "html/semantics/forms/the-select-element/common-HTMLOptionsCollection-add.html",
-      "reason": "3 of 3 subtests fail; first: The element before which to insert is not a child of this select."
-    },
-    {
-      "file": "html/semantics/forms/the-select-element/common-HTMLOptionsCollection-namedItem.html",
-      "reason": "6 of 6 subtests fail; first: selly.namedItem is not a function"
+      "reason": "1 of 2 subtests fail; first: assert_class_string: expected \"[object DOMTokenList]\" but got \"[object String]\""
     },
     {
       "file": "html/semantics/forms/the-select-element/common-HTMLOptionsCollection.html",
-      "reason": "4 of 8 subtests fail; first: assert_equals: previously set node is now undefined expected (undefined) undefined but got (object) null"
+      "reason": "1 of 8 subtests fail; first: Cannot read properties of undefined (reading 'localName')"
     },
     {
       "file": "html/semantics/forms/the-select-element/customizable-select/base-appearance-inheritance.html",
       "reason": "1 of 1 subtests fail; first: assert_equals: outer select should have base appearance. expected \"inline-flex\" but got \"inline-block\""
-    },
-    {
-      "file": "html/semantics/forms/the-select-element/customizable-select/option-disabled-invalid-nesting.html",
-      "reason": "1 of 1 subtests fail; first: assert_true: Valid option without nesting should be disabled. expected true got false"
     },
     {
       "file": "html/semantics/forms/the-select-element/customizable-select/option-disabled-optgroup-wrapper.html",
@@ -3039,7 +2555,7 @@
     },
     {
       "file": "html/semantics/forms/the-select-element/customizable-select/placeholder-label-option-wrapper.html",
-      "reason": "4 of 5 subtests fail; first: Failed to execute 'matches' on 'HTMLSelectElement': ':invalid' is not a valid selector."
+      "reason": "2 of 5 subtests fail; first: assert_false: a selected placeholder label option inside a wrapper invalidates the select expected false got true"
     },
     {
       "file": "html/semantics/forms/the-select-element/customizable-select/select-ask-for-reset-base-appearance.html",
@@ -3060,10 +2576,6 @@
     {
       "file": "html/semantics/forms/the-select-element/customizable-select/select-inside-top-layer.html",
       "reason": "1 of 1 subtests fail; first: missing script ../../../popovers/resources/popover-utils.js"
-    },
-    {
-      "file": "html/semantics/forms/the-select-element/customizable-select/select-picker-popover-open-invalid.tentative.html",
-      "reason": "2 of 2 subtests fail; first: assert_throws_dom: \"::picker(select):popover-open\" should throw in insertRule function \"() => sheet.insertRule(selector + \"{}\")\" did not throw"
     },
     {
       "file": "html/semantics/forms/the-select-element/customizable-select/select-picker-pseudo-box-type.html",
@@ -3131,7 +2643,7 @@
     },
     {
       "file": "html/semantics/forms/the-select-element/customizable-select/selectedcontent-queued-update.html",
-      "reason": "11 of 11 subtests fail; first: assert_equals: Removing the selected option should not update selectedcontent synchronously. expected \"one\" but got \"\""
+      "reason": "10 of 11 subtests fail; first: assert_equals: Removing the selected option should not update selectedcontent synchronously. expected \"one\" but got \"\""
     },
     {
       "file": "html/semantics/forms/the-select-element/customizable-select/selectedcontent-subtree-mutations.html",
@@ -3159,39 +2671,11 @@
     },
     {
       "file": "html/semantics/forms/the-select-element/option-selectedness-script-mutation.html",
-      "reason": "5 of 5 subtests fail; first: assert_equals: new option becomes the selected one expected Element node <option selected=\"\">234</option> but got Element node <option>123</option>"
-    },
-    {
-      "file": "html/semantics/forms/the-select-element/options-length-too-large.html",
-      "reason": "2 of 5 subtests fail; first: assert_equals: Length of <select> should be 100,000 expected 100000 but got 3"
-    },
-    {
-      "file": "html/semantics/forms/the-select-element/select-add-optgroup.html",
-      "reason": "1 of 1 subtests fail; first: Failed to execute 'insertBefore' on 'Node': The node before which the new node is to be inserted is not a child of this node."
-    },
-    {
-      "file": "html/semantics/forms/the-select-element/select-ancestor-subtree-removal.html",
-      "reason": "1 of 3 subtests fail; first: assert_true: Deselecting the only selected option should reselect it. expected true got false"
+      "reason": "1 of 5 subtests fail; first: assert_equals: precondition: second option starts selected expected 1 but got 0"
     },
     {
       "file": "html/semantics/forms/the-select-element/select-ask-for-reset.html",
       "reason": "1 of 4 subtests fail; first: assert_true: option should be selected. expected true got false"
-    },
-    {
-      "file": "html/semantics/forms/the-select-element/select-click-does-not-open-picker.html",
-      "reason": "1 of 1 subtests fail; first: Failed to execute 'matches' on 'HTMLSelectElement': ':open' is not a valid selector."
-    },
-    {
-      "file": "html/semantics/forms/the-select-element/select-named-getter.html",
-      "reason": "4 of 4 subtests fail; first: select.namedItem is not a function"
-    },
-    {
-      "file": "html/semantics/forms/the-select-element/select-remove.html",
-      "reason": "2 of 4 subtests fail; first: assert_array_equals: After remove(-1) expected property 0 to be \"present\" but was \"missing\" (expected array [Element node <option>0</option>, Element …"
-    },
-    {
-      "file": "html/semantics/forms/the-select-element/select-required-attribute.tentative.html",
-      "reason": "1 of 1 subtests fail; first: assert_equals: expected \"3px\" but got \"\""
     },
     {
       "file": "html/semantics/forms/the-select-element/select-selectedOptions-nesting.window.js",
@@ -3199,7 +2683,7 @@
     },
     {
       "file": "html/semantics/forms/the-select-element/select-selectedOptions.html",
-      "reason": "8 of 10 subtests fail; first: assert_array_equals: expected property 0 to be \"present\" but was \"missing\" (expected array [Element node <option>One</option>] got object \"[object Obj…"
+      "reason": "2 of 10 subtests fail; first: assert_array_equals: expected property 0 to be Element node <option selected=\"\">Two</option> but got Element node <option selected=\"\">One</option> (expected arr"
     },
     {
       "file": "html/semantics/forms/the-select-element/show-picker-disabled.html",
@@ -3218,12 +2702,8 @@
       "reason": "2 of 5 subtests fail; first: assert_equals: expected -1 but got -5"
     },
     {
-      "file": "html/semantics/forms/the-textarea-element/value-defaultValue-textContent.html",
-      "reason": "5 of 12 subtests fail; first: assert_equals: the defaultValue should reflect the textContent expected \"foo bar baz fizz whee\" but got \"foo bar bazqux? fizz whee\""
-    },
-    {
       "file": "html/semantics/forms/the-textarea-element/wrapping-transformation.window.js",
-      "reason": "3 of 8 subtests fail; first: assert_equals: expected \"a\\nb\\nc\\nd\\n\\ne\" but got \"a\\nb\\rc\\r\\nd\\n\\re\""
+      "reason": "2 of 8 subtests fail; first: assert_true: The value must be wrapped. expected true got false"
     },
     {
       "file": "intersection-observer/img-lazy-loading-not-blocked-by-img-outside-viewport.html",
@@ -3259,11 +2739,7 @@
     },
     {
       "file": "selection/contenteditable/selection-outside-focused-editing-host.tentative.html",
-      "reason": "2 of 3 subtests fail; first: assert_equals: expected Element node <div contenteditable=\"\">editable text</div> but got Element node <body> <div><span>non-editable</span> text</div…"
-    },
-    {
-      "file": "selection/extend-selection-backward-on-input.html",
-      "reason": "1 of 1 subtests fail; first: document.execCommand is not a function"
+      "reason": "1 of 3 subtests fail; first: assert_true: expected true got false"
     },
     {
       "file": "selection/fire-selectionchange-event-on-document-if-textcontrol-element-is-in-shadow-tree.html",
@@ -3347,7 +2823,7 @@
     },
     {
       "file": "selection/shadow-dom/tentative/Selection-getComposedRanges-dom-mutations-removal.html",
-      "reason": "6 of 6 subtests fail; first: Shadow root mode must be \"open\" or \"closed\"."
+      "reason": "4 of 6 subtests fail; first: Shadow root mode must be \"open\" or \"closed\"."
     },
     {
       "file": "selection/shadow-dom/tentative/Selection-getComposedRanges-range-update.html",
