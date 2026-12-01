@@ -9163,7 +9163,13 @@ export class Element extends Node {
       }
       const scroll = ancestorScrollOffset(this, box);
       const [left, top, right, bottom] = box.transformed;
-      return new DOMRect(left - scroll.x, top - scroll.y, right - left, bottom - top);
+      // Chromium's rect is floats: its size is the float difference of the edges.
+      return new DOMRect(
+        left - scroll.x,
+        top - scroll.y,
+        Math.fround(right - left),
+        Math.fround(bottom - top)
+      );
     }
     // Layout off: all geometry is zero, as in jsdom (docs/design/defaults.md).
     return new DOMRect(0, 0, 0, 0);

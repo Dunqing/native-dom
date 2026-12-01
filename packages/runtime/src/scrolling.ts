@@ -288,6 +288,40 @@ function px(value: string): number {
   return Number.isFinite(number) ? number : 0;
 }
 
+const percentCalc = /^calc\((-?[\d.e+-]+)% ([+-]) (-?[\d.e+-]+)px\)$/;
+
+/**
+ * A `scroll-padding` longhand's computed value in px: its percentages resolve against the
+ * scrollport's size on that axis (`basis`). `auto` is 0, as Chromium uses it.
+ */
+function scrollPadding(value: string, basis: number): number {
+  if (value.endsWith("%")) {
+    return (parseFloat(value) * basis) / 100;
+  }
+  const calc = percentCalc.exec(value);
+  if (calc) {
+    const length = parseFloat(calc[3]);
+    return (parseFloat(calc[1]) * basis) / 100 + (calc[2] === "+" ? length : -length);
+  }
+  return px(value);
+}
+
+/** A scroll container's scroll-padding, `[left, top, right, bottom]`, for its `port`. */
+function scrollPaddingOf(
+  container: Element,
+  port: { width: number; height: number }
+): [number, number, number, number] {
+  const style = computedStyleFor(container);
+  const side = (name: string, basis: number) =>
+    scrollPadding(style.getPropertyValue(`scroll-padding-${name}`), basis);
+  return [
+    side("left", port.width),
+    side("top", port.height),
+    side("right", port.width),
+    side("bottom", port.height)
+  ];
+}
+
 /** The scrollport of `element` in client coordinates: its padding box, or the viewport. */
 function scrollport(element: Element): {
   left: number;
@@ -369,12 +403,9 @@ function snapPositions(container: Element, axis: "x" | "y", current: number): nu
   const port = scrollport(container);
   const style = computedStyleFor(container);
   const rtl = style.getPropertyValue("direction") === "rtl";
-  const padStart = px(
-    style.getPropertyValue(axis === "x" ? "scroll-padding-left" : "scroll-padding-top")
-  );
-  const padEnd = px(
-    style.getPropertyValue(axis === "x" ? "scroll-padding-right" : "scroll-padding-bottom")
-  );
+  const padding = scrollPaddingOf(container, port);
+  const padStart = axis === "x" ? padding[0] : padding[1];
+  const padEnd = axis === "x" ? padding[2] : padding[3];
   const portStart = axis === "x" ? port.left : port.top;
   const portSize = axis === "x" ? port.width : port.height;
   const positions: number[] = [];
@@ -578,7 +609,17 @@ function scrollIntoViewAligned(
   if (!rect) {
     return;
   }
-  const box = { ...rect };
+  // The target is the element's border box grown by its scroll-margin, and each scroll
+  // container aligns it within its scrollport shrunk by its scroll-padding (CSS Scroll
+  // Snap 1 §4, which Chromium applies to scrollIntoView with or without snapping).
+  const ownStyle = computedStyleFor(element);
+  const margin = (name: string) => px(ownStyle.getPropertyValue(`scroll-margin-${name}`));
+  const box = {
+    left: rect.left - margin("left"),
+    top: rect.top - margin("top"),
+    right: rect.right + margin("right"),
+    bottom: rect.bottom + margin("bottom")
+  };
   const fixed = (() => {
     for (let n: Element | null = element; n; n = flatParent(n)) {
       if (computedStyleFor(n).getPropertyValue("position") === "fixed") {
@@ -592,7 +633,14 @@ function scrollIntoViewAligned(
     if (isRoot && fixed) {
       break;
     }
-    const port = scrollport(container);
+    const outer = scrollport(container);
+    const [padLeft, padTop, padRight, padBottom] = scrollPaddingOf(container, outer);
+    const port = {
+      left: outer.left + padLeft,
+      top: outer.top + padTop,
+      width: Math.max(outer.width - padLeft - padRight, 0),
+      height: Math.max(outer.height - padTop - padBottom, 0)
+    };
     const before = positionOf(container);
     const rtl = computedStyleFor(container).getPropertyValue("direction") === "rtl";
     // In right-to-left content, inline start and end are the right and left edges.

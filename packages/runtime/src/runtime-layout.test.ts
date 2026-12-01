@@ -981,3 +981,140 @@ describe.skipIf(!hasLayout)("computed transform", () => {
     expect(transform("none")).toBe("none");
   });
 });
+
+describe.skipIf(!hasLayout)("layout precision", () => {
+  // Values checked against Chromium 158.
+  const insets = (window: Window, id = "t") => {
+    const style = window.getComputedStyle(window.document.getElementById(id)!);
+    return [style.left, style.right, style.top, style.bottom];
+  };
+
+  it("resolves the insets of an absolutely positioned box to used values", () => {
+    const cb = `position: relative; width: 500px; height: 300px; padding: 10px; border: 4px solid`;
+    const window = page(
+      "",
+      `<div style="${cb}"><div id=t style="position: absolute; right: 10%; bottom: 5px; width: 20px; height: 20px; margin: 2px"></div></div>` +
+        `<div style="${cb}"><span>x</span><div id=static style="position: absolute; width: 10px; height: 10px"></div></div>` +
+        `<div style="position: relative; width: 500px"><div id=both style="position: absolute; left: 10px; right: 10px; width: 100px; height: 10px"></div></div>` +
+        `<div id=fixed style="position: fixed; left: 50%; top: 25%; width: 10px; height: 10px"></div>` +
+        `<div style="position: relative; width: 1000px"><div id=hidden style="display: none; position: absolute; left: 20%"></div></div>`
+    );
+    expect(insets(window)).toEqual(["444px", "52px", "291px", "5px"]);
+    // auto insets report the static position: the margin edge's offset from the padding box.
+    expect(insets(window, "static")).toEqual(["10px", "500px", "28px", "282px"]);
+    // Set insets keep their values even when over-constrained.
+    expect(insets(window, "both")).toEqual(["10px", "10px", "0px", "-10px"]);
+    expect(insets(window, "fixed")).toEqual(["400px", "390px", "150px", "440px"]);
+    expect(insets(window, "hidden")).toEqual(["20%", "auto", "auto", "auto"]);
+  });
+
+  it("resolves relative and sticky insets, and logical insets through the direction", () => {
+    const window = page(
+      "",
+      `<div style="width: 1000px"><div id=t style="position: relative; left: 10%; height: 10px"></div>` +
+        `<div id=r style="position: relative; right: 5px; top: 50%; height: 10px"></div>` +
+        `<div id=s style="position: sticky; top: 10%; left: 5%"></div>` +
+        `<div id=static style="left: 20%; top: 5px"></div></div>` +
+        `<div dir=rtl style="position: relative; width: 300px; height: 30px"><div id=l style="position: absolute; inset-inline-start: 10%; width: 10px"></div></div>`
+    );
+    expect(insets(window)).toEqual(["100px", "-100px", "0px", "0px"]);
+    // top: 50% of the containing block's laid-out height (20px).
+    expect(insets(window, "r")).toEqual(["-5px", "5px", "10px", "-10px"]);
+    // Sticky percentages resolve against the scrollport (the viewport here); auto stays.
+    expect(insets(window, "s")).toEqual(["40px", "auto", "60px", "auto"]);
+    expect(insets(window, "static")).toEqual(["20%", "auto", "5px", "auto"]);
+    const logical = window.getComputedStyle(window.document.getElementById("l")!);
+    expect(
+      ["inset-inline-start", "inset-inline-end", "left"].map((name) =>
+        logical.getPropertyValue(name)
+      )
+    ).toEqual(["30px", "260px", "260px"]);
+  });
+
+  it("keeps geometry in 1/64 px layout units", () => {
+    const window = page(
+      "",
+      `<div style="width: 1000px"><div id=p style="width: 33.3333%; height: 1px"></div></div>` +
+        `<div id=e style="font-size: 13px; width: 1.1em; height: 1.3em"></div>` +
+        `<span id=w style="display: inline-block; font: 16px sans-serif">Hello world</span>`
+    );
+    const rect = (id: string) => window.document.getElementById(id)!.getBoundingClientRect();
+    expect(rect("p").width).toBe(333.328125);
+    expect([rect("e").width, rect("e").height]).toEqual([14.296875, 16.890625]);
+    // Text widths round up to layout units.
+    expect(rect("w").width).toBe(79.140625);
+  });
+
+  it("computes transformed rects in doubles, as Chromium", () => {
+    const window = page(
+      "",
+      `<div id=r style="transform: rotate(45deg); width: 100px; height: 100px; margin: 50px"></div>` +
+        `<div style="transform: scale(0.7); transform-origin: 0 0"><div id=s style="margin-left: 33px; width: 77px; height: 11px"></div></div>`
+    );
+    const rect = (id: string) => {
+      const { x, y, width, height } = window.document.getElementById(id)!.getBoundingClientRect();
+      return [x, y, width, height];
+    };
+    // Chromium's floats: 37.28932189941406, 29.289321899414062, 141.42135620117188.
+    expect(rect("r")).toEqual([37.289322, 29.289322, 141.42136, 141.42136].map(Math.fround));
+    expect(rect("s")[0]).toBe(31.100000381469727);
+    expect(rect("s")[2]).toBe(53.900001525878906);
+  });
+
+  it("counts transformed descendants in a scroll container's overflow", () => {
+    const items = Array.from(
+      { length: 10 },
+      (_, i) =>
+        `<li style="position: absolute; top: 0; height: 36px; transform: translateY(${i * 36}px)">o${i}</li>`
+    ).join("");
+    const window = page(
+      "",
+      `<ul id=s style="position: relative; overflow: auto; height: 108px; padding: 0; margin: 0">${items}</ul>` +
+        `<div id=z style="overflow: auto; width: 100px; height: 100px"><div style="width: 100px; height: 100px; transform: scale(2); transform-origin: 0 0"></div></div>` +
+        `<div id=u style="overflow: auto; width: 100px; height: 100px"><div style="height: 50px; transform: translate(-30px, -30px)"></div></div>`
+    );
+    const scroller = window.document.getElementById("s")!;
+    scroller.scrollTop = 1000;
+    expect([scroller.scrollHeight, scroller.scrollTop]).toEqual([360, 252]);
+    expect(scroller.children.item(9)!.getBoundingClientRect().top).toBe(
+      scroller.getBoundingClientRect().top + 72
+    );
+    const size = (id: string) => {
+      const element = window.document.getElementById(id)!;
+      return [element.scrollWidth, element.scrollHeight];
+    };
+    expect(size("z")).toEqual([200, 200]);
+    // Overflow up and left of the scroll origin isn't scrollable.
+    expect(size("u")).toEqual([100, 100]);
+  });
+
+  it("aligns scrollIntoView with scroll-padding and scroll-margin", () => {
+    const tall = `<div style="height: 300px"></div>`;
+    const window = page(
+      "",
+      `<div id=a style="height: 100px; overflow: auto; scroll-padding-top: 20px">${tall}<div id=ta style="height: 10px"></div>${tall}</div>` +
+        `<div id=b style="height: 100px; overflow: auto; scroll-padding: 10%">${tall}<div id=tb style="height: 10px; scroll-margin-bottom: 5px"></div>${tall}</div>`
+    );
+    const element = (id: string) => window.document.getElementById(id)!;
+    element("ta").scrollIntoView();
+    element("tb").scrollIntoView({ block: "nearest" });
+    expect([element("a").scrollTop, element("b").scrollTop]).toEqual([280, 225]);
+  });
+
+  it("scrolls a text field's value horizontally", () => {
+    const window = page(
+      "",
+      `<input id=t style="width: 50px; font: 16px monospace" value="a very long value that overflows">` +
+        `<input id=c type=checkbox>`
+    );
+    const input = window.document.getElementById("t") as HTMLElement;
+    expect(input.scrollWidth).toBeGreaterThan(input.clientWidth);
+    input.scrollLeft = 1e6;
+    expect(input.scrollLeft).toBe(input.scrollWidth - input.clientWidth);
+    input.scrollTop = 10;
+    expect(input.scrollTop).toBe(0);
+    const checkbox = window.document.getElementById("c") as HTMLElement;
+    checkbox.scrollLeft = 10;
+    expect(checkbox.scrollLeft).toBe(0);
+  });
+});

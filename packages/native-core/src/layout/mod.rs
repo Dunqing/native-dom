@@ -167,6 +167,11 @@ pub struct LayoutEngine {
     clips: Vec<Rect<f32>>,
     /// Scroll offsets of scroll containers, set by the runtime.
     scroll: rustc_hash::FxHashMap<NodeId, (f32, f32)>,
+    /// For scroll containers with transformed descendants: how far those descendants'
+    /// transformed border boxes reach right and down from the padding box's origin,
+    /// which Taffy's scrollable overflow leaves out (CSS Overflow 3 §2.2). Empty unless a
+    /// box inside a scroll container has a transform.
+    transform_overflow: rustc_hash::FxHashMap<u32, (f32, f32)>,
     /// The viewport's scroll offset (the document's, which the runtime keeps); sticky
     /// boxes whose scrollport is the viewport follow it.
     viewport_scroll: (f32, f32),
@@ -218,6 +223,7 @@ impl LayoutEngine {
             transforms: Vec::new(),
             clips: Vec::new(),
             scroll: Default::default(),
+            transform_overflow: Default::default(),
             viewport_scroll: (0.0, 0.0),
             origins_dirty: false,
             body: None,
@@ -362,6 +368,73 @@ impl LayoutEngine {
     }
 
     fn compute_origins(&mut self) {
+        let overflow = self.place_boxes();
+        // A scroll offset clamps to the scroll range, which transformed descendants can
+        // extend: place the boxes again if those reach elsewhere than the last placing knew.
+        if overflow != self.transform_overflow {
+            let again = !overflow.is_empty();
+            self.transform_overflow = overflow;
+            if again {
+                self.transform_overflow = self.place_boxes();
+            }
+        }
+    }
+
+    /// The scroll range of box `index`: how far its content reaches past its scrollport,
+    /// including transformed descendants.
+    fn scroll_range(&self, index: u32) -> (f32, f32) {
+        let layout = &self.boxes[index as usize].layout;
+        let (mut x, mut y) = (layout.scroll_width(), layout.scroll_height());
+        if let Some(&(right, bottom)) = self.transform_overflow.get(&index) {
+            let client_width = layout.size.width - layout.border.left - layout.border.right;
+            let client_height = layout.size.height - layout.border.top - layout.border.bottom;
+            x = x.max(right - client_width);
+            y = y.max(bottom - client_height);
+        }
+        (x, y)
+    }
+
+    /// Records a transformed box's bounds (`bounds`, unscrolled) in the overflow of its
+    /// nearest scroll container other than the viewport.
+    fn note_transform_overflow(
+        &self,
+        index: u32,
+        bounds: Rect<f32>,
+        overflow: &mut rustc_hash::FxHashMap<u32, (f32, f32)>,
+    ) {
+        let mut a = self.containing_box(index);
+        while a != NONE && a != 0 {
+            let c = &self.boxes[a as usize];
+            if is_scroll_container(&c.style) {
+                let o = self.origins[a as usize];
+                let right = bounds.right - (o.x + c.layout.border.left);
+                let bottom = bounds.bottom - (o.y + c.layout.border.top);
+                let entry = overflow.entry(a).or_insert((0.0, 0.0));
+                entry.0 = entry.0.max(right);
+                entry.1 = entry.1.max(bottom);
+                return;
+            }
+            a = self.containing_box(a);
+        }
+    }
+
+    /// The box that box `index` is positioned in: its containing block when hoisted, its
+    /// inline formatting context root for a span, else its parent.
+    fn containing_box(&self, index: u32) -> u32 {
+        let b = &self.boxes[index as usize];
+        if b.out_of_flow && b.containing_block != NONE {
+            b.containing_block
+        } else if b.kind == Kind::Span {
+            b.inline_root
+        } else {
+            b.parent
+        }
+    }
+
+    /// Places every box (origins, transforms and clips), clamping scroll offsets with the
+    /// transformed overflow the last placing found, and returns the overflow it finds.
+    fn place_boxes(&mut self) -> rustc_hash::FxHashMap<u32, (f32, f32)> {
+        let mut overflow = rustc_hash::FxHashMap::default();
         self.origins.clear();
         self.origins.resize(self.boxes.len(), Point::ZERO);
         self.transforms.clear();
@@ -376,7 +449,7 @@ impl LayoutEngine {
         self.clips.resize(self.boxes.len(), UNCLIPPED);
         self.origins_dirty = false;
         if self.boxes.is_empty() {
-            return;
+            return overflow;
         }
         // The root element's `overflow`, or the body's when the root's is `visible`,
         // applies to the viewport rather than clipping that box (CSS Overflow 3 §3.3).
@@ -408,7 +481,10 @@ impl LayoutEngine {
                 bottom: origin.y + b.layout.size.height,
             };
             let transform = match transform::box_transform(&b.style, rect) {
-                Some(own) => parent_transform.compose(&own),
+                Some(own) => {
+                    self.note_transform_overflow(index, own.bounds(rect), &mut overflow);
+                    parent_transform.compose(&own)
+                }
                 None => parent_transform,
             };
             self.transforms[index as usize] = transform;
@@ -434,8 +510,10 @@ impl LayoutEngine {
                 if let Some(&(sx, sy)) = b.node.and_then(|n| self.scroll.get(&n)) {
                     // Offsets stay within the scrollable overflow as it changes (Chromium
                     // clamps them after layout).
-                    let (sx, sy) = clamp_scroll_offset(&b.layout, sx, sy);
-                    child_transform = transform.compose(&Affine([1.0, 0.0, 0.0, 1.0, -sx, -sy]));
+                    let range = self.scroll_range(index);
+                    let (sx, sy) = clamp_scroll_offset(&b.layout, range, sx, sy);
+                    child_transform =
+                        transform.compose(&Affine([1.0, 0.0, 0.0, 1.0, -sx as f64, -sy as f64]));
                 }
             }
             // Out-of-flow boxes are positioned against the containing block that hoisted
@@ -449,6 +527,7 @@ impl LayoutEngine {
                 stack.push((hoisted, origin, child_transform, child_clip));
             }
         }
+        overflow
     }
 
     /// Records the viewport's scroll offset, which sticky boxes against it follow.
@@ -484,7 +563,9 @@ impl LayoutEngine {
                 let (sx, sy) = a
                     .node
                     .and_then(|n| self.scroll.get(&n))
-                    .map(|&(x, y)| clamp_scroll_offset(&a.layout, x, y))
+                    .map(|&(x, y)| {
+                        clamp_scroll_offset(&a.layout, self.scroll_range(ancestor), x, y)
+                    })
                     .unwrap_or((0.0, 0.0));
                 let l = &a.layout;
                 scrollport = Some(Rect {
@@ -639,6 +720,7 @@ impl LayoutEngine {
         let layout = &b.layout;
         let client_width = layout.size.width - layout.border.left - layout.border.right;
         let client_height = layout.size.height - layout.border.top - layout.border.bottom;
+        let range = self.scroll_range(index);
         Some(BoxGeometry {
             x: origin.x,
             y: origin.y,
@@ -646,8 +728,8 @@ impl LayoutEngine {
             height: layout.size.height,
             border: layout.border,
             padding: layout.padding,
-            scroll_width: client_width + layout.scroll_width(),
-            scroll_height: client_height + layout.scroll_height(),
+            scroll_width: client_width + range.0,
+            scroll_height: client_height + range.1,
             scroll_reversed_x: layout.scrollable_overflow_rect.is_reversed().x,
             scroll_reversed_y: layout.scrollable_overflow_rect.is_reversed().y,
             position_fixed: fixed,
@@ -660,6 +742,118 @@ impl LayoutEngine {
             margin: layout.margin,
             inline: false,
         })
+    }
+
+    /// getComputedStyle's resolved `left`, `right`, `top` and `bottom` of a positioned box,
+    /// as Chromium reports them (`ComputedStyleUtils::ValueForPositionOffset`): an inset
+    /// that isn't `auto` resolves its percentages against the containing block, and an
+    /// `auto` one reports where layout put the box: its margin edge's offset from the
+    /// containing block's padding box when absolutely positioned, minus the opposite
+    /// inset (or 0) when relatively positioned. A sticky box's `auto` stays `auto` (NaN).
+    /// None for a static box or one without a principal box (the computed value applies).
+    pub fn insets(&self, id: NodeId) -> Option<[f32; 4]> {
+        use style::computed_values::position::T as Position;
+        use taffy::MaybeResolve;
+        let index = self.box_of(id)?;
+        let b = &self.boxes[index as usize];
+        let position = stylo_taffy::CopyStyleGetters::clone_position(&*b.style);
+        if position == Position::Static {
+            return None;
+        }
+        let inset = stylo_taffy::convert::inset_rect(&b.style);
+        // Chromium resolves lengths to its 1/64 px layout units, truncating.
+        let units = |px: f32| (px * 64.0).trunc() / 64.0;
+        let resolve = |value: taffy::LengthPercentageAuto, basis: f32| {
+            value
+                .maybe_resolve(Some(basis), tree::resolve_calc)
+                .map(units)
+        };
+        let (width, height) = self.key.map_or((0, 0), |k| k.viewport);
+        let viewport = (width as f32, height as f32);
+        let padding_box = |cb: &LBox| {
+            let l = &cb.layout;
+            (
+                l.size.width - l.border.left - l.border.right,
+                l.size.height - l.border.top - l.border.bottom,
+            )
+        };
+        let [left, right, top, bottom] = match position {
+            Position::Absolute | Position::Fixed if b.kind != Kind::Span => {
+                // The root claims out-of-flow boxes no nearer containing block claimed:
+                // their containing block is the initial one, the viewport at the origin.
+                let cb = (b.containing_block != NONE && b.containing_block != 0)
+                    .then(|| &self.boxes[b.containing_block as usize]);
+                let (cb_x, cb_y, (cb_w, cb_h)) = match cb {
+                    Some(cb) => {
+                        let o = self.origins[b.containing_block as usize];
+                        (
+                            o.x + cb.layout.border.left,
+                            o.y + cb.layout.border.top,
+                            padding_box(cb),
+                        )
+                    }
+                    None => (0.0, 0.0, viewport),
+                };
+                let l = &b.layout;
+                let o = self.origins[index as usize];
+                let used_left = o.x - l.margin.left - cb_x;
+                let used_top = o.y - l.margin.top - cb_y;
+                [
+                    resolve(inset.left, cb_w).unwrap_or(used_left),
+                    resolve(inset.right, cb_w).unwrap_or(
+                        cb_w - used_left - l.margin.left - l.size.width - l.margin.right,
+                    ),
+                    resolve(inset.top, cb_h).unwrap_or(used_top),
+                    resolve(inset.bottom, cb_h).unwrap_or(
+                        cb_h - used_top - l.margin.top - l.size.height - l.margin.bottom,
+                    ),
+                ]
+            }
+            Position::Sticky => {
+                // Percentages resolve against the nearest scrollport (the viewport when
+                // no ancestor scrolls).
+                let mut scrollport = viewport;
+                let mut a = b.parent;
+                while a != NONE {
+                    let ancestor = &self.boxes[a as usize];
+                    if a != 0 && is_scroll_container(&ancestor.style) {
+                        scrollport = padding_box(ancestor);
+                        break;
+                    }
+                    a = ancestor.parent;
+                }
+                [
+                    resolve(inset.left, scrollport.0).unwrap_or(f32::NAN),
+                    resolve(inset.right, scrollport.0).unwrap_or(f32::NAN),
+                    resolve(inset.top, scrollport.1).unwrap_or(f32::NAN),
+                    resolve(inset.bottom, scrollport.1).unwrap_or(f32::NAN),
+                ]
+            }
+            _ => {
+                // Relative (and an out-of-flow span, which lays out as relative): against
+                // the containing block's content box, its parent's.
+                let (cb_w, cb_h) = if b.parent == NONE {
+                    viewport
+                } else {
+                    let p = &self.boxes[b.parent as usize].layout;
+                    let (w, h) = padding_box(&self.boxes[b.parent as usize]);
+                    (
+                        w - p.padding.left - p.padding.right,
+                        h - p.padding.top - p.padding.bottom,
+                    )
+                };
+                let pair = |start: Option<f32>, end: Option<f32>| match (start, end) {
+                    (None, None) => (0.0, 0.0),
+                    (Some(s), None) => (s, -s),
+                    (None, Some(e)) => (-e, e),
+                    (Some(s), Some(e)) => (s, e),
+                };
+                let (left, right) = pair(resolve(inset.left, cb_w), resolve(inset.right, cb_w));
+                let (top, bottom) = pair(resolve(inset.top, cb_h), resolve(inset.bottom, cb_h));
+                [left, right, top, bottom]
+            }
+        };
+        Some([left, right, top, bottom])
     }
 
     /// The border boxes of the fragments of `id` (one per line for a span), relative to the
@@ -774,7 +968,7 @@ fn resolve_rect(style: &ComputedValues, _kind: Kind, border: bool) -> Rect<f32> 
 
 /// Clamps a scroll offset to the box's scroll range: `[0, overflow]`, or `[-overflow, 0]` on
 /// an axis whose scroll origin is at the end edge.
-fn clamp_scroll_offset(layout: &taffy::Layout, x: f32, y: f32) -> (f32, f32) {
+fn clamp_scroll_offset(layout: &taffy::Layout, range: (f32, f32), x: f32, y: f32) -> (f32, f32) {
     let reversed = layout.scrollable_overflow_rect.is_reversed();
     let clamp = |value: f32, max: f32, reversed: bool| {
         let max = max.max(0.0);
@@ -784,8 +978,5 @@ fn clamp_scroll_offset(layout: &taffy::Layout, x: f32, y: f32) -> (f32, f32) {
             value.clamp(0.0, max)
         }
     };
-    (
-        clamp(x, layout.scroll_width(), reversed.x),
-        clamp(y, layout.scroll_height(), reversed.y),
-    )
+    (clamp(x, range.0, reversed.x), clamp(y, range.1, reversed.y))
 }

@@ -118,8 +118,9 @@ impl FontMetrics {
         em as f32 * self.size / 1000.0
     }
 
-    /// The advance of `text`, with letter spacing after every character, snapped to
-    /// Chromium's 1/64 px layout unit.
+    /// The advance of `text`, with letter spacing after every character, in Chromium's
+    /// 1/64 px layout units, rounded up as Chromium sizes shaped text
+    /// (`LayoutUnit::FromFloatCeil`), allowing for float error.
     pub(crate) fn measure(&self, text: &str) -> f32 {
         let mut width = 0.0;
         for c in text.chars() {
@@ -128,7 +129,7 @@ impl FontMetrics {
                 width += self.word_spacing;
             }
         }
-        snap(width)
+        (width * 64.0 - 0.01).ceil() / 64.0
     }
 }
 

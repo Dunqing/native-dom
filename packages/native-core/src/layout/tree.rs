@@ -26,6 +26,35 @@ pub(crate) fn resolve_calc(calc: CalcHandle, basis: f32) -> f32 {
     (px * 64.0).trunc() / 64.0
 }
 
+/// A layout in Chromium's 1/64 px layout units, which it computes geometry in: each
+/// length and offset truncates to its units, as Chromium's `LayoutUnit(float)` does,
+/// allowing for float error, so an edge that should be at 320 isn't at 320.0012 from
+/// accumulated float error. Taffy still sums the unsnapped floats, so an offset after
+/// several fractional sizes can differ from Chromium's sum of truncated ones by 1/64 px.
+fn layout_units(layout: &Layout) -> Layout {
+    let units = |v: f32| (v * 64.0 + 0.05f32.copysign(v)).trunc() / 64.0;
+    let rect = |r: taffy::Rect<f32>| taffy::Rect {
+        left: units(r.left),
+        right: units(r.right),
+        top: units(r.top),
+        bottom: units(r.bottom),
+    };
+    Layout {
+        location: taffy::Point {
+            x: units(layout.location.x),
+            y: units(layout.location.y),
+        },
+        size: taffy::Size {
+            width: units(layout.size.width),
+            height: units(layout.size.height),
+        },
+        border: rect(layout.border),
+        padding: rect(layout.padding),
+        margin: rect(layout.margin),
+        ..*layout
+    }
+}
+
 pub(crate) struct LayoutPass<'a> {
     pub engine: &'a mut LayoutEngine,
 }
@@ -178,7 +207,7 @@ impl LayoutPartialTree for LayoutPass<'_> {
     }
 
     fn set_unrounded_layout(&mut self, node: NodeId, layout: &Layout) {
-        self.lbox_mut(node).layout = *layout;
+        self.lbox_mut(node).layout = layout_units(layout);
     }
 
     fn compute_child_layout(&mut self, node: NodeId, inputs: LayoutInput) -> LayoutOutput {

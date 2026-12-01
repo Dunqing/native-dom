@@ -411,6 +411,24 @@ impl NativeDocument {
         ))
     }
 
+    /// getComputedStyle's resolved `[left, right, top, bottom]` of a positioned element
+    /// (`LayoutEngine::insets`), NaN for `auto`. Empty for a static element or one that
+    /// generates no box; `null` when styles were never pushed.
+    #[napi]
+    pub fn layout_insets(&mut self, element_id: i64, version: f64) -> Result<Option<Vec<f64>>> {
+        let id = decode_node_id(element_id)?;
+        if !self.layout_flush(version) {
+            return Ok(None);
+        }
+        let engine = self.layout.as_ref().unwrap();
+        Ok(Some(
+            engine
+                .insets(id)
+                .map(|v| v.iter().map(|&x| x as f64).collect())
+                .unwrap_or_default(),
+        ))
+    }
+
     /// `layout_box` without a result array: writes the values into the document's geometry
     /// buffer (`layout_geometry_buffer`) and returns 1, or returns 0 when the element
     /// generates no box and -1 when styles were never pushed.

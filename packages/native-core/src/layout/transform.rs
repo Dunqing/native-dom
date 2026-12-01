@@ -6,14 +6,15 @@ use style::values::computed::{CSSPixelLength, Length};
 use style::values::generics::transform::{GenericRotate, GenericScale, GenericTranslate};
 use taffy::{Point, Rect};
 
-/// `[a, b, c, d, e, f]`: x' = a*x + c*y + e, y' = b*x + d*y + f.
+/// `[a, b, c, d, e, f]`: x' = a*x + c*y + e, y' = b*x + d*y + f. In doubles, as Chromium
+/// composes and applies transforms, so a rotated box's bounds match its float results.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) struct Affine(pub [f32; 6]);
+pub(crate) struct Affine(pub [f64; 6]);
 
 impl Affine {
     pub const IDENTITY: Self = Self([1.0, 0.0, 0.0, 1.0, 0.0, 0.0]);
 
-    fn translate(x: f32, y: f32) -> Self {
+    fn translate(x: f64, y: f64) -> Self {
         Self([1.0, 0.0, 0.0, 1.0, x, y])
     }
 
@@ -33,9 +34,10 @@ impl Affine {
 
     pub fn apply(&self, p: Point<f32>) -> Point<f32> {
         let [a, b, c, d, e, f] = self.0;
+        let (x, y) = (p.x as f64, p.y as f64);
         Point {
-            x: a * p.x + c * p.y + e,
-            y: b * p.x + d * p.y + f,
+            x: (a * x + c * y + e) as f32,
+            y: (b * x + d * y + f) as f32,
         }
     }
 
@@ -95,30 +97,30 @@ pub(crate) fn box_transform(style: &ComputedValues, rect: Rect<f32>) -> Option<A
     if let GenericTranslate::Translate(x, y, _) = &b.translate {
         let x = x.resolve(Length::new(width)).px();
         let y = y.resolve(Length::new(height)).px();
-        m = Affine::translate(x, y).compose(&m);
+        m = Affine::translate(x as f64, y as f64).compose(&m);
     }
     // The box's matrix is translate ∘ rotate ∘ scale ∘ transform, around the origin.
     let mut tail = Affine::IDENTITY;
     if let GenericRotate::Rotate(angle) | GenericRotate::Rotate3D(_, _, _, angle) = &b.rotate {
-        let (s, c) = angle.radians().sin_cos();
+        let (s, c) = angle.radians64().sin_cos();
         tail = tail.compose(&Affine([c, s, -s, c, 0.0, 0.0]));
     }
     if let GenericScale::Scale(sx, sy, _) = &b.scale {
-        tail = tail.compose(&Affine([*sx, 0.0, 0.0, *sy, 0.0, 0.0]));
+        tail = tail.compose(&Affine([*sx as f64, 0.0, 0.0, *sy as f64, 0.0, 0.0]));
     }
     if has_list {
         let reference = euclid::default::Rect::new(
             euclid::default::Point2D::new(CSSPixelLength::new(0.0), CSSPixelLength::new(0.0)),
             euclid::default::Size2D::new(CSSPixelLength::new(width), CSSPixelLength::new(height)),
         );
-        if let Ok((t, _)) = b.transform.to_transform_3d_matrix(Some(&reference)) {
+        if let Ok((t, _)) = b.transform.to_transform_3d_matrix_f64(Some(&reference)) {
             tail = tail.compose(&Affine([t.m11, t.m12, t.m21, t.m22, t.m41, t.m42]));
         }
     }
     let local = m.compose(&tail);
     let origin = &b.transform_origin;
-    let ox = rect.left + origin.horizontal.resolve(Length::new(width)).px();
-    let oy = rect.top + origin.vertical.resolve(Length::new(height)).px();
+    let ox = rect.left as f64 + origin.horizontal.resolve(Length::new(width)).px() as f64;
+    let oy = rect.top as f64 + origin.vertical.resolve(Length::new(height)).px() as f64;
     Some(
         Affine::translate(ox, oy)
             .compose(&local)

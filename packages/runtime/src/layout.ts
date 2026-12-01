@@ -34,6 +34,7 @@ interface LayoutBinding extends StyloBinding {
   layoutDocumentSize(version: number): number[];
   layoutTextMetrics(id: number, text: string, version: number): number[] | null;
   layoutGeneration?(version: number): number | null;
+  layoutInsets?(id: number, version: number): number[] | null;
   styloTransform?(id: number, version: number, width: number, height: number): string | null;
 }
 
@@ -370,6 +371,9 @@ export function usedStyleValue(element: Element, property: string): string | nul
   if (property === "transform") {
     return usedTransform(element);
   }
+  if (insetProperties.has(property)) {
+    return usedInset(element, property);
+  }
   if (!usedValueProperties.has(property) || !hasNativeLayout(element)) {
     return null;
   }
@@ -425,6 +429,67 @@ export function usedStyleValue(element: Element, property: string): string | nul
       value = box.paddingLeft;
   }
   return `${chromiumLength(property.startsWith("margin") ? value : Math.max(value, 0))}px`;
+}
+
+const physicalInsets = ["left", "right", "top", "bottom"];
+const insetProperties = new Set([
+  ...physicalInsets,
+  "inset-inline-start",
+  "inset-inline-end",
+  "inset-block-start",
+  "inset-block-end"
+]);
+
+/**
+ * The physical side (0 left, 1 right, 2 top, 3 bottom) an inset property (one of
+ * `insetProperties`) maps to: logical insets map through the element's writing mode and
+ * direction, as Chromium resolves them.
+ */
+function insetSide(element: Element, property: string): number {
+  const physical = physicalInsets.indexOf(property);
+  if (physical !== -1) {
+    return physical;
+  }
+  const style = computedStyleFor(element);
+  const mode = style.getPropertyValue("writing-mode");
+  const rtl = style.getPropertyValue("direction") === "rtl";
+  const vertical = mode.startsWith("vertical") || mode.startsWith("sideways");
+  // [inline-start, inline-end] and [block-start, block-end] as physical sides.
+  const inline = vertical ? (rtl ? [3, 2] : [2, 3]) : rtl ? [1, 0] : [0, 1];
+  const block = !vertical ? [2, 3] : mode.endsWith("-lr") ? [0, 1] : [1, 0];
+  switch (property) {
+    case "inset-inline-start":
+      return inline[0];
+    case "inset-inline-end":
+      return inline[1];
+    case "inset-block-start":
+      return block[0];
+    default:
+      return block[1];
+  }
+}
+
+/**
+ * The resolved value of an inset property (`insetProperties`) of a positioned element with
+ * layout: percentages resolve against its containing block, and `auto` reports its
+ * laid-out position (see the binding's `layoutInsets`). Null for a static element, one
+ * without a box, or without layout, to report the computed value instead.
+ */
+function usedInset(element: Element, property: string): string | null {
+  // A static element reports its computed insets: no need to lay out.
+  if (
+    !hasNativeLayout(element) ||
+    computedStyleFor(element).getPropertyValue("position") === "static"
+  ) {
+    return null;
+  }
+  const native = nativeFor(element);
+  const values = native?.binding.layoutInsets?.(native.id, native.version);
+  if (!values || values.length === 0) {
+    return null;
+  }
+  const value = values[insetSide(element, property)];
+  return Number.isNaN(value) ? "auto" : `${chromiumLength(value)}px`;
 }
 
 /**
@@ -685,6 +750,35 @@ function computedStyle(element: Element): {
   };
 }
 
+// Input types that don't edit text; any other value (or none) is a text field: text,
+// search, url, tel, email, password, number, or an unknown type (the text state).
+const nonTextInputTypes = new Set([
+  "hidden",
+  "checkbox",
+  "radio",
+  "file",
+  "submit",
+  "image",
+  "reset",
+  "button",
+  "range",
+  "color",
+  "date",
+  "month",
+  "week",
+  "time",
+  "datetime-local"
+]);
+
+/** Whether `element` is an `<input>` that edits a single line of text. */
+function isTextField(element: Element): boolean {
+  return (
+    element.localName === "input" &&
+    element.namespaceURI === "http://www.w3.org/1999/xhtml" &&
+    !nonTextInputTypes.has((element.getAttribute("type") ?? "text").toLowerCase())
+  );
+}
+
 /** Whether `element` is a non-replaced inline box, whose client and scroll sizes are 0. */
 export function isInlineBox(element: Element): boolean {
   return !replacedNames.has(element.localName) && computedStyle(element).display === "inline";
@@ -770,7 +864,10 @@ function clampScrollRange(element: Element, value: number, axis: "width" | "heig
   }
   const style = computedStyle(element);
   const overflow = axis === "width" ? style.overflowX : style.overflowY;
-  if (!overflow || overflow === "visible" || overflow === "clip") {
+  // A single-line text field scrolls its value horizontally: Chromium's scrollLeft on the
+  // input is its inner editor's, which clips and scrolls whatever the input's overflow.
+  const textField = axis === "width" && isTextField(element);
+  if (!textField && (!overflow || overflow === "visible" || overflow === "clip")) {
     return 0;
   }
   const max = Math.max(

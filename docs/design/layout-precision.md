@@ -1,0 +1,56 @@
+# Layout precision
+
+Status: describes the code as it is (t181).
+
+With layout on, native-dom reports geometry the way Chromium 158 does, down to
+the float values tests compare with `toBe`. Taffy lays out in `f32`; Chromium
+lays out in `LayoutUnit`, a fixed-point 1/64 px. This note records how the
+results are brought to Chromium's values and what still differs.
+
+## Decisions
+
+- **Layout units.** Every box's offset, size, border, padding and margin is
+  truncated to 1/64 px when Taffy stores it (`layout_units` in
+  `layout/tree.rs`), allowing 0.05 unit for float error, as Chromium's
+  `LayoutUnit(float)` truncates. `33.3333%` of 1000 px is 333.328125, `1.3em` at
+  13 px is 16.890625, and an edge that should be at 320 is not at 320.0012.
+  `calc()` lengths were already truncated where Taffy resolves them.
+- **Text widths round up.** A run of text measures to the next 1/64 px
+  (`FontMetrics::measure`), as Chromium sizes shaped text
+  (`LayoutUnit::FromFloatCeil`).
+- **Transforms in doubles.** Transform matrices compose and map points in
+  `f64` (`layout/transform.rs`), as Chromium's do, and getBoundingClientRect's
+  width and height are the float difference of the edges, so a rotated or scaled
+  box reports Chromium's exact floats.
+- **Resolved insets.** getComputedStyle's `top`, `right`, `bottom`, `left` and
+  the logical `inset-*` longhands of a positioned element follow Chromium's
+  `ComputedStyleUtils::ValueForPositionOffset` (`LayoutEngine::insets`): a set
+  inset resolves its percentages against the containing block (the scrollport
+  for sticky boxes) and keeps its value even when over-constrained; an `auto`
+  inset reports the laid-out position for absolutely positioned boxes, minus the
+  opposite inset for relative ones, and stays `auto` for sticky ones. Static
+  boxes and boxes without layout report the computed value.
+- **Transformed overflow.** A scroll container's scrollable overflow includes
+  the transformed border boxes of descendants with a transform (CSS Overflow 3
+  §2.2), which Taffy leaves out. The extents are kept per scroll container only
+  while one has such a descendant (`transform_overflow`), and boxes are placed a
+  second time, to clamp scroll offsets to the new ranges, only when those
+  extents changed since the last placing.
+- **scroll-padding and scroll-margin.** scrollIntoView aligns the element's
+  border box grown by its `scroll-margin` within each scrollport shrunk by its
+  `scroll-padding`, with percentages of the scrollport, as snapping already did.
+- **Text fields scroll.** A single-line text input's `scrollLeft` is settable
+  within its value's overflow, as Chromium's is through its inner editor.
+
+## Known differences
+
+- Taffy resolves percentages and distributes flex space in floats, so an offset
+  after several fractional sizes can differ by 1/64 px: three `flex: 1` items in
+  1000 px are 333.328125 each, where Chromium gives the middle one 333.34375,
+  and a `flex: 1` item after two `33.333%` siblings ends at 319.984375 instead
+  of 320. Matching it needs Taffy to work in layout units.
+- `::before` and `::after` generate no layout boxes, so their resolved `width`
+  and `height` stay `auto`.
+- `:dir()` rules are dropped by Stylo's Servo build (see
+  `stylo-servo-gaps.md`).
+- A text field does not scroll its caret into view on Home, End or typing.
