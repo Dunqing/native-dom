@@ -93,7 +93,9 @@ function pageRooted(value: string): Element | null | undefined {
 // a selector this module resolves itself (namedElement) instead of one
 // Playwright generates; see context.ts.
 export const ELEMENT_ENGINE = "internal:nd-element";
-const elementsByToken = new Map<string, Element>();
+// Each token's element, and the selector Playwright generates for it, once
+// generated (context.ts generates it when the action is called).
+const elementsByToken = new Map<string, { element: Element; generated?: string }>();
 let nextElementToken = 0;
 let selectorEngine: typeof SelectorEngine | null = null;
 let NativeLocator: (new (selector: string, container?: Element) => Locator) | null = null;
@@ -138,11 +140,23 @@ export function locatorsInstalled(): boolean {
   return NativeLocator !== null;
 }
 
-/** The selector for `element` until `release()`. */
-export function elementSelector(element: Element): { selector: string; release: () => void } {
+/**
+ * The selector for `element` until `release()`, and `generated()`, the selector
+ * Playwright would generate for it now (generated once, then kept).
+ */
+export function elementSelector(element: Element): {
+  selector: string;
+  generated: () => string;
+  release: () => void;
+} {
   const token = String(++nextElementToken);
-  elementsByToken.set(token, element);
-  return { selector: `${ELEMENT_ENGINE}=${token}`, release: () => elementsByToken.delete(token) };
+  const entry: { element: Element; generated?: string } = { element };
+  elementsByToken.set(token, entry);
+  return {
+    selector: `${ELEMENT_ENGINE}=${token}`,
+    generated: () => (entry.generated ??= generatedSelector(element)),
+    release: () => elementsByToken.delete(token)
+  };
 }
 
 /** The selector Playwright would generate for `element`, for messages. */
@@ -151,10 +165,16 @@ export function generatedSelector(element: Element): string {
 }
 
 // The element an element-engine selector names, or undefined for other selectors.
-function namedElement(value: string): Element | undefined {
+function namedElement(value: string): { element: Element; generated?: string } | undefined {
   if (!value.startsWith(ELEMENT_ENGINE + "=")) return undefined;
   return elementsByToken.get(value.slice(ELEMENT_ENGINE.length + 1));
 }
+
+// The selector a Playwright action on a named element waits for once the
+// element is detached: the one generated when the action was called, while
+// the element was still attached, as @vitest/browser-playwright sends it.
+const detachedSelector = (named: { element: Element; generated?: string }) =>
+  named.generated ?? generatedSelector(named.element);
 
 type SelectorArg = string | { selector: string };
 const selectorOf = (selector: SelectorArg) =>
@@ -165,7 +185,11 @@ export function resolveSelector(selector: SelectorArg): Element {
   const value = selectorOf(selector);
   const named = namedElement(value);
   // Detached: look it up by the selector Playwright would have used, which fails with its message.
-  if (named) return named.isConnected ? named : createLocator(generatedSelector(named)).element();
+  if (named) {
+    return named.element.isConnected
+      ? named.element
+      : createLocator(detachedSelector(named)).element();
+  }
   const rooted = pageRooted(value);
   if (rooted) return rooted;
   return createLocator(value).element();
@@ -193,29 +217,62 @@ class ActionTimeoutError extends Error {
   }
 }
 
+// What Playwright throws when an action's target is still missing at its
+// timeout: "locator.click: Timeout 300ms exceeded." and a call log with the
+// locator. In Chromium mode the locator starts with the test iframe's
+// (locator('[data-vitest="true"]').contentFrame()); there is no iframe here.
+class LocatorTimeoutError extends Error {
+  constructor(action: string, timeout: number, selector: string) {
+    const locator = createLocator(selector).asLocator();
+    super(
+      `locator.${action}: Timeout ${timeout}ms exceeded.\nCall log:\n` +
+        `\u001b[2m  - waiting for ${locator}\u001b[22m\n`
+    );
+    this.name = "TimeoutError";
+  }
+}
+
+/** The action a wait is for, and the timeout to report when it runs out. */
+interface WaitFor {
+  action: string;
+  timeout: number;
+}
+
 // Playwright actions wait (up to the action timeout) for the target to be
-// attached; findElement() is the locator's own polling lookup.
+// attached; findElement() is the locator's own polling lookup. With `waitFor`,
+// a target still missing at the timeout fails as in Playwright (a TimeoutError
+// naming the action), not with the locator's element error.
 export async function waitForSelector(
   selector: SelectorArg,
-  timeout = actionTimeout()
+  timeout = actionTimeout(),
+  waitFor?: WaitFor
 ): Promise<Element> {
-  const value = selectorOf(selector);
+  let value = selectorOf(selector);
   const named = namedElement(value);
-  const wait = Number.isFinite(timeout) ? timeout : 0;
   if (named) {
-    if (named.isConnected) return named;
-    return createLocator(generatedSelector(named)).findElement({ timeout: wait, strict: true });
-  }
-  if (pageRooted(value) !== undefined) {
+    if (named.element.isConnected) return named.element;
+    value = detachedSelector(named);
+  } else if (pageRooted(value) !== undefined) {
     const deadline = realNow() + timeout;
     for (;;) {
       const el = pageRooted(value);
       if (el) return el;
-      if (realNow() > deadline) throw new Error(`[native-dom] no element matches ${value}`);
+      if (realNow() > deadline) {
+        if (waitFor) throw new LocatorTimeoutError(waitFor.action, waitFor.timeout, value);
+        throw new Error(`[native-dom] no element matches ${value}`);
+      }
       await sleep(20);
     }
   }
-  return createLocator(value).findElement({ timeout: wait, strict: true });
+  const wait = Number.isFinite(timeout) ? timeout : 0;
+  try {
+    return await createLocator(value).findElement({ timeout: wait, strict: true });
+  } catch (error) {
+    if (waitFor && (error as Error)?.name === "VitestBrowserElementError") {
+      throw new LocatorTimeoutError(waitFor.action, waitFor.timeout, value);
+    }
+    throw error;
+  }
 }
 
 // Playwright's actionability checks (packages/injected/src/injectedScript.ts
@@ -365,7 +422,10 @@ async function actionable(
   const deadline = realNow() + timeout;
   const delays = [0, 20, 100, 100, 500];
   for (let attempt = 0; ; attempt++) {
-    const element = await waitForSelector(selector, Math.max(0, deadline - realNow()));
+    const element = await waitForSelector(selector, Math.max(0, deadline - realNow()), {
+      action,
+      timeout
+    });
     const layout = hasLayout(element.ownerDocument);
     let reason: string | null = null;
     if (!options?.force) {
@@ -1017,7 +1077,8 @@ const builtins: Record<string, Handler> = {
     await fill(retarget(element), "");
   },
   async __vitest_hover(selector: any, options?: any) {
-    const found = await waitForSelector(selector, actionTimeout(options));
+    const timeout = actionTimeout(options);
+    const found = await waitForSelector(selector, timeout, { action: "hover", timeout });
     // unhover is hover("html > body"); its center can lie over the element being
     // left, so leave by moving to the body itself.
     if (/^(BODY|HTML)$/.test(found.tagName)) {
@@ -1038,7 +1099,10 @@ const builtins: Record<string, Handler> = {
   },
   async __vitest_upload(selector: any, files: any[], options?: any) {
     // Playwright's setInputFiles has no actionability checks beyond attachment.
-    const el = retarget(await waitForSelector(selector, actionTimeout(options)));
+    const timeout = actionTimeout(options);
+    const el = retarget(
+      await waitForSelector(selector, timeout, { action: "setInputFiles", timeout })
+    );
     const list = files.map((f) => {
       if (typeof f === "string") {
         const path = resolve(f);

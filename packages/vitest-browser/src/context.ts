@@ -14,7 +14,6 @@ import {
   createLocator,
   dispatchCommand,
   elementSelector,
-  generatedSelector,
   nativeWindowApi,
   locatorsInstalled,
   NeedsBrowserError
@@ -84,13 +83,15 @@ export const utils: typeof browserUtils = Object.create(browserUtils, {
 // that is cheap; here it was 3.6 s of Vuetify's timed files. These actions get
 // a locator whose selector names the element by a token the command
 // dispatcher resolves itself instead (commands.ts). It names the element only
-// while it is in the document; a detached one is looked up by the generated
-// selector, as before.
+// while it is in the document; once detached, the action waits for the
+// selector generated when it was called, as in Chromium mode.
 // Messages show the generated selector.
 function actOnElement(element: Element, act: (locator: any) => unknown): Promise<unknown> {
-  const { selector, release } = elementSelector(element);
+  const { selector, generated, release } = elementSelector(element);
   const locator = createLocator(selector, element);
-  locator.asLocator = () => createLocator(generatedSelector(element)).asLocator();
+  // Called when the action is (Locator#serialize), as in Chromium mode, so the
+  // selector is generated while the element is still where the test put it.
+  locator.asLocator = () => createLocator(generated()).asLocator();
   let result: unknown;
   try {
     result = act(locator);

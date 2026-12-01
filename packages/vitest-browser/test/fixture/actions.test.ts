@@ -288,3 +288,46 @@ layoutTest("element actions act on the element they are given", async () => {
   await userEvent.selectOptions(select, select.options[1]);
   expect(select.value).toBe("b");
 });
+
+// Chromium mode fails as Playwright does: the element given is named by the
+// selector generated when the action is called, so one detached after the call
+// is waited for until the action timeout. (Before the call, generating the
+// selector throws, in both.)
+const locatorTimeout = (action: string, ms: number, locator: string) =>
+  expect.objectContaining({
+    name: "TimeoutError",
+    message: expect.stringMatching(
+      new RegExp(
+        `^locator\\.${action}: Timeout ${ms}ms exceeded\\.\\nCall log:\\n.*waiting for .*${locator}`,
+        "s"
+      )
+    )
+  });
+
+test("an element detached after the action is called times out as in Playwright", async () => {
+  document.body.innerHTML = `<input id=a><button>Other</button>`;
+  const input = document.querySelector("input")!;
+  for (const [action, act] of [
+    ["click", () => userEvent.click(input, { timeout: 200 } as any)],
+    ["fill", () => userEvent.fill(input, "x", { timeout: 200 } as any)],
+    ["hover", () => userEvent.hover(input, { timeout: 200 } as any)],
+    ["click", () => page.elementLocator(input).click({ timeout: 200 })]
+  ] as const) {
+    document.body.prepend(input);
+    const done = act();
+    input.remove();
+    await expect(done).rejects.toEqual(locatorTimeout(action, 200, `locator\\('\\[id="a"\\]'\\)`));
+  }
+});
+
+test("a locator that matches nothing times out as in Playwright", async () => {
+  document.body.innerHTML = `<button>Other</button>`;
+  await expect(page.getByRole("textbox").fill("x", { timeout: 200 })).rejects.toEqual(
+    locatorTimeout("fill", 200, `getByRole\\('textbox'\\)`)
+  );
+});
+
+test("an element detached before the action is called fails at once, as in Chromium", () => {
+  const button = document.createElement("button");
+  expect(() => userEvent.click(button)).toThrow(TypeError);
+});
