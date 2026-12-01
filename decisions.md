@@ -184,3 +184,7 @@ Dispatcher's file-overlap choices: t150 after t111 (remove hot path); t153 after
 ## 2026-12-01 ~04:25 t135 follow-ups (relayed by the report session)
 
 The user said "1 do it" to queueing t135's four follow-ups as one browser-mode task (t154), each reproduced and checked against Chromium 158: (1) M4 empty contenteditable gets Chromium's line height so fill() is actionable; (2) hit testing skips inert subtrees; (3) fill() on a multi-line textarea fires the input events Chromium/Playwright fire (verify count and inputType in real Chromium first); (4) runtime select() on a never-selected empty input fires no select event when Chromium doesn't, then drop fill()'s workaround. Regression tests, gate, WPT folders it reaches, Vuetify and bits-ui pass counts. Depends on overlapping running/todo tasks: t149 (html-interaction.ts). The 0.0.11-next.0 release question stays open with the user; no action.
+
+## 2026-12-01 ~04:32 Queue pause until 06:10Z (relayed by the report session)
+
+The user said: "We need to pause to queue until 2:10". Read by the report session as 14:10 China time = 06:10Z today (the next five-hour usage reset). Until 06:10Z the dispatcher starts no new tasks; running ones continue and land as usual, and a finished task's slot stays empty. A check fires at 06:11Z and normal dispatch resumes from that pass. A worker that stops at the usage limit is resumed after the reset as usual.
