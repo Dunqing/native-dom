@@ -1,0 +1,23 @@
+{
+  "task": "t135",
+  "status": "landed",
+  "sha": "fee6f02a",
+  "commits": ["0f922156 fix(runtime): treat contenteditable=\"\" as the true state", "fee6f02a fix(vitest-browser): fill() and click({ position }) as Playwright does"],
+  "gate": "pass on fee6f02a (full AGENTS.md gate incl. layout binding tests, plus release:packages:pack). CI not run, billing.",
+  "summary": [
+    "All four items reproduced at 5a4c39e with the audit probes (observe.test.ts, messages.test.ts, commits4) and now match Chromium (run-browser.mjs chromium vs native).",
+    "N7: contentEditable '' -> 'true' (isContentEditable true). M3: plugin resolves @vitest/browser/locators to a wrapper with getIframeScale() = 1; position measured from the padding box, as Playwright (Chromium probe: clientX-rect.left 5 with a 2px border).",
+    "M1/M2: fill() follows Playwright's injected fill: date-like types set value + input + change; text types select() then one insertText edit (cancelable beforeinput, input), maxlength, change on blur unless user-event fired one; fill('') is deleteContentForward; checkbox/select/non-numeric number fail with Playwright's messages; caret at end incl. user-event's caret for email/number so type() appends.",
+    "New fixture tests pass on native-dom and in real Chromium (@vitest/browser-playwright).",
+    "Vuetify (package mode, release layout binding, 9a5ca3b): 1410 -> 1420 of 1491, no test lost. bits-ui (951affd): 1596 -> 1600 of 1620, no test lost. Main side = 5a4c39e builds, fix side = this change before rebase onto afc0a97b.",
+    "WPT html/interaction/focus, css/selectors, selection, dom/events (820 files, release default binding): 0 unexpected, 1 subtest gained (selection-outside-focused-editing-host.tentative.html), recorded in pass-counts.json."
+  ],
+  "gotchas": [
+    "Vitest's fsModuleCache (node_modules/.vitest-cache) kept the transformed @vitest/browser-playwright locators with the old @vitest/browser/locators resolution, so the M3 fix looked absent until the cache was deleted. A user upgrading @native-dom/vitest-browser with a warm cache may see the same until it is cleared.",
+    "The audit said Chromium fires no select during fill(); that held only because its inputs were empty. Chromium fires one select (from Playwright's select()) when the value is non-empty. The first fix without select() broke Vuetify's 'VDateInput should reset when the value is cleared' (its mask reads the selection at beforeinput).",
+    "Runtime: select() on a never-selected empty input queues a select event (initial selection state is unset, so selectionKey differs); Chromium fires none. Worked around in fill(); not fixed in the runtime.",
+    "Not fixed (other audit rows): M4 empty contenteditable has 0 height so fill() on it times out; inert subtree hit testing. Chromium splits a multi-line textarea fill into several input events; native fires one.",
+    "run-browser.mjs needs the fixture inside packages/vitest-browser and cwd there (findBrowserDist resolves from the Vite root)."
+  ],
+  "wip_branch": "wip/perf-2-t135"
+}
