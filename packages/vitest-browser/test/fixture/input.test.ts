@@ -246,3 +246,59 @@ test("fill on a textarea fires an input per line and line break, as Chromium", a
     ["input", "insertText", "ab"]
   ]);
 });
+
+test("fill on a contenteditable makes a div per line, as Chromium", async () => {
+  document.body.innerHTML = `<div contenteditable>old<b>x</b></div>`;
+  const host = document.querySelector("div")!;
+  const log: Array<[string, string, string | null, string]> = [];
+  for (const type of ["beforeinput", "input"]) {
+    host.addEventListener(type, (event: any) =>
+      log.push([type, event.inputType, event.data, host.innerHTML])
+    );
+  }
+  const fill = async (value: string) => {
+    log.length = 0;
+    await page.elementLocator(host).fill(value);
+    const selection = document.getSelection()!;
+    return {
+      html: host.innerHTML,
+      events: log.map(([type, inputType, data]) => [type, inputType, data]),
+      caret: `${selection.focusNode?.nodeName}@${selection.focusOffset}`
+    };
+  };
+  expect(await fill("ab\n\ncd\n")).toEqual({
+    html: "ab<div><br></div><div>cd</div><div><br></div>",
+    events: [
+      ["beforeinput", "insertText", "ab\n\ncd\n"],
+      ["input", "insertText", "ab"],
+      ["input", "insertText", null],
+      ["input", "insertText", null],
+      ["input", "insertText", "cd"],
+      ["input", "insertText", null]
+    ],
+    caret: "DIV@0"
+  });
+  // Every input sees the whole new content.
+  expect(
+    log.filter(([type]) => type === "input").every(([, , , html]) => html === host.innerHTML)
+  ).toBe(true);
+  expect(await fill("\na")).toEqual({
+    html: "<br><div>a</div>",
+    events: [
+      ["beforeinput", "insertText", "\na"],
+      ["input", "insertText", null],
+      ["input", "insertText", "a"]
+    ],
+    caret: "#text@1"
+  });
+  expect(await fill("\n")).toEqual({
+    html: "<div><br></div><div><br></div>",
+    events: [
+      ["beforeinput", "insertText", "\n"],
+      ["input", "insertParagraph", null]
+    ],
+    caret: "DIV@0"
+  });
+  host.addEventListener("beforeinput", (event) => event.preventDefault(), { once: true });
+  expect((await fill("a\nb")).html).toBe("<div><br></div><div><br></div>");
+});

@@ -540,8 +540,14 @@ async function fill(el: any, text: string) {
     if (!inputEvent(el, "beforeinput", { cancelable: true, inputType: "insertText", data: text })) {
       return;
     }
-    el.textContent = text;
-    inputEvent(el, "input", { inputType: "insertText", data: text });
+    if (!text.includes("\n")) {
+      el.textContent = text;
+      inputEvent(el, "input", { inputType: "insertText", data: text });
+      return;
+    }
+    editableLines(el, text);
+    if (text === "\n") inputEvent(el, "input", { inputType: "insertParagraph", data: null });
+    else lineInputs(el, text);
     return;
   }
   const before = el.value;
@@ -568,8 +574,10 @@ async function fill(el: any, text: string) {
   // recorded for the old value; the selection doesn't change, so no select
   // event. Types without a selection (email, number) have a null selectionStart.
   if (el.selectionStart != null) el.setSelectionRange(el.value.length, el.value.length);
-  if (el.localName === "textarea" && el.value.includes("\n")) textareaLineInputs(el);
-  else inputEvent(el, "input", { inputType, data: text ? value : null });
+  if (el.localName === "textarea" && el.value.includes("\n")) {
+    if (el.value === "\n") inputEvent(el, "input", { inputType: "insertLineBreak", data: null });
+    else lineInputs(el, el.value);
+  } else inputEvent(el, "input", { inputType, data: text ? value : null });
   // Types without a selection API: an assignment through the element puts
   // user-event's caret at the end, so a later type() appends. After the input
   // event, so React's value tracker has already seen the change.
@@ -577,21 +585,41 @@ async function fill(el: any, text: string) {
   trackChange(el, before);
 }
 
-// Chromium inserts multi-line text into a textarea a line at a time: one
-// input per non-empty line (insertText, its text) and one per line break
-// (insertText, data null), all after the value is complete. A lone line break
-// is insertLineBreak. Measured with Playwright's fill() in Chromium 158.
-function textareaLineInputs(el: any) {
-  const value: string = el.value;
-  if (value === "\n") {
-    inputEvent(el, "input", { inputType: "insertLineBreak", data: null });
-    return;
-  }
-  const lines = value.split("\n");
+// Chromium inserts multi-line text a line at a time: one input per non-empty
+// line (insertText, its text) and one per line break (insertText, data null),
+// all after the content is complete. A lone line break is one input of its own
+// (the caller's). Measured with Playwright's fill() in Chromium 158, for a
+// textarea and a contenteditable.
+function lineInputs(el: any, text: string) {
+  const lines = text.split("\n");
   lines.forEach((line, i) => {
     if (line) inputEvent(el, "input", { inputType: "insertText", data: line });
     if (i < lines.length - 1) inputEvent(el, "input", { inputType: "insertText", data: null });
   });
+}
+
+// The content Chromium's editing gives a contenteditable for multi-line text:
+// the first line in place (a <br> when it is empty), each later line in a
+// <div> (holding a <br> when empty), whatever the host's white-space or
+// plaintext-only. A lone line break is one paragraph split: two empty <div>s.
+// The caret ends after the last line. Measured in Chromium 158.
+function editableLines(el: any, text: string) {
+  const doc = el.ownerDocument;
+  const line = (content: string) =>
+    content ? doc.createTextNode(content) : doc.createElement("br");
+  const div = (content: string) => {
+    const d = doc.createElement("div");
+    d.append(line(content));
+    return d;
+  };
+  const lines = text.split("\n");
+  const nodes = text === "\n" ? [div(""), div("")] : [line(lines[0]), ...lines.slice(1).map(div)];
+  el.replaceChildren(...nodes);
+  const last = nodes[nodes.length - 1];
+  const caret = last.localName === "div" ? last.firstChild : last;
+  const selection = doc.defaultView?.getSelection?.();
+  if (caret.nodeType === 3) selection?.collapse(caret, caret.data.length);
+  else selection?.collapse(caret.parentNode, 0);
 }
 
 async function withModifiers(modifiers: string[] | undefined, action: () => Promise<void>) {
