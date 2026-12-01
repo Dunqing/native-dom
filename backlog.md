@@ -21,3 +21,8 @@ Follow-ups reported by workers after the finishing rule (decisions.md 2026-12-01
 - t177: under fake timers the animationend/transitionend event fires before finished resolves (Chromium: finished first).
 - t177: a stale non-due animation frame on uninstalled fake timers still blocks other frames (as on main).
 - t177: flaky base-ui-solid Menubar detached-trigger arrow keys and Checkbox.Indicator 'removes all indicators in a single commit'.
+- t181: layout boxes for ::before/::after (generated content) with used width/height in getComputedStyle; fixes mui-material's 7 densityContract touch-area tests.
+- t181: :dir() in stylesheet rules (Stylo Servo build drops them); Bootstrap datepicker PG139.
+- t181: text fields scroll the caret into view on typing/Home/End (editing area, t179's files).
+- t181: Chromium's flex distribution and percentage sums in 1/64 px layout units need a patched Taffy.
+- t181: mui-material Tabs scroll-button visibility with layout on (IntersectionObserver in a scroll container), floating labels, inset divider, grouped header, Button baseline gaps (not triaged).
