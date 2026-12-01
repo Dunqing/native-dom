@@ -262,3 +262,7 @@ The user said "Yes" to an API consolidation task, holding the release re-prep un
 ## 2026-12-01 ~13:45 t182 plan approved (typed by the user in the dispatcher session)
 
 The user said: "approve", in reply to t182's step-1 plan (docs/design/public-api.md on wip/perf-2-t182 e7df1d5; results/t182-a1.json) with its three recommended choices: @native-dom/cli stays in the repo as private, out of the release (option 1); @testing-library/user-event and /dom become optional peers of @native-dom/vitest; the runtime stats helpers move to @native-dom/runtime/internal. Step 2 implements the plan as written (no version or tag changes). Not covered: `npm deprecate @native-dom/register` after release (separate approval).
+
+## 2026-12-01 ~13:53 Delete @native-dom/cli (relayed by the report session)
+
+The user said about @native-dom/cli: "I don't think we need it, we can do it in runtime which can throw errors directly". What it means: delete packages/cli (never published, unused by the harness); this replaces the ~13:45 choice "keep private". A small task after t182 lands (t182's step 2 scope unchanged) removes packages/cli and every reference (workspace, release scripts, docs, migration.md links to its 'compare' guide anchors if any, CI); gate, release:packages:pack (t183). "Throw errors directly" is an open design question with the user; no task yet.
