@@ -1,0 +1,22 @@
+{
+  "task": "t183",
+  "attempt": 1,
+  "status": "done",
+  "sha": "3aa7247",
+  "wip_branch": "wip/perf-2-t183",
+  "summary": "Landed on main as 3aa7247 (one commit on bfad560, Dunqing as %an and %cn): packages/cli deleted. References updated: pnpm-lock.yaml (packages/cli importer), package.json pack:js:check (cli vp pack step), .github/workflows/packages.yml (both paths filters, typecheck/test/build steps, GitHub release text), README.md (package map row, release section), docs/options.md (NATIVE_DOM_COMPARE_OPTIONS row), docs/migration.md (the 'native-dom compare' bullet and its link to packages/cli/README.md; there were no links to compare guide anchors, so no guide text changed), docs/design/defaults.md ('Compare command' section replaced by a short 'removed' note with the reason), docs/design/public-api.md (status line, packages table, CLI section update saying option 3 replaced option 1 and why, implementation notes). scripts/release-unified.mjs, pnpm-workspace.yaml, native-core.yml and the other workflows had no cli reference. No runtime change; no version or tag changes.",
+  "gate": {
+    "commit": "3aa7247 (main had not moved since bfad560, so no rebase)",
+    "agents_md_gate": "pass: cargo fmt, check, typecheck, test, build, pack:js:check, test:consumer, layout debug build, layout-gated package tests",
+    "native_core_yml": "pass: cargo test --features layout, clippy -D warnings, release layout build, runtime build+test, native-core build, typecheck:dts, pack --dry-run",
+    "release_packages_pack": "pass",
+    "fmt": "pass",
+    "ci": "not run (billing)"
+  },
+  "not_run": "Nothing refused that the task needed. A `git reset --hard origin/main` on the native-dom checkout was refused by the permission check; it wasn't needed (the checkout was already at origin/main and clean).",
+  "gotchas": [
+    "The container's native-dom checkout has untracked packages/register and packages/vitest-browser directories holding only node_modules (left from before t182); harmless, not tracked.",
+    "The last step of the run left the release:packages:pack debug .node in packages/native-core; rebuild with build:native before WPT or timing."
+  ],
+  "branches_for_cleanup": ["wip/perf-2-t183"]
+}
