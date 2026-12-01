@@ -1,0 +1,21 @@
+{
+  "id": "t178",
+  "title": "<dialog> and popover: modal focus, Escape/cancel, top layer, popover states",
+  "depends_on": [
+    "t175"
+  ],
+  "files": [
+    "index.ts: HTMLDialogElement and popover members",
+    "packages/runtime/src/html-interaction.ts: modal focus, inert, Escape/light-dismiss handling only",
+    "packages/native-core/src/stylo/ua.css dialog/popover/::backdrop rules (Chromium-labeled)"
+  ],
+  "brief": "Feature 2 of decisions.md 2026-12-01 ~13:01. <dialog> and popover: showModal/close/requestClose, cancel/close events, Escape handling, modal focus (initial focus, inert outside), top layer, ::backdrop, popover attribute states (auto/manual/hint), showPopover/hidePopover/togglePopover, beforetoggle/toggle, light dismiss, popover open state for :popover-open (Bootstrap's 9 dialog tests; t144's popover open-state leftover). Depends on t175 (html-interaction.ts focus code). Target: Bootstrap browser mode (t149 per-file setup; ND_BROWSER_PACKAGE exported, t170 gotcha) and the real-world suites using dialogs/popovers. Method (decisions.md 2026-12-01 ~13:01): research Chromium 158's behavior (local Playwright) and the spec first; done is a probe matrix of the feature's cases matching Chromium 158, recorded in the result, plus the harness tests it targets passing. Label Chromium-specific behavior (AGENTS.md 'Browser behavior'). Regression tests, gate, WPT folders it reaches, the affected real-world suites and browser-mode projects (packages/bench/README.md; research/browser-mode-on-native-dom has the browser-mode setups). Lighter verification (decisions.md 2026-11-30 ~14:00). t132 pass-count rules: pass-counts.json records subtest names; a recorded passing subtest that fails or stops running, or an unrecorded file, is unexpected; --update-pass-counts refuses drops unless --allow-pass-drops (named, intended drops only; NodeList-static-length-getter-tampered-2.html is timing-bound, keep its '(harness)' record). Hot-path changes follow docs/design/performance.md and are timed with the 2026-11-30 measurement rules (adaptive rounds, A/A control, release binding). If the task grows past ~1 day, land it in steps (each step gated) and report what remains as a proposed follow-up task. Other tasks edit index.ts in other regions: keep to yours and rebase over theirs. Commits on main must have Dunqing as both %an and %cn (GIT_AUTHOR_*/GIT_COMMITTER_* from Dunqing's recent commits, also for rebases). Don't touch versions or tags (release on hold). In a fresh container run pnpm install and pnpm -w build first; clone real-world suites per packages/bench/README.md. If a permission check refuses an action, don't work around it: report what wasn't run. CI not run (billing): record that.",
+  "model": null,
+  "status": "todo",
+  "session": null,
+  "attempts": 0,
+  "wip_branch": null,
+  "approval": "The report session relayed (2026-12-01 ~13:01) the user's \"Can we queue next features?\" with its yes (decisions.md 2026-12-01 ~13:01).",
+  "blocked_by": null,
+  "archived": false
+}
