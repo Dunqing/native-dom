@@ -1,0 +1,20 @@
+{
+ "task": "t150",
+ "attempt": 1,
+ "status": "landed",
+ "sha": "615e714",
+ "research_sha": "f64a9f52 (research/browser-mode-on-native-dom: research/browser-mode/data/2026-12-01-t150/)",
+ "gate": "Gate passed on afc0a97 and again on 615e714 after rebasing over 0f92215..b31b9ea (t134, t135, t148, t149, t151, t152 and vitest-browser commits). Full WPT manifest on the pre-rebase commit: 99310/106580 subtests, 0 unexpected (same as t111), so pass-counts.json is unchanged. happy-dom upstream comparison: 0 unexpected. Real-world default tier (tanstack-react-query, tanstack-solid-query, nuxt-ui), --runs=1, native-dom: all pass. CI not run, billing.",
+ "summary": [
+  "Reproduced at main afc0a97: Preact browser mode 1436/1497 on native-dom, Chromium 1486/1497 (11 skipped). Chromium passing the same logCall tests confirms that its remove()/moveBefore() don't call the JS methods.",
+  "remove(), textContent, innerHTML, outerHTML, replaceChild(), replaceChildren(), normalize(), ranges, adoptNode() and the table/select helpers now use an internal Node._removeChild() instead of the public removeChild()/remove(). Public removeChild() keeps its checks and delegates; remove() skips the redundant instanceof/parent checks (no extra native calls).",
+  "Only 8 Preact tests came from removals. The other 21 (keys/fragments reordering) came from moveBefore(), which Preact uses where it exists: ours called the public insertBefore(), so a patched insertBefore logged each move twice. moveBefore() now calls the original insertBefore captured in a static private field. With both: Preact 1465/1497 (+29, no regressions). The remaining 20 failures are the other t146 groups (translate/IDL, style setProperty serialization, render-to-string, SVG portal).",
+  "Regression test in runtime-core.test.ts patches removeChild/remove/insertBefore and checks that internal paths don't call them; it fails on main."
+ ],
+ "follow_up": "Internal insertions still call the public insertBefore()/appendChild()/append() (about 60 call sites: outerHTML, replaceChild under observers, textContent under observers, ranges and others), so a page that patches insertBefore sees extra calls there. That's the insertion path (t139's region), so it isn't changed here. A follow-up task could route them through an internal insert the way removals now are.",
+ "gotchas": [
+  "t146 put the Preact group down to remove() only; most of it was moveBefore() going through the public insertBefore(). Preact feature-detects moveBefore.",
+  "The napi build's temporary .napi-rs-* files make the session's untracked-files stop hook fire while the gate runs; leave them alone."
+ ],
+ "wip_branch": "wip/perf-2-t150 (615e714, same as main; can be deleted)"
+}
