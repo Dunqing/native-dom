@@ -1,0 +1,18 @@
+{
+  "task": "t138",
+  "status": "landed",
+  "sha": "62fa21e5",
+  "gate": "passed: AGENTS.md gate + native-core.yml steps + release:packages:pack, at b734a64e (rebased on c3c7059; landed 62fa21e5 differs only in commit message). CI not run, billing.",
+  "summary": [
+    "Reproduced at main 4813cec: options/optgroups of <select disabled> matched :enabled; main's own test asserted an option of a select inside a disabled fieldset was :enabled, which Chromium 158 (158.0.8127.36, local Playwright) says is :disabled.",
+    "stylo/forms.rs is_disabled: an option or optgroup is disabled when its select is (attribute or fieldset), and an option through any ancestor optgroup; owner = nearest select/optgroup/option/datalist/hr ancestor, matching Chromium 158 probes (datalist, hr, nested optgroup/option/select cut the link). Labeled Chromium in comments.",
+    "Restyle needs no new invalidation: the select is a form context, so form states recompute; regression tests cover selector APIs (query/tests.rs, DOM-built tree) and a style-sheet restyle on toggling select.disabled (stylo/mod.rs). Fixed the fieldset test's expectation (o2 now :disabled).",
+    "WPT css/selectors, dom/nodes, html/semantics/forms, custom-elements, html/interaction/focus (release binding, 62fa21e tree): 20991/26651 subtests, 0 unexpected, +8 subtests (option-disabled-when-ancestor-changes.html 4, customizable-select option-disabled-optgroup-wrapper.html 2, option-disabled-optgroup.html 2); pass-counts.json updated, no drops.",
+    "Real-world: mui-material on native-dom passes (exit 0, warmup + 5 runs; 714 known failures skipped). Other suites not run: the change only affects options/optgroups under disabled selects/optgroups."
+  ],
+  "gotchas": [
+    "WPT --reclassify path is resolved from packages/bench: pass --reclassify=../../tmp/wpt-raw-report.json.",
+    "html5ever drops datalist/nested optgroup inside select, so the regression test builds its tree with DOM calls."
+  ],
+  "wip_branch": "wip/perf-2-t138, wip/perf-2-t138-2 (both can be deleted)"
+}
