@@ -13,3 +13,5 @@ Follow-ups reported by workers after the finishing rule (decisions.md 2026-12-01
 - t186: release workflows now publish on tag push with no pre-publish check job; they rely on ci.yml having passed on the tagged commit (t171's tags point at 134257f, whose own workflow files still carry the old check jobs). Confirm ci.yml green before future tag pushes, or add a check job back.
 - t186: packages.yml workflow_dispatch now runs nothing (publish is tag-gated): drop the trigger or add a dry-run job.
 - t186: README.md and packages/native-core/README.md describe native-core.yml/packages.yml for trusted publishing (still correct; review wording).
+- t185: decide whether an iframe with a cross-document src should error (left non-throwing; documented).
+- t185: implicit navigation (link click/form submission to another document) only updates the URL silently; Chromium would load a document.
