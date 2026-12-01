@@ -1,0 +1,20 @@
+{
+  "task": "t134",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "243d879",
+  "gate": "pass on 243d879 (rebased on ea430c4); also passed on a318da8, 3c904dd and 50fd943 before main moved. CI not run, billing.",
+  "summary": [
+    "Reproduced at 5a4c39e with the audit's timers/node-mode.mjs (its timers: \"window\" control block dropped: that option was removed). Clearing by object gave pending 0 and ~116 ms. Clearing by number, string id, toPrimitive, close(), [Symbol.dispose]() or clearInterval(timeout), and clearing an interval with clearTimeout, each gave pending 1 and ~2050-2076 ms.",
+    "Fix (packages/runtime/src/index.ts, Window timers): #timeouts/#intervals are Maps keyed by Number(handle) holding the host Timeout. clearTimeout and clearInterval share #clearTimer, which deletes from both maps, as Chromium shares one id pool. Timers Node marks _destroyed (Timeout#close and [Symbol.dispose], which bypass the window) are forgotten when pending work is counted (whenAsyncComplete, resetWindow).",
+    "After the fix every probe case gives pending 0 and ~115-132 ms. Regression test 'stops counting a timer as pending however it is cleared' in runtime-platform.test.ts; it fails without the fix.",
+    "Full WPT manifest on the release binding (a318da8, before rebase): 99310/106580 subtests pass, 0 unexpected, 1520 s. Every file's pass count matches main's report, so pass-counts.json is unchanged and report.json was not committed (only order and timing changed).",
+    "Real-world suites not run (not checked out in this container; the change can't alter their outcomes): Node's clearTimeout already cancelled the callback in every case, so only the pending counts change, read by whenAsyncComplete() (not used by @native-dom/vitest) and the opt-in [native-dom:leftovers] report."
+  ],
+  "gotchas": [
+    "main 00d1b9a..66f9924 failed `pnpm -w check` because pass-counts.json wasn't formatted; 66f9924 excluded it from formatting. A worker based between them sees a check failure that isn't theirs.",
+    "The audit's node-mode.mjs passes timers: \"window\", which now throws (removed option). Drop that block to rerun it.",
+    "Main moved three times during landing (each needed a gate rerun); chaining gate && fetch && is-ancestor && push in one background command landed it."
+  ],
+  "wip_branch": "wip/perf-2-t134"
+}
