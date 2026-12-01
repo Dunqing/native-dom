@@ -118,7 +118,7 @@ function copyElementCloneState(source: Node, clone: Node, deep: boolean): void {
   }
   cloneShadowRoot.textContent = "";
   for (const child of sourceShadowRoot.childNodes) {
-    cloneShadowRoot.appendChild(child.cloneNode(true));
+    cloneShadowRoot._appendChild(child.cloneNode(true));
   }
 }
 

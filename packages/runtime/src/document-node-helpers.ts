@@ -111,7 +111,7 @@ export function adoptNodeIntoDocument<T extends Node>(document: Document, node: 
 
 function appendImportedChildren(document: Document, clone: Node, source: Node): void {
   for (const child of source.childNodes) {
-    clone.appendChild(importNodeTree(document, child, true));
+    clone._appendChild(importNodeTree(document, child, true));
   }
 }
 

@@ -11585,26 +11585,7 @@
   "dom/nodes/getElementsByClassName-32.html": 4,
   "dom/nodes/getElementsByClassName-empty-set.html": 3,
   "dom/nodes/getElementsByClassName-whitespace-class-names.html": 26,
-  "dom/nodes/insert-adjacent.html": {
-    "pass": [
-      "insertAdjacentElement(afterbegin, [object HTMLHeadingElement] )",
-      "insertAdjacentElement(afterend, [object HTMLHeadingElement] )",
-      "insertAdjacentElement(beforebegin, [object HTMLHeadingElement] )",
-      "insertAdjacentElement(beforeend, [object HTMLHeadingElement] )",
-      "insertAdjacentText should return null",
-      "insertAdjacentText(afterbegin, tartiflette )",
-      "insertAdjacentText(afterend, gateau aux pommes )",
-      "insertAdjacentText(beforebegin, raclette )",
-      "insertAdjacentText(beforeend, lasagne )",
-      "invalid caller object insertAdjacentElement",
-      "invalid caller object insertAdjacentText",
-      "invalid syntax for insertAdjacentElement",
-      "invalid syntax for insertAdjacentText"
-    ],
-    "fail": [
-      "invalid object argument insertAdjacentElement"
-    ]
-  },
+  "dom/nodes/insert-adjacent.html": 14,
   "dom/nodes/insertion-removing-steps/blur-event.window.js": {
     "pass": [],
     "fail": [

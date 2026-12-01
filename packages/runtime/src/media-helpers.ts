@@ -66,7 +66,7 @@ export function createOptionConstructor(
     const [text, value, defaultSelected = false, selected = false] = args;
     const option = document.createElement("option") as HTMLOptionElement;
     if (text !== undefined && String(text) !== "") {
-      option.appendChild(document.createTextNode(String(text)));
+      option._appendChild(document.createTextNode(String(text)));
     }
     if (value !== undefined) {
       option.setAttribute("value", String(value));

@@ -91,14 +91,14 @@ function resetDocumentTree(document: Document): void {
     }
   }
   if (!document.doctype) {
-    document.insertBefore(
+    document._insertBefore(
       document.implementation.createDocumentType("html", "", ""),
       document.firstChild
     );
   }
   if (!html) {
     html = document.createElement("html");
-    document.appendChild(html);
+    document._appendChild(html);
   }
   clearAttributes(html);
 
@@ -114,10 +114,10 @@ function resetDocumentTree(document: Document): void {
       child.remove();
     }
   }
-  head ??= html.insertBefore(document.createElement("head"), html.firstChild);
-  body ??= html.appendChild(document.createElement("body"));
+  head ??= html._insertBefore(document.createElement("head"), html.firstChild);
+  body ??= html._appendChild(document.createElement("body"));
   if (head.nextSibling !== body) {
-    html.insertBefore(head, body);
+    html._insertBefore(head, body);
   }
 
   clearAttributes(head);

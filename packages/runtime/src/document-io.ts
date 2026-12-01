@@ -56,15 +56,15 @@ export class DOMImplementation {
     const document = createDetachedDocument();
     document._native.setQuirksMode(false);
     if (!document.doctype) {
-      document.insertBefore(
+      document._insertBefore(
         document.implementation.createDocumentType("html", "", ""),
         document.firstChild
       );
     }
     if (title !== undefined) {
       const element = document.createElement("title");
-      element.append(document.createTextNode(String(title)));
-      document.head.append(element);
+      element._appendChild(document.createTextNode(String(title)));
+      document.head._appendChild(element);
     }
     return document;
   }

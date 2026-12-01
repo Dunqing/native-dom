@@ -807,7 +807,7 @@ export class Range {
         clone,
         getCharacterData(this.startContainer).slice(this.startOffset, this.endOffset)
       );
-      fragment.appendChild(clone);
+      fragment._appendChild(clone);
       return fragment;
     }
 
@@ -876,7 +876,7 @@ export class Range {
         clone,
         getCharacterData(this.startContainer).slice(this.startOffset, this.endOffset)
       );
-      fragment.appendChild(clone);
+      fragment._appendChild(clone);
       replaceCharacterData(
         this.startContainer,
         this.startOffset,
@@ -933,7 +933,7 @@ export class Range {
       (referenceNode ? nodeIndex(referenceNode) : nodeLength(parent)) +
       (node.nodeType === DOCUMENT_FRAGMENT_NODE ? nodeLength(node) : 1);
 
-    parent.insertBefore(node, referenceNode);
+    parent._insertBefore(node, referenceNode);
 
     if (this.collapsed) {
       const [collapsedNode, collapsedOffset] = readRangeBoundaries(this);
@@ -972,7 +972,7 @@ export class Range {
       newParent._removeChild(newParent.firstChild);
     }
     this.insertNode(newParent);
-    newParent.appendChild(fragment);
+    newParent._appendChild(fragment);
     this.selectNode(newParent);
   }
 
@@ -1078,7 +1078,7 @@ export class Range {
     if (firstPartialContainedChild && isCharacterData(firstPartialContainedChild)) {
       const clone = this.startContainer.cloneNode(false);
       setCharacterData(clone, getCharacterData(this.startContainer).slice(this.startOffset));
-      fragment.appendChild(clone);
+      fragment._appendChild(clone);
       if (extract) {
         replaceCharacterData(
           this.startContainer,
@@ -1089,7 +1089,7 @@ export class Range {
       }
     } else if (firstPartialContainedChild) {
       const clone = firstPartialContainedChild.cloneNode(false);
-      fragment.appendChild(clone);
+      fragment._appendChild(clone);
       const subRange = new Range(this.#document);
       setRangeBoundaries(
         subRange,
@@ -1098,29 +1098,29 @@ export class Range {
         firstPartialContainedChild,
         nodeLength(firstPartialContainedChild)
       );
-      clone.appendChild(extract ? subRange.extractContents() : subRange.cloneContents());
+      clone._appendChild(extract ? subRange.extractContents() : subRange.cloneContents());
     }
 
     for (const child of containedChildren) {
       if (child.nodeType === DOCUMENT_TYPE_NODE) {
         throw new DOMException("Invalid document type element.", "HierarchyRequestError");
       }
-      fragment.appendChild(extract ? child : child.cloneNode(true));
+      fragment._appendChild(extract ? child : child.cloneNode(true));
     }
 
     if (lastPartialContainedChild && isCharacterData(lastPartialContainedChild)) {
       const clone = this.endContainer.cloneNode(false);
       setCharacterData(clone, getCharacterData(this.endContainer).slice(0, this.endOffset));
-      fragment.appendChild(clone);
+      fragment._appendChild(clone);
       if (extract) {
         replaceCharacterData(this.endContainer, 0, this.endOffset, "");
       }
     } else if (lastPartialContainedChild) {
       const clone = lastPartialContainedChild.cloneNode(false);
-      fragment.appendChild(clone);
+      fragment._appendChild(clone);
       const subRange = new Range(this.#document);
       setRangeBoundaries(subRange, lastPartialContainedChild, 0, this.endContainer, this.endOffset);
-      clone.appendChild(extract ? subRange.extractContents() : subRange.cloneContents());
+      clone._appendChild(extract ? subRange.extractContents() : subRange.cloneContents());
     }
   }
 

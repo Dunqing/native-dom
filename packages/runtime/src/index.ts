@@ -1245,7 +1245,7 @@ function parseXmlIntoDocument(document: Document, markup: string): Element | nul
     const parent = stack.at(-1);
     if (parent) {
       // As the HTML standard has XML parsers do, a template's children go in its content.
-      (parent instanceof HTMLTemplateElement ? parent.content : parent).appendChild(node);
+      (parent instanceof HTMLTemplateElement ? parent.content : parent)._appendChild(node);
     } else {
       topLevel.push(node);
     }
@@ -1343,7 +1343,7 @@ function parseXmlIntoDocument(document: Document, markup: string): Element | nul
 
   if (root) {
     for (const node of topLevel) {
-      document.appendChild(node);
+      document._appendChild(node);
     }
   }
   return root;
@@ -3892,8 +3892,6 @@ function removeNode(node: Node | null | undefined): void {
 }
 
 export class Node extends EventTarget {
-  /** The original insertBefore(), for internal moves that a page's patch mustn't see. */
-  static readonly #insertBefore = Node.prototype.insertBefore;
   static readonly ELEMENT_NODE = 1;
   static readonly ATTRIBUTE_NODE = 2;
   static readonly CDATA_SECTION_NODE = 4;
@@ -4095,7 +4093,7 @@ export class Node extends EventTarget {
         this._removeChild(this.firstChild);
       }
       if (nextValue !== "") {
-        this.appendChild(this._document.createTextNode(nextValue));
+        this._appendChild(this._document.createTextNode(nextValue));
       }
       return;
     }
@@ -4227,6 +4225,11 @@ export class Node extends EventTarget {
     if (runtimeStats.enabled) {
       recordOperation("appendChild");
     }
+    return this._appendChild(child);
+  }
+
+  /** appendChild() for internal insertions; see _insertBefore(). */
+  _appendChild<T extends Node>(child: T): T {
     this.#assertInsertable(child, "appendChild");
     flushPendingElementInit(this);
     child = this.#adoptForMutation(child);
@@ -4273,7 +4276,7 @@ export class Node extends EventTarget {
         return child;
       }
       while (child.firstChild) {
-        this.appendChild(child.firstChild);
+        this._appendChild(child.firstChild);
       }
       return child;
     }
@@ -4367,6 +4370,10 @@ export class Node extends EventTarget {
   }
 
   append(...nodes: NodeInput[]): void {
+    this.#append(nodes);
+  }
+
+  #append(nodes: NodeInput[]): void {
     nodes = nodesOrStrings(nodes);
     this.#assertAllInsertable(nodes, "append");
     flushPendingElementInit(this);
@@ -4395,7 +4402,7 @@ export class Node extends EventTarget {
       }
     }
     for (const node of nodes) {
-      this.appendChild(this.#toNode(node));
+      this._appendChild(this.#toNode(node));
     }
   }
 
@@ -4404,7 +4411,7 @@ export class Node extends EventTarget {
     this.#assertAllInsertable(nodes, "prepend");
     const reference = this.firstChild;
     for (const node of nodes) {
-      this.insertBefore(this.#toNode(node), reference);
+      this._insertBefore(this.#toNode(node), reference);
     }
   }
 
@@ -4470,8 +4477,7 @@ export class Node extends EventTarget {
       }
     }
     const reference = child === node ? node.nextSibling : child;
-    // Not the page-visible insertBefore(), which a page may patch; Chromium's move doesn't call it.
-    runAsMove(node, () => Node.#insertBefore.call(this, node, reference));
+    runAsMove(node, () => this._insertBefore(node, reference));
   }
 
   insertBefore<T extends Node>(child: T, referenceNode: Node | null): T {
@@ -4493,6 +4499,17 @@ export class Node extends EventTarget {
         "Failed to execute 'insertBefore' on 'Node': parameter 2 is not of type 'Node'."
       );
     }
+    return this._insertBefore(child, referenceNode);
+  }
+
+  /**
+   * The DOM Standard's "pre-insert" with insertBefore()'s checks. Internal
+   * insertions (before(), replaceChild(), textContent, ranges, cloning and the
+   * other algorithms) call this, and _appendChild(), instead of the public
+   * methods, so a page that patches insertBefore() or appendChild() sees only
+   * its own calls, as in Chromium.
+   */
+  _insertBefore<T extends Node>(child: T, referenceNode: Node | null): T {
     this.#assertInsertable(child, "insertBefore", referenceNode);
     flushPendingElementInit(this);
     child = this.#adoptForMutation(child);
@@ -4540,7 +4557,7 @@ export class Node extends EventTarget {
         return child;
       }
       while (child.firstChild) {
-        this.insertBefore(child.firstChild, referenceNode);
+        this._insertBefore(child.firstChild, referenceNode);
       }
       return child;
     }
@@ -4675,6 +4692,11 @@ export class Node extends EventTarget {
         `Failed to execute 'replaceChild' on 'Node': 2 arguments required, but only ${arguments.length} present.`
       );
     }
+    return this._replaceChild(newChild, oldChild);
+  }
+
+  /** replaceChild() for internal replacements; see _insertBefore(). */
+  _replaceChild<T extends Node>(newChild: Node, oldChild: T): T {
     this.#assertInsertable(newChild, "replaceChild", oldChild, oldChild);
     flushPendingElementInit(this);
     flushPendingElementInit(oldChild);
@@ -4685,7 +4707,7 @@ export class Node extends EventTarget {
       // ranges and mutation observers see both steps; the reference child is its next sibling.
       const next = oldChild.nextSibling;
       this._removeChild(oldChild);
-      this.insertBefore(oldChild, next);
+      this._insertBefore(oldChild, next);
       return oldChild;
     }
     flushPendingElementInit(newChild);
@@ -4695,10 +4717,10 @@ export class Node extends EventTarget {
         // accepts once the old one is gone; validity was checked against the replacement.
         const next = oldChild.nextSibling;
         this._removeChild(oldChild);
-        this.insertBefore(newChild, next);
+        this._insertBefore(newChild, next);
         return oldChild;
       }
-      this.insertBefore(newChild, oldChild);
+      this._insertBefore(newChild, oldChild);
       this._removeChild(oldChild);
       return oldChild;
     }
@@ -4728,7 +4750,7 @@ export class Node extends EventTarget {
       }
       return oldChild;
     }
-    this.insertBefore(newChild, oldChild);
+    this._insertBefore(newChild, oldChild);
     this._removeChild(oldChild);
     return oldChild;
   }
@@ -4771,13 +4793,13 @@ export class Node extends EventTarget {
       while (this.firstChild) {
         this._removeChild(this.firstChild);
       }
-      this.append(...nodes);
+      this.#append(nodes);
       return;
     }
 
     this._document._native.clearChildren(this._id);
     this._document._bumpMutationVersion();
-    this.append(...nodes);
+    this.#append(nodes);
   }
 
   cloneNode(deep = false): Node {
@@ -5016,7 +5038,7 @@ export class Node extends EventTarget {
       }
       if (this._document._native.previousSibling(this._id) !== only._nativeId) {
         parent.#assertInsertable(only, "before");
-        parent.insertBefore(only, this);
+        parent._insertBefore(only, this);
         return;
       }
     }
@@ -5031,7 +5053,7 @@ export class Node extends EventTarget {
       previous = previous.previousSibling;
     }
     const node = parent.#convertNodesIntoNode(nodes);
-    parent.insertBefore(node, previous ? previous.nextSibling : parent.firstChild);
+    parent._insertBefore(node, previous ? previous.nextSibling : parent.firstChild);
   }
 
   after(...nodes: NodeInput[]): void {
@@ -5042,7 +5064,7 @@ export class Node extends EventTarget {
     }
     parent.#assertAllInsertable(nodes, "after");
     const next = this.#viableNextSibling(nodes);
-    parent.insertBefore(parent.#convertNodesIntoNode(nodes), next);
+    parent._insertBefore(parent.#convertNodesIntoNode(nodes), next);
   }
 
   replaceWith(...nodes: NodeInput[]): void {
@@ -5055,9 +5077,9 @@ export class Node extends EventTarget {
     const next = this.#viableNextSibling(nodes);
     const node = parent.#convertNodesIntoNode(nodes);
     if (this.parentNode === parent) {
-      parent.replaceChild(node, this);
+      parent._replaceChild(node, this);
     } else {
-      parent.insertBefore(node, next);
+      parent._insertBefore(node, next);
     }
   }
 
@@ -5077,7 +5099,7 @@ export class Node extends EventTarget {
     }
     const fragment = this._document.createDocumentFragment();
     for (const node of nodes) {
-      fragment.appendChild(this.#toNode(node));
+      fragment._appendChild(this.#toNode(node));
     }
     return fragment;
   }
@@ -5894,7 +5916,7 @@ export class Document extends Node {
     let title = this.head.querySelector("title");
     if (!title) {
       title = this.createElement("title");
-      this.head.appendChild(title);
+      this.head._appendChild(title);
     }
     title.textContent = String(value);
   }
@@ -6484,7 +6506,7 @@ export class Document extends Node {
       return;
     }
 
-    this.body.appendChild(fragmentFromHtml(this, html));
+    this.body._appendChild(fragmentFromHtml(this, html));
   }
 
   cloneNode(deep = false): Document {
@@ -6494,7 +6516,7 @@ export class Document extends Node {
     clone._replaceWithEmptyDocument(this.contentType);
     if (deep) {
       for (const child of this.childNodes) {
-        clone.appendChild(clone.importNode(child, true));
+        clone._appendChild(clone.importNode(child, true));
       }
     }
     Object.defineProperty(clone, "defaultView", {
@@ -6736,7 +6758,7 @@ export class Document extends Node {
     const root =
       parseXmlIntoDocument(this, xml) ?? this.createElementNS(XML_NAMESPACE, "parsererror");
     if (!root.parentNode) {
-      this.appendChild(root);
+      this._appendChild(root);
     }
     this.#documentElementId = root._nativeId;
     this.#headId = root._nativeId;
@@ -6770,11 +6792,11 @@ export class Document extends Node {
     this.#bodyId = NO_NODE;
     // The given doctype itself is appended, and so adopted, as the DOM standard has it.
     if (docType) {
-      this.appendChild(docType);
+      this._appendChild(docType);
     }
     if (qualifiedName) {
       const root = this.createElementNS(namespaceURI, qualifiedName);
-      this.appendChild(root);
+      this._appendChild(root);
       this.#documentElementId = root._nativeId;
       this.#headId = root._nativeId;
       this.#bodyId = root._nativeId;
@@ -8662,7 +8684,7 @@ export class Element extends Node {
     }
     const parent = this._document._wrap(parentId);
     const fragment = fragmentFromHtml(this._document, html);
-    parent.insertBefore(fragment, this);
+    parent._insertBefore(fragment, this);
     parent._removeChild(this);
   }
 
@@ -9589,6 +9611,11 @@ export class Element extends Node {
   }
 
   insertAdjacentElement(position: string, element: Element): Element | null {
+    if (!(element instanceof Element)) {
+      throw new TypeError(
+        "Failed to execute 'insertAdjacentElement' on 'Element': parameter 2 is not of type 'Element'."
+      );
+    }
     return this.#insertAdjacentNode(position, element) ? element : null;
   }
 
@@ -9706,13 +9733,13 @@ export class Element extends Node {
   #insertAdjacentNode(position: string, node: Node): Node | null {
     switch (position.toLowerCase()) {
       case "beforebegin":
-        return this.parentNode ? this.parentNode.insertBefore(node, this) : null;
+        return this.parentNode ? this.parentNode._insertBefore(node, this) : null;
       case "afterbegin":
-        return this.insertBefore(node, this.firstChild);
+        return this._insertBefore(node, this.firstChild);
       case "beforeend":
-        return this.appendChild(node);
+        return this._appendChild(node);
       case "afterend":
-        return this.parentNode ? this.parentNode.insertBefore(node, this.nextSibling) : null;
+        return this.parentNode ? this.parentNode._insertBefore(node, this.nextSibling) : null;
       default:
         throw new DOMException(
           "Position must be one of beforebegin, afterbegin, beforeend, or afterend",
@@ -11332,16 +11359,16 @@ function setOptionAtIndex(select: HTMLElement, index: number, value: unknown): v
   if (index > options.length) {
     const fragment = select.ownerDocument!.createDocumentFragment();
     for (let count = options.length; count < index; count++) {
-      fragment.appendChild(select.ownerDocument!.createElement("option"));
+      fragment._appendChild(select.ownerDocument!.createElement("option"));
     }
-    select.appendChild(fragment);
+    select._appendChild(fragment);
   }
   if (index >= options.length) {
-    select.appendChild(value);
+    select._appendChild(value);
     return;
   }
   const current = options[index]!;
-  current.parentNode?.replaceChild(value, current);
+  current.parentNode?._replaceChild(value, current);
 }
 
 const selectedOptionsLists = new WeakMap<HTMLElement, HTMLCollection<HTMLElement>>();
@@ -13724,7 +13751,7 @@ export class VTTCue extends TextTrackCue {
   getCueAsHTML(): DocumentFragment {
     const document = new Window().document;
     const fragment = document.createDocumentFragment();
-    fragment.appendChild(document.createTextNode(this.text));
+    fragment._appendChild(document.createTextNode(this.text));
     return fragment;
   }
 }
@@ -14805,7 +14832,7 @@ export class HTMLTableElement extends HTMLElement {
     }
     removeNode(this.caption);
     if (value) {
-      this.insertBefore(value, this.firstChild);
+      this._insertBefore(value, this.firstChild);
     }
   }
 
@@ -14891,9 +14918,9 @@ export class HTMLTableElement extends HTMLElement {
     const bodies = [...this.tBodies];
     const lastBody = bodies[bodies.length - 1];
     if (lastBody?.nextSibling) {
-      this.insertBefore(body, lastBody.nextSibling);
+      this._insertBefore(body, lastBody.nextSibling);
     } else {
-      this.appendChild(body);
+      this._appendChild(body);
     }
     return body;
   }
@@ -14924,10 +14951,10 @@ export class HTMLTableElement extends HTMLElement {
     if (normalizedIndex === rows.length) {
       const bodies = [...this.tBodies];
       const container = bodies[bodies.length - 1] ?? this.createTBody();
-      container.appendChild(row);
+      container._appendChild(row);
       return row;
     }
-    rows[normalizedIndex].parentNode?.insertBefore(row, rows[normalizedIndex]);
+    rows[normalizedIndex].parentNode?._insertBefore(row, rows[normalizedIndex]);
     return row;
   }
 
@@ -14970,7 +14997,7 @@ export class HTMLTableElement extends HTMLElement {
       [...this.children].find(
         (child) => child instanceof HTMLElement && !skipLocalNames.includes(child.localName)
       ) ?? null;
-    this.insertBefore(value, reference);
+    this._insertBefore(value, reference);
   }
 }
 
@@ -14994,10 +15021,10 @@ export class HTMLTableSectionElement extends HTMLElement {
     });
     const row = this._document.createElement("tr") as HTMLTableRowElement;
     if (normalizedIndex === rows.length) {
-      this.appendChild(row);
+      this._appendChild(row);
       return row;
     }
-    this.insertBefore(row, rows[normalizedIndex]);
+    this._insertBefore(row, rows[normalizedIndex]);
     return row;
   }
 
@@ -15051,10 +15078,10 @@ export class HTMLTableRowElement extends HTMLElement {
     });
     const cell = this._document.createElement("td") as HTMLTableCellElement;
     if (normalizedIndex === cells.length) {
-      this.appendChild(cell);
+      this._appendChild(cell);
       return cell;
     }
-    this.insertBefore(cell, cells[normalizedIndex]);
+    this._insertBefore(cell, cells[normalizedIndex]);
     return cell;
   }
 
@@ -15456,7 +15483,12 @@ defineHTMLElementForwarders(HTMLOutputElement.prototype, [
 export class HTMLSelectElement extends HTMLElement {
   /** The HTML Standard's HTMLOptionsCollection add(), which select.add() shares. */
   add(element: HTMLElement, before?: HTMLElement | number | null): void {
-    if (element instanceof Node && element.contains(this)) {
+    if (!(element instanceof Node)) {
+      throw new TypeError(
+        "Failed to execute 'add' on 'HTMLSelectElement': The provided value is not of type '(HTMLOptGroupElement or HTMLOptionElement)'."
+      );
+    }
+    if (element.contains(this)) {
       throw new DOMException(
         "Failed to execute 'add' on 'HTMLSelectElement': The new child element contains the parent.",
         "HierarchyRequestError"
@@ -15478,7 +15510,7 @@ export class HTMLSelectElement extends HTMLElement {
           ? null
           : (this.options?.item(Number(before)) ?? null);
     const parent = reference?.parentNode ?? this;
-    parent.insertBefore(element, reference);
+    parent._insertBefore(element, reference);
   }
 
   namedItem(name: string): HTMLElement | null {
@@ -15506,9 +15538,9 @@ export class HTMLSelectElement extends HTMLElement {
     if (options.length < nextLength) {
       const fragment = this._document.createDocumentFragment();
       for (let count = options.length; count < nextLength; count++) {
-        fragment.appendChild(this._document.createElement("option"));
+        fragment._appendChild(this._document.createElement("option"));
       }
-      this.appendChild(fragment);
+      this._appendChild(fragment);
     }
   }
 
@@ -16033,7 +16065,7 @@ export class Text extends CharacterData {
     const nextText = this._document.createTextNode(data.slice(start));
     const parent = this.parentNode;
     if (parent) {
-      parent.insertBefore(nextText, this.nextSibling);
+      parent._insertBefore(nextText, this.nextSibling);
       this._document._native.splitTextRanges(this._id, nextText._nativeId, start);
     }
     replaceCharacterData(this, start, data.length - start, "");
@@ -16294,7 +16326,7 @@ export class DocumentFragment extends Node {
     while (this.firstChild) {
       this._removeChild(this.firstChild);
     }
-    this.appendChild(
+    this._appendChild(
       this._document._wrap(
         this._document._native.createHtmlFragment(String(html), contextName)
       ) as DocumentFragment
@@ -16572,7 +16604,7 @@ export class ShadowRoot extends DocumentFragment {
     this._document._storeWrapper(clone._nativeId, clone);
     if (deep) {
       for (const child of this.childNodes) {
-        clone.appendChild(child.cloneNode(true));
+        clone._appendChild(child.cloneNode(true));
       }
     }
     return clone;

@@ -485,7 +485,7 @@ describe("runtime core", () => {
       select.remove(0);
       select.remove();
       div.append(document.createElement("i"), document.createElement("b"));
-      // Other internal insertions still call insertBefore(); moveBefore() doesn't.
+      // moveBefore() doesn't call insertBefore() either.
       nodeProto.insertBefore = function (this: unknown, child: unknown, reference: unknown) {
         calls.push("insertBefore");
         return originalInsertBefore.call(this, child, reference);
@@ -504,6 +504,94 @@ describe("runtime core", () => {
       nodeProto.removeChild = originalRemoveChild;
       nodeProto.insertBefore = originalInsertBefore;
       Element.prototype.remove = originalRemove;
+    }
+  });
+
+  it("inserts nodes internally without calling a patched insertBefore() or appendChild()", () => {
+    const window = new Window(
+      "<div id='a'><b>x</b></div><p id='t'>text</p><table><tr><td>1</td></tr></table>" +
+        "<select><option>1</option></select>"
+    );
+    const { document } = window;
+    const calls: string[] = [];
+    type Patchable = Record<string, (this: unknown, ...args: unknown[]) => unknown>;
+    const nodeProto = Object.getPrototypeOf(Element.prototype) as Patchable;
+    const elementProto = Element.prototype as unknown as Patchable;
+    const patched = [
+      [nodeProto, "insertBefore"],
+      [nodeProto, "appendChild"],
+      [nodeProto, "replaceChild"],
+      [elementProto, "append"],
+      [elementProto, "prepend"]
+    ] as const;
+    const originals = patched.map(([proto, name]) => proto[name]!);
+    // Preact's tests patch these to log the DOM operations a render makes.
+    patched.forEach(([proto, name], index) => {
+      proto[name] = function (this: unknown, ...args: unknown[]) {
+        calls.push(name);
+        return originals[index]!.apply(this, args);
+      };
+    });
+    window.customElements.define("x-item", class extends window.HTMLElement {});
+    const observer = new window.MutationObserver(() => {});
+    try {
+      const div = document.getElementById("a")!;
+      const run = () => {
+        div.innerHTML = "<b>x</b>";
+        const b = div.firstChild as Element;
+        b.before("1", document.createElement("x-item"));
+        b.after(document.createElement("i"));
+        b.replaceWith(document.createElement("u"), "2");
+        div.firstElementChild!.replaceWith(document.createElement("s"));
+        div.replaceChildren("z", document.createElement("s"));
+        div.textContent = "y";
+        div.insertAdjacentElement("afterbegin", document.createElement("em"));
+        div.insertAdjacentHTML("beforeend", "<q></q>");
+        div.insertAdjacentText("beforeend", "t");
+        div.firstElementChild!.outerHTML = "<em>o</em>";
+        (document.getElementById("t")!.firstChild as Text).splitText(2);
+        const range = document.createRange();
+        range.selectNodeContents(div);
+        range.cloneContents();
+        range.insertNode(document.createElement("wbr"));
+        range.surroundContents(document.createElement("span"));
+        range.extractContents();
+        div.cloneNode(true);
+        document.importNode(div, true);
+        const table = document.querySelector("table") as HTMLTableElement;
+        table.createCaption();
+        table.createTHead();
+        table.insertRow(-1).insertCell(0);
+        table.deleteCaption();
+        table.deleteTHead();
+        const select = document.querySelector("select") as unknown as {
+          add(element: unknown): void;
+          options: unknown[];
+        };
+        select.add(document.createElement("option"));
+        select.options[3] = document.createElement("option");
+        const moved = div.insertAdjacentElement("beforeend", document.createElement("i"))!;
+        div.moveBefore(moved, div.firstChild);
+      };
+      run();
+      observer.observe(document.body, { childList: true, subtree: true });
+      run();
+      expect(calls).toEqual([]);
+      div.prepend("a");
+      div.append("b");
+      div.appendChild(document.createElement("i"));
+      div.insertBefore(document.createElement("i"), div.firstChild);
+      div.replaceChild(document.createElement("i"), div.firstChild!);
+      expect(calls).toEqual(["prepend", "append", "appendChild", "insertBefore", "replaceChild"]);
+      expect(() => div.insertAdjacentElement("afterbegin", "x" as never)).toThrow(TypeError);
+      expect(() =>
+        (document.querySelector("select") as unknown as { add(element: unknown): void }).add("x")
+      ).toThrow(TypeError);
+    } finally {
+      observer.disconnect();
+      patched.forEach(([proto, name], index) => {
+        proto[name] = originals[index]!;
+      });
     }
   });
 
