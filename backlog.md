@@ -15,3 +15,4 @@ Follow-ups reported by workers after the finishing rule (decisions.md 2026-12-01
 - t186: README.md and packages/native-core/README.md describe native-core.yml/packages.yml for trusted publishing (still correct; review wording).
 - t185: decide whether an iframe with a cross-document src should error (left non-throwing; documented).
 - t185: implicit navigation (link click/form submission to another document) only updates the URL silently; Chromium would load a document.
+- t184 (regression since t178 a4fb7ce, also in the release commit 134257f): full WPT has 3 unexpected (html/interaction/focus/focusgroup/tentative/top-layer-{inner-focusgroup,popover-excluded,popover-invoker}.html, recorded as 0 by t178) and happy-dom upstream has 3 unexpected in test/nodes (HTMLDialogElement returnValue / close-with-value). Every full run exits non-zero until fixed. Flagged to the report session at 17:54.
