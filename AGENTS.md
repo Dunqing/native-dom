@@ -32,21 +32,23 @@ without rebuilding the native binding.
 The workspace configuration files are `package.json`, `pnpm-lock.yaml`,
 `pnpm-workspace.yaml`, `tsconfig.base.json`, and `vite.config.ts`. When a change
 touches `packages/native-core/**`, `Cargo.toml`, `Cargo.lock`, or those files,
-also run what `.github/workflows/native-core.yml` runs:
+also run what the `native-core-layout` and `native-core-package` jobs in
+`.github/workflows/ci.yml` run:
 
 ```sh
 cargo test -p native_dom_native_core --features layout
 cargo clippy -p native_dom_native_core --features layout -- -D warnings
 (cd packages/native-core && pnpm exec napi build --platform --release --features layout)
 pnpm --filter @native-dom/runtime build && pnpm --filter @native-dom/runtime test
-pnpm --filter @native-dom/native-core build   # the default build, as CI's check job uses
+pnpm --filter @native-dom/native-core build   # the default build, as native-core-package uses
 pnpm --filter @native-dom/native-core typecheck:dts
 pnpm --filter @native-dom/native-core pack --dry-run
 ```
 
 When a change touches a published package (`packages/runtime`,
 `vitest`, `vitest-environment`, or `jest-environment`), `packages/native-core`, or
-those configuration files, `.github/workflows/packages.yml` also runs `pnpm -w release:packages:pack`.
+those configuration files, the `workspace` job in `.github/workflows/ci.yml` also
+runs `pnpm -w release:packages:pack`.
 
 ## Expensive suites
 

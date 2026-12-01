@@ -1,36 +1,11 @@
 name: JS Packages
 
+# Release workflow: publishes the JS packages. Their checks run in ci.yml
+# (the workspace job, including its package dry runs).
 on:
-  pull_request:
-    paths:
-      - package.json
-      - pnpm-lock.yaml
-      - pnpm-workspace.yaml
-      - tsconfig.base.json
-      - vite.config.ts
-      - packages/native-core/**
-      - packages/runtime/**
-      - packages/vitest/**
-      - packages/vitest-environment/**
-      - packages/jest-environment/**
-      - .github/workflows/packages.yml
   push:
-    branches:
-      - main
     tags:
       - packages-v*
-    paths:
-      - package.json
-      - pnpm-lock.yaml
-      - pnpm-workspace.yaml
-      - tsconfig.base.json
-      - vite.config.ts
-      - packages/native-core/**
-      - packages/runtime/**
-      - packages/vitest/**
-      - packages/vitest-environment/**
-      - packages/jest-environment/**
-      - .github/workflows/packages.yml
   workflow_dispatch:
 
 concurrency:
@@ -46,69 +21,9 @@ permissions:
   contents: read
 
 jobs:
-  check:
-    name: Check
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v6
-
-      - name: Setup Vite+
-        uses: voidzero-dev/setup-vp@v1
-        with:
-          node-version: 24
-          cache: true
-
-      - name: Setup Rust
-        uses: dtolnay/rust-toolchain@stable
-
-      - name: Install dependencies
-        run: vp install --frozen-lockfile
-
-      - name: Build native binding
-        run: vp run --filter @native-dom/native-core build:native
-
-      - name: Static check
-        run: vp run -w check
-
-      - name: Typecheck packages
-        run: |
-          vp run --filter @native-dom/runtime typecheck
-          vp run --filter @native-dom/vitest typecheck
-          vp run --filter vitest-environment-native-dom typecheck
-          vp run --filter @native-dom/jest-environment typecheck
-
-      - name: Test packages
-        run: |
-          vp run --filter @native-dom/runtime test
-          vp run --filter @native-dom/vitest test
-          vp run --filter vitest-environment-native-dom test
-          vp run --filter @native-dom/jest-environment test
-
-      - name: Build packages
-        run: |
-          vp run --filter @native-dom/runtime build
-          vp run --filter @native-dom/vitest build
-          vp run --filter vitest-environment-native-dom build
-          vp run --filter @native-dom/jest-environment build
-
-      - name: Vite+ pack check
-        run: vp run -w pack:js:check
-
-      - name: Consumer Vitest environment smoke
-        run: vp run -w test:consumer
-
-      - name: Pack dry run
-        run: |
-          vp pm pack --filter @native-dom/runtime -- --dry-run
-          vp pm pack --filter @native-dom/vitest -- --dry-run
-          vp pm pack --filter vitest-environment-native-dom -- --dry-run
-          vp pm pack --filter @native-dom/jest-environment -- --dry-run
-
   publish:
     name: Publish JS packages
     if: ${{ startsWith(github.ref, 'refs/tags/packages-v') }}
-    needs:
-      - check
     runs-on: ubuntu-latest
     permissions:
       contents: write

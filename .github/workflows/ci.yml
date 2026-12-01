@@ -19,8 +19,45 @@ env:
   DEBUG: napi:*
 
 jobs:
+  # The native-core and package checks below used to run from the release
+  # workflows (native-core.yml, packages.yml), which now run only on tags and
+  # workflow_dispatch. Each runs only when its paths change.
+  changes:
+    name: Changed paths
+    runs-on: ubuntu-latest
+    outputs:
+      native-core: ${{ steps.filter.outputs.native-core }}
+      packages: ${{ steps.filter.outputs.packages }}
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            config: &config
+              - Cargo.lock
+              - Cargo.toml
+              - package.json
+              - pnpm-lock.yaml
+              - pnpm-workspace.yaml
+              - tsconfig.base.json
+              - vite.config.ts
+              - .github/workflows/ci.yml
+            native-core:
+              - *config
+              - packages/native-core/**
+            packages:
+              - *config
+              - packages/native-core/**
+              - packages/runtime/**
+              - packages/vitest/**
+              - packages/vitest-environment/**
+              - packages/jest-environment/**
+
   workspace:
     name: Workspace (Node ${{ matrix.node }})
+    needs: changes
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -89,3 +126,75 @@ jobs:
       - name: Layout tests
         if: matrix.node == 24
         run: vp run --filter './packages/*' --filter '!@native-dom/native-core' test
+
+      # Published packages' tarball contents; paths of packages.yml's former check.
+      - name: Package dry runs
+        if: matrix.node == 24 && needs.changes.outputs.packages == 'true'
+        run: vp run -w release:packages:pack
+
+  native-core-layout:
+    name: Native core with layout
+    needs: changes
+    if: needs.changes.outputs.native-core == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Setup Vite+
+        uses: voidzero-dev/setup-vp@v1
+        with:
+          node-version: 24
+          cache: true
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - name: Install dependencies
+        run: vp install --frozen-lockfile
+
+      - name: Rust tests
+        run: cargo test -p native_dom_native_core --features layout
+
+      - name: Clippy
+        run: cargo clippy -p native_dom_native_core --features layout -- -D warnings
+
+      - name: Build native binding
+        working-directory: packages/native-core
+        run: vp exec napi build --platform --release --features layout
+
+      - name: Runtime tests
+        run: vp run --filter @native-dom/runtime build && vp run --filter @native-dom/runtime test
+
+  native-core-package:
+    name: Native core package
+    needs: changes
+    if: needs.changes.outputs.native-core == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Setup Vite+
+        uses: voidzero-dev/setup-vp@v1
+        with:
+          node-version: 24
+          cache: true
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install dependencies
+        run: vp install --frozen-lockfile
+
+      - name: Rust tests
+        run: vp run --filter @native-dom/native-core test
+
+      - name: Build native binding
+        run: vp run --filter @native-dom/native-core build
+
+      - name: Typecheck
+        run: vp run --filter @native-dom/native-core typecheck:dts
+
+      - name: Package dry run
+        run: vp pm pack --filter @native-dom/native-core -- --dry-run

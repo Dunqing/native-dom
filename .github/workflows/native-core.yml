@@ -1,32 +1,11 @@
 name: Native Core
 
+# Release workflow: builds, smoke-tests and publishes the native binding.
+# Its checks run in ci.yml (native-core-layout, native-core-package).
 on:
-  pull_request:
-    paths:
-      - Cargo.lock
-      - Cargo.toml
-      - package.json
-      - pnpm-lock.yaml
-      - pnpm-workspace.yaml
-      - tsconfig.base.json
-      - vite.config.ts
-      - packages/native-core/**
-      - .github/workflows/native-core.yml
   push:
-    branches:
-      - main
     tags:
       - native-core-v*
-    paths:
-      - Cargo.lock
-      - Cargo.toml
-      - package.json
-      - pnpm-lock.yaml
-      - pnpm-workspace.yaml
-      - tsconfig.base.json
-      - vite.config.ts
-      - packages/native-core/**
-      - .github/workflows/native-core.yml
   workflow_dispatch:
 
 concurrency:
@@ -45,72 +24,6 @@ permissions:
   contents: read
 
 jobs:
-  stylo:
-    name: Stylo and layout features
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v6
-
-      - name: Setup Vite+
-        uses: voidzero-dev/setup-vp@v1
-        with:
-          node-version: 24
-          cache: true
-
-      - name: Setup Rust
-        uses: dtolnay/rust-toolchain@stable
-
-      - name: Install dependencies
-        run: vp install --frozen-lockfile
-
-      - name: Rust tests
-        run: cargo test -p native_dom_native_core --features layout
-
-      - name: Clippy
-        run: cargo clippy -p native_dom_native_core --features layout -- -D warnings
-
-      - name: Build native binding
-        working-directory: ${{ env.NATIVE_CORE_PACKAGE }}
-        run: vp exec napi build --platform --release --features layout
-
-      - name: Runtime tests
-        run: vp run --filter @native-dom/runtime build && vp run --filter @native-dom/runtime test
-
-  check:
-    name: Check
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v6
-
-      - name: Setup Vite+
-        uses: voidzero-dev/setup-vp@v1
-        with:
-          node-version: 24
-          cache: true
-
-      - name: Setup Rust
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          components: rustfmt
-
-      - name: Install dependencies
-        run: vp install --frozen-lockfile
-
-      - name: Rust format
-        run: cargo fmt --all -- --check
-
-      - name: Rust tests
-        run: vp run --filter @native-dom/native-core test
-
-      - name: Build native binding
-        run: vp run --filter @native-dom/native-core build
-
-      - name: Typecheck
-        run: vp run --filter @native-dom/native-core typecheck:dts
-
-      - name: Package dry run
-        run: vp pm pack --filter @native-dom/native-core -- --dry-run
-
   build:
     name: Build ${{ matrix.settings.target }}
     if: ${{ startsWith(github.ref, 'refs/tags/native-core-v') || github.event_name == 'workflow_dispatch' }}
@@ -250,7 +163,6 @@ jobs:
     name: Publish native-core
     if: ${{ startsWith(github.ref, 'refs/tags/native-core-v') }}
     needs:
-      - check
       - build
       - smoke
     runs-on: ubuntu-latest
