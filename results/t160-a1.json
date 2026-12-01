@@ -1,0 +1,16 @@
+{
+  "task": "t160",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "132f5dc",
+  "gate": "AGENTS.md gate (incl. layout package tests) passed on 132f5dc after the last rebase (over 7d20089, fb06fe2); also passed after each earlier rebase. Full WPT manifest on the release binding at f028fd3 (main 455e52d + fix): 99398/106580, only the 6 intended drops below. After rebasing over e8f9d0e (t156, custom elements): dom/nodes, dom/events, custom-elements 12902/16273, 0 unexpected. happy-dom upstream: 0 unexpected (4 ontouch* getter tests recorded as deliberate differences). Real-world, all 14 suites, native-dom, 1 run each at 65f68c8 (main 0180573 + fix): all pass except lexical's 6 known DateTimeComponent failures (pre-existing, date-dependent). CI not run, billing.",
+  "summary": "Reproduced at 0180573: ontouchstart in window/document/elements was true and createEvent('TouchEvent') returned a TouchEvent. Desktop Chromium 158.0.8127.36 (local Playwright): TouchEvent, Touch and TouchList are constructors; no ontouch* on window, document, elements or any prototype; createEvent('TouchEvent') throws NotSupportedError; navigator.maxTouchPoints 0; pointer: fine, hover: hover. Fix: removed touchstart/end/move/cancel from the generic handler list in events.ts (labeled as desktop Chromium) and the touchevent case in createEvent (index.ts). TouchEvent/Touch stay constructible; maxTouchPoints was already 0; touchstart/touchmove listeners stay passive by default. Regression test in runtime-events.test.ts. pass-counts.json: intended drop of 6 Document-createEvent.https.html subtests (the TouchEvent alias/initialization checks; Chromium desktop fails them too). Document-createEvent-touchevent.window.js still passes (it expects the throw when ontouchstart is absent). Real-world: no changes in pass/fail (no suite depended on ontouch* detection).",
+  "follow_up": "native-dom's TouchEvent touches/targetTouches/changedTouches are plain arrays; Chromium has a TouchList interface (window.TouchList), which native-dom doesn't expose.",
+  "gotchas": [
+    "The WPT reclassify path is joined to packages/bench: --reclassify=../../tmp/<name>.raw.json works.",
+    "6079f86 (landed during this task) recorded the :disabled happy-dom difference that 62fa21e introduced; before it, compat:happy-dom:upstream on main reported 1 unexpected failure.",
+    "Main moved three times during landing; each rebase went to a new wip branch (-r1..-r4), so the stop hook kept reporting unpushed commits against the original wip/perf-2-t160."
+  ],
+  "wip_branch": "wip/perf-2-t160, -r1, -r2, -r3, -r4 (all superseded by main; delete)",
+  "ci": "CI not run, billing"
+}
