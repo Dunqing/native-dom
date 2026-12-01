@@ -5348,6 +5348,44 @@ describe("style sheets that apply", () => {
     return { window, style, color };
   };
 
+  it("carry Gecko-only properties only in declarations, as Chromium parses them", () => {
+    const window = new Window(
+      `<style>[data-x="a;resize: both"] { color: red }` +
+        ` @supports (resize: both) and (scroll-margin: 1px 2px) { p { color: red } }` +
+        ` @supports (scroll-snap-type: banana) { p { background-color: red } }` +
+        ` div { scroll-snap-type: X Mandatory; scroll-snap-type: banana; resize: vertical; resize: nope }</style>` +
+        `<div data-x="a;resize: both">x</div><p>p</p><textarea></textarea>`
+    );
+    const { document } = window;
+    const sheet = (document.querySelector("style") as HTMLStyleElement).sheet!;
+    const rules = sheet.cssRules;
+    const div = window.getComputedStyle(document.querySelector("div")!);
+    const p = window.getComputedStyle(document.querySelector("p")!);
+    // A `;` inside an attribute selector doesn't start a declaration.
+    expect(div.color).toBe("rgb(255, 0, 0)");
+    expect(rules[0].cssText).toBe('[data-x="a;resize: both"] { color: red; }');
+    // Conditions on carried properties hold when the value is valid.
+    expect(p.color).toBe("rgb(255, 0, 0)");
+    expect(p.backgroundColor).toBe("rgba(0, 0, 0, 0)");
+    expect((rules[1] as unknown as { conditionText: string }).conditionText).toBe(
+      "(resize: both) and (scroll-margin: 1px 2px)"
+    );
+    // Invalid values are dropped, and keywords are normalized.
+    expect(rules[3].cssText).toBe("div { scroll-snap-type: x mandatory; resize: vertical; }");
+    expect([div.getPropertyValue("scroll-snap-type"), div.getPropertyValue("resize")]).toEqual([
+      "x mandatory",
+      "vertical"
+    ]);
+    expect(window.CSS.supports("scroll-snap-type", "banana")).toBe(false);
+    expect(window.CSS.supports("(resize: both)")).toBe(true);
+    const element = document.createElement("div");
+    element.style.cssText = "scroll-snap-type: y proximity; scrollbar-gutter: wat; resize: auto";
+    expect(element.style.cssText).toBe("scroll-snap-type: y; resize: auto;");
+    // Chromium's UA sheet gives textareas `resize: auto`, which computes to `both`.
+    const textarea = window.getComputedStyle(document.querySelector("textarea")!);
+    expect(textarea.getPropertyValue("resize")).toBe("both");
+  });
+
   it("follow the disabled flag of a sheet and its style element", () => {
     const { window, style, color } = setup();
     expect(color()).toBe("rgb(255, 0, 0)");

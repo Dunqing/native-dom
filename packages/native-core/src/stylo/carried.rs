@@ -60,9 +60,11 @@ const CARRIED: &[Carried] = &[
         computed_initial: "auto",
     },
     non_inherited("content-visibility", "visible | auto | hidden", "visible"),
+    // Chromium also accepts `auto` (its UA sheet gives textareas `resize: auto`), which
+    // computes to `both`; see `computed`.
     non_inherited(
         "resize",
-        "none | both | horizontal | vertical | block | inline",
+        "none | both | horizontal | vertical | block | inline | auto",
         "none",
     ),
     non_inherited("overflow-anchor", "auto | none", "auto"),
@@ -188,29 +190,131 @@ fn components(value: &str) -> Vec<&str> {
 /// itself for a longhand, the box sides for a shorthand (`None` when it has more than
 /// four components). A `var()` or CSS-wide keyword applies to every longhand.
 pub(super) fn expand(name: &str, value: &str) -> Option<Vec<(&'static str, String)>> {
+    let value = value.trim();
     if let Some(carried) = carried(name) {
-        return Some(vec![(carried.name, value.trim().to_owned())]);
+        return Some(vec![(carried.name, normalize(carried.name, value)?)]);
     }
     let longhands = shorthand(name)?;
-    let value = value.trim();
+    if is_pending(value) || is_css_wide(value) {
+        return Some(
+            longhands
+                .iter()
+                .map(|longhand| (*longhand, value.to_owned()))
+                .collect(),
+        );
+    }
     let parts = components(value);
-    let sides: [&str; 4] = if value.contains("var(") || parts.len() == 1 {
-        [value; 4]
-    } else {
-        match parts.as_slice() {
-            [a, b] => [a, b, a, b],
-            [a, b, c] => [a, b, c, b],
-            [a, b, c, d] => [a, b, c, d],
-            _ => return None,
-        }
+    let sides: [&str; 4] = match parts.as_slice() {
+        [a] => [a, a, a, a],
+        [a, b] => [a, b, a, b],
+        [a, b, c] => [a, b, c, b],
+        [a, b, c, d] => [a, b, c, d],
+        _ => return None,
     };
-    Some(
-        longhands
-            .iter()
-            .zip(sides)
-            .map(|(longhand, side)| (*longhand, side.to_owned()))
-            .collect(),
-    )
+    longhands
+        .iter()
+        .zip(sides)
+        .map(|(longhand, side)| {
+            // A CSS-wide keyword is valid only as the whole value.
+            (!is_css_wide(side)).then_some(())?;
+            Some((*longhand, normalize(longhand, side)?))
+        })
+        .collect()
+}
+
+/// Whether `value` holds a `var()` or `env()`, which makes it valid until substitution.
+fn is_pending(value: &str) -> bool {
+    let lower = value.to_ascii_lowercase();
+    lower.contains("var(") || lower.contains("env(")
+}
+
+fn is_css_wide(value: &str) -> bool {
+    ["inherit", "initial", "unset", "revert", "revert-layer"]
+        .iter()
+        .any(|keyword| value.eq_ignore_ascii_case(keyword))
+}
+
+/// The value of a declaration of the carried longhand `name` as Chromium keeps it, or
+/// `None` when Chromium rejects the value (the declaration is dropped). Keywords are
+/// lowercased, and `scroll-snap-type` and `scroll-snap-align` drop the components
+/// Chromium omits (the default `proximity`, a repeated alignment).
+fn normalize(name: &str, value: &str) -> Option<String> {
+    if is_pending(value) || is_css_wide(value) {
+        return Some(value.to_owned());
+    }
+    let words: Vec<String> = components(value)
+        .into_iter()
+        .map(str::to_ascii_lowercase)
+        .collect();
+    let words: Vec<&str> = words.iter().map(String::as_str).collect();
+    let one_of = |keywords: &[&str]| match words.as_slice() {
+        [word] if keywords.contains(word) => Some((*word).to_owned()),
+        _ => None,
+    };
+    match name {
+        "scroll-margin-top"
+        | "scroll-margin-right"
+        | "scroll-margin-bottom"
+        | "scroll-margin-left" => super::declarations::parses_as_longhand("outline-offset", value)
+            .then(|| value.to_owned()),
+        "scroll-padding-top"
+        | "scroll-padding-right"
+        | "scroll-padding-bottom"
+        | "scroll-padding-left" => {
+            if value.eq_ignore_ascii_case("auto") {
+                Some("auto".to_owned())
+            } else {
+                super::declarations::parses_as_longhand("padding-top", value)
+                    .then(|| value.to_owned())
+            }
+        }
+        "scrollbar-gutter" => match words.as_slice() {
+            ["auto"] => Some("auto".to_owned()),
+            ["stable"] => Some("stable".to_owned()),
+            ["stable", "both-edges"] | ["both-edges", "stable"] => {
+                Some("stable both-edges".to_owned())
+            }
+            _ => None,
+        },
+        "content-visibility" => one_of(&["visible", "auto", "hidden"]),
+        "resize" => one_of(&[
+            "none",
+            "both",
+            "horizontal",
+            "vertical",
+            "block",
+            "inline",
+            "auto",
+        ]),
+        "overflow-anchor" => one_of(&["auto", "none"]),
+        "field-sizing" => one_of(&["fixed", "content"]),
+        "scroll-snap-stop" => one_of(&["normal", "always"]),
+        "scroll-snap-type" => {
+            const AXES: &[&str] = &["x", "y", "block", "inline", "both"];
+            match words.as_slice() {
+                ["none"] => Some("none".to_owned()),
+                [axis] | [axis, "proximity"] if AXES.contains(axis) => Some((*axis).to_owned()),
+                [axis, "mandatory"] if AXES.contains(axis) => Some(format!("{axis} mandatory")),
+                _ => None,
+            }
+        }
+        "scroll-snap-align" => {
+            const ALIGNMENTS: &[&str] = &["none", "start", "end", "center"];
+            match words.as_slice() {
+                [a] if ALIGNMENTS.contains(a) => Some((*a).to_owned()),
+                [a, b] if ALIGNMENTS.contains(a) && a == b => Some((*a).to_owned()),
+                [a, b] if ALIGNMENTS.contains(a) && ALIGNMENTS.contains(b) => {
+                    Some(format!("{a} {b}"))
+                }
+                _ => None,
+            }
+        }
+        "-webkit-text-stroke-width" => {
+            super::declarations::parses_as_longhand("outline-width", value)
+                .then(|| value.to_owned())
+        }
+        _ => Some(value.to_owned()),
+    }
 }
 
 /// The `scroll-margin` or `scroll-padding` value for four side values, as Chromium
@@ -243,6 +347,9 @@ pub(super) fn registrations() -> String {
                 .unwrap_or_default()
         ));
     }
+    // Chromium's UA sheet (html.css) makes textareas resizable. The rule lives here
+    // rather than in ua.css because only the carrier can hold it.
+    css.push_str(&format!("textarea {{ {}: auto }}\n", carrier("resize")));
     css
 }
 
@@ -253,6 +360,9 @@ pub(super) fn computed(name: &str, carrier_value: &str) -> Option<String> {
     let value = carrier_value.trim();
     Some(if value.is_empty() {
         carried.computed_initial.to_owned()
+    } else if carried.name == "resize" && value == "auto" {
+        // Chromium computes its `resize: auto` to `both`.
+        "both".to_owned()
     } else {
         value.to_owned()
     })
@@ -264,34 +374,205 @@ pub(super) fn computed_names() -> impl Iterator<Item = &'static str> {
 }
 
 /// Finds the end of a declaration value starting at `start`: the `;` or `}` that ends
-/// it outside parentheses, brackets and strings, or the end of the text.
+/// it outside parentheses, brackets and strings, the `)` that closes an enclosing
+/// `@supports` condition, or the end of the text.
 fn value_end(css: &str, start: usize) -> usize {
     let bytes = css.as_bytes();
     let mut depth = 0usize;
-    let mut quote = None;
     let mut i = start;
     while i < bytes.len() {
-        let b = bytes[i];
-        match quote {
-            Some(q) if b == q => quote = None,
-            Some(_) if b == b'\\' => i += 1,
-            Some(_) => {}
-            None => match b {
-                b'"' | b'\'' => quote = Some(b),
-                b'(' | b'[' => depth += 1,
-                b')' | b']' => depth = depth.saturating_sub(1),
-                b';' | b'}' if depth == 0 => return i,
-                b'{' if depth == 0 => return i,
-                _ => {}
-            },
+        match bytes[i] {
+            b'"' | b'\'' => {
+                i = string_end(bytes, i);
+                continue;
+            }
+            b'\\' => i += 1,
+            b'/' if bytes.get(i + 1) == Some(&b'*') => {
+                i = comment_end(bytes, i);
+                continue;
+            }
+            b'(' | b'[' => depth += 1,
+            b')' | b']' if depth == 0 => return i,
+            b')' | b']' => depth -= 1,
+            b';' | b'}' | b'{' if depth == 0 => return i,
+            _ => {}
         }
         i += 1;
     }
     bytes.len()
 }
 
-/// Rewrites declarations of carried properties in `css` (a declaration list or a whole
-/// stylesheet) to declarations of their carriers.
+/// The index after the string that opens at `start`.
+fn string_end(bytes: &[u8], start: usize) -> usize {
+    let quote = bytes[start];
+    let mut i = start + 1;
+    while i < bytes.len() {
+        match bytes[i] {
+            b'\\' => i += 1,
+            b if b == quote || b == b'\n' => return i + 1,
+            _ => {}
+        }
+        i += 1;
+    }
+    bytes.len()
+}
+
+/// The index after the comment that opens at `start`.
+fn comment_end(bytes: &[u8], start: usize) -> usize {
+    match bytes[start + 2..].windows(2).position(|w| w == b"*/") {
+        Some(at) => start + 2 + at + 2,
+        None => bytes.len(),
+    }
+}
+
+/// Where a declaration of `name` sits: in a declaration block (or a declaration list),
+/// or in an `@supports` condition (`CSS.supports()`'s included).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(super) enum Context {
+    Block,
+    Supports,
+}
+
+/// Calls `rewrite` with each declaration in `css` (a declaration list, a whole
+/// stylesheet or a supports condition) whose name contains one of `needles`, and
+/// replaces the declaration, value and `!important` included, with what it returns.
+/// `rewrite` gets the name, the value without `!important`, and the priority (`""` or
+/// `" !important"`).
+///
+/// It is a scanner, not a parser, but it follows CSS syntax far enough that only
+/// declarations count: a name starts a declaration only after `{` or `;` (or at the
+/// start, or after `(` in an `@supports` prelude), never inside a string, comment,
+/// selector, url or function, so `[data-x="a;resize: both"]` and `content: "resize:
+/// both"` stay as they are.
+pub(super) fn rewrite_declarations<'a>(
+    css: &'a str,
+    needles: &[&str],
+    mut rewrite: impl FnMut(&str, &str, &str, Context) -> Option<String>,
+) -> Cow<'a, str> {
+    if !needles.iter().any(|needle| css.contains(needle)) {
+        return Cow::Borrowed(css);
+    }
+    let bytes = css.as_bytes();
+    let ident_char = |b: u8| b.is_ascii_alphanumeric() || b == b'-' || b == b'_' || b >= 0x80;
+    let mut out = String::new();
+    let mut copied = 0;
+    let mut i = 0;
+    // Whether a declaration may start here, and in which context.
+    let mut start = Some(Context::Block);
+    // Parentheses and brackets open in the current statement.
+    let mut depth = 0usize;
+    // Inside the prelude of an `@supports` rule (or a bare supports condition).
+    let mut supports = false;
+    while i < bytes.len() {
+        let b = bytes[i];
+        match b {
+            b'"' | b'\'' => {
+                i = string_end(bytes, i);
+                start = None;
+                continue;
+            }
+            b'/' if bytes.get(i + 1) == Some(&b'*') => {
+                i = comment_end(bytes, i);
+                continue;
+            }
+            b'\\' => {
+                // An escape: skip the escaped character whole.
+                i += 1;
+                i += css[i..].chars().next().map_or(0, char::len_utf8);
+                start = None;
+                continue;
+            }
+            _ if b.is_ascii_whitespace() => {}
+            b'{' | b'}' => {
+                depth = 0;
+                supports = false;
+                start = Some(Context::Block);
+            }
+            b';' if depth == 0 => {
+                supports = false;
+                start = Some(Context::Block);
+            }
+            b'(' => {
+                depth += 1;
+                // `(name: value)` in a supports condition; a bare condition such as
+                // `CSS.supports("(resize: both)")` starts with one.
+                start = (supports || (depth == 1 && i == css.len() - css.trim_start().len()))
+                    .then_some(Context::Supports);
+                if start.is_some() {
+                    supports = true;
+                }
+            }
+            b'[' => {
+                depth += 1;
+                start = None;
+            }
+            b')' | b']' => {
+                depth = depth.saturating_sub(1);
+                start = None;
+            }
+            b'@' if start == Some(Context::Block) && depth == 0 => {
+                let end = bytes[i + 1..]
+                    .iter()
+                    .position(|&b| !ident_char(b))
+                    .map_or(bytes.len(), |at| i + 1 + at);
+                supports = css[i + 1..end].eq_ignore_ascii_case("supports");
+                start = None;
+                i = end;
+                continue;
+            }
+            _ if ident_char(b) => {
+                let name_start = i;
+                let mut end = i;
+                while end < bytes.len() && ident_char(bytes[end]) {
+                    end += 1;
+                }
+                i = end;
+                let Some(context) = start.take() else {
+                    continue;
+                };
+                let name = &css[name_start..end];
+                if !needles.iter().any(|needle| name.contains(needle)) {
+                    continue;
+                }
+                let mut colon = end;
+                while colon < bytes.len() && bytes[colon].is_ascii_whitespace() {
+                    colon += 1;
+                }
+                if bytes.get(colon) != Some(&b':') {
+                    continue;
+                }
+                let value_stop = value_end(css, colon + 1);
+                let raw = &css[colon + 1..value_stop];
+                let (value, important) = match raw.to_ascii_lowercase().rfind("!important") {
+                    Some(at) if raw[at + "!important".len()..].trim().is_empty() => {
+                        (raw[..at].trim(), " !important")
+                    }
+                    _ => (raw.trim(), ""),
+                };
+                let Some(replacement) = rewrite(name, value, important, context) else {
+                    continue;
+                };
+                out.push_str(&css[copied..name_start]);
+                out.push_str(&replacement);
+                copied = value_stop;
+                i = value_stop;
+                continue;
+            }
+            _ => start = None,
+        }
+        i += 1;
+    }
+    if copied == 0 {
+        return Cow::Borrowed(css);
+    }
+    out.push_str(&css[copied..]);
+    Cow::Owned(out)
+}
+
+/// Rewrites declarations of carried properties in `css` (a declaration list, a whole
+/// stylesheet or a supports condition) to declarations of their carriers. Invalid
+/// values stay as they are, so Stylo drops the declaration (or a supports condition
+/// on it fails) as Chromium does.
 pub(super) fn carry(css: &str) -> Cow<'_, str> {
     const NEEDLES: &[&str] = &[
         "scroll-margin",
@@ -304,71 +585,19 @@ pub(super) fn carry(css: &str) -> Cow<'_, str> {
         "overflow-anchor",
         "field-sizing",
     ];
-    if !NEEDLES.iter().any(|needle| css.contains(needle)) {
-        return Cow::Borrowed(css);
-    }
-    let bytes = css.as_bytes();
-    let ident_char = |b: u8| b.is_ascii_alphanumeric() || b == b'-' || b == b'_';
-    let mut out = String::with_capacity(css.len() + 64);
-    let mut copied = 0;
-    let mut i = 0;
-    while i < bytes.len() {
-        // A property name starts after a delimiter and runs to the next non-ident byte.
-        if !ident_char(bytes[i]) || (i > 0 && ident_char(bytes[i - 1])) {
-            i += 1;
-            continue;
+    rewrite_declarations(css, NEEDLES, |name, value, important, context| {
+        let sides = expand(name, value)?;
+        if context == Context::Supports {
+            // The condition holds: name the property itself (a shorthand too), which
+            // `uncarry` turns back into the condition as written.
+            return Some(format!("{}: {value}", carrier(&name.to_ascii_lowercase())));
         }
-        let start = i;
-        let mut end = i;
-        while end < bytes.len() && ident_char(bytes[end]) {
-            end += 1;
-        }
-        let name = &css[start..end];
-        i = end;
-        if !is_carried(name) || (start > 0 && bytes[start - 1] == b'-') {
-            continue;
-        }
-        let mut colon = end;
-        while colon < bytes.len() && bytes[colon].is_ascii_whitespace() {
-            colon += 1;
-        }
-        if colon >= bytes.len() || bytes[colon] != b':' {
-            continue;
-        }
-        // A selector such as `a:hover` also has a colon: only a name after `{` or `;`
-        // (ignoring whitespace and comments) starts a declaration.
-        let before = css[..start].trim_end();
-        if !(before.ends_with('{')
-            || before.ends_with(';')
-            || before.is_empty()
-            || before.ends_with("*/"))
-        {
-            continue;
-        }
-        let value_start = colon + 1;
-        let value_stop = value_end(css, value_start);
-        let raw = &css[value_start..value_stop];
-        let (value, important) = match raw.to_ascii_lowercase().rfind("!important") {
-            Some(at) => (raw[..at].trim(), " !important"),
-            None => (raw.trim(), ""),
-        };
-        let Some(sides) = expand(name, value) else {
-            continue;
-        };
-        out.push_str(&css[copied..start]);
         let declarations: Vec<String> = sides
             .iter()
             .map(|(longhand, side)| format!("{}: {side}{important}", carrier(longhand)))
             .collect();
-        out.push_str(&declarations.join("; "));
-        copied = value_stop;
-        i = value_stop;
-    }
-    if copied == 0 {
-        return Cow::Borrowed(css);
-    }
-    out.push_str(&css[copied..]);
-    Cow::Owned(out)
+        Some(declarations.join("; "))
+    })
 }
 
 /// Turns the carrier declarations in serialized CSS back into the carried properties,
@@ -378,6 +607,13 @@ pub(super) fn uncarry(css: String) -> String {
         return css;
     }
     let mut out = css;
+    // A supports condition names a shorthand's carrier (see `carry`).
+    for (shorthand, _) in SHORTHANDS {
+        let from = format!("{}: ", carrier(shorthand));
+        if out.contains(&from) {
+            out = out.replace(&from, &format!("{shorthand}: "));
+        }
+    }
     for carried in CARRIED {
         let from = format!("{}: ", carrier(carried.name));
         if out.contains(&from) {
@@ -471,6 +707,74 @@ mod tests {
             carry("resize: none; scroll-snap-type: x mandatory"),
             "--_nd-resize: none; --_nd-scroll-snap-type: x mandatory"
         );
+    }
+
+    #[test]
+    fn carries_only_declarations() {
+        // A `;` and `name:` inside a string, an attribute selector, a url or a comment
+        // don't start a declaration.
+        for css in [
+            r#"[data-x="a;resize: both"]{color:red}"#,
+            r#"div::before{content:"resize: both"} div{color:red}"#,
+            "div{background:url(a;resize:both)}",
+            "div{/* ;resize: both */color:red}",
+            r#"div{content:"\";resize: both"}"#,
+        ] {
+            assert_eq!(carry(css), css);
+        }
+        assert_eq!(
+            carry("a{color:red;/* x */resize: both}"),
+            "a{color:red;/* x */--_nd-resize: both}"
+        );
+        assert_eq!(
+            carry(r#"[data-x="a;b"]{resize: both}"#),
+            r#"[data-x="a;b"]{--_nd-resize: both}"#
+        );
+    }
+
+    #[test]
+    fn keeps_only_values_chromium_accepts() {
+        // Invalid values stay, so Stylo drops the unknown declaration as Chromium drops
+        // the invalid one.
+        for css in [
+            "scroll-snap-type: banana",
+            "scrollbar-gutter: wat",
+            "resize: sideways",
+            "scroll-margin-top: 10%",
+            "scroll-padding-top: -5px",
+            "scroll-margin: inherit 2px",
+            "scroll-snap-align: start start start",
+        ] {
+            assert_eq!(carry(css), css);
+        }
+        assert_eq!(
+            carry("scroll-snap-type: X Mandatory; scroll-snap-type: y proximity"),
+            "--_nd-scroll-snap-type: x mandatory; --_nd-scroll-snap-type: y"
+        );
+        assert_eq!(
+            carry("scroll-snap-align: Start start; scrollbar-gutter: both-edges stable"),
+            "--_nd-scroll-snap-align: start; --_nd-scrollbar-gutter: stable both-edges"
+        );
+        assert_eq!(carry("resize: var(--r)"), "--_nd-resize: var(--r)");
+        assert_eq!(computed("resize", "auto").as_deref(), Some("both"));
+    }
+
+    #[test]
+    fn carries_supports_conditions_that_hold() {
+        assert_eq!(
+            carry("@supports (resize: both) and (scroll-margin: 1px 2px) {p{color:red}}"),
+            "@supports (--_nd-resize: both) and (--_nd-scroll-margin: 1px 2px) {p{color:red}}"
+        );
+        let invalid = "@supports (scroll-snap-type: banana) {p{color:red}}";
+        assert_eq!(carry(invalid), invalid);
+        assert_eq!(carry("(resize: both)"), "(--_nd-resize: both)");
+        assert_eq!(
+            uncarry("@supports (--_nd-resize: both) and (--_nd-scroll-margin: 1px 2px)".into()),
+            "@supports (resize: both) and (scroll-margin: 1px 2px)"
+        );
+        // Not in a supports prelude: a media query's parentheses.
+        let media = "@media (resize: both) {p{color:red}}";
+        assert_eq!(carry(media), media);
     }
 
     #[test]

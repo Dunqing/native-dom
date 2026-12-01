@@ -2621,40 +2621,10 @@ pub(super) const POINTER_EVENTS_CARRIER: &str = "--_nd-pointer-events";
 /// getComputedStyle reports.
 pub(super) fn carry_svg_pointer_events(css: &str) -> std::borrow::Cow<'_, str> {
     const NAME: &str = "pointer-events";
-    if !css.contains(NAME) {
-        return std::borrow::Cow::Borrowed(css);
-    }
-    let bytes = css.as_bytes();
-    let mut out = String::with_capacity(css.len() + 64);
-    let mut copied = 0;
-    let mut search = 0;
-    while let Some(found) = css[search..].find(NAME) {
-        let start = search + found;
-        search = start + NAME.len();
-        let ident_char = |b: u8| b.is_ascii_alphanumeric() || b == b'-' || b == b'_';
-        if start > 0 && ident_char(bytes[start - 1]) {
-            continue;
+    carried::rewrite_declarations(css, &[NAME], |name, value, important, context| {
+        if !name.eq_ignore_ascii_case(NAME) || context == carried::Context::Supports {
+            return None;
         }
-        let mut i = search;
-        while i < bytes.len() && bytes[i].is_ascii_whitespace() {
-            i += 1;
-        }
-        if i >= bytes.len() || bytes[i] != b':' {
-            continue;
-        }
-        let value_start = i + 1;
-        let mut end = value_start;
-        while end < bytes.len() && !matches!(bytes[end], b';' | b'}' | b'"' | b'\'' | b'(') {
-            end += 1;
-        }
-        if end < bytes.len() && matches!(bytes[end], b'"' | b'\'' | b'(') {
-            continue;
-        }
-        let raw = &css[value_start..end];
-        let (value, important) = match raw.to_ascii_lowercase().find("!important") {
-            Some(at) => (raw[..at].trim(), " !important"),
-            None => (raw.trim(), ""),
-        };
         let keyword = value.to_ascii_lowercase();
         let stylo_value = match keyword.as_str() {
             "auto" | "none" | "inherit" | "initial" | "unset" | "revert" | "revert-layer" => {
@@ -2662,20 +2632,12 @@ pub(super) fn carry_svg_pointer_events(css: &str) -> std::borrow::Cow<'_, str> {
             }
             "visiblepainted" | "visiblefill" | "visiblestroke" | "visible" | "painted" | "fill"
             | "stroke" | "all" | "bounding-box" => "auto".to_owned(),
-            _ => continue,
+            _ => return None,
         };
-        out.push_str(&css[copied..start]);
-        out.push_str(&format!(
+        Some(format!(
             "{NAME}: {stylo_value}{important}; {POINTER_EVENTS_CARRIER}: {keyword}{important}"
-        ));
-        copied = end;
-        search = end;
-    }
-    if copied == 0 {
-        return std::borrow::Cow::Borrowed(css);
-    }
-    out.push_str(&css[copied..]);
-    std::borrow::Cow::Owned(out)
+        ))
+    })
 }
 
 /// The pseudo-element getComputedStyle's `pseudoElt` names, or `None` when it names none

@@ -857,7 +857,7 @@ impl CssomSheet {
                 CssRule::Media(r) => {
                     super::media::uncarry(r.media_queries.read_with(&guard).to_css_string())
                 }
-                CssRule::Supports(r) => r.condition.to_css_string(),
+                CssRule::Supports(r) => uncarry_unsupported(r.condition.to_css_string()),
                 CssRule::Container(r) => r.conditions.to_css_string(),
                 CssRule::Keyframes(r) => r.read_with(&guard).name.to_css_string(),
                 CssRule::LayerBlock(r) => r

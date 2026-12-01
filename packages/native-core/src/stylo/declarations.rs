@@ -140,6 +140,15 @@ fn components(value: &str) -> Option<Vec<&str>> {
     Some(components)
 }
 
+/// Whether `text` is a valid value of the longhand named `name`.
+pub(super) fn parses_as_longhand(name: &str, text: &str) -> bool {
+    let Ok(PropertyId::NonCustom(id)) = PropertyId::parse_enabled_for_all_content(name) else {
+        return false;
+    };
+    id.as_longhand()
+        .is_some_and(|longhand| parses_as(longhand, text, &url_data()))
+}
+
 fn parses_as(longhand: LonghandId, text: &str, url: &UrlExtraData) -> bool {
     let mut scratch = SourcePropertyDeclaration::default();
     parse_one_declaration_into(
