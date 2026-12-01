@@ -1,0 +1,26 @@
+{
+  "task": "t154",
+  "status": "landed",
+  "sha": "a3fcc3e3",
+  "commits": [
+    "b0543aae fix(native-core): size empty editing hosts and skip inert hit targets",
+    "1ea2e45f fix(runtime): fire no select for select() on an untouched empty control",
+    "a3fcc3e3 fix(vitest-browser): fill a multi-line textarea as Chromium does"
+  ],
+  "gate": "pass on a3fcc3e3 (full AGENTS.md gate incl. layout binding tests, native-core.yml steps, release:packages:pack); rerun after each rebase (over c3c70599, then 62fa21e5). CI not run, billing.",
+  "summary": [
+    "All four items checked with Playwright in Chromium 158.0.8127.36 and now match.",
+    "(1) M4: an empty block/flow-root editing host is one line tall (Chromium's HasLineIfEmpty); empty blocks inside it stay 0. fill() on an empty contenteditable works. (2) native-core hit testing skips inert subtrees (host-including ancestors), so elementFromPoint/elementsFromPoint and the vitest-browser actionability check pass over them.",
+    "(3) fill() on a textarea with line breaks: one beforeinput (full text), then input insertText per non-empty line and input insertText/null per line break, all seeing the final value; a lone '\\n' is insertLineBreak. Also fill('') on an empty control fires Chromium's beforeinput deleteContentForward with no input.",
+    "(4) runtime select() on an untouched empty control fires no select (Chromium still fires one selectionchange, kept). fill()'s 'if (before) el.select()' workaround removed.",
+    "WPT html/semantics/forms, selection, dom/events (836 files, release default binding, on 8cc420fd = same tree as landed minus main's c3c70599/62fa21e5): 38155/39505, 0 unexpected, pass-counts.json unchanged. The native-core changes need layout, which the WPT runner doesn't use; the manifest has no editing/inert folders.",
+    "Vuetify (package mode, release layout binding): 1420/1491 on main 4813cec and on the change; bits-ui: 1599/1620 on both, no test changed status (pin-input 'ArrowLeft navigation' flaky: passed in one extra run)."
+  ],
+  "gotchas": [
+    "Building the main-side worktree and this checkout with a shared CARGO_TARGET_DIR made cargo reuse main's .node for the change (Finished in 0.10s, same md5); the first fix-side Vuetify/bits-ui run silently used main's native code. Use separate target dirs or compare md5s before timing/counting.",
+    "Chromium fires selectionchange (not select) for select() on a fresh connected empty input, so the fix is limited to the select event; t135's note conflated the two.",
+    "In bits-ui tests, `npx svelte-kit sync` fails ('could not determine executable'); use ./node_modules/.bin/svelte-kit sync.",
+    "Chromium's per-line input events for contenteditable multi-line fill (creates <div> lines) are not modeled; only textarea."
+  ],
+  "wip_branch": "wip/perf-2-t154"
+}
