@@ -1,0 +1,19 @@
+{
+  "id": "t174",
+  "title": "Final baseline at the t171 prerelease commit: browser mode vs Chromium and Node suites",
+  "depends_on": [
+    "t171"
+  ],
+  "files": [
+    "research data only (research/browser-mode-on-native-dom: the shared baseline file as t99 did, data/ under a t174 folder); benchmarks/realworld-baselines.json on main only if the baseline file lives there"
+  ],
+  "brief": "From the user's \"queue the final baseline\" (decisions.md 2026-12-01 ~12:16). Measure at t171's prerelease version commit (its SHA in results/t171-a1.json); if t171 is delayed, the dispatcher may start this on main after t164, and you name the commit. Release binding built with --features layout as the release builds it (profile confirmed, packages/bench/README.md); decisions.md 2026-11-30 measurement rules (adaptive rounds, A/A control, rotating sides, shared baselines, bisect on subsets). At one commit and one method: (1) browser mode vs Chromium 158 for bits-ui, Vuetify (Vitest 5, t161's vitest5.sh), Bootstrap, Umbraco.UI, VueUse, Preact, base-ui-solid: wall time, both whole project and pass-in-both (state the method), pass counts, peak PSS; (2) Node suites: own cost vs happy-dom and jsdom, and peak PSS, for all 12 real-world suites, as t99/t121 did (bench:real:raw --compare, bench:real:guard); (3) compare each number with the last recorded one (t99, t121, t146, t155, t161 and per-task results on the board) and flag any slowdown outside the A/A spread; for each slowdown, bisect on that project/suite across the commits since its last measurement and name the commit (hot-path changes since: t137 focus fixup, t158 internal insertions, t163 mutation record suppression, t156/t167 custom element callbacks/upgrade, t142 layout-off geometry, t164); (4) write the new shared baseline file (as t99 did) on research/browser-mode-on-native-dom and report one table (project/suite, metric, last recorded, now, A/A spread, verdict). Don't run two heavy suites at once. Do NOT push tags or publish (release on hold). Commits as Dunqing for both %an and %cn (GIT_AUTHOR_*/GIT_COMMITTER_*). If a permission check refuses installing a project, report which weren't measured; don't work around it. A measurement that finds no regression lands with its research SHA. CI not run (billing): record that.",
+  "model": null,
+  "status": "todo",
+  "session": null,
+  "attempts": 0,
+  "wip_branch": null,
+  "approval": "The report session relayed (2026-12-01 ~12:16) that the user said \"queue the final baseline\" (decisions.md 2026-12-01 ~12:16).",
+  "blocked_by": null,
+  "archived": false
+}
