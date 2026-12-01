@@ -533,3 +533,40 @@ fn input_buttons_lay_out_their_label() {
     assert_eq!(doc.rect("empty").2, 16.0);
     assert_eq!(doc.rect("wide").2, 100.0);
 }
+
+/// Chromium 158's sizes for the controls its html.css or layout code sizes (A17).
+#[test]
+fn form_controls_have_chromium_sizes() {
+    let doc = layout(
+        "<!doctype html><input id=file type=file><input id=big type=file style='font-size:20px'>\
+         <input id=color type=color><progress id=progress></progress><meter id=meter></meter>\
+         <select id=menu><option>Beta longer</option></select>\
+         <select id=menu20 style='font-size:20px'><option>Beta longer</option></select>\
+         <select id=list multiple><option>a</option></select>\
+         <select id=list3 size=3><option>Beta longer</option></select>",
+        "",
+    );
+    let size = |id: &str| {
+        let (_, _, w, h) = doc.rect(id);
+        (w, h)
+    };
+    assert_eq!(size("file"), (253.0, 21.0));
+    assert_eq!(size("big"), (379.0, 29.0));
+    assert_eq!(size("color"), (50.0, 27.0));
+    let (w, h) = size("progress");
+    assert!(
+        (w - 160.0).abs() < 0.01 && (h - 16.0).abs() < 0.01,
+        "{w}x{h}"
+    );
+    let (w, h) = size("meter");
+    assert!(
+        (w - 80.0).abs() < 0.01 && (h - 16.0).abs() < 0.01,
+        "{w}x{h}"
+    );
+    assert_eq!(size("menu"), (91.0, 19.0));
+    assert_eq!(size("menu20"), (125.0, 26.0));
+    let (w, h) = size("list");
+    assert!((w - 13.42).abs() < 0.05 && h == 70.0, "{w}x{h}");
+    let (w, h) = size("list3");
+    assert!((w - 74.17).abs() < 0.05 && h == 53.0, "{w}x{h}");
+}

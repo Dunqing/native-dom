@@ -2212,7 +2212,8 @@ impl StyleEngine {
         if let Some(value) = self.resolved_min_size(store, id, &styles, property) {
             return Some(value);
         }
-        if property == "user-select" {
+        // `-webkit-user-select` is an alias, so it inherits as `user-select` does.
+        if property_id.longhand_id() == Some(LonghandId::UserSelect) {
             return self.inherited_user_select(store, id);
         }
         if let Some(value) = textarea_overflow(store, id, &styles, property) {
@@ -3659,6 +3660,65 @@ mod tests {
         assert_eq!(get("e"), "text");
         assert_eq!(get("f"), "auto");
         assert_eq!(get("g"), "none");
+        let alias = |name: &str| {
+            let id = *all
+                .iter()
+                .find(|n| {
+                    matches!(&store.node(**n).unwrap().kind, NodeKind::Element(e)
+                        if e.attributes.get("id") == Some(name))
+                })
+                .unwrap();
+            engine.value(&store, id, "-webkit-user-select").unwrap()
+        };
+        assert_eq!(alias("b"), "none");
+        assert_eq!(alias("e"), "text");
+        assert_eq!(alias("f"), "auto");
+    }
+
+    /// Chromium 158 html.css values the UA sheet had from Servo or Gecko (A16).
+    #[test]
+    fn ua_sheet_follows_chromium() {
+        let mut store = parse_html_document(
+            "<a id=link href=#>x</a><mark id=mark>m</mark><img id=img usemap=#m>\
+             <canvas id=canvas></canvas><input id=text><input id=check type=checkbox>\
+             <input id=color type=color><progress id=progress></progress>\
+             <select id=menu></select><select id=list multiple></select>\
+             <marquee id=marquee>m</marquee><div id=popover popover></div>\
+             <select><option id=option>o</option></select>",
+        )
+        .unwrap();
+        let mut engine = StyleEngine::new(1024, 768);
+        engine.set_author_sheets(Vec::new());
+        engine.flush(&mut store, 0.0);
+        let all = elements(&store);
+        let get = |name: &str, property: &str| {
+            let id = *all
+                .iter()
+                .find(|n| {
+                    matches!(&store.node(**n).unwrap().kind, NodeKind::Element(e)
+                        if e.attributes.get("id") == Some(name))
+                })
+                .unwrap();
+            engine.value(&store, id, property).unwrap()
+        };
+        assert_eq!(get("link", "cursor"), "pointer");
+        assert_eq!(get("mark", "background-color"), "rgb(255, 255, 0)");
+        assert_eq!(get("img", "color"), "rgb(0, 0, 0)");
+        assert_eq!(get("img", "overflow"), "clip");
+        assert_eq!(get("canvas", "user-select"), "auto");
+        assert_eq!(get("text", "overflow"), "clip");
+        assert_eq!(get("check", "overflow"), "visible");
+        assert_eq!(get("color", "inline-size"), "50px");
+        assert_eq!(get("color", "block-size"), "27px");
+        assert_eq!(get("progress", "inline-size"), "160px");
+        assert_eq!(get("menu", "overflow"), "clip");
+        assert_eq!(get("list", "overflow"), "hidden scroll");
+        assert_eq!(get("list", "vertical-align"), "text-bottom");
+        assert_eq!(get("marquee", "overflow"), "hidden");
+        assert_eq!(get("popover", "position"), "fixed");
+        assert_eq!(get("popover", "display"), "none");
+        assert_eq!(get("option", "min-block-size"), "24px");
+        assert_eq!(get("option", "padding-bottom"), "1px");
     }
 
     #[test]

@@ -63,6 +63,11 @@ a[href] {
   text-decoration: underline;
 }
 
+/* Chromium's html.css: a:-webkit-any-link { cursor: pointer }. */
+a:any-link {
+  cursor: pointer;
+}
+
 /* https://html.spec.whatwg.org/#bidi-rendering */
 input[type="tel"]:dir(ltr) {
   direction: ltr;
@@ -240,17 +245,103 @@ select {
   border-radius: 0;
 }
 
+/* Chromium's html.css: options of a drop-down select (no `multiple`, `size` at most 1)
+ * get 24px minimum sizes; others 1.2em wide. */
 option {
   display: block;
   padding-inline: 2px;
+  padding-block-end: 1px;
   white-space: nowrap;
-  min-inline-size: 24px;
+  min-inline-size: 1.2em;
   cursor: default;
 }
 
-input:focus,
-textarea:focus {
-  outline: 2px solid #4d90fe;
+select:not([multiple], [size]) option,
+select:is([size="0"], [size="1"]):not([multiple]) option {
+  min-inline-size: 24px;
+  min-block-size: 24px;
+}
+
+/* Chromium's html.css: `:focus-visible { outline: auto 1px -webkit-focus-ring-color }`,
+ * with the ring color resolved to the value Chromium reports (light color scheme). */
+:focus-visible {
+  outline: auto 1px rgb(16, 16, 16);
+}
+
+/* Chromium's html.css clips inputs (other than checkboxes, radios and ranges) and
+ * selects to their border box, whatever the page says. */
+input:not([type="checkbox" i], [type="radio" i], [type="range" i]) {
+  overflow: clip !important;
+  overflow-clip-margin: 0 !important;
+}
+
+input[type="image" i],
+select:not([multiple]):is(:not([size]), [size="0"], [size="1"]) {
+  overflow: clip !important;
+  overflow-clip-margin: content-box !important;
+}
+
+/* Chromium's html.css: a select with `multiple` or a `size` above 1 is a list box. */
+select[multiple],
+select[size]:not([size="0"], [size="1"]) {
+  overflow: hidden scroll;
+  vertical-align: text-bottom;
+  background-color: rgb(255, 255, 255);
+  white-space: nowrap;
+}
+
+/* Chromium's html.css: replaced elements clip to their content box. */
+img,
+video,
+canvas,
+iframe,
+embed,
+object {
+  overflow: clip;
+  overflow-clip-margin: content-box;
+}
+
+/* Chromium's html.css: the color input's swatch button, with ButtonFace and
+ * ButtonBorder resolved to the values Chromium reports. */
+input[type="color" i] {
+  box-sizing: border-box;
+  inline-size: 50px;
+  block-size: 27px;
+  padding: 1px 2px;
+  border: 1px solid rgb(0, 0, 0);
+  background-color: rgb(239, 239, 239);
+  cursor: default;
+}
+
+/* Chromium's html.css: progress and meter sizes. */
+progress,
+meter {
+  box-sizing: border-box;
+  display: inline-block;
+  block-size: 1em;
+  vertical-align: -0.2em;
+}
+
+progress {
+  inline-size: 10em;
+}
+
+meter {
+  inline-size: 5em;
+}
+
+/* Chromium's html.css: `::placeholder` is internal-light-dark(#757575, #a9a9a9)
+ * (light color scheme here). */
+::placeholder {
+  color: rgb(117, 117, 117);
+}
+
+/* Chromium's html.css. */
+::marker {
+  unicode-bidi: isolate;
+  font-variant-numeric: tabular-nums;
+  white-space: pre;
+  text-transform: none;
 }
 
 /* https://html.spec.whatwg.org/#the-fieldset-and-legend-elements */
@@ -316,7 +407,6 @@ legend,
 li,
 listing,
 main,
-marquee,
 menu,
 nav,
 noframes,
@@ -810,9 +900,10 @@ nobr {
   white-space: nowrap;
 }
 
+/* Chromium's Mark and MarkText system colors (Stylo's servo build has its own). */
 mark {
-  background: Mark;
-  color: MarkText;
+  background: rgb(255, 255, 0);
+  color: rgb(0, 0, 0);
 }
 
 /* titles */
@@ -914,11 +1005,6 @@ img::before {
   unicode-bidi: isolate;
 }
 
-img[usemap],
-object[usemap] {
-  color: blue;
-}
-
 frameset {
   display: block !important;
   overflow: clip;
@@ -938,10 +1024,6 @@ iframe {
 spacer {
   position: static !important;
   float: none !important;
-}
-
-canvas {
-  user-select: none;
 }
 
 iframe:focus-visible,
@@ -1105,11 +1187,14 @@ dialog::backdrop {
   background: rgba(0, 0, 0, 0.1);
 }
 
+/* Chromium's html.css has `width: -webkit-fill-available`, which the layout lacks;
+ * 100% matches it for a marquee with no margin, border or padding. */
 marquee {
-  inline-size: -moz-available;
+  inline-size: 100%;
   display: inline-block;
-  vertical-align: text-bottom;
-  text-align: start;
+  overflow: hidden;
+  white-space: nowrap;
+  text-align: initial;
 }
 
 marquee:is([direction="up"], [direction="down"]) {
@@ -1135,12 +1220,10 @@ rtc {
   display: ruby-text-container;
 }
 
+/* Chromium's html.css: `rt { line-height: normal; font-size: 50% }`, no nowrap. */
 rtc,
 rt {
-  white-space: nowrap;
   font-size: 50%;
-  -moz-min-font-size-ratio: 50%;
-  line-height: 1;
 }
 
 @media not (-moz-platform: windows) {
@@ -1217,40 +1300,34 @@ slot {
   }
 }
 
-/* Popover UA style, https://html.spec.whatwg.org/#flow-content-3 */
-/* stylelint-disable-next-line media-query-no-invalid */
-@media (-moz-bool-pref: "dom.element.popover.enabled") {
-  [popover]:not(:popover-open):not(dialog[open]) {
-    display: none;
-  }
+/* Popover UA style, https://html.spec.whatwg.org/#flow-content-3, unconditional as in
+ * Chromium's html.css (Gecko gated it behind a pref). */
+[popover]:not(:popover-open):not(dialog[open]) {
+  display: none;
+}
 
-  dialog:popover-open {
-    display: block;
-  }
+dialog:popover-open {
+  display: block;
+}
 
-  [popover] {
-    position: fixed;
-    inset: 0;
-    width: fit-content;
-    height: fit-content;
-    margin: auto;
-    border: solid;
-    padding: 0.25em;
-    overflow: auto;
-    color: CanvasText;
-    background-color: Canvas;
-  }
+[popover] {
+  position: fixed;
+  inset: 0;
+  width: fit-content;
+  height: fit-content;
+  margin: auto;
+  border: solid;
+  padding: 0.25em;
+  overflow: auto;
+  color: CanvasText;
+  background-color: Canvas;
+}
 
-  :popover-open {
-    -moz-top-layer: top;
-  }
-
-  :popover-open::backdrop {
-    position: fixed;
-    inset: 0;
-    pointer-events: none !important;
-    background-color: transparent;
-  }
+:popover-open::backdrop {
+  position: fixed;
+  inset: 0;
+  pointer-events: none !important;
+  background-color: transparent;
 }
 
 /* native-dom: Blitz applies `hidden` as a presentational hint; Chromium's UA sheet has this rule. */

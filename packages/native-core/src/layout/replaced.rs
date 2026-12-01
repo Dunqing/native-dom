@@ -27,8 +27,11 @@ pub(crate) enum Replaced {
     },
     /// A check box or radio button.
     Check,
+    /// A select: a drop-down menu list when `rows` is zero, else a list box that many
+    /// options tall.
     Select {
         text_width: f32,
+        rows: f32,
     },
     /// An `<input type=submit|reset|button>`: one line of its label.
     Button {
@@ -36,6 +39,10 @@ pub(crate) enum Replaced {
     },
     Range,
     Color,
+    /// An `<input type=file>`; `zero_width` is the advance of the digit zero.
+    File {
+        zero_width: f32,
+    },
 }
 
 fn attr_px(store: &DocumentStore, id: DomId, name: &str) -> Option<f32> {
@@ -131,7 +138,18 @@ pub(crate) fn classify(
                     child = child_data.next_sibling;
                 }
             }
-            Replaced::Select { text_width: widest }
+            // Chromium shows a list box for `multiple` or a `size` above 1, four rows
+            // tall unless `size` says otherwise.
+            let size = attr_px(store, id, "size").filter(|s| *s > 0.0);
+            let rows = if attr(store, id, "multiple").is_some() || size.is_some_and(|s| s > 1.0) {
+                size.unwrap_or(4.0).floor()
+            } else {
+                0.0
+            };
+            Replaced::Select {
+                text_width: widest,
+                rows,
+            }
         }
         "input" => {
             let kind = attr(store, id, "type")
@@ -141,6 +159,9 @@ pub(crate) fn classify(
                 "checkbox" | "radio" => Replaced::Check,
                 "range" => Replaced::Range,
                 "color" => Replaced::Color,
+                "file" => Replaced::File {
+                    zero_width: zero_width(font),
+                },
                 "image" => image(0.0, 0.0),
                 // An input button has no child nodes; its label is its value, or the
                 // default label of a submit or reset button (Chromium's "Submit" and
@@ -371,6 +392,7 @@ pub(crate) fn compute(
             | Replaced::Select { .. }
             | Replaced::TextArea { .. }
             | Replaced::Button { .. }
+            | Replaced::File { .. }
     ) {
         let content = output.size.height - pb_vertical;
         let first_line = if matches!(replaced, Replaced::TextArea { .. }) {
@@ -500,9 +522,21 @@ fn intrinsic_size(
             width: 13.0,
             height: 13.0,
         },
-        Replaced::Select { text_width } => Size {
-            width: text_width + 20.0,
-            height: line.max(font.normal_line_height()),
+        // Chromium's menu list: the widest option's text rounded up, plus 20px for the
+        // inner padding and the arrow; one line of the font's ascent and descent plus
+        // 1px of inner padding above and below.
+        Replaced::Select {
+            text_width,
+            rows: 0.0,
+        } => Size {
+            width: text_width.ceil() + 20.0,
+            height: font.content_height() + 2.0,
+        },
+        // Chromium's list box: the widest option with the options' 2px inline padding
+        // (no room for a scrollbar), and `rows` items of a line plus 2px each.
+        Replaced::Select { text_width, rows } => Size {
+            width: text_width + 4.0,
+            height: rows * (font.normal_line_height() + 2.0),
         },
         Replaced::Button { text_width } => Size {
             width: text_width,
@@ -512,11 +546,31 @@ fn intrinsic_size(
             width: 129.0,
             height: 16.0,
         },
+        // Chromium's html.css sizes the color input (50x27 border box); this is its
+        // content box under the UA padding and border, for a page that unsets them.
         Replaced::Color => Size {
-            width: 40.0,
-            height: 15.0,
+            width: 44.0,
+            height: 23.0,
+        },
+        // Chromium's LayoutFileUploadControl: 34 zero digits wide, as tall as its
+        // "Choose File" button (one line, 1px padding and 2px borders above and below).
+        Replaced::File { zero_width } => Size {
+            width: (34.0 * zero_width).ceil(),
+            height: line + 6.0,
         },
     }
+}
+
+/// The advance of the digit zero, from the Liberation fonts' 2048-unit advances (the
+/// shared 1/1000 em tables round it), snapped to Chromium's 1/64 px layout unit.
+fn zero_width(font: &FontMetrics) -> f32 {
+    use super::text::Face;
+    let units = match font.face {
+        Face::Sans => 1139.0,
+        Face::Serif => 1024.0,
+        Face::Mono => 1229.0,
+    };
+    super::text::snap(units * font.size / 2048.0 + font.letter_spacing)
 }
 
 /// The width of Chromium's classic scrollbars on Linux.
