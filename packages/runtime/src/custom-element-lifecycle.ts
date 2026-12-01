@@ -473,16 +473,19 @@ export function notifyCustomElementReparented(
   oldParent: Node | null,
   wasConnected: boolean
 ): void {
-  const movedBetweenParents = oldParent !== null && oldParent !== node.parentNode;
+  // Inserting a node that has a parent removes it first, even when it goes back to
+  // the same place (insertBefore(x, x), appendChild(lastChild)): it is disconnected
+  // and connected again.
+  const removedFirst = oldParent !== null;
   const isConnected = node.isConnected;
   if (node === movingNode && wasConnected && isConnected) {
     notifyCustomElementMoved(node);
     return;
   }
-  if (wasConnected && (movedBetweenParents || !isConnected)) {
+  if (wasConnected && (removedFirst || !isConnected)) {
     notifyCustomElementDisconnected(node);
   }
-  if (isConnected && (!wasConnected || movedBetweenParents)) {
+  if (isConnected && (!wasConnected || removedFirst)) {
     notifyCustomElementConnected(node);
   }
 }

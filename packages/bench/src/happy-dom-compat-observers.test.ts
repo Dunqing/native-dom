@@ -86,8 +86,12 @@ describe("happy-dom selected observer compatibility", () => {
           oldValue: record.oldValue,
           addedNodes: [...record.addedNodes].map((node: any) => node.nodeName),
           removedNodes: [...record.removedNodes].map((node: any) => node.nodeName),
-          previousSibling: record.previousSibling?.nodeName ?? null,
-          nextSibling: record.nextSibling?.nodeName ?? null
+          // happy-dom leaves an addition record's siblings null; native-dom fills them
+          // as Chromium does (runtime-core.test.ts), so compare them for removals only.
+          ...(record.addedNodes.length === 0 && {
+            previousSibling: record.previousSibling?.nodeName ?? null,
+            nextSibling: record.nextSibling?.nodeName ?? null
+          })
         }))
       };
     });

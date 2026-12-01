@@ -4354,7 +4354,9 @@ export class Node extends EventTarget {
         addedNodes: [child],
         removedNodes: [],
         attributeName: null,
-        oldValue: null
+        oldValue: null,
+        previousSibling: child.previousSibling,
+        nextSibling: null
       });
     }
     notifySlotChanges(slotSnapshot);
@@ -4583,7 +4585,10 @@ export class Node extends EventTarget {
         addedNodes: [child],
         removedNodes: [],
         attributeName: null,
-        oldValue: null
+        oldValue: null,
+        previousSibling: child.previousSibling,
+        // insertBefore(x, x) inserts before x's next sibling.
+        nextSibling: referenceNode === child ? child.nextSibling : (referenceNode ?? null)
       });
     }
     return child;

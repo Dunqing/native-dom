@@ -552,9 +552,9 @@ describe("runtime observers", () => {
         (record.nextSibling as Element | null)?.id ?? null
       ])
     ).toEqual([
-      [0, 1, null, null, null],
+      [0, 1, null, "before", "after"],
       [1, 0, "before", null, "moved"],
-      [0, 1, null, null, null]
+      [0, 1, null, "after", null]
     ]);
     expect(records.every((record) => record.target === section)).toBe(true);
     observer.disconnect();

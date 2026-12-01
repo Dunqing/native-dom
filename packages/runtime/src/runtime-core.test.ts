@@ -1391,6 +1391,68 @@ describe("live ranges", () => {
     ]);
   });
 
+  it("disconnect and reconnect a custom element reinserted in place", () => {
+    const window = new Window("<div id=d></div>");
+    const log: string[] = [];
+    window.customElements.define(
+      "x-in-place",
+      class extends window.HTMLElement {
+        connectedCallback() {
+          log.push("c");
+        }
+        disconnectedCallback() {
+          log.push("d");
+        }
+      }
+    );
+    const { document } = window;
+    const d = document.getElementById("d")!;
+    const x = document.createElement("x-in-place");
+    d.append(x);
+    d.replaceChild(x, x);
+    d.insertBefore(x, x);
+    d.appendChild(x);
+    expect(log.join("")).toBe("cdcdcdc");
+
+    d.append("tail");
+    const calls = (run: () => void) => {
+      log.length = 0;
+      run();
+      return log.join("");
+    };
+    expect(calls(() => d.insertBefore(x, x.nextSibling))).toBe("dc");
+    expect(calls(() => d.prepend(x))).toBe("dc");
+    expect(calls(() => x.before(x))).toBe("dc");
+    expect(calls(() => x.after(x))).toBe("dc");
+    d.lastChild!.remove();
+    expect(calls(() => d.append(x))).toBe("dc");
+    // Same parent, other position: still a removal and an insertion.
+    const y = d.appendChild(document.createElement("span"));
+    expect(calls(() => d.replaceChild(x, y))).toBe("dc");
+  });
+
+  it("give addition records their siblings", () => {
+    const { document, MutationObserver } = new Window();
+    document.body.innerHTML = "<div><b></b><u></u></div>";
+    const div = document.querySelector("div")!;
+    const [b, u] = [...div.children];
+    const observer = new MutationObserver(() => {});
+    observer.observe(div, { childList: true });
+    const i = document.createElement("i");
+    div.insertBefore(i, u);
+    const s = div.appendChild(document.createElement("s"));
+    div.insertBefore(i, i);
+    const added = observer
+      .takeRecords()
+      .filter((r) => r.addedNodes.length > 0)
+      .map((r) => [r.addedNodes[0], r.previousSibling, r.nextSibling]);
+    expect(added).toEqual([
+      [i, b, u],
+      [s, u, null],
+      [i, b, u]
+    ]);
+  });
+
   it("move into the new node on splitText and back on normalize", () => {
     const { document } = new Window();
     document.body.innerHTML = "<p>abcdef</p>";

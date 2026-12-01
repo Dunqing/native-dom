@@ -12126,8 +12126,13 @@
       "Range (r81) is created",
       "Range (r90) is created",
       "Range (r91) is created",
+      "childList Node.appendChild: addition mutation",
       "childList Node.appendChild: addition outside document tree mutation",
+      "childList Node.appendChild: removal and addition mutations",
       "childList Node.appendChild: removal mutation",
+      "childList Node.insertBefore: addition mutation",
+      "childList Node.insertBefore: last child addition mutation",
+      "childList Node.insertBefore: removal and addition mutations",
       "childList Node.insertBefore: removal mutation",
       "childList Node.nodeValue: no mutation",
       "childList Node.normalize mutation",
@@ -12142,25 +12147,20 @@
       "childList Range.deleteContents: child removal mutation",
       "childList Range.extractContents: child and data removal mutation",
       "childList Range.extractContents: child removal mutation",
+      "childList Range.insertNode: child insertion mutation",
+      "childList Range.insertNode: children insertion mutation",
       "childList Range.surroundContents: children removal and addition mutation"
     ],
     "fail": [
-      "childList Node.appendChild: addition mutation",
       "childList Node.appendChild: fragment addition mutations",
       "childList Node.appendChild: fragment removal mutations",
-      "childList Node.appendChild: removal and addition mutations",
-      "childList Node.insertBefore: addition mutation",
       "childList Node.insertBefore: fragment addition mutations",
       "childList Node.insertBefore: fragment removal mutations",
-      "childList Node.insertBefore: last child addition mutation",
-      "childList Node.insertBefore: removal and addition mutations",
       "childList Node.replaceChild: internal replacement mutation",
       "childList Node.replaceChild: replacement mutation",
       "childList Node.textContent: replace content mutation",
       "childList ParentNode.replaceChildren: move an existing child",
-      "childList ParentNode.replaceChildren: self replacement of only child",
-      "childList Range.insertNode: child insertion mutation",
-      "childList Range.insertNode: children insertion mutation"
+      "childList ParentNode.replaceChildren: self replacement of only child"
     ]
   },
   "dom/nodes/MutationObserver-cross-realm-callback-report-exception.html": {
