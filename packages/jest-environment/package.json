@@ -1,6 +1,6 @@
 {
   "name": "@native-dom/jest-environment",
-  "version": "0.0.11-next.0",
+  "version": "0.0.11-next.1",
   "description": "Jest environment backed by native-dom.",
   "type": "module",
   "main": "./dist/index.js",
