@@ -1,0 +1,20 @@
+{
+  "task": "t129",
+  "status": "landed",
+  "sha": "5a4c39eb",
+  "gate": "pass on 5a4c39eb (AGENTS.md gate incl. layout-binding package tests, plus release:packages:pack). CI not run, billing.",
+  "summary": "Reproduced N1 at main 3164477 with the audit's probes/vitest-rejection/handled.test.js (2 'Unhandled Rejection', exit 1); passes after the fix. Listener and timer return values are no longer given a catch handler: the runtime notes native promises (any realm; Jest runs in a vm context) and wraps process.emit so Node's own unhandledRejection report for one of them first fires the window's unhandledrejection (preventDefault and non-host windows still keep it from Node). A returned promise handled elsewhere, or a returned thenable, is not reported, as in Chromium 158; genuine rejections from async listeners/timers still reach the window and Node, and thrown errors are unchanged. Regression test in runtime-events.test.ts; migration.md updated. Timers no longer count a returned promise as a pending async task.",
+  "verification": {
+    "wpt_full": "99311/106580 subtests, 0 unexpected (release binding, on the fix before rebase onto 4bc4e59c); pass-counts.json unchanged by --update-pass-counts (nothing to commit)",
+    "happy_dom_upstream": "no change besides a timing-dependent message",
+    "realworld": "13 of 14 suites pass on the fix; lexical fails 8 DateTimeComponent tests ('expected a day to pick'), the same 8 on main's runtime (pre-existing, likely date-dependent: run on 2026-12-01). mantine and tanstack-query-core checked with --runs=1 --warmup=0."
+  },
+  "gotchas": [
+    "packages/runtime/src/events.ts is bundled as a script (script-bundle): it can't take imports such as node:util.",
+    "bench:real:extended stops at the first failing suite; lexical's DateTimeComponent tests fail on main too (2026-12-01), so suites after it need running one by one.",
+    "ariakit takes ~550 s per run: run correctness checks with --runs=1 --warmup=0, or the 2 h background limit kills the batch.",
+    "WPT --reclassify path is joined to packages/bench: use ../../tmp/wpt-raw-report.json."
+  ],
+  "finding": "Lexical DateTimeComponent (8 tests) fails on main as of 2026-12-01, independent of this change.",
+  "wip_branch": "wip/perf-2-t129"
+}
