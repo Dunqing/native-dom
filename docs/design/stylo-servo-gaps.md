@@ -29,6 +29,7 @@ Chromium's initial value when nothing declares the property.
 | `-webkit-text-stroke-width`                                 | axe-core's color-contrast check                                             |
 | `scroll-margin`, `scroll-margin-top/right/bottom/left`      | nuxt-ui's chat scrolling, declared through Tailwind                         |
 | `scroll-padding`, `scroll-padding-top/right/bottom/left`    | nuxt-ui's chat scrolling, reka-ui's Drawer                                  |
+| the logical `scroll-margin-*` and `scroll-padding-*` sides  | no suite measured; Chromium parity from the t143 CSS audit                  |
 | `resize`                                                    | element-plus's Input (inline style read back)                               |
 | `scroll-snap-type`, `scroll-snap-align`, `scroll-snap-stop` | reka-ui's Carousel (inline styles read back)                                |
 | `overflow-anchor`                                           | reka-ui's Drawer (saved and restored inline)                                |
@@ -40,8 +41,16 @@ properties they read or declared. Carrying another property takes an entry in
 `CARRIED` (and in `SHORTHANDS` for a box shorthand) with its `@property` syntax,
 whether it inherits, and its initial value.
 
-Limits of carrying: the logical longhands (`scroll-margin-block-start`, …) are
-not carried; a carried declaration's value is checked against its syntax only
+The logical sides (`scroll-margin-block-start`, `scroll-padding-inline`, …) map
+to the physical ones by the element's writing mode, and the later declaration in
+the cascade wins, as in Chromium. Their carriers can't share a cascade slot with
+the physical ones, so a hidden carrier per pair of a physical and a logical side
+records which was declared later: a logical declaration sets `l` in its four
+pairs, a physical one resets its four, and getComputedStyle reads the pair of a
+side and the logical side its writing mode maps to it. CSSOM hides the pairs.
+
+Limits of carrying: a CSS-wide keyword on a logical side inherits the parent's
+logical carrier, not the parent's mapped physical side; a carried declaration's value is checked against its syntax only
 when it is computed, so CSSOM accepts values Chromium rejects; and
 `scrollbar-gutter`, `scroll-snap-type` and `scroll-snap-align` take any value,
 since their multi-keyword forms have no `@property` syntax.
@@ -58,8 +67,7 @@ getComputedStyle reads "". Each can be carried as above once a suite needs it.
 `image-orientation`, `lighting-color`, `marker`, `marker-start`, `marker-mid`,
 `marker-end`, `math-shift`, `offset` and its longhands,
 `page`, `page-break-after`, `page-break-before`, `page-break-inside`,
-`paint-order`, `print-color-adjust`, the logical `scroll-margin-*` and
-`scroll-padding-*` longhands, `scroll-timeline` and its longhands,
+`paint-order`, `print-color-adjust`, `scroll-timeline` and its longhands,
 `shape-image-threshold`,
 `shape-margin`, `shape-outside`, `shape-rendering`, `stop-color`,
 `stop-opacity`, `text-anchor`, `text-decoration-skip-ink`, `timeline-scope`,

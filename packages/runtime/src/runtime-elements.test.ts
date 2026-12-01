@@ -5386,6 +5386,133 @@ describe("style sheets that apply", () => {
     expect(textarea.getPropertyValue("resize")).toBe("both");
   });
 
+  it("carry logical scroll-margin and scroll-padding sides as Chromium cascades them", () => {
+    // Expected values measured in Chromium 158.
+    const window = new Window(
+      `<style>#x1 { scroll-margin-top: 7px } .a { scroll-margin-block-start: 5px; scroll-padding-inline: 1em auto }` +
+        ` #x3 { scroll-margin-block-start: 3px } .b { scroll-margin-top: 4px }` +
+        ` .c { scroll-margin: 1px; scroll-margin-inline-start: 6px } .v { writing-mode: vertical-rl; direction: rtl }</style>` +
+        `<div id=x1 class=a></div><div id=x2 class="a c"></div><div id=x3 class=b></div><div id=x4></div><div id=v class=v></div>`
+    );
+    const { document } = window;
+    const sides = (id: string) => {
+      const style = window.getComputedStyle(document.getElementById(id)!);
+      return [
+        "scroll-margin-top",
+        "scroll-margin-block-start",
+        "scroll-margin-left",
+        "scroll-padding-inline-start",
+        "scroll-margin"
+      ].map((name) => style.getPropertyValue(name));
+    };
+    // The later declaration in the cascade wins, whether physical or logical.
+    expect(sides("x1")).toEqual(["7px", "7px", "0px", "16px", "7px 0px 0px"]);
+    expect(sides("x2")).toEqual(["1px", "1px", "6px", "16px", "1px 1px 1px 6px"]);
+    expect(sides("x3")).toEqual(["3px", "3px", "0px", "auto", "3px 0px 0px"]);
+    const sheet = (document.querySelector("style") as HTMLStyleElement).sheet!;
+    expect(sheet.cssRules[1].cssText).toBe(
+      ".a { scroll-margin-block-start: 5px; scroll-padding-inline: 1em auto; }"
+    );
+
+    const style = (document.getElementById("x4") as HTMLElement).style;
+    style.cssText =
+      "scroll-margin-block-start: 5px; scroll-margin-top: 7px; scroll-margin-inline: 2px";
+    expect(style.cssText).toBe(
+      "scroll-margin-block-start: 5px; scroll-margin-top: 7px; scroll-margin-inline: 2px;"
+    );
+    expect(Array.from({ length: style.length }, (_, i) => style.item(i))).toEqual([
+      "scroll-margin-block-start",
+      "scroll-margin-top",
+      "scroll-margin-inline-start",
+      "scroll-margin-inline-end"
+    ]);
+    expect(style.removeProperty("scroll-margin-top")).toBe("7px");
+    expect(sides("x4")[0]).toBe("5px");
+    style.setProperty("scroll-margin-top", "9px");
+    expect(sides("x4")[0]).toBe("9px");
+    expect(style.removeProperty("scroll-margin-block-start")).toBe("5px");
+    expect(style.cssText).toBe("scroll-margin-inline: 2px; scroll-margin-top: 9px;");
+    expect([
+      window.CSS.supports("scroll-margin-block-start", "1px"),
+      window.CSS.supports("scroll-padding-inline", "1px 2px 3px"),
+      window.CSS.supports("scroll-margin-inline: 1em")
+    ]).toEqual([true, false, true]);
+
+    // Logical sides map to physical ones by the writing mode.
+    const vertical = (document.getElementById("v") as HTMLElement).style;
+    vertical.cssText =
+      "scroll-margin-block-start: 5px; scroll-padding-inline: 1px 2px; scroll-margin-top: 7px";
+    const computed = window.getComputedStyle(document.getElementById("v")!);
+    expect(
+      ["scroll-margin", "scroll-margin-block-start", "scroll-padding", "scroll-padding-inline"].map(
+        (name) => computed.getPropertyValue(name)
+      )
+    ).toEqual(["7px 5px 0px 0px", "5px", "2px auto 1px", "1px 2px"]);
+  });
+
+  it("compute -webkit-text-stroke-width keywords as Chromium", () => {
+    const window = new Window("<div></div>");
+    const div = window.document.querySelector("div")!;
+    const widths = ["thin", "medium", "thick", "2px"].map((width) => {
+      div.style.setProperty("-webkit-text-stroke-width", width);
+      return [
+        div.style.getPropertyValue("-webkit-text-stroke-width"),
+        window.getComputedStyle(div).getPropertyValue("-webkit-text-stroke-width")
+      ];
+    });
+    expect(widths).toEqual([
+      ["thin", "0.333333px"],
+      ["medium", "1px"],
+      ["thick", "1.66667px"],
+      ["2px", "2px"]
+    ]);
+  });
+
+  it("serialize transform matrices as Chromium", () => {
+    const window = new Window(
+      `<div></div><svg width=200 height=100 viewBox="0 0 50 50"><rect width=10 height=10 style="transform: translate(50%, 10%)"/>` +
+        `<g style="transform: translate(50%, 10%)"><svg><rect style="transform: translateX(10%)"/></svg></g>` +
+        `<rect style="display: none; transform: translate(50%, 10%)"/></svg>` +
+        `<svg width=200 height=100 viewBox="0 0 -5 50"><rect style="transform: translate(50%, 10%)"/></svg>`
+    );
+    const { document } = window;
+    const div = document.querySelector("div")!;
+    const transforms = [
+      "rotate(90deg)",
+      "rotate(-0.25turn)",
+      "rotateY(180deg)",
+      "rotate3d(1, 1, 0, 90deg)",
+      "rotate(1e-7deg)",
+      "translate(1234567px, 0.00001234px)"
+    ].map((transform) => {
+      div.style.transform = transform;
+      return window.getComputedStyle(div).transform;
+    });
+    // Exact quarter turns, and C's %.6g (Chromium 158).
+    expect(transforms).toEqual([
+      "matrix(0, 1, -1, 0, 0, 0)",
+      "matrix(0, -1, 1, 0, 0, 0)",
+      "matrix3d(-1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, 0, 0, 0, 0, 1)",
+      "matrix3d(0.5, 0.5, -0.707107, 0, 0.5, 0.5, 0.707107, 0, 0.707107, -0.707107, 0, 0, 0, 0, 0, 1)",
+      "matrix(1, 1.74533e-09, -1.74533e-09, 1, 0, 0)",
+      "matrix(1, 0, 0, 1, 1.23457e+06, 1.234e-05)"
+    ]);
+    // Inside SVG, percentages resolve against the nearest viewport's view box: its
+    // viewBox, else its size (a nested <svg> is 100% of its own viewport).
+    expect(
+      [...document.querySelectorAll("svg *")].map(
+        (element) => `${element.localName} ${window.getComputedStyle(element).transform}`
+      )
+    ).toEqual([
+      "rect matrix(1, 0, 0, 1, 25, 5)",
+      "g matrix(1, 0, 0, 1, 25, 5)",
+      "svg none",
+      "rect matrix(1, 0, 0, 1, 5, 0)",
+      "rect none",
+      "rect matrix(1, 0, 0, 1, 100, 10)"
+    ]);
+  });
+
   it("follow the disabled flag of a sheet and its style element", () => {
     const { window, style, color } = setup();
     expect(color()).toBe("rgb(255, 0, 0)");

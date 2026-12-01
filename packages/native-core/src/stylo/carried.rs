@@ -50,6 +50,31 @@ const CARRIED: &[Carried] = &[
         "auto",
     ),
     non_inherited("scroll-padding-left", "auto | <length-percentage>", "auto"),
+    // The logical longhands, in `LOGICAL` order; see `Group`.
+    non_inherited("scroll-margin-block-start", "<length>", "0px"),
+    non_inherited("scroll-margin-block-end", "<length>", "0px"),
+    non_inherited("scroll-margin-inline-start", "<length>", "0px"),
+    non_inherited("scroll-margin-inline-end", "<length>", "0px"),
+    non_inherited(
+        "scroll-padding-block-start",
+        "auto | <length-percentage>",
+        "auto",
+    ),
+    non_inherited(
+        "scroll-padding-block-end",
+        "auto | <length-percentage>",
+        "auto",
+    ),
+    non_inherited(
+        "scroll-padding-inline-start",
+        "auto | <length-percentage>",
+        "auto",
+    ),
+    non_inherited(
+        "scroll-padding-inline-end",
+        "auto | <length-percentage>",
+        "auto",
+    ),
     // `stable both-edges` is two keywords, which no registered syntax but the universal
     // one accepts.
     Carried {
@@ -85,20 +110,22 @@ const CARRIED: &[Carried] = &[
         computed_initial: "none",
     },
     non_inherited("scroll-snap-stop", "normal | always", "normal"),
+    // The keywords stay keywords in the carrier; `computed` gives their lengths.
     Carried {
         name: "-webkit-text-stroke-width",
-        syntax: "<length>",
+        syntax: "<length> | thin | medium | thick",
         initial: Some("0px"),
         inherits: true,
         computed_initial: "0px",
     },
 ];
 
-/// The carried shorthands and their longhands, in top, right, bottom, left order.
-const SHORTHANDS: &[(&str, [&str; 4])] = &[
+/// The carried shorthands and their longhands: the box sides in top, right, bottom,
+/// left order, or a logical axis's start and end.
+const SHORTHANDS: &[(&str, &[&str])] = &[
     (
         "scroll-margin",
-        [
+        &[
             "scroll-margin-top",
             "scroll-margin-right",
             "scroll-margin-bottom",
@@ -107,24 +134,134 @@ const SHORTHANDS: &[(&str, [&str; 4])] = &[
     ),
     (
         "scroll-padding",
-        [
+        &[
             "scroll-padding-top",
             "scroll-padding-right",
             "scroll-padding-bottom",
             "scroll-padding-left",
         ],
     ),
+    (
+        "scroll-margin-block",
+        &["scroll-margin-block-start", "scroll-margin-block-end"],
+    ),
+    (
+        "scroll-margin-inline",
+        &["scroll-margin-inline-start", "scroll-margin-inline-end"],
+    ),
+    (
+        "scroll-padding-block",
+        &["scroll-padding-block-start", "scroll-padding-block-end"],
+    ),
+    (
+        "scroll-padding-inline",
+        &["scroll-padding-inline-start", "scroll-padding-inline-end"],
+    ),
 ];
+
+/// The logical property groups: `scroll-margin-*` and `scroll-padding-*`, each four
+/// physical longhands (`PHYSICAL`) and four logical ones (`LOGICAL`) that map to them
+/// by the element's writing mode.
+///
+/// Which of a physical side and the logical side mapped to it applies is the cascade's
+/// call: the later declaration wins, as in Chromium. A carrier per pair of sides holds
+/// that: a declaration of a logical side sets `l` in its four pairs, one of a physical
+/// side resets its four. getComputedStyle reads the pair of the side and its mapped
+/// counterpart (see `computed_side`). The pairs are hidden from CSSOM.
+const GROUPS: [&str; 2] = ["scroll-margin", "scroll-padding"];
+const PHYSICAL: [&str; 4] = ["top", "right", "bottom", "left"];
+const LOGICAL: [&str; 4] = ["block-start", "block-end", "inline-start", "inline-end"];
+
+/// A side of a logical property group: a physical side (an index into `PHYSICAL`) or a
+/// logical one (into `LOGICAL`).
+#[derive(Clone, Copy)]
+enum Side {
+    Physical(usize),
+    Logical(usize),
+}
+
+fn group_side(name: &str) -> Option<(&'static str, Side)> {
+    let name = name.to_ascii_lowercase();
+    GROUPS.iter().find_map(|group| {
+        let side = name.strip_prefix(group)?.strip_prefix('-')?;
+        if let Some(at) = PHYSICAL.iter().position(|p| *p == side) {
+            Some((*group, Side::Physical(at)))
+        } else {
+            LOGICAL
+                .iter()
+                .position(|l| *l == side)
+                .map(|at| (*group, Side::Logical(at)))
+        }
+    })
+}
+
+/// The carrier that says whether the logical side `logical` applies to the physical
+/// side `physical` (`l`) or the physical declaration does (no value).
+fn pair_carrier(group: &str, physical: usize, logical: usize) -> String {
+    format!(
+        "{PREFIX}{group}-{}--{}",
+        PHYSICAL[physical], LOGICAL[logical]
+    )
+}
+
+/// The pair carriers a declaration of the carried longhand `name` sets with it, and
+/// their values: `l` for a logical side, `initial` (no value) for a physical one.
+pub(super) fn precedence(name: &str) -> Vec<(String, &'static str)> {
+    match group_side(name) {
+        Some((group, Side::Physical(p))) => (0..4)
+            .map(|l| (pair_carrier(group, p, l), "initial"))
+            .collect(),
+        Some((group, Side::Logical(l))) => {
+            (0..4).map(|p| (pair_carrier(group, p, l), "l")).collect()
+        }
+        None => Vec::new(),
+    }
+}
+
+/// Whether the custom property `custom` (`--…`) is a pair carrier.
+pub(super) fn is_pair_carrier(custom: &str) -> bool {
+    custom.strip_prefix(PREFIX).is_some_and(|rest| {
+        rest.split_once("--").is_some_and(|(side, logical)| {
+            LOGICAL.contains(&logical) && matches!(group_side(side), Some((_, Side::Physical(_))))
+        })
+    })
+}
+
+/// getComputedStyle's value of the carried longhand `name`. `mapped` gives the
+/// physical side (an index into `PHYSICAL`) of each logical side under the element's
+/// writing mode, and `read` a carrier's computed value. A physical side takes the value
+/// of the logical side mapped to it when the cascade put that one later; a logical side
+/// reports its physical side, as Chromium does.
+pub(super) fn computed_side(
+    name: &str,
+    mapped: [usize; 4],
+    read: &dyn Fn(&str) -> String,
+) -> Option<String> {
+    let physical = match group_side(name) {
+        None => return computed(name, &read(&carrier(name))),
+        Some((_, Side::Physical(p))) => p,
+        Some((_, Side::Logical(l))) => mapped[l],
+    };
+    let (group, _) = group_side(name)?;
+    let logical = mapped.iter().position(|p| *p == physical)?;
+    let side = if read(&pair_carrier(group, physical, logical)).trim() == "l" {
+        LOGICAL[logical]
+    } else {
+        PHYSICAL[physical]
+    };
+    let longhand = format!("{group}-{side}");
+    computed(&longhand, &read(&carrier(&longhand)))
+}
 
 fn carried(name: &str) -> Option<&'static Carried> {
     CARRIED.iter().find(|c| c.name.eq_ignore_ascii_case(name))
 }
 
-fn shorthand(name: &str) -> Option<&'static [&'static str; 4]> {
+fn shorthand(name: &str) -> Option<&'static [&'static str]> {
     SHORTHANDS
         .iter()
         .find(|(shorthand, _)| shorthand.eq_ignore_ascii_case(name))
-        .map(|(_, longhands)| longhands)
+        .map(|(_, longhands)| *longhands)
 }
 
 /// Whether `name` is a carried longhand or shorthand.
@@ -204,17 +341,19 @@ pub(super) fn expand(name: &str, value: &str) -> Option<Vec<(&'static str, Strin
         );
     }
     let parts = components(value);
-    let sides: [&str; 4] = match parts.as_slice() {
-        [a] => [a, a, a, a],
-        [a, b] => [a, b, a, b],
-        [a, b, c] => [a, b, c, b],
-        [a, b, c, d] => [a, b, c, d],
+    let sides: Vec<&str> = match (longhands.len(), parts.as_slice()) {
+        (4, [a]) => vec![a, a, a, a],
+        (4, [a, b]) => vec![a, b, a, b],
+        (4, [a, b, c]) => vec![a, b, c, b],
+        (4, [a, b, c, d]) => vec![a, b, c, d],
+        (2, [a]) => vec![a, a],
+        (2, [a, b]) => vec![a, b],
         _ => return None,
     };
     longhands
         .iter()
         .zip(sides)
-        .map(|(longhand, side)| {
+        .map(|(longhand, side): (&&str, &str)| {
             // A CSS-wide keyword is valid only as the whole value.
             (!is_css_wide(side)).then_some(())?;
             Some((*longhand, normalize(longhand, side)?))
@@ -252,15 +391,11 @@ fn normalize(name: &str, value: &str) -> Option<String> {
         _ => None,
     };
     match name {
-        "scroll-margin-top"
-        | "scroll-margin-right"
-        | "scroll-margin-bottom"
-        | "scroll-margin-left" => super::declarations::parses_as_longhand("outline-offset", value)
-            .then(|| value.to_owned()),
-        "scroll-padding-top"
-        | "scroll-padding-right"
-        | "scroll-padding-bottom"
-        | "scroll-padding-left" => {
+        _ if name.starts_with("scroll-margin-") => {
+            super::declarations::parses_as_longhand("outline-offset", value)
+                .then(|| value.to_owned())
+        }
+        _ if name.starts_with("scroll-padding-") => {
             if value.eq_ignore_ascii_case("auto") {
                 Some("auto".to_owned())
             } else {
@@ -309,17 +444,33 @@ fn normalize(name: &str, value: &str) -> Option<String> {
                 _ => None,
             }
         }
-        "-webkit-text-stroke-width" => {
-            super::declarations::parses_as_longhand("outline-width", value)
-                .then(|| value.to_owned())
-        }
+        "-webkit-text-stroke-width" => match words.as_slice() {
+            [keyword @ ("thin" | "medium" | "thick")] => Some((*keyword).to_owned()),
+            _ => super::declarations::parses_as_longhand("outline-width", value)
+                .then(|| value.to_owned()),
+        },
         _ => Some(value.to_owned()),
     }
 }
 
+/// A carried shorthand's value for its longhands' values (see `SHORTHANDS`), as
+/// Chromium serializes the box and logical axis shorthands; `None` when one is empty.
+pub(super) fn combine(values: &[String]) -> Option<String> {
+    if values.iter().any(|value| value.is_empty()) {
+        return None;
+    }
+    Some(match values {
+        [value] => value.clone(),
+        [start, end] if start == end => start.clone(),
+        [start, end] => format!("{start} {end}"),
+        [top, right, bottom, left] => combine_box([top, right, bottom, left]),
+        _ => return None,
+    })
+}
+
 /// The `scroll-margin` or `scroll-padding` value for four side values, as Chromium
 /// serializes the box shorthands.
-pub(super) fn combine_box(sides: [&str; 4]) -> String {
+fn combine_box(sides: [&str; 4]) -> String {
     let [top, right, bottom, left] = sides;
     if left != right {
         format!("{top} {right} {bottom} {left}")
@@ -347,6 +498,16 @@ pub(super) fn registrations() -> String {
                 .unwrap_or_default()
         ));
     }
+    for group in GROUPS {
+        for physical in 0..4 {
+            for logical in 0..4 {
+                css.push_str(&format!(
+                    "@property {} {{ syntax: \"*\"; inherits: false; }}\n",
+                    pair_carrier(group, physical, logical)
+                ));
+            }
+        }
+    }
     // Chromium's UA sheet (html.css) makes textareas resizable. The rule lives here
     // rather than in ua.css because only the carrier can hold it.
     css.push_str(&format!("textarea {{ {}: auto }}\n", carrier("resize")));
@@ -363,6 +524,15 @@ pub(super) fn computed(name: &str, carrier_value: &str) -> Option<String> {
     } else if carried.name == "resize" && value == "auto" {
         // Chromium computes its `resize: auto` to `both`.
         "both".to_owned()
+    } else if carried.name == "-webkit-text-stroke-width" {
+        // The widths Chromium 158 reports for the keywords.
+        match value {
+            "thin" => "0.333333px",
+            "medium" => "1px",
+            "thick" => "1.66667px",
+            _ => value,
+        }
+        .to_owned()
     } else {
         value.to_owned()
     })
@@ -595,9 +765,42 @@ pub(super) fn carry(css: &str) -> Cow<'_, str> {
         let declarations: Vec<String> = sides
             .iter()
             .map(|(longhand, side)| format!("{}: {side}{important}", carrier(longhand)))
+            .chain(sides.iter().flat_map(|(longhand, _)| {
+                precedence(longhand)
+                    .into_iter()
+                    .map(|(pair, value)| format!("{pair}: {value}{important}"))
+            }))
             .collect();
         Some(declarations.join("; "))
     })
+}
+
+/// Serialized CSS without the pair carriers' declarations (see `GROUPS`).
+fn strip_pair_carriers(css: String) -> String {
+    let mut out = css;
+    for group in GROUPS {
+        if !out.contains(&format!("{PREFIX}{group}-")) {
+            continue;
+        }
+        for physical in 0..4 {
+            for logical in 0..4 {
+                let from = format!("{}: ", pair_carrier(group, physical, logical));
+                while let Some(at) = out.find(&from) {
+                    let end = out[at..].find(';').map_or(out.len(), |len| at + len + 1);
+                    // The space after it, or before it when it ends the text.
+                    let (at, end) = if out[end..].starts_with(' ') {
+                        (at, end + 1)
+                    } else if end == out.len() && out[..at].ends_with(' ') {
+                        (at - 1, end)
+                    } else {
+                        (at, end)
+                    };
+                    out.replace_range(at..end, "");
+                }
+            }
+        }
+    }
+    out
 }
 
 /// Turns the carrier declarations in serialized CSS back into the carried properties,
@@ -606,7 +809,7 @@ pub(super) fn uncarry(css: String) -> String {
     if !css.contains(PREFIX) {
         return css;
     }
-    let mut out = css;
+    let mut out = strip_pair_carriers(css);
     // A supports condition names a shorthand's carrier (see `carry`).
     for (shorthand, _) in SHORTHANDS {
         let from = format!("{}: ", carrier(shorthand));
@@ -625,12 +828,12 @@ pub(super) fn uncarry(css: String) -> String {
         let Some(at) = out.find(&first) else {
             continue;
         };
-        // The four sides, consecutive and with the same priority.
+        // The longhands, consecutive and with the same priority.
         let mut cursor = at;
         let mut values = Vec::new();
         let mut important = None;
         let mut matched = true;
-        for longhand in longhands {
+        for longhand in longhands.iter() {
             let prefix = format!("{longhand}: ");
             if !out[cursor..].starts_with(&prefix) {
                 matched = false;
@@ -659,13 +862,15 @@ pub(super) fn uncarry(css: String) -> String {
         if !matched {
             continue;
         }
-        let sides = [&*values[0], &*values[1], &*values[2], &*values[3]];
+        let Some(combined) = combine(&values) else {
+            continue;
+        };
         let priority = if important == Some(true) {
             " !important"
         } else {
             ""
         };
-        let combined = format!("{shorthand}: {}{priority};", combine_box(sides));
+        let combined = format!("{shorthand}: {combined}{priority};");
         let end = out[..cursor].trim_end().len();
         let trailing = if end < cursor { " " } else { "" };
         out.replace_range(at..cursor, &format!("{combined}{trailing}"));
@@ -676,6 +881,66 @@ pub(super) fn uncarry(css: String) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// `carry` without the pair carriers (see `logical_sides_carry_their_precedence`).
+    fn carry(css: &str) -> String {
+        // Serialized declarations end with `;`, as `strip_pair_carriers` expects.
+        let out = strip_pair_carriers(format!("{};", super::carry(css)));
+        out.strip_suffix(';').unwrap_or(&out).to_owned()
+    }
+
+    #[test]
+    fn logical_sides_carry_their_precedence() {
+        let pairs = |side: &str, value: &str| {
+            LOGICAL
+                .iter()
+                .map(|logical| format!("--_nd-scroll-margin-{side}--{logical}: {value}"))
+                .collect::<Vec<_>>()
+                .join("; ")
+        };
+        assert_eq!(
+            super::carry("scroll-margin-top: 4px"),
+            format!("--_nd-scroll-margin-top: 4px; {}", pairs("top", "initial"))
+        );
+        assert_eq!(
+            super::carry("scroll-margin-inline: 1px 2px"),
+            "--_nd-scroll-margin-inline-start: 1px; --_nd-scroll-margin-inline-end: 2px; \
+             --_nd-scroll-margin-top--inline-start: l; --_nd-scroll-margin-right--inline-start: l; \
+             --_nd-scroll-margin-bottom--inline-start: l; --_nd-scroll-margin-left--inline-start: l; \
+             --_nd-scroll-margin-top--inline-end: l; --_nd-scroll-margin-right--inline-end: l; \
+             --_nd-scroll-margin-bottom--inline-end: l; --_nd-scroll-margin-left--inline-end: l"
+        );
+        // Serialization hides the pairs and combines a logical axis's sides.
+        assert_eq!(
+            uncarry(format!(
+                "{}; --_nd-scroll-padding-block-start: 1px; --_nd-scroll-padding-block-end: 1px; {};",
+                pairs("top", "initial"),
+                pairs("left", "l")
+            )),
+            "scroll-padding-block: 1px;"
+        );
+        assert!(is_pair_carrier("--_nd-scroll-padding-left--inline-end"));
+        assert!(!is_pair_carrier("--_nd-scroll-padding-inline-end"));
+        assert!(!is_pair_carrier("--_nd-scroll-padding-left"));
+        // A physical side reads its logical counterpart when that came later.
+        let horizontal = [0, 2, 3, 1];
+        let read = |pair_says: &'static str| {
+            move |carrier: &str| match carrier {
+                "--_nd-scroll-margin-top" => "7px".to_owned(),
+                "--_nd-scroll-margin-block-start" => "5px".to_owned(),
+                "--_nd-scroll-margin-top--block-start" => pair_says.to_owned(),
+                _ => String::new(),
+            }
+        };
+        for (pair_says, top) in [("l", "5px"), ("", "7px")] {
+            for name in ["scroll-margin-top", "scroll-margin-block-start"] {
+                assert_eq!(
+                    computed_side(name, horizontal, &read(pair_says)).as_deref(),
+                    Some(top)
+                );
+            }
+        }
+    }
 
     #[test]
     fn carries_and_uncarries_declarations() {

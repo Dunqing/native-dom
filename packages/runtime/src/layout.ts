@@ -430,16 +430,17 @@ export function usedStyleValue(element: Element, property: string): string | nul
 /**
  * The resolved `transform` with layout: Chromium resolves its percentages against the
  * border box, reports `none` for an element without a box, and zero for percentages on
- * an inline box (transforms don't apply to one). Null without layout, for a detached
- * element, or inside SVG (whose reference box layout doesn't give), to report the
- * computed value instead.
+ * an inline box (transforms don't apply to one). Inside SVG, see `svgTransform`. Null
+ * without layout or for a detached element, to report the computed value instead.
  */
 function usedTransform(element: Element): string | null {
-  if (
-    !hasNativeLayout(element) ||
-    !element.isConnected ||
-    element.namespaceURI !== "http://www.w3.org/1999/xhtml"
-  ) {
+  if (!element.isConnected) {
+    return null;
+  }
+  if (element.namespaceURI === SVG_NAMESPACE) {
+    return svgTransform(element);
+  }
+  if (!hasNativeLayout(element) || element.namespaceURI !== "http://www.w3.org/1999/xhtml") {
     return null;
   }
   const native = nativeFor(element);
@@ -464,6 +465,86 @@ function usedTransform(element: Element): string | null {
     units(box.width),
     units(box.height)
   );
+}
+
+const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
+
+/**
+ * The resolved `transform` of an element inside an `<svg>`: an SVG element has no CSS
+ * box, so Chromium resolves percentages against the view box of its nearest viewport
+ * (`transform-box: view-box`, the initial value; see `svgViewBox`), and reports `none`
+ * when it isn't rendered (`display: none` on it or an ancestor). Null for the outermost
+ * `<svg>` (it has a CSS box, but its reference box isn't modeled) and when the view box
+ * is unknown, to report the computed value instead.
+ */
+function svgTransform(element: Element): string | null {
+  const viewport = nearestViewport(element);
+  if (!viewport) {
+    return null;
+  }
+  // The view box needs no layout: use the Stylo binding when layout is off.
+  const binding = styloBindingFor(element) as Partial<LayoutBinding> | null;
+  if (!binding?.styloTransform) {
+    return null;
+  }
+  for (let node: Element | null = element; node; node = node.parentElement) {
+    if (computedStyleFor(node).getPropertyValue("display") === "none") {
+      return "none";
+    }
+  }
+  const size = svgViewBox(viewport);
+  if (!size) {
+    return null;
+  }
+  const id = (element as unknown as { _nativeId: number })._nativeId;
+  const version = (element.ownerDocument as unknown as { _styleVersion(): number })._styleVersion();
+  return binding.styloTransform(id, version, size[0], size[1]);
+}
+
+/** The `<svg>` that establishes the viewport of an element inside SVG, or null. */
+function nearestViewport(element: Element): Element | null {
+  let viewport = element.parentElement;
+  while (viewport && viewport.namespaceURI === SVG_NAMESPACE && viewport.localName !== "svg") {
+    viewport = viewport.parentElement;
+  }
+  return viewport?.namespaceURI === SVG_NAMESPACE ? viewport : null;
+}
+
+/**
+ * The view box size of an `<svg>` viewport, in its user units: its valid `viewBox`, else
+ * its width and height. A nested `<svg>` resolves those attributes (100% when absent)
+ * against its own viewport; the outermost one takes its laid-out size, or without
+ * layout its width and height attributes when both are absolute. Null when unknown.
+ */
+function svgViewBox(svg: Element): [number, number] | null {
+  const viewBox = svg
+    .getAttribute("viewBox")
+    ?.trim()
+    .split(/[\s,]+/)
+    .map(Number);
+  if (
+    viewBox?.length === 4 &&
+    viewBox.every(Number.isFinite) &&
+    viewBox[2] >= 0 &&
+    viewBox[3] >= 0
+  ) {
+    return [viewBox[2], viewBox[3]];
+  }
+  const outer = nearestViewport(svg);
+  if (!outer && hasNativeLayout(svg)) {
+    const box = layoutBoxOf(svg);
+    return box ? [box.width, box.height] : null;
+  }
+  const reference = outer ? svgViewBox(outer) : null;
+  const length = (name: string, axis: 0 | 1) => {
+    const value = (svg.getAttribute(name) ?? "100%").trim();
+    if (value.endsWith("%")) {
+      return reference ? (reference[axis] * Number(value.slice(0, -1))) / 100 : NaN;
+    }
+    return Number(value.endsWith("px") ? value.slice(0, -2) : value);
+  };
+  const size: [number, number] = [length("width", 0), length("height", 1)];
+  return size.every((value) => Number.isFinite(value) && value >= 0) ? size : null;
 }
 
 /**

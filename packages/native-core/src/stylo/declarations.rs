@@ -432,7 +432,8 @@ impl Declarations {
 
     fn is_carrier(declaration: &PropertyDeclaration) -> bool {
         matches!(declaration.id(), PropertyDeclarationId::Custom(name)
-            if **name == super::POINTER_EVENTS_CARRIER[2..])
+            if **name == super::POINTER_EVENTS_CARRIER[2..]
+                || super::carried::is_pair_carrier(&format!("--{}", &**name)))
     }
 
     /// Prepares `source` (parsed from `property: value`) for the block: Chromium's font
@@ -729,13 +730,7 @@ impl Declarations {
                 })
                 .map(|value| value.trim().to_owned())
                 .collect();
-            return match values.as_slice() {
-                [value] => value.clone(),
-                [top, right, bottom, left] if values.iter().all(|v| !v.is_empty()) => {
-                    super::carried::combine_box([top, right, bottom, left])
-                }
-                _ => String::new(),
-            };
+            return super::carried::combine(&values).unwrap_or_default();
         }
         let Some(id) = Self::property_id(name) else {
             return String::new();
@@ -823,8 +818,20 @@ impl Declarations {
                 return SetResult::Invalid;
             };
             let mut result = SetResult::Unchanged;
-            for (longhand, side) in sides {
-                match self.set_one(&super::carried::carrier(longhand), &side, important) {
+            let precedence: Vec<(String, &str)> = sides
+                .iter()
+                .flat_map(|(longhand, _)| super::carried::precedence(longhand))
+                .collect();
+            let carriers = sides
+                .into_iter()
+                .map(|(longhand, side)| (super::carried::carrier(longhand), side))
+                .chain(
+                    precedence
+                        .into_iter()
+                        .map(|(pair, value)| (pair, value.to_owned())),
+                );
+            for (carrier, value) in carriers {
+                match self.set_one(&carrier, &value, important) {
                     SetResult::Invalid => return SetResult::Invalid,
                     SetResult::Changed => result = SetResult::Changed,
                     SetResult::Unchanged => {}
@@ -925,6 +932,21 @@ impl Declarations {
                 if let Some(first) = self.block.first_declaration_to_remove(&id) {
                     self.block.remove_property(&id, first);
                     removed = true;
+                }
+                // The pairs this longhand set last (a later declaration of the other
+                // side of a pair owns it now).
+                for (pair, value) in super::carried::precedence(longhand) {
+                    let id = Self::custom_id(&pair);
+                    let current = self.stylo_value(&id);
+                    let ours = match current.trim() {
+                        "l" => value == "l",
+                        _ => value != "l",
+                    };
+                    if let Some(first) = self.block.first_declaration_to_remove(&id) {
+                        if ours {
+                            self.block.remove_property(&id, first);
+                        }
+                    }
                 }
             }
             if removed {
@@ -1329,6 +1351,11 @@ mod tests {
 pub fn supports(condition_or_property: &str, value: Option<&str>) -> bool {
     let url = url_data();
     with_context(&url, |context| match value {
+        // A carried declaration becomes several carriers' (see `carry`): check its
+        // grammar directly.
+        Some(value) if super::carried::is_carried(condition_or_property.trim()) => {
+            super::carried::expand(condition_or_property.trim(), value).is_some()
+        }
         Some(value) => {
             let css = format!("{condition_or_property}:{value}");
             let css = super::carry_unsupported(&css);
@@ -1350,11 +1377,18 @@ pub fn supports(condition_or_property: &str, value: Option<&str>) -> bool {
                 .is_ok()
         }
         None => {
-            let css = super::carry_unsupported(condition_or_property);
-            let mut input = Parser::new(&css);
-            input
-                .parse_entirely(style::stylesheets::supports_rule::parse_condition_or_declaration)
-                .is_ok_and(|condition| condition.eval(context))
+            let mut holds = |condition: &str| {
+                let css = super::carry_unsupported(condition);
+                let mut input = Parser::new(&css);
+                input
+                    .parse_entirely(
+                        style::stylesheets::supports_rule::parse_condition_or_declaration,
+                    )
+                    .is_ok_and(|condition| condition.eval(context))
+            };
+            // As the spec says: else the condition wrapped in parentheses, which makes a
+            // bare carried declaration a supports condition `carry` rewrites as one.
+            holds(condition_or_property) || holds(&format!("({condition_or_property})"))
         }
     })
 }

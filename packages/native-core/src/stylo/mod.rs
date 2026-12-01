@@ -2245,22 +2245,31 @@ impl StyleEngine {
     /// getComputedStyle's value of a carried property (see `carried`), or `None` for
     /// another property.
     fn carried_value(styles: &ComputedValues, property: &str) -> Option<String> {
+        use style::logical_geometry::PhysicalSide;
         let longhands = carried::longhands(property)?;
+        let index = |side: PhysicalSide| match side {
+            PhysicalSide::Top => 0,
+            PhysicalSide::Right => 1,
+            PhysicalSide::Bottom => 2,
+            PhysicalSide::Left => 3,
+        };
+        let mode = styles.writing_mode;
+        let mapped = [
+            index(mode.block_start_physical_side()),
+            index(mode.block_end_physical_side()),
+            index(mode.inline_start_physical_side()),
+            index(mode.inline_end_physical_side()),
+        ];
+        let read = |carrier: &str| {
+            styles.computed_value_to_string(PropertyDeclarationId::Custom(
+                &style::custom_properties::Name::from(&carrier[2..]),
+            ))
+        };
         let values: Vec<String> = longhands
             .iter()
-            .map(|longhand| {
-                let carrier = carried::carrier(longhand);
-                let value = styles.computed_value_to_string(PropertyDeclarationId::Custom(
-                    &style::custom_properties::Name::from(&carrier[2..]),
-                ));
-                carried::computed(longhand, &value).unwrap_or_default()
-            })
+            .map(|longhand| carried::computed_side(longhand, mapped, &read).unwrap_or_default())
             .collect();
-        Some(match values.as_slice() {
-            [value] => value.clone(),
-            [top, right, bottom, left] => carried::combine_box([top, right, bottom, left]),
-            _ => String::new(),
-        })
+        Some(carried::combine(&values).unwrap_or_default())
     }
 
     /// Chromium inherits user-select and Stylo does not: an element whose rules don't
@@ -2806,10 +2815,19 @@ fn chromium_transform(styles: &ComputedValues, reference: Option<(f32, f32)>) ->
             style::values::computed::Length::new(zoom * height),
         ),
     );
-    let (mut m, _) = transform.to_transform_3d_matrix(Some(&reference)).ok()?;
+    use style::values::generics::transform::ToMatrix;
+    let mut m = euclid::default::Transform3D::<f64>::identity();
+    for operation in transform.0.iter() {
+        let matrix = match chromium_rotation(operation) {
+            Some(rotation) => rotation,
+            None => operation.to_3d_matrix(Some(&reference)).ok()?,
+        };
+        m = matrix.then(&m);
+    }
     // The transform's lengths are zoomed (the reference box above is too); scaling the
     // translation down and the perspective terms up undoes the zoom.
     if zoom != 1.0 {
+        let zoom = zoom as f64;
         m.m41 /= zoom;
         m.m42 /= zoom;
         m.m43 /= zoom;
@@ -2817,7 +2835,8 @@ fn chromium_transform(styles: &ComputedValues, reference: Option<(f32, f32)>) ->
         m.m24 *= zoom;
         m.m34 *= zoom;
     }
-    let number = |value: f32| chromium_number(value as f64);
+    // Chromium keeps the matrix in doubles; its layout values are floats already.
+    let number = chromium_number;
     let values: Vec<String> = if m.is_2d() {
         [m.m11, m.m12, m.m21, m.m22, m.m41, m.m42]
             .into_iter()
@@ -2830,26 +2849,90 @@ fn chromium_transform(styles: &ComputedValues, reference: Option<(f32, f32)>) ->
     Some(format!("{function}({})", values.join(", ")))
 }
 
-/// A number with at most six significant digits and no exponent, as Chromium
-/// serializes matrix components.
+/// The matrix of a rotation as Chromium computes it, or `None` for another transform
+/// function: in doubles, with the axis normalized in doubles, and exact sines and
+/// cosines for multiples of 90 degrees (Chromium's SinCosDegrees), so `rotate(90deg)`
+/// is `matrix(0, 1, -1, 0, 0, 0)` with no float noise.
+fn chromium_rotation(
+    operation: &style::values::computed::transform::TransformOperation,
+) -> Option<euclid::default::Transform3D<f64>> {
+    use style::values::generics::transform::TransformOperation as Op;
+    let (x, y, z, angle) = match operation {
+        Op::Rotate(angle) | Op::RotateZ(angle) => (0.0, 0.0, 1.0, angle),
+        Op::RotateX(angle) => (1.0, 0.0, 0.0, angle),
+        Op::RotateY(angle) => (0.0, 1.0, 0.0, angle),
+        Op::Rotate3D(x, y, z, angle) => (*x as f64, *y as f64, *z as f64, angle),
+        _ => return None,
+    };
+    let length = (x * x + y * y + z * z).sqrt();
+    if length == 0.0 || !length.is_finite() {
+        return Some(euclid::default::Transform3D::identity());
+    }
+    let (x, y, z) = (x / length, y / length, z / length);
+    let (sin, cos) = sin_cos_degrees(angle.degrees() as f64);
+    let c = 1.0 - cos;
+    Some(euclid::default::Transform3D::new(
+        cos + x * x * c,
+        x * y * c + z * sin,
+        x * z * c - y * sin,
+        0.0,
+        x * y * c - z * sin,
+        cos + y * y * c,
+        y * z * c + x * sin,
+        0.0,
+        x * z * c + y * sin,
+        y * z * c - x * sin,
+        cos + z * z * c,
+        0.0,
+        0.0,
+        0.0,
+        0.0,
+        1.0,
+    ))
+}
+
+/// The sine and cosine of an angle in degrees, exact for multiples of 90 degrees, as
+/// Chromium's SinCosDegrees.
+fn sin_cos_degrees(degrees: f64) -> (f64, f64) {
+    if degrees.is_finite() && degrees % 90.0 == 0.0 {
+        return match (degrees / 90.0).rem_euclid(4.0) as i64 {
+            0 => (0.0, 1.0),
+            1 => (1.0, 0.0),
+            2 => (0.0, -1.0),
+            _ => (-1.0, 0.0),
+        };
+    }
+    degrees.to_radians().sin_cos()
+}
+
+/// A number as Chromium serializes matrix components: C's `%.6g`, six significant
+/// digits with trailing zeros removed, and an exponent below 1e-4 or from 1e6 up
+/// (`1.74533e-09`, `1.23457e+06`).
 fn chromium_number(value: f64) -> String {
     if value == 0.0 || !value.is_finite() {
         return "0".to_owned();
     }
-    let magnitude = value.abs().log10().floor() as i32;
-    let decimals = (5 - magnitude).max(0) as usize;
-    let scale = 10f64.powi(5 - magnitude);
-    let rounded = (value * scale).round() / scale;
-    let text = format!("{rounded:.decimals$}");
-    let text = if text.contains('.') {
-        text.trim_end_matches('0').trim_end_matches('.')
-    } else {
-        &text
+    // The exponent after rounding to six significant digits.
+    let scientific = format!("{value:.5e}");
+    let (mantissa, exponent) = scientific.split_once('e').unwrap_or((&scientific, "0"));
+    let exponent: i32 = exponent.parse().unwrap_or(0);
+    let trim = |text: &str| -> String {
+        if text.contains('.') {
+            text.trim_end_matches('0').trim_end_matches('.').to_owned()
+        } else {
+            text.to_owned()
+        }
     };
+    if !(-4..6).contains(&exponent) {
+        let sign = if exponent < 0 { '-' } else { '+' };
+        return format!("{}e{sign}{:02}", trim(mantissa), exponent.abs());
+    }
+    let decimals = (5 - exponent) as usize;
+    let text = trim(&format!("{value:.decimals$}"));
     if text == "-0" {
         "0".to_owned()
     } else {
-        text.to_owned()
+        text
     }
 }
 
@@ -3034,6 +3117,30 @@ impl<'dom> DomTraversal<SN<'dom>> for RecalcStyle<'_> {
 mod tests {
     use super::StyleEngine;
     use crate::{parse_html_document, DocumentStore, NodeId, NodeKind};
+
+    #[test]
+    fn serializes_matrix_numbers_as_chromium() {
+        use super::{chromium_number, sin_cos_degrees};
+        // C's `%.6g`, as Chromium 158 prints matrix() components.
+        for (value, text) in [
+            (0.0, "0"),
+            (-0.0, "0"),
+            (1.0, "1"),
+            (0.7071067811865476, "0.707107"),
+            (123456.7, "123457"),
+            (999999.5, "1e+06"),
+            (1234567.0, "1.23457e+06"),
+            (0.0001234, "0.0001234"),
+            (0.00001234, "1.234e-05"),
+            (1.7453292519943295e-9, "1.74533e-09"),
+            (-0.000001, "-1e-06"),
+        ] {
+            assert_eq!(chromium_number(value), text, "{value}");
+        }
+        assert_eq!(sin_cos_degrees(90.0), (1.0, 0.0));
+        assert_eq!(sin_cos_degrees(-90.0), (-1.0, 0.0));
+        assert_eq!(sin_cos_degrees(450.0), (1.0, 0.0));
+    }
 
     const CSS: &str = "
         .a { color: rgb(1, 0, 0) } .a > .b { color: rgb(2, 0, 0) }
