@@ -145,6 +145,28 @@ layoutTest("actions time out on elements that can't receive them", async () => {
   expect(hits).toEqual([]);
 });
 
+layoutTest("inert elements aren't hit, and an empty contenteditable can be filled", async () => {
+  document.body.innerHTML = `<div inert><button id=inert>Inert</button></div>
+    <button id=under style="width: 100px; height: 40px">Under</button>
+    <div inert style="position: fixed; inset: 0"></div>
+    <div id=ce contenteditable></div>`;
+  const hits: string[] = [];
+  document.addEventListener("click", (event) => hits.push(name(event.target)));
+  // An inert subtree is skipped by hit testing (Chromium 158): the inert button
+  // can't be clicked, and the inert overlay doesn't cover the one under it.
+  await expect(page.getByText("Inert").click({ timeout: 300 })).rejects.toThrow();
+  const under = document.getElementById("under")!.getBoundingClientRect();
+  expect(document.elementFromPoint(under.left + 5, under.top + 5)?.id).toBe("under");
+  await page.getByText("Under").click();
+  expect(hits).toEqual(["under"]);
+
+  // An empty editing host is one line tall, so fill() can act on it.
+  const ce = document.getElementById("ce")!;
+  expect(ce.getBoundingClientRect().height).toBeGreaterThan(0);
+  await page.elementLocator(ce).fill("hi", { timeout: 300 });
+  expect(ce.textContent).toBe("hi");
+});
+
 layoutTest("actions wait for the located element to become enabled", async () => {
   document.body.innerHTML = `<button disabled>Later</button><input disabled>
     <button disabled><span>Inner</span></button>`;

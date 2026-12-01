@@ -186,3 +186,63 @@ test("fill is one insertText edit and leaving fires change", async () => {
   await page.elementLocator(ce).fill("new");
   expect(ce.innerHTML).toBe("new");
 });
+
+test("fill on an empty input fires no select, and clear on one only beforeinput", async () => {
+  document.body.innerHTML = `<input id=a><button>x</button>`;
+  const a = document.getElementById("a") as HTMLInputElement;
+  const log: string[] = [];
+  for (const type of ["beforeinput", "input", "select"]) {
+    a.addEventListener(type, (event: any) => log.push(`${type}:${event.inputType ?? ""}`));
+  }
+  await page.elementLocator(a).clear();
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(log).toEqual(["beforeinput:deleteContentForward"]);
+  log.length = 0;
+  await page.elementLocator(a).fill("one");
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(log).toEqual(["beforeinput:insertText", "input:insertText"]);
+});
+
+test("fill on a textarea fires an input per line and line break, as Chromium", async () => {
+  document.body.innerHTML = `<textarea></textarea>`;
+  const textarea = document.querySelector("textarea")!;
+  const log: Array<[string, string, string | null, string]> = [];
+  for (const type of ["beforeinput", "input"]) {
+    textarea.addEventListener(type, (event: any) =>
+      log.push([type, event.inputType, event.data, textarea.value])
+    );
+  }
+  const fill = async (value: string) => {
+    log.length = 0;
+    await page.elementLocator(textarea).fill(value);
+    return log.map(([type, inputType, data]) => [type, inputType, data]);
+  };
+  expect(await fill("a\nb\n\nc")).toEqual([
+    ["beforeinput", "insertText", "a\nb\n\nc"],
+    ["input", "insertText", "a"],
+    ["input", "insertText", null],
+    ["input", "insertText", "b"],
+    ["input", "insertText", null],
+    ["input", "insertText", null],
+    ["input", "insertText", "c"]
+  ]);
+  // Every input sees the whole new value.
+  expect(
+    log.filter(([type]) => type === "input").every(([, , , value]) => value === "a\nb\n\nc")
+  ).toBe(true);
+  expect(await fill("one\r\ntwo\n")).toEqual([
+    ["beforeinput", "insertText", "one\r\ntwo\n"],
+    ["input", "insertText", "one"],
+    ["input", "insertText", null],
+    ["input", "insertText", "two"],
+    ["input", "insertText", null]
+  ]);
+  expect(await fill("\n")).toEqual([
+    ["beforeinput", "insertText", "\n"],
+    ["input", "insertLineBreak", null]
+  ]);
+  expect(await fill("ab")).toEqual([
+    ["beforeinput", "insertText", "ab"],
+    ["input", "insertText", "ab"]
+  ]);
+});

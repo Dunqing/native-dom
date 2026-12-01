@@ -482,12 +482,13 @@ async function fill(el: any, text: string) {
   el.value = before;
   // Playwright selects the whole value first, so beforeinput listeners see the
   // edit replace it (Vuetify's date mask reads the selection there). As in
-  // Chromium, this queues a select event; an empty value has nothing to select.
-  if (before) el.select();
+  // Chromium, this queues a select event when the selection changes.
+  el.select();
   // An empty value is Playwright's Delete key on the selected content.
   const inputType = text ? "insertText" : "deleteContentForward";
-  if (!text && !before) return;
   if (!inputEvent(el, "beforeinput", { cancelable: true, inputType, data: text || null })) return;
+  // Delete on an empty control has nothing to delete: beforeinput only.
+  if (!text && !before) return;
   // The inserted text replaces the whole value, so maxlength bounds it alone.
   const maxLength = el.maxLength;
   const value = maxLength >= 0 && text.length > maxLength ? text.slice(0, maxLength) : text;
@@ -497,12 +498,30 @@ async function fill(el: any, text: string) {
   // recorded for the old value; the selection doesn't change, so no select
   // event. Types without a selection (email, number) have a null selectionStart.
   if (el.selectionStart != null) el.setSelectionRange(el.value.length, el.value.length);
-  inputEvent(el, "input", { inputType, data: text ? value : null });
+  if (el.localName === "textarea" && el.value.includes("\n")) textareaLineInputs(el);
+  else inputEvent(el, "input", { inputType, data: text ? value : null });
   // Types without a selection API: an assignment through the element puts
   // user-event's caret at the end, so a later type() appends. After the input
   // event, so React's value tracker has already seen the change.
   if (el.selectionStart == null) el.value = el.value;
   trackChange(el, before);
+}
+
+// Chromium inserts multi-line text into a textarea a line at a time: one
+// input per non-empty line (insertText, its text) and one per line break
+// (insertText, data null), all after the value is complete. A lone line break
+// is insertLineBreak. Measured with Playwright's fill() in Chromium 158.
+function textareaLineInputs(el: any) {
+  const value: string = el.value;
+  if (value === "\n") {
+    inputEvent(el, "input", { inputType: "insertLineBreak", data: null });
+    return;
+  }
+  const lines = value.split("\n");
+  lines.forEach((line, i) => {
+    if (line) inputEvent(el, "input", { inputType: "insertText", data: line });
+    if (i < lines.length - 1) inputEvent(el, "input", { inputType: "insertText", data: null });
+  });
 }
 
 async function withModifiers(modifiers: string[] | undefined, action: () => Promise<void>) {
