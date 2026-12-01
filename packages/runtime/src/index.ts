@@ -9931,6 +9931,9 @@ function autocapitalizeState(value: string | null): string {
 // attribute value at the time; few elements have one, so it isn't a field on every element.
 const nonceOverrides = new WeakMap<Element, { attribute: string | null; nonce: string }>();
 
+// Elements whose click() is dispatching its click event (HTML's click in progress flag).
+const clickInProgress = new WeakSet<HTMLElement>();
+
 export class HTMLElement extends Element {
   #formOwnerCacheVersion = -1;
   #formOwnerCache: HTMLElement | null = null;
@@ -11114,9 +11117,20 @@ export class HTMLElement extends Element {
   }
 
   click(): void {
-    this.dispatchEvent(
-      new PointerEvent("click", { bubbles: true, cancelable: true, composed: true })
-    );
+    // HTML's click in progress flag (Chromium: nodes_dispatching_simulated_clicks
+    // in EventDispatcher::DispatchSimulatedClick): a click() on an element whose
+    // click() is still dispatching returns without firing.
+    if (clickInProgress.has(this)) {
+      return;
+    }
+    clickInProgress.add(this);
+    try {
+      this.dispatchEvent(
+        new PointerEvent("click", { bubbles: true, cancelable: true, composed: true })
+      );
+    } finally {
+      clickInProgress.delete(this);
+    }
   }
 
   submit(): void {

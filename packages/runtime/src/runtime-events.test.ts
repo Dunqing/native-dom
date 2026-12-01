@@ -142,6 +142,43 @@ describe("runtime events", () => {
     expect(calls).toEqual(["button:true:true", "parent:true:true"]);
   });
 
+  it("ignores click() on an element whose click() is in progress, as Chromium does", () => {
+    const window = new Window("<div id=outer><button>Go</button></div>");
+    const outer = window.document.getElementById("outer") as HTMLElement;
+    const button = window.document.querySelector("button") as HTMLElement;
+    const calls: string[] = [];
+
+    button.addEventListener("click", () => {
+      calls.push("button");
+      // The button's flag is set, so this click() returns; outer's isn't, so its click() fires.
+      button.click();
+      outer.click();
+    });
+    outer.addEventListener("click", (event) => {
+      calls.push(`outer:${event.target === button ? "button" : "outer"}`);
+      button.click();
+    });
+
+    button.click();
+    // Chromium 158 logs the same sequences.
+    expect(calls).toEqual(["button", "outer:outer", "outer:button"]);
+
+    calls.length = 0;
+    outer.click();
+    expect(calls).toEqual(["outer:outer", "button", "outer:button"]);
+
+    // The flag is cleared after a listener throws.
+    calls.length = 0;
+    const throwing = () => {
+      throw new Error("boom");
+    };
+    window.addEventListener("error", (event) => event.preventDefault(), { once: true });
+    button.addEventListener("click", throwing, { once: true });
+    button.click();
+    button.click();
+    expect(calls.filter((call) => call === "button")).toHaveLength(2);
+  });
+
   it("dispatches plain click events without activating form controls", () => {
     const window = new Window('<form><input type="checkbox"><button>Save</button></form>');
     const form = window.document.querySelector("form")!;
