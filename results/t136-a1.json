@@ -1,0 +1,25 @@
+{
+ "task": "t136",
+ "status": "landed",
+ "sha": "4813cecf",
+ "commits": [
+  "51010c7e docs: record that navigator attributes are assignable, unlike Chromium",
+  "4813cecf chore(wpt): prune passing realGaps entries and refresh their counts"
+ ],
+ "gate": "passed on 4813cecf's tree (main 615e714 + the two commits), incl. layout-binding package tests. native-core.yml steps not needed (no native-core/Cargo/workspace config changes). CI not run, billing.",
+ "summary": [
+  "D2 reproduced at fee6f02: clipboard-secure.cjs gives Chromium 158 TypeError for both `navigator.clipboard = x` and Object.assign; native-dom accepts both. Every native-dom Navigator attribute is an own writable property (not clipboard alone), and tldraw's ContextMenu/menuGating tests stub with Object.assign(navigator, {clipboard}) in vi.hoisted (jsdom has no navigator.clipboard), so throwing would break them exactly as Chromium does. Took the brief's 'record the leniency' option: docs/migration.md 'Assigning navigator properties', a runtime-platform test pinning it, and tldraw-ui's exclusion reason reworded (happy-dom getter-only as in Chromium; native-dom lets it through). No runtime change, so no WPT/real-world effect.",
+  "D5: full-manifest WPT at 615e714 (release, no layout): 99,318/106,580, 0 unexpected, 4,720 real-gap. Removed 131 realGaps entries whose files pass every subtest (824 -> 693) and regenerated 143 stale generated reasons from report.json; three files that time out or error after passing all subtests they run now say so. Reclassify with the pruned manifest: still 0 unexpected. report.json now holds that run; tests/compat/wpt/README.md says so.",
+  "focus-fixup-rule-disabled.tentative.html: reason said 2 of 7, fails 7 of 7 (the drop since 718aea2 the audit reported; t137/N4 owns the fix); reason now says 7 of 7.",
+  "D6: CSSStyleSheet-constructable-baseURL.html reason now ends 'Chromium 158 fails it too.'",
+  "pass-counts.json unchanged: no pass-count drops or gains from this task (runs only reflected t134/t148-t152's already-recorded counts).",
+  "Audit counted 135 whole-passing entries and 272 stale reasons at 705ab54; at current main the counts are 131 and 143 (count mismatches only; reasons whose counts match but whose 'first:' message differs were left as is)."
+ ],
+ "real_world_suites": "not run: realworld.ts change is reason text only",
+ "gotchas": [
+  "Main moved twice during the task (t134/t151/t152, then t148-t150), each changing realGaps-file counts; the full manifest was rerun after each rebase (~23 min each).",
+  "Force-push of a rebased wip branch is denied by the auto-mode classifier; each rebase went to a new wip branch instead.",
+  "The 'first:' messages in regenerated reasons come from report.json's failureSamples, which the runner truncates."
+ ],
+ "wip_branch": "wip/perf-2-t136 (pre-rebase), wip/perf-2-t136-r1, wip/perf-2-t136-r2, wip/perf-2-t136-r3 (= landed); all can be deleted"
+}
