@@ -1,0 +1,26 @@
+{
+  "task": "t165",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "7d20089",
+  "commits": [
+    "fb06fe2 fix(native-core): match Chromium for logical scroll sides, stroke keywords and transforms",
+    "7d20089 fix(vitest-browser): fill a multi-line contenteditable as Chromium does"
+  ],
+  "gate": "Passed on 7d20089 (rebased over e8f9d0e and the d6abc63 release commit; rerun after each rebase): the full AGENTS.md gate incl. the layout-binding package tests, the native-core.yml steps (cargo test --features layout, clippy -D warnings, release layout build, runtime build+test, default build, typecheck:dts, pack --dry-run) and release:packages:pack. WPT (release binding without layout) css/cssom, css/selectors, html/semantics/forms, resize-observer on b0fa76c (same tree as landed minus main's e8f9d0e/d6abc63): 10257/12723 subtests, 0 unexpected; --update-pass-counts left pass-counts.json unchanged (no subtest gained or lost by this change). Real-world (native-dom, --runs=1 --warmup=0, correctness only): element-plus, reka-ui-core, nuxt-ui all exit 0 with only their known failures. CI not run, billing.",
+  "summary": [
+    "All five items checked with Playwright in Chromium 158.0.8127.36 and now match it.",
+    "(1) Logical scroll-margin-*/scroll-padding-* sides and their -block/-inline shorthands are carried, map to physical sides by writing mode, and the later declaration in the cascade wins: a hidden carrier per (physical, logical) pair records which came later (logical sets 'l', physical resets); CSSOM hides the pairs. A probe of cross-rule cascade, inline cssText/item()/removeProperty/setProperty, CSS.supports and vertical-rl rtl matches Chromium output exactly. CSS.supports() now checks carried properties by their grammar and retries a bare declaration in parentheses (spec).",
+    "(2) Transform percentages on elements inside <svg> resolve against the nearest viewport's view box (viewBox, else its size; nested <svg> 100% of its viewport), also without layout; a display:none SVG element reports none. (3) -webkit-text-stroke-width thin/medium/thick compute to 0.333333px/1px/1.66667px. (4) Rotations use exact sin/cos for multiples of 90deg in doubles; matrix numbers print as %.6g with exponents (1.74533e-09, 1.23457e+06), as Chromium.",
+    "(5) vitest-browser fill() on a contenteditable with line breaks builds Chromium's lines (first line in place or <br>, each later line in a <div>, empty lines <br>), fires the per-line inputs after the content is complete, puts the caret after the last line; a lone '\\n' is insertParagraph with two empty divs. Same for plaintext-only and white-space: pre.",
+    "Tests: Rust unit tests (carried precedence, %.6g, sin_cos_degrees), runtime-elements.test.ts (logical sides, stroke keywords, transforms incl. SVG), vitest-browser fixture input.test.ts (contenteditable fill; confirmed it runs by breaking an expectation). docs/design/stylo-servo-gaps.md records the logical carriers."
+  ],
+  "gotchas": [
+    "Not modeled: transform-box (Stylo's Servo build doesn't parse it), so SVG elements always use view-box, never fill-box; angles are f32 in Stylo, so rotate(89.9999999deg) is exactly 90deg (Chromium prints 1.74533e-09); a CSS-wide keyword on a logical side inherits the parent's logical carrier, not its mapped physical side.",
+    "native-dom's CSSStyleDeclaration isn't iterable ([...el.style] throws; Chromium's is) and has no webkitTextStrokeWidth in its types; out of scope, not fixed.",
+    "The WPT runner's --reclassify path is joined to packages/bench (as --report is): pass ../../tmp/wpt-raw-report.json. A folder-subset run rewrites report.json with only those folders; it was restored, not committed.",
+    "Force-pushing a rebased wip branch is refused; each rebase went to a new branch."
+  ],
+  "wip_branch": "wip/perf-2-t165-e (landed commits equal it; superseded for cleanup: wip/perf-2-t165, -b, -c, -d)",
+  "ci": "CI not run, billing"
+}
