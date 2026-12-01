@@ -1368,6 +1368,221 @@
       "file": "packages/happy-dom/test/query-selector/QuerySelector.test.ts",
       "test": "QuerySelector querySelectorAll() Returns all elements matching \":disabled\".",
       "reason": "An option of a disabled select matches :disabled, as in Chromium (158 returns 7 elements, then 6, for this fixture); happy-dom matches only the option with its own disabled attribute and expects 6, then 5."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElement.test.ts",
+      "test": "HTMLInputElement get inputMode() Returns attribute value.",
+      "reason": "inputMode is an enumerated attribute limited to its keywords, as in the HTML Standard and Chromium 158: an unknown value reads as \"\"; happy-dom returns the attribute."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-table-cell-element/HTMLTableCellElement.test.ts",
+      "test": "HTMLTableCellElement set colSpan() Should set the value to 1 if the value is invalid",
+      "reason": "colSpan and rowSpan reflect clamped unsigned longs as in Chromium 158: setting 0 or an invalid value writes \"0\" (colSpan then reads 1), and rowSpan may be 0; happy-dom writes and reads 1."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-table-cell-element/HTMLTableCellElement.test.ts",
+      "test": "HTMLTableCellElement set colSpan() Should set the value to 1 if the value is less than 1",
+      "reason": "colSpan and rowSpan reflect clamped unsigned longs as in Chromium 158: setting 0 or an invalid value writes \"0\" (colSpan then reads 1), and rowSpan may be 0; happy-dom writes and reads 1."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-table-cell-element/HTMLTableCellElement.test.ts",
+      "test": "HTMLTableCellElement get rowSpan() Should return 1 if the value is less than 1",
+      "reason": "colSpan and rowSpan reflect clamped unsigned longs as in Chromium 158: setting 0 or an invalid value writes \"0\" (colSpan then reads 1), and rowSpan may be 0; happy-dom writes and reads 1."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-table-cell-element/HTMLTableCellElement.test.ts",
+      "test": "HTMLTableCellElement set rowSpan() Should set the value to 1 if the value is invalid",
+      "reason": "colSpan and rowSpan reflect clamped unsigned longs as in Chromium 158: setting 0 or an invalid value writes \"0\" (colSpan then reads 1), and rowSpan may be 0; happy-dom writes and reads 1."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-table-cell-element/HTMLTableCellElement.test.ts",
+      "test": "HTMLTableCellElement set rowSpan() Should set the value to 1 if the value is less than 1",
+      "reason": "colSpan and rowSpan reflect clamped unsigned longs as in Chromium 158: setting 0 or an invalid value writes \"0\" (colSpan then reads 1), and rowSpan may be 0; happy-dom writes and reads 1."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-table-cell-element/HTMLTableCellElement.test.ts",
+      "test": "HTMLTableCellElement get scope() Should return the value",
+      "reason": "scope is an enumerated attribute limited to row, col, rowgroup and colgroup, as in the HTML Standard and Chromium 158: \"test\" reads as \"\"."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-text-area-element/HTMLTextAreaElement.test.ts",
+      "test": "HTMLTextAreaElement get inputMode() Returns attribute value.",
+      "reason": "inputMode is an enumerated attribute limited to its keywords, as in the HTML Standard and Chromium 158: an unknown value reads as \"\"; happy-dom returns the attribute."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/svg-fe-color-matrix-element/SVGFEColorMatrixElement.test.ts",
+      "test": "SVGFEColorMatrixElement get static SVG_FEBLEND_TYPE_UNKNOWN() Should return 0",
+      "reason": "Chromium 158 names SVGFEColorMatrixElement's constants SVG_FECOLORMATRIX_TYPE_* and has no in2; happy-dom has SVG_FEBLEND_TYPE_* and in2, so its type tests compare with undefined."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/svg-fe-color-matrix-element/SVGFEColorMatrixElement.test.ts",
+      "test": "SVGFEColorMatrixElement get static SVG_FEBLEND_TYPE_MATRIX() Should return 1",
+      "reason": "Chromium 158 names SVGFEColorMatrixElement's constants SVG_FECOLORMATRIX_TYPE_* and has no in2; happy-dom has SVG_FEBLEND_TYPE_* and in2, so its type tests compare with undefined."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/svg-fe-color-matrix-element/SVGFEColorMatrixElement.test.ts",
+      "test": "SVGFEColorMatrixElement get static SVG_FEBLEND_TYPE_SATURATE() Should return 2",
+      "reason": "Chromium 158 names SVGFEColorMatrixElement's constants SVG_FECOLORMATRIX_TYPE_* and has no in2; happy-dom has SVG_FEBLEND_TYPE_* and in2, so its type tests compare with undefined."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/svg-fe-color-matrix-element/SVGFEColorMatrixElement.test.ts",
+      "test": "SVGFEColorMatrixElement get static SVG_FEBLEND_TYPE_HUEROTATE() Should return 3",
+      "reason": "Chromium 158 names SVGFEColorMatrixElement's constants SVG_FECOLORMATRIX_TYPE_* and has no in2; happy-dom has SVG_FEBLEND_TYPE_* and in2, so its type tests compare with undefined."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/svg-fe-color-matrix-element/SVGFEColorMatrixElement.test.ts",
+      "test": "SVGFEColorMatrixElement get static SVG_FEBLEND_TYPE_LUMINANCETOALPHA() Should return 4",
+      "reason": "Chromium 158 names SVGFEColorMatrixElement's constants SVG_FECOLORMATRIX_TYPE_* and has no in2; happy-dom has SVG_FEBLEND_TYPE_* and in2, so its type tests compare with undefined."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/svg-fe-color-matrix-element/SVGFEColorMatrixElement.test.ts",
+      "test": "SVGFEColorMatrixElement get in2() Should return an instance of SVGAnimatedString",
+      "reason": "Chromium 158 names SVGFEColorMatrixElement's constants SVG_FECOLORMATRIX_TYPE_* and has no in2; happy-dom has SVG_FEBLEND_TYPE_* and in2, so its type tests compare with undefined."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/svg-fe-color-matrix-element/SVGFEColorMatrixElement.test.ts",
+      "test": "SVGFEColorMatrixElement get in2() Reflects the \"in2\" attribute",
+      "reason": "Chromium 158 names SVGFEColorMatrixElement's constants SVG_FECOLORMATRIX_TYPE_* and has no in2; happy-dom has SVG_FEBLEND_TYPE_* and in2, so its type tests compare with undefined."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/svg-fe-color-matrix-element/SVGFEColorMatrixElement.test.ts",
+      "test": "SVGFEColorMatrixElement get type() Should return \"matrix\" as the default value",
+      "reason": "Chromium 158 names SVGFEColorMatrixElement's constants SVG_FECOLORMATRIX_TYPE_* and has no in2; happy-dom has SVG_FEBLEND_TYPE_* and in2, so its type tests compare with undefined."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/svg-fe-color-matrix-element/SVGFEColorMatrixElement.test.ts",
+      "test": "SVGFEColorMatrixElement get type() Reflects the \"type\" attribute for \"matrix\"",
+      "reason": "Chromium 158 names SVGFEColorMatrixElement's constants SVG_FECOLORMATRIX_TYPE_* and has no in2; happy-dom has SVG_FEBLEND_TYPE_* and in2, so its type tests compare with undefined."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/svg-fe-color-matrix-element/SVGFEColorMatrixElement.test.ts",
+      "test": "SVGFEColorMatrixElement get type() Reflects the \"type\" attribute for \"saturate\"",
+      "reason": "Chromium 158 names SVGFEColorMatrixElement's constants SVG_FECOLORMATRIX_TYPE_* and has no in2; happy-dom has SVG_FEBLEND_TYPE_* and in2, so its type tests compare with undefined."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/svg-fe-color-matrix-element/SVGFEColorMatrixElement.test.ts",
+      "test": "SVGFEColorMatrixElement get type() Reflects the \"type\" attribute for \"huerotate\"",
+      "reason": "Chromium 158 names SVGFEColorMatrixElement's constants SVG_FECOLORMATRIX_TYPE_* and has no in2; happy-dom has SVG_FEBLEND_TYPE_* and in2, so its type tests compare with undefined."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/svg-fe-color-matrix-element/SVGFEColorMatrixElement.test.ts",
+      "test": "SVGFEColorMatrixElement get type() Reflects the \"type\" attribute for \"luminancetoalpha\"",
+      "reason": "Chromium 158 names SVGFEColorMatrixElement's constants SVG_FECOLORMATRIX_TYPE_* and has no in2; happy-dom has SVG_FEBLEND_TYPE_* and in2, so its type tests compare with undefined."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/svg-fe-composite-element/SVGFECompositeElement.test.ts",
+      "test": "SVGFECompositeElement get type() Should return an instance of SVGAnimatedEnumeration",
+      "reason": "Chromium 158's SVGFECompositeElement has operator but no type or values (those are SVGFEColorMatrixElement's)."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/svg-fe-composite-element/SVGFECompositeElement.test.ts",
+      "test": "SVGFECompositeElement get type() Should return \"matrix\" as the default value",
+      "reason": "Chromium 158's SVGFECompositeElement has operator but no type or values (those are SVGFEColorMatrixElement's)."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/svg-fe-composite-element/SVGFECompositeElement.test.ts",
+      "test": "SVGFECompositeElement get type() Reflects the \"type\" attribute for \"over\"",
+      "reason": "Chromium 158's SVGFECompositeElement has operator but no type or values (those are SVGFEColorMatrixElement's)."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/svg-fe-composite-element/SVGFECompositeElement.test.ts",
+      "test": "SVGFECompositeElement get type() Reflects the \"type\" attribute for \"in\"",
+      "reason": "Chromium 158's SVGFECompositeElement has operator but no type or values (those are SVGFEColorMatrixElement's)."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/svg-fe-composite-element/SVGFECompositeElement.test.ts",
+      "test": "SVGFECompositeElement get type() Reflects the \"type\" attribute for \"out\"",
+      "reason": "Chromium 158's SVGFECompositeElement has operator but no type or values (those are SVGFEColorMatrixElement's)."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/svg-fe-composite-element/SVGFECompositeElement.test.ts",
+      "test": "SVGFECompositeElement get type() Reflects the \"type\" attribute for \"atop\"",
+      "reason": "Chromium 158's SVGFECompositeElement has operator but no type or values (those are SVGFEColorMatrixElement's)."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/svg-fe-composite-element/SVGFECompositeElement.test.ts",
+      "test": "SVGFECompositeElement get type() Reflects the \"type\" attribute for \"xor\"",
+      "reason": "Chromium 158's SVGFECompositeElement has operator but no type or values (those are SVGFEColorMatrixElement's)."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/svg-fe-composite-element/SVGFECompositeElement.test.ts",
+      "test": "SVGFECompositeElement get type() Reflects the \"type\" attribute for \"arithmetic\"",
+      "reason": "Chromium 158's SVGFECompositeElement has operator but no type or values (those are SVGFEColorMatrixElement's)."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/svg-fe-composite-element/SVGFECompositeElement.test.ts",
+      "test": "SVGFECompositeElement get values() Should return an instance of SVGAnimatedNumberList",
+      "reason": "Chromium 158's SVGFECompositeElement has operator but no type or values (those are SVGFEColorMatrixElement's)."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/svg-fe-composite-element/SVGFECompositeElement.test.ts",
+      "test": "SVGFECompositeElement get values() Reflects the \"values\" attribute",
+      "reason": "Chromium 158's SVGFECompositeElement has operator but no type or values (those are SVGFEColorMatrixElement's)."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/svg-fe-gaussian-blur-element/SVGFEGaussianBlurElement.test.ts",
+      "test": "SVGFEGaussianBlurElement get static SVG_EDGEMODE_UNKNOWN() Should return 0",
+      "reason": "Chromium 158's SVGFEGaussianBlurElement has no edgeMode or SVG_EDGEMODE_* constants (those are SVGFEConvolveMatrixElement's)."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/svg-fe-gaussian-blur-element/SVGFEGaussianBlurElement.test.ts",
+      "test": "SVGFEGaussianBlurElement get static SVG_EDGEMODE_DUPLICATE() Should return 1",
+      "reason": "Chromium 158's SVGFEGaussianBlurElement has no edgeMode or SVG_EDGEMODE_* constants (those are SVGFEConvolveMatrixElement's)."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/svg-fe-gaussian-blur-element/SVGFEGaussianBlurElement.test.ts",
+      "test": "SVGFEGaussianBlurElement get static SVG_EDGEMODE_WRAP() Should return 2",
+      "reason": "Chromium 158's SVGFEGaussianBlurElement has no edgeMode or SVG_EDGEMODE_* constants (those are SVGFEConvolveMatrixElement's)."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/svg-fe-gaussian-blur-element/SVGFEGaussianBlurElement.test.ts",
+      "test": "SVGFEGaussianBlurElement get static SVG_EDGEMODE_NONE() Should return 3",
+      "reason": "Chromium 158's SVGFEGaussianBlurElement has no edgeMode or SVG_EDGEMODE_* constants (those are SVGFEConvolveMatrixElement's)."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/svg-fe-gaussian-blur-element/SVGFEGaussianBlurElement.test.ts",
+      "test": "SVGFEGaussianBlurElement get edgeMode() Should return an instance of SVGAnimatedEnumeration",
+      "reason": "Chromium 158's SVGFEGaussianBlurElement has no edgeMode or SVG_EDGEMODE_* constants (those are SVGFEConvolveMatrixElement's)."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/svg-fe-gaussian-blur-element/SVGFEGaussianBlurElement.test.ts",
+      "test": "SVGFEGaussianBlurElement get edgeMode() Should return \"duplicate\" as the default value",
+      "reason": "Chromium 158's SVGFEGaussianBlurElement has no edgeMode or SVG_EDGEMODE_* constants (those are SVGFEConvolveMatrixElement's)."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/svg-fe-gaussian-blur-element/SVGFEGaussianBlurElement.test.ts",
+      "test": "SVGFEGaussianBlurElement get edgeMode() Reflects the \"edgeMode\" attribute for \"duplicate\"",
+      "reason": "Chromium 158's SVGFEGaussianBlurElement has no edgeMode or SVG_EDGEMODE_* constants (those are SVGFEConvolveMatrixElement's)."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/svg-fe-gaussian-blur-element/SVGFEGaussianBlurElement.test.ts",
+      "test": "SVGFEGaussianBlurElement get edgeMode() Reflects the \"edgeMode\" attribute for \"wrap\"",
+      "reason": "Chromium 158's SVGFEGaussianBlurElement has no edgeMode or SVG_EDGEMODE_* constants (those are SVGFEConvolveMatrixElement's)."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/svg-fe-gaussian-blur-element/SVGFEGaussianBlurElement.test.ts",
+      "test": "SVGFEGaussianBlurElement get edgeMode() Reflects the \"edgeMode\" attribute for \"none\"",
+      "reason": "Chromium 158's SVGFEGaussianBlurElement has no edgeMode or SVG_EDGEMODE_* constants (those are SVGFEConvolveMatrixElement's)."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/svg-fe-image-element/SVGFEImageElement.test.ts",
+      "test": "SVGFEImageElement get crossOrigin() Returns the \"crossorigin attribute",
+      "reason": "Chromium 158's SVGFEImageElement has no crossOrigin."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/svg-fe-image-element/SVGFEImageElement.test.ts",
+      "test": "SVGFEImageElement set crossOrigin() Sets the \"crossorigin attribute",
+      "reason": "Chromium 158's SVGFEImageElement has no crossOrigin."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/svg-gradient-element/SVGGradientElement.test.ts",
+      "test": "SVGGradientElement constructor() Should be an instanceof SVGGraphicsElement",
+      "reason": "In Chromium 158 SVGGradientElement and SVGScriptElement derive from SVGElement, not SVGGraphicsElement."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/svg-script-element/SVGScriptElement.test.ts",
+      "test": "SVGScriptElement constructor() Should be an instanceof SVGGraphicsElement",
+      "reason": "In Chromium 158 SVGGradientElement and SVGScriptElement derive from SVGElement, not SVGGraphicsElement."
     }
   ],
   "knownGaps": [
@@ -1395,6 +1610,11 @@
       "file": "packages/happy-dom/test/window/BrowserWindow.test.ts",
       "test": "BrowserWindow get Function() Does not execute unsafe code using import",
       "reason": "The upstream test leaves a rejects assertion unawaited, which Vitest 5 reports as a failure; a test-harness issue."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/document/Document.test.ts",
+      "test": "Document createElementNS() Returns SVGElement when case doesn't match for an SVG element.",
+      "reason": "The parser does not record adjusted SVG local names (a parsed <clipPath> reports localName \"clippath\"), so createElementNS(svg, \"clippath\") cannot be told from a parsed <clipPath> and gets SVGClipPathElement; Chromium gives it SVGElement."
     }
   ]
 }

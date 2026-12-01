@@ -4,7 +4,7 @@
     "license": "MIT",
     "commit": "cd6f87ff6bcf9636294272e49c8265d12d8439ec"
   },
-  "generatedAt": "2026-12-01T09:42:45.588Z",
+  "generatedAt": "2026-12-01T14:41:58.496Z",
   "runner": {
     "command": "scripts/happy-dom-upstream-compat.mjs",
     "areas": [
@@ -40,8 +40,8 @@
     "areas": 21,
     "files": 211,
     "total": 5463,
-    "pass": 5281,
-    "expectedFail": 182,
+    "pass": 5237,
+    "expectedFail": 226,
     "outOfScope": 0,
     "unexpectedFail": 0,
     "skipped": 0
@@ -53,8 +53,8 @@
       "files": 167,
       "tests": {
         "total": 4020,
-        "pass": 3921,
-        "expectedFail": 99,
+        "pass": 3877,
+        "expectedFail": 143,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
@@ -327,19 +327,19 @@
         "area": "packages/happy-dom/test/nodes",
         "status": "expected-fail",
         "category": "behavior-mismatch",
-        "count": 81
+        "count": 112
+      },
+      {
+        "area": "packages/happy-dom/test/nodes",
+        "status": "expected-fail",
+        "category": "missing-api",
+        "count": 25
       },
       {
         "area": "packages/happy-dom/test/window",
         "status": "expected-fail",
         "category": "behavior-mismatch",
         "count": 24
-      },
-      {
-        "area": "packages/happy-dom/test/nodes",
-        "status": "expected-fail",
-        "category": "missing-api",
-        "count": 12
       },
       {
         "area": "packages/happy-dom/test/query-selector",
@@ -425,7 +425,13 @@
         "file": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElement.test.ts",
         "status": "expected-fail",
         "category": "behavior-mismatch",
-        "count": 17
+        "count": 18
+      },
+      {
+        "file": "packages/happy-dom/test/nodes/svg-fe-color-matrix-element/SVGFEColorMatrixElement.test.ts",
+        "status": "expected-fail",
+        "category": "behavior-mismatch",
+        "count": 11
       },
       {
         "file": "packages/happy-dom/test/query-selector/QuerySelector.test.ts",
@@ -455,7 +461,13 @@
         "file": "packages/happy-dom/test/nodes/document/Document.test.ts",
         "status": "expected-fail",
         "category": "behavior-mismatch",
-        "count": 7
+        "count": 8
+      },
+      {
+        "file": "packages/happy-dom/test/nodes/svg-fe-composite-element/SVGFECompositeElement.test.ts",
+        "status": "expected-fail",
+        "category": "missing-api",
+        "count": 8
       },
       {
         "file": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElementValueSanitizer.test.ts",
@@ -471,6 +483,12 @@
       },
       {
         "file": "packages/happy-dom/test/nodes/html-form-element/HTMLFormElement.test.ts",
+        "status": "expected-fail",
+        "category": "behavior-mismatch",
+        "count": 6
+      },
+      {
+        "file": "packages/happy-dom/test/nodes/html-table-cell-element/HTMLTableCellElement.test.ts",
         "status": "expected-fail",
         "category": "behavior-mismatch",
         "count": 6
@@ -494,6 +512,12 @@
         "count": 5
       },
       {
+        "file": "packages/happy-dom/test/nodes/svg-fe-gaussian-blur-element/SVGFEGaussianBlurElement.test.ts",
+        "status": "expected-fail",
+        "category": "behavior-mismatch",
+        "count": 5
+      },
+      {
         "file": "packages/happy-dom/test/event/DataTransferItemList.test.ts",
         "status": "expected-fail",
         "category": "runtime-error",
@@ -506,13 +530,19 @@
         "count": 4
       },
       {
-        "file": "packages/happy-dom/test/nodes/html-meter-element/HTMLMeterElement.test.ts",
+        "file": "packages/happy-dom/test/nodes/html-text-area-element/HTMLTextAreaElement.test.ts",
         "status": "expected-fail",
         "category": "behavior-mismatch",
-        "count": 3
+        "count": 4
       },
       {
-        "file": "packages/happy-dom/test/nodes/html-text-area-element/HTMLTextAreaElement.test.ts",
+        "file": "packages/happy-dom/test/nodes/svg-fe-gaussian-blur-element/SVGFEGaussianBlurElement.test.ts",
+        "status": "expected-fail",
+        "category": "missing-api",
+        "count": 4
+      },
+      {
+        "file": "packages/happy-dom/test/nodes/html-meter-element/HTMLMeterElement.test.ts",
         "status": "expected-fail",
         "category": "behavior-mismatch",
         "count": 3
@@ -585,6 +615,18 @@
       },
       {
         "file": "packages/happy-dom/test/nodes/node/Node.test.ts",
+        "status": "expected-fail",
+        "category": "behavior-mismatch",
+        "count": 2
+      },
+      {
+        "file": "packages/happy-dom/test/nodes/svg-fe-composite-element/SVGFECompositeElement.test.ts",
+        "status": "expected-fail",
+        "category": "behavior-mismatch",
+        "count": 2
+      },
+      {
+        "file": "packages/happy-dom/test/nodes/svg-fe-image-element/SVGFEImageElement.test.ts",
         "status": "expected-fail",
         "category": "behavior-mismatch",
         "count": 2
@@ -668,21 +710,9 @@
         "count": 1
       },
       {
-        "file": "packages/happy-dom/test/selection/Selection.test.ts",
+        "file": "packages/happy-dom/test/nodes/svg-fe-color-matrix-element/SVGFEColorMatrixElement.test.ts",
         "status": "expected-fail",
-        "category": "runtime-error",
-        "count": 1
-      },
-      {
-        "file": "packages/happy-dom/test/window/BrowserWindow.test.ts",
-        "status": "expected-fail",
-        "category": "runtime-error",
-        "count": 1
-      },
-      {
-        "file": "packages/happy-dom/test/window/GlobalWindow.test.ts",
-        "status": "expected-fail",
-        "category": "runtime-error",
+        "category": "missing-api",
         "count": 1
       }
     ]
@@ -991,7 +1021,7 @@
           "fullName": "Event get timeStamp() Returns the value returned by performance.now() at the time it was created.",
           "status": "expected-fail",
           "category": "behavior-mismatch",
-          "message": "AssertionError: expected 285.23 to be 12345 // Object.is equality"
+          "message": "AssertionError: expected 253.72 to be 12345 // Object.is equality"
         }
       ]
     },
@@ -1345,13 +1375,13 @@
       "status": "expected-fail",
       "tests": {
         "total": 345,
-        "pass": 338,
-        "expectedFail": 7,
+        "pass": 337,
+        "expectedFail": 8,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 7,
+      "failureCount": 8,
       "failureSamples": [
         {
           "fullName": "Document get activeElement() Returns the currently active element.",
@@ -1366,6 +1396,12 @@
           "message": "AssertionError: expected false to be true // Object.is equality"
         },
         {
+          "fullName": "Document createElementNS() Returns SVGElement when case doesn't match for an SVG element.",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected 'SVGClipPathElement' to be 'SVGElement' // Object.is equality"
+        },
+        {
           "fullName": "Document createAttribute() Creates an Attr node.",
           "status": "expected-fail",
           "category": "behavior-mismatch",
@@ -1373,12 +1409,6 @@
         },
         {
           "fullName": "Document createAttributeNS() Creates an Attr node with namespace set to HTML.",
-          "status": "expected-fail",
-          "category": "behavior-mismatch",
-          "message": "AssertionError: expected '' to be null // Object.is equality"
-        },
-        {
-          "fullName": "Document createAttributeNS() Creates an Attr node with namespace set to SVG.",
           "status": "expected-fail",
           "category": "behavior-mismatch",
           "message": "AssertionError: expected '' to be null // Object.is equality"
@@ -2036,13 +2066,13 @@
       "status": "expected-fail",
       "tests": {
         "total": 348,
-        "pass": 329,
-        "expectedFail": 19,
+        "pass": 328,
+        "expectedFail": 20,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 19,
+      "failureCount": 20,
       "failureSamples": [
         {
           "fullName": "HTMLInputElement get value() Returns the attribute \"value\" if type is \"text\".",
@@ -2814,17 +2844,48 @@
     {
       "path": "packages/happy-dom/test/nodes/html-table-cell-element/HTMLTableCellElement.test.ts",
       "area": "packages/happy-dom/test/nodes",
-      "status": "pass",
+      "status": "expected-fail",
       "tests": {
         "total": 27,
-        "pass": 27,
-        "expectedFail": 0,
+        "pass": 21,
+        "expectedFail": 6,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 0,
-      "failureSamples": []
+      "failureCount": 6,
+      "failureSamples": [
+        {
+          "fullName": "HTMLTableCellElement set colSpan() Should set the value to 1 if the value is invalid",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected '0' to be '1' // Object.is equality"
+        },
+        {
+          "fullName": "HTMLTableCellElement set colSpan() Should set the value to 1 if the value is less than 1",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected '0' to be '1' // Object.is equality"
+        },
+        {
+          "fullName": "HTMLTableCellElement get rowSpan() Should return 1 if the value is less than 1",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected +0 to be 1 // Object.is equality"
+        },
+        {
+          "fullName": "HTMLTableCellElement set rowSpan() Should set the value to 1 if the value is invalid",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected '0' to be '1' // Object.is equality"
+        },
+        {
+          "fullName": "HTMLTableCellElement set rowSpan() Should set the value to 1 if the value is less than 1",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected '0' to be '1' // Object.is equality"
+        }
+      ]
     },
     {
       "path": "packages/happy-dom/test/nodes/html-table-col-element/HTMLTableColElement.test.ts",
@@ -2938,14 +2999,20 @@
       "status": "expected-fail",
       "tests": {
         "total": 66,
-        "pass": 61,
-        "expectedFail": 5,
+        "pass": 60,
+        "expectedFail": 6,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 5,
+      "failureCount": 6,
       "failureSamples": [
+        {
+          "fullName": "HTMLTextAreaElement get inputMode() Returns attribute value.",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected '' to be 'value' // Object.is equality"
+        },
         {
           "fullName": "HTMLTextAreaElement select() Selects all text.",
           "status": "expected-fail",
@@ -2969,12 +3036,6 @@
           "status": "expected-fail",
           "category": "behavior-mismatch",
           "message": "AssertionError: expected 9 to be 14 // Object.is equality"
-        },
-        {
-          "fullName": "HTMLTextAreaElement cloneNode() Clones node.",
-          "status": "expected-fail",
-          "category": "behavior-mismatch",
-          "message": "AssertionError: expected +0 to be 4 // Object.is equality"
         }
       ]
     },
@@ -3346,17 +3407,48 @@
     {
       "path": "packages/happy-dom/test/nodes/svg-fe-color-matrix-element/SVGFEColorMatrixElement.test.ts",
       "area": "packages/happy-dom/test/nodes",
-      "status": "pass",
+      "status": "expected-fail",
       "tests": {
         "total": 29,
-        "pass": 29,
-        "expectedFail": 0,
+        "pass": 17,
+        "expectedFail": 12,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 0,
-      "failureSamples": []
+      "failureCount": 12,
+      "failureSamples": [
+        {
+          "fullName": "SVGFEColorMatrixElement get static SVG_FEBLEND_TYPE_UNKNOWN() Should return 0",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected undefined to be +0 // Object.is equality"
+        },
+        {
+          "fullName": "SVGFEColorMatrixElement get static SVG_FEBLEND_TYPE_MATRIX() Should return 1",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected undefined to be 1 // Object.is equality"
+        },
+        {
+          "fullName": "SVGFEColorMatrixElement get static SVG_FEBLEND_TYPE_SATURATE() Should return 2",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected undefined to be 2 // Object.is equality"
+        },
+        {
+          "fullName": "SVGFEColorMatrixElement get static SVG_FEBLEND_TYPE_HUEROTATE() Should return 3",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected undefined to be 3 // Object.is equality"
+        },
+        {
+          "fullName": "SVGFEColorMatrixElement get static SVG_FEBLEND_TYPE_LUMINANCETOALPHA() Should return 4",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected undefined to be 4 // Object.is equality"
+        }
+      ]
     },
     {
       "path": "packages/happy-dom/test/nodes/svg-fe-component-transfer-element/SVGFEComponentTransferElement.test.ts",
@@ -3376,17 +3468,48 @@
     {
       "path": "packages/happy-dom/test/nodes/svg-fe-composite-element/SVGFECompositeElement.test.ts",
       "area": "packages/happy-dom/test/nodes",
-      "status": "pass",
+      "status": "expected-fail",
       "tests": {
         "total": 31,
-        "pass": 31,
-        "expectedFail": 0,
+        "pass": 21,
+        "expectedFail": 10,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 0,
-      "failureSamples": []
+      "failureCount": 10,
+      "failureSamples": [
+        {
+          "fullName": "SVGFECompositeElement get type() Should return an instance of SVGAnimatedEnumeration",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected undefined to be an instance of SVGAnimatedEnumeration"
+        },
+        {
+          "fullName": "SVGFECompositeElement get type() Should return \"matrix\" as the default value",
+          "status": "expected-fail",
+          "category": "missing-api",
+          "message": "TypeError: Cannot read properties of undefined (reading 'baseVal')"
+        },
+        {
+          "fullName": "SVGFECompositeElement get type() Reflects the \"type\" attribute for \"over\"",
+          "status": "expected-fail",
+          "category": "missing-api",
+          "message": "TypeError: Cannot read properties of undefined (reading 'baseVal')"
+        },
+        {
+          "fullName": "SVGFECompositeElement get type() Reflects the \"type\" attribute for \"in\"",
+          "status": "expected-fail",
+          "category": "missing-api",
+          "message": "TypeError: Cannot read properties of undefined (reading 'baseVal')"
+        },
+        {
+          "fullName": "SVGFECompositeElement get type() Reflects the \"type\" attribute for \"out\"",
+          "status": "expected-fail",
+          "category": "missing-api",
+          "message": "TypeError: Cannot read properties of undefined (reading 'baseVal')"
+        }
+      ]
     },
     {
       "path": "packages/happy-dom/test/nodes/svg-fe-convolve-matrix-element/SVGFEConvolveMatrixElement.test.ts",
@@ -3541,32 +3664,76 @@
     {
       "path": "packages/happy-dom/test/nodes/svg-fe-gaussian-blur-element/SVGFEGaussianBlurElement.test.ts",
       "area": "packages/happy-dom/test/nodes",
-      "status": "pass",
+      "status": "expected-fail",
       "tests": {
         "total": 30,
-        "pass": 30,
-        "expectedFail": 0,
+        "pass": 21,
+        "expectedFail": 9,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 0,
-      "failureSamples": []
+      "failureCount": 9,
+      "failureSamples": [
+        {
+          "fullName": "SVGFEGaussianBlurElement get static SVG_EDGEMODE_UNKNOWN() Should return 0",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected undefined to be +0 // Object.is equality"
+        },
+        {
+          "fullName": "SVGFEGaussianBlurElement get static SVG_EDGEMODE_DUPLICATE() Should return 1",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected undefined to be 1 // Object.is equality"
+        },
+        {
+          "fullName": "SVGFEGaussianBlurElement get static SVG_EDGEMODE_WRAP() Should return 2",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected undefined to be 2 // Object.is equality"
+        },
+        {
+          "fullName": "SVGFEGaussianBlurElement get static SVG_EDGEMODE_NONE() Should return 3",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected undefined to be 3 // Object.is equality"
+        },
+        {
+          "fullName": "SVGFEGaussianBlurElement get edgeMode() Should return an instance of SVGAnimatedEnumeration",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected undefined to be an instance of SVGAnimatedEnumeration"
+        }
+      ]
     },
     {
       "path": "packages/happy-dom/test/nodes/svg-fe-image-element/SVGFEImageElement.test.ts",
       "area": "packages/happy-dom/test/nodes",
-      "status": "pass",
+      "status": "expected-fail",
       "tests": {
         "total": 19,
-        "pass": 19,
-        "expectedFail": 0,
+        "pass": 17,
+        "expectedFail": 2,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 0,
-      "failureSamples": []
+      "failureCount": 2,
+      "failureSamples": [
+        {
+          "fullName": "SVGFEImageElement get crossOrigin() Returns the \"crossorigin attribute",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected undefined to be null // Object.is equality"
+        },
+        {
+          "fullName": "SVGFEImageElement set crossOrigin() Sets the \"crossorigin attribute",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected null to be 'anonymous' // Object.is equality"
+        }
+      ]
     },
     {
       "path": "packages/happy-dom/test/nodes/svg-fe-merge-element/SVGFEMergeElement.test.ts",
@@ -3766,17 +3933,24 @@
     {
       "path": "packages/happy-dom/test/nodes/svg-gradient-element/SVGGradientElement.test.ts",
       "area": "packages/happy-dom/test/nodes",
-      "status": "pass",
+      "status": "expected-fail",
       "tests": {
         "total": 15,
-        "pass": 15,
-        "expectedFail": 0,
+        "pass": 14,
+        "expectedFail": 1,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 0,
-      "failureSamples": []
+      "failureCount": 1,
+      "failureSamples": [
+        {
+          "fullName": "SVGGradientElement constructor() Should be an instanceof SVGGraphicsElement",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected false to be true // Object.is equality"
+        }
+      ]
     },
     {
       "path": "packages/happy-dom/test/nodes/svg-graphics-element/SVGGraphicsElement.test.ts",
@@ -3991,17 +4165,24 @@
     {
       "path": "packages/happy-dom/test/nodes/svg-script-element/SVGScriptElement.test.ts",
       "area": "packages/happy-dom/test/nodes",
-      "status": "pass",
+      "status": "expected-fail",
       "tests": {
         "total": 7,
-        "pass": 7,
-        "expectedFail": 0,
+        "pass": 6,
+        "expectedFail": 1,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 0,
-      "failureSamples": []
+      "failureCount": 1,
+      "failureSamples": [
+        {
+          "fullName": "SVGScriptElement constructor() Should be an instanceof SVGGraphicsElement",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected false to be true // Object.is equality"
+        }
+      ]
     },
     {
       "path": "packages/happy-dom/test/nodes/svg-set-element/SVGSetElement.test.ts",
@@ -4644,7 +4825,7 @@
       "test": "Event get timeStamp() Returns the value returned by performance.now() at the time it was created.",
       "status": "expected-fail",
       "category": "behavior-mismatch",
-      "message": "AssertionError: expected 285.23 to be 12345 // Object.is equality"
+      "message": "AssertionError: expected 253.72 to be 12345 // Object.is equality"
     },
     {
       "area": "packages/happy-dom/test/event",
@@ -4741,6 +4922,14 @@
       "status": "expected-fail",
       "category": "behavior-mismatch",
       "message": "AssertionError: expected false to be true // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/document/Document.test.ts",
+      "test": "Document createElementNS() Returns SVGElement when case doesn't match for an SVG element.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected 'SVGClipPathElement' to be 'SVGElement' // Object.is equality"
     },
     {
       "area": "packages/happy-dom/test/nodes",
@@ -5081,6 +5270,14 @@
     {
       "area": "packages/happy-dom/test/nodes",
       "file": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElement.test.ts",
+      "test": "HTMLInputElement get inputMode() Returns attribute value.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected '' to be 'value' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElement.test.ts",
       "test": "HTMLInputElement select() Selects all text.",
       "status": "expected-fail",
       "category": "missing-api",
@@ -5336,6 +5533,54 @@
     },
     {
       "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-table-cell-element/HTMLTableCellElement.test.ts",
+      "test": "HTMLTableCellElement set colSpan() Should set the value to 1 if the value is invalid",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected '0' to be '1' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-table-cell-element/HTMLTableCellElement.test.ts",
+      "test": "HTMLTableCellElement set colSpan() Should set the value to 1 if the value is less than 1",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected '0' to be '1' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-table-cell-element/HTMLTableCellElement.test.ts",
+      "test": "HTMLTableCellElement get rowSpan() Should return 1 if the value is less than 1",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected +0 to be 1 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-table-cell-element/HTMLTableCellElement.test.ts",
+      "test": "HTMLTableCellElement set rowSpan() Should set the value to 1 if the value is invalid",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected '0' to be '1' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-table-cell-element/HTMLTableCellElement.test.ts",
+      "test": "HTMLTableCellElement set rowSpan() Should set the value to 1 if the value is less than 1",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected '0' to be '1' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-table-cell-element/HTMLTableCellElement.test.ts",
+      "test": "HTMLTableCellElement get scope() Should return the value",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected '' to be 'test' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
       "file": "packages/happy-dom/test/nodes/html-template-element/HTMLTemplateElement.test.ts",
       "test": "HTMLTemplateElement get innerHTML() Returns inner HTML of the \"content\" node.",
       "status": "expected-fail",
@@ -5389,6 +5634,14 @@
       "status": "expected-fail",
       "category": "behavior-mismatch",
       "message": "AssertionError: expected '' to be '<div></div><b></b><span></span>' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-text-area-element/HTMLTextAreaElement.test.ts",
+      "test": "HTMLTextAreaElement get inputMode() Returns attribute value.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected '' to be 'value' // Object.is equality"
     },
     {
       "area": "packages/happy-dom/test/nodes",
@@ -5498,6 +5751,286 @@
       "area": "packages/happy-dom/test/nodes",
       "file": "packages/happy-dom/test/nodes/shadow-root/ShadowRoot.test.ts",
       "test": "ShadowRoot cloneNode() Clones the value of the \"mode\" property when cloned.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected false to be true // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/svg-fe-color-matrix-element/SVGFEColorMatrixElement.test.ts",
+      "test": "SVGFEColorMatrixElement get static SVG_FEBLEND_TYPE_UNKNOWN() Should return 0",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be +0 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/svg-fe-color-matrix-element/SVGFEColorMatrixElement.test.ts",
+      "test": "SVGFEColorMatrixElement get static SVG_FEBLEND_TYPE_MATRIX() Should return 1",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be 1 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/svg-fe-color-matrix-element/SVGFEColorMatrixElement.test.ts",
+      "test": "SVGFEColorMatrixElement get static SVG_FEBLEND_TYPE_SATURATE() Should return 2",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be 2 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/svg-fe-color-matrix-element/SVGFEColorMatrixElement.test.ts",
+      "test": "SVGFEColorMatrixElement get static SVG_FEBLEND_TYPE_HUEROTATE() Should return 3",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be 3 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/svg-fe-color-matrix-element/SVGFEColorMatrixElement.test.ts",
+      "test": "SVGFEColorMatrixElement get static SVG_FEBLEND_TYPE_LUMINANCETOALPHA() Should return 4",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be 4 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/svg-fe-color-matrix-element/SVGFEColorMatrixElement.test.ts",
+      "test": "SVGFEColorMatrixElement get in2() Should return an instance of SVGAnimatedString",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be an instance of SVGAnimatedString"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/svg-fe-color-matrix-element/SVGFEColorMatrixElement.test.ts",
+      "test": "SVGFEColorMatrixElement get in2() Reflects the \"in2\" attribute",
+      "status": "expected-fail",
+      "category": "missing-api",
+      "message": "TypeError: Cannot read properties of undefined (reading 'baseVal')"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/svg-fe-color-matrix-element/SVGFEColorMatrixElement.test.ts",
+      "test": "SVGFEColorMatrixElement get type() Should return \"matrix\" as the default value",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected 1 to be undefined // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/svg-fe-color-matrix-element/SVGFEColorMatrixElement.test.ts",
+      "test": "SVGFEColorMatrixElement get type() Reflects the \"type\" attribute for \"matrix\"",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected 1 to be undefined // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/svg-fe-color-matrix-element/SVGFEColorMatrixElement.test.ts",
+      "test": "SVGFEColorMatrixElement get type() Reflects the \"type\" attribute for \"saturate\"",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected 2 to be undefined // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/svg-fe-color-matrix-element/SVGFEColorMatrixElement.test.ts",
+      "test": "SVGFEColorMatrixElement get type() Reflects the \"type\" attribute for \"huerotate\"",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected 3 to be undefined // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/svg-fe-color-matrix-element/SVGFEColorMatrixElement.test.ts",
+      "test": "SVGFEColorMatrixElement get type() Reflects the \"type\" attribute for \"luminancetoalpha\"",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected 4 to be undefined // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/svg-fe-composite-element/SVGFECompositeElement.test.ts",
+      "test": "SVGFECompositeElement get type() Should return an instance of SVGAnimatedEnumeration",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be an instance of SVGAnimatedEnumeration"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/svg-fe-composite-element/SVGFECompositeElement.test.ts",
+      "test": "SVGFECompositeElement get type() Should return \"matrix\" as the default value",
+      "status": "expected-fail",
+      "category": "missing-api",
+      "message": "TypeError: Cannot read properties of undefined (reading 'baseVal')"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/svg-fe-composite-element/SVGFECompositeElement.test.ts",
+      "test": "SVGFECompositeElement get type() Reflects the \"type\" attribute for \"over\"",
+      "status": "expected-fail",
+      "category": "missing-api",
+      "message": "TypeError: Cannot read properties of undefined (reading 'baseVal')"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/svg-fe-composite-element/SVGFECompositeElement.test.ts",
+      "test": "SVGFECompositeElement get type() Reflects the \"type\" attribute for \"in\"",
+      "status": "expected-fail",
+      "category": "missing-api",
+      "message": "TypeError: Cannot read properties of undefined (reading 'baseVal')"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/svg-fe-composite-element/SVGFECompositeElement.test.ts",
+      "test": "SVGFECompositeElement get type() Reflects the \"type\" attribute for \"out\"",
+      "status": "expected-fail",
+      "category": "missing-api",
+      "message": "TypeError: Cannot read properties of undefined (reading 'baseVal')"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/svg-fe-composite-element/SVGFECompositeElement.test.ts",
+      "test": "SVGFECompositeElement get type() Reflects the \"type\" attribute for \"atop\"",
+      "status": "expected-fail",
+      "category": "missing-api",
+      "message": "TypeError: Cannot read properties of undefined (reading 'baseVal')"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/svg-fe-composite-element/SVGFECompositeElement.test.ts",
+      "test": "SVGFECompositeElement get type() Reflects the \"type\" attribute for \"xor\"",
+      "status": "expected-fail",
+      "category": "missing-api",
+      "message": "TypeError: Cannot read properties of undefined (reading 'baseVal')"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/svg-fe-composite-element/SVGFECompositeElement.test.ts",
+      "test": "SVGFECompositeElement get type() Reflects the \"type\" attribute for \"arithmetic\"",
+      "status": "expected-fail",
+      "category": "missing-api",
+      "message": "TypeError: Cannot read properties of undefined (reading 'baseVal')"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/svg-fe-composite-element/SVGFECompositeElement.test.ts",
+      "test": "SVGFECompositeElement get values() Should return an instance of SVGAnimatedNumberList",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be an instance of SVGAnimatedNumberList"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/svg-fe-composite-element/SVGFECompositeElement.test.ts",
+      "test": "SVGFECompositeElement get values() Reflects the \"values\" attribute",
+      "status": "expected-fail",
+      "category": "missing-api",
+      "message": "TypeError: Cannot read properties of undefined (reading 'baseVal')"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/svg-fe-gaussian-blur-element/SVGFEGaussianBlurElement.test.ts",
+      "test": "SVGFEGaussianBlurElement get static SVG_EDGEMODE_UNKNOWN() Should return 0",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be +0 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/svg-fe-gaussian-blur-element/SVGFEGaussianBlurElement.test.ts",
+      "test": "SVGFEGaussianBlurElement get static SVG_EDGEMODE_DUPLICATE() Should return 1",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be 1 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/svg-fe-gaussian-blur-element/SVGFEGaussianBlurElement.test.ts",
+      "test": "SVGFEGaussianBlurElement get static SVG_EDGEMODE_WRAP() Should return 2",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be 2 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/svg-fe-gaussian-blur-element/SVGFEGaussianBlurElement.test.ts",
+      "test": "SVGFEGaussianBlurElement get static SVG_EDGEMODE_NONE() Should return 3",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be 3 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/svg-fe-gaussian-blur-element/SVGFEGaussianBlurElement.test.ts",
+      "test": "SVGFEGaussianBlurElement get edgeMode() Should return an instance of SVGAnimatedEnumeration",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be an instance of SVGAnimatedEnumeration"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/svg-fe-gaussian-blur-element/SVGFEGaussianBlurElement.test.ts",
+      "test": "SVGFEGaussianBlurElement get edgeMode() Should return \"duplicate\" as the default value",
+      "status": "expected-fail",
+      "category": "missing-api",
+      "message": "TypeError: Cannot read properties of undefined (reading 'baseVal')"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/svg-fe-gaussian-blur-element/SVGFEGaussianBlurElement.test.ts",
+      "test": "SVGFEGaussianBlurElement get edgeMode() Reflects the \"edgeMode\" attribute for \"duplicate\"",
+      "status": "expected-fail",
+      "category": "missing-api",
+      "message": "TypeError: Cannot read properties of undefined (reading 'baseVal')"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/svg-fe-gaussian-blur-element/SVGFEGaussianBlurElement.test.ts",
+      "test": "SVGFEGaussianBlurElement get edgeMode() Reflects the \"edgeMode\" attribute for \"wrap\"",
+      "status": "expected-fail",
+      "category": "missing-api",
+      "message": "TypeError: Cannot read properties of undefined (reading 'baseVal')"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/svg-fe-gaussian-blur-element/SVGFEGaussianBlurElement.test.ts",
+      "test": "SVGFEGaussianBlurElement get edgeMode() Reflects the \"edgeMode\" attribute for \"none\"",
+      "status": "expected-fail",
+      "category": "missing-api",
+      "message": "TypeError: Cannot read properties of undefined (reading 'baseVal')"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/svg-fe-image-element/SVGFEImageElement.test.ts",
+      "test": "SVGFEImageElement get crossOrigin() Returns the \"crossorigin attribute",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be null // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/svg-fe-image-element/SVGFEImageElement.test.ts",
+      "test": "SVGFEImageElement set crossOrigin() Sets the \"crossorigin attribute",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected null to be 'anonymous' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/svg-gradient-element/SVGGradientElement.test.ts",
+      "test": "SVGGradientElement constructor() Should be an instanceof SVGGraphicsElement",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected false to be true // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/svg-script-element/SVGScriptElement.test.ts",
+      "test": "SVGScriptElement constructor() Should be an instanceof SVGGraphicsElement",
       "status": "expected-fail",
       "category": "behavior-mismatch",
       "message": "AssertionError: expected false to be true // Object.is equality"
