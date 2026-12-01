@@ -557,6 +557,7 @@ import {
   SVGRect,
   SVGStringList,
   SVGTransform,
+  SVGUnitTypes,
   SVGTransformList,
   installSVGElementAccessors
 } from "./svg.js";
@@ -692,6 +693,7 @@ export {
   SVGPoint,
   SVGPointList,
   SVGPreserveAspectRatio,
+  SVGUnitTypes,
   SVGPreserveAspectRatioAlignEnum,
   SVGPreserveAspectRatioMeetOrSliceEnum,
   SVGRect,
@@ -2676,74 +2678,77 @@ export class Window extends EventTarget {
   readonly HTMLHRElement = HTMLHRElement;
   readonly SVGElement = SVGElement;
   readonly SVGSVGElement = SVGSVGElement;
+  readonly SVGTextContentElement = SVGTextContentElement;
+  readonly SVGAElement = SVGAElement;
   readonly SVGPathElement = SVGPathElement;
   readonly SVGStyleElement = SVGStyleElement;
   readonly SVGScriptElement = SVGScriptElement;
-  readonly SVGAnimateElement = SVGElement;
-  readonly SVGAnimateMotionElement = SVGElement;
-  readonly SVGAnimateTransformElement = SVGElement;
-  readonly SVGAnimationElement = SVGElement;
-  readonly SVGCircleElement = SVGElement;
-  readonly SVGClipPathElement = SVGElement;
-  readonly SVGComponentTransferFunctionElement = SVGElement;
-  readonly SVGDefsElement = SVGElement;
-  readonly SVGDescElement = SVGElement;
-  readonly SVGEllipseElement = SVGElement;
-  readonly SVGFEBlendElement = SVGElement;
-  readonly SVGFEColorMatrixElement = SVGElement;
-  readonly SVGFEComponentTransferElement = SVGElement;
-  readonly SVGFECompositeElement = SVGElement;
-  readonly SVGFEConvolveMatrixElement = SVGElement;
-  readonly SVGFEDiffuseLightingElement = SVGElement;
-  readonly SVGFEDisplacementMapElement = SVGElement;
-  readonly SVGFEDistantLightElement = SVGElement;
-  readonly SVGFEDropShadowElement = SVGElement;
-  readonly SVGFEFloodElement = SVGElement;
-  readonly SVGFEFuncAElement = SVGElement;
-  readonly SVGFEFuncBElement = SVGElement;
-  readonly SVGFEFuncGElement = SVGElement;
-  readonly SVGFEFuncRElement = SVGElement;
-  readonly SVGFEGaussianBlurElement = SVGElement;
-  readonly SVGFEImageElement = SVGElement;
-  readonly SVGFEMergeElement = SVGElement;
-  readonly SVGFEMergeNodeElement = SVGElement;
-  readonly SVGFEMorphologyElement = SVGElement;
-  readonly SVGFEOffsetElement = SVGElement;
-  readonly SVGFEPointLightElement = SVGElement;
-  readonly SVGFESpecularLightingElement = SVGElement;
-  readonly SVGFESpotLightElement = SVGElement;
-  readonly SVGFETileElement = SVGElement;
-  readonly SVGFETurbulenceElement = SVGElement;
-  readonly SVGFilterElement = SVGElement;
-  readonly SVGForeignObjectElement = SVGElement;
-  readonly SVGGElement = SVGElement;
-  readonly SVGGeometryElement = SVGElement;
-  readonly SVGGradientElement = SVGElement;
-  readonly SVGGraphicsElement = SVGElement;
-  readonly SVGImageElement = SVGElement;
-  readonly SVGLineElement = SVGElement;
-  readonly SVGLinearGradientElement = SVGElement;
-  readonly SVGMPathElement = SVGElement;
-  readonly SVGMarkerElement = SVGElement;
-  readonly SVGMaskElement = SVGElement;
-  readonly SVGMetadataElement = SVGElement;
-  readonly SVGPatternElement = SVGElement;
-  readonly SVGPolygonElement = SVGElement;
-  readonly SVGPolylineElement = SVGElement;
-  readonly SVGRadialGradientElement = SVGElement;
-  readonly SVGRectElement = SVGElement;
-  readonly SVGSetElement = SVGElement;
-  readonly SVGStopElement = SVGElement;
-  readonly SVGSwitchElement = SVGElement;
-  readonly SVGSymbolElement = SVGElement;
-  readonly SVGTSpanElement = SVGElement;
-  readonly SVGTextElement = SVGElement;
-  readonly SVGTextPathElement = SVGElement;
-  readonly SVGTextPositioningElement = SVGElement;
-  readonly SVGTitleElement = SVGElement;
-  readonly SVGUseElement = SVGElement;
-  readonly SVGViewElement = SVGElement;
+  readonly SVGAnimateElement = SVGAnimateElement;
+  readonly SVGAnimateMotionElement = SVGAnimateMotionElement;
+  readonly SVGAnimateTransformElement = SVGAnimateTransformElement;
+  readonly SVGAnimationElement = SVGAnimationElement;
+  readonly SVGCircleElement = SVGCircleElement;
+  readonly SVGClipPathElement = SVGClipPathElement;
+  readonly SVGComponentTransferFunctionElement = SVGComponentTransferFunctionElement;
+  readonly SVGDefsElement = SVGDefsElement;
+  readonly SVGDescElement = SVGDescElement;
+  readonly SVGEllipseElement = SVGEllipseElement;
+  readonly SVGFEBlendElement = SVGFEBlendElement;
+  readonly SVGFEColorMatrixElement = SVGFEColorMatrixElement;
+  readonly SVGFEComponentTransferElement = SVGFEComponentTransferElement;
+  readonly SVGFECompositeElement = SVGFECompositeElement;
+  readonly SVGFEConvolveMatrixElement = SVGFEConvolveMatrixElement;
+  readonly SVGFEDiffuseLightingElement = SVGFEDiffuseLightingElement;
+  readonly SVGFEDisplacementMapElement = SVGFEDisplacementMapElement;
+  readonly SVGFEDistantLightElement = SVGFEDistantLightElement;
+  readonly SVGFEDropShadowElement = SVGFEDropShadowElement;
+  readonly SVGFEFloodElement = SVGFEFloodElement;
+  readonly SVGFEFuncAElement = SVGFEFuncAElement;
+  readonly SVGFEFuncBElement = SVGFEFuncBElement;
+  readonly SVGFEFuncGElement = SVGFEFuncGElement;
+  readonly SVGFEFuncRElement = SVGFEFuncRElement;
+  readonly SVGFEGaussianBlurElement = SVGFEGaussianBlurElement;
+  readonly SVGFEImageElement = SVGFEImageElement;
+  readonly SVGFEMergeElement = SVGFEMergeElement;
+  readonly SVGFEMergeNodeElement = SVGFEMergeNodeElement;
+  readonly SVGFEMorphologyElement = SVGFEMorphologyElement;
+  readonly SVGFEOffsetElement = SVGFEOffsetElement;
+  readonly SVGFEPointLightElement = SVGFEPointLightElement;
+  readonly SVGFESpecularLightingElement = SVGFESpecularLightingElement;
+  readonly SVGFESpotLightElement = SVGFESpotLightElement;
+  readonly SVGFETileElement = SVGFETileElement;
+  readonly SVGFETurbulenceElement = SVGFETurbulenceElement;
+  readonly SVGFilterElement = SVGFilterElement;
+  readonly SVGForeignObjectElement = SVGForeignObjectElement;
+  readonly SVGGElement = SVGGElement;
+  readonly SVGGeometryElement = SVGGeometryElement;
+  readonly SVGGradientElement = SVGGradientElement;
+  readonly SVGGraphicsElement = SVGGraphicsElement;
+  readonly SVGImageElement = SVGImageElement;
+  readonly SVGLineElement = SVGLineElement;
+  readonly SVGLinearGradientElement = SVGLinearGradientElement;
+  readonly SVGMPathElement = SVGMPathElement;
+  readonly SVGMarkerElement = SVGMarkerElement;
+  readonly SVGMaskElement = SVGMaskElement;
+  readonly SVGMetadataElement = SVGMetadataElement;
+  readonly SVGPatternElement = SVGPatternElement;
+  readonly SVGPolygonElement = SVGPolygonElement;
+  readonly SVGPolylineElement = SVGPolylineElement;
+  readonly SVGRadialGradientElement = SVGRadialGradientElement;
+  readonly SVGRectElement = SVGRectElement;
+  readonly SVGSetElement = SVGSetElement;
+  readonly SVGStopElement = SVGStopElement;
+  readonly SVGSwitchElement = SVGSwitchElement;
+  readonly SVGSymbolElement = SVGSymbolElement;
+  readonly SVGTSpanElement = SVGTSpanElement;
+  readonly SVGTextElement = SVGTextElement;
+  readonly SVGTextPathElement = SVGTextPathElement;
+  readonly SVGTextPositioningElement = SVGTextPositioningElement;
+  readonly SVGTitleElement = SVGTitleElement;
+  readonly SVGUseElement = SVGUseElement;
+  readonly SVGViewElement = SVGViewElement;
   readonly SVGAngle = SVGAngle;
+  readonly SVGUnitTypes = SVGUnitTypes;
   readonly SVGAnimatedAngle = SVGAnimatedAngle;
   readonly SVGAnimatedBoolean = SVGAnimatedBoolean;
   readonly SVGAnimatedEnumeration = SVGAnimatedEnumeration;
@@ -2770,11 +2775,6 @@ export class Window extends EventTarget {
   readonly SVGStringList = SVGStringList;
   readonly SVGTransform = SVGTransform;
   readonly SVGTransformList = SVGTransformList;
-  readonly SVGUnitTypes = {
-    SVG_UNIT_TYPE_UNKNOWN: 0,
-    SVG_UNIT_TYPE_USERSPACEONUSE: 1,
-    SVG_UNIT_TYPE_OBJECTBOUNDINGBOX: 2
-  };
   readonly MathMLElement = MathMLElement;
   readonly DocumentFragment: typeof DocumentFragment;
   readonly ShadowRoot = ShadowRoot;
@@ -8195,6 +8195,11 @@ export class Document extends Node {
     return this.#localNames.get(id) ?? nodeName.toLowerCase();
   }
 
+  /** The local name createElementNS recorded for `id`, if any (parsed elements have none). */
+  _recordedLocalName(id: NodeId): string | undefined {
+    return this.#localNames.get(id);
+  }
+
   _prefixFor(id: NodeId): string | null {
     return this.#prefixes.get(id) ?? null;
   }
@@ -10039,78 +10044,78 @@ for (const [name, lookup] of [
   });
 }
 
-export class SVGElement extends Element {
-  static SVG_CHANNEL_UNKNOWN = 0;
-  static SVG_CHANNEL_R = 1;
-  static SVG_CHANNEL_G = 2;
-  static SVG_CHANNEL_B = 3;
-  static SVG_CHANNEL_A = 4;
-  static SVG_EDGEMODE_UNKNOWN = 0;
-  static SVG_EDGEMODE_DUPLICATE = 1;
-  static SVG_EDGEMODE_WRAP = 2;
-  static SVG_EDGEMODE_NONE = 3;
-  static SVG_FEBLEND_MODE_UNKNOWN = 0;
-  static SVG_FEBLEND_MODE_NORMAL = 1;
-  static SVG_FEBLEND_MODE_MULTIPLY = 2;
-  static SVG_FEBLEND_MODE_SCREEN = 3;
-  static SVG_FEBLEND_MODE_DARKEN = 4;
-  static SVG_FEBLEND_MODE_LIGHTEN = 5;
-  static SVG_FEBLEND_MODE_OVERLAY = 6;
-  static SVG_FEBLEND_MODE_COLOR_DODGE = 7;
-  static SVG_FEBLEND_MODE_COLOR_BURN = 8;
-  static SVG_FEBLEND_MODE_HARD_LIGHT = 9;
-  static SVG_FEBLEND_MODE_SOFT_LIGHT = 10;
-  static SVG_FEBLEND_MODE_DIFFERENCE = 11;
-  static SVG_FEBLEND_MODE_EXCLUSION = 12;
-  static SVG_FEBLEND_MODE_HUE = 13;
-  static SVG_FEBLEND_MODE_SATURATION = 14;
-  static SVG_FEBLEND_MODE_COLOR = 15;
-  static SVG_FEBLEND_MODE_LUMINOSITY = 16;
-  static SVG_FEBLEND_TYPE_UNKNOWN = 0;
-  static SVG_FEBLEND_TYPE_MATRIX = 1;
-  static SVG_FEBLEND_TYPE_SATURATE = 2;
-  static SVG_FEBLEND_TYPE_HUEROTATE = 3;
-  static SVG_FEBLEND_TYPE_LUMINANCETOALPHA = 4;
-  static SVG_FECOMPONENTTRANSFER_TYPE_UNKNOWN = 0;
-  static SVG_FECOMPONENTTRANSFER_TYPE_IDENTITY = 1;
-  static SVG_FECOMPONENTTRANSFER_TYPE_TABLE = 2;
-  static SVG_FECOMPONENTTRANSFER_TYPE_DISCRETE = 3;
-  static SVG_FECOMPONENTTRANSFER_TYPE_LINEAR = 4;
-  static SVG_FECOMPONENTTRANSFER_TYPE_GAMMA = 5;
-  static SVG_FECOMPOSITE_OPERATOR_UNKNOWN = 0;
-  static SVG_FECOMPOSITE_OPERATOR_OVER = 1;
-  static SVG_FECOMPOSITE_OPERATOR_IN = 2;
-  static SVG_FECOMPOSITE_OPERATOR_OUT = 3;
-  static SVG_FECOMPOSITE_OPERATOR_ATOP = 4;
-  static SVG_FECOMPOSITE_OPERATOR_XOR = 5;
-  static SVG_FECOMPOSITE_OPERATOR_ARITHMETIC = 6;
-  static SVG_MARKERUNITS_UNKNOWN = 0;
-  static SVG_MARKERUNITS_USERSPACEONUSE = 1;
-  static SVG_MARKERUNITS_STROKEWIDTH = 2;
-  static SVG_MARKER_ORIENT_UNKNOWN = 0;
-  static SVG_MARKER_ORIENT_AUTO = 1;
-  static SVG_MARKER_ORIENT_ANGLE = 2;
-  static LENGTHADJUST_UNKNOWN = 0;
-  static LENGTHADJUST_SPACING = 1;
-  static LENGTHADJUST_SPACINGANDGLYPHS = 2;
-  static SVG_MORPHOLOGY_OPERATOR_UNKNOWN = 0;
-  static SVG_MORPHOLOGY_OPERATOR_ERODE = 1;
-  static SVG_MORPHOLOGY_OPERATOR_DILATE = 2;
-  static SVG_SPREADMETHOD_UNKNOWN = 0;
-  static SVG_SPREADMETHOD_PAD = 1;
-  static SVG_SPREADMETHOD_REFLECT = 2;
-  static SVG_SPREADMETHOD_REPEAT = 3;
-  static SVG_STITCHTYPE_UNKNOWN = 0;
-  static SVG_STITCHTYPE_STITCH = 1;
-  static SVG_STITCHTYPE_NOSTITCH = 2;
-  static SVG_TURBULENCE_TYPE_UNKNOWN = 0;
-  static SVG_TURBULENCE_TYPE_FRACTALNOISE = 1;
-  static SVG_TURBULENCE_TYPE_TURBULENCE = 2;
-}
+export class SVGElement extends Element {}
 
-export class SVGSVGElement extends SVGElement {}
-
-export class SVGPathElement extends SVGElement {}
+// SVG element interfaces, with Chromium 158's inheritance; installSVGElementAccessors
+// puts each one's members on its prototype.
+export class SVGGraphicsElement extends SVGElement {}
+export class SVGAElement extends SVGGraphicsElement {}
+export class SVGAnimationElement extends SVGElement {}
+export class SVGAnimateElement extends SVGAnimationElement {}
+export class SVGAnimateMotionElement extends SVGAnimationElement {}
+export class SVGAnimateTransformElement extends SVGAnimationElement {}
+export class SVGGeometryElement extends SVGGraphicsElement {}
+export class SVGCircleElement extends SVGGeometryElement {}
+export class SVGClipPathElement extends SVGElement {}
+export class SVGComponentTransferFunctionElement extends SVGElement {}
+export class SVGDefsElement extends SVGGraphicsElement {}
+export class SVGDescElement extends SVGElement {}
+export class SVGEllipseElement extends SVGGeometryElement {}
+export class SVGFEBlendElement extends SVGElement {}
+export class SVGFEColorMatrixElement extends SVGElement {}
+export class SVGFEComponentTransferElement extends SVGElement {}
+export class SVGFECompositeElement extends SVGElement {}
+export class SVGFEConvolveMatrixElement extends SVGElement {}
+export class SVGFEDiffuseLightingElement extends SVGElement {}
+export class SVGFEDisplacementMapElement extends SVGElement {}
+export class SVGFEDistantLightElement extends SVGElement {}
+export class SVGFEDropShadowElement extends SVGElement {}
+export class SVGFEFloodElement extends SVGElement {}
+export class SVGFEFuncAElement extends SVGComponentTransferFunctionElement {}
+export class SVGFEFuncBElement extends SVGComponentTransferFunctionElement {}
+export class SVGFEFuncGElement extends SVGComponentTransferFunctionElement {}
+export class SVGFEFuncRElement extends SVGComponentTransferFunctionElement {}
+export class SVGFEGaussianBlurElement extends SVGElement {}
+export class SVGFEImageElement extends SVGElement {}
+export class SVGFEMergeElement extends SVGElement {}
+export class SVGFEMergeNodeElement extends SVGElement {}
+export class SVGFEMorphologyElement extends SVGElement {}
+export class SVGFEOffsetElement extends SVGElement {}
+export class SVGFEPointLightElement extends SVGElement {}
+export class SVGFESpecularLightingElement extends SVGElement {}
+export class SVGFESpotLightElement extends SVGElement {}
+export class SVGFETileElement extends SVGElement {}
+export class SVGFETurbulenceElement extends SVGElement {}
+export class SVGFilterElement extends SVGElement {}
+export class SVGForeignObjectElement extends SVGGraphicsElement {}
+export class SVGGElement extends SVGGraphicsElement {}
+export class SVGGradientElement extends SVGElement {}
+export class SVGImageElement extends SVGGraphicsElement {}
+export class SVGLineElement extends SVGGeometryElement {}
+export class SVGLinearGradientElement extends SVGGradientElement {}
+export class SVGMPathElement extends SVGElement {}
+export class SVGMarkerElement extends SVGElement {}
+export class SVGMaskElement extends SVGElement {}
+export class SVGMetadataElement extends SVGElement {}
+export class SVGPathElement extends SVGGeometryElement {}
+export class SVGPatternElement extends SVGElement {}
+export class SVGPolygonElement extends SVGGeometryElement {}
+export class SVGPolylineElement extends SVGGeometryElement {}
+export class SVGRadialGradientElement extends SVGGradientElement {}
+export class SVGRectElement extends SVGGeometryElement {}
+export class SVGSVGElement extends SVGGraphicsElement {}
+export class SVGSetElement extends SVGAnimationElement {}
+export class SVGStopElement extends SVGElement {}
+export class SVGSwitchElement extends SVGGraphicsElement {}
+export class SVGSymbolElement extends SVGGraphicsElement {}
+export class SVGTextContentElement extends SVGGraphicsElement {}
+export class SVGTextPositioningElement extends SVGTextContentElement {}
+export class SVGTSpanElement extends SVGTextPositioningElement {}
+export class SVGTextElement extends SVGTextPositioningElement {}
+export class SVGTextPathElement extends SVGTextContentElement {}
+export class SVGTitleElement extends SVGElement {}
+export class SVGUseElement extends SVGGraphicsElement {}
+export class SVGViewElement extends SVGElement {}
 
 let styleOwnerOrder = 0;
 
@@ -10208,7 +10213,114 @@ export class SVGScriptElement extends SVGElement {
   }
 }
 
-installSVGElementAccessors(SVGElement.prototype);
+installSVGElementAccessors(SVGElement.prototype, {
+  SVGAElement,
+  SVGAnimateElement,
+  SVGAnimateMotionElement,
+  SVGAnimateTransformElement,
+  SVGAnimationElement,
+  SVGCircleElement,
+  SVGClipPathElement,
+  SVGComponentTransferFunctionElement,
+  SVGDefsElement,
+  SVGDescElement,
+  SVGEllipseElement,
+  SVGFEBlendElement,
+  SVGFEColorMatrixElement,
+  SVGFEComponentTransferElement,
+  SVGFECompositeElement,
+  SVGFEConvolveMatrixElement,
+  SVGFEDiffuseLightingElement,
+  SVGFEDisplacementMapElement,
+  SVGFEDistantLightElement,
+  SVGFEDropShadowElement,
+  SVGFEFloodElement,
+  SVGFEFuncAElement,
+  SVGFEFuncBElement,
+  SVGFEFuncGElement,
+  SVGFEFuncRElement,
+  SVGFEGaussianBlurElement,
+  SVGFEImageElement,
+  SVGFEMergeElement,
+  SVGFEMergeNodeElement,
+  SVGFEMorphologyElement,
+  SVGFEOffsetElement,
+  SVGFEPointLightElement,
+  SVGFESpecularLightingElement,
+  SVGFESpotLightElement,
+  SVGFETileElement,
+  SVGFETurbulenceElement,
+  SVGFilterElement,
+  SVGForeignObjectElement,
+  SVGGElement,
+  SVGGeometryElement,
+  SVGGradientElement,
+  SVGGraphicsElement,
+  SVGImageElement,
+  SVGLineElement,
+  SVGLinearGradientElement,
+  SVGMPathElement,
+  SVGMarkerElement,
+  SVGMaskElement,
+  SVGMetadataElement,
+  SVGPathElement,
+  SVGPatternElement,
+  SVGPolygonElement,
+  SVGPolylineElement,
+  SVGRadialGradientElement,
+  SVGRectElement,
+  SVGSVGElement,
+  SVGScriptElement,
+  SVGSetElement,
+  SVGStopElement,
+  SVGStyleElement,
+  SVGSwitchElement,
+  SVGSymbolElement,
+  SVGTSpanElement,
+  SVGTextContentElement,
+  SVGTextElement,
+  SVGTextPathElement,
+  SVGTextPositioningElement,
+  SVGTitleElement,
+  SVGUseElement,
+  SVGViewElement,
+  SVGAngle,
+  SVGLength,
+  SVGPreserveAspectRatio,
+  SVGTransform,
+  SVGUnitTypes
+});
+
+defineReflectedAttributes(SVGAElement.prototype, {
+  download: "string",
+  ping: "string",
+  rel: "string",
+  hreflang: "string",
+  type: "string",
+  referrerPolicy: {
+    type: { keywords: [...VALID_REFERRER_POLICIES] },
+    attribute: "referrerpolicy"
+  }
+});
+Object.defineProperty(SVGAElement.prototype, "relList", {
+  configurable: true,
+  enumerable: true,
+  get(this: SVGAElement): DOMTokenList {
+    return cachedSVGRelList(this);
+  },
+  set(this: SVGAElement, value: unknown) {
+    setAttributeOf(this, "rel", String(value));
+  }
+});
+const svgRelLists = new WeakMap<SVGAElement, DOMTokenList>();
+function cachedSVGRelList(element: SVGAElement): DOMTokenList {
+  let list = svgRelLists.get(element);
+  if (!list) {
+    list = new DOMTokenList(element, "rel");
+    svgRelLists.set(element, list);
+  }
+  return list;
+}
 
 export class MathMLElement extends Element {}
 

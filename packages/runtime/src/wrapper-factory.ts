@@ -79,10 +79,69 @@ import {
   HTMLElement,
   HTMLEmbedElement,
   SVGElement,
+  SVGAElement,
+  SVGAnimateElement,
+  SVGAnimateMotionElement,
+  SVGAnimateTransformElement,
+  SVGCircleElement,
+  SVGClipPathElement,
+  SVGDefsElement,
+  SVGDescElement,
+  SVGEllipseElement,
+  SVGFEBlendElement,
+  SVGFEColorMatrixElement,
+  SVGFEComponentTransferElement,
+  SVGFECompositeElement,
+  SVGFEConvolveMatrixElement,
+  SVGFEDiffuseLightingElement,
+  SVGFEDisplacementMapElement,
+  SVGFEDistantLightElement,
+  SVGFEDropShadowElement,
+  SVGFEFloodElement,
+  SVGFEFuncAElement,
+  SVGFEFuncBElement,
+  SVGFEFuncGElement,
+  SVGFEFuncRElement,
+  SVGFEGaussianBlurElement,
+  SVGFEImageElement,
+  SVGFEMergeElement,
+  SVGFEMergeNodeElement,
+  SVGFEMorphologyElement,
+  SVGFEOffsetElement,
+  SVGFEPointLightElement,
+  SVGFESpecularLightingElement,
+  SVGFESpotLightElement,
+  SVGFETileElement,
+  SVGFETurbulenceElement,
+  SVGFilterElement,
+  SVGForeignObjectElement,
+  SVGGElement,
+  SVGImageElement,
+  SVGLineElement,
+  SVGLinearGradientElement,
+  SVGMPathElement,
+  SVGMarkerElement,
+  SVGMaskElement,
+  SVGMetadataElement,
   SVGPathElement,
-  SVGScriptElement,
+  SVGPatternElement,
+  SVGPolygonElement,
+  SVGPolylineElement,
+  SVGRadialGradientElement,
+  SVGRectElement,
   SVGSVGElement,
+  SVGScriptElement,
+  SVGSetElement,
+  SVGStopElement,
   SVGStyleElement,
+  SVGSwitchElement,
+  SVGSymbolElement,
+  SVGTSpanElement,
+  SVGTextElement,
+  SVGTextPathElement,
+  SVGTitleElement,
+  SVGUseElement,
+  SVGViewElement,
   type Document
 } from "./index.js";
 import type { NodeId } from "./node-id.js";
@@ -298,23 +357,92 @@ function createCustomElementWrapper(
   return element;
 }
 
+// The interface of each SVG element, by local name (case-sensitive: a
+// "clippath" is a plain SVGElement), as Chromium 158 has them.
+// Built on first use: this module loads before index.ts defines the classes.
+let svgElementInterfaces: Map<string, typeof SVGElement> | undefined;
+let svgElementInterfacesByLowercase: Map<string, typeof SVGElement> | undefined;
+const svgElementInterfaceEntries = (): [string, typeof SVGElement][] => [
+  ["a", SVGAElement],
+  ["animate", SVGAnimateElement],
+  ["animateMotion", SVGAnimateMotionElement],
+  ["animateTransform", SVGAnimateTransformElement],
+  ["circle", SVGCircleElement],
+  ["clipPath", SVGClipPathElement],
+  ["defs", SVGDefsElement],
+  ["desc", SVGDescElement],
+  ["ellipse", SVGEllipseElement],
+  ["feBlend", SVGFEBlendElement],
+  ["feColorMatrix", SVGFEColorMatrixElement],
+  ["feComponentTransfer", SVGFEComponentTransferElement],
+  ["feComposite", SVGFECompositeElement],
+  ["feConvolveMatrix", SVGFEConvolveMatrixElement],
+  ["feDiffuseLighting", SVGFEDiffuseLightingElement],
+  ["feDisplacementMap", SVGFEDisplacementMapElement],
+  ["feDistantLight", SVGFEDistantLightElement],
+  ["feDropShadow", SVGFEDropShadowElement],
+  ["feFlood", SVGFEFloodElement],
+  ["feFuncA", SVGFEFuncAElement],
+  ["feFuncB", SVGFEFuncBElement],
+  ["feFuncG", SVGFEFuncGElement],
+  ["feFuncR", SVGFEFuncRElement],
+  ["feGaussianBlur", SVGFEGaussianBlurElement],
+  ["feImage", SVGFEImageElement],
+  ["feMerge", SVGFEMergeElement],
+  ["feMergeNode", SVGFEMergeNodeElement],
+  ["feMorphology", SVGFEMorphologyElement],
+  ["feOffset", SVGFEOffsetElement],
+  ["fePointLight", SVGFEPointLightElement],
+  ["feSpecularLighting", SVGFESpecularLightingElement],
+  ["feSpotLight", SVGFESpotLightElement],
+  ["feTile", SVGFETileElement],
+  ["feTurbulence", SVGFETurbulenceElement],
+  ["filter", SVGFilterElement],
+  ["foreignObject", SVGForeignObjectElement],
+  ["g", SVGGElement],
+  ["image", SVGImageElement],
+  ["line", SVGLineElement],
+  ["linearGradient", SVGLinearGradientElement],
+  ["marker", SVGMarkerElement],
+  ["mask", SVGMaskElement],
+  ["metadata", SVGMetadataElement],
+  ["mpath", SVGMPathElement],
+  ["path", SVGPathElement],
+  ["pattern", SVGPatternElement],
+  ["polygon", SVGPolygonElement],
+  ["polyline", SVGPolylineElement],
+  ["radialGradient", SVGRadialGradientElement],
+  ["rect", SVGRectElement],
+  ["script", SVGScriptElement],
+  ["set", SVGSetElement],
+  ["stop", SVGStopElement],
+  ["style", SVGStyleElement],
+  ["svg", SVGSVGElement],
+  ["switch", SVGSwitchElement],
+  ["symbol", SVGSymbolElement],
+  ["text", SVGTextElement],
+  ["textPath", SVGTextPathElement],
+  ["title", SVGTitleElement],
+  ["tspan", SVGTSpanElement],
+  ["use", SVGUseElement],
+  ["view", SVGViewElement]
+];
+
 export function createSVGElementWrapper(
   document: Document,
   id: NodeId,
   nodeName: string
 ): SVGElement {
-  const localName = asciiLowercase(nodeName);
-  if (localName === "svg") {
-    return new SVGSVGElement(document, id, nodeName);
-  }
-  if (localName === "path") {
-    return new SVGPathElement(document, id, nodeName);
-  }
-  if (localName === "style") {
-    return new SVGStyleElement(document, id, nodeName);
-  }
-  if (localName === "script") {
-    return new SVGScriptElement(document, id, nodeName);
-  }
-  return new SVGElement(document, id, nodeName);
+  // A name createElementNS recorded matches case-sensitively; a parsed
+  // element's (clipPath, which the parser adjusts) by its lowercase form.
+  const recorded = document._recordedLocalName(id);
+  svgElementInterfaces ??= new Map(svgElementInterfaceEntries());
+  svgElementInterfacesByLowercase ??= new Map(
+    svgElementInterfaceEntries().map(([name, value]) => [asciiLowercase(name), value])
+  );
+  const Interface =
+    (recorded === undefined
+      ? svgElementInterfacesByLowercase.get(asciiLowercase(nodeName))
+      : svgElementInterfaces.get(recorded)) ?? SVGElement;
+  return new Interface(document, id, nodeName);
 }

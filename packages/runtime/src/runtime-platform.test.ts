@@ -378,7 +378,11 @@ describe("runtime platform", () => {
       "SVGTextElement",
       "SVGUseElement"
     ]) {
-      expect(windowRecord[name]).toBe(window.SVGElement);
+      // Each is its own interface, deriving from SVGElement.
+      expect(windowRecord[name]).not.toBe(window.SVGElement);
+      expect((windowRecord[name] as { prototype: object }).prototype).toBeInstanceOf(
+        window.SVGElement
+      );
     }
     const circle = window.document.createElementNS("http://www.w3.org/2000/svg", "circle");
     expect(circle).toBeInstanceOf(window.SVGCircleElement);

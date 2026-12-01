@@ -5996,4 +5996,51 @@ describe("form controls as in Chromium", () => {
     for (const key in document.createElement("table")) keys.push(key);
     expect(keys).toEqual(expect.arrayContaining(["align", "bgColor", "translate", "draggable"]));
   });
+
+  it("gives SVG elements Chromium 158's interfaces and members", () => {
+    const window = new Window();
+    const { document } = window;
+    const svg = (name: string) => document.createElementNS("http://www.w3.org/2000/svg", name);
+    const g = svg("g");
+    expect(g).toBeInstanceOf(window.SVGGElement);
+    expect(Object.getPrototypeOf(window.SVGGElement.prototype)).toBe(
+      window.SVGGraphicsElement.prototype
+    );
+    expect(["getBBox" in g, "x" in g, "transform" in g]).toEqual([true, false, true]);
+    const rect = svg("rect");
+    expect(rect).toBeInstanceOf(window.SVGGeometryElement);
+    expect(["x" in rect, "getTotalLength" in rect, "cx" in rect]).toEqual([true, true, false]);
+    expect(svg("clipPath")).toBeInstanceOf(window.SVGClipPathElement);
+    // The parser adjusts the case of SVG names such as linearGradient.
+    document.body.innerHTML = "<svg><linearGradient></linearGradient></svg>";
+    expect(document.body.querySelector("svg")!.firstChild).toBeInstanceOf(
+      window.SVGLinearGradientElement
+    );
+    expect(svg("tspan")).toBeInstanceOf(window.SVGTextPositioningElement);
+    expect(svg("unknown").constructor).toBe(window.SVGElement);
+    expect(
+      (svg("feBlend") as unknown as { SVG_FEBLEND_MODE_SCREEN: number }).SVG_FEBLEND_MODE_SCREEN
+    ).toBe(3);
+    expect(Object.hasOwn(window.SVGElement, "SVG_FEBLEND_MODE_SCREEN")).toBe(false);
+    expect(window.SVGUnitTypes.SVG_UNIT_TYPE_OBJECTBOUNDINGBOX).toBe(2);
+    const a = svg("a") as unknown as Element & { target: { baseVal: string }; rel: string };
+    a.setAttribute("target", "_blank");
+    a.setAttribute("rel", "noopener");
+    expect([a.target.baseVal, a.rel]).toEqual(["_blank", "noopener"]);
+    const outer = svg("svg");
+    const inner = svg("svg");
+    outer.append(inner);
+    inner.append(rect);
+    const viewports = rect as unknown as {
+      nearestViewportElement: Element | null;
+      farthestViewportElement: Element | null;
+    };
+    expect([viewports.nearestViewportElement, viewports.farthestViewportElement]).toEqual([
+      inner,
+      outer
+    ]);
+    const animate = svg("animate") as unknown as Element & { getSimpleDuration(): number };
+    animate.setAttribute("dur", "500ms");
+    expect(animate.getSimpleDuration()).toBe(0.5);
+  });
 });
