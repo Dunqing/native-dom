@@ -16,5 +16,5 @@
   "wip_branch": "wip/perf-2-t156-sq",
   "approval": "The report session relayed (2026-12-01 ~06:36) that the user said \"yes\" to queueing all four (decisions.md 2026-12-01 ~06:36). The report session relayed (2026-12-01 ~08:10) that the user said \"follow your recommendation on all\" (decisions.md 2026-12-01 ~08:10). Option (1) with fallback to (2) for t156.",
   "blocked_by": null,
-  "archived": false
+  "archived": true
 }
