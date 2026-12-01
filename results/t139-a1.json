@@ -1,0 +1,24 @@
+{
+  "task": "t139",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "eb90baba",
+  "wip_branch": "wip/perf-2-t139 (pre-squash WIP), wip/perf-2-t139-landing and wip/perf-2-t139-landing2 (rebased copies; landing2 = eb90baba); all can be deleted",
+  "gate": "Full AGENTS.md gate (fmt, check, typecheck, test, build, pack:js:check, test:consumer, layout package tests, release:packages:pack) passed on 1bc4183e and again on eb90baba after rebasing over 87a285cd/5cd99ee1. WPT full manifest (release binding, commit before two test-only fixups and the rebases): 99325/106580 subtests, +7 in dom/nodes/MutationObserver-childList.html; the 1 flagged file, NodeList-static-length-getter-tampered-2.html, is a recorded harness timeout that sometimes finishes and then fails its one subtest (fails either way; a dom/nodes rerun showed 0 unexpected), so its entry is unchanged. pass-counts.json records the 7 gains, no drops. happy-dom upstream comparison: 5286 pass, 177 expected-fail, 0 unexpected. Real-world suites, native-dom, --runs=1 --warmup=0: 13 of 14 pass; lexical fails only the known date-dependent DateTimeComponent tests (6), as on main. CI not run, billing.",
+  "summary": [
+    "Reproduced at main 4813cec with the audit probes (commits1.mjs 'dbe70bd', commits3.mjs 'dbe70bd siblings'): callbacks 'cdc' vs Chromium 'cdcdcdc'; in-place insertBefore/appendChild/append/prepend/before/after ran no callbacks; addition records had null siblings. After the fix, all 4 dbe70bd probe cases match Chromium.",
+    "Cause: notifyCustomElementReparented counted a reinsertion as remove+insert only when the parent changed. Now any insertion of a node that had a parent disconnects and reconnects it (DOM Standard, Chromium 158); also fixes replaceChild(a, b) with a already a sibling of b. moveBefore keeps connectedMoveCallback.",
+    "appendChild()/insertBefore() addition records now carry previousSibling/nextSibling (insertBefore's nextSibling from the reference node, its next sibling for insertBefore(x, x), saving a native call). Regression tests in runtime-core.test.ts; runtime-observers.test.ts expectations updated to the real siblings; happy-dom compat observer test now compares siblings for removal records only (happy-dom leaves addition siblings null).",
+    "Cost (same-process interleaved A/B of main vs fix dists, t116 method, 4000 insertions + 2000 removals, median of 35 rounds): no observer/no definitions -0.9% (A/A -3.0%), with an observer +1.8% (A/A +2.7%). With custom element definitions, same-parent reinsertions now run the disconnect/connect walks they used to skip: +41% on a reinsertion-only workload (~0.8 us per reinsertion), the same cost a move to another parent already had; that is the required behavior, not overhead on unchanged work."
+  ],
+  "follow_ups": [
+    "Inserting several nodes at once under an observer (append(a, b), DocumentFragment insertion, replaceChildren()) queues one record per node; Chromium queues a single record with all nodes (and replaceChildren one record with removed+added, null siblings). WPT's remaining MutationObserver-childList failures (fragment addition/removal, replaceChildren, replaceChild replacement) are this.",
+    "notifyCustomElementConnected/Disconnected walk every inserted/removed subtree whenever definitions exist; a cheap skip for subtrees without custom elements would speed removals, cross-parent moves and now same-parent reinsertions.",
+    "t148's follow-up (an un-upgraded element moved out of template contents gets connectedCallback before its constructor) is in the connected-notification by-name lookup, not changed here."
+  ],
+  "gotchas": [
+    "The real-world checkouts aren't in a fresh container: clone them under /tmp/native-dom-realworld with --filter=blob:none (short SHAs), install each with its lockfile, nuxt-ui dev:prepare, then bench:real:install (about 25 min total).",
+    "WPT --update-pass-counts refuses the whole update when the flaky NodeList-static-length-getter-tampered-2.html finishes instead of timing out; update with --allow-pass-drops and restore that file's '(harness)' entry by hand.",
+    "The stop hook counts unpushed commits against the branch's upstream; after rebasing onto a new wip branch, set the upstream (git branch -u) and fetch it."
+  ]
+}
