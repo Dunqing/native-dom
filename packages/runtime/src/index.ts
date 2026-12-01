@@ -2319,6 +2319,95 @@ function replaceableViewportDescriptor(
   };
 }
 
+// Chromium (not the CSSOM spec or WPT): getComputedStyle's pseudoElt without a leading
+// colon. One CSS ident, escapes decoded and comments skipped, that names a legacy
+// pseudo-element (before, after, first-letter, first-line; ASCII case-insensitive) is
+// that pseudo-element. Another ASCII ident, or an argument whose first token isn't an
+// ident, means the element itself. A non-ASCII ident, or an ident followed by anything,
+// names nothing. Returns the pseudoElt for native-core: "" for the element, "::name"
+// for a legacy pseudo-element, and the argument itself (no colon, so native-core reads
+// it as naming nothing) otherwise.
+function chromiumPseudoEltWithoutColon(text: string): string {
+  const length = text.length;
+  let i = 0;
+  const skipComments = (): void => {
+    while (text.charCodeAt(i) === 47 /* / */ && text.charCodeAt(i + 1) === 42 /* * */) {
+      const end = text.indexOf("*/", i + 2);
+      i = end === -1 ? length : end + 2;
+    }
+  };
+  const isNameStart = (code: number): boolean =>
+    (code >= 97 && code <= 122) ||
+    (code >= 65 && code <= 90) ||
+    code === 95 ||
+    code >= 128 ||
+    code === 0;
+  const isName = (code: number): boolean =>
+    isNameStart(code) || (code >= 48 && code <= 57) || code === 45;
+  const isNewline = (code: number): boolean => code === 10 || code === 12 || code === 13;
+  // A backslash starts an escape unless a newline follows it (at the end it's U+FFFD).
+  const isEscape = (at: number): boolean =>
+    text.charCodeAt(at) === 92 /* \ */ && !isNewline(text.charCodeAt(at + 1));
+  skipComments();
+  const first = text.charCodeAt(i);
+  const second = text.charCodeAt(i + 1);
+  const startsIdent =
+    first === 45 /* - */
+      ? isNameStart(second) || second === 45 || isEscape(i + 1)
+      : isNameStart(first) || isEscape(i);
+  if (!startsIdent) {
+    return "";
+  }
+  let name = "";
+  while (i < length) {
+    const code = text.charCodeAt(i);
+    if (isName(code)) {
+      name += code === 0 ? "�" : text[i];
+      i++;
+    } else if (isEscape(i)) {
+      i++;
+      let hex = "";
+      while (hex.length < 6 && /[0-9a-fA-F]/.test(text[i] ?? "")) {
+        hex += text[i++];
+      }
+      if (hex !== "") {
+        const point = Number.parseInt(hex, 16);
+        name +=
+          point === 0 || point > 0x10ffff || (point >= 0xd800 && point <= 0xdfff)
+            ? "�"
+            : String.fromCodePoint(point);
+        // One whitespace after a hex escape belongs to it (\r\n counts as one).
+        const next = text.charCodeAt(i);
+        if (next === 13 && text.charCodeAt(i + 1) === 10) {
+          i += 2;
+        } else if (next === 32 || next === 9 || isNewline(next)) {
+          i++;
+        }
+      } else {
+        name += i < length ? String.fromCodePoint(text.codePointAt(i)!) : "�";
+        i += i < length && text.codePointAt(i)! > 0xffff ? 2 : 1;
+      }
+    } else {
+      break;
+    }
+  }
+  // An ident followed by "(" is a function token, not an ident.
+  if (text.charCodeAt(i) === 40 /* ( */) {
+    return "";
+  }
+  skipComments();
+  if (i < length || /[^\0-\x7f]/.test(name)) {
+    return text;
+  }
+  const lower = name.toLowerCase();
+  return lower === "before" ||
+    lower === "after" ||
+    lower === "first-letter" ||
+    lower === "first-line"
+    ? `::${lower}`
+    : "";
+}
+
 const windowViewportDescriptors: PropertyDescriptorMap = {
   innerWidth: replaceableViewportDescriptor("innerWidth", (window) => window._viewportWidth),
   innerHeight: replaceableViewportDescriptor("innerHeight", (window) => window._viewportHeight)
@@ -3006,11 +3095,12 @@ export class Window extends EventTarget {
   }
 
   getComputedStyle(element: Element, pseudoElement?: string | null): CSSStyleDeclaration {
-    // A pseudoElt that doesn't start with a colon is ignored, as in Chromium: the
-    // declaration reads the element's own style. native-core parses the rest.
+    // native-core parses a pseudoElt that starts with a colon. Without one, Chromium
+    // still reads the legacy pseudo-element names, unlike the CSSOM spec (see
+    // chromiumPseudoEltWithoutColon).
     let pseudo = pseudoElement == null ? "" : String(pseudoElement);
-    if (pseudo.charCodeAt(0) !== 58 /* ":" */) {
-      pseudo = "";
+    if (pseudo !== "" && pseudo.charCodeAt(0) !== 58 /* ":" */) {
+      pseudo = chromiumPseudoEltWithoutColon(pseudo);
     }
     return new CSSStyleDeclaration("", null, element, false, pseudo);
   }

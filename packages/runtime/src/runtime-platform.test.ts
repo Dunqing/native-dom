@@ -2689,9 +2689,18 @@ describe("runtime platform", () => {
     const div = document.querySelector("div")!;
     const li = document.querySelector("li")!;
 
-    // Without a leading colon the argument is ignored: the element's own style.
-    expect(window.getComputedStyle(div, "before").color).toBe("rgb(9, 9, 9)");
-    expect(window.getComputedStyle(div, "totallynotapseudo").length).toBeGreaterThan(0);
+    // Chromium, unlike the CSSOM spec: without a leading colon, one ident naming a legacy
+    // pseudo-element is that pseudo-element. Another ASCII ident, or another first
+    // token, is the element; a non-ASCII ident or an ident with anything after it, none.
+    for (const pseudo of ["before", "BEFORE", "bef\\oRE", "\\62 efore", "before/**/"]) {
+      expect(window.getComputedStyle(div, pseudo).color, pseudo).toBe("rgb(1, 2, 3)");
+    }
+    for (const pseudo of ["totallynotapseudo", "marker", " before", "before(", "1", "-", "#x"]) {
+      expect(window.getComputedStyle(div, pseudo).color, pseudo).toBe("rgb(9, 9, 9)");
+    }
+    for (const pseudo of ["before ", "before\t", "x y", "before,after", "é", "\\", "beforé"]) {
+      expect(window.getComputedStyle(div, pseudo), pseudo).toHaveLength(0);
+    }
     // CSS syntax, including escapes.
     expect(window.getComputedStyle(div, ":bef\\oRE").color).toBe("rgb(1, 2, 3)");
     expect(window.getComputedStyle(div, "::\\000062efore").color).toBe("rgb(1, 2, 3)");

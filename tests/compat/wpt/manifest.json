@@ -391,7 +391,7 @@
     },
     {
       "file": "css/cssom/getComputedStyle-pseudo.html",
-      "reason": "12 of 28 subtests fail; first: assert_equals: expected \"50px\" but got \"50%\""
+      "reason": "13 of 28 subtests fail; first: assert_equals: expected \"50px\" but got \"50%\". 'pseudo-element argument is ignored (due to no colon)' fails by following Chromium, which still reads before, after, first-letter and first-line without a colon (docs/design/browser-profiles.md)."
     },
     {
       "file": "css/cssom/getComputedStyle-resolved-min-size-auto.html",

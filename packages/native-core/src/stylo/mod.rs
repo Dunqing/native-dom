@@ -2662,7 +2662,8 @@ pub(super) fn carry_svg_pointer_events(css: &str) -> std::borrow::Cow<'_, str> {
 /// (the declaration is then empty). Parsed as CSS, as Chromium does: escapes count,
 /// names are ASCII case-insensitive, and nothing may follow the name, not even
 /// whitespace. One colon is enough only for the legacy pseudo-elements. The runtime
-/// handles an argument that doesn't start with a colon, which means the element itself.
+/// handles an argument that doesn't start with a colon (Chromium's legacy names
+/// without one, `chromiumPseudoEltWithoutColon`), passing the rest on unchanged.
 fn pseudo_element(text: &str) -> Option<PseudoElement> {
     use cssparser::Token;
     let mut parser = cssparser::Parser::new(text);

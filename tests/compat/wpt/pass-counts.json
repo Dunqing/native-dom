@@ -155,7 +155,7 @@
   "css/cssom/getComputedStyle-pseudo-picker.html": 6,
   "css/cssom/getComputedStyle-pseudo-shadow.html": 2,
   "css/cssom/getComputedStyle-pseudo-with-argument.html": 17,
-  "css/cssom/getComputedStyle-pseudo.html": 16,
+  "css/cssom/getComputedStyle-pseudo.html": 15,
   "css/cssom/getComputedStyle-resolved-colors.html": 13,
   "css/cssom/getComputedStyle-resolved-min-max-clamping.html": 1,
   "css/cssom/getComputedStyle-resolved-min-size-auto.html": 0,
