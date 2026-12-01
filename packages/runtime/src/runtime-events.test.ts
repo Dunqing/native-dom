@@ -1851,4 +1851,76 @@ describe("focusing elements that are not rendered", () => {
       false
     ]);
   });
+
+  it("gives which as Chromium 158: a key's keyCode, a button plus one, else 0", () => {
+    const window = new Window();
+    const w = window as unknown as Record<string, new (type: string, init?: object) => any>;
+    expect(new w.KeyboardEvent("keydown", { keyCode: 65 }).which).toBe(65);
+    // Chromium ignores the init's which.
+    expect(new w.KeyboardEvent("keydown", { which: 65 }).which).toBe(0);
+    expect(new w.MouseEvent("click", { button: 2 }).which).toBe(3);
+    expect(new w.PointerEvent("pointermove", { button: -1 }).which).toBe(0);
+    expect(new w.FocusEvent("focus").which).toBe(0);
+    expect(new w.InputEvent("input").which).toBe(0);
+    expect(Object.getOwnPropertyNames(w.UIEvent.prototype)).toContain("which");
+  });
+
+  it("runs execCommand's insertText, undo and redo on the focused text control", () => {
+    const window = new Window();
+    const document = window.document;
+    document.body.innerHTML = `<input id=a value=12345><button id=b>b</button>`;
+    const input = document.getElementById("a") as unknown as HTMLInputElement;
+    const events: string[] = [];
+    for (const type of ["beforeinput", "input"]) {
+      input.addEventListener(type, (event) => {
+        const { inputType, data } = event as unknown as { inputType: string; data: string };
+        events.push(`${type}:${inputType}:${data}:${input.value}`);
+      });
+    }
+    expect(document.queryCommandEnabled("undo")).toBe(false);
+    // Nothing editable focused.
+    expect(document.execCommand("insertText", false, "XY")).toBe(false);
+    input.focus();
+    input.setSelectionRange(1, 3);
+    expect(document.execCommand("insertText", false, "XY")).toBe(true);
+    expect([input.value, input.selectionStart]).toEqual(["1XY45", 3]);
+    expect(document.queryCommandEnabled("undo")).toBe(true);
+    expect(document.execCommand("undo")).toBe(true);
+    expect([input.value, input.selectionStart, input.selectionEnd]).toEqual(["12345", 1, 3]);
+    expect(document.execCommand("redo")).toBe(true);
+    expect(input.value).toBe("1XY45");
+    // execCommand fires input only, as in Chromium.
+    expect(events).toEqual([
+      "input:insertText:XY:1XY45",
+      "input:historyUndo:null:12345",
+      "input:historyRedo:null:1XY45"
+    ]);
+    // A value script set since makes the undo a no-op that still fires input.
+    input.value = "zz";
+    expect(document.execCommand("undo")).toBe(true);
+    expect(input.value).toBe("zz");
+  });
+
+  it("moves focus in sequential navigation order through the user-input hook", () => {
+    const window = new Window();
+    const document = window.document;
+    document.body.innerHTML =
+      `<input id=a><button id=b tabindex=2>b</button><div id=c tabindex=0>c</div>` +
+      `<div style="display:none"><input id=d></div><button id=e tabindex=1>e</button>` +
+      `<input type=radio name=r id=f><input type=radio name=r id=g checked><input id=h>`;
+    const hook = (window as unknown as Record<symbol, (input: object) => unknown>)[
+      Symbol.for("nativeDom.userInput")
+    ].bind(window);
+    const order: string[] = [];
+    for (let i = 0; i < 7; i++) {
+      hook({ type: "tab", shift: false });
+      const active = document.activeElement as unknown as { id: string; localName: string };
+      order.push(active.id || active.localName);
+    }
+    // Positive tabindex first, then tree order; one stop per radio group; past the end
+    // focus leaves the page, and the next Tab starts over.
+    expect(order).toEqual(["e", "b", "a", "c", "g", "h", "body"]);
+    hook({ type: "tab", shift: true });
+    expect((document.activeElement as unknown as { id: string }).id).toBe("h");
+  });
 });

@@ -16624,12 +16624,11 @@
       "If form's firing submission events is true, then return; 'submit' event",
       "firing an event named submit; clicking a submit button",
       "firing an event named submit; clicking an image button",
+      "firing an event named submit; form.requestSubmit()",
+      "firing an event named submit; form.requestSubmit(null)",
       "firing an event named submit; form.requestSubmit(submitter)"
     ],
-    "fail": [
-      "firing an event named submit; form.requestSubmit()",
-      "firing an event named submit; form.requestSubmit(null)"
-    ]
+    "fail": []
   },
   "html/semantics/forms/form-submission-0/form-submit-action.html": {
     "pass": [
@@ -16724,11 +16723,10 @@
   "html/semantics/forms/form-submission-0/submit-event.html": {
     "pass": [
       "Clicking a submit button sets the submitter",
-      "Requesting submit with a submitter sets the submitter"
-    ],
-    "fail": [
+      "Requesting submit with a submitter sets the submitter",
       "Requesting submit without a submitter does not set the submitter"
-    ]
+    ],
+    "fail": []
   },
   "html/semantics/forms/form-submission-0/submit-file.sub.html": {
     "pass": [],
@@ -21307,10 +21305,10 @@
     ]
   },
   "selection/fire-selectionchange-event-on-document-if-textcontrol-element-is-in-shadow-tree.html": {
-    "pass": [],
-    "fail": [
+    "pass": [
       "selectionchange event fired on the document in case TextControl element is in Shadow Tree"
-    ]
+    ],
+    "fail": []
   },
   "selection/fire-selectionchange-event-on-pressing-backspace.html": {
     "pass": [],

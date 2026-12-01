@@ -10,7 +10,8 @@ import type { UserEvent, userEvent as UserEventApi } from "@testing-library/user
 import type { Locator, selectorEngine as SelectorEngine } from "@vitest/browser/locators";
 import { inject } from "vitest";
 import { connectMainCommands, MAIN_COMMANDS_KEY, type MainCommandsInfo } from "./main-commands.js";
-import { moveTo, press, release, resetPointer, setModifiers, userInputHook } from "./pointer.js";
+import { Keyboard, nextInputTask, runKeyboard } from "./keyboard.js";
+import { moveTo, press, release, resetPointer, setModifiers } from "./pointer.js";
 import { currentTestPath, runnerConfig } from "./vitest-internals.js";
 
 // Captured before tests can install fake timers.
@@ -75,7 +76,8 @@ async function user(): Promise<UserEvent> {
 /** Forgets the keyboard and pointer state between tests (setup.ts). */
 export function resetUser(): void {
   ue = undefined;
-  heldModifiers.clear();
+  keyboard.reset();
+  pressedKeys.clear();
   lastVertical = null;
   resetPointer();
 }
@@ -622,38 +624,15 @@ function editableLines(el: any, text: string) {
   else selection?.collapse(caret.parentNode, 0);
 }
 
-/**
- * Runs a keyboard action, reporting each keydown it dispatches to native-dom as the
- * user's (see userInputHook), before the page's listeners see it.
- */
-async function asUserKeys<T>(action: () => Promise<T>): Promise<T> {
-  const hook = userInputHook();
-  const win = (globalThis as any).document?.defaultView;
-  if (!hook || !win) return action();
-  const onKeyDown = (event: KeyboardEvent) =>
-    hook({
-      type: "keydown",
-      key: event.key,
-      ctrlKey: event.ctrlKey,
-      metaKey: event.metaKey,
-      altKey: event.altKey
-    });
-  win.addEventListener("keydown", onKeyDown, true);
-  try {
-    return await action();
-  } finally {
-    win.removeEventListener("keydown", onKeyDown, true);
-  }
-}
-
+// Playwright holds an action's modifiers down (keydown, keyup) around it.
 async function withModifiers(modifiers: string[] | undefined, action: () => Promise<void>) {
   if (!modifiers?.length) return action();
   const keys = modifiers.map(modifierKey);
-  await asUserKeys(async () => (await user()).keyboard(keys.map((k) => `{${k}>}`).join("")));
+  for (const key of keys) await keyboard.down(key);
   try {
     await action();
   } finally {
-    await asUserKeys(async () => (await user()).keyboard(keys.map((k) => `{/${k}}`).join("")));
+    for (const key of keys.reverse()) await keyboard.up(key);
   }
 }
 
@@ -713,7 +692,7 @@ async function clickTarget(
   clicks: number,
   modifiers: string[] = []
 ) {
-  const held = new Set([...heldModifiers, ...modifiers.map(modifierKey)]);
+  const held = new Set([...keyboard.pressedModifiers, ...modifiers.map(modifierKey)]);
   setModifiers({
     ctrlKey: held.has("Control"),
     shiftKey: held.has("Shift"),
@@ -736,213 +715,41 @@ async function clickTarget(
 
 const modifierKey = (m: string) => (m === "ControlOrMeta" ? "Control" : m);
 
-// Keyboard input with the editing shortcuts Chromium handles and
-// user-event does not: Ctrl/Meta+V, +X and +C paste, cut and copy through
-// the clipboard (user-event types a "v"), and Ctrl+Backspace and Ctrl+Delete
-// delete a word. Vitest's userEvent.paste(), cut() and copy() send these
-// chords with Playwright's "ControlOrMeta", which user-event does not know.
-type KeyToken = { raw: string; key: string; release: boolean; hold: boolean; plain: boolean };
-
-const keyForCode: Record<string, string> = {
-  ControlLeft: "Control",
-  ControlRight: "Control",
-  MetaLeft: "Meta",
-  MetaRight: "Meta",
-  ShiftLeft: "Shift",
-  ShiftRight: "Shift",
-  AltLeft: "Alt",
-  AltRight: "Alt",
-  KeyV: "v",
-  KeyX: "x",
-  KeyC: "c",
-  Backspace: "Backspace",
-  Delete: "Delete"
-};
-
-function keyTokens(text: string): KeyToken[] {
-  const tokens: KeyToken[] = [];
-  for (let index = 0; index < text.length;) {
-    const char = text[index]!;
-    if ((char === "{" || char === "[") && text[index + 1] === char) {
-      tokens.push({ raw: char + char, key: char, release: false, hold: false, plain: true });
-      index += 2;
-      continue;
-    }
-    if (char === "{" || char === "[") {
-      const end = text.indexOf(char === "{" ? "}" : "]", index + 1);
-      if (end === -1) {
-        tokens.push({
-          raw: text.slice(index),
-          key: "",
-          release: false,
-          hold: false,
-          plain: false
-        });
-        break;
-      }
-      const match = /^(\/)?([^>]*)(>\d*(\/)?)?$/.exec(text.slice(index + 1, end))!;
-      const name = match[2] === "ControlOrMeta" ? "Control" : match[2]!;
-      // Playwright's key name "Space" is the space bar (key " "); user-event knows it only by
-      // its code, [Space].
-      if (char === "{" && name === "Space") {
-        const raw = `[${match[1] ?? ""}Space${match[3] ?? ""}]`;
-        tokens.push({
-          raw,
-          key: " ",
-          release: Boolean(match[1]),
-          hold: Boolean(match[3]) && !match[4],
-          plain: !match[1] && !match[3]
-        });
-        index = end + 1;
-        continue;
-      }
-      const key = char === "[" ? (keyForCode[name] ?? name) : name;
-      const raw = `${char}${match[1] ?? ""}${name}${match[3] ?? ""}${char === "{" ? "}" : "]"}`;
-      tokens.push({
-        raw,
-        key,
-        release: Boolean(match[1]),
-        hold: Boolean(match[3]) && !match[4],
-        plain: !match[1] && !match[3]
-      });
-      index = end + 1;
-      continue;
-    }
-    tokens.push({ raw: char, key: char, release: false, hold: false, plain: true });
-    index++;
+// Keyboard input goes through keyboard.ts, as Playwright sends it to Chromium. Keys
+// held by one keyboard() call stay down for the next, as in Vitest's provider, until
+// released or the test ends.
+const keyboard = new Keyboard({
+  clipboard: clipboardShortcut,
+  moveCaret(target, key, shift) {
+    if (!caretControl(target)) return false;
+    moveCaret(target, key, shift);
+    return true;
+  },
+  otherKey() {
+    lastVertical = null;
   }
-  return tokens;
+});
+const pressedKeys = new Set<string>();
+
+// Ctrl+V, Ctrl+X and Ctrl+C paste, cut and copy through user-event's clipboard
+// (Vitest's userEvent.paste(), cut() and copy() send these chords).
+async function clipboardShortcut(key: "c" | "x" | "v") {
+  if (key === "v") {
+    // Read before user() replaces navigator.clipboard with its stub.
+    const clipboard = (globalThis as any).navigator?.clipboard;
+    const pasted = clipboard ? await clipboard.readText() : "";
+    await (await user()).paste(pasted);
+  } else if (key === "x") {
+    await (await user()).cut();
+  } else {
+    await (await user()).copy();
+  }
 }
 
-// Modifiers held down by an earlier keyboard() call stay held, as they do in
-// user-event's own keyboard state, until released or the test ends.
-const heldModifiers = new Set<string>();
-const modifierKeys = new Set(["Control", "Meta", "Shift", "Alt"]);
-
-async function keyboardWithEditingShortcuts(text: string) {
-  const held = heldModifiers;
-  let pending = "";
-  const flush = async () => {
-    if (pending) await (await user()).keyboard(pending);
-    pending = "";
-  };
-  for (const token of keyTokens(text)) {
-    const modifier = modifierKeys.has(token.key);
-    if (token.release) {
-      held.delete(token.key);
-    } else if (modifier && token.hold) {
-      held.add(token.key);
-    }
-    const shortcut = token.key.length === 1 ? token.key.toLowerCase() : token.key;
-    const control = held.has("Control") || held.has("Meta");
-    if (
-      !token.release &&
-      !modifier &&
-      control &&
-      ["v", "x", "c", "Backspace", "Delete"].includes(shortcut)
-    ) {
-      await flush();
-      await editingShortcut(shortcut, held);
-      continue;
-    }
-    if (token.plain && !control && !held.has("Alt") && token.key in caretMoves) {
-      let target = (globalThis as any).document.activeElement;
-      while (target?.shadowRoot?.activeElement) target = target.shadowRoot.activeElement;
-      if (caretControl(target)) {
-        await flush();
-        moveCaretByKey(target, token.key, held.has("Shift"));
-        continue;
-      }
-    }
-    pending += token.raw;
-  }
-  await flush();
-}
-
-const shortcutCodes: Record<string, string> = { v: "KeyV", x: "KeyX", c: "KeyC" };
-
-async function editingShortcut(key: string, held: Set<string>) {
-  const doc = (globalThis as any).document;
-  const target: any = doc.activeElement ?? doc.body;
-  const init = {
-    key,
-    code: shortcutCodes[key] ?? key,
-    ctrlKey: held.has("Control"),
-    metaKey: held.has("Meta"),
-    bubbles: true,
-    cancelable: true,
-    composed: true
-  };
-  const KeyboardEventCtor = (globalThis as any).KeyboardEvent;
-  if (target.dispatchEvent(new KeyboardEventCtor("keydown", init))) {
-    if (key === "v") {
-      // Read before user() replaces navigator.clipboard with its stub.
-      const clipboard = (globalThis as any).navigator?.clipboard;
-      const pasted = clipboard ? await clipboard.readText() : "";
-      await (await user()).paste(pasted);
-    } else if (key === "x") {
-      await (await user()).cut();
-    } else if (key === "c") {
-      await (await user()).copy();
-    } else {
-      deleteWord(target, key === "Backspace" ? "backward" : "forward");
-    }
-  }
-  target.dispatchEvent(new KeyboardEventCtor("keyup", init));
-}
-
-const wordChar = /[\p{L}\p{N}\p{M}_]/u;
-
-// Chromium on Linux: skip whitespace, then one run of word characters or of
-// punctuation; a selection is deleted as it is.
-export function wordDeletionRange(
-  value: string,
-  start: number,
-  end: number,
-  direction: "backward" | "forward"
-) {
-  if (start !== end) return [start, end] as const;
-  const step = direction === "backward" ? -1 : 1;
-  const charAt = (position: number) =>
-    value[direction === "backward" ? position - 1 : position] ?? "";
-  const inBounds = (position: number) =>
-    direction === "backward" ? position > 0 : position < value.length;
-  let position = start;
-  while (inBounds(position) && /\s/.test(charAt(position))) position += step;
-  const word = wordChar.test(charAt(position));
-  while (
-    inBounds(position) &&
-    !/\s/.test(charAt(position)) &&
-    wordChar.test(charAt(position)) === word
-  ) {
-    position += step;
-  }
-  return direction === "backward" ? ([position, start] as const) : ([start, position] as const);
-}
-
-function deleteWord(target: any, direction: "backward" | "forward") {
-  const isTextControl =
-    (target.localName === "textarea" || target.localName === "input") &&
-    typeof target.selectionStart === "number" &&
-    !target.readOnly &&
-    !target.disabled;
-  if (!isTextControl) return;
-  const inputType = direction === "backward" ? "deleteWordBackward" : "deleteWordForward";
-  const InputEventCtor = (globalThis as any).InputEvent ?? Event;
-  const eventInit = { bubbles: true, composed: true, inputType, data: null };
-  if (!target.dispatchEvent(new InputEventCtor("beforeinput", { ...eventInit, cancelable: true })))
-    return;
-  const value: string = target.value;
-  const [from, to] = wordDeletionRange(
-    value,
-    target.selectionStart,
-    target.selectionEnd,
-    direction
-  );
-  if (from === to) return;
-  target.value = value.slice(0, from) + value.slice(to);
-  target.setSelectionRange(from, from);
-  target.dispatchEvent(new InputEventCtor("input", eventInit));
+/** Vitest's selectAll for {selectall}: the focused element's text. */
+function selectActive() {
+  const element = (globalThis as any).document.activeElement;
+  if (element && typeof element.select === "function") element.select();
 }
 
 // Caret movement in text controls, as Chromium's default actions do it.
@@ -950,22 +757,6 @@ function deleteWord(target: any, direction: "backward" | "forward") {
 // Shift, and takes Home/End to the ends of a whole <textarea>; it leaves
 // ArrowUp/Down to the page. Lines here are the value's hard lines: there is no
 // soft wrapping to follow.
-const caretMoves: Record<string, true> = {
-  ArrowLeft: true,
-  ArrowRight: true,
-  ArrowUp: true,
-  ArrowDown: true,
-  Home: true,
-  End: true
-};
-const caretKeyCodes: Record<string, number> = {
-  ArrowLeft: 37,
-  ArrowUp: 38,
-  ArrowRight: 39,
-  ArrowDown: 40,
-  Home: 36,
-  End: 35
-};
 const selectableInputTypes = new Set(["text", "search", "url", "tel", "password"]);
 
 function caretControl(target: any): target is HTMLInputElement | HTMLTextAreaElement {
@@ -1021,63 +812,44 @@ export function caretDestination(
 
 let lastVertical: { target: Element; position: number; column: number } | null = null;
 
-function moveCaretByKey(
-  target: HTMLInputElement | HTMLTextAreaElement,
-  key: string,
-  shift: boolean
-) {
-  const KeyboardEventCtor = (globalThis as any).KeyboardEvent;
-  const init = {
+function moveCaret(target: HTMLInputElement | HTMLTextAreaElement, key: string, shift: boolean) {
+  const start = target.selectionStart ?? 0;
+  const end = target.selectionEnd ?? 0;
+  const backward = target.selectionDirection === "backward";
+  const anchor = backward ? end : start;
+  const focus = backward ? start : end;
+  const multiline = target.localName === "textarea";
+  const vertical = multiline && (key === "ArrowUp" || key === "ArrowDown");
+  // Up and Down keep the column the first of them started from, as long as
+  // nothing else moved the caret in between.
+  const goal =
+    vertical && lastVertical?.target === target && lastVertical.position === focus
+      ? lastVertical.column
+      : undefined;
+  const destination = caretDestination(
+    target.value,
     key,
-    code: key,
-    keyCode: caretKeyCodes[key],
-    which: caretKeyCodes[key],
-    shiftKey: shift,
-    bubbles: true,
-    cancelable: true,
-    composed: true
-  };
-  if (target.dispatchEvent(new KeyboardEventCtor("keydown", init))) {
-    const start = target.selectionStart ?? 0;
-    const end = target.selectionEnd ?? 0;
-    const backward = target.selectionDirection === "backward";
-    const anchor = backward ? end : start;
-    const focus = backward ? start : end;
-    const multiline = target.localName === "textarea";
-    const vertical = multiline && (key === "ArrowUp" || key === "ArrowDown");
-    // Up and Down keep the column the first of them started from, as long as
-    // nothing else moved the caret in between.
-    const goal =
-      vertical && lastVertical?.target === target && lastVertical.position === focus
-        ? lastVertical.column
-        : undefined;
-    const destination = caretDestination(
-      target.value,
-      key,
-      focus,
-      start,
-      end,
-      multiline,
-      shift,
-      goal
-    );
-    lastVertical = vertical
-      ? {
-          target,
-          position: destination,
-          column: goal ?? focus - (target.value.lastIndexOf("\n", focus - 1) + 1)
-        }
-      : null;
-    // Through the element, so user-event's record of the selection follows.
-    if (!shift) {
-      target.setSelectionRange(destination, destination);
-    } else if (destination < anchor) {
-      target.setSelectionRange(destination, anchor, "backward");
-    } else {
-      target.setSelectionRange(anchor, destination, destination === anchor ? "none" : "forward");
-    }
+    focus,
+    start,
+    end,
+    multiline,
+    shift,
+    goal
+  );
+  lastVertical = vertical
+    ? {
+        target,
+        position: destination,
+        column: goal ?? focus - (target.value.lastIndexOf("\n", focus - 1) + 1)
+      }
+    : null;
+  if (!shift) {
+    target.setSelectionRange(destination, destination);
+  } else if (destination < anchor) {
+    target.setSelectionRange(destination, anchor, "backward");
+  } else {
+    target.setSelectionRange(anchor, destination, destination === anchor ? "none" : "forward");
   }
-  target.dispatchEvent(new KeyboardEventCtor("keyup", init));
 }
 
 // Playwright's click, dblclick and click({ clickCount }): wait until the element
@@ -1207,39 +979,30 @@ const builtins: Record<string, Handler> = {
   },
   async __vitest_type(selector: any, text: string, options?: any) {
     // Vitest's Playwright type: focus (no click, so the caret stays where the
-    // test put it), then play the keystrokes.
-    const el = await waitForSelector(selector);
-    if (!options?.skipClick && (globalThis as any).document.activeElement !== el)
-      (el as HTMLElement).focus();
-    await asUserKeys(async () => (await user()).keyboard(text));
-    return { unreleased: [] };
+    // test put it), then play the keystrokes; {selectall} selects the element's text.
+    const el: any = await waitForSelector(selector);
+    if (!options?.skipClick && (globalThis as any).document.activeElement !== el) el.focus();
+    const unreleased = new Set<string>(options?.unreleased ?? []);
+    const selectText = () => {
+      if (typeof el.select === "function") el.select();
+      else el.ownerDocument.defaultView?.getSelection()?.selectAllChildren(el);
+    };
+    await runKeyboard(keyboard, unreleased, text, selectText, Boolean(options?.skipAutoClose));
+    return { unreleased: [...unreleased] };
   },
   async __vitest_tab(options?: any) {
-    // Chromium's Tab selects all of an <input>'s text but keeps a <textarea>'s selection;
-    // user-event selects all in both, so put the textarea's selection back.
-    const doc = (globalThis as any).document;
-    let restore: (() => void) | undefined;
-    const hook = userInputHook();
-    const onFocusIn = (event: Event) => {
-      // Tab moves focus by keyboard.
-      hook?.({ type: "tabFocus" });
-      const el = event.target as HTMLTextAreaElement;
-      if (el?.localName === "textarea") {
-        const [start, end, direction] = [el.selectionStart, el.selectionEnd, el.selectionDirection];
-        restore = () => el.setSelectionRange(start, end, direction ?? undefined);
-      }
-    };
-    doc.addEventListener("focusin", onFocusIn, true);
+    // Playwright's press("Tab") or press("Shift+Tab").
+    await nextInputTask();
+    if (options?.shift) await keyboard.down("Shift");
     try {
-      await asUserKeys(async () => (await user()).tab({ shift: options?.shift }));
+      await keyboard.press("Tab");
     } finally {
-      doc.removeEventListener("focusin", onFocusIn, true);
+      if (options?.shift) await keyboard.up("Shift");
     }
-    restore?.();
   },
   async __vitest_keyboard(text: string) {
-    await asUserKeys(() => keyboardWithEditingShortcuts(text));
-    return { unreleased: [] };
+    await runKeyboard(keyboard, pressedKeys, text, selectActive, true);
+    return { unreleased: [...pressedKeys] };
   },
   __vitest_cleanup() {},
   __vitest_screenshot() {

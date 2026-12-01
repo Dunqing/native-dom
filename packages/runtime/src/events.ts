@@ -767,6 +767,17 @@ export class UIEvent extends Event {
     this.view = view;
   }
 
+  /**
+   * The legacy which, on UIEvent.prototype as in Chromium, which ignores an init's which:
+   * a mouse event's button plus one, a keyboard event's keyCode, else 0.
+   */
+  get which(): number {
+    if (this instanceof MouseEvent) {
+      return Math.max(0, this.button + 1);
+    }
+    return this instanceof KeyboardEvent ? this.keyCode : 0;
+  }
+
   initUIEvent(
     type: string,
     bubbles = false,
@@ -1018,7 +1029,6 @@ export class KeyboardEvent extends UIEvent {
   readonly metaKey: boolean;
   readonly repeat: boolean;
   readonly shiftKey: boolean;
-  readonly which: number;
 
   constructor(type: string, init?: KeyboardEventInit | null) {
     super(type, init);
@@ -1034,7 +1044,6 @@ export class KeyboardEvent extends UIEvent {
     this.metaKey = options.metaKey ?? false;
     this.repeat = options.repeat ?? false;
     this.shiftKey = options.shiftKey ?? false;
-    this.which = options.which ?? this.keyCode;
     recordExtraModifiers(this, options as Record<string, unknown>);
   }
 

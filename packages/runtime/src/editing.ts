@@ -1,0 +1,930 @@
+// User editing: the text edits a key press, or document.execCommand(), makes in the
+// focused text control or in the editing host holding the selection, with their
+// beforeinput and input events, and the frame's undo history (Ctrl+Z, Ctrl+Shift+Z,
+// execCommand("undo"/"redo")). Measured against Chromium 158; see
+// docs/design/editing.md. The history is created on a document's first edit and holds
+// its elements weakly, so a page that never edits keeps no editing state.
+
+import { InputEvent, trustedEvent } from "./events.js";
+import {
+  commitPendingChange,
+  focusElement,
+  notePendingChange,
+  pendingChangeValue
+} from "./html-interaction.js";
+import { sanitizeInputValue } from "./input-values.js";
+import type { Document, Element, HTMLElement, HTMLInputElement, Node, Text } from "./index.js";
+
+export type EditInputType =
+  | "insertText"
+  | "insertLineBreak"
+  | "insertParagraph"
+  | "deleteContentBackward"
+  | "deleteContentForward"
+  | "deleteWordBackward"
+  | "deleteWordForward";
+
+/** Where an edit goes: the focused text control, or the editing host with the selection. */
+type EditTarget =
+  | { control: HTMLInputElement; host?: undefined }
+  | { control?: undefined; host: HTMLElement };
+
+interface ControlState {
+  value: string;
+  start: number;
+  end: number;
+}
+
+/** An editing host's content as markup, and its selection as paths from the host. */
+interface EditableState {
+  html: string;
+  anchor: [number[], number] | null;
+  focus: [number[], number] | null;
+}
+
+type StepKind = "insertText" | "deleteBackward" | "deleteForward" | "other";
+
+interface UndoStep {
+  target: WeakRef<Element>;
+  kind: StepKind;
+  before: ControlState | EditableState;
+  after: ControlState | EditableState;
+}
+
+interface History {
+  undo: UndoStep[];
+  redo: UndoStep[];
+  /** The step later typing of the same kind extends (Chromium's open typing command). */
+  open: UndoStep | null;
+}
+
+// Chromium's UndoStack keeps at most 1000 steps.
+const MAX_UNDO_STEPS = 1000;
+
+const histories = new WeakMap<Document, History>();
+
+// Set while an edit moves the selection itself, so the move doesn't close typing.
+let editing = false;
+
+const HTML_NAMESPACE = "http://www.w3.org/1999/xhtml";
+
+// Input types whose value the user types: those with the selection API, and email and
+// number, which Chromium edits too (with the caret kept internally here: at the end).
+const TEXT_INPUT_TYPES = new Set(["text", "search", "url", "tel", "password", "email", "number"]);
+const SELECTION_INPUT_TYPES = new Set(["text", "search", "url", "tel", "password"]);
+
+// Chromium's number field takes only these characters; others fire beforeinput only.
+const NUMBER_CHARACTERS = /^[0-9+\-.,eE]*$/;
+
+/** Script moved a text control's selection: typing after it starts a new undo step. */
+export function noteSelectionMoved(element: Element): void {
+  if (editing) {
+    return;
+  }
+  const document = element.ownerDocument;
+  const history = document && histories.get(document);
+  if (history?.open && history.open.target.deref() === element) {
+    history.open = null;
+  }
+}
+
+function isTextControl(element: Element): element is HTMLInputElement {
+  if (element.namespaceURI !== HTML_NAMESPACE) {
+    return false;
+  }
+  if (element.localName === "textarea") {
+    return true;
+  }
+  return (
+    element.localName === "input" &&
+    TEXT_INPUT_TYPES.has((element as HTMLInputElement).type.toLowerCase())
+  );
+}
+
+function hasSelectionApi(control: HTMLInputElement): boolean {
+  return control.localName === "textarea" || SELECTION_INPUT_TYPES.has(control.type.toLowerCase());
+}
+
+function deepActiveElement(document: Document): Element | null {
+  let active = document.activeElement;
+  while (active?.shadowRoot?.activeElement) {
+    active = active.shadowRoot.activeElement;
+  }
+  return active;
+}
+
+/** The editing host containing `node` (the outermost contenteditable ancestor). */
+function editingHostOf(node: Node | null): HTMLElement | null {
+  let element: Node | null = node && node.nodeType === 1 ? node : (node?.parentNode ?? null);
+  let host: HTMLElement | null = null;
+  while (element && element.nodeType === 1) {
+    if (!(element as HTMLElement).isContentEditable) {
+      break;
+    }
+    host = element as HTMLElement;
+    element = element.parentNode;
+  }
+  return host;
+}
+
+function editTarget(document: Document): EditTarget | null {
+  const active = deepActiveElement(document);
+  if (active && isTextControl(active)) {
+    return active.disabled ? null : { control: active };
+  }
+  const selection = document.getSelection();
+  // A focused editing host holds the caret: Chromium puts it at the host's start when
+  // the selection is elsewhere.
+  const activeHost = active ? editingHostOf(active) : null;
+  if (
+    activeHost &&
+    selection &&
+    !(selection.rangeCount && activeHost.contains(selection.focusNode))
+  ) {
+    selection.collapse(activeHost, 0);
+  }
+  if (!selection?.rangeCount) {
+    return null;
+  }
+  const host = editingHostOf(selection.focusNode);
+  return host && host.isConnected ? { host } : null;
+}
+
+/** Whether the page has something editable focused: execCommand's insertText and delete. */
+export function canEdit(document: Document): boolean {
+  return editTarget(document) !== null;
+}
+
+export function canUndo(document: Document): boolean {
+  return (histories.get(document)?.undo.length ?? 0) > 0;
+}
+
+export function canRedo(document: Document): boolean {
+  return (histories.get(document)?.redo.length ?? 0) > 0;
+}
+
+function historyFor(document: Document): History {
+  let history = histories.get(document);
+  if (!history) {
+    history = { undo: [], redo: [], open: null };
+    histories.set(document, history);
+  }
+  return history;
+}
+
+function fireInput(
+  target: Element,
+  type: "beforeinput" | "input",
+  inputType: string,
+  data: string | null
+): boolean {
+  const event = trustedEvent(
+    new InputEvent(type, {
+      bubbles: true,
+      cancelable: type === "beforeinput",
+      composed: true,
+      inputType,
+      data
+    })
+  );
+  return target.dispatchEvent(event);
+}
+
+/**
+ * A user edit in the focused text control or editing host: beforeinput (not for
+ * execCommand, as in Chromium), the edit on the selection as it is after beforeinput,
+ * an undo step, and input. Returns whether there was something to edit.
+ */
+export function userEdit(
+  document: Document,
+  inputType: EditInputType,
+  data: string | null,
+  fromCommand = false
+): boolean | "canceled" {
+  const target = editTarget(document);
+  if (!target) {
+    return false;
+  }
+  const element = target.control ?? target.host;
+  if (target.control?.readOnly) {
+    // Chromium fires beforeinput for typing into a read-only field, and nothing else.
+    if (fromCommand || inputType !== "insertText") {
+      return fromCommand ? false : true;
+    }
+    return fireInput(element, "beforeinput", inputType, data) ? true : "canceled";
+  }
+  // Enter in a plaintext-only editing host breaks the line.
+  if (
+    inputType === "insertParagraph" &&
+    target.host?.getAttribute("contenteditable")?.toLowerCase() === "plaintext-only"
+  ) {
+    inputType = "insertLineBreak";
+  }
+  if (!fromCommand && !fireInput(element, "beforeinput", inputType, data)) {
+    return "canceled";
+  }
+  // A beforeinput listener may have moved focus or the selection.
+  const now = editTarget(document);
+  if (!now || (now.control ?? now.host) !== element) {
+    return true;
+  }
+  // Typing (text and line breaks) extends one undo step, as Chromium's typing command.
+  const kind: StepKind = fromCommand
+    ? "other"
+    : inputType === "insertText" ||
+        inputType === "insertLineBreak" ||
+        inputType === "insertParagraph"
+      ? "insertText"
+      : inputType === "deleteContentBackward"
+        ? "deleteBackward"
+        : inputType === "deleteContentForward"
+          ? "deleteForward"
+          : "other";
+  const before = snapshot(now);
+  const valueBefore = now.control && (pendingChangeValue(now.control) ?? now.control.value);
+  editing = true;
+  let inserted: string | null | undefined;
+  try {
+    inserted = now.control
+      ? editControl(now.control, inputType, data)
+      : editEditable(now.host, inputType, data);
+  } finally {
+    editing = false;
+  }
+  if (inserted === undefined) {
+    // Enter in an input commits its value: change fires (implicit submission follows).
+    if (now.control && inputType === "insertLineBreak" && now.control.localName === "input") {
+      commitPendingChange(now.control);
+    }
+    return true;
+  }
+  if (now.control) {
+    notePendingChange(now.control, valueBefore!);
+  }
+  record(document, element, kind, before, snapshot(now));
+  fireInput(element, "input", inputType, inserted);
+  return true;
+}
+
+function snapshot(target: EditTarget): ControlState | EditableState {
+  if (target.control) {
+    const control = target.control;
+    const length = control.value.length;
+    return hasSelectionApi(control)
+      ? {
+          value: control.value,
+          start: control.selectionStart ?? length,
+          end: control.selectionEnd ?? length
+        }
+      : { value: rawText(control), start: length, end: length };
+  }
+  const host = target.host;
+  const selection = host.ownerDocument!.getSelection();
+  return {
+    html: host.innerHTML,
+    anchor: selection?.anchorNode
+      ? pathFrom(host, selection.anchorNode, selection.anchorOffset)
+      : null,
+    focus: selection?.focusNode ? pathFrom(host, selection.focusNode, selection.focusOffset) : null
+  };
+}
+
+function sameState(a: ControlState | EditableState, b: ControlState | EditableState): boolean {
+  if ("value" in a && "value" in b) {
+    return a.value === b.value && a.start === b.start && a.end === b.end;
+  }
+  if ("html" in a && "html" in b) {
+    return (
+      a.html === b.html &&
+      JSON.stringify([a.anchor, a.focus]) === JSON.stringify([b.anchor, b.focus])
+    );
+  }
+  return false;
+}
+
+function record(
+  document: Document,
+  element: Element,
+  kind: StepKind,
+  before: ControlState | EditableState,
+  after: ControlState | EditableState
+): void {
+  const history = historyFor(document);
+  history.redo.length = 0;
+  const open = history.open;
+  // Typing extends the open step while the caret stays where the step left it.
+  if (
+    kind !== "other" &&
+    open &&
+    open.kind === kind &&
+    open.target.deref() === element &&
+    sameState(open.after, before)
+  ) {
+    open.after = after;
+    return;
+  }
+  const step: UndoStep = { target: new WeakRef(element), kind, before, after };
+  history.undo.push(step);
+  if (history.undo.length > MAX_UNDO_STEPS) {
+    history.undo.shift();
+  }
+  // Steps of elements that left the document can't run (undo drops them): every so many
+  // steps, drop them, so a page (a test file's window) doesn't keep their snapshots.
+  if (history.undo.length % PRUNE_EVERY === 0) {
+    history.undo = history.undo.filter((kept) => kept.target.deref()?.isConnected);
+    history.redo = history.redo.filter((kept) => kept.target.deref()?.isConnected);
+  }
+  history.open = kind === "other" ? null : step;
+}
+
+const PRUNE_EVERY = 32;
+
+/**
+ * Undo or redo, as Chromium's history commands: the latest step whose element is still
+ * in the document (steps of removed elements are dropped silently); beforeinput
+ * (historyUndo/historyRedo) on that element, which may cancel it; focus moves to the
+ * element; the change applies only if the element still holds what the step left
+ * (script changes since make it a no-op, input still fires); input.
+ */
+export function userHistory(document: Document, redo: boolean, fromCommand = false): boolean {
+  const history = histories.get(document);
+  if (!history) {
+    return false;
+  }
+  const stack = redo ? history.redo : history.undo;
+  let step: UndoStep | undefined;
+  let element: Element | undefined;
+  while ((step = stack.pop())) {
+    element = step.target.deref();
+    if (element?.isConnected) {
+      break;
+    }
+  }
+  if (!step || !element) {
+    return false;
+  }
+  history.open = null;
+  const inputType = redo ? "historyRedo" : "historyUndo";
+  if (!fromCommand && !fireInput(element, "beforeinput", inputType, null)) {
+    // Chromium keeps a cancelled step where it was.
+    stack.push(step);
+    return true;
+  }
+  (redo ? history.undo : history.redo).push(step);
+  const from = redo ? step.before : step.after;
+  const to = redo ? step.after : step.before;
+  editing = true;
+  try {
+    if ("value" in from && "value" in to) {
+      const control = element as HTMLInputElement;
+      const current = hasSelectionApi(control) ? control.value : rawText(control);
+      if (current === from.value) {
+        const valueBefore = pendingChangeValue(control) ?? control.value;
+        setControlText(control, to.value, to.start, to.end);
+        notePendingChange(control, valueBefore);
+      }
+    } else if ("html" in from && "html" in to) {
+      const host = element as HTMLElement;
+      if (host.innerHTML === from.html) {
+        host.innerHTML = to.html;
+        restoreSelection(host, to);
+      }
+    }
+  } finally {
+    editing = false;
+  }
+  // Focus moves to the element after the change; the element it leaves gets its change
+  // event after the input event, as in Chromium.
+  let changeLeft = () => {};
+  const active = deepActiveElement(document);
+  if (active !== element && !(active && editingHostOf(element)?.contains(active))) {
+    if (active) {
+      changeLeft = commitPendingChange(active, true);
+    }
+    focusElement(element);
+  }
+  fireInput(element, "input", inputType, null);
+  changeLeft();
+  return true;
+}
+
+// --- Text controls ---
+
+// The text the user edits in an email or number field, whose value is sanitized (a
+// number field's value is "" while its text is "1e"). Kept while the value still
+// matches it; script setting the value replaces it.
+const rawTexts = new WeakMap<HTMLInputElement, string>();
+
+function rawText(control: HTMLInputElement): string {
+  const raw = rawTexts.get(control);
+  return raw !== undefined && sanitizeInputValue(control, raw) === control.value
+    ? raw
+    : control.value;
+}
+
+/**
+ * Sets a control's value through its prototype's setter, past a setter the page put on
+ * the element itself: React's value tracker records values script sets, and an edit
+ * must reach its input listener as a change.
+ */
+function setValue(control: HTMLInputElement, text: string): void {
+  for (let proto = Object.getPrototypeOf(control); proto; proto = Object.getPrototypeOf(proto)) {
+    const setter = Object.getOwnPropertyDescriptor(proto, "value")?.set;
+    if (setter) {
+      setter.call(control, text);
+      return;
+    }
+  }
+  control.value = text;
+}
+
+function setControlText(control: HTMLInputElement, text: string, start: number, end: number): void {
+  if (hasSelectionApi(control)) {
+    setValue(control, text);
+    control.setSelectionRange(start, end);
+    return;
+  }
+  setValue(control, text);
+  if (control.value !== text) {
+    rawTexts.set(control, text);
+  } else {
+    rawTexts.delete(control);
+  }
+}
+
+/** Applies `inputType` to a text control; returns the input event's data, or undefined for no change. */
+function editControl(
+  control: HTMLInputElement,
+  inputType: EditInputType,
+  data: string | null
+): string | null | undefined {
+  const value = hasSelectionApi(control) ? control.value : rawText(control);
+  let start = hasSelectionApi(control) ? (control.selectionStart ?? value.length) : value.length;
+  let end = hasSelectionApi(control) ? (control.selectionEnd ?? value.length) : value.length;
+  let text = "";
+  let eventData: string | null = null;
+  switch (inputType) {
+    case "insertText":
+      text = data ?? "";
+      if (control.type.toLowerCase() === "number" && !NUMBER_CHARACTERS.test(text)) {
+        return undefined;
+      }
+      break;
+    case "insertLineBreak":
+    case "insertParagraph":
+      // Enter edits a textarea only; an input's Enter is implicit submission.
+      if (control.localName !== "textarea") {
+        return undefined;
+      }
+      text = "\n";
+      break;
+    default: {
+      if (start === end) {
+        const backward =
+          inputType === "deleteContentBackward" || inputType === "deleteWordBackward";
+        const word = inputType === "deleteWordBackward" || inputType === "deleteWordForward";
+        [start, end] = word
+          ? wordDeletionRange(value, start, end, backward ? "backward" : "forward")
+          : characterRange(value, start, backward);
+      }
+      if (start === end) {
+        return undefined;
+      }
+      break;
+    }
+  }
+  if (inputType === "insertText" || text === "\n") {
+    // maxlength limits what the selection's replacement adds (Chromium cuts the text,
+    // and a cut to nothing still replaces a selection).
+    const maxLength =
+      control.localName === "textarea" || control.type.toLowerCase() !== "number"
+        ? control.maxLength
+        : -1;
+    if (maxLength >= 0) {
+      const room = Math.max(0, maxLength - (value.length - (end - start)));
+      if (text.length > room) {
+        text = text.slice(0, room);
+      }
+      if (!text && start === end) {
+        return undefined;
+      }
+    }
+    eventData = inputType === "insertText" ? text : null;
+  }
+  const next = value.slice(0, start) + text + value.slice(end);
+  const caret = start + text.length;
+  setControlText(control, next, caret, caret);
+  return eventData;
+}
+
+/** The code point before (or after) `offset`. */
+function characterRange(value: string, offset: number, backward: boolean): [number, number] {
+  if (backward) {
+    if (offset === 0) {
+      return [0, 0];
+    }
+    const low = value.charCodeAt(offset - 1);
+    const pair = offset > 1 && low >= 0xdc00 && low <= 0xdfff;
+    return [offset - (pair ? 2 : 1), offset];
+  }
+  if (offset >= value.length) {
+    return [offset, offset];
+  }
+  const high = value.charCodeAt(offset);
+  const pair = offset + 1 < value.length && high >= 0xd800 && high <= 0xdbff;
+  return [offset, offset + (pair ? 2 : 1)];
+}
+
+const wordChar = /[\p{L}\p{N}\p{M}_]/u;
+
+/**
+ * The range Ctrl+Backspace (backward) or Ctrl+Delete (forward) deletes. Chromium on
+ * Linux: skip whitespace, then one run of word characters or of punctuation; a
+ * selection is deleted as it is.
+ */
+export function wordDeletionRange(
+  value: string,
+  start: number,
+  end: number,
+  direction: "backward" | "forward"
+): [number, number] {
+  if (start !== end) {
+    return [start, end];
+  }
+  const step = direction === "backward" ? -1 : 1;
+  const charAt = (position: number) =>
+    value[direction === "backward" ? position - 1 : position] ?? "";
+  const inBounds = (position: number) =>
+    direction === "backward" ? position > 0 : position < value.length;
+  let position = start;
+  while (inBounds(position) && /\s/.test(charAt(position))) {
+    position += step;
+  }
+  const word = wordChar.test(charAt(position));
+  while (
+    inBounds(position) &&
+    !/\s/.test(charAt(position)) &&
+    wordChar.test(charAt(position)) === word
+  ) {
+    position += step;
+  }
+  return direction === "backward" ? [position, start] : [start, position];
+}
+
+// --- Editing hosts (contenteditable) ---
+
+function pathFrom(host: Node, node: Node, offset: number): [number[], number] | null {
+  const path: number[] = [];
+  let current: Node | null = node;
+  while (current && current !== host) {
+    const parent: Node | null = current.parentNode;
+    if (!parent) {
+      return null;
+    }
+    path.unshift(Array.prototype.indexOf.call(parent.childNodes, current));
+    current = parent;
+  }
+  return current === host ? [path, offset] : null;
+}
+
+function nodeAt(host: Node, path: number[]): Node | null {
+  let node: Node | null = host;
+  for (const index of path) {
+    node = node?.childNodes.item(index) ?? null;
+  }
+  return node;
+}
+
+function restoreSelection(host: HTMLElement, state: EditableState): void {
+  const selection = host.ownerDocument!.getSelection();
+  const anchor = state.anchor && nodeAt(host, state.anchor[0]);
+  const focus = state.focus && nodeAt(host, state.focus[0]);
+  if (selection && anchor && focus && state.anchor && state.focus) {
+    selection.setBaseAndExtent(anchor, state.anchor[1], focus, state.focus[1]);
+  }
+}
+
+/** The block an editing host's position belongs to: a child element of the host, or the host. */
+function blockOf(host: HTMLElement, node: Node): Node {
+  let current = node;
+  while (current.parentNode && current.parentNode !== host) {
+    current = current.parentNode;
+  }
+  return current.parentNode === host && current.nodeType === 1 && isBlock(current as Element)
+    ? current
+    : host;
+}
+
+const BLOCKS = new Set(["div", "p", "li", "h1", "h2", "h3", "h4", "h5", "h6", "blockquote", "pre"]);
+
+function isBlock(element: Element): boolean {
+  return BLOCKS.has(element.localName);
+}
+
+function isPlaceholderBreak(node: Node | null): boolean {
+  return (
+    node?.nodeType === 1 &&
+    (node as Element).localName === "br" &&
+    node.parentNode !== null &&
+    node.parentNode.childNodes.length === 1
+  );
+}
+
+/** Applies `inputType` at the selection in `host`; returns the input event's data, or undefined for no change. */
+function editEditable(
+  host: HTMLElement,
+  inputType: EditInputType,
+  data: string | null
+): string | null | undefined {
+  const document = host.ownerDocument!;
+  const selection = document.getSelection();
+  if (!selection?.rangeCount) {
+    return undefined;
+  }
+  const range = selection.getRangeAt(0);
+  const hadSelection = !range.collapsed;
+  const startText = range.startContainer.nodeType === 3 ? range.startContainer : null;
+  const startOffset = range.startOffset;
+  if (hadSelection) {
+    range.deleteContents();
+  }
+  let node = range.startContainer;
+  let offset = range.startOffset;
+  // Typed text goes where the selection started, inside its element (bold stays bold).
+  if (hadSelection && startText?.parentNode && host.contains(startText)) {
+    node = startText;
+    offset = Math.min(startOffset, (startText as Text).length);
+  }
+  const caret = (at: Node, position: number) => selection.collapse(at, position);
+  switch (inputType) {
+    case "insertText": {
+      const text = data ?? "";
+      if (!text) {
+        return hadSelection ? text : undefined;
+      }
+      if (node.nodeType === 3) {
+        (node as Text).insertData(offset, text);
+        caret(node, offset + text.length);
+        return text;
+      }
+      const before = node.childNodes.item(offset - 1) ?? null;
+      const after = node.childNodes.item(offset) ?? null;
+      if (before?.nodeType === 3) {
+        const length = (before as Text).length;
+        (before as Text).appendData(text);
+        caret(before, length + text.length);
+        return text;
+      }
+      if (after?.nodeType === 3) {
+        (after as Text).insertData(0, text);
+        caret(after, text.length);
+        return text;
+      }
+      const textNode = document.createTextNode(text);
+      // Typing on an empty line replaces its placeholder <br>.
+      if (isPlaceholderBreak(after)) {
+        node.replaceChild(textNode, after!);
+      } else {
+        node.insertBefore(textNode, after);
+      }
+      caret(textNode, text.length);
+      return text;
+    }
+    case "insertParagraph":
+    case "insertLineBreak": {
+      if (
+        inputType === "insertLineBreak" &&
+        host.getAttribute("contenteditable")?.toLowerCase() === "plaintext-only"
+      ) {
+        editEditable(host, "insertText", "\n");
+        return null;
+      }
+      if (inputType === "insertLineBreak") {
+        const br = document.createElement("br");
+        insertAt(node, offset, br);
+        const parent = br.parentNode!;
+        let index = Array.prototype.indexOf.call(parent.childNodes, br) + 1;
+        // A break at the end of a line needs a second one to show the new line.
+        if (!br.nextSibling) {
+          parent.appendChild(document.createElement("br"));
+        }
+        caret(parent, index);
+        return null;
+      }
+      splitParagraph(host, node, offset);
+      return null;
+    }
+    default: {
+      if (hadSelection) {
+        caret(range.startContainer, range.startOffset);
+        return null;
+      }
+      const backward = inputType === "deleteContentBackward" || inputType === "deleteWordBackward";
+      // A position at an element boundary deletes in the neighbouring text.
+      if (node.nodeType !== 3) {
+        const neighbour = backward
+          ? node.childNodes.item(offset - 1)
+          : node.childNodes.item(offset);
+        const text = neighbour && lastOrFirstText(neighbour, backward);
+        if (text) {
+          node = text;
+          offset = backward ? text.length : 0;
+        }
+      }
+      if (node.nodeType === 3) {
+        const text = node as Text;
+        const value = text.data;
+        let [from, to] =
+          inputType === "deleteWordBackward" || inputType === "deleteWordForward"
+            ? wordDeletionRange(value, offset, offset, backward ? "backward" : "forward")
+            : characterRange(value, offset, backward);
+        if (from !== to) {
+          text.deleteData(from, to - from);
+          caret(text, from);
+          return null;
+        }
+        // At the edge of a text node: the previous or next text in the same block.
+        const neighbourText = adjacentText(host, text, backward);
+        if (neighbourText && blockOf(host, neighbourText) === blockOf(host, text)) {
+          const at = backward ? neighbourText.length : 0;
+          [from, to] = characterRange(neighbourText.data, at, backward);
+          if (from !== to) {
+            neighbourText.deleteData(from, to - from);
+            caret(neighbourText, from);
+            return null;
+          }
+        }
+      }
+      return mergeParagraphs(host, node, backward) ? null : undefined;
+    }
+  }
+}
+
+function insertAt(container: Node, offset: number, child: Node): void {
+  if (container.nodeType === 3) {
+    const text = container as Text;
+    const rest = text.splitText(offset);
+    rest.parentNode!.insertBefore(child, rest);
+    if (!rest.length) {
+      rest.remove();
+    }
+    return;
+  }
+  container.insertBefore(child, container.childNodes.item(offset) ?? null);
+}
+
+function lastOrFirstText(node: Node, last: boolean): Text | null {
+  if (node.nodeType === 3) {
+    return node as Text;
+  }
+  const children = node.childNodes;
+  for (let i = 0; i < children.length; i++) {
+    const found = lastOrFirstText(children.item(last ? children.length - 1 - i : i)!, last);
+    if (found) {
+      return found;
+    }
+  }
+  return null;
+}
+
+function adjacentText(host: Node, from: Node, backward: boolean): Text | null {
+  let current: Node | null = from;
+  while (current && current !== host) {
+    let sibling = backward ? current.previousSibling : current.nextSibling;
+    while (sibling) {
+      const text = lastOrFirstText(sibling, backward);
+      if (text) {
+        return text;
+      }
+      sibling = backward ? sibling.previousSibling : sibling.nextSibling;
+    }
+    current = current.parentNode;
+  }
+  return null;
+}
+
+/**
+ * Enter in an editing host, as Chromium does it: the content after the caret moves to a
+ * new <div> after the caret's block (a <br> holds an empty line open). On the host's
+ * first line, the text stays in the host and the rest goes into a <div>.
+ */
+function splitParagraph(host: HTMLElement, node: Node, offset: number): void {
+  const document = host.ownerDocument!;
+  const block = blockOf(host, node);
+  // The content after the caret, up to the end of the block.
+  const range = document.createRange();
+  range.setStart(node, offset);
+  if (block === host) {
+    // The first line: inline content up to the first block child.
+    let end: Node | null = node.nodeType === 3 ? node : (node.childNodes.item(offset) ?? null);
+    while (end && end.parentNode !== host) {
+      end = end.parentNode;
+    }
+    let stop = end;
+    while (stop && !(stop.nodeType === 1 && isBlock(stop as Element))) {
+      stop = stop.nextSibling;
+    }
+    if (stop) {
+      range.setEndBefore(stop);
+    } else {
+      range.setEnd(host, host.childNodes.length);
+    }
+  } else {
+    range.setEnd(block, block.childNodes.length);
+  }
+  const rest = range.extractContents();
+  const line = document.createElement("div");
+  line.append(rest);
+  if (!line.textContent && !line.querySelector("br, img")) {
+    line.replaceChildren(document.createElement("br"));
+  }
+  if (block === host) {
+    // An emptied first line keeps a <br>.
+    const first = host.firstChild;
+    if (!first || (first.nodeType === 1 && isBlock(first as Element))) {
+      host.insertBefore(document.createElement("br"), first);
+    }
+    let after: Node | null = host.firstChild;
+    while (after && !(after.nodeType === 1 && isBlock(after as Element))) {
+      after = after.nextSibling;
+    }
+    host.insertBefore(line, after);
+  } else {
+    if (!block.textContent && !(block as Element).querySelector("br, img")) {
+      block.appendChild(document.createElement("br"));
+    }
+    host.insertBefore(line, block.nextSibling);
+  }
+  const caretNode = line.firstChild?.nodeType === 3 ? line.firstChild : line;
+  document.getSelection()?.collapse(caretNode, 0);
+}
+
+/** Backspace at the start (or Delete at the end) of a paragraph joins it with its neighbour. */
+function mergeParagraphs(host: HTMLElement, node: Node, backward: boolean): boolean {
+  const block = blockOf(host, node);
+  const document = host.ownerDocument!;
+  const selection = document.getSelection();
+  if (backward) {
+    if (block === host) {
+      return false;
+    }
+    const previous = block.previousSibling;
+    if (!previous) {
+      return false;
+    }
+    const into = previous.nodeType === 1 && isBlock(previous as Element) ? previous : host;
+    if (into !== host && isPlaceholderBreak(into.lastChild)) {
+      into.lastChild!.remove();
+    }
+    const children = [...block.childNodes].filter((child) => !isPlaceholderBreak(child));
+    const caretAt =
+      into === host ? Array.prototype.indexOf.call(host.childNodes, block) : into.childNodes.length;
+    for (const child of children) {
+      into === host ? host.insertBefore(child, block) : into.appendChild(child);
+    }
+    block.remove();
+    selection?.collapse(into, caretAt);
+    return true;
+  }
+  const next = block === host ? firstBlockChild(host) : block.nextSibling;
+  if (!next || next.nodeType !== 1 || !isBlock(next as Element)) {
+    return false;
+  }
+  if (isPlaceholderBreak(block.lastChild)) {
+    block.lastChild!.remove();
+  }
+  const children = [...next.childNodes].filter((child) => !isPlaceholderBreak(child));
+  const caretParent = block === host ? host : block;
+  const caretAt =
+    block === host ? Array.prototype.indexOf.call(host.childNodes, next) : block.childNodes.length;
+  for (const child of children) {
+    block === host ? host.insertBefore(child, next) : block.appendChild(child);
+  }
+  next.remove();
+  selection?.collapse(caretParent, caretAt);
+  return true;
+}
+
+function firstBlockChild(host: HTMLElement): Node | null {
+  for (let child = host.firstChild; child; child = child.nextSibling) {
+    if (child.nodeType === 1 && isBlock(child as Element)) {
+      return child;
+    }
+  }
+  return null;
+}
+
+/** execCommand("selectAll"): the focused text control's text, or the editing host's or document's content. */
+export function selectAll(document: Document): void {
+  const active = deepActiveElement(document);
+  if (active && isTextControl(active) && hasSelectionApi(active)) {
+    active.select();
+    return;
+  }
+  const selection = document.getSelection();
+  const host = editingHostOf(selection?.focusNode ?? null);
+  const root = host ?? document.body ?? document.documentElement;
+  if (selection && root) {
+    selection.selectAllChildren(root);
+  }
+}

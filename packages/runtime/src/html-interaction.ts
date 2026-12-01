@@ -6,7 +6,7 @@ import { elementShadowRootSymbol } from "./element-symbols.js";
 import { Element, HTMLElement, ShadowRoot, type Document, type Node } from "./index.js";
 import { queueDocumentSelectionChange } from "./range.js";
 import { computedStyleFor } from "./rendering.js";
-import { flatParent } from "./scrolling.js";
+import { flatParent, nativeScrolling, scrollIntoViewIfNeeded } from "./scrolling.js";
 
 /**
  * What the :focus-visible heuristics track of the user's input: a key press, a pointer
@@ -63,8 +63,16 @@ export function noteInputModality(target: Element, event: Event): void {
  * area (`focusTarget`) without a focus ring, or, pressing elsewhere, blurs the focused
  * element.
  */
-export function notePointerPress(document: Document, focusTarget: Element | null): void {
+export function notePointerPress(
+  document: Document,
+  focusTarget: Element | null,
+  pressed?: Node | null
+): void {
   document._noteUserInput("pointerPress");
+  // A press on content that can't take focus is where Tab goes on from.
+  if (!focusTarget && pressed?.isConnected) {
+    setSequentialFocusStartingPoint(pressed);
+  }
   if (focusTarget) {
     if (document._activeElementRaw() !== focusTarget) {
       focusElement(focusTarget, undefined, true);
@@ -161,6 +169,7 @@ export function focusElement(target: Element, focusVisible?: boolean, byPointer 
   }
   document._setFocusVisible(focusVisibleFor(element, focusVisible, byPointer));
   document._setActiveElement(element);
+  clearSequentialFocusStartingPoint(document);
   // Focus events the user agent fires are trusted, as in Chromium.
   element.dispatchEvent(trustedEvent(new FocusEvent("focus", { composed: true, relatedTarget })));
   element.dispatchEvent(
@@ -366,6 +375,8 @@ export function blurRemovedFocus(node: Node): void {
   if (!focused || !node.isConnected || !isShadowIncludingInclusiveAncestor(node, focused)) {
     return;
   }
+  // Tab goes on from where the focused element was.
+  setSequentialFocusStartingPoint(documentActiveElement(node as Element), true);
   blurFocusedElement(focused, null);
 }
 
@@ -460,6 +471,8 @@ export function blurRemovedFocusInChildren(parent: Node): void {
 }
 
 function blurFocusedElement(element: Element, relatedTarget: Element | null): void {
+  // A text control the user edited fires change as it loses focus, before blur.
+  commitPendingChange(element);
   element.ownerDocument?._setActiveElement(null);
   element.dispatchEvent(trustedEvent(new FocusEvent("blur", { composed: true, relatedTarget })));
   element.dispatchEvent(
@@ -805,4 +818,358 @@ export function syncSelectionForCurrentValue(element: HTMLElement): void {
     state.selectionEnd = length;
     state.selectionValueLength = length;
   }
+}
+
+// --- Sequential focus navigation (Tab, Shift+Tab) ---
+
+/**
+ * Where sequential navigation starts when nothing is focused: the node the user's
+ * pointer pressed, or where the focused element was removed from (Chromium's sequential
+ * focus navigation starting point). A position in `parent` just after `after` (at its
+ * start for null), held as plain references (no live range to update on every mutation)
+ * and checked when Tab reads it: content inserted later after the position stays after
+ * it, as with Chromium's live range. One per document, set by such a press or removal.
+ */
+interface StartingPoint {
+  parent: Node;
+  after: Node | null;
+}
+
+const startingPoints = new WeakMap<Document, StartingPoint>();
+
+/** Sets the starting point at the start of `node`, or where it is with `before`. */
+export function setSequentialFocusStartingPoint(node: Node, before = false): void {
+  const document = node.ownerDocument;
+  if (!document) {
+    return;
+  }
+  if (before) {
+    if (node.parentNode) {
+      startingPoints.set(document, { parent: node.parentNode, after: node.previousSibling });
+    }
+    return;
+  }
+  startingPoints.set(document, { parent: node, after: null });
+}
+
+function clearSequentialFocusStartingPoint(document: Document): void {
+  if (startingPoints.has(document)) {
+    startingPoints.delete(document);
+  }
+}
+
+/** The starting point, if it's still a position in the document. */
+function startingPointFor(document: Document): StartingPoint | null {
+  const point = startingPoints.get(document);
+  if (!point || !point.parent.isConnected) {
+    return null;
+  }
+  return point.after && point.after.parentNode !== point.parent
+    ? { parent: point.parent, after: null }
+    : point;
+}
+
+/** Whether `element` comes before `point` in tree order (shadow content at its host). */
+function precedesPoint(element: Element, point: StartingPoint): boolean {
+  const node = retargetInto(element, point.parent.getRootNode());
+  if (!node) {
+    return false;
+  }
+  const PRECEDING = 2;
+  const reference = point.after ?? point.parent;
+  return (
+    node === reference ||
+    (point.after !== null && point.after.contains(node)) ||
+    (reference.compareDocumentPosition(node) & PRECEDING) !== 0
+  );
+}
+
+/** An element's tabindex, or its default (0 for a focusable area); null when it has none. */
+function sequentialTabIndex(element: Element): number | null {
+  const attribute = element.getAttribute("tabindex");
+  if (attribute !== null && /^\s*[+-]?\d+/.test(attribute)) {
+    return Number.parseInt(attribute, 10);
+  }
+  return isFocusableArea(element) || isKeyboardFocusableScroller(element) ? 0 : null;
+}
+
+/**
+ * Chromium 158 makes a scroll container keyboard focusable when it has scrollable
+ * overflow and nothing focusable inside (KeyboardFocusableScrollers). Without layout
+ * nothing overflows, so none is.
+ */
+function isKeyboardFocusableScroller(element: Element): boolean {
+  if (!(element instanceof HTMLElement)) {
+    return false;
+  }
+  const style = computedStyleFor(element);
+  const scrolls = (value: string) => value === "auto" || value === "scroll";
+  if (
+    !scrolls(style.getPropertyValue("overflow-x")) &&
+    !scrolls(style.getPropertyValue("overflow-y"))
+  ) {
+    return false;
+  }
+  if (element.scrollHeight <= element.clientHeight && element.scrollWidth <= element.clientWidth) {
+    return false;
+  }
+  return firstInFlatSubtree(element, (child) => isFocusableArea(child) && canFocus(child)) === null;
+}
+
+function shadowRootOf(element: Element): ShadowRoot | null {
+  const shadowRoot = (element as unknown as Record<symbol, unknown>)[elementShadowRootSymbol];
+  return shadowRoot instanceof ShadowRoot ? shadowRoot : null;
+}
+
+function isScopeSlot(element: Element): boolean {
+  return (
+    element.localName === "slot" &&
+    element.namespaceURI === HTML_NAMESPACE &&
+    element.getRootNode() instanceof ShadowRoot
+  );
+}
+
+interface ScopeEntry {
+  element: Element;
+  tabIndex: number;
+}
+
+/**
+ * Collects a focus scope's entries in tree order: its elements with a tabindex, and the
+ * shadow hosts and slots that open scopes of their own (whose light children belong to
+ * the slots they're assigned to, not here).
+ */
+function collectScope(nodes: Iterable<Node>, entries: ScopeEntry[]): void {
+  for (const node of nodes) {
+    if (node.nodeType !== 1) {
+      continue;
+    }
+    const element = node as Element;
+    const tabIndex = sequentialTabIndex(element);
+    if (shadowRootOf(element) || isScopeSlot(element)) {
+      if (tabIndex === null || tabIndex >= 0) {
+        entries.push({ element, tabIndex: tabIndex ?? 0 });
+      }
+      continue;
+    }
+    if (tabIndex !== null && tabIndex >= 0) {
+      entries.push({ element, tabIndex });
+    }
+    collectScope(element.childNodes, entries);
+  }
+}
+
+/**
+ * A scope's elements in sequential navigation order (positive tabindex values first,
+ * ascending, then the rest in tree order), each nested scope in its owner's place.
+ */
+function scopeOrder(nodes: Iterable<Node>, order: Element[]): void {
+  const entries: ScopeEntry[] = [];
+  collectScope(nodes, entries);
+  const positive = entries.filter((entry) => entry.tabIndex > 0);
+  positive.sort((a, b) => a.tabIndex - b.tabIndex);
+  for (const { element } of [...positive, ...entries.filter((entry) => entry.tabIndex === 0)]) {
+    const shadowRoot = shadowRootOf(element);
+    if (shadowRoot) {
+      // A host that delegates focus is skipped for its contents.
+      if (!shadowRoot.delegatesFocus && isFocusableArea(element) && canFocus(element)) {
+        order.push(element);
+      }
+      scopeOrder(shadowRoot.childNodes, order);
+    } else if (isScopeSlot(element)) {
+      const assigned = (element as unknown as { assignedNodes(): Node[] }).assignedNodes();
+      scopeOrder(assigned.length ? assigned : element.childNodes, order);
+    } else if (canFocus(element)) {
+      order.push(element);
+    }
+  }
+}
+
+function radioGroupKey(element: Element): string | null {
+  if (element.localName !== "input" || element.namespaceURI !== HTML_NAMESPACE) {
+    return null;
+  }
+  const input = element as unknown as { type: string; name: string };
+  return input.type.toLowerCase() === "radio" && input.name ? input.name : null;
+}
+
+/**
+ * Radio buttons in a named group take one Tab stop, as in Chromium: the checked one;
+ * with none checked, any of them unless focus is already in the group.
+ */
+function filterRadioGroups(order: Element[], active: Element | null): Element[] {
+  const groups = new Map<string, Element[]>();
+  for (const element of order) {
+    const name = radioGroupKey(element);
+    if (name !== null) {
+      const form = (element as unknown as { form: Element | null }).form;
+      const key = `${name}\u0000`;
+      const members = groups.get(key) ?? [];
+      // Groups are per form owner and tree.
+      if (
+        members.length &&
+        ((members[0] as unknown as { form: Element | null }).form !== form ||
+          members[0].getRootNode() !== element.getRootNode())
+      ) {
+        groups.set(`${key}${groups.size}`, [element]);
+      } else {
+        members.push(element);
+        groups.set(key, members);
+      }
+    }
+  }
+  if (!groups.size) {
+    return order;
+  }
+  const skip = new Set<Element>();
+  for (const members of groups.values()) {
+    const checked = members.find((member) => (member as unknown as { checked: boolean }).checked);
+    for (const member of members) {
+      if (
+        checked
+          ? member !== checked
+          : active !== null && members.includes(active) && member !== active
+      ) {
+        skip.add(member);
+      }
+    }
+  }
+  return order.filter((element) => !skip.has(element));
+}
+
+/** `node`, or the shadow host containing it that is in `root`'s tree. */
+function retargetInto(node: Node, root: Node): Node | null {
+  let current: Node | null = node;
+  while (current && current.getRootNode() !== root) {
+    const nodeRoot: Node = current.getRootNode();
+    current = nodeRoot instanceof ShadowRoot ? nodeRoot.host : null;
+  }
+  return current;
+}
+
+/**
+ * Tab (or Shift+Tab with `backward`) as Chromium's default action: focus moves from
+ * the focused element, or from the sequential focus navigation starting point, to the
+ * next element in sequential navigation order, with a focus ring, selecting an input's
+ * text. Past the last element focus leaves the page (the body is active); the next Tab
+ * starts again from the first. Returns the element focused, if any.
+ */
+export function sequentialFocusNavigation(document: Document, backward: boolean): Element | null {
+  let active: Element | null = document._activeElementRaw();
+  while (active) {
+    const inner = shadowRootOf(active)?.activeElement ?? null;
+    if (!inner || inner === active) {
+      break;
+    }
+    active = inner;
+  }
+  if (active === document.body) {
+    active = null;
+  }
+  const order = filterRadioGroups(sequentialOrder(document), active);
+  let target: Element | null = null;
+  const index = active ? order.indexOf(active) : -1;
+  if (index !== -1) {
+    target = order[index + (backward ? -1 : 1)] ?? null;
+  } else {
+    let point: StartingPoint | null = null;
+    if (active) {
+      const host = retargetInto(active, document);
+      if (host?.parentNode) {
+        point = { parent: host.parentNode, after: host.previousSibling };
+      }
+    } else {
+      point = startingPointFor(document);
+    }
+    if (!point) {
+      target = (backward ? order[order.length - 1] : order[0]) ?? null;
+    } else if (backward) {
+      for (let i = order.length - 1; i >= 0 && !target; i--) {
+        if (precedesPoint(order[i], point)) {
+          target = order[i];
+        }
+      }
+    } else {
+      target = order.find((element) => !precedesPoint(element, point!)) ?? null;
+    }
+  }
+  document._noteUserInput("keyboardFocus");
+  if (!target) {
+    const focused = document._activeElementRaw();
+    if (focused && focused !== document.body) {
+      blurElement(focused);
+    }
+    clearSequentialFocusStartingPoint(document);
+    return null;
+  }
+  const before = document._activeElementRaw();
+  focusElement(target, true);
+  // Chromium scrolls the newly focused element into view, as focus() does.
+  if (document._activeElementRaw() === target && target !== before && nativeScrolling(target)) {
+    scrollIntoViewIfNeeded(target);
+  }
+  // Chromium selects all of an input's text on Tab (a textarea keeps its selection).
+  if (
+    target.localName === "input" &&
+    target instanceof HTMLElement &&
+    isTextSelectionElement(target) &&
+    document._activeElementRaw() !== null
+  ) {
+    (target as unknown as { select(): void }).select();
+  }
+  return target;
+}
+
+function sequentialOrder(document: Document): Element[] {
+  const order: Element[] = [];
+  scopeOrder(document.childNodes, order);
+  return order;
+}
+
+// --- change for the user's edits ---
+
+// Text controls the user edited since their last change event, with the value they had
+// then. Created by the first user edit (editing.ts).
+let pendingChanges: WeakMap<Element, string> | null = null;
+
+/** The user edited `element`, whose value was `before`: change fires when it's committed. */
+export function notePendingChange(element: Element, before: string): void {
+  pendingChanges ??= new WeakMap();
+  if (!pendingChanges.has(element)) {
+    pendingChanges.set(element, before);
+  }
+}
+
+/** The value `element` had at its last change event, while the user's edits are pending. */
+export function pendingChangeValue(element: Element): string | undefined {
+  return pendingChanges?.get(element);
+}
+
+/** Script set the value: no change event for the edits before it. */
+export function clearPendingChange(element: Element): void {
+  pendingChanges?.delete(element);
+}
+
+/**
+ * Commits the user's edits to `element` (focus leaving it, Enter in an input): change
+ * fires if its value differs from the last committed one. With `later`, the entry is
+ * taken now and the returned function fires it.
+ */
+export function commitPendingChange(element: Element): void;
+export function commitPendingChange(element: Element, later: true): () => void;
+export function commitPendingChange(element: Element, later = false): (() => void) | void {
+  const before = pendingChanges?.get(element);
+  if (before === undefined) {
+    return later ? () => {} : undefined;
+  }
+  pendingChanges!.delete(element);
+  const fire = () => {
+    if ((element as unknown as { value: string }).value !== before) {
+      element.dispatchEvent(trustedEvent(new Event("change", { bubbles: true })));
+    }
+  };
+  if (later) {
+    return fire;
+  }
+  fire();
 }

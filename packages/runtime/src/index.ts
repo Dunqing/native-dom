@@ -309,6 +309,8 @@ import {
   noteInputModality,
   noteUserKeyboardInput,
   notePointerPress,
+  sequentialFocusNavigation,
+  clearPendingChange,
   type UserFocusInput,
   noteSelectEvent,
   noteSelectionChange,
@@ -317,6 +319,16 @@ import {
   setSelectionToEnd,
   syncSelectionForCurrentValue
 } from "./html-interaction.js";
+import {
+  canEdit,
+  canRedo,
+  canUndo,
+  noteSelectionMoved,
+  selectAll,
+  userEdit,
+  userHistory,
+  type EditInputType
+} from "./editing.js";
 import {
   afterKeydown,
   closeDialog,
@@ -3292,16 +3304,37 @@ export class Window extends EventTarget {
    * whose mousedown wasn't cancelled, which focuses `focus` (the pressed focusable area,
    * or none to blur) as Chromium's press does. Also the user's Escape keydowns (close
    * requests) and primary pointerdown/pointerup targets (light dismiss), for dialogs and
-   * popovers.
+   * popovers. And the default actions of the user's keys, after their keydown (and
+   * keypress) went undisturbed: a text edit with its beforeinput and input events
+   * ("edit", returning false when nothing editable has focus), undo and redo
+   * ("history"), Ctrl+A ("selectAll"), and Tab or Shift+Tab ("tab").
    */
   [USER_INPUT_SYMBOL](
     input:
       | { type: "keydown"; key?: string; ctrlKey?: boolean; metaKey?: boolean; altKey?: boolean }
       | { type: "tabFocus" }
-      | { type: "press"; focus: Element | null }
+      | { type: "press"; focus: Element | null; target?: Node | null }
       | { type: "pointerdown" | "pointerup"; target: Element }
-  ): void {
+      | { type: "edit"; inputType: EditInputType; data?: string | null }
+      | { type: "history"; redo: boolean }
+      | { type: "selectAll" }
+      | { type: "tab"; shift: boolean }
+  ): boolean | "canceled" | void {
     const document = this.document;
+    if (input.type === "edit") {
+      return userEdit(document, input.inputType, input.data ?? null);
+    }
+    if (input.type === "history") {
+      return userHistory(document, input.redo);
+    }
+    if (input.type === "selectAll") {
+      selectAll(document);
+      return true;
+    }
+    if (input.type === "tab") {
+      sequentialFocusNavigation(document, input.shift);
+      return true;
+    }
     if (input.type === "keydown") {
       noteUserKeyboardInput(document, input);
       // An Escape keydown is the user's close request once dispatched (afterKeydown).
@@ -3309,7 +3342,7 @@ export class Window extends EventTarget {
     } else if (input.type === "tabFocus") {
       document._noteUserInput("keyboardFocus");
     } else if (input.type === "press") {
-      notePointerPress(document, input.focus);
+      notePointerPress(document, input.focus, input.target);
     } else {
       // The user's primary pointerdown and pointerup, for popover and dialog light dismiss.
       lightDismiss(document, input.type, input.target);
@@ -6663,22 +6696,52 @@ export class Document extends Node {
     );
   }
 
-  // Editing commands aren't implemented: execCommand() runs none and returns false, and
-  // no command is enabled, as in Chromium with nothing editable selected and no clipboard
-  // access. queryCommandSupported() gives Chromium's answers, so feature checks see the
-  // commands Chrome has and then take the fallback execCommand()'s false leads to.
+  // The plain-text editing commands run as in Chromium: insertText, delete and
+  // forwardDelete in the focused text control or editing host (input fires, beforeinput
+  // doesn't), undo and redo over the user's edits (editing.ts), and selectAll. The
+  // others (formatting, clipboard) run none and return false, as in Chromium with no
+  // clipboard access; queryCommandSupported() gives Chromium's answers, so feature
+  // checks see the commands Chrome has and then take the fallback that false leads to.
   execCommand(commandId: string, showUI?: boolean, value?: string): boolean {
     requireCommandArgument("execCommand", arguments.length);
-    void commandId;
     void showUI;
-    void value;
-    return false;
+    switch (String(commandId).toLowerCase()) {
+      case "inserttext":
+        return (
+          userEdit(this, "insertText", value === undefined ? "" : String(value), true) === true
+        );
+      case "delete":
+        return userEdit(this, "deleteContentBackward", null, true) === true;
+      case "forwarddelete":
+        return userEdit(this, "deleteContentForward", null, true) === true;
+      case "undo":
+        return userHistory(this, false, true);
+      case "redo":
+        return userHistory(this, true, true);
+      case "selectall":
+        selectAll(this);
+        return true;
+      default:
+        return false;
+    }
   }
 
   queryCommandEnabled(commandId: string): boolean {
     requireCommandArgument("queryCommandEnabled", arguments.length);
-    void commandId;
-    return false;
+    switch (String(commandId).toLowerCase()) {
+      case "inserttext":
+      case "delete":
+      case "forwarddelete":
+        return canEdit(this);
+      case "undo":
+        return canUndo(this);
+      case "redo":
+        return canRedo(this);
+      case "selectall":
+        return true;
+      default:
+        return false;
+    }
   }
 
   queryCommandIndeterm(commandId: string): boolean {
@@ -10951,6 +11014,7 @@ export class HTMLElement extends Element {
     if (editState) {
       editState.valueEditedByUser = false;
     }
+    clearPendingChange(this);
     if (this.localName === "input") {
       const type = this.type.toLowerCase();
       if (isAttributeBackedInputType(type)) {
@@ -11183,6 +11247,7 @@ export class HTMLElement extends Element {
     state.selectionStart = start;
     state.selectionEnd = Math.max(start, end);
     state.selectionValueLength = this.value.length;
+    noteSelectionMoved(this);
     noteSelectionChange(this, before);
     noteSelectEvent(this, before);
   }
@@ -11208,6 +11273,7 @@ export class HTMLElement extends Element {
     state.selectionEnd = end;
     state.selectionStart = Math.min(start, end);
     state.selectionValueLength = this.value.length;
+    noteSelectionMoved(this);
     noteSelectionChange(this, before);
     noteSelectEvent(this, before);
   }
@@ -11257,6 +11323,7 @@ export class HTMLElement extends Element {
     state.selectionDirection =
       direction === "backward" || direction === "forward" ? direction : "none";
     state.selectionValueLength = this.value.length;
+    noteSelectionMoved(this);
     noteSelectionChange(this, before);
     noteSelectEvent(this, before);
   }

@@ -395,7 +395,9 @@ export function submitForm(
       const event = new SubmitEvent("submit", {
         bubbles: true,
         cancelable: true,
-        submitter: submitter ?? form
+        // requestSubmit() without a submitter (and implicit submission without a
+        // default button) submit with a null submitter, as in Chromium.
+        submitter
       });
       if (!form.dispatchEvent(event)) {
         return;

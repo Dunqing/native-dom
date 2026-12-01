@@ -4687,6 +4687,8 @@ describe("runtime elements", () => {
 
     form.addEventListener("submit", (event) => {
       calls.push(`${event.type}:${event.bubbles}:${event.cancelable}`);
+      // requestSubmit() without a submitter: null, as in Chromium.
+      expect((event as unknown as { submitter: unknown }).submitter).toBeNull();
       event.preventDefault();
     });
     form.addEventListener("reset", (event) => {

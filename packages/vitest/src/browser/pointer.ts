@@ -146,7 +146,7 @@ const FOCUSABLE =
  * user's input, which Chromium's :focus-visible heuristics, close requests (Escape) and
  * popover light dismiss follow.
  */
-export function userInputHook(): ((input: Record<string, unknown>) => void) | undefined {
+export function userInputHook(): ((input: Record<string, unknown>) => unknown) | undefined {
   const ndWindow = w.document?._associatedWindow;
   const hook = ndWindow?.[Symbol.for("nativeDom.userInput")];
   return typeof hook === "function" ? hook.bind(ndWindow) : undefined;
@@ -157,7 +157,7 @@ function focusForPress(target: Element) {
     ancestors(target).find((el) => !(el as any).disabled && el.matches(FOCUSABLE)) ?? null;
   const hook = userInputHook();
   if (hook) {
-    hook({ type: "press", focus });
+    hook({ type: "press", focus, target });
     return;
   }
   if (focus) {

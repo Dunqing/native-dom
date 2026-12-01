@@ -85,8 +85,9 @@ turns `test.browser` off for that project (see the package README). Decided
   less CPU and no more memory; Vuetify, which lists none, is unchanged (t62).
   The plugin keeps `vitest`, `vitest/browser` and the packages it inlines out
   of the bundle.
-- `@testing-library/user-event`, which the provider's keyboard and form
-  actions use (clicks and hovers go through its own `pointer.ts`), loads on a test file's first action, not with the setup file:
+- `@testing-library/user-event`, which the provider's clipboard shortcuts,
+  `selectOptions()` and `upload()` use (keys go through `keyboard.ts`, clicks
+  and hovers through `pointer.ts`), loads on a test file's first such action, not with the setup file:
   it brings a second `@testing-library/dom` and aria-query next to the
   framework's Testing Library, about 0.1 s of each Vuetify file's setup (t62).
 - `isolate: false` with `@native-dom/vitest/reset` stays optional (see

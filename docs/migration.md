@@ -310,6 +310,21 @@ events from `fireEvent` or `@testing-library/user-event` don't, and browser-mode
 `close` synchronously and don't move focus. A test that dismisses with a dispatched Escape
 needs browser mode, or `dialog.requestClose()` / `hidePopover()`.
 
+### Editing and keyboard events follow Chromium
+
+Text edits behave as in Chromium 158 (see [Editing](design/editing.md)):
+`document.execCommand()` runs `insertText`, `delete`, `forwardDelete`, `undo`, `redo` and
+`selectAll` in the focused text control or contenteditable and returns `true` (it
+returned `false` for every command), with an undo history of the user's edits; a
+`KeyboardEvent`'s `which` is its `keyCode` and a `MouseEvent`'s is its `button` plus one,
+whatever the init passes (jsdom and happy-dom honour an init's `which`); and
+`form.requestSubmit()` without a submitter fires `submit` with a null `submitter` (it was
+the form). In browser mode, keys are Playwright's: `userEvent.keyboard('A')` has `keyCode`
+65 and a held key (`{a>5/}`) repeats; typing replaces the selection, Tab follows
+sequential navigation order from where focus is after keydown, and Ctrl+Z undoes. A test
+that builds `new KeyboardEvent('keydown', { which: 13 })` and reads `which` needs
+`keyCode: 13`.
+
 ### Fix: timer handles are Node `Timeout` objects
 
 `setTimeout()` and `setInterval()` return Node's `Timeout` objects, as under Vitest's jsdom
