@@ -1,0 +1,20 @@
+{
+  "task": "t133",
+  "status": "landed",
+  "sha": "ac2e89bb",
+  "gate": "passed on ac2e89bb's tree (rebased on 66f9924c; first run on 5a4c39e failed only on tests/compat/wpt/pass-counts.json formatting, which 66f9924c fixes). Native-core steps not needed (only packages/bench and benchmarks/ changed). CI not run, billing.",
+  "summary": [
+    "Known-failure groups/entries and excludedFiles take a doms field; a scoped entry applies only to runs that include one of its environments, and then in all of them (comparisons keep equal workloads; the default native-dom-only correctness run runs them).",
+    "Scoped to happy-dom: 216 'fails on happy-dom' groups (element-plus 33, lexical 94, mantine 5 incl. the 'supports system properties' pattern, mui-material 58, reka-ui-core 21, tldraw-ui 1, vueuse 4), tldraw-editor's 3 window.alert entries, and 7 files (tldraw-ui 4 clipboard, element-plus avatar/image, lexical LexicalElementNode).",
+    "Native-dom-only runs (release binding, default features, --runs=1 --warmup=0) with them now running: tldraw-editor, tldraw-ui, element-plus, reka-ui-core, vueuse, mui-material, mantine all pass; lexical fails only the 8 DateTimeComponent 'expected a day to pick' tests t129 already reported as date-dependent on main. No new native-dom failures exposed; no native-dom known failures added.",
+    "Comparison check: tldraw-ui with --dom=native-dom,happy-dom still excludes the 4 files and skips both known failures in both environments (both exit 0).",
+    "D3: Mantine's system-properties pattern passes on native-dom with the default (no layout) binding, so the shorthand-percentage difference doesn't show there; it needs layout on, not run."
+  ],
+  "native_dom_failures_exposed": [],
+  "finding": "no native-dom regressions hidden by the happy-dom skips",
+  "gotchas": [
+    "main at 5a4c39e failed `pnpm -w check` on tests/compat/wpt/pass-counts.json formatting; fixed on main by 66f9924c.",
+    "Suites were not present in a fresh container; blobless clones at the README's pinned commits plus install took ~10 min for the 8 suites."
+  ],
+  "wip_branch": "wip/perf-2-t133"
+}
