@@ -1,0 +1,18 @@
+{
+  "id": "t182",
+  "title": "Public API consolidation (step 1: inventory and plan, then block for approval)",
+  "depends_on": [],
+  "files": [
+    "step 1: a plan doc on wip/perf-2-t182 only (no code)",
+    "step 2 (after approval): packages/*/package.json exports/bins, package entry points and re-exports, scripts/release*, .github/workflows/packages.yml, README, docs/, harness configs in packages/bench and research setups"
+  ],
+  "brief": "From the user's \"Yes\" (decisions.md 2026-12-01 ~13:33). Step 1 only in this attempt: inventory every published package's public surface (exports maps, named exports, bins) and check what the real-world suites, browser-mode projects (research/browser-mode-on-native-dom setups), docs (README, docs/options.md, docs/migration.md) and examples actually import. Write the exact before/after API list and a migration note, starting from the proposal in decisions.md ~13:33 (a)-(f): @native-dom/vitest as the main package with ./browser (folding in @native-dom/vitest-browser, Vitest browser deps as optional peers, wiring subpaths internal); @native-dom/jest-environment stays; @native-dom/runtime keeps Window and DOM classes, adds ./register (folding in @native-dom/register), stops exporting internal helpers (resetWindow, checkLayoutBinding, hostLazyGlobalNames, isUntouchedHostGlobal, sharedHTMLElementMember, inputDateIsoWeek and any similar: list each with who imports it); native-core and platform packages stay, documented internal; vitest-environment-native-dom only as a one-line alias if environment: \"native-dom\" needs it; youngGenerationFlags/missingYoungGenerationFlags/installWindowGlobals internal; @native-dom/cli: the options (unpublish vs keep as optional migration tool) with what it's used for. Note what the release scripts and packages.yml would need. Push the plan doc to wip/perf-2-t182 (Dunqing as %an and %cn), then write status 'blocked' with the plan (the exact before/after list, the migration note, and the step-2 change list) for the user's approval: it's breaking. Don't change main in this attempt. Step 2 runs after the approval is relayed: implement, update release scripts/workflows (packages.yml lists), docs, migration.md, all harness configs; gate, release:packages:pack, test:consumer, real-world and browser-mode suites. Release on hold: don't touch versions or tags. If a permission check refuses an action, don't work around it: report what wasn't run. CI not run (billing): record that.",
+  "model": null,
+  "status": "running",
+  "session": null,
+  "attempts": 1,
+  "wip_branch": null,
+  "approval": "The report session relayed (2026-12-01 ~13:33) that the user said \"Yes\" to the API consolidation task (decisions.md 2026-12-01 ~13:33). Step 2 needs the user's approval of the step-1 plan.",
+  "blocked_by": null,
+  "archived": false
+}
