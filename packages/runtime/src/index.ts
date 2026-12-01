@@ -2440,8 +2440,9 @@ export class Window extends EventTarget {
   #idlePeriodAfterFrame = false;
   // Documents whose focused element the next rendering step checks (queueDisabledFocusCheck).
   readonly #focusFixups = new Set<Document>();
-  readonly #timeouts = new Set<TimerHandle | number>();
-  readonly #intervals = new Set<TimerHandle | number>();
+  // Pending timers by id: a handle, its id and the id as a string all name the same timer.
+  readonly #timeouts = new Map<number, TimerHandle>();
+  readonly #intervals = new Map<number, TimerHandle>();
   readonly #nodeTimers: boolean;
   readonly #asyncTasks = new Set<Promise<unknown>>();
   #waitUntilCompletePromise: Promise<void> | null = null;
@@ -3057,23 +3058,21 @@ export class Window extends EventTarget {
     }
     this.#timeoutCount++;
     const timer = hostSetTimeout(() => {
-      this.#timeouts.delete(handle);
+      this.#timeouts.delete(id);
       if (this.#closed) {
         return;
       }
       this.#runTimerHandler(handler, arguments_);
     }, timeout);
-    const handle = this.#nodeTimers ? timer : timerId(timer);
-    this.#timeouts.add(handle);
-    return handle as number;
+    const id = timerId(timer);
+    this.#timeouts.set(id, timer);
+    return (this.#nodeTimers ? timer : id) as number;
   }
 
+  // As in Chromium, timeouts and intervals share one id pool, so either function clears
+  // either kind of timer, and an id converted from a string clears it too.
   clearTimeout(handle?: TimerHandle | number): void {
-    if (handle === undefined) {
-      return;
-    }
-    this.#timeouts.delete(handle);
-    hostClearTimeout(handle);
+    this.#clearTimer(handle);
   }
 
   setInterval(handler: TimerHandler, timeout?: number, ...arguments_: unknown[]): number {
@@ -3086,17 +3085,47 @@ export class Window extends EventTarget {
       }
       this.#runTimerHandler(handler, arguments_);
     }, timeout);
-    const handle = this.#nodeTimers ? timer : timerId(timer);
-    this.#intervals.add(handle);
-    return handle as number;
+    const id = timerId(timer);
+    this.#intervals.set(id, timer);
+    return (this.#nodeTimers ? timer : id) as number;
   }
 
   clearInterval(handle?: TimerHandle | number): void {
-    if (handle === undefined) {
+    this.#clearTimer(handle);
+  }
+
+  #clearTimer(handle: unknown): void {
+    if (handle === undefined || handle === null) {
       return;
     }
-    this.#intervals.delete(handle);
-    hostClearInterval(handle);
+    const id =
+      typeof handle === "number" || typeof handle === "string" || typeof handle === "object"
+        ? Number(handle)
+        : Number.NaN;
+    const timer = this.#timeouts.get(id) ?? this.#intervals.get(id);
+    if (timer === undefined) {
+      // Not a pending window timer: a host timer (see isHostTimerCall) or a stale handle.
+      hostClearTimeout(handle as TimerHandle);
+      return;
+    }
+    this.#timeouts.delete(id);
+    this.#intervals.delete(id);
+    hostClearTimeout(timer);
+  }
+
+  // Node's Timeout#close() and [Symbol.dispose]() clear a timer without going through
+  // the window's clearTimeout; Node marks such a timer _destroyed.
+  #forgetClosedTimers(): void {
+    if (!this.#nodeTimers) {
+      return;
+    }
+    for (const timers of [this.#timeouts, this.#intervals]) {
+      for (const [id, timer] of timers) {
+        if ((timer as { _destroyed?: boolean })._destroyed) {
+          timers.delete(id);
+        }
+      }
+    }
   }
 
   getComputedStyle(element: Element, pseudoElement?: string | null): CSSStyleDeclaration {
@@ -3587,6 +3616,7 @@ export class Window extends EventTarget {
   }
 
   #pendingAsyncTaskCount(): number {
+    this.#forgetClosedTimers();
     return (
       this.#timeouts.size +
       this.#intervals.size +
@@ -3636,12 +3666,12 @@ export class Window extends EventTarget {
     if (disposeRendering) {
       disposeDocumentRendering(this.document);
     }
-    for (const handle of this.#timeouts) {
-      hostClearTimeout(handle);
+    for (const timer of this.#timeouts.values()) {
+      hostClearTimeout(timer);
     }
     this.#timeouts.clear();
-    for (const handle of this.#intervals) {
-      hostClearInterval(handle);
+    for (const timer of this.#intervals.values()) {
+      hostClearInterval(timer);
     }
     this.#intervals.clear();
     this.#cancelAnimationFrameTask?.();
@@ -3663,13 +3693,16 @@ export class Window extends EventTarget {
 
   static {
     setWindowInternals({
-      pendingTasks: (window) => ({
-        timeouts: window.#timeouts.size,
-        intervals: window.#intervals.size,
-        animationFrames: window.#animationFrames.size,
-        idleCallbacks: window.#idleCallbacks.size,
-        asyncTasks: window.#asyncTasks.size
-      }),
+      pendingTasks: (window) => {
+        window.#forgetClosedTimers();
+        return {
+          timeouts: window.#timeouts.size,
+          intervals: window.#intervals.size,
+          animationFrames: window.#animationFrames.size,
+          idleCallbacks: window.#idleCallbacks.size,
+          asyncTasks: window.#asyncTasks.size
+        };
+      },
       initialState: (window) => window.#initialState
     });
   }
