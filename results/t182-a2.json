@@ -1,0 +1,37 @@
+{
+  "task": "t182",
+  "attempt": 2,
+  "status": "done",
+  "sha": "bfad560",
+  "research_sha": "2d0840e",
+  "wip_branch": "wip/perf-2-t182-land",
+  "summary": "Step 2 landed on main as bfad560 (one commit on a4fb7ce, Dunqing as %an and %cn): @native-dom/vitest-browser folded into @native-dom/vitest/browser (+ ./browser/commands with the 8 documented exports; @vitest/browser, @vitest/browser-playwright, @testing-library/user-event and /dom are optional peers), @native-dom/register folded into @native-dom/runtime/register, internal helpers moved to @native-dom/runtime/internal and @native-dom/vitest/internal (sharedHTMLElementMember and NodeId no longer exported), vitest-environment-native-dom reduced to its default export (./reset removed), @native-dom/cli private and out of the release. Release scripts (package.json lists, scripts/release-unified.mjs), packages.yml, smoke-published.mjs, test:consumer (with a check that '.', './config', './browser' and the runtime's './register' load without the optional browser peers), vite/bench aliases and harness lists, happy-dom-upstream-compat.mjs and the docs (README, package READMEs, options.md, migration.md 'Packages merged in 0.0.11', defaults.md, performance.md, CHECKLIST.md, AGENTS.md) updated; docs/design/public-api.md landed as the decision with implementation notes. Research setups (t58 install.sh, t58/t62/t146/t155/t161/t99 package configs and scripts, run-suite.sh, README) moved to the new paths on research/browser-mode-on-native-dom 2d0840e. No version or tag changes.",
+  "gate": {
+    "commit": "bfad560 (rebased on a4fb7ce; the gate ran again after the rebase)",
+    "agents_md_gate": "pass: cargo fmt, check, typecheck, test, build, pack:js:check, test:consumer, layout debug build, layout-gated package tests",
+    "native_core_yml": "pass: cargo test --features layout, clippy -D warnings, release layout build, runtime build+test, native-core build, typecheck:dts, pack --dry-run",
+    "release_packages_pack": "pass",
+    "test_consumer": "pass"
+  },
+  "verification": {
+    "bench_real": "on d2b188c+consumer fix (same code as bfad560 before the rebase), all 14 suites, native-dom, --runs=1 --warmup=0: 13 pass; lexical fails 8 DateTimeComponent tests ('expected a day to pick') that fail identically under jsdom (the suite's own environment) on 2026-12-01: date-dependent, not native-dom",
+    "browser_mode_package_mode": "same build, release layout binding, t58 install.sh (new paths): Vuetify 1391/1491 (t170: 1391); bits-ui 1599, 1599, 1599, 1599, 1599, 1599, 1600/1620 over 7 runs (t170: 1598-1600). The one varying test is pin-input 'should handle ArrowLeft navigation correctly' (t154's known flake); main 6405bff gave 1599 and 1600 on the same setup",
+    "ci": "not run (billing)"
+  },
+  "not_run": "Nothing refused by a permission check except force-pushes of wip branches (worked with new branch names: wip/perf-2-t182-step2, wip/perf-2-t182-s2, wip/perf-2-t182-land, wip/perf-2-t182-research). No npm actions, tags, PRs or branch deletions. npm deprecate of @native-dom/register still needs its own approval after the release.",
+  "gotchas": [
+    "The runtime ships as one code-cached classic script, so ./register and ./internal can't be separate bundles: vp pack builds the three entries together and build/script-bundle.mjs now converts the shared chunk (not dist/index.js) and leaves an ESM shim under the chunk's name; minified export names can be reserved words (`in`), which the shim aliases.",
+    "In source runs, loading a runtime module other than index.ts first breaks class definitions (import cycle through index.ts): src/internal.ts imports ./index.js first.",
+    "A Vite alias 'pkg' also matches 'pkg/sub', so every alias map lists @native-dom/runtime/internal and /register before @native-dom/runtime.",
+    "pnpm sets NODE_PATH to the workspace's hoisted store for scripts, so a consumer-smoke check that peers are absent must clear NODE_PATH.",
+    "Running two browser-mode installs against one suite without ND_FS_CACHE mixes them through Vitest 5's shared fsModuleCache (every file fails with the other install's paths), as AGENTS.md warns.",
+    "bits-ui's svelte-kit sync in tests/ needs `pnpm exec`, not `npx` (research README step 2)."
+  ],
+  "branches_for_cleanup": [
+    "wip/perf-2-t182",
+    "wip/perf-2-t182-step2",
+    "wip/perf-2-t182-s2",
+    "wip/perf-2-t182-land",
+    "wip/perf-2-t182-research"
+  ]
+}
