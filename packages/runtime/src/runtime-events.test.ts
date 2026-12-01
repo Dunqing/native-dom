@@ -1532,10 +1532,12 @@ describe("removing the focused element", () => {
     expect(log).toEqual([]);
     expect(document.activeElement).toBe(b);
 
-    // A disabled fieldset disables the controls in it.
+    // A fieldset that becomes disabled blurs the control in it at once, as Chromium 158.
     document.getElementById("f")!.setAttribute("disabled", "");
-    await task();
     expect(log).toEqual(["blur BODY", "focusout BODY", "bubbled"]);
+    log.length = 0;
+    await task();
+    expect(log).toEqual([]);
 
     // Other elements keep focus: `disabled` does not apply to them.
     const div = document.createElement("div");
@@ -1545,6 +1547,81 @@ describe("removing the focused element", () => {
     div.setAttribute("disabled", "");
     await task();
     expect(document.activeElement).toBe(div);
+  });
+});
+
+describe("focus fixup", () => {
+  // Checked against Chromium 158: like a `disabled` change, a change that leaves the
+  // focused element unfocusable moves focus to the body at the end of the next
+  // rendering step, with blur and focusout. A `hidden` attribute on the element, and a
+  // `tabindex` or `contenteditable` change that leaves it unfocusable, blur at once.
+  it("blurs a focused element that stops being focusable", async () => {
+    const window = new Window();
+    const { document } = window;
+    const frame = () => new Promise((resolve) => window.requestAnimationFrame(resolve));
+    const task = async () => {
+      await frame();
+      await frame();
+    };
+    const cases: [string, (element: HTMLElement) => void, boolean][] = [
+      ["<button id=e>b</button>", (e) => (e.style.display = "none"), false],
+      ["<div><button id=e>b</button></div>", (e) => (e.parentElement!.className = "gone"), false],
+      [
+        "<div><button id=e>b</button></div>",
+        (e) => ((e.parentElement as unknown as HTMLElement).hidden = true),
+        false
+      ],
+      ["<button id=e>b</button>", (e) => (e.style.visibility = "hidden"), false],
+      ["<input id=e>", (e) => ((e as unknown as { inert: boolean }).inert = true), false],
+      ["<input id=e>", (e) => e.setAttribute("type", "hidden"), false],
+      ["<a id=e href=#>a</a>", (e) => e.removeAttribute("href"), false],
+      ["<button id=e>b</button>", (e) => (e.hidden = true), true],
+      ["<button id=e style='display: block'>b</button>", (e) => (e.hidden = true), true],
+      ["<div id=e tabindex=0>d</div>", (e) => e.removeAttribute("tabindex"), true],
+      ["<div id=e tabindex=0>d</div>", (e) => e.setAttribute("tabindex", "x"), true],
+      ["<div id=e contenteditable>d</div>", (e) => (e.contentEditable = "false"), true],
+      ["<div id=e contenteditable>d</div>", (e) => e.removeAttribute("contenteditable"), true]
+    ];
+    for (const [html, change, sync] of cases) {
+      document.body.innerHTML = `<style>.gone { display: none }</style>${html}`;
+      const element = document.getElementById("e") as unknown as HTMLElement;
+      const log: string[] = [];
+      for (const type of ["blur", "focusout"]) {
+        element.addEventListener(type, () =>
+          log.push(`${type} ${document.activeElement?.tagName}`)
+        );
+      }
+      element.focus();
+      expect(document.activeElement, html).toBe(element);
+      change(element);
+      expect(log, html).toEqual(sync ? ["blur BODY", "focusout BODY"] : []);
+      await task();
+      expect(log, html).toEqual(["blur BODY", "focusout BODY"]);
+      expect(document.activeElement, html).toBe(document.body);
+    }
+
+    // Changes that leave it focusable keep focus.
+    document.body.innerHTML = `<button id=e tabindex=0>b</button><div id=d tabindex=0>d</div>`;
+    const div = document.getElementById("d") as unknown as HTMLElement;
+    div.focus();
+    div.tabIndex = -1;
+    div.hidden = false;
+    await task();
+    expect(document.activeElement).toBe(div);
+    div.setAttribute("hidden", "");
+    div.removeAttribute("hidden");
+    expect(document.activeElement).toBe(document.body);
+    const keep = document.getElementById("e") as unknown as HTMLElement;
+    keep.focus();
+    keep.removeAttribute("tabindex");
+    expect(document.activeElement).toBe(keep);
+    const button = keep;
+    button.focus();
+    button.style.display = "none";
+    button.style.display = "";
+    button.textContent = "c";
+    await task();
+    expect(document.activeElement).toBe(button);
   });
 });
 

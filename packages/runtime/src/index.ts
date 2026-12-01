@@ -289,8 +289,10 @@ import {
   reportInvalidIframeSandboxFlags,
   blurRemovedFocus,
   blurRemovedFocusInChildren,
-  queueDisabledFocusCheck,
-  runDisabledFocusFixup,
+  blurAfterFocusAttributeChange,
+  blurFocusInDisabledFieldset,
+  queueFocusFixup,
+  runFocusFixup,
   noteInputModality,
   noteSelectEvent,
   noteSelectionChange,
@@ -2456,7 +2458,7 @@ export class Window extends EventTarget {
   >();
   #cancelIdlePeriodTask: (() => void) | null = null;
   #idlePeriodAfterFrame = false;
-  // Documents whose focused element the next rendering step checks (queueDisabledFocusCheck).
+  // Documents whose focused element the next rendering step checks (queueFocusFixup).
   readonly #focusFixups = new Set<Document>();
   // Pending timers by id: a handle, its id and the id as a string all name the same timer.
   readonly #timeouts = new Map<number, TimerHandle>();
@@ -3231,7 +3233,7 @@ export class Window extends EventTarget {
     this.#frameTaskTimeoutCount = -1;
   }
 
-  /** Runs runDisabledFocusFixup for `document` at the end of the next rendering step. */
+  /** Runs runFocusFixup for `document` at the end of the next rendering step. */
   _scheduleFocusFixup(document: Document): void {
     if (this.#closed || this.#focusFixups.has(document)) {
       return;
@@ -3298,7 +3300,7 @@ export class Window extends EventTarget {
       const documents = [...this.#focusFixups];
       this.#focusFixups.clear();
       for (const document of documents) {
-        runDisabledFocusFixup(document);
+        document._runFocusFixup();
       }
     }
   }
@@ -5486,6 +5488,7 @@ export class Document extends Node {
   #bodyId: NodeId;
   #treeRootsVersion = -1;
   #mutationVersion = 0;
+  #focusFixupQueued = false;
   // The base URL baseURI last computed, for this mutation version and document URL.
   #baseUrl = "";
   #baseUrlFallback = "";
@@ -6820,6 +6823,12 @@ export class Document extends Node {
     return this.#mutationVersion;
   }
 
+  /** The rendering step's focus fixup, which the next DOM change queues again. */
+  _runFocusFixup(): void {
+    this.#focusFixupQueued = false;
+    runFocusFixup(this);
+  }
+
   /** Advances on every mutation that can change some element's computed style. */
   _styleVersion(): number {
     return this.#styleVersion;
@@ -7803,6 +7812,11 @@ export class Document extends Node {
       this.#styleVersion++;
       notifyIntersectionObservers();
       noteStyleMutation(this);
+    }
+    // A change can leave the focused element unfocusable (focus fixup).
+    if (this.#activeElement !== null && !this.#focusFixupQueued) {
+      this.#focusFixupQueued = true;
+      queueFocusFixup(this);
     }
     if (treeChanged) {
       this.#treeVersion++;
@@ -8981,6 +8995,15 @@ export class Element extends Node {
       return;
     }
     this.#setAttribute(name, value);
+    if (
+      name?.length === 8 &&
+      this instanceof HTMLFieldSetElement &&
+      asciiLowercase(name) === "disabled"
+    ) {
+      blurFocusInDisabledFieldset(this);
+    } else if (this._document._activeElementRaw() === this) {
+      blurAfterFocusAttributeChange(this, asciiLowercase(String(name)), false);
+    }
   }
 
   #setAttribute(name: string, value: string): void {
@@ -9000,9 +9023,6 @@ export class Element extends Node {
       this.localName === "iframe"
     ) {
       reportInvalidIframeSandboxFlags(this, stringValue);
-    }
-    if (normalizedName === "disabled" && this._document._activeElementRaw() !== null) {
-      queueDisabledFocusCheck(this._document);
     }
     const slotSnapshot =
       normalizedName === "slot"
@@ -9393,6 +9413,9 @@ export class Element extends Node {
       return;
     }
     this.#removeAttribute(name);
+    if (this._document._activeElementRaw() === this) {
+      blurAfterFocusAttributeChange(this, asciiLowercase(String(name)), true);
+    }
   }
 
   #removeAttribute(name: string): void {

@@ -259,24 +259,73 @@ export function blurRemovedFocus(node: Node): void {
   blurFocusedElement(focused, null);
 }
 
-const DISABLEABLE_CONTROLS = new Set(["button", "input", "select", "textarea"]);
-
 /**
- * Chromium's focus fixup for `disabled`: after a `disabled` attribute changes, the end
- * of the next rendering step (after animation frame callbacks and resize observations)
- * moves focus from a form control that is now disabled, itself or through a fieldset,
- * to the body, firing blur and then a bubbling focusout with no relatedTarget.
+ * Chromium's focus fixup: at the end of the next rendering step after a DOM change
+ * (after animation frame callbacks and resize observations), a focused element that is
+ * no longer focusable (disabled, itself or through a fieldset; inert; no longer a
+ * focusable area, such as a div that lost its tabindex or an input that became
+ * type=hidden; or no longer rendered, under display: none or with visibility: hidden)
+ * loses focus to the body, firing blur and then a bubbling focusout with no
+ * relatedTarget. The HTML Standard's focus fixup fires no events.
  */
-export function queueDisabledFocusCheck(document: Document): void {
+export function queueFocusFixup(document: Document): void {
   document._associatedWindow._scheduleFocusFixup(document);
 }
 
-/** The rendering step's part of queueDisabledFocusCheck. */
-export function runDisabledFocusFixup(document: Document): void {
+/** The rendering step's part of queueFocusFixup. */
+export function runFocusFixup(document: Document): void {
   const focused = document._activeElementRaw();
+  if (focused && isConnectedForFocus(focused) && !isStillFocusable(focused)) {
+    blurFocusedElement(focused, null);
+  }
+}
+
+const DISABLEABLE_CONTROLS = new Set(["button", "input", "select", "textarea"]);
+
+/** The checks focusElement makes, for an element that has focus. */
+function isStillFocusable(element: Element): boolean {
+  return (
+    isFocusableArea(element) &&
+    !(
+      element instanceof HTMLElement &&
+      DISABLEABLE_CONTROLS.has(element.localName) &&
+      isDisabledFormElement(element)
+    ) &&
+    !isInertElement(element) &&
+    isRenderedForFocus(element)
+  );
+}
+
+/**
+ * Chromium blurs the focused element at once, not at the next rendering step, when it
+ * gets a `hidden` attribute (even one its style overrides), and when a change to its
+ * `tabindex` or `contenteditable` leaves it unfocusable.
+ */
+export function blurAfterFocusAttributeChange(
+  element: Element,
+  name: string,
+  removed: boolean
+): void {
+  if (
+    ((name === "hidden" && !removed) ||
+      ((name === "tabindex" || name === "contenteditable") && !isStillFocusable(element))) &&
+    element.ownerDocument?._activeElementRaw() === element &&
+    isConnectedForFocus(element)
+  ) {
+    blurFocusedElement(element, null);
+  }
+}
+
+/**
+ * Chromium blurs a focused form control in a fieldset that becomes disabled at once,
+ * not at the next rendering step as for the control's own `disabled`.
+ */
+export function blurFocusInDisabledFieldset(fieldset: Element): void {
+  const focused = fieldset.ownerDocument?._activeElementRaw();
   if (
     focused instanceof HTMLElement &&
-    DISABLEABLE_CONTROLS.has(focused.localName) &&
+    focused !== fieldset &&
+    fieldset.contains(focused) &&
     isConnectedForFocus(focused) &&
     isDisabledFormElement(focused)
   ) {

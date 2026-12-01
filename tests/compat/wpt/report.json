@@ -3,7 +3,7 @@
     "repository": "https://github.com/web-platform-tests/wpt",
     "commit": "9b7a0c053ee44a9dac18000b6872596e5ff024ca"
   },
-  "generatedAt": "2026-12-01T06:19:01.986Z",
+  "generatedAt": "2026-12-01T07:48:35.687Z",
   "skippedFiles": {
     "reason": "XHTML tests need an XML parser for the test page",
     "count": 51
@@ -11,17 +11,17 @@
   "environments": {
     "native-dom": {
       "dom": "native-dom",
-      "durationMs": 1389812,
+      "durationMs": 1405820,
       "totals": {
         "files": 2631,
         "subtests": 106580,
-        "pass": 99330,
-        "needs-layout": 330,
+        "pass": 99358,
+        "needs-layout": 329,
         "needs-navigation": 1433,
-        "real-gap": 4708,
+        "real-gap": 4681,
         "harness-limitation": 779,
-        "unexpected": 2,
-        "pass-record": 2,
+        "unexpected": 0,
+        "pass-record": 0,
         "unclassified": 0
       },
       "folders": {
@@ -40,10 +40,10 @@
         "css/selectors": {
           "files": 300,
           "subtests": 5900,
-          "pass": 4738,
+          "pass": 4746,
           "needs-layout": 8,
           "needs-navigation": 429,
-          "real-gap": 678,
+          "real-gap": 670,
           "harness-limitation": 47,
           "unexpected": 0,
           "pass-record": 0,
@@ -76,13 +76,13 @@
         "dom/nodes": {
           "files": 369,
           "subtests": 10786,
-          "pass": 8408,
+          "pass": 8420,
           "needs-layout": 9,
           "needs-navigation": 597,
-          "real-gap": 1761,
+          "real-gap": 1749,
           "harness-limitation": 11,
-          "unexpected": 2,
-          "pass-record": 2,
+          "unexpected": 0,
+          "pass-record": 0,
           "unclassified": 0
         },
         "dom/ranges": {
@@ -124,10 +124,10 @@
         "html/interaction/focus": {
           "files": 206,
           "subtests": 575,
-          "pass": 198,
-          "needs-layout": 17,
+          "pass": 202,
+          "needs-layout": 16,
           "needs-navigation": 34,
-          "real-gap": 97,
+          "real-gap": 94,
           "harness-limitation": 229,
           "unexpected": 0,
           "pass-record": 0,
@@ -148,10 +148,10 @@
         "html/semantics/forms": {
           "files": 522,
           "subtests": 4662,
-          "pass": 3760,
+          "pass": 3764,
           "needs-layout": 23,
           "needs-navigation": 73,
-          "real-gap": 552,
+          "real-gap": 548,
           "harness-limitation": 254,
           "unexpected": 0,
           "pass-record": 0,
@@ -4392,24 +4392,7 @@
           "file": "css/selectors/focus-display-none-001.html",
           "harness": "OK",
           "subtests": 2,
-          "pass": 0,
-          "failureCounts": {
-            "real-gap": 2
-          },
-          "failureSamples": [
-            {
-              "name": "Test ':focus' after 'display:none' on input",
-              "status": "FAIL",
-              "message": "assert_false: Check input doesn't match ':focus' after getting 'display: none' expected false got true",
-              "classification": "real-gap"
-            },
-            {
-              "name": "Test ':focus' after 'display:none' on input's parent",
-              "status": "FAIL",
-              "message": "assert_false: Check input doesn't match ':focus' after parent got 'display: none' expected false got true",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 2
         },
         {
           "file": "css/selectors/focus-in-focus-event-001.html",
@@ -5064,24 +5047,7 @@
           "file": "css/selectors/focus-within-display-none-001.html",
           "harness": "OK",
           "subtests": 2,
-          "pass": 0,
-          "failureCounts": {
-            "real-gap": 2
-          },
-          "failureSamples": [
-            {
-              "name": "Test ':focus-within' after 'display:none' on input",
-              "status": "FAIL",
-              "message": "assert_false: Check input doesn't match ':focus-within' after getting 'display: none' expected false got true",
-              "classification": "real-gap"
-            },
-            {
-              "name": "Test ':focus-within' after 'display:none' on input's parent",
-              "status": "FAIL",
-              "message": "assert_false: Check input doesn't match ':focus-within' after parent got 'display: none' expected false got true",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 2
         },
         {
           "file": "css/selectors/focus-within-focus-move.html",
@@ -6283,30 +6249,7 @@
           "file": "css/selectors/invalidation/option-disabled-when-ancestor-changes.html",
           "harness": "OK",
           "subtests": 4,
-          "pass": 0,
-          "failureCounts": {
-            "real-gap": 4
-          },
-          "failureSamples": [
-            {
-              "name": "option :disabled and :has(option:disabled) invalidate when ancestor select disabled toggles",
-              "status": "FAIL",
-              "message": "assert_equals: option color after disabling select expected \"rgb(255, 0, 0)\" but got \"rgb(0, 0, 0)\"",
-              "classification": "real-gap"
-            },
-            {
-              "name": "optgroup :disabled and :has(optgroup:disabled) invalidate when ancestor select disabled toggles",
-              "status": "FAIL",
-              "message": "assert_equals: optgroup color after disabling select expected \"rgb(255, 0, 0)\" but got \"rgb(0, 0, 0)\"",
-              "classification": "real-gap"
-            },
-            {
-              "name": "option :disabled and :has(option:disabled) invalidate when ancestor fieldset disabled toggles",
-              "status": "FAIL",
-              "message": "assert_equals: option color after disabling fieldset expected \"rgb(255, 0, 0)\" but got \"rgb(0, 0, 0)\"",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 4
         },
         {
           "file": "css/selectors/invalidation/part-dir.html",
@@ -14550,11 +14493,6 @@
           "harness": "OK",
           "subtests": 279,
           "pass": 277,
-          "expectedPass": 267,
-          "dropped": [
-            "Should throw NOT_SUPPORTED_ERR for non-legacy event interface \"TransitionEvent\"",
-            "Should throw NOT_SUPPORTED_ERR for pluralized legacy event interface \"KeyboardEvents\""
-          ],
           "failureCounts": {
             "real-gap": 2
           },
@@ -15995,53 +15933,13 @@
           "file": "dom/nodes/moveBefore/focus-preserve.html",
           "harness": "OK",
           "subtests": 5,
-          "pass": 2,
-          "failureCounts": {
-            "real-gap": 3
-          },
-          "failureSamples": [
-            {
-              "name": "Focus is fixed up after moveBefore() moves the focused element into an inert subtree",
-              "status": "FAIL",
-              "message": "assert_equals: Focus is fixed up after a rendering update expected Element node <body>\n<script>\n\"use strict\";\n\nfunction createTestNodes(t... but got Element nod",
-              "classification": "real-gap"
-            },
-            {
-              "name": "Focus is fixed up after moveBefore() moves the focused element into a hidden parent",
-              "status": "FAIL",
-              "message": "assert_equals: Focus is fixed up after a rendering update expected Element node <body>\n<script>\n\"use strict\";\n\nfunction createTestNodes(t... but got Element nod",
-              "classification": "real-gap"
-            },
-            {
-              "name": "Focus is fixed up after moveBefore() moves an ancestor of the focused element into a hidden parent",
-              "status": "FAIL",
-              "message": "assert_equals: Focus is fixed up after a rendering update expected Element node <body>\n<script>\n\"use strict\";\n\nfunction createTestNodes(t... but got Element nod",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 5
         },
         {
           "file": "dom/nodes/moveBefore/focus-within.html",
           "harness": "OK",
           "subtests": 5,
-          "pass": 3,
-          "failureCounts": {
-            "real-gap": 2
-          },
-          "failureSamples": [
-            {
-              "name": ":focus-within should be eventually up to date when moving to an inert subtree",
-              "status": "FAIL",
-              "message": "assert_array_equals: lengths differ, expected array [] length 0, got [\"HTML\", \"BODY\", \"inert_parent\", \"button\"] length 4",
-              "classification": "real-gap"
-            },
-            {
-              "name": ":focus-within should be eventually up to date when moving to a subtree that would become inert via style",
-              "status": "FAIL",
-              "message": "assert_array_equals: lengths differ, expected array [] length 0, got [\"HTML\", \"BODY\", \"inert_when_not_empty_parent\", \"button\"] length 4",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 5
         },
         {
           "file": "dom/nodes/moveBefore/form-associated-custom-element-reset.html",
@@ -16779,9 +16677,9 @@
           "file": "dom/nodes/MutationObserver-childList.html",
           "harness": "OK",
           "subtests": 40,
-          "pass": 24,
+          "pass": 31,
           "failureCounts": {
-            "real-gap": 16
+            "real-gap": 9
           },
           "failureSamples": [
             {
@@ -16791,15 +16689,15 @@
               "classification": "real-gap"
             },
             {
-              "name": "childList Node.insertBefore: addition mutation",
+              "name": "childList Node.insertBefore: fragment addition mutations",
               "status": "FAIL",
-              "message": "assert_equals: nextSibling didn't match expected Element node <span>text content</span> but got null",
+              "message": "assert_equals: mutation records must match expected 1 but got 2",
               "classification": "real-gap"
             },
             {
-              "name": "childList Node.insertBefore: removal and addition mutations",
+              "name": "childList Node.insertBefore: fragment removal mutations",
               "status": "FAIL",
-              "message": "assert_equals: nextSibling didn't match expected Element node <span>AN</span> but got null",
+              "message": "assert_equals: mutation records must match expected 1 but got 2",
               "classification": "real-gap"
             }
           ]
@@ -22321,9 +22219,9 @@
           "file": "html/interaction/focus/focusreset/focusreset-cancelled-by-focus-update.tentative.html",
           "harness": "OK",
           "subtests": 13,
-          "pass": 6,
+          "pass": 9,
           "failureCounts": {
-            "real-gap": 7
+            "real-gap": 4
           },
           "failureSamples": [
             {
@@ -22500,27 +22398,27 @@
           "file": "html/interaction/focus/processing-model/focus-fixup-rule-one-no-dialogs.html",
           "harness": "OK",
           "subtests": 8,
-          "pass": 3,
+          "pass": 4,
           "failureCounts": {
-            "needs-layout": 5
+            "needs-layout": 4
           },
           "failureSamples": [
             {
               "name": "#button2",
               "status": "FAIL",
-              "message": "assert_not_equals: focus is fixed up got disallowed value Element node <button id=\"button2\" hidden=\"\">Button 2</button>",
+              "message": "assert_equals: active element isn't fixed-up sync expected Element node <button id=\"button2\" hidden=\"\">Button 2</button> but got Element node <body><div>\n  <but",
               "classification": "needs-layout"
             },
             {
-              "name": "#button5",
+              "name": "#button4",
               "status": "FAIL",
-              "message": "assert_not_equals: focus is fixed up got disallowed value Element node <button id=\"button5\">Button 5</button>",
+              "message": "assert_equals: active element isn't fixed-up sync expected Element node <button id=\"button4\">Button 4</button> but got Element node <body><div>\n  <button id=\"bu",
               "classification": "needs-layout"
             },
             {
               "name": "#div",
               "status": "FAIL",
-              "message": "assert_not_equals: focus is fixed up got disallowed value Element node <div id=\"div\">Div</div>",
+              "message": "assert_equals: active element isn't fixed-up sync expected Element node <div id=\"div\">Div</div> but got Element node <body><div>\n  <button id=\"button1\" disabled",
               "classification": "needs-layout"
             }
           ]
@@ -29912,23 +29810,11 @@
           "file": "html/semantics/forms/the-select-element/customizable-select/option-disabled-optgroup-wrapper.html",
           "harness": "OK",
           "subtests": 3,
-          "pass": 0,
+          "pass": 2,
           "failureCounts": {
-            "real-gap": 3
+            "real-gap": 1
           },
           "failureSamples": [
-            {
-              "name": ":disabled matches option in wrapper inside disabled optgroup",
-              "status": "FAIL",
-              "message": "assert_true: Option inside <optgroup disabled><div> should match :disabled expected true got false",
-              "classification": "real-gap"
-            },
-            {
-              "name": ":disabled updates dynamically when optgroup disabled changes with wrapper",
-              "status": "FAIL",
-              "message": "assert_true: Option should become disabled when optgroup becomes disabled expected true got false",
-              "classification": "real-gap"
-            },
             {
               "name": "selectedness setting algorithm skips wrapped options in disabled optgroup",
               "status": "FAIL",
@@ -29941,17 +29827,11 @@
           "file": "html/semantics/forms/the-select-element/customizable-select/option-disabled-optgroup.html",
           "harness": "OK",
           "subtests": 6,
-          "pass": 2,
+          "pass": 4,
           "failureCounts": {
-            "real-gap": 4
+            "real-gap": 2
           },
           "failureSamples": [
-            {
-              "name": "options should check ancestor optgroup for disabled state.",
-              "status": "FAIL",
-              "message": "assert_equals: color after optgroup disabled expected \"rgb(128, 128, 128)\" but got \"rgb(0, 0, 0)\"",
-              "classification": "real-gap"
-            },
             {
               "name": "disabled select",
               "status": "FAIL",

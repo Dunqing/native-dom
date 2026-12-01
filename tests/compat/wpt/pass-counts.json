@@ -4009,13 +4009,7 @@
   "css/selectors/featureless-007.html": 24,
   "css/selectors/first-child.html": 5,
   "css/selectors/first-of-type.html": 9,
-  "css/selectors/focus-display-none-001.html": {
-    "pass": [],
-    "fail": [
-      "Test ':focus' after 'display:none' on input",
-      "Test ':focus' after 'display:none' on input's parent"
-    ]
-  },
+  "css/selectors/focus-display-none-001.html": 2,
   "css/selectors/focus-in-focus-event-001.html": 3,
   "css/selectors/focus-in-focusin-event-001.html": 3,
   "css/selectors/focus-visible-001.html": {
@@ -4252,13 +4246,7 @@
       "Move 'target1' in 'container2'"
     ]
   },
-  "css/selectors/focus-within-display-none-001.html": {
-    "pass": [],
-    "fail": [
-      "Test ':focus-within' after 'display:none' on input",
-      "Test ':focus-within' after 'display:none' on input's parent"
-    ]
-  },
+  "css/selectors/focus-within-display-none-001.html": 2,
   "css/selectors/focus-within-focus-move.html": {
     "pass": [],
     "fail": [
@@ -11747,28 +11735,8 @@
       "Don't fire focusin/out when reparenting an element that has focus within"
     ]
   },
-  "dom/nodes/moveBefore/focus-preserve.html": {
-    "pass": [
-      "moveBefore() preserves focus and a backward selection in a text input",
-      "moveBefore() preserves focus when the focused element remains focusable"
-    ],
-    "fail": [
-      "Focus is fixed up after moveBefore() moves an ancestor of the focused element into a hidden parent",
-      "Focus is fixed up after moveBefore() moves the focused element into a hidden parent",
-      "Focus is fixed up after moveBefore() moves the focused element into an inert subtree"
-    ]
-  },
-  "dom/nodes/moveBefore/focus-within.html": {
-    "pass": [
-      "focus-within should be updated when reparenting an element that has focus within",
-      "focus-within should be updated when reparenting focused element directly",
-      "focus-within should remain the same when moving to the same parent"
-    ],
-    "fail": [
-      ":focus-within should be eventually up to date when moving to a subtree that would become inert via style",
-      ":focus-within should be eventually up to date when moving to an inert subtree"
-    ]
-  },
+  "dom/nodes/moveBefore/focus-preserve.html": 5,
+  "dom/nodes/moveBefore/focus-within.html": 5,
   "dom/nodes/moveBefore/form-associated-custom-element-reset.html": {
     "pass": [
       "Moving a non-form ID match updates custom control form owners in a document"
@@ -15292,15 +15260,15 @@
       "Focusing another element in a microtask that runs before the focusreset microtask cancels focusreset",
       "Focusing then blurring another element after the removal cancels focusreset",
       "Making the focused element disabled doesn't fire focusreset",
+      "Making the focused element display:none doesn't fire focusreset",
+      "Making the focused element hidden doesn't fire focusreset",
+      "Making the focused element inert doesn't fire focusreset",
       "Re-inserting and re-focusing the same element cancels focusreset"
     ],
     "fail": [
       "Focusing another element in a later task doesn't cancel focusreset",
       "Focusing another element in a microtask queued after the removal doesn't cancel focusreset",
       "Focusing another element in a rAF callback doesn't cancel focusreset",
-      "Making the focused element display:none doesn't fire focusreset",
-      "Making the focused element hidden doesn't fire focusreset",
-      "Making the focused element inert doesn't fire focusreset",
       "Re-inserting the element without re-focusing it doesn't cancel focusreset"
     ]
   },
@@ -15393,12 +15361,12 @@
     "pass": [
       "#button1",
       "#button3",
-      "#button4"
+      "#button5",
+      "#button6"
     ],
     "fail": [
       "#button2",
-      "#button5",
-      "#button6",
+      "#button4",
       "#div",
       "#editable"
     ]
