@@ -7,11 +7,11 @@
   ],
   "brief": "Package 2 (after package 1). T1: clearing a default-mode (Node Timeout) timer by its number (as docs/migration.md ~281 recommends), by string, with timer.close(), or with the other clear function stops it but leaves it counted as pending, so whenAsyncComplete() waits out its 2 s cap. Probe: timers/node-mode.mjs (clear by object: pending 0, 121 ms; by number: pending 1, ~2050 ms). Key the sets by Number(handle) and delete from both.\nSource: the second audit, research/browser-mode/data/2026-11-30-audit-2/README.md on research/browser-mode-on-native-dom (439f473; audited main 705ab54; probes in probes/ and the .mjs case files next to it); the first audit's findings are in its 'First-audit findings on main' table and the first audit's report it links.\nMethod (user, decisions.md ~23:57): reproduce with the audit's probe at current main first (if it no longer reproduces, say so and land nothing for that item), fix to Chromium 158 behavior (AGENTS.md 'Browser behavior'; keep Chromium-specific behavior labeled), add a regression test, run the gate plus the WPT folders and real-world suites the change reaches (lighter verification, decisions.md ~14:00; the full WPT manifest, happy-dom comparison and every suite when it changes elements/events/custom elements), land on main. Commit tests/compat/wpt/pass-counts.json updates when you land (a drop below a recorded count is unexpected unless this task intends it; say which and why). Commits on main must have Dunqing as both %an and %cn (GIT_AUTHOR_*/GIT_COMMITTER_* from Dunqing's recent commits, also for rebases). Main is past the v0.0.11 release commit 893c215 whose tags are not pushed: don't touch versions or tags. Other tasks may edit the same files in other regions (check tasks/*.json with status running): keep to your region and rebase over theirs when landing. In a fresh container run pnpm install and pnpm -w build before pnpm -w test. CI not run (billing): record that. Since t132 (00d1b9a): pass-counts.json records subtest names; a recorded passing subtest that fails or stops running, or an unrecorded file, is unexpected and the WPT run exits non-zero; --update-pass-counts refuses drops unless --allow-pass-drops (use it only for an intended, named drop).",
   "model": null,
-  "status": "running",
+  "status": "landed",
   "session": "session_018ogydYSNMPxyUTjjTXGyUG",
   "attempts": 1,
   "wip_branch": null,
   "approval": "The report session relayed (2026-11-30 ~23:57) that the user answered \"2\" (\"audit-2 fix packages: queue all three in order, package 1 first\").",
   "blocked_by": null,
-  "archived": false
+  "archived": true
 }
