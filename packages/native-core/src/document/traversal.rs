@@ -220,6 +220,50 @@ impl DocumentStore {
         Ok(nodes)
     }
 
+    /// Whether `root`'s shadow-including inclusive descendants include an element
+    /// that could be a custom element: one whose local name has a `-`, or with an
+    /// `is` value or attribute. Template contents are not descendants. Insertion
+    /// and removal skip their custom element callback walk when there is none.
+    pub fn has_custom_element_candidate(&self, root: NodeId) -> Result<bool, StoreError> {
+        let mut id = root;
+        loop {
+            let node = self.node(id)?;
+            if let NodeKind::Element(element) = &node.kind {
+                if element.local_name.contains('-')
+                    || self.is_values.contains_key(&id)
+                    || element.attributes.get("is").is_some()
+                {
+                    return Ok(true);
+                }
+                if let Some(&shadow) = self.shadow_roots.get(&id) {
+                    if self.has_custom_element_candidate(shadow)? {
+                        return Ok(true);
+                    }
+                }
+            }
+            if let Some(child) = node.first_child {
+                id = child;
+                continue;
+            }
+            // Next in tree order within `root`, without a stack.
+            let mut current = id;
+            loop {
+                if current == root {
+                    return Ok(false);
+                }
+                let node = self.node(current)?;
+                if let Some(next) = node.next_sibling {
+                    id = next;
+                    break;
+                }
+                match node.parent {
+                    Some(parent) => current = parent,
+                    None => return Ok(false),
+                }
+            }
+        }
+    }
+
     /// The non-empty `id` values and the `form` elements in `root`'s subtree, each in tree
     /// order: the window named properties and forms to update when the subtree is inserted.
     /// The non-empty `id`s and the forms in `root`'s subtree, in tree order, or

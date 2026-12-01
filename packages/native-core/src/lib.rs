@@ -1584,6 +1584,13 @@ impl NativeDocument {
     }
 
     #[napi]
+    pub fn has_custom_element_candidate(&self, root_id: i64) -> Result<bool> {
+        self.store
+            .has_custom_element_candidate(decode_node_id(root_id)?)
+            .map_err(to_napi_error)
+    }
+
+    #[napi]
     pub fn window_named_properties(&self, root_id: i64) -> Result<Option<WindowNamedProperties>> {
         let properties = self
             .store

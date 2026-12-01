@@ -1016,3 +1016,49 @@ fn node_record_sizes() {
         size_of::<super::NodeSlot>()
     );
 }
+
+#[test]
+fn finds_custom_element_candidates_in_shadow_including_subtree() {
+    let mut store = DocumentStore::new();
+    let root = store.create_element("div");
+    let first = store.create_element("p");
+    let text = store.create_text("x");
+    let second = store.create_element("span");
+    store.append_child(root, first).unwrap();
+    store.append_child(first, text).unwrap();
+    store.append_child(root, second).unwrap();
+    assert!(!store.has_custom_element_candidate(root).unwrap());
+    assert!(!store.has_custom_element_candidate(text).unwrap());
+
+    // A candidate after `root` in tree order is outside it.
+    let after = store.create_element("x-after");
+    store.append_child(store.body(), root).unwrap();
+    store.append_child(store.body(), after).unwrap();
+    assert!(!store.has_custom_element_candidate(root).unwrap());
+    assert!(store.has_custom_element_candidate(after).unwrap());
+
+    // Template contents are not descendants.
+    let template = store.create_element("template");
+    let contents = store.create_document_fragment();
+    let in_contents = store.create_element("x-inert");
+    store.append_child(contents, in_contents).unwrap();
+    store.set_template_content(template, contents).unwrap();
+    store.append_child(second, template).unwrap();
+    assert!(!store.has_custom_element_candidate(root).unwrap());
+
+    // Shadow trees are.
+    let shadow = store.create_document_fragment();
+    let in_shadow = store.create_element("x-shadowed");
+    store.append_child(shadow, in_shadow).unwrap();
+    store.attach_shadow_root(first, shadow).unwrap();
+    assert!(store.has_custom_element_candidate(root).unwrap());
+
+    // An `is` attribute or value makes an element a candidate.
+    let button = store.create_element("button");
+    assert!(!store.has_custom_element_candidate(button).unwrap());
+    store.set_attribute(button, "is", "x-button").unwrap();
+    assert!(store.has_custom_element_candidate(button).unwrap());
+    let other = store.create_element("button");
+    store.set_is_value(other, "x-button".to_owned());
+    assert!(store.has_custom_element_candidate(other).unwrap());
+}

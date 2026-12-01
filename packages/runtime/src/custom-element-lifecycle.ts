@@ -492,16 +492,49 @@ export function notifyCustomElementReparented(
   // and connected again.
   const removedFirst = oldParent !== null;
   const isConnected = node.isConnected;
+  if (!wasConnected && !isConnected) {
+    return;
+  }
+  if (!subtreeMayHaveCustomElements(node)) {
+    return;
+  }
   if (node === movingNode && wasConnected && isConnected) {
     notifyCustomElementMoved(node);
     return;
   }
   if (wasConnected && (removedFirst || !isConnected)) {
-    notifyCustomElementDisconnected(node);
+    walkDisconnected(node);
   }
   if (isConnected && (!wasConnected || removedFirst)) {
-    notifyCustomElementConnected(node);
+    walkConnected(node);
   }
+}
+
+/**
+ * Whether `node`'s shadow-including inclusive descendants may hold a custom
+ * element: an element with a `-` in its local name or an `is` value. Only
+ * those can be custom elements, so the callback walks below skip the many
+ * subtrees (text, comments, plain markup) without one: one native call
+ * instead of a wrapper, a child list and native lookups per node.
+ */
+function subtreeMayHaveCustomElements(node: Node): boolean {
+  const nodeType = node.nodeType;
+  if (nodeType !== Node.ELEMENT_NODE && node.firstChild === null) {
+    return false;
+  }
+  const document = node.ownerDocument;
+  // Adoption leaves a host's shadow root in the old document's store, so the
+  // native check can't see it in a document that adopted custom elements.
+  return (
+    document === null ||
+    document._hasAdoptedCustomElements ||
+    document._native.hasCustomElementCandidate(node._nativeId)
+  );
+}
+
+/** Whether `element` could be a custom element: one with a valid custom element name or an `is` value. */
+function isCustomElementCandidate(element: Element): boolean {
+  return element.localName.includes("-") || customElementDefinitionNameFor(element) !== null;
 }
 
 /**
@@ -518,6 +551,9 @@ function notifyCustomElementMoved(node: Node): void {
 }
 
 function notifyElementMoved(element: Element): void {
+  if (!isCustomElementCandidate(element)) {
+    return;
+  }
   const definition = customElementDefinitionFor(element);
   if (definition && !isCustomElement(element, definition)) {
     return;
@@ -537,6 +573,11 @@ function notifyElementMoved(element: Element): void {
 
 /** Runs one element's own connected or disconnected callback, not its subtree's. */
 function notifyElementCallback(element: Element, kind: "connected" | "disconnected"): void {
+  // As in Chromium, an element that can't be a custom element has no
+  // callbacks, whatever properties it has.
+  if (!isCustomElementCandidate(element)) {
+    return;
+  }
   const definition = customElementDefinitionFor(element);
   if (definition && !isCustomElement(element, definition)) {
     return;
@@ -583,17 +624,29 @@ function forEachShadowIncludingChild(node: Node, visit: (child: Node) => void): 
 // failed one) has no callbacks: one moved out of template contents is
 // upgraded on insertion, and the upgrade runs its connectedCallback.
 export function notifyCustomElementConnected(node: Node): void {
-  if (node instanceof Element) {
-    notifyElementCallback(node, "connected");
+  if (subtreeMayHaveCustomElements(node)) {
+    walkConnected(node);
   }
-  forEachShadowIncludingChild(node, notifyCustomElementConnected);
 }
 
 export function notifyCustomElementDisconnected(node: Node): void {
+  if (subtreeMayHaveCustomElements(node)) {
+    walkDisconnected(node);
+  }
+}
+
+function walkConnected(node: Node): void {
+  if (node instanceof Element) {
+    notifyElementCallback(node, "connected");
+  }
+  forEachShadowIncludingChild(node, walkConnected);
+}
+
+function walkDisconnected(node: Node): void {
   if (node instanceof Element) {
     notifyElementCallback(node, "disconnected");
   }
-  forEachShadowIncludingChild(node, notifyCustomElementDisconnected);
+  forEachShadowIncludingChild(node, walkDisconnected);
 }
 
 /**

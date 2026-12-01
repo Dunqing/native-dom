@@ -1820,6 +1820,97 @@ describe("runtime platform", () => {
     expect(calls).toEqual(["connected", "disconnected", "connected", "disconnected", "connected"]);
   });
 
+  it("runs callbacks for custom elements deep in shadow trees and plain markup only", () => {
+    const window = new Window();
+    const { document } = window;
+    const calls: string[] = [];
+
+    class LoggingElement extends window.HTMLElement {
+      connectedCallback(): void {
+        calls.push(`connected ${this.id}`);
+      }
+
+      disconnectedCallback(): void {
+        calls.push(`disconnected ${this.id}`);
+      }
+    }
+    class LoggingButton extends window.HTMLButtonElement {
+      connectedCallback(): void {
+        calls.push(`connected ${this.id}`);
+      }
+
+      disconnectedCallback(): void {
+        calls.push(`disconnected ${this.id}`);
+      }
+    }
+
+    window.customElements.define("x-logging", LoggingElement);
+    window.customElements.define("x-logging-button", LoggingButton, { extends: "button" });
+    // Plain elements have no callbacks, as in Chromium, whatever properties they have.
+    const plain = document.createElement("div");
+    (plain as unknown as { connectedCallback: () => void }).connectedCallback = () => {
+      calls.push("plain connected");
+    };
+    const tree = document.createElement("section");
+    tree.innerHTML = '<p>text<x-logging id="a"></x-logging></p><div><span id="host"></span></div>';
+    const host = tree.querySelector("#host")!;
+    const shadow = host.attachShadow({ mode: "open" });
+    shadow.innerHTML = '<b><x-logging id="b"></x-logging></b>';
+    const button = document.createElement("button", { is: "x-logging-button" });
+    button.id = "c";
+    host.appendChild(button);
+    const plainTree = document.createElement("div");
+    plainTree.innerHTML = "<p><span>only</span> plain <i>markup</i></p>";
+
+    document.body.append(plain, plainTree, tree);
+    plainTree.remove();
+    document.body.insertBefore(tree, plain);
+    tree.remove();
+
+    expect(calls).toEqual([
+      "connected a",
+      "connected b",
+      "connected c",
+      "disconnected a",
+      "disconnected b",
+      "disconnected c",
+      "connected a",
+      "connected b",
+      "connected c",
+      "disconnected a",
+      "disconnected b",
+      "disconnected c"
+    ]);
+  });
+
+  it("connects custom elements in an adopted shadow host's shadow tree", () => {
+    const window = new Window();
+    const calls: string[] = [];
+
+    class AdoptedElement extends window.HTMLElement {
+      connectedCallback(): void {
+        calls.push("connected");
+      }
+
+      disconnectedCallback(): void {
+        calls.push("disconnected");
+      }
+
+      adoptedCallback(): void {
+        calls.push("adopted");
+      }
+    }
+
+    window.customElements.define("x-adopted-shadow", AdoptedElement);
+    const host = window.document.createElement("div");
+    host.attachShadow({ mode: "open" }).appendChild(new AdoptedElement());
+    window.document.body.appendChild(host);
+    const other = window.document.implementation.createHTMLDocument();
+    other.body.appendChild(host);
+
+    expect(calls).toEqual(["connected", "disconnected", "adopted", "connected"]);
+  });
+
   it("uses lifecycle callbacks captured when a custom element is defined", () => {
     const window = new Window();
     const calls: string[] = [];
