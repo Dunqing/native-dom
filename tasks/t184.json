@@ -10,7 +10,7 @@
   "brief": "Item (1) of decisions.md 2026-12-01 ~14:20: land t164's verified change from wip/perf-2-t164 (02b7fed, 3 commits: squash into one with a message that names the Chromium fix and the per-operation gain; results/t164-a1.json) despite no real-suite gain beyond the A/A spread (the user's exception: a hot-path change with a correctness fix and no measured cost may land; say so in the commit body briefly). Rebase onto main, rerun the gate and native-core.yml's steps; if the rebase brought runtime or native changes (it will: t175, t176 and others landed since 7a104bd), rerun the full WPT manifest and the happy-dom comparison, then land. Commits on main must have Dunqing as both %an and %cn (GIT_AUTHOR_*/GIT_COMMITTER_* from Dunqing's recent commits, also for rebases). Don't touch versions or tags (release on hold). In a fresh container run pnpm install and pnpm -w build first; clone real-world suites per packages/bench/README.md. t132 pass-count rules for any WPT run (subtest names recorded; drops only with --allow-pass-drops for a named, intended drop; NodeList-static-length-getter-tampered-2.html is timing-bound, keep its '(harness)' record). If a permission check refuses an action, don't work around it: report what wasn't run. CI not run (billing): record that.",
   "model": null,
   "status": "running",
-  "session": null,
+  "session": "session_018ogydZx4p3eSGTRdYRCKtz",
   "attempts": 1,
   "wip_branch": "wip/perf-2-t164",
   "approval": "The report session relayed (2026-12-01 ~14:20) that the user said \"yes\" (decisions.md 2026-12-01 ~14:20).",
