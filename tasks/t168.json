@@ -8,11 +8,11 @@
   ],
   "brief": "Item 3 of the user's \"follow your recommendation on all\" (decisions.md 2026-12-01 ~08:10). Since t138 (62fa21e: options/optgroups of a disabled select match :disabled), the happy-dom upstream comparison (pnpm -w compat:happy-dom:upstream) has 1 unexpected failure: QuerySelector querySelectorAll(':disabled') returns 7, happy-dom's test expects 6. Run that fixture in Chromium 158 (local Playwright). If Chromium returns 7, record it as an expected difference in the comparison's expectations with that reason (Chromium-labeled, AGENTS.md 'Browser behavior'); if not, fix native-dom (packages/native-core/src/stylo/forms.rs) with a regression test. Done when the comparison is back to 0 unexpected and upstream-report.json is refreshed. Gotcha (AGENTS.md): the comparison needs a real copy of its .cache in the worktree. Gate (docs/data-only if no code changes: the AGENTS.md gate still runs for the script). Commits on main must have Dunqing as both %an and %cn (GIT_AUTHOR_*/GIT_COMMITTER_* from Dunqing's recent commits, also for rebases). CI not run (billing): record that.",
   "model": null,
-  "status": "running",
+  "status": "landed",
   "session": "session_018ogydZfZPDksHNK2d5GtsD",
   "attempts": 1,
   "wip_branch": null,
   "approval": "The report session relayed (2026-12-01 ~08:10) that the user said \"follow your recommendation on all\" (decisions.md 2026-12-01 ~08:10).",
   "blocked_by": null,
-  "archived": false
+  "archived": true
 }
