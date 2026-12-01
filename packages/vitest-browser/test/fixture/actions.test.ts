@@ -273,3 +273,18 @@ layoutTest("click at a position, as Playwright's position option", async () => {
   // Measured from the padding box: the default 2px border is outside it.
   expect(at).toBe("5,6,3,4");
 });
+
+// These go through a locator built on @vitest/browser/locators' public Locator (commands.ts).
+layoutTest("element actions act on the element they are given", async () => {
+  document.body.innerHTML = `<button id=save>Save</button><input id=name><select id=pick><option>a</option><option>b</option></select>`;
+  const button = document.querySelector("button")!;
+  const input = document.querySelector("input")!;
+  const select = document.querySelector("select")!;
+  const log = record(["click"], [button]);
+  await userEvent.click(button);
+  expect(log).toEqual(["save:click(null)"]);
+  await userEvent.fill(input, "Ada");
+  expect(input.value).toBe("Ada");
+  await userEvent.selectOptions(select, select.options[1]);
+  expect(select.value).toBe("b");
+});

@@ -3,6 +3,12 @@ import { describe, expect, it } from "vite-plus/test";
 import { startVitest } from "vitest/node";
 import { nativeDomBrowser } from "./index.js";
 import { bindingHasLayout, checkLayoutBinding } from "./layout-check.js";
+import {
+  checkVitestVersions,
+  resolveVitestDist,
+  resolveVitestDistModule,
+  SUPPORTED_VITEST_MAJOR
+} from "./vitest-internals.js";
 
 const fixture = fileURLToPath(new URL("../test/fixture/", import.meta.url));
 const source = (path: string) => fileURLToPath(new URL(path, import.meta.url));
@@ -66,6 +72,30 @@ describe("nativeDomBrowser()", () => {
     } finally {
       process.env.NATIVE_DOM_VITEST_ALLOW_NO_LAYOUT = allowed;
     }
+  });
+
+  it("refuses a Vitest major other than the one it supports", () => {
+    const supported = `${SUPPORTED_VITEST_MAJOR}.1.1`;
+    expect(() =>
+      checkVitestVersions([
+        { name: "vitest", version: supported },
+        { name: "@vitest/browser", version: `${SUPPORTED_VITEST_MAJOR}.0.0-beta.2` }
+      ])
+    ).not.toThrow();
+    expect(() =>
+      checkVitestVersions([
+        { name: "vitest", version: supported },
+        { name: "@vitest/browser", version: `${SUPPORTED_VITEST_MAJOR + 1}.0.0` }
+      ])
+    ).toThrow(
+      `supports Vitest ${SUPPORTED_VITEST_MAJOR} only, and found @vitest/browser@${SUPPORTED_VITEST_MAJOR + 1}.0.0`
+    );
+    // The packages this workspace installed pass, and their dist is found.
+    const dist = resolveVitestDist(fixture);
+    expect(resolveVitestDistModule(dist, "@vitest/browser/dist/context.js")).toMatch(
+      /@vitest[/\\]browser[/\\]dist[/\\]context\.js$/
+    );
+    expect(resolveVitestDistModule(dist, "@vitest/browser/locators")).toBeUndefined();
   });
 
   it("keeps the modules it resolves out of the client pre-bundle", () => {

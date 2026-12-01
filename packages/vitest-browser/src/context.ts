@@ -10,20 +10,16 @@ import {
   page,
   utils as browserUtils
 } from "@vitest/browser/dist/context.js";
-import * as internalBrowser from "vitest/internal/browser";
 import {
+  createLocator,
   dispatchCommand,
-  elementEngineInstalled,
   elementSelector,
   generatedSelector,
   nativeWindowApi,
+  locatorsInstalled,
   NeedsBrowserError
 } from "./commands.js";
-
-// Vitest's locator internals (_createLocator, _asLocator), untyped.
-const __INTERNAL = (internalBrowser as any).__INTERNAL;
-
-const runner = (globalThis as any).__vitest_browser_runner__;
+import { runnerConfig } from "./vitest-internals.js";
 
 export const commands: Record<string, (...args: any[]) => Promise<unknown>> = new Proxy(
   {},
@@ -41,7 +37,7 @@ export const server = {
   provider: "playwright",
   browser: "chromium",
   commands,
-  config: runner.config
+  config: runnerConfig()
 };
 
 // Updates innerWidth/innerHeight and the viewport media queries read, and
@@ -86,16 +82,15 @@ export const utils: typeof browserUtils = Object.create(browserUtils, {
 // visibility checks, for a selector that matches only that element. The
 // provider then resolves the selector back to the same element. In Chromium
 // that is cheap; here it was 3.6 s of Vuetify's timed files. These actions get
-// a locator whose selector names the element through this package's selector
-// engine instead (commands.ts). It matches the element only while it is in the
-// document; a detached one is looked up by the generated selector, as before.
+// a locator whose selector names the element by a token the command
+// dispatcher resolves itself instead (commands.ts). It names the element only
+// while it is in the document; a detached one is looked up by the generated
+// selector, as before.
 // Messages show the generated selector.
 function actOnElement(element: Element, act: (locator: any) => unknown): Promise<unknown> {
   const { selector, release } = elementSelector(element);
-  const internal = __INTERNAL;
-  const PlaywrightLocator = internal._createLocator("css=body").constructor;
-  const locator = new PlaywrightLocator(selector, element);
-  locator.asLocator = () => internal._asLocator("javascript", generatedSelector(element));
+  const locator = createLocator(selector, element);
+  locator.asLocator = () => createLocator(generatedSelector(element)).asLocator();
   let result: unknown;
   try {
     result = act(locator);
@@ -125,7 +120,7 @@ function withElementActions<T extends Record<string, any>>(userEvent: T): T {
     if (typeof action !== "function") continue;
     (userEvent as any)[name] = function (this: unknown, target: unknown, ...args: unknown[]) {
       const ElementCtor = (globalThis as any).Element;
-      if (!elementEngineInstalled() || !ElementCtor || !(target instanceof ElementCtor)) {
+      if (!locatorsInstalled() || !ElementCtor || !(target instanceof ElementCtor)) {
         return action.call(this, target, ...args);
       }
       return actOnElement(target as Element, (locator) => locator[name](...args));

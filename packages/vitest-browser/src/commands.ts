@@ -7,11 +7,9 @@
 import { readFileSync } from "node:fs";
 import { basename, resolve } from "node:path";
 import type { UserEvent, userEvent as UserEventApi } from "@testing-library/user-event";
-import * as internalBrowser from "vitest/internal/browser";
+import type { Locator, selectorEngine as SelectorEngine } from "@vitest/browser/locators";
 import { moveTo, press, release, resetPointer, setModifiers } from "./pointer.js";
-
-// Vitest's locator internals (_createLocator, _asLocator), untyped.
-const __INTERNAL = (internalBrowser as any).__INTERNAL;
+import { runnerConfig } from "./vitest-internals.js";
 
 // Captured before tests can install fake timers.
 export const realSetTimeout = globalThis.setTimeout.bind(globalThis);
@@ -90,34 +88,52 @@ function pageRooted(value: string): Element | null | undefined {
 }
 
 // Element actions given an element (userEvent.click(element), ...) name it with
-// a selector of this engine instead of one Playwright generates; see
-// context.ts.
+// a selector this module resolves itself (namedElement) instead of one
+// Playwright generates; see context.ts.
 export const ELEMENT_ENGINE = "internal:nd-element";
 const elementsByToken = new Map<string, Element>();
 let nextElementToken = 0;
-let selectorEngine: any = null;
+let selectorEngine: typeof SelectorEngine | null = null;
+let NativeLocator: (new (selector: string, container?: Element) => Locator) | null = null;
 
-/** Registers the element engine with Vitest's selector engine (setup.ts, once the locators load). */
-export function installElementEngine(engine: any): void {
-  selectorEngine = engine;
-  engine._engines.set(ELEMENT_ENGINE, {
-    queryAll(root: Node, body: string) {
-      const element = elementsByToken.get(body);
-      return element && element.isConnected && composedContains(root, element) ? [element] : [];
+/**
+ * Takes @vitest/browser/locators' public Locator and selectorEngine (setup.ts,
+ * once the locators load). Locators built here are Playwright's: the same
+ * selectors, lookups and messages as @vitest/browser-playwright's.
+ */
+export function installLocators(locators: {
+  Locator: abstract new () => Locator;
+  selectorEngine: typeof SelectorEngine;
+}): void {
+  const engine = locators.selectorEngine;
+  // The members the abstract class leaves to a provider, as @vitest/browser-playwright implements them.
+  class PlaywrightLocator extends locators.Locator {
+    selector: string;
+    constructor(selector: string, container?: Element) {
+      super();
+      this.selector = selector;
+      this._container = container;
     }
-  });
-}
-
-export function elementEngineInstalled(): boolean {
-  return selectorEngine !== null;
-}
-
-// Whether `node` is `root` or inside it, through shadow roots, as Playwright's engines pierce them.
-function composedContains(root: Node, node: Node): boolean {
-  for (let n: any = node; n; n = n.parentNode ?? n.host) {
-    if (n === root) return true;
+    protected locator(selector: string): Locator {
+      return new PlaywrightLocator(`${this.selector} >> ${selector}`, this._container);
+    }
+    protected elementLocator(element: Element): Locator {
+      return new PlaywrightLocator(engine.generateSelectorSimple(element), element);
+    }
   }
-  return false;
+  selectorEngine = engine;
+  NativeLocator = PlaywrightLocator;
+}
+
+/** A Playwright locator for `selector`, scoped to `container` in messages. */
+export function createLocator(selector: string, container?: Element): Locator {
+  if (!NativeLocator)
+    throw new Error("[native-dom] locators are used before setup.ts installed them");
+  return new NativeLocator(selector, container);
+}
+
+export function locatorsInstalled(): boolean {
+  return NativeLocator !== null;
 }
 
 /** The selector for `element` until `release()`. */
@@ -129,7 +145,7 @@ export function elementSelector(element: Element): { selector: string; release: 
 
 /** The selector Playwright would generate for `element`, for messages. */
 export function generatedSelector(element: Element): string {
-  return selectorEngine.generateSelectorSimple(element);
+  return selectorEngine!.generateSelectorSimple(element);
 }
 
 // The element an element-engine selector names, or undefined for other selectors.
@@ -147,14 +163,10 @@ export function resolveSelector(selector: SelectorArg): Element {
   const value = selectorOf(selector);
   const named = namedElement(value);
   // Detached: look it up by the selector Playwright would have used, which fails with its message.
-  if (named)
-    return named.isConnected
-      ? named
-      : __INTERNAL._createLocator(generatedSelector(named)).element();
+  if (named) return named.isConnected ? named : createLocator(generatedSelector(named)).element();
   const rooted = pageRooted(value);
   if (rooted) return rooted;
-  const locator = __INTERNAL._createLocator(value);
-  return locator.element();
+  return createLocator(value).element();
 }
 
 interface ActionOptions {
@@ -167,8 +179,7 @@ interface ActionOptions {
 // from the test's deadline when no actionTimeout is configured), else the
 // provider's actionTimeout. 0 waits without limit, as in Playwright.
 function actionTimeout(options?: ActionOptions): number {
-  const configured = (globalThis as any).__vitest_browser_runner__?.config?.browser?.providerOptions
-    ?.actionTimeout;
+  const configured = runnerConfig()?.browser?.providerOptions?.actionTimeout;
   const timeout = options?.timeout ?? configured ?? 30_000;
   return timeout > 0 ? timeout : Infinity;
 }
@@ -191,9 +202,7 @@ export async function waitForSelector(
   const wait = Number.isFinite(timeout) ? timeout : 0;
   if (named) {
     if (named.isConnected) return named;
-    return __INTERNAL
-      ._createLocator(generatedSelector(named))
-      .findElement({ timeout: wait, strict: true });
+    return createLocator(generatedSelector(named)).findElement({ timeout: wait, strict: true });
   }
   if (pageRooted(value) !== undefined) {
     const deadline = realNow() + timeout;
@@ -204,8 +213,7 @@ export async function waitForSelector(
       await sleep(20);
     }
   }
-  const locator = __INTERNAL._createLocator(value);
-  return locator.findElement({ timeout: wait, strict: true });
+  return createLocator(value).findElement({ timeout: wait, strict: true });
 }
 
 // Playwright's actionability checks (packages/injected/src/injectedScript.ts

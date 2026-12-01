@@ -1,8 +1,13 @@
 import { createRequire } from "node:module";
-import { dirname, join, resolve } from "node:path";
+import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Plugin } from "vitest/config";
 import { checkLayoutBinding } from "./layout-check.js";
+import {
+  type BrowserDist,
+  resolveVitestDist,
+  resolveVitestDistModule
+} from "./vitest-internals.js";
 
 // The package's own modules, next to this one: dist/*.js when built, src/*.ts in this repo's tests.
 const ownModule = (name: string) => {
@@ -29,31 +34,6 @@ interface TestOptions {
   pool?: string;
   server?: { deps?: { inline?: true | (string | RegExp)[] } };
   setupFiles?: string | string[];
-}
-
-interface BrowserDist {
-  /** @vitest/browser/dist */
-  browser: string;
-  /** @vitest/browser-playwright/dist */
-  playwright: string;
-}
-
-// @vitest/browser's client files are not in its package exports, so they are
-// found from @vitest/browser-playwright, the project's provider (with pnpm,
-// @vitest/browser is installed only as its dependency).
-function findBrowserDist(root: string): BrowserDist {
-  let playwrightEntry: string;
-  try {
-    playwrightEntry = createRequire(join(root, "package.json")).resolve(
-      "@vitest/browser-playwright"
-    );
-  } catch {
-    throw new Error(
-      "@native-dom/vitest-browser: install @vitest/browser-playwright, the provider whose locators it runs"
-    );
-  }
-  const browserEntry = createRequire(playwrightEntry).resolve("@vitest/browser");
-  return { browser: dirname(browserEntry), playwright: dirname(playwrightEntry) };
 }
 
 // An optimizeDeps.include entry ("pkg", "pkg/sub" or "parent > pkg") naming a
@@ -88,7 +68,7 @@ export function nativeDomBrowser(): Plugin {
     enforce: "pre",
     config(config) {
       checkLayoutBinding();
-      dist = findBrowserDist(resolve(config.root ?? "."));
+      dist = resolveVitestDist(resolve(config.root ?? "."));
       // Edited in place, as nativeDom() does: Vitest resolves projects from this object.
       const test = ((config as { test?: TestOptions }).test ??= {});
       // Keeps the browser options the client code reads (locators, provider options).
@@ -126,14 +106,10 @@ export function nativeDomBrowser(): Plugin {
     resolveId(source, importer) {
       if (source === "vitest/browser" || source === "@vitest/browser/context") return context;
       if (!dist) return;
-      if (source.startsWith("@vitest/browser/dist/")) {
-        return join(dist.browser, source.slice("@vitest/browser/dist/".length));
-      }
+      const distModule = resolveVitestDistModule(dist, source);
+      if (distModule) return distModule;
       // Vitest's locators with this package's getIframeScale (locators.ts).
       if (source === "@vitest/browser/locators") return locators;
-      if (source.startsWith("@vitest/browser-playwright/dist/")) {
-        return join(dist.playwright, source.slice("@vitest/browser-playwright/dist/".length));
-      }
       // @vitest/browser's client gets this package's wrapper (internal-browser.ts).
       if (source === "vitest/internal/browser" && importer?.startsWith(dist.browser)) {
         return internalBrowser;

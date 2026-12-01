@@ -3,12 +3,13 @@
 // expect.element matchers on top of the in-process `vitest/browser` module.
 import "./context.js";
 import "@vitest/browser-playwright/dist/locators.js";
-import { selectorEngine } from "@vitest/browser/locators";
+import { Locator, selectorEngine } from "@vitest/browser/locators";
 import "@vitest/browser/dist/expect-element.js";
 import { beforeEach } from "vitest";
-import { installElementEngine, nativeWindowApi, resetUser } from "./commands.js";
+import { installLocators, nativeWindowApi, resetUser } from "./commands.js";
+import { runnerConfig } from "./vitest-internals.js";
 
-installElementEngine(selectorEngine);
+installLocators({ Locator, selectorEngine });
 
 // The style Vitest's browser tester page puts in <head>: with it, body fills
 // the viewport, so a click on document.body lands on body, not on whatever
@@ -39,7 +40,7 @@ ensureTesterStyle();
 // an earlier one called page.viewport(). Native-dom's window would otherwise
 // stay at its own 1024x768 default.
 function applyConfiguredViewport() {
-  const viewport = (globalThis as any).__vitest_browser_runner__?.config?.browser?.viewport;
+  const viewport = runnerConfig()?.browser?.viewport;
   const width = viewport?.width ?? 414;
   const height = viewport?.height ?? 896;
   const window = (globalThis as any).window;
