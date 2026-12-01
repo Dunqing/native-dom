@@ -285,3 +285,7 @@ The user said "yes" to two recommendations from the report session:
 ## 2026-12-01 ~16:53 t171 tag plan approved, on hold (relayed by the report session)
 
 The user said "approve" to t171's exact plan: (1) git push origin native-core-v0.0.11-next.1 (annotated, tag object 76589fb -> 134257f), then (2) git push origin packages-v0.0.11-next.1 (lightweight -> 134257f). Release notes text with the breaking changes is not part of this approval. Hold: the "Native Core" and "JS Packages" workflows are disabled_manually, so a tag push now would trigger nothing and re-pushing a tag later needs a new approval. t171 is not requeued to push until the report session sends "go" after the user re-enables those workflows. t171's worker stays unarchived (the tags live in its container).
+
+## 2026-12-01 ~17:30 t185 hit-test methods with layout off (relayed by the report session)
+
+The user answered t185's question with "A": with layout off, elementFromPoint/elementsFromPoint keep returning null/[] (no NotSupportedError), since library code (reka-ui's Tooltip, Lexical) calls them in real event handlers; the rest of t185 (config TypeErrors naming the closest option; NotSupportedError for script navigation to another document) lands through the normal gate.
