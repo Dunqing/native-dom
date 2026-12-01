@@ -533,8 +533,10 @@ const declarationProxyHandler: ProxyHandler<CSSStyleDeclaration> = {
     if (typeof property === "string" && isStyleIndex(property, target)) {
       return target.item(Number(property));
     }
-    const value = Reflect.get(target, property, target);
-    return typeof value === "function" ? boundMethod(target, property, value) : value;
+    // Methods come back unbound, as Chromium's are the prototype's own functions (so a spy
+    // on CSSStyleDeclaration.prototype sees calls); they find the declaration behind the
+    // Proxy themselves (see `CSSStyleDeclaration.#target`).
+    return Reflect.get(target, property, target);
   },
   set(target, property, value): boolean {
     return Reflect.set(target, property, value, target);
@@ -557,10 +559,8 @@ const declarationProxyHandler: ProxyHandler<CSSStyleDeclaration> = {
   }
 };
 
-// What the Proxy's `get` trap returns for a method: the method bound to the declaration,
-// bound once per declaration and method rather than on every access. Set in
-// CSSStyleDeclaration's static block, which can reach its private fields.
-let boundMethod: (target: CSSStyleDeclaration, property: PropertyKey, method: unknown) => unknown;
+// The declaration behind each Proxy that CSSStyleDeclaration's constructor returns.
+const declarationTargets = new WeakMap<object, CSSStyleDeclaration>();
 
 // While true, CSSStyleDeclaration's constructor returns the instance itself, not an
 // index-aware Proxy of it: for declarations the runtime keeps to itself (computed styles
@@ -629,8 +629,6 @@ export class CSSStyleDeclaration {
   #version = 0;
   // Declarations of a block without Stylo, created when the first is set.
   #descriptors: Map<string, { value: string; priority: string }> | null = null;
-  // Methods bound to this declaration, which its Proxy hands out (see `declarationProxy`).
-  #boundMethods: Map<PropertyKey, { method: unknown; bound: unknown }> | null = null;
 
   constructor(
     cssText = "",
@@ -659,27 +657,31 @@ export class CSSStyleDeclaration {
     }
     if (!constructingInternalDeclaration) {
       // Scripts read declarations by index (`style[0]`), which only a Proxy can answer.
-      return new Proxy(this, declarationProxyHandler);
+      const proxy = new Proxy(this, declarationProxyHandler);
+      declarationTargets.set(proxy, this);
+      return proxy;
     }
+  }
+
+  /**
+   * The declaration a method is called on: `value` itself, or the declaration behind it
+   * when it is the Proxy scripts hold.
+   */
+  static #target(value: CSSStyleDeclaration): CSSStyleDeclaration {
+    if (#version in value) {
+      return value;
+    }
+    const target = declarationTargets.get(value);
+    if (target === undefined) {
+      throw new TypeError("Illegal invocation");
+    }
+    return target;
   }
 
   /** The computed style a getComputedStyle declaration reads, or null for other blocks. */
   #computed(): CSSStyleDeclaration | null {
     const element = this.#computedElement;
     return element ? computedDeclarationFor(element, this.#computedPseudo) : null;
-  }
-
-  static {
-    boundMethod = (target, property, method) => {
-      target.#boundMethods ??= new Map();
-      const known = target.#boundMethods.get(property);
-      if (known !== undefined && known.method === method) {
-        return known.bound;
-      }
-      const bound = (method as (...args: unknown[]) => unknown).bind(target);
-      target.#boundMethods.set(property, { method, bound });
-      return bound;
-    };
   }
 
   get cssText(): string {
@@ -756,7 +758,8 @@ export class CSSStyleDeclaration {
   }
 
   _setCssTextFromAttribute(value: string): void {
-    this.#setCssText(value, false);
+    const self = CSSStyleDeclaration.#target(this);
+    self.#setCssText(value, false);
   }
 
   #setCssText(value: string, sync: boolean): void {
@@ -788,7 +791,8 @@ export class CSSStyleDeclaration {
 
   /** Internal: reads a stylesheet rule's declarations now, while its rule is in place. */
   _styloResolve(): void {
-    this.#stylo();
+    const self = CSSStyleDeclaration.#target(this);
+    self.#stylo();
   }
 
   get length(): number {
@@ -805,7 +809,8 @@ export class CSSStyleDeclaration {
    * style views, whose contents follow the element instead.
    */
   _declarationVersion(): number {
-    return this.#computedElement ? -1 : this.#version;
+    const self = CSSStyleDeclaration.#target(this);
+    return self.#computedElement ? -1 : self.#version;
   }
 
   get display(): string {
@@ -1217,57 +1222,61 @@ export class CSSStyleDeclaration {
   }
 
   item(index: number): string {
-    const computed = this.#computed();
+    const self = CSSStyleDeclaration.#target(this);
+    const computed = self.#computed();
     if (computed) {
       return computed.item(index);
     }
-    const stylo = this.#stylo();
+    const stylo = self.#stylo();
     if (stylo) {
       return stylo.item(index);
     }
-    return this.#descriptors ? ([...this.#descriptors.keys()][index] ?? "") : "";
+    return self.#descriptors ? ([...self.#descriptors.keys()][index] ?? "") : "";
   }
 
   getPropertyValue(name: string): string {
-    const element = this.#computedElement;
+    const self = CSSStyleDeclaration.#target(this);
+    const element = self.#computedElement;
     if (element) {
-      if (this.#computedPseudo === "") {
+      if (self.#computedPseudo === "") {
         const used = usedValueFor(element, String(name).toLowerCase());
         if (used != null) {
           return used;
         }
       }
-      return computedDeclarationFor(element, this.#computedPseudo).getPropertyValue(name);
+      return computedDeclarationFor(element, self.#computedPseudo).getPropertyValue(name);
     }
     const normalized = normalizeStyleName(name);
-    const stylo = this.#stylo();
+    const stylo = self.#stylo();
     if (stylo) {
-      let value = this.#nativeRead(normalized);
+      let value = self.#nativeRead(normalized);
       if (value === undefined) {
         value = stylo.getPropertyValue(normalized);
-        this.#nativeReads!.set(normalized, value);
+        self.#nativeReads!.set(normalized, value);
       }
       return value;
     }
-    return this.#descriptors?.get(normalized)?.value ?? "";
+    return self.#descriptors?.get(normalized)?.value ?? "";
   }
 
   getPropertyPriority(name: string): string {
-    const computed = this.#computed();
+    const self = CSSStyleDeclaration.#target(this);
+    const computed = self.#computed();
     if (computed) {
       return computed.getPropertyPriority(name);
     }
     const normalized = normalizeStyleName(name);
-    const stylo = this.#stylo();
+    const stylo = self.#stylo();
     if (stylo) {
       return stylo.getPropertyPriority(normalized);
     }
-    return this.#descriptors?.get(normalized)?.priority ?? "";
+    return self.#descriptors?.get(normalized)?.priority ?? "";
   }
 
   setProperty(name: string, value: string | number | null, priority = ""): void {
+    const self = CSSStyleDeclaration.#target(this);
     const normalized = normalizeStyleName(name);
-    if (this.#computedElement) {
+    if (self.#computedElement) {
       throw readonlyComputedStyle(
         "Failed to execute 'setProperty'",
         `the '${normalized}' property is read-only`
@@ -1279,33 +1288,38 @@ export class CSSStyleDeclaration {
     }
     const text = value == null ? "" : String(value);
     if (text.trim() === "") {
-      this.removeProperty(normalized);
+      self.#removeProperty(normalized);
       return;
     }
-    const stylo = this.#stylo();
+    const stylo = self.#stylo();
     if (stylo) {
       // An inline style writes its attribute back, so it takes the new text in the same
       // call; a rule's block isn't serialized on every write.
-      if (this.#element) {
+      if (self.#element) {
         const cssText = stylo.setPropertyCssText(normalized, text, lowerPriority === "important");
         if (cssText !== null) {
-          this.#changed();
-          this.#syncText(cssText);
+          self.#changed();
+          self.#syncText(cssText);
         }
       } else if (stylo.setProperty(normalized, text, lowerPriority === "important") === 1) {
-        this.#changed();
+        self.#changed();
       }
       return;
     }
-    (this.#descriptors ??= new Map()).set(normalized, {
+    (self.#descriptors ??= new Map()).set(normalized, {
       value: text.trim(),
       priority: lowerPriority
     });
-    this.#changed();
+    self.#changed();
   }
 
   removeProperty(name: string): string {
-    const normalized = normalizeStyleName(name);
+    return CSSStyleDeclaration.#target(this).#removeProperty(normalizeStyleName(name));
+  }
+
+  // removeProperty's steps, which setProperty also takes for an empty value without
+  // calling the page-visible method, as Chromium.
+  #removeProperty(normalized: string): string {
     if (this.#computedElement) {
       throw readonlyComputedStyle(
         "Failed to execute 'removeProperty'",

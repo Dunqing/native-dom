@@ -3473,6 +3473,49 @@ describe("runtime elements", () => {
     }).toThrow(TypeError);
   });
 
+  it("keeps CSSStyleDeclaration's methods on its prototype, as Chromium", () => {
+    const window = new Window();
+    const element = window.document.createElement("div");
+    const style = element.style;
+    const proto = window.CSSStyleDeclaration.prototype;
+    for (const name of [
+      "item",
+      "getPropertyValue",
+      "getPropertyPriority",
+      "setProperty",
+      "removeProperty"
+    ] as const) {
+      expect(Object.hasOwn(style, name)).toBe(false);
+      expect(style[name]).toBe(proto[name]);
+    }
+    // A spy on the prototype sees calls made on a declaration (Preact's tests install one).
+    const setProperty = vi.spyOn(proto, "setProperty");
+    const removeProperty = vi.spyOn(proto, "removeProperty");
+    try {
+      style.setProperty("--gap", "4px");
+      expect(setProperty).toHaveBeenCalledTimes(1);
+      expect(setProperty.mock.contexts[0]).toBe(style);
+      expect(style.getPropertyValue("--gap")).toBe("4px");
+      // An empty value removes the declaration without calling removeProperty.
+      style.setProperty("--gap", "");
+      expect(removeProperty).not.toHaveBeenCalled();
+      expect(element.getAttribute("style")).toBe("");
+    } finally {
+      setProperty.mockRestore();
+      removeProperty.mockRestore();
+    }
+    // So does a spy on the declaration itself, which reads back as the spy.
+    const ownSpy = vi.spyOn(style, "setProperty").mockImplementation(() => {});
+    style.setProperty("color", "red");
+    expect(style.setProperty).toBe(ownSpy);
+    expect(ownSpy).toHaveBeenCalledWith("color", "red");
+    expect(style.color).toBe("");
+    ownSpy.mockRestore();
+    // Called on another object, the methods throw, as Chromium's do.
+    expect(() => proto.getPropertyValue.call({}, "color")).toThrow(TypeError);
+    expect(proto.getPropertyValue.call(style, "color")).toBe("");
+  });
+
   it("supports reflected attributes on secondary HTML element wrappers", () => {
     const window = new Window({ url: "https://www.somesite.com/path/" });
     const embed = window.document.createElement("embed") as HTMLEmbedElement;
