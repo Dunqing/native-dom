@@ -152,8 +152,16 @@ impl LayoutEngine {
 
     /// The elements whose boxes are under the client point `(x, y)`, topmost first
     /// (only the first when `all` is false). `window_scroll` is the document's scroll
-    /// offset.
-    pub fn hit_test(&self, x: f32, y: f32, window_scroll: (f32, f32), all: bool) -> Vec<NodeId> {
+    /// offset. Elements `skip` returns true for (inert ones) are passed over, as if
+    /// they had `pointer-events: none`.
+    pub fn hit_test(
+        &self,
+        x: f32,
+        y: f32,
+        window_scroll: (f32, f32),
+        all: bool,
+        skip: impl Fn(NodeId) -> bool,
+    ) -> Vec<NodeId> {
         let order = self.painting_order();
         let point = Point { x, y };
         let mut out: Vec<NodeId> = Vec::new();
@@ -162,7 +170,7 @@ impl LayoutEngine {
                 continue;
             }
             if let Some(node) = self.element_of(index) {
-                if !out.contains(&node) {
+                if !out.contains(&node) && !skip(node) {
                     out.push(node);
                     if !all {
                         break;

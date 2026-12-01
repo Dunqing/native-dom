@@ -536,9 +536,16 @@ impl NativeDocument {
             return None;
         }
         let engine = self.layout.as_ref().unwrap();
+        let store = &self.store;
         Some(
             engine
-                .hit_test(x as f32, y as f32, (scroll_x as f32, scroll_y as f32), all)
+                .hit_test(
+                    x as f32,
+                    y as f32,
+                    (scroll_x as f32, scroll_y as f32),
+                    all,
+                    |node| store.in_inert_subtree(node),
+                )
                 .into_iter()
                 .map(encode_node_id)
                 .collect(),

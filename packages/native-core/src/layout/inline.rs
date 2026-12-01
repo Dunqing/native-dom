@@ -882,6 +882,15 @@ pub(crate) fn compute(
     // Content that ends with a forced break does not start another line in Chromium
     // unless that line has content; the breaker never yields that trailing line.
 
+    // An empty editing host is one line of the root's line height tall, as in Chromium.
+    if y == 0.0 && pass.lbox(node).line_if_empty {
+        y = root_metrics.bottom - root_metrics.top;
+        if first_baseline.is_none() {
+            first_baseline = Some(-root_metrics.top);
+            last_baseline = first_baseline;
+        }
+    }
+
     let has_atoms = content
         .atoms
         .iter()

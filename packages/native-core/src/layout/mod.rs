@@ -79,6 +79,9 @@ pub(crate) struct LBox {
     pub control_text: Option<Box<str>>,
     /// A text control's placeholder, which `field-sizing: content` sizes an empty one to.
     pub control_placeholder: Option<Box<str>>,
+    /// An editing host (Chromium's `LayoutBlock::HasLineIfEmpty`): with no lines of its
+    /// own it is still one line tall, so the caret has somewhere to go.
+    pub line_if_empty: bool,
 }
 
 impl LBox {
@@ -108,6 +111,7 @@ impl LBox {
             col_span: 1,
             control_text: None,
             control_placeholder: None,
+            line_if_empty: false,
         }
     }
 }

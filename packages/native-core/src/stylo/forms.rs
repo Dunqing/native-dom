@@ -794,7 +794,7 @@ fn is_default_button(store: &DocumentStore, id: NodeId) -> bool {
 }
 
 /// Whether `id` is editable through `contenteditable` on itself or an ancestor.
-fn is_content_editable(store: &DocumentStore, id: NodeId) -> bool {
+pub(crate) fn is_content_editable(store: &DocumentStore, id: NodeId) -> bool {
     let mut current = Some(id);
     while let Some(c) = current {
         if let Some(value) = attr(store, c, "contenteditable") {
@@ -810,6 +810,20 @@ fn is_content_editable(store: &DocumentStore, id: NodeId) -> bool {
         current = parent(store, c);
     }
     false
+}
+
+/// Whether `id` is an editing host: an HTML element whose `contenteditable` makes it
+/// editable while its parent is not.
+pub(crate) fn is_editing_host(store: &DocumentStore, id: NodeId) -> bool {
+    let editable_attr = matches!(
+        attr(store, id, "contenteditable")
+            .map(str::to_ascii_lowercase)
+            .as_deref(),
+        Some("" | "true" | "plaintext-only")
+    );
+    editable_attr
+        && matches!(&store.node(id).map(|n| &n.kind), Ok(NodeKind::Element(e)) if e.namespace == ElementNamespace::Html)
+        && !parent(store, id).is_some_and(|p| is_content_editable(store, p))
 }
 
 /// Form and editing states of an HTML element (`local`).

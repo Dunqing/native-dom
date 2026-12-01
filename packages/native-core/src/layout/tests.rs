@@ -135,15 +135,54 @@ fn hit_testing_follows_paint_order_and_clipping() {
          <div id=clip style='overflow:hidden; width:20px; height:20px'><div id=wide style='width:100px; height:10px'></div></div>",
         "body { margin: 0 }",
     );
-    let top = |x, y| doc.layout.hit_test(x, y, (0.0, 0.0), false);
+    let top = |x, y| doc.layout.hit_test(x, y, (0.0, 0.0), false, |_| false);
     assert_eq!(top(10.0, 10.0), vec![doc.id("high")]);
     assert_eq!(top(60.0, 60.0), vec![doc.id("low")]);
     assert_eq!(top(10.0, 205.0), vec![doc.id("wide")]);
     // Outside the clip the wide child is not hit; the body is.
     let body = doc.store.body();
     assert_eq!(top(50.0, 205.0), vec![body]);
-    let all = doc.layout.hit_test(10.0, 10.0, (0.0, 0.0), true);
+    let all = doc.layout.hit_test(10.0, 10.0, (0.0, 0.0), true, |_| false);
     assert_eq!(&all[..3], &[doc.id("high"), doc.id("low"), doc.id("base")]);
+}
+
+#[test]
+fn an_empty_editing_host_is_one_line_tall() {
+    let doc = layout(
+        "<div id=host contenteditable></div>\
+         <div id=plain></div>\
+         <div contenteditable><div id=nested></div></div>\
+         <div id=off contenteditable=false></div>\
+         <div id=full contenteditable>text</div>",
+        "body { margin: 0; font: 16px/20px sans-serif } div { width: 100px }",
+    );
+    // Chromium: an editing host with no lines is one line tall; other empty
+    // blocks, and empty blocks inside an editing host, stay 0 tall.
+    assert_eq!(doc.rect("host").3, 20.0);
+    assert_eq!(doc.rect("plain").3, 0.0);
+    assert_eq!(doc.rect("nested").3, 0.0);
+    assert_eq!(doc.rect("off").3, 0.0);
+    assert_eq!(doc.rect("full").3, 20.0);
+}
+
+#[test]
+fn hit_testing_skips_inert_subtrees() {
+    let doc = layout(
+        "<div id=under style='position:absolute; left:0; top:0; width:100px; height:100px'></div>\
+         <div id=over inert style='position:absolute; left:0; top:0; width:100px; height:100px'>\
+           <div id=inner style='width:50px; height:50px'></div>\
+         </div>",
+        "body { margin: 0 }",
+    );
+    let inert = |node| doc.store.in_inert_subtree(node);
+    assert!(inert(doc.id("inner")));
+    assert!(!inert(doc.id("under")));
+    let top = |x, y| doc.layout.hit_test(x, y, (0.0, 0.0), false, inert);
+    assert_eq!(top(10.0, 10.0), vec![doc.id("under")]);
+    assert_eq!(top(70.0, 70.0), vec![doc.id("under")]);
+    let all = doc.layout.hit_test(10.0, 10.0, (0.0, 0.0), true, inert);
+    assert_eq!(all.first(), Some(&doc.id("under")));
+    assert!(!all.contains(&doc.id("over")) && !all.contains(&doc.id("inner")));
 }
 
 #[test]
@@ -186,7 +225,8 @@ fn root_overflow_applies_to_the_viewport_not_the_root_box() {
         "html { overflow: hidden } body { margin: 0 }",
     );
     assert_eq!(
-        doc.layout.hit_test(20.0, 20.0, (0.0, 0.0), false),
+        doc.layout
+            .hit_test(20.0, 20.0, (0.0, 0.0), false, |_| false),
         vec![doc.id("f")]
     );
 }
@@ -293,7 +333,9 @@ fn flex_and_grid_items_follow_order() {
     // Items paint in order-modified document order: `over` comes later, so it is on top.
     assert_eq!(doc.rect("under"), (0.0, 20.0, 50.0, 10.0));
     assert_eq!(doc.rect("over"), (0.0, 20.0, 50.0, 10.0));
-    let top = doc.layout.hit_test(10.0, 25.0, (0.0, 0.0), false);
+    let top = doc
+        .layout
+        .hit_test(10.0, 25.0, (0.0, 0.0), false, |_| false);
     assert_eq!(top, vec![doc.id("over")]);
 }
 

@@ -203,6 +203,10 @@ impl Builder<'_> {
                 .unwrap_or(1)
                 .min(1000);
         }
+        b.line_if_empty = replaced.is_none()
+            && !is_button
+            && matches!(inside, DisplayInside::Flow | DisplayInside::FlowRoot)
+            && crate::stylo::forms::is_editing_host(self.store, id);
         let index = self.push_box(b);
         if replaced.is_some() {
             return index;

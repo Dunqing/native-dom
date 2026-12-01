@@ -371,6 +371,32 @@ impl DocumentStore {
         }
     }
 
+    /// Whether the node is in an inert subtree: it or a host-including ancestor is
+    /// an HTML element with the `inert` attribute. Hit testing skips such nodes,
+    /// as if they had `pointer-events: none` (HTML "inert").
+    pub fn in_inert_subtree(&self, node_id: NodeId) -> bool {
+        let mut current = node_id;
+        loop {
+            let Ok(node) = self.node(current) else {
+                return false;
+            };
+            if let NodeKind::Element(element) = &node.kind {
+                if element.namespace == ElementNamespace::Html
+                    && element.attributes.get("inert").is_some()
+                {
+                    return true;
+                }
+            }
+            current = match node.parent {
+                Some(parent) => parent,
+                None => match self.shadow_host_of(current) {
+                    Some(host) => host,
+                    None => return false,
+                },
+            };
+        }
+    }
+
     pub fn contains(&self, ancestor_id: NodeId, node_id: NodeId) -> Result<bool, StoreError> {
         if ancestor_id == node_id {
             self.node(ancestor_id)?;
