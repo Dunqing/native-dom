@@ -2,10 +2,6 @@
   "id": "t144",
   "title": "A15, A16, A17: -webkit-user-select, ua.css and system colors, form-control sizes",
   "depends_on": [
-    "t133",
-    "t134",
-    "t135",
-    "t136",
     "t138"
   ],
   "files": [

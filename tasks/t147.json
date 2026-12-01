@@ -1,0 +1,19 @@
+{
+  "id": "t147",
+  "title": "Formatter: pnpm -w fmt passes on tests/compat/wpt/pass-counts.json, and the WPT runner writes it in the accepted format",
+  "depends_on": [],
+  "files": [
+    "tests/compat/wpt/pass-counts.json",
+    "the WPT runner's pass-counts writer in packages/bench/src/ (--update-pass-counts)",
+    "vite.config.ts fmt ignorePatterns, only if excluding the file"
+  ],
+  "brief": "Item a of the user's \"go with all four\" (decisions.md 2026-12-01 ~03:34). t146's worker reports that `pnpm -w fmt` (and so `pnpm -w check`) fails on tests/compat/wpt/pass-counts.json since 00d1b9a (t132's subtest-name format). Verify at current main, then either format the file the way the formatter expects or exclude it from formatting, whichever keeps the WPT runner's --update-pass-counts output stable without a manual fmt step, and make the runner write it in the accepted format (a run of --update-pass-counts on an unchanged tree must leave the file byte-identical and fmt-clean). Done: pnpm -w fmt and pnpm -w check pass on main. Gate: the AGENTS.md gate (vite.config.ts is a workspace configuration file: if you touch it, also the native-core.yml list and release:packages:pack), plus the docs gate. Other workers land pass-counts.json updates concurrently: rebase over them, re-run the writer, and keep their counts. Commits on main must have Dunqing as both %an and %cn (GIT_AUTHOR_*/GIT_COMMITTER_* from Dunqing's recent commits, also for rebases). Don't touch versions or tags (v0.0.11 tags not pushed). CI not run (billing): record that.",
+  "model": null,
+  "status": "running",
+  "session": null,
+  "attempts": 1,
+  "wip_branch": null,
+  "approval": "The report session relayed (2026-12-01 ~03:34) that the user said \"go with all four\" (decisions.md 2026-12-01 ~03:34).",
+  "blocked_by": null,
+  "archived": false
+}

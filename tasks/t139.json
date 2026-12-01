@@ -2,10 +2,6 @@
   "id": "t139",
   "title": "N6: same-position insertions run disconnected/connectedCallback; addition records carry siblings",
   "depends_on": [
-    "t133",
-    "t134",
-    "t135",
-    "t136",
     "t111"
   ],
   "files": [

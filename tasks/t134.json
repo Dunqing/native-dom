@@ -1,12 +1,7 @@
 {
   "id": "t134",
   "title": "T1: clearing a default-mode timer by number/string/close clears its pending count",
-  "depends_on": [
-    "t129",
-    "t130",
-    "t131",
-    "t132"
-  ],
+  "depends_on": [],
   "files": [
     "packages/runtime/src/index.ts timer bookkeeping (~2976-3005)"
   ],

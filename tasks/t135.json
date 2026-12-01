@@ -1,12 +1,7 @@
 {
   "id": "t135",
   "title": "M1-M3, N7: browser-mode fill()/click({position}) and contenteditable=\"\"",
-  "depends_on": [
-    "t129",
-    "t130",
-    "t131",
-    "t132"
-  ],
+  "depends_on": [],
   "files": [
     "packages/vitest-browser/src/commands.ts (~390-420)",
     "packages/vitest-browser/src/context.ts (iframe scale lookup)",

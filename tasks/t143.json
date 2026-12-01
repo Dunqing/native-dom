@@ -1,12 +1,7 @@
 {
   "id": "t143",
   "title": "A14, A18, B3: transform percentages and carried properties",
-  "depends_on": [
-    "t133",
-    "t134",
-    "t135",
-    "t136"
-  ],
+  "depends_on": [],
   "files": [
     "packages/native-core/src/stylo/ computed-value and carried-property code (the byte scanner)",
     "packages/runtime/src/css.ts only where computed values are read"

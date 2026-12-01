@@ -1,12 +1,7 @@
 {
   "id": "t142",
   "title": "A9: element geometry with layout off",
-  "depends_on": [
-    "t133",
-    "t134",
-    "t135",
-    "t136"
-  ],
+  "depends_on": [],
   "files": [
     "packages/runtime/ geometry getters (getBoundingClientRect, offset*/client* with layout off)",
     "packages/native-core/ only if the no-layout geometry lives there"

@@ -1,12 +1,7 @@
 {
   "id": "t140",
   "title": "T2, T3, T5: undici host-caller detection and the default Agent in browser mode",
-  "depends_on": [
-    "t133",
-    "t134",
-    "t135",
-    "t136"
-  ],
+  "depends_on": [],
   "files": [
     "packages/runtime/src/index.ts host-caller detection (~786-822)",
     "packages/runtime/src/window-options.ts (~350-404)",

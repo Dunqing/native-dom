@@ -1,12 +1,7 @@
 {
   "id": "t133",
   "title": "D1: apply happy-dom known failures and exclusions only on the happy-dom side",
-  "depends_on": [
-    "t129",
-    "t130",
-    "t131",
-    "t132"
-  ],
+  "depends_on": [],
   "files": [
     "packages/bench/src/realworld.ts known-failure/exclusion handling (~370-379, ~723-727, ~955-961, ~1765-1773)",
     "benchmarks/realworld-known-failures/*.json (a doms field)"

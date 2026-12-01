@@ -2,10 +2,6 @@
   "id": "t145",
   "title": "B2: stop relying on private Vitest internals in vitest-browser",
   "depends_on": [
-    "t133",
-    "t134",
-    "t135",
-    "t136",
     "t135"
   ],
   "files": [
