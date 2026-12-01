@@ -1,0 +1,22 @@
+{
+  "task": "t156",
+  "attempt": 2,
+  "status": "landed",
+  "sha": "e8f9d0e0",
+  "wip_branch": "wip/perf-2-t156-a2 (6d73c77), wip/perf-2-t156-a2-r2 (7d37cd5), wip/perf-2-t156-a2-r3 (e8f9d0e, landed); from wip/perf-2-t156-sq 7076dac",
+  "gate": "Full AGENTS.md gate (incl. layout package tests and release:packages:pack) passed on 7d37cd5 (main eda6740 + fix) and again on e8f9d0e after rebasing over 455e52d0 (3 commits: d9867e7, c499387, 455e52d). WPT: full manifest on 7d37cd5 with the release binding, 99370/106580, 0 unexpected, no unrecorded gains; custom-elements, dom/nodes, dom/ranges rerun on e8f9d0e, 52661/56062, 0 unexpected. happy-dom upstream comparison on 7d37cd5: 5285 pass, 178 expected-fail, 0 unexpected (t168's 6079f86 made ':disabled' expected). report.json/upstream-report.json not committed (main moved past the run). CI not run, billing.",
+  "summary": [
+    "Landed 7076dac rebased (option 2 fallback): connected/disconnected/move callbacks run only for upgraded ('custom') elements; innerHTML-parsed defined custom elements get attributeChangedCallback for parsed observed attributes between the constructor and connectedCallback, as Chromium 158. 4 WPT subtests gained (recorded in pass-counts.json in the commit).",
+    "Umbraco.UI browser mode: NOT RUN. Cloning Umbraco.UI (7aa90326, /home/user/w/umbraco-ui) was allowed this time, but the permission check refused installing its dependencies (npm ci, auto mode, 'Undermining Oversight'); per the user's fallback I didn't work around it.",
+    "Real-world suites: NOT RUN, same reason (they need the same clone-and-install of third-party projects)."
+  ],
+  "refusal": "npm ci in /home/user/w/umbraco-ui (together with the release binding build in one command) was denied by the auto-mode permission check ('Undermining Oversight'). The git clone itself was allowed.",
+  "gotchas": [
+    "Fresh container: pnpm -w test fails on @native-dom/register ('Failed to resolve entry') until pnpm -w build has run once.",
+    "tests/compat/wpt/report.json conflicts on every rebase over a commit that refreshed it; take main's and regenerate or leave it.",
+    "The Stop hook asks to push the local branch under its own name; wip pushes under wip/... with upstream set don't satisfy it."
+  ],
+  "follow_ups": [
+    "Umbraco.UI pass count and real-world suites on e8f9d0e remain to be measured, in a session whose permissions allow installing third-party test projects."
+  ]
+}
