@@ -8,8 +8,8 @@ use std::collections::HashMap;
 use napi::bindgen_prelude::{FnArgs, Function, FunctionRef};
 
 /// The HTML Standard's value sanitization for an input of type `kind`. `multiple` is the
-/// email input's `multiple` attribute. Range and color values are never invalid, so they
-/// are returned as they are.
+/// email input's `multiple` attribute. Range values need the input's limits, so
+/// `sanitize_range` sanitizes them; color values are returned as they are.
 pub(super) fn sanitize(kind: &str, value: String, multiple: bool) -> String {
     let strip_newlines = |v: &str| v.replace(['\r', '\n'], "");
     match kind {
@@ -35,6 +35,30 @@ pub(super) fn sanitize(kind: &str, value: String, multiple: bool) -> String {
         "week" if !is_valid_week(&value) => String::new(),
         _ => value,
     }
+}
+
+/// A range input's value sanitization, as Chromium's `StepRange::ClampValue` does it and
+/// the runtime's `sanitizeRangeValue` mirrors: an invalid value becomes the midpoint, the
+/// result is clamped to `min` and `max` (a `max` below `min` is `min`) and snapped to the
+/// nearest step from `min` (`None`: `step=any`), rounding up on a tie. A range value is
+/// therefore never out of range or off its step.
+pub(super) fn sanitize_range(value: &str, min: f64, max: f64, step: Option<f64>) -> String {
+    const EPSILON: f64 = 1e-10;
+    let max = max.max(min);
+    let mut number = value_as_number("range", value)
+        .unwrap_or(min + (max - min) / 2.0)
+        .clamp(min, max);
+    if let Some(step) = step {
+        let mut snapped = min + ((number - min) / step + 0.5 + EPSILON).floor() * step;
+        if snapped > max {
+            snapped = min + ((max - min) / step + EPSILON).floor() * step;
+        }
+        // Like the runtime's `Number(snapped.toFixed(12))`: drops float noise such as
+        // 0.30000000000000004.
+        number = format!("{snapped:.12}").parse().unwrap_or(snapped);
+    }
+    // `-0` serializes as `0`, as in JavaScript.
+    format!("{}", number + 0.0)
 }
 
 fn trim_ascii_whitespace(value: &str) -> &str {
@@ -345,6 +369,16 @@ mod tests {
             "2020-01-01T10:00:00.5"
         );
         assert_eq!(sanitize("time", "24:00".into(), false), "");
+        assert_eq!(sanitize_range("50", 0.0, 10.0, Some(1.0)), "10");
+        assert_eq!(sanitize_range("-5", 0.0, 100.0, Some(1.0)), "0");
+        assert_eq!(sanitize_range("4", 0.0, 10.0, Some(3.0)), "3");
+        assert_eq!(sanitize_range("4.5", 0.0, 10.0, Some(3.0)), "6");
+        assert_eq!(sanitize_range("10", 0.0, 10.0, Some(3.0)), "9");
+        assert_eq!(sanitize_range("3", 5.0, 1.0, Some(1.0)), "5");
+        assert_eq!(sanitize_range("abc", 0.0, 10.0, Some(1.0)), "5");
+        assert_eq!(sanitize_range("0.3", 0.0, 1.0, Some(0.1)), "0.3");
+        assert_eq!(sanitize_range("2.25", 0.0, 10.0, None), "2.25");
+        assert_eq!(sanitize_range("-5", -10.0, 0.0, Some(3.0)), "-4");
     }
 
     #[test]

@@ -3747,6 +3747,38 @@ describe("runtime elements", () => {
     expect(textarea.selectionEnd).toBe(11);
   });
 
+  it("keeps a range input valid: its value is clamped and step-snapped, as in Chromium", () => {
+    const window = new Window();
+    const { document } = window;
+    document.body.innerHTML =
+      "<form id=f><input id=a type=range min=0 max=10 value=50>" +
+      "<input id=b type=range min=0 max=10 step=3 value=4>" +
+      "<input id=c type=range min=5 max=1 value=3><input id=d type=range value=-5>" +
+      "<input id=e type=range min=0 max=10 value=abc><input id=g type=range></form>";
+    const input = (id: string) => document.getElementById(id) as HTMLInputElement;
+    expect(["a", "b", "c", "d", "e"].map((id) => input(id).value)).toEqual([
+      "10",
+      "3",
+      "5",
+      "0",
+      "5"
+    ]);
+    input("g").value = "500";
+    input("g").min = "-3";
+    for (const id of ["a", "b", "c", "d", "e", "g"]) {
+      const { validity } = input(id);
+      expect([validity?.valid, validity?.rangeOverflow, validity?.stepMismatch]).toEqual([
+        true,
+        false,
+        false
+      ]);
+    }
+    const form = document.getElementById("f") as HTMLFormElement;
+    expect(form.checkValidity()).toBe(true);
+    expect(document.querySelectorAll(":invalid, :out-of-range")).toHaveLength(0);
+    expect(document.querySelectorAll(":in-range")).toHaveLength(6);
+  });
+
   it("keeps an input's value and selection across a type change between text types", () => {
     const window = new Window();
     const input = window.document.createElement("input") as HTMLInputElement;

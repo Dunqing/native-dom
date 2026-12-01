@@ -379,6 +379,29 @@ fn input_value(store: &DocumentStore, id: NodeId, kind: &str) -> String {
             .and_then(|s| s.value.clone())
             .unwrap_or_default();
     }
+    if kind == "range" {
+        // Chromium sanitizes a range value against the input's limits, so the value
+        // attribute's 50 for max=10 is 10, which is valid.
+        let bound = |name, default| {
+            attr(store, id, name)
+                .and_then(|v| validity::value_as_number(kind, v))
+                .unwrap_or(default)
+        };
+        let step = match attr(store, id, "step") {
+            Some(step) if step.trim().eq_ignore_ascii_case("any") => None,
+            step => Some(
+                step.and_then(js_parse_float)
+                    .filter(|s| s.is_finite() && *s > 0.0)
+                    .unwrap_or(1.0),
+            ),
+        };
+        return validity::sanitize_range(
+            &control_value(store, id),
+            bound("min", 0.0),
+            bound("max", 100.0),
+            step,
+        );
+    }
     validity::sanitize(
         kind,
         control_value(store, id),
@@ -481,8 +504,10 @@ fn range_check(store: &DocumentStore, id: NodeId, kind: &str, value: &str) -> Op
     let bound = |name| attr(store, id, name).and_then(|v| validity::value_as_number(kind, v));
     let (mut min, mut max) = (bound("min"), bound("max"));
     if kind == "range" {
-        min = min.or(Some(0.0));
-        max = max.or(Some(100.0));
+        // As in Chromium, a range maximum below the minimum is the minimum.
+        let low = min.unwrap_or(0.0);
+        min = Some(low);
+        max = Some(max.unwrap_or(100.0).max(low));
     }
     let has_limits = min.is_some() || max.is_some();
     let Some(number) = validity::value_as_number(kind, value) else {
