@@ -106,21 +106,14 @@ eda6740), and 98.0% of bits-ui's (1580 of 1613, main ad002d7). On the timed file
 sets native-dom is 1.20x (Vuetify, eda6740) and 1.33x (bits-ui, ad002d7) faster
 than Chromium, and uses 2.3x and 1.18x less peak PSS.
 
-## Compare command
+## Compare command (removed)
 
-`native-dom compare` (`@native-dom/cli`, a package of its own so that the
-environment packages carry no CLI code; private and unpublished since 0.0.11,
-see `docs/design/public-api.md`) runs a project's Vitest suite under
-its current environment and under native-dom through a generated wrapper of
-the project's config, reruns the files that differ with the layout, box and
-hit measurement passes, and groups the differing tests by cause, linking the
-migration guide. The passes are setup files of that package, copied next to
-the project's config for each run (Vite refuses setup files outside the
-project); the environment packages keep no measurement switches. `--split`
-writes a projects config that keeps the differing files on their environment.
-Decided 2026-11-29 (t67, from the research classifier on
-`research/browser-mode-on-native-dom`); the package is not in the release
-lists yet.
+`native-dom compare` (`@native-dom/cli`, decided 2026-11-29 in t67) ran a
+project's Vitest suite under its current environment and under native-dom and
+grouped the differing tests by cause. It was never published, and nothing in
+the repository's harnesses used it. Removed 2026-12-01 (t183): the user prefers
+that the runtime report unsupported cases itself, with errors at the point of
+use, over a separate migration tool. See `docs/design/public-api.md`.
 
 ## Default document
 

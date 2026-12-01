@@ -12,7 +12,6 @@ on:
       - packages/runtime/**
       - packages/vitest/**
       - packages/vitest-environment/**
-      - packages/cli/**
       - packages/jest-environment/**
       - .github/workflows/packages.yml
   push:
@@ -30,7 +29,6 @@ on:
       - packages/runtime/**
       - packages/vitest/**
       - packages/vitest-environment/**
-      - packages/cli/**
       - packages/jest-environment/**
       - .github/workflows/packages.yml
   workflow_dispatch:
@@ -77,7 +75,6 @@ jobs:
           vp run --filter @native-dom/runtime typecheck
           vp run --filter @native-dom/vitest typecheck
           vp run --filter vitest-environment-native-dom typecheck
-          vp run --filter @native-dom/cli typecheck
           vp run --filter @native-dom/jest-environment typecheck
 
       - name: Test packages
@@ -85,7 +82,6 @@ jobs:
           vp run --filter @native-dom/runtime test
           vp run --filter @native-dom/vitest test
           vp run --filter vitest-environment-native-dom test
-          vp run --filter @native-dom/cli test
           vp run --filter @native-dom/jest-environment test
 
       - name: Build packages
@@ -93,7 +89,6 @@ jobs:
           vp run --filter @native-dom/runtime build
           vp run --filter @native-dom/vitest build
           vp run --filter vitest-environment-native-dom build
-          vp run --filter @native-dom/cli build
           vp run --filter @native-dom/jest-environment build
 
       - name: Vite+ pack check
@@ -262,7 +257,7 @@ jobs:
           - \`vitest-environment-native-dom@${version}\`
           - \`@native-dom/jest-environment@${version}\`
 
-          \`@native-dom/bench\` and \`@native-dom/cli\` are private and not published."
+          \`@native-dom/bench\` is private and not published."
           if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
             gh release edit "${GITHUB_REF_NAME}" \
               --title "native-dom JS packages ${version}" \

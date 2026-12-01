@@ -717,8 +717,6 @@ what fails, "do" is the change that makes the test portable.
 - `@native-dom/vitest` no longer exports `installWindowGlobals`, `registerFileReset` or
   `fileResetKey`, and `@native-dom/vitest/config` no longer exports `youngGenerationFlags`
   or `missingYoungGenerationFlags`. `nativeDom()` still applies the flags.
-- `native-dom compare` (`@native-dom/cli`) is not published; run it from a checkout of
-  this repository ([its README](../packages/cli/README.md)).
 
 ## Removed options
 

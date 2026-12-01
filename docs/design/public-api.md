@@ -2,7 +2,8 @@
 
 Status: decided 2026-12-01 (the user approved the plan below with its three
 recommended choices: `@native-dom/cli` stays in the repository as a private
-package, out of the release; `@testing-library/user-event` and `/dom` are
+package, out of the release (superseded the same day: the package was removed,
+see [CLI](#native-domcli)); `@testing-library/user-event` and `/dom` are
 optional peers of `@native-dom/vitest`; the runtime stats helpers move to
 `@native-dom/runtime/internal`) and applied for 0.0.11. The inventory was
 measured against main 91365b8. [Implementation notes](#implementation-notes)
@@ -39,7 +40,7 @@ runtime helpers does.
 | `vitest-environment-native-dom`           | One-line alias, kept: Vitest needs it for `environment: "native-dom"` (see below).       |
 | `@native-dom/register`                    | Removed (folded into `@native-dom/runtime/register`); deprecated on npm after release.   |
 | `@native-dom/vitest-browser`              | Removed (folded into `@native-dom/vitest/browser`); never published.                     |
-| `@native-dom/cli`                         | Stays in the repo as a private package, out of the release (see [CLI](#native-domcli)).  |
+| `@native-dom/cli`                         | Removed from the repository; never published (see [CLI](#native-domcli)).                |
 
 ## Before and after, per package
 
@@ -192,6 +193,12 @@ Options:
 Folding the command into `@native-dom/vitest` as a bin is ruled out:
 `docs/design/defaults.md` keeps CLI code out of the environment packages.
 
+Update 2026-12-01: option 3 replaced option 1. The user said they don't need
+it: the runtime can report unsupported cases itself by throwing errors where
+they happen. `packages/cli` and its references (workspace, lockfile,
+`pack:js:check`, `packages.yml`, docs) were removed. How the runtime reports
+those cases is a separate question.
+
 ## Migration note (for `docs/migration.md` and the release notes)
 
 > ### Packages merged in 0.0.11
@@ -333,13 +340,8 @@ Where the code differs from the wording above, and why:
   relative to the plugin, not by package name.
 - The optional peers' ranges are `catalogs.peer` entries (`>=10.4.0 <11` and
   `>=14.6.0 <15`), not the exact versions the workspace installs.
-- `@native-dom/cli` keeps `@native-dom/vitest` as a regular dependency (it is
-  private, so the peer switch of option 2 doesn't apply) and finds browser mode
-  at `@native-dom/vitest/dist/browser/index.js` in the project.
 - `packages/vitest` runs its tests as two Vitest projects: `environment`, and
   `browser` with `NATIVE_DOM_VITEST_ALLOW_NO_LAYOUT=1` (as the old package's
   config set), since the environment's own layout test needs that variable
   unset.
-- `@native-dom/cli` stays in `packages.yml`'s typecheck, test and build steps
-  (its tests still run) but not in the pack, publish, propagation wait or
-  release notes; `scripts/release-unified.mjs` no longer versions it.
+- `@native-dom/cli` was later removed (see [CLI](#native-domcli)).

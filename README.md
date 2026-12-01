@@ -31,7 +31,6 @@ Pure JavaScript DOM implementations are easy to install and easy to debug, but l
 | `@native-dom/jest-environment`  | Jest environment.                                                                                                                                                            |
 | `@native-dom/runtime`           | DOM-facing `Window`, `Document`, `Node`, `Element`, events, observers, forms, storage, and wrapper cache; `./register` installs a window's globals on `globalThis` and back. |
 | `@native-dom/native-core`       | Internal: Rust `DocumentStore` and N-API bindings for parse, query, serialize, traversal, and native mutation helpers, loaded by the runtime.                                |
-| `@native-dom/cli`               | Private, not published: `native-dom compare`, run from a checkout.                                                                                                           |
 | `@native-dom/bench`             | Private workspace package for microbenchmarks, selected happy-dom compatibility checks, Testing Library smoke tests, and real-world repo harnesses.                          |
 
 The public API and what each entry point exports are recorded in [`docs/design/public-api.md`](docs/design/public-api.md).
@@ -278,7 +277,7 @@ The versioned packages are:
 - `vitest-environment-native-dom`
 - `@native-dom/jest-environment`
 
-It intentionally does not release `@native-dom/bench` or `@native-dom/cli`.
+It intentionally does not release `@native-dom/bench`.
 
 Before cutting a release, run the same local gate used by `bumpp`:
 
