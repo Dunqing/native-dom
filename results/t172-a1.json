@@ -1,0 +1,38 @@
+{
+  "task": "t172",
+  "attempt": 1,
+  "status": "landed",
+  "finding": null,
+  "research_sha": "8d60fabf32b3c863502cb8c9a7e310d9b5de31d0",
+  "research_path": "research/browser-mode-on-native-dom: research/browser-mode/data/2026-12-01-t172/",
+  "measured_on": "134257f (release: native-dom v0.0.11-next.1), main HEAD at start",
+  "summary": [
+    "No regression on 134257f. Release binding built with --features layout (17.4 MB, md5 dba6f52a1e993df82980cab43c517591; the harness reports release, stylo+layout), packages packed at 0.0.11-next.1. Correctness only, nothing timed.",
+    "Real-world (bench:real, native-dom, --runs=1 --warmup=0, each suite alone, layout off): 13 of 14 suites pass; lexical fails only the 8 known date-dependent DateTimeComponent tests (a, n, p, q, d, e, k, l; 'expected a day to pick'), as on t170.",
+    "Browser mode, native-dom side via @native-dom/vitest/browser, one run each: Vuetify, bits-ui, Preact and VueUse equal t170; Bootstrap 1690 (+10), Umbraco.UI 1072 (+22), base-ui-solid 9951 (+15). A per-test diff against t170's reports finds no test failing now that didn't fail on d6abc63, so no drop needs a deliberate-change explanation."
+  ],
+  "table": [
+    {"suite": "real-world: tanstack-query-core, tanstack-react-query, tanstack-solid-query, nuxt-ui, tanstack-lit-query, tldraw-editor, tldraw-ui, element-plus, reka-ui-core, mui-material, vueuse, ariakit, mantine", "t170": "pass", "last": "pass (t170, d6abc63)", "134257f": "pass", "regressions": []},
+    {"suite": "real-world: lexical", "t170": "8 DateTimeComponent failures (date)", "last": "same (t170)", "134257f": "the same 8 DateTimeComponent failures, all 'expected a day to pick'", "regressions": [], "note": "known, by date"},
+    {"suite": "browser mode: Vuetify (9a5ca3b, Vitest 5.1.2)", "t170": "1391/1491", "last": "1391/1491 (t161)", "134257f": "1391/1491", "regressions": []},
+    {"suite": "browser mode: bits-ui", "t170": "1598 r1, 1600 r2/r3 /1620", "last": "1599/1620 (t154)", "134257f": "1600/1620", "regressions": []},
+    {"suite": "browser mode: Preact", "t170": "1467/1497", "last": "1467/1497 (t158)", "134257f": "1467/1497", "regressions": []},
+    {"suite": "browser mode: Bootstrap (per file)", "t170": "1680/1707", "last": "1680/1707 (t149)", "134257f": "1690/1707", "regressions": [], "note": "10 tests fixed since t170"},
+    {"suite": "browser mode: Umbraco.UI", "t170": "1050/1122", "last": "775/1122 (t148)", "134257f": "1072/1122", "regressions": [], "note": "22 tests fixed since t170"},
+    {"suite": "browser mode: VueUse", "t170": "746 passed, 13 failed, 7 todo (766)", "last": "746/759 + 7 skipped (t146)", "134257f": "746 passed, 13 failed, 7 todo (766)", "regressions": []},
+    {"suite": "browser mode: base-ui-solid", "t170": "9936 passed, 233 failed, 475 skipped (10644)", "last": "9927/10166 + 478 skipped (t146)", "134257f": "9951 passed, 218 failed, 475 skipped (10644)", "regressions": [], "note": "15 tests fixed since t170"}
+  ],
+  "not_run": [
+    "Chromium sides of the browser-mode projects (not needed for native-dom counts).",
+    "Single runs only (no bits-ui reruns needed: r1 matched t170's best).",
+    "CI disabled until release."
+  ],
+  "gotchas": [
+    "pnpm -w build rebuilds the binding without layout: build the --features layout release binding after it, or browser mode refuses to start ('needs a binding built with the layout feature').",
+    "In a fresh container the real-world suites aren't cloned and bench:real skips each one ('skip <suite>: missing ...') yet exits 0; check the logs for 'skip'. scripts/rw-clone.sh clones and installs all 10 repos at the README pins in about 7 min.",
+    "Browser-mode configs take ND_BROWSER_PACKAGE=<install>/node_modules/@native-dom/vitest/dist/browser/index.js since t182 (t170's bm.sh pointed at @native-dom/vitest-browser).",
+    "All installs (npm ci for Umbraco.UI and Bootstrap, pnpm for the rest, Vuetify's Vitest 5 upgrade, bits-ui build + svelte-kit sync) were allowed this time."
+  ],
+  "follow_ups": [],
+  "wip_branch": null
+}
