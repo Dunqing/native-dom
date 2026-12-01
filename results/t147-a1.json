@@ -1,0 +1,12 @@
+{
+  "task": "t147",
+  "status": "landed",
+  "sha": "66f9924",
+  "gate": "passed at 66f9924 (on 5a4c39e, no rebase needed): full AGENTS.md gate, native-core.yml list, release:packages:pack, docs gate (pnpm -w fmt). CI not run, billing.",
+  "summary": "Verified at 5a4c39e that pnpm -w fmt failed only on tests/compat/wpt/pass-counts.json: the formatter collapses short arrays that the runner's JSON.stringify(_, null, 2) writes one item per line. Fix: exclude the generated file in vite.config.ts fmt ignorePatterns (fmt only; lint keeps ignoredPaths), so the runner's existing output is the accepted format and no fmt step follows an update. Writer unchanged. Check: WPT --update-pass-counts on css/cssom, dom/traversal, selection, screen-orientation (436 files, 37105/37823 pass, 0 unexpected, release binding) left pass-counts.json byte-identical and pnpm -w fmt clean.",
+  "gotchas": [
+    "Running --update-pass-counts on a few folders rewrites tests/compat/wpt/report.json with only those folders; discard it rather than committing it.",
+    "release:packages:pack leaves *.tgz tarballs in the repo root (untracked)."
+  ],
+  "wip_branch": "wip/perf-2-t147 (at 66f9924, now on main; can be deleted)"
+}
