@@ -971,6 +971,46 @@ describe("runtime events", () => {
     ]);
   });
 
+  it("doesn't report a returned promise that other code handles", async () => {
+    // Chromium 158 ignores a listener's or timer callback's return value, so a rejected
+    // promise handled elsewhere, or a returned thenable, is never reported.
+    const events: string[] = [];
+    const handled: string[] = [];
+    const reported = await captureHostErrors(async () => {
+      const window = new Window({ uncaughtErrors: "host" });
+      window.addEventListener("error", () => events.push("error"));
+      window.addEventListener("unhandledrejection", () => events.push("unhandledrejection"));
+      const button = window.document.createElement("button");
+      button.addEventListener("click", () => {
+        const promise = Promise.reject(new Error("listener"));
+        promise.catch((error: Error) => handled.push(error.message));
+        return promise;
+      });
+      button.click();
+      window.setTimeout(() => {
+        const promise = Promise.reject(new Error("timer"));
+        promise.catch((error: Error) => handled.push(error.message));
+        return promise;
+      }, 0);
+      let thenCalled = false;
+      window.setTimeout(
+        () => ({
+          then(_resolve: unknown, reject: (error: Error) => void) {
+            thenCalled = true;
+            reject(new Error("thenable"));
+          }
+        }),
+        0
+      );
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      expect(thenCalled).toBe(false);
+    });
+
+    expect(handled).toEqual(["listener", "timer"]);
+    expect(events).toEqual([]);
+    expect(reported).toEqual([]);
+  });
+
   it("keeps errors a page handler cancels from the host", async () => {
     const reported = await captureHostErrors(async () => {
       const window = new Window({ uncaughtErrors: "host" });

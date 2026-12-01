@@ -195,7 +195,7 @@ import {
   PromiseRejectionEvent,
   reportException,
   reportUncaughtErrorsToHost,
-  reportUnhandledRejection,
+  noteReturnedPromise,
   StorageEvent,
   SubmitEvent,
   TextEvent,
@@ -3593,8 +3593,9 @@ export class Window extends EventTarget {
     );
   }
 
-  // Chromium reports an exception a callback throws (an `error` event), and a
-  // promise an async callback returns that rejects as an unhandled rejection.
+  // Chromium reports an exception a callback throws (an `error` event), and leaves a
+  // promise the callback returns alone: one that rejects unhandled is reported as
+  // an unhandled rejection, and one handled elsewhere isn't reported.
   #runTimerHandler(handler: TimerHandler, arguments_: unknown[]): void {
     let result: unknown;
     try {
@@ -3606,22 +3607,14 @@ export class Window extends EventTarget {
       reportException(this, error);
       return;
     }
-    this.#trackAsyncTask(result, (reason, promise) =>
-      reportUnhandledRejection(this, promise, reason)
-    );
+    noteReturnedPromise(this, result);
   }
 
-  #trackAsyncTask(
-    value: unknown,
-    onError?: (error: unknown, promise: Promise<unknown>) => void
-  ): void {
+  #trackAsyncTask(value: unknown): void {
     if (!isThenable(value)) {
       return;
     }
-    const promise = value as Promise<unknown>;
-    const task = Promise.resolve(value).catch((error) => {
-      onError?.(error, promise);
-    });
+    const task = Promise.resolve(value).catch(() => {});
     this.#asyncTasks.add(task);
     void task.finally(() => {
       this.#asyncTasks.delete(task);

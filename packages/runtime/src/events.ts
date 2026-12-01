@@ -1927,16 +1927,6 @@ function normalizeLegacyEventType(type: string): string {
   return normalized.startsWith("on") ? normalized.slice(2) : normalized;
 }
 
-function isPromiseLike(value: unknown): value is PromiseLike<unknown> & {
-  catch(onRejected: (error: unknown) => void): unknown;
-} {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    typeof (value as { catch?: unknown }).catch === "function"
-  );
-}
-
 /**
  * The event target seen at each path index: the host of the nearest shadow root before that
  * index, or `path[0]`. Returns null when no shadow root is in the path, so every index sees
@@ -2126,19 +2116,81 @@ function reportListenerError(target: EventTarget, error: unknown): void {
   }
 }
 
+// The promises listener and timer callbacks returned, by the target they ran for.
+// A native promise of any realm. A spoofed tag is harmless: Node never reports one.
+function isPromise(value: unknown): value is Promise<unknown> {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    Object.prototype.toString.call(value) === "[object Promise]"
+  );
+}
+
+const returnedPromises = new WeakMap<Promise<unknown>, EventTarget>();
+let rejectionHookInstalled = false;
+
 /**
- * Reports a rejected promise nothing handled, such as the one an async listener
- * or timer callback returns: an `unhandledrejection` event at the window, as in
- * Chromium, and the host's unhandled rejection unless a handler cancels it.
+ * Notes a promise an event listener or timer callback returned. A browser ignores the
+ * return value, so the promise is left alone: code that handles it elsewhere keeps it
+ * handled. If it rejects and nothing handles it, Node's unhandled rejection report is
+ * turned into the window's `unhandledrejection` event first (see
+ * `installRejectionHook`), as in Chromium.
  */
-export function reportUnhandledRejection(
+export function noteReturnedPromise(target: EventTarget, value: unknown): void {
+  // Only a native promise, of any realm (Jest runs tests in a vm context): Node tracks
+  // no other thenable, and Chromium never calls `then` on a returned one.
+  if (!isPromise(value)) {
+    return;
+  }
+  returnedPromises.set(value, target);
+  if (!rejectionHookInstalled) {
+    installRejectionHook();
+  }
+}
+
+/**
+ * Node reports a rejected promise that is still unhandled once microtasks drain, through
+ * `process.emit("unhandledRejection")`, and treats it as handled when that returns true.
+ * Wrapping `emit` lets a returned promise's report go to its window first: a handler that
+ * cancels the event, or a window that doesn't report to the host, keeps it from Node's
+ * listeners, as `preventDefault()` does in a browser.
+ */
+function installRejectionHook(): void {
+  rejectionHookInstalled = true;
+  type Emit = (this: unknown, name: string | symbol, ...args: unknown[]) => boolean;
+  const hostProcess = globalThis.process as unknown as { emit?: Emit } | undefined;
+  if (!hostProcess || typeof hostProcess.emit !== "function") {
+    return;
+  }
+  const emit = hostProcess.emit;
+  hostProcess.emit = function (name, ...args) {
+    if (name === "unhandledRejection") {
+      const promise = args[1] as Promise<unknown>;
+      const target = isPromise(promise) ? returnedPromises.get(promise) : undefined;
+      if (target) {
+        returnedPromises.delete(promise);
+        if (!reportUnhandledRejection(target, promise, args[0])) {
+          return true;
+        }
+      }
+    }
+    return Reflect.apply(emit, this, [name, ...args]);
+  } satisfies Emit;
+}
+
+/**
+ * Reports a rejected promise nothing handled at its window: an `unhandledrejection` event,
+ * as in Chromium. Returns whether the host should see it too: when no handler canceled
+ * the event and the window reports to the host (or no window is left to report it).
+ */
+function reportUnhandledRejection(
   target: EventTarget,
   promise: Promise<unknown>,
   reason: unknown
-): void {
+): boolean {
   const window = windowForEventTarget(target);
   if (!window) {
-    return;
+    return true;
   }
   happyDOMApiOf(window)?.virtualConsolePrinter._write(reason);
   const event = new PromiseRejectionEvent("unhandledrejection", {
@@ -2147,11 +2199,7 @@ export function reportUnhandledRejection(
     reason
   });
   const handled = !window.dispatchEvent(event);
-  if (!handled && reportsToHost(window)) {
-    // A new rejected promise nothing handles: Node reports it as it would the
-    // original, the way jsdom and happy-dom leave a listener's promise unhandled.
-    void Promise.reject(reason);
-  }
+  return !handled && reportsToHost(window);
 }
 
 function throwToHost(error: unknown): void {
@@ -2253,12 +2301,7 @@ function runListener(target: EventTarget, event: Event, record: ListenerRecord):
       typeof record.callback === "function"
         ? record.callback.call(target, event)
         : record.callback.handleEvent(event);
-    if (isPromiseLike(result)) {
-      // A browser ignores the listener's return value, so a rejection is an
-      // unhandled rejection, not an exception the listener threw.
-      const promise = result as unknown as Promise<unknown>;
-      result.catch((reason: unknown) => reportUnhandledRejection(target, promise, reason));
-    }
+    noteReturnedPromise(target, result);
   } catch (error) {
     reportListenerError(target, error);
   }

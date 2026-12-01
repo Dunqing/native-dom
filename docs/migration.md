@@ -249,7 +249,8 @@ not depend on the stamp.
 
 An error thrown in a timer, `queueMicrotask()`, animation frame or event listener callback
 is reported to the window's `error` event, and a promise that an async listener or timer
-callback returns and that rejects to its `unhandledrejection` event, as in Chromium. Unless
+callback returns and that rejects with no handler to its `unhandledrejection` event, as in
+Chromium. A returned promise that other code handles isn't reported. Unless
 a handler calls `event.preventDefault()`, the error then reaches Node as an uncaught
 exception or unhandled rejection, which fails the test run as under jsdom and happy-dom.
 A test that expects such an error either cancels the event:
