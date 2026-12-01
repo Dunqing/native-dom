@@ -1,0 +1,21 @@
+{
+  "task": "t144",
+  "status": "landed",
+  "sha": "d9867e7e",
+  "gate": "passed: AGENTS.md gate + native-core.yml steps + release:packages:pack at d9867e7e (rebased twice; gate rerun after each rebase). Full WPT manifest on 9044f60f (same tree except 5 later runtime/vitest-browser/docs commits): 99391/106580 subtests, 0 unexpected. CI not run, billing.",
+  "summary": [
+    "Reproduced at 62fa21e with the audit's probes (cases1/3/5.mjs, audit1-rest.mjs A15) against local Chromium 158.0.8127.36: all open. After: cases1 22 -> 10 differences, cases5 13 -> 10, A15 fixed; A17 sizes match except as listed below.",
+    "A15: -webkit-user-select inherits as user-select does (stylo/mod.rs value(), resolved via longhand_id; regression in inherits_user_select_like_chromium).",
+    "A16 (ua.css, labeled Chromium): :focus-visible outline auto 1px rgb(16,16,16) replaces input/textarea:focus 2px #4d90fe; overflow clip !important on inputs (not checkbox/radio/range) and drop-down selects, clip/content-box on img/video/canvas/iframe/embed/object; a:any-link cursor pointer; ::placeholder rgb(117,117,117); ::marker unicode-bidi isolate etc.; mark yellow; marquee 100%/overflow hidden/nowrap; rt line-height normal, no nowrap; option padding-block-end 1px, min-inline 1.2em, 24px minimums in drop-down selects; list-box select rules; popover rules no longer behind the Gecko pref; Gecko-only img[usemap] and canvas user-select rules removed. Regression: stylo ua_sheet_follows_chromium.",
+    "A17 (layout/replaced.rs + ua.css): color 50x27, progress 160x16, meter 80x16 (Chromium html.css sizes), file 34 zero-digits wide x (line+6) = 253x21, drop-down select ceil(text)+20 x (ascent+descent+2) = 91x19, list box (multiple/size>1) text+4 x rows*(line+2) = 13.4x70. Regression: layout form_controls_have_chromium_sizes.",
+    "WPT full manifest: 0 unexpected, +38 subtests (css/selectors/focus-visible-017-2.html 37, focus-visible-017.html 1); pass-counts.json updated, no drops.",
+    "Real-world (native-dom, release binding, 9044f60f's parent tree + this change, runs=1): all 14 suites pass except lexical's 8 DateTimeComponent tests ('expected a day to pick'), which fail the same way under happy-dom: date-dependent (run on 2026-12-01), not this change; tanstack-query-core not run (non-UI).",
+    "Not fixed (left open): system colors used by pages (ButtonFace, Mark, GrayText, AccentColor, Highlight*, SelectedItem, ActiveText, ButtonBorder) come from Stylo's hard-coded Device::system_color in the servo build with no hook: fixing needs a patched stylo crate (decision for the user); -webkit-link keyword isn't parsed by servo Stylo; rt display ruby-text (no ruby display in servo Stylo); open popover state (runtime has no popover API); textarea width 1px narrower (local Chromium's monospace has a wider average char than Liberation Mono; suspected font resolution); date input size; menu-list width with optgroup indentation; border-top 'none' and text-decoration currentcolor serialization, hr resolved auto margins, textarea resize (computed-value/carried code, t143's region)."
+  ],
+  "gotchas": [
+    "Real-world suites aren't provisioned in a fresh container: clone/install them per packages/bench/README.md (~25 min, ~20 GB) before bench:real; bench:real stops at lexical's date-dependent failures, so run the later suites with --suite.",
+    "Stylo's servo build ignores system-color changes from ua.css: write Chromium's values out in the rules instead.",
+    "Liberation advances in font_tables are 1/1000 em; Chromium's 1/64-snapped advances of the 2048-unit values can differ by 1/64 px (mattered for the file input's 34-digit width)."
+  ],
+  "wip_branch": "wip/perf-2-t144, wip/perf-2-t144-2 (both can be deleted)"
+}
