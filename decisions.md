@@ -275,3 +275,9 @@ Dispatcher note: t181 (layout precision) now also waits for t185 (both touch scr
 ## 2026-12-01 ~14:58 Finishing rule (relayed by the report session)
 
 The user said "yes" to a finishing rule for this run. What it means: from now on, only regressions and findings from the final baseline (t174) and the release verification (t172) become new tasks. Every other follow-up a worker reports goes to the backlog (backlog.md on the board) with its source task and one line, and is included in the final report; it is not sent to the report session as a question. Tasks already queued (t177, t179, t180, t181, t182 and its follow-ups, t183, t185, t184, t171, t172, t174) still run.
+
+## 2026-12-01 ~16:37 Release channel; workflow restructure (relayed by the report session)
+
+The user said "yes" to two recommendations from the report session:
+1. Release channel: 0.0.11-next.1 on npm dist-tag "next" (not 0.0.11 on "latest"). t171 prepares that version; its tag pushes still need the user's approval of its exact plan.
+2. Workflow restructure: native-core.yml and packages.yml run only on tags and workflow_dispatch; their checks (stylo, cargo test/clippy with --features layout, typecheck:dts, pack dry-runs, release:packages:pack) move into ci.yml, path-filtered, with path lists updated for the consolidated packages (t182/t183). Runs after t171 so t171's plan isn't invalidated. CI stays disabled by the user; don't re-enable it. Added t186.
