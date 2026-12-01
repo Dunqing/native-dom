@@ -3,18 +3,32 @@
 //
 //   pnpm --filter @native-dom/bench wpt [--dom native-dom,jsdom,happy-dom] [--folders dom/nodes]
 //     [--jobs 4] [--timeout 10000] [--report path] [--no-fetch] [--update-pass-counts]
+//     [--allow-pass-drops]
 //
 // Each test file runs in its own child process (see worker.ts), so a native
 // crash or abort loses only that file. Failures are
 // classified by tests/compat/wpt/manifest.json; anything it does not list is
-// reported as unexpected. tests/compat/wpt/pass-counts.json records how many
-// subtests each file passes; a native-dom file that passes fewer counts the
-// difference as unexpected too, so a classification cannot hide a regression.
+// reported as unexpected. tests/compat/wpt/pass-counts.json records the names
+// of the subtests each native-dom file passed and failed; a recorded passing
+// subtest that fails, or a recorded subtest that no longer runs, is unexpected
+// too, so a classification cannot hide a regression. The run exits non-zero
+// when native-dom has unexpected failures.
 import { execFileSync, fork } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { availableParallelism } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
+import {
+  createNames,
+  createRecord,
+  diffRecord,
+  isDrop,
+  recordedPassCount,
+  recordedSubtestCount,
+  type RecordDiff,
+  type SubtestRecords,
+  unnamedSubtest
+} from "./subtest-records.js";
 import type { FileResult, WorkerInput } from "./worker.ts";
 
 type Dom = WorkerInput["dom"];
@@ -55,9 +69,11 @@ const compatRoot = join(projectRoot, "tests", "compat", "wpt");
 const manifest = JSON.parse(readFileSync(join(compatRoot, "manifest.json"), "utf8")) as Manifest;
 const defaultReportPath = join(compatRoot, "report.json");
 const passCountsPath = join(compatRoot, "pass-counts.json");
-const passCounts: Record<string, number> = existsSync(passCountsPath)
-  ? (JSON.parse(readFileSync(passCountsPath, "utf8")) as Record<string, number>)
+const subtestRecords: SubtestRecords = existsSync(passCountsPath)
+  ? (JSON.parse(readFileSync(passCountsPath, "utf8")) as SubtestRecords)
   : {};
+// The pseudo-subtest a file with no subtests reports for its harness status.
+const harnessSubtest = "(harness)";
 const options = parseArguments(process.argv.slice(2));
 const wptRoot = join(projectRoot, ".cache", "wpt");
 // The committed report keeps its raw failures out of the tree; any other
@@ -73,7 +89,18 @@ interface SummaryFile {
   subtests: number;
   pass: number;
   expectedPass?: number;
-  failures?: { name: string; status: string; message?: string; classification: string }[];
+  /** Recorded subtests that stopped passing or running; only in report.json. */
+  dropped?: string[];
+  /** Names of the passing subtests; only in the raw report. */
+  passed?: string[];
+  failures?: {
+    name: string;
+    status: string;
+    message?: string;
+    classification: string;
+    /** A subtest another environment or the record has that this run did not. */
+    missing?: boolean;
+  }[];
 }
 
 const rules = manifest.rules.map((rule) => ({
@@ -86,7 +113,7 @@ const sources = new Map<string, string>();
 
 if (options.reclassify) {
   reclassify(options.reclassify);
-  process.exit(0);
+  process.exit();
 }
 
 if (options.fetch) {
@@ -124,13 +151,20 @@ for (const dom of options.doms) {
 }
 
 // A file whose setup throws reports one harness error instead of its
-// subtests. Count the subtests another environment ran in that file as not
-// run, so an early error cannot shrink the denominator.
+// subtests, and one that times out drops the subtests it did not reach. Count
+// the subtests another environment ran in that file, or the record lists, as
+// not run, so an early error or timeout cannot shrink the denominator.
 const subtestNames = new Map<string, Set<string>>();
 for (const { results } of runs.values()) {
   for (const result of results) {
     const names = subtestNames.get(result.file) ?? new Set<string>();
     for (const subtest of result.subtests) names.add(subtest.name);
+    const record = subtestRecords[result.file];
+    for (const name of record && typeof record === "object"
+      ? [...record.pass, ...record.fail]
+      : []) {
+      if (name !== harnessSubtest) names.add(name);
+    }
     subtestNames.set(result.file, names);
   }
 }
@@ -148,84 +182,171 @@ for (const [dom, { results, durationMs }] of runs) {
   );
 }
 
-writeReports(report);
-if (options.updatePassCounts) {
-  updatePassCounts(report);
+finish(report);
+
+// Writes the reports, records the subtests when asked, and exits non-zero when
+// native-dom has unexpected failures.
+function finish(full: Record<string, unknown>): void {
+  writeReports(full);
+  const environment = (full.environments as Record<string, Environment | undefined>)["native-dom"];
+  const recorded = options.updatePassCounts && updatePassCounts(environment);
+  if (!environment) {
+    return;
+  }
+  // Writing the record accepts its own drops; failures no rule covers remain.
+  const unexpected =
+    environment.totals.unexpected - (recorded ? environment.totals["pass-record"] : 0);
+  if (unexpected > 0 || (options.updatePassCounts && !recorded)) {
+    console.log(`native-dom has ${unexpected} unexpected failures.`);
+    process.exitCode = 1;
+  }
 }
 
-// Compares each native-dom file's pass count with pass-counts.json. A file
-// below its count adds the missing passes to the unexpected counts, whatever
-// classified its failures; a file above it, or one with no count, is a note to
-// refresh the counts with --update-pass-counts.
-function checkPassCounts(environment: {
+interface Environment {
   totals: Record<string, number>;
   folders: Record<string, Record<string, number>>;
   files: SummaryFile[];
-}): void {
-  const below: string[] = [];
-  const above: string[] = [];
+}
+
+// The subtests a summarized file ran, as a record: the missing ones it counts
+// as not run are left out, so they read as missing against the old record.
+function currentRecord(file: SummaryFile) {
+  if (file.passed === undefined) {
+    throw new Error(
+      `${file.file} has no passing subtest names: the raw report predates them, so rerun the tests.`
+    );
+  }
+  return createNames(
+    file.passed,
+    (file.failures ?? []).filter((failure) => !failure.missing).map((failure) => failure.name)
+  );
+}
+
+// Compares each native-dom file's subtests with pass-counts.json by name. A
+// recorded passing subtest that fails, or a recorded subtest that did not run,
+// is unexpected whatever classified its failure, as is a file with no record;
+// a subtest that passes now and did not, or a new one, is a note to refresh
+// the record with --update-pass-counts.
+function checkPassCounts(environment: Environment): void {
+  const dropped: string[] = [];
+  const raised: string[] = [];
   const unrecorded: string[] = [];
   for (const file of environment.files) {
     delete file.expectedPass;
-    const expected = passCounts[file.file];
-    if (expected === undefined) {
-      unrecorded.push(file.file);
-      continue;
-    }
-    if (file.pass > expected) {
-      above.push(`${file.file} ${expected} -> ${file.pass}`);
-      continue;
-    }
-    if (file.pass === expected) {
-      continue;
-    }
-    file.expectedPass = expected;
-    below.push(`${file.file} ${expected} -> ${file.pass}`);
+    delete file.dropped;
     const folder = manifest.folders.find((candidate) => file.file.startsWith(`${candidate}/`))!;
-    for (const bucket of [environment.totals, environment.folders[folder]]) {
-      bucket.unexpected += expected - file.pass;
-      bucket["below-pass-count"] += expected - file.pass;
+    const count = (unexpected: number): void => {
+      for (const bucket of [environment.totals, environment.folders[folder]]) {
+        bucket.unexpected += unexpected;
+        bucket["pass-record"] += unexpected;
+      }
+    };
+    const record = subtestRecords[file.file];
+    if (record === undefined) {
+      unrecorded.push(file.file);
+      count(1);
+      continue;
     }
-  }
-  if (below.length > 0) {
-    console.log(`Files passing fewer subtests than pass-counts.json records (unexpected):`);
-    for (const line of below) console.log(`  ${line}`);
-  }
-  if (above.length > 0 || unrecorded.length > 0) {
-    if (above.length > 0) {
-      console.log(`Files passing more subtests than pass-counts.json records:`);
-      for (const line of above) console.log(`  ${line}`);
-    }
-    if (unrecorded.length > 0) {
-      const shown = unrecorded.slice(0, 10).join(", ");
-      const more = unrecorded.length > 10 ? `, and ${unrecorded.length - 10} more` : "";
-      console.log(`${unrecorded.length} files with no recorded pass count: ${shown}${more}`);
-    }
-    if (!options.updatePassCounts) {
-      console.log(
-        `Rerun with --update-pass-counts (or --reclassify=... --update-pass-counts) to record them.`
+    if (
+      typeof record !== "number" &&
+      (!Array.isArray(record.pass) || !Array.isArray(record.fail))
+    ) {
+      throw new Error(
+        `${relative(projectRoot, passCountsPath)}: ${file.file} has no subtest names`
       );
     }
+    const diff = diffRecord(record, currentRecord(file));
+    if (diff.gained.length > 0 || diff.added.length > 0) {
+      raised.push(`${file.file}: ${describe(diff, ["gained", "added"])}`);
+    }
+    if (!isDrop(diff)) {
+      continue;
+    }
+    file.expectedPass = recordedPassCount(record);
+    file.dropped = [...diff.lost, ...diff.missing];
+    dropped.push(`${file.file}: ${describe(diff, ["lost", "missing"])}`);
+    // A dropped subtest whose failure nothing classified is unexpected already.
+    const unclassified = new Map<string, number>();
+    for (const failure of file.failures ?? []) {
+      if (failure.classification === "unexpected") {
+        unclassified.set(failure.name, (unclassified.get(failure.name) ?? 0) + 1);
+      }
+    }
+    let unexpected = 0;
+    for (const name of file.dropped) {
+      const left = unclassified.get(name) ?? 0;
+      if (left > 0) unclassified.set(name, left - 1);
+      else unexpected++;
+    }
+    count(unexpected);
+  }
+  if (dropped.length > 0) {
+    console.log(`Files whose recorded subtests stopped passing or running (unexpected):`);
+    for (const line of dropped) console.log(`  ${line}`);
+  }
+  if (unrecorded.length > 0) {
+    const shown = unrecorded.slice(0, 10).join(", ");
+    const more = unrecorded.length > 10 ? `, and ${unrecorded.length - 10} more` : "";
+    console.log(
+      `${unrecorded.length} files with no record in pass-counts.json (unexpected): ${shown}${more}`
+    );
+  }
+  if (raised.length > 0) {
+    console.log(`Files with subtests that pass now or are new:`);
+    for (const line of raised) console.log(`  ${line}`);
+  }
+  if ((raised.length > 0 || unrecorded.length > 0) && !options.updatePassCounts) {
+    console.log(
+      `Rerun with --update-pass-counts (or --reclassify=... --update-pass-counts) to record them.`
+    );
   }
 }
 
-// Records this run's native-dom pass counts for the files it ran, keeping the
-// others, so a per-folder run refreshes only its folders.
-function updatePassCounts(full: Record<string, unknown>): void {
-  const environment = (full.environments as Record<string, { files: SummaryFile[] } | undefined>)[
-    "native-dom"
-  ];
+function describe(diff: RecordDiff, keys: (keyof RecordDiff)[]): string {
+  return keys
+    .filter((key) => diff[key].length > 0)
+    .map((key) => {
+      const names = diff[key].slice(0, 3).map((name) => JSON.stringify(name));
+      const more = diff[key].length > 3 ? ` and ${diff[key].length - 3} more` : "";
+      return `${diff[key].length} ${key} (${names.join(", ")}${more})`;
+    })
+    .join("; ");
+}
+
+// Records this run's native-dom subtests for the files it ran, keeping the
+// others, so a per-folder run refreshes only its folders. A record that loses
+// a passing subtest, or a subtest that ran, needs --allow-pass-drops. Returns
+// whether it wrote the file.
+function updatePassCounts(environment: Environment | undefined): boolean {
   if (!environment) {
     console.log("No native-dom results; pass-counts.json left unchanged.");
-    return;
+    return false;
   }
-  const counts = { ...passCounts };
-  for (const file of environment.files) counts[file.file] = file.pass;
+  const records = { ...subtestRecords };
+  const drops: string[] = [];
+  for (const file of environment.files) {
+    const current = currentRecord(file);
+    const previous = subtestRecords[file.file];
+    if (previous !== undefined && isDrop(diffRecord(previous, current))) drops.push(file.file);
+    records[file.file] = createRecord(current);
+  }
+  if (drops.length > 0 && !options.allowPassDrops) {
+    console.log(
+      `pass-counts.json left unchanged: ${drops.length} files would lose recorded subtests ` +
+        `(${drops.slice(0, 10).join(", ")}${drops.length > 10 ? ", ..." : ""}). ` +
+        `Rerun with --allow-pass-drops once each drop is understood and accepted.`
+    );
+    return false;
+  }
+  if (drops.length > 0) {
+    console.log(`Accepting lost or missing subtests in ${drops.length} files: ${drops.join(", ")}`);
+  }
   const sorted = Object.fromEntries(
-    Object.entries(counts).sort(([left], [right]) => left.localeCompare(right))
+    Object.entries(records).sort(([left], [right]) => left.localeCompare(right))
   );
   writeFileSync(passCountsPath, `${JSON.stringify(sorted, null, 2)}\n`);
   console.log(`wrote ${relative(projectRoot, passCountsPath)} (${environment.files.length} files)`);
+  return true;
 }
 
 // The raw report keeps every failure, for --reclassify; the committed report
@@ -241,7 +362,7 @@ function writeReports(full: Record<string, unknown>): void {
         dom,
         {
           ...environment,
-          files: environment.files.map(({ failures, ...file }) =>
+          files: environment.files.map(({ failures, passed: _passed, ...file }) =>
             failures
               ? {
                   ...file,
@@ -363,21 +484,31 @@ function summarize(dom: Dom, results: FileResult[], durationMs: number) {
   for (const result of results.sort((left, right) => left.file.localeCompare(right.file))) {
     const folder = manifest.folders.find((candidate) => result.file.startsWith(`${candidate}/`))!;
     const counts = (folders[folder] ??= emptyCounts());
-    const failures = [];
+    const failures: NonNullable<SummaryFile["failures"]> = [];
+    const passed: string[] = [];
     // A harness error or timeout with no subtests counts as one failing subtest,
     // so files that never ran are not invisible in the totals.
     const ran = new Set(result.subtests.map((subtest) => subtest.name));
+    const notRun = {
+      status: "NOTRUN",
+      message: `not run: harness ${result.harness}${result.message ? ` (${result.message})` : ""}`,
+      missing: true
+    };
     const missing = [...(subtestNames.get(result.file) ?? [])]
       .filter((name) => !ran.has(name))
-      .map((name) => ({
-        name,
-        status: "NOTRUN",
-        message: `not run: harness ${result.harness}${result.message ? ` (${result.message})` : ""}`
-      }));
+      .map((name) => ({ name, ...notRun }));
+    // A file recorded as its count of passes lists no names: count the
+    // subtests it no longer reaches as not run all the same.
+    const record = dom === "native-dom" ? subtestRecords[result.file] : undefined;
+    if (typeof record === "number") {
+      const unnamed = recordedSubtestCount(record) - result.subtests.length - missing.length;
+      for (let index = 0; index < unnamed; index++)
+        missing.push({ name: unnamedSubtest, ...notRun });
+    }
     const subtests =
       result.subtests.length > 0 || missing.length > 0 || result.harness === "OK"
         ? [...result.subtests, ...missing]
-        : [{ name: "(harness)", status: result.harness, message: result.message }];
+        : [{ name: harnessSubtest, status: result.harness, message: result.message }];
     for (const subtest of subtests) {
       for (const bucket of [counts, totals]) {
         bucket.subtests++;
@@ -385,6 +516,7 @@ function summarize(dom: Dom, results: FileResult[], durationMs: number) {
       if (subtest.status === "PASS") {
         counts.pass++;
         totals.pass++;
+        passed.push(subtest.name);
         continue;
       }
       const key =
@@ -397,7 +529,8 @@ function summarize(dom: Dom, results: FileResult[], durationMs: number) {
         name: subtest.name,
         status: subtest.status,
         ...(subtest.message ? { message: subtest.message } : {}),
-        classification: key
+        classification: key,
+        ...("missing" in subtest ? { missing: true } : {})
       });
     }
     for (const bucket of [counts, totals]) {
@@ -409,6 +542,8 @@ function summarize(dom: Dom, results: FileResult[], durationMs: number) {
       ...(result.harness !== "OK" && result.message ? { harnessMessage: result.message } : {}),
       subtests: subtests.length,
       pass: subtests.length - failures.length,
+      // Only native-dom's are recorded; the others would only grow the raw report.
+      ...(dom === "native-dom" ? { passed } : {}),
       ...(failures.length > 0 ? { failures } : {})
     });
   }
@@ -487,10 +622,7 @@ function reclassify(path: string): void {
       checkPassCounts(environment);
     }
   }
-  writeReports(saved);
-  if (options.updatePassCounts) {
-    updatePassCounts(saved);
-  }
+  finish(saved);
 }
 
 function emptyCounts(): Record<string, number> {
@@ -503,7 +635,7 @@ function emptyCounts(): Record<string, number> {
     "real-gap": 0,
     "harness-limitation": 0,
     unexpected: 0,
-    "below-pass-count": 0,
+    "pass-record": 0,
     unclassified: 0
   };
 }
@@ -610,7 +742,8 @@ function parseArguments(args: string[]) {
     report: defaultReportPath,
     reclassify: undefined as string | undefined,
     fetch: true,
-    updatePassCounts: false
+    updatePassCounts: false,
+    allowPassDrops: false
   };
   for (const arg of args) {
     if (arg === "--") continue;
@@ -620,6 +753,10 @@ function parseArguments(args: string[]) {
     }
     if (arg === "--update-pass-counts") {
       parsed.updatePassCounts = true;
+      continue;
+    }
+    if (arg === "--allow-pass-drops") {
+      parsed.allowPassDrops = true;
       continue;
     }
     const [name, value = ""] = arg.split(/=(.*)/s);
