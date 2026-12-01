@@ -1,0 +1,430 @@
+{
+ "task": "t180",
+ "status": "done",
+ "shas": [
+  "20c3769 fix(runtime): add the HTML IDL attributes Chromium exposes",
+  "2fa7a8a fix(runtime): give SVG elements their own interfaces",
+  "4e12f90 test(compat): record happy-dom's IDL differences from Chromium"
+ ],
+ "gate": "Passed on 4e12f90 (rebased on 134257f): AGENTS.md gate plus release:packages:pack; pushed to main 134257f..4e12f90.",
+ "ci": "CI disabled until release",
+ "idlharness_and_reflection": {
+  "method": "Scratch runner (not committed): the WPT worker plus a fetch shim serving /interfaces/*.idl and the /resources/WebIDLParser.js alias, at the manifest's pinned WPT commit; Chromium 158.0.8127.36 through Playwright on a local server. before = main 91365b8, after = this change before the rebase (bfd63b2 plus later fixups that only add members). The committed WPT runner can't run idlharness files (see follow-up 1).",
+  "rows": [
+   {
+    "file": "dom/idlharness.window.js?include=Node",
+    "before": "445/613",
+    "after": "445/613",
+    "chromium158": "613/613"
+   },
+   {
+    "file": "dom/idlharness.window.js?exclude=Node",
+    "before": "733/1325",
+    "after": "733/1325",
+    "chromium158": "1342/1373"
+   },
+   {
+    "file": "svg/idlharness.window.js",
+    "before": "863/1685",
+    "after": "1224/1685",
+    "chromium158": "1655/1685"
+   },
+   {
+    "file": "html/dom/idlharness.https.html?include=(Document|Window)",
+    "before": "150/298",
+    "after": "153/298",
+    "chromium158": "296/298"
+   },
+   {
+    "file": "html/dom/idlharness.https.html?include=HTML.+",
+    "before": "2545/3978",
+    "after": "2812/3978",
+    "chromium158": "3815/3979"
+   },
+   {
+    "file": "html/dom/idlharness.https.html?exclude=(Document|Window|HTML.+)",
+    "before": "482/1875",
+    "after": "482/1875",
+    "chromium158": "1774/1878"
+   },
+   {
+    "file": "css/cssom/idlharness.html",
+    "before": "167/497",
+    "after": "167/497",
+    "chromium158": "441/497"
+   },
+   {
+    "file": "selection/idlharness.window.js",
+    "before": "75/112",
+    "after": "75/112",
+    "chromium158": "112/112"
+   },
+   {
+    "file": "html/dom/reflection-embedded.html",
+    "before": "6592/9429",
+    "after": "8541/9429",
+    "chromium158": "9353/9429"
+   },
+   {
+    "file": "html/dom/reflection-forms.html",
+    "before": "6851/8856",
+    "after": "7943/8856",
+    "chromium158": "8818/8856"
+   },
+   {
+    "file": "html/dom/reflection-grouping.html",
+    "before": "4567/5904",
+    "after": "5902/5904",
+    "chromium158": "5904/5904"
+   },
+   {
+    "file": "html/dom/reflection-metadata.html",
+    "before": "2454/3344",
+    "after": "2998/3344",
+    "chromium158": "3304/3344"
+   },
+   {
+    "file": "html/dom/reflection-misc.html",
+    "before": "4245/5345",
+    "after": "5281/5345",
+    "chromium158": "5345/5345"
+   },
+   {
+    "file": "html/dom/reflection-obsolete.html",
+    "before": "1533/2816",
+    "after": "2812/2816",
+    "chromium158": "2816/2816"
+   },
+   {
+    "file": "html/dom/reflection-sections.html",
+    "before": "4627/6189",
+    "after": "6189/6189",
+    "chromium158": "6189/6189"
+   },
+   {
+    "file": "html/dom/reflection-tabular.html",
+    "before": "3396/6506",
+    "after": "6506/6506",
+    "chromium158": "6506/6506"
+   },
+   {
+    "file": "html/dom/reflection-text.html",
+    "before": "9320/11333",
+    "after": "11221/11333",
+    "chromium158": "11333/11333"
+   }
+  ],
+  "summary": "svg idlharness 863 -> 1224 of 1685; html/dom idlharness HTML.+ 2545 -> 2812 of 3978; html/dom reflection-*.html 43,585 -> 57,393 of 59,722 (Chromium 59,568); dom and cssom idlharness unchanged (their gaps are enumerability, brand checks and missing interfaces, see follow-ups)."
+ },
+ "probe_matrix": {
+  "note": "Each cell: values from the same probe script; probe2/probe1 in Chromium 158, probe-nd on native-dom. Key: before = main 91365b8, after = this change. JSON null = undefined/missing. All 'after' cells equal Chromium 158's.",
+  "chromium158": {
+   "translate": [
+    true,
+    false,
+    "no",
+    true,
+    true
+   ],
+   "draggable": [
+    false,
+    true,
+    true,
+    false,
+    "true",
+    true,
+    true
+   ],
+   "spellcheck": [
+    true,
+    "false",
+    true,
+    true,
+    true
+   ],
+   "enterKeyHint": [
+    "",
+    "done",
+    ""
+   ],
+   "writingSuggestions": [
+    "true",
+    "false",
+    "true",
+    "foo",
+    "true"
+   ],
+   "autocorrect": [
+    true,
+    false,
+    "on",
+    true,
+    false
+   ],
+   "virtualKeyboardPolicy": [
+    "",
+    "manual",
+    ""
+   ],
+   "inputMode": [
+    "",
+    "text",
+    ""
+   ],
+   "dir": [
+    "rtl",
+    ""
+   ],
+   "template": [
+    "",
+    "open",
+    "",
+    false,
+    false,
+    false
+   ],
+   "fetchPriority": [
+    "auto",
+    "high",
+    "auto"
+   ],
+   "iframeLoading (Chromium-specific default auto)": [
+    "auto",
+    "lazy",
+    "auto"
+   ],
+   "form rel/relList": [
+    "",
+    ""
+   ],
+   "document fgColor/dir/set dir": [
+    "",
+    "",
+    "rtl"
+   ],
+   "track/media constants": [
+    0,
+    3,
+    4
+   ],
+   "td.colSpan=0 -> attr|get": [
+    "0|1"
+   ],
+   "svg zoomAndPan": [
+    2,
+    1,
+    "disable",
+    2
+   ],
+   "viewport elements": [
+    "inner",
+    "s",
+    null,
+    null,
+    "inner",
+    "inner"
+   ],
+   "SVGAnimationElement": [
+    "r",
+    "svg",
+    2,
+    "THROW NotSupportedError",
+    0,
+    null,
+    null
+   ],
+   "redraw stubs": [
+    1,
+    null,
+    null,
+    false,
+    null
+   ],
+   "setOrientToAngle": [
+    "30|2|30",
+    "THROW TypeError"
+   ],
+   "textPath method/spacing/side": [
+    1,
+    2,
+    1,
+    2,
+    "[object SVGAnimatedEnumeration]"
+   ],
+   "radialGradient.fr": [
+    "[object SVGAnimatedLength]"
+   ],
+   "feComposite.k1": [
+    0,
+    "[object SVGAnimatedNumber]"
+   ],
+   "SVGAElement members": [
+    "[object SVGAnimatedString]",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "",
+    "origin",
+    0
+   ],
+   "SVGUnitTypes": [
+    1,
+    "function",
+    "THROW TypeError"
+   ],
+   "SVGTextContentElement / chain": [
+    "function",
+    true
+   ],
+   "interfaces": "HTML tag -> interface and SVG tag -> interface maps: all 152 HTML and 63 SVG local names match Chromium after (before: 5 HTML and 59 SVG differed)"
+  },
+  "native_dom_after": "{\"translate\":[true,false,\"no\",true,true],\n\"draggable\":[false,true,true,false,\"true\",true,true],\n\"spellcheck\":[true,\"false\",true,true,true],\n\"enterKeyHint\":[\"\",\"done\",\"\"],\n\"writingSuggestions\":[\"true\",\"false\",\"true\",\"foo\",\"true\"],\n\"autocorrect\":[true,false,\"on\",true,false],\n\"vkp\":[\"\",\"manual\",\"\"],\n\"outerText\":[\"xy\",\"#text|</textPath></text></svg>a<br>b\"],\n\"inputMode\":[\"\",\"text\",\"\"],\n\"dir\":[\"rtl\",\"\"],\n\"template\":[\"\",\"open\",\"\",false,false,false],\n\"fetchPriority\":[\"auto\",\"high\",\"auto\"],\n\"iframeLoading\":[\"auto\",\"lazy\",\"auto\"],\n\"form\":[\"\",\"\"],\n\"doc\":[\"\",\"\",\"rtl\"],\n\"track\":[0,3,4],\n\"colSpan\":[\"0|1\"],\n\"zoom\":[2,1,\"disable\",2],\n\"vp\":[\"inner\",\"s\",null,null,\"inner\",\"inner\"],\n\"anim\":[\"r\",\"svg\",2,\"THROW NotSupportedError\",0,null,null],\n\"redraw\":[1,null,null,false,null],\n\"marker\":[\"30|2|30\",\"THROW TypeError\"],\n\"tp\":[1,2,1,2,\"[object SVGAnimatedEnumeration]\"],\n\"fr\":[\"[object SVGAnimatedLength]\"],\n\"k\":[0,\"[object SVGAnimatedNumber]\"],\n\"a\":[\"[object SVGAnimatedString]\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"\",\"origin\",0],\n\"consts\":[1,\"function\",\"THROW TypeError\"],\n\"textContent\":[\"function\",true]}\n",
+  "native_dom_before": "{\"translate\":[null,null,null,false,false],\n\"draggable\":[null,null,null,null,null,true,null],\n\"spellcheck\":[null,null,false,null,null],\n\"enterKeyHint\":[null,null,null],\n\"writingSuggestions\":[null,null,null,\"x\",\"foo\"],\n\"autocorrect\":[null,null,\"off\",null,null],\n\"vkp\":[null,null,null],\n\"outerText\":[null,\"DIV|ext></svg><div><b>x</b>y</div>\"],\n\"inputMode\":[\"\",\"TEXT\",\"x\"],\n\"dir\":[\"RTL\",\"x\"],\n\"template\":[null,null,null,null,null,null],\n\"fetchPriority\":[null,null,null],\n\"iframeLoading\":[null,null,null],\n\"form\":[null,\"undefined\"],\n\"doc\":[null,null,null],\n\"track\":[0,3,4],\n\"colSpan\":[\"1|1\"],\n\"zoom\":[null,null,\"disable\",null],\n\"vp\":[null,null,null,null,\"inner\",\"inner\"],\n\"anim\":[null,null,\"THROW TypeError\",\"THROW TypeError\",\"THROW TypeError\",\"THROW TypeError\",\"THROW TypeError\"],\n\"redraw\":[\"THROW TypeError\",\"THROW TypeError\",\"THROW TypeError\",\"THROW TypeError\",\"THROW TypeError\"],\n\"marker\":[\"THROW TypeError\",\"THROW TypeError\"],\n\"tp\":\"ERR Cannot read properties of undefined (reading 'baseVal')\",\"fr\":[\"undefined\"],\n\"k\":\"ERR Cannot read properties of undefined (reading 'baseVal')\",\"a\":\"ERR Cannot read properties of undefined (reading 'baseVal')\",\"consts\":[1,\"object\",\"THROW TypeError\"],\n\"textContent\":[\"undefined\",false]}\n"
+ },
+ "wpt": {
+  "full_manifest": "After the rebase onto 3aa7247: 99,458/106,663 subtests, 4 unexpected, all on main too or timing-bound: dom/nodes/NodeList-static-length-getter-tampered-2.html (timing-bound; its '(harness)' record is kept as the brief says, so the folder update was not written) and three html/interaction/focus/focusgroup/tentative/top-layer-*.html files that time out, whose records on main are a bare 0 (main 3aa7247 shows the same 3 with its own runtime). Before the rebase: 99,435/106,625, 0 unexpected; pass-counts.json updated from that run plus dom/events (7 files gained: custom-elements reactions for draggable/span, Body-FrameSet handlers, cloneNode of dir/font/frame, option defaultSelected)."
+ },
+ "happy_dom_upstream": "0 unexpected; 5237/5463 pass (was 5281): the 44 that stop passing expect happy-dom's members instead of Chromium 158's and are recorded in tests/compat/happy-dom/manifest.json (43 deliberateDifferences, 1 knownGap). The shim now exports the runtime's SVG interfaces instead of aliasing them to SVGElement.",
+ "real_world": "All 14 suites run on native-dom (release binding, one run each) with exit 0 except lexical, whose 8 DateTimeComponent failures ('expected a day to pick') fail the same way on main 91365b8 (date-dependent: today is Dec 1).",
+ "browser_mode": "Preact (05d9e9bf, release layout binding, @native-dom/vitest-browser): 1467 -> 1473 of 1497 passing, 0 newly failing; fixed: translate (3), 'should not clear falsy DOM properties' (HTMLTableElement.border), 'should set enumerable boolean attribute' (draggable), SVG namespace through a portal (SVGGElement).",
+ "memory": {
+  "method": "Peak PSS of the process tree (t80 pss-sample.sh, 250 ms), native-dom only, release binding; A = main 91365b8 runtime, B = this change (pre-rebase build, before the form relList/zoomAndPan fixups, which create state only on use), AA = A again; rotating order; 1 cold A run excluded.",
+  "results_MB": {
+   "nuxt-ui": {
+    "A_AA": [
+     1322,
+     1331,
+     1345,
+     1345,
+     1351,
+     1356,
+     1366,
+     1375,
+     1392,
+     1399,
+     1411
+    ],
+    "B": [
+     1319,
+     1347,
+     1353,
+     1375,
+     1399,
+     1418
+    ],
+    "median_A": 1356,
+    "median_B": 1364
+   },
+   "tanstack-react-query": {
+    "A_AA": [
+     692,
+     697,
+     701,
+     705,
+     707,
+     711,
+     712,
+     712,
+     730,
+     732,
+     734
+    ],
+    "B": [
+     700,
+     712,
+     714,
+     716,
+     717,
+     725
+    ],
+    "median_A": 711,
+    "median_B": 715
+   },
+   "tldraw-ui": {
+    "A_AA": [
+     1463,
+     1471,
+     1527
+    ],
+    "B": [
+     1448,
+     1464
+    ]
+   },
+   "mui-material": {
+    "A_AA": [
+     1033,
+     1081,
+     1093
+    ],
+    "B": [
+     1034,
+     1115
+    ]
+   },
+   "element-plus": {
+    "A_AA": [
+     1232,
+     1291,
+     1294
+    ],
+    "B": [
+     1262,
+     1308
+    ]
+   },
+   "preact-browser-mode": {
+    "A_AA": [
+     571,
+     584,
+     600,
+     600,
+     617,
+     624,
+     626,
+     629,
+     630,
+     633,
+     635,
+     646
+    ],
+    "B": [
+     626,
+     627,
+     627,
+     636,
+     639,
+     663
+    ],
+    "median_A": 625.5,
+    "median_B": 631.5,
+    "note": "B also passes 6 more tests"
+   }
+  },
+  "verdict": "Within the A/A spread on every suite. State: the new members are prototype accessors defined once per process; per-element state only on use (SVG a/form relList DOMTokenList, a set zoomAndPan) in WeakMaps freed with the element."
+ },
+ "performance": "Not a hot path; first window 3.38 -> 4.28 ms and steady-state window creation unchanged (A/A within noise, 25 interleaved runs). A generic pass making all IDL members enumerable was dropped: it cost 11-14 ms per first window (V8 reconfiguring large prototypes; CSSStyleDeclaration alone 8 ms).",
+ "summary": "HTMLElement gets translate, draggable, spellcheck, autocorrect, writingSuggestions, enterKeyHint, virtualKeyboardPolicy, outerText and enumerated dir/inputMode; the obsolete presentational attributes (table border/cellPadding/..., align, bgColor, compact, frame/marquee/font/dir interfaces, Document colors and dir) reflect by the HTML Standard's rules with Chromium differences labeled; colSpan/rowSpan/span/tabIndex/start/value parse as the standard does. SVG elements get Chromium 158's interfaces and inheritance (SVGGElement, SVGGraphicsElement, SVGGeometryElement, SVGTextContentElement, SVGAElement, ...), each interface's members on its own prototype, constants moved to their interfaces, and the missing members Chromium has.",
+ "gotchas": [
+  "The committed WPT runner can't run idlharness files: its sparse checkout leaves out /interfaces/, it has no /resources/WebIDLParser.js alias (the WPT server maps it to webidl2/lib/webidl2.js), and fetch() of same-origin files isn't served; so the 5 idlharness files in the selection only record '(harness)'.",
+  "Parsed SVG elements report a lowercase localName ('clippath') although they serialize as clipPath; createSVGElementWrapper therefore matches parsed names case-insensitively and only names createElementNS recorded case-sensitively.",
+  "wrapper-factory.ts loads before index.ts defines the element classes (circular import), so a module-level Map of classes holds undefined: build it on first use.",
+  "After the bfad560 refactor a fresh `pnpm install` is needed or pnpm -w check fails in packages/vitest/src/browser.",
+  "The auto-mode permission check refused a --force push of wip/perf-2-t180 after a local rebase; the rebased commits went to a new branch wip/perf-2-t180-2 instead."
+ ],
+ "wip_branch": [
+  "wip/perf-2-t180 (pre-rebase, stale)",
+  "wip/perf-2-t180-2 (rebased on 3aa7247; landed commits are on main)"
+ ],
+ "follow_up": [
+  "1. WPT runner support for idlharness: check out /interfaces/, alias /resources/WebIDLParser.js, serve same-origin fetch from the checkout; add dom/idlharness.window.js, svg/idlharness.window.js, html/dom/idlharness.https.html and html/dom/reflection-*.html to the selection so these counts are tracked (packages/bench).",
+  "2. Enumerable IDL members (about 410 HTML + 92 SVG idlharness subtests, also for...in over elements): needs a way without the 11-14 ms per-window cost, e.g. a build-time transform that emits class members enumerable.",
+  "3. Event handler attributes live on Element/Node instead of HTMLElement/SVGElement/Document (GlobalEventHandlers), HTMLOptionsCollection and HTMLAllCollection interfaces, accessor brand checks (TypeError on the prototype): the next largest idlharness groups.",
+  "4. URL attribute getters (img.src, a.href, ...) return '' instead of the base URL for an empty attribute (about 20 reflection subtests); innerText's setter doesn't turn newlines into <br> (outerText's does).",
+  "5. Parsed SVG elements' localName is lowercased (clipPath reads 'clippath')."
+ ]
+}
