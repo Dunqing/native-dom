@@ -1,0 +1,27 @@
+{
+  "task": "t164",
+  "attempt": 1,
+  "status": "done",
+  "sha": {
+    "research": "d3db897 (research/browser-mode-on-native-dom: research/browser-mode/data/2026-12-01-t164/; 61287d4 has the first batch)",
+    "main": null
+  },
+  "finding": "negative",
+  "measured_at_main": "Base 7a104bd; change wip/perf-2-t164 62473f2 (first batch) and 631f792 (final code). Release bindings built with build:native (stylo, layout off), harness profile check 'release' on every side; separate install copies (rw-base, rw-change, rw-aa = second base copy) and CARGO_TARGET_DIRs. 4-core cloud container.",
+  "gate": "Passed on the final code (wip/perf-2-t164 02b7fed, not landed): the AGENTS.md gate, native-core.yml steps (cargo test, clippy -D warnings, release layout build, runtime build/test, default build, typecheck:dts, pack --dry-run) and release:packages:pack; full WPT manifest 99386/106582, 0 unexpected, no new passes to record; happy-dom upstream 0 unexpected (5281 pass, 182 expected-fail); all 14 real-world suites pass at --runs=1 except lexical's 6 date-dependent DateTimeComponent tests (pre-existing per the brief). CI not run (billing).",
+  "summary": [
+    "Change: a native hasCustomElementCandidate(root) (shadow-including walk stopping at the first element with a '-' in its local name or an is value/attribute; template contents excluded) lets notifyCustomElementConnected/Disconnected/Reparented return before walking subtrees without candidates; text/comment leaves return without a native call. Elements that can't be custom elements no longer run an own connectedCallback/disconnectedCallback property (Chromium). Callback order unchanged where candidates exist. Regression tests in runtime-platform.test.ts and a Rust unit test.",
+    "First full WPT run on 62473f2 lost 10 subtests in custom-elements/adopted-callback.html: adoption leaves a host's shadow root in the old document's store, so the native check missed custom elements in an adopted host's shadow tree. Fixed (631f792) by keeping the full walk in documents with _hasAdoptedCustomElements; regression test added.",
+    "tanstack-lit-query (the only real-world suite with custom element definitions), per-function profile share as t111 (walk's own time, excluding user callbacks it runs), 6 interleaved rounds x 4 profiled runs per side. First batch (62473f2): base 40.7 / A/A 38.8 / change 33.6 ms (-7.1 ms; spread 1.9). Final code (631f792): base 38.2 / A/A 43.5 / change 38.0 ms (no difference; spread 5.3). Pooled 48 runs per side: 39.7 / 39.9 / 36.0 ms, about 1% of the suite's ~330 ms DOM CPU. Whole-run domCpu and own cost stay within their A/A spread in both batches (final: domCpu 363 / 346 / 343 ms, own cost 912 / 897 / 904 ms). A probe confirmed lit-query's document keeps _hasAdoptedCustomElements false, so the skip is active there: the suite's inserted/removed subtrees mostly contain custom elements.",
+    "Microbenchmark (one definition, 30,000 append/insertBefore/remove ops per set, 5 interleaved process runs, medians, 62473f2): plain 12-node subtrees base 578 / A/A 549 -> change 38 ms (~15x); text nodes 37 / 37 -> 17 ms; subtrees with a custom element 587 / 598 -> 528 ms (noise). The per-operation gain is real, but no harness suite exercises plain-subtree churn with definitions present.",
+    "Not landed per the decision rule (final code doesn't clear the A/A spread on the suite). The verified change stays on wip/perf-2-t164 (02b7fed: 3 commits, squash before landing) if the user wants it for the per-operation gain; it adds one napi method and the Chromium no-expando-callback behavior."
+  ],
+  "gotchas": [
+    "Inclusive profile time under notifyCustomElement* includes the user's connectedCallback (Lit renders inside it): measure the walk's own time, samples with no user JS frame between the leaf and the walk frame (scripts/walkshare.cjs on the research branch).",
+    "Adoption imports the subtree into the new document's store but leaves an attached shadow root in the old one; anything that checks shadow trees natively after adoption misses them.",
+    "The harness's --json output starts with text lines; parse from the first line starting with '{'.",
+    "Profiles kept with --keep-profiles land in <repo>/tmp/realworld/cpu-prof/, not packages/bench/tmp.",
+    "The A/A spread on lit-query's walk time moved from 1.9 ms to 5.3 ms between two 6-round batches on the same container; one batch isn't enough for a ~10% effect on a 40 ms metric."
+  ],
+  "wip_branch": "wip/perf-2-t164 (02b7fed, not on main; can be deleted if the user doesn't want it)"
+}
