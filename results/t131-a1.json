@@ -1,0 +1,15 @@
+{
+  "task": "t131",
+  "status": "landed",
+  "sha": "602ee068",
+  "gate": "pass: full AGENTS.md gate (fmt, check, typecheck, test, build, pack:js:check, test:consumer, layout binding + package tests) plus native-core.yml steps (cargo test/clippy --features layout, release layout build, runtime build+test, default build, typecheck:dts, pack --dry-run) and release:packages:pack, all on 6cb0f7bb (same tree as 602ee068 minus WPT manifest/pass-count edits); main did not move before landing. CI not run, billing.",
+  "summary": "Reproduced N3 at 3164477 with commits3.mjs 'pseudoElt without a colon'. getComputedStyle now tokenizes a no-colon pseudoElt as one CSS ident (escapes, comments): a lone before/after/first-letter/first-line (ASCII case-insensitive) is that pseudo-element; another ASCII ident or a non-ident first token is the element; a non-ASCII ident or an ident followed by anything ('before ', 'x y', 'before,after') is empty. Rule derived from probing Playwright Chromium on 57 inputs; all match except First-Line on an li, which differs for '::first-line' too (older gap). Runtime-only (chromiumPseudoEltWithoutColon in runtime/src/index.ts); stylo/mod.rs comment updated; labeled as Chromium behavior in the code, test and docs/design/browser-profiles.md.",
+  "wpt": "css/cssom + css/selectors (release binding, no layout): getComputedStyle-pseudo.html 16 -> 15, intended: subtest 'Resolution of width is correct when pseudo-element argument is ignored (due to no colon)' expects the CSSOM spec behavior; Chromium-behavior gap recorded in manifest.json realGaps reason and pass-counts.json. Rerun css/cssom after: 1687/2113, 0 unexpected.",
+  "realworld": "Not run: only a non-empty pseudoElt without a leading colon changes (null/''/colon paths untouched); correctness-only, not timed.",
+  "finding": "getComputedStyle(li, '::first-line').color returns the li's color; Chromium returns the ::first-line rule's color (pre-existing, not N3).",
+  "gotchas": [
+    "WPT --report path outside packages/bench must be relative (it's joined to packages/bench); an absolute scratchpad path wrote the report under packages/bench/tmp/...",
+    "Chromium treats any non-ASCII ident without a colon (even NBSP or a lone backslash, which tokenizes as U+FFFD) as invalid (empty), but a lone ASCII non-legacy ident as the element."
+  ],
+  "wip_branch": "wip/perf-2-t131"
+}
