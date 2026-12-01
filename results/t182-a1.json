@@ -1,0 +1,62 @@
+{
+  "task": "t182",
+  "attempt": 1,
+  "status": "blocked",
+  "wip_branch": "wip/perf-2-t182",
+  "sha": "e7df1d5",
+  "plan_doc": "docs/design/public-api.md on wip/perf-2-t182 (e7df1d5, parent main 91365b8; Dunqing as %an and %cn). Docs-only; pnpm -w fmt passes. main not changed.",
+  "summary": "Step 1 done: inventory and plan for the API consolidation, waiting for the user's approval of the plan (it is breaking). Key facts: @native-dom/vitest-browser and @native-dom/cli were never published (npm E404), so folding/dropping them breaks no installed user; @native-dom/register, runtime, vitest, vitest-environment-native-dom, jest-environment are on npm 0.0.2-0.0.10. vitest-environment-native-dom has to stay as a one-line alias: Vitest 5.1.1 resolves environment:'native-dom' (and docblocks) as the package vitest-environment-native-dom, including via import.meta.resolve, which no plugin can intercept.",
+  "plan": {
+    "packages_after": {
+      "@native-dom/vitest": "main package. Exports: '.' (default, environment), './config' (nativeDom, NativeDomPluginOptions), './reset', './browser' (nativeDomBrowser, default; was @native-dom/vitest-browser), './browser/commands' (registerCommands, clickAtPoint, resolveSelector, pointAt, hitsElement, realSetTimeout, nativeWindowApi, NeedsBrowserError: the 8 the README documents, of 19), './internal' (installWindowGlobals, fileResetKey, registerFileReset, FileReset, FileResetHooks, youngGenerationFlags, missingYoungGenerationFlags). Deps: @native-dom/runtime. Peers: vitest; optional @vitest/browser, @vitest/browser-playwright, @testing-library/user-event, @testing-library/dom.",
+      "@native-dom/runtime": "'.' keeps Window and all DOM classes (266 values) and DOM init/option types; adds './register' (register, unregister, createWindowGlobals, RegisterOptions) and './internal' (resetWindow, WindowPendingTasks, checkLayoutBinding, hostLazyGlobalNames, isUntouchedHostGlobal, inputDateIsoWeek, inputIsoWeekDate, sanitizeInputValue, getRuntimeStats, resetRuntimeStats, setRuntimeStatsEnabled, RuntimeStatsSnapshot, nativeDomGlobalNames). sharedHTMLElementMember and type NodeId: no longer exported (no importer).",
+      "@native-dom/jest-environment": "unchanged surface; dependency @native-dom/register -> @native-dom/runtime",
+      "vitest-environment-native-dom": "kept, '.' only: export { default } from '@native-dom/vitest'; './reset' and the named 'environment' export removed",
+      "@native-dom/native-core + 8 platform packages": "unchanged; README says internal",
+      "@native-dom/register": "removed (-> @native-dom/runtime/register); npm deprecate after release (outward, separate approval)",
+      "@native-dom/vitest-browser": "removed (-> @native-dom/vitest/browser); never published; ./context and ./setup leave the exports map (the plugin loads them by file path)",
+      "@native-dom/cli": "decision needed. Bin native-dom, one command 'compare' (runs a suite on its current env and on native-dom, reruns differing files with layout/box/hit passes, groups failures by cause with migration-guide links, --split writes a config keeping differing files on the old env); ./wrap export is loaded only by path and goes. No harness, suite or research setup uses it. Options: (1, recommended) keep in repo as private, out of the release; (2) publish as optional migration tool with peer -> @native-dom/vitest; (3) remove. Folding into @native-dom/vitest ruled out by docs/design/defaults.md."
+    },
+    "removed_exports_and_importers": {
+      "resetWindow/WindowPendingTasks, isUntouchedHostGlobal": "packages/vitest/src/index.ts",
+      "hostLazyGlobalNames": "packages/vitest/src/index.ts and its test",
+      "checkLayoutBinding": "packages/vitest/src/index.ts, packages/register/src/index.ts, packages/vitest-browser/src/layout-check.ts",
+      "sharedHTMLElementMember, NodeId": "nobody outside runtime/src",
+      "inputDateIsoWeek, inputIsoWeekDate, sanitizeInputValue": "scripts/happy-dom-upstream-compat.mjs",
+      "getRuntimeStats/resetRuntimeStats/setRuntimeStatsEnabled/RuntimeStatsSnapshot": "packages/vitest/src/index.ts, packages/bench/src/microbench.ts; listed in the runtime README (users keep NATIVE_DOM_RUNTIME_STATS=1)",
+      "installWindowGlobals": "packages/bench/src/wpt/worker.ts",
+      "fileResetKey/registerFileReset/FileReset*": "packages/vitest/src/reset.ts, packages/vitest-environment/src/reset.ts, vitest test",
+      "youngGenerationFlags/missingYoungGenerationFlags": "packages/vitest/src/config.test.ts",
+      "@native-dom/register": "jest-environment, bench smoke tests + vitest.config alias + realworld install list, vite.config.ts alias, scripts/smoke-published.mjs, README, docs/options.md",
+      "@native-dom/vitest-browser(/commands)": "bench consumer smoke, cli, docs/migration.md, docs/options.md, docs/design/defaults.md, README; research t58/t62 package configs via ND_BROWSER_PACKAGE=.../@native-dom/vitest-browser/dist/index.js and the vuetify-commands alias",
+      "real-world suites": "import none of these: their configs take the environment path from NATIVE_DOM_REALWORLD_ENVIRONMENT (@native-dom/vitest/dist/index.js); Jest suites use @native-dom/jest-environment/dist/index.js"
+    },
+    "decision_points": [
+      "@native-dom/cli option (1/2/3; recommended 1)",
+      "@testing-library/user-event and /dom as optional peers of @native-dom/vitest (recommended; avoids ~4 MB in every install) vs regular dependencies",
+      "runtime stats helpers to ./internal (recommended) vs keep public"
+    ],
+    "migration_note": "Packages merged in 0.0.11: browser mode moved into @native-dom/vitest (import nativeDomBrowser from '@native-dom/vitest/browser', commands from '@native-dom/vitest/browser/commands'; install @vitest/browser-playwright and @testing-library/user-event yourself, now optional peers). @native-dom/register moved to @native-dom/runtime/register; uninstall @native-dom/register, no further releases. vitest-environment-native-dom/reset removed: use @native-dom/vitest/reset. @native-dom/runtime no longer exports resetWindow, checkLayoutBinding, hostLazyGlobalNames, isUntouchedHostGlobal, sharedHTMLElementMember, inputDateIsoWeek, inputIsoWeekDate, sanitizeInputValue or the runtime stats functions (internal; for stats set NATIVE_DOM_RUNTIME_STATS=1). @native-dom/vitest no longer exports installWindowGlobals, registerFileReset or fileResetKey, and ./config no longer exports youngGenerationFlags or missingYoungGenerationFlags (nativeDom() still applies the flags). Full text in the plan doc.",
+    "step2_changes": [
+      "Move packages/vitest-browser/src -> packages/vitest/src/browser/ (public commands re-export file over the same commands.ts), delete packages/vitest-browser; move packages/register/src -> packages/runtime/src/register.ts, delete packages/register; add src/internal.ts to runtime and vitest",
+      "package.json exports/peers/deps for vitest, runtime, jest-environment, vitest-environment (drop ./reset), cli per option",
+      "Rename the internal environmentOptions['@native-dom/vitest-browser'] channel and error messages naming the old packages; nativeDom() keeps vitest-environment-native-dom/reset in its dedup set",
+      "Root package.json: release:packages, release:packages:pack, pack:js:check lists (drop register, vitest-browser, cli under option 1; pack the new entries)",
+      "scripts/release-unified.mjs version file list",
+      ".github/workflows/packages.yml: paths filters, typecheck/test/build steps, pack dry run, tag validation list, pack, publish, npm propagation wait, GitHub release text",
+      "scripts/smoke-published.mjs and the test:consumer smoke (bench vitest-environment-consumer-smoke.ts), plus a check that '.' and './config' load without the optional browser peers",
+      "vite.config.ts and packages/bench/vitest.config.ts aliases; bench realworld-native-dom.ts install/link lists, smoke tests, wpt/worker.ts, microbench.ts, package.json",
+      "scripts/happy-dom-upstream-compat.mjs shim -> @native-dom/runtime/internal",
+      "research/browser-mode-on-native-dom: t58 install.sh, t58/t62 package configs, README, run-suite.sh (pushed to that branch, not main)",
+      "Docs: README, package READMEs (browser mode merged into vitest README, register into runtime README), docs/options.md, docs/migration.md (note above), docs/design/defaults.md, vitest-integration.md, tests/compat/happy-dom/CHECKLIST.md; land docs/design/public-api.md as the decision",
+      "Verify: AGENTS.md gate, native-core.yml steps, release:packages:pack, test:consumer, bench:real, Vuetify and bits-ui browser-mode package-mode pass counts. No version or tag changes.",
+      "After release (separate approval): npm deprecate @native-dom/register"
+    ]
+  },
+  "verification": "Research only: source exports enumerated from packages/*/src entry points and package.json at main 91365b8, importers by git grep over main and research/browser-mode-on-native-dom (62305da), Vitest 5.1.1's environment resolution read from its dist, npm registry read with npm view. No build, test or gate run (no code change). CI not run (billing).",
+  "not_run": "Nothing refused. No PRs, tags, npm actions or main changes.",
+  "gotchas": [
+    "@native-dom/vitest-browser and @native-dom/cli are not on npm (E404), so their removal needs no npm deprecation.",
+    "Vitest 5 resolves environment names through import.meta.resolve('vitest-environment-<name>') in its native-runner path, so a Vite plugin can't stand in for vitest-environment-native-dom."
+  ]
+}
