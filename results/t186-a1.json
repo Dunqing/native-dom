@@ -1,0 +1,33 @@
+{
+  "task": "t186",
+  "attempt": "a1",
+  "status": "landed",
+  "sha": "8ad5573",
+  "base": "4e12f90",
+  "wip_branch": "wip/perf-2-t186",
+  "gate": "Workflow-only plus AGENTS.md text: actionlint v1.7.12 (installed with go install) passes on all 5 workflows; pnpm -w fmt passes. CI disabled until release: no Actions run was triggered or checked, and nothing was re-enabled.",
+  "summary": {
+    "native-core.yml": "on: push tags native-core-v* + workflow_dispatch only. stylo and check jobs removed; publish now needs build+smoke (still runs typecheck:dts on the generated declarations). build/smoke/publish unchanged otherwise.",
+    "packages.yml": "on: push tags packages-v* + workflow_dispatch only. check job removed; publish (tag-gated) no longer needs it and still builds, runs pack:js:check, packs, publishes and smoke-tests.",
+    "ci.yml changes job": "dorny/paths-filter@v3 with filters native-core = [Cargo.lock, Cargo.toml, package.json, pnpm-lock.yaml, pnpm-workspace.yaml, tsconfig.base.json, vite.config.ts, .github/workflows/ci.yml, packages/native-core/**] and packages = same config list + packages/{native-core,runtime,vitest,vitest-environment,jest-environment}/** (no cli, register or vitest-browser after bfad560/3aa7247).",
+    "moved checks": {
+      "stylo: cargo test -p native_dom_native_core --features layout": "ci.yml native-core-layout, filter native-core",
+      "stylo: cargo clippy --features layout -- -D warnings": "ci.yml native-core-layout, filter native-core",
+      "stylo: napi build --release --features layout + runtime build/test": "ci.yml native-core-layout, filter native-core",
+      "native-core check: native-core test, default build, typecheck:dts, pack --dry-run": "ci.yml native-core-package, filter native-core",
+      "native-core check: cargo fmt": "already in ci.yml workspace (every push); not duplicated",
+      "packages check: check/typecheck/test/build/pack:js:check/test:consumer": "already in ci.yml workspace (every push); not duplicated",
+      "packages pack dry runs (release:packages:pack)": "ci.yml workspace step 'Package dry runs', Node 24 only, filter packages"
+    },
+    "AGENTS.md": "gate text now names ci.yml's native-core-layout/native-core-package jobs and the workspace job's release:packages:pack instead of native-core.yml/packages.yml."
+  },
+  "gotchas": [
+    "git reset --hard to sync the checkout was refused by the auto-mode classifier; worked on a new branch from origin/main instead (HEAD already equalled origin/main).",
+    "actionlint isn't preinstalled; go install github.com/rhysd/actionlint/cmd/actionlint@latest works."
+  ],
+  "followups": [
+    "Tag pushes now publish without a pre-publish test job in the release workflow; they rely on the tagged commit having passed ci.yml on main. With CI disabled until release, confirm ci.yml ran green on the tagged commit before pushing tags (or add a check job back to the release workflows if wanted).",
+    "packages.yml workflow_dispatch now runs nothing (publish is tag-gated); drop the trigger or give it a dry-run job.",
+    "README.md and packages/native-core/README.md still describe native-core.yml/packages.yml for trusted publishing (still correct; workflow names unchanged)."
+  ]
+}
