@@ -1,0 +1,25 @@
+{
+  "task": "t155",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "eda6740",
+  "commits": ["eda6740 perf(vitest-browser): run test.browser.commands in Vitest's main process"],
+  "research_sha": "b514c24 (research/browser-mode-on-native-dom: research/browser-mode/data/2026-12-01-t155/, scripts/perf/t155/)",
+  "wip_branch": "wip/perf-2-t155 (superseded), wip/perf-2-t155-b, -c, -d (superseded rebases), wip/perf-2-t155-e (= eda6740); all can be deleted",
+  "gate": "pass on eda6740 (full AGENTS.md gate incl. layout binding package tests); rerun after each of three rebases (over 84d9b98, 4a84528, 6079f86). No native-core, config or published-package change, so no native-core.yml or release:packages:pack. No WPT: the WPT runner doesn't load vitest-browser; pass-counts.json unchanged. CI not run, billing.",
+  "summary": [
+    "The plugin's configureVitest hook serves a project's test.browser.commands from Vitest's main process over a local socket (private mkdtemp dir; named pipe on Windows), passing its path and the command names to workers with project.provide(). The worker dispatcher order is builtins, registerCommands() (in process, still wins: Vuetify's page-acting commands), then main-process commands, else NeedsBrowserError.",
+    "Checked against Chromium mode (@vitest/browser 5.1.1 source): each call gets testPath, sessionId/contextId (one per worker), project, triggerCommand (other project commands) and mark (no-op); provider.name is 'native-dom' and context.page/frame/iframe/context throw NeedsBrowserError. Values cross as through Vitest's browser RPC (JSON with its undefined sentinel and Error replacer; undefined properties kept as flatted does; cycles are refused, flatted would accept them). A command's error rejects with an Error made at the call, carrying the command's name and message, as Chromium's client does. Calls start in call order and settle as their commands do. State is one copy per run.",
+    "Regression tests: test/fixture/commands.test.ts and commands-shared.test.ts, run by src/index.test.ts with commands defined in the outer test: main thread, testPath, provider name, shared state across two files with two sessions, JSON values, errors, ordering, triggerCommand, in-process precedence.",
+    "Timing (pass-in-both lists, --maxWorkers=4, warmup + 2 rotating rounds, release layout binding md5 a8f6a572e752f408421b8b69f6f111e8 on every native-dom side, change built on c462e01, main side = c462e01's package): base-ui-solid change 108.4 s vs main 114.2 s (-5.1%; A/A -0.7%, rounds don't overlap), Chromium 91.7 s, so 0.85x (main 0.80x). Preact 9.47 s vs 9.42 s main (A/A -0.9%), Chromium 8.64 s, 0.91x. bits-ui 24.0 s vs 24.7 s (A/A +3.6%, noise), Chromium 38.7 s, 1.62x. Vuetify 27.1 s vs 26.5 s (A/A -3.8%, noise), Chromium 31.1 s, 1.15x. Only base-ui-solid has main-process commands; the others can't be affected.",
+    "Pass counts (pass-in-both files): base-ui-solid 4823/4823 on change and Chromium (one flaky Menu{Radio,Checkbox}ItemIndicator 'animation finishes' failure in main r0, main r1 and aa r1, t153's known flake); Preact 802/802; bits-ui 792/792 native-dom, 791/792 Chromium; Vuetify 423/423 on all sides. Full-project counts not re-run.",
+    "Docs: packages/vitest-browser/README.md 'Custom commands' and docs/design/defaults.md (Browser mode) record the decision."
+  ],
+  "gotchas": [
+    "pnpm -w build rebuilds native-core's binding without layout (its build script is napi build --release), replacing a layout build made just before: rebuild with --features layout after pnpm -w build before copying the .node into harness installs.",
+    "Vuetify's Vitest 4 pin rejects --fsModuleCachePath (CACError, the run exits in 0.3 s); t155/bm.sh leaves it out for Vuetify.",
+    "base-ui-solid's t146 config registered renderOnServer in every worker; t155's config drops it unless ND_INPROCESS_COMMANDS=1 (needed for builds before eda6740).",
+    "The auto-mode classifier refused a single command that chained the gate with an automatic push to main; run the gate, then push in a separate step."
+  ],
+  "measured_on": {"main": "c462e01 (change commit ae6a38d + lint fix, same package code as eda6740)", "machine": "4 vCPU, 15 GB, Node 22.23.5", "data": "research/browser-mode/data/2026-12-01-t155/"}
+}
