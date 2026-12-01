@@ -26,3 +26,7 @@ Follow-ups reported by workers after the finishing rule (decisions.md 2026-12-01
 - t181: text fields scroll the caret into view on typing/Home/End (editing area, t179's files).
 - t181: Chromium's flex distribution and percentage sums in 1/64 px layout units need a patched Taffy.
 - t181: mui-material Tabs scroll-button visibility with layout on (IntersectionObserver in a scroll container), floating labels, inset divider, grouped header, Button baseline gaps (not triaged).
+- t179: browser-mode actions that still use user-event (Ctrl+C/X/V, selectOptions, upload) should work without the optional peer, or docs must say projects install it (t182 area; see the 18:20 user-event flag).
+- t179: :active state for held Space and pointer presses.
+- t179: paste/cut through the runtime editing (undo history, insertFromPaste/deleteByCut).
+- t179: contenteditable lists/formatting and Chromium's exact Enter-after-<br> markup.
