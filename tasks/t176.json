@@ -10,11 +10,11 @@
   ],
   "brief": "Item (2) of the user's \"Yes\" (decisions.md 2026-12-01 ~12:39), from t173 (results/t173-a1.json). mui-material's isLayoutSupported() known-failure group (602 tests) is unscoped, so layout-on runs skip it. Give it t173's treatment: run the whole package with layout on and nothing skipped (t173's gotcha: TZ=UTC NATIVE_DOM_LAYOUT=1 npx vitest run --environment <install>/suites/mui-material/node_modules/@native-dom/vitest/dist/index.js --reporter=json), scope the passing ones with withoutBindingFeatures: [\"layout\"], and give the failing ones their own entries with a Chromium-checked reason (Chromium 158 via MUI's browser config, t173's gotcha for the executable path), or report them as native-dom bugs. Depends on t175 (same known-failure file). Done: gate passes; mui-material passes with layout on and with layout off (bench:real:raw --suite=mui-material --runs=1, with and without --layout); report how many of the 602 pass with layout on and the failing groups. Lighter verification (decisions.md 2026-11-30 ~14:00). Commits on main must have Dunqing as both %an and %cn (GIT_AUTHOR_*/GIT_COMMITTER_* from Dunqing's recent commits, also for rebases). Don't touch versions or tags (release on hold). In a fresh container run pnpm install and pnpm -w build first; clone real-world suites per packages/bench/README.md (bench:real silently skips missing suites). If a permission check refuses an action, don't work around it: report what wasn't run. CI not run (billing): record that.",
   "model": null,
-  "status": "running",
+  "status": "landed",
   "session": "session_018ogydbmJDjL3NgxqbFsxER",
   "attempts": 1,
   "wip_branch": null,
   "approval": "The report session relayed (2026-12-01 ~12:39) that the user said \"Yes\" (decisions.md 2026-12-01 ~12:39).",
   "blocked_by": null,
-  "archived": false
+  "archived": true
 }
