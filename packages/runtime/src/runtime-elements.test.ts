@@ -3860,6 +3860,19 @@ describe("runtime elements", () => {
     input.selectionEnd = 3;
     await task();
     expect(events).toHaveLength(2);
+
+    // Selecting an empty control that was never selected fires no select,
+    // only the selectionchange of its first selection (Chromium 158).
+    const empty = window.document.createElement("input");
+    window.document.body.append(empty);
+    const emptyEvents: string[] = [];
+    empty.addEventListener("select", () => emptyEvents.push("select"));
+    empty.addEventListener("selectionchange", () => emptyEvents.push("selectionchange"));
+    empty.select();
+    await task();
+    empty.setSelectionRange(0, 0);
+    await task();
+    expect(emptyEvents).toEqual(["selectionchange"]);
   });
 
   it("fires selectionchange at text controls whose selection changes, as Chromium does", async () => {

@@ -520,6 +520,8 @@ const pendingSelectionChanges = new WeakSet<HTMLElement>();
 let selectionChangesHeld = 0;
 
 const pendingSelectEvents = new WeakSet<HTMLElement>();
+const UNSET_SELECTION = selectionKey({});
+const COLLAPSED_AT_START = selectionKey({ selectionStart: 0, selectionEnd: 0 });
 
 /**
  * Fires `select` at a text control whose selection an API call changed
@@ -529,6 +531,12 @@ const pendingSelectEvents = new WeakSet<HTMLElement>();
  */
 export function noteSelectEvent(element: HTMLElement, before: string): void {
   const state = htmlElementState.get(element);
+  // For select, a selection never set counts as the caret at 0
+  // (`clampSelectionOffset`): Chromium fires no select for select() on an
+  // empty, untouched control (it does fire selectionchange).
+  if (before === UNSET_SELECTION) {
+    before = COLLAPSED_AT_START;
+  }
   if (!state || selectionKey(state) === before || pendingSelectEvents.has(element)) {
     return;
   }
