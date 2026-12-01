@@ -302,8 +302,10 @@ timers' handles (database clients, `ws`, `node-fetch`) would throw a `TypeError`
 them. Only browser mode, `@native-dom/vitest-browser`, returns integer ids, as Chromium
 does ([From Vitest browser mode](#from-vitest-browser-mode)). native-dom's own networking
 stays off the page's timers either way: Node's bundled undici, behind `fetch()` and
-`XMLHttpRequest`, and undici installed from npm get Node `Timeout` objects the window
-doesn't track.
+`XMLHttpRequest`, undici installed from npm, and a copy of undici elsewhere (a
+framework's vendored one) get Node `Timeout` objects the window doesn't track for their
+own timers. A callback of yours that undici runs, such as a `MockAgent` reply, gets the
+window's timers, and errors its timers throw reach the window.
 
 ### Fix: DOMRect in mocks
 
@@ -399,8 +401,9 @@ What changes:
 - The pool is `threads` unless you set one.
 - `setTimeout()` and `setInterval()` return integer ids, as in Chromium, not the Node
   `Timeout` objects of `@native-dom/vitest` ([timer handles](#fix-timer-handles-are-node-timeout-objects)).
-  The window's `fetch()` keeps the timer-free undici Agent, so it has no connect, headers
-  or body timeouts, as before.
+  The window's `fetch()` replaces Node's default undici Agent with a timer-free one, so it
+  has no connect, headers or body timeouts, as before. A dispatcher your suite installs
+  as the global one, including an `Agent` with default options, is used as it is.
 - Your `test.browser.commands` run in the provider's Node process, which isn't there:
   register in-process versions with `registerCommands()` (see the package README).
 - With `test.projects`, put the plugin in the browser project's own `plugins`.

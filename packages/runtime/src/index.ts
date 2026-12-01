@@ -782,26 +782,33 @@ function timerId(handle: unknown): number {
 // would stop undici's process-wide timer tick for every later window, and counts them as
 // pending work. With integer ids, the window's fetch also runs undici without timers
 // (window-options.ts), and this gives integer-unsafe callers such as WebSocket's connect
-// timeout and HTTP/2 sessions a Timeout. These are the
-// names of the callbacks both pass (Node 22, 24 and 26 and npm undici 7; the last three
-// are undici 8's HTTP/2 session timers), so a page timer pays one Set lookup; a match is
-// confirmed by the caller's file, Node's bundled undici or an npm undici package, before
-// the call gets a Node Timeout of its own, untracked by the window.
-const hostTimerCallbackNames = new Set([
-  "onParserTimeout",
-  "onTick",
-  "onHttp2SendPing",
-  "onNoStreamsTimeout",
-  "onHttp2ProbeTimeout",
-  "onHttp2SessionIdleTimeout"
+// timeout and HTTP/2 sessions a Timeout. These are the names of the callbacks undici
+// passes, each with the name of the function that schedules it (undici 6 to 8, bundled in
+// Node 22 to 26 or from npm; the last four are undici 8's HTTP/2 session timers), so a
+// page timer pays one Map lookup. A match is confirmed by the scheduling frame, the first
+// caller outside native-dom and outside node_modules packages other than undici (a spy
+// around the global): it must be in Node's bundled undici or an npm undici package, or be
+// the function undici schedules that callback from, for a copy of undici elsewhere (a
+// framework's vendored one). A user callback undici runs (a MockAgent reply, a body
+// listener) is the scheduling frame of its own timers, which stay page timers.
+const hostTimerSchedulers = new Map([
+  ["onTick", "refreshTimeout"],
+  ["onParserTimeout", "setTimeout"],
+  ["onHttp2SendPing", "connectH2"],
+  ["onNoStreamsTimeout", "setNoStreamsTimeout"],
+  ["onHttp2ProbeTimeout", "probeHttp2Session"],
+  ["onHttp2SessionIdleTimeout", "setHttp2IdleTimeout"]
 ]);
 const hostTimerCallerPrefix = "node:internal/deps/undici/";
 // A path (CommonJS) or file URL (ESM) inside an npm undici package, on any platform.
 const npmUndiciCallerPattern = /[\\/]node_modules[\\/]undici[\\/]/;
+const nodeModulesCallerPattern = /[\\/]node_modules[\\/]/;
 const hostTimerStackHolder: { stack?: unknown } = {};
 
 function isHostTimerCall(handler: unknown): boolean {
-  if (typeof handler !== "function" || !hostTimerCallbackNames.has(handler.name)) {
+  const scheduler =
+    typeof handler === "function" ? hostTimerSchedulers.get(handler.name) : undefined;
+  if (scheduler === undefined) {
     return false;
   }
   const errorConstructor = Error as ErrorConstructor & {
@@ -809,18 +816,29 @@ function isHostTimerCall(handler: unknown): boolean {
   };
   const prepare = errorConstructor.prepareStackTrace;
   const limit = Error.stackTraceLimit;
-  // A few frames: the global may be a wrapper (a spy, the environment's binding)
-  // around the window's method.
+  // A few frames: wrappers (a spy) may sit between the window's method and the caller.
   Error.stackTraceLimit = 8;
-  errorConstructor.prepareStackTrace = (_, frames) =>
-    frames.some((frame) => {
+  errorConstructor.prepareStackTrace = (_, frames) => {
+    // The first frame is the window's method, in this file.
+    const ownFile = frames[0]?.getFileName();
+    for (const frame of frames) {
       const file = frame.getFileName();
-      return (
-        file !== undefined &&
-        file !== null &&
-        (file.startsWith(hostTimerCallerPrefix) || npmUndiciCallerPattern.test(file))
-      );
-    });
+      if (file === undefined || file === null || file === ownFile) {
+        continue;
+      }
+      if (
+        file.startsWith(hostTimerCallerPrefix) ||
+        npmUndiciCallerPattern.test(file) ||
+        frame.getFunctionName() === scheduler
+      ) {
+        return true;
+      }
+      if (!nodeModulesCallerPattern.test(file)) {
+        return false;
+      }
+    }
+    return false;
+  };
   try {
     Error.captureStackTrace(hostTimerStackHolder, isHostTimerCall);
     return hostTimerStackHolder.stack === true;

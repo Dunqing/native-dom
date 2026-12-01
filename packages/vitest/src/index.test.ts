@@ -199,11 +199,58 @@ describe("native-dom Vitest environment", () => {
     }
   );
 
-  it("runs requests through undici installed from npm on Node's timers", async () => {
-    // npm undici calls the global setTimeout, the window's here, and unrefs what it gets
-    // back, as Node's bundled copy does; a suite can make its Agent the global dispatcher,
-    // which the window's fetch then uses.
-    const [{ createServer }, undici] = await Promise.all([import("node:http"), import("undici")]);
+  it.each([{}, { "@native-dom/vitest-browser": { integerTimerIds: true } }])(
+    "runs requests through undici installed from npm on Node's timers (%j)",
+    async (options) => {
+      // npm undici calls the global setTimeout, the window's here, and unrefs what it gets
+      // back, as Node's bundled copy does; a suite can make its Agent the global dispatcher,
+      // which the window's fetch then uses.
+      const [{ createServer }, undici] = await Promise.all([import("node:http"), import("undici")]);
+      const server = createServer((_request, response) => response.end("ok"));
+      await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+      const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`;
+      const errors: unknown[] = [];
+      const record = (error: unknown) => errors.push(error);
+      process.on("uncaughtException", record);
+      process.on("unhandledRejection", record);
+      const dispatcherKey = Symbol.for("undici.globalDispatcher.1");
+      const global = globalThis as unknown as Record<symbol, unknown>;
+      const previousDispatcher = global[dispatcherKey];
+      const result = environment.setup(globalThis, options) as { teardown(global: object): void };
+      const agent = new undici.Agent({ keepAliveTimeout: 1000 });
+      try {
+        expect(await (await undici.request(url)).body.text()).toBe("ok");
+        expect(await (await undici.fetch(url)).text()).toBe("ok");
+        undici.setGlobalDispatcher(agent);
+        expect(await (await fetch(url)).text()).toBe("ok");
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        expect(errors).toEqual([]);
+      } finally {
+        global[dispatcherKey] = previousDispatcher;
+        await agent.close();
+        result.teardown(globalThis);
+        process.off("uncaughtException", record);
+        process.off("unhandledRejection", record);
+        server.closeAllConnections();
+        server.close();
+      }
+    }
+  );
+
+  it("gives undici, not the user callbacks it runs, Node's timers with integer ids", async () => {
+    // Integer ids, as in browser mode. undici's own timers get Node Timeouts it can unref,
+    // also from a copy of undici outside node_modules/undici and through a spy on the
+    // global; a user callback undici runs (a MockAgent reply) gets a page timer, whose
+    // error reaches the window, as in Chromium.
+    const [{ createServer }, undici, { cpSync, mkdtempSync, rmSync }, { tmpdir }, { join }] =
+      await Promise.all([
+        import("node:http"),
+        import("undici"),
+        import("node:fs"),
+        import("node:os"),
+        import("node:path")
+      ]);
+    const { createRequire } = await import("node:module");
     const server = createServer((_request, response) => response.end("ok"));
     await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
     const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`;
@@ -211,26 +258,82 @@ describe("native-dom Vitest environment", () => {
     const record = (error: unknown) => errors.push(error);
     process.on("uncaughtException", record);
     process.on("unhandledRejection", record);
-    const dispatcherKey = Symbol.for("undici.globalDispatcher.1");
+    const vendored = mkdtempSync(join(tmpdir(), "native-dom-vendored-"));
+    cpSync(join(createRequire(import.meta.url).resolve("undici"), ".."), join(vendored, "undici"), {
+      recursive: true
+    });
+    const dispatcherKey = Symbol.for(
+      Number.parseInt(process.versions.undici ?? "", 10) >= 8
+        ? "undici.globalDispatcher.2"
+        : "undici.globalDispatcher.1"
+    );
     const global = globalThis as unknown as Record<symbol, unknown>;
     const previousDispatcher = global[dispatcherKey];
-    const result = environment.setup(globalThis, {}) as { teardown(global: object): void };
-    const agent = new undici.Agent({ keepAliveTimeout: 1000 });
+    const result = environment.setup(globalThis, {
+      "@native-dom/vitest-browser": { integerTimerIds: true }
+    }) as { teardown(global: object): void };
+    const mock = new undici.MockAgent();
     try {
-      expect(await (await undici.request(url)).body.text()).toBe("ok");
-      expect(await (await undici.fetch(url)).text()).toBe("ok");
-      undici.setGlobalDispatcher(agent);
+      mock.disableNetConnect();
+      let handle: unknown;
+      mock
+        .get("http://example.test")
+        .intercept({ path: "/" })
+        .reply(200, () => {
+          handle = setTimeout(function onTick() {}, 0);
+          return "mocked";
+        });
+      expect(
+        await (await undici.request("http://example.test/", { dispatcher: mock })).body.text()
+      ).toBe("mocked");
+      expect(typeof handle).toBe("number");
+
+      const copy = createRequire(join(vendored, "index.js"))("./undici") as typeof undici;
+      const copyAgent = new copy.Agent({ keepAliveTimeout: 1000 });
+      expect(await (await copy.request(url, { dispatcher: copyAgent })).body.text()).toBe("ok");
+      await copyAgent.close();
+
+      const spy = vi.spyOn(globalThis, "setTimeout");
+      try {
+        const spiedAgent = new undici.Agent({ keepAliveTimeout: 1000 });
+        expect(await (await undici.request(url, { dispatcher: spiedAgent })).body.text()).toBe(
+          "ok"
+        );
+        await spiedAgent.close();
+      } finally {
+        spy.mockRestore();
+      }
+
+      // A default-options Agent the suite installs is used as it is.
       expect(await (await fetch(url)).text()).toBe("ok");
+      const Agent = (global[dispatcherKey] as { constructor: new () => object }).constructor;
+      const own = new Agent() as {
+        dispatch(...arguments_: unknown[]): boolean;
+        close(): Promise<void>;
+      };
+      let dispatched = 0;
+      const dispatch = own.dispatch.bind(own);
+      own.dispatch = (...arguments_) => {
+        dispatched++;
+        return dispatch(...arguments_);
+      };
+      global[dispatcherKey] = own;
+      expect(await (await fetch(url)).text()).toBe("ok");
+      expect(dispatched).toBe(1);
+      global[dispatcherKey] = previousDispatcher;
+      await own.close();
+
       await new Promise((resolve) => setTimeout(resolve, 20));
       expect(errors).toEqual([]);
     } finally {
       global[dispatcherKey] = previousDispatcher;
-      await agent.close();
+      await mock.close();
       result.teardown(globalThis);
       process.off("uncaughtException", record);
       process.off("unhandledRejection", record);
       server.closeAllConnections();
       server.close();
+      rmSync(vendored, { recursive: true, force: true });
     }
   });
 

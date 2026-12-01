@@ -387,7 +387,7 @@ interface UndiciDispatcher {
 // timers: no connect, headers or body timeouts, no kept-alive sockets, whose idle
 // timer is the one undici arms after every response, and no HTTP/2, whose sessions arm
 // idle and ping timers (Node 26's undici 8 negotiates it by default). A dispatcher the
-// caller or the suite installed (a MockAgent, a proxy) is used as it is.
+// caller or the suite installed (a MockAgent, a proxy, an Agent of its own) is used as it is.
 // The global dispatcher is the one Node's fetch reads: undici 8 (Node 26) reads
 // globalDispatcher.2 and keeps an HTTP/1.1-only wrapper for older undici copies under
 // .1; undici 7 and earlier (Node 22 and 24) read .1.
@@ -400,16 +400,21 @@ const globalDispatcherKey = Symbol.for(
     ? "undici.globalDispatcher.2"
     : "undici.globalDispatcher.1"
 );
-let seenGlobalDispatcher: UndiciDispatcher | undefined;
-let timerFreeAgent: UndiciDispatcher | null = null;
+// The Agent undici installs as the global dispatcher when it loads: the one global when
+// this module loads, or, as Node loads its undici on first use, the first one a request
+// sees. Only this one is replaced; a suite's own Agent, even with default options, isn't.
+let undiciDefaultDispatcher = (globalThis as unknown as Record<symbol, UndiciDispatcher>)[
+  globalDispatcherKey
+];
+let timerFreeAgent: UndiciDispatcher | null | undefined;
 
 const hostDispatcher = {
   dispatch(options: object, handler: object): boolean {
     const current = (globalThis as unknown as Record<symbol, UndiciDispatcher>)[
       globalDispatcherKey
     ];
-    if (current !== seenGlobalDispatcher) {
-      seenGlobalDispatcher = current;
+    undiciDefaultDispatcher ??= current;
+    if (current === undiciDefaultDispatcher && timerFreeAgent === undefined) {
       timerFreeAgent = isDefaultAgent(current)
         ? new current.constructor({
             headersTimeout: 0,
@@ -419,7 +424,7 @@ const hostDispatcher = {
           })
         : null;
     }
-    return timerFreeAgent
+    return current === undiciDefaultDispatcher && timerFreeAgent
       ? timerFreeAgent.dispatch({ ...options, reset: true }, handler)
       : current.dispatch(options, handler);
   }
