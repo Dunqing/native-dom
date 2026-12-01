@@ -196,3 +196,11 @@ The user said "queue a": t153's candidate (a), @native-dom/vitest-browser runs a
 ## 2026-12-01 ~06:12 Queue resumed (relayed by the report session)
 
 The user said: "lets queue now". The pause until 06:10Z ends; normal dispatch resumes, filling free slots by queue_order (t154, then package 3 t138-t145 as file deps allow, t155 when its deps land). The dispatcher had already resumed at its 06:11Z check, so this needed no further change.
+
+## 2026-12-01 ~06:36 Four follow-ups from t148, t151, t150, t140 (relayed by the report session)
+
+The user said "yes" to queueing all four; each reproduces, checks against Chromium 158, adds regression tests, runs the gate and the WPT folders it reaches (lighter verification, t132 pass-count rules), and lands:
+1. Custom element lifecycle (t148): connected/disconnected only for upgraded elements; innerHTML-parsed defined custom elements get attributeChangedCallback for parsed attributes; depends on t139; Umbraco.UI pass count (t156).
+2. ElementInternals (t151): live validity; form-associated members on non-form-associated elements throw NotSupportedError (t157).
+3. Internal insertions (t150): route ~60 internal insertions through an internal insert, not the page-visible methods; depends on t139 and item 1; Preact pass count (t158).
+4. Browser-mode ws/Event realm mismatch (t140): Node libraries get Node's own classes; check Node 22/24/26; depends on running tasks editing the same files (t154, t145) (t159).
