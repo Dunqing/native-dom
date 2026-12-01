@@ -3925,6 +3925,12 @@ describe("runtime elements", () => {
     expect(() => {
       div.contentEditable = "bad";
     }).toThrow(SyntaxError);
+    // An empty value (<div contenteditable>) is the true state.
+    div.setAttribute("contenteditable", "");
+    expect([div.contentEditable, div.isContentEditable]).toEqual(["true", true]);
+    div.innerHTML = "<span></span>";
+    expect((div.firstChild as HTMLElement).isContentEditable).toBe(true);
+    div.removeAttribute("contenteditable");
     div.dir = "rtl";
     expect(div.dir).toBe("rtl");
     expect(div.tabIndex).toBe(-1);

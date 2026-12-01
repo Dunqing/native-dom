@@ -10007,6 +10007,8 @@ export class HTMLElement extends Element {
 
   get contentEditable(): string {
     const value = (getAttributeOf(this, "contenteditable") ?? "inherit").toLowerCase();
+    // The empty string (`<div contenteditable>`) is the true state.
+    if (value === "") return "true";
     return isValidContentEditableValue(value) ? value : "inherit";
   }
 

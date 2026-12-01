@@ -21232,10 +21232,10 @@
   },
   "selection/contenteditable/selection-outside-focused-editing-host.tentative.html": {
     "pass": [
+      "Collapsing selection outside the focused editing host shouldn't cause the blur",
       "selection-outside-focused-editing-host"
     ],
     "fail": [
-      "Collapsing selection outside the focused editing host shouldn't cause the blur",
       "Modifying selection should do nothing"
     ]
   },
