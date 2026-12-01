@@ -2221,6 +2221,26 @@ impl StyleEngine {
         Some(serialize_property(&styles, property, &property_id))
     }
 
+    /// getComputedStyle's `transform` of an element whose layout box is `width` by
+    /// `height` CSS pixels (its border box; zero for a box transforms don't apply to):
+    /// Chromium resolves percentages against the box layout gives the element, not the
+    /// computed width and height. `None` when the element is not in the styled tree.
+    pub fn transform_value(
+        &self,
+        store: &DocumentStore,
+        id: NodeId,
+        width: f32,
+        height: f32,
+    ) -> Option<String> {
+        let styles = self.computed_values(store, id)?;
+        // Layout sizes are zoomed, as Stylo's computed lengths are.
+        let zoom = styles.effective_zoom.value();
+        Some(
+            chromium_transform(&styles, Some((width / zoom, height / zoom)))
+                .unwrap_or_else(|| "none".to_owned()),
+        )
+    }
+
     /// getComputedStyle's value of a carried property (see `carried`), or `None` for
     /// another property.
     fn carried_value(styles: &ComputedValues, property: &str) -> Option<String> {
@@ -2765,7 +2785,7 @@ fn serialize_property(styles: &ComputedValues, name: &str, property_id: &Propert
         }
     }
     if name == "transform" {
-        if let Some(matrix) = chromium_transform(styles) {
+        if let Some(matrix) = chromium_transform(styles, None) {
             return matrix;
         }
     }
@@ -2794,9 +2814,11 @@ fn unzoom_pixels(styles: &ComputedValues, css: String) -> String {
 
 /// The computed `transform` as Chromium serializes it: one `matrix()`, or `matrix3d()`
 /// when the result is not 2D, with six significant digits. Percentages resolve against
-/// the computed width and height when they are lengths (there is no layout box), else
-/// zero. `None` for `none`. Under `zoom` the matrix is unzoomed, as Chromium reports it.
-fn chromium_transform(styles: &ComputedValues) -> Option<String> {
+/// `reference`, the unzoomed width and height of the layout box (see
+/// `StyleEngine::transform_value`); without one, against the computed width and height
+/// when they are lengths, else zero. `None` for `none`. Under `zoom` the matrix is
+/// unzoomed, as Chromium reports it.
+fn chromium_transform(styles: &ComputedValues, reference: Option<(f32, f32)>) -> Option<String> {
     let transform = &styles.get_box().transform;
     if transform.0.is_empty() {
         return None;
@@ -2809,14 +2831,16 @@ fn chromium_transform(styles: &ComputedValues) -> Option<String> {
             .and_then(|n| n.parse::<f32>().ok())
             .unwrap_or(0.0)
     };
+    let (width, height) =
+        reference.unwrap_or_else(|| (pixels(LonghandId::Width), pixels(LonghandId::Height)));
     let reference = euclid::default::Rect::new(
         euclid::default::Point2D::new(
             style::values::computed::Length::new(0.0),
             style::values::computed::Length::new(0.0),
         ),
         euclid::default::Size2D::new(
-            style::values::computed::Length::new(zoom * pixels(LonghandId::Width)),
-            style::values::computed::Length::new(zoom * pixels(LonghandId::Height)),
+            style::values::computed::Length::new(zoom * width),
+            style::values::computed::Length::new(zoom * height),
         ),
     );
     let (mut m, _) = transform.to_transform_3d_matrix(Some(&reference)).ok()?;

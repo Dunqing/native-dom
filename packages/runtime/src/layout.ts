@@ -34,6 +34,7 @@ interface LayoutBinding extends StyloBinding {
   layoutDocumentSize(version: number): number[];
   layoutTextMetrics(id: number, text: string, version: number): number[] | null;
   layoutGeneration?(version: number): number | null;
+  styloTransform?(id: number, version: number, width: number, height: number): string | null;
 }
 
 const layoutOverride =
@@ -366,6 +367,9 @@ const usedValueProperties = new Set([
  * than an inline box. Null to report the computed value instead.
  */
 export function usedStyleValue(element: Element, property: string): string | null {
+  if (property === "transform") {
+    return usedTransform(element);
+  }
   if (!usedValueProperties.has(property) || !hasNativeLayout(element)) {
     return null;
   }
@@ -421,6 +425,45 @@ export function usedStyleValue(element: Element, property: string): string | nul
       value = box.paddingLeft;
   }
   return `${chromiumLength(property.startsWith("margin") ? value : Math.max(value, 0))}px`;
+}
+
+/**
+ * The resolved `transform` with layout: Chromium resolves its percentages against the
+ * border box, reports `none` for an element without a box, and zero for percentages on
+ * an inline box (transforms don't apply to one). Null without layout, for a detached
+ * element, or inside SVG (whose reference box layout doesn't give), to report the
+ * computed value instead.
+ */
+function usedTransform(element: Element): string | null {
+  if (
+    !hasNativeLayout(element) ||
+    !element.isConnected ||
+    element.namespaceURI !== "http://www.w3.org/1999/xhtml"
+  ) {
+    return null;
+  }
+  const native = nativeFor(element);
+  if (!native?.binding.styloTransform) {
+    return null;
+  }
+  const box = layoutBoxOf(element);
+  if (box === undefined) {
+    return null;
+  }
+  if (box === null) {
+    return "none";
+  }
+  if (box.inline) {
+    return native.binding.styloTransform(native.id, native.version, 0, 0);
+  }
+  // Chromium's reference box is in 1/64 px layout units.
+  const units = (value: number) => Math.trunc(value * 64 + 1e-3) / 64;
+  return native.binding.styloTransform(
+    native.id,
+    native.version,
+    units(box.width),
+    units(box.height)
+  );
 }
 
 /**

@@ -959,3 +959,25 @@ describe.skipIf(!hasLayout)("the viewport", () => {
     expect(window.matchMedia("(max-width: 500px)").matches).toBe(true);
   });
 });
+
+describe.skipIf(!hasLayout)("computed transform", () => {
+  it("resolves percentages against the layout box, as Chromium", () => {
+    const window = page(
+      "body { margin: 0 }",
+      `<div id=block style="transform: translateX(50%)">x</div>` +
+        `<div id=sized style="width: 100px; height: 50px; padding: 10px; border: 5px solid; transform: translate(50%, 50%)"></div>` +
+        `<div id=abs style="position: absolute; width: 32px; height: 18px; transform: translate(-50%, -50%)"></div>` +
+        `<span id=inline style="transform: translate(50%, 50%)">x</span>` +
+        `<div id=none style="display: none; width: 10px; transform: translateX(50%)"></div>`
+    );
+    const transform = (id: string) =>
+      window.getComputedStyle(window.document.getElementById(id)!).transform;
+    expect(transform("block")).toBe("matrix(1, 0, 0, 1, 400, 0)");
+    // The border box.
+    expect(transform("sized")).toBe("matrix(1, 0, 0, 1, 65, 40)");
+    expect(transform("abs")).toBe("matrix(1, 0, 0, 1, -16, -9)");
+    // Transforms don't apply to an inline box, and an element without a box has none.
+    expect(transform("inline")).toBe("matrix(1, 0, 0, 1, 0, 0)");
+    expect(transform("none")).toBe("none");
+  });
+});

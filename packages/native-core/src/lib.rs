@@ -771,6 +771,25 @@ impl NativeDocument {
         })
     }
 
+    /// getComputedStyle's `transform` with percentages resolved against a `width` by
+    /// `height` layout box (see `StyleEngine::transform_value`). `null` as for
+    /// [`Self::stylo_computed_value`].
+    #[napi]
+    pub fn stylo_transform(
+        &mut self,
+        element_id: i64,
+        version: f64,
+        width: f64,
+        height: f64,
+    ) -> Result<Option<String>> {
+        let id = decode_node_id(element_id)?;
+        let Some(engine) = self.stylo.as_mut() else {
+            return Ok(None);
+        };
+        engine.flush(&mut self.store, version);
+        Ok(engine.transform_value(&self.store, id, width as f32, height as f32))
+    }
+
     /// [`Self::stylo_computed_value`] for several properties in one call: `properties`
     /// is their names separated by spaces, and the values come back in that order,
     /// separated by NUL (which CSS input never keeps: parsing replaces it with U+FFFD).
