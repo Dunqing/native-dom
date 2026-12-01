@@ -1847,6 +1847,57 @@ describe("runtime platform", () => {
     ).toThrow(TypeError);
   });
 
+  it("returns one live ElementInternals.validity", () => {
+    const window = new Window();
+
+    class CustomField extends window.HTMLElement {
+      static formAssociated = true;
+      internals = this.attachInternals();
+    }
+
+    window.customElements.define("custom-field", CustomField);
+    const field = window.document.createElement("custom-field") as CustomField;
+    const validity = field.internals.validity;
+    expect(field.internals.validity).toBe(validity);
+    expect(validity.valid).toBe(true);
+    field.internals.setValidity({ tooLong: true }, "Too long");
+    expect(validity.tooLong).toBe(true);
+    expect(validity.valid).toBe(false);
+    field.internals.setValidity({});
+    expect(validity.tooLong).toBe(false);
+    expect(validity.valid).toBe(true);
+    // Attributes are prototype getters, as WebIDL defines them.
+    expect(Object.keys(validity)).toEqual([]);
+  });
+
+  it("throws NotSupportedError from form members of non-form-associated internals", () => {
+    const window = new Window();
+
+    class PlainElement extends window.HTMLElement {
+      internals = this.attachInternals();
+    }
+
+    window.customElements.define("plain-element", PlainElement);
+    const { internals } = window.document.createElement("plain-element") as PlainElement;
+    const notSupported = expect.objectContaining({ name: "NotSupportedError" });
+    expect(() => internals.form).toThrow(notSupported);
+    expect(() => internals.labels).toThrow(notSupported);
+    expect(() => internals.validity).toThrow(notSupported);
+    expect(() => internals.validationMessage).toThrow(notSupported);
+    expect(() => internals.willValidate).toThrow(notSupported);
+    expect(() => internals.checkValidity()).toThrow(notSupported);
+    expect(() => internals.reportValidity()).toThrow(notSupported);
+    expect(() => internals.setFormValue("")).toThrow(notSupported);
+    expect(() => internals.setValidity({})).toThrow(notSupported);
+    // Argument conversion comes first, so a bad anchor is still a TypeError.
+    expect(() =>
+      internals.setValidity({}, "", window.document.createElementNS("urn:x", "foo") as never)
+    ).toThrow(TypeError);
+    // Members that don't need form association keep working.
+    internals.states.add("on");
+    expect(internals.states.has("on")).toBe(true);
+  });
+
   it("keeps form named properties live for form-associated custom elements", () => {
     const window = new Window();
 

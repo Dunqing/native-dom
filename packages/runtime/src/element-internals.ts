@@ -9,7 +9,7 @@ import {
 } from "./aria-element-references.js";
 import { File } from "./file.js";
 import { DOMException } from "./errors.js";
-import { ValidityState } from "./geometry.js";
+import { ValidityState, type ValidityStateFlags } from "./geometry.js";
 import type { NativeNodeList } from "./collections.js";
 import {
   HTMLElement,
@@ -25,8 +25,6 @@ type FormDataLike = {
 
 type FormDataEntryValue = File | string;
 
-type ValidityStateFlags = ConstructorParameters<typeof ValidityState>[0];
-
 interface ElementInternalsState {
   aria: Record<string, string | null>;
   elementReferences: Record<string, ExplicitElementReferences | null>;
@@ -35,6 +33,8 @@ interface ElementInternalsState {
   readonly states: CustomStateSet;
   validationAnchor: HTMLElement | null;
   validationMessage: string;
+  // One live object per element: ElementInternals.validity is [SameObject].
+  readonly validity: ValidityState;
   validityFlags: ValidityStateFlags;
 }
 
@@ -148,10 +148,12 @@ export class ElementInternals {
   // A form-associated custom element has a form owner, labels and validity
   // but exposes none of them, so internals use the shared implementations.
   get form(): HTMLElement | null {
+    this.#assertFormAssociated("read the 'form' property from");
     return sharedHTMLElementMember(this.#target, "form");
   }
 
   get labels(): NativeNodeList<HTMLElement> | undefined {
+    this.#assertFormAssociated("read the 'labels' property from");
     return sharedHTMLElementMember(this.#target, "labels") ?? undefined;
   }
 
@@ -164,27 +166,44 @@ export class ElementInternals {
   }
 
   get validity(): ValidityState {
-    return new ValidityState(internalsStateFor(this.#target).validityFlags);
+    this.#assertFormAssociated("read the 'validity' property from");
+    return internalsStateFor(this.#target).validity;
   }
 
   get validationMessage(): string {
+    this.#assertFormAssociated("read the 'validationMessage' property from");
     return internalsStateFor(this.#target).validationMessage;
   }
 
   get willValidate(): boolean {
-    return isFormAssociatedCustomElement(this.#target);
+    this.#assertFormAssociated("read the 'willValidate' property from");
+    return true;
   }
 
   checkValidity(): boolean {
+    this.#assertFormAssociated("execute 'checkValidity' on");
     return sharedHTMLElementMember(this.#target, "checkValidity")();
   }
 
   reportValidity(): boolean {
+    this.#assertFormAssociated("execute 'reportValidity' on");
     return sharedHTMLElementMember(this.#target, "reportValidity")();
   }
 
   setFormValue(value: FormDataEntryValue | FormDataLike | null): void {
+    this.#assertFormAssociated("execute 'setFormValue' on");
     internalsStateFor(this.#target).formValue = normalizeFormValue(value);
+  }
+
+  // Chromium throws NotSupportedError from every form-associated member when
+  // the target's definition isn't formAssociated (after argument conversion).
+  #assertFormAssociated(operation: string): void {
+    if (!isFormAssociatedCustomElement(this.#target)) {
+      throw new DOMException(
+        `Failed to ${operation} 'ElementInternals': The target element is not a form-associated custom element.`,
+        "NotSupportedError"
+      );
+    }
   }
 
   setValidity(
@@ -207,6 +226,7 @@ export class ElementInternals {
         "Failed to execute 'setValidity' on 'ElementInternals': parameter 3 is not of type 'HTMLElement'."
       );
     }
+    this.#assertFormAssociated("execute 'setValidity' on");
     const hasInvalidFlag = Object.values(normalizedFlags).some(Boolean);
     if (hasInvalidFlag && normalizedMessage === "") {
       throw new TypeError(
@@ -292,7 +312,7 @@ export function attachElementInternals(element: HTMLElement): ElementInternals {
     );
   }
   const internals = new ElementInternals(element);
-  elementInternalsState.set(element, {
+  const state: ElementInternalsState = {
     aria: Object.create(null) as Record<string, string | null>,
     elementReferences: Object.create(null) as Record<string, ExplicitElementReferences | null>,
     formValue: null,
@@ -300,8 +320,10 @@ export function attachElementInternals(element: HTMLElement): ElementInternals {
     states: new CustomStateSet(element),
     validationAnchor: null,
     validationMessage: "",
+    validity: new ValidityState(() => state.validityFlags),
     validityFlags: {}
-  });
+  };
+  elementInternalsState.set(element, state);
   return internals;
 }
 
@@ -323,8 +345,7 @@ export function customElementFormDataEntries(
 }
 
 export function customElementValidity(element: HTMLElement): ValidityState | null {
-  const state = elementInternalsState.get(element);
-  return state ? new ValidityState(state.validityFlags) : null;
+  return elementInternalsState.get(element)?.validity ?? null;
 }
 
 export function customElementValidationMessage(element: HTMLElement): string | null {

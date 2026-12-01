@@ -5873,29 +5873,17 @@
       "(harness)"
     ]
   },
-  "custom-elements/form-associated/ElementInternals-form.html": {
-    "pass": [
-      "ElementInternals.form should return the target element's form owner"
-    ],
-    "fail": [
-      "ElementInternals.form should throws NotSupportedError if the target element is not a form-associated custom element"
-    ]
-  },
+  "custom-elements/form-associated/ElementInternals-form.html": 2,
   "custom-elements/form-associated/ElementInternals-labels.html": {
     "pass": [
+      "ElementInternals.labels should throw NotSupportedError if the target element is not a form-associated custom element",
       "LABEL click"
     ],
     "fail": [
-      "ElementInternals.labels should throw NotSupportedError if the target element is not a form-associated custom element",
       "LABEL association"
     ]
   },
-  "custom-elements/form-associated/ElementInternals-NotSupportedError.html": {
-    "pass": [],
-    "fail": [
-      "Form-related operations and attributes should throw NotSupportedErrors for non-form-associated custom elements."
-    ]
-  },
+  "custom-elements/form-associated/ElementInternals-NotSupportedError.html": 1,
   "custom-elements/form-associated/ElementInternals-setFormValue-nullish-value.html": {
     "pass": [
       "ElementInternals.setFormValue(null) clears submission value"
@@ -5906,6 +5894,7 @@
   },
   "custom-elements/form-associated/ElementInternals-setFormValue.html": {
     "pass": [
+      "ElementInternals.setFormValue() should throw NotSupportedError if the target element is not a form-associated custom element",
       "Multiple values - name content attribute is ignored",
       "Null value should submit nothing",
       "Single value - Non-empty name exists",
@@ -5914,7 +5903,6 @@
       "setFormValue with an empty FormData should submit nothing"
     ],
     "fail": [
-      "ElementInternals.setFormValue() should throw NotSupportedError if the target element is not a form-associated custom element",
       "Newline normalization - \\n in name (urlencoded)"
     ]
   },
@@ -5944,18 +5932,18 @@
       "\"anchor\" argument of setValidity(): passing self",
       "Custom control affects validation at the owner form",
       "checkValidity()",
+      "checkValidity() should throw NotSupportedError if the target element is not a form-associated custom element",
       "reportValidity()",
-      "validity.customError should be false if not explicitly set via setValidity()"
+      "reportValidity() should throw NotSupportedError if the target element is not a form-associated custom element",
+      "validity and setValidity()",
+      "validity.customError should be false if not explicitly set via setValidity()",
+      "willValidate should throw NotSupportedError if the target element is not a form-associated custom element"
     ],
     "fail": [
       "Custom control affects :valid :invalid for FORM and FIELDSET",
-      "checkValidity() should throw NotSupportedError if the target element is not a form-associated custom element",
-      "reportValidity() should throw NotSupportedError if the target element is not a form-associated custom element",
-      "validity and setValidity()",
       "willValidate",
       "willValidate after upgrade",
-      "willValidate after upgrade (document.createElement)",
-      "willValidate should throw NotSupportedError if the target element is not a form-associated custom element"
+      "willValidate after upgrade (document.createElement)"
     ]
   },
   "custom-elements/form-associated/fieldset-elements-after-upgrade.html": {

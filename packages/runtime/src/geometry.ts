@@ -1,53 +1,82 @@
 import { ILLEGAL_CONSTRUCTOR_SYMBOL } from "./internal-symbols.js";
 
-export class ValidityState {
-  readonly badInput: boolean;
-  readonly patternMismatch: boolean;
-  readonly rangeOverflow: boolean;
-  readonly rangeUnderflow: boolean;
-  readonly stepMismatch: boolean;
-  readonly tooLong: boolean;
-  readonly tooShort: boolean;
-  readonly typeMismatch: boolean;
-  readonly customError: boolean;
-  readonly valueMissing: boolean;
-  readonly valid: boolean;
+export interface ValidityStateFlags {
+  badInput?: boolean;
+  customError?: boolean;
+  patternMismatch?: boolean;
+  rangeOverflow?: boolean;
+  rangeUnderflow?: boolean;
+  stepMismatch?: boolean;
+  tooLong?: boolean;
+  tooShort?: boolean;
+  typeMismatch?: boolean;
+  valueMissing?: boolean;
+}
 
-  constructor(
-    init: {
-      badInput?: boolean;
-      customError?: boolean;
-      patternMismatch?: boolean;
-      rangeOverflow?: boolean;
-      rangeUnderflow?: boolean;
-      stepMismatch?: boolean;
-      tooLong?: boolean;
-      tooShort?: boolean;
-      typeMismatch?: boolean;
-      valueMissing?: boolean;
-    } = {}
-  ) {
-    this.badInput = init.badInput ?? false;
-    this.customError = init.customError ?? false;
-    this.patternMismatch = init.patternMismatch ?? false;
-    this.rangeOverflow = init.rangeOverflow ?? false;
-    this.rangeUnderflow = init.rangeUnderflow ?? false;
-    this.stepMismatch = init.stepMismatch ?? false;
-    this.tooLong = init.tooLong ?? false;
-    this.tooShort = init.tooShort ?? false;
-    this.typeMismatch = init.typeMismatch ?? false;
-    this.valueMissing = init.valueMissing ?? false;
-    this.valid =
-      !this.badInput &&
-      !this.customError &&
-      !this.patternMismatch &&
-      !this.rangeOverflow &&
-      !this.rangeUnderflow &&
-      !this.stepMismatch &&
-      !this.tooLong &&
-      !this.tooShort &&
-      !this.typeMismatch &&
-      !this.valueMissing;
+// The attributes are prototype getters, as WebIDL defines them. A ValidityState
+// built from a function is live: each getter reads the current flags, as
+// Chromium's ValidityState does for ElementInternals.validity.
+export class ValidityState {
+  readonly #read: () => ValidityStateFlags;
+
+  constructor(init: ValidityStateFlags | (() => ValidityStateFlags) = {}) {
+    this.#read = typeof init === "function" ? init : () => init;
+  }
+
+  get badInput(): boolean {
+    return this.#read().badInput === true;
+  }
+
+  get customError(): boolean {
+    return this.#read().customError === true;
+  }
+
+  get patternMismatch(): boolean {
+    return this.#read().patternMismatch === true;
+  }
+
+  get rangeOverflow(): boolean {
+    return this.#read().rangeOverflow === true;
+  }
+
+  get rangeUnderflow(): boolean {
+    return this.#read().rangeUnderflow === true;
+  }
+
+  get stepMismatch(): boolean {
+    return this.#read().stepMismatch === true;
+  }
+
+  get tooLong(): boolean {
+    return this.#read().tooLong === true;
+  }
+
+  get tooShort(): boolean {
+    return this.#read().tooShort === true;
+  }
+
+  get typeMismatch(): boolean {
+    return this.#read().typeMismatch === true;
+  }
+
+  get valueMissing(): boolean {
+    return this.#read().valueMissing === true;
+  }
+
+  get valid(): boolean {
+    const flags = this.#read();
+    return !(
+      flags.badInput ||
+      flags.customError ||
+      flags.patternMismatch ||
+      flags.rangeOverflow ||
+      flags.rangeUnderflow ||
+      flags.stepMismatch ||
+      flags.tooLong ||
+      flags.tooShort ||
+      flags.typeMismatch ||
+      flags.valueMissing
+    );
   }
 }
 
