@@ -17,5 +17,5 @@
   "wip_branch": null,
   "approval": "The report session relayed (2026-11-30 ~23:57) that the user answered \"2\" (\"audit-2 fix packages: queue all three in order, package 1 first\").",
   "blocked_by": null,
-  "archived": false
+  "archived": true
 }
