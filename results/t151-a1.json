@@ -1,0 +1,21 @@
+{
+ "task": "t151",
+ "attempt": 1,
+ "status": "landed",
+ "sha": "ea430c4f",
+ "wip_branch": "wip/perf-2-t151",
+ "gate": "Full AGENTS.md gate passed on ea430c4f (rebased over fee6f02a and ed92c8d7; rerun after each rebase). WPT custom-elements + html/semantics/forms (726 files): 7643/9390 subtests, 0 unexpected, +1 gained (ElementInternals-validation.html: '\"anchor\" argument of setValidity()'); pass-counts.json updated in the commit. Real-world suites not run: none of the 14 uses form-associated custom elements, so none reaches setValidity. CI not run, billing.",
+ "summary": [
+  "Reproduced at main 66f9924: Umbraco.UI (7aa90326) browser mode on native-dom, 24 tests threw 'The second argument should not be empty...' from setValidity({valid: true}).",
+  "setValidity now converts flags as a WebIDL ValidityStateFlags dictionary (only the 10 flag members, read in lexicographic order, ToBoolean; null/undefined -> {}; a non-object throws TypeError). Anchor: must be an HTML element (TypeError) and a shadow-including inclusive descendant of the target (NotFoundError), checked before any state changes, as Chromium does. The messages follow Chromium's phrasing as I recall it; I didn't check them against the Chromium 158 source.",
+  "Umbraco.UI native-dom pass count, --runs=1, release layout binding: 249/1122 before -> 266/1122 after (Chromium 1122/1122). 0 setValidity failures remain; the other 7 of the 24 now fail on the importNode/upgrade issue (t148).",
+  "Regression test in packages/runtime/src/runtime-platform.test.ts."
+ ],
+ "gotchas": [
+  "createElementNS with a foreign namespace returns an HTMLUnknownElement (instanceof HTMLElement), not a plain Element, so the anchor check also tests namespaceURI. Pre-existing runtime gap, not fixed here.",
+  "ElementInternals.validity returns a snapshot, not a live ValidityState, so WPT 'validity and setValidity()' still fails (the fix would be in geometry.ts ValidityState). Candidate follow-up.",
+  "setValidity on a non-form-associated element still doesn't throw NotSupportedError (Chromium does); left as is to keep scope narrow.",
+  "A partial WPT run rewrites report.json with only its folders: don't commit it."
+ ],
+ "ci": "CI not run, billing"
+}
