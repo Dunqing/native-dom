@@ -1,0 +1,25 @@
+{
+  "task": "t111",
+  "attempt": 1,
+  "status": "landed",
+  "sha": {
+    "main": "4e178ee perf(runtime): cache matches() results in a fixed table; afc0a97 perf(runtime): read insertion and observer ancestry from the link mirror (on ac2e89b)",
+    "research": "4515c3b (research/browser-mode-on-native-dom: research/browser-mode/data/2026-11-30-t111/, scripts in its scripts/; 3c9bd2f has the pre-rebase A/B)"
+  },
+  "measured_at_main": "Final A/B on 871aac3 (includes t116 a35dce6 and 8e178a6) against the same two commits (397a079). Release binding (stylo, layout off), same native code on both sides (JS-only change). 4-core cloud container; Ariakit round 2 base/change ran after a container restart on a different host.",
+  "gate": "Gate and native-core.yml steps passed on afc0a97 (rebased on ac2e89b), plus release:packages:pack. The full WPT manifest (99310/106580 pass, 0 unexpected, per-file counts identical to main's report) and the happy-dom upstream comparison (0 unexpected) were run on the 5a4c39e rebase; the last rebase brought only bench/format-config commits. Real-world pass counts unchanged (Ariakit 2162 passed / 17 failed, react-query 447/447 on both sides). CI not run, billing.",
+  "summary": {
+    "change": "Carries t97's bde0b01 (matches() results in a fixed allocation-free table, childNodes from the link mirror, selector syncs skipped for selectors without a pseudo-class or without :target/:dir()), and adds link-mirror walks for pre-insertion validity (host-including contains) and subtree MutationObserver ancestry, observer option checks before the ancestry test, and no native named-properties call when inserting into a detached parent.",
+    "per_api": "Per-API profile share (nearest native-dom frame called from user JS), base / A/A / change. react-query, 24 profiled runs per side: matches 56.3 / 60.7 -> 43.5 ms median; targeted APIs (tree build, attributes, selectors) 194.7 / 208.4 -> 182.2 ms. Ariakit, 2 per side: matches 1938, 1871 / 1951, 1799 -> 1611, 1702 ms; the other targeted APIs stay within the spread (setAttribute's gain on 705ab54, about 0.25 s, mostly overlaps main's 8e178a6).",
+    "own_cost_vs_happy_dom": "Own cost (environment + DOM CPU) is within run noise before and after, since the gains are about 13 ms of 1.7 s and 0.25 s of 84 s. react-query: base 1713 / A/A 1810 -> change 1767 ms against happy-dom's 5890 ms baseline (about 3.4x -> 3.3x). Ariakit: base 86.7 / A/A 80.0 -> change 84.2 s against happy-dom's 211.7 s (about 2.5x both).",
+    "peak_pss": "react-query, 3 interleaved runs per side, summed PSS of the process tree: base 665/672/686 MB, change 680/681/670 MB. No regression.",
+    "not_done": "The larger Ariakit costs are outside these APIs or native: appendPendingElementInit (about 2.5 s of appendChild), #createHTMLElement self time, and CSS/computed style (t85/t80)."
+  },
+  "gotchas": [
+    "Whole-run domCpu does not resolve these gains: Ariakit's A/A spread was 3.4 s on 61 s, react-query's 27 ms on 650 ms. Per-API share over kept profiles does (scripts/apishare.cjs, ab2.sh summarizes and deletes each run's profiles so disk stays small).",
+    "A 24-run react-query sample showed appendChild +6 ms on the change side; a kept-profile breakdown showed 50 vs 50 ms. Check a single-API outlier against a breakdown before attributing it.",
+    "`git rebase --onto origin/main <wip-commit> HEAD` keeps only the commits after the wip commit, dropping the ones before it; cherry-pick the wanted commits instead.",
+    "Main's 00d1b9a left tests/compat/wpt/pass-counts.json unformatted, failing pnpm -w check until 66f9924; a gate failure in a file the branch doesn't touch is worth a fetch before debugging."
+  ],
+  "wip_branch": "wip/perf-2-t111 (afc0a97, same as main; can be deleted)"
+}
