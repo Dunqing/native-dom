@@ -749,6 +749,100 @@ impl NativeDocument {
             .is_some_and(|engine| engine.may_animate())
     }
 
+    /// Restyles for the current animation time and lists the CSS animations and
+    /// transitions of connected elements, as `[kind ("animation" or "transition"),
+    /// element id, pseudo-element, name or property, creation time, delay, duration,
+    /// iterations ("Infinity" for infinite), direction, fill, state ("running",
+    /// "paused" or "finished"), paused local time, ...]`, times in milliseconds. Their
+    /// events wait for the next `styloTickAnimations()`.
+    #[napi]
+    pub fn stylo_css_animations(&mut self) -> Vec<String> {
+        let Some(engine) = self.stylo.as_mut() else {
+            return Vec::new();
+        };
+        engine.flush(&mut self.store, 0.0);
+        let mut out = Vec::new();
+        for item in engine.css_animations(&self.store) {
+            let (state, paused) = match item.state {
+                stylo::CssAnimationState::Running => ("running", 0.0),
+                stylo::CssAnimationState::Paused(time) => ("paused", time),
+                stylo::CssAnimationState::Finished => ("finished", 0.0),
+            };
+            out.push(
+                if item.transition {
+                    "transition"
+                } else {
+                    "animation"
+                }
+                .to_owned(),
+            );
+            out.push(encode_node_id(item.target).to_string());
+            out.push(
+                item.pseudo
+                    .map(|pseudo| cssparser::ToCss::to_css_string(&pseudo))
+                    .unwrap_or_default(),
+            );
+            out.push(item.name);
+            out.push((item.created * 1000.0).to_string());
+            // Stylo keeps delays and durations as f32: go through the f32's shortest
+            // form, so 0.1 s reads 100 ms.
+            for time in [item.delay, item.duration] {
+                let seconds: f64 = (time as f32).to_string().parse().unwrap_or(time);
+                out.push((seconds * 1000.0).to_string());
+            }
+            out.push(if item.iterations.is_infinite() {
+                "Infinity".to_owned()
+            } else {
+                item.iterations.to_string()
+            });
+            out.push(item.direction);
+            out.push(item.fill);
+            out.push(state.to_owned());
+            out.push((paused * 1000.0).to_string());
+        }
+        out
+    }
+
+    /// Finishes (`finish` true) or cancels a CSS animation of `element_id` (by name)
+    /// or a transition (by property and creation time in milliseconds), as
+    /// `Animation.finish()` and `cancel()` do. Returns false when there is none.
+    #[napi]
+    pub fn stylo_control_css_animation(
+        &mut self,
+        element_id: i64,
+        pseudo: String,
+        transition: bool,
+        name: String,
+        created: f64,
+        finish: bool,
+    ) -> Result<bool> {
+        let target = decode_node_id(element_id)?;
+        let Some(engine) = self.stylo.as_mut() else {
+            return Ok(false);
+        };
+        let pseudo = if pseudo.is_empty() {
+            None
+        } else {
+            match stylo::pseudo_element(&pseudo) {
+                Some(pseudo) => Some(pseudo),
+                None => return Ok(false),
+            }
+        };
+        let control = if finish {
+            stylo::CssAnimationControl::Finish
+        } else {
+            stylo::CssAnimationControl::Cancel
+        };
+        Ok(engine.control_css_animation(
+            &self.store,
+            target,
+            pseudo,
+            transition.then_some(created / 1000.0),
+            &name,
+            control,
+        ))
+    }
+
     /// Spike: the computed value of `property` on `element_id`, computed by Stylo after
     /// syncing with the store unless `version` was synced already. `null` means the
     /// element is not in the styled document tree, so the runtime falls back.

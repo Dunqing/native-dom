@@ -228,8 +228,52 @@ Limits:
 - An element that runs both CSS animations and script animations takes the CSS
   animations' values into its base style only when its keyframes are next
   recomputed.
-- `getAnimations()` returns only script animations. CSS animations and
-  transitions have no `CSSAnimation` or `CSSTransition` objects.
+
+### CSS animations and transitions in `getAnimations()`
+
+`getAnimations()` lists the CSS animations and transitions Stylo runs as
+`CSSAnimation` and `CSSTransition` objects (`css_animations.rs`,
+`animations.ts`), in Chromium's composite order: transitions, then CSS
+animations, then script animations. Listing restyles at the current time, as
+browsers update style for it. An object keeps its identity while Stylo runs the
+same animation (an element's animation of that name, or its transition of that
+property with that start time), and takes Stylo's times at each listing and
+animation frame: a new one is pending until the next frame, `animation-play-state:
+paused` pauses it, and it finishes or is canceled when Stylo ends or drops it.
+Its effect's timing is Chromium's: a transition fills `backwards` with the
+transition's timing function as its easing, and an animation's easing is
+`linear` (`animation-timing-function` applies per keyframe).
+
+A window's animation frame runs the CSS animation tick before its callbacks, as
+the rendering update's "update animations and send events" step does, so events
+and pending plays settle in the frame that `requestAnimationFrame` waits for.
+
+Stylo's clock and `document.timeline` share one per-document monotonic clock,
+which advances with the window's `performance.now()` but never moves back: a
+test that reinstalls fake timers resets their clock, and Stylo's animations
+would otherwise freeze until it caught up. Animation frames run on the global
+`setTimeout`, so a frame scheduled on fake timers that a test then removes never
+fires; a frame a pending object or `finish()`/`cancel()` needs is scheduled
+again on the current `setTimeout` (other frames aren't, so a test counting
+timers doesn't see an extra one).
+
+`finish()` and `cancel()` reach Stylo. Canceling a transition ends it in Stylo
+as finished, with a `transitioncancel` event: a canceled transition would leave
+the element's previous style with the transition's current value, and the
+restyle would start a new transition to the end value. Chromium applies the end
+value without one, and a completed transition keeps Stylo from starting it.
+
+Limits:
+
+- Other script control of these objects (`pause()`, `play()`, `reverse()`,
+  seeking, `playbackRate`) changes only the object's timing. Stylo keeps running
+  the animation, so its values and events don't follow.
+- Under fake timers, a frame fires a transition's or animation's end event
+  before `finished` resolves; Chromium (and native-dom on real timers) resolves
+  `finished` first.
+- An animation canceled before a frame delivered its `animationstart` fires
+  neither event, as in Chromium. Stylo still finds the start in the restyle
+  that created it.
 
 ## Animations in the Servo build
 

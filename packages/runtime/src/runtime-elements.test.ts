@@ -72,7 +72,9 @@ import {
   SubmitEvent,
   Text,
   TimeRanges,
-  Window
+  Window,
+  type CSSAnimation,
+  type CSSTransition
 } from "./index.js";
 import { getRuntimeStats, resetRuntimeStats } from "./stats.js";
 
@@ -2375,6 +2377,183 @@ describe("runtime elements", () => {
         "transitionend transform 0.2",
         "transitionend width 0.2"
       ]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("lists CSS transitions and animations as CSSTransition and CSSAnimation", async () => {
+    // Expected values recorded from Chromium 158.
+    vi.useFakeTimers();
+    try {
+      const window = new Window({ width: 800, height: 600 });
+      const { document } = window;
+      document.head.innerHTML =
+        "<style>.t { opacity: 0; transition: opacity 100ms ease-in 50ms } .t.on { opacity: 1 } " +
+        "@keyframes fade { to { opacity: 1 } } " +
+        ".a { animation: fade 100ms ease-out 2 alternate both, fade2 1s infinite paused } " +
+        ".p::before { content: 'x'; opacity: 0; transition: opacity 100ms } " +
+        ".p.on::before { opacity: 1 }</style>";
+      document.body.innerHTML =
+        '<div id="t" class="t"></div><div id="a"></div><div id="p" class="p"></div>';
+      const element = document.getElementById("t") as HTMLElement;
+      const style = window.getComputedStyle(element);
+      expect(style.opacity).toBe("0");
+      const events: string[] = [];
+      for (const type of [
+        "transitionrun",
+        "transitionstart",
+        "transitionend",
+        "transitioncancel"
+      ]) {
+        element.addEventListener(type, (event) =>
+          events.push(`${type} ${(event as Event & { elapsedTime: number }).elapsedTime}`)
+        );
+      }
+
+      // getAnimations() sees the style change without a style read; the play is
+      // pending until the next frame.
+      element.classList.add("on");
+      const [transition] = element.getAnimations() as unknown as CSSTransition[];
+      expect(transition).toBeInstanceOf(window.CSSTransition);
+      expect(transition).toBeInstanceOf(window.Animation);
+      expect(Object.prototype.toString.call(transition)).toBe("[object CSSTransition]");
+      expect(transition.transitionProperty).toBe("opacity");
+      expect([transition.playState, transition.pending, transition.startTime]).toEqual([
+        "running",
+        true,
+        null
+      ]);
+      expect(transition.effect?.getTiming()).toMatchObject({
+        delay: 50,
+        duration: 100,
+        iterations: 1,
+        fill: "backwards",
+        easing: "ease-in"
+      });
+      expect(element.getAnimations()[0]).toBe(transition);
+      expect(document.getAnimations()).toEqual([transition]);
+
+      const order: string[] = [];
+      void transition.finished.then(() => order.push("finished"));
+      element.addEventListener("transitionend", () => order.push("transitionend"));
+      vi.advanceTimersByTime(20);
+      expect(transition.pending).toBe(false);
+      expect(transition.startTime).not.toBe(null);
+      await vi.advanceTimersByTimeAsync(200);
+      expect(style.opacity).toBe("1");
+      // Chromium resolves `finished` before it fires the event, which native-dom
+      // matches on real timers; under fake ones the frame fires it first.
+      expect(order.sort()).toEqual(["finished", "transitionend"]);
+      expect([transition.playState, transition.currentTime]).toEqual(["finished", 150]);
+      // A finished transition fills backwards only, so it is no longer listed.
+      expect(element.getAnimations()).toEqual([]);
+
+      // finish() applies the end value now and fires transitionend with the next frame.
+      events.length = 0;
+      element.classList.remove("on");
+      const [back] = element.getAnimations();
+      vi.advanceTimersByTime(70);
+      back.finish();
+      expect(style.opacity).toBe("0");
+      expect(back.playState).toBe("finished");
+      vi.advanceTimersByTime(20);
+      expect(events).toEqual(["transitionrun 0", "transitionstart 0", "transitionend 0.1"]);
+
+      // cancel() also applies the end value, without starting another transition, and
+      // rejects `finished`; a style change cancels as well.
+      events.length = 0;
+      element.classList.add("on");
+      const [canceled] = element.getAnimations();
+      const settled = canceled.finished.then(
+        () => "resolved",
+        (error: Error) => error.name
+      );
+      vi.advanceTimersByTime(70);
+      canceled.cancel();
+      expect([canceled.playState, style.opacity]).toEqual(["idle", "1"]);
+      expect(element.getAnimations()).toEqual([]);
+      expect(await settled).toBe("AbortError");
+      vi.advanceTimersByTime(20);
+      expect(events.map((event) => event.split(" ")[0])).toEqual([
+        "transitionrun",
+        "transitionstart",
+        "transitioncancel"
+      ]);
+
+      element.classList.remove("on");
+      const [restyled] = element.getAnimations();
+      const restyledSettled = restyled.finished.catch((error: Error) => error.name);
+      element.style.setProperty("transition", "none");
+      expect(element.getAnimations()).toEqual([]);
+      expect(restyled.playState).toBe("idle");
+      expect(await restyledSettled).toBe("AbortError");
+
+      // CSS animations: the effect's easing is linear (the timing function applies
+      // per keyframe), and animation-play-state pauses them.
+      const animated = document.getElementById("a") as HTMLElement;
+      animated.className = "a";
+      const animations = animated.getAnimations() as unknown as CSSAnimation[];
+      expect(animations.map((animation) => animation.animationName)).toEqual(["fade"]);
+      expect(animations[0]).toBeInstanceOf(window.CSSAnimation);
+      expect(animations[0].effect?.getTiming()).toMatchObject({
+        duration: 100,
+        iterations: 2,
+        direction: "alternate",
+        fill: "both",
+        easing: "linear"
+      });
+      animated.style.animation = "fade 1s infinite paused";
+      const [paused] = animated.getAnimations();
+      expect(paused.playState).toBe("paused");
+      expect(paused.effect?.getTiming().iterations).toBe(Infinity);
+      expect(() => paused.finish()).toThrow();
+
+      // A pseudo-element's transitions are its element's only with `subtree`.
+      const host = document.getElementById("p") as HTMLElement;
+      expect(window.getComputedStyle(host, "::before").opacity).toBe("0");
+      host.classList.add("on");
+      expect(host.getAnimations()).toEqual([]);
+      const [pseudo] = host.getAnimations({ subtree: true });
+      expect((pseudo.effect as unknown as { pseudoElement: string }).pseudoElement).toBe(
+        "::before"
+      );
+      // Transitions come before animations in composite order.
+      expect(document.getAnimations().map((animation) => animation.constructor.name)).toEqual([
+        "CSSTransition",
+        "CSSAnimation"
+      ]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps CSS transitions running across fake timers a test installs and removes", async () => {
+    const window = new Window({ width: 800, height: 600 });
+    const { document } = window;
+    document.head.innerHTML =
+      "<style>.t { opacity: 0; transition: opacity 30ms linear } .t.on { opacity: 1 }</style>";
+    document.body.innerHTML = '<div id="a" class="t"></div><div id="b" class="t"></div>';
+    const [a, b] = ["a", "b"].map((id) => document.getElementById(id) as HTMLElement);
+    expect([window.getComputedStyle(a).opacity, window.getComputedStyle(b).opacity]).toEqual([
+      "0",
+      "0"
+    ]);
+    // A frame scheduled on fake timers that are removed before it runs.
+    vi.useFakeTimers();
+    a.classList.add("on");
+    const [first] = a.getAnimations();
+    vi.useRealTimers();
+    // Fake timers installed again restart the clock near 0: the timeline keeps going.
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      b.classList.add("on");
+      const [second] = b.getAnimations();
+      const ends: string[] = [];
+      b.addEventListener("transitionend", () => ends.push("b"));
+      await Promise.all([first.finished, second.finished]);
+      await vi.waitFor(() => expect(ends).toEqual(["b"]));
+      expect(window.getComputedStyle(b).opacity).toBe("1");
     } finally {
       vi.useRealTimers();
     }

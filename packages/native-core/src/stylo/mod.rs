@@ -7,6 +7,7 @@
 //! runs Stylo's sequential traversal. Shadow trees are not supported.
 
 mod carried;
+mod css_animations;
 pub mod declarations;
 mod dom;
 mod effects;
@@ -16,6 +17,8 @@ mod media;
 pub mod sheets;
 mod validity;
 mod verify;
+
+pub use css_animations::{CssAnimationControl, CssAnimationState};
 
 pub use effects::ActiveEffect;
 pub use media::{page_color_scheme_is_dark, set_prefers_reduced_motion};
@@ -898,6 +901,7 @@ impl StyleEngine {
     fn settle_animations(&mut self) {
         let now = self.now;
         let mut events = Vec::new();
+        let pending_events = &mut self.animation_events;
         let mut sets = self.animations.sets.write();
         for (key, set) in sets.iter_mut() {
             let Some(target) = self
@@ -938,6 +942,18 @@ impl StyleEngine {
             }
             for animation in set.animations.iter_mut() {
                 if animation.state == AnimationState::Canceled {
+                    // Canceled before a frame delivered its start: Chromium fires
+                    // neither event.
+                    let queued = pending_events.iter().position(|e| {
+                        e.kind == AnimationEventKind::AnimationStart
+                            && e.target == target
+                            && e.pseudo == key.pseudo_element
+                            && *e.name == *animation.name
+                    });
+                    if let Some(index) = queued {
+                        pending_events.remove(index);
+                        continue;
+                    }
                     event(
                         AnimationEventKind::AnimationCancel,
                         animation.name.to_string(),
@@ -2661,7 +2677,7 @@ pub(super) fn carry_svg_pointer_events(css: &str) -> std::borrow::Cow<'_, str> {
 /// whitespace. One colon is enough only for the legacy pseudo-elements. The runtime
 /// handles an argument that doesn't start with a colon (Chromium's legacy names
 /// without one, `chromiumPseudoEltWithoutColon`), passing the rest on unchanged.
-fn pseudo_element(text: &str) -> Option<PseudoElement> {
+pub(crate) fn pseudo_element(text: &str) -> Option<PseudoElement> {
     use cssparser::Token;
     let mut parser = cssparser::Parser::new(text);
     if !matches!(parser.next_including_whitespace(), Ok(Token::Colon)) {
@@ -3120,7 +3136,7 @@ impl<'dom> DomTraversal<SN<'dom>> for RecalcStyle<'_> {
 
 #[cfg(test)]
 mod tests {
-    use super::StyleEngine;
+    use super::{CssAnimationControl, StyleEngine};
     use crate::{parse_html_document, DocumentStore, NodeId, NodeKind};
 
     #[test]
@@ -4123,6 +4139,123 @@ mod tests {
         engine.set_time(2.0);
         engine.flush(&mut store, 0.0);
         assert_eq!(before(&engine, &store), "rgb(200, 100, 0)");
+    }
+
+    #[test]
+    fn lists_finishes_and_cancels_css_transitions_and_animations() {
+        let mut store = parse_html_document("<div id=a></div><div id=b></div>").unwrap();
+        let mut engine = StyleEngine::new(1024, 768);
+        engine.set_author_sheets(vec![
+            "#a { opacity: 0; transition: opacity 1s linear 0.5s } #a.on { opacity: 1 } \
+             @keyframes fade { to { opacity: 0.5 } } \
+             #b.on { animation: fade 2s linear 3 alternate forwards }"
+                .to_owned(),
+        ]);
+        engine.flush(&mut store, 0.0);
+        let id = |store: &DocumentStore, name| {
+            store
+                .element_by_id(store.document_node(), name)
+                .unwrap()
+                .unwrap()
+        };
+        let (a, b) = (id(&store, "a"), id(&store, "b"));
+        let kinds = |engine: &mut StyleEngine| -> Vec<&'static str> {
+            engine
+                .take_animation_events()
+                .into_iter()
+                .map(|e| e.kind.event_type())
+                .collect()
+        };
+        engine.set_time(1.0);
+        store.set_attribute(a, "class", "on").unwrap();
+        store.set_attribute(b, "class", "on").unwrap();
+        engine.flush(&mut store, 0.0);
+        let mut listed = engine.css_animations(&store);
+        listed.sort_by_key(|item| item.transition);
+        assert_eq!(listed.len(), 2);
+        let (animation, transition) = (&listed[0], &listed[1]);
+        assert_eq!(
+            (animation.target, animation.name.as_str(), animation.created),
+            (b, "fade", 1.0)
+        );
+        assert_eq!(
+            (
+                animation.iterations,
+                animation.direction.as_str(),
+                animation.fill.as_str()
+            ),
+            (3.0, "alternate", "forwards")
+        );
+        assert_eq!(
+            (
+                transition.target,
+                transition.name.as_str(),
+                transition.created
+            ),
+            (a, "opacity", 1.0)
+        );
+        assert_eq!((transition.delay, transition.duration), (0.5, 1.0));
+        assert_eq!(kinds(&mut engine), ["transitionrun", "animationstart"]);
+
+        // finish() during the delay: the transition starts and ends, and the element
+        // takes the end value.
+        assert!(engine.control_css_animation(
+            &store,
+            a,
+            None,
+            Some(1.0),
+            "opacity",
+            CssAnimationControl::Finish
+        ));
+        engine.flush(&mut store, 0.0);
+        assert_eq!(engine.value(&store, a, "opacity").unwrap(), "1");
+        assert_eq!(kinds(&mut engine), ["transitionstart", "transitionend"]);
+
+        // cancel() applies the end value without starting another transition.
+        store.set_attribute(a, "class", "").unwrap();
+        engine.set_time(2.0);
+        engine.flush(&mut store, 0.0);
+        engine.set_time(2.75);
+        engine.flush(&mut store, 0.0);
+        assert_eq!(engine.value(&store, a, "opacity").unwrap(), "0.75");
+        assert!(engine.control_css_animation(
+            &store,
+            a,
+            None,
+            Some(2.0),
+            "opacity",
+            CssAnimationControl::Cancel
+        ));
+        engine.flush(&mut store, 0.0);
+        assert_eq!(engine.value(&store, a, "opacity").unwrap(), "0");
+        assert!(engine
+            .css_animations(&store)
+            .iter()
+            .all(|item| !item.transition));
+        assert_eq!(
+            kinds(&mut engine),
+            ["transitionrun", "transitionstart", "transitioncancel"]
+        );
+
+        // finish() of an animation ends its last iteration.
+        assert!(engine.control_css_animation(
+            &store,
+            b,
+            None,
+            None,
+            "fade",
+            CssAnimationControl::Finish
+        ));
+        engine.flush(&mut store, 0.0);
+        assert_eq!(kinds(&mut engine), ["animationend"]);
+        assert!(!engine.control_css_animation(
+            &store,
+            b,
+            None,
+            None,
+            "missing",
+            CssAnimationControl::Cancel
+        ));
     }
 
     #[test]

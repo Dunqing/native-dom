@@ -236,6 +236,8 @@ import {
   AnimationEffect,
   AnimationPlaybackEvent,
   AnimationTimeline,
+  CSSAnimation,
+  CSSTransition,
   DocumentTimeline,
   KeyframeEffect,
   animateElement,
@@ -432,6 +434,7 @@ import {
   flushStyloControls,
   noteStyleMutation,
   renderedInnerText,
+  runAnimationFrameSteps,
   styloCheckVisibility,
   syncStyloReducedMotion
 } from "./rendering.js";
@@ -740,6 +743,8 @@ export {
   AnimationEffect,
   AnimationPlaybackEvent,
   AnimationTimeline,
+  CSSAnimation,
+  CSSTransition,
   DocumentTimeline,
   KeyframeEffect
 } from "./animations.js";
@@ -2943,6 +2948,8 @@ export class Window extends EventTarget {
   readonly ToggleEvent = ToggleEvent;
   readonly CommandEvent = CommandEvent;
   readonly AnimationTimeline = AnimationTimeline;
+  readonly CSSAnimation = CSSAnimation;
+  readonly CSSTransition = CSSTransition;
   readonly DocumentTimeline = DocumentTimeline;
   readonly KeyframeEffect = KeyframeEffect;
   #visualViewport: VisualViewport | null = null;
@@ -3362,6 +3369,11 @@ export class Window extends EventTarget {
     }
     // The scroll steps of the rendering update run before the frame's callbacks.
     runScrollSteps(this);
+    if (this.#closed) {
+      return;
+    }
+    // Then CSS animations and transitions update and fire their events.
+    runAnimationFrameSteps(this.document);
     if (this.#closed) {
       return;
     }
@@ -9124,9 +9136,17 @@ export class Element extends Node {
       return [];
     }
     const subtree = Boolean(options?.subtree);
-    return animationsOf(
-      document,
-      (target) => target === this || (subtree && this.contains(target as unknown as Node))
+    // An element's own animations leave out those of its pseudo-elements, and its
+    // subtree's include a ::before or ::after only while it is generated (Chromium).
+    return animationsOf(document, (target, pseudoElement) =>
+      subtree
+        ? this.contains(target as unknown as Node) &&
+          (pseudoElement === null ||
+            !/^::?(before|after)$/i.test(pseudoElement) ||
+            !["none", "normal", ""].includes(
+              computedStyleFor(target as unknown as Element, pseudoElement).content
+            ))
+        : target === this && pseudoElement === null
     );
   }
 

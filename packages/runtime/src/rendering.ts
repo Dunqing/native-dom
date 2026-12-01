@@ -29,7 +29,12 @@ import {
   type ShadowRoot
 } from "./index.js";
 import { AnimationEvent, TransitionEvent, trustedEvent } from "./events.js";
-import { webAnimationEffects } from "./animations.js";
+import {
+  setCssAnimationHost,
+  syncCssAnimations,
+  webAnimationEffects,
+  type NativeCssAnimation
+} from "./animations.js";
 
 // Keep the CommonJS addon loader in Node when Vite evaluates a linked runtime.
 const nativeCore = createRequire(import.meta.url)(
@@ -64,6 +69,19 @@ export interface StyloBinding {
   styloAnimating(): boolean;
   styloNeedsAnimationTicks(): boolean;
   styloMayAnimate(): boolean;
+  // The CSS animations and transitions of connected elements, after a restyle at the
+  // set time: [kind, element id, pseudo, name, created, delay, duration, iterations,
+  // direction, fill, state, paused time, ...], times in milliseconds.
+  styloCssAnimations(): string[];
+  // finish() (`finish` true) or cancel() of one of them.
+  styloControlCssAnimation(
+    id: number,
+    pseudo: string,
+    transition: boolean,
+    name: string,
+    created: number,
+    finish: boolean
+  ): boolean;
   // Web Animations effects: register one's easing, composite and keyframes ([offset,
   // easing, composite, declarations, ...]), then set those in effect as [element id,
   // effect id, directed progress, before flag, ...] (0: unchanged, 1: changed, 2: an
@@ -692,6 +710,7 @@ interface CachedComputedStyle {
   treeVersion: number;
   animationTime: number;
   webAnimations: number;
+  cssControls: number;
   cssVersion: number;
   documentVersion: number;
   rendered: boolean;
@@ -835,7 +854,8 @@ export function computedStyleFor(element: Element, pseudo?: string): CSSStyleDec
     cached.cssVersion === cssVersion &&
     cached.rendered === rendered &&
     cached.animationTime === animationTime &&
-    cached.webAnimations === webAnimations
+    cached.webAnimations === webAnimations &&
+    cached.cssControls === cssAnimationControls
   ) {
     return cached.style;
   }
@@ -853,6 +873,7 @@ export function computedStyleFor(element: Element, pseudo?: string): CSSStyleDec
     cached.rendered = rendered;
     cached.style = style;
     cached.webAnimations = webAnimations;
+    cached.cssControls = cssAnimationControls;
     return style;
   }
   const entry: CachedComputedStyle = {
@@ -863,7 +884,8 @@ export function computedStyleFor(element: Element, pseudo?: string): CSSStyleDec
     documentVersion,
     rendered,
     style,
-    webAnimations
+    webAnimations,
+    cssControls: cssAnimationControls
   };
   if (pseudoKey === "") {
     computedStyleCache.set(element, entry);
@@ -937,10 +959,28 @@ const lastAnimationTime = new WeakMap<object, number>();
 // timers advanced, or the task ran long).
 let taskTime: number | null = null;
 
-/** The document timeline's time: the window's performance.now(), which fake timers drive. */
+// Per document, the last clock reading and the timeline time it gave (documentTime).
+const documentClocks = new WeakMap<object, { source: number; time: number }>();
+
+/**
+ * The document timeline's time: it follows the window's performance.now(), which fake
+ * timers drive. `document.timeline` reads it too.
+ */
 function documentTime(document: Document): number {
   const view = document.defaultView as { performance?: { now(): number } } | null;
-  const now = view?.performance?.now() ?? globalThis.performance.now();
+  const source = view?.performance?.now() ?? globalThis.performance.now();
+  // The timeline only moves forward, by the clock's forward steps: installing fake
+  // timers can restart performance.now() near 0, and native-core's animation time
+  // never goes back, so following the clock there would freeze running transitions.
+  let clock = documentClocks.get(document);
+  if (!clock) {
+    clock = { source, time: source };
+    documentClocks.set(document, clock);
+  } else {
+    clock.time += Math.max(0, source - clock.source);
+    clock.source = source;
+  }
+  const now = clock.time;
   if (taskTime === null) {
     queueMicrotask(() => {
       taskTime = null;
@@ -952,8 +992,8 @@ function documentTime(document: Document): number {
   return now;
 }
 
-// Documents with an animation frame scheduled.
-const animationTicks = new WeakSet<object>();
+// Documents with an animation frame scheduled, and the setTimeout it was scheduled with.
+const animationTicks = new WeakMap<object, typeof globalThis.setTimeout>();
 
 /**
  * Called after style-relevant mutations: when the document's styles mention CSS
@@ -969,16 +1009,35 @@ export function noteStyleMutation(document: Document): void {
 // Frames run on the global timers as they are when scheduled, so a test's fake timers
 // advance CSS animations and transitions (as they drive requestAnimationFrame in
 // browsers). Real timers are unreferenced: an infinite animation keeps no process alive.
-function scheduleAnimationTick(document: Document): void {
-  if (animationTicks.has(document)) {
+// A frame scheduled on fake timers that a test uninstalls before they fire never runs.
+// `due` frames (pending CSSAnimation or CSSTransition plays, events of their finish()
+// or cancel()) are then scheduled again on the current timers; others wait, as a style
+// change that may start nothing adds no timer a test counts (vi.getTimerCount()).
+function scheduleAnimationTick(document: Document, due = false): void {
+  const setTimer = globalThis.setTimeout;
+  const scheduled = animationTicks.get(document);
+  if (scheduled === setTimer || (scheduled !== undefined && !due)) {
     return;
   }
-  animationTicks.add(document);
-  const timer = globalThis.setTimeout(() => {
-    animationTicks.delete(document);
+  animationTicks.set(document, setTimer);
+  const timer = setTimer(() => {
+    if (animationTicks.get(document) === setTimer) {
+      animationTicks.delete(document);
+    }
     runAnimationTick(document);
   }, 16) as unknown as { unref?(): void };
   timer?.unref?.();
+}
+
+/**
+ * The rendering update's "update animations and send events" step, run by a window's
+ * animation frame before its callbacks: when CSS animations or transitions wait for a
+ * frame, they tick now, as in browsers, rather than on their own 16 ms timer.
+ */
+export function runAnimationFrameSteps(document: Document): void {
+  if (animationTicks.has(document)) {
+    runAnimationTick(document);
+  }
 }
 
 const transitionEventTypes = new Set([
@@ -1001,10 +1060,14 @@ function runAnimationTick(document: Document): void {
   if (!binding) {
     return;
   }
-  binding.styloSetAnimationTime(documentTime(document));
+  const now = documentTime(document);
+  binding.styloSetAnimationTime(now);
   clearAnimationTimeMemo();
   const events = binding.styloTickAnimations();
   bumpRenderInputs();
+  // CSS animation objects take the frame's times first: their pending plays settle,
+  // and those that ended resolve `finished` before the events, as in browsers.
+  syncCssAnimations(document, true, now);
   for (let index = 0; index < events.length; index += 5) {
     const [type, id, name, elapsed, pseudo] = events.slice(index, index + 5);
     const target = document._wrap(Number(id)) as Element;
@@ -1032,6 +1095,128 @@ function runAnimationTick(document: Document): void {
     scheduleAnimationTick(document);
   }
 }
+
+// Bumped by finish() and cancel() of CSS animations, which change computed styles
+// without a mutation: cached computed styles key on it.
+let cssAnimationControls = 0;
+
+/** Splits a computed list value (transition-property, animation-name) at top-level commas. */
+function computedList(value: string): string[] {
+  const items: string[] = [];
+  let depth = 0;
+  let start = 0;
+  for (let index = 0; index < value.length; index++) {
+    const char = value[index];
+    if (char === "(") {
+      depth++;
+    } else if (char === ")") {
+      depth--;
+    } else if (char === "," && depth === 0) {
+      items.push(value.slice(start, index).trim());
+      start = index + 1;
+    }
+  }
+  items.push(value.slice(start).trim());
+  return items;
+}
+
+setCssAnimationHost({
+  now(document) {
+    return documentTime(document as Document);
+  },
+  mayAnimate(document) {
+    const root = (document as Document).documentElement;
+    return root !== null && (document as Document)._native !== undefined
+      ? (styloBindingFor(root)?.styloMayAnimate() ?? false)
+      : false;
+  },
+  list(document) {
+    const doc = document as Document;
+    const root = doc.documentElement as Element | null;
+    if (!root || !doc.defaultView) {
+      return null;
+    }
+    if (styloDirtyControls.size > 0) {
+      flushStyloControls();
+    }
+    doc._syncSelectorFocusForStyle();
+    const binding = styloBindingFor(root);
+    if (!binding) {
+      return null;
+    }
+    binding.styloSetAnimationTime(documentTime(doc));
+    clearAnimationTimeMemo();
+    const raw = binding.styloCssAnimations();
+    const items: NativeCssAnimation[] = [];
+    for (let index = 0; index < raw.length; index += 12) {
+      const target = doc._wrap(Number(raw[index + 1])) as Element;
+      items.push({
+        transition: raw[index] === "transition",
+        target,
+        pseudo: raw[index + 2] || null,
+        name: raw[index + 3],
+        created: Number(raw[index + 4]),
+        delay: Number(raw[index + 5]),
+        duration: Number(raw[index + 6]),
+        iterations: Number(raw[index + 7]),
+        direction: raw[index + 8] as NativeCssAnimation["direction"],
+        fill: raw[index + 9] as NativeCssAnimation["fill"],
+        state: raw[index + 10] as NativeCssAnimation["state"],
+        pausedTime: Number(raw[index + 11])
+      });
+    }
+    if (items.length > 0) {
+      // Restyled at the current time.
+      bumpRenderInputs();
+    }
+    return items;
+  },
+  transitionEasing(target, pseudo, property) {
+    const style = computedStyleFor(target as Element, pseudo ?? undefined);
+    const properties = computedList(style.getPropertyValue("transition-property"));
+    const easings = computedList(style.getPropertyValue("transition-timing-function"));
+    // The last matching entry wins, as in the transition's lookup.
+    let match = -1;
+    for (let index = 0; index < properties.length; index++) {
+      if (properties[index] === property || properties[index] === "all") {
+        match = index;
+      }
+    }
+    return easings[Math.max(match, 0) % easings.length] || "ease";
+  },
+  animationIndex(target, pseudo, name) {
+    const style = computedStyleFor(target as Element, pseudo ?? undefined);
+    return computedList(style.getPropertyValue("animation-name")).indexOf(name);
+  },
+  control(animation, finish) {
+    const native = animation._native;
+    const target = native.target as Element;
+    const binding = styloBindingFor(target);
+    if (!binding) {
+      return;
+    }
+    const done = binding.styloControlCssAnimation(
+      (target as unknown as { _nativeId: number })._nativeId,
+      native.pseudo ?? "",
+      native.transition,
+      native.name,
+      native.created,
+      finish
+    );
+    if (done) {
+      cssAnimationControls++;
+      bumpRenderInputs();
+      clearAnimationTimeMemo();
+      // The end or cancel event fires with the next frame.
+      if (target.ownerDocument) {
+        scheduleAnimationTick(target.ownerDocument, true);
+      }
+    }
+  },
+  requestFrame(document) {
+    scheduleAnimationTick(document as Document, true);
+  }
+});
 
 function styleSheetForElement(element: Element): CSSStyleSheet | null {
   return (

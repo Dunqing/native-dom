@@ -30,6 +30,7 @@ export interface EffectTiming {
 export interface KeyframeAnimationOptions extends EffectTiming {
   id?: string;
   composite?: string;
+  pseudoElement?: string | null;
   timeline?: AnimationTimeline | null;
 }
 
@@ -67,12 +68,17 @@ export class AnimationTimeline {
 
 const performanceNow = (): number => globalThis.performance.now();
 
+// The clock of the document timeline being constructed (documentTimeline).
+let timelineClock: (() => number) | null = null;
+
 /** A document's timeline: its time is milliseconds since the time origin. */
 export class DocumentTimeline extends AnimationTimeline {
   readonly #originTime: number;
 
   constructor(options: { originTime?: number } = {}) {
-    super(() => performanceNow() - Number(options.originTime ?? 0));
+    const clock = timelineClock ?? performanceNow;
+    timelineClock = null;
+    super(() => clock() - Number(options.originTime ?? 0));
     this.#originTime = Number(options.originTime ?? 0);
   }
 
@@ -236,6 +242,7 @@ export class KeyframeEffect extends AnimationEffect {
     if (target instanceof KeyframeEffect) {
       super(target.getTiming());
       this.#target = target.target;
+      this.#pseudoElement = target.pseudoElement;
       this.#keyframes = target.getKeyframes();
       return;
     }
@@ -244,6 +251,9 @@ export class KeyframeEffect extends AnimationEffect {
     this.#keyframes = normalizeKeyframes(keyframes);
     if (typeof options === "object" && options?.composite !== undefined) {
       this.composite = String(options.composite);
+    }
+    if (typeof options === "object" && options?.pseudoElement != null) {
+      this.#pseudoElement = String(options.pseudoElement);
     }
   }
 
@@ -659,6 +669,33 @@ export class Animation extends EventTarget {
     return "Animation";
   }
 
+  /**
+   * @internal Whether this is a CSS animation or transition, which native-core runs:
+   * it stays out of the document's set of script animations.
+   */
+  get _cssOwned(): boolean {
+    return false;
+  }
+
+  /**
+   * @internal Sets the times of a CSS animation or transition from the ones native-core
+   * runs it at: `pending` holds a play pending at `holdTime` until the next frame.
+   */
+  _cssSetTimes(startTime: number | null, holdTime: number | null, pending: boolean): void {
+    this.#startTime = startTime;
+    this.#holdTime = holdTime;
+    if (pending) {
+      if (this.#ready.settled) {
+        this.#ready = deferred();
+      }
+      this.#pendingTask = "play";
+    } else if (this.#pendingTask) {
+      this.#pendingTask = null;
+      this.#settleReady();
+    }
+    this._timingChanged();
+  }
+
   /** @internal The target element of a keyframe effect, if any. */
   get _target(): AnimationTarget | null {
     return this.#effect instanceof KeyframeEffect ? this.#effect.target : null;
@@ -808,6 +845,9 @@ export class Animation extends EventTarget {
   }
 
   #track(): void {
+    if (this._cssOwned) {
+      return;
+    }
     const document = documentOf(this._target);
     if (this.#trackedIn === document) {
       return;
@@ -881,6 +921,12 @@ const documentTimelines = new WeakMap<object, DocumentTimeline>();
 export function documentTimeline(document: object): DocumentTimeline {
   let timeline = documentTimelines.get(document);
   if (!timeline) {
+    // The clock native-core runs CSS animations on (rendering.ts documentTime), which
+    // CSSAnimation and CSSTransition times must agree with.
+    const host = cssHost;
+    if (host) {
+      timelineClock = () => host.now(document);
+    }
     timeline = new DocumentTimeline();
     documentTimelines.set(document, timeline);
   }
@@ -903,13 +949,22 @@ function defaultTimeline(effect: AnimationEffect | null): AnimationTimeline | nu
  */
 export function animationsOf(
   document: object,
-  include: (target: AnimationTarget) => boolean
+  include: (target: AnimationTarget, pseudoElement: string | null) => boolean
 ): Animation[] {
+  const result: Animation[] = [];
+  // CSS animations and transitions come first in composite order. Listing them
+  // restyles at the current time, as browsers update style for getAnimations().
+  const now = documentTimeline(document).currentTime ?? 0;
+  for (const animation of syncCssAnimations(document, false, now)) {
+    const effect = animation.effect as KeyframeEffect;
+    if (effect.target && include(effect.target, effect.pseudoElement)) {
+      result.push(animation);
+    }
+  }
   const tracked = trackedAnimations.get(document);
   if (!tracked) {
-    return [];
+    return result;
   }
-  const result: Animation[] = [];
   for (const animation of orderedSet(tracked)) {
     const target = animation._target;
     if (!target || !target.isConnected) {
@@ -919,7 +974,7 @@ export function animationsOf(
       animation._untrack();
       continue;
     }
-    if (include(target)) {
+    if (include(target, (animation.effect as KeyframeEffect).pseudoElement)) {
       result.push(animation);
     }
   }
@@ -1139,4 +1194,420 @@ function normalizeKeyframes(
     }
     return keyframe;
   });
+}
+
+// CSS animations and transitions. native-core runs them (Stylo), applies their values
+// and finds their events; getAnimations() lists them as CSSAnimation and CSSTransition
+// objects whose times follow native-core's at each listing and animation frame. Their
+// finish() and cancel() reach native-core. Other script control (pause(), play(),
+// reverse(), seeking) changes only the object's own timing: native-core keeps running
+// the animation, so its values and events don't follow (stylo-servo-gaps.md, "Web
+// Animations").
+
+/** A CSS animation or transition as native-core lists it. Times are in milliseconds. */
+export interface NativeCssAnimation {
+  transition: boolean;
+  target: AnimationTarget;
+  /** The pseudo-element, as `::before`, or null for the element itself. */
+  pseudo: string | null;
+  /** The animation's name or the transition's property. */
+  name: string;
+  /** Its start time on the document timeline, before the delay. */
+  created: number;
+  delay: number;
+  duration: number;
+  iterations: number;
+  direction: PlaybackDirection;
+  fill: FillMode;
+  state: "running" | "paused" | "finished";
+  /** The local time a paused animation holds. */
+  pausedTime: number;
+}
+
+/** What the rendering side gives the CSS animation objects (rendering.ts). */
+export interface CssAnimationHost {
+  /** The document timeline's time, which native-core runs CSS animations at. */
+  now(document: object): number;
+  /** Whether the document's styles can have CSS animations or transitions. */
+  mayAnimate(document: object): boolean;
+  /**
+   * Restyles at the current time and lists the document's CSS animations and
+   * transitions, or null when it has no styles.
+   */
+  list(document: object): NativeCssAnimation[] | null;
+  /** The transition's easing: its transition-timing-function. */
+  transitionEasing(target: AnimationTarget, pseudo: string | null, property: string): string;
+  /** The animation's position in the animation-name list, -1 when it isn't in it. */
+  animationIndex(target: AnimationTarget, pseudo: string | null, name: string): number;
+  /** Finishes or cancels the animation in native-core. */
+  control(animation: CSSAnimation | CSSTransition, finish: boolean): void;
+  /** Asks for an animation frame, which settles pending plays. */
+  requestFrame(document: object): void;
+}
+
+let cssHost: CssAnimationHost | null = null;
+
+/** @internal Called once by rendering.ts. */
+export function setCssAnimationHost(host: CssAnimationHost): void {
+  cssHost = host;
+}
+
+type CssOwnedAnimation = CSSAnimation | CSSTransition;
+
+/** Per document, the CSS animation objects by key (`cssKey`). */
+const cssAnimations = new WeakMap<object, Map<string, CssOwnedAnimation>>();
+const targetIds = new WeakMap<object, number>();
+let nextTargetId = 0;
+
+function cssKey(item: NativeCssAnimation): string {
+  let id = targetIds.get(item.target);
+  if (id === undefined) {
+    id = ++nextTargetId;
+    targetIds.set(item.target, id);
+  }
+  // A transition's creation time tells it from an earlier one of the same property;
+  // an element runs one animation of a name at a time.
+  return item.transition
+    ? `t|${id}|${item.pseudo ?? ""}|${item.name}|${item.created}`
+    : `a|${id}|${item.pseudo ?? ""}|${item.name}`;
+}
+
+function cssTiming(item: NativeCssAnimation, easing: string): EffectTiming {
+  return {
+    delay: item.delay,
+    duration: item.duration,
+    iterations: item.iterations,
+    direction: item.direction,
+    fill: item.fill,
+    easing
+  };
+}
+
+/** Shared by CSSAnimation and CSSTransition. */
+function cssEffect(item: NativeCssAnimation, easing: string): KeyframeEffect {
+  const effect = new KeyframeEffect(item.target, null, cssTiming(item, easing));
+  if (item.pseudo) {
+    effect.pseudoElement = item.pseudo;
+  }
+  return effect;
+}
+
+export class CSSTransition extends Animation {
+  readonly #property: string;
+  /** @internal */
+  _native: NativeCssAnimation;
+  /** @internal Set once script paused, played, or reversed it. */
+  _scripted = false;
+  /** @internal Canceled: native-core's state no longer applies to it. */
+  _canceled = false;
+
+  constructor() {
+    const item = pendingCssItem;
+    if (!item) {
+      throw new TypeError("Illegal constructor");
+    }
+    pendingCssItem = null;
+    super(
+      cssEffect(item, cssHost?.transitionEasing(item.target, item.pseudo, item.name) ?? "ease"),
+      documentTimeline(documentOf(item.target) ?? item.target)
+    );
+    this.#property = item.name;
+    this._native = item;
+  }
+
+  get transitionProperty(): string {
+    return this.#property;
+  }
+
+  override get _cssOwned(): boolean {
+    return true;
+  }
+
+  override finish(): void {
+    super.finish();
+    cssHost?.control(this, true);
+  }
+
+  override cancel(): void {
+    const active = this.playState !== "idle";
+    super.cancel();
+    this._canceled = true;
+    if (active) {
+      cssHost?.control(this, false);
+    }
+  }
+
+  override pause(): void {
+    this._scripted = true;
+    super.pause();
+  }
+
+  override play(): void {
+    this._scripted = true;
+    super.play();
+  }
+
+  override reverse(): void {
+    this._scripted = true;
+    super.reverse();
+  }
+
+  get [Symbol.toStringTag](): string {
+    return "CSSTransition";
+  }
+}
+
+export class CSSAnimation extends Animation {
+  readonly #name: string;
+  /** @internal */
+  _native: NativeCssAnimation;
+  /** @internal */
+  _scripted = false;
+  /** @internal */
+  _canceled = false;
+  /** @internal Its position in the element's animation-name list, for composite order. */
+  _index: number;
+
+  constructor() {
+    const item = pendingCssItem;
+    if (!item) {
+      throw new TypeError("Illegal constructor");
+    }
+    pendingCssItem = null;
+    // animation-timing-function applies per keyframe: the effect's own easing is linear.
+    super(cssEffect(item, "linear"), documentTimeline(documentOf(item.target) ?? item.target));
+    this.#name = item.name;
+    this._native = item;
+    this._index = cssHost?.animationIndex(item.target, item.pseudo, item.name) ?? 0;
+  }
+
+  get animationName(): string {
+    return this.#name;
+  }
+
+  override get _cssOwned(): boolean {
+    return true;
+  }
+
+  override finish(): void {
+    super.finish();
+    cssHost?.control(this, true);
+  }
+
+  override cancel(): void {
+    const active = this.playState !== "idle";
+    super.cancel();
+    this._canceled = true;
+    if (active) {
+      cssHost?.control(this, false);
+    }
+  }
+
+  override pause(): void {
+    this._scripted = true;
+    super.pause();
+  }
+
+  override play(): void {
+    this._scripted = true;
+    super.play();
+  }
+
+  override reverse(): void {
+    this._scripted = true;
+    super.reverse();
+  }
+
+  get [Symbol.toStringTag](): string {
+    return "CSSAnimation";
+  }
+}
+
+// The item a CSSAnimation or CSSTransition is being constructed for: script can't
+// construct them, as in browsers.
+let pendingCssItem: NativeCssAnimation | null = null;
+
+function createCssAnimation(item: NativeCssAnimation): CssOwnedAnimation {
+  pendingCssItem = item;
+  try {
+    return item.transition ? new CSSTransition() : new CSSAnimation();
+  } finally {
+    pendingCssItem = null;
+  }
+}
+
+/** The end of a CSS animation's active interval, in local time. */
+function cssEnd(item: NativeCssAnimation): number {
+  return item.delay + item.duration * item.iterations;
+}
+
+/** Brings a CSS animation object to native-core's state for it. */
+function updateCssAnimation(
+  animation: CssOwnedAnimation,
+  item: NativeCssAnimation,
+  created: boolean,
+  frame: boolean
+): void {
+  if (animation._canceled) {
+    return;
+  }
+  const previous = animation._native;
+  animation._native = item;
+  if (
+    previous.delay !== item.delay ||
+    previous.duration !== item.duration ||
+    previous.iterations !== item.iterations ||
+    previous.direction !== item.direction ||
+    previous.fill !== item.fill
+  ) {
+    const effect = animation.effect as KeyframeEffect;
+    effect.updateTiming(cssTiming(item, String(effect.getTiming().easing)));
+  }
+  if (animation._scripted && item.state !== "finished") {
+    return;
+  }
+  if (item.state === "finished") {
+    // Held at the end, whatever the clocks say: native-core has ended it.
+    if (animation.currentTime !== cssEnd(item) || animation.playState !== "finished") {
+      animation._cssSetTimes(item.created, cssEnd(item), false);
+    }
+  } else if (item.state === "paused") {
+    if (animation.playState !== "paused" || animation.currentTime !== item.pausedTime) {
+      animation._cssSetTimes(null, item.pausedTime, false);
+    }
+  } else if (created && !frame) {
+    // As in browsers, a new animation's play is pending until the next frame.
+    animation._cssSetTimes(null, 0, true);
+  } else if (
+    (animation.pending && frame) ||
+    (!animation.pending &&
+      (animation.startTime !== item.created || animation.playState === "paused"))
+  ) {
+    animation._cssSetTimes(item.created, null, false);
+  }
+}
+
+/** Ends a CSS animation object whose animation native-core no longer runs. */
+function dropCssAnimation(animation: CssOwnedAnimation, now: number): void {
+  if (animation.playState === "idle") {
+    return;
+  }
+  const item = animation._native;
+  if (animation.playState === "finished" || now >= item.created + cssEnd(item) - 0.5) {
+    // Held at the end, which also settles `finished` now rather than when the
+    // object's own finish timer (on the host's clock) would.
+    animation._cssSetTimes(item.created, cssEnd(item), false);
+    return;
+  }
+  // Canceled by a style change or the element's removal: the base class's cancel()
+  // rejects `finished` and fires `cancel`, without asking native-core again.
+  Animation.prototype.cancel.call(animation);
+  animation._canceled = true;
+}
+
+/**
+ * Syncs the document's CSS animation objects with native-core and returns the ones
+ * relevant, in composite order: transitions, then animations, each in the tree order
+ * of their elements. `frame` says an animation frame is running, which settles plays
+ * pending since the last one. `now` is the timeline time native-core ran at.
+ */
+export function syncCssAnimations(
+  document: object,
+  frame: boolean,
+  now: number
+): CssOwnedAnimation[] {
+  const host = cssHost;
+  let live = cssAnimations.get(document);
+  // Objects are made by getAnimations(): a frame has none to update until then.
+  if (!host || (!live && (frame || !host.mayAnimate(document)))) {
+    return [];
+  }
+  const items = host.list(document);
+  if (items === null) {
+    return [];
+  }
+  if (!live) {
+    if (items.length === 0) {
+      return [];
+    }
+    live = new Map();
+    cssAnimations.set(document, live);
+  }
+  const seen = new Set<string>();
+  let pending = false;
+  for (const item of items) {
+    const key = cssKey(item);
+    seen.add(key);
+    let animation = live.get(key);
+    const created = animation === undefined;
+    if (!animation) {
+      animation = createCssAnimation(item);
+      live.set(key, animation);
+    }
+    updateCssAnimation(animation, item, created, frame);
+    pending ||= animation.pending;
+  }
+  const result: CssOwnedAnimation[] = [];
+  for (const [key, animation] of live) {
+    if (!seen.has(key)) {
+      dropCssAnimation(animation, now);
+      const fill = animation.effect?.getTiming().fill;
+      if (
+        animation instanceof CSSAnimation &&
+        animation.playState === "finished" &&
+        (fill === "forwards" || fill === "both")
+      ) {
+        // A finished animation that fills forwards stays listed while its element
+        // still names it, as in browsers; native-core drops it once it ends. Once the
+        // name goes, the animation is canceled.
+        const target = animation._native.target;
+        if (
+          target.isConnected &&
+          host.animationIndex(target, animation._native.pseudo, animation.animationName) >= 0
+        ) {
+          result.push(animation);
+          continue;
+        }
+        Animation.prototype.cancel.call(animation);
+        animation._canceled = true;
+      }
+      live.delete(key);
+      continue;
+    }
+    if (isRelevant(animation)) {
+      result.push(animation);
+    }
+  }
+  if (pending) {
+    host.requestFrame(document);
+  }
+  if (live.size === 0) {
+    cssAnimations.delete(document);
+  }
+  return result.sort(compareCssAnimations);
+}
+
+const pseudoOrder = ["", "::marker", "::before", "::after"];
+
+function compareCssAnimations(a: CssOwnedAnimation, b: CssOwnedAnimation): number {
+  const aTransition = a instanceof CSSTransition;
+  if (aTransition !== b instanceof CSSTransition) {
+    return aTransition ? -1 : 1;
+  }
+  const x = a._native;
+  const y = b._native;
+  if (x.target !== y.target) {
+    const position = (
+      x.target as unknown as { compareDocumentPosition(other: unknown): number }
+    ).compareDocumentPosition(y.target);
+    // Node.DOCUMENT_POSITION_FOLLOWING and PRECEDING.
+    return position & 4 ? -1 : position & 2 ? 1 : 0;
+  }
+  if (x.pseudo !== y.pseudo) {
+    return pseudoOrder.indexOf(x.pseudo ?? "") - pseudoOrder.indexOf(y.pseudo ?? "");
+  }
+  if (aTransition) {
+    return x.created - y.created || (x.name < y.name ? -1 : x.name > y.name ? 1 : 0);
+  }
+  return (a as CSSAnimation)._index - (b as CSSAnimation)._index;
 }
