@@ -1,7 +1,8 @@
 import {
   constructCustomElementOrReport,
   customElementFailed,
-  customElementRegistryAt
+  customElementRegistryAt,
+  notifyCustomElementExistingAttributes
 } from "./custom-element-lifecycle.js";
 import { markCustomElementCandidateSubtree } from "./custom-element-candidates.js";
 import type { CustomElementDefinition } from "./custom-elements.js";
@@ -272,7 +273,14 @@ function createCustomElementWrapper(
   ) {
     return null;
   }
-  return constructCustomElementOrReport(document, id, nodeName, definition);
+  const element = constructCustomElementOrReport(document, id, nodeName, definition);
+  // The parser appends a created element's attributes after its constructor
+  // (innerHTML's fragment parser upgrades it on insertion, which enqueues the
+  // same callbacks), so attributeChangedCallback runs for each observed one.
+  if (element) {
+    notifyCustomElementExistingAttributes(element);
+  }
+  return element;
 }
 
 export function createSVGElementWrapper(

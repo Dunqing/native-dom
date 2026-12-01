@@ -1577,6 +1577,87 @@ describe("runtime platform", () => {
     expect(log).toEqual(["connected", "a: 1 -> 3"]);
   });
 
+  it("runs connected and disconnected callbacks only for upgraded elements, as Chromium does", () => {
+    const window = new Window();
+    const { document } = window;
+    const log: string[] = [];
+    class Lifecycle extends window.HTMLElement {
+      ready = false;
+      constructor() {
+        super();
+        this.ready = true;
+        log.push("constructor");
+      }
+      connectedCallback() {
+        log.push(this.ready ? "connected" : "connected before constructor");
+      }
+      disconnectedCallback() {
+        log.push(this.ready ? "disconnected" : "disconnected before constructor");
+      }
+    }
+    window.customElements.define("x-lifecycle", Lifecycle);
+    const template = document.createElement("template") as unknown as {
+      innerHTML: string;
+      content: DocumentFragment;
+    };
+    template.innerHTML = "<x-lifecycle></x-lifecycle>";
+
+    // Moving the inert element out of template contents upgrades it on insertion.
+    const element = template.content.firstElementChild!;
+    expect(element).not.toBeInstanceOf(Lifecycle);
+    document.body.append(element);
+    expect(log).toEqual(["constructor", "connected"]);
+
+    // An un-upgraded element in the document (one whose constructor threw) gets none.
+    log.length = 0;
+    element.remove();
+    expect(log).toEqual(["disconnected"]);
+    const pending = document.createElement("x-pending");
+    document.body.append(pending);
+    window.addEventListener("error", (event) => event.preventDefault());
+    window.customElements.define(
+      "x-pending",
+      class extends window.HTMLElement {
+        constructor() {
+          super();
+          throw new Error("failed");
+        }
+        connectedCallback() {
+          log.push("pending connected");
+        }
+        disconnectedCallback() {
+          log.push("pending disconnected");
+        }
+      }
+    );
+    pending.remove();
+    document.body.append(pending);
+    expect(log).toEqual(["disconnected"]);
+  });
+
+  it("runs attributeChangedCallback for an innerHTML-parsed element's attributes, as Chromium does", () => {
+    const window = new Window();
+    const { document } = window;
+    const log: string[] = [];
+    class Parsed extends window.HTMLElement {
+      static observedAttributes = ["a", "b"];
+      constructor() {
+        super();
+        log.push("constructor");
+      }
+      attributeChangedCallback(name: string, oldValue: string | null, value: string | null) {
+        log.push(`${name}: ${oldValue} -> ${value}`);
+      }
+      connectedCallback() {
+        log.push("connected");
+      }
+    }
+    window.customElements.define("x-parsed", Parsed);
+    document.body.innerHTML = '<x-parsed a="1" c="2" b="3"></x-parsed>';
+    expect(document.body.firstElementChild).toBeInstanceOf(Parsed);
+    expect(log).toEqual(["constructor", "a: null -> 1", "b: null -> 3", "connected"]);
+  });
+
   it("reports a TypeError when an upgrade's constructor misuses the construction stack", () => {
     const window = new Window();
     const errors: unknown[] = [];

@@ -406,13 +406,18 @@ function upgradeCustomElement(element: HTMLElement, requireConnected = true): vo
   // The upgrade enqueued attributeChangedCallback for each attribute the
   // element already had, ahead of connectedCallback; they run after the
   // constructor, as reactions do.
-  notifyUpgradedElementAttributes(upgraded);
+  notifyCustomElementExistingAttributes(upgraded);
   if (upgraded.isConnected) {
     notifyCustomElementConnected(upgraded);
   }
 }
 
-function notifyUpgradedElementAttributes(element: HTMLElement): void {
+/**
+ * Runs attributeChangedCallback for each observed attribute `element` already
+ * has, after its constructor: an upgrade enqueues them, and a parsed element
+ * gets its attributes appended once it is created.
+ */
+export function notifyCustomElementExistingAttributes(element: HTMLElement): void {
   const definition = customElementDefinitionFor(element);
   if (!definition?.observedAttributes.length || !element.hasAttributes()) {
     return;
@@ -496,27 +501,56 @@ export function notifyCustomElementReparented(
  */
 function notifyCustomElementMoved(node: Node): void {
   if (node instanceof Element) {
-    const definition = customElementDefinitionFor(node);
-    const callback =
-      definition?.connectedMoveCallback ??
-      (definition
-        ? undefined
-        : (node as HTMLElement & { connectedMoveCallback?: () => void }).connectedMoveCallback);
-    if (typeof callback === "function") {
-      callback.call(node as HTMLElement);
-    } else {
-      notifyElementCallback(node, "disconnected");
-      notifyElementCallback(node, "connected");
-    }
+    notifyElementMoved(node);
   }
   for (const child of node.childNodes) {
     notifyCustomElementMoved(child);
   }
 }
 
+function notifyElementMoved(element: Element): void {
+  const definition = customElementDefinitionFor(element);
+  const node = definition ? customElementOf(element, definition) : element;
+  if (!node) {
+    return;
+  }
+  const callback =
+    definition?.connectedMoveCallback ??
+    (definition
+      ? undefined
+      : (node as HTMLElement & { connectedMoveCallback?: () => void }).connectedMoveCallback);
+  if (typeof callback === "function") {
+    callback.call(node as HTMLElement);
+  } else {
+    notifyElementCallback(node, "disconnected");
+    notifyElementCallback(node, "connected");
+  }
+}
+
+/**
+ * `element` if it is in the "custom" state, else its current wrapper if that
+ * is: an upgrade replaces the wrapper, so a reference taken before it (a node
+ * moved out of template contents, then removed) names the un-upgraded one.
+ * Null for an element that is not custom (un-upgraded or failed), which has
+ * no callbacks.
+ */
+function customElementOf(element: Element, definition: CustomElementDefinition): Element | null {
+  if (isCustomElement(element, definition)) {
+    return element;
+  }
+  const current = element.ownerDocument?._existingWrapper(element._nativeId);
+  return current instanceof Element && current !== element && isCustomElement(current, definition)
+    ? current
+    : null;
+}
+
 /** Runs one element's own connected or disconnected callback, not its subtree's. */
-function notifyElementCallback(node: Element, kind: "connected" | "disconnected"): void {
-  const definition = customElementDefinitionFor(node);
+function notifyElementCallback(element: Element, kind: "connected" | "disconnected"): void {
+  const definition = customElementDefinitionFor(element);
+  const node = definition ? customElementOf(element, definition) : element;
+  if (!node) {
+    return;
+  }
   const own = node as HTMLElement & {
     connectedCallback?: () => unknown;
     disconnectedCallback?: () => void;
@@ -555,31 +589,19 @@ function forEachShadowIncludingChild(node: Node, visit: (child: Node) => void): 
   }
 }
 
+// An element whose custom element state isn't "custom" (an un-upgraded or
+// failed one) has no callbacks: one moved out of template contents is
+// upgraded on insertion, and the upgrade runs its connectedCallback.
 export function notifyCustomElementConnected(node: Node): void {
   if (node instanceof Element) {
-    const callback =
-      customElementDefinitionFor(node)?.connectedCallback ??
-      (node as HTMLElement & { connectedCallback?: () => unknown }).connectedCallback;
-    if (typeof callback === "function") {
-      const result = callback.call(node as HTMLElement);
-      const window = node.ownerDocument?._associatedWindow;
-      const trackAsyncTask = window?._trackAsyncTask;
-      if (typeof trackAsyncTask === "function") {
-        trackAsyncTask.call(window, result);
-      }
-    }
+    notifyElementCallback(node, "connected");
   }
   forEachShadowIncludingChild(node, notifyCustomElementConnected);
 }
 
 export function notifyCustomElementDisconnected(node: Node): void {
   if (node instanceof Element) {
-    const callback =
-      customElementDefinitionFor(node)?.disconnectedCallback ??
-      (node as HTMLElement & { disconnectedCallback?: () => void }).disconnectedCallback;
-    if (typeof callback === "function") {
-      callback.call(node as HTMLElement);
-    }
+    notifyElementCallback(node, "disconnected");
   }
   forEachShadowIncludingChild(node, notifyCustomElementDisconnected);
 }

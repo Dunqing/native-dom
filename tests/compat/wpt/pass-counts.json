@@ -6267,59 +6267,7 @@
   },
   "custom-elements/reactions/DOMStringMap.html": 8,
   "custom-elements/reactions/DOMTokenList.html": 19,
-  "custom-elements/reactions/Element.html": {
-    "pass": [
-      "className on Element must enqueue an attributeChanged reaction when adding class content attribute",
-      "className on Element must enqueue an attributeChanged reaction when replacing an existing attribute",
-      "id on Element must enqueue an attributeChanged reaction when adding id content attribute",
-      "id on Element must enqueue an attributeChanged reaction when replacing an existing attribute",
-      "innerHTML on Element must enqueue a connected reaction for a newly constructed custom element",
-      "innerHTML on Element must enqueue a disconnected reaction",
-      "insertAdjacentElement on Element must enqueue a connected reaction",
-      "insertAdjacentElement on Element must enqueue a disconnected reaction, an adopted reaction, and a connected reaction when the custom element was in another document",
-      "insertAdjacentHTML on Element must enqueue a connected reaction for a newly constructed custom element",
-      "outerHTML on Element must enqueue a connected reaction for a newly constructed custom element",
-      "outerHTML on Element must enqueue a disconnected reaction",
-      "removeAttribute on Element must enqueue an attributeChanged reaction when removing an existing attribute",
-      "removeAttribute on Element must not enqueue an attributeChanged reaction when removing an existing unobserved attribute",
-      "removeAttribute on Element must not enqueue an attributeChanged reaction when removing an unobserved attribute",
-      "removeAttributeNS on Element must enqueue an attributeChanged reaction when removing an existing attribute",
-      "removeAttributeNS on Element must not enqueue an attributeChanged reaction when removing an existing unobserved attribute",
-      "removeAttributeNS on Element must not enqueue an attributeChanged reaction when removing an unobserved attribute",
-      "removeAttributeNode on Element must enqueue an attributeChanged reaction when removing an existing attribute",
-      "removeAttributeNode on Element must not enqueue an attributeChanged reaction when removing an existing unobserved attribute",
-      "removeAttributeNode on Element must not enqueue an attributeChanged reaction when removing an unobserved attribute",
-      "setAttribute on Element must enqueue an attributeChanged reaction when adding an attribute",
-      "setAttribute on Element must enqueue an attributeChanged reaction when replacing an existing attribute",
-      "setAttribute on Element must enqueue an attributeChanged reaction when replacing an existing unobserved attribute",
-      "setAttribute on Element must not enqueue an attributeChanged reaction when adding an unobserved attribute",
-      "setAttributeNS on Element must enqueue an attributeChanged reaction when adding an attribute",
-      "setAttributeNS on Element must enqueue an attributeChanged reaction when replacing an existing attribute",
-      "setAttributeNS on Element must enqueue an attributeChanged reaction when replacing an existing unobserved attribute",
-      "setAttributeNS on Element must not enqueue an attributeChanged reaction when adding an unobserved attribute",
-      "setAttributeNode on Element must enqueue an attributeChanged reaction when adding an attribute",
-      "setAttributeNode on Element must enqueue an attributeChanged reaction when replacing an existing attribute",
-      "setAttributeNode on Element must enqueue an attributeChanged reaction when replacing an existing unobserved attribute",
-      "setAttributeNode on Element must not enqueue an attributeChanged reaction when adding an unobserved attribute",
-      "setAttributeNodeNS on Element must enqueue an attributeChanged reaction when adding an attribute",
-      "setAttributeNodeNS on Element must enqueue an attributeChanged reaction when replacing an existing attribute",
-      "setAttributeNodeNS on Element must enqueue an attributeChanged reaction when replacing an existing unobserved attribute",
-      "setAttributeNodeNS on Element must not enqueue an attributeChanged reaction when adding an unobserved attribute",
-      "slot on Element must enqueue an attributeChanged reaction when adding slot content attribute",
-      "slot on Element must enqueue an attributeChanged reaction when replacing an existing attribute",
-      "toggleAttribute (force false) on Element must enqueue an attributeChanged reaction when removing an existing attribute",
-      "toggleAttribute (force false) on Element must not enqueue an attributeChanged reaction when removing an existing unobserved attribute",
-      "toggleAttribute (force false) on Element must not enqueue an attributeChanged reaction when removing an unobserved attribute",
-      "toggleAttribute (only removes) on Element must enqueue an attributeChanged reaction when removing an existing attribute",
-      "toggleAttribute (only removes) on Element must not enqueue an attributeChanged reaction when removing an existing unobserved attribute",
-      "toggleAttribute (only removes) on Element must not enqueue an attributeChanged reaction when removing an unobserved attribute"
-    ],
-    "fail": [
-      "innerHTML on Element must enqueue a attributeChanged reaction for a newly constructed custom element",
-      "insertAdjacentHTML on Element must enqueue a attributeChanged reaction for a newly constructed custom element",
-      "outerHTML on Element must enqueue a attributeChanged reaction for a newly constructed custom element"
-    ]
-  },
+  "custom-elements/reactions/Element.html": 47,
   "custom-elements/reactions/ElementContentEditable.html": 2,
   "custom-elements/reactions/HTMLAnchorElement.html": {
     "pass": [],
@@ -6430,22 +6378,7 @@
       "append on ParentNode must enqueue a disconnected reaction, an adopted reaction, and a connected reaction when the custom element was in another document"
     ]
   },
-  "custom-elements/reactions/Range.html": {
-    "pass": [
-      "cloneContents on Range must enqueue an attributeChanged reaction when cloning an element only for observed attributes",
-      "cloneContents on Range must enqueue an attributeChanged reaction when cloning an element with an observed attribute",
-      "cloneContents on Range must not enqueue an attributeChanged reaction when cloning an element with an unobserved attribute",
-      "deleteContents on Range must enqueue a disconnected reaction",
-      "extractContents on Range must enqueue a disconnected reaction",
-      "insertNode on Range must enqueue a connected reaction",
-      "insertNode on Range must enqueue a disconnected reaction, an adopted reaction, and a connected reaction when the custom element was in another document",
-      "surroundContents on Range must enqueue a connected reaction",
-      "surroundContents on Range must enqueue a disconnected reaction, an adopted reaction, and a connected reaction when the custom element was in another document"
-    ],
-    "fail": [
-      "createContextualFragment on Range must construct a custom element"
-    ]
-  },
+  "custom-elements/reactions/Range.html": 10,
   "custom-elements/reactions/Selection.html": 1,
   "custom-elements/reactions/ShadowRoot.html": {
     "pass": [
