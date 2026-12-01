@@ -1,0 +1,14 @@
+{
+  "task": "t132",
+  "status": "landed",
+  "sha": "00d1b9a7",
+  "gate": "passed (AGENTS.md gate incl. layout-binding package tests); CI not run, billing",
+  "summary": "Reproduced D4 at 3164477 (synthetic radio.html 9/12 with a different failing subtest: 0 unexpected, exit 0). pass-counts.json now records passing and failing subtest names per file (a whole-passing file as its count, 1.16 MB vs 11.6 MB with all names). A recorded passing subtest that fails, a recorded subtest that no longer runs (zero-pass files included), and an unrecorded file are unexpected; recorded subtests a run misses count as NOTRUN so timeouts can't shrink the denominator. The run exits non-zero on unexpected; --update-pass-counts refuses drops without --allow-pass-drops. Regression test: packages/bench/src/wpt/subtest-records.test.ts plus synthetic --reclassify checks (radio swap, user-invalid missing, Range-set failure all flagged; exit 1; update refused). Reseeded from a full-manifest run at 3164477 (release, no layout): 99,311/106,580, per-file counts identical to the old record; second full run 0 unexpected, exit 0. After rebasing over t131/t130, css/cssom + html/semantics/forms rerun: only drop is t131's intended getComputedStyle-pseudo.html 'ignored (due to no colon)' subtest, recorded with --allow-pass-drops. report.json: 99,310/106,580, 0 unexpected.",
+  "gotchas": [
+    "The old reclassify path ended with process.exit(0), which overrode any exit code; it now uses process.exit().",
+    "Recording every subtest name is 11.6 MB, 70% from whole-passing generated dom/ranges and selection files; those are recorded as counts instead.",
+    "css/selectors/user-invalid.html still times out at 1/3 at 3164477; the record now holds those 3, so further shrinkage trips, but the original 8-subtest denominator isn't restored (needs a fix to the timeout itself)."
+  ],
+  "wip_branch": "wip/perf-2-t132",
+  "finding": "Reproduced at 3164477 and fixed."
+}
