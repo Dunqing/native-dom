@@ -1,11 +1,9 @@
-import {
-  attrOwnerElementSymbol,
-  elementAttributeNodes,
-  noteAttributeNodesChanged
-} from "./attribute-nodes.js";
-import { copyHTMLElementState } from "./clone-state.js";
 import { DOMException } from "./errors.js";
-import { definitionForConstructor, type CustomElementDefinition } from "./custom-elements.js";
+import {
+  definitionForConstructor,
+  type CustomElementConstructor,
+  type CustomElementDefinition
+} from "./custom-elements.js";
 import { elementShadowRootSymbol } from "./element-symbols.js";
 import {
   DocumentFragment,
@@ -18,7 +16,7 @@ import {
 } from "./index.js";
 import { customElementSubtreeMayHaveCandidates } from "./custom-element-candidates.js";
 import { reportException } from "./events.js";
-import { isFormNamedPropertyDescriptor, syncFormNamedProperties } from "./forms.js";
+import { resyncUpgradedFormNamedProperties } from "./forms.js";
 
 interface CustomElementConstruction {
   readonly document: Document;
@@ -32,7 +30,7 @@ interface CustomElementConstruction {
   readonly upgrade: boolean;
   /** The construction stack's AlreadyConstructed marker: super() already ran. */
   element: HTMLElement | null;
-  /** The wrapper an upgrade replaces, whose shadow root moves to the new one in super(). */
+  /** The element an upgrade constructs: super() returns it, with the definition's prototype. */
   readonly previous: HTMLElement | null;
 }
 
@@ -71,6 +69,7 @@ export function constructCustomElement(
   customElementConstruction = construction;
   // The constructor runs before super() stores the wrapper, and may remove the element.
   document._links.pinBriefly([id]);
+  const restoreChain = previous ? skipNativeConstructors(definition.constructor, previous) : null;
   try {
     const result: unknown = new definition.constructor();
     if (construction.upgrade) {
@@ -94,15 +93,46 @@ export function constructCustomElement(
       document._bumpMutationVersion(true, false);
     }
     return element;
-  } catch (error) {
-    // A failed upgrade keeps the old wrapper, so it gets its shadow root back.
-    if (previous && construction.element && construction.element !== previous) {
-      construction.element._moveShadowRootTo(previous);
-    }
-    throw error;
   } finally {
+    restoreChain?.();
     customElementConstruction = previousConstruction;
   }
+}
+
+/**
+ * An upgrade constructs the existing element, which already ran the
+ * constructors of its native class (HTMLButtonElement for a customized
+ * built-in button) and initialized their fields; running them again would
+ * initialize those private fields twice and reset their state. While the
+ * constructor runs, the user class that extends the native class extends
+ * HTMLElement directly, whose constructor returns the existing element.
+ * Returns the function that restores the class, or null when nothing is
+ * between the user's classes and HTMLElement (an autonomous custom element).
+ */
+function skipNativeConstructors(
+  constructor: CustomElementConstructor,
+  previous: HTMLElement
+): (() => void) | null {
+  const native: unknown = Reflect.getPrototypeOf(previous)?.constructor;
+  if (native === HTMLElement) {
+    return null;
+  }
+  for (
+    let current: unknown = constructor;
+    typeof current === "function";
+    current = Reflect.getPrototypeOf(current)
+  ) {
+    const parent = Reflect.getPrototypeOf(current);
+    if (parent === HTMLElement) {
+      return null;
+    }
+    if (parent === native) {
+      const target = current;
+      Reflect.setPrototypeOf(target, HTMLElement);
+      return () => Reflect.setPrototypeOf(target, parent);
+    }
+  }
+  return null;
 }
 
 /**
@@ -397,12 +427,12 @@ function upgradeCustomElement(element: HTMLElement, requireConnected = true): vo
     "upgrade",
     element
   );
+  // A failed upgrade leaves the element "failed", with the definition's
+  // prototype if super() ran, as in Chromium; it gets no callbacks.
   if (!upgraded) {
-    // A failed upgrade leaves the element as it was, wrapper included.
-    element.ownerDocument!._storeWrapper(element._nativeId, element);
     return;
   }
-  transferUpgradedElementState(element, upgraded);
+  resyncUpgradedFormNamedProperties(upgraded);
   // The upgrade enqueued attributeChangedCallback for each attribute the
   // element already had, ahead of connectedCallback; they run after the
   // constructor, as reactions do.
@@ -436,27 +466,6 @@ export function notifyCustomElementExistingAttributes(element: HTMLElement): voi
       reportException(element.ownerDocument!._associatedWindow, error);
     }
   }
-}
-
-function transferUpgradedElementState(source: HTMLElement, target: HTMLElement): void {
-  copyHTMLElementState(source, target);
-  const attributes = elementAttributeNodes.get(source);
-  if (attributes) {
-    elementAttributeNodes.set(target, attributes);
-    for (const attribute of attributes.values()) {
-      attribute[attrOwnerElementSymbol] = target;
-    }
-    noteAttributeNodesChanged();
-  }
-  for (const key of Reflect.ownKeys(source)) {
-    const descriptor = Object.getOwnPropertyDescriptor(source, key);
-    // A copied form named property would not be tracked, so it would outlive its control.
-    if (descriptor?.configurable && !isFormNamedPropertyDescriptor(key, descriptor)) {
-      Object.defineProperty(target, key, descriptor);
-    }
-  }
-  // Reinstall them on the new wrapper, which skips names its class defines.
-  syncFormNamedProperties(target);
 }
 
 /** The node moveBefore() is moving, whose reactions are move reactions. */
@@ -510,48 +519,29 @@ function notifyCustomElementMoved(node: Node): void {
 
 function notifyElementMoved(element: Element): void {
   const definition = customElementDefinitionFor(element);
-  const node = definition ? customElementOf(element, definition) : element;
-  if (!node) {
+  if (definition && !isCustomElement(element, definition)) {
     return;
   }
   const callback =
     definition?.connectedMoveCallback ??
     (definition
       ? undefined
-      : (node as HTMLElement & { connectedMoveCallback?: () => void }).connectedMoveCallback);
+      : (element as HTMLElement & { connectedMoveCallback?: () => void }).connectedMoveCallback);
   if (typeof callback === "function") {
-    callback.call(node as HTMLElement);
+    callback.call(element as HTMLElement);
   } else {
-    notifyElementCallback(node, "disconnected");
-    notifyElementCallback(node, "connected");
+    notifyElementCallback(element, "disconnected");
+    notifyElementCallback(element, "connected");
   }
-}
-
-/**
- * `element` if it is in the "custom" state, else its current wrapper if that
- * is: an upgrade replaces the wrapper, so a reference taken before it (a node
- * moved out of template contents, then removed) names the un-upgraded one.
- * Null for an element that is not custom (un-upgraded or failed), which has
- * no callbacks.
- */
-function customElementOf(element: Element, definition: CustomElementDefinition): Element | null {
-  if (isCustomElement(element, definition)) {
-    return element;
-  }
-  const current = element.ownerDocument?._existingWrapper(element._nativeId);
-  return current instanceof Element && current !== element && isCustomElement(current, definition)
-    ? current
-    : null;
 }
 
 /** Runs one element's own connected or disconnected callback, not its subtree's. */
 function notifyElementCallback(element: Element, kind: "connected" | "disconnected"): void {
   const definition = customElementDefinitionFor(element);
-  const node = definition ? customElementOf(element, definition) : element;
-  if (!node) {
+  if (definition && !isCustomElement(element, definition)) {
     return;
   }
-  const own = node as HTMLElement & {
+  const own = element as HTMLElement & {
     connectedCallback?: () => unknown;
     disconnectedCallback?: () => void;
   };
@@ -562,9 +552,9 @@ function notifyElementCallback(element: Element, kind: "connected" | "disconnect
   if (typeof callback !== "function") {
     return;
   }
-  const result = callback.call(node as HTMLElement);
+  const result = callback.call(element as HTMLElement);
   if (kind === "connected") {
-    const window = node.ownerDocument?._associatedWindow;
+    const window = element.ownerDocument?._associatedWindow;
     const trackAsyncTask = window?._trackAsyncTask;
     if (typeof trackAsyncTask === "function") {
       trackAsyncTask.call(window, result);
@@ -617,8 +607,9 @@ export function notifyCustomElementAdopted(
   newDocument: Document
 ): void {
   if (node instanceof Element) {
-    const callback = definitionForConstructor(node.constructor)?.definition.adoptedCallback;
-    if (typeof callback === "function") {
+    const definition = definitionForConstructor(node.constructor)?.definition;
+    const callback = definition?.adoptedCallback;
+    if (typeof callback === "function" && isCustomElement(node, definition!)) {
       try {
         callback.call(node as HTMLElement, oldDocument, newDocument);
       } catch (error) {
@@ -633,16 +624,21 @@ export function notifyCustomElementAdopted(
 
 /**
  * Whether `element`'s custom element state is "custom", the only state in
- * which attribute changes enqueue attributeChangedCallback. An un-upgraded
- * element (a clone or an import before its upgrade) and an element whose
- * upgrade constructor is still running are not.
+ * which it gets callbacks. An un-upgraded element (a clone or an import
+ * before its upgrade), an element whose upgrade constructor is still running,
+ * and one whose upgrade failed after super() (which keeps the definition's
+ * prototype) are not.
  */
 function isCustomElement(element: Element, definition: CustomElementDefinition): boolean {
   if (!(element instanceof definition.constructor)) {
     return false;
   }
   const construction = customElementConstruction;
-  return !(construction?.upgrade && construction.element === element);
+  if (construction?.upgrade && construction.element === element) {
+    return false;
+  }
+  const document = element.ownerDocument;
+  return !(document && customElementFailed(document, element._nativeId));
 }
 
 /** Runs attributeChangedCallback(localName, oldValue, newValue, namespace). */

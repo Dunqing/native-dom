@@ -8658,19 +8658,6 @@ export class Element extends Node {
     return this.#shadowRoot?.mode === "open" ? this.#shadowRoot : null;
   }
 
-  /** Moves this element's shadow root to `target`, a new wrapper for the same node. */
-  _moveShadowRootTo(target: Element): void {
-    const root = this.#shadowRoot;
-    if (!root || target === this) {
-      return;
-    }
-    this.#shadowRoot = null;
-    delete (this as unknown as Record<symbol, unknown>)[elementShadowRootSymbol];
-    target.#shadowRoot = root;
-    Object.defineProperty(target, elementShadowRootSymbol, { configurable: true, value: root });
-    root._setHost(target);
-  }
-
   attachShadow(init: ShadowRootInit): ShadowRoot {
     if (this.#shadowRoot) {
       throw new DOMException("Shadow root has already been attached.", "NotSupportedError");
@@ -10178,11 +10165,19 @@ export class HTMLElement extends Element {
     const construction = currentCustomElementConstruction();
     if (construction && construction.definition === defined?.definition) {
       if (construction.element === null) {
+        const previous = construction.previous;
+        if (previous) {
+          // An upgrade constructs the existing object, as the HTML Standard's
+          // HTMLElement constructor and Chromium do: it gets the definition's
+          // prototype and is returned as `this`, so a reference taken before
+          // the upgrade is the upgraded element. Native element classes below
+          // HTMLElement have no fields, so nothing is initialized twice.
+          Reflect.setPrototypeOf(previous, new.target.prototype);
+          construction.element = previous;
+          return previous;
+        }
         super(construction.document, construction.id, construction.nodeName);
         construction.element = this;
-        // Upgrading keeps the element's shadow root, which the constructor can
-        // see, as Chromium upgrades the same object in place.
-        construction.previous?._moveShadowRootTo(this);
         // The node's wrapper from here on, so the constructor's own DOM calls see it.
         construction.document._storeWrapper(construction.id, this);
         return;

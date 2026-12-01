@@ -703,6 +703,22 @@ export function syncAssociatedFormNamedProperties(element: HTMLElement): void {
   }
 }
 
+/**
+ * Reinstalls `form`'s named properties after an upgrade gave it a class,
+ * dropping those whose names the class now defines.
+ */
+export function resyncUpgradedFormNamedProperties(form: HTMLElement): void {
+  const previousNames = formNamedProperties.get(form);
+  if (!previousNames) {
+    return;
+  }
+  for (const name of previousNames) {
+    delete (form as unknown as Record<string, unknown>)[name];
+  }
+  formNamedProperties.delete(form);
+  syncFormNamedProperties(form);
+}
+
 export function syncFormNamedProperties(form: HTMLElement, ids?: readonly NodeId[]): void {
   const document = form.ownerDocument;
   if (form.localName !== "form" || !document) {

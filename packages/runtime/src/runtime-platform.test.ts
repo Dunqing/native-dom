@@ -1635,6 +1635,56 @@ describe("runtime platform", () => {
     expect(log).toEqual(["disconnected"]);
   });
 
+  it("upgrades a custom element in place, keeping its object identity, as Chromium does", () => {
+    const window = new Window();
+    const { document } = window;
+    const seen: unknown[] = [];
+    class Upgraded extends window.HTMLElement {
+      ready = true;
+      constructor() {
+        super();
+        seen.push(this, this.shadowRoot);
+      }
+    }
+    const element = document.createElement("x-upgraded") as HTMLElement & { early?: number };
+    element.early = 1;
+    const root = element.attachShadow({ mode: "open" });
+    document.body.append(element);
+    expect(element).not.toBeInstanceOf(Upgraded);
+    window.customElements.define("x-upgraded", Upgraded);
+    expect(seen).toEqual([element, root]);
+    expect(element).toBeInstanceOf(Upgraded);
+    expect((element as unknown as Upgraded).ready).toBe(true);
+    expect(element.early).toBe(1);
+    expect(document.querySelector("x-upgraded")).toBe(element);
+    expect(element.matches(":defined")).toBe(true);
+
+    // A customized built-in upgrades in place too.
+    class Fancy extends window.HTMLButtonElement {}
+    document.body.insertAdjacentHTML("beforeend", '<button is="x-fancy"></button>');
+    const button = document.body.lastElementChild!;
+    expect(button).not.toBeInstanceOf(Fancy);
+    window.customElements.define("x-fancy", Fancy, { extends: "button" });
+    expect(button).toBeInstanceOf(Fancy);
+    expect(document.body.lastElementChild).toBe(button);
+
+    // A constructor that throws after super() leaves the same object, failed.
+    window.addEventListener("error", (event) => event.preventDefault());
+    const failed = document.createElement("x-failed");
+    document.body.append(failed);
+    window.customElements.define(
+      "x-failed",
+      class extends window.HTMLElement {
+        constructor() {
+          super();
+          throw new Error("failed");
+        }
+      }
+    );
+    expect(document.body.lastElementChild).toBe(failed);
+    expect(failed.matches(":defined")).toBe(false);
+  });
+
   it("runs attributeChangedCallback for an innerHTML-parsed element's attributes, as Chromium does", () => {
     const window = new Window();
     const { document } = window;
@@ -1681,8 +1731,13 @@ describe("runtime platform", () => {
     }
     window.customElements.define("x-stack", Element);
     const instance = new Element();
+    // The upgrade constructs the clone itself, so once a super() call took it
+    // (the nested one in "before") it keeps the class's prototype, failed, as
+    // in Chromium.
     for (mode of ["before", "after", "other"]) {
-      expect(instance.cloneNode()).not.toBeInstanceOf(Element);
+      const clone = instance.cloneNode() as HTMLElement;
+      expect(clone).toBeInstanceOf(Element);
+      expect(clone.matches(":defined")).toBe(false);
     }
     expect(errors.map((error) => (error as Error).name)).toEqual([
       "TypeError",
