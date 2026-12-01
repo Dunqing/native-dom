@@ -1520,6 +1520,51 @@ describe("runtime platform", () => {
     expect(prefixed.cloneNode()).toBeInstanceOf(Autonomous);
   });
 
+  it("runs a clone's constructor before attributeChangedCallback, as Chromium does", () => {
+    const window = new Window();
+    const { document } = window;
+    const log: string[] = [];
+    class Observed extends window.HTMLElement {
+      static observedAttributes = ["a", "b"];
+      ready = false;
+      constructor() {
+        super();
+        // An upgrade's constructor doesn't run attributeChangedCallback.
+        this.setAttribute("b", "ctor");
+        this.ready = true;
+        log.push("constructor");
+      }
+      attributeChangedCallback(name: string, oldValue: string | null, value: string | null) {
+        log.push(`${name}: ${oldValue} -> ${value}${this.ready ? "" : " before constructor"}`);
+      }
+      connectedCallback() {
+        log.push("connected");
+      }
+    }
+    window.customElements.define("x-observed", Observed);
+    const template = document.createElement("template") as unknown as {
+      innerHTML: string;
+      content: DocumentFragment;
+    };
+    template.innerHTML = '<x-observed a="1" c="2"></x-observed>';
+
+    // Lit's template clone: importNode() of the template's inert contents.
+    const imported = document.importNode(template.content, true).firstElementChild;
+    expect(imported).toBeInstanceOf(Observed);
+    expect(log).toEqual(["constructor", "a: null -> 1", "b: null -> ctor"]);
+
+    log.length = 0;
+    const clone = (imported as InstanceType<typeof window.HTMLElement>).cloneNode(true);
+    expect(clone).toBeInstanceOf(Observed);
+    expect(log).toEqual(["constructor", "a: null -> 1", "b: null -> ctor"]);
+
+    // Once connected, the copy's attribute changes run the callback directly.
+    log.length = 0;
+    document.body.append(clone);
+    (clone as InstanceType<typeof window.HTMLElement>).setAttribute("a", "3");
+    expect(log).toEqual(["connected", "a: 1 -> 3"]);
+  });
+
   it("reports a TypeError when an upgrade's constructor misuses the construction stack", () => {
     const window = new Window();
     const errors: unknown[] = [];

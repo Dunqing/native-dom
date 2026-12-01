@@ -403,8 +403,33 @@ function upgradeCustomElement(element: HTMLElement, requireConnected = true): vo
     return;
   }
   transferUpgradedElementState(element, upgraded);
+  // The upgrade enqueued attributeChangedCallback for each attribute the
+  // element already had, ahead of connectedCallback; they run after the
+  // constructor, as reactions do.
+  notifyUpgradedElementAttributes(upgraded);
   if (upgraded.isConnected) {
     notifyCustomElementConnected(upgraded);
+  }
+}
+
+function notifyUpgradedElementAttributes(element: HTMLElement): void {
+  const definition = customElementDefinitionFor(element);
+  if (!definition?.observedAttributes.length || !element.hasAttributes()) {
+    return;
+  }
+  // A snapshot: a callback that changes attributes runs its own reaction.
+  for (const attribute of Array.from(element.attributes)) {
+    try {
+      notifyCustomElementAttributeChanged(
+        element,
+        attribute.localName,
+        null,
+        attribute.value,
+        attribute.namespaceURI
+      );
+    } catch (error) {
+      reportException(element.ownerDocument!._associatedWindow, error);
+    }
   }
 }
 
@@ -581,6 +606,20 @@ export function notifyCustomElementAdopted(
   );
 }
 
+/**
+ * Whether `element`'s custom element state is "custom", the only state in
+ * which attribute changes enqueue attributeChangedCallback. An un-upgraded
+ * element (a clone or an import before its upgrade) and an element whose
+ * upgrade constructor is still running are not.
+ */
+function isCustomElement(element: Element, definition: CustomElementDefinition): boolean {
+  if (!(element instanceof definition.constructor)) {
+    return false;
+  }
+  const construction = customElementConstruction;
+  return !(construction?.upgrade && construction.element === element);
+}
+
 /** Runs attributeChangedCallback(localName, oldValue, newValue, namespace). */
 export function notifyCustomElementAttributeChanged(
   element: Element,
@@ -590,7 +629,7 @@ export function notifyCustomElementAttributeChanged(
   namespace: string | null = null
 ): void {
   const definition = customElementDefinitionFor(element);
-  if (!definition?.observedAttributes.includes(name)) {
+  if (!definition?.observedAttributes.includes(name) || !isCustomElement(element, definition)) {
     return;
   }
   const callback = definition.attributeChangedCallback;

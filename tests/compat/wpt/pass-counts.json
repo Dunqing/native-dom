@@ -5437,6 +5437,8 @@
     "pass": [
       "Mutating attributeChangedCallback after calling customElements.define must not affect the callback being invoked",
       "Mutating observedAttributes after calling customElements.define must not affect the set of attributes for which attributedChangedCallback is invoked",
+      "Upgrading a cloned element must enqueue and invoke attributeChangedCallback for an HTML attribute",
+      "Upgrading a parser created element must enqueue and invoke attributeChangedCallback for an HTML attribute",
       "attributedChangedCallback must be enqueued for attributes specified in a non-Array iterable observedAttributes",
       "attributedChangedCallback must be enqueued for style attribute change by mutating inline style declaration",
       "attributedChangedCallback must not be enqueued when mutating inline style declaration if the style attribute is not observed",
@@ -5446,8 +5448,6 @@
       "toggleAttribute must enqueue and invoke attributeChangedCallback"
     ],
     "fail": [
-      "Upgrading a cloned element must enqueue and invoke attributeChangedCallback for an HTML attribute",
-      "Upgrading a parser created element must enqueue and invoke attributeChangedCallback for an HTML attribute",
       "setAttributeNS and removeAttributeNS must enqueue and invoke attributeChangedCallback",
       "setAttributeNode and removeAttributeNS must enqueue and invoke attributeChangedCallback for an SVG attribute"
     ]
@@ -6501,26 +6501,7 @@
     ]
   },
   "custom-elements/reactions/NamedNodeMap.html": 14,
-  "custom-elements/reactions/Node.html": {
-    "pass": [
-      "appendChild on ChildNode must enqueue a connected reaction",
-      "appendChild on ChildNode must enqueue a disconnected reaction, an adopted reaction, and a connected reaction when the custom element was in another document",
-      "cloneNode on Node must not enqueue an attributeChanged reaction when cloning an element with an unobserved attribute",
-      "insertBefore on ChildNode must enqueue a connected reaction",
-      "insertBefore on ChildNode must enqueue a disconnected reaction, an adopted reaction, and a connected reaction when the custom element was in another document",
-      "nodeValue on Node must enqueue an attributeChanged reaction when replacing an existing attribute",
-      "nodeValue on Node must not enqueue an attributeChanged reaction when replacing an existing unobserved attribute",
-      "removeChild on ChildNode must enqueue a disconnected reaction",
-      "replaceChild on ChildNode must enqueue a connected reaction",
-      "replaceChild on ChildNode must enqueue a disconnected reaction, an adopted reaction, and a connected reaction when the custom element was in another document",
-      "textContent on Node must enqueue an attributeChanged reaction when replacing an existing attribute",
-      "textContent on Node must not enqueue an attributeChanged reaction when replacing an existing unobserved attribute"
-    ],
-    "fail": [
-      "cloneNode on Node must enqueue an attributeChanged reaction when cloning an element only for observed attributes",
-      "cloneNode on Node must enqueue an attributeChanged reaction when cloning an element with an observed attribute"
-    ]
-  },
+  "custom-elements/reactions/Node.html": 14,
   "custom-elements/reactions/ParentNode.html": {
     "pass": [
       "append on ParentNode must enqueue a connected reaction",
@@ -6533,6 +6514,8 @@
   },
   "custom-elements/reactions/Range.html": {
     "pass": [
+      "cloneContents on Range must enqueue an attributeChanged reaction when cloning an element only for observed attributes",
+      "cloneContents on Range must enqueue an attributeChanged reaction when cloning an element with an observed attribute",
       "cloneContents on Range must not enqueue an attributeChanged reaction when cloning an element with an unobserved attribute",
       "deleteContents on Range must enqueue a disconnected reaction",
       "extractContents on Range must enqueue a disconnected reaction",
@@ -6542,8 +6525,6 @@
       "surroundContents on Range must enqueue a disconnected reaction, an adopted reaction, and a connected reaction when the custom element was in another document"
     ],
     "fail": [
-      "cloneContents on Range must enqueue an attributeChanged reaction when cloning an element only for observed attributes",
-      "cloneContents on Range must enqueue an attributeChanged reaction when cloning an element with an observed attribute",
       "createContextualFragment on Range must construct a custom element"
     ]
   },
