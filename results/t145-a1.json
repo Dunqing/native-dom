@@ -1,0 +1,22 @@
+{
+  "task": "t145",
+  "status": "landed",
+  "sha": "c462e012",
+  "commits": ["c462e012 refactor(vitest-browser): use public locators, isolate Vitest internals"],
+  "gate": "pass on c462e012 (full AGENTS.md gate incl. layout binding tests, plus release:packages:pack; no native-core change). CI not run, billing.",
+  "summary": [
+    "B2 was a code-reading finding (no probe). At a3fcc3e the private uses were all still present: __INTERNAL._createLocator/_asLocator (context.ts, commands.ts), Ivya's _engines map (commands.ts), faked runner globals, deep @vitest/browser(-playwright)/dist imports, and the vitest/internal/browser stand-in.",
+    "Moved to public APIs: locators are now a subclass of @vitest/browser/locators' public Locator, built as @vitest/browser-playwright builds them, with the public selectorEngine. asLocator() comes from the base Locator. The element-action token selector no longer registers an Ivya engine, because the command dispatcher resolves it before any lookup.",
+    "Uses with no public API (runner globals, the dist modules, the vitest/internal/browser and locators stand-ins) are in src/vitest-internals.ts. At config time the plugin refuses any major of vitest, @vitest/browser or @vitest/browser-playwright other than 5, with an error naming each package found. Regression tests: version check unit test, and a fixture test of element actions (click/fill/selectOptions given an element).",
+    "Vuetify (package mode, release layout binding, check bypassed, see question): 1420/1491 on both main eb90baba-era dist and the change, no test changed status. bits-ui (Vitest 5.1.0): change 1599, 1599, 1599; main 1600, 1600, 1598 of 1620. The only differences are the two pin-input ArrowLeft tests, which flake on both sides (t154 saw the same).",
+    "QUESTION for the user: the harness's Vuetify pin (9a5ca3b) is on Vitest 4.1.11, which the version check now refuses. The landed NATIVE_DOM_VITEST_BROWSER_ANY_VITEST=1 skips the check and is documented as unsupported; run-suite.sh needs it as an extra env argument for Vuetify (t155 re-times Vuetify). Options: keep the escape hatch, or move the Vuetify pin to a Vitest 5 commit and remove it.",
+    "No WPT run: the change is confined to vitest-browser, which the WPT runner doesn't load."
+  ],
+  "gotchas": [
+    "Vuetify at the README pin uses Vitest 4.1.11 (bits-ui is on 5.1.0): browser-mode pass counts recorded so far for Vuetify were on Vitest 4. Pass NATIVE_DOM_VITEST_BROWSER_ANY_VITEST=1 to run-suite.sh for Vuetify from c462e012 on.",
+    "Vitest's own @vitest/browser client still uses __INTERNAL._createLocator, which @vitest/browser-playwright/dist/locators.js sets, so setup.ts must keep loading that file even though this package no longer calls __INTERNAL itself.",
+    "userEvent.click(detachedElement) fails with \"Cannot read properties of undefined (reading 'includes')\" on main and after this change. It happens while Vitest's getElementError builds the message, not in this change; not investigated further.",
+    "t83/setup-bm.sh's 'npx svelte-kit sync' fails for bits-ui ('could not determine executable'); run ./node_modules/.bin/svelte-kit sync in tests and docs."
+  ],
+  "wip_branch": "wip/perf-2-t145 (superseded), wip/perf-2-t145-b"
+}
