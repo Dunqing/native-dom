@@ -6269,8 +6269,9 @@ export class Document extends Node {
     }
     // Chromium's table (checked in Chromium 158): the DOM standard's legacy interface names
     // plus KeyboardEvents, TransitionEvent, DeviceMotionEvent and DeviceOrientationEvent.
-    // Chromium accepts TouchEvent only while it exposes the ontouch* handlers; this runtime
-    // exposes them, so it accepts TouchEvent too. Other event interfaces are only constructible.
+    // Chromium accepts TouchEvent only while it exposes the ontouch* handlers; desktop Chromium
+    // exposes neither (see eventHandlerAttributes in events.ts), so this runtime rejects it.
+    // Other event interfaces are only constructible.
     let event: Event;
     switch (String(eventInterface).toLowerCase()) {
       case "beforeunloadevent":
@@ -6318,9 +6319,6 @@ export class Document extends Node {
         break;
       case "textevent":
         event = new TextEvent("");
-        break;
-      case "touchevent":
-        event = new TouchEvent("");
         break;
       case "transitionevent":
         event = new TransitionEvent("");

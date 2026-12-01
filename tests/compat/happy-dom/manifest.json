@@ -485,6 +485,26 @@
   "outOfScope": [],
   "deliberateDifferences": [
     {
+      "file": "packages/happy-dom/test/nodes/html-element/HTMLElement.test.ts",
+      "test": "HTMLElement get ontouchcancel() Returns the event listener.",
+      "reason": "Desktop Chromium exposes no ontouch* handlers (checked in Chromium 158); happy-dom does."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-element/HTMLElement.test.ts",
+      "test": "HTMLElement get ontouchend() Returns the event listener.",
+      "reason": "Desktop Chromium exposes no ontouch* handlers (checked in Chromium 158); happy-dom does."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-element/HTMLElement.test.ts",
+      "test": "HTMLElement get ontouchmove() Returns the event listener.",
+      "reason": "Desktop Chromium exposes no ontouch* handlers (checked in Chromium 158); happy-dom does."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-element/HTMLElement.test.ts",
+      "test": "HTMLElement get ontouchstart() Returns the event listener.",
+      "reason": "Desktop Chromium exposes no ontouch* handlers (checked in Chromium 158); happy-dom does."
+    },
+    {
       "file": "packages/happy-dom/test/nodes/html-dialog-element/HTMLDialogElement.test.ts",
       "test": "HTMLDialogElement get open() Should be open when showModal has been called",
       "reason": "showModal() throws InvalidStateError for a dialog that is not in a document, per the HTML Standard and Chromium; happy-dom shows it."

@@ -612,6 +612,27 @@ describe("runtime events", () => {
     expect(() => create("TransitionEvents")).toThrow("is not supported");
   });
 
+  it("exposes touch interfaces without ontouch* handlers, as desktop Chromium does", () => {
+    const window = new Window();
+    const element = window.document.createElement("div");
+    let calls = 0;
+
+    for (const target of [window, window.document, element]) {
+      for (const type of ["touchstart", "touchend", "touchmove", "touchcancel"]) {
+        expect(`on${type}` in target).toBe(false);
+      }
+    }
+    element.setAttribute("ontouchstart", "this.dataset.ran = '1'");
+    element.addEventListener("touchstart", () => calls++);
+    element.dispatchEvent(new window.TouchEvent("touchstart"));
+    expect(calls).toBe(1);
+    expect(element.dataset.ran).toBeUndefined();
+    expect(window.navigator.maxTouchPoints).toBe(0);
+    for (const name of ["TouchEvent", "touchevent", "TOUCHEVENT"]) {
+      expect(() => window.document.createEvent(name)).toThrow("is not supported");
+    }
+  });
+
   it("builds composed paths through shadow roots only for composed events", () => {
     const window = new Window();
     const parent = window.document.createElement("article");
@@ -1382,7 +1403,6 @@ describe("runtime events", () => {
       targetTouches: [touch],
       touches: [touch]
     });
-    const legacy = window.document.createEvent("TouchEvent");
 
     expect(touch.identifier).toBe(7);
     expect(touch.target).toBe(target);
@@ -1397,7 +1417,6 @@ describe("runtime events", () => {
     expect(event.touches).toEqual([touch]);
     expect(event.targetTouches).toEqual([touch]);
     expect(event.changedTouches).toEqual([touch]);
-    expect(legacy).toBeInstanceOf(window.TouchEvent);
     expect(new window.TouchEvent("touchstart").touches).toEqual([]);
   });
 

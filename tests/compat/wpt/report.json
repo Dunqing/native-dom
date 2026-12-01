@@ -3,7 +3,7 @@
     "repository": "https://github.com/web-platform-tests/wpt",
     "commit": "9b7a0c053ee44a9dac18000b6872596e5ff024ca"
   },
-  "generatedAt": "2026-12-01T07:48:35.687Z",
+  "generatedAt": "2026-12-01T09:17:46.260Z",
   "skippedFiles": {
     "reason": "XHTML tests need an XML parser for the test page",
     "count": 51
@@ -11,17 +11,17 @@
   "environments": {
     "native-dom": {
       "dom": "native-dom",
-      "durationMs": 1405820,
+      "durationMs": 1417637,
       "totals": {
         "files": 2631,
         "subtests": 106580,
-        "pass": 99358,
+        "pass": 99398,
         "needs-layout": 329,
         "needs-navigation": 1433,
-        "real-gap": 4681,
+        "real-gap": 4641,
         "harness-limitation": 779,
-        "unexpected": 0,
-        "pass-record": 0,
+        "unexpected": 6,
+        "pass-record": 6,
         "unclassified": 0
       },
       "folders": {
@@ -40,10 +40,10 @@
         "css/selectors": {
           "files": 300,
           "subtests": 5900,
-          "pass": 4746,
+          "pass": 4784,
           "needs-layout": 8,
           "needs-navigation": 429,
-          "real-gap": 670,
+          "real-gap": 632,
           "harness-limitation": 47,
           "unexpected": 0,
           "pass-record": 0,
@@ -52,10 +52,10 @@
         "custom-elements": {
           "files": 204,
           "subtests": 4728,
-          "pass": 3889,
+          "pass": 3897,
           "needs-layout": 0,
           "needs-navigation": 45,
-          "real-gap": 722,
+          "real-gap": 714,
           "harness-limitation": 72,
           "unexpected": 0,
           "pass-record": 0,
@@ -76,13 +76,13 @@
         "dom/nodes": {
           "files": 369,
           "subtests": 10786,
-          "pass": 8420,
+          "pass": 8414,
           "needs-layout": 9,
           "needs-navigation": 597,
-          "real-gap": 1749,
+          "real-gap": 1755,
           "harness-limitation": 11,
-          "unexpected": 0,
-          "pass-record": 0,
+          "unexpected": 6,
+          "pass-record": 6,
           "unclassified": 0
         },
         "dom/ranges": {
@@ -4673,47 +4673,13 @@
           "file": "css/selectors/focus-visible-017-2.html",
           "harness": "OK",
           "subtests": 38,
-          "pass": 1,
-          "failureCounts": {
-            "real-gap": 37
-          },
-          "failureSamples": [
-            {
-              "name": "By default initial programatic focus matches ':focus-visible', so the element ABBR shows a focus ring with 'outline-style: auto'",
-              "status": "FAIL",
-              "message": "assert_equals: outline-style for ABBR should be auto expected \"auto\" but got \"none\"",
-              "classification": "real-gap"
-            },
-            {
-              "name": "By default initial programatic focus matches ':focus-visible', so the element ADDRESS shows a focus ring with 'outline-style: auto'",
-              "status": "FAIL",
-              "message": "assert_equals: outline-style for ADDRESS should be auto expected \"auto\" but got \"none\"",
-              "classification": "real-gap"
-            },
-            {
-              "name": "By default initial programatic focus matches ':focus-visible', so the element BDI shows a focus ring with 'outline-style: auto'",
-              "status": "FAIL",
-              "message": "assert_equals: outline-style for BDI should be auto expected \"auto\" but got \"none\"",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 38
         },
         {
           "file": "css/selectors/focus-visible-017.html",
           "harness": "OK",
           "subtests": 2,
-          "pass": 1,
-          "failureCounts": {
-            "real-gap": 1
-          },
-          "failureSamples": [
-            {
-              "name": "By default initial programatic focus matches ':focus-visible', so the element shows a focus ring with 'outline-style: auto'",
-              "status": "FAIL",
-              "message": "assert_equals: outline-style for DIV#target should be auto expected \"auto\" but got \"none\"",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 2
         },
         {
           "file": "css/selectors/focus-visible-018-2.html",
@@ -7870,38 +7836,21 @@
           "file": "custom-elements/form-associated/ElementInternals-form.html",
           "harness": "OK",
           "subtests": 2,
-          "pass": 1,
-          "failureCounts": {
-            "real-gap": 1
-          },
-          "failureSamples": [
-            {
-              "name": "ElementInternals.form should throws NotSupportedError if the target element is not a form-associated custom element",
-              "status": "FAIL",
-              "message": "assert_throws_dom: function \"() => i.form\" did not throw",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 2
         },
         {
           "file": "custom-elements/form-associated/ElementInternals-labels.html",
           "harness": "OK",
           "subtests": 3,
-          "pass": 1,
+          "pass": 2,
           "failureCounts": {
-            "real-gap": 2
+            "real-gap": 1
           },
           "failureSamples": [
             {
               "name": "LABEL association",
               "status": "FAIL",
               "message": "assert_equals: expected Element node <my-control></my-control> but got null",
-              "classification": "real-gap"
-            },
-            {
-              "name": "ElementInternals.labels should throw NotSupportedError if the target element is not a form-associated custom element",
-              "status": "FAIL",
-              "message": "assert_throws_dom: function \"() => i.labels\" did not throw",
               "classification": "real-gap"
             }
           ]
@@ -7910,18 +7859,7 @@
           "file": "custom-elements/form-associated/ElementInternals-NotSupportedError.html",
           "harness": "OK",
           "subtests": 1,
-          "pass": 0,
-          "failureCounts": {
-            "real-gap": 1
-          },
-          "failureSamples": [
-            {
-              "name": "Form-related operations and attributes should throw NotSupportedErrors for non-form-associated custom elements.",
-              "status": "FAIL",
-              "message": "assert_throws_dom: function \"() => i.setFormValue('')\" did not throw",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 1
         },
         {
           "file": "custom-elements/form-associated/ElementInternals-setFormValue-nullish-value.html",
@@ -7945,17 +7883,11 @@
           "harness": "TIMEOUT",
           "harnessMessage": "runner timeout",
           "subtests": 8,
-          "pass": 6,
+          "pass": 7,
           "failureCounts": {
-            "real-gap": 2
+            "real-gap": 1
           },
           "failureSamples": [
-            {
-              "name": "ElementInternals.setFormValue() should throw NotSupportedError if the target element is not a form-associated custom element",
-              "status": "FAIL",
-              "message": "assert_throws_dom: function \"() => i.setFormValue(\"test\")\" did not throw",
-              "classification": "real-gap"
-            },
             {
               "name": "Newline normalization - \\n in name (urlencoded)",
               "status": "FAIL",
@@ -8033,9 +7965,9 @@
           "file": "custom-elements/form-associated/ElementInternals-validation.html",
           "harness": "OK",
           "subtests": 14,
-          "pass": 6,
+          "pass": 10,
           "failureCounts": {
-            "real-gap": 8
+            "real-gap": 4
           },
           "failureSamples": [
             {
@@ -8053,7 +7985,7 @@
             {
               "name": "willValidate after upgrade (document.createElement)",
               "status": "FAIL",
-              "message": "assert_true: expected true got false",
+              "message": "Failed to read the 'willValidate' property from 'ElementInternals': The target element is not a form-associated custom element.",
               "classification": "real-gap"
             }
           ]
@@ -8307,19 +8239,19 @@
             {
               "name": "Detached upgrade, enabled",
               "status": "FAIL",
-              "message": "assert_equals: expected Element node <form><upgrade-detached-enabled></upgrade-detached-enable... but got null",
+              "message": "Failed to read the 'form' property from 'ElementInternals': The target element is not a form-associated custom element.",
               "classification": "real-gap"
             },
             {
               "name": "Detached upgrade, disabled by attribute",
               "status": "FAIL",
-              "message": "assert_equals: expected Element node <form><upgrade-detached-attribute disabled=\"\"></upgrade-d... but got null",
+              "message": "Failed to read the 'form' property from 'ElementInternals': The target element is not a form-associated custom element.",
               "classification": "real-gap"
             },
             {
               "name": "Detached upgrade, disabled by fieldset",
               "status": "FAIL",
-              "message": "assert_equals: expected Element node <form><fieldset disabled=\"\"><upgrade-detached-fieldset></... but got null",
+              "message": "Failed to read the 'form' property from 'ElementInternals': The target element is not a form-associated custom element.",
               "classification": "real-gap"
             }
           ]
@@ -14492,9 +14424,18 @@
           "file": "dom/nodes/Document-createEvent.https.html",
           "harness": "OK",
           "subtests": 279,
-          "pass": 277,
+          "pass": 271,
+          "expectedPass": 277,
+          "dropped": [
+            "TOUCHEVENT should be an alias for TouchEvent.",
+            "TouchEvent should be an alias for TouchEvent.",
+            "createEvent('TOUCHEVENT') should be initialized correctly.",
+            "createEvent('TouchEvent') should be initialized correctly.",
+            "createEvent('touchevent') should be initialized correctly.",
+            "touchevent should be an alias for TouchEvent."
+          ],
           "failureCounts": {
-            "real-gap": 2
+            "real-gap": 8
           },
           "failureSamples": [
             {
@@ -14504,9 +14445,15 @@
               "classification": "real-gap"
             },
             {
-              "name": "Should throw NOT_SUPPORTED_ERR for non-legacy event interface \"TransitionEvent\"",
-              "status": "FAIL",
-              "message": "assert_throws_dom: function \"function () {\n      var evt = document.createEvent(eventInterface);\n    }\" did not throw",
+              "name": "TouchEvent should be an alias for TouchEvent.",
+              "status": "PRECONDITION_FAILED",
+              "message": "'expose legacy touch event APIs'",
+              "classification": "real-gap"
+            },
+            {
+              "name": "createEvent('TouchEvent') should be initialized correctly.",
+              "status": "PRECONDITION_FAILED",
+              "message": "'expose legacy touch event APIs'",
               "classification": "real-gap"
             }
           ]

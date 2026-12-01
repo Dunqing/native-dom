@@ -10547,9 +10547,7 @@
       "Should throw NOT_SUPPORTED_ERR for unrecognized arguments",
       "StorageEvent should be an alias for StorageEvent.",
       "TEXTEVENT should be an alias for TextEvent.",
-      "TOUCHEVENT should be an alias for TouchEvent.",
       "TextEvent should be an alias for TextEvent.",
-      "TouchEvent should be an alias for TouchEvent.",
       "UIEVENT should be an alias for UIEvent.",
       "UIEVENTS should be an alias for UIEvent.",
       "UIEvent should be an alias for UIEvent.",
@@ -10591,9 +10589,7 @@
       "createEvent('SVGEvents') should be initialized correctly.",
       "createEvent('StorageEvent') should be initialized correctly.",
       "createEvent('TEXTEVENT') should be initialized correctly.",
-      "createEvent('TOUCHEVENT') should be initialized correctly.",
       "createEvent('TextEvent') should be initialized correctly.",
-      "createEvent('TouchEvent') should be initialized correctly.",
       "createEvent('UIEVENT') should be initialized correctly.",
       "createEvent('UIEVENTS') should be initialized correctly.",
       "createEvent('UIEvent') should be initialized correctly.",
@@ -10616,7 +10612,6 @@
       "createEvent('storageevent') should be initialized correctly.",
       "createEvent('svgevents') should be initialized correctly.",
       "createEvent('textevent') should be initialized correctly.",
-      "createEvent('touchevent') should be initialized correctly.",
       "createEvent('uievent') should be initialized correctly.",
       "createEvent('uievents') should be initialized correctly.",
       "customevent should be an alias for CustomEvent.",
@@ -10635,13 +10630,18 @@
       "storageevent should be an alias for StorageEvent.",
       "svgevents should be an alias for Event.",
       "textevent should be an alias for TextEvent.",
-      "touchevent should be an alias for TouchEvent.",
       "uievent should be an alias for UIEvent.",
       "uievents should be an alias for UIEvent."
     ],
     "fail": [
       "Should throw NOT_SUPPORTED_ERR for non-legacy event interface \"TransitionEvent\"",
-      "Should throw NOT_SUPPORTED_ERR for pluralized legacy event interface \"KeyboardEvents\""
+      "Should throw NOT_SUPPORTED_ERR for pluralized legacy event interface \"KeyboardEvents\"",
+      "TOUCHEVENT should be an alias for TouchEvent.",
+      "TouchEvent should be an alias for TouchEvent.",
+      "createEvent('TOUCHEVENT') should be initialized correctly.",
+      "createEvent('TouchEvent') should be initialized correctly.",
+      "createEvent('touchevent') should be initialized correctly.",
+      "touchevent should be an alias for TouchEvent."
     ]
   },
   "dom/nodes/Document-createProcessingInstruction.html": 49,

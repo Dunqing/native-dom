@@ -238,7 +238,6 @@ describe("happy-dom selected event compatibility", () => {
         targetTouches: [touch],
         touches: [touch]
       });
-      const legacy = window.document.createEvent("TouchEvent");
       const empty = new window.TouchEvent("touchstart");
 
       return {
@@ -265,7 +264,6 @@ describe("happy-dom selected event compatibility", () => {
         touchesLength: event.touches.length,
         targetTouchesLength: event.targetTouches.length,
         changedTouchesLength: event.changedTouches.length,
-        legacyInstance: legacy instanceof window.TouchEvent,
         emptyAltKey: empty.altKey,
         emptyTouchesLength: empty.touches.length,
         emptyTargetTouchesLength: empty.targetTouches.length,

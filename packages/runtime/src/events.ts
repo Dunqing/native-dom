@@ -1392,6 +1392,9 @@ const attributeEventHandlerCache = new WeakMap<
   EventTarget,
   Map<string, { handler: EventHandler | null; version: number }>
 >();
+// Desktop Chromium (checked in Chromium 158) exposes no ontouch* handlers: it adds them only
+// with touch input ("expose legacy touch event APIs"), and document.createEvent("TouchEvent")
+// follows the same switch. TouchEvent and Touch stay constructible.
 const eventHandlerAttributes = [
   "abort",
   "afterprint",
@@ -1517,10 +1520,6 @@ const eventHandlerAttributes = [
   "submit",
   "suspend",
   "timeupdate",
-  "touchcancel",
-  "touchend",
-  "touchmove",
-  "touchstart",
   "toggle",
   "transitioncancel",
   "transitionend",
