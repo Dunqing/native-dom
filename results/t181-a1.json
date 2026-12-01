@@ -1,0 +1,41 @@
+{
+  "status": "landed",
+  "sha": "4f47124",
+  "gate": "pass at 4f47124's tree: full AGENTS.md gate (cargo fmt, check, typecheck, test, build, pack:js:check, test:consumer, layout binding + package tests) and the native-core-layout/native-core-package steps (cargo test --features layout 194 passed, clippy -D warnings, release layout build, runtime build+test, native-core build, typecheck:dts, pack --dry-run) and release:packages:pack. The first check/typecheck failed on the new test file (insetInlineStart typing, a lint warning); the fix touched only that test file, so check, typecheck and the layout test file were rerun (52/52 with a layout binding), not the whole gate. Main hadn't moved, so no rebase. WPT and the happy-dom comparison not run: both run with layout off, and every change is behind layout (native layout feature, or hasNativeLayout/layoutBoxOf paths in runtime). CI disabled until release.",
+  "probe_matrix_vs_chromium_158": {
+    "method": "40 cases (scratch probe: identical page in Chromium 158.0.8127.36 via Playwright and native-dom Window({layout:true}), 800x600 unless noted); main d292835 matched 7/35 of the first 35, 4f47124 matches 34/40.",
+    "match": [
+      "resolved insets: abs left 20% / all auto (static position) / right % + bottom with cb padding+border / over-constrained left+right+width / calc(50% - 3px) in transformed cb / fixed % / relative left % / relative right + top % / relative all auto / relative both set / static (computed) / sticky % (scrollport) / display:none (computed) / inset-inline-start in rtl / live declaration after a style change / 33.3333% -> 333.328px",
+      "layout units: 33.3333% width rect and computed, nested % margins and padding, 1.1em/1.3em at 13px, inline-block text width 79.140625 and next x",
+      "transforms: rotate(90deg) serialization, rotate+scale+translate(%), translate(50%) of 33.3333px box, rotated rect, scaled-ancestor rect",
+      "scrolling: scrollIntoView with scroll-padding-top, block:nearest with scroll-padding 10% + scroll-margin, snap start with scroll-padding-inline, snap center, snap with scroll-padding 10%, transformed absolute children in scroll overflow (scrollHeight 360, scrollTop 252), scaled child overflow 200x200, up/left translated child ignored, text input scrollLeft settable"
+    ],
+    "differ": [
+      "three flex:1 items in 1000px: middle 333.328125 vs Chromium 333.34375 (Taffy distributes flex in floats; Chromium rounds per item)",
+      "flex:1 after two 33.333% siblings at 320px: x 213.328125 / right 319.984375 vs 213.3125 / 320 (Taffy sums untruncated sizes)",
+      "wrapped label in a 320px fixed toolbar: height 184 vs 168 (line breaking of the approximate font model; width matches)",
+      "::before transform under :dir(rtl), 2 cases: Stylo's Servo build drops :dir() rules (docs/design/stylo-servo-gaps.md)",
+      "::before used width/height: auto vs 50px/24px (layout builds no boxes for generated content)"
+    ]
+  },
+  "summary": [
+    "Landed 4f47124 (docs/design/layout-precision.md records the decisions). With layout on: getComputedStyle insets (physical and logical) resolve as Chromium's ValueForPositionOffset; box geometry is truncated to 1/64 px layout units and text widths round up to them; transforms compose in f64 and getBoundingClientRect's size is the float edge difference; scroll containers' overflow includes transformed descendants (lazy per-container map, only while one exists); scrollIntoView honors scroll-padding (incl. %) and scroll-margin; text inputs' scrollLeft is settable.",
+    "Targets, A/B on browser-mode/real-world runs (main d292835 = A and A2 as the A/A control, 4f47124's tree = B, release stylo+layout bindings, 2 rotating rounds): base-ui-solid fixes 8 in every B run (7 SliderThumb percentage-left tests, ComboboxInput Home/End scroll), 10083/10644 vs 10073-10077; Bootstrap (all spec files but collapse.spec.js) fixes menu-responsive 'scroll a tall menu into view in a fixed toolbar' (the 320.0012 edge), 1424/1439 vs 1423; mui-material with layout on (direct run, nothing skipped) fixes the 2 Autocomplete 'options positioned with a CSS transform' tests, 6071/6264 vs 6069; they move to the layout-scoped known-failure group. No test fails in both B runs that passes in A: 2 Menubar tests failing in one B run are flaky on both sides (reran the file 3x per side: 16-18 failures each, the same tests on A).",
+    "Not fixed, out of precision scope: mui's 7 touch-area tests (::before used size; layout has no generated-content boxes), 2 notchless floating labels, grouped Autocomplete header, 2 inset dividers and Button start-icon baseline (not triaged), 2 Tabs scroll-button tests (IntersectionObserver in a scroll container); Bootstrap PG139 (:dir() dropped by Stylo); base-ui-solid SelectPopup (CSS zoom), ScrollArea track-press snap, SelectScrollArrow, NumberField ScrubArea (pointer lock).",
+    "Memory (peak tree PSS, MB, rounds r1/r2): mui-material A 1206/1131, A2 1250/1192, B 1175/1170; Bootstrap A 864/508, A2 863/511, B 873/533; base-ui-solid A 2195/2238, A2 1996/1984, B 1937/2140. B is within the A/A spread in each round except Bootstrap r2 (+22 MB over A's 3 MB spread, while r1 is +9 MB with a 1 MB spread and Bootstrap's peaks swing 350 MB between rounds); mean PSS B 557/363 vs A 619/362. The only kept state is the per-scroll-container transform-overflow map, created only while a scroll container has a transformed descendant and rebuilt with each layout; insets are computed on read. Not timed: hot-path cost is two Set lookups on getComputedStyle reads, and static elements skip the layout flush."
+  ],
+  "gotchas": [
+    "A cargo napi build with a different CARGO_TARGET_DIR worktree (main baseline) can share /home/user/native-dom/target: switching sources rebuilds only the native crate (~35 s).",
+    "The real-world --environment path for a direct mui run is <root>/.native-dom-install/suites/mui-material/...; bench:real:raw creates it, bench:real:install alone does not.",
+    "t58/install.sh works for mui-material too (suite dir packages/mui-material), giving per-side installs for A/B with --environment <dir>/node_modules/@native-dom/vitest/dist/index.js.",
+    "pnpm -w check rebuilds a debug binding without layout, so runtime-layout.test.ts then skips all 52 tests silently; rebuild with --features layout before trusting it."
+  ],
+  "wip_branch": "wip/perf-2-t181 (4f47124, same as main; can be deleted)",
+  "follow_ups": [
+    "backlog: layout boxes for ::before/::after (generated content), with their used width/height in getComputedStyle; fixes mui-material's 7 densityContract touch-area tests (t181)",
+    "backlog: :dir() in stylesheet rules (Stylo Servo build drops them); Bootstrap datepicker PG139 (t181)",
+    "backlog: text fields scroll the caret into view on typing/Home/End (editing area, t179's files) (t181)",
+    "backlog: Chromium's flex distribution and percentage sums in layout units need Taffy to work in 1/64 px (a patched Taffy); 1/64 px differences in the probe (t181)",
+    "backlog: mui-material Tabs scroll-button visibility with layout on (IntersectionObserver against a scroll container), floating labels, inset divider, grouped header and Button baseline gaps, not triaged (t181)"
+  ]
+}
