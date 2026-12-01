@@ -18,5 +18,5 @@
   "wip_branch": null,
   "approval": "The report session relayed (2026-12-01 ~13:53) the user's \"I don't think we need it, we can do it in runtime which can throw errors directly\" (decisions.md 2026-12-01 ~13:53).",
   "blocked_by": null,
-  "archived": false
+  "archived": true
 }

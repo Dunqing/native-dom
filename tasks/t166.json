@@ -15,11 +15,11 @@
   ],
   "brief": "Release prep from the user's \"follow your recommendation on all\" (decisions.md 2026-12-01 ~07:56), replacing t124's plan (t124 is cancelled: its tags were never pushed; its release commits on main stay: db4f105, 8024f6d, 893c215 'release: native-dom v0.0.11'). Prepare 0.0.11-next.0 at current main for npm's next dist-tag, after the batch running at 07:56 lands (depends on t137, t144, t155, t156, t157, t159). (1) Bump all published packages and native-core (package.json files, npm/* platform packages, Cargo.toml/Cargo.lock) to 0.0.11-next.0; native-core publishes with --features layout as decided (decisions.md ~14:11; db4f105 already builds the release matrix with it). Check the release scripts and workflows accept a prerelease version and publish it under the next dist-tag (not latest). (2) Run release:unified:check and the pack checks (pack:js:check, release:packages:pack, native-core pack --dry-run), the gate and the native-core.yml steps. (3) Land the version commit on main after the gate (verified pushes need no approval). (4) Create tags native-core-v0.0.11-next.0 (annotated, as native-core-v0.0.10) and packages-v0.0.11-next.0 (lightweight) locally, but DO NOT push them: pushing tags publishes to npm and is not approved. Write status 'blocked' with the exact plan: commits and SHAs on main, tag names and the SHA each points to, the dist-tag, the workflows the tags trigger, and push order (results/t124-a1.json's plan shows the shape). Release notes/changelog, if the repo keeps one, name t117's breaking option removals (765194e). State in the plan that GitHub Actions currently doesn't start jobs (billing); the user said not to worry about it, so don't block on it. Commits as Dunqing (check %an/%cn). CI not run (billing): record that.",
   "model": null,
-  "status": "blocked",
+  "status": "cancel",
   "session": "session_018ogydYaQo1xj7MRn2frPuS",
   "attempts": 1,
   "wip_branch": null,
   "approval": "The report session relayed (2026-12-01 ~07:56) that the user said \"follow your recommendation on all\" (decisions.md 2026-12-01 ~07:56).",
   "blocked_by": null,
-  "archived": false
+  "archived": true
 }
