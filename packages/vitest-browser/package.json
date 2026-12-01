@@ -52,7 +52,7 @@
     "access": "public"
   },
   "scripts": {
-    "build": "vp pack src/index.ts src/runner-state.ts src/context.ts src/setup.ts src/commands.ts src/internal-browser.ts",
+    "build": "vp pack src/index.ts src/runner-state.ts src/context.ts src/setup.ts src/commands.ts src/internal-browser.ts src/locators.ts",
     "test": "vp test run",
     "typecheck": "vp check --no-fmt --no-lint --no-error-on-unmatched-pattern"
   },

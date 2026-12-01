@@ -238,3 +238,16 @@ layoutTest("actions scroll the element into view first", async () => {
   expect(r.top > 0 && r.bottom < document.documentElement.clientHeight).toBe(true);
   scrollTo(0, 0);
 });
+
+layoutTest("click at a position, as Playwright's position option", async () => {
+  document.body.innerHTML = `<button style="margin: 20px; width: 100px; height: 40px">B</button>`;
+  const button = document.querySelector("button")!;
+  const rect = button.getBoundingClientRect();
+  let at = "";
+  button.addEventListener("click", (event) => {
+    at = `${event.clientX - rect.left},${event.clientY - rect.top},${event.offsetX},${event.offsetY}`;
+  });
+  await page.getByRole("button").click({ position: { x: 3, y: 4 } });
+  // Measured from the padding box: the default 2px border is outside it.
+  expect(at).toBe("5,6,3,4");
+});

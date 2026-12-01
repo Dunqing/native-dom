@@ -97,3 +97,92 @@ test("viewport resizes the window", async () => {
 test("unknown commands need a browser", async () => {
   await expect((commands as any).nope()).rejects.toThrow(/needs a real browser/);
 });
+
+test("fill types into email and number inputs and sets date-like values", async () => {
+  document.body.innerHTML = `<input id=email type=email><input id=num type=number><input id=date type=date><input id=range type=range><input id=color type=color><input id=cb type=checkbox><select id=sel><option>a</option></select>`;
+  const field = (id: string) => document.getElementById(id) as HTMLInputElement;
+  const fill = (id: string, value: string) =>
+    page.elementLocator(field(id)).fill(value, { timeout: 300 });
+  const log: string[] = [];
+  for (const type of ["input", "change"]) {
+    field("date").addEventListener(type, () => log.push(type));
+  }
+  await fill("email", "a@b.co");
+  await fill("num", "12");
+  await fill("date", "2020-01-02");
+  await fill("range", "70");
+  await fill("color", "#ff0000");
+  expect(["email", "num", "date", "range", "color"].map((id) => field(id).value)).toEqual([
+    "a@b.co",
+    "12",
+    "2020-01-02",
+    "70",
+    "#ff0000"
+  ]);
+  expect(log).toEqual(["input", "change"]);
+  // Typing after fill appends, as the caret is at the end.
+  await userEvent.type(field("email"), "m");
+  await userEvent.type(field("num"), "3");
+  expect([field("email").value, field("num").value]).toEqual(["a@b.com", "123"]);
+  await expect(fill("num", "abc")).rejects.toThrow(/input\[type=number\]/);
+  await expect(fill("date", "nope")).rejects.toThrow(/Malformed value/);
+  await expect(fill("cb", "a")).rejects.toThrow(/"checkbox" cannot be filled/);
+  await expect(fill("sel", "a")).rejects.toThrow(/not an <input>/);
+});
+
+test("fill is one insertText edit and leaving fires change", async () => {
+  document.body.innerHTML = `<input id=a><input id=max maxlength=3><button>x</button><div id=ce contenteditable>old</div>`;
+  const a = document.getElementById("a") as HTMLInputElement;
+  const log: string[] = [];
+  for (const type of ["beforeinput", "input", "change", "select", "blur"]) {
+    a.addEventListener(type, (event: any) => log.push(`${type}:${event.inputType ?? ""}`));
+  }
+  await page.elementLocator(a).fill("one");
+  await page.getByRole("button").click();
+  expect(log).toEqual(["beforeinput:insertText", "input:insertText", "change:", "blur:"]);
+
+  // The edit replaces the whole value, selected first; Chromium then fires one
+  // select, from that selection.
+  log.length = 0;
+  let selected: number[] = [];
+  a.addEventListener("beforeinput", () => (selected = [a.selectionStart!, a.selectionEnd!]), {
+    once: true
+  });
+  await page.elementLocator(a).clear();
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(selected).toEqual([0, 3]);
+  expect([a.value, ...log]).toEqual([
+    "",
+    "beforeinput:deleteContentForward",
+    "input:deleteContentForward",
+    "select:"
+  ]);
+  await page.elementLocator(a).fill("one");
+  await page.getByRole("button").click();
+
+  // Refocusing without an edit fires no second change.
+  log.length = 0;
+  a.focus();
+  await page.getByRole("button").click();
+  expect(log).toEqual(["blur:"]);
+
+  // user-event's own change on blur after typing isn't doubled.
+  log.length = 0;
+  await userEvent.type(a, "!");
+  await page.elementLocator(a).fill("two");
+  await page.getByRole("button").click();
+  expect(log.filter((entry) => entry === "change:")).toHaveLength(1);
+
+  const max = document.getElementById("max") as HTMLInputElement;
+  await page.elementLocator(max).fill("abcdef");
+  expect(max.value).toBe("abc");
+
+  // A canceled beforeinput keeps the value.
+  max.addEventListener("beforeinput", (event) => event.preventDefault());
+  await page.elementLocator(max).fill("xyz");
+  expect(max.value).toBe("abc");
+
+  const ce = document.getElementById("ce")!;
+  await page.elementLocator(ce).fill("new");
+  expect(ce.innerHTML).toBe("new");
+});

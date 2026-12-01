@@ -9,3 +9,6 @@ declare module "@vitest/browser/dist/context.js" {
 }
 declare module "@vitest/browser/dist/expect-element.js" {}
 declare module "@vitest/browser-playwright/dist/locators.js" {}
+declare module "@vitest/browser/dist/locators.js" {
+  export * from "@vitest/browser/locators";
+}

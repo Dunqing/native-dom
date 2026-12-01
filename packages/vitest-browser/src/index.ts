@@ -82,6 +82,7 @@ export function nativeDomBrowser(): Plugin {
   let dist: BrowserDist | undefined;
   const context = ownModule("context");
   const internalBrowser = ownModule("internal-browser");
+  const locators = ownModule("locators");
   return {
     name: "native-dom:browser",
     enforce: "pre",
@@ -128,7 +129,8 @@ export function nativeDomBrowser(): Plugin {
       if (source.startsWith("@vitest/browser/dist/")) {
         return join(dist.browser, source.slice("@vitest/browser/dist/".length));
       }
-      if (source === "@vitest/browser/locators") return join(dist.browser, "locators.js");
+      // Vitest's locators with this package's getIframeScale (locators.ts).
+      if (source === "@vitest/browser/locators") return locators;
       if (source.startsWith("@vitest/browser-playwright/dist/")) {
         return join(dist.playwright, source.slice("@vitest/browser-playwright/dist/".length));
       }

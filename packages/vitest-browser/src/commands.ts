@@ -386,37 +386,123 @@ function setNativeValue(el: HTMLInputElement | HTMLTextAreaElement, value: strin
   else el.value = value;
 }
 
-// Playwright's fill: focus, replace the whole value, fire input (no change).
-async function fill(el: any, text: string) {
-  el.focus?.();
-  if (el.isContentEditable) {
-    el.textContent = text;
-  } else if ("value" in el) {
-    if (el.disabled || el.readOnly) {
-      throw new Error("fill: element is not editable");
+// Input types Playwright's fill() assigns the value to and those it types into;
+// any other type can't be filled.
+const fillSetsValue = new Set([
+  "color",
+  "date",
+  "time",
+  "datetime-local",
+  "month",
+  "range",
+  "week"
+]);
+const fillTypesInto = new Set(["", "email", "number", "password", "search", "tel", "text", "url"]);
+
+// Text controls fill() changed, with their value when the edit began. Chromium
+// fires change when a text control whose value the user edited loses focus;
+// an assigned value doesn't, so the blur handler below does it.
+const pendingChange = new WeakMap<object, string>();
+
+function trackChange(el: any, before: string) {
+  if (pendingChange.has(el)) return;
+  pendingChange.set(el, before);
+  // user-event fires change on blur for what it typed (a capturing listener on
+  // the document, so before this one); then this one has nothing to do.
+  const changed = () => {
+    pendingChange.delete(el);
+    el.removeEventListener("change", changed);
+    el.removeEventListener("blur", blurred, true);
+  };
+  const blurred = () => {
+    const initial = pendingChange.get(el);
+    changed();
+    if (initial !== undefined && el.value !== initial) {
+      el.dispatchEvent(new (globalThis as any).Event("change", { bubbles: true }));
     }
-    // user-event keeps its own copy of the value and selection it last
-    // displayed. Assigning the value through the element (user-event's
-    // interceptor) resets that copy; the prototype setter below then changes it
-    // behind React's value tracker, so React sees the input.
-    el.value = el.value;
-    el.select?.();
-    setNativeValue(el, text);
-    // Chromium leaves the caret after the inserted text. Through the element, so
-    // user-event drops the select-all it recorded for the old value.
-    el.setSelectionRange?.(text.length, text.length);
-  } else {
-    throw new Error("fill: element is not an <input>, <textarea> or [contenteditable]");
-  }
+  };
+  el.addEventListener("change", changed);
+  // Captured, so change comes before the page's blur listeners see blur, as in Chromium.
+  el.addEventListener("blur", blurred, true);
+}
+
+function inputEvent(el: any, type: string, init: Record<string, unknown>) {
   const InputEventCtor = (globalThis as any).InputEvent ?? Event;
-  el.dispatchEvent(
-    new InputEventCtor("input", {
-      bubbles: true,
-      composed: true,
-      inputType: "insertText",
-      data: text
-    })
-  );
+  return el.dispatchEvent(new InputEventCtor(type, { bubbles: true, composed: true, ...init }));
+}
+
+// Playwright's fill (injected script fill(), then keyboard.insertText): types
+// that take a value directly get it with input and change; text controls and
+// contenteditable get their whole content replaced as one insertText edit
+// (beforeinput, input; change when focus leaves), limited by maxlength.
+async function fill(el: any, text: string) {
+  if ((el.localName === "input" || el.localName === "textarea") && (el.disabled || el.readOnly)) {
+    throw new Error("fill: element is not editable");
+  }
+  if (el.localName === "input") {
+    const type = String(el.type).toLowerCase();
+    if (!fillTypesInto.has(type) && !fillSetsValue.has(type)) {
+      throw new Error(`fill: Input of type "${type}" cannot be filled`);
+    }
+    // These have no selection API, so the caret after fill is user-event's
+    // own (below): load it now, so it watches the element from its focus.
+    if (type === "email" || type === "number") await user();
+    if (type === "number") {
+      text = text.trim();
+      if (Number.isNaN(Number(text)))
+        throw new Error("fill: Cannot type text into input[type=number]");
+    }
+    if (fillSetsValue.has(type)) {
+      text = text.trim();
+      el.focus?.();
+      el.value = text;
+      if (el.value !== text) throw new Error("fill: Malformed value");
+      const EventCtor = (globalThis as any).Event;
+      el.dispatchEvent(new EventCtor("input", { bubbles: true, composed: true }));
+      el.dispatchEvent(new EventCtor("change", { bubbles: true }));
+      return;
+    }
+  } else if (el.localName !== "textarea" && !el.isContentEditable) {
+    throw new Error("fill: Element is not an <input>, <textarea> or [contenteditable] element");
+  }
+  el.focus?.();
+  if (el.localName !== "input" && el.localName !== "textarea") {
+    if (!inputEvent(el, "beforeinput", { cancelable: true, inputType: "insertText", data: text })) {
+      return;
+    }
+    el.textContent = text;
+    inputEvent(el, "input", { inputType: "insertText", data: text });
+    return;
+  }
+  const before = el.value;
+  // user-event keeps its own copy of the value and selection it last
+  // displayed. Assigning the value through the element (user-event's
+  // interceptor) resets that copy; the prototype setter below then changes it
+  // behind React's value tracker, so React sees the input.
+  el.value = before;
+  // Playwright selects the whole value first, so beforeinput listeners see the
+  // edit replace it (Vuetify's date mask reads the selection there). As in
+  // Chromium, this queues a select event; an empty value has nothing to select.
+  if (before) el.select();
+  // An empty value is Playwright's Delete key on the selected content.
+  const inputType = text ? "insertText" : "deleteContentForward";
+  if (!text && !before) return;
+  if (!inputEvent(el, "beforeinput", { cancelable: true, inputType, data: text || null })) return;
+  // The inserted text replaces the whole value, so maxlength bounds it alone.
+  const maxLength = el.maxLength;
+  const value = maxLength >= 0 && text.length > maxLength ? text.slice(0, maxLength) : text;
+  setNativeValue(el, value);
+  // Chromium leaves the caret after the inserted text, where the value setter
+  // puts it. Set again through the element, so user-event drops the caret it
+  // recorded for the old value; the selection doesn't change, so no select
+  // event. Types without a selection (email, number) have a null selectionStart.
+  if (el.selectionStart != null) el.setSelectionRange(el.value.length, el.value.length);
+  inputEvent(el, "input", { inputType, data: text ? value : null });
+  // Types without a selection API: an assignment through the element puts
+  // user-event's caret at the end, so a later type() appends. After the input
+  // event, so React's value tracker has already seen the change.
+  if (el.selectionStart == null) el.value = el.value;
+  trackChange(el, before);
 }
 
 async function withModifiers(modifiers: string[] | undefined, action: () => Promise<void>) {
@@ -451,8 +537,9 @@ export function pointAt(el: Element, position?: { x: number; y: number }) {
   const doc = el.ownerDocument as any;
   const r = el.getBoundingClientRect();
   if (!r.width && !r.height) return null;
-  const clientX = position ? r.left + position.x : r.left + r.width / 2;
-  const clientY = position ? r.top + position.y : r.top + r.height / 2;
+  // Playwright measures `position` from the padding box's top-left corner.
+  const clientX = position ? r.left + el.clientLeft + position.x : r.left + r.width / 2;
+  const clientY = position ? r.top + el.clientTop + position.y : r.top + r.height / 2;
   const hit = deepElementFromPoint(doc, clientX, clientY);
   if (!hit) return null;
   return { target: hit, coords: { clientX, clientY, x: clientX, y: clientY } };
