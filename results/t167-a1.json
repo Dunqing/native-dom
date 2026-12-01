@@ -1,0 +1,24 @@
+{
+  "task": "t167",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "7a104bd",
+  "wip_branch": "wip/perf-2-t167 (7a104bd, same as main; can be deleted)",
+  "gate": "Full AGENTS.md gate (plus release:packages:pack) passed on the pre-rebase commit (main 20a6030 + fix) and again on 7a104bd after rebasing over t163 99a5489. WPT full manifest (release layout binding, pre-rebase): 99369/106580, 27 subtests gained, 3 intended drops (below), plus the timing-bound NodeList-static-length-getter-tampered-2.html (its (harness) record kept); custom-elements, dom/nodes and dom/ranges rerun on 7a104bd: 52691/56064, only the NodeList file unexpected. happy-dom upstream comparison: 0 unexpected (report not committed, only timestamps changed). Real-world suites, all 14, native-dom, --runs=1 --warmup=0: all pass except lexical's 8 date-dependent DateTimeComponent tests (pre-existing). Umbraco.UI browser mode (7aa90326, t146 config, release layout binding): 1050/1122 on both the fix and main 20a6030, same failing set. CI not run (billing).",
+  "summary": [
+    "Reproduced at 20a6030: an element referenced before define() was not an instance of the class after its upgrade; the document returned a new wrapper.",
+    "The upgrade now constructs the existing object as the HTML Standard and Chromium do: HTMLElement's constructor sets the definition's prototype and returns it. t156's current-wrapper lookup (customElementOf/_existingWrapper), transferUpgradedElementState and _moveShadowRootTo are gone; form named properties are resynced so class members win, as before.",
+    "Customized built-ins: native classes such as HTMLButtonElement have private fields already initialized on the object, so during the constructor the user class temporarily extends HTMLElement directly (skipNativeConstructors).",
+    "A constructor that throws after super() leaves the element failed with the class prototype (spec/Chromium); isCustomElement now also checks the failed state, so failed elements get no callbacks (incl. adoptedCallback). One existing test updated accordingly.",
+    "Intended WPT drops (coincidental passes before: the old reference never changed though the element was upgraded): registries/initial-about-blank.window.js (no navigation), scoped-custom-element-registry-customelementregistry-attribute.html (customelementregistry null registry unsupported), upgrading.html template-document case (template contents share the main document)."
+  ],
+  "gotchas": [
+    "Customized built-in upgrades must not run native element constructors again: their #private fields throw \"Cannot initialize #x twice\".",
+    "The Stop hook wants the local branch name to match its remote; naming the local branch wip/perf-2-<task> with upstream set satisfies it.",
+    "pnpm --filter @native-dom/bench wpt raw report lands in <repo>/tmp/wpt-raw-report.json, and the WPT cache is <repo>/.cache/wpt.",
+    "Umbraco.UI npm ci was allowed in this session."
+  ],
+  "follow_ups": [
+    "Gaps behind the three drops: navigation/about:blank registries, customelementregistry scoping, an inert template contents document."
+  ]
+}
