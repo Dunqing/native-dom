@@ -134,7 +134,8 @@ fn is_text_like(kind: &str) -> bool {
     )
 }
 
-/// https://html.spec.whatwg.org/#concept-fe-disabled, with optgroup for options. Covers
+/// https://html.spec.whatwg.org/#concept-fe-disabled, with optgroup for options and, as
+/// in Chromium, the select for its options and optgroups. Covers
 /// form-associated custom elements, which Chromium disables like the other listed
 /// elements.
 pub(crate) fn is_disabled(store: &DocumentStore, id: NodeId) -> bool {
@@ -143,12 +144,24 @@ pub(crate) fn is_disabled(store: &DocumentStore, id: NodeId) -> bool {
     };
     match e.local_name.as_str() {
         "option" => {
-            e.attributes.get("disabled").is_some()
-                || parent(store, id).is_some_and(|p| {
-                    is(store, p, "optgroup") && attr(store, p, "disabled").is_some()
-                })
+            if e.attributes.get("disabled").is_some() {
+                return true;
+            }
+            match option_list_ancestor(store, id) {
+                Some(p) if is(store, p, "optgroup") => {
+                    attr(store, p, "disabled").is_some()
+                        || option_list_ancestor(store, p)
+                            .is_some_and(|s| is(store, s, "select") && is_disabled(store, s))
+                }
+                Some(p) => is(store, p, "select") && is_disabled(store, p),
+                None => false,
+            }
         }
-        "optgroup" => e.attributes.get("disabled").is_some(),
+        "optgroup" => {
+            e.attributes.get("disabled").is_some()
+                || option_list_ancestor(store, id)
+                    .is_some_and(|s| is(store, s, "select") && is_disabled(store, s))
+        }
         "button" | "input" | "select" | "textarea" | "fieldset" => {
             e.attributes.get("disabled").is_some() || in_disabled_fieldset(store, id)
         }
@@ -157,6 +170,28 @@ pub(crate) fn is_disabled(store: &DocumentStore, id: NodeId) -> bool {
         }
         _ => false,
     }
+}
+
+/// Chromium: an option or optgroup is also disabled when its select is, and an option
+/// through any ancestor optgroup, not only its parent. Both are found as the nearest
+/// ancestor that is a select, optgroup, option, datalist or hr; only a select or (for an
+/// option) an optgroup counts, so another list element in between cuts the link.
+/// Checked against Chromium 158; the spec disables an option only through its parent
+/// optgroup.
+fn option_list_ancestor(store: &DocumentStore, id: NodeId) -> Option<NodeId> {
+    let mut current = parent(store, id);
+    while let Some(p) = current {
+        if let Some(e) = element(store, p) {
+            if matches!(
+                e.local_name.as_str(),
+                "select" | "optgroup" | "option" | "datalist" | "hr"
+            ) {
+                return Some(p);
+            }
+        }
+        current = parent(store, p);
+    }
+    None
 }
 
 /// Whether a disabled fieldset ancestor disables `id`: it does unless `id` is inside

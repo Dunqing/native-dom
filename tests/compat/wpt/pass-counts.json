@@ -4944,15 +4944,7 @@
       ":open pseudo-class invalidation with select.showPicker()"
     ]
   },
-  "css/selectors/invalidation/option-disabled-when-ancestor-changes.html": {
-    "pass": [],
-    "fail": [
-      "optgroup :disabled and :has(optgroup:disabled) invalidate when ancestor fieldset disabled toggles",
-      "optgroup :disabled and :has(optgroup:disabled) invalidate when ancestor select disabled toggles",
-      "option :disabled and :has(option:disabled) invalidate when ancestor fieldset disabled toggles",
-      "option :disabled and :has(option:disabled) invalidate when ancestor select disabled toggles"
-    ]
-  },
+  "css/selectors/invalidation/option-disabled-when-ancestor-changes.html": 4,
   "css/selectors/invalidation/part-dir.html": {
     "pass": [],
     "fail": [
@@ -18588,23 +18580,24 @@
   "html/semantics/forms/the-select-element/customizable-select/option-color-inheritance.html": 1,
   "html/semantics/forms/the-select-element/customizable-select/option-disabled-invalid-nesting.html": 1,
   "html/semantics/forms/the-select-element/customizable-select/option-disabled-optgroup-wrapper.html": {
-    "pass": [],
-    "fail": [
+    "pass": [
       ":disabled matches option in wrapper inside disabled optgroup",
-      ":disabled updates dynamically when optgroup disabled changes with wrapper",
+      ":disabled updates dynamically when optgroup disabled changes with wrapper"
+    ],
+    "fail": [
       "selectedness setting algorithm skips wrapped options in disabled optgroup"
     ]
   },
   "html/semantics/forms/the-select-element/customizable-select/option-disabled-optgroup.html": {
     "pass": [
       "nested optgroup",
+      "nesting options and optgroups in disabled select",
+      "options should check ancestor optgroup for disabled state.",
       "select in optgroup"
     ],
     "fail": [
       "disabled select",
-      "nested options",
-      "nesting options and optgroups in disabled select",
-      "options should check ancestor optgroup for disabled state."
+      "nested options"
     ]
   },
   "html/semantics/forms/the-select-element/customizable-select/option-form-ancestor-select.html": {

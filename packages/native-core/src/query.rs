@@ -913,8 +913,9 @@ pub(crate) fn is_disableable_control(
 }
 
 /// `:disabled`. Only form controls and form-associated custom elements match, as in
-/// Chromium: one is disabled by its own attribute, a disabled `<optgroup>` parent
-/// (options) or a disabled `<fieldset>` ancestor outside its first `<legend>`. A `<div
+/// Chromium: one is disabled by its own attribute, a disabled `<optgroup>` (options), a
+/// disabled `<select>` (its options and optgroups) or a disabled `<fieldset>` ancestor
+/// outside its first `<legend>`. A `<div
 /// disabled>` does not match.
 pub(crate) fn element_matches_disabled(store: &DocumentStore, id: NodeId) -> bool {
     let Ok(node) = store.node(id) else {

@@ -973,12 +973,98 @@ fn matches_controls_disabled_by_a_fieldset() {
             .collect()
     };
     // #d isn't a form control, so it matches neither.
-    let disabled = ["fs", "legend2", "b", "s", "og", "o1", "inner", "t"];
+    let disabled = ["fs", "legend2", "b", "s", "og", "o1", "o2", "inner", "t"];
     // The indexed matcher and Servo's matcher agree.
     assert_eq!(ids(":disabled"), disabled);
     assert_eq!(ids(":is(:disabled)"), disabled);
-    assert_eq!(ids(":enabled"), ["legend1", "o2", "out"]);
-    assert_eq!(ids("fieldset :enabled"), ["legend1", "o2"]);
+    assert_eq!(ids(":enabled"), ["legend1", "out"]);
+    assert_eq!(ids("fieldset :enabled"), ["legend1"]);
+}
+
+/// Options and optgroups of a disabled select are disabled, as in Chromium 158, through
+/// any ancestor optgroup; another select, option, optgroup, datalist or hr in between
+/// cuts the link. Built with DOM calls, since the parser drops some of these nestings.
+#[cfg(feature = "stylo")]
+#[test]
+fn matches_options_of_a_disabled_select() {
+    let mut store = parse_html_document("").unwrap();
+    let body = query_selector(&store, store.document_node(), "body")
+        .unwrap()
+        .unwrap();
+    // (id, parent id or "" for body, disabled)
+    let tree = [
+        ("s", "", true),
+        ("o1", "s", false),
+        ("og", "s", false),
+        ("o2", "og", false),
+        ("d1", "og", false),
+        ("o3", "d1", false),
+        ("hr", "s", false),
+        ("o4", "hr", false),
+        ("dl", "s", false),
+        ("o5", "dl", false),
+        ("og2", "og", false),
+        ("s2", "s", false),
+        ("o6", "s2", false),
+        ("e", "", false),
+        ("og3", "e", false),
+        ("o7", "og3", false),
+        ("d2", "", false),
+        ("og4", "d2", true),
+        ("d3", "og4", false),
+        ("o8", "d3", false),
+    ];
+    let mut nodes = std::collections::HashMap::new();
+    for (id, parent, disabled) in tree {
+        let local = match id.trim_end_matches(char::is_numeric) {
+            "s" | "e" => "select",
+            "o" => "option",
+            "og" => "optgroup",
+            "d" => "div",
+            "dl" => "datalist",
+            other => other,
+        };
+        let node = store.create_element(local);
+        store.set_attribute(node, "id", id).unwrap();
+        if disabled {
+            store.set_attribute(node, "disabled", "").unwrap();
+        }
+        let parent = if parent.is_empty() {
+            body
+        } else {
+            nodes[parent]
+        };
+        store.append_child(parent, node).unwrap();
+        nodes.insert(id, node);
+    }
+    let doc = store.document_node();
+    let ids = |store: &DocumentStore, selector: &str| -> Vec<String> {
+        query_selector_all(store, doc, selector)
+            .unwrap()
+            .into_iter()
+            .map(|id| match &store.node(id).unwrap().kind {
+                crate::NodeKind::Element(e) => e.attributes.get("id").unwrap_or("").to_owned(),
+                _ => unreachable!(),
+            })
+            .collect()
+    };
+    // Expected lists from Chromium 158.
+    for selector in [":disabled", ":is(:disabled)"] {
+        assert_eq!(
+            ids(&store, selector),
+            ["s", "o1", "og", "o2", "o3", "og4", "o8"],
+            "{selector}"
+        );
+    }
+    for selector in [":enabled", ":is(:enabled)"] {
+        assert_eq!(
+            ids(&store, selector),
+            ["og2", "o4", "o5", "s2", "o6", "e", "og3", "o7"],
+            "{selector}"
+        );
+    }
+    store.remove_attribute(nodes["s"], "disabled").unwrap();
+    assert_eq!(ids(&store, ":disabled"), ["og4", "o8"]);
 }
 
 /// `:disabled`/`:enabled` apply to form-associated custom elements once defined, by

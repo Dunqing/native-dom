@@ -4259,6 +4259,45 @@ mod tests {
         assert_eq!(v(&engine, &store, a, "margin-right"), "3px");
     }
 
+    /// Toggling a select's `disabled` restyles its options and optgroups, which match
+    /// `:disabled` with it, as in Chromium.
+    #[test]
+    fn restyles_options_when_their_select_is_disabled() {
+        let mut store = parse_html_document(
+            "<select id=s disabled><option id=o1></option><optgroup id=og>\
+             <option id=o2></option></optgroup></select>",
+        )
+        .unwrap();
+        let mut engine = StyleEngine::new(1024, 768);
+        engine.set_author_sheets(vec![
+            "option:disabled, optgroup:disabled { margin-left: 1px } \
+             option:enabled, optgroup:enabled { margin-left: 2px }"
+                .to_owned(),
+        ]);
+        let find = |name: &str| {
+            elements(&store)
+                .into_iter()
+                .find(|n| {
+                    matches!(&store.node(*n).unwrap().kind, NodeKind::Element(e)
+                        if e.attributes.get("id") == Some(name))
+                })
+                .unwrap()
+        };
+        let ids = ["o1", "og", "o2"].map(find);
+        let s = find("s");
+        let margins = |e: &StyleEngine, store: &DocumentStore| {
+            ids.map(|id| e.value(store, id, "margin-left").unwrap())
+        };
+        engine.flush(&mut store, 0.0);
+        assert_eq!(margins(&engine, &store), ["1px"; 3]);
+        store.remove_attribute(s, "disabled").unwrap();
+        engine.flush(&mut store, 0.0);
+        assert_eq!(margins(&engine, &store), ["2px"; 3]);
+        store.set_attribute(s, "disabled", "").unwrap();
+        engine.flush(&mut store, 0.0);
+        assert_eq!(margins(&engine, &store), ["1px"; 3]);
+    }
+
     #[test]
     fn page_color_scheme_resolves_normal_and_leaves_media_queries_light() {
         use super::page_color_scheme_is_dark as dark;
