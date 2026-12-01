@@ -1,0 +1,23 @@
+{
+  "task": "t161",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "455e52d",
+  "commits": ["455e52d refactor(vitest-browser): drop the escape hatch from the Vitest version check"],
+  "research_sha": "509dd8b (research/browser-mode-on-native-dom: research/browser-mode/data/2026-12-01-t161/, scripts/perf/t161/)",
+  "gate": "pass on 455e52d (full AGENTS.md gate incl. layout binding package tests, plus release:packages:pack); rerun after rebases over d9867e7 and c499387 (t162). No native-core change. No WPT: the WPT runner doesn't load vitest-browser. CI not run, billing.",
+  "summary": [
+    "New Vuetify pin: no Vuetify commit is on Vitest 5 (master 25aa875, dev ffb1da8, next 26cbda2 all pin ^4.1.11 on 2026-12-01), so the harness keeps 9a5ca3b and upgrades its install to Vitest 5.1.2 with scripts/perf/t161/vitest5.sh (catalog vitest, @vitest/browser-playwright, coverage-istanbul, ui -> 5.1.2; Vuetify's @vitest/browser patch dropped: its one hunk stops Vitest 4 scaling the tester iframe, which Vitest 5 no longer does). Research README pin table and t83/setup-bm.sh updated.",
+    "Pass counts (whole browser project, 1491 tests): Chromium 1460, native-dom 1391; 1390 of Chromium's 1460 pass (95.2%), 1 passes only on native-dom (VInfiniteCarousel 'pauses in place', Chromium fails reading 'playState'). 30 tests fail on both sides because Vitest 5's toHaveTextContent matches whole text (replacing Vitest 4's 10 Vitest 4-only failures); t145's Vitest 4 count 1420 - 30 = 1390, so the move adds no native-dom miss. Misses: CDP touch drag 29, media/Web Audio 22, CSS zoom 7, 12 others (list in vuetify-misses.txt).",
+    "Timing (pass-in-both list, 72 files / 576 tests, --maxWorkers=4, own --fsModuleCachePath per side, warmup + 2 rotating rounds): Chromium 29.99 s, native-dom 24.91 s, A/A 24.36 s (-2.2%) -> 1.20x faster than Chromium; peak PSS 1063 vs 2435 MB (2.3x less). All runs 576/576. Measured on main eda6740 + this change (same package code as 455e52d), release binding --features layout md5 05dec657cf8939ff8ae83e8079e68ff0, chromium-headless-shell 158.0.8127.36, 4 vCPU, Node 22.23.5. t155's 1.15x was on Vitest 4's 51-file list, so not a before/after.",
+    "455e52d removes NATIVE_DOM_VITEST_BROWSER_ANY_VITEST from checkVitestVersions (vitest-internals.ts) and updates docs/design/defaults.md, docs/migration.md (Vuetify numbers on Vitest 5) and packages/bench/README.md (pin is on Vitest 4; vitest5.sh)."
+  ],
+  "gotchas": [
+    "In a fresh container, pnpm -w test fails in jest-environment ('Failed to resolve entry for package @native-dom/register') until something has built packages/register/dist; run pnpm -w build once before the gate.",
+    "Vitest 5's expect.element(...).toHaveTextContent matches the whole normalized text, not a substring: 30 Vuetify tests fail on Chromium and native-dom alike. Not a native-dom gap.",
+    "The harness's Vuetify install now has a modified pnpm-workspace.yaml and pnpm-lock.yaml; vitest5.sh is idempotent but re-runs pnpm install without --frozen-lockfile.",
+    "t155/bm.sh's NATIVE_DOM_VITEST_BROWSER_ANY_VITEST=1 for Vuetify is now inert; use t161/bm.sh (Vitest 5, with --fsModuleCachePath).",
+    "A mistyped install path ($W unset) left two stray directories, /ndA and /ndB, in this container; the rm safety check refused removing them. They are throwaway harness installs."
+  ],
+  "wip_branch": "wip/perf-2-t161, -b, -c (superseded), wip/perf-2-t161-d (= 455e52d); all can be deleted"
+}
