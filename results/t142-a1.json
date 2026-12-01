@@ -1,0 +1,20 @@
+{
+  "task": "t142",
+  "status": "blocked",
+  "sha": "9a7d603",
+  "wip_branch": "wip/perf-2-t142-e",
+  "main_base": "4813cec",
+  "gate": "passed at 301b6b7 (same code as 9a7d603, which only adds the pass-counts update): cargo fmt, check, typecheck, test, build, pack:js:check, test:consumer, layout binding + package tests. CI not run, billing.",
+  "summary": [
+    "Reproduced A9 at 4813cec with the audit's probe: native-dom [5,7,100,20], Chromium 158 [8,8,120,40] (checked with Playwright's Chromium 158.0.8127.36).",
+    "Fix (runtime/src/rendering.ts elementBox, index.ts clientWidth/Height, observers.ts ResizeObserver no-layout path): the layout-off stub now gives the border box (definite width/height + padding + borders per box-sizing) for offset*/getBoundingClientRect, the padding box for client*, and applies left/top only to positioned elements. The probe now reads [0,0,120,40]; the in-flow position (Chromium's 8 px body margin), auto/% sizes, offsetLeft/Top and clientLeft/Top need layout and stay 0 (documented in docs/design/defaults.md). Matches Chromium on 3 probe variants (static+padding, absolute+border, border-box); regression test in runtime-elements.test.ts.",
+    "Full WPT (release binding, at 301b6b7): 99319/106580 subtests, 0 unexpected; resize-observer/scrollbars-2.html gained 1 subtest, recorded in pass-counts.json (in 9a7d603).",
+    "Real-world, all 14 suites, native-dom, 1 run each: 12 pass. lexical fails 6 DateTimeComponent tests ('expected a day to pick'), and they fail identically on 4813cec: pre-existing and date-dependent (run on 2026-12-01), not this change. mui-material: 2 NEW failures caused by this change, which pass on main, jsdom and happy-dom: 'src/styles/densityContract.test.tsx > density contract > inputs > high|medium: the Autocomplete value stops before the end buttons'. The Autocomplete input is width:0 with padding, so its border box is now padding-wide, while the absolutely positioned end adornment (right:9px, left:auto) still sits at x=0 without layout; drift 4 px instead of 0. Mixing Chromium sizes with zero in-flow positions can't satisfy comparisons like this one; only real layout can."
+  ],
+  "question": "Land with this tradeoff? Options: (A, recommended) land 9a7d603 rebased on main, adding the 2 mui tests to benchmarks/realworld-known-failures/mui-material.json with reason 'layout off: the geometry stub counts padding as Chromium does but in-flow positions stay 0' (rerun gate + mui-material before pushing). Sizes then follow Chromium for browser-written tests, at the cost of comparisons of sizes against positions that pass on jsdom's all-zero geometry. (B) don't land; A9 stays documented as 'needs layout' and the layout-off stub stays as it is. Rebasing onto newer main is needed for either option, since other tasks are landing.",
+  "gotchas": [
+    "Five suite repos (tldraw, nuxt-ui, tanstack-query, element-plus, reka-ui) are pinned to short SHAs, which `git fetch --depth 1 origin <sha>` can't fetch; use `git clone --filter=blob:none --no-checkout` then checkout.",
+    "WPT --folders=... --update-pass-counts rewrites report.json with only those folders; don't commit that report.json.",
+    "lexical's DateTimeComponent tests fail on 2026-12-01 on main too (date-dependent); expect them in other tasks' runs today."
+  ]
+}
