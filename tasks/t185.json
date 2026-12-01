@@ -18,5 +18,5 @@
   "wip_branch": "wip/perf-2-t185",
   "approval": "The user answered t185's question with \"A\" (relayed by the report session, 2026-12-01 ~17:30): with layout off, elementFromPoint/elementsFromPoint keep returning null/[] (no NotSupportedError); land the rest (config TypeErrors naming the closest option; NotSupportedError for script navigation to another document) through the normal gate.",
   "blocked_by": null,
-  "archived": false
+  "archived": true
 }
