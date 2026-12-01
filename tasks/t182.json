@@ -14,5 +14,5 @@
   "wip_branch": "wip/perf-2-t182",
   "approval": "The user typed \"approve\" in the dispatcher session (2026-12-01 ~13:45) for t182's step-1 plan (wip/perf-2-t182 e7df1d5, results/t182-a1.json) with its recommended choices: cli kept private out of the release; user-event/dom optional peers; runtime stats helpers to ./internal (decisions.md 2026-12-01 ~13:45). npm deprecate of @native-dom/register is not approved.",
   "blocked_by": null,
-  "archived": false
+  "archived": true
 }
