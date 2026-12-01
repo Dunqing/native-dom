@@ -1,0 +1,16 @@
+{
+  "status": "landed",
+  "sha": "591f5be",
+  "gate": "pass: full AGENTS.md gate at 591f5be (cargo fmt, check, typecheck, test, build, pack:js:check, test:consumer, layout binding + package tests); main hadn't moved (6405bff), so no rebase. native-core.yml and release:packages:pack not required (only benchmarks/realworld-known-failures/mui-material.json changed). CI not run (billing).",
+  "summary": [
+    "598 of the 602 isLayoutSupported() tests pass with layout on. mui-material (a26374c0) ran in full with nothing skipped through the installed @native-dom/vitest environment, NATIVE_DOM_LAYOUT=1, release stylo+layout binding built from 6405bff (25 failures in all; the other 21 are already in other entries). The group is now scoped with withoutBindingFeatures: [\"layout\"] and keeps those 598.",
+    "The other 4 are one group, all in Popover.test.js: 'transition lifecycle > handleEntering(element) > should set the inline styles for the enter phase' and 'prop: marginThreshold > positioning when marginThreshold=0/16/18 > when no movement is needed'. They pass in Chromium 158 through MUI's browser-mode config (t173's executablePath wrapper), but only because Vitest browser mode's test page sets html/body { margin: 0 }: its default anchor (an empty div appended to body) sits at 0,0. A plain Chromium 158 page (Playwright, setContent, 1024x896) puts the same div at 8,8 with body margin 8px, exactly what native-dom reports, so the popover's top and transform origin are off by 8px there too. Not a Chromium difference and not a native-dom bug: they get their own unscoped entry (they also fail with layout off, on the anchorEl warning).",
+    "mui-material harness (bench:real:raw --suite=mui-material --dom=native-dom --runs=1, release layout binding, at 591f5be's tree): --layout exit 0, 27 known failures skipped (625 before), wall 78.9 s; without --layout exit 0, 741 skipped (unchanged), wall 68.0 s."
+  ],
+  "gotchas": [
+    "MUI's test setup swallows console.log in tests; to probe values from a temporary test, throw an Error with them instead.",
+    "Vitest browser mode's tester page carries a style block (html, body { padding: 0; margin: 0; min-height: 100vh }), so browser-mode results for body-relative geometry differ from a plain Chromium page; check such cases with a plain Playwright page too.",
+    "The t173 wrapper config (vitest.config.browser.local158.mts, local in the mui checkout) can be written as: import sharedConfig, await it, then replace config.test.browser.provider with playwright({ launchOptions: { executablePath: '/opt/pw-browsers/chromium' } })."
+  ],
+  "wip_branch": "wip/perf-2-t176 (591f5be, same as main; can be deleted)"
+}
