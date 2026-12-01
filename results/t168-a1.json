@@ -1,0 +1,16 @@
+{
+  "task": "t168",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "6079f86",
+  "wip_branch": "wip/perf-2-t168 (same as the landed commit; can be deleted)",
+  "gate": "AGENTS.md gate passed on e7c0790 (on 9987d96) and again after rebasing onto 4a84528 (on 6079f86). Data-only change (manifest.json + upstream-report.json): native-core.yml steps, WPT and real-world not run. happy-dom upstream comparison on e7c0790: 5463 tests, 5285 pass, 178 expected-fail, 0 out-of-scope, 0 unexpected. CI not run, billing.",
+  "summary": [
+    "Ran happy-dom's QuerySelector ':disabled' fixture (upstream cd6f87ff) in Chromium 158 (158.0.8127.36, local Playwright), on both a detached and a connected container: 7 elements (input, button, fieldset, select, both options, textarea), then 6 after re-enabling the radio. happy-dom expects 6, then 5: it counts only the option that has its own disabled attribute.",
+    "native-dom matches Chromium (since 62fa21e), so there was no native-dom fix. Recorded the test in tests/compat/happy-dom/manifest.json deliberateDifferences with a Chromium-labeled reason, and refreshed upstream-report.json."
+  ],
+  "gotchas": [
+    "The comparison script clones .cache/happy-dom-upstream itself on first run (about a minute); `pnpm -w build` must run first."
+  ],
+  "ci": "CI not run, billing"
+}
