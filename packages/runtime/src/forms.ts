@@ -8,7 +8,7 @@ import { FormDataEvent, type MouseEvent, PointerEvent, SubmitEvent } from "./eve
 import { File } from "./file.js";
 import { FormData } from "./form-data.js";
 import { setSelectorFormState } from "./html-state.js";
-import { URL } from "./platform.js";
+import { setLocationHref, URL } from "./platform.js";
 import {
   Element,
   HTMLButtonElement,
@@ -442,7 +442,9 @@ export function submitForm(
   const targetName = submissionTargetName(form, submitter);
   const lowered = targetName.toLowerCase();
   if (lowered === "" || lowered === "_self" || lowered === "_parent" || lowered === "_top") {
-    window.location.href = url;
+    // native-dom loads no other document: the submission only updates the URL, and doesn't
+    // throw as script navigation does, since it runs as a click's default action.
+    setLocationHref(window.location, url);
     return;
   }
   const frame = namedFrame(document, targetName);

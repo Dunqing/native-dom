@@ -1,4 +1,5 @@
 import { TestEnvironment } from "jest-environment-node";
+import { checkBooleanOption, checkOptionNames } from "@native-dom/runtime/internal";
 import { createWindowGlobals, type RegisterOptions } from "@native-dom/runtime/register";
 
 type EnvironmentConfig = ConstructorParameters<typeof TestEnvironment>[0];
@@ -38,6 +39,13 @@ export default class NativeDomEnvironment extends TestEnvironment {
       nativeDom?: { layout?: unknown; timers?: unknown; url?: unknown; html?: unknown };
     };
     const nativeDom = options?.nativeDom;
+    checkOptionNames(
+      nativeDom,
+      "testEnvironmentOptions.nativeDom",
+      ["layout", "url", "html"],
+      ["timers"]
+    );
+    checkBooleanOption(nativeDom?.layout, "testEnvironmentOptions.nativeDom.layout");
     if (nativeDom?.timers !== undefined && nativeDom.timers !== "node") {
       throw new Error(
         "@native-dom/jest-environment: testEnvironmentOptions.nativeDom.timers " +

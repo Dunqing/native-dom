@@ -18,6 +18,20 @@ function apply(test: Test, options?: Parameters<typeof nativeDom>[0]): Test {
 }
 
 describe("nativeDom plugin", () => {
+  test("fails with a TypeError for an unknown or misspelled option", () => {
+    expect(() => nativeDom({ reuseworkers: true } as never)).toThrow(
+      new TypeError(
+        "nativeDom(options): reuseworkers is not an option; did you mean reuseWorkers? " +
+          "Options: youngGeneration, reuseWorkers. " +
+          "https://github.com/Dunqing/native-dom/blob/main/docs/options.md#user-facing"
+      )
+    );
+    expect(() => nativeDom({ layout: true } as never)).toThrow(/layout is not an option\. /);
+    expect(() => nativeDom({ youngGeneration: "no" } as never)).toThrow(
+      'nativeDom(options): youngGeneration must be true or false, not "no"'
+    );
+  });
+
   test("adds the young-generation flags to process pools", () => {
     expect(apply({}).execArgv).toEqual(youngGenerationFlags);
     expect(apply({ pool: "vmForks" }).execArgv).toEqual(youngGenerationFlags);

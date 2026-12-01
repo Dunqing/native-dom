@@ -18,6 +18,7 @@ to from tooling and issue reports. Rename one only together with its references.
 - [Notes per library](#notes-per-library)
 - [Packages merged in 0.0.11](#packages-merged-in-0011)
 - [Removed options](#removed-options)
+- [Errors for unsupported APIs](#errors-for-unsupported-apis)
 
 Every option and environment variable is listed in [`docs/options.md`](options.md).
 
@@ -222,10 +223,11 @@ has none).
 `window.location` and its members are unforgeable, as in Chromium: `delete window.location`,
 `Object.defineProperty(window, "location", …)`, `vi.stubGlobal("location", …)` and
 `vi.spyOn(location, "reload")` throw. Vitest's jsdom environment copies the window's
-properties onto the global as configurable ones, so this works there. Navigate instead
-(`location.href = "https://example.com/page"`, or `history.replaceState` for the same
-origin), or move the code that reads `location` behind a function the test can mock.
-Assigning `window.location = url` navigates.
+properties onto the global as configurable ones, so this works there. Change the URL with
+`history.replaceState` (same origin) or `environmentOptions.nativeDom.url` instead, or
+move the code that reads `location` behind a function the test can mock.
+Navigating to another document throws ([Navigation](#navigation)); set the starting URL
+with `environmentOptions.nativeDom.url` instead.
 
 ### Fix: validation messages
 
@@ -735,3 +737,57 @@ error that names its replacement.
 New in 0.0.11: `environmentOptions.nativeDom.url` and `.html` (and the same in Jest's
 `testEnvironmentOptions.nativeDom` and `register()`) set the test document's URL and
 markup.
+
+## Errors for unsupported APIs
+
+Where native-dom can't give Chromium's answer, it throws an error that says so and links
+here, instead of returning an answer that looks real. The error types are the ones
+Chromium throws for the closest situation. Feature detection (`"x" in window`,
+`typeof`) is unaffected: every API below exists.
+
+### Options
+
+An unknown or misspelled option throws a `TypeError` that names the closest option, and
+so does a `layout` that isn't `true` or `false`: in `environmentOptions.nativeDom`,
+`testEnvironmentOptions.nativeDom`, `register()`, `createWindowGlobals()` and
+`nativeDom()` from `@native-dom/vitest/config`. Every option is in
+[`docs/options.md`](options.md). Removed options name their replacement
+([Removed options](#removed-options)).
+
+### Without layout
+
+Nothing here throws for want of layout. With layout off, geometry reads
+(`getBoundingClientRect()`, `offsetWidth`, `clientWidth`, `getClientRects()`) stay zero,
+`elementFromPoint()` and `elementsFromPoint()` return `null` and `[]` (libraries call them
+in event handlers, such as reka-ui's tooltip and Lexical's click handling), and
+`scrollIntoView()`, `scrollTo()` and `scrollBy()` scroll nothing. Turn layout on for tests
+that need real answers ([layout is off by default](#fix-layout-is-off-by-default)).
+`caretPositionFromPoint()` and `caretRangeFromPoint()` don't exist, so editors take their
+fallback path, as under jsdom.
+
+### Navigation
+
+native-dom has one document per window and loads nothing. Script navigation to another
+document throws a `NotSupportedError` `DOMException`: assigning `location.href`,
+`location.pathname`, `location.search`, `location.host`, `location.hostname`,
+`location.port` or `location.protocol`, `location.assign()`, `location.replace()`,
+`location.reload()`, assigning `window.location` or `document.location`, and
+`window.open(url, "_self")` (or `_parent`, `_top`). The URL stays as it was.
+
+What works:
+
+- Fragment navigation: `location.hash = "#x"`, or a URL that differs only in its
+  fragment (`location.assign("#x")`), updates the URL and fires `hashchange`, as in
+  Chromium.
+- `history.pushState()` and `replaceState()` change the URL within the origin.
+- The starting URL is `environmentOptions.nativeDom.url` (Jest:
+  `testEnvironmentOptions.nativeDom.url`; `new Window({ url })`).
+- `window.open(url)` with another target opens a new window with an empty document at
+  that URL.
+- A link click or form submission doesn't throw, since it runs as a click's default
+  action: a same-document link scrolls to its fragment, a GET submission updates the URL,
+  and nothing loads.
+
+Iframes get a document of their own: an empty one at `about:blank`, or their `srcdoc`.
+An iframe with a `src` gets an empty document at that URL; nothing is
+fetched.

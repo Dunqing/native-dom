@@ -3323,8 +3323,9 @@ describe("runtime elements", () => {
     ]).toEqual([false, false, false, false, ""]);
     // @ts-expect-error -- the command argument is required.
     expect(() => window.document.execCommand()).toThrow(TypeError);
-    // With native layout, as in Chromium, the root element is under every point.
+    // With layout off nothing is hit, and nothing throws: libraries call these in handlers.
     expect(window.document.elementFromPoint(0, 0)).toBe(null);
+    expect(window.document.elementsFromPoint(0, 0)).toEqual([]);
     expect(window.document.createTextNode(1).data).toBe("1");
     expect(window.document.createComment(null).data).toBe("null");
     expect(() => window.document.createTextNode()).toThrow(TypeError);

@@ -1,5 +1,5 @@
 import { EventTarget, PopStateEvent } from "./events.js";
-import { Location, URL } from "./platform.js";
+import { Location, setLocationHref, URL } from "./platform.js";
 
 interface HistoryEntry {
   state: unknown;
@@ -76,13 +76,13 @@ export class History {
     }
     this.#index = nextIndex;
     const entry = this.#entries[this.#index];
-    this.#location.href = entry.url;
+    setLocationHref(this.#location, entry.url);
     this.#eventTarget?.dispatchEvent(new PopStateEvent("popstate", { state: entry.state }));
   }
 
   #applyUrl(url: string | URL | null | undefined): string {
     if (url !== undefined && url !== null && String(url) !== "") {
-      this.#location.href = String(url);
+      setLocationHref(this.#location, String(url));
     }
     return this.#location.href;
   }

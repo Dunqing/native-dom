@@ -1,4 +1,5 @@
 import { notifyIntersectionObservers } from "./observers.js";
+import { type Location, setLocationHref } from "./platform.js";
 import { VirtualConsole, VirtualConsolePrinter } from "./virtual-console.js";
 
 export interface WindowOptions {
@@ -203,7 +204,7 @@ export function createHappyDOMApi(
       dispatchResize(window);
     },
     setURL(url: string) {
-      window.location.href = String(url);
+      setLocationHref(window.location as Location, String(url));
     },
     setViewport(viewport: { devicePixelRatio?: number; height?: number; width?: number }) {
       applyWindowSize(window, viewport);

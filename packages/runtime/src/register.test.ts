@@ -24,6 +24,13 @@ describe("register", () => {
     }
   });
 
+  it("fails with a TypeError for an unknown or misspelled option", () => {
+    expect(() => register({ URL: "http://localhost/" } as never)).toThrow(
+      "register(options).URL is not an option; did you mean register(options).url?"
+    );
+    expect(() => register({ layout: "yes" } as never)).toThrow(TypeError);
+  });
+
   it("starts with a standards-mode document", () => {
     const window = register();
     expect(window.document.compatMode).toBe("CSS1Compat");

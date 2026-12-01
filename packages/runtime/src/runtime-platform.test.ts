@@ -971,8 +971,10 @@ describe("runtime platform", () => {
     expect(popup?.closed).toBe(true);
 
     expect(window.open("/private", "_blank", "noopener")).toBeNull();
-    expect(window.open("/self", "_self")).toBeNull();
-    expect(window.location.href).toBe("https://example.test/self");
+    // Navigating this window to another document isn't supported; a fragment is.
+    expect(() => window.open("/self", "_self")).toThrow(/doesn't navigate to another document/);
+    expect(window.open("#self", "_self")).toBeNull();
+    expect(window.location.hash).toBe("#self");
   });
 
   it("supports URL constructors and blob object URLs", () => {
@@ -1231,7 +1233,7 @@ describe("runtime platform", () => {
 
     expect(window.document.cookie).toBe("b=two words; a=2; bad; empty=");
 
-    window.location.href = "https://sub.test.com/path/to/cookie/";
+    window[HAPPY_DOM_API].setURL("https://sub.test.com/path/to/cookie/");
     window.document.cookie = "a=3; domain=invalid.com";
     expect(window.document.cookie).toBe("b=two words; a=2; bad; empty=");
     window.document.cookie = "a=3; domain=test.com";
@@ -3385,9 +3387,15 @@ describe("runtime platform", () => {
     expect(() => Object.defineProperty(window, "location", { value: {} })).toThrow(TypeError);
     expect(Reflect.deleteProperty(window, "location")).toBe(false);
     expect(Reflect.set(window, "document", null)).toBe(false);
-    // [PutForwards=href]: assigning location navigates.
-    (window as unknown as { location: unknown }).location = new URL("http://localhost/next");
-    expect(window.location.href).toBe("http://localhost/next");
+    // [PutForwards=href]: assigning location navigates, which native-dom supports for a
+    // fragment only.
+    const before = window.location.href;
+    expect(() => {
+      (window as unknown as { location: unknown }).location = new URL("http://localhost/next");
+    }).toThrow(window.DOMException);
+    expect(window.location.href).toBe(before);
+    (window as unknown as { location: unknown }).location = "#next";
+    expect(window.location.hash).toBe("#next");
 
     const { document } = window;
     expect(Object.getOwnPropertyDescriptor(document, "location")).toMatchObject({
@@ -3396,12 +3404,12 @@ describe("runtime platform", () => {
     });
     expect(document.location).toBe(window.location);
     expect(Reflect.deleteProperty(document, "location")).toBe(false);
-    (document as unknown as { location: unknown }).location = "/from-document";
-    expect(window.location.href).toBe("http://localhost/from-document");
+    (document as unknown as { location: unknown }).location = "#from-document";
+    expect(window.location.hash).toBe("#from-document");
     const created = document.implementation.createHTMLDocument();
     expect(created.location).toBeNull();
     (created as unknown as { location: unknown }).location = "/ignored";
-    expect(window.location.href).toBe("http://localhost/from-document");
+    expect(window.location.hash).toBe("#from-document");
 
     const { location } = window;
     expect(Object.getOwnPropertyNames(window.Location.prototype)).toEqual(["constructor"]);
@@ -3431,7 +3439,7 @@ describe("runtime platform", () => {
       enumerable: false,
       configurable: false
     });
-    expect(String(location)).toBe("http://localhost/from-document");
+    expect(String(location)).toBe("http://localhost/start#from-document");
   });
 
   it("supports location and history state basics", async () => {
@@ -3446,7 +3454,7 @@ describe("runtime platform", () => {
       hashChanges.push(event as InstanceType<typeof window.HashChangeEvent>);
     });
 
-    window.location.href = "http://localhost/base";
+    window[HAPPY_DOM_API].setURL("http://localhost/base");
     expect(window.location.origin).toBe("http://localhost");
     expect(window.location.protocol).toBe("http:");
     expect(window.location.host).toBe("localhost");
@@ -3469,20 +3477,38 @@ describe("runtime platform", () => {
     expect(window.location.pathname).toBe("/first");
     expect(states).toEqual([{ page: 1 }]);
 
-    window.location.assign("/assigned");
-    expect(window.location.href).toBe("http://localhost/assigned");
-    window.location.replace("/replaced#hash");
-    expect(window.location.href).toBe("http://localhost/replaced#hash");
+    // Navigation to another document throws NotSupportedError and leaves the URL as it was.
+    for (const navigate of [
+      () => window.location.assign("/assigned"),
+      () => window.location.replace("/replaced#hash"),
+      () => window.location.reload(),
+      () => (window.location.href = "/other"),
+      () => (window.location.pathname = "/other"),
+      () => (window.location.search = "?q=1")
+    ]) {
+      expect(navigate).toThrow(
+        expect.objectContaining({
+          name: "NotSupportedError",
+          message: expect.stringContaining("migration.md#navigation")
+        })
+      );
+    }
+    expect(window.location.href).toBe("http://localhost/first?tab=a#top");
+    window.history.replaceState(null, "", "/replaced");
 
+    // A fragment navigation updates the URL and fires hashchange.
+    window.location.replace("#hash");
+    expect(window.location.href).toBe("http://localhost/replaced#hash");
     window.location.hash = "#next";
     expect(window.location.href).toBe("http://localhost/replaced#next");
     expect(hashChanges).toEqual([]);
     await window[HAPPY_DOM_API].waitUntilComplete();
 
-    expect(hashChanges).toHaveLength(1);
+    expect(hashChanges.map((event) => [event.oldURL, event.newURL])).toEqual([
+      ["http://localhost/replaced", "http://localhost/replaced#hash"],
+      ["http://localhost/replaced#hash", "http://localhost/replaced#next"]
+    ]);
     expect(hashChanges[0]).toBeInstanceOf(window.HashChangeEvent);
-    expect(hashChanges[0].oldURL).toBe("http://localhost/replaced#hash");
-    expect(hashChanges[0].newURL).toBe("http://localhost/replaced#next");
   });
 
   it("provides in-memory web storage", () => {

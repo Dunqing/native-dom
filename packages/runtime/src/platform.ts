@@ -1,7 +1,7 @@
 import type { Element } from "./index.js";
 import { EventTarget, HashChangeEvent, type Event } from "./events.js";
 import { Blob, File as NativeDOMFile } from "./file.js";
-import { DOMException } from "./errors.js";
+import { DOMException, navigationError } from "./errors.js";
 import { ILLEGAL_CONSTRUCTOR_SYMBOL } from "./internal-symbols.js";
 
 type PlatformFile = NativeDOMFile | InstanceType<typeof globalThis.File>;
@@ -9,15 +9,36 @@ type LocationEventTarget = EventTarget & {
   setTimeout?: (handler: () => void, timeout?: number) => unknown;
 };
 
+/**
+ * Sets a location's URL without navigating: for the window's own setup and reset, history
+ * traversal and pushState(), and form submissions, which update the URL as before.
+ */
+export let setLocationHref: (location: Location, href: string) => void;
+
+/**
+ * Navigates `location` to `url` (already resolved) for script: a fragment navigation updates
+ * the URL and fires hashchange; navigation to another document throws NotSupportedError,
+ * as native-dom has one document per window (docs/migration.md, "Navigation"). `context` is
+ * the message's prefix, as "Failed to execute 'assign' on 'Location'".
+ */
+export let navigateLocation: (location: Location, url: string, context: string) => void;
+
 export class Location {
   #href: string;
   readonly #eventTarget: LocationEventTarget | null;
+
+  static {
+    setLocationHref = (location, href) => {
+      location.#href = location.#resolveHref(href);
+    };
+    navigateLocation = (location, url, context) => location.#navigate(url, context);
+  }
 
   constructor(href = "about:blank", eventTarget: LocationEventTarget | null = null) {
     Object.defineProperties(this, locationUnforgeables);
     this.#eventTarget = eventTarget;
     this.#href = "about:blank";
-    this.href = href;
+    this.#href = this.#resolveHref(href);
   }
 
   get href(): string {
@@ -25,7 +46,7 @@ export class Location {
   }
 
   set href(value: string) {
-    this.#href = this.#resolveHref(value);
+    this.#navigate(this.#resolveHref(value), "Failed to set the 'href' property on 'Location'");
   }
 
   get origin(): string {
@@ -39,7 +60,7 @@ export class Location {
   set protocol(value: string) {
     const url = this.#url();
     url.protocol = String(value);
-    this.#href = url.href;
+    this.#navigate(url.href, "Failed to set the 'protocol' property on 'Location'");
   }
 
   get host(): string {
@@ -49,7 +70,7 @@ export class Location {
   set host(value: string) {
     const url = this.#url();
     url.host = String(value);
-    this.#href = url.href;
+    this.#navigate(url.href, "Failed to set the 'host' property on 'Location'");
   }
 
   get hostname(): string {
@@ -59,7 +80,7 @@ export class Location {
   set hostname(value: string) {
     const url = this.#url();
     url.hostname = String(value);
-    this.#href = url.href;
+    this.#navigate(url.href, "Failed to set the 'hostname' property on 'Location'");
   }
 
   get port(): string {
@@ -69,7 +90,7 @@ export class Location {
   set port(value: string) {
     const url = this.#url();
     url.port = String(value);
-    this.#href = url.href;
+    this.#navigate(url.href, "Failed to set the 'port' property on 'Location'");
   }
 
   get pathname(): string {
@@ -79,7 +100,7 @@ export class Location {
   set pathname(value: string) {
     const url = this.#url();
     url.pathname = String(value);
-    this.#href = url.href;
+    this.#navigate(url.href, "Failed to set the 'pathname' property on 'Location'");
   }
 
   get search(): string {
@@ -89,7 +110,7 @@ export class Location {
   set search(value: string) {
     const url = this.#url();
     url.search = String(value);
-    this.#href = url.href;
+    this.#navigate(url.href, "Failed to set the 'search' property on 'Location'");
   }
 
   get hash(): string {
@@ -105,14 +126,31 @@ export class Location {
   }
 
   assign(value: string): void {
-    this.href = value;
+    this.#navigate(this.#resolveHref(value), "Failed to execute 'assign' on 'Location'");
   }
 
   replace(value: string): void {
-    this.href = value;
+    this.#navigate(this.#resolveHref(value), "Failed to execute 'replace' on 'Location'");
   }
 
-  reload(): void {}
+  reload(): void {
+    throw navigationError("Failed to execute 'reload' on 'Location'", this.#href);
+  }
+
+  /**
+   * The HTML Standard's "navigate" for script: a URL equal to the current one but for a
+   * fragment it has is a fragment navigation; any other URL loads another document.
+   */
+  #navigate(url: string, context: string): void {
+    const fragment = url.indexOf("#");
+    if (fragment !== -1 && url.slice(0, fragment) === withoutFragment(this.#href)) {
+      const oldURL = this.#href;
+      this.#href = url;
+      this.#dispatchHashChange(oldURL, url);
+      return;
+    }
+    throw navigationError(context, url);
+  }
 
   toString(): string {
     return this.href;
@@ -153,6 +191,11 @@ export class Location {
       globalThis.setTimeout(dispatch, 0);
     }
   }
+}
+
+function withoutFragment(url: string): string {
+  const fragment = url.indexOf("#");
+  return fragment === -1 ? url : url.slice(0, fragment);
 }
 
 // Location's members are [LegacyUnforgeable] (HTML, "The Location interface"): own,
@@ -1092,9 +1135,12 @@ export class DataTransfer {
     }
   }
 
-  setDragImage(_image: Element, _x: number, _y: number): void {
-    throw new Error("Not implemented.");
-  }
+  /**
+   * Does nothing: the drag image is drag feedback that no DOM API reads, so Chromium's
+   * observable behavior is the same. (It threw "Not implemented." before, which failed drag
+   * handlers of libraries that set one.)
+   */
+  setDragImage(_image: Element, _x: number, _y: number): void {}
 }
 
 export class DataTransferItem {

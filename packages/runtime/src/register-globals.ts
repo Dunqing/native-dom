@@ -136,6 +136,7 @@ import {
   XMLSerializer
 } from "./index.js";
 import { checkLayoutBinding } from "./layout.js";
+import { checkBooleanOption, checkOptionNames } from "./errors.js";
 
 const installedGlobals = new Map<string, { exists: boolean; value: unknown }>();
 
@@ -554,6 +555,8 @@ export function createWindowGlobals(
   window: Window;
   globals: Map<string, unknown>;
 } {
+  checkOptionNames(options, "createWindowGlobals(options)", ["layout", "url", "html"], ["timers"]);
+  checkBooleanOption(options?.layout, "createWindowGlobals(options).layout");
   // A doctype keeps the test document in standards mode, as app pages are
   // (docs/design/defaults.md).
   const window = new Window({
@@ -758,6 +761,8 @@ export function createWindowGlobals(
 let restoreNamedProperties: (() => void) | null = null;
 
 export function register(options: RegisterOptions = {}): Window {
+  checkOptionNames(options, "register(options)", ["layout", "url", "html"], ["timers"]);
+  checkBooleanOption(options?.layout, "register(options).layout");
   const { window, globals } = createWindowGlobals(options);
   for (const [name, value] of globals) {
     installGlobal(name, value);

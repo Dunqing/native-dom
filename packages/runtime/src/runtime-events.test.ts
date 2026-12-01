@@ -1372,7 +1372,8 @@ describe("runtime events", () => {
     expect(dataTransfer.files).toHaveLength(1);
     dataTransfer.clearData();
     expect(dataTransfer.files).toHaveLength(1);
-    expect(() => dataTransfer.setDragImage(button, 0, 0)).toThrow("Not implemented.");
+    // No DOM API reads the drag image, so it does nothing, with no error.
+    expect(dataTransfer.setDragImage(button, 0, 0)).toBeUndefined();
     expect(new window.ClipboardEvent("copy").clipboardData).toBeNull();
   });
 

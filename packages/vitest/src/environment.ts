@@ -8,7 +8,9 @@ import {
 } from "./unforgeable.js";
 import { Window, type WindowOptions } from "@native-dom/runtime";
 import {
+  checkBooleanOption,
   checkLayoutBinding,
+  checkOptionNames,
   getRuntimeStats,
   hostLazyGlobalNames,
   isUntouchedHostGlobal,
@@ -414,11 +416,22 @@ function documentOptions(options: unknown): { url: string; html: string } {
 }
 
 /**
- * Throws for an option or environment variable that was removed, naming its replacement
- * (docs/migration.md, "Removed options").
+ * Throws for an unknown or misspelled `nativeDom` option, a `layout` that isn't a boolean, and an
+ * option or environment variable that was removed, naming its replacement (docs/migration.md,
+ * "Removed options").
  */
 function checkRemovedOptions(options: unknown): void {
   const nativeDom = (options as { nativeDom?: { timers?: unknown } } | undefined)?.nativeDom;
+  checkOptionNames(
+    nativeDom,
+    "environmentOptions.nativeDom",
+    ["layout", "url", "html"],
+    ["timers"]
+  );
+  checkBooleanOption(
+    (nativeDom as { layout?: unknown } | undefined)?.layout,
+    "environmentOptions.nativeDom.layout"
+  );
   if (nativeDom?.timers !== undefined && nativeDom.timers !== "node") {
     throw new Error(
       `@native-dom/vitest: environmentOptions.nativeDom.timers ${JSON.stringify(nativeDom.timers)} ` +

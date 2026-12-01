@@ -830,6 +830,23 @@ describe("native-dom Vitest environment", () => {
     }
   });
 
+  it("fails with a TypeError for an unknown or misspelled option and a non-boolean layout", async () => {
+    await expect(setupEnvironment({ nativeDom: { layuot: true } })).rejects.toThrow(
+      new TypeError(
+        "environmentOptions.nativeDom.layuot is not an option; did you mean " +
+          "environmentOptions.nativeDom.layout? Options: layout, url, html. " +
+          "https://github.com/Dunqing/native-dom/blob/main/docs/options.md#user-facing"
+      )
+    );
+    await expect(setupEnvironment({ nativeDom: { width: 800 } })).rejects.toThrow(
+      /^environmentOptions\.nativeDom\.width is not an option\. Options: layout, url, html\./
+    );
+    await expect(setupEnvironment({ nativeDom: { layout: "true" } })).rejects.toThrow(
+      'environmentOptions.nativeDom.layout must be true or false, not "true"'
+    );
+    await expect(setupEnvironment({ nativeDom: true })).rejects.toThrow(TypeError);
+  });
+
   it("takes the document's URL and markup from environmentOptions.nativeDom", async () => {
     const { global, teardown } = await setupEnvironment({
       nativeDom: { url: "https://example.test/app/", html: "<main id=app>ready</main>" }
@@ -866,8 +883,8 @@ describe("native-dom Vitest environment", () => {
         Object.defineProperty(global, "location", { value: new URL("https://example.com") })
       ).toThrow(TypeError);
       expect(Reflect.deleteProperty(global, "location")).toBe(false);
-      writable.location = "/next";
-      expect(global.location.href).toBe("http://localhost:3000/next");
+      writable.location = "#next";
+      expect(global.location.href).toBe("http://localhost:3000/#next");
       // Suites delete or stub window and document to run code as it runs on a server.
       const { document, window } = global;
       expect(Reflect.deleteProperty(global, "document")).toBe(true);

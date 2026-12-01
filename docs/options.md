@@ -4,7 +4,11 @@ Every option and environment variable native-dom reads, by package. Options and
 variables marked developer-only are for native-dom's own development and benchmarks;
 they can change without a migration note. Options removed in 0.0.11 fail with an
 error naming their replacement; see
-[Removed options](migration.md#removed-options).
+[Removed options](migration.md#removed-options). An unknown or misspelled option, or a
+`layout` that isn't `true` or `false`, fails with a `TypeError` naming the closest option
+(`nativeDom` options in every package, `register()`, `createWindowGlobals()` and
+`nativeDom()`); `new Window(options)` keeps accepting happy-dom's options. See
+[Errors for unsupported APIs](migration.md#errors-for-unsupported-apis).
 
 ## User-facing
 

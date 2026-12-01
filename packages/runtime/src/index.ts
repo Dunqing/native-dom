@@ -491,7 +491,8 @@ import {
   ScreenDetails,
   ScreenOrientation,
   Storage,
-  URL
+  URL,
+  navigateLocation
 } from "./platform.js";
 import {
   appendPendingElementInit,
@@ -3567,7 +3568,7 @@ export class Window extends EventTarget {
           : normalizedTarget === "_parent" && this.parent !== this
             ? this.parent
             : this;
-      targetWindow.location.href = resolvedUrl;
+      navigateLocation(targetWindow.location, resolvedUrl, "Failed to execute 'open' on 'Window'");
       return targetWindow === this ? null : targetWindow;
     }
 
@@ -16841,6 +16842,8 @@ function hitElements(
   y: number,
   all: boolean
 ): Element[] {
+  // With layout off this finds nothing (null, []) rather than throwing: libraries call it in
+  // event handlers (reka-ui's Tooltip, Lexical's click handling), 2026-12-01, t185.
   const ids = layoutHitTest(document, Number(x), Number(y), all) ?? [];
   const hits: Element[] = [];
   for (const id of ids) {

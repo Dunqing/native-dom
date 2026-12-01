@@ -63,6 +63,14 @@ describe("@native-dom/jest-environment", () => {
     );
   });
 
+  it("fails with a TypeError for an unknown or misspelled option", () => {
+    expect(() => createEnvironment({ nativeDom: { Layout: true } })).toThrow(
+      "testEnvironmentOptions.nativeDom.Layout is not an option; did you mean " +
+        "testEnvironmentOptions.nativeDom.layout?"
+    );
+    expect(() => createEnvironment({ nativeDom: { layout: 1 } })).toThrow(TypeError);
+  });
+
   it("takes the document's URL and markup from testEnvironmentOptions.nativeDom", async () => {
     const environment = createEnvironment({
       nativeDom: { url: "https://example.test/app/", html: "<!DOCTYPE html><main>ready</main>" }

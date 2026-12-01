@@ -3,6 +3,7 @@
 // docs/design/defaults.md, "Reused workers".
 import type { Document, Element, Window } from "./index.js";
 import { happyDOMApiOf } from "./internal-symbols.js";
+import { setLocationHref } from "./platform.js";
 
 /** Work a window has scheduled and not run yet, by kind. */
 export interface WindowPendingTasks {
@@ -58,7 +59,7 @@ export function resetWindow(window: Window): WindowPendingTasks {
   document._clearCookies();
 
   const initial = internals.initialState(window);
-  window.location.href = initial.url;
+  setLocationHref(window.location, initial.url);
   window.history._reset();
   window.name = "";
   window.localStorage.clear();

@@ -16,6 +16,37 @@ export interface NativeDomPluginOptions {
   reuseWorkers?: boolean;
 }
 
+const pluginOptionNames = ["youngGeneration", "reuseWorkers"] as const;
+const optionsDocs = "https://github.com/Dunqing/native-dom/blob/main/docs/options.md#user-facing";
+
+/**
+ * Throws a TypeError, as WebIDL does for a value of the wrong type, for options that aren't
+ * an object, an unknown or misspelled option and a value that isn't a boolean, so a mistake
+ * fails instead of doing nothing. (The environment's `nativeDom` options are checked by the
+ * runtime's checkOptionNames; this module runs in Vitest's main process, which doesn't load
+ * the runtime.)
+ */
+function checkPluginOptions(options: unknown): void {
+  if (typeof options !== "object" || options === null || Array.isArray(options)) {
+    throw new TypeError(`nativeDom(options): options must be an object. ${optionsDocs}`);
+  }
+  for (const [name, value] of Object.entries(options)) {
+    const known = pluginOptionNames.find((option) => option.toLowerCase() === name.toLowerCase());
+    if (known !== name) {
+      throw new TypeError(
+        `nativeDom(options): ${name} is not an option` +
+          (known ? `; did you mean ${known}?` : ".") +
+          ` Options: ${pluginOptionNames.join(", ")}. ${optionsDocs}`
+      );
+    }
+    if (value !== undefined && typeof value !== "boolean") {
+      throw new TypeError(
+        `nativeDom(options): ${name} must be true or false, not ${JSON.stringify(value)}. ${optionsDocs}`
+      );
+    }
+  }
+}
+
 type PoolOption = string | { name: string };
 
 /** The pool's name, with the reuse pool standing for the Vitest pool it wraps. */
@@ -104,6 +135,7 @@ function reuseWorkers(
  * workers ({@link reuseWorkers}).
  */
 export function nativeDom(options: NativeDomPluginOptions = {}): Plugin {
+  checkPluginOptions(options);
   const youngGeneration = options.youngGeneration ?? true;
   const reuse = options.reuseWorkers ?? false;
   return {
