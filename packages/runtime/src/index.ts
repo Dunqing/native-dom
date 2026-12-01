@@ -335,6 +335,11 @@ import {
   stepInputValue
 } from "./input-values.js";
 import {
+  sharedHTMLElementMember,
+  sharedHTMLElementMembers
+} from "./shared-html-element-members.js";
+import type { NodeId } from "./node-id.js";
+import {
   CAPABILITIES_SYMBOL,
   HAPPY_DOM_API,
   happyDOMApiOf,
@@ -608,7 +613,6 @@ export {
   FocusEvent,
   FormDataEvent,
   FormData,
-  getRuntimeStats,
   HashChangeEvent,
   History,
   InputEvent,
@@ -643,7 +647,6 @@ export {
   Range,
   RadioNodeList,
   RemotePlayback,
-  resetRuntimeStats,
   ResizeObserver,
   ResizeObserverEntry,
   ResizeObserverSize,
@@ -652,8 +655,6 @@ export {
   ScreenDetails,
   ScreenOrientation,
   Selection,
-  sanitizeInputValue,
-  setRuntimeStatsEnabled,
   StaticRange,
   Storage,
   StylePropertyMap,
@@ -710,15 +711,10 @@ export {
   type DOMMatrixInit,
   type DOMRectInit,
   type DOMStringMap,
-  type RuntimeStatsSnapshot,
   XMLSerializer
 };
 
-export { checkLayoutBinding } from "./layout.js";
-export { inputDateIsoWeek, inputIsoWeekDate } from "./input-values.js";
 export { FileReader } from "./file-reader.js";
-export { resetWindow, type WindowPendingTasks } from "./window-reset.js";
-export { hostLazyGlobalNames, isUntouchedHostGlobal } from "./host-globals.js";
 export { VisualViewport } from "./visual-viewport.js";
 export {
   CommandEvent,
@@ -1158,7 +1154,6 @@ const ownDocument = Symbol("ownDocument") as unknown as Document;
 /** IDs of unwrapped event ancestors and the document they belong to. */
 const lazyEventPaths = new WeakMap<object, { document: Document; ids: readonly NodeId[] }>();
 
-export type NodeId = number;
 type NodeInput = Node | string;
 type TimerHandle = ReturnType<typeof globalThis.setTimeout>;
 interface WindowOpenFeatures {
@@ -11905,9 +11900,6 @@ const SHARED_HTML_ELEMENT_MEMBERS = [
   "willValidate"
 ] as const;
 
-type SharedHTMLElementMember = (typeof SHARED_HTML_ELEMENT_MEMBERS)[number];
-
-const sharedHTMLElementMembers = new Map<string, PropertyDescriptor>();
 for (const name of SHARED_HTML_ELEMENT_MEMBERS) {
   const descriptor = Object.getOwnPropertyDescriptor(HTMLElement.prototype, name);
   if (!descriptor) {
@@ -11915,20 +11907,6 @@ for (const name of SHARED_HTML_ELEMENT_MEMBERS) {
   }
   sharedHTMLElementMembers.set(name, descriptor);
   Reflect.deleteProperty(HTMLElement.prototype, name);
-}
-
-/**
- * Reads a shared member's value for `element`, or binds it when it is a method,
- * whether or not the element's interface exposes the member.
- */
-export function sharedHTMLElementMember<K extends SharedHTMLElementMember>(
-  element: HTMLElement,
-  name: K
-): HTMLElement[K] {
-  const descriptor = sharedHTMLElementMembers.get(name) as PropertyDescriptor;
-  return (
-    descriptor.get ? descriptor.get.call(element) : descriptor.value.bind(element)
-  ) as HTMLElement[K];
 }
 
 function defineHTMLElementForwarders(prototype: object, names: readonly string[]): void {

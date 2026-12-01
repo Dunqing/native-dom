@@ -12,7 +12,7 @@ export interface WrapOptions {
   infoFile?: string;
   /** Module path of the native-dom Vitest environment. */
   nativeEnvironment: string;
-  /** Module path of @native-dom/vitest-browser, for browser projects. */
+  /** Module path of @native-dom/vitest/browser, for browser projects. */
   nativeBrowser?: string;
   /** Setup files to run first in every project (the measurement passes). */
   setupFiles?: string[];
@@ -65,7 +65,7 @@ export async function transformConfig(
     if (browserPlugin) return browserPlugin;
     if (!options.nativeBrowser) {
       throw new Error(
-        "native-dom compare: this project runs Vitest browser mode; install @native-dom/vitest-browser to compare it"
+        "native-dom compare: this project runs Vitest browser mode; install @native-dom/vitest to compare it"
       );
     }
     const mod = await import(pathToFileURL(options.nativeBrowser).href);

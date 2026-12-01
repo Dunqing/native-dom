@@ -4,6 +4,8 @@ Rust native DOM storage, parsing, serialization, selector, and mutation bindings
 
 This package is the N-API boundary used by `@native-dom/runtime`. It is not intended to expose a complete browser DOM directly to application code; it exposes compact native operations that the TypeScript runtime wraps into browser-compatible objects.
 
+It is internal: install it only through `@native-dom/runtime`, which loads it. Its JavaScript API carries no compatibility guarantee and can change in any release.
+
 ## Responsibilities
 
 - Arena-style `DocumentStore` with generational `NodeId` values.

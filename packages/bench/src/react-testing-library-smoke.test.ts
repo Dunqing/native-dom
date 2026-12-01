@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import React, { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
-import { register, unregister } from "@native-dom/register";
+import { register, unregister } from "@native-dom/runtime/register";
 
 describe("React Testing Library smoke", () => {
   beforeEach(() => {

@@ -6,7 +6,7 @@ import { readFileSync, existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { runInThisContext } from "node:vm";
 import { populateGlobal } from "vitest/runtime";
-import { installWindowGlobals } from "@native-dom/vitest";
+import { installWindowGlobals } from "@native-dom/vitest/internal";
 
 export interface WorkerInput {
   wptRoot: string;

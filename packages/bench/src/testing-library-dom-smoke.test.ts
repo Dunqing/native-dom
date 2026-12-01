@@ -10,7 +10,7 @@ import {
   queryByRole
 } from "@testing-library/dom";
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test";
-import { register, unregister } from "@native-dom/register";
+import { register, unregister } from "@native-dom/runtime/register";
 
 describe("Testing Library DOM smoke", () => {
   beforeEach(() => {

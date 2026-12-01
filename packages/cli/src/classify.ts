@@ -77,7 +77,7 @@ export const CAUSES: Record<CauseId, Cause> = {
     id: "custom-command",
     title: "Calls a custom browser command native-dom has no version of",
     anchor: "from-vitest-browser-mode",
-    fix: "test.browser.commands run in the browser provider's Node process: register in-process versions with registerCommands() from @native-dom/vitest-browser/commands in a setup file, and pass it to compare with --setup.",
+    fix: "test.browser.commands run in the browser provider's Node process: register in-process versions with registerCommands() from @native-dom/vitest/browser/commands in a setup file, and pass it to compare with --setup.",
     remedy: "config"
   },
   "needs-browser": {

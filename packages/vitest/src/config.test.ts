@@ -1,6 +1,7 @@
 import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
-import { missingYoungGenerationFlags, nativeDom, youngGenerationFlags } from "./config.js";
+import { nativeDom } from "./config.js";
+import { missingYoungGenerationFlags, youngGenerationFlags } from "./young-generation.js";
 
 type Test = {
   execArgv?: string[];

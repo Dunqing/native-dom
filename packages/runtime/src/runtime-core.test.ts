@@ -24,10 +24,9 @@ import {
   ProcessingInstruction,
   ShadowRoot,
   Text,
-  Window,
-  getRuntimeStats,
-  resetRuntimeStats
+  Window
 } from "./index.js";
+import { getRuntimeStats, resetRuntimeStats } from "./stats.js";
 
 describe("runtime core", () => {
   it("wraps parsed body content from the native core", () => {

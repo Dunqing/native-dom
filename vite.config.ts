@@ -19,8 +19,14 @@ export default defineConfig({
         "./packages/jest-environment/src/index.ts",
         import.meta.url
       ).pathname,
-      "@native-dom/register": new URL("./packages/register/src/index.ts", import.meta.url).pathname,
+      // Subpaths before their package: an alias also matches the specifiers under it.
+      "@native-dom/runtime/internal": new URL("./packages/runtime/src/internal.ts", import.meta.url)
+        .pathname,
+      "@native-dom/runtime/register": new URL("./packages/runtime/src/register.ts", import.meta.url)
+        .pathname,
       "@native-dom/runtime": new URL("./packages/runtime/src/index.ts", import.meta.url).pathname,
+      "@native-dom/vitest/internal": new URL("./packages/vitest/src/internal.ts", import.meta.url)
+        .pathname,
       "@native-dom/vitest": new URL("./packages/vitest/src/index.ts", import.meta.url).pathname,
       "vitest-environment-native-dom": new URL(
         "./packages/vitest-environment/src/index.ts",
@@ -29,7 +35,7 @@ export default defineConfig({
     }
   },
   test: {
-    include: ["packages/{bench,register,runtime}/src/**/*.{test,bench}.ts"],
+    include: ["packages/{bench,runtime}/src/**/*.{test,bench}.ts"],
     exclude: ["**/dist/**", "**/node_modules/**"],
     fileParallelism: false
   },

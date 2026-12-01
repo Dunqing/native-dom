@@ -19,11 +19,14 @@ export default defineConfig({
 });
 ```
 
-Install this package with the runtime:
+Install it with `@native-dom/vitest`, whose environment it re-exports:
 
 ```sh
-pnpm add -D vitest-environment-native-dom @native-dom/runtime
+pnpm add -D vitest-environment-native-dom @native-dom/vitest
 ```
+
+Its only export is the environment. For the reused-worker reset, use `@native-dom/vitest/reset`
+(`vitest-environment-native-dom/reset` was removed in 0.0.11).
 
 ## Development
 

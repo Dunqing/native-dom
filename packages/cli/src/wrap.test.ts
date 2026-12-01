@@ -42,10 +42,10 @@ describe("transformConfig", () => {
     expect(config.test.environment).toBe("jsdom");
   });
 
-  it("asks for @native-dom/vitest-browser for browser projects", async () => {
+  it("asks for @native-dom/vitest for browser projects", async () => {
     await expect(
       transformConfig({ test: { browser: { enabled: true } } }, { ...base, variant: "native" })
-    ).rejects.toThrow(/install @native-dom\/vitest-browser/);
+    ).rejects.toThrow(/install @native-dom\/vitest to compare/);
   });
 
   it("adds --setup files to the swapped projects and lists browser commands", async () => {

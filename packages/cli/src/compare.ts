@@ -116,8 +116,10 @@ export async function compare(options: CompareOptions): Promise<Comparison & { k
   const outDir = resolve(root, options.outDir ?? "node_modules/.native-dom-compare");
   mkdirSync(outDir, { recursive: true });
   const environment = nativeEnvironment(root, options.environment);
-  const browserPkg = resolveFrom(root, "@native-dom/vitest-browser/package.json");
-  const nativeBrowser = browserPkg ? join(dirname(browserPkg), "dist", "index.js") : undefined;
+  const vitestPkg = resolveFrom(root, "@native-dom/vitest/package.json");
+  const nativeBrowser = vitestPkg
+    ? join(dirname(vitestPkg), "dist", "browser", "index.js")
+    : undefined;
   const cli = vitestCli(root);
   const hasLayout = bindingHasLayout(environment);
   if (options.layout && !hasLayout) {

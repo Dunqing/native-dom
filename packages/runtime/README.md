@@ -26,7 +26,45 @@ button?.dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
 - `MutationObserver`, `ResizeObserver`, `IntersectionObserver`.
 - `CSSStyleDeclaration`, `CSSStyleSheet`, `CSSRule`, `CSSStyleRule`, `CSSMediaRule`.
 - `Location`, `History`, `Navigator`, `Screen`, `Storage`, `FormData`, `URL`, `DOMException`, `DOMRect`.
-- Runtime stats helpers: `getRuntimeStats()`, `resetRuntimeStats()`, and `setRuntimeStatsEnabled()`.
+
+## Global installer (`@native-dom/runtime/register`)
+
+Use it when a test runner or script needs DOM globals but does not use the Vitest or Jest environment packages. Prefer `@native-dom/vitest` or `@native-dom/jest-environment` when the test runner can own setup and teardown. (It was the `@native-dom/register` package before 0.0.11.)
+
+```ts
+import { register, unregister } from "@native-dom/runtime/register";
+
+const window = register();
+
+try {
+  document.body.innerHTML = "<button>Save</button>";
+  document.querySelector("button")?.dispatchEvent(new window.Event("click"));
+} finally {
+  unregister();
+}
+```
+
+`register({ layout: true })` turns on native layout (real geometry, hit testing and
+scrolling, with a binding built with the `layout` feature). It is off by default. With
+layout on, `register()` and `createWindowGlobals()` throw when the binding has none; the
+published binding is built without it for now. `url` (default `http://localhost:3000`) and
+`html` (default `<!DOCTYPE html>`) set the document's URL and markup.
+
+`register()` creates a new `Window` and installs common DOM globals onto `globalThis`, including:
+
+- `window`, `document`, `self`, `location`, `history`, `navigator`, `screen`.
+- DOM constructors such as `Node`, `Element`, `HTMLElement`, `Document`, `Text`, `Comment`, and `DocumentFragment`.
+- Event constructors and `EventTarget`.
+- Observer, CSS, storage, selection, range, form, and collection globals.
+- Timer and animation-frame functions bound to the created window.
+
+`unregister()` restores values that existed before registration and removes globals that were created by `register()`.
+
+`createWindowGlobals()` creates the window and returns the same globals as a `Map` by name, without installing them, for environments with their own global object, as `@native-dom/jest-environment` uses.
+
+## Internal entry point
+
+`@native-dom/runtime/internal` exports helpers shared with native-dom's other packages and its repository's tooling (window reset, layout checks, runtime stats). It has no compatibility guarantee; don't import it. For runtime stats in a Vitest run, set `NATIVE_DOM_RUNTIME_STATS=1`.
 
 ## Design Notes
 

@@ -15,10 +15,10 @@ import {
   HTMLElement,
   HTMLInputElement,
   HTMLLabelElement,
-  sharedHTMLElementMember,
-  type Document,
-  type NodeId
+  type Document
 } from "./index.js";
+import type { NodeId } from "./node-id.js";
+import { sharedHTMLElementMember } from "./shared-html-element-members.js";
 
 const HTML_NAMESPACE = "http://www.w3.org/1999/xhtml";
 

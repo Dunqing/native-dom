@@ -1,6 +1,6 @@
 import { createRequire } from "node:module";
 import type { NativeDocument as NativeDocumentBinding } from "@native-dom/native-core";
-import type { NodeId } from "./index.js";
+import type { NodeId } from "./node-id.js";
 import { recordNativeCall, runtimeStats } from "./stats.js";
 
 // Keep the CommonJS addon loader in Node when Vite evaluates a linked runtime.

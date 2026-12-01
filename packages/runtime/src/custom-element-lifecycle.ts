@@ -11,9 +11,9 @@ import {
   HTMLElement,
   HTMLTemplateElement,
   Node,
-  type Document,
-  type NodeId
+  type Document
 } from "./index.js";
+import type { NodeId } from "./node-id.js";
 import { customElementSubtreeMayHaveCandidates } from "./custom-element-candidates.js";
 import { reportException } from "./events.js";
 import { resyncUpgradedFormNamedProperties } from "./forms.js";

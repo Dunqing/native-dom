@@ -15,7 +15,7 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vite-plus/test";
 
-// The runtime ships as index.script.js, which dist/index.js compiles with vm.Script and a V8 code
+// The runtime ships as index.script.js, which a module in dist compiles with vm.Script and a V8 code
 // cache (build/code-cache-loader.js). V8 before 13.7 (Node 22 and 24) can miscompile, or segfault
 // on, a class with more than 75 context locals and a static private method when its code comes
 // from a code cache (docs/design/performance.md, "Code caching"). The build reports such classes
@@ -60,7 +60,8 @@ describe("runtime code cache", () => {
     cacheDir = join(root, "node_modules", ".cache", "native-dom");
     mkdirSync(distDir, { recursive: true });
     symlinkSync(nativeCoreDir, join(root, "node_modules", "@native-dom", "native-core"), "dir");
-    execFileSync("vp", ["pack", "src/index.ts", "--out-dir", distDir, "--no-dts"], {
+    const entries = ["src/index.ts", "src/register.ts", "src/internal.ts"];
+    execFileSync("vp", ["pack", ...entries, "--out-dir", distDir, "--no-dts"], {
       cwd: packageDir,
       stdio: "pipe"
     });
@@ -80,7 +81,12 @@ describe("runtime code cache", () => {
     // A class listed here needs fewer private names or no static private method (Document keeps
     // its factory in a static private field); until then Node 22 and 24 run without the cache.
     expect(JSON.parse(readFileSync(join(distDir, "code-cache-hazards.json"), "utf8"))).toEqual([]);
-    expect(readFileSync(join(distDir, "index.js"), "utf8")).toContain('"hazard":false');
+    const loader = readdirSync(distDir)
+      .filter((name) => name.endsWith(".js"))
+      .map((name) => readFileSync(join(distDir, name), "utf8"))
+      .filter((source) => source.includes("import { loadRuntime }"));
+    expect(loader).toHaveLength(1);
+    expect(loader[0]).toContain('"hazard":false');
   });
 
   it("writes the cache after the first window and reads it back", () => {

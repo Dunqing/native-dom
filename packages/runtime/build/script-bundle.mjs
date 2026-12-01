@@ -1,18 +1,30 @@
-// Runs after `vp pack`: turns the ESM bundle dist/index.js into a classic script,
-// dist/index.script.js, that returns the runtime's exports, and replaces dist/index.js with a
-// small ESM entry that compiles it with a V8 code cache (code-cache-loader.js).
+// Runs after `vp pack`: turns the ESM bundle into a classic script, dist/index.script.js, that
+// returns the runtime's exports, and replaces the bundle with a small ESM module that compiles it
+// with a V8 code cache (code-cache-loader.js). The bundle is dist/index.js when `vp pack` builds
+// src/index.ts alone; with the package's other entries (./register, ./internal) it is the chunk
+// they share with index.js, and the entries keep importing it under its name.
 //
 // Usage: node build/script-bundle.mjs [dist directory]
 import { createHash } from "node:crypto";
-import { copyFileSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseSync } from "vite-plus";
 
 const buildDirectory = fileURLToPath(new URL(".", import.meta.url));
 const dist = resolve(process.argv[2] ?? join(buildDirectory, "..", "dist"));
-const esm = readFileSync(join(dist, "index.js"), "latin1");
-const esmMap = JSON.parse(readFileSync(join(dist, "index.js.map"), "utf8"));
+const firstLine = 'import { createRequire } from "node:module";';
+// The bundle: the one module that starts with the bundle's only import.
+const bundles = readdirSync(dist).filter(
+  (name) =>
+    name.endsWith(".js") && readFileSync(join(dist, name), "latin1").startsWith(`${firstLine}\n`)
+);
+if (bundles.length !== 1) {
+  throw new Error(`script-bundle: expected one bundle in ${dist}, found ${bundles.join(", ")}`);
+}
+const bundleName = bundles[0];
+const esm = readFileSync(join(dist, bundleName), "latin1");
+const esmMap = JSON.parse(readFileSync(join(dist, `${bundleName}.map`), "utf8"));
 
 function fail(message) {
   throw new Error(`script-bundle: ${message}`);
@@ -20,7 +32,7 @@ function fail(message) {
 
 const lines = esm.split("\n");
 // The bundle's only import; the script receives createRequire as a parameter instead.
-if (lines[0] !== 'import { createRequire } from "node:module";') {
+if (lines[0] !== firstLine) {
   fail(`unexpected first line: ${lines[0]}`);
 }
 const exportLine = lines.findLastIndex((line) => line.startsWith("export {"));
@@ -56,21 +68,46 @@ writeFileSync(
   join(dist, "index.script.js.map"),
   JSON.stringify({ ...esmMap, file: "index.script.js" })
 );
-rmSync(join(dist, "index.js.map"), { force: true });
+rmSync(join(dist, `${bundleName}.map`), { force: true });
 copyFileSync(join(buildDirectory, "code-cache-loader.js"), join(dist, "code-cache-loader.js"));
 writeFileSync(
-  join(dist, "index.js"),
+  join(dist, bundleName),
   [
     "// The runtime is in index.script.js, compiled with a V8 code cache by code-cache-loader.js.",
     'import { loadRuntime } from "./code-cache-loader.js";',
     "",
     `const runtime = loadRuntime(import.meta.url, ${JSON.stringify({ hash, hazard: hazards.length > 0 })});`,
     "",
-    `export const { ${names.join(", ")} } = runtime;`,
+    ...exportStatements(names),
     ""
   ].join("\n")
 );
 writeFileSync(join(dist, "code-cache-hazards.json"), `${JSON.stringify(hazards)}\n`);
+
+/**
+ * Exports the runtime's properties under their names. A chunk's names are minified and can be
+ * reserved words (`in`), which can't be bindings, so those take a local name.
+ */
+function exportStatements(names) {
+  const bindable = (name) => {
+    try {
+      new Function(`let ${name};`);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  const renamed = names.filter((name) => !bindable(name));
+  const statements = [`export const { ${names.filter(bindable).join(", ")} } = runtime;`];
+  if (renamed.length > 0) {
+    const locals = renamed.map((name, index) => [name, `__nd_export_${index}`]);
+    statements.push(
+      `const { ${locals.map(([name, local]) => `${name}: ${local}`).join(", ")} } = runtime;`,
+      `export { ${locals.map(([name, local]) => `${local} as ${name}`).join(", ")} };`
+    );
+  }
+  return statements;
+}
 
 /**
  * Classes that V8 before 13.7 can miscompile from a code cache: more than 75 context locals in

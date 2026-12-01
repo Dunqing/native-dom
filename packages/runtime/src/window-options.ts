@@ -30,7 +30,7 @@ export interface WindowOptions {
   /**
    * What setTimeout and setInterval return: Node's Timeout objects, for Node code that calls
    * `unref()` or `ref()` on them once the window's timers are the globals. `"node"` is the
-   * only value; `"window"` (integer ids) was removed, and only @native-dom/vitest-browser
+   * only value; `"window"` (integer ids) was removed, and only @native-dom/vitest/browser
    * selects integer ids, internally, for browser mode.
    */
   timers?: "node";
@@ -49,7 +49,7 @@ export interface WindowOptions {
 
 /**
  * The internal switch to integer timer ids, as Chromium returns. Not a user option:
- * @native-dom/vitest selects it for @native-dom/vitest-browser's browser mode
+ * @native-dom/vitest selects it for its browser mode (@native-dom/vitest/browser)
  * (docs/design/defaults.md, "Timer handles").
  */
 export const integerTimerIdsOption = Symbol.for("@native-dom/runtime.integerTimerIds");
@@ -154,7 +154,7 @@ function checkRemovedWindowOptions(options: WindowOptions): void {
     throw new TypeError(
       `@native-dom/runtime: the Window option \`timers: ${JSON.stringify(removed.timers)}\` was ` +
         "removed; timers return Node's Timeout objects. Leave `timers` out, or browser mode " +
-        "(@native-dom/vitest-browser) for integer timer ids."
+        "(@native-dom/vitest/browser) for integer timer ids."
     );
   }
 }

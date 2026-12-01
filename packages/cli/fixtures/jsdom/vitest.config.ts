@@ -5,6 +5,8 @@ import { defineConfig } from "vitest/config";
 export default defineConfig({
   resolve: {
     alias: {
+      "@native-dom/runtime/internal": new URL("../../../runtime/src/internal.ts", import.meta.url)
+        .pathname,
       "@native-dom/runtime": new URL("../../../runtime/src/index.ts", import.meta.url).pathname
     }
   },

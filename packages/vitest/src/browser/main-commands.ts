@@ -19,7 +19,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 /** The `project.provide()` key the worker reads with `inject()`. */
-export const MAIN_COMMANDS_KEY = "@native-dom/vitest-browser:main-commands";
+export const MAIN_COMMANDS_KEY = "@native-dom/vitest/browser:main-commands";
 
 export interface MainCommandsInfo {
   /** The socket (a named pipe on Windows) the main process listens on. */

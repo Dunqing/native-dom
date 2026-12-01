@@ -1,4 +1,3 @@
-import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Plugin } from "vitest/config";
@@ -10,7 +9,8 @@ import {
   resolveVitestDistModule
 } from "./vitest-internals.js";
 
-// The package's own modules, next to this one: dist/*.js when built, src/*.ts in this repo's tests.
+// The package's own modules, next to this one: dist/browser/*.js when built, src/browser/*.ts in
+// this repo's tests. `../index` is the environment.
 const ownModule = (name: string) => {
   const url = new URL(import.meta.url);
   const extension = url.pathname.endsWith(".ts") ? ".ts" : ".js";
@@ -21,7 +21,7 @@ const ownModule = (name: string) => {
 // Vite instead of Node. Testing Library stays in Node, loaded once per worker:
 // inlining it cost Vuetify's suite about 1 s of wall time.
 const inlineDependencies = [
-  /\/@native-dom\/vitest-browser\//,
+  /\/@native-dom\/vitest\/dist\/browser\//,
   /\/@vitest\/browser/,
   /\/vitest-browser-/
 ];
@@ -75,13 +75,13 @@ export function nativeDomBrowser(): Plugin {
       const test = ((config as { test?: TestOptions }).test ??= {});
       // Keeps the browser options the client code reads (locators, provider options).
       test.browser = { ...test.browser, enabled: false };
-      test.environment ??= createRequire(import.meta.url).resolve("@native-dom/vitest");
+      test.environment ??= ownModule("../index");
       test.environmentOptions = {
         ...test.environmentOptions,
         nativeDom: { ...test.environmentOptions?.nativeDom, layout: true },
         // Integer timer ids, as Chromium returns: browser-mode tests are written against a
         // browser (docs/design/defaults.md, "Timer handles"). Internal, not a user option.
-        "@native-dom/vitest-browser": { integerTimerIds: true }
+        "@native-dom/vitest/browser": { integerTimerIds: true }
       };
       // Threads: as fast as forks or faster in browser-mode suites, with less memory.
       test.pool ??= "threads";

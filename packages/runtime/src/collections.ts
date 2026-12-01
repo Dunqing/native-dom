@@ -1,11 +1,5 @@
-import {
-  Element,
-  HTMLElement,
-  HTMLInputElement,
-  type Document,
-  type Node,
-  type NodeId
-} from "./index.js";
+import { Element, HTMLElement, HTMLInputElement, type Document, type Node } from "./index.js";
+import type { NodeId } from "./node-id.js";
 import { NodeIdRange } from "./query-results.js";
 
 type NativeNodeListNamedItemMode = "none" | "first" | "radio";

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vite-plus/test";
-import { nativeDomGlobalNames, register, unregister } from "./index.js";
+import { nativeDomGlobalNames, register, unregister } from "./register-globals.js";
 
 describe("register", () => {
   afterEach(() => unregister());
@@ -12,7 +12,7 @@ describe("register", () => {
     for (const layout of [false, true]) {
       if (layout && !hasLayoutBinding) {
         expect(() => register({ layout })).toThrow(
-          /^@native-dom\/register: the layout option needs a @native-dom\/native-core binding built with the `layout` feature.*--features layout.*leave layout off/
+          /^@native-dom\/runtime\/register: the layout option needs a @native-dom\/native-core binding built with the `layout` feature.*--features layout.*leave layout off/
         );
         continue;
       }

@@ -406,6 +406,10 @@ function vitestConfigSource(root, selectedFiles, upstreamRoot) {
     join(root, relative(upstreamRoot, file)).replaceAll("\\", "/")
   );
   const runtimeSource = join(projectRoot, "packages/runtime/src/index.ts").replaceAll("\\", "/");
+  const runtimeInternalSource = join(projectRoot, "packages/runtime/src/internal.ts").replaceAll(
+    "\\",
+    "/"
+  );
   const shimSource = join(root, "happy-dom-native-shim.ts").replaceAll("\\", "/");
   const setupSource = join(root, "happy-dom-native-test-setup.ts").replaceAll("\\", "/");
 
@@ -414,6 +418,8 @@ function vitestConfigSource(root, selectedFiles, upstreamRoot) {
 export default defineConfig({
   resolve: {
     alias: {
+      // Before the package: an alias also matches the specifiers under it.
+      "@native-dom/runtime/internal": ${JSON.stringify(runtimeInternalSource)},
       "@native-dom/runtime": ${JSON.stringify(runtimeSource)},
       "@native-dom/happy-dom-upstream-shim": ${JSON.stringify(shimSource)}
     }
@@ -454,6 +460,7 @@ beforeAll(() => {
 function nativeShimSource() {
   return `import vm from "node:vm";
 import * as Runtime from "@native-dom/runtime";
+import * as RuntimeInternal from "@native-dom/runtime/internal";
 
 // native-dom keeps its happy-dom-style API off the window, as Chromium has no
 // window.happyDOM; happy-dom's own tests read it there, so the shim exposes it.
@@ -8594,11 +8601,11 @@ export const NodeFactory = {
   }
 };
 export const HTMLInputElementDateUtility = {
-  dateIsoWeek: Runtime.inputDateIsoWeek,
-  isoWeekDate: Runtime.inputIsoWeekDate
+  dateIsoWeek: RuntimeInternal.inputDateIsoWeek,
+  isoWeekDate: RuntimeInternal.inputIsoWeekDate
 };
 export const HTMLInputElementValueSanitizer = {
-  sanitize: Runtime.sanitizeInputValue
+  sanitize: RuntimeInternal.sanitizeInputValue
 };
 export const MediaStream = Runtime.MediaStream;
 export const MediaStreamTrack = Runtime.MediaStreamTrack;

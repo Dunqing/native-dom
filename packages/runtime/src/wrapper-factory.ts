@@ -78,9 +78,9 @@ import {
   SVGScriptElement,
   SVGSVGElement,
   SVGStyleElement,
-  type Document,
-  type NodeId
+  type Document
 } from "./index.js";
+import type { NodeId } from "./node-id.js";
 
 export function createHTMLElementWrapper(
   document: Document,

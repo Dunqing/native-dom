@@ -4,14 +4,8 @@ import {
   elementTagNameSymbol
 } from "./element-symbols.js";
 import { htmlElementState, syncSelectorFormState } from "./html-state.js";
-import {
-  Element,
-  HTMLElement,
-  Node,
-  type NodeId,
-  ShadowRoot,
-  type ShadowRootInit
-} from "./index.js";
+import { Element, HTMLElement, Node, ShadowRoot, type ShadowRootInit } from "./index.js";
+import type { NodeId } from "./node-id.js";
 import { FileList } from "./platform.js";
 
 const elementIsValueSymbol = Symbol.for("isValue");

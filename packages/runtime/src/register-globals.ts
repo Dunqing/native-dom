@@ -5,7 +5,6 @@ import {
   BeforeUnloadEvent,
   BlobEvent,
   CharacterData,
-  checkLayoutBinding,
   Clipboard,
   ClipboardEvent,
   ClipboardItem,
@@ -135,7 +134,8 @@ import {
   Window,
   WheelEvent,
   XMLSerializer
-} from "@native-dom/runtime";
+} from "./index.js";
+import { checkLayoutBinding } from "./layout.js";
 
 const installedGlobals = new Map<string, { exists: boolean; value: unknown }>();
 
@@ -547,7 +547,7 @@ export interface RegisterOptions {
 export function createWindowGlobals(
   options: RegisterOptions = {},
   layoutSetting: { subject: string; option: string } = {
-    subject: "@native-dom/register: the layout option",
+    subject: "@native-dom/runtime/register: the layout option",
     option: "layout"
   }
 ): {

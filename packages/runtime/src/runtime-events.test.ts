@@ -25,10 +25,9 @@ import {
   PopStateEvent,
   ShadowRoot,
   Text,
-  Window,
-  getRuntimeStats,
-  resetRuntimeStats
+  Window
 } from "./index.js";
+import { getRuntimeStats, resetRuntimeStats } from "./stats.js";
 
 describe("runtime events", () => {
   const eventTargetNodeName = (event: NativeEvent): string =>

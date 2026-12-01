@@ -1,7 +1,7 @@
 {
   "name": "vitest-environment-native-dom",
   "version": "0.0.11-next.0",
-  "description": "Vitest environment package name for native-dom.",
+  "description": "The package Vitest loads for environment: \"native-dom\"; it re-exports @native-dom/vitest.",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -10,11 +10,6 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js",
       "default": "./dist/index.js"
-    },
-    "./reset": {
-      "types": "./dist/reset.d.ts",
-      "import": "./dist/reset.js",
-      "default": "./dist/reset.js"
     },
     "./package.json": "./package.json"
   },
@@ -42,7 +37,7 @@
     "access": "public"
   },
   "scripts": {
-    "build": "vp pack src/index.ts src/reset.ts",
+    "build": "vp pack src/index.ts",
     "test": "vp test run --passWithNoTests",
     "typecheck": "vp check --no-fmt --no-lint --no-error-on-unmatched-pattern"
   },

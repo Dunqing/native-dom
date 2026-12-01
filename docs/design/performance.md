@@ -207,8 +207,10 @@ reference to its window was gone (18.8 MB in the same probe, 0.3 MB now).
 The runtime compiles its own bundle with a V8 code cache, and only its own
 bundle. `vp pack` builds the ESM bundle, then `build/script-bundle.mjs` turns it
 into `dist/index.script.js`, a classic script that takes `createRequire` and
-the module URL and returns the exports, and replaces `dist/index.js` with a
-small ESM entry. That entry's loader (`build/code-cache-loader.js`) compiles
+the module URL and returns the exports, and replaces the bundle with a small
+ESM module. With the package's three entries (`.`, `./register`, `./internal`)
+the bundle is the chunk they share, so all three get one runtime instance from
+the one script. That module's loader (`build/code-cache-loader.js`) compiles
 the script with `vm.Script` and `cachedData`. Compiling the 1 MB bundle was
 about a quarter of native-dom's own cost on TanStack Query's suites (t46),
 since Vitest runs every test file in a fresh worker.

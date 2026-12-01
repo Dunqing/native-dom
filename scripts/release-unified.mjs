@@ -6,10 +6,7 @@ const versionFiles = [
   "packages/native-core/package.json",
   "packages/native-core/Cargo.toml",
   "packages/runtime/package.json",
-  "packages/register/package.json",
   "packages/vitest/package.json",
-  "packages/vitest-browser/package.json",
-  "packages/cli/package.json",
   "packages/vitest-environment/package.json",
   "packages/jest-environment/package.json"
 ];

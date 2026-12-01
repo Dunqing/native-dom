@@ -1,4 +1,4 @@
-import type { NodeId } from "./index.js";
+import type { NodeId } from "./node-id.js";
 
 /**
  * Results of selectors evaluated against single nodes, valid for one mutation version. Entries

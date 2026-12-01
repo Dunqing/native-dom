@@ -12,10 +12,10 @@ import {
   SUPPORTED_VITEST_MAJOR
 } from "./vitest-internals.js";
 
-const fixture = fileURLToPath(new URL("../test/fixture/", import.meta.url));
+const fixture = fileURLToPath(new URL("../../test/browser-fixture/", import.meta.url));
 const source = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 
-// The default environment, @native-dom/vitest's dist, is checked by the consumer test.
+// The default environment, the package's dist, is checked by the consumer test.
 function configured(test: Record<string, unknown> = {}) {
   const config = { root: fixture, test: { environment: "native-dom", ...test } };
   (nativeDomBrowser().config as (config: unknown) => void)(config);
@@ -30,7 +30,7 @@ describe("nativeDomBrowser()", () => {
     expect(test.browser).toEqual({ enabled: false, locators: { testIdAttribute: "data-test" } });
     expect(test.environmentOptions).toEqual({
       nativeDom: { layout: true },
-      "@native-dom/vitest-browser": { integerTimerIds: true }
+      "@native-dom/vitest/browser": { integerTimerIds: true }
     });
     expect(test.pool).toBe("threads");
     expect(test.css).toEqual({ include: /.+/ });
@@ -53,7 +53,7 @@ describe("nativeDomBrowser()", () => {
     expect(test.css).toBe(false);
     expect(test.environmentOptions).toEqual({
       nativeDom: { url: "http://localhost/", layout: true },
-      "@native-dom/vitest-browser": { integerTimerIds: true }
+      "@native-dom/vitest/browser": { integerTimerIds: true }
     });
     expect(test.server.deps.inline).toContain("my-lib");
     expect(test.server.deps.inline.length).toBeGreaterThan(1);
@@ -163,12 +163,17 @@ describe("nativeDomBrowser()", () => {
         watch: false,
         reporters: [],
         // The sources, so the test runs before a build.
-        environment: source("../../vitest/src/index.ts")
+        environment: source("../index.ts")
       },
       {
         plugins: [nativeDomBrowser()],
         test: { browser: { commands } },
-        resolve: { alias: { "@native-dom/runtime": source("../../runtime/src/index.ts") } }
+        resolve: {
+          alias: {
+            "@native-dom/runtime/internal": source("../../../runtime/src/internal.ts"),
+            "@native-dom/runtime": source("../../../runtime/src/index.ts")
+          }
+        }
       }
     );
     const results = vitest.state.getFiles().flatMap((file) => [file, ...(file.tasks ?? [])]);

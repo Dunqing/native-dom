@@ -2,7 +2,7 @@
 // Vitest's main process, as in Chromium mode (@vitest/browser-playwright), checked against it.
 import { expect, test } from "vitest";
 import { commands } from "vitest/browser";
-import { registerCommands } from "../../src/commands.js";
+import { registerCommands } from "../../src/browser/commands.js";
 
 const project = commands as unknown as Record<string, (...args: unknown[]) => Promise<any>>;
 

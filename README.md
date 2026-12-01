@@ -24,16 +24,17 @@ Pure JavaScript DOM implementations are easy to install and easy to debug, but l
 
 ## Package Map
 
-| Package                         | What it does                                                                                                                                        |
-| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `@native-dom/native-core`       | Rust `DocumentStore` and N-API bindings for parse, query, serialize, traversal, and native mutation helpers.                                        |
-| `@native-dom/runtime`           | DOM-facing `Window`, `Document`, `Node`, `Element`, events, observers, forms, storage, and wrapper cache.                                           |
-| `@native-dom/register`          | Installs a runtime window and DOM constructors on `globalThis`, then restores the previous globals.                                                 |
-| `@native-dom/vitest`            | Scoped implementation module for the Vitest environment.                                                                                            |
-| `vitest-environment-native-dom` | Vitest package-name adapter. Install this and configure `environment: "native-dom"`.                                                                |
-| `@native-dom/jest-environment`  | Jest environment adapter backed by `@native-dom/register`.                                                                                          |
-| `@native-dom/vitest-browser`    | Runs Vitest browser-mode suites in Node on native-dom, without starting a browser.                                                                  |
-| `@native-dom/bench`             | Private workspace package for microbenchmarks, selected happy-dom compatibility checks, Testing Library smoke tests, and real-world repo harnesses. |
+| Package                         | What it does                                                                                                                                                                 |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `@native-dom/vitest`            | The Vitest package: the environment, the `nativeDom()` config plugin (`./config`), and browser mode in Node without a browser (`./browser`).                                 |
+| `vitest-environment-native-dom` | Vitest package-name alias of `@native-dom/vitest`'s environment. Install it to configure `environment: "native-dom"`.                                                        |
+| `@native-dom/jest-environment`  | Jest environment.                                                                                                                                                            |
+| `@native-dom/runtime`           | DOM-facing `Window`, `Document`, `Node`, `Element`, events, observers, forms, storage, and wrapper cache; `./register` installs a window's globals on `globalThis` and back. |
+| `@native-dom/native-core`       | Internal: Rust `DocumentStore` and N-API bindings for parse, query, serialize, traversal, and native mutation helpers, loaded by the runtime.                                |
+| `@native-dom/cli`               | Private, not published: `native-dom compare`, run from a checkout.                                                                                                           |
+| `@native-dom/bench`             | Private workspace package for microbenchmarks, selected happy-dom compatibility checks, Testing Library smoke tests, and real-world repo harnesses.                          |
+
+The public API and what each entry point exports are recorded in [`docs/design/public-api.md`](docs/design/public-api.md).
 
 ## Getting Started
 
@@ -89,7 +90,7 @@ The runtime compiles its bundle with a V8 code cache, kept in `node_modules/.cac
 Install globals when a test expects `window`, `document`, `HTMLElement`, and friends:
 
 ```ts
-import { register, unregister } from "@native-dom/register";
+import { register, unregister } from "@native-dom/runtime/register";
 
 register();
 
@@ -153,7 +154,7 @@ Covered or partially covered today:
 - Testing Library smoke coverage
 - opt-in layout (`environmentOptions: { nativeDom: { layout: true } }`; published bindings
   include it): Chromium-like geometry, hit testing and scrolling
-- Vitest browser-mode suites through `@native-dom/vitest-browser`, with layout always on
+- Vitest browser-mode suites through `@native-dom/vitest/browser`, with layout always on
 
 Intentionally out of scope for now:
 
@@ -183,7 +184,7 @@ Measured on this project's harness (4-vCPU Linux container, Node 22, release bin
 
 - WPT: the full manifest (2,631 files) passes 99,309 of 106,580 subtests (93.2%) at `765194e` plus the radio insertion fix, with this classification, without layout. Two generated folders, `dom/ranges` and `selection`, hold 74,632 of those subtests; without them native-dom passes 25,160 of 31,948 (78.7%). 1,168 files pass whole. The run reports 0 unexpected failures, which means every failure is classified, not that there are none: 4,728 are known native-dom gaps and 2,543 are put down to navigation, layout or the harness ([`tests/compat/wpt/README.md`](tests/compat/wpt/README.md)).
 - Own cost, which is Vitest's environment setup plus the CPU the DOM library spends itself (`packages/bench/README.md`, "Own cost"), against happy-dom on the same run: Nuxt UI 20.52 s vs 49.66 s (2.42x lower) and TanStack React Query 1.93 s vs 6.37 s (3.29x), Solid Query 0.97 s vs 3.31 s (3.42x), at `1eb1fe0`; VueUse 4.0-4.2x lower at `5c25d1b`. The target is 4x (`docs/design/defaults.md`, "Performance targets").
-- Browser mode, through `@native-dom/vitest-browser` against Playwright's Chromium in the same rounds, at `25fac1a`: native-dom runs Vuetify 0.99-1.10x and bits-ui 1.39-1.40x as fast as Chromium; peak memory (whole process tree PSS) Vuetify 1220-1297 MB vs 2091 MB, bits-ui 1317-1344 MB vs 2142 MB. The target is 1.5x.
+- Browser mode, through native-dom's browser-mode plugin (now `@native-dom/vitest/browser`) against Playwright's Chromium in the same rounds, at `25fac1a`: native-dom runs Vuetify 0.99-1.10x and bits-ui 1.39-1.40x as fast as Chromium; peak memory (whole process tree PSS) Vuetify 1220-1297 MB vs 2091 MB, bits-ui 1317-1344 MB vs 2142 MB. The target is 1.5x.
 - Memory in jsdom-style suites, peak PSS at `b2652fa`: TanStack React Query 713 MB (happy-dom 686, jsdom 798), VueUse 640 MB (happy-dom 647, jsdom 767). Sheets with the same text share one parse since `e5600b8`: 2.4 MB instead of 7.1 MB of Rust memory per extra window loading Vuetify's CSS.
 
 ## Benchmarks
@@ -273,13 +274,11 @@ The versioned packages are:
 
 - `@native-dom/native-core`
 - `@native-dom/runtime`
-- `@native-dom/register`
 - `@native-dom/vitest`
 - `vitest-environment-native-dom`
 - `@native-dom/jest-environment`
-- `@native-dom/vitest-browser`
 
-It intentionally does not release `@native-dom/bench`.
+It intentionally does not release `@native-dom/bench` or `@native-dom/cli`.
 
 Before cutting a release, run the same local gate used by `bumpp`:
 

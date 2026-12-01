@@ -43,7 +43,7 @@ listed in [`docs/options.md`](../../docs/options.md).
 
 ## Behavior
 
-Setup creates a window with `createWindowGlobals()` from `@native-dom/register` and installs its members on Jest's global, which is also `window`, `self`, `top`, `parent` and `document.defaultView`. So `jest.useFakeTimers()` reaches `window.setTimeout`, and `jest.spyOn(window, …)` or `Object.defineProperty(window, …)` reaches the globals. Methods are data properties; window state such as `innerWidth` forwards to the window. Node's own globals, such as `fetch` and `URL`, stay in place.
+Setup creates a window with `createWindowGlobals()` from `@native-dom/runtime/register` and installs its members on Jest's global, which is also `window`, `self`, `top`, `parent` and `document.defaultView`. So `jest.useFakeTimers()` reaches `window.setTimeout`, and `jest.spyOn(window, …)` or `Object.defineProperty(window, …)` reaches the globals. Methods are data properties; window state such as `innerWidth` forwards to the window. Node's own globals, such as `fetch` and `URL`, stay in place.
 
 Teardown closes the window, which stops its timers, and leaves the globals defined: tasks a test queued, such as React's scheduler `setImmediate`, still find `window` and `document` when they run. The host process's global object is never touched.
 

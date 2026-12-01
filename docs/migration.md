@@ -16,6 +16,7 @@ to from tooling and issue reports. Rename one only together with its references.
 - [Speed settings](#speed-settings)
 - [Tests that stay on a real browser](#tests-that-stay-on-a-real-browser)
 - [Notes per library](#notes-per-library)
+- [Packages merged in 0.0.11](#packages-merged-in-0011)
 - [Removed options](#removed-options)
 
 Every option and environment variable is listed in [`docs/options.md`](options.md).
@@ -321,7 +322,7 @@ by the id doesn't. Cancel with `clearTimeout(id)` or `clearInterval(id)`, which 
 
 There is no option for integer ids: Node code that calls `.unref()` on the global
 timers' handles (database clients, `ws`, `node-fetch`) would throw a `TypeError` with
-them. Only browser mode, `@native-dom/vitest-browser`, returns integer ids, as Chromium
+them. Only browser mode, `@native-dom/vitest/browser`, returns integer ids, as Chromium
 does ([From Vitest browser mode](#from-vitest-browser-mode)). native-dom's own networking
 stays off the page's timers either way: Node's bundled undici, behind `fetch()` and
 `XMLHttpRequest`, undici installed from npm, and a copy of undici elsewhere (a
@@ -399,14 +400,19 @@ Vitest processes when `test.css` includes it.
 
 ## From Vitest browser mode
 
-[`@native-dom/vitest-browser`](../packages/vitest-browser/README.md) runs browser-mode
-tests (`page`, `userEvent`, locators, `expect.element`, `commands`) in Node, without
-starting a browser. Add `nativeDomBrowser()` to the browser project's `plugins`:
+[`@native-dom/vitest/browser`](../packages/vitest/README.md#browser-mode) runs
+browser-mode tests (`page`, `userEvent`, locators, `expect.element`, `commands`) in Node,
+without starting a browser. Install it with browser mode's peers, then add
+`nativeDomBrowser()` to the browser project's `plugins`:
+
+```sh
+pnpm add -D @native-dom/vitest @vitest/browser-playwright @testing-library/user-event @testing-library/dom
+```
 
 ```ts
 import { defineConfig } from "vitest/config";
 import { playwright } from "@vitest/browser-playwright";
-import { nativeDomBrowser } from "@native-dom/vitest-browser";
+import { nativeDomBrowser } from "@native-dom/vitest/browser";
 
 export default defineConfig({
   plugins: [nativeDomBrowser()],
@@ -547,7 +553,7 @@ A browser-mode suite that moves to native-dom keeps its browser API in both proj
 // vitest.config.ts
 import { configDefaults, defineConfig } from "vitest/config";
 import { playwright } from "@vitest/browser-playwright";
-import { nativeDomBrowser } from "@native-dom/vitest-browser";
+import { nativeDomBrowser } from "@native-dom/vitest/browser";
 
 const browser = {
   enabled: true,
@@ -645,7 +651,7 @@ what fails, "do" is the change that makes the test portable.
 
 ### Vuetify (browser mode)
 
-- Expect: through `@native-dom/vitest-browser` on Vitest 5, 1390 of the 1460 tests that
+- Expect: through `@native-dom/vitest/browser` on Vitest 5, 1390 of the 1460 tests that
   pass in Chromium pass (95.2%, at main `eda6740`). Most misses need a browser (CDP touch
   drag, `AudioContext`, `Path2D`, video, CSS `zoom`).
 - Do: move the touch-drag and media tests to a [Chromium
@@ -692,6 +698,28 @@ what fails, "do" is the change that makes the test portable.
   reka-ui's 39, which fail in Chromium too, and tldraw's palette and click at `(0, 0)`).
 - Do: keep layout off for those files, or drop the geometry mocks.
 
+## Packages merged in 0.0.11
+
+- Browser mode moved into `@native-dom/vitest`. Replace
+  `import { nativeDomBrowser } from "@native-dom/vitest-browser"` with
+  `import { nativeDomBrowser } from "@native-dom/vitest/browser"`, and
+  `@native-dom/vitest-browser/commands` with `@native-dom/vitest/browser/commands`.
+  Install `@vitest/browser-playwright`, `@testing-library/user-event` and
+  `@testing-library/dom` yourself; they are optional peers now.
+- `@native-dom/register` moved into the runtime:
+  `import { register, unregister } from "@native-dom/runtime/register"`. Uninstall
+  `@native-dom/register`; it gets no further releases.
+- `vitest-environment-native-dom/reset` was removed; use `@native-dom/vitest/reset`.
+- `@native-dom/runtime` no longer exports `resetWindow`, `checkLayoutBinding`,
+  `hostLazyGlobalNames`, `isUntouchedHostGlobal`, `sharedHTMLElementMember`,
+  `inputDateIsoWeek`, `inputIsoWeekDate`, `sanitizeInputValue`, or the runtime stats
+  functions. They were internal; for stats set `NATIVE_DOM_RUNTIME_STATS=1`.
+- `@native-dom/vitest` no longer exports `installWindowGlobals`, `registerFileReset` or
+  `fileResetKey`, and `@native-dom/vitest/config` no longer exports `youngGenerationFlags`
+  or `missingYoungGenerationFlags`. `nativeDom()` still applies the flags.
+- `native-dom compare` (`@native-dom/cli`) is not published; run it from a checkout of
+  this repository ([its README](../packages/cli/README.md)).
+
 ## Removed options
 
 These options and environment variables were removed in 0.0.11. Each one now fails with an
@@ -699,7 +727,7 @@ error that names its replacement.
 
 | Removed                                                                                                                                                                                    | Replacement                                                                                                                                                                                           |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `environmentOptions.nativeDom.timers: "window"` (Vitest), `testEnvironmentOptions.nativeDom.timers: "window"` (Jest), `register({ timers: "window" })`, `new Window({ timers: "window" })` | None: timers return Node's `Timeout` objects ([timer handles](#fix-timer-handles-are-node-timeout-objects)). Browser mode (`@native-dom/vitest-browser`) still returns integer ids, as Chromium does. |
+| `environmentOptions.nativeDom.timers: "window"` (Vitest), `testEnvironmentOptions.nativeDom.timers: "window"` (Jest), `register({ timers: "window" })`, `new Window({ timers: "window" })` | None: timers return Node's `Timeout` objects ([timer handles](#fix-timer-handles-are-node-timeout-objects)). Browser mode (`@native-dom/vitest/browser`) still returns integer ids, as Chromium does. |
 | `new Window({ innerWidth, innerHeight })`                                                                                                                                                  | `new Window({ width, height })`.                                                                                                                                                                      |
 | `NATIVE_DOM_VITEST_DISABLE_MATCH_MEDIA=1`                                                                                                                                                  | In a setup file: `vi.stubGlobal("matchMedia", undefined)`.                                                                                                                                            |
 | `NATIVE_DOM_VITEST_DISABLE_RESIZE_OBSERVER=1`                                                                                                                                              | In a setup file: `delete globalThis.ResizeObserver`.                                                                                                                                                  |

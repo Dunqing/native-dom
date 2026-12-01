@@ -1,7 +1,7 @@
 {
   "name": "@native-dom/vitest",
   "version": "0.0.11-next.0",
-  "description": "Vitest environment backed by native-dom.",
+  "description": "Vitest environment and browser-mode plugin backed by native-dom.",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -20,6 +20,21 @@
       "types": "./dist/config.d.ts",
       "import": "./dist/config.js",
       "default": "./dist/config.js"
+    },
+    "./browser": {
+      "types": "./dist/browser/index.d.ts",
+      "import": "./dist/browser/index.js",
+      "default": "./dist/browser/index.js"
+    },
+    "./browser/commands": {
+      "types": "./dist/browser/commands-public.d.ts",
+      "import": "./dist/browser/commands-public.js",
+      "default": "./dist/browser/commands-public.js"
+    },
+    "./internal": {
+      "types": "./dist/internal.d.ts",
+      "import": "./dist/internal.js",
+      "default": "./dist/internal.js"
     },
     "./package.json": "./package.json"
   },
@@ -47,7 +62,7 @@
     "access": "public"
   },
   "scripts": {
-    "build": "vp pack src/index.ts src/reset.ts src/config.ts src/testing-library-cleanup.ts",
+    "build": "vp pack src/index.ts src/reset.ts src/config.ts src/testing-library-cleanup.ts src/internal.ts && vp pack src/browser/index.ts src/browser/runner-state.ts src/browser/context.ts src/browser/setup.ts src/browser/commands.ts src/browser/commands-public.ts src/browser/internal-browser.ts src/browser/locators.ts --root src/browser --out-dir dist/browser",
     "test": "vp test run --passWithNoTests",
     "typecheck": "vp check --no-fmt --no-lint --no-error-on-unmatched-pattern"
   },
@@ -55,9 +70,32 @@
     "@native-dom/runtime": "workspace:^"
   },
   "peerDependencies": {
+    "@testing-library/dom": "catalog:peer",
+    "@testing-library/user-event": "catalog:peer",
+    "@vitest/browser": "catalog:peer",
+    "@vitest/browser-playwright": "catalog:peer",
     "vitest": "catalog:peer"
   },
+  "peerDependenciesMeta": {
+    "@testing-library/dom": {
+      "optional": true
+    },
+    "@testing-library/user-event": {
+      "optional": true
+    },
+    "@vitest/browser": {
+      "optional": true
+    },
+    "@vitest/browser-playwright": {
+      "optional": true
+    }
+  },
   "devDependencies": {
+    "@testing-library/dom": "catalog:",
+    "@testing-library/user-event": "catalog:",
+    "@vitest/browser": "catalog:",
+    "@vitest/browser-playwright": "catalog:",
+    "playwright": "catalog:",
     "undici": "catalog:",
     "vitest": "catalog:"
   }

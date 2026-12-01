@@ -1,13 +1,34 @@
 import { defineConfig } from "vite-plus/test/config";
 
+const alias = {
+  // Subpaths before the package: an alias also matches the specifiers under it.
+  "@native-dom/runtime/internal": new URL("../runtime/src/internal.ts", import.meta.url).pathname,
+  "@native-dom/runtime/register": new URL("../runtime/src/register.ts", import.meta.url).pathname,
+  "@native-dom/runtime": new URL("../runtime/src/index.ts", import.meta.url).pathname
+};
+
 export default defineConfig({
-  resolve: {
-    alias: {
-      "@native-dom/runtime": new URL("../runtime/src/index.ts", import.meta.url).pathname
-    }
-  },
+  resolve: { alias },
   test: {
-    include: ["src/**/*.test.ts"],
-    exclude: ["dist/**", "node_modules/**"]
+    projects: [
+      {
+        resolve: { alias },
+        test: {
+          name: "environment",
+          include: ["src/**/*.test.ts"],
+          exclude: ["dist/**", "node_modules/**", "src/browser/**"]
+        }
+      },
+      {
+        resolve: { alias },
+        test: {
+          name: "browser",
+          include: ["src/browser/**/*.test.ts"],
+          // The gate's default binding has no layout; the layout tests skip themselves on it.
+          env: { NATIVE_DOM_VITEST_ALLOW_NO_LAYOUT: "1" },
+          exclude: ["dist/**", "node_modules/**"]
+        }
+      }
+    ]
   }
 });

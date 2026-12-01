@@ -1,6 +1,6 @@
 // Compiles the bundled runtime (index.script.js) with vm.Script and a V8 code cache, so a fresh
 // process or worker skips most of V8's parse and compile of the 1 MB bundle. Copied into dist by
-// build/script-bundle.mjs; dist/index.js imports it. docs/design/performance.md ("Code caching")
+// build/script-bundle.mjs; the ESM module it leaves in the bundle's place imports it. docs/design/performance.md ("Code caching")
 // explains the choices.
 //
 // Only the runtime's own code is compiled with cached data: unlike Node's process-wide compile
@@ -19,7 +19,7 @@ const firstWindowHook = Symbol.for("native-dom.codeCache.firstWindow");
 const windowClosedHook = Symbol.for("native-dom.codeCache.windowClosed");
 
 /**
- * @param {string} entryUrl import.meta.url of dist/index.js
+ * @param {string} entryUrl import.meta.url of the module in dist that loads the runtime
  * @param {{ hash: string, hazard: boolean }} bundle the script's hash, and whether it has a class
  *   shape that V8 before 13.7 miscompiles from a code cache
  * @returns {Record<string, unknown>} the runtime's exports

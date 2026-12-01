@@ -38,7 +38,7 @@ export function checkVitestVersions(packages: VitestPackage[]): void {
   if (!wrong.length) return;
   const found = wrong.map(({ name, version }) => `${name}@${version}`).join(", ");
   throw new Error(
-    `@native-dom/vitest-browser supports Vitest ${SUPPORTED_VITEST_MAJOR} only, and found ` +
+    `@native-dom/vitest/browser supports Vitest ${SUPPORTED_VITEST_MAJOR} only, and found ` +
       `${found}. It runs Vitest's browser-mode client in process through parts of it that ` +
       `aren't public and change between majors. Install vitest, @vitest/browser and ` +
       `@vitest/browser-playwright ${SUPPORTED_VITEST_MAJOR}.x.`
@@ -68,7 +68,7 @@ export function resolveVitestDist(root: string): BrowserDist {
     playwrightEntry = fromRoot.resolve("@vitest/browser-playwright");
   } catch {
     throw new Error(
-      "@native-dom/vitest-browser: install @vitest/browser-playwright, the provider whose locators it runs"
+      "@native-dom/vitest/browser: install @vitest/browser-playwright, the provider whose locators it runs"
     );
   }
   const fromPlaywright = createRequire(playwrightEntry);

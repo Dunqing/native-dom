@@ -17,6 +17,12 @@ const tempRoot = join(projectRoot, "tmp");
 const consumerViteVersion = "8.0.12";
 const consumerVitestVersion = "5.1.2";
 const consumerJestVersion = "30.4.2";
+// Browser mode's optional peers of @native-dom/vitest, installed for the browser-mode test only.
+const browserPeers = [
+  `@vitest/browser-playwright@${consumerVitestVersion}`,
+  "@testing-library/user-event@14.6.1",
+  "@testing-library/dom@10.4.1"
+];
 mkdirSync(tempRoot, { recursive: true });
 
 const fixtureRoot = mkdtempSync(join(tempRoot, "native-dom-consumer-smoke."));
@@ -26,20 +32,16 @@ mkdirSync(packDirectory, { recursive: true });
 try {
   run("pnpm", ["--filter", "@native-dom/native-core", "build:native:debug"], projectRoot);
   run("pnpm", ["--filter", "@native-dom/runtime", "build"], projectRoot);
-  run("pnpm", ["--filter", "@native-dom/register", "build"], projectRoot);
   run("pnpm", ["--filter", "@native-dom/vitest", "build"], projectRoot);
   run("pnpm", ["--filter", "vitest-environment-native-dom", "build"], projectRoot);
-  run("pnpm", ["--filter", "@native-dom/vitest-browser", "build"], projectRoot);
   run("pnpm", ["--filter", "@native-dom/jest-environment", "build"], projectRoot);
 
   const nativeBindingPath = findNativeBindingPath();
 
   pack("@native-dom/native-core");
   pack("@native-dom/runtime");
-  pack("@native-dom/register");
   pack("@native-dom/vitest");
   pack("vitest-environment-native-dom");
-  pack("@native-dom/vitest-browser");
   pack("@native-dom/jest-environment");
 
   writeFixture();
@@ -49,10 +51,12 @@ try {
     .map((file) => join(packDirectory, file))
     .sort();
 
-  if (tarballs.length !== 7) {
-    throw new Error(`Expected 7 packed packages, found ${tarballs.length}: ${tarballs.join(", ")}`);
+  if (tarballs.length !== 5) {
+    throw new Error(`Expected 5 packed packages, found ${tarballs.length}: ${tarballs.join(", ")}`);
   }
 
+  // First without browser mode's optional peers: the environment, ./config and the runtime's
+  // entries must load without them.
   run(
     "npm",
     ["install", "--ignore-scripts", "--no-audit", "--no-fund", "--package-lock=false", ...tarballs],
@@ -61,7 +65,24 @@ try {
   );
 
   installLocalNativeBinding(nativeBindingPath);
+  // pnpm's NODE_PATH reaches the workspace's packages, the peers among them.
+  run("node", ["without-browser-peers.mjs"], fixtureRoot, { ...consumerEnv(), NODE_PATH: "" });
   run("npm", ["test"], fixtureRoot, consumerEnv());
+
+  run(
+    "npm",
+    [
+      "install",
+      "--ignore-scripts",
+      "--no-audit",
+      "--no-fund",
+      "--package-lock=false",
+      ...browserPeers
+    ],
+    fixtureRoot,
+    consumerEnv()
+  );
+  installLocalNativeBinding(nativeBindingPath);
   // The packed binding is the default build, without layout.
   run("npm", ["run", "test:browser"], fixtureRoot, {
     ...consumerEnv(),
@@ -105,7 +126,6 @@ function writeFixture(): void {
           "test:jest": "jest --config jest.config.cjs --runInBand"
         },
         devDependencies: {
-          "@vitest/browser-playwright": consumerVitestVersion,
           jest: consumerJestVersion,
           vite: consumerViteVersion,
           vitest: consumerVitestVersion
@@ -151,10 +171,43 @@ it("keeps the host fetch transport available after global setup", async () => {
   );
 
   writeFileSync(
+    join(fixtureRoot, "without-browser-peers.mjs"),
+    `import { createRequire } from "node:module";
+
+const require = createRequire(import.meta.url);
+for (const peer of ${JSON.stringify(browserPeers.map((spec) => spec.slice(0, spec.lastIndexOf("@"))))}) {
+  let found = true;
+  try {
+    require.resolve(peer + "/package.json");
+  } catch {
+    found = false;
+  }
+  if (found) throw new Error(peer + " is installed; this check needs it absent");
+}
+const environment = await import("@native-dom/vitest");
+const config = await import("@native-dom/vitest/config");
+const alias = await import("vitest-environment-native-dom");
+const { register, unregister } = await import("@native-dom/runtime/register");
+if (environment.default.name !== "native-dom" || alias.default !== environment.default) {
+  throw new Error("unexpected environment exports: " + Object.keys(environment).join(", "));
+}
+if (typeof config.nativeDom !== "function") throw new Error("nativeDom() is missing");
+// The plugin module loads too; nativeDomBrowser() asks for the peers when a config calls it.
+const browser = await import("@native-dom/vitest/browser");
+if (typeof browser.nativeDomBrowser !== "function") throw new Error("nativeDomBrowser() is missing");
+register();
+document.body.innerHTML = "<p>ok</p>";
+if (document.querySelector("p").textContent !== "ok") throw new Error("register() failed");
+unregister();
+console.log("@native-dom/vitest loads without browser mode's peers");
+`
+  );
+
+  writeFileSync(
     join(fixtureRoot, "vitest.browser.config.mjs"),
     `import { defineConfig } from "vitest/config";
 import { playwright } from "@vitest/browser-playwright";
-import { nativeDomBrowser } from "@native-dom/vitest-browser";
+import { nativeDomBrowser } from "@native-dom/vitest/browser";
 
 export default defineConfig({
   plugins: [nativeDomBrowser()],
@@ -171,7 +224,7 @@ export default defineConfig({
     `import { expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 
-it("runs a browser-mode test in Node through @native-dom/vitest-browser", async () => {
+it("runs a browser-mode test in Node through @native-dom/vitest/browser", async () => {
   document.body.innerHTML = '<label>Name <input></label><button>Save</button>';
   let clicks = 0;
   document.querySelector("button")!.addEventListener("click", () => clicks++);

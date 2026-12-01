@@ -7,13 +7,13 @@ import { JSDOM } from "jsdom";
 import React from "react";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
+import { Window as NativeWindow } from "@native-dom/runtime";
 import {
-  Window as NativeWindow,
   getRuntimeStats,
   resetRuntimeStats,
   setRuntimeStatsEnabled,
   type RuntimeStatsSnapshot
-} from "@native-dom/runtime";
+} from "@native-dom/runtime/internal";
 import { bench, type BenchResult } from "./index.js";
 
 const rows = Array.from(

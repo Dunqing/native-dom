@@ -72,10 +72,9 @@ import {
   SubmitEvent,
   Text,
   TimeRanges,
-  Window,
-  getRuntimeStats,
-  resetRuntimeStats
+  Window
 } from "./index.js";
+import { getRuntimeStats, resetRuntimeStats } from "./stats.js";
 
 describe("runtime elements", () => {
   it("adopts nodes into the target document", () => {

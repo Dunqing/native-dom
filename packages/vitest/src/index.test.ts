@@ -1,7 +1,8 @@
 import type { AddressInfo } from "node:net";
 import { describe, expect, it, vi } from "vite-plus/test";
-import { hostLazyGlobalNames } from "@native-dom/runtime";
-import { environment, fileResetKey, type FileReset } from "./index.js";
+import { hostLazyGlobalNames } from "@native-dom/runtime/internal";
+import { environment } from "./index.js";
+import { fileResetKey, type FileReset } from "./file-reset.js";
 
 /** Whether the binding is built with the `layout` feature. */
 const hasLayoutBinding = (document: Document) =>
@@ -65,7 +66,7 @@ describe("native-dom Vitest environment", () => {
 
   it.each([
     [{}, "object", 1],
-    [{ "@native-dom/vitest-browser": { integerTimerIds: true } }, "number", 2]
+    [{ "@native-dom/vitest/browser": { integerTimerIds: true } }, "number", 2]
   ])(
     "runs real fetch and XMLHttpRequest requests on Node's timers (%j)",
     async (options, handle, connections) => {
@@ -131,7 +132,7 @@ describe("native-dom Vitest environment", () => {
     Number.parseInt(process.versions.undici ?? "", 10) >= 8 ? "ok 2.0" : "ok 1.1";
   it.each([
     [{}, nodeFetchVersion],
-    [{ "@native-dom/vitest-browser": { integerTimerIds: true } }, "ok 1.1"]
+    [{ "@native-dom/vitest/browser": { integerTimerIds: true } }, "ok 1.1"]
   ])(
     "runs HTTPS requests that could use HTTP/2 on Node's timers (%j)",
     async (options, version) => {
@@ -199,7 +200,7 @@ describe("native-dom Vitest environment", () => {
     }
   );
 
-  it.each([{}, { "@native-dom/vitest-browser": { integerTimerIds: true } }])(
+  it.each([{}, { "@native-dom/vitest/browser": { integerTimerIds: true } }])(
     "runs requests through undici installed from npm on Node's timers (%j)",
     async (options) => {
       // npm undici calls the global setTimeout, the window's here, and unrefs what it gets
@@ -270,7 +271,7 @@ describe("native-dom Vitest environment", () => {
     const global = globalThis as unknown as Record<symbol, unknown>;
     const previousDispatcher = global[dispatcherKey];
     const result = environment.setup(globalThis, {
-      "@native-dom/vitest-browser": { integerTimerIds: true }
+      "@native-dom/vitest/browser": { integerTimerIds: true }
     }) as { teardown(global: object): void };
     const mock = new undici.MockAgent();
     try {

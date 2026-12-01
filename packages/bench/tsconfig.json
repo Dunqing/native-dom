@@ -6,5 +6,5 @@
     "tsBuildInfoFile": "dist/.tsbuildinfo"
   },
   "include": ["src/**/*.ts"],
-  "references": [{ "path": "../runtime" }, { "path": "../register" }, { "path": "../vitest" }]
+  "references": [{ "path": "../runtime" }, { "path": "../vitest" }]
 }

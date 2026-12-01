@@ -8,9 +8,9 @@ import {
   HTMLTemplateElement,
   Node,
   type Document,
-  type NodeId,
   type ProcessingInstruction
 } from "./index.js";
+import type { NodeId } from "./node-id.js";
 
 const elementIsValueSymbol = Symbol.for("isValue");
 

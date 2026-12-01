@@ -26,10 +26,9 @@ import {
   PopStateEvent,
   ShadowRoot,
   Text,
-  Window,
-  getRuntimeStats,
-  resetRuntimeStats
+  Window
 } from "./index.js";
+import { getRuntimeStats, resetRuntimeStats } from "./stats.js";
 
 /** Resolves after `window`'s next rendering step, where observations are gathered. */
 // Layout off, geometry is zero (docs/design/defaults.md): tests give the element a border

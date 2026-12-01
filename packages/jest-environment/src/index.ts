@@ -1,5 +1,5 @@
 import { TestEnvironment } from "jest-environment-node";
-import { createWindowGlobals, type RegisterOptions } from "@native-dom/register";
+import { createWindowGlobals, type RegisterOptions } from "@native-dom/runtime/register";
 
 type EnvironmentConfig = ConstructorParameters<typeof TestEnvironment>[0];
 type EnvironmentContext = ConstructorParameters<typeof TestEnvironment>[1];

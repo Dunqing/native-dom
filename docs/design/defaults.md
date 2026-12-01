@@ -54,7 +54,7 @@ order across bidi text (2026-11-29, t42).
 
 ## Browser mode
 
-`@native-dom/vitest-browser` runs Vitest browser-mode suites (`vitest/browser`
+`@native-dom/vitest/browser` runs Vitest browser-mode suites (`vitest/browser`
 `page`, `userEvent`, locators, `expect.element`, commands) in Node on
 native-dom. Add `nativeDomBrowser()` to the browser project's plugins; it
 turns `test.browser` off for that project (see the package README). Decided
@@ -109,7 +109,8 @@ than Chromium, and uses 2.3x and 1.18x less peak PSS.
 ## Compare command
 
 `native-dom compare` (`@native-dom/cli`, a package of its own so that the
-environment packages carry no CLI code) runs a project's Vitest suite under
+environment packages carry no CLI code; private and unpublished since 0.0.11,
+see `docs/design/public-api.md`) runs a project's Vitest suite under
 its current environment and under native-dom through a generated wrapper of
 the project's config, reruns the files that differ with the layout, box and
 hit measurement passes, and groups the differing tests by cause, linking the
@@ -151,7 +152,7 @@ broke real suites (vueuse, reka-ui-core: undici's `this.timeout.unref is not a f
 and keeping them took an undici-specific timer-free Agent behind the window's `fetch()`,
 which dropped undici's connect, headers and body timeouts, kept-alive connections and
 HTTP/2. The window still tracks a `Timeout` it returns and clears it on close. Integer
-ids, as Chromium returns, are an internal mode only `@native-dom/vitest-browser` selects
+ids, as Chromium returns, are an internal mode only `@native-dom/vitest/browser` selects
 ([Browser mode](#browser-mode)); with it, the window's `fetch()` keeps the timer-free Agent.
 The `timers: "window"` user option was removed (t117, the user's decision of 2026-11-30
 ~15:49): Node `Timeout` objects are the only user-facing mode.

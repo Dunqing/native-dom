@@ -42,7 +42,7 @@
     "typecheck": "vp check --no-fmt --no-lint --no-error-on-unmatched-pattern"
   },
   "dependencies": {
-    "@native-dom/register": "workspace:^",
+    "@native-dom/runtime": "workspace:^",
     "jest-environment-node": "catalog:"
   },
   "devDependencies": {

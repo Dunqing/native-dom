@@ -5,7 +5,6 @@ import { join } from "node:path";
 
 const jsPackages = [
   "@native-dom/runtime",
-  "@native-dom/register",
   "@native-dom/vitest",
   "vitest-environment-native-dom",
   "@native-dom/jest-environment"
@@ -117,8 +116,11 @@ function writeFixture(root) {
     join(root, "smoke-node.mjs"),
     `import assert from "node:assert/strict";
 import { Window, DOMParser } from "@native-dom/runtime";
-import { register, unregister } from "@native-dom/register";
+import { register, unregister } from "@native-dom/runtime/register";
 import vitestEnvironment, { environment as namedVitestEnvironment } from "@native-dom/vitest";
+import { nativeDom } from "@native-dom/vitest/config";
+// Loads without browser mode's optional peers; nativeDomBrowser() asks for them when called.
+import { nativeDomBrowser } from "@native-dom/vitest/browser";
 import packageNameEnvironment from "vitest-environment-native-dom";
 import JestEnvironment from "@native-dom/jest-environment";
 
@@ -126,6 +128,8 @@ assert.equal(vitestEnvironment, namedVitestEnvironment);
 assert.equal(vitestEnvironment.name, "native-dom");
 assert.equal(packageNameEnvironment.name, "native-dom");
 assert.equal(typeof JestEnvironment, "function");
+assert.equal(typeof nativeDom, "function");
+assert.equal(typeof nativeDomBrowser, "function");
 
 const window = new Window("<main id='app'><button class='primary'>Save</button></main>", "https://example.test/path");
 const button = window.document.querySelector("button.primary");

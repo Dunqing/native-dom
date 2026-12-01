@@ -11,13 +11,8 @@ import { File } from "./file.js";
 import { DOMException } from "./errors.js";
 import { ValidityState, type ValidityStateFlags } from "./geometry.js";
 import type { NativeNodeList } from "./collections.js";
-import {
-  HTMLElement,
-  ShadowRoot,
-  sharedHTMLElementMember,
-  type Element,
-  type Node
-} from "./index.js";
+import { HTMLElement, ShadowRoot, type Element, type Node } from "./index.js";
+import { sharedHTMLElementMember } from "./shared-html-element-members.js";
 
 type FormDataLike = {
   entries(): IterableIterator<[string, FormDataEntryValue]>;

@@ -29,19 +29,19 @@ error naming their replacement; see
 | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `NATIVE_DOM_VITEST_LEFTOVERS` | The leftover report of reused workers (`reuseWorkers`, `@native-dom/vitest/reset`): one `[native-dom:leftovers]` line per file that ended with timers, frames or idle callbacks pending. Off by default; `1` turns it on. A warning, never a failure. |
 
-### `@native-dom/vitest-browser`
+### `@native-dom/vitest/browser`
 
 `nativeDomBrowser()` takes no options. It sets `environmentOptions.nativeDom.layout` to
 `true` and keeps the project's other `nativeDom` options. It also sets
-`environmentOptions["@native-dom/vitest-browser"]`, an internal channel to
-`@native-dom/vitest` (integer timer ids, as Chromium returns), which isn't a user option.
+`environmentOptions["@native-dom/vitest/browser"]`, an internal channel to the
+environment (integer timer ids, as Chromium returns), which isn't a user option.
 
 ### `@native-dom/jest-environment`
 
 `testEnvironmentOptions.nativeDom`: `layout`, `url` and `html`, as for
 `@native-dom/vitest`.
 
-### `@native-dom/register`
+### `@native-dom/runtime/register`
 
 `register(options)` and `createWindowGlobals(options)`: `layout`, `url` and `html`, as for
 `@native-dom/vitest`.
@@ -76,7 +76,7 @@ error naming their replacement; see
 | `NATIVE_DOM_LAYOUT_VERIFY`                                                                          | native-core                           | Compare incremental layout with a full layout (always on in debug builds).                                                                              |
 | `NATIVE_DOM_RUNTIME_STATS`                                                                          | `@native-dom/vitest`                  | Print the runtime's counters per file (`[native-dom:runtime-profile]`).                                                                                 |
 | `NATIVE_DOM_VITEST_PROFILE`                                                                         | `@native-dom/vitest`                  | Print setup and teardown timing records (`[native-dom:vitest-profile]`), which the benchmark harness reads.                                             |
-| `NATIVE_DOM_VITEST_ALLOW_NO_LAYOUT`                                                                 | runtime, `@native-dom/vitest-browser` | Keep geometry stubbed when layout is on and the binding has none, instead of throwing: native-dom's own tests run on the gate's binding without layout. |
+| `NATIVE_DOM_VITEST_ALLOW_NO_LAYOUT`                                                                 | runtime, `@native-dom/vitest/browser` | Keep geometry stubbed when layout is on and the binding has none, instead of throwing: native-dom's own tests run on the gate's binding without layout. |
 | `NATIVE_DOM_REALWORLD_ROOT`                                                                         | bench                                 | Where the real-world suites are checked out (default `/tmp/native-dom-realworld`).                                                                      |
 | `NATIVE_DOM_REALWORLD_DOM`, `NATIVE_DOM_REALWORLD_ENVIRONMENT`                                      | bench configs                         | Set by the harness for each run: the DOM and its environment module.                                                                                    |
 | `NATIVE_DOM_REALWORLD_TURBO_DOM`                                                                    | bench                                 | The turbo-dom package directory, for `--dom=turbo-dom`.                                                                                                 |
@@ -84,5 +84,5 @@ error naming their replacement; see
 | `NATIVE_DOM_HAPPY_DISABLE_MATCH_MEDIA`                                                              | bench's happy-dom environment         | Remove happy-dom's `matchMedia` in the harness's happy-dom runs.                                                                                        |
 | `NATIVE_DOM_KEEP_CONSUMER_SMOKE`                                                                    | bench                                 | Keep the consumer smoke test's temporary project.                                                                                                       |
 | `NATIVE_DOM_PUBLISHED_VERSION`, `NATIVE_DOM_NATIVE_CORE_VERSION`, `NATIVE_DOM_KEEP_PUBLISHED_SMOKE` | `scripts/smoke-published.mjs`         | The published versions to smoke-test, and keeping its temporary project.                                                                                |
-| `NATIVE_DOM_COMPARE_OPTIONS`                                                                        | `@native-dom/cli`                     | Set by `native-dom compare` for its wrapped runs.                                                                                                       |
+| `NATIVE_DOM_COMPARE_OPTIONS`                                                                        | `@native-dom/cli` (private)           | Set by `native-dom compare` for its wrapped runs.                                                                                                       |
 | `NATIVE_DOM_FIXTURE_POOL`, `NATIVE_DOM_FIXTURE_OUT`                                                 | `@native-dom/vitest` tests            | Set by the reused-worker fixture tests.                                                                                                                 |

@@ -25,7 +25,6 @@
     "wpt": "tsx src/wpt/run.ts"
   },
   "dependencies": {
-    "@native-dom/register": "workspace:*",
     "@native-dom/runtime": "workspace:*",
     "@native-dom/vitest": "workspace:*",
     "happy-dom": "catalog:",

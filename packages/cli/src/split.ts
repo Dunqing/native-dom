@@ -47,7 +47,7 @@ export function splitConfig(options: SplitOptions): string {
     "// with the causes their tests differ by. Fix a file, remove it here, and it moves.",
     'import { configDefaults, defineConfig } from "vitest/config";'
   );
-  if (browser) lines.push('import { nativeDomBrowser } from "@native-dom/vitest-browser";');
+  if (browser) lines.push('import { nativeDomBrowser } from "@native-dom/vitest/browser";');
   if (options.baseImport) lines.push(`import base from ${JSON.stringify(options.baseImport)};`);
   lines.push("", "const stay: Record<string, string> = {");
   for (const [file, reason] of reasons) {

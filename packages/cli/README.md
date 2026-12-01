@@ -2,6 +2,11 @@
 
 Command-line tools for moving a test suite to native-dom.
 
+This package is not published to npm: run it from a checkout of this
+repository (`pnpm --filter @native-dom/cli build`, then
+`node packages/cli/dist/bin.js` from your project's directory). The examples
+below call that command `native-dom`.
+
 ## `native-dom compare`
 
 Runs your Vitest suite twice, under its current environment (jsdom, happy-dom,
@@ -10,15 +15,15 @@ pass on the first and fail on the second, grouped by their likely cause, with
 the fix from the [migration guide](../../docs/migration.md) for each.
 
 ```sh
-npm install -D @native-dom/cli @native-dom/vitest
-# browser-mode suites also need @native-dom/vitest-browser
-npx native-dom compare
+npm install -D @native-dom/vitest
+# browser-mode suites also need @vitest/browser-playwright and @testing-library/user-event
+node <native-dom checkout>/packages/cli/dist/bin.js compare
 ```
 
 Vitest options and filters go after `--`:
 
 ```sh
-npx native-dom compare --split -- --project unit src/components
+native-dom compare --split -- --project unit src/components
 ```
 
 How it works:
@@ -68,12 +73,12 @@ the command refuses to compare browser mode without one.
 A project's `test.browser.commands` run in the browser provider's Node process,
 which native-dom doesn't have, so the command lists them and tests that call
 them fail with "browser command ... needs a real browser". Write in-process
-versions with `registerCommands()` from `@native-dom/vitest-browser/commands`
-(see that package's README) in a setup file and pass it with `--setup`; it is
+versions with `registerCommands()` from `@native-dom/vitest/browser/commands`
+(see that package's README, "Browser mode") in a setup file and pass it with `--setup`; it is
 added to the native-dom runs only:
 
 ```sh
-npx native-dom compare --setup test/native-dom-commands.ts -- --project browser
+native-dom compare --setup test/native-dom-commands.ts -- --project browser
 ```
 
 The exit code is 0 when no test differs, 2 when some do, and 1 on errors.

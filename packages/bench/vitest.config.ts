@@ -3,7 +3,11 @@ import { defineConfig } from "vite-plus/test/config";
 export default defineConfig({
   resolve: {
     alias: {
-      "@native-dom/register": new URL("../register/src/index.ts", import.meta.url).pathname,
+      // Subpaths before the package: an alias also matches the specifiers under it.
+      "@native-dom/runtime/internal": new URL("../runtime/src/internal.ts", import.meta.url)
+        .pathname,
+      "@native-dom/runtime/register": new URL("../runtime/src/register.ts", import.meta.url)
+        .pathname,
       "@native-dom/runtime": new URL("../runtime/src/index.ts", import.meta.url).pathname
     }
   },

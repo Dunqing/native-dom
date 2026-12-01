@@ -44,7 +44,7 @@ pnpm --filter @native-dom/native-core typecheck:dts
 pnpm --filter @native-dom/native-core pack --dry-run
 ```
 
-When a change touches a published package (`packages/runtime`, `register`,
+When a change touches a published package (`packages/runtime`,
 `vitest`, `vitest-environment`, or `jest-environment`), `packages/native-core`, or
 those configuration files, `.github/workflows/packages.yml` also runs `pnpm -w release:packages:pack`.
 
