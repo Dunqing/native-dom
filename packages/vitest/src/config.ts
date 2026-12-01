@@ -20,8 +20,9 @@ export interface NativeDomPluginOptions {
   /** Size the workers' young generation (`youngGenerationFlags`). Default `true`. */
   youngGeneration?: boolean;
   /**
-   * Reuse each worker for many test files, evaluating the project's modules again for every
-   * file (see the README, "Reused workers"). Default `false`.
+   * Reuse workers and reset the project's modules before each file: a per-file module
+   * reset. Modules Node loads, globals and the window stay shared, as under
+   * `isolate: false` (see the README, "Reused workers"). Default `false`.
    */
   reuseWorkers?: boolean;
 }

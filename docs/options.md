@@ -20,10 +20,10 @@ error naming their replacement; see
 
 `nativeDom(options)`, the Vitest plugin from `@native-dom/vitest/config`:
 
-| Option            | Default | Meaning                                                                                       |
-| ----------------- | ------- | --------------------------------------------------------------------------------------------- |
-| `youngGeneration` | `true`  | Size the workers' young generation (`--min-semi-space-size`, `--max-semi-space-size`).        |
-| `reuseWorkers`    | `false` | Reuse each worker for many test files, evaluating the project's modules again for every file. |
+| Option            | Default | Meaning                                                                                                                                            |
+| ----------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `youngGeneration` | `true`  | Size the workers' young generation (`--min-semi-space-size`, `--max-semi-space-size`).                                                             |
+| `reuseWorkers`    | `false` | Reuse workers and reset the project's modules before each file. Modules Node loads, globals and the window stay shared, as under `isolate: false`. |
 
 | Variable                      | Meaning                                                                                                                                                                                                                                               |
 | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

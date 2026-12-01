@@ -128,9 +128,11 @@ callbacks still pending when it ended
 ### `nativeDom({ reuseWorkers: true })`
 
 Plain `isolate: false` keeps everything a worker loaded, so state in your own modules
-leaks from file to file, and that is what broke most suites above. `reuseWorkers` keeps
-the worker and its window but evaluates your project's modules again for every file, as
-the default does:
+leaks from file to file, and that is what broke most suites above. `reuseWorkers` reuses
+workers and resets the project's modules before each file: a worker keeps its window and
+the modules Node loaded, and evaluates your project's modules again for every file, as the
+default does. Only the module reset is per file: what Node loads and what the window holds
+stay shared, as under `isolate: false`.
 
 ```ts
 // vitest.config.ts
@@ -152,17 +154,30 @@ refused). It puts `@native-dom/vitest/reset` first in `setupFiles` and a file la
 registers Testing Library's cleanup again for every file. Projects listed by file or glob
 need the plugin in their own configs.
 
-- **What it fixes:** before each file, the worker resets `vi.mock` registrations and every
-  module Vite's module runner evaluated: your source, test helpers and setup files, and
-  inlined dependencies. A module-level cache, store or counter in your code starts fresh in
-  each file. Testing Library's adapters (React, Vue, Svelte, Preact, Solid) unmount what a
-  file rendered, as they do in a fresh worker: the cleanup file calls the `cleanup` of the
-  adapters the file loaded, when Vitest's globals are on and the adapter's
-  `*_SKIP_AUTO_CLEANUP` variable is unset.
-- **What still leaks:** dependencies Node loads itself (externalized, which is most of
-  `node_modules`) stay loaded, with their state; so do globals, and listeners, observers
-  and timers on the window. The list below applies, apart from your own modules' state and
-  Testing Library's cleanup. Compare pass counts over a few runs before you keep it.
+- **What is reset:** before each file, the worker resets the mocker (`vi.mock`
+  registrations) and every module Vitest's module runner evaluated: your project's code,
+  test and setup files, and inlined dependencies. A module-level cache, store or counter in
+  your code starts fresh in each file. Testing Library's adapters (React, Vue, Svelte,
+  Preact, Solid) unmount what a file rendered, as they do in a fresh worker: the cleanup file
+  calls the `cleanup` of the adapters the file loaded, when Vitest's globals are on and the
+  adapter's `*_SKIP_AUTO_CLEANUP` variable is unset.
+- **What stays shared across files,** as under `isolate: false`:
+  - modules Node loads, which is most of `node_modules` (externalized dependencies) and
+    Node's built-ins, together with their state;
+  - globals and pending work: timers, `process` listeners, unfinished promises;
+  - the environment, apart from what `@native-dom/vitest/reset` resets (above).
+
+  The list below applies, apart from your own modules' state and Testing Library's cleanup.
+
+- **When not to use it:** when a dependency Node loads holds state about your project's
+  modules. Examples are a dependency-injection container that tests register mocks in, or
+  a shared registry, such as prom-client's, that your modules register into each time they
+  load. The reset evaluates your modules again against that leftover state. In n8n's CLI
+  suite, a test left a mock in its externalized DI container (`@n8n/di`), so the next file
+  that evaluated n8n's config module again threw, and every later file on that worker
+  failed to load.
+- **Before you keep it,** compare pass counts against the default over a few runs: which
+  files share a worker changes from run to run.
 - **Speed:** on native-dom's real-world suites, wall time was 0.23–0.83x the default's.
   React Query, Solid Query, VueUse and tldraw's UI and editor suites passed the same tests
   as by default; Nuxt UI, Lexical and MUI failed some tests depending on file order, and
