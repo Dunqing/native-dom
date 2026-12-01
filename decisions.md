@@ -281,3 +281,7 @@ The user said "yes" to a finishing rule for this run. What it means: from now on
 The user said "yes" to two recommendations from the report session:
 1. Release channel: 0.0.11-next.1 on npm dist-tag "next" (not 0.0.11 on "latest"). t171 prepares that version; its tag pushes still need the user's approval of its exact plan.
 2. Workflow restructure: native-core.yml and packages.yml run only on tags and workflow_dispatch; their checks (stylo, cargo test/clippy with --features layout, typecheck:dts, pack dry-runs, release:packages:pack) move into ci.yml, path-filtered, with path lists updated for the consolidated packages (t182/t183). Runs after t171 so t171's plan isn't invalidated. CI stays disabled by the user; don't re-enable it. Added t186.
+
+## 2026-12-01 ~16:53 t171 tag plan approved, on hold (relayed by the report session)
+
+The user said "approve" to t171's exact plan: (1) git push origin native-core-v0.0.11-next.1 (annotated, tag object 76589fb -> 134257f), then (2) git push origin packages-v0.0.11-next.1 (lightweight -> 134257f). Release notes text with the breaking changes is not part of this approval. Hold: the "Native Core" and "JS Packages" workflows are disabled_manually, so a tag push now would trigger nothing and re-pushing a tag later needs a new approval. t171 is not requeued to push until the report session sends "go" after the user re-enables those workflows. t171's worker stays unarchived (the tags live in its container).

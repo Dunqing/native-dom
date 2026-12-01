@@ -17,7 +17,7 @@
   "session": "session_018ogydYsSj1kRC1vMcT3ssU",
   "attempts": 1,
   "wip_branch": "wip/perf-2-t171",
-  "approval": "The report session relayed (2026-12-01 ~12:10) that the user said \"follow your recommendation\" (decisions.md 2026-12-01 ~12:10).",
+  "approval": "The user said \"approve\" (relayed by the report session session_018ogydbWi7zR8BTvLYG71rN, 2026-12-01 ~16:53) for exactly: (1) git push origin native-core-v0.0.11-next.1 (annotated, tag object 76589fb -> 134257f), then (2) git push origin packages-v0.0.11-next.1 (lightweight -> 134257f). Not covered: release notes text. HOLD: don't requeue to push until the report session sends \"go\" (the Native Core and JS Packages workflows are disabled_manually; a tag push now would trigger nothing, and re-pushing a tag later needs a new approval).",
   "blocked_by": null,
   "archived": false
 }
