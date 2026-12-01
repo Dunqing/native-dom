@@ -10,3 +10,6 @@ Follow-ups reported by workers after the finishing rule (decisions.md 2026-12-01
 - t180: event handler attributes on HTMLElement/SVGElement/Document (GlobalEventHandlers) instead of Element/Node; HTMLOptionsCollection, HTMLAllCollection; accessor brand checks.
 - t180: URL attribute getters return '' instead of the base URL for an empty attribute (~20 reflection subtests); innerText setter doesn't turn newlines into <br>.
 - t180: parsed SVG elements' localName is lowercased (clipPath reads 'clippath').
+- t186: release workflows now publish on tag push with no pre-publish check job; they rely on ci.yml having passed on the tagged commit (t171's tags point at 134257f, whose own workflow files still carry the old check jobs). Confirm ci.yml green before future tag pushes, or add a check job back.
+- t186: packages.yml workflow_dispatch now runs nothing (publish is tag-gated): drop the trigger or add a dry-run job.
+- t186: README.md and packages/native-core/README.md describe native-core.yml/packages.yml for trusted publishing (still correct; review wording).

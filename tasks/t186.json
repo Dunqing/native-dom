@@ -10,10 +10,10 @@
   ],
   "brief": "decisions.md 2026-12-01 ~16:37 item 2 (the user's \"yes\"). Make .github/workflows/native-core.yml and packages.yml run only on tags and workflow_dispatch. Move their checks (stylo, cargo test and cargo clippy -D warnings with --features layout, typecheck:dts, pack dry-runs, release:packages:pack) into ci.yml as path-filtered jobs, with path lists updated for the consolidated packages (t182 bfad560, t183 3aa7247: no packages/cli, register or vitest-browser). Update the AGENTS.md gate text where it names those workflows. Done: every workflow parses (actionlint if available; if installing it is refused by a permission check, report that and validate the YAML another way), pnpm -w fmt passes (docs gate), and the result's summary maps each moved check to its new job and path filter. Don't re-enable CI: the user disabled all GitHub Actions CI jobs until the release starts; record 'CI disabled until release'. Don't touch versions or tags. Commits on main must have Dunqing as both %an and %cn (GIT_AUTHOR_*/GIT_COMMITTER_* from Dunqing's recent commits, also for rebases). Lighter verification (decisions.md 2026-11-30 ~14:00). Follow-ups go to backlog.md via the result (finishing rule ~14:58). If a permission check refuses an action, don't work around it: report what wasn't run.",
   "model": null,
-  "status": "running",
+  "status": "landed",
   "session": "session_018ogydbsnQBBv7U15Kyr8im",
   "attempts": 1,
-  "wip_branch": null,
+  "wip_branch": "wip/perf-2-t186",
   "approval": null,
   "blocked_by": null,
   "archived": false
