@@ -1,0 +1,24 @@
+{
+ "task": "t148",
+ "attempt": 1,
+ "status": "landed",
+ "sha": "b31b9eac",
+ "research_sha": "fbeaf0fc (research/browser-mode-on-native-dom, research/browser-mode/data/2026-12-01-t148-umbraco-clone/)",
+ "wip_branch": "wip/perf-2-t148",
+ "gate": "Full AGENTS.md gate passed on b31b9eac (after rebasing over a4fae855: t149, t151, t152, t134): fmt, check, typecheck, test, build, pack:js:check, test:consumer, layout package tests, release:packages:pack. WPT: full manifest on 17de568 (main 5a4c39e + fix), 0 unexpected, 99316/106580 subtests; custom-elements, dom/nodes and dom/ranges rerun on b31b9eac, 0 unexpected (52627/56062). happy-dom upstream comparison: 5286 pass, 177 expected-fail, 0 unexpected. Real-world suites, native-dom, --runs=1 --warmup=0, on 35422bb0 (rebased over 66f9924c..fee6f02a): 13 of 14 pass; lexical fails only the known date-dependent DateTimeComponent tests (6), as on main. CI not run, billing.",
+ "summary": [
+  "Cause: notifyCustomElementAttributeChanged looked the definition up by local name and never checked that the element was upgraded, so setting the attributes of an un-upgraded importNode()/cloneNode() copy ran attributeChangedCallback before the constructor (Lit: 'this._$attributeToProperty is not a function'). The upgrade also never ran attributeChangedCallback for attributes the element already had.",
+  "Fix (custom-element-lifecycle.ts): attribute changes run the callback only when the element's state is 'custom' (an instance of the definition, and not inside its own upgrade constructor); an upgrade runs it for each existing observed attribute after the constructor, before connectedCallback, as the HTML Standard and Chromium 158 do. Regression test in runtime-platform.test.ts.",
+  "Umbraco.UI (browser mode, release layout binding, one run each): 249/1122 on main 5a4c39e -> 775/1122 with the fix (Chromium 1122). The largest remaining group is setValidity (277, t151, landed since in ea430c4f).",
+  "WPT: 6 subtests gained (attribute-changed-callback.html x2, reactions/Node.html x2, reactions/Range.html x2); pass-counts.json updated in the commit, no drops."
+ ],
+ "follow_ups": [
+  "notifyCustomElementConnected/Disconnected have the same by-name lookup: an un-upgraded element moved out of template contents gets connectedCallback before its constructor, then again after the upgrade (seen while writing the test: append(template.content.firstElementChild) logs connected, constructor, ..., connected). Belongs to t139's connected/disconnected region; not changed here.",
+  "body.innerHTML = '<x-el a=1>' with x-el defined constructs the element through the parse/wrap path, which still runs no attributeChangedCallback for its parsed attributes (Chromium: constructor, attributeChangedCallback, connectedCallback). Insertion/parsing path, outside the clone/import scope."
+ ],
+ "gotchas": [
+  "Umbraco.UI's Playwright wants /opt/pw-browsers/chromium_headless_shell (no -1243 suffix in this image): link chromium_headless_shell-<rev> to it in PLAYWRIGHT_BROWSERS_PATH.",
+  "WPT --folders takes manifest folder names (dom/nodes, dom/ranges), not 'dom'; an unknown one exits 1 in seconds.",
+  "Running vitest directly in packages/runtime fails ('reading config'); use pnpm exec vp test run."
+ ]
+}
