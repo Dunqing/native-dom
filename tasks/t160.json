@@ -1,0 +1,19 @@
+{
+  "id": "t160",
+  "title": "Touch handlers and TouchEvent as desktop Chromium 158",
+  "depends_on": [],
+  "files": [
+    "packages/runtime/src/events.ts generic handler list (ontouch*) and createEvent's TouchEvent entry",
+    "packages/runtime/src/platform.ts navigator.maxTouchPoints, only if it differs",
+    "window/global TouchEvent exposure where it lives"
+  ],
+  "brief": "Item 2 of the user's \"follow your recommendation on all\" (decisions.md 2026-12-01 ~07:56), from t141's follow-up (results/t141-a1.json). Desktop Chromium 158 exposes no ontouch* handlers ('ontouchstart' in window/document is false) while native-dom does. Check what desktop Chromium 158 exposes (TouchEvent constructor, ontouchstart in window and document, navigator.maxTouchPoints, Touch, createEvent('TouchEvent')) and match it; createEvent('TouchEvent') follows that decision as Chromium desktop does. Leave DeviceMotionEvent/DeviceOrientationEvent aliases as they are. Libraries feature-detect touch, so run all real-world suites and report changes. events.ts is bundled as a script (no imports). Reproduce at current main first, check against Chromium 158, add regression tests.\nMethod: fix to Chromium 158 behavior (AGENTS.md 'Browser behavior'; keep Chromium-specific behavior labeled), add a regression test, run the gate plus the WPT folders and real-world suites the change reaches (lighter verification, decisions.md ~14:00; the full WPT manifest, happy-dom comparison and every suite when it changes elements/events/custom elements), land on main. Commit tests/compat/wpt/pass-counts.json updates when you land (a drop below a recorded count is unexpected unless this task intends it; say which and why). Since t132 (00d1b9a): pass-counts.json records subtest names; a recorded passing subtest that fails or stops running, or an unrecorded file, is unexpected and the WPT run exits non-zero; --update-pass-counts refuses drops unless --allow-pass-drops (use it only for an intended, named drop). Commits on main must have Dunqing as both %an and %cn (GIT_AUTHOR_*/GIT_COMMITTER_* from Dunqing's recent commits, also for rebases). Main is past the v0.0.11 release commit 893c215 whose tags are not pushed: don't touch versions or tags. Other tasks may edit the same files in other regions (check tasks/*.json with status running): keep to your region and rebase over theirs when landing. In a fresh container run pnpm install and pnpm -w build before pnpm -w test. CI not run (billing): record that. Gotchas from t129: lexical's 8 DateTimeComponent tests fail on main as of 2026-12-01 (date-dependent, pre-existing); bench:real:extended stops at the first failing suite, so run suites after it one by one; ariakit ~550 s per run, use --runs=1 --warmup=0 for correctness.",
+  "model": null,
+  "status": "todo",
+  "session": null,
+  "attempts": 0,
+  "wip_branch": null,
+  "approval": "The report session relayed (2026-12-01 ~07:56) that the user said \"follow your recommendation on all\" (decisions.md 2026-12-01 ~07:56).",
+  "blocked_by": null,
+  "archived": false
+}

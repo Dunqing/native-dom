@@ -204,3 +204,15 @@ The user said "yes" to queueing all four; each reproduces, checks against Chromi
 2. ElementInternals (t151): live validity; form-associated members on non-form-associated elements throw NotSupportedError (t157).
 3. Internal insertions (t150): route ~60 internal insertions through an internal insert, not the page-visible methods; depends on t139 and item 1; Preact pass count (t158).
 4. Browser-mode ws/Event realm mismatch (t140): Node libraries get Node's own classes; check Node 22/24/26; depends on running tasks editing the same files (t154, t145) (t159).
+
+## 2026-12-01 ~07:56 "follow your recommendation on all" (relayed by the report session)
+
+The user said: "follow your recommendation on all". What it means, per the report session's recommendations:
+1. t142 (A9): option C, not A or B. With layout off, all element geometry (offset*, client*, scroll*, getBoundingClientRect, getClientRects) is zero, as jsdom and as docs/design/defaults.md already promises; real geometry needs layout: true. t142 back to todo for a fresh attempt; done when mui-material's 2 densityContract tests pass again, gate, WPT folders, all real-world suites (new zeros reported, Chromium-checked, known failure only if jsdom also fails).
+2. Touch handlers (t141): remove ontouch* handlers to match desktop Chromium 158; createEvent('TouchEvent'), TouchEvent, maxTouchPoints follow desktop Chromium; run real-world suites; leave DeviceMotion/DeviceOrientationEvent aliases (t160).
+3. Vuetify browser-mode pin moves to Vitest 5, re-measure pass count and timing vs Chromium, then remove NATIVE_DOM_VITEST_BROWSER_ANY_VITEST (only Vitest 5); after t155 (t161).
+4. userEvent.click(detachedElement) fails as in Chromium mode instead of a TypeError in getElementError (t162).
+5. Multi-node insertion under an observer queues one record with all nodes, as Chromium; after t156/t158 (t163).
+6. Custom element connected/disconnected walk skip, measure first; land only if it clears the A/A spread on a removal/move-heavy suite; after t156, t158 (t164; also after t163, same region).
+7. One small task: t143's CSS mismatches and t154's contenteditable multi-line fill, checked in Chromium 158 (t165).
+Release (same answer; the report session's standing recommendation): replace t124's plan with release prep for 0.0.11-next.0 at current main for npm's next dist-tag, after the running batch (t166, depends on t137, t144, t155, t156, t157, t159). Pushing tags is not approved: the worker blocks with the exact plan. t124 is cancelled (its tags were never pushed; its release commits on main stay).
