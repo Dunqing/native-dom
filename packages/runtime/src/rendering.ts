@@ -776,29 +776,6 @@ function parseScrollArguments(
   };
 }
 
-export function elementBox(element: Element): {
-  left: number;
-  top: number;
-  width: number;
-  height: number;
-} {
-  if (elementDisplay(element) === "none") {
-    return { left: 0, top: 0, width: 0, height: 0 };
-  }
-  const style = computedStyleFor(element);
-  if (style instanceof StyloComputedStyle) {
-    style._styloPrefetch("left top width height", boxProperties);
-  }
-  return {
-    left: pixelValue(style.getPropertyValue("left")),
-    top: pixelValue(style.getPropertyValue("top")),
-    width: pixelValue(style.getPropertyValue("width")),
-    height: pixelValue(style.getPropertyValue("height"))
-  };
-}
-
-const boxProperties = ["left", "top", "width", "height"] as const;
-
 /**
  * checkVisibility()'s style checks in one native call (flags as StyloBinding's
  * styloCheckVisibility), given the element's computed style; null when it has no Stylo
@@ -1165,12 +1142,4 @@ function applyTextTransform(text: string, transform: string): string {
     default:
       return text;
   }
-}
-
-// Reads a resolved pixel length. Values that still need layout to resolve,
-// such as percentages, `auto`, or `calc()`, count as 0 rather than having
-// their leading number read as pixels.
-function pixelValue(value: string): number {
-  const match = /^\s*(-?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)(?:px)?\s*$/i.exec(value);
-  return match ? Number(match[1]) : 0;
 }

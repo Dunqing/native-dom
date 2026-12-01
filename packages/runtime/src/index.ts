@@ -385,7 +385,6 @@ import {
   applyElementScroll,
   computedStyleFor,
   disposeDocumentRendering,
-  elementBox,
   elementDisplay,
   normalizeScrollValue,
   noteShadowRootForStyle,
@@ -8738,7 +8737,7 @@ export class Element extends Node {
       return layoutClientSize(this, box, "width");
     }
     const viewport = this.#viewportWindow();
-    return viewport ? viewport._viewportWidth : elementBox(this).width;
+    return viewport ? viewport._viewportWidth : 0;
   }
 
   get clientHeight(): number {
@@ -8747,7 +8746,7 @@ export class Element extends Node {
       return layoutClientSize(this, box, "height");
     }
     const viewport = this.#viewportWindow();
-    return viewport ? viewport._viewportHeight : elementBox(this).height;
+    return viewport ? viewport._viewportHeight : 0;
   }
 
   // Without native layout, the root element's client area is still the
@@ -8897,8 +8896,8 @@ export class Element extends Node {
       const [left, top, right, bottom] = box.transformed;
       return new DOMRect(left - scroll.x, top - scroll.y, right - left, bottom - top);
     }
-    const stub = elementBox(this);
-    return new DOMRect(stub.left, stub.top, stub.width, stub.height);
+    // Layout off: all geometry is zero, as in jsdom (docs/design/defaults.md).
+    return new DOMRect(0, 0, 0, 0);
   }
 
   /**
@@ -10068,7 +10067,7 @@ export class HTMLElement extends Element {
     if (box !== undefined) {
       return box ? snapSize(box.width, box.x) : 0;
     }
-    return elementBox(this).width;
+    return 0;
   }
 
   get offsetHeight(): number {
@@ -10076,7 +10075,7 @@ export class HTMLElement extends Element {
     if (box !== undefined) {
       return box ? snapSize(box.height, box.y) : 0;
     }
-    return elementBox(this).height;
+    return 0;
   }
 
   get offsetLeft(): number {

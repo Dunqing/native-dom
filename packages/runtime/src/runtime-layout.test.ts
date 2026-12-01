@@ -22,8 +22,8 @@ describe.skipIf(!hasLayout)("the layout option", () => {
     off.document.body.innerHTML = html;
     const on = page("", html);
     const box = (window: Window) => window.document.getElementById("box") as HTMLElement;
-    // Without it, geometry stays as without a layout binding: zero-sized boxes, no hits.
-    expect([box(off).offsetWidth, box(off).offsetHeight]).toEqual([0, 10]);
+    // Without it, geometry is zero, as in jsdom (docs/design/defaults.md), with no hits.
+    expect([box(off).offsetWidth, box(off).offsetHeight]).toEqual([0, 0]);
     expect(off.document.elementFromPoint(20, 12)).toBe(null);
     off.document.body.scrollTop = 30;
     expect(off.document.body.scrollTop).toBe(30);

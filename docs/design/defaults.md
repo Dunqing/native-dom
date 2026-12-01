@@ -32,7 +32,13 @@ rows, `offsetWidth` no longer 0). Keeping it opt-in lets existing suites
 migrate without changes. Turning it on is one line. Making it the default is
 left for a later major version.
 
-Without the option, geometry APIs behave as they do today.
+Without the option, element geometry is zero, as in jsdom: `offset*`,
+`client*`, `scroll*` sizes, `getBoundingClientRect()` and `getClientRects()`
+(one zero rect for a rendered element) ignore computed `width`, `height`, `left`
+and `top`. The root element's `clientWidth`/`clientHeight` still report the
+viewport. An earlier stub read sizes from computed style, which mixed Chromium
+sizes with zero positions and broke comparisons that pass on jsdom
+(2026-12-01, t142).
 
 ### Selection.modify
 

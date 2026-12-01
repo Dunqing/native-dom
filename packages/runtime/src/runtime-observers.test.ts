@@ -6,6 +6,7 @@ import {
   Comment,
   DocumentType,
   DocumentFragment,
+  DOMRect,
   HTMLButtonElement,
   HTMLCanvasElement,
   HTMLFormElement,
@@ -30,6 +31,18 @@ import {
 } from "./index.js";
 
 /** Resolves after `window`'s next rendering step, where observations are gathered. */
+// Layout off, geometry is zero (docs/design/defaults.md): tests give the element a border
+// box through a page-replaced getBoundingClientRect(), which the observers read.
+function stubBorderBox(
+  element: { getBoundingClientRect(): unknown },
+  size: () => [number, number]
+): void {
+  element.getBoundingClientRect = () => {
+    const [width, height] = size();
+    return new DOMRect(0, 0, width, height) as never;
+  };
+}
+
 function frame(window: Window): Promise<void> {
   return new Promise((resolve) => window.requestAnimationFrame(() => resolve()));
 }
@@ -336,6 +349,9 @@ describe("runtime observers", () => {
     element.style.padding = "4px 6px";
     element.style.border = "2px solid black";
     window.document.body.appendChild(element);
+    // The content box plus padding and borders.
+    let content: [number, number] = [120, 40];
+    stubBorderBox(element, () => [content[0] + 16, content[1] + 12]);
     const batches: Array<Array<InstanceType<typeof window.ResizeObserverEntry>>> = [];
     const observer = new window.ResizeObserver((entries) => {
       batches.push([...entries]);
@@ -366,9 +382,11 @@ describe("runtime observers", () => {
     expect(batches[0][0].devicePixelContentBoxSize[0].inlineSize).toBe(240);
 
     // Several changes before a rendering step are one observation.
+    // A style change makes the observer measure again.
     element.style.width = "180px";
     element.style.height = "50px";
     element.style.width = "200px";
+    content = [200, 50];
     expect(observer.takeRecords()).toEqual([]);
     await Promise.resolve();
     expect(batches).toHaveLength(1);
@@ -379,6 +397,7 @@ describe("runtime observers", () => {
     batches.splice(1, 1);
 
     element.style.height = "75px";
+    content = [200, 75];
     await frame(window);
     expect(batches).toHaveLength(2);
     expect(batches[1][0].contentRect.width).toBe(200);
@@ -388,11 +407,10 @@ describe("runtime observers", () => {
     await frame(window);
     expect(batches).toHaveLength(2);
 
-    const style = window.document.createElement("style");
-    style.textContent = ".wide { width: 260px; height: 90px; }";
-    window.document.head.appendChild(style);
+    // Without padding and borders, the border box is the content box.
     element.removeAttribute("style");
-    element.className = "wide";
+    content = [260, 90];
+    stubBorderBox(element, () => content);
     await frame(window);
     expect(batches).toHaveLength(3);
     expect(batches[2][0].contentRect.width).toBe(260);
@@ -565,6 +583,7 @@ describe("runtime observers", () => {
     const element = window.document.createElement("div");
     element.style.cssText = "width: 100px; height: 30px; padding: 4px";
     window.document.body.appendChild(element);
+    stubBorderBox(element, () => [112, 42]);
     let mockedCalls = 0;
     window.getComputedStyle = (() => {
       mockedCalls++;
@@ -595,6 +614,9 @@ describe("runtime observers", () => {
     });
     element.style.cssText = "width: 100px; height: 30px; padding: 4px; border: 1px solid black";
     window.document.body.appendChild(element);
+    // A 100 x 30 content box, as a browser lays it out.
+    const frameSize = () => 2 * Number.parseFloat(element.style.padding) + 2;
+    stubBorderBox(element, () => [100 + frameSize(), 30 + frameSize()]);
 
     observer.observe(element, { box: "content-box" });
     await frame(window);
@@ -626,6 +648,8 @@ describe("runtime observers", () => {
     root.style.width = "200px";
     root.style.height = "100px";
     window.document.body.append(root, target);
+    stubBorderBox(target, () => [80, 20]);
+    stubBorderBox(root, () => [200, 100]);
     const batches: Array<Array<InstanceType<typeof window.IntersectionObserverEntry>>> = [];
     const observer = new window.IntersectionObserver(
       (entries) => {

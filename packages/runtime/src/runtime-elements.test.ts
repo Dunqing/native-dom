@@ -919,8 +919,9 @@ describe("runtime elements", () => {
     div.style.width = "40px";
     div.style.height = "12px";
     window.document.body.appendChild(div);
-    expect(div.offsetWidth).toBe(40);
-    expect(div.offsetHeight).toBe(12);
+    // Layout off: geometry is zero (docs/design/defaults.md).
+    expect(div.offsetWidth).toBe(0);
+    expect(div.offsetHeight).toBe(0);
     const svg = window.document.createElementNS("http://www.w3.org/2000/svg", "svg");
     expect("offsetWidth" in svg).toBe(false);
 
@@ -932,7 +933,7 @@ describe("runtime elements", () => {
     });
     expect(div.offsetHeight).toBe(99);
     Object.defineProperty(window.HTMLElement.prototype, "offsetHeight", original);
-    expect(div.offsetHeight).toBe(12);
+    expect(div.offsetHeight).toBe(0);
   });
 
   it("finds head and body in the current tree after they are replaced", () => {
@@ -1984,36 +1985,39 @@ describe("runtime elements", () => {
     const marker = document.getElementById("marker") as HTMLElement;
     const field = document.getElementById("field") as HTMLElement;
     const style = () => window.getComputedStyle(box);
+    // Used pixel sizes; an element without a style (detached) or with auto reads 0.
+    const px = (element: Element, property: string) =>
+      Number.parseFloat(window.getComputedStyle(element).getPropertyValue(property)) || 0;
     expect(style().width).toBe("10px");
-    expect(box.offsetWidth).toBe(10);
+    expect(px(box, "width")).toBe(10);
 
     // Unread attributes leave the cached style in place.
     box.setAttribute("aria-label", "x");
     box.setAttribute("data-other", "1");
     box.setAttribute("title", "t");
-    expect(box.offsetWidth).toBe(10);
+    expect(px(box, "width")).toBe(10);
     // Class changes in a detached tree cannot affect the document either.
     const detached = document.createElement("div");
     detached.className = "box";
     detached.setAttribute("style", "height: 2px");
-    expect(box.offsetWidth).toBe(10);
+    expect(px(box, "width")).toBe(10);
     box.setAttribute("data-state", "open");
-    expect(box.offsetWidth).toBe(30);
+    expect(px(box, "width")).toBe(30);
 
     // As in Chromium, a detached element has no computed style and no box.
-    expect(detached.offsetHeight).toBe(0);
+    expect(px(detached, "height")).toBe(0);
     detached.setAttribute("style", "height: 4px");
-    expect(detached.offsetHeight).toBe(0);
+    expect(px(detached, "height")).toBe(0);
     detached.style.height = "6px";
-    expect(detached.offsetHeight).toBe(0);
+    expect(px(detached, "height")).toBe(0);
     document.body.appendChild(detached);
-    expect(detached.offsetWidth).toBe(10);
-    expect(detached.offsetHeight).toBe(6);
+    expect(px(detached, "width")).toBe(10);
+    expect(px(detached, "height")).toBe(6);
     detached.className = "";
-    expect(detached.offsetWidth).toBe(0);
+    expect(px(detached, "width")).toBe(0);
     detached.remove();
     detached.style.height = "8px";
-    expect(detached.offsetHeight).toBe(0);
+    expect(px(detached, "height")).toBe(0);
 
     // Shadow trees count as rendered: their attribute changes still apply.
     const host = document.createElement("div");
@@ -2021,9 +2025,9 @@ describe("runtime elements", () => {
     const shadowRoot = host.attachShadow({ mode: "open" });
     shadowRoot.innerHTML = '<style>.wide { width: 50px; }</style><div id="inner"></div>';
     const inner = shadowRoot.getElementById("inner") as HTMLElement;
-    expect(inner.offsetWidth).toBe(0);
+    expect(px(inner, "width")).toBe(0);
     inner.className = "wide";
-    expect(inner.offsetWidth).toBe(50);
+    expect(px(inner, "width")).toBe(50);
 
     // Attributes that selectors read, on the element, a sibling, a :has()
     // subject, or an ancestor whose effect is inherited.
@@ -2589,92 +2593,51 @@ describe("runtime elements", () => {
     ]);
   });
 
-  it("supports geometry stubs from inline styles", () => {
+  // Layout off: all geometry is zero, as in jsdom (docs/design/defaults.md). Chromium gives
+  // the first box [8, 8, 120, 40] (body margin, padding); that needs layout: true.
+  it("keeps element geometry zero without layout", () => {
     const window = new Window();
-    const element = window.document.createElement("div");
+    const { document } = window;
+    const style = document.createElement("style");
+    style.textContent =
+      ".sized { position: absolute; left: 9px; top: 13px; width: 144px; height: 55px; }";
+    document.head.appendChild(style);
+    document.body.innerHTML = `
+      <div id="static" style="width:100px;height:20px;left:5px;top:7px;padding:10px">x</div>
+      <div id="absolute" style="position:absolute;width:100px;height:20px;left:5px;top:7px;padding:10px;border:2px solid">x</div>
+      <div id="sheet" class="sized" style="overflow:auto">x</div>`;
 
-    element.style.left = "7px";
-    element.style.top = "11px";
-    element.style.width = "123px";
-    element.style.height = "45px";
-    window.document.body.appendChild(element);
-
-    expect(element.offsetWidth).toBe(123);
-    expect(element.offsetHeight).toBe(45);
-    expect(element.clientWidth).toBe(123);
-    const rects = element.getClientRects();
-    expect(rects).toBeInstanceOf(window.DOMRectList);
-    expect(rects).toHaveLength(1);
-    expect(rects.item(0)).toBeInstanceOf(window.DOMRect);
-    const [x, y] = [7, 11];
-    expect(element.getBoundingClientRect().toJSON()).toEqual({
-      x,
-      y,
-      width: 123,
-      height: 45,
-      top: y,
-      right: x + 123,
-      bottom: y + 45,
-      left: x
-    });
-  });
-
-  it("supports geometry stubs from computed stylesheet values", () => {
-    const window = new Window();
-    const style = window.document.createElement("style");
-    const element = window.document.createElement("div");
-
-    style.textContent = ".sized { left: 9px; top: 13px; width: 144px; height: 55px; }";
-    element.className = "sized";
-    window.document.head.appendChild(style);
-    window.document.body.appendChild(element);
-
-    expect(element.offsetWidth).toBe(144);
-    expect(element.offsetHeight).toBe(55);
-    expect(element.clientWidth).toBe(144);
-    const [x, y] = [9, 13];
-    expect(element.getBoundingClientRect().toJSON()).toEqual({
-      x,
-      y,
-      width: 144,
-      height: 55,
-      top: y,
-      right: x + 144,
-      bottom: y + 55,
-      left: x
-    });
-  });
-
-  it("does not read layout-dependent lengths as pixels in geometry stubs", () => {
-    const window = new Window();
-    const element = window.document.createElement("div");
-
-    element.style.left = "auto";
-    element.style.top = "calc(10px + 5%)";
-    element.style.width = "100%";
-    element.style.height = "50%";
-    window.document.body.appendChild(element);
-
-    // Native layout resolves the percentage width against the body (1024 - 2 * 8);
-    // the percentage height of an auto-height parent behaves as auto.
-    const width = 0;
-    const [x, y] = [0, 0];
-    expect(element.offsetWidth).toBe(width);
-    expect(element.offsetHeight).toBe(0);
-    expect(element.clientWidth).toBe(width);
-    expect(element.getBoundingClientRect().toJSON()).toEqual({
-      x,
-      y,
-      width,
-      height: 0,
-      top: y,
-      right: x + width,
-      bottom: y,
-      left: x
-    });
-
-    element.style.width = "2.5em";
-    expect(element.offsetWidth).toBe(40);
+    for (const id of ["static", "absolute", "sheet"]) {
+      const element = document.getElementById(id)! as HTMLElement;
+      expect(element.getBoundingClientRect().toJSON()).toEqual({
+        x: 0,
+        y: 0,
+        width: 0,
+        height: 0,
+        top: 0,
+        right: 0,
+        bottom: 0,
+        left: 0
+      });
+      const rects = element.getClientRects();
+      expect(rects).toBeInstanceOf(window.DOMRectList);
+      expect(rects).toHaveLength(1);
+      expect(rects.item(0)!.toJSON()).toEqual(element.getBoundingClientRect().toJSON());
+      expect([
+        element.offsetWidth,
+        element.offsetHeight,
+        element.offsetLeft,
+        element.offsetTop,
+        element.clientWidth,
+        element.clientHeight,
+        element.clientLeft,
+        element.clientTop,
+        element.scrollWidth,
+        element.scrollHeight
+      ]).toEqual([0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+    }
+    // The root element's client area is still the viewport.
+    expect(document.documentElement.clientWidth).toBe(window.innerWidth);
   });
 
   it("allows proxied nodes to register and dispatch listeners", () => {

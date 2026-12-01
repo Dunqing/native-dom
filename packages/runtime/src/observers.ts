@@ -262,19 +262,12 @@ function resizeBoxFor(target: Element): ResizeBoxSnapshot {
     longhandPixels(style, "border-left-width") + longhandPixels(style, "border-right-width");
   const verticalBorder =
     longhandPixels(style, "border-top-width") + longhandPixels(style, "border-bottom-width");
-  const borderBoxSizing = style?.getPropertyValue("box-sizing") === "border-box";
-  const contentWidth = borderBoxSizing
-    ? Math.max(0, rect.width - horizontalPadding - horizontalBorder)
-    : rect.width;
-  const contentHeight = borderBoxSizing
-    ? Math.max(0, rect.height - verticalPadding - verticalBorder)
-    : rect.height;
-  const borderWidth = borderBoxSizing
-    ? rect.width
-    : rect.width + horizontalPadding + horizontalBorder;
-  const borderHeight = borderBoxSizing
-    ? rect.height
-    : rect.height + verticalPadding + verticalBorder;
+  // getBoundingClientRect() gives the border box, as in Chromium. With layout off it is
+  // zero (docs/design/defaults.md), unless the page replaced it.
+  const contentWidth = Math.max(0, rect.width - horizontalPadding - horizontalBorder);
+  const contentHeight = Math.max(0, rect.height - verticalPadding - verticalBorder);
+  const borderWidth = rect.width;
+  const borderHeight = rect.height;
   return {
     borderHeight,
     borderWidth,

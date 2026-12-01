@@ -56,7 +56,7 @@ describe("native-dom Vitest environment", () => {
     try {
       global.document.body.innerHTML = '<div style="height: 10px"></div>';
       const box = global.document.body.firstElementChild as HTMLElement;
-      expect(box.offsetHeight).toBe(10);
+      expect(box.offsetHeight).toBe(laidOut ? 10 : 0);
       expect(box.offsetWidth).toBe(laidOut ? 1024 - 16 : 0);
     } finally {
       await teardown();
