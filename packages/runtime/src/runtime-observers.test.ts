@@ -22,6 +22,7 @@ import {
   HTMLTableSectionElement,
   HTMLTemplateElement,
   type MutationRecord as NativeMutationRecord,
+  type Node as NativeNode,
   PopStateEvent,
   ShadowRoot,
   Text,
@@ -114,12 +115,123 @@ describe("runtime observers", () => {
 
     expect(records).toEqual([
       "attributes:SECTION:data-state::0:0",
-      "childList:P:::0:1",
-      "childList:P:::1:0",
+      // textContent replaces all children: one record, as in Chromium.
+      "childList:P:::1:1",
       "childList:SECTION:::1:0",
       "childList:SECTION:::0:1"
     ]);
     observer.disconnect();
+  });
+
+  it("queues one childList record per multi-node insertion or replacement, as Chromium", () => {
+    // Expectations recorded in Chromium 158.
+    const window = new Window();
+    const document = window.document;
+    const describe = (node: NativeNode | null): string => {
+      if (node === null) {
+        return "null";
+      }
+      if (node instanceof Text) {
+        return JSON.stringify(node.data);
+      }
+      return node instanceof HTMLElement && node.id !== "" ? node.id : node.nodeName;
+    };
+    const run = (html: string, act: (byId: (id: string) => HTMLElement) => void): string[] => {
+      const root = document.createElement("div");
+      root.innerHTML = html;
+      document.body.append(root);
+      const byId = (id: string) => root.querySelector(`#${id}`) as HTMLElement;
+      const observer = new window.MutationObserver(() => {});
+      observer.observe(root, { childList: true, subtree: true });
+      act(byId);
+      const records = observer
+        .takeRecords()
+        .map(
+          (record) =>
+            `${describe(record.target)} +[${[...record.addedNodes].map(describe).join(",")}] -[${[
+              ...record.removedNodes
+            ]
+              .map(describe)
+              .join(",")}] ${describe(record.previousSibling)} ${describe(record.nextSibling)}`
+        );
+      observer.disconnect();
+      root.remove();
+      return records;
+    };
+    const twoTexts = () => {
+      const fragment = document.createDocumentFragment();
+      fragment.append("11", "22");
+      return fragment;
+    };
+    const items =
+      '<p id="p"><i id="w"></i><i id="x"></i><i id="y"></i></p><b id="a"></b><b id="b"></b>';
+
+    expect(run(items, (byId) => byId("p").append(byId("a"), byId("b"), "t"))).toEqual([
+      "DIV +[] -[a] p b",
+      "DIV +[] -[b] p null",
+      'p +[a,b,"t"] -[] y null'
+    ]);
+    expect(run(items, (byId) => byId("p").prepend(byId("a"), byId("b")))).toEqual([
+      "DIV +[] -[a] p b",
+      "DIV +[] -[b] p null",
+      "p +[a,b] -[] null w"
+    ]);
+    expect(run(items, (byId) => byId("p").insertBefore(twoTexts(), byId("x")))).toEqual([
+      'p +["11","22"] -[] w x'
+    ]);
+    expect(run(items, (byId) => byId("x").replaceWith(byId("a"), byId("b")))).toEqual([
+      "DIV +[] -[a] p b",
+      "DIV +[] -[b] p null",
+      "p +[a,b] -[x] w y"
+    ]);
+    expect(run(items, (byId) => byId("p").replaceChildren(byId("x")))).toEqual([
+      "p +[x] -[w,x,y] null null"
+    ]);
+    expect(run(items, (byId) => byId("p").replaceChildren(byId("a"), "t"))).toEqual([
+      "DIV +[] -[a] p b",
+      'p +[a,"t"] -[w,x,y] null null'
+    ]);
+    expect(run(items, (byId) => byId("p").replaceChildren())).toEqual(["p +[] -[w,x,y] null null"]);
+    expect(run(items, (byId) => byId("p").replaceChild(byId("a"), byId("x")))).toEqual([
+      "DIV +[] -[a] p b",
+      "p +[a] -[x] w y"
+    ]);
+    expect(run(items, (byId) => byId("p").replaceChild(byId("w"), byId("x")))).toEqual([
+      "p +[] -[w] null x",
+      "p +[w] -[x] null y"
+    ]);
+    expect(run(items, (byId) => byId("p").replaceChild(byId("y"), byId("x")))).toEqual([
+      "p +[] -[y] x null",
+      "p +[y] -[x] w null"
+    ]);
+    expect(run(items, (byId) => byId("p").replaceChild(twoTexts(), byId("x")))).toEqual([
+      'p +["11","22"] -[x] w y'
+    ]);
+    expect(run(items, (byId) => byId("p").replaceChild(byId("x"), byId("x")))).toEqual([
+      "p +[] -[x] w y",
+      "p +[x] -[] w y"
+    ]);
+    expect(
+      run(items, (byId) => {
+        byId("p").textContent = "new";
+      })
+    ).toEqual(['p +["new"] -[w,x,y] null null']);
+    expect(
+      run(items, (byId) => {
+        byId("x").outerHTML = "<u></u><s></s>";
+      })
+    ).toEqual(["p +[U,S] -[x] w y"]);
+
+    const fragment = twoTexts();
+    const [first, second] = [...fragment.childNodes];
+    const fragmentObserver = new window.MutationObserver(() => {});
+    fragmentObserver.observe(fragment, { childList: true });
+    document.body.appendChild(fragment);
+    const fragmentRecords = fragmentObserver.takeRecords();
+    expect(fragmentRecords).toHaveLength(1);
+    expect([...fragmentRecords[0]!.removedNodes]).toEqual([first, second]);
+    expect(fragmentRecords[0]!.previousSibling).toBeNull();
+    expect(fragmentRecords[0]!.nextSibling).toBeNull();
   });
 
   it("includes attributeNamespace on mutation records", async () => {

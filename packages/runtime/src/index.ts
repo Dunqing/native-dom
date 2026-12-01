@@ -1767,6 +1767,25 @@ function removalRecordForMove(child: Node): Parameters<typeof notifyMutation>[0]
   };
 }
 
+function childListRecord(
+  target: Node,
+  addedNodes: readonly Node[],
+  removedNodes: readonly Node[],
+  previousSibling: Node | null,
+  nextSibling: Node | null
+): Parameters<typeof notifyMutation>[0] {
+  return {
+    type: "childList",
+    target,
+    addedNodes,
+    removedNodes,
+    attributeName: null,
+    oldValue: null,
+    previousSibling,
+    nextSibling
+  };
+}
+
 function notifyResizeObserversForAttribute(element: Element, name: string): void {
   if (
     name === "style" ||
@@ -4089,12 +4108,7 @@ export class Node extends EventTarget {
 
     const hasObservers = hasMutationObservers();
     if (hasObservers) {
-      while (this.firstChild) {
-        this._removeChild(this.firstChild);
-      }
-      if (nextValue !== "") {
-        this._appendChild(this._document.createTextNode(nextValue));
-      }
+      this.#replaceAllObserved(nextValue === "" ? null : this._document.createTextNode(nextValue));
       return;
     }
 
@@ -4229,7 +4243,7 @@ export class Node extends EventTarget {
   }
 
   /** appendChild() for internal insertions; see _insertBefore(). */
-  _appendChild<T extends Node>(child: T): T {
+  _appendChild<T extends Node>(child: T, suppressObservers = false): T {
     this.#assertInsertable(child, "appendChild");
     flushPendingElementInit(this);
     child = this.#adoptForMutation(child);
@@ -4273,6 +4287,14 @@ export class Node extends EventTarget {
           runConnectedScripts(scripts);
         }
         notifySlotChanges(slotSnapshot);
+        return child;
+      }
+      if (hasObservers) {
+        const previousSibling = this.lastChild;
+        const nodes = this.#insertFragmentChildren(child, null);
+        if (!suppressObservers && nodes.length > 0) {
+          notifyMutation(childListRecord(this, nodes, [], previousSibling, null));
+        }
         return child;
       }
       while (child.firstChild) {
@@ -4321,7 +4343,7 @@ export class Node extends EventTarget {
     }
     const oldParent = hasCustomElements ? child.parentNode : null;
     const wasConnected = hasCustomElements && child.isConnected;
-    const removal = hasObservers ? removalRecordForMove(child) : null;
+    const removal = hasObservers && !suppressObservers ? removalRecordForMove(child) : null;
     let uncheckedRadios: NodeId[] | null = null;
     let appendedPendingInit = false;
     try {
@@ -4348,7 +4370,7 @@ export class Node extends EventTarget {
     if (childMayHaveCustomElementCandidates) {
       markCustomElementCandidateSubtree(this);
     }
-    if (hasObservers) {
+    if (hasObservers && !suppressObservers) {
       if (removal) {
         notifyMutation(removal);
       }
@@ -4401,6 +4423,11 @@ export class Node extends EventTarget {
         return;
       }
     }
+    if (nodes.length > 1 && hasMutationObservers()) {
+      // Several nodes go in through one fragment, so observers get one record for them all.
+      this._appendChild(this.#convertNodesIntoNode(nodes));
+      return;
+    }
     for (const node of nodes) {
       this._appendChild(this.#toNode(node));
     }
@@ -4409,6 +4436,11 @@ export class Node extends EventTarget {
   prepend(...nodes: NodeInput[]): void {
     nodes = nodesOrStrings(nodes);
     this.#assertAllInsertable(nodes, "prepend");
+    if (nodes.length > 1 && hasMutationObservers()) {
+      const node = this.#convertNodesIntoNode(nodes);
+      this._insertBefore(node, this.firstChild);
+      return;
+    }
     const reference = this.firstChild;
     for (const node of nodes) {
       this._insertBefore(this.#toNode(node), reference);
@@ -4509,7 +4541,11 @@ export class Node extends EventTarget {
    * methods, so a page that patches insertBefore() or appendChild() sees only
    * its own calls, as in Chromium.
    */
-  _insertBefore<T extends Node>(child: T, referenceNode: Node | null): T {
+  _insertBefore<T extends Node>(
+    child: T,
+    referenceNode: Node | null,
+    suppressObservers = false
+  ): T {
     this.#assertInsertable(child, "insertBefore", referenceNode);
     flushPendingElementInit(this);
     child = this.#adoptForMutation(child);
@@ -4556,6 +4592,14 @@ export class Node extends EventTarget {
         }
         return child;
       }
+      if (hasObservers) {
+        const previousSibling = referenceNode ? referenceNode.previousSibling : this.lastChild;
+        const nodes = this.#insertFragmentChildren(child, referenceNode);
+        if (!suppressObservers && nodes.length > 0) {
+          notifyMutation(childListRecord(this, nodes, [], previousSibling, referenceNode));
+        }
+        return child;
+      }
       while (child.firstChild) {
         this._insertBefore(child.firstChild, referenceNode);
       }
@@ -4578,7 +4622,7 @@ export class Node extends EventTarget {
     }
     const oldParent = hasCustomElements ? child.parentNode : null;
     const wasConnected = hasCustomElements && child.isConnected;
-    const removal = hasObservers ? removalRecordForMove(child) : null;
+    const removal = hasObservers && !suppressObservers ? removalRecordForMove(child) : null;
     const uncheckedRadios = this._document._native.insertBefore(
       this._id,
       child._nativeId,
@@ -4593,7 +4637,7 @@ export class Node extends EventTarget {
     if (hasCustomElements) {
       notifyCustomElementReparented(child, oldParent, wasConnected);
     }
-    if (hasObservers) {
+    if (hasObservers && !suppressObservers) {
       if (removal) {
         notifyMutation(removal);
       }
@@ -4637,8 +4681,10 @@ export class Node extends EventTarget {
    * removals call this instead of removeChild(), so a page that patches
    * removeChild() sees only its own calls, as in Chromium. Returns false when a
    * blur or focusout listener moved the child out of this node first.
+   * `suppressObservers` is the DOM Standard's suppress observers flag: the
+   * caller queues one record for the whole replacement.
    */
-  _removeChild(child: Node): boolean {
+  _removeChild(child: Node, suppressObservers = false): boolean {
     flushPendingElementInit(this);
     flushPendingElementInit(child);
     this.#assertSameDocument(child);
@@ -4649,8 +4695,7 @@ export class Node extends EventTarget {
     const slotSnapshot = slotChangeSnapshotForHost(this, child);
     const hasCustomElements = this._document._mayRunCustomElementReactions();
     const wasConnected = hasCustomElements && child.isConnected;
-    const hasObservers = hasMutationObservers();
-    if (!hasObservers) {
+    if (suppressObservers || !hasMutationObservers()) {
       this._document._native.removeChild(this._id, child._nativeId);
       this._document._bumpMutationVersion();
       if (hasCustomElements && wasConnected) {
@@ -4711,6 +4756,10 @@ export class Node extends EventTarget {
       return oldChild;
     }
     flushPendingElementInit(newChild);
+    if (hasMutationObservers()) {
+      this.#replaceChildObserved(newChild, oldChild);
+      return oldChild;
+    }
     if (newChild instanceof DocumentFragment) {
       if (this instanceof Document) {
         // The fragment may hold the replacement document element, which a document only
@@ -4724,35 +4773,124 @@ export class Node extends EventTarget {
       this._removeChild(oldChild);
       return oldChild;
     }
-    if (!hasMutationObservers()) {
-      const hasCustomElements =
-        this._document._mayRunCustomElementReactions() ||
-        newChild._document._mayRunCustomElementReactions();
-      const oldWasConnected = hasCustomElements && oldChild.isConnected;
-      const newOldParent = hasCustomElements ? newChild.parentNode : null;
-      const newWasConnected = hasCustomElements && newChild.isConnected;
-      const uncheckedRadios = this._document._native.replaceChild(
-        this._id,
-        newChild._nativeId,
-        oldChild._nativeId
-      );
-      this._document._bumpMutationVersion();
-      this.#installWindowNamedPropertiesForInsertedNode(newChild);
-      this.#addInsertedFormNamedProperties(newChild);
-      if (uncheckedRadios !== null) {
-        this._document._uncheckRadios(uncheckedRadios);
-      }
-      if (hasCustomElements && oldWasConnected) {
-        notifyCustomElementDisconnected(oldChild);
-      }
-      if (hasCustomElements) {
-        notifyCustomElementReparented(newChild, newOldParent, newWasConnected);
-      }
-      return oldChild;
+    const hasCustomElements =
+      this._document._mayRunCustomElementReactions() ||
+      newChild._document._mayRunCustomElementReactions();
+    const oldWasConnected = hasCustomElements && oldChild.isConnected;
+    const newOldParent = hasCustomElements ? newChild.parentNode : null;
+    const newWasConnected = hasCustomElements && newChild.isConnected;
+    const uncheckedRadios = this._document._native.replaceChild(
+      this._id,
+      newChild._nativeId,
+      oldChild._nativeId
+    );
+    this._document._bumpMutationVersion();
+    this.#installWindowNamedPropertiesForInsertedNode(newChild);
+    this.#addInsertedFormNamedProperties(newChild);
+    if (uncheckedRadios !== null) {
+      this._document._uncheckRadios(uncheckedRadios);
     }
-    this._insertBefore(newChild, oldChild);
-    this._removeChild(oldChild);
+    if (hasCustomElements && oldWasConnected) {
+      notifyCustomElementDisconnected(oldChild);
+    }
+    if (hasCustomElements) {
+      notifyCustomElementReparented(newChild, newOldParent, newWasConnected);
+    }
     return oldChild;
+  }
+
+  /**
+   * The DOM Standard's "replace" under observers: `newChild` leaves its old
+   * parent (that record comes first), `oldChild` goes, and one record holds
+   * both, with `oldChild`'s siblings, as in Chromium.
+   */
+  #replaceChildObserved(newChild: Node, oldChild: Node): void {
+    let reference = oldChild.nextSibling;
+    if (reference === newChild) {
+      reference = newChild.nextSibling;
+    }
+    let previousSibling = oldChild.previousSibling;
+    if (previousSibling === newChild) {
+      previousSibling = newChild.previousSibling;
+    }
+    // Read before oldChild goes: newChild leaves its parent first.
+    const removal = removalRecordForMove(newChild);
+    const removed = this._removeChild(oldChild, true);
+    const addedNodes = this.#insertSuppressed(newChild, reference, removal);
+    notifyMutation(
+      childListRecord(this, addedNodes, removed ? [oldChild] : [], previousSibling, reference)
+    );
+  }
+
+  /**
+   * The DOM Standard's "replace all" under observers: this node's children go
+   * and `node` (a fragment's children, or none) comes in, with one record for
+   * both and null siblings, as in Chromium.
+   */
+  #replaceAllObserved(node: Node | null): void {
+    if (node) {
+      node = this.#adoptForMutation(node);
+    }
+    const removedNodes = Array.from(this.childNodes);
+    for (const child of removedNodes) {
+      this._removeChild(child, true);
+    }
+    const addedNodes =
+      node === null ? [] : this.#insertSuppressed(node, null, removalRecordForMove(node));
+    if (addedNodes.length > 0 || removedNodes.length > 0) {
+      notifyMutation(childListRecord(this, addedNodes, removedNodes, null, null));
+    }
+  }
+
+  /**
+   * The DOM Standard's insert with the suppress observers flag, for callers
+   * that queue one record themselves. A node other than a fragment leaves its
+   * old parent first, with `removal`, the record its caller read for that.
+   * Returns the inserted nodes.
+   */
+  #insertSuppressed(
+    node: Node,
+    reference: Node | null,
+    removal: Parameters<typeof notifyMutation>[0] | null
+  ): Node[] {
+    if (node instanceof DocumentFragment) {
+      return this.#insertFragmentChildren(node, reference);
+    }
+    if (removal) {
+      notifyMutation(removal);
+    }
+    if (reference) {
+      this._insertBefore(node, reference, true);
+    } else {
+      this._appendChild(node, true);
+    }
+    return [node];
+  }
+
+  /**
+   * Moves `fragment`'s children before `reference` (or to the end) under
+   * observers. The fragment gets its one removal record; the insertions queue
+   * none, since the caller queues one record for all of them. Returns the moved
+   * nodes.
+   */
+  #insertFragmentChildren(fragment: DocumentFragment, reference: Node | null): Node[] {
+    const nodes = Array.from(fragment.childNodes);
+    if (nodes.length === 0) {
+      return nodes;
+    }
+    notifyMutation(childListRecord(fragment, [], nodes, null, null));
+    for (const node of nodes) {
+      // A connected callback may have taken a later node out already.
+      if (node.parentNode !== fragment) {
+        continue;
+      }
+      if (reference) {
+        this._insertBefore(node, reference, true);
+      } else {
+        this._appendChild(node, true);
+      }
+    }
+    return nodes;
   }
 
   replaceChildren(...nodes: NodeInput[]): void {
@@ -4790,10 +4928,7 @@ export class Node extends EventTarget {
       }
     }
     if (hasObservers) {
-      while (this.firstChild) {
-        this._removeChild(this.firstChild);
-      }
-      this.#append(nodes);
+      this.#replaceAllObserved(nodes.length === 0 ? null : this.#convertNodesIntoNode(nodes));
       return;
     }
 
@@ -8684,8 +8819,7 @@ export class Element extends Node {
     }
     const parent = this._document._wrap(parentId);
     const fragment = fragmentFromHtml(this._document, html);
-    parent._insertBefore(fragment, this);
-    parent._removeChild(this);
+    parent._replaceChild(fragment, this);
   }
 
   get id(): string {

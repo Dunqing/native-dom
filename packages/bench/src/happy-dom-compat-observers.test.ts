@@ -74,7 +74,13 @@ describe("happy-dom selected observer compatibility", () => {
       host.setAttribute("data-state", "ready");
       host.setAttribute("data-other", "ignored");
       text.data = "new";
-      host.replaceChildren("x", window.document.createElement("em"));
+      // Single-node operations: for several nodes at once (replaceChildren(), append(a, b))
+      // native-dom queues one record as Chromium does (runtime-observers.test.ts), while
+      // happy-dom queues one per node.
+      host.firstChild.remove();
+      host.lastChild.remove();
+      host.append("x");
+      host.append(window.document.createElement("em"));
       await Promise.resolve();
 
       return {

@@ -12142,52 +12142,7 @@
   },
   "dom/nodes/MutationObserver-callback-tricky.html": 2,
   "dom/nodes/MutationObserver-characterData.html": 23,
-  "dom/nodes/MutationObserver-childList.html": {
-    "pass": [
-      "Range (r100) is created",
-      "Range (r70) is created",
-      "Range (r71) is created",
-      "Range (r80) is created",
-      "Range (r81) is created",
-      "Range (r90) is created",
-      "Range (r91) is created",
-      "childList Node.appendChild: addition mutation",
-      "childList Node.appendChild: addition outside document tree mutation",
-      "childList Node.appendChild: removal and addition mutations",
-      "childList Node.appendChild: removal mutation",
-      "childList Node.insertBefore: addition mutation",
-      "childList Node.insertBefore: last child addition mutation",
-      "childList Node.insertBefore: removal and addition mutations",
-      "childList Node.insertBefore: removal mutation",
-      "childList Node.nodeValue: no mutation",
-      "childList Node.normalize mutation",
-      "childList Node.normalize mutations",
-      "childList Node.removeChild: removal mutation",
-      "childList Node.replaceChild: removal mutation",
-      "childList Node.replaceChild: self internal replacement mutation",
-      "childList Node.textContent: empty string mutation",
-      "childList Node.textContent: no previous content mutation",
-      "childList Node.textContent: textContent no mutation",
-      "childList Range.deleteContents: child and data removal mutation",
-      "childList Range.deleteContents: child removal mutation",
-      "childList Range.extractContents: child and data removal mutation",
-      "childList Range.extractContents: child removal mutation",
-      "childList Range.insertNode: child insertion mutation",
-      "childList Range.insertNode: children insertion mutation",
-      "childList Range.surroundContents: children removal and addition mutation"
-    ],
-    "fail": [
-      "childList Node.appendChild: fragment addition mutations",
-      "childList Node.appendChild: fragment removal mutations",
-      "childList Node.insertBefore: fragment addition mutations",
-      "childList Node.insertBefore: fragment removal mutations",
-      "childList Node.replaceChild: internal replacement mutation",
-      "childList Node.replaceChild: replacement mutation",
-      "childList Node.textContent: replace content mutation",
-      "childList ParentNode.replaceChildren: move an existing child",
-      "childList ParentNode.replaceChildren: self replacement of only child"
-    ]
-  },
+  "dom/nodes/MutationObserver-childList.html": 40,
   "dom/nodes/MutationObserver-cross-realm-callback-report-exception.html": {
     "pass": [],
     "fail": [
@@ -12205,15 +12160,7 @@
       "removal of parent during parsing"
     ]
   },
-  "dom/nodes/MutationObserver-inner-outer.html": {
-    "pass": [
-      "innerHTML mutation",
-      "innerHTML with 2 children mutation"
-    ],
-    "fail": [
-      "outerHTML mutation"
-    ]
-  },
+  "dom/nodes/MutationObserver-inner-outer.html": 3,
   "dom/nodes/MutationObserver-overlapping-registrations.html": {
     "pass": [
       "Observers registered on separate targets do not share registrations"
@@ -12225,16 +12172,7 @@
   },
   "dom/nodes/MutationObserver-sanity.html": 16,
   "dom/nodes/MutationObserver-takeRecords.html": 3,
-  "dom/nodes/MutationObserver-textContent.html": {
-    "pass": [
-      "Setting Element.textContent"
-    ],
-    "fail": [
-      "Setting Element.textContent to a different value",
-      "Setting Element.textContent to the same value",
-      "Setting Element.textContent to the same value when the old node is a CDATASection"
-    ]
-  },
+  "dom/nodes/MutationObserver-textContent.html": 4,
   "dom/nodes/MutationObserver-transient-registered-observers.window.js": {
     "pass": [
       "A removed subtree is no longer observed after mutation observers are notified, even if no record was queued",
@@ -12859,6 +12797,7 @@
       "Document.replaceChildren() with text throws a HierarchyRequestError.",
       "Document.replaceChildren() with two elements throws a HierarchyRequestError.",
       "Document.replaceChildren() without any argument, removing an existing doctype and element.",
+      "DocumentFragment.replaceChildren() should move nodes in the right order",
       "DocumentFragment.replaceChildren() with null as an argument, on a parent having a child.",
       "DocumentFragment.replaceChildren() with null as an argument, on a parent having no child.",
       "DocumentFragment.replaceChildren() with one element and text as argument, on a parent having a child.",
@@ -12867,6 +12806,7 @@
       "DocumentFragment.replaceChildren() with undefined as an argument, on a parent having no child.",
       "DocumentFragment.replaceChildren() without any argument, on a parent having a child.",
       "DocumentFragment.replaceChildren() without any argument, on a parent having no child.",
+      "Element.replaceChildren() should move nodes in the right order",
       "Element.replaceChildren() with null as an argument, on a parent having a child.",
       "Element.replaceChildren() with null as an argument, on a parent having no child.",
       "Element.replaceChildren() with one element and text as argument, on a parent having a child.",
@@ -12879,14 +12819,14 @@
       "If node is a Text node and parent is a document, then throw a HierarchyRequestError DOMException.",
       "If node is a doctype and parent is not a document, then throw a HierarchyRequestError DOMException.",
       "If node is a host-including inclusive ancestor of parent, then throw a HierarchyRequestError DOMException.",
-      "If node is not a DocumentFragment, DocumentType, Element, Text, ProcessingInstruction, or Comment node, then throw a HierarchyRequestError DOMException."
+      "If node is not a DocumentFragment, DocumentType, Element, Text, ProcessingInstruction, or Comment node, then throw a HierarchyRequestError DOMException.",
+      "There should be MutationRecords for the nodes removed from another parent node.",
+      "There should be a MutationRecord for the node removed from another parent node."
     ],
     "fail": [
       "Document.replaceChildren() with a DocumentFragment containing a single element, replacing an existing doctype and element.",
       "Document.replaceChildren() with a doctype, replacing an existing doctype and element.",
-      "Document.replaceChildren() with an element, replacing an existing doctype and element.",
-      "DocumentFragment.replaceChildren() should move nodes in the right order",
-      "Element.replaceChildren() should move nodes in the right order"
+      "Document.replaceChildren() with an element, replacing an existing doctype and element."
     ]
   },
   "dom/nodes/post-connection-steps-shadow-tree.html": {
