@@ -1,0 +1,30 @@
+{
+  "task": "t171",
+  "attempt": 1,
+  "status": "blocked",
+  "sha": "134257f",
+  "wip_branch": "wip/perf-2-t171",
+  "gate": "pass at 134257f (Linux x64, this container; main was 3aa7247, no rebase needed): pnpm install --frozen-lockfile + pnpm -w build; cargo fmt --check; npm run release:unified:check (napi version sync, check, typecheck, test, build, pack:js:check, test:consumer, release:packages:pack, native-core pack --dry-run; all tarballs *-0.0.11-next.1.tgz); the AGENTS.md gate in full; debug layout build + './packages/*' tests (13 files, 500 passed); native-core.yml steps (cargo test --features layout 192 passed, clippy --features layout -D warnings, release napi build --features layout, runtime build+test, native-core default build, typecheck:dts, pack --dry-run); release:packages:pack. CI disabled until release. The release matrix's other targets (macOS, Windows, aarch64, musl) were not built here.",
+  "summary": "Landed 134257f 'release: native-dom v0.0.11-next.1' on main (3aa7247..134257f; Dunqing as %an and %cn) at main after t182 (bfad560) and t183 (3aa7247), so it ships the consolidated API. It bumps the 4 published JS packages (runtime, vitest, vitest-environment-native-dom, jest-environment), @native-dom/native-core and its 8 npm/* platform packages, packages/native-core/Cargo.toml and Cargo.lock from 0.0.11-next.0 to 0.0.11-next.1 (15 files). No script or workflow change was needed. Version files bumped directly because scripts/release-unified.mjs pushes main and both tags. Tags created locally only, not pushed. Dist-tag next, as the user confirmed (decisions.md 2026-12-01 ~16:37).",
+  "plan": {
+    "commits_on_main": [
+      "134257f release: native-dom v0.0.11-next.1 (parent 3aa7247 chore: remove @native-dom/cli). Earlier version commits on main: d6abc63 (0.0.11-next.0, never tagged on origin; its plan is cancelled), 893c215 (0.0.11, never tagged on origin)."
+    ],
+    "tags": {
+      "native-core-v0.0.11-next.1": "annotated tag object 76589fb, message 'release: native-dom v0.0.11-next.1', tagger Dunqing, points to 134257f",
+      "packages-v0.0.11-next.1": "lightweight, points to 134257f"
+    },
+    "recreate_tags": "The tags exist only in this worker's container. To recreate: GIT_COMMITTER_NAME=Dunqing GIT_COMMITTER_EMAIL=<Dunqing's email> git tag -a native-core-v0.0.11-next.1 -m 'release: native-dom v0.0.11-next.1' 134257f && git tag packages-v0.0.11-next.1 134257f",
+    "push_order": "git push origin native-core-v0.0.11-next.1, then git push origin packages-v0.0.11-next.1 (packages.yml waits up to 60 min for @native-dom/native-core@0.0.11-next.1 on npm).",
+    "dist_tag": "next. native-core.yml runs 'npm publish --access public --tag next' when the version contains '-'. The platform packages go out through napi prepublishOnly and inherit npm_config_tag=next (checked by t166). packages.yml adds --tag next the same way. latest stays at 0.0.10.",
+    "workflows": {
+      "native-core-v0.0.11-next.1": ".github/workflows/native-core.yml: build (8 targets, --features layout), smoke, publish (@native-dom/native-core + 8 platform packages, dist-tag next), GitHub release",
+      "packages-v0.0.11-next.1": ".github/workflows/packages.yml: checks native-core, runtime, vitest, vitest-environment, jest-environment versions == 0.0.11-next.1, waits for native-core on npm, builds, packs and publishes @native-dom/runtime, @native-dom/vitest, vitest-environment-native-dom, @native-dom/jest-environment with --tag next, smoke-tests, GitHub release"
+    },
+    "ci": "CI disabled until release: the user turned off all GitHub Actions jobs until the release starts. CI has not run on 134257f. Pushing the tags publishes only once Actions jobs run again.",
+    "release_notes": "The repo keeps no CHANGELOG; the workflows write fixed GitHub release text. This prerelease is breaking: t117 (765194e) removed options (docs/migration.md#removed-options); t182 (bfad560) consolidated the packages, folding @native-dom/vitest-browser into @native-dom/vitest/browser and @native-dom/register into @native-dom/runtime/register, and made the internal helpers private (docs/migration.md); t183 (3aa7247) deleted @native-dom/cli (never published). Add these to the GitHub release notes. The separate approval for 'npm deprecate @native-dom/register' is still open (decisions.md ~13:45)."
+  },
+  "gotchas": [
+    "The container still has untracked leftovers of the removed packages (packages/cli, register, vitest-browser: node_modules only). They don't affect the gate, but list them before running git add -A."
+  ]
+}
