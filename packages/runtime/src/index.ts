@@ -294,6 +294,9 @@ import {
   queueFocusFixup,
   runFocusFixup,
   noteInputModality,
+  noteUserKeyboardInput,
+  notePointerPress,
+  type UserFocusInput,
   noteSelectEvent,
   noteSelectionChange,
   updateSelectionAtomically,
@@ -321,6 +324,7 @@ import {
   LANGUAGE_SYMBOL,
   SETTINGS_SYMBOL,
   TRACK_SYMBOL,
+  USER_INPUT_SYMBOL,
   USER_WHEEL_SYMBOL
 } from "./internal-symbols.js";
 import {
@@ -3231,6 +3235,29 @@ export class Window extends EventTarget {
       scrollForWheel(target, event.deltaX, event.deltaY, event.deltaMode);
     }
     return allowed;
+  }
+
+  /**
+   * Key and pointer-press input from automation (the browser-mode shim), which dispatches
+   * untrusted events but stands for the user's input, for the :focus-visible heuristics:
+   * a keydown (before dispatching it), a Tab focus move (after it), and a primary press
+   * whose mousedown wasn't cancelled, which focuses `focus` (the pressed focusable area,
+   * or none to blur) as Chromium's press does.
+   */
+  [USER_INPUT_SYMBOL](
+    input:
+      | { type: "keydown"; key?: string; ctrlKey?: boolean; metaKey?: boolean; altKey?: boolean }
+      | { type: "tabFocus" }
+      | { type: "press"; focus: Element | null }
+  ): void {
+    const document = this.document;
+    if (input.type === "keydown") {
+      noteUserKeyboardInput(document, input);
+    } else if (input.type === "tabFocus") {
+      document._noteUserInput("keyboardFocus");
+    } else {
+      notePointerPress(document, input.focus);
+    }
   }
 
   /**
@@ -6665,15 +6692,25 @@ export class Document extends Node {
     return clone;
   }
 
-  // The last user input that can move focus, for :focus-visible (see focusVisibleFor).
-  #inputModality: "keyboard" | "pointer" | null = null;
+  // The user's input as Chromium's :focus-visible heuristics track it (see focusVisibleFor):
+  // whether the user's last focus move was a pointer press, and whether a key was pressed
+  // since the last pointer press.
+  #focusedByPointer = false;
+  #keyboardSincePress = false;
 
-  _noteInputModality(modality: "keyboard" | "pointer"): void {
-    this.#inputModality = modality;
+  _noteUserInput(input: UserFocusInput): void {
+    if (input === "keyboard") {
+      this.#keyboardSincePress = true;
+    } else if (input === "pointerPress") {
+      this.#keyboardSincePress = false;
+    } else {
+      this.#focusedByPointer = input === "pointerFocus";
+    }
   }
 
-  _inputModality(): "keyboard" | "pointer" | null {
-    return this.#inputModality;
+  /** Whether script focus shows a focus ring (see focusVisibleFor). */
+  _scriptFocusVisible(): boolean {
+    return !this.#focusedByPointer || this.#keyboardSincePress;
   }
 
   _setFocusVisible(visible: boolean): void {

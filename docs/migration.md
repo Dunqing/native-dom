@@ -285,6 +285,16 @@ image that uses its map is rendered. jsdom and happy-dom focus these elements. A
 focuses a hidden element and checks `document.activeElement` needs to show the element
 first, or expect focus to stay where it was. This needs no layout: computed style decides.
 
+### `:focus-visible` follows the user's input
+
+`:focus-visible` uses Chromium's heuristics: `focus()` shows a focus ring unless the
+user's last focus move was a pointer press with no key pressed since, and an element that
+takes text shows one either way. As in Chromium, dispatched (untrusted) events aren't the
+user's input, so `fireEvent` and `@testing-library/user-event` don't hide the ring of a
+later `focus()`. Browser-mode actions (`userEvent.click()`, `keyboard()`, `tab()`) stand
+for real input and do. A test that expects a click through user-event to hide the ring
+needs browser mode, or `focus({ focusVisible: false })`.
+
 ### Fix: timer handles are Node `Timeout` objects
 
 `setTimeout()` and `setInterval()` return Node's `Timeout` objects, as under Vitest's jsdom

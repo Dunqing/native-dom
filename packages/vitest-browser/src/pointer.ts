@@ -141,13 +141,27 @@ function moveIfNeeded(target: Element, point: Point) {
 const FOCUSABLE =
   "input,select,textarea,button,a[href],area[href],iframe,[tabindex],[contenteditable]:not([contenteditable=false]),summary";
 
+/**
+ * native-dom's user-input hook: the shim's events are untrusted, but they stand for the
+ * user's input, which Chromium's :focus-visible heuristics follow.
+ */
+export function userInputHook(): ((input: Record<string, unknown>) => void) | undefined {
+  const ndWindow = w.document?._associatedWindow;
+  const hook = ndWindow?.[Symbol.for("nativeDom.userInput")];
+  return typeof hook === "function" ? hook.bind(ndWindow) : undefined;
+}
+
 function focusForPress(target: Element) {
-  for (const el of ancestors(target)) {
-    if ((el as any).disabled) continue;
-    if (el.matches(FOCUSABLE)) {
-      if (w.document.activeElement !== el) (el as any).focus?.({ preventScroll: true });
-      return;
-    }
+  const focus =
+    ancestors(target).find((el) => !(el as any).disabled && el.matches(FOCUSABLE)) ?? null;
+  const hook = userInputHook();
+  if (hook) {
+    hook({ type: "press", focus });
+    return;
+  }
+  if (focus) {
+    if (w.document.activeElement !== focus) (focus as any).focus?.({ preventScroll: true });
+    return;
   }
   const active = w.document.activeElement as any;
   if (active && active !== w.document.body) active.blur?.();

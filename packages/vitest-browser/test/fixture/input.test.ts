@@ -302,3 +302,26 @@ test("fill on a contenteditable makes a div per line, as Chromium", async () => 
   host.addEventListener("beforeinput", (event) => event.preventDefault(), { once: true });
   expect((await fill("a\nb")).html).toBe("<div><br></div><div><br></div>");
 });
+
+// Chromium 158 with Playwright's input: a click that focuses hides the ring of a later
+// focus(), a key press brings it back, and dispatched events count for neither.
+test(":focus-visible follows the provider's input, not dispatched events", async () => {
+  document.body.innerHTML = `<button id=a>a</button><button id=b>b</button><button id=c>c</button>`;
+  const [a, b, c] = ["a", "b", "c"].map((id) => document.getElementById(id)!);
+  const results: boolean[] = [];
+  await page.getByRole("button", { name: "a" }).click();
+  results.push(a.matches(":focus-visible"));
+  b.focus();
+  results.push(b.matches(":focus-visible"));
+  c.dispatchEvent(new KeyboardEvent("keydown", { key: "x", bubbles: true }));
+  c.focus();
+  results.push(c.matches(":focus-visible"));
+  await userEvent.keyboard("x");
+  a.focus();
+  results.push(a.matches(":focus-visible"));
+  await userEvent.keyboard("{Control}");
+  b.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
+  b.focus();
+  results.push(b.matches(":focus-visible"));
+  expect(results).toEqual([false, false, false, true, true]);
+});

@@ -8,31 +8,72 @@ import { queueDocumentSelectionChange } from "./range.js";
 import { computedStyleFor } from "./rendering.js";
 import { flatParent } from "./scrolling.js";
 
-const MODIFIER_KEYS = new Set(["Alt", "AltGraph", "CapsLock", "Control", "Meta", "Shift"]);
+/**
+ * What the :focus-visible heuristics track of the user's input: a key press, a pointer
+ * press, and a focus move made by a pointer press or by the keyboard (Tab).
+ */
+export type UserFocusInput = "keyboard" | "pointerPress" | "pointerFocus" | "keyboardFocus";
 
 /**
- * Records the input modality the focus-visible heuristics use: a keydown other than a
- * modifier or a shortcut chord is keyboard input; pointerdown and mousedown are pointer
- * input. In native-dom, dispatched input events (user-event's included) are the user's.
+ * Records a keydown the user made, for the focus-visible heuristics. As Chromium, a
+ * key pressed with Control, Meta or Alt (those keys included) doesn't count; Shift and
+ * CapsLock do.
+ */
+export function noteUserKeyboardInput(
+  document: Document,
+  key: { key?: string; ctrlKey?: boolean; metaKey?: boolean; altKey?: boolean }
+): void {
+  if (key.ctrlKey || key.metaKey || key.altKey) {
+    return;
+  }
+  if (key.key === "Control" || key.key === "Meta" || key.key === "Alt") {
+    return;
+  }
+  document._noteUserInput("keyboard");
+}
+
+/**
+ * Records the user's input for the focus-visible heuristics. Only trusted events are the
+ * user's: Chromium ignores dispatched (untrusted) keydown, pointerdown and mousedown there,
+ * so script focus after `fireEvent` or user-event still shows a focus ring. Automation
+ * that stands for real input (the browser-mode shim) reports it through Window's
+ * user-input hook instead.
  */
 export function noteInputModality(target: Element, event: Event): void {
-  const type = event.type;
+  if (!event.isTrusted) {
+    return;
+  }
   const document = target.ownerDocument;
   if (!document) {
     return;
   }
-  if (type === "keydown") {
-    const key = event as unknown as {
-      key?: string;
-      ctrlKey?: boolean;
-      metaKey?: boolean;
-      altKey?: boolean;
-    };
-    if (!MODIFIER_KEYS.has(key.key ?? "") && !key.ctrlKey && !key.metaKey && !key.altKey) {
-      document._noteInputModality("keyboard");
+  if (event.type === "keydown") {
+    noteUserKeyboardInput(
+      document,
+      event as unknown as Parameters<typeof noteUserKeyboardInput>[1]
+    );
+  } else if (event.type === "mousedown") {
+    document._noteUserInput("pointerPress");
+  }
+}
+
+/**
+ * The default action of the user's primary pointer press, after a mousedown nobody
+ * cancelled: Chromium forgets earlier key presses, then focuses the pressed focusable
+ * area (`focusTarget`) without a focus ring, or, pressing elsewhere, blurs the focused
+ * element.
+ */
+export function notePointerPress(document: Document, focusTarget: Element | null): void {
+  document._noteUserInput("pointerPress");
+  if (focusTarget) {
+    if (document._activeElementRaw() !== focusTarget) {
+      focusElement(focusTarget, undefined, true);
     }
-  } else if (type === "pointerdown" || type === "mousedown") {
-    document._noteInputModality("pointer");
+    return;
+  }
+  const active = document._activeElementRaw();
+  if (active && active !== document.body) {
+    (active as HTMLElement).blur();
   }
 }
 
@@ -48,11 +89,16 @@ const TEXT_ENTRY_INPUT_TYPES = new Set([
 
 /**
  * Chromium's :focus-visible heuristics: focus({ focusVisible }) decides when given; an
- * element that takes text input always shows focus; otherwise focus shows after keyboard
- * input (or before any input) and not after pointer input, which script focus moved
- * during a pointer interaction follows too.
+ * element that takes text input always shows focus; focus a pointer press moves doesn't;
+ * script focus does unless the user's last focus move was a pointer press with no key
+ * pressed since (Document._scriptFocusVisible). Only the user's input counts (see
+ * noteInputModality).
  */
-function focusVisibleFor(element: Element, requested: boolean | undefined): boolean {
+function focusVisibleFor(
+  element: Element,
+  requested: boolean | undefined,
+  byPointer: boolean
+): boolean {
   if (requested !== undefined) {
     return requested;
   }
@@ -65,10 +111,11 @@ function focusVisibleFor(element: Element, requested: boolean | undefined): bool
   ) {
     return true;
   }
-  return element.ownerDocument?._inputModality() !== "pointer";
+  return !byPointer && (element.ownerDocument?._scriptFocusVisible() ?? true);
 }
 
-export function focusElement(target: Element, focusVisible?: boolean): void {
+/** Focuses `target`, as script does or, with `byPointer`, as the user's pointer press does. */
+export function focusElement(target: Element, focusVisible?: boolean, byPointer = false): void {
   const document = target.ownerDocument;
   if (!document || !isConnectedForFocus(target)) {
     return;
@@ -109,7 +156,10 @@ export function focusElement(target: Element, focusVisible?: boolean): void {
     blurFocusedElement(relatedTarget, element);
   }
 
-  document._setFocusVisible(focusVisibleFor(element, focusVisible));
+  if (byPointer) {
+    document._noteUserInput("pointerFocus");
+  }
+  document._setFocusVisible(focusVisibleFor(element, focusVisible, byPointer));
   document._setActiveElement(element);
   // Focus events the user agent fires are trusted, as in Chromium.
   element.dispatchEvent(trustedEvent(new FocusEvent("focus", { composed: true, relatedTarget })));

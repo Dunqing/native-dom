@@ -1667,23 +1667,31 @@ describe("link activation", () => {
 });
 
 describe(":focus-visible", () => {
-  // Checked against Chromium with real input: Playwright's mouse and keyboard.
-  it("follows Chromium's heuristics for the input that moved focus", () => {
+  const setup = () => {
     const window = new Window();
     const { document } = window;
     document.body.innerHTML = `<button id=a>a</button><button id=b>b</button><input id=t><div id=c tabindex=0>c</div>`;
     const get = (id: string) => document.getElementById(id) as unknown as HTMLElement;
     const visible = (id: string) => get(id).matches(":focus-visible");
-    const press = (id: string) => {
-      get(id).dispatchEvent(new window.MouseEvent("mousedown", { bubbles: true }));
-      get(id).focus();
-    };
+    // The user's input as the browser-mode shim reports it.
+    const userInput = (input: object) =>
+      (window as unknown as Record<symbol, (input: object) => void>)[
+        Symbol.for("nativeDom.userInput")
+      ](input);
+    const press = (id: string | null) =>
+      userInput({ type: "press", focus: id === null ? null : get(id) });
+    const key = (key: string, init: object = {}) => userInput({ type: "keydown", key, ...init });
     const tab = (id: string) => {
-      document.activeElement!.dispatchEvent(
-        new window.KeyboardEvent("keydown", { key: "Tab", bubbles: true })
-      );
+      key("Tab");
       get(id).focus();
+      userInput({ type: "tabFocus" });
     };
+    return { window, get, visible, press, key, tab };
+  };
+
+  // Checked against Chromium 158 with real input: Playwright's mouse and keyboard.
+  it("follows Chromium's heuristics for the user's input", () => {
+    const { get, visible, press, key, tab } = setup();
     const results: boolean[] = [];
     get("a").focus();
     results.push(visible("a"));
@@ -1691,6 +1699,8 @@ describe(":focus-visible", () => {
     results.push(visible("b"));
     get("a").focus();
     results.push(visible("a"));
+    get("b").focus();
+    results.push(visible("b"));
     press("t");
     results.push(visible("t"));
     tab("c");
@@ -1702,7 +1712,74 @@ describe(":focus-visible", () => {
     press("c");
     get("a").focus({ focusVisible: true } as FocusOptions);
     results.push(visible("a"));
-    expect(results).toEqual([true, false, false, true, true, true, false, true]);
+    expect(results).toEqual([true, false, false, false, true, true, true, false, true]);
+  });
+
+  it("counts a key press since the last pointer focus, as Chromium", () => {
+    const { get, visible, press, key, tab } = setup();
+    const after = (input: () => void) => {
+      press("a");
+      input();
+      get("b").focus();
+      return visible("b");
+    };
+    expect({
+      key: after(() => key("x")),
+      shift: after(() => key("Shift")),
+      capsLock: after(() => key("CapsLock")),
+      control: after(() => key("Control", { ctrlKey: true })),
+      alt: after(() => key("Alt", { altKey: true })),
+      chord: after(() => key("c", { ctrlKey: true })),
+      // A press anywhere forgets earlier keys, but pressing a non-focusable area
+      // doesn't move focus, so focus Tab moved still shows.
+      keyThenPressOutside: after(() => {
+        key("x");
+        press(null);
+      }),
+      tabThenPressOutside: after(() => {
+        tab("c");
+        press(null);
+      })
+    }).toEqual({
+      key: true,
+      shift: true,
+      capsLock: true,
+      control: false,
+      alt: false,
+      chord: false,
+      keyThenPressOutside: false,
+      tabThenPressOutside: true
+    });
+  });
+
+  // Chromium 158 ignores dispatched (untrusted) input events here, so fireEvent and
+  // user-event don't hide the focus ring of a later focus().
+  it("ignores dispatched input events, as Chromium", () => {
+    const { window, get, visible, press } = setup();
+    const after = (dispatch: () => void) => {
+      (window.document.activeElement as HTMLElement | null)?.blur();
+      dispatch();
+      get("b").focus();
+      return visible("b");
+    };
+    const fire = (event: object) => get("a").dispatchEvent(event as never);
+    expect({
+      pointerdown: after(() => fire(new window.PointerEvent("pointerdown", { bubbles: true }))),
+      mousedown: after(() => fire(new window.MouseEvent("mousedown", { bubbles: true }))),
+      pointerdownThenFocus: after(() => {
+        fire(new window.PointerEvent("pointerdown", { bubbles: true }));
+        get("a").focus();
+      }),
+      keydownAfterPress: after(() => {
+        press("a");
+        fire(new window.KeyboardEvent("keydown", { key: "x", bubbles: true }));
+      })
+    }).toEqual({
+      pointerdown: true,
+      mousedown: true,
+      pointerdownThenFocus: true,
+      keydownAfterPress: false
+    });
   });
 });
 

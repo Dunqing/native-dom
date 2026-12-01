@@ -10,7 +10,7 @@ import type { UserEvent, userEvent as UserEventApi } from "@testing-library/user
 import type { Locator, selectorEngine as SelectorEngine } from "@vitest/browser/locators";
 import { inject } from "vitest";
 import { connectMainCommands, MAIN_COMMANDS_KEY, type MainCommandsInfo } from "./main-commands.js";
-import { moveTo, press, release, resetPointer, setModifiers } from "./pointer.js";
+import { moveTo, press, release, resetPointer, setModifiers, userInputHook } from "./pointer.js";
 import { currentTestPath, runnerConfig } from "./vitest-internals.js";
 
 // Captured before tests can install fake timers.
@@ -622,14 +622,38 @@ function editableLines(el: any, text: string) {
   else selection?.collapse(caret.parentNode, 0);
 }
 
+/**
+ * Runs a keyboard action, reporting each keydown it dispatches to native-dom as the
+ * user's (see userInputHook), before the page's listeners see it.
+ */
+async function asUserKeys<T>(action: () => Promise<T>): Promise<T> {
+  const hook = userInputHook();
+  const win = (globalThis as any).document?.defaultView;
+  if (!hook || !win) return action();
+  const onKeyDown = (event: KeyboardEvent) =>
+    hook({
+      type: "keydown",
+      key: event.key,
+      ctrlKey: event.ctrlKey,
+      metaKey: event.metaKey,
+      altKey: event.altKey
+    });
+  win.addEventListener("keydown", onKeyDown, true);
+  try {
+    return await action();
+  } finally {
+    win.removeEventListener("keydown", onKeyDown, true);
+  }
+}
+
 async function withModifiers(modifiers: string[] | undefined, action: () => Promise<void>) {
   if (!modifiers?.length) return action();
   const keys = modifiers.map(modifierKey);
-  await (await user()).keyboard(keys.map((k) => `{${k}>}`).join(""));
+  await asUserKeys(async () => (await user()).keyboard(keys.map((k) => `{${k}>}`).join("")));
   try {
     await action();
   } finally {
-    await (await user()).keyboard(keys.map((k) => `{/${k}}`).join(""));
+    await asUserKeys(async () => (await user()).keyboard(keys.map((k) => `{/${k}}`).join("")));
   }
 }
 
@@ -1187,7 +1211,7 @@ const builtins: Record<string, Handler> = {
     const el = await waitForSelector(selector);
     if (!options?.skipClick && (globalThis as any).document.activeElement !== el)
       (el as HTMLElement).focus();
-    await (await user()).keyboard(text);
+    await asUserKeys(async () => (await user()).keyboard(text));
     return { unreleased: [] };
   },
   async __vitest_tab(options?: any) {
@@ -1195,7 +1219,10 @@ const builtins: Record<string, Handler> = {
     // user-event selects all in both, so put the textarea's selection back.
     const doc = (globalThis as any).document;
     let restore: (() => void) | undefined;
+    const hook = userInputHook();
     const onFocusIn = (event: Event) => {
+      // Tab moves focus by keyboard.
+      hook?.({ type: "tabFocus" });
       const el = event.target as HTMLTextAreaElement;
       if (el?.localName === "textarea") {
         const [start, end, direction] = [el.selectionStart, el.selectionEnd, el.selectionDirection];
@@ -1204,14 +1231,14 @@ const builtins: Record<string, Handler> = {
     };
     doc.addEventListener("focusin", onFocusIn, true);
     try {
-      await (await user()).tab({ shift: options?.shift });
+      await asUserKeys(async () => (await user()).tab({ shift: options?.shift }));
     } finally {
       doc.removeEventListener("focusin", onFocusIn, true);
     }
     restore?.();
   },
   async __vitest_keyboard(text: string) {
-    await keyboardWithEditingShortcuts(text);
+    await asUserKeys(() => keyboardWithEditingShortcuts(text));
     return { unreleased: [] };
   },
   __vitest_cleanup() {},
