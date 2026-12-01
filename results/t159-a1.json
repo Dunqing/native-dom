@@ -1,0 +1,20 @@
+{
+  "task": "t159",
+  "status": "landed",
+  "sha": "4a84528d",
+  "commits": ["4a84528d fix(runtime): give Node's WebSocket its own Event for open and error"],
+  "gate": "pass on 02295611 (main 9987d966): cargo fmt check, check, typecheck, test, build, pack:js:check, test:consumer, layout binding + per-package tests, release:packages:pack. Rebased over 84d9b980 (docs and a config.ts comment only), pnpm -w fmt passed, then pushed. Full WPT on 1a8bc0c (release binding, main dfdd467): 99345/106580 subtests, 0 unexpected, pass-counts.json unchanged. CI not run, billing.",
+  "summary": [
+    "Reproduced at main (dfdd467, Node 22) with the audit's ws probe (ws.test.js from 439f473), in browser mode and the default environment alike. The cause is that Node's bundled undici extends Node's EventTarget, since the environment's undiciGuardedAccessor hands it Node's classes while it loads, but its WebSocket (fireEvent 'open') and EventSource ('open', 'error') construct events with the global Event when they dispatch, and that global is the window's. Node's dispatchEvent rejects it with ERR_INVALID_ARG_TYPE, and the open listener never runs.",
+    "Fix (packages/runtime/src/events.ts): when the window's Event constructor is called directly, for type 'open' or 'error', it checks the caller's frame. If that frame is in node:internal/deps/undici/ and undici's WebSocket extends Node's EventTarget, it returns one of Node's Events. Other page events pay one string comparison. If undici loaded with the window's classes (e.g. under register), its events stay the window's.",
+    "Browser-mode probe after the fix: events open, message, close with no uncaught error, on Node 22.23.5 and 24.22.3 (before the fix: message and close only, plus the uncaught TypeError). The Chromium expectation is that the open event reaches the listener; no Chromium run, since the probe's server is Node's http.",
+    "Regression test in packages/vitest/src/index.test.ts: Node's WebSocket against a local upgrade server gets open and message with no host error, and the page's own new Event('open'/'error') stays the window's. The test fails on main's runtime and passes on Node 22 and 24.",
+    "happy-dom upstream: one unexpected failure, QuerySelector ':disabled' (expected 6, got 7). It is a selector count this change cannot reach, likely from 62fa21e (options of a disabled select are disabled); not investigated. Real-world suites not run: the change only differs for events undici constructs, and no harness suite uses Node's WebSocket or EventSource."
+  ],
+  "gotchas": [
+    "Node 26 not checked: downloading a Node 26 binary (npm node-linux-x64) was refused by the session's permission classifier. Node 26's undici 8 still has fireEvent with a default new Event factory (to confirm when Node 26 is available).",
+    "Listeners of Node's WebSocket now get a Node Event for open/error (like its MessageEvent/CloseEvent already), not a window Event; full Chromium parity (a page WebSocket extending the window's EventTarget) would need a page-side WebSocket class.",
+    "The happy-dom compat run rewrites tests/compat/happy-dom/upstream-report.json; restore it before committing."
+  ],
+  "wip_branch": "wip/perf-2-t159 (superseded), wip/perf-2-t159-b"
+}
