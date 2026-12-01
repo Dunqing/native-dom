@@ -1,0 +1,29 @@
+{
+  "task": "t185",
+  "attempt": 2,
+  "status": "landed",
+  "sha": "d292835",
+  "wip_branch": "wip/perf-2-t185",
+  "decision": "User's 'A' (decisions.md 2026-12-01 ~17:30): elementFromPoint/elementsFromPoint keep returning null/[] with layout off; the rest lands.",
+  "gate": "AGENTS.md gate passed on d292835 (after rebase onto 3348311): cargo fmt, check, typecheck, test, build, pack:js:check, test:consumer, layout debug binding + package tests, plus release:packages:pack (published packages touched). Also passed on 4981c92 before main moved. native-core.yml steps not needed (native-core untouched).",
+  "ci": "CI disabled until release",
+  "wpt": "Full manifest on 4981c92, release default binding: 99458/106663 subtests. Two intended changes, recorded with --update-pass-counts --allow-pass-drops on a run of their folders (dom/events, html/semantics/document-metadata; only these 2 drops accepted): dom/events/event-global-is-still-set-when-coercing-beforeunload-result.html and html/semantics/document-metadata/the-base-element/base_target_does_not_affect_location_assignment.html, both set location.href to another document; they were '(harness)' TIMEOUT records with 0 passes and now fail fast on their named subtest with the navigation error (0 passes before and after). The 3 focusgroup top-layer-* files showed the timing-bound '(harness)' variation t178 recorded (0 passes either way); their records were left as they are. report.json left as on main (the folder-only rerun rewrites it with just those folders).",
+  "realworld": "14 suites, native-dom only, release default binding, --runs=1, on 663df20 (= d292835 before the rebase onto t184/t177): 13 pass; lexical only its 8 known date-dependent DateTimeComponent failures (as t170/t178). reka-ui-core and lexical's MouseClickWithoutLayout pass again.",
+  "browser_mode": "Release layout binding, t146/t58 configs, one run each on 663df20 (passed/total): Umbraco.UI 1072/1122, Preact 1473/1497, VueUse 746/766, base-ui-solid 9947/10644, Vuetify 1391/1491, bits-ui 1600/1620, Bootstrap per file 1690/1707. None at or below last recorded except base-ui-solid -1 vs a1's run (9948): Menubar tests rendering an empty body (2 new, 1 gone), no new error message involved: flake. No failure in any project contains the new errors.",
+  "memory": "No state added: errors are thrown from existing entry points, option checks run once per environment setup; no PSS measurement needed.",
+  "summary": [
+    "Config mistakes -> TypeError naming the closest option (case-insensitive or <=2 edits) and the option list, with a docs/options.md link: unknown keys in environmentOptions.nativeDom (Vitest), testEnvironmentOptions.nativeDom (Jest), register(), createWindowGlobals(); nativeDom() plugin options (youngGeneration, reuseWorkers); a non-boolean layout or plugin flag. Removed options keep their replacement errors. new Window(options) not checked (accepts happy-dom options).",
+    "Unsupported: script navigation to another document -> NotSupportedError DOMException, Chromium-style prefix: Location href/protocol/host/hostname/port/pathname/search setters, assign, replace, reload, window.location = / document.location =, window.open(url, _self|_parent|_top). Fragment navigation through href/assign/replace now fires hashchange (Chromium). Not thrown: link clicks and form submissions (default actions; GET submission still updates the URL), window.open other targets, history API, iframes (src gets an empty document at that URL). DataTransfer.setDragImage: plain Error 'Not implemented.' -> no-op.",
+    "Layout-only with layout off: nothing throws (user's 'A'): elementFromPoint/elementsFromPoint return null/[], scroll* scroll nothing, geometry reads stay zero, caretPositionFromPoint/caretRangeFromPoint absent.",
+    "Docs: docs/migration.md 'Errors for unsupported APIs' (Options, Without layout, Navigation); docs/options.md notes the option checks. Tests: runtime (navigation, fragment hashchange, setDragImage, register options), vitest (environment and plugin options), jest-environment (options)."
+  ],
+  "gotchas": [
+    "Tests and suites that set location.href to set up a URL (happy-dom style) now throw; native-dom's own tests use window[HAPPY_DOM_API].setURL or nativeDom.url instead.",
+    "WPT folder-only rerun with --update-pass-counts rewrites report.json with only those folders; keep the full-run or main's report.json.",
+    "bits-ui setup: use 'pnpm exec svelte-kit sync' (npx can't find it)."
+  ],
+  "backlog": [
+    "t185: iframe with a cross-document src gives an empty document silently (no error); decide whether to error.",
+    "t185: implicit navigation (link click / form submission to another document) only updates the URL; Chromium would load a document."
+  ]
+}
