@@ -1,0 +1,21 @@
+{
+  "task": "t140",
+  "status": "landed",
+  "sha": "c3c70599",
+  "gate": "pass at c3c7059 (main was 4813cec, unchanged at push): cargo fmt check, check, typecheck, test, build, pack:js:check, test:consumer, layout binding + per-package tests, release:packages:pack. CI not run, billing.",
+  "summary": [
+    "All three reproduced at main 4813cec with the audit probes (timers/vt host, host2, undici) in browser mode on Node 22; fixed on Node 22 and 24, default and browser mode.",
+    "T2: the host-timer check now takes the scheduling frame (first caller outside native-dom's file and non-undici node_modules, so spies stay transparent); a MockAgent reply or ws.onmessage callback now gets a page timer (integer in browser mode) and its error reaches the window.",
+    "T3: callback names now map to the undici function that schedules them (refreshTimeout, Parser setTimeout, connectH2, setNoStreamsTimeout, probeHttp2Session, setHttp2IdleTimeout; checked in undici 6.29, 7.25 and 8.14), so a vendored undici copy outside node_modules/undici works with integer ids.",
+    "T5: only the Agent undici installs as global (the one present at runtime load, or else the first a window fetch sees) is replaced by the timer-free Agent; a suite's own default-options Agent now sees the request. migration.md updated.",
+    "T4 is moot since t117: nativeDom.timers accepts only \"node\" (a no-op), and browser mode picks integer ids through the separate internal environmentOptions['@native-dom/vitest-browser'].integerTimerIds key, as the user decided 2026-11-30 ~15:49.",
+    "Regression tests in packages/vitest/src/index.test.ts: the npm-undici test now runs in both modes (covers audit T6), and a new integer-id test covers the MockAgent callback, a copied undici outside node_modules, a spied global setTimeout and a suite's default-options Agent; each assertion fails on main's runtime.",
+    "WPT and real-world suites not run: the change affects only timers whose callback is named like undici's (onTick, onParserTimeout, HTTP/2 names) and fetch through a suite-installed global dispatcher, which no WPT folder or harness suite exercises; pass-counts.json unchanged."
+  ],
+  "gotchas": [
+    "Node creates its global undici dispatcher lazily (on first Headers/fetch use), so 'the Agent global at module load' is usually undefined; the fallback is the first dispatcher a window fetch sees. A suite that installs its own Agent before any window fetch would still have it replaced.",
+    "The audit's host2 probe logs an unrelated unhandled error in browser mode at main and after: 'The \"event\" argument must be an instance of Event. Received an instance of Event' (ERR_INVALID_ARG_TYPE) from the ws part; not investigated.",
+    "Browser-mode probes need a layout binding (napi build --release --features layout); the default build refuses at startup."
+  ],
+  "wip_branch": "wip/perf-2-t140"
+}
