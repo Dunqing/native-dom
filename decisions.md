@@ -289,3 +289,7 @@ The user said "approve" to t171's exact plan: (1) git push origin native-core-v0
 ## 2026-12-01 ~17:30 t185 hit-test methods with layout off (relayed by the report session)
 
 The user answered t185's question with "A": with layout off, elementFromPoint/elementsFromPoint keep returning null/[] (no NotSupportedError), since library code (reka-ui's Tooltip, Lexical) calls them in real event handlers; the rest of t185 (config TypeErrors naming the closest option; NotSupportedError for script navigation to another document) lands through the normal gate.
+
+## 2026-12-01 ~17:55 Fix t178's WPT/happy-dom regression now (relayed by the report session)
+
+The user said "yes" to the report session's recommendation on t184's flag: (1) add a new task now to fix the regression from t178 (a4fb7ce): full WPT unexpected in html/interaction/focus/focusgroup/tentative/top-layer-{inner-focusgroup,popover-excluded,popover-invoker}.html, and happy-dom upstream unexpected in test/nodes HTMLDialogElement returnValue / close-with-value. Follow Chromium. Done: full WPT and the happy-dom upstream comparison both report 0 unexpected, plus the gate. (2) The release stays on 134257f as approved (0.0.11-next.1 on next); the fix ships in the next release, no re-prep of t171. Added t187.
