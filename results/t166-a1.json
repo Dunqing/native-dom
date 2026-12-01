@@ -1,0 +1,30 @@
+{
+  "task": "t166",
+  "attempt": 1,
+  "status": "blocked",
+  "sha": "d6abc63",
+  "wip_branch": "wip/perf-2-t166",
+  "gate": "pass at d6abc63 (Linux x64, this container; main was e8f9d0e, no rebase needed): pnpm install + pnpm -w build; cargo fmt --check; npm run release:unified:check (napi version sync + cargo check, check, typecheck, test, build, pack:js:check, test:consumer, release:packages:pack, native-core pack --dry-run; all tarballs named *-0.0.11-next.0.tgz); debug layout build + './packages/*' tests; native-core.yml steps (cargo test --features layout 189 passed, clippy --features layout -D warnings, release napi build --features layout, runtime build+test, native-core default build, typecheck:dts, pack --dry-run). CI not run: GitHub Actions doesn't start jobs (billing). The release matrix's other targets (macOS, Windows, aarch64, musl) were not built here.",
+  "summary": "Landed d6abc63 'release: native-dom v0.0.11-next.0' on main (e8f9d0e..d6abc63; Dunqing as %an and %cn): all 8 published package.json versions, the 8 native-core npm/* platform packages, Cargo.toml and Cargo.lock go to 0.0.11-next.0. No script or workflow change was needed: both publish steps already use --tag next for a version containing '-'. I bumped the files directly rather than running scripts/release-unified.mjs, because that script pushes main and both tags. Tags were created locally only and not pushed.",
+  "plan": {
+    "commits_on_main": [
+      "d6abc63 release: native-dom v0.0.11-next.0 (on top of e8f9d0e; also on main from t124: db4f105, 8024f6d, 893c215 'release: native-dom v0.0.11', never tagged on origin)"
+    ],
+    "tags": {
+      "native-core-v0.0.11-next.0": "annotated tag object 5ceee95, message 'release: native-dom v0.0.11-next.0', tagger Dunqing, points to d6abc63 (same shape as native-core-v0.0.10)",
+      "packages-v0.0.11-next.0": "lightweight, points to d6abc63 (same shape as packages-v0.0.10)"
+    },
+    "push_order": "git push origin native-core-v0.0.11-next.0, then git push origin packages-v0.0.11-next.0 (packages.yml waits up to 60 min for @native-dom/native-core@0.0.11-next.0 on npm). The tags exist only in this worker's container; if it is gone, recreate them: git tag -a native-core-v0.0.11-next.0 -m 'release: native-dom v0.0.11-next.0' d6abc63 && git tag packages-v0.0.11-next.0 d6abc63 (with Dunqing as committer/tagger).",
+    "dist_tag": "next. native-core.yml publishes with 'npm publish --access public --tag next' when the version contains '-'; packages.yml adds --tag next the same way. The 8 platform packages are published by napi pre-publish (prepublishOnly) with a nested plain 'npm publish'; it inherits npm_config_tag=next from the outer publish (checked locally with npm 10.9.9 --dry-run: the prepublishOnly script sees npm_config_tag=next). latest stays at 0.0.10.",
+    "workflows": {
+      "native-core-v0.0.11-next.0": ".github/workflows/native-core.yml: build (8 targets, --features layout), smoke, publish (@native-dom/native-core + 8 platform packages, dist-tag next), GitHub release 'native-core-v0.0.11-next.0'",
+      "packages-v0.0.11-next.0": ".github/workflows/packages.yml: validates every package version == 0.0.11-next.0, waits for native-core@0.0.11-next.0 on npm, builds, packs and publishes @native-dom/runtime, register, vitest, vitest-browser, cli, vitest-environment-native-dom, @native-dom/jest-environment with --tag next, smoke-tests, GitHub release 'packages-v0.0.11-next.0'"
+    },
+    "ci_billing": "GitHub Actions currently doesn't start jobs (billing): pushing the tags will not publish until that is resolved; the user said not to block on it. CI has not run on d6abc63.",
+    "release_notes": "The repo keeps no CHANGELOG; the workflows write fixed GitHub release text. 0.0.11-next.0 is breaking: t117 (765194e) removed options (docs/migration.md#removed-options, docs/options.md). Consider adding that to the GitHub release notes after publishing."
+  },
+  "gotchas": [
+    "scripts/release-unified.mjs (pnpm release) pushes main and both tags itself, so with tag pushes unapproved, bump the version files directly and run release:unified:check.",
+    "The auto-mode classifier refused 'git reset --hard origin/main' even on a clean checkout; git switch -c from an up-to-date HEAD avoids needing it."
+  ]
+}
