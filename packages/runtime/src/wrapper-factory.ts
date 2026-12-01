@@ -19,6 +19,11 @@ import {
   HTMLHRElement,
   HTMLDListElement,
   HTMLMenuElement,
+  HTMLDirectoryElement,
+  HTMLFontElement,
+  HTMLFrameElement,
+  HTMLFrameSetElement,
+  HTMLMarqueeElement,
   HTMLParagraphElement,
   HTMLPictureElement,
   HTMLPreElement,
@@ -115,6 +120,16 @@ export function createHTMLElementWrapper(
       return new HTMLDListElement(document, id, nodeName);
     case "MENU":
       return new HTMLMenuElement(document, id, nodeName);
+    case "DIR":
+      return new HTMLDirectoryElement(document, id, nodeName);
+    case "FONT":
+      return new HTMLFontElement(document, id, nodeName);
+    case "FRAME":
+      return new HTMLFrameElement(document, id, nodeName);
+    case "FRAMESET":
+      return new HTMLFrameSetElement(document, id, nodeName);
+    case "MARQUEE":
+      return new HTMLMarqueeElement(document, id, nodeName);
     case "PICTURE":
       return new HTMLPictureElement(document, id, nodeName);
     case "PRE":

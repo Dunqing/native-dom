@@ -5935,4 +5935,65 @@ describe("form controls as in Chromium", () => {
     expect(text.selectionStart).toBe(3);
     expect((text.cloneNode() as HTMLInputElement).selectionStart).toBe(0);
   });
+
+  it("exposes HTMLElement's IDL attributes as Chromium 158 does", () => {
+    const { document } = new Window();
+    document.body.innerHTML =
+      '<div translate="no" spellcheck="false"><span></span></div><img><a href="x"></a><a></a>';
+    const [div, span, img, link, anchor] = [
+      ...document.body.querySelectorAll("div, span, img, a")
+    ] as HTMLElement[];
+    expect([div.translate, span.translate, img.translate]).toEqual([false, false, true]);
+    span.translate = true;
+    expect(span.getAttribute("translate")).toBe("yes");
+    expect([div.draggable, img.draggable, link.draggable, anchor.draggable]).toEqual([
+      false,
+      true,
+      true,
+      false
+    ]);
+    expect([span.spellcheck, img.spellcheck]).toEqual([false, true]);
+    div.setAttribute("dir", "RTL");
+    div.setAttribute("enterkeyhint", "x");
+    expect([div.dir, div.enterKeyHint, div.inputMode]).toEqual(["rtl", "", ""]);
+    const email = document.createElement("input");
+    email.type = "email";
+    expect([div.autocorrect, email.autocorrect, div.writingSuggestions]).toEqual([
+      true,
+      false,
+      "true"
+    ]);
+    anchor.outerText = "a\nb";
+    expect(document.body.innerHTML.endsWith('<a href="x"></a>a<br>b')).toBe(true);
+  });
+
+  it("reflects obsolete presentational attributes and their element interfaces", () => {
+    const window = new Window();
+    const { document } = window;
+    const table = document.createElement("table") as HTMLTableElement & Record<string, unknown>;
+    table.border = "1";
+    table.cellPadding = null;
+    expect([table.getAttribute("border"), table.getAttribute("cellpadding")]).toEqual(["1", ""]);
+    const col = document.createElement("col") as HTMLElement & { span: number; ch: string };
+    col.setAttribute("span", "2147483648");
+    col.setAttribute("char", ".");
+    expect([col.span, col.ch]).toEqual([1000, "."]);
+    const cell = document.createElement("td") as HTMLElement & { rowSpan: number; noWrap: boolean };
+    cell.setAttribute("rowspan", "0");
+    cell.noWrap = true;
+    expect([cell.rowSpan, cell.hasAttribute("nowrap")]).toEqual([0, true]);
+    expect(document.createElement("marquee")).toBeInstanceOf(window.HTMLMarqueeElement);
+    expect(document.createElement("frame")).toBeInstanceOf(window.HTMLFrameElement);
+    expect(
+      (document.createElement("marquee") as unknown as { scrollAmount: number }).scrollAmount
+    ).toBe(6);
+    document.body.setAttribute("bgcolor", "red");
+    expect((document as unknown as { bgColor: string }).bgColor).toBe("red");
+    expect(window.HTMLMediaElement.HAVE_ENOUGH_DATA).toBe(4);
+    expect(document.createElement("li").tabIndex).toBe(-1);
+    // Reflected attributes are enumerable, as Web IDL attributes are.
+    const keys: string[] = [];
+    for (const key in document.createElement("table")) keys.push(key);
+    expect(keys).toEqual(expect.arrayContaining(["align", "bgColor", "translate", "draggable"]));
+  });
 });

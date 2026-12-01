@@ -265,6 +265,17 @@ import {
 } from "./html-constants.js";
 import { fragmentFromHtml } from "./html-fragment.js";
 import {
+  defineIDLConstants,
+  defineReflectedAttributes,
+  installHTMLElementIDLAttributes,
+  LEGACY_REFLECTED_ATTRIBUTES,
+  reflectedKeyword,
+  reflectedLong,
+  reflectedUnsignedLong,
+  toIDLLong,
+  unsignedLongAttributeValue
+} from "./idl-reflection.js";
+import {
   controlStateFlags,
   getHTMLElementState,
   htmlElementState,
@@ -2797,6 +2808,11 @@ export class Window extends EventTarget {
   readonly HTMLMetaElement = HTMLMetaElement;
   readonly HTMLModElement = HTMLModElement;
   readonly HTMLMenuElement = HTMLMenuElement;
+  readonly HTMLDirectoryElement = HTMLDirectoryElement;
+  readonly HTMLFontElement = HTMLFontElement;
+  readonly HTMLFrameElement = HTMLFrameElement;
+  readonly HTMLFrameSetElement = HTMLFrameSetElement;
+  readonly HTMLMarqueeElement = HTMLMarqueeElement;
   readonly HTMLMeterElement = HTMLMeterElement;
   readonly HTMLObjectElement = HTMLObjectElement;
   readonly HTMLOListElement = HTMLOListElement;
@@ -5896,6 +5912,21 @@ export class Document extends Node {
     return this.#bodyId === NO_NODE
       ? (null as unknown as HTMLElement)
       : (this._wrap(this.#bodyId) as HTMLElement);
+  }
+
+  /** The html element's dir attribute, as an enumerated attribute. */
+  get dir(): string {
+    const root = this.documentElement;
+    return root instanceof HTMLHtmlElement
+      ? reflectedKeyword(getAttributeOf(root, "dir"), ["ltr", "rtl", "auto"])
+      : "";
+  }
+
+  set dir(value: string) {
+    const root = this.documentElement;
+    if (root instanceof HTMLHtmlElement) {
+      setAttributeOf(root, "dir", String(value));
+    }
   }
 
   get URL(): string {
@@ -10234,6 +10265,17 @@ const nonceOverrides = new WeakMap<Element, { attribute: string | null; nonce: s
 const clickInProgress = new WeakSet<HTMLElement>();
 
 export class HTMLElement extends Element {
+  // Defined by installHTMLElementIDLAttributes (idl-reflection.ts).
+  declare dir: string;
+  declare inputMode: string;
+  declare enterKeyHint: string;
+  declare virtualKeyboardPolicy: string;
+  declare translate: boolean;
+  declare draggable: boolean;
+  declare spellcheck: boolean;
+  declare autocorrect: boolean;
+  declare writingSuggestions: string;
+  declare outerText: string;
   #formOwnerCacheVersion = -1;
   #formOwnerCache: HTMLElement | null = null;
 
@@ -10390,14 +10432,6 @@ export class HTMLElement extends Element {
 
   set autocapitalize(value: string) {
     setAttributeOf(this, "autocapitalize", String(value));
-  }
-
-  get dir(): string {
-    return getAttributeOf(this, "dir") ?? "";
-  }
-
-  set dir(value: string) {
-    setAttributeOf(this, "dir", String(value));
   }
 
   get hidden(): boolean {
@@ -10678,14 +10712,6 @@ export class HTMLElement extends Element {
     setAttributeOf(this, "formtarget", String(value));
   }
 
-  get inputMode(): string {
-    return getAttributeOf(this, "inputmode") ?? "";
-  }
-
-  set inputMode(value: string) {
-    setAttributeOf(this, "inputmode", String(value));
-  }
-
   get min(): string {
     return getAttributeOf(this, "min") ?? "";
   }
@@ -10719,11 +10745,11 @@ export class HTMLElement extends Element {
   }
 
   get tabIndex(): number {
-    return parseReflectedInteger(getAttributeOf(this, "tabindex"), defaultTabIndexFor(this));
+    return reflectedLong(getAttributeOf(this, "tabindex"), defaultTabIndexFor(this));
   }
 
   set tabIndex(value: number) {
-    setAttributeOf(this, "tabindex", String(normalizeReflectedInteger(value, 0)));
+    setAttributeOf(this, "tabindex", String(toIDLLong(value)));
   }
 
   get value(): string {
@@ -11823,6 +11849,12 @@ function createPatternTest() {
   return { context, script: new vm.Script("regExp.test(value)") };
 }
 
+installHTMLElementIDLAttributes(HTMLElement.prototype, (element) =>
+  AUTOCAPITALIZE_INHERITING_ELEMENTS.has(element.localName)
+    ? sharedHTMLElementMember(element as HTMLElement, "form")
+    : null
+);
+
 /** The HTML Standard's valid email address. */
 const VALID_EMAIL =
   /^[\w.!#$%&'*+/=?^`{|}~-]+@[a-z\d](?:[a-z\d-]{0,61}[a-z\d])?(?:\.[a-z\d](?:[a-z\d-]{0,61}[a-z\d])?)*$/i;
@@ -12610,8 +12642,9 @@ export class HTMLBodyElement extends HTMLElement {
     return getAttributeOf(this, "text") ?? "";
   }
 
-  set text(value: string) {
-    setAttributeOf(this, "text", String(value));
+  set text(value: string | null) {
+    // [LegacyNullToEmptyString]
+    setAttributeOf(this, "text", value === null ? "" : String(value));
   }
 }
 
@@ -12653,6 +12686,52 @@ export class HTMLHeadingElement extends HTMLElement {}
 export class HTMLHRElement extends HTMLElement {}
 export class HTMLDListElement extends HTMLElement {}
 export class HTMLMenuElement extends HTMLElement {}
+
+// Obsolete elements that keep their own interfaces (HTML Standard, "Obsolete
+// features"); their reflected attributes come from LEGACY_REFLECTED_ATTRIBUTES.
+export class HTMLDirectoryElement extends HTMLElement {}
+
+export class HTMLFontElement extends HTMLElement {}
+
+export class HTMLFrameSetElement extends HTMLElement {}
+
+// WindowEventHandlers, as on body.
+defineEventHandlerAttributes(HTMLFrameSetElement.prototype, [
+  "afterprint",
+  "beforeprint",
+  "beforeunload",
+  "hashchange",
+  "languagechange",
+  "message",
+  "messageerror",
+  "offline",
+  "online",
+  "pagehide",
+  "pageshow",
+  "popstate",
+  "rejectionhandled",
+  "storage",
+  "unhandledrejection",
+  "unload"
+]);
+
+export class HTMLFrameElement extends HTMLElement {
+  // No nested browsing contexts, as for a frame that hasn't loaded.
+  get contentDocument(): Document | null {
+    return null;
+  }
+
+  get contentWindow(): Window | null {
+    return null;
+  }
+}
+
+export class HTMLMarqueeElement extends HTMLElement {
+  // Without rendering there is no scrolling to start or stop.
+  start(): void {}
+
+  stop(): void {}
+}
 export class HTMLParagraphElement extends HTMLElement {}
 export class HTMLPictureElement extends HTMLElement {}
 export class HTMLPreElement extends HTMLElement {}
@@ -14523,11 +14602,11 @@ export class HTMLOListElement extends HTMLElement {
   }
 
   get start(): number {
-    return parseReflectedInteger(getAttributeOf(this, "start"), 1);
+    return reflectedLong(getAttributeOf(this, "start"), 1);
   }
 
   set start(value: number) {
-    setAttributeOf(this, "start", String(normalizeReflectedInteger(value, 0)));
+    setAttributeOf(this, "start", String(toIDLLong(value)));
   }
 
   get type(): string {
@@ -14551,10 +14630,10 @@ Object.defineProperty(HTMLLIElement.prototype, "value", {
   configurable: true,
   enumerable: true,
   get(this: HTMLElement): number {
-    return parseReflectedInteger(getAttributeOf(this, "value"), 0);
+    return reflectedLong(getAttributeOf(this, "value"), 0);
   },
   set(this: HTMLElement, value: unknown): void {
-    setAttributeOf(this, "value", String(normalizeReflectedInteger(value, 0)));
+    setAttributeOf(this, "value", String(toIDLLong(value)));
   }
 });
 
@@ -15360,19 +15439,19 @@ export class HTMLTableCellElement extends HTMLElement {
   }
 
   get colSpan(): number {
-    return parseNonNegativeInteger(getAttributeOf(this, "colspan"), 1) || 1;
+    return reflectedUnsignedLong(getAttributeOf(this, "colspan"), 1, 1, 1000);
   }
 
   set colSpan(value: number) {
-    setAttributeOf(this, "colspan", String(Math.max(1, Number(value) || 1)));
+    setAttributeOf(this, "colspan", unsignedLongAttributeValue(value, 1));
   }
 
   get rowSpan(): number {
-    return parseNonNegativeInteger(getAttributeOf(this, "rowspan"), 1) || 1;
+    return reflectedUnsignedLong(getAttributeOf(this, "rowspan"), 1, 0, 65534);
   }
 
   set rowSpan(value: number) {
-    setAttributeOf(this, "rowspan", String(Math.max(1, Number(value) || 1)));
+    setAttributeOf(this, "rowspan", unsignedLongAttributeValue(value, 1));
   }
 
   get headers(): string {
@@ -15384,7 +15463,7 @@ export class HTMLTableCellElement extends HTMLElement {
   }
 
   get scope(): string {
-    return getAttributeOf(this, "scope") ?? "";
+    return reflectedKeyword(getAttributeOf(this, "scope"), ["row", "col", "rowgroup", "colgroup"]);
   }
 
   set scope(value: string) {
@@ -16857,3 +16936,118 @@ export class ShadowRoot extends DocumentFragment {
 }
 
 defineEventHandlerAttributes(ShadowRoot.prototype, ["slotchange"]);
+
+const legacyReflectingInterfaces: Record<
+  keyof typeof LEGACY_REFLECTED_ATTRIBUTES,
+  { prototype: object }
+> = {
+  HTMLAnchorElement,
+  HTMLAreaElement,
+  HTMLBodyElement,
+  HTMLBRElement,
+  HTMLTableCaptionElement,
+  HTMLTableColElement,
+  HTMLDirectoryElement,
+  HTMLDivElement,
+  HTMLDListElement,
+  HTMLEmbedElement,
+  HTMLFontElement,
+  HTMLFormElement,
+  HTMLFrameElement,
+  HTMLFrameSetElement,
+  HTMLHeadingElement,
+  HTMLHRElement,
+  HTMLHtmlElement,
+  HTMLIFrameElement,
+  HTMLImageElement,
+  HTMLInputElement,
+  HTMLLegendElement,
+  HTMLLinkElement,
+  HTMLMarqueeElement,
+  HTMLMenuElement,
+  HTMLMetaElement,
+  HTMLObjectElement,
+  HTMLOListElement,
+  HTMLOptionElement,
+  HTMLParagraphElement,
+  HTMLParamElement,
+  HTMLPreElement,
+  HTMLScriptElement,
+  HTMLTableElement,
+  HTMLTableSectionElement,
+  HTMLTableRowElement,
+  HTMLTableCellElement,
+  HTMLTemplateElement,
+  HTMLTextAreaElement,
+  HTMLUListElement
+};
+for (const [name, table] of Object.entries(LEGACY_REFLECTED_ATTRIBUTES)) {
+  defineReflectedAttributes(legacyReflectingInterfaces[name].prototype, table);
+}
+
+const formRelLists = new WeakMap<HTMLFormElement, DOMTokenList>();
+Object.defineProperty(HTMLFormElement.prototype, "relList", {
+  configurable: true,
+  enumerable: true,
+  get(this: HTMLFormElement): DOMTokenList {
+    let list = formRelLists.get(this);
+    if (!list) {
+      list = new DOMTokenList(this, "rel", ["noreferrer", "noopener", "opener"]);
+      formRelLists.set(this, list);
+    }
+    return list;
+  },
+  set(this: HTMLFormElement, value: unknown) {
+    setAttributeOf(this, "rel", String(value));
+  }
+});
+
+// No embedded document loads, so there is never an SVG document to return.
+for (const { prototype } of [HTMLIFrameElement, HTMLEmbedElement, HTMLObjectElement]) {
+  Object.defineProperty(prototype, "getSVGDocument", {
+    configurable: true,
+    enumerable: true,
+    writable: true,
+    value: function getSVGDocument(): null {
+      return null;
+    }
+  });
+}
+
+defineIDLConstants(HTMLMediaElement, {
+  NETWORK_EMPTY: 0,
+  NETWORK_IDLE: 1,
+  NETWORK_LOADING: 2,
+  NETWORK_NO_SOURCE: 3,
+  HAVE_NOTHING: 0,
+  HAVE_METADATA: 1,
+  HAVE_CURRENT_DATA: 2,
+  HAVE_FUTURE_DATA: 3,
+  HAVE_ENOUGH_DATA: 4
+});
+defineIDLConstants(HTMLTrackElement, { NONE: 0, LOADING: 1, LOADED: 2, ERROR: 3 });
+
+// Document's obsolete color attributes reflect the body element's ("Obsolete
+// features"): text, link, vlink, alink and bgcolor.
+for (const [name, attribute] of [
+  ["fgColor", "text"],
+  ["linkColor", "link"],
+  ["vlinkColor", "vlink"],
+  ["alinkColor", "alink"],
+  ["bgColor", "bgcolor"]
+] as const) {
+  Object.defineProperty(Document.prototype, name, {
+    configurable: true,
+    enumerable: true,
+    get(this: Document): string {
+      const body = this.body;
+      return body instanceof HTMLBodyElement ? (getAttributeOf(body, attribute) ?? "") : "";
+    },
+    set(this: Document, value: unknown): void {
+      const body = this.body;
+      if (body instanceof HTMLBodyElement) {
+        setAttributeOf(body, attribute, value === null ? "" : String(value));
+      }
+    }
+  });
+}

@@ -6435,13 +6435,7 @@
   "custom-elements/reactions/customized-builtins/HTMLSourceElement.html": 10,
   "custom-elements/reactions/customized-builtins/HTMLStyleElement.html": 2,
   "custom-elements/reactions/customized-builtins/HTMLTableCellElement.html": 16,
-  "custom-elements/reactions/customized-builtins/HTMLTableColElement.html": {
-    "pass": [],
-    "fail": [
-      "span on HTMLTableColElement must enqueue an attributeChanged reaction when adding a new attribute",
-      "span on HTMLTableColElement must enqueue an attributeChanged reaction when replacing an existing attribute"
-    ]
-  },
+  "custom-elements/reactions/customized-builtins/HTMLTableColElement.html": 2,
   "custom-elements/reactions/customized-builtins/HTMLTimeElement.html": 2,
   "custom-elements/reactions/Document.html": {
     "pass": [
@@ -6477,26 +6471,26 @@
       "accessKey on HTMLElement must enqueue an attributeChanged reaction when replacing an existing attribute",
       "dir on HTMLElement must enqueue an attributeChanged reaction when adding dir content attribute",
       "dir on HTMLElement must enqueue an attributeChanged reaction when replacing an existing attribute",
+      "draggable on HTMLElement must enqueue an attributeChanged reaction when adding draggable content attribute",
+      "draggable on HTMLElement must enqueue an attributeChanged reaction when replacing an existing attribute",
       "hidden on HTMLElement must enqueue an attributeChanged reaction when adding hidden content attribute",
       "hidden on HTMLElement must enqueue an attributeChanged reaction when replacing an existing attribute",
       "lang on HTMLElement must enqueue an attributeChanged reaction when adding lang content attribute",
       "lang on HTMLElement must enqueue an attributeChanged reaction when replacing an existing attribute",
+      "outerText on HTMLElement must enqueue a disconnected reaction",
       "popover on HTMLElement must enqueue an attributeChanged reaction when adding popover content attribute",
       "popover on HTMLElement must enqueue an attributeChanged reaction when replacing an existing attribute",
+      "spellcheck on HTMLElement must enqueue an attributeChanged reaction when adding spellcheck content attribute",
+      "spellcheck on HTMLElement must enqueue an attributeChanged reaction when replacing an existing attribute",
       "tabIndex on HTMLElement must enqueue an attributeChanged reaction when adding tabindex content attribute",
       "tabIndex on HTMLElement must enqueue an attributeChanged reaction when replacing an existing attribute",
       "title on HTMLElement must enqueue an attributeChanged reaction when adding title content attribute",
-      "title on HTMLElement must enqueue an attributeChanged reaction when replacing an existing attribute"
-    ],
-    "fail": [
-      "draggable on HTMLElement must enqueue an attributeChanged reaction when adding draggable content attribute",
-      "draggable on HTMLElement must enqueue an attributeChanged reaction when replacing an existing attribute",
-      "innerText on HTMLElement must enqueue a disconnected reaction",
-      "outerText on HTMLElement must enqueue a disconnected reaction",
-      "spellcheck on HTMLElement must enqueue an attributeChanged reaction when adding spellcheck content attribute",
-      "spellcheck on HTMLElement must enqueue an attributeChanged reaction when replacing an existing attribute",
+      "title on HTMLElement must enqueue an attributeChanged reaction when replacing an existing attribute",
       "translate on HTMLElement must enqueue an attributeChanged reaction when adding translate content attribute",
       "translate on HTMLElement must enqueue an attributeChanged reaction when replacing an existing attribute"
+    ],
+    "fail": [
+      "innerText on HTMLElement must enqueue a disconnected reaction"
     ]
   },
   "custom-elements/reactions/HTMLOptionElement.html": {
@@ -7456,12 +7450,55 @@
   "dom/events/Body-FrameSet-Event-Handlers.html": {
     "pass": [
       "Enumerate HTMLBodyElement.onblur",
+      "Enumerate HTMLBodyElement.onerror",
+      "Enumerate HTMLBodyElement.onfocus",
+      "Enumerate HTMLBodyElement.onload",
+      "Enumerate HTMLBodyElement.onresize",
+      "Enumerate HTMLBodyElement.onscroll",
+      "Enumerate HTMLFrameSetElement.onblur",
+      "Enumerate HTMLFrameSetElement.onerror",
+      "Enumerate HTMLFrameSetElement.onfocus",
+      "Enumerate HTMLFrameSetElement.onload",
+      "Enumerate HTMLFrameSetElement.onresize",
+      "Enumerate HTMLFrameSetElement.onscroll",
       "Reflect HTMLBodyElement.onblur",
-      "Set HTMLBodyElement.onblur"
+      "Reflect HTMLBodyElement.onerror",
+      "Reflect HTMLBodyElement.onfocus",
+      "Reflect HTMLBodyElement.onload",
+      "Reflect HTMLBodyElement.onresize",
+      "Reflect HTMLBodyElement.onscroll",
+      "Reflect HTMLFrameSetElement.onblur",
+      "Reflect HTMLFrameSetElement.onerror",
+      "Reflect HTMLFrameSetElement.onfocus",
+      "Reflect HTMLFrameSetElement.onload",
+      "Reflect HTMLFrameSetElement.onresize",
+      "Reflect HTMLFrameSetElement.onscroll",
+      "Set HTMLBodyElement.onblur",
+      "Set HTMLBodyElement.onerror",
+      "Set HTMLBodyElement.onfocus",
+      "Set HTMLBodyElement.onload",
+      "Set HTMLBodyElement.onresize",
+      "Set HTMLBodyElement.onscroll",
+      "Set HTMLFrameSetElement.onblur",
+      "Set HTMLFrameSetElement.onerror",
+      "Set HTMLFrameSetElement.onfocus",
+      "Set HTMLFrameSetElement.onload",
+      "Set HTMLFrameSetElement.onresize",
+      "Set HTMLFrameSetElement.onscroll"
     ],
     "fail": [
       "Forward HTMLBodyElement.onblur to Window",
-      "Set HTMLFrameSetElement.onblur"
+      "Forward HTMLBodyElement.onerror to Window",
+      "Forward HTMLBodyElement.onfocus to Window",
+      "Forward HTMLBodyElement.onload to Window",
+      "Forward HTMLBodyElement.onresize to Window",
+      "Forward HTMLBodyElement.onscroll to Window",
+      "Forward HTMLFrameSetElement.onblur to Window",
+      "Forward HTMLFrameSetElement.onerror to Window",
+      "Forward HTMLFrameSetElement.onfocus to Window",
+      "Forward HTMLFrameSetElement.onload to Window",
+      "Forward HTMLFrameSetElement.onresize to Window",
+      "Forward HTMLFrameSetElement.onscroll to Window"
     ]
   },
   "dom/events/click-on-absolute-pseudo.html": {
@@ -12275,6 +12312,7 @@
       "createElement(details)",
       "createElement(dfn)",
       "createElement(dialog)",
+      "createElement(dir)",
       "createElement(div)",
       "createElement(dl)",
       "createElement(dt)",
@@ -12282,8 +12320,11 @@
       "createElement(fieldset)",
       "createElement(figcaption)",
       "createElement(figure)",
+      "createElement(font)",
       "createElement(footer)",
       "createElement(form)",
+      "createElement(frame)",
+      "createElement(frameset)",
       "createElement(h1)",
       "createElement(h2)",
       "createElement(h3)",
@@ -12368,10 +12409,6 @@
       "node with children"
     ],
     "fail": [
-      "createElement(dir)",
-      "createElement(font)",
-      "createElement(frame)",
-      "createElement(frameset)",
       "createElementNS HTML",
       "implementation.createHTMLDocument"
     ]
@@ -16820,12 +16857,7 @@
       "Test aspects of the reset event"
     ]
   },
-  "html/semantics/forms/resetting-a-form/reset-form-2.html": {
-    "pass": [],
-    "fail": [
-      "integration test on reset for a created-from-script form"
-    ]
-  },
+  "html/semantics/forms/resetting-a-form/reset-form-2.html": 1,
   "html/semantics/forms/resetting-a-form/reset-form-event-realm.html": {
     "pass": [],
     "fail": [
@@ -18341,15 +18373,7 @@
       "Two children, namespaced label"
     ]
   },
-  "html/semantics/forms/the-option-element/option-selected.html": {
-    "pass": [
-      "dirty, not selected",
-      "dirty, selected"
-    ],
-    "fail": [
-      "not dirty"
-    ]
-  },
+  "html/semantics/forms/the-option-element/option-selected.html": 3,
   "html/semantics/forms/the-option-element/option-text-backslash.html": 1,
   "html/semantics/forms/the-option-element/option-text-label.html": 2,
   "html/semantics/forms/the-option-element/option-text-recurse.html": 11,
@@ -19238,17 +19262,7 @@
       "The last selected OPTION should win; Inserted by parser"
     ]
   },
-  "html/semantics/forms/the-select-element/option-selectedness-script-mutation.html": {
-    "pass": [
-      "multi-select keeps multiple selected options when selected attribute changes from script",
-      "multi-select responds to option.selected without selected attribute reflection",
-      "single-select responds to setting option.selected from script",
-      "single-select responds to setting selected attribute from script"
-    ],
-    "fail": [
-      "single-select responds to removing selected attribute from script"
-    ]
-  },
+  "html/semantics/forms/the-select-element/option-selectedness-script-mutation.html": 5,
   "html/semantics/forms/the-select-element/options-length-too-large.html": 5,
   "html/semantics/forms/the-select-element/select-add-optgroup.html": 1,
   "html/semantics/forms/the-select-element/select-add.html": 2,
