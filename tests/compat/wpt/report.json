@@ -3,7 +3,7 @@
     "repository": "https://github.com/web-platform-tests/wpt",
     "commit": "9b7a0c053ee44a9dac18000b6872596e5ff024ca"
   },
-  "generatedAt": "2026-12-01T05:18:23.219Z",
+  "generatedAt": "2026-12-01T06:19:01.986Z",
   "skippedFiles": {
     "reason": "XHTML tests need an XML parser for the test page",
     "count": 51
@@ -11,17 +11,17 @@
   "environments": {
     "native-dom": {
       "dom": "native-dom",
-      "durationMs": 1391289,
+      "durationMs": 1389812,
       "totals": {
         "files": 2631,
         "subtests": 106580,
-        "pass": 99318,
+        "pass": 99330,
         "needs-layout": 330,
         "needs-navigation": 1433,
-        "real-gap": 4720,
+        "real-gap": 4708,
         "harness-limitation": 779,
-        "unexpected": 0,
-        "pass-record": 0,
+        "unexpected": 2,
+        "pass-record": 2,
         "unclassified": 0
       },
       "folders": {
@@ -64,10 +64,10 @@
         "dom/events": {
           "files": 182,
           "subtests": 759,
-          "pass": 585,
+          "pass": 587,
           "needs-layout": 19,
           "needs-navigation": 35,
-          "real-gap": 90,
+          "real-gap": 88,
           "harness-limitation": 30,
           "unexpected": 0,
           "pass-record": 0,
@@ -76,13 +76,13 @@
         "dom/nodes": {
           "files": 369,
           "subtests": 10786,
-          "pass": 8398,
+          "pass": 8408,
           "needs-layout": 9,
           "needs-navigation": 597,
-          "real-gap": 1771,
+          "real-gap": 1761,
           "harness-limitation": 11,
-          "unexpected": 0,
-          "pass-record": 0,
+          "unexpected": 2,
+          "pass-record": 2,
           "unclassified": 0
         },
         "dom/ranges": {
@@ -11951,24 +11951,7 @@
           "file": "dom/events/EventTarget-dispatchEvent.html",
           "harness": "OK",
           "subtests": 25,
-          "pass": 23,
-          "failureCounts": {
-            "real-gap": 2
-          },
-          "failureSamples": [
-            {
-              "name": "If the event's initialized flag is not set, an InvalidStateError must be thrown (DeviceMotionEvent).",
-              "status": "FAIL",
-              "message": "The event interface \"DeviceMotionEvent\" is not supported.",
-              "classification": "real-gap"
-            },
-            {
-              "name": "If the event's initialized flag is not set, an InvalidStateError must be thrown (DeviceOrientationEvent).",
-              "status": "FAIL",
-              "message": "The event interface \"DeviceOrientationEvent\" is not supported.",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 25
         },
         {
           "file": "dom/events/EventTarget-removeEventListener.any.js",
@@ -14566,27 +14549,26 @@
           "file": "dom/nodes/Document-createEvent.https.html",
           "harness": "OK",
           "subtests": 279,
-          "pass": 267,
+          "pass": 277,
+          "expectedPass": 267,
+          "dropped": [
+            "Should throw NOT_SUPPORTED_ERR for non-legacy event interface \"TransitionEvent\"",
+            "Should throw NOT_SUPPORTED_ERR for pluralized legacy event interface \"KeyboardEvents\""
+          ],
           "failureCounts": {
-            "real-gap": 12
+            "real-gap": 2
           },
           "failureSamples": [
             {
-              "name": "DeviceMotionEvent should be an alias for DeviceMotionEvent.",
+              "name": "Should throw NOT_SUPPORTED_ERR for pluralized legacy event interface \"KeyboardEvents\"",
               "status": "FAIL",
-              "message": "The event interface \"DeviceMotionEvent\" is not supported.",
+              "message": "assert_throws_dom: function \"function () {\n          var evt = document.createEvent(plural);\n        }\" did not throw",
               "classification": "real-gap"
             },
             {
-              "name": "createEvent('DeviceMotionEvent') should be initialized correctly.",
+              "name": "Should throw NOT_SUPPORTED_ERR for non-legacy event interface \"TransitionEvent\"",
               "status": "FAIL",
-              "message": "Cannot read properties of undefined (reading 'type')",
-              "classification": "real-gap"
-            },
-            {
-              "name": "devicemotionevent should be an alias for DeviceMotionEvent.",
-              "status": "FAIL",
-              "message": "The event interface \"devicemotionevent\" is not supported.",
+              "message": "assert_throws_dom: function \"function () {\n      var evt = document.createEvent(eventInterface);\n    }\" did not throw",
               "classification": "real-gap"
             }
           ]

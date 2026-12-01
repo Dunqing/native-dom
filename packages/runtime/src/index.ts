@@ -6264,8 +6264,10 @@ export class Document extends Node {
         "Failed to execute 'createEvent' on 'Document': 1 argument required, but only 0 present."
       );
     }
-    // The DOM standard's table of legacy interface names, which Chromium follows; other
-    // event interfaces are only constructible.
+    // Chromium's table (checked in Chromium 158): the DOM standard's legacy interface names
+    // plus KeyboardEvents, TransitionEvent, DeviceMotionEvent and DeviceOrientationEvent.
+    // Chromium accepts TouchEvent only while it exposes the ontouch* handlers; this runtime
+    // exposes them, so it accepts TouchEvent too. Other event interfaces are only constructible.
     let event: Event;
     switch (String(eventInterface).toLowerCase()) {
       case "beforeunloadevent":
@@ -6276,6 +6278,11 @@ export class Document extends Node {
         break;
       case "customevent":
         event = new CustomEvent("");
+        break;
+      // The window's DeviceMotionEvent and DeviceOrientationEvent are Event.
+      case "devicemotionevent":
+      case "deviceorientationevent":
+        event = new Event("");
         break;
       case "dragevent":
         event = new DragEvent("");
@@ -6293,6 +6300,7 @@ export class Document extends Node {
         event = new HashChangeEvent("");
         break;
       case "keyboardevent":
+      case "keyboardevents":
         event = new KeyboardEvent("");
         break;
       case "messageevent":
@@ -6310,6 +6318,9 @@ export class Document extends Node {
         break;
       case "touchevent":
         event = new TouchEvent("");
+        break;
+      case "transitionevent":
+        event = new TransitionEvent("");
         break;
       case "uievent":
       case "uievents":

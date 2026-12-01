@@ -600,6 +600,18 @@ describe("runtime events", () => {
     expect(() => window.document.createEvent("WebGLContextEvent")).toThrow("is not supported");
   });
 
+  it("accepts Chromium's createEvent interface names", () => {
+    const window = new Window();
+    const create = (name: string) => window.document.createEvent(name);
+
+    expect(create("KeyboardEvents")).toBeInstanceOf(window.KeyboardEvent);
+    expect(create("TransitionEvent")).toBeInstanceOf(window.TransitionEvent);
+    expect(create("DeviceMotionEvent")).toBeInstanceOf(window.DeviceMotionEvent);
+    expect(create("DeviceOrientationEvent")).toBeInstanceOf(window.DeviceOrientationEvent);
+    expect(create("transitionevent").type).toBe("");
+    expect(() => create("TransitionEvents")).toThrow("is not supported");
+  });
+
   it("builds composed paths through shadow roots only for composed events", () => {
     const window = new Window();
     const parent = window.document.createElement("article");
@@ -748,14 +760,8 @@ describe("runtime events", () => {
     expect(messageEvent.data).toBe("data");
     expect(messageEvent.origin).toBe("https://example.test");
     expect(messageEvent.lastEventId).toBe("1");
-    // Interfaces outside the standard's legacy table are only constructible.
-    for (const name of [
-      "AnimationEvent",
-      "CloseEvent",
-      "ErrorEvent",
-      "TransitionEvent",
-      "WheelEvent"
-    ]) {
+    // Interfaces outside Chromium's createEvent table are only constructible.
+    for (const name of ["AnimationEvent", "CloseEvent", "ErrorEvent", "WheelEvent"]) {
       expect(() => window.document.createEvent(name)).toThrow("is not supported");
     }
   });
