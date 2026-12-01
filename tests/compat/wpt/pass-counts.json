@@ -5948,6 +5948,7 @@
   "custom-elements/form-associated/ElementInternals-target-element-is-held-strongly.html": 1,
   "custom-elements/form-associated/ElementInternals-validation.html": {
     "pass": [
+      "\"anchor\" argument of setValidity()",
       "\"anchor\" argument of setValidity(): passing self",
       "Custom control affects validation at the owner form",
       "checkValidity()",
@@ -5955,7 +5956,6 @@
       "validity.customError should be false if not explicitly set via setValidity()"
     ],
     "fail": [
-      "\"anchor\" argument of setValidity()",
       "Custom control affects :valid :invalid for FORM and FIELDSET",
       "checkValidity() should throw NotSupportedError if the target element is not a form-associated custom element",
       "reportValidity() should throw NotSupportedError if the target element is not a form-associated custom element",

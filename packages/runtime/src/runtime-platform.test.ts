@@ -1744,6 +1744,51 @@ describe("runtime platform", () => {
     expect(form.checkValidity()).toBe(true);
   });
 
+  it("converts setValidity flags as a WebIDL dictionary and checks the anchor", () => {
+    const window = new Window();
+
+    class CustomField extends window.HTMLElement {
+      static formAssociated = true;
+      internals = this.attachInternals();
+    }
+
+    window.customElements.define("custom-field", CustomField);
+    const field = window.document.createElement("custom-field") as CustomField;
+    window.document.body.append(field);
+
+    // Members that aren't ValidityStateFlags flags are ignored (Chromium), so
+    // {valid: true} sets no flag and needs no message.
+    field.internals.setValidity({ valid: true } as ValidityStateFlags);
+    expect(field.internals.validity.valid).toBe(true);
+    expect(field.internals.validationMessage).toBe("");
+    field.internals.setValidity(
+      { valid: false, valueMissing: 1 } as unknown as ValidityStateFlags,
+      "Required"
+    );
+    expect(field.internals.validity.valueMissing).toBe(true);
+    expect(field.internals.validationMessage).toBe("Required");
+    field.internals.setValidity(null as unknown as ValidityStateFlags);
+    expect(field.internals.validity.valid).toBe(true);
+    expect(() => field.internals.setValidity(1 as unknown as ValidityStateFlags)).toThrow(
+      TypeError
+    );
+
+    const child = window.document.createElement("span");
+    field.attachShadow({ mode: "open" }).append(child);
+    field.internals.setValidity({ customError: true }, "Bad", child);
+    field.internals.setValidity({ customError: true }, "Bad", field);
+    expect(() =>
+      field.internals.setValidity({ customError: true }, "Other", window.document.body)
+    ).toThrow(expect.objectContaining({ name: "NotFoundError" }));
+    // The failed call left the earlier state unchanged.
+    expect(field.internals.validationMessage).toBe("Bad");
+    const foreign = window.document.createElementNS("urn:x", "foo");
+    field.append(foreign);
+    expect(() =>
+      field.internals.setValidity({ customError: true }, "Bad", foreign as unknown as HTMLElement)
+    ).toThrow(TypeError);
+  });
+
   it("keeps form named properties live for form-associated custom elements", () => {
     const window = new Window();
 

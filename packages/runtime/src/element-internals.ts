@@ -12,10 +12,11 @@ import { DOMException } from "./errors.js";
 import { ValidityState } from "./geometry.js";
 import type { NativeNodeList } from "./collections.js";
 import {
+  HTMLElement,
+  ShadowRoot,
   sharedHTMLElementMember,
   type Element,
-  type HTMLElement,
-  type ShadowRoot
+  type Node
 } from "./index.js";
 
 type FormDataLike = {
@@ -187,27 +188,93 @@ export class ElementInternals {
   }
 
   setValidity(
-    flags: ValidityStateFlags = {},
-    message = "",
-    anchor: HTMLElement | null = null
+    flags?: ValidityStateFlags | null,
+    message?: string,
+    anchor?: HTMLElement | null
   ): void {
-    const normalizedFlags = { ...flags };
+    // WebIDL converts the arguments first: ValidityStateFlags is a dictionary,
+    // so only its members are read (in lexicographic order) and other members
+    // are ignored; anchor must be an HTMLElement.
+    const normalizedFlags = convertValidityStateFlags(flags);
+    const normalizedMessage = message === undefined ? "" : String(message);
+    // Elements in other namespaces are HTMLUnknownElement here (not plain
+    // Element as in browsers), so check the namespace too.
+    if (
+      anchor != null &&
+      (!(anchor instanceof HTMLElement) || anchor.namespaceURI !== HTML_NAMESPACE)
+    ) {
+      throw new TypeError(
+        "Failed to execute 'setValidity' on 'ElementInternals': parameter 3 is not of type 'HTMLElement'."
+      );
+    }
     const hasInvalidFlag = Object.values(normalizedFlags).some(Boolean);
-    const normalizedMessage = String(message);
     if (hasInvalidFlag && normalizedMessage === "") {
       throw new TypeError(
         "Failed to execute 'setValidity' on 'ElementInternals': The second argument should not be empty if one or more flags in the first argument are true."
       );
     }
+    // Chromium checks the anchor before changing any state, and accepts the
+    // target element itself.
+    if (anchor != null && !isShadowIncludingInclusiveAncestor(this.#target, anchor)) {
+      throw new DOMException(
+        "Failed to execute 'setValidity' on 'ElementInternals': The Element argument should be a shadow-including descendant of the target element.",
+        "NotFoundError"
+      );
+    }
     const state = internalsStateFor(this.#target);
     state.validityFlags = normalizedFlags;
     state.validationMessage = hasInvalidFlag ? normalizedMessage : "";
-    state.validationAnchor = anchor;
+    state.validationAnchor = anchor ?? null;
   }
 
   _state(): ElementInternalsState {
     return internalsStateFor(this.#target);
   }
+}
+
+const HTML_NAMESPACE = "http://www.w3.org/1999/xhtml";
+
+const validityStateFlagNames = [
+  "badInput",
+  "customError",
+  "patternMismatch",
+  "rangeOverflow",
+  "rangeUnderflow",
+  "stepMismatch",
+  "tooLong",
+  "tooShort",
+  "typeMismatch",
+  "valueMissing"
+] as const;
+
+function convertValidityStateFlags(flags: unknown): NonNullable<ValidityStateFlags> {
+  const result: NonNullable<ValidityStateFlags> = {};
+  if (flags == null) {
+    return result;
+  }
+  if (typeof flags !== "object" && typeof flags !== "function") {
+    throw new TypeError(
+      "Failed to execute 'setValidity' on 'ElementInternals': The provided value is not of type 'ValidityStateFlags'."
+    );
+  }
+  const dictionary = flags as Record<string, unknown>;
+  for (const name of validityStateFlagNames) {
+    const value = dictionary[name];
+    if (value !== undefined) {
+      result[name] = Boolean(value);
+    }
+  }
+  return result;
+}
+
+function isShadowIncludingInclusiveAncestor(ancestor: Node, node: Node): boolean {
+  for (let current: Node | null = node; current;) {
+    if (current === ancestor) {
+      return true;
+    }
+    current = current instanceof ShadowRoot ? current.host : current.parentNode;
+  }
+  return false;
 }
 
 export function attachElementInternals(element: HTMLElement): ElementInternals {
