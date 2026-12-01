@@ -1,0 +1,34 @@
+{
+  "task": "t187",
+  "attempt": 1,
+  "status": "blocked",
+  "question": "t187's own regressions are fixed and verified on wip/perf-2-t187 2ae2442 (one commit over main cec90fc, records only): full WPT 0 unexpected, gate passed, the 3 happy-dom dialog failures recorded per Chromium 158. The done condition 'happy-dom upstream 0 unexpected' can't be met inside t187's files: the comparison now has 54 unexpected, and 51 come from commits that landed without running it: 49 from t185 (d292835, NotSupportedError for location.href navigation, which happy-dom's tests use to set the page URL, plus timeouts/'about:blank' in iframe, form, anchor/area, BrowserWindow tests), KeyboardEvent which=13 (t179, cec90fc; matches Chromium 158), and DataTransfer.setDragImage() with no arguments (Chromium throws TypeError '3 arguments required'; native-dom doesn't throw). Options: (A, recommended) land 2ae2442 now as t187 (it clears every t178 regression) and add a task, after t174, to record or fix the 51 in the t185/t179 areas; (B) widen t187 to those 51: record the navigation ones as expected failures with t185's reason, record KeyboardEvent as Chromium behavior, and add the setDragImage argument check (a runtime change in events/DataTransfer).",
+  "sha": "2ae2442",
+  "base": "cec90fc (origin/main, unchanged at block time)",
+  "wip_branch": "wip/perf-2-t187",
+  "gate": "AGENTS.md gate passed on 6e1caac (same tree as 2ae2442): cargo fmt check, check, typecheck, test, build, pack:js:check, test:consumer, layout binding + per-package tests (vp run 6/6). Records-only change: no native-core, config or published-package files touched, so the native-core and release:packages:pack jobs don't apply. CI disabled until release.",
+  "cause_and_fix": {
+    "wpt": "t178 recorded html/interaction/focus/focusgroup/tentative/top-layer-{inner-focusgroup,popover-excluded,popover-invoker}.html as 0: in its run every subtest was NOTRUN, so the record had no passes and no failures and createRecord wrote the count form, which means 'all passed'. Since then each run times out with no subtests (runner timeout: the files now get past showPopover() and wait in test_driver.send_keys via focusgroup-utils.js), so '(harness)' showed as lost against the count. Fix: record {pass: [], fail: ['(harness)']} as for the sibling top-layer-dialog-excluded/dynamic-exclusion files, and drop the 3 stale realGaps entries ('showPopover() is undefined'), so the existing focusgroup-utils.js harness-limitation rule classifies them. No runtime change; native-dom's popover behavior is not the cause (Chromium only passes these under automation).",
+    "happy_dom": "3 HTMLDialogElement tests in test/nodes expect happy-dom behavior that Chromium 158 doesn't have (probed: Playwright Chromium 158.0.8127.36): close('foo') on a closed dialog keeps returnValue '' (test expects 'foo'); close(undefined) keeps the previous value 'foo' (test expects ''); the close event fires on a later task, after the synchronous code (test reads it synchronously, gets null). native-dom matches Chromium in all three, so they're stale records: added as expected failures with Chromium reasons. No runtime change."
+  },
+  "wpt": "Full manifest, release default binding (build:native, 16.6 MB) after pnpm -w build, at 6e1caac: 99462/106663 subtests, 0 unexpected, 1420 s (same pass count as t179 on cec90fc). html/interaction/focus alone: 202/562, 0 unexpected. No pass-count drops and no --allow-pass-drops: the 3 records changed from 0 to {pass: [], fail: ['(harness)']}, edited by hand. NodeList-static-length-getter-tampered-2.html record kept. report.json not refreshed.",
+  "happy_dom": "pnpm -w compat:happy-dom:upstream at cec90fc + this change's runtime (no runtime change): 5183 pass, 226 expected-fail, 54 unexpected before the 3 dialog records, so 51 after (nodes 37, history 5, window 9, event 3, minus the 3 dialog). Not 0: see question. upstream-report.json not committed.",
+  "browser_mode": "Not run: no dialog/popover runtime behavior changed (records only).",
+  "memory": "Not applicable: no new state.",
+  "summary": [
+    "The 3 focusgroup top-layer WPT files time out in testdriver's send_keys, like their siblings; t178 recorded them as 0 ('all passed'). Recorded '(harness)' as failing and dropped their stale realGaps reasons. Full WPT 0 unexpected.",
+    "The 3 happy-dom dialog failures are Chromium 158 behavior (close(result) on a closed dialog, close(undefined), close event as a task): recorded as expected failures.",
+    "Blocked on the done condition: happy-dom still has 51 unexpected from t185 and t179, outside this task's files."
+  ],
+  "gotchas": [
+    "A WPT file whose subtests are all NOTRUN in an --update-pass-counts run gets the count record 0, which later runs read as 'every subtest passed' and report '(harness)' as a lost pass. createRecord could write {pass: [], fail: ['(harness)']} in that case (packages/bench, not changed here).",
+    "The happy-dom comparison was skipped by t179 and t185, so it now has 51 unexpected from them; every full comparison exits non-zero until those are recorded or fixed.",
+    ".cache/happy-dom-upstream can be created ahead of a run with git init + fetch --depth 1 of the manifest's commit; the script then reuses it."
+  ],
+  "follow_ups": [
+    "packages/bench createRecord: don't write the count form 0 for a file with no subtests that ran (record '(harness)' instead).",
+    "html/interaction/focus/focusgroup/tentative/focusgroupstart-scope-owners.html still has the stale 'showPopover() is undefined' realGaps reason (not unexpected; reason only).",
+    "DataTransfer.setDragImage() should throw TypeError for fewer than 3 arguments as Chromium 158 does."
+  ],
+  "ci": "CI disabled until release"
+}
