@@ -18,5 +18,5 @@
   "wip_branch": "wip/perf-2-t124",
   "approval": "The report session relayed (2026-11-30 14:11) that the user said \"queue both, and yes ship layout\". Covers landing the version bump and layout flag on main; pushing the tags is NOT approved (block with the plan).",
   "blocked_by": null,
-  "archived": false
+  "archived": true
 }
