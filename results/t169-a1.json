@@ -1,0 +1,18 @@
+{
+  "status": "landed",
+  "sha": "015f38d",
+  "finding": "confirmed",
+  "gate": "pass: full AGENTS.md gate on 015f38d (after rebasing onto 7a104bd) and before the rebase on 99a5489+change; native-core.yml not required (no native-core/Cargo/workspace config touched); CI not run (billing)",
+  "summary": [
+    "All 12 SwipeableDrawer swipe tests pass with layout on. mui-material (a26374c0) SwipeableDrawer.test.js ran directly through the harness's installed @native-dom/vitest environment, with a release stylo+layout binding built from 99a5489: NATIVE_DOM_LAYOUT=1 gave 55 passed, 1 skipped (MUI's own skip), 0 failed, and all 12 pass. Control with layout off: 17 failed, and all 12 are among them.",
+    "The known-failure group was not scoped to layout off: the harness had only bindingFeatures, which requires features, so a layout-on run skipped the 12 too. 015f38d adds withoutBindingFeatures to known failures in packages/bench/src/realworld.ts: an entry applies only when the run lacks at least one of the listed features. It sets [\"layout\"] on the 12-test group in benchmarks/realworld-known-failures/mui-material.json and documents the field in packages/bench/README.md.",
+    "Whole mui-material harness run with --layout (bench:real:raw --dom=native-dom --runs=1, release layout binding, on 99a5489+change): exit 0, 736 known failures skipped, wall 78.9 s; the 12 ran and passed. Not run on a layout-off harness run after the change (the scoping leaves that run's skip list unchanged)."
+  ],
+  "gotchas": [
+    "Scope note: the brief's files named only the known-failure list, but scoping to layout off needed a new harness field (realworld.ts plus a README line); kept minimal.",
+    "Not acted on: the larger mui-material group 'browser-only test that MUI skips on jsdom ... default binding does not lay out' (126 tests) is also unscoped, so layout-on runs skip it too. Its 6 SwipeableDrawer names (e.g. 'swipe to open > anchor=* > should open at correct position when swiping') passed in the direct layout-on run above. Scoping that group with withoutBindingFeatures: [\"layout\"] needs a full layout-on check of its other 120 tests first: a candidate task.",
+    "A passing bench:real run writes no per-test log, so to see individual outcomes, run vitest in the suite dir with --environment <install>/suites/<suite>/node_modules/@native-dom/vitest/dist/index.js, NATIVE_DOM_LAYOUT=1 and --reporter=verbose.",
+    "A fresh container has no suites: mui clone + pnpm install --frozen-lockfile --ignore-scripts took ~2 min; bench:real silently uses /tmp/native-dom-realworld."
+  ],
+  "wip_branch": "wip/perf-2-t169 (015f38d, same as main; can be deleted)"
+}
