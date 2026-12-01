@@ -53,7 +53,10 @@ export default defineConfig({
     }
   },
   fmt: {
-    ignorePatterns: ignoredPaths,
+    // pass-counts.json is written by the WPT runner's --update-pass-counts
+    // (JSON.stringify with two-space indent); formatting it would make every
+    // update need a separate fmt step.
+    ignorePatterns: [...ignoredPaths, "tests/compat/wpt/pass-counts.json"],
     printWidth: 100,
     semi: true,
     singleQuote: false,
