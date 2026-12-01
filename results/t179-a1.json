@@ -1,0 +1,531 @@
+{
+ "task": "t179",
+ "attempt": 1,
+ "status": "landed",
+ "sha": "cec90fc",
+ "wip_branch": "wip/perf-2-t179",
+ "gate": "AGENTS.md gate (incl. release:packages:pack; no native-core change) passed on cec90fc, rebased onto main 4f47124 (rerun after the rebase). Full WPT manifest, release layout binding, at cec90fc: 99462/106663 subtests; 4 new passes recorded in pass-counts.json (requestSubmit() null submitter x3, selectionchange in a shadow tree); 4 unexpected: the 3 html/interaction/focus/focusgroup/tentative/top-layer-* files (runner timeout, also on main 3aa7247 without this change: same 3 in html/interaction/focus on both) and NodeList-static-length-getter-tampered-2.html (timing-bound, record kept). Real-world: all 14 suites pass, native-dom only, --runs=1 --warmup=0 (release default binding, at the pre-rebase squash of the same change). CI disabled until release.",
+ "summary": [
+  "Browser-mode keys no longer go through user-event: packages/vitest/src/browser/keyboard.ts sends Playwright's US-layout keys (key, code, keyCode, location; repeat for held keys) with Chromium 158's default actions; user-event stays for Ctrl+C/X/V, selectOptions and upload.",
+  "Runtime editing (packages/runtime/src/editing.ts): typing replaces the selection within maxlength (selection-aware), beforeinput (read after it) and input with Chromium's inputType, readonly fires beforeinput only, number/email raw text, Backspace/Delete and Ctrl word deletion, Enter in textarea/contenteditable (insertParagraph splits into <div>, plaintext-only inserts \\n), frame-wide undo (typing coalesces, selection moves split, script changes make undo a no-op, steps of removed elements dropped, focus moves to the step's element), Ctrl+Z / Ctrl+Shift+Z, execCommand insertText/delete/forwardDelete/undo/redo/selectAll and queryCommandEnabled for them; change fires for typed values on blur and Enter.",
+  "Sequential focus navigation in html-interaction.ts: tabindex order per focus scope (shadow roots, slots, delegatesFocus), rendered/enabled/non-inert, one stop per radio group, keyboard-focusable scrollers (layout on), from the element focused after keydown or the starting point (pointer press on non-focusable content, removed focused element), past the end to the body, scroll into view, input text selected.",
+  "Also Chromium: UIEvent.prototype.which (keyCode / button+1 / 0, init ignored); requestSubmit() without submitter fires submit with submitter null.",
+  "Probe matrix: 60 cases recorded in Chromium 158 replay identically in native-dom browser mode (regression fixture packages/vitest/test/browser-fixture/keyboard.test.ts); not matched: :active during Space. Runtime tests for which, execCommand/undo and Tab via the hook. Decision record docs/design/editing.md; docs/migration.md and packages/vitest/README.md updated."
+ ],
+ "probe_matrix": [
+  {
+   "case": "input-replace-selection",
+   "group": "typing over selections, maxlength, readonly, number/email",
+   "chromium_158": "event log recorded (Playwright keyboard, 158.0.8127.36)",
+   "native_dom": "identical event log (browser-mode fixture)"
+  },
+  {
+   "case": "input-replace-all-maxlength",
+   "group": "typing over selections, maxlength, readonly, number/email",
+   "chromium_158": "event log recorded (Playwright keyboard, 158.0.8127.36)",
+   "native_dom": "identical event log (browser-mode fixture)"
+  },
+  {
+   "case": "input-collapsed-maxlength-full",
+   "group": "typing over selections, maxlength, readonly, number/email",
+   "chromium_158": "event log recorded (Playwright keyboard, 158.0.8127.36)",
+   "native_dom": "identical event log (browser-mode fixture)"
+  },
+  {
+   "case": "input-beforeinput-cancel",
+   "group": "typing over selections, maxlength, readonly, number/email",
+   "chromium_158": "event log recorded (Playwright keyboard, 158.0.8127.36)",
+   "native_dom": "identical event log (browser-mode fixture)"
+  },
+  {
+   "case": "maxlen-sel-type",
+   "group": "typing over selections, maxlength, readonly, number/email",
+   "chromium_158": "event log recorded (Playwright keyboard, 158.0.8127.36)",
+   "native_dom": "identical event log (browser-mode fixture)"
+  },
+  {
+   "case": "maxlen-over-already",
+   "group": "typing over selections, maxlength, readonly, number/email",
+   "chromium_158": "event log recorded (Playwright keyboard, 158.0.8127.36)",
+   "native_dom": "identical event log (browser-mode fixture)"
+  },
+  {
+   "case": "select-all-ctrl-a",
+   "group": "typing over selections, maxlength, readonly, number/email",
+   "chromium_158": "event log recorded (Playwright keyboard, 158.0.8127.36)",
+   "native_dom": "identical event log (browser-mode fixture)"
+  },
+  {
+   "case": "delete-forward-sel",
+   "group": "typing over selections, maxlength, readonly, number/email",
+   "chromium_158": "event log recorded (Playwright keyboard, 158.0.8127.36)",
+   "native_dom": "identical event log (browser-mode fixture)"
+  },
+  {
+   "case": "number-input-type",
+   "group": "typing over selections, maxlength, readonly, number/email",
+   "chromium_158": "event log recorded (Playwright keyboard, 158.0.8127.36)",
+   "native_dom": "identical event log (browser-mode fixture)"
+  },
+  {
+   "case": "readonly-typing",
+   "group": "typing over selections, maxlength, readonly, number/email",
+   "chromium_158": "event log recorded (Playwright keyboard, 158.0.8127.36)",
+   "native_dom": "identical event log (browser-mode fixture)"
+  },
+  {
+   "case": "backspace-at-start",
+   "group": "typing over selections, maxlength, readonly, number/email",
+   "chromium_158": "event log recorded (Playwright keyboard, 158.0.8127.36)",
+   "native_dom": "identical event log (browser-mode fixture)"
+  },
+  {
+   "case": "ctrl-backspace",
+   "group": "typing over selections, maxlength, readonly, number/email",
+   "chromium_158": "event log recorded (Playwright keyboard, 158.0.8127.36)",
+   "native_dom": "identical event log (browser-mode fixture)"
+  },
+  {
+   "case": "email-type",
+   "group": "typing over selections, maxlength, readonly, number/email",
+   "chromium_158": "event log recorded (Playwright keyboard, 158.0.8127.36)",
+   "native_dom": "identical event log (browser-mode fixture)"
+  },
+  {
+   "case": "input-undo-redo",
+   "group": "undo/redo",
+   "chromium_158": "event log recorded (Playwright keyboard, 158.0.8127.36)",
+   "native_dom": "identical event log (browser-mode fixture)"
+  },
+  {
+   "case": "input-undo-after-script-value",
+   "group": "undo/redo",
+   "chromium_158": "event log recorded (Playwright keyboard, 158.0.8127.36)",
+   "native_dom": "identical event log (browser-mode fixture)"
+  },
+  {
+   "case": "input-typing-merge-undo",
+   "group": "undo/redo",
+   "chromium_158": "event log recorded (Playwright keyboard, 158.0.8127.36)",
+   "native_dom": "identical event log (browser-mode fixture)"
+  },
+  {
+   "case": "input-backspace-undo",
+   "group": "undo/redo",
+   "chromium_158": "event log recorded (Playwright keyboard, 158.0.8127.36)",
+   "native_dom": "identical event log (browser-mode fixture)"
+  },
+  {
+   "case": "undo-empty",
+   "group": "undo/redo",
+   "chromium_158": "event log recorded (Playwright keyboard, 158.0.8127.36)",
+   "native_dom": "identical event log (browser-mode fixture)"
+  },
+  {
+   "case": "undo-caret-move-splits",
+   "group": "undo/redo",
+   "chromium_158": "event log recorded (Playwright keyboard, 158.0.8127.36)",
+   "native_dom": "identical event log (browser-mode fixture)"
+  },
+  {
+   "case": "undo-type-then-backspace",
+   "group": "undo/redo",
+   "chromium_158": "event log recorded (Playwright keyboard, 158.0.8127.36)",
+   "native_dom": "identical event log (browser-mode fixture)"
+  },
+  {
+   "case": "undo-script-setSelection-splits",
+   "group": "undo/redo",
+   "chromium_158": "event log recorded (Playwright keyboard, 158.0.8127.36)",
+   "native_dom": "identical event log (browser-mode fixture)"
+  },
+  {
+   "case": "undo-across-elements",
+   "group": "undo/redo",
+   "chromium_158": "event log recorded (Playwright keyboard, 158.0.8127.36)",
+   "native_dom": "identical event log (browser-mode fixture)"
+  },
+  {
+   "case": "undo-after-remove",
+   "group": "undo/redo",
+   "chromium_158": "event log recorded (Playwright keyboard, 158.0.8127.36)",
+   "native_dom": "identical event log (browser-mode fixture)"
+  },
+  {
+   "case": "undo-beforeinput-cancel",
+   "group": "undo/redo",
+   "chromium_158": "event log recorded (Playwright keyboard, 158.0.8127.36)",
+   "native_dom": "identical event log (browser-mode fixture)"
+  },
+  {
+   "case": "textarea-replace",
+   "group": "textarea and contenteditable",
+   "chromium_158": "event log recorded (Playwright keyboard, 158.0.8127.36)",
+   "native_dom": "identical event log (browser-mode fixture)"
+  },
+  {
+   "case": "ce-replace",
+   "group": "textarea and contenteditable",
+   "chromium_158": "event log recorded (Playwright keyboard, 158.0.8127.36)",
+   "native_dom": "identical event log (browser-mode fixture)"
+  },
+  {
+   "case": "textarea-enter-tab",
+   "group": "textarea and contenteditable",
+   "chromium_158": "event log recorded (Playwright keyboard, 158.0.8127.36)",
+   "native_dom": "identical event log (browser-mode fixture)"
+  },
+  {
+   "case": "textarea-maxlength-enter",
+   "group": "textarea and contenteditable",
+   "chromium_158": "event log recorded (Playwright keyboard, 158.0.8127.36)",
+   "native_dom": "identical event log (browser-mode fixture)"
+  },
+  {
+   "case": "ce-enter-at-end",
+   "group": "textarea and contenteditable",
+   "chromium_158": "event log recorded (Playwright keyboard, 158.0.8127.36)",
+   "native_dom": "identical event log (browser-mode fixture)"
+  },
+  {
+   "case": "ce-backspace-across-div",
+   "group": "textarea and contenteditable",
+   "chromium_158": "event log recorded (Playwright keyboard, 158.0.8127.36)",
+   "native_dom": "identical event log (browser-mode fixture)"
+  },
+  {
+   "case": "ce-type-over-selection-across",
+   "group": "textarea and contenteditable",
+   "chromium_158": "event log recorded (Playwright keyboard, 158.0.8127.36)",
+   "native_dom": "identical event log (browser-mode fixture)"
+  },
+  {
+   "case": "ce-plaintext-enter",
+   "group": "textarea and contenteditable",
+   "chromium_158": "event log recorded (Playwright keyboard, 158.0.8127.36)",
+   "native_dom": "identical event log (browser-mode fixture)"
+  },
+  {
+   "case": "keycodes",
+   "group": "keyCode/which/repeat",
+   "chromium_158": "event log recorded (Playwright keyboard, 158.0.8127.36)",
+   "native_dom": "identical event log (browser-mode fixture)"
+  },
+  {
+   "case": "repeat",
+   "group": "keyCode/which/repeat",
+   "chromium_158": "event log recorded (Playwright keyboard, 158.0.8127.36)",
+   "native_dom": "identical event log (browser-mode fixture)"
+  },
+  {
+   "case": "button-enter-space",
+   "group": "activation and implicit submission",
+   "chromium_158": "event log recorded (Playwright keyboard, 158.0.8127.36)",
+   "native_dom": "identical event log (browser-mode fixture)"
+  },
+  {
+   "case": "checkbox-space-enter",
+   "group": "activation and implicit submission",
+   "chromium_158": "event log recorded (Playwright keyboard, 158.0.8127.36)",
+   "native_dom": "identical event log (browser-mode fixture)"
+  },
+  {
+   "case": "link-enter",
+   "group": "activation and implicit submission",
+   "chromium_158": "event log recorded (Playwright keyboard, 158.0.8127.36)",
+   "native_dom": "identical event log (browser-mode fixture)"
+  },
+  {
+   "case": "input-enter-submit",
+   "group": "activation and implicit submission",
+   "chromium_158": "event log recorded (Playwright keyboard, 158.0.8127.36)",
+   "native_dom": "identical event log (browser-mode fixture)"
+  },
+  {
+   "case": "enter-single-field-form",
+   "group": "activation and implicit submission",
+   "chromium_158": "event log recorded (Playwright keyboard, 158.0.8127.36)",
+   "native_dom": "identical event log (browser-mode fixture)"
+  },
+  {
+   "case": "enter-form-with-submit",
+   "group": "activation and implicit submission",
+   "chromium_158": "event log recorded (Playwright keyboard, 158.0.8127.36)",
+   "native_dom": "identical event log (browser-mode fixture)"
+  },
+  {
+   "case": "radio-space",
+   "group": "activation and implicit submission",
+   "chromium_158": "event log recorded (Playwright keyboard, 158.0.8127.36)",
+   "native_dom": "identical event log (browser-mode fixture)"
+  },
+  {
+   "case": "tab-basic-order",
+   "group": "sequential Tab order",
+   "chromium_158": "event log recorded (Playwright keyboard, 158.0.8127.36)",
+   "native_dom": "identical event log (browser-mode fixture)"
+  },
+  {
+   "case": "tab-shift-back",
+   "group": "sequential Tab order",
+   "chromium_158": "event log recorded (Playwright keyboard, 158.0.8127.36)",
+   "native_dom": "identical event log (browser-mode fixture)"
+  },
+  {
+   "case": "tab-shadow",
+   "group": "sequential Tab order",
+   "chromium_158": "event log recorded (Playwright keyboard, 158.0.8127.36)",
+   "native_dom": "identical event log (browser-mode fixture)"
+  },
+  {
+   "case": "tab-shadow-delegates",
+   "group": "sequential Tab order",
+   "chromium_158": "event log recorded (Playwright keyboard, 158.0.8127.36)",
+   "native_dom": "identical event log (browser-mode fixture)"
+  },
+  {
+   "case": "tab-radio-group",
+   "group": "sequential Tab order",
+   "chromium_158": "event log recorded (Playwright keyboard, 158.0.8127.36)",
+   "native_dom": "identical event log (browser-mode fixture)"
+  },
+  {
+   "case": "tab-radio-group-none-checked",
+   "group": "sequential Tab order",
+   "chromium_158": "event log recorded (Playwright keyboard, 158.0.8127.36)",
+   "native_dom": "identical event log (browser-mode fixture)"
+  },
+  {
+   "case": "tab-keydown-focus-moved",
+   "group": "sequential Tab order",
+   "chromium_158": "event log recorded (Playwright keyboard, 158.0.8127.36)",
+   "native_dom": "identical event log (browser-mode fixture)"
+  },
+  {
+   "case": "tab-keydown-prevent",
+   "group": "sequential Tab order",
+   "chromium_158": "event log recorded (Playwright keyboard, 158.0.8127.36)",
+   "native_dom": "identical event log (browser-mode fixture)"
+  },
+  {
+   "case": "tab-from-nonfocusable-click",
+   "group": "sequential Tab order",
+   "chromium_158": "event log recorded (Playwright keyboard, 158.0.8127.36)",
+   "native_dom": "identical event log (browser-mode fixture)"
+  },
+  {
+   "case": "tab-from-body-start",
+   "group": "sequential Tab order",
+   "chromium_158": "event log recorded (Playwright keyboard, 158.0.8127.36)",
+   "native_dom": "identical event log (browser-mode fixture)"
+  },
+  {
+   "case": "tab-past-end",
+   "group": "sequential Tab order",
+   "chromium_158": "event log recorded (Playwright keyboard, 158.0.8127.36)",
+   "native_dom": "identical event log (browser-mode fixture)"
+  },
+  {
+   "case": "tab-focus-removed",
+   "group": "sequential Tab order",
+   "chromium_158": "event log recorded (Playwright keyboard, 158.0.8127.36)",
+   "native_dom": "identical event log (browser-mode fixture)"
+  },
+  {
+   "case": "tab-appended-popup",
+   "group": "sequential Tab order",
+   "chromium_158": "event log recorded (Playwright keyboard, 158.0.8127.36)",
+   "native_dom": "identical event log (browser-mode fixture)"
+  },
+  {
+   "case": "tab-audio-video",
+   "group": "sequential Tab order",
+   "chromium_158": "event log recorded (Playwright keyboard, 158.0.8127.36)",
+   "native_dom": "identical event log (browser-mode fixture)"
+  },
+  {
+   "case": "exec-insertText-input",
+   "group": "execCommand",
+   "chromium_158": "event log recorded (Playwright keyboard, 158.0.8127.36)",
+   "native_dom": "identical event log (browser-mode fixture)"
+  },
+  {
+   "case": "exec-insertText-unfocused",
+   "group": "execCommand",
+   "chromium_158": "event log recorded (Playwright keyboard, 158.0.8127.36)",
+   "native_dom": "identical event log (browser-mode fixture)"
+  },
+  {
+   "case": "exec-insertText-then-key-undo",
+   "group": "execCommand",
+   "chromium_158": "event log recorded (Playwright keyboard, 158.0.8127.36)",
+   "native_dom": "identical event log (browser-mode fixture)"
+  },
+  {
+   "case": "exec-insertText-maxlength",
+   "group": "execCommand",
+   "chromium_158": "event log recorded (Playwright keyboard, 158.0.8127.36)",
+   "native_dom": "identical event log (browser-mode fixture)"
+  },
+  {
+   "case": "exec-delete-ce",
+   "group": "execCommand",
+   "chromium_158": "event log recorded (Playwright keyboard, 158.0.8127.36)",
+   "native_dom": "identical event log (browser-mode fixture)"
+  },
+  {
+   "case": "button-enter-space :active while Space is held",
+   "group": "activation and implicit submission",
+   "chromium_158": ":active true during Space",
+   "native_dom": "not matched: native-dom has no :active state (keys or pointers); fixture drops that line"
+  },
+  {
+   "case": "tab-iframe",
+   "group": "probed, not in the fixture",
+   "chromium_158": "iframe takes a Tab stop, then its content",
+   "native_dom": "implemented to the probe, not checked case by case in native-dom (iframe content and scroll overflow need navigation/layout; Enter-after-<br> markup not modelled)"
+  },
+  {
+   "case": "tab-scroll-container",
+   "group": "probed, not in the fixture",
+   "chromium_158": "scroller with overflow and nothing focusable is a Tab stop",
+   "native_dom": "implemented to the probe, not checked case by case in native-dom (iframe content and scroll overflow need navigation/layout; Enter-after-<br> markup not modelled)"
+  },
+  {
+   "case": "undo-script-other-element / undo-script-same-value / undo-input-listener-modifies",
+   "group": "probed, not in the fixture",
+   "chromium_158": "undo no-op after script value change, still fires events",
+   "native_dom": "implemented to the probe, not checked case by case in native-dom (iframe content and scroll overflow need navigation/layout; Enter-after-<br> markup not modelled)"
+  },
+  {
+   "case": "exec-enabled",
+   "group": "probed, not in the fixture",
+   "chromium_158": "queryCommandEnabled: selectAll true with nothing focused",
+   "native_dom": "implemented to the probe, not checked case by case in native-dom (iframe content and scroll overflow need navigation/layout; Enter-after-<br> markup not modelled)"
+  },
+  {
+   "case": "summary-enter-space",
+   "group": "probed, not in the fixture",
+   "chromium_158": "Enter and Space toggle <details>",
+   "native_dom": "implemented to the probe, not checked case by case in native-dom (iframe content and scroll overflow need navigation/layout; Enter-after-<br> markup not modelled)"
+  },
+  {
+   "case": "shift-enter-ce",
+   "group": "probed, not in the fixture",
+   "chromium_158": "Shift+Enter <br>; Enter after it a<br><br><div>b</div>",
+   "native_dom": "implemented to the probe, not checked case by case in native-dom (iframe content and scroll overflow need navigation/layout; Enter-after-<br> markup not modelled)"
+  },
+  {
+   "case": "keycodes-misc",
+   "group": "probed, not in the fixture",
+   "chromium_158": "numpad, punctuation, Shift+digit keyCodes",
+   "native_dom": "implemented to the probe, not checked case by case in native-dom (iframe content and scroll overflow need navigation/layout; Enter-after-<br> markup not modelled)"
+  },
+  {
+   "case": "ce-collapsed-type",
+   "group": "probed, not in the fixture",
+   "chromium_158": "typing/backspace/Enter/undo at a contenteditable caret",
+   "native_dom": "implemented to the probe, not checked case by case in native-dom (iframe content and scroll overflow need navigation/layout; Enter-after-<br> markup not modelled)"
+  }
+ ],
+ "harness_counts": {
+  "method": "browser mode through @native-dom/vitest/browser, release layout binding; A = main 3aa7247, B = this change (before the rebase onto 4f47124, same code), C = second install of A (A/A); full projects, --maxWorkers=4; warmup + 2 rounds (Vuetify and bits-ui 6); @testing-library/user-event 14.6.1 resolvable from each suite on all sides (see gotchas)",
+  "bootstrap": {
+   "before": "1690/1707",
+   "after": "1697/1707",
+   "fixed": [
+    "otp-input x4 (overwrite slot, multi-slot selection, collapsed caret + undo, paste + undo/redo)",
+    "datepicker PG356 Tab",
+    "datepicker continues to next field",
+    "menu-responsive Tab order when appended to body"
+   ],
+   "still_failing_targets": [
+    "otp-input 'map a tap to the correct slot in RTL' (layout geometry, not editing)"
+   ],
+   "new_failures": 0
+  },
+  "vueuse": {
+   "before": "746/766",
+   "after": "749/766",
+   "fixed": [
+    "onKeyStroke ignore repeated events",
+    "onStartTyping any letter",
+    "onStartTyping any number"
+   ],
+   "new_failures": 0
+  },
+  "vuetify": {
+   "before": "1391/1491",
+   "after": "1395/1491 (1394 in 1 of 7 runs: VInfiniteCarousel 'runs the loop the other way when reversed', also failed once on A)",
+   "fixed": 4,
+   "new_failures": 0
+  },
+  "bits-ui": {
+   "before": "1600/1620",
+   "after": "1601/1620",
+   "fixed": 1,
+   "new_failures": 0
+  },
+  "chromium_reference": "t146: Bootstrap 1707/1707, VueUse 759/766"
+ },
+ "peak_pss_mb": {
+  "method": "tree peak PSS per run (mem-run2.mjs), medians of the rounds; A/A = C - A",
+  "bootstrap": {
+   "A": 600.0,
+   "B": 599.0,
+   "C": 573.5,
+   "B_minus_A": -1.0,
+   "AA": -26.5
+  },
+  "vueuse": {
+   "A": 566.5,
+   "B": 540.5,
+   "C": 598.5,
+   "B_minus_A": -26.0,
+   "AA": 32.0
+  },
+  "vuetify_6_rounds": {
+   "A": 2922.5,
+   "B": 2937.0,
+   "C": 2943.5,
+   "B_minus_A": 14.5,
+   "AA": 21.0,
+   "runs_A": [
+    2882,
+    2924,
+    2971,
+    2980,
+    2913,
+    2921
+   ],
+   "runs_B": [
+    2915,
+    2954,
+    2996,
+    2920,
+    2998,
+    2881
+   ]
+  },
+  "bits-ui_6_rounds": {
+   "A": 1318.0,
+   "B": 1296.5,
+   "C": 1277.5,
+   "B_minus_A": -21.5,
+   "AA": -40.5
+  },
+  "real_world": "not measured separately: outside browser mode the change allocates nothing unless a page calls execCommand (lazy WeakMaps; hot paths add a null check), all 14 suites pass",
+  "note": "An earlier build that yielded a task before every key event kept Vuetify's peak about 130 MB higher (3059 vs 2932/2919 over 6 rounds); one yield per keyboard action (the final code) removed it."
+ },
+ "memory_first": "met: within the A/A spread on all four browser-mode suites; editing state (undo history per document with WeakRef'd elements, pruned of removed elements every 32 steps; raw number/email text; pending change values; Tab starting point as plain references, no live range) is created on first use and goes with its element or window.",
+ "gotchas": [
+  "Regression on main since t182 (reported to the dispatcher): @testing-library/user-event is an optional peer of @native-dom/vitest and Vite resolves it from the suite's root, so on main every keyboard/type/tab action in a project that doesn't install user-event fails ('Could not resolve \"@testing-library/user-event\" imported by \"@native-dom/vitest\"'): Bootstrap 1581, VueUse 736, Vuetify 915, bits-ui 1067 with research t58/install.sh. After this change keys don't need it; clipboard shortcuts, selectOptions and upload still do.",
+  "Vitest's client optimizer caches a '__vite-optional-peer-dep' stub when an optional peer is missing; installing the peer later doesn't help until node_modules/.vite and the fsModuleCache are deleted.",
+  "research t58/install.sh packs @native-dom/vitest-browser, which no longer exists after t182: pack native-core, runtime and vitest and use dist/browser/index.js.",
+  "pass-counts.json holds lone surrogates: editing it with Python's json breaks those entries; use node (JSON.stringify keeps them escaped).",
+  "A per-key task yield in the browser keyboard costs ~130 MB peak on Vuetify (more work interleaved before GC); one yield per action is enough for components that settle after mount.",
+  "WPT --report is joined to packages/bench even when absolute; a report written there is untracked output to delete."
+ ],
+ "follow_up": "Proposed: (1) t182 area: make browser-mode actions that still use user-event (Ctrl+C/X/V, selectOptions, upload) work without the optional peer, or document that projects must install it; (2) :active state for held Space and pointer presses; (3) paste/cut through the runtime editing (undo history, Chromium's insertFromPaste/deleteByCut); (4) contenteditable lists/formatting and Chromium's exact Enter-after-<br> markup; (5) the 3 focusgroup top-layer WPT timeouts on main.",
+ "measured_on": "main 3aa7247 (A/C) vs the change on 3aa7247 (B), release layout binding; landed cec90fc on 4f47124"
+}
