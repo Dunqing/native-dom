@@ -1,0 +1,25 @@
+{
+  "task": "t137",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "9987d966 fix(runtime): blur the focused element when it stops being focusable (on 01805733)",
+  "gate": "AGENTS.md gate passed on the final rebase (9987d966 on 01805733), and on each earlier base. CI not run, billing.",
+  "summary": [
+    "Focus fixup now runs for any DOM change: the next rendering step blurs to the body when the focused element is no longer a rendered, enabled, non-inert focusable area (display:none, visibility:hidden, inert, type=hidden, a without href, its own disabled). Before, only the disabled attribute triggered it.",
+    "As in Chromium 158, these blur at once: a fieldset becoming disabled, a hidden attribute on the focused element (even with inline display:block), and a tabindex/contenteditable change that leaves it unfocusable. Labeled as Chromium behavior in html-interaction.ts.",
+    "The audit probe (commits1.mjs, 718aea2 related) went from 5/7 cases differing to 0/7. A regression test was added in runtime-events.test.ts.",
+    "Full WPT at dfdd4673+change: 99358/106580, 0 unexpected. Gained 14 subtests (focus-display-none-001, focus-within-display-none-001, moveBefore focus-preserve and focus-within, focusreset-cancelled-by-focus-update, focus-fixup-rule-one-no-dialogs #button5/#button6). Intended drop: focus-fixup-rule-one-no-dialogs #button4 (fieldset disabled), which Chromium also fails because it blurs synchronously where the spec defers. Recorded with --allow-pass-drops.",
+    "happy-dom upstream comparison passed. Real-world: all 14 suites pass except lexical. element-plus has one new failure that matches Chromium (focusElement sets tabindex=-1, focuses, then removes it, and Chromium blurs; checked with Playwright). It is added to known failures with that reason.",
+    "Lexical's 8 DateTimeComponent failures ('expected a day to pick') are pre-existing and unrelated. They reproduce with both parts of this change disabled in the installed runtime, and are probably date-dependent (test added 2026-11-17). Not added to known failures; needs its own triage."
+  ],
+  "follow_ups": [
+    "A legend inserted into a disabled fieldset blurs synchronously in Chromium but at the next frame here. Fixing it needs hooks on every insertion path.",
+    "Triage lexical DateTimeComponent failures (8 tests, packages/lexical-playground/__tests__/unit/DateTimeComponent.test.tsx)."
+  ],
+  "gotchas": [
+    "A Bash background chain stops at 30 min by default. Pass the max timeout for gate + WPT + suites, or split them. ariakit was killed after 4 passing runs.",
+    "To A/B one real-world file without the harness: cd into the suite and set NATIVE_DOM_REALWORLD_ENVIRONMENT=<root>/.native-dom-install/suites/<suite>/node_modules/@native-dom/vitest/dist/index.js and NATIVE_DOM_REALWORLD_DOM=native-dom (no NATIVE_DOM_LAYOUT with the default binding). Then run pnpm exec vitest run --config vitest.native-dom.config.ts <name filter>.",
+    "tests/compat/wpt/report.json conflicts on every rebase over a WPT-touching commit. Take main's copy and regenerate it with a WPT run. Pass counts can be recorded from a saved run with wpt -- --reclassify=../../tmp/wpt-raw-report.json --update-pass-counts."
+  ],
+  "wip_branch": "wip/perf-2-t137 (can be deleted)"
+}
