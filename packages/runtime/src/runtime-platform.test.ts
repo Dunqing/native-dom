@@ -939,6 +939,18 @@ describe("runtime platform", () => {
     );
   });
 
+  // A documented leniency (docs/migration.md, "Assigning navigator properties"): Chromium
+  // throws a TypeError for this assignment; jsdom-era stubs rely on it here.
+  it("lets Object.assign replace navigator.clipboard, unlike Chromium", () => {
+    const window = new Window();
+    const stub = { read: () => Promise.resolve([]) } as unknown as Clipboard;
+
+    expect(() => Object.assign(window.navigator, { clipboard: stub })).not.toThrow();
+    expect(window.navigator.clipboard).toBe(stub);
+    const other = new Window();
+    expect(other.navigator.clipboard).toBeInstanceOf(other.Clipboard);
+  });
+
   it("supports basic window open and closed lifecycle", () => {
     const window = new Window("", "https://example.test/base/page.html");
     const popup = window.open("child?q=1", "popup", "width=320,height=240");

@@ -165,6 +165,18 @@ tests, for example, expect a laid-out page: with layout off, anchors measure zer
 warn ("anchorEl prop provided to the component is invalid"). Turn
 [layout on](#fix-layout-is-off-by-default) for those suites.
 
+### Assigning navigator properties
+
+`navigator.clipboard`, `navigator.userAgent` and native-dom's other `navigator`
+attributes are writable, so `navigator.clipboard = stub` and
+`Object.assign(navigator, { clipboard: stub })` replace them. This is a leniency: in
+Chromium, as in jsdom and happy-dom, they are getters without setters, and the assignment
+throws a TypeError in strict code (every ES module). Stubs written for jsdom, which has no
+`navigator.clipboard`, assign it this way and keep working here (tldraw's context menu
+tests do). For code that also runs in a browser, use
+`Object.defineProperty(navigator, "clipboard", { value: stub, configurable: true })`,
+which works in both.
+
 ### Fix: ResizeObserver and IntersectionObserver deliver
 
 `ResizeObserver` and `IntersectionObserver` exist and deliver an initial observation, as
