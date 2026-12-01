@@ -1,0 +1,23 @@
+{
+  "status": "blocked",
+  "sha": "7076dac (wip/perf-2-t156-sq, rebased on main dfdd467; not on main)",
+  "wip_branch": "wip/perf-2-t156-sq (squashed, ready to land); wip/perf-2-t156 (earlier wip commits, superseded)",
+  "gate": "Full AGENTS.md gate passed on 7076dac after rebasing over c462e01 and dfdd467 (also passed before the rebase on eb90bab). WPT: full manifest on eb90bab + fix with the release layout binding, 0 unexpected, 99337/106580 subtests, 4 gained (custom-elements/reactions/Element.html x3: innerHTML/insertAdjacentHTML/outerHTML attributeChanged for a newly constructed element; reactions/Range.html: createContextualFragment constructs a custom element), no drops; pass-counts.json updated in the commit. happy-dom upstream comparison: 5285 pass, 177 expected-fail, 1 unexpected: QuerySelector ':disabled' returns 7, not 6, because an <option> in a disabled <select> now matches. That comes from 62fa21e on main (disabled select options), not this change; upstream-report.json was not updated. Not run: Umbraco.UI browser mode and the real-world suites (see blocked_by). CI not run, billing.",
+  "summary": [
+    "Both items reproduced at eb90bab: append(template.content.firstElementChild) logged 'connected before constructor', constructor, connected, and body.innerHTML = '<x-parsed a=1 b=3>' logged constructor, connected without attributeChangedCallback.",
+    "(a) custom-element-lifecycle.ts: connected/disconnected/move callbacks go through one helper and run only for an element in the 'custom' state (isCustomElement, as t148 did for attribute changes). An upgrade replaces the wrapper, so a reference taken before the upgrade resolves to the current wrapper (_existingWrapper); un-upgraded and failed elements get no callbacks.",
+    "(b) wrapper-factory.ts: a defined custom element constructed for a parsed node runs attributeChangedCallback for each observed attribute after its constructor and before connectedCallback (the upgrade's helper, renamed notifyCustomElementExistingAttributes), as Chromium does.",
+    "Two regression tests in runtime-platform.test.ts."
+  ],
+  "blocked_by": "The brief asks for the Umbraco.UI browser-mode pass count and, for a custom element change, every real-world suite. Setting up the Umbraco.UI checkout (git clone umbraco/Umbraco.UI at 7aa90326 under /home/user/w, then npm ci) was denied by this session's permission check (auto mode, 'Undermining Oversight'). The real-world checkouts aren't in this container, and setting them up is the same kind of clone and install, so I didn't try. Per the user's guide I stopped instead of finding another route.",
+  "question": "Either (1) allow cloning and installing third-party test projects in a worker session: then a worker re-runs Umbraco.UI (t146 harness, research/browser-mode-on-native-dom) and the real-world suites on 7076dac and lands it; or (2) land 7076dac with the gate, full WPT and the happy-dom comparison, and leave Umbraco.UI and the real-world suites to the next batch run. Landing plan: push 7076dac (author/committer Dunqing) to main, after rebasing onto main and rerunning the gate if main has moved.",
+  "gotchas": [
+    "The permission check denies cloning and installing external projects (Umbraco.UI npm ci) in this worker session, and it also denied `git reset --hard origin/main` on a clean detached checkout; use `git switch -c` instead.",
+    "happy-dom upstream comparison now shows 1 unexpected failure on main (QuerySelector ':disabled' 7 vs 6, from 62fa21e); tests/compat/happy-dom/upstream-report.json predates that commit.",
+    "An upgrade replaces the element's wrapper object, so a JS reference taken before the upgrade is a stale un-upgraded wrapper; lifecycle code that receives a node from the caller (remove(), moveBefore()) has to look up the current wrapper."
+  ],
+  "follow_ups": [
+    "Upgrades replace the wrapper instead of keeping object identity (element !== the upgraded instance), unlike Chromium; t156 only routes callbacks to the current wrapper.",
+    "Update upstream-report.json for 62fa21e's ':disabled' change (expected or a fix)."
+  ]
+}
