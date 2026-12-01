@@ -1,0 +1,22 @@
+{
+  "task": "t162",
+  "status": "landed",
+  "sha": "c499387",
+  "commits": [
+    "c499387 fix(vitest-browser): fail actions on a missing target as Playwright does"
+  ],
+  "gate": "pass on c499387 (rebased on d9867e7; full AGENTS.md gate incl. layout binding tests, plus release:packages:pack). Also passed on the pre-rebase 39fe1ac. CI not run, billing.",
+  "summary": [
+    "Probed real Chromium 158 (@vitest/browser-playwright 5.1.1, Playwright 1.64.1) against native-dom. An element already detached when userEvent.click/fill/hover or page.elementLocator(el) is called throws TypeError \"Cannot read properties of undefined (reading 'includes')\" synchronously from generateSelectorSimple in BOTH; native-dom already matched there (t145's 'getElementError' attribution was off).",
+    "The real mismatch: an element detached AFTER the action is called. Chromium waits out the action timeout and throws Playwright's TimeoutError \"locator.click: Timeout 500ms exceeded.\\nCall log:\\n  - waiting for locator('[id=\"a\"]')\"; native-dom threw the TypeError at once (element actions) or VitestBrowserElementError after the timeout (elementLocator). Same for any locator that matches nothing: Chromium TimeoutError, native-dom VitestBrowserElementError.",
+    "Fix (commands.ts, context.ts): element actions keep the selector generated at call time (serialize() already generates it) and wait on it once the element is detached; waitForSelector turns a not-found into Playwright's TimeoutError (locator.<action>, setInputFiles for upload) for click/fill/clear/hover/selectOptions/upload. Labeled differences: no iframe prefix (locator('[data-vitest=\"true\"]').contentFrame()), and the bundled asLocator omits Playwright 1.64's `exact: true` in the locator text.",
+    "Regression tests in test/fixture/actions.test.ts (detached after call for click/fill/hover/elementLocator, a locator matching nothing, detached before call), checked passing in Chromium mode too.",
+    "Not run: WPT (vitest-browser isn't loaded by the WPT runner); browser-mode real-world suites (Vuetify, bits-ui), under lighter verification: the change only affects actions whose target is missing at their timeout, which fail either way; only the error type/message changes."
+  ],
+  "gotchas": [
+    "A Chromium-mode probe needs launchOptions.executablePath /opt/pw-browsers/chromium-1243/chrome-linux64/chrome (Chrome for Testing 158) with the workspace's Playwright 1.64.1.",
+    "In that probe config, actions.test.ts's 'actions wait for the located element to become enabled' times out in Chromium mode (15 s) on unchanged main too; config difference, not investigated.",
+    "Main moved during the task (d9867e7, native-core); the gate was rerun after the rebase."
+  ],
+  "wip_branch": "wip/perf-2-t162 (probe + fix), wip/perf-2-t162-land, wip/perf-2-t162-land2 (superseded by main)"
+}
