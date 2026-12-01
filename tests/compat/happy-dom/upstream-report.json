@@ -4,7 +4,7 @@
     "license": "MIT",
     "commit": "cd6f87ff6bcf9636294272e49c8265d12d8439ec"
   },
-  "generatedAt": "2026-11-30T15:37:17.536Z",
+  "generatedAt": "2026-12-01T08:22:05.630Z",
   "runner": {
     "command": "scripts/happy-dom-upstream-compat.mjs",
     "areas": [
@@ -40,8 +40,8 @@
     "areas": 21,
     "files": 211,
     "total": 5463,
-    "pass": 5286,
-    "expectedFail": 177,
+    "pass": 5285,
+    "expectedFail": 178,
     "outOfScope": 0,
     "unexpectedFail": 0,
     "skipped": 0
@@ -105,8 +105,8 @@
       "files": 2,
       "tests": {
         "total": 157,
-        "pass": 147,
-        "expectedFail": 10,
+        "pass": 146,
+        "expectedFail": 11,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
@@ -342,6 +342,12 @@
         "count": 12
       },
       {
+        "area": "packages/happy-dom/test/query-selector",
+        "status": "expected-fail",
+        "category": "behavior-mismatch",
+        "count": 11
+      },
+      {
         "area": "packages/happy-dom/test/selection",
         "status": "expected-fail",
         "category": "missing-api",
@@ -352,12 +358,6 @@
         "status": "expected-fail",
         "category": "behavior-mismatch",
         "count": 11
-      },
-      {
-        "area": "packages/happy-dom/test/query-selector",
-        "status": "expected-fail",
-        "category": "behavior-mismatch",
-        "count": 10
       },
       {
         "area": "packages/happy-dom/test/mutation-observer",
@@ -428,6 +428,12 @@
         "count": 17
       },
       {
+        "file": "packages/happy-dom/test/query-selector/QuerySelector.test.ts",
+        "status": "expected-fail",
+        "category": "behavior-mismatch",
+        "count": 11
+      },
+      {
         "file": "packages/happy-dom/test/selection/Selection.test.ts",
         "status": "expected-fail",
         "category": "missing-api",
@@ -438,12 +444,6 @@
         "status": "expected-fail",
         "category": "behavior-mismatch",
         "count": 11
-      },
-      {
-        "file": "packages/happy-dom/test/query-selector/QuerySelector.test.ts",
-        "status": "expected-fail",
-        "category": "behavior-mismatch",
-        "count": 10
       },
       {
         "file": "packages/happy-dom/test/mutation-observer/MutationObserver.test.ts",
@@ -985,7 +985,7 @@
           "fullName": "Event get timeStamp() Returns the value returned by performance.now() at the time it was created.",
           "status": "expected-fail",
           "category": "behavior-mismatch",
-          "message": "AssertionError: expected 217.095 to be 12345 // Object.is equality"
+          "message": "AssertionError: expected 354.07 to be 12345 // Object.is equality"
         }
       ]
     },
@@ -4216,13 +4216,13 @@
       "status": "expected-fail",
       "tests": {
         "total": 154,
-        "pass": 144,
-        "expectedFail": 10,
+        "pass": 143,
+        "expectedFail": 11,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 10,
+      "failureCount": 11,
       "failureSamples": [
         {
           "fullName": "QuerySelector querySelectorAll() Throws an error for invalid selectors.",
@@ -4237,6 +4237,12 @@
           "message": "AssertionError: expected a thrown error to be SyntaxError: Failed to execute 'querySele…"
         },
         {
+          "fullName": "QuerySelector querySelectorAll() Returns all elements matching \":disabled\".",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected 7 to be 6 // Object.is equality"
+        },
+        {
           "fullName": "QuerySelector querySelectorAll() Throws error for selector without ending parenthesis \"button:not([type]\"",
           "status": "expected-fail",
           "category": "behavior-mismatch",
@@ -4247,12 +4253,6 @@
           "status": "expected-fail",
           "category": "behavior-mismatch",
           "message": "AssertionError: expected undefined to be HTMLBodyElement{ …(5) } // Object.is equality"
-        },
-        {
-          "fullName": "QuerySelector querySelectorAll() Should throw error when ending with \",\"",
-          "status": "expected-fail",
-          "category": "behavior-mismatch",
-          "message": "AssertionError: expected a thrown error to be SyntaxError: Failed to execute 'querySele…"
         }
       ]
     },
@@ -4613,7 +4613,7 @@
       "test": "Event get timeStamp() Returns the value returned by performance.now() at the time it was created.",
       "status": "expected-fail",
       "category": "behavior-mismatch",
-      "message": "AssertionError: expected 217.095 to be 12345 // Object.is equality"
+      "message": "AssertionError: expected 354.07 to be 12345 // Object.is equality"
     },
     {
       "area": "packages/happy-dom/test/event",
@@ -5470,6 +5470,14 @@
       "status": "expected-fail",
       "category": "behavior-mismatch",
       "message": "AssertionError: expected a thrown error to be SyntaxError: Failed to execute 'querySele…"
+    },
+    {
+      "area": "packages/happy-dom/test/query-selector",
+      "file": "packages/happy-dom/test/query-selector/QuerySelector.test.ts",
+      "test": "QuerySelector querySelectorAll() Returns all elements matching \":disabled\".",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected 7 to be 6 // Object.is equality"
     },
     {
       "area": "packages/happy-dom/test/query-selector",

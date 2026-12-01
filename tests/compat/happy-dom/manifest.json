@@ -1343,6 +1343,11 @@
       "file": "packages/happy-dom/test/nodes/html-output-element/HTMLOutputElement.test.ts",
       "test": "HTMLOutputElement setCustomValidity() Should set validation message.",
       "reason": "An object or output is barred from constraint validation, so its validationMessage is empty even with a custom message, per the HTML Standard and WPT (the-output-element/output-setcustomvalidity.html); happy-dom returns the custom message."
+    },
+    {
+      "file": "packages/happy-dom/test/query-selector/QuerySelector.test.ts",
+      "test": "QuerySelector querySelectorAll() Returns all elements matching \":disabled\".",
+      "reason": "An option of a disabled select matches :disabled, as in Chromium (158 returns 7 elements, then 6, for this fixture); happy-dom matches only the option with its own disabled attribute and expects 6, then 5."
     }
   ],
   "knownGaps": [
