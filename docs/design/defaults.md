@@ -85,8 +85,14 @@ turns `test.browser` off for that project (see the package README). Decided
   framework's Testing Library, about 0.1 s of each Vuetify file's setup (t62).
 - `isolate: false` with `@native-dom/vitest/reset` stays optional (see
   "Reused workers").
-- Only Vitest 5 is supported. Projects' own `test.browser.commands` need
-  in-process versions registered with `registerCommands()`.
+- Only Vitest 5 is supported.
+- Projects' own `test.browser.commands` run in Vitest's main process over a
+  local socket, as Chromium mode runs them next to the provider: one copy of
+  their state per run instead of per worker. base-ui-solid's `renderOnServer`
+  started a Vite SSR server in each worker that used it; in the main process
+  its suite took 5% less wall time (t155). Commands that act on the page need
+  in-process versions registered with `registerCommands()`, which take
+  precedence.
 
 Through the package, at main ad002d7 with the release layout binding, 94.5% of
 Vuetify's (1332 of 1410, on its pinned Vitest 4; 10 of the misses are Vitest

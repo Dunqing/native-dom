@@ -57,7 +57,9 @@ Where user-event and Chromium differ, the package performs Chromium's default ac
 
 ## Custom commands
 
-A project's `test.browser.commands` run in the browser provider's Node process, which isn't there. Register in-process versions from a setup file:
+A project's `test.browser.commands` run in Vitest's main process, as in Chromium mode: once per run, not in each worker, so state they keep (a server they start, a counter) is shared by every test file. Each gets a context with `testPath`, `sessionId` (one per worker), `project` and `triggerCommand`; arguments and results cross as JSON, as through Vitest's browser RPC (`undefined` is kept, an `Error` becomes a plain object), and a command's error rejects the call with its name and message. There is no browser provider behind them: `context.provider.name` is `"native-dom"`, and `context.page`, `frame`, `iframe` and `context` throw `NeedsBrowserError`.
+
+A command that acts on the page through Playwright needs an in-process version instead, which replaces the project's command of the same name. Register it from a setup file:
 
 ```ts
 // test/native-dom-commands.ts, listed in test.setupFiles
@@ -75,7 +77,7 @@ registerCommands({
 });
 ```
 
-`commands.clickCenter(...)` from `vitest/browser` then calls it. A command that isn't registered throws `NeedsBrowserError`. `@native-dom/vitest-browser/commands` also exports `pointAt()` (where Playwright would act on an element, and the element hit there), `hitsElement()`, `realSetTimeout` (captured before tests install fake timers) and `nativeWindowApi()` (window size and device settings).
+`commands.clickCenter(...)` from `vitest/browser` then calls it. A command that is neither registered nor in `test.browser.commands` throws `NeedsBrowserError`. `@native-dom/vitest-browser/commands` also exports `pointAt()` (where Playwright would act on an element, and the element hit there), `hitsElement()`, `realSetTimeout` (captured before tests install fake timers) and `nativeWindowApi()` (window size and device settings).
 
 ## Reused workers
 

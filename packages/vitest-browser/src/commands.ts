@@ -8,8 +8,10 @@ import { readFileSync } from "node:fs";
 import { basename, resolve } from "node:path";
 import type { UserEvent, userEvent as UserEventApi } from "@testing-library/user-event";
 import type { Locator, selectorEngine as SelectorEngine } from "@vitest/browser/locators";
+import { inject } from "vitest";
+import { connectMainCommands, MAIN_COMMANDS_KEY, type MainCommandsInfo } from "./main-commands.js";
 import { moveTo, press, release, resetPointer, setModifiers } from "./pointer.js";
-import { runnerConfig } from "./vitest-internals.js";
+import { currentTestPath, runnerConfig } from "./vitest-internals.js";
 
 // Captured before tests can install fake timers.
 export const realSetTimeout = globalThis.setTimeout.bind(globalThis);
@@ -1144,22 +1146,33 @@ const builtins: Record<string, Handler> = {
 const custom: Record<string, Handler> = {};
 
 /**
- * In-process versions of a project's custom browser commands
- * (`test.browser.commands`), which run in the browser provider's process and
- * so are not available here. Call it from a setup file; `commands.name(...)`
- * from `vitest/browser` then calls `commands[name](...args)`.
+ * In-process versions of a project's custom browser commands, for commands
+ * that act on the page (through Playwright in Chromium mode) and so can't run
+ * in Vitest's main process, where the project's `test.browser.commands` run
+ * (main-commands.ts). Call it from a setup file; `commands.name(...)` from
+ * `vitest/browser` then calls `commands[name](...args)`, in place of the
+ * project's command of the same name.
  */
 export function registerCommands(commands: Record<string, Handler>): void {
   Object.assign(custom, commands);
 }
 
+let main: ReturnType<typeof connectMainCommands> | null | undefined;
+function mainCommands() {
+  if (main === undefined) {
+    const info = inject(MAIN_COMMANDS_KEY as never) as MainCommandsInfo | undefined;
+    main = info ? connectMainCommands(info) : null;
+  }
+  return main;
+}
+
 export async function dispatchCommand(name: string, args: unknown[]): Promise<unknown> {
   const handler = builtins[name] ?? custom[name];
-  if (!handler) {
-    throw new NeedsBrowserError(`browser command "${name}"`);
-  }
   try {
-    return await handler(...args);
+    if (handler) return await handler(...args);
+    const project = mainCommands();
+    if (project?.has(name)) return await project.call(name, args, currentTestPath());
+    throw new NeedsBrowserError(`browser command "${name}"`);
   } finally {
     await providerLatency();
   }

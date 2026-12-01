@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Plugin } from "vitest/config";
 import { checkLayoutBinding } from "./layout-check.js";
+import { MAIN_COMMANDS_KEY, serveMainCommands } from "./main-commands.js";
 import {
   type BrowserDist,
   resolveVitestDist,
@@ -50,7 +51,8 @@ const toArray = <T>(value: T | T[] | undefined): T[] =>
  * Runs a Vitest browser-mode project in Node on native-dom, with layout on:
  * `vitest/browser` (`page`, `userEvent`, locators, `expect.element`,
  * `commands`) resolves to an in-process provider that acts on native-dom's
- * DOM with Chromium's input semantics. Add it to the browser project's
+ * DOM with Chromium's input semantics. The project's own `test.browser.commands`
+ * run in Vitest's main process, as in Chromium mode. Add it to the browser project's
  * plugins; it turns `test.browser` off for that project. It throws when the
  * native-dom binding is built without the `layout` feature.
  *
@@ -93,6 +95,20 @@ export function nativeDomBrowser(): Plugin {
       // its svelte entries, 0.15 of the suite's time).
       const optimizer = ((test.deps ??= {}).optimizer ??= {});
       optimizer.client = { ...optimizer.client, enabled: optimizer.client?.enabled ?? true };
+    },
+    // The project's own browser commands run here, in Vitest's main process, as in
+    // Chromium mode (main-commands.ts); commands registered in process with
+    // registerCommands() take precedence.
+    configureVitest({ project, vitest }) {
+      const commands = Object.fromEntries(
+        Object.entries(project.config.browser?.commands ?? {}).filter(
+          ([name]) => !name.startsWith("__vitest")
+        )
+      );
+      if (!Object.keys(commands).length) return;
+      const served = serveMainCommands(project, commands as any);
+      (project.provide as (key: string, value: unknown) => void)(MAIN_COMMANDS_KEY, served.info);
+      vitest.onClose(served.close);
     },
     // Before Vitest's own hook (order "post") reads optimizeDeps: modules this
     // plugin resolves or inlines stay out of the pre-bundle, or a bundle would get

@@ -1,4 +1,6 @@
+import { basename } from "node:path";
 import { fileURLToPath } from "node:url";
+import { isMainThread } from "node:worker_threads";
 import { describe, expect, it } from "vite-plus/test";
 import { startVitest } from "vitest/node";
 import { nativeDomBrowser } from "./index.js";
@@ -118,6 +120,40 @@ describe("nativeDomBrowser()", () => {
   });
 
   it("runs browser-mode tests in process", { timeout: 60_000 }, async () => {
+    // The project's own commands, for test/fixture/commands*.test.ts: they run here, in
+    // Vitest's main process.
+    const counted: { testPath: string; sessionId: string }[] = [];
+    const log: string[] = [];
+    const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
+    const where = (context: any) => ({
+      mainThread: isMainThread,
+      testPath: context.testPath,
+      sessionId: context.sessionId,
+      provider: context.provider.name
+    });
+    const commands = {
+      where,
+      count: (context: any) =>
+        counted.push({ testPath: context.testPath, sessionId: context.sessionId }),
+      echo: (_context: any, ...args: unknown[]) => ({
+        args,
+        returned: new TypeError("as a value")
+      }),
+      fail: (_context: any, message: string) => {
+        throw new RangeError(message);
+      },
+      async delayed(_context: any, name: string, ms: number) {
+        log.push(`start ${name}`);
+        await sleep(ms);
+        log.push(`end ${name}`);
+        return name;
+      },
+      log: () => log,
+      async viaContext(context: any) {
+        const { mainThread, provider } = await context.triggerCommand("where");
+        return { mainThread, provider };
+      }
+    };
     const vitest = await startVitest(
       "test",
       [],
@@ -131,6 +167,7 @@ describe("nativeDomBrowser()", () => {
       },
       {
         plugins: [nativeDomBrowser()],
+        test: { browser: { commands } },
         resolve: { alias: { "@native-dom/runtime": source("../../runtime/src/index.ts") } }
       }
     );
@@ -142,6 +179,12 @@ describe("nativeDomBrowser()", () => {
         (task) => `${task.name}: ${task.result?.errors?.map((error) => error.message).join("; ")}`
       );
     expect(failures).toEqual([]);
+    // One main-process state for both files, each with its own session.
+    expect(counted.map(({ testPath }) => basename(testPath)).sort()).toEqual([
+      "commands-shared.test.ts",
+      "commands.test.ts"
+    ]);
+    expect(new Set(counted.map(({ sessionId }) => sessionId)).size).toBe(2);
     expect(results.filter((task) => task.result?.state === "pass").length).toBeGreaterThanOrEqual(
       4
     );

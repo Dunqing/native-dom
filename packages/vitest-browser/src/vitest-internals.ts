@@ -13,6 +13,8 @@
 //   also set the __INTERNAL hooks @vitest/browser's own client uses).
 // - vitest/internal/browser, which @vitest/browser's client gets through the
 //   internal-browser.ts stand-in.
+// - The worker state's current test file (currentTestPath()), the testPath a
+//   browser command's context gets.
 //
 // Everything else uses public exports: @vitest/browser/locators' Locator and
 // selectorEngine, and the `vitest/browser` API. They are checked against the
@@ -93,6 +95,12 @@ export function resolveVitestDistModule(dist: BrowserDist, source: string): stri
     return join(dist.playwright, source.slice("@vitest/browser-playwright/dist/".length));
   }
   return undefined;
+}
+
+/** The test file running in this worker, which Chromium mode passes to commands as testPath. */
+export function currentTestPath(): string | undefined {
+  const state = (globalThis as any).__vitest_worker__;
+  return state?.filepath ?? state?.current?.file?.filepath;
 }
 
 /** The browser-mode config the client reads (`server.config` in `vitest/browser`). */
