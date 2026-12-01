@@ -1,0 +1,21 @@
+{
+ "task": "t152",
+ "attempt": 1,
+ "status": "landed",
+ "sha": "ed92c8d7",
+ "wip_branch": "wip/perf-2-t152",
+ "gate": "AGENTS.md gate passed on 06aa702c (rebased on fee6f02a); ed92c8d7 is the same tree with a commit body added. Also ran the WPT folders css/cssom and css/selectors (release layout binding): 6425/8013 subtests pass, 0 unexpected, no newly passing subtests, so pass-counts.json is unchanged. Real-world nuxt-ui and vueuse (--runs=1, native-dom) pass apart from their recorded known failures. Not a change to elements, events or custom elements, so no full WPT run or happy-dom comparison (lighter verification). CI not run, billing.",
+ "summary": [
+  "Cause: the CSSStyleDeclaration Proxy's get trap returned bound copies of methods. So style.setProperty !== CSSStyleDeclaration.prototype.setProperty, and Preact's vi.spyOn(el.style, 'setProperty') read back as '[Function bound setProperty]' ('is not a spy').",
+  "Fix (packages/runtime/src/css.ts): the get trap returns methods unbound. item/getPropertyValue/getPropertyPriority/setProperty/removeProperty and the _ internals find the declaration behind the Proxy through a WeakMap (as NodeList does). On a non-declaration they throw TypeError 'Illegal invocation'. setProperty(name, '') removes through a private #removeProperty, not the public method. Regression test in runtime-elements.test.ts.",
+  "Checked against Chromium 158.0.8127.36: no own methods, style[m] === prototype[m], Illegal invocation, an empty setProperty doesn't call removeProperty.",
+  "Preact browser mode (05d9e9bf, release layout binding, --runs=1): 1436/1486 at main ac2e89b, 1438/1486 with the fix. Fixed: 'style attribute should not call CSSStyleDeclaration.setProperty for style strings' and 'should call CSSStyleDeclaration.setProperty for css vars'. No new failures.",
+  "Hot path: the per-object Map of bound methods (a Map lookup on each method access) is gone. A call now does a `#version in this` check, plus a WeakMap get when called through the Proxy. The named accessors run on the target, so they take only the brand check. No timing, as this is a correctness fix (brief)."
+ ],
+ "remaining_difference": "Chromium's named setters (style.color = x) don't call the public setProperty; native-dom's still do, as before this change, so a prototype spy sees them. Changing it would bypass StyloComputedStyle's getPropertyValue override, so it was left out of scope.",
+ "gotchas": [
+  "A fresh container has no real-world suites: clone them into NATIVE_DOM_REALWORLD_ROOT using the commands in packages/bench/README.md before bench:real:install.",
+  "Preact's Playwright wants headless shell 1243, which is the preinstalled one, so no symlinks were needed."
+ ],
+ "research_branch": "no harness or data changes (used t146's preact config and t58's install.sh as they are)"
+}
