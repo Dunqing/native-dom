@@ -188,3 +188,7 @@ The user said "1 do it" to queueing t135's four follow-ups as one browser-mode t
 ## 2026-12-01 ~04:32 Queue pause until 06:10Z (relayed by the report session)
 
 The user said: "We need to pause to queue until 2:10". Read by the report session as 14:10 China time = 06:10Z today (the next five-hour usage reset). Until 06:10Z the dispatcher starts no new tasks; running ones continue and land as usual, and a finished task's slot stays empty. A check fires at 06:11Z and normal dispatch resumes from that pass. A worker that stops at the usage limit is resumed after the reset as usual.
+
+## 2026-12-01 ~05:00 t153 candidates (relayed by the report session)
+
+The user said "queue a": t153's candidate (a), @native-dom/vitest-browser runs a project's test.browser.commands in Vitest's main process as Chromium (Playwright provider) mode does, instead of once per worker (~11.6 s wall on base-ui-solid). Verify behavior matches Chromium mode (state, ordering, errors), regression tests, gate, re-time base-ui-solid, Preact, Vuetify and bits-ui vs Chromium per the measurement rules, report pass counts (t155). Candidate (b), lazy style-attribute sync for setProperty, is not queued. Respects the queue pause until 06:10Z.
