@@ -1,0 +1,19 @@
+{
+  "task": "t163",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "99a5489",
+  "wip_branch": "wip/perf-2-t163 (= 99a5489; can be deleted)",
+  "gate": "Full AGENTS.md gate (fmt, check, typecheck, test, build, pack:js:check, test:consumer, layout binding + package tests, release:packages:pack) passed on 99a5489, which sits directly on 20a6030 (main had no newer commits at push). Full WPT manifest (release binding, the runtime change of 99a5489): 99363/106582 subtests, +17: MutationObserver-childList.html +9 (all 9 recorded failures), MutationObserver-textContent.html +3, MutationObserver-inner-outer.html +1 (outerHTML), ParentNode-replaceChildren.html +4. The only unexpected file was NodeList-static-length-getter-tampered-2.html finishing instead of timing out (timing-bound, as in t139/t158); its '(harness)' record was restored after --update-pass-counts --allow-pass-drops, so pass-counts.json records the 17 gains and no drops. happy-dom upstream comparison: 5281 pass, 182 expected-fail, 0 unexpected, identical to main's committed report. Real-world suites, all 14, native-dom, --runs=1 --warmup=0: all pass except lexical's 6 date-dependent DateTimeComponent tests (pre-existing, t129 gotcha). CI not run (billing).",
+  "summary": [
+    "Reproduced at 20a6030 with a 24-case probe: append/prepend with several nodes, fragment insertion, replaceChild, replaceChildren, textContent, outerHTML, before/after/replaceWith and insertAdjacentHTML queued one record per node (innerHTML already queued one). The same probe in Chromium 158.0.8127.36 (Playwright) matches native-dom exactly after the fix.",
+    "Under observers, insertion now follows the DOM Standard's suppress observers flag: _insertBefore/_appendChild/_removeChild take an optional suppressObservers argument; fragment insertion queues the fragment's one removal record and one record on the parent; append/prepend with several nodes go through one fragment; replaceChild queues the moved node's removal record and then one record (with Chromium's previousSibling when the new node was the old one's previous sibling); replaceChildren and textContent use 'replace all' (one record, null siblings); outerHTML uses _replaceChild. replaceChild(x, x) keeps its two records, as WPT and Chromium expect.",
+    "Cost: paths without observers are unchanged apart from the defaulted argument; with observers, multi-node operations now queue fewer records. No timing run (no hot-path code changed).",
+    "Regression test in runtime-observers.test.ts with the Chromium-recorded records (fails on 20a6030). The happy-dom observer comparison test now uses single-node operations, since happy-dom still queues one record per node."
+  ],
+  "gotchas": [
+    "Real-world suites pinned by short SHA (tldraw, nuxt-ui, tanstack-query, element-plus, reka-ui) can't be fetched with 'git fetch --depth 1 origin <short-sha>'; clone with --filter=blob:none and check the short SHA out, as packages/bench/README.md's plain clones do.",
+    "NodeList-static-length-getter-tampered-2.html again finished (FAIL) instead of timing out on this container; restore its '(harness)' record after --update-pass-counts.",
+    "The WPT runner's report.json isn't written in the formatter's style; run 'vp fmt tests/compat/wpt/report.json' before 'pnpm -w fmt'/check."
+  ]
+}
