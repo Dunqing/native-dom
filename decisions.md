@@ -192,3 +192,7 @@ The user said: "We need to pause to queue until 2:10". Read by the report sessio
 ## 2026-12-01 ~05:00 t153 candidates (relayed by the report session)
 
 The user said "queue a": t153's candidate (a), @native-dom/vitest-browser runs a project's test.browser.commands in Vitest's main process as Chromium (Playwright provider) mode does, instead of once per worker (~11.6 s wall on base-ui-solid). Verify behavior matches Chromium mode (state, ordering, errors), regression tests, gate, re-time base-ui-solid, Preact, Vuetify and bits-ui vs Chromium per the measurement rules, report pass counts (t155). Candidate (b), lazy style-attribute sync for setProperty, is not queued. Respects the queue pause until 06:10Z.
+
+## 2026-12-01 ~06:12 Queue resumed (relayed by the report session)
+
+The user said: "lets queue now". The pause until 06:10Z ends; normal dispatch resumes, filling free slots by queue_order (t154, then package 3 t138-t145 as file deps allow, t155 when its deps land). The dispatcher had already resumed at its 06:11Z check, so this needed no further change.
