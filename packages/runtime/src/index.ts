@@ -3867,7 +3867,14 @@ defineEventHandlerAttributes(Window.prototype, [
   "wheel"
 ]);
 
+/** Removes a node from its parent, if any, without calling the page-visible remove(). */
+function removeNode(node: Node | null | undefined): void {
+  node?.parentNode?._removeChild(node);
+}
+
 export class Node extends EventTarget {
+  /** The original insertBefore(), for internal moves that a page's patch mustn't see. */
+  static readonly #insertBefore = Node.prototype.insertBefore;
   static readonly ELEMENT_NODE = 1;
   static readonly ATTRIBUTE_NODE = 2;
   static readonly CDATA_SECTION_NODE = 4;
@@ -4066,7 +4073,7 @@ export class Node extends EventTarget {
     const hasObservers = hasMutationObservers();
     if (hasObservers) {
       while (this.firstChild) {
-        this.removeChild(this.firstChild);
+        this._removeChild(this.firstChild);
       }
       if (nextValue !== "") {
         this.appendChild(this._document.createTextNode(nextValue));
@@ -4442,7 +4449,8 @@ export class Node extends EventTarget {
       }
     }
     const reference = child === node ? node.nextSibling : child;
-    runAsMove(node, () => this.insertBefore(node, reference));
+    // Not the page-visible insertBefore(), which a page may patch; Chromium's move doesn't call it.
+    runAsMove(node, () => Node.#insertBefore.call(this, node, reference));
   }
 
   insertBefore<T extends Node>(child: T, referenceNode: Node | null): T {
@@ -4572,22 +4580,30 @@ export class Node extends EventTarget {
         "Failed to execute 'removeChild' on 'Node': parameter 1 is not of type 'Node'."
       );
     }
-    if (child.parentNode !== this) {
+    // A blur or focusout listener may have moved the child already.
+    if (child.parentNode !== this || !this._removeChild(child)) {
       throw new DOMException(
         "Failed to execute 'removeChild' on 'Node': The node to be removed is not a child of this node.",
         "NotFoundError"
       );
     }
+    return child;
+  }
+
+  /**
+   * The DOM Standard's "remove" algorithm for a child of this node. remove(),
+   * replaceChild(), textContent, innerHTML, ranges and the other internal
+   * removals call this instead of removeChild(), so a page that patches
+   * removeChild() sees only its own calls, as in Chromium. Returns false when a
+   * blur or focusout listener moved the child out of this node first.
+   */
+  _removeChild(child: Node): boolean {
     flushPendingElementInit(this);
     flushPendingElementInit(child);
     this.#assertSameDocument(child);
     blurRemovedFocus(child);
-    // A blur or focusout listener may have moved the child already.
     if (child.parentNode !== this) {
-      throw new DOMException(
-        "Failed to execute 'removeChild' on 'Node': The node to be removed is not a child of this node.",
-        "NotFoundError"
-      );
+      return false;
     }
     const slotSnapshot = slotChangeSnapshotForHost(this, child);
     const hasCustomElements = this._document._mayRunCustomElementReactions();
@@ -4601,7 +4617,7 @@ export class Node extends EventTarget {
       }
       cancelCustomElementUpgradesInSubtree(child);
       notifySlotChanges(slotSnapshot);
-      return child;
+      return true;
     }
 
     const previousSibling = child.previousSibling;
@@ -4623,7 +4639,7 @@ export class Node extends EventTarget {
       nextSibling
     });
     notifySlotChanges(slotSnapshot);
-    return child;
+    return true;
   }
 
   replaceChild<T extends Node>(newChild: Node, oldChild: T): T {
@@ -4644,7 +4660,7 @@ export class Node extends EventTarget {
       // The DOM Standard (and Chromium) still remove and reinsert the node, so live
       // ranges and mutation observers see both steps; the reference child is its next sibling.
       const next = oldChild.nextSibling;
-      this.removeChild(oldChild);
+      this._removeChild(oldChild);
       this.insertBefore(oldChild, next);
       return oldChild;
     }
@@ -4654,12 +4670,12 @@ export class Node extends EventTarget {
         // The fragment may hold the replacement document element, which a document only
         // accepts once the old one is gone; validity was checked against the replacement.
         const next = oldChild.nextSibling;
-        this.removeChild(oldChild);
+        this._removeChild(oldChild);
         this.insertBefore(newChild, next);
         return oldChild;
       }
       this.insertBefore(newChild, oldChild);
-      this.removeChild(oldChild);
+      this._removeChild(oldChild);
       return oldChild;
     }
     if (!hasMutationObservers()) {
@@ -4689,7 +4705,7 @@ export class Node extends EventTarget {
       return oldChild;
     }
     this.insertBefore(newChild, oldChild);
-    this.removeChild(oldChild);
+    this._removeChild(oldChild);
     return oldChild;
   }
 
@@ -4729,7 +4745,7 @@ export class Node extends EventTarget {
     }
     if (hasObservers) {
       while (this.firstChild) {
-        this.removeChild(this.firstChild);
+        this._removeChild(this.firstChild);
       }
       this.append(...nodes);
       return;
@@ -4928,7 +4944,7 @@ export class Node extends EventTarget {
       const length = (child.nodeValue ?? "").length;
       if (length === 0) {
         const next = child.nextSibling;
-        this.removeChild(child);
+        this._removeChild(child);
         child = next;
         continue;
       }
@@ -4951,14 +4967,14 @@ export class Node extends EventTarget {
         mergedLength += (node.nodeValue ?? "").length;
       }
       for (const node of merged) {
-        this.removeChild(node);
+        this._removeChild(node);
       }
       child = sibling;
     }
   }
 
   remove(): void {
-    this.parentNode?.removeChild(this);
+    this.parentNode?._removeChild(this);
   }
 
   // before(), after() and replaceWith() insert next to the first sibling that
@@ -6324,7 +6340,7 @@ export class Document extends Node {
       throw new DOMException("Document nodes cannot be adopted.", "NotSupportedError");
     }
     if (node.ownerDocument === this) {
-      node.parentNode?.removeChild(node);
+      node.parentNode?._removeChild(node);
       return node;
     }
 
@@ -8602,7 +8618,7 @@ export class Element extends Node {
     const parent = this._document._wrap(parentId);
     const fragment = fragmentFromHtml(this._document, html);
     parent.insertBefore(fragment, this);
-    parent.removeChild(this);
+    parent._removeChild(this);
   }
 
   get id(): string {
@@ -11251,7 +11267,7 @@ const optionsCollections = new WeakMap<HTMLElement, HTMLCollection<HTMLElement>>
 function setOptionAtIndex(select: HTMLElement, index: number, value: unknown): void {
   const options = optionElementsFor(select);
   if (value === null) {
-    options[index]?.remove();
+    removeNode(options[index]);
     return;
   }
   if (!(value instanceof HTMLElement) || value.localName !== "option") {
@@ -14733,7 +14749,7 @@ export class HTMLTableElement extends HTMLElement {
         "Failed to set the 'caption' property on 'HTMLTableElement': Failed to convert value to 'HTMLTableCaptionElement'."
       );
     }
-    this.caption?.remove();
+    removeNode(this.caption);
     if (value) {
       this.insertBefore(value, this.firstChild);
     }
@@ -14799,7 +14815,7 @@ export class HTMLTableElement extends HTMLElement {
   }
 
   deleteTHead(): void {
-    this.tHead?.remove();
+    removeNode(this.tHead);
   }
 
   createTFoot(): HTMLTableSectionElement {
@@ -14813,7 +14829,7 @@ export class HTMLTableElement extends HTMLElement {
   }
 
   deleteTFoot(): void {
-    this.tFoot?.remove();
+    removeNode(this.tFoot);
   }
 
   createTBody(): HTMLTableSectionElement {
@@ -14839,7 +14855,7 @@ export class HTMLTableElement extends HTMLElement {
   }
 
   deleteCaption(): void {
-    this.caption?.remove();
+    removeNode(this.caption);
   }
 
   insertRow(index = -1): HTMLTableRowElement {
@@ -14874,7 +14890,7 @@ export class HTMLTableElement extends HTMLElement {
       deleteCollection: "rows in the table",
       method: "deleteRow"
     });
-    rows[normalizedIndex]?.remove();
+    removeNode(rows[normalizedIndex]);
   }
 
   #setSection(
@@ -14892,7 +14908,7 @@ export class HTMLTableElement extends HTMLElement {
       );
     }
     const current = localName === "thead" ? this.tHead : this.tFoot;
-    current?.remove();
+    removeNode(current);
     if (!value) {
       return;
     }
@@ -14944,7 +14960,7 @@ export class HTMLTableSectionElement extends HTMLElement {
       deleteCollection: "rows in the table",
       method: "deleteRow"
     });
-    rows[normalizedIndex]?.remove();
+    removeNode(rows[normalizedIndex]);
   }
 }
 
@@ -14996,7 +15012,7 @@ export class HTMLTableRowElement extends HTMLElement {
       deleteCollection: "cells in the row",
       method: "deleteCell"
     });
-    cells[normalizedIndex]?.remove();
+    removeNode(cells[normalizedIndex]);
   }
 }
 
@@ -15431,7 +15447,7 @@ export class HTMLSelectElement extends HTMLElement {
       return;
     }
     for (let index = options.length - 1; index >= nextLength; index--) {
-      options[index]!.remove();
+      removeNode(options[index]);
     }
     if (options.length < nextLength) {
       const fragment = this._document.createDocumentFragment();
@@ -15444,10 +15460,10 @@ export class HTMLSelectElement extends HTMLElement {
 
   remove(index?: number): void {
     if (index === undefined) {
-      super.remove();
+      removeNode(this);
       return;
     }
-    this.options?.item(index)?.remove();
+    removeNode(this.options?.item(index));
   }
 
   get disabled(): boolean {
@@ -16222,7 +16238,7 @@ export class DocumentFragment extends Node {
       return;
     }
     while (this.firstChild) {
-      this.removeChild(this.firstChild);
+      this._removeChild(this.firstChild);
     }
     this.appendChild(
       this._document._wrap(

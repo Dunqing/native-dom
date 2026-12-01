@@ -95,7 +95,7 @@ function importNodeTree(document: Document, node: Node, deep: boolean): Node {
 }
 
 export function adoptNodeIntoDocument<T extends Node>(document: Document, node: T): T {
-  node.parentNode?.removeChild(node);
+  node.parentNode?._removeChild(node);
   const oldDocument = node.ownerDocument;
   // Live ranges in the subtree move with it to the new document's store.
   const ranges = captureLiveRanges(node);

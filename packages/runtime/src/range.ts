@@ -855,7 +855,7 @@ export class Range {
     }
 
     for (const node of nodesToRemove) {
-      node.parentNode?.removeChild(node);
+      node.parentNode?._removeChild(node);
     }
 
     if (isCharacterData(this.endContainer)) {
@@ -927,7 +927,7 @@ export class Range {
     if (node === referenceNode) {
       referenceNode = referenceNode.nextSibling;
     }
-    node.parentNode?.removeChild(node);
+    node.parentNode?._removeChild(node);
 
     const newOffset =
       (referenceNode ? nodeIndex(referenceNode) : nodeLength(parent)) +
@@ -969,7 +969,7 @@ export class Range {
     }
     const fragment = this.extractContents();
     while (newParent.firstChild) {
-      newParent.removeChild(newParent.firstChild);
+      newParent._removeChild(newParent.firstChild);
     }
     this.insertNode(newParent);
     newParent.appendChild(fragment);

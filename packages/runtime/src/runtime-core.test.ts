@@ -432,6 +432,81 @@ describe("runtime core", () => {
     expect(window.DOMException.HIERARCHY_REQUEST_ERR).toBe(3);
   });
 
+  it("removes nodes internally without calling a patched removeChild() or remove()", () => {
+    const window = new Window(
+      "<div id='a'><b>x</b></div><table><caption>c</caption><tr><td>1</td></tr></table>" +
+        "<select><option>1</option><option>2</option></select>"
+    );
+    const { document } = window;
+    const calls: string[] = [];
+    const nodeProto = Object.getPrototypeOf(Element.prototype) as {
+      removeChild: (child: unknown) => unknown;
+      insertBefore: (child: unknown, reference: unknown) => unknown;
+    };
+    const originalRemoveChild = nodeProto.removeChild;
+    const originalInsertBefore = nodeProto.insertBefore;
+    const originalRemove = Element.prototype.remove;
+    // Preact's tests patch these to log the DOM operations a render makes.
+    nodeProto.removeChild = function (this: unknown, child: unknown) {
+      calls.push("removeChild");
+      return originalRemoveChild.call(this, child);
+    };
+    Element.prototype.remove = function (this: Element) {
+      calls.push("remove");
+      originalRemove.call(this);
+    };
+    const observer = new window.MutationObserver(() => {});
+    try {
+      const div = document.getElementById("a")!;
+      div.firstElementChild!.remove();
+      calls.length = 0;
+      div.innerHTML = "<i>1</i><i>2</i>";
+      div.textContent = "y";
+      div.replaceChild(document.createElement("u"), div.firstChild!);
+      div.replaceChildren(document.createElement("s"));
+      observer.observe(document.body, { childList: true, subtree: true });
+      div.replaceChildren("z", document.createElement("s"));
+      div.replaceChild(document.createElement("u"), div.firstChild!);
+      div.textContent = "";
+      div.append("p", "", "q");
+      div.normalize();
+      div.append(document.createElement("i"));
+      const range = document.createRange();
+      range.selectNodeContents(div);
+      range.deleteContents();
+      div.append(document.createElement("i"));
+      div.firstElementChild!.outerHTML = "<em></em>";
+      const table = document.querySelector("table") as HTMLTableElement;
+      table.deleteCaption();
+      table.deleteRow(0);
+      const select = document.querySelector("select") as unknown as {
+        remove(index?: number): void;
+      };
+      select.remove(0);
+      select.remove();
+      div.append(document.createElement("i"), document.createElement("b"));
+      // Other internal insertions still call insertBefore(); moveBefore() doesn't.
+      nodeProto.insertBefore = function (this: unknown, child: unknown, reference: unknown) {
+        calls.push("insertBefore");
+        return originalInsertBefore.call(this, child, reference);
+      };
+      div.moveBefore(div.lastChild!, div.firstChild);
+      nodeProto.insertBefore = originalInsertBefore;
+      expect(div.innerHTML).toBe("<b></b><em></em><i></i>");
+      document.adoptNode(div);
+      expect(calls).toEqual([]);
+      expect(document.body.innerHTML).toBe("<table><tbody></tbody></table>");
+      div.remove();
+      document.body.removeChild(table);
+      expect(calls).toEqual(["remove", "removeChild"]);
+    } finally {
+      observer.disconnect();
+      nodeProto.removeChild = originalRemoveChild;
+      nodeProto.insertBefore = originalInsertBefore;
+      Element.prototype.remove = originalRemove;
+    }
+  });
+
   it("clones documents shallowly without children and deeply with all of them", () => {
     const window = new Window("<!doctype html><!--note--><html><body><p id=x>hi</p></body></html>");
     const shallow = window.document.cloneNode(false);
