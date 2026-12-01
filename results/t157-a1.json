@@ -1,0 +1,22 @@
+{
+ "task": "t157",
+ "attempt": 1,
+ "status": "landed",
+ "sha": "0180573",
+ "wip_branch": "wip/perf-2-t157 (pre-rebase), wip/perf-2-t157-b (rebased; same as the landed commit)",
+ "gate": "Full AGENTS.md gate passed before and after rebasing onto dfdd467 (rerun on 0180573). WPT full manifest on the pre-rebase commit: 99334/106580, 0 unexpected, +8 subtests gained; after the rebase, custom-elements + html/semantics/forms: 7661/9390, 0 unexpected. pass-counts.json updated in the commit (no drops). happy-dom upstream: 1 unexpected failure, QuerySelector ':disabled' (expected 7 to be 6), which reproduces with main's runtime sources and is pre-existing, not from this change. Real-world suites not run: shallow clones of all 10 suite repos at their pins show no use of attachInternals/setValidity/ElementInternals in a bench suite (only a Lexical Playwright example outside the suite), and the only validity read is ariakit form-control's element.validity.valid, whose value is unchanged. CI not run, billing.",
+ "summary": [
+  "Reproduced at main 5cd99ee: WPT 'validity and setValidity()' and all ElementInternals NotSupportedError subtests failed.",
+  "ElementInternals.validity is now one live ValidityState per element (also returned by the element's own validity for form-associated custom elements). ValidityState's attributes are prototype getters (WebIDL), reading a flags object or a function; form-control validity is still built per read from native flags.",
+  "form, labels, validity, validationMessage, willValidate, checkValidity, reportValidity, setFormValue and setValidity throw NotSupportedError when the definition isn't formAssociated; setValidity converts its arguments (TypeError for a bad anchor) first, as in Chromium. The messages follow Chromium's phrasing as I recall it; I didn't check them against the Chromium 158 source.",
+  "WPT gained 8: ElementInternals-form (1), -labels (1), -NotSupportedError (1), -setFormValue (1), -validation (4: validity and setValidity(), checkValidity/reportValidity/willValidate NotSupportedError).",
+  "Regression tests in packages/runtime/src/runtime-platform.test.ts."
+ ],
+ "gotchas": [
+  "happy-dom upstream comparison at main has 1 unexpected failure: QuerySelector querySelectorAll ':disabled' returns 7, expected 6 (likely 62fa21e, disabled options in a disabled select). Its upstream-report.json was not committed here.",
+  "Real-world suites aren't cloned in a fresh container (bench:real skips them silently and exits 0); shallow clones at the pinned SHAs are a cheap way to check which suites use an API.",
+  "Still failing in ElementInternals-validation.html: willValidate (datalist, disabled fieldset, readonly), 'willValidate after upgrade' cases, and :valid/:invalid on FORM/FIELDSET. Candidate follow-up.",
+  "The WPT checkout (.cache/wpt) was missing too; the runner clones it on first run."
+ ],
+ "ci": "CI not run, billing"
+}
