@@ -1,0 +1,19 @@
+{
+  "task": "t143",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "5cd99ee",
+  "commits": [
+    "87a285c fix(runtime): resolve transform percentages against the layout box",
+    "5cd99ee fix(native-core): carry Gecko-only properties as Chromium parses them"
+  ],
+  "gate": "Passed on 5cd99ee (rebased over t138 62fa21e and t154 b0543aae..a3fcc3e): the full AGENTS.md gate, the layout-binding package tests, the native-core.yml steps (cargo test, clippy -D warnings, release layout build, runtime build+test, default build, typecheck:dts, pack --dry-run) and release:packages:pack. WPT (release binding) css/cssom, css/selectors, html/semantics/forms, resize-observer: 10207/12723 subtests, 0 unexpected (on ad8d8a3's tree); css/cssom + html/semantics/forms rerun after rebasing over t138: 5451/6775, 0 unexpected. No pass-count changes, so pass-counts.json is unchanged. Real-world: element-plus (the suite that relies on carried resize) exit 0 on all 6 runs, wall med 52.47 s (not a timing comparison). CI not run, billing.",
+  "summary": "All three audit items reproduced at c3c7059 with the audit's cases2/cases4 probes (7 cases differed from Chromium 158) and now match it; no other probe case changed. A14: with layout, getComputedStyle transform resolves percentages against the border box in 1/64 px layout units, via a new native stylo_transform. It reports 'none' for an element without a box (display none or contents) and zero for percentages on an inline box, as Chromium does. Without layout, for detached elements and in SVG, the computed value is unchanged. B3: the carried-property scanner (now carried::rewrite_declarations, which the SVG pointer-events rewriter also uses) skips strings, comments, urls and brackets, so [data-x=\"a;resize: both\"] and content strings stay intact. A18: values are validated per property grammar, so invalid ones are dropped as in Chromium, and keywords are normalized ('X Mandatory' to 'x mandatory', 'y proximity' to 'y', 'start start' to 'start'). Valid @supports conditions on carried properties hold, and conditionText and cssText serialize as written; CSS.supports agrees. Textareas get Chromium's UA resize: auto, which computes to both. That rule is in carried::registrations(), not ua.css, to stay out of t144's file. Regression tests: Rust unit tests in carried.rs, plus runtime tests in runtime-elements.test.ts (sheets and CSSOM) and runtime-layout.test.ts (transform, layout-gated).",
+  "gotchas": [
+    "Still open, not fixed (outside A14/A18/B3): cases4 'carried logical longhand' (scroll-margin-block-start and scroll-padding-inline aren't carried); transform percentages inside SVG (Chromium uses the view box, we use the computed width/height); -webkit-text-stroke-width: thin is accepted but its <length> carrier computes it to the initial value (Chromium reports 0.333333px); rotate(90deg) prints float noise (2.22045e-16 written out in full) where Chromium prints 0 (existing chromium_number behavior).",
+    "Force-pushing a rebased wip branch is refused here; each rebase went to a new branch (wip/perf-2-t143, -b, -c, -d).",
+    "Real-world suite checkouts aren't in a fresh container: bench:real skips a suite with 'missing /tmp/native-dom-realworld/<suite>' and still exits 0. Clone it as packages/bench/README.md shows first."
+  ],
+  "wip_branch": "wip/perf-2-t143 (superseded; also -b, -c, -d, all for cleanup; the landed commits equal -d)",
+  "ci": "CI not run, billing"
+}
