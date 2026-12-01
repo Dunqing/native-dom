@@ -1,0 +1,21 @@
+{
+ "task": "t149",
+ "attempt": 1,
+ "status": "landed",
+ "sha": "a4fae855",
+ "research_sha": "41a6ab2c (research/browser-mode-on-native-dom, data/2026-12-01-t149-click-in-progress)",
+ "wip_branch": "wip/perf-2-t149",
+ "gate": "AGENTS.md gate passed on a4fae855 (rebased onto 243d8797; rerun after the rebase). Full WPT manifest on the release layout binding (at ffb73574, base 66f9924c): 99310/106580 subtests, 0 unexpected, per-file pass counts identical to main's report in all 2631 files, so pass-counts.json is unchanged. happy-dom upstream: unchanged apart from the timestamp and a timing value. Real-world, native-dom only, --runs=1 --warmup=0, all 14 suites: all pass except lexical's DateTimeComponent tests (6 today; the pre-existing date-dependent failure). CI not run, billing.",
+ "summary": [
+  "HTMLElement.click() now has HTML's click in progress flag (a module WeakSet; Chromium's nodes_dispatching_simulated_clicks): a click() on an element whose click() is still dispatching returns without firing. Before, a click() from the same element's click listener recursed until the stack overflowed.",
+  "Reproduced on main 5a4c39e: Bootstrap's collapse.spec.js overflowed the stack and never finished (killed at 180 s). Chromium 158 checked with the regression test's scenario: identical event sequences (the flag is per element, so a click() on another element from a listener still fires).",
+  "Bootstrap (ace67b7, t146 harness, per file, --runs=1): 1638/1664 run on main -> 1680/1707 with the fix; collapse.spec.js 42/43, and the whole suite now completes in one run (16 s). Chromium: 1707/1707.",
+  "The remaining collapse failure ('should set aria-expanded on triggers only when all the targeted collapse are hidden') gets null from fixtureEl.querySelector('#' + CSS.escape('0/my/id')) in browser mode; the same query finds the element in the runtime under Node. Newly visible (the file never ran before), not investigated.",
+  "Regression test in packages/runtime/src/runtime-events.test.ts; without the fix it crashes the worker (stack overflow, OOM)."
+ ],
+ "gotchas": [
+  "Short commit SHAs in packages/bench/README.md (tanstack-query 635aad6, nuxt-ui 657697d, tldraw 9a831f6d, element-plus d97102f4, reka-ui 0f0dfe60) can't be fetched with git fetch --depth 1; use a blobless clone (--filter=blob:none) and check out the short SHA.",
+  "Real-world suite checkouts aren't pre-cloned in a fresh container (/tmp/native-dom-realworld); cloning and installing all of them took about 2 min with the pnpm store warm.",
+  "pnpm -w check failed on tests/compat/wpt/pass-counts.json until t147 (66f9924c) landed; rebase onto it."
+ ]
+}
