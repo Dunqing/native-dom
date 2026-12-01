@@ -1,0 +1,740 @@
+{
+ "task": "t177",
+ "status": "done",
+ "shas": [
+  "3348311"
+ ],
+ "landed": "main 3348311 (rebased over bfad560, 3aa7247, 134257f..8ad5573, ecdb516); author and committer Dunqing",
+ "ci": "CI disabled until release",
+ "gate": "passed on 3348311: cargo fmt --check, pnpm -w check/typecheck/test/build/pack:js:check/test:consumer, layout napi build + vp run package tests, native-core steps (cargo test 193 pass, clippy -D warnings, release layout build, runtime build+test, default build, typecheck:dts, pack --dry-run), release:packages:pack",
+ "probe_matrix": {
+  "cases": 34,
+  "matching": 33,
+  "chromium": "158.0.8127.36",
+  "mismatch": "delayedComputed: endTime 150.00000000000003 (Chromium float noise) vs 150",
+  "rows": [
+   {
+    "case": "transitionNoFrame",
+    "chromium158": [
+     {
+      "ctor": "CSSTransition",
+      "tag": "[object CSSTransition]",
+      "transitionProperty": "opacity",
+      "playState": "running",
+      "pending": true,
+      "startTimeNull": true,
+      "timing": {
+       "delay": 0,
+       "duration": 100,
+       "iterations": 1,
+       "direction": "normal",
+       "fill": "backwards",
+       "easing": "linear",
+       "endDelay": 0,
+       "iterationStart": 0
+      },
+      "effectCtor": "KeyframeEffect",
+      "pseudo": null,
+      "hasTarget": true,
+      "timeline": true,
+      "id": ""
+     }
+    ],
+    "native_dom": [
+     {
+      "ctor": "CSSTransition",
+      "tag": "[object CSSTransition]",
+      "transitionProperty": "opacity",
+      "playState": "running",
+      "pending": true,
+      "startTimeNull": true,
+      "timing": {
+       "delay": 0,
+       "duration": 100,
+       "iterations": 1,
+       "direction": "normal",
+       "fill": "backwards",
+       "easing": "linear",
+       "endDelay": 0,
+       "iterationStart": 0
+      },
+      "effectCtor": "KeyframeEffect",
+      "pseudo": null,
+      "hasTarget": true,
+      "timeline": true,
+      "id": ""
+     }
+    ],
+    "match": true
+   },
+   {
+    "case": "transitionIdentity",
+    "chromium158": true,
+    "native_dom": true,
+    "match": true
+   },
+   {
+    "case": "transitionInDocument",
+    "chromium158": true,
+    "native_dom": true,
+    "match": true
+   },
+   {
+    "case": "transitionCtorGlobals",
+    "chromium158": [
+     "function",
+     "function",
+     true
+    ],
+    "native_dom": [
+     "function",
+     "function",
+     true
+    ],
+    "match": true
+   },
+   {
+    "case": "transitionAfterFrames",
+    "chromium158": {
+     "ctor": "CSSTransition",
+     "tag": "[object CSSTransition]",
+     "transitionProperty": "opacity",
+     "playState": "running",
+     "pending": false,
+     "startTimeNull": false,
+     "timing": {
+      "delay": 0,
+      "duration": 100,
+      "iterations": 1,
+      "direction": "normal",
+      "fill": "backwards",
+      "easing": "linear",
+      "endDelay": 0,
+      "iterationStart": 0
+     },
+     "effectCtor": "KeyframeEffect",
+     "pseudo": null,
+     "hasTarget": true,
+     "timeline": true,
+     "id": ""
+    },
+    "native_dom": {
+     "ctor": "CSSTransition",
+     "tag": "[object CSSTransition]",
+     "transitionProperty": "opacity",
+     "playState": "running",
+     "pending": false,
+     "startTimeNull": false,
+     "timing": {
+      "delay": 0,
+      "duration": 100,
+      "iterations": 1,
+      "direction": "normal",
+      "fill": "backwards",
+      "easing": "linear",
+      "endDelay": 0,
+      "iterationStart": 0
+     },
+     "effectCtor": "KeyframeEffect",
+     "pseudo": null,
+     "hasTarget": true,
+     "timeline": true,
+     "id": ""
+    },
+    "match": true
+   },
+   {
+    "case": "transitionCurrentTimePositive",
+    "chromium158": true,
+    "native_dom": true,
+    "match": true
+   },
+   {
+    "case": "transitionEndOrder",
+    "chromium158": [
+     "finished:true:finished",
+     "transitionend"
+    ],
+    "native_dom": [
+     "finished:true:finished",
+     "transitionend"
+    ],
+    "match": true
+   },
+   {
+    "case": "transitionAfterEnd",
+    "chromium158": {
+     "count": 0,
+     "playState": "finished",
+     "currentTime": 100
+    },
+    "native_dom": {
+     "count": 0,
+     "playState": "finished",
+     "currentTime": 100
+    },
+    "match": true
+   },
+   {
+    "case": "delayed",
+    "chromium158": {
+     "ctor": "CSSTransition",
+     "tag": "[object CSSTransition]",
+     "transitionProperty": "width",
+     "playState": "running",
+     "pending": true,
+     "startTimeNull": true,
+     "timing": {
+      "delay": 50,
+      "duration": 100,
+      "iterations": 1,
+      "direction": "normal",
+      "fill": "backwards",
+      "easing": "ease-in",
+      "endDelay": 0,
+      "iterationStart": 0
+     },
+     "effectCtor": "KeyframeEffect",
+     "pseudo": null,
+     "hasTarget": true,
+     "timeline": true,
+     "id": ""
+    },
+    "native_dom": {
+     "ctor": "CSSTransition",
+     "tag": "[object CSSTransition]",
+     "transitionProperty": "width",
+     "playState": "running",
+     "pending": true,
+     "startTimeNull": true,
+     "timing": {
+      "delay": 50,
+      "duration": 100,
+      "iterations": 1,
+      "direction": "normal",
+      "fill": "backwards",
+      "easing": "ease-in",
+      "endDelay": 0,
+      "iterationStart": 0
+     },
+     "effectCtor": "KeyframeEffect",
+     "pseudo": null,
+     "hasTarget": true,
+     "timeline": true,
+     "id": ""
+    },
+    "match": true
+   },
+   {
+    "case": "delayedComputed",
+    "chromium158": {
+     "progressNull": false,
+     "currentIteration": 0,
+     "activeDuration": 100,
+     "endTime": 150.00000000000003
+    },
+    "native_dom": {
+     "progressNull": false,
+     "currentIteration": 0,
+     "activeDuration": 100,
+     "endTime": 150
+    },
+    "match": false
+   },
+   {
+    "case": "twoProps",
+    "chromium158": [
+     "opacity",
+     "width"
+    ],
+    "native_dom": [
+     "opacity",
+     "width"
+    ],
+    "match": true
+   },
+   {
+    "case": "cancelByStyle",
+    "chromium158": {
+     "count": 0,
+     "playState": "idle",
+     "settled": "rejected:AbortError"
+    },
+    "native_dom": {
+     "count": 0,
+     "playState": "idle",
+     "settled": "rejected:AbortError"
+    },
+    "match": true
+   },
+   {
+    "case": "cancelByStyleEvents",
+    "chromium158": [
+     "transitioncancel:opacity"
+    ],
+    "native_dom": [
+     "transitioncancel:opacity"
+    ],
+    "match": true
+   },
+   {
+    "case": "finishCall",
+    "chromium158": {
+     "playState": "finished",
+     "opacity": "1",
+     "count": 0
+    },
+    "native_dom": {
+     "playState": "finished",
+     "opacity": "1",
+     "count": 0
+    },
+    "match": true
+   },
+   {
+    "case": "finishCallEvents",
+    "chromium158": [
+     "transitionend:0.1"
+    ],
+    "native_dom": [
+     "transitionend:0.1"
+    ],
+    "match": true
+   },
+   {
+    "case": "cancelCall",
+    "chromium158": {
+     "playState": "idle",
+     "opacity": "1",
+     "count": 0
+    },
+    "native_dom": {
+     "playState": "idle",
+     "opacity": "1",
+     "count": 0
+    },
+    "match": true
+   },
+   {
+    "case": "cancelCallEvents",
+    "chromium158": [
+     "transitioncancel"
+    ],
+    "native_dom": [
+     "transitioncancel"
+    ],
+    "match": true
+   },
+   {
+    "case": "animations",
+    "chromium158": [
+     {
+      "ctor": "CSSAnimation",
+      "tag": "[object CSSAnimation]",
+      "animationName": "fade",
+      "playState": "running",
+      "pending": true,
+      "startTimeNull": true,
+      "timing": {
+       "delay": 10,
+       "duration": 100,
+       "iterations": 2,
+       "direction": "alternate",
+       "fill": "both",
+       "easing": "linear",
+       "endDelay": 0,
+       "iterationStart": 0
+      },
+      "effectCtor": "KeyframeEffect",
+      "pseudo": null,
+      "hasTarget": true,
+      "timeline": true,
+      "id": ""
+     },
+     {
+      "ctor": "CSSAnimation",
+      "tag": "[object CSSAnimation]",
+      "animationName": "grow",
+      "playState": "running",
+      "pending": true,
+      "startTimeNull": true,
+      "timing": {
+       "delay": 0,
+       "duration": 200,
+       "iterations": null,
+       "direction": "normal",
+       "fill": "none",
+       "easing": "linear",
+       "endDelay": 0,
+       "iterationStart": 0
+      },
+      "effectCtor": "KeyframeEffect",
+      "pseudo": null,
+      "hasTarget": true,
+      "timeline": true,
+      "id": ""
+     }
+    ],
+    "native_dom": [
+     {
+      "ctor": "CSSAnimation",
+      "tag": "[object CSSAnimation]",
+      "animationName": "fade",
+      "playState": "running",
+      "pending": true,
+      "startTimeNull": true,
+      "timing": {
+       "delay": 10,
+       "duration": 100,
+       "iterations": 2,
+       "direction": "alternate",
+       "fill": "both",
+       "easing": "linear",
+       "endDelay": 0,
+       "iterationStart": 0
+      },
+      "effectCtor": "KeyframeEffect",
+      "pseudo": null,
+      "hasTarget": true,
+      "timeline": true,
+      "id": ""
+     },
+     {
+      "ctor": "CSSAnimation",
+      "tag": "[object CSSAnimation]",
+      "animationName": "grow",
+      "playState": "running",
+      "pending": true,
+      "startTimeNull": true,
+      "timing": {
+       "delay": 0,
+       "duration": 200,
+       "iterations": null,
+       "direction": "normal",
+       "fill": "none",
+       "easing": "linear",
+       "endDelay": 0,
+       "iterationStart": 0
+      },
+      "effectCtor": "KeyframeEffect",
+      "pseudo": null,
+      "hasTarget": true,
+      "timeline": true,
+      "id": ""
+     }
+    ],
+    "match": true
+   },
+   {
+    "case": "pausedAnimation",
+    "chromium158": [
+     "paused"
+    ],
+    "native_dom": [
+     "paused"
+    ],
+    "match": true
+   },
+   {
+    "case": "forwardsFinished",
+    "chromium158": {
+     "count": 1,
+     "playState": "finished",
+     "same": true,
+     "events": [
+      "animationend"
+     ]
+    },
+    "native_dom": {
+     "count": 1,
+     "playState": "finished",
+     "same": true,
+     "events": [
+      "animationend"
+     ]
+    },
+    "match": true
+   },
+   {
+    "case": "animationFinishCall",
+    "chromium158": {
+     "playState": "finished",
+     "count": 0
+    },
+    "native_dom": {
+     "playState": "finished",
+     "count": 0
+    },
+    "match": true
+   },
+   {
+    "case": "animationFinishCallEvents",
+    "chromium158": [
+     "animationend"
+    ],
+    "native_dom": [
+     "animationend"
+    ],
+    "match": true
+   },
+   {
+    "case": "animationCancelByStyle",
+    "chromium158": {
+     "count": 0,
+     "playState": "idle",
+     "settled": "rejected:AbortError"
+    },
+    "native_dom": {
+     "count": 0,
+     "playState": "idle",
+     "settled": "rejected:AbortError"
+    },
+    "match": true
+   },
+   {
+    "case": "animationCancelByStyleEvents",
+    "chromium158": [],
+    "native_dom": [],
+    "match": true
+   },
+   {
+    "case": "pseudo",
+    "chromium158": {
+     "own": 0,
+     "subtree": [
+      "::before"
+     ],
+     "document": [
+      "::before"
+     ]
+    },
+    "native_dom": {
+     "own": 0,
+     "subtree": [
+      "::before"
+     ],
+     "document": [
+      "::before"
+     ]
+    },
+    "match": true
+   },
+   {
+    "case": "documentOrder",
+    "chromium158": [
+     "CSSTransition",
+     "CSSAnimation",
+     "Animation"
+    ],
+    "native_dom": [
+     "CSSTransition",
+     "CSSAnimation",
+     "Animation"
+    ],
+    "match": true
+   },
+   {
+    "case": "removedElement",
+    "chromium158": {
+     "docCount": 0,
+     "playState": "idle",
+     "settled": "rejected:AbortError"
+    },
+    "native_dom": {
+     "docCount": 0,
+     "playState": "idle",
+     "settled": "rejected:AbortError"
+    },
+    "match": true
+   },
+   {
+    "case": "displayNone",
+    "chromium158": {
+     "count": 0,
+     "playState": "idle"
+    },
+    "native_dom": {
+     "count": 0,
+     "playState": "idle"
+    },
+    "match": true
+   },
+   {
+    "case": "canceledBeforeFrameEvents",
+    "chromium158": [
+     "transitionrun",
+     "transitionstart",
+     "transitioncancel"
+    ],
+    "native_dom": [
+     "transitionrun",
+     "transitionstart",
+     "transitioncancel"
+    ],
+    "match": true
+   },
+   {
+    "case": "finishInDelay",
+    "chromium158": {
+     "width": "110px"
+    },
+    "native_dom": {
+     "width": "110px"
+    },
+    "match": true
+   },
+   {
+    "case": "finishInDelayEvents",
+    "chromium158": [
+     "transitionrun",
+     "transitionstart",
+     "transitionend"
+    ],
+    "native_dom": [
+     "transitionrun",
+     "transitionstart",
+     "transitionend"
+    ],
+    "match": true
+   },
+   {
+    "case": "scriptPseudo",
+    "chromium158": {
+     "pseudo": "::after",
+     "own": 0,
+     "subtree": 0,
+     "document": 1,
+     "copy": "::after"
+    },
+    "native_dom": {
+     "pseudo": "::after",
+     "own": 0,
+     "subtree": 0,
+     "document": 1,
+     "copy": "::after"
+    },
+    "match": true
+   },
+   {
+    "case": "scriptPseudoGenerated",
+    "chromium158": {
+     "own": 0,
+     "subtree": 1,
+     "document": 1
+    },
+    "native_dom": {
+     "own": 0,
+     "subtree": 1,
+     "document": 1
+    },
+    "match": true
+   },
+   {
+    "case": "animationEndsUnfilled",
+    "chromium158": {
+     "settled": "resolved",
+     "playState": "finished",
+     "count": 0
+    },
+    "native_dom": {
+     "settled": "resolved",
+     "playState": "finished",
+     "count": 0
+    },
+    "match": true
+   }
+  ],
+  "probe": "/home/user/w/probe/probe.js (not committed)"
+ },
+ "harness": {
+  "base-ui-solid browser-mode full project (release layout binding, 2 rounds + warm, interleaved, A/A)": {
+   "before_main": "9932-9934 pass / 10644 (235-237 fail)",
+   "after": "10059-10061 pass (108-110 fail)",
+   "fixed_consistently": 126,
+   "new_consistent_failures": 0,
+   "flaky_seen": [
+    "Checkbox.Indicator 'removes all indicators in a single commit' (1 of 4 change runs; passes alone)",
+    "Menubar detached-trigger vertical arrow keys (also flaky on main)"
+   ]
+  },
+  "element-plus": "exit 0 all runs, main and change",
+  "reka-ui-core": "exit 0 all runs, main and change"
+ },
+ "memory": {
+  "rule": "peak PSS within A/A spread (nd and aa are the same change build installed twice)",
+  "base-ui-solid_peakPssMB": {
+   "main": [
+    2159,
+    2265,
+    2167
+   ],
+   "change": [
+    1970,
+    1758,
+    1975
+   ],
+   "aa": [
+    2071,
+    1893,
+    1982
+   ]
+  },
+  "element-plus_peakPssMB": {
+   "main": [
+    1179,
+    1247,
+    1208
+   ],
+   "change": [
+    1147,
+    1154,
+    1178
+   ],
+   "aa": [
+    1195,
+    1260,
+    1199
+   ]
+  },
+  "reka-ui-core_peakPssMB": {
+   "main": [
+    1604,
+    1654,
+    1504
+   ],
+   "change": [
+    1494,
+    1603,
+    1656
+   ],
+   "aa": [
+    1636,
+    1607,
+    1682
+   ]
+  },
+  "verdict": "within A/A spread (base-ui-solid lower than main)",
+  "lifetime": "CSSAnimation/CSSTransition objects are created only by getAnimations(), kept in a WeakMap keyed by document, and dropped at the next sync after Stylo drops the animation; Stylo state is its existing per-element animation set"
+ },
+ "wpt": {
+  "run": "full manifest, release binding, 3348311-equivalent tree (6b02f62)",
+  "result": "99458/106663 subtests pass, 3 unexpected",
+  "unexpected": "html/interaction/focus/focusgroup/tentative/top-layer-{inner-focusgroup,popover-excluded,popover-invoker}.html: recorded as 0, now time out with 0 passes. Same 3 on main's runtime (checked by building main's runtime sources): pre-existing since a4fb7ce (popover), not from t177; report.json not updated"
+ },
+ "summary": "getAnimations() lists Stylo's CSS animations and transitions as CSSAnimation/CSSTransition in Chromium's composite order and timing; finish()/cancel() reach Stylo with Chromium's events; the window's rAF runs the CSS animation tick; Stylo and document.timeline share a monotonic per-document clock; frames lost on removed fake timers are rescheduled when needed; element.animate() takes pseudoElement. Documented in docs/design/stylo-servo-gaps.md.",
+ "gotchas": [
+  "pnpm -w build replaces a release layout binding: rebuild after it before browser-mode timing",
+  "reinstalling Vitest fake timers resets their clock backwards; Stylo time froze until the monotonic clock fix",
+  "packages/runtime/dist/index.js is a 4.8 KB loader; code is in index.script.js",
+  "an animation frame scheduled on fake timers a test then uninstalls never fires (pre-existing on main); rescheduling every lost frame breaks tests counting timers (vi.getTimerCount in reka-ui), so only due frames reschedule",
+  "WPT focusgroup top-layer popover files fail on main since a4fb7ce (recorded 0, now timeout)"
+ ],
+ "wip_branch": "wip/perf-2-t177 (user can delete)",
+ "follow_ups": [
+  "pause()/play()/reverse()/seek/playbackRate on CSS objects don't reach Stylo",
+  "under fake timers the end event fires before finished resolves (Chromium: finished first)",
+  "a stale non-due frame on uninstalled fake timers still blocks other frames, as on main",
+  "reclassify the 3 focusgroup popover WPT files (owner of a4fb7ce)",
+  "flaky base-ui Menubar and CheckboxIndicator tests"
+ ]
+}
