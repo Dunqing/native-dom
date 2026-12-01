@@ -1,0 +1,20 @@
+{
+  "task": "t158",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "20a6030",
+  "gate": "Gate (AGENTS.md, plus release:packages:pack) passed on the pre-rebase commit and again on 20a6030 after rebasing over d6abc63..3e06dc8 (v0.0.11-next.0 release commit, t165, t160, t142). Full WPT manifest (release binding, pre-rebase): 99409/106580 subtests, 1 unexpected: NodeList-static-length-getter-tampered-2.html now finishes (FAIL) instead of timing out; main's runtime shows the same on this machine, so it is timing, not this change, and its record is left unchanged. pass-counts.json: dom/nodes/insert-adjacent.html 13 -> 14 (gained 'invalid object argument insertAdjacentElement'). happy-dom upstream comparison: 0 unexpected. Real-world suites, all 14, native-dom, --runs=1 --warmup=0: all pass except lexical's 6 date-dependent DateTimeComponent tests (pre-existing, t129 gotcha). CI not run (billing).",
+  "summary": [
+    "Reproduced at main e8f9d0e: with insertBefore/appendChild/replaceChild/append/prepend patched, internal operations made 102 calls to them (Chromium makes none).",
+    "before/after/replaceWith/prepend/append, replaceChild, replaceChildren, textContent, outerHTML, insertAdjacent*, ranges, cloning/importNode, splitText, table/select helpers, document-io and window-reset now use internal Node._insertBefore/_appendChild/_replaceChild; the public methods do the argument checks and stats and delegate (one extra call, no extra native calls). moveBefore's captured original insertBefore is replaced by _insertBefore.",
+    "insertAdjacentElement() and select.add() now check their argument themselves (Chromium's TypeError), which was previously left to insertBefore(); WPT gains one subtest.",
+    "Preact browser mode (05d9e9bf, release layout binding): 1467/1497 (was 1465 after t150); the 18 failures are the known t146 groups (translate/IDL, style serialization, render-to-string/useId, SVG portal).",
+    "Regression test in runtime-core.test.ts runs the internal paths with and without a MutationObserver and a defined custom element; it fails on main."
+  ],
+  "gotchas": [
+    "NodeList-static-length-getter-tampered-2.html is timing-bound: on a fast container it finishes and fails a subtest instead of timing out, which the pass-count check flags as an unexpected missing '(harness)'. Seen on main's runtime too.",
+    "The real-world suite checkouts aren't in a fresh container: bench:real silently skips missing suites ('skip <suite>: missing ...') and exits 0. Clone them per packages/bench/README.md first.",
+    "Editing pass-counts.json with Python's json breaks on lone surrogates in subtest names; use Node. A fully passing file is recorded as a number, not {pass, fail: []}."
+  ],
+  "wip_branch": "wip/perf-2-t158 (20a6030, same as main; can be deleted)"
+}
