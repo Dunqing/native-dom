@@ -1,0 +1,295 @@
+{
+  "task": "t178",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "a4fb7ce",
+  "base": "591f5be",
+  "wip_branch": "wip/perf-2-t178",
+  "gate": "AGENTS.md gate passed on the squashed tree (cargo fmt, check, typecheck, test, build, pack:js:check, test:consumer, layout binding + package tests); native-core.yml steps passed (cargo test/clippy --features layout, release layout build, runtime build+test, native-core build/typecheck:dts/pack --dry-run); release:packages:pack passed. Main had not moved since the gated rebase. CI not run (billing).",
+  "probe_matrix": {
+    "chromium": "158.0.8127.36 (local Playwright; real mouse/keyboard for user input)",
+    "columns": [
+      "case",
+      "Chromium 158",
+      "native-dom"
+    ],
+    "rows": [
+      [
+        "dialog showModal initial focus: first focusable descendant / autofocus descendant / dialog itself when none / tabindex=-1 taken / disabled skipped / shadow tree content",
+        "b1 / i / d / a / b / host h, inner s",
+        "same"
+      ],
+      [
+        "dialog's own autofocus attribute ignored (first focusable descendant gets focus)",
+        "b1",
+        "b1"
+      ],
+      [
+        "show() runs the same focusing steps",
+        "i",
+        "i"
+      ],
+      [
+        "close() restores focus to the previously focused element (modal and non-modal); not to a removed one",
+        "out / BUTTON stays",
+        "same"
+      ],
+      [
+        "inert outside modal: focus() on outside element and on a button in a manual popover shown above",
+        "stays on b1 / stays on d",
+        "same"
+      ],
+      [
+        "click() on inert element still fires",
+        "1",
+        "1"
+      ],
+      [
+        "close event is a task (after microtask and setTimeout 0, before rAF); one per close()",
+        "micro,t0,close,raf / 2 events",
+        "queued on host timer; 2 events"
+      ],
+      [
+        "close(x) on closed dialog keeps returnValue; close() keeps, close(undefined) keeps",
+        "'' ; a,a,b,z",
+        "same"
+      ],
+      [
+        "requestClose: cancel (cancelable) then close; cancelled keeps open; not open: nothing",
+        "cancel:true,close / open / []",
+        "same"
+      ],
+      [
+        "closedBy reflection: none/any/none(invalid)/closerequest(after showModal)",
+        "none,any,none,closerequest",
+        "same"
+      ],
+      [
+        "beforetoggle (cancelable) + toggle for show()/showModal()/close(); none for open attribute; cancelled beforetoggle keeps it closed",
+        "bt:open,sync,t:open...",
+        "same"
+      ],
+      [
+        "removing open attribute keeps :modal (Chromium 158); close() clears",
+        "true / false",
+        "same (native-core rule changed)"
+      ],
+      [
+        "dialog removed: no close event, open stays, :modal false",
+        "[] true false",
+        "same"
+      ],
+      [
+        "showModal on popover-open dialog / showPopover on modal dialog: InvalidStateError with Chromium messages",
+        "messages",
+        "same"
+      ],
+      [
+        "script focus() on open dialog, not on closed; focus kept after frames",
+        "DIALOG / BODY / DIALOG",
+        "same"
+      ],
+      [
+        "user Escape on modal: cancel, bt:closed, close, toggle:closed",
+        "order",
+        "same"
+      ],
+      [
+        "Escape cancel anti-abuse: once per open; activation (click, key) re-allows; requestClose uses it up; reopen resets",
+        "cases A-I (real4.cjs)",
+        "same per-open model"
+      ],
+      [
+        "dispatched (untrusted) Escape, keydown preventDefault, closedby=none, non-modal dialog: no close",
+        "open",
+        "open"
+      ],
+      [
+        "closedby=any light dismiss on click outside; default modal: no",
+        "closed / open",
+        "same"
+      ],
+      [
+        "popover reflection: hint/manual(invalid)/auto/null",
+        "hint,manual,auto,null",
+        "same"
+      ],
+      [
+        "showPopover/hidePopover events: beforetoggle sync, toggle coalesced task (fires even closed>closed)",
+        "bt:open,bt:closed,t:closed>closed",
+        "same"
+      ],
+      [
+        "toggle event fires before setTimeout(0)",
+        "micro,toggle,t0,raf",
+        "host timer task (fires after already-queued t0)"
+      ],
+      [
+        "errors: NotSupportedError on non-popover (3 methods, Chromium messages); disconnected InvalidStateError (show/toggle), hide ok",
+        "messages",
+        "same"
+      ],
+      [
+        "togglePopover return values incl. force/options",
+        "true,false,true,true,false,false",
+        "same"
+      ],
+      [
+        "auto stack: other autos closed; nested by DOM, source, popovertarget kept; manual unaffected",
+        "matrix c3/c8",
+        "same"
+      ],
+      [
+        "hint stacks: hint keeps autos; nested hint closes autos; unrelated hint closes hints; auto closes hints",
+        "trace c8",
+        "same"
+      ],
+      [
+        "popover attribute change while open hides with events; removal hides without events (pending toggle still fires)",
+        "bt:closed,t:closed / t:open",
+        "same"
+      ],
+      [
+        "popover focusing: autofocus descendant/self; restores focus on hide",
+        "i,out / p,out",
+        "same"
+      ],
+      [
+        "popovertarget: toggle/show/hide actions, input type=button, submit in form submits instead, source on both events = button",
+        "matrix c3/c6",
+        "same"
+      ],
+      [
+        "popoverTargetElement/commandForElement setters set attribute ''",
+        "''",
+        "same"
+      ],
+      [
+        "user Escape hides topmost auto popover, not manual; popover in modal dialog closes first; focus back to invoker",
+        "matrix real.cjs",
+        "same"
+      ],
+      [
+        "light dismiss at pointerup (not pointerdown); press inside keeps; invoker press toggles",
+        "afterdown:true",
+        "same"
+      ],
+      [
+        "invoker commands: show-modal/close/request-close/toggle-/show-/hide-popover/--custom; CommandEvent cancelable, non-bubbling; inapplicable built-in fires nothing; commandfor replaces popovertarget",
+        "matrix c11",
+        "same"
+      ],
+      [
+        "ToggleEvent / CommandEvent prototype accessors",
+        "oldState,newState,source / source,command",
+        "same"
+      ],
+      [
+        "button with commandfor and no type inside a form",
+        "neither submits nor runs the command",
+        "DIFFERS: submits (not done, follow-up)"
+      ],
+      [
+        "Tab inside a modal dialog skips inert content (browser-mode shim uses user-event's tab order)",
+        "cycles within dialog",
+        "DIFFERS in browser mode (shim, follow-up)"
+      ],
+      [
+        "top-layer paint order / ::backdrop hit testing with layout on",
+        "dialog on top",
+        "not done (follow-up)"
+      ]
+    ]
+  },
+  "harness": {
+    "bootstrap_browser_mode": "twbs/bootstrap ace67b7, t146 config, per-file runs of all 44 spec files, release layout binding, own fsModuleCachePath per install: 1681/1707 on main (6405bff build; 591f5be changed only bench data) -> 1690/1707 with the change; 9 fixed, 0 new failures. Fixed: dialog-drawer x5 (repeated Escape with keyboard disabled, dialog and drawer; Menu closes before its drawer on Escape; text-only drawer focus; scroll lock with command=close), datepicker-interaction and datepicker-review native dialog close x2, datepicker-toggle x2 (reopen visible, close in same day click). The remaining dialog test 'set initial focus synchronously when an animated drawer opens' now gets focus right but fails its getAnimations() transition assertion (t177's area).",
+    "wpt": "Full manifest, release default binding: 99409/106633 subtests; 59 gained (open-pseudo-class-in-has 4, dialog-moveBefore-shadow-root 4, controls-inside-link-activation 48 added, select-pseudo-open-top-layer 3 added). Accepted with --allow-pass-drops (named, no passing subtest lost): html/interaction/focus/focusgroup/tentative/top-layer-{inner-focusgroup,popover-excluded,popover-invoker}.html, 16 recorded-failing subtests now NOTRUN: they get past popover setup into testdriver's send_keys, which outside automation waits for manual key input, so the file times out. pass-counts.json and report.json (full run) committed.",
+    "runtime_tests": "496 runtime tests incl. 25 new in runtime-top-layer.test.ts; native-core query test updated for the Chromium 158 modal rule plus a new popover test.",
+    "real_world": "Not run: code search finds no showModal/showPopover/togglePopover in any bench:real suite repo (ariakit, reka-ui, nuxt/ui, element-plus, mui, mantine, tldraw, lexical, vueuse), and the change is gated per document (WeakSet) until a dialog or popover is shown; suites aren't cloned in this container."
+  },
+  "memory": {
+    "method": "Bootstrap browser mode, whole project in one vitest run (--maxWorkers=4), tree peak PSS via mem-run2.mjs, release layout binding; sides: main install, A/A copy of the main install, change; 1 warmup each then interleaved rotating rounds.",
+    "full_project_6_rounds_MB": {
+      "main": [
+        585,
+        603,
+        583,
+        620,
+        612,
+        594
+      ],
+      "aa": [
+        595,
+        587,
+        588,
+        586,
+        593,
+        583
+      ],
+      "change": [
+        607,
+        615,
+        619,
+        602,
+        602,
+        616
+      ]
+    },
+    "full_project_summary": "A/A spread over all main runs 583-620 MB; change 602-619 MB, inside it. Medians: main 598.5, A/A 587.5, change 611 (+~20 MB, ~3%). The change also runs 9 more tests to completion and finishes faster (12.3 s vs 13.2 s median), which changes the workload.",
+    "same_outcome_files_3_rounds_MB": {
+      "files": "40 files whose results don't change (1603/1618 both sides)",
+      "main": [
+        487,
+        524,
+        557
+      ],
+      "aa": [
+        508,
+        517,
+        592
+      ],
+      "change": [
+        517,
+        496,
+        539
+      ],
+      "summary": "change median 517 vs main 524 / A/A 517; within spread"
+    },
+    "changed_outcome_files_3_rounds_MB": {
+      "files": "dialog-drawer, datepicker-interaction/review/toggle (78/89 -> 87/89)",
+      "main": [
+        575,
+        518,
+        572
+      ],
+      "aa": [
+        538,
+        570,
+        564
+      ],
+      "change": [
+        567,
+        569,
+        575
+      ],
+      "summary": "within spread; wall 8.1 s -> 4.6 s (a 5 s timeout no longer hit)"
+    },
+    "laziness": "native-core top_layer Vec is empty until a dialog/popover is shown and removal drops entries in removed subtrees (no node held). Runtime per-element state is a WeakMap entry created on first show; per-document state only for documents that showed one (WeakSet). Documents that never showed a modal skip the inert check (WeakSet)."
+  },
+  "summary": [
+    "Dialog: Chromium 158 focusing steps (autofocus/first focusable/shadow/dialog itself), focus restore on close, inert outside the topmost modal (focus), requestClose()/closedBy, beforetoggle/toggle and a queued close event, close() keeps returnValue without argument, removing open keeps :modal (native-core rule changed), dialog focusable as in Chromium.",
+    "Popover: showPopover/hidePopover/togglePopover, ToggleEvent, :popover-open in native-core (selector engine and Stylo POPOVER_OPEN), auto and hint stacks as Chromium, popovertarget activation, attribute change/removal hiding, focus restore.",
+    "Invoker commands: command/commandForElement, CommandEvent, built-in dialog/popover commands and custom --commands (needed by Bootstrap's scroll-lock test).",
+    "User input: Escape close requests (cancel once per open until activation) and light dismiss at pointerup, only for trusted input or the browser-mode shim's reports (Symbol.for('nativeDom.userInput') gained pointerdown/pointerup; vitest-browser pointer.ts reports them).",
+    "ToggleEvent and CommandEvent registered as globals in @native-dom/vitest and @native-dom/register. Docs: docs/design/dialog-popover.md (decision record), docs/migration.md section."
+  ],
+  "files_outside_brief": "packages/native-core/src (top layer list, :popover-open, open-attribute rule), packages/vitest-browser/src/pointer.ts (pointer reports), packages/vitest/src/index.ts and packages/register/src/index.ts (global names), packages/runtime/src/top-layer.ts (new), html-state.ts (commandForElement field), docs. ua.css needed no change (its popover/dialog/::backdrop rules already match Chromium's).",
+  "gotchas": [
+    "Bootstrap per-file runs with two installs must set ND_FS_CACHE per install: with a shared Vitest fsModuleCache the new install loaded the base install's modules ('locators are used before setup.ts installed them' with base paths) and 13 tests failed spuriously.",
+    "Runtime caches (matches, computed style) key on the document mutation version: native top-layer changes need _bumpMutationVersion(true, false) or :popover-open/:modal and display read stale.",
+    "forms.ts importing a module that imports html-interaction/index creates an evaluation cycle that leaves Event undefined in animations.ts; keep top-layer.ts imported only from index.ts and html-interaction-free modules.",
+    "Chromium probes with page.setContent reuse the window, so user-activation state carries over between cases: use a new page per case."
+  ],
+  "follow_up": "Proposed: (1) browser-mode Tab navigation that skips inert content outside a modal dialog (vitest-browser shim; user-event's tab order ignores inertness); (2) top-layer paint order and ::backdrop hit testing with layout on (elementFromPoint returns the dialog for its backdrop in Chromium); (3) a button with commandfor and no type inside a form neither submits nor runs the command in Chromium 158 (native-dom submits). The animated-drawer Bootstrap test waits on t177 (transition getAnimations).",
+  "ci": "not run (billing)"
+}
