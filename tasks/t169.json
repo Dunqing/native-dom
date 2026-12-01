@@ -1,0 +1,17 @@
+{
+  "id": "t169",
+  "title": "mui-material SwipeableDrawer swipe tests pass with layout on",
+  "depends_on": [],
+  "files": [
+    "packages/bench real-world known-failure lists for mui-material (only if a change is needed)"
+  ],
+  "brief": "Item 1 of the user's \"follow your recommendations\" (decisions.md 2026-12-01 ~11:42). t142 (3e06dc8) recorded 12 mui-material SwipeableDrawer swipe tests as known failures with layout off, reason: \"the test stubs clientWidth only under jsdom (isJsdom()); with layout off native-dom geometry is zero\" (results/t142-a2.json). Confirm those 12 pass in mui-material's real-world run with layout on (release binding built with --features layout, layout: true), at current main. If they pass, land nothing (a check with no change has landed with finding 'confirmed'; give the main SHA it ran on); if any fail, report which and why (status 'landed' with finding 'negative' and the failures, no fix in this task). Make sure the known-failure entries are scoped to layout off, so a layout-on run doesn't skip them; if they aren't, scoping them is the one change this task may land (gate, then push). Lighter verification (decisions.md 2026-11-30 ~14:00). Commits on main (if any) must have Dunqing as both %an and %cn (GIT_AUTHOR_*/GIT_COMMITTER_* from Dunqing's recent commits, also for rebases). Main is past the v0.0.11 release commit 893c215 and the 0.0.11-next.0 release commit d6abc63, whose tags are not pushed: don't touch versions or tags. In a fresh container run pnpm install and pnpm -w build before pnpm -w test; clone real-world suites per packages/bench/README.md (bench:real silently skips missing suites). If a permission check refuses an action (cloning or installing a third-party project, downloading a binary), don't work around it: report what wasn't run. CI not run (billing): record that.",
+  "model": null,
+  "status": "running",
+  "session": null,
+  "attempts": 1,
+  "wip_branch": null,
+  "approval": "The report session relayed (2026-12-01 ~11:42) that the user said \"follow your recommendations\" (decisions.md 2026-12-01 ~11:42).",
+  "blocked_by": null,
+  "archived": false
+}
