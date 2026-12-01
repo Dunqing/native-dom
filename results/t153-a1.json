@@ -1,0 +1,34 @@
+{
+  "task": "t153",
+  "attempt": 1,
+  "status": "landed",
+  "finding": "negative",
+  "sha": null,
+  "research_sha": "a9add0e (research/browser-mode-on-native-dom: research/browser-mode/data/2026-12-01-t153/)",
+  "wip_branch": "wip/perf-2-t153 (a9add0e, same as the research commit; can be deleted)",
+  "gate": "No change to main, so no gate run. CI not run, billing.",
+  "measured_on": {"main": "ed92c8d", "binding": "release, --features layout, md5 c6d306f94953f385e17f0982421c2dca (same native code as t146)", "machine": "4 vCPU, 15 GB, Node 22.23.5", "harness": "t146 configs and pass-in-both lists, --maxWorkers=4, phase reporter; --cpu-prof per worker (threads pool, one thread per file)"},
+  "summary": [
+    "base-ui-solid (324 files, 117.3 s vs Chromium 79.2 s): two causes. (1) Harness: 23 SSR files call renderOnServer, which the t146 harness registers in process, so each such file starts its own Vite dev server in its worker (about 1.5 s CPU per file). Those 23 files take 25.3 s vs 13.6 s; the other 301 take 98.7 s (A/A 99.7 s) vs 75.4 s, so 0.76x. (2) Module loading: for the 301 files, setup+import+transform is 183 s summed vs Chromium's 129 s (about 13.5 s of the 23 s wall gap); setup alone is 296 vs 55 ms per file, since setup files are each fresh thread's first imports. Environment load is 68 ms per file (about 5 s wall), the tests phase 121 vs 103 s summed (about 4.5 s wall).",
+    "Preact (8.1-8.5 s vs 6.9-7.5 s): per file, native-dom pays environment load 50 ms and setup 44 ms against Chromium's 9 ms setup; the tests phase is 1.7-1.8 s vs 1.15-1.2 s summed. Worker CPU: module loading/compile 43%, Vitest/Vite 15%, other Node 10%, GC 15%, native-dom 15% (runtime load 7.3%, environment setup 5.1%, DOM calls 2.9%).",
+    "native-dom's own CPU is about 10-15% of worker CPU, most of it per-file runtime load (vm.Script with code cache 11 ms, top-level evaluation 5-7 ms, native addon per-thread init 3 ms) and window setup (16-22 ms: globals 7, Node's lazy TextDecoder 2.6, interface tags 2.6, Window 2.3). DOM calls in base-ui-solid (65-file subset, 7.6 s CPU) spread over many APIs: computed-style reads 0.97 s (native Stylo restyle), style.setProperty 0.58 s, focus 0.48 s, insertBefore 0.32 s, the rest below 0.26 s each.",
+    "No single DOM/runtime item is above about 2.5% of either suite's wall, and the per-file costs are already code-cached and lazy, so nothing landed (finding negative). Clearest structural candidate if wanted later: style.setProperty serializes the whole declaration block and rewrites the style attribute on every call; Chromium syncs the inline style into the attribute lazily, on read."
+  ],
+  "candidates_for_new_tasks": [
+    "Package (@native-dom/vitest-browser): run a project's test.browser.commands in Vitest's main process (as Chromium mode does) instead of only in-process registerCommands, or document the per-worker cost; base-ui-solid's renderOnServer costs about 11.6 s of wall on 23 files.",
+    "Runtime: lazy style-attribute sync for CSSStyleDeclaration.setProperty (Chromium behavior), worth about 0.5% of base-ui-solid's CPU; only if measured worth it."
+  ],
+  "note_for_coord_vitest_1": [
+    "Module loading is 32-43% of worker CPU in browser mode on native-dom (base-ui-solid, Preact): each test file runs in a fresh worker thread (threads pool, isolate), which pays Node's thread bootstrap (compileForInternalLoader 1.5-2.3 s per run) and recompiles every module: Vitest's module evaluator vm.Script 4.6 s, compileSourceTextModule 6.4 s and CJS wrapSafe 3.3 s on a 65-file base-ui-solid subset (101.7 s worker CPU). Chromium's import+setup is 129 s summed vs native-dom's 183 s on 301 files.",
+    "NODE_COMPILE_CACHE on the same 65-file subset: wall 27.7/25.8/25.7 s -> 25.4/24.2/23.9 s (3 interleaved rounds, each lower than its pair, about -7%), setup phase about 19.0 -> 16.0 s summed. Caveat (docs/design/performance.md, Code caching): on Node 22 and 24, Node's compile cache can miscompile classes with more than 75 context locals (V8 before 13.7), so it isn't safe to enable for user code there; a code cache for Vitest's transformed modules in its module runner would be the safer lever.",
+    "Setup files are each fresh thread's first imports, so they carry the shared dependency loading: base-ui-solid's setup phase is 296 ms per file on native-dom vs 55 on Chromium.",
+    "Preact's render-to-string returning '' (t146) was not looked at here."
+  ],
+  "gotchas": [
+    "Vitest's execArgv is read per project: with inline test.projects (base-ui-solid), --execArgv on the command line produces no profiles; set test.execArgv in each project (ND_EXEC_ARGV in research/.../2026-12-01-t153/scripts/base-ui-solid.vitest.package.config.mts).",
+    "Async setup-file imports lose their stacks in CPU profiles (runSetupFiles shows 77 ms), so the setup phase's cost is found by the phase reporter and experiments, not by stack attribution.",
+    "V8's profiler charges napi calls like setPropertyCssText to the calling JS function's self time; a large self time on a thin wrapper is native work.",
+    "MenuCheckboxItemIndicator 'should remove the indicator when the animation finishes' failed once in four full native-dom runs (flaky).",
+    "t146's file lists are files/<project>.txt on the research branch; bm3.sh expects <files dir>/<project>/files.txt."
+  ]
+}
