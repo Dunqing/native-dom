@@ -374,6 +374,56 @@ describe("native-dom Vitest environment", () => {
     }
   });
 
+  it("gives Node's WebSocket Node's events for the ones it constructs with the global Event", async () => {
+    // Node's bundled undici extends Node's EventTarget, but creates its "open" event with
+    // the global Event, the window's here; Node's dispatchEvent rejected it
+    // (ERR_INVALID_ARG_TYPE) and the open listener never ran.
+    const [{ createServer }, { createHash }] = await Promise.all([
+      import("node:http"),
+      import("node:crypto")
+    ]);
+    const server = createServer();
+    server.on("upgrade", (request, socket) => {
+      const accept = createHash("sha1")
+        .update(`${request.headers["sec-websocket-key"]}258EAFA5-E914-47DA-95CA-C5AB0DC85B11`)
+        .digest("base64");
+      socket.write(
+        "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n" +
+          `Sec-WebSocket-Accept: ${accept}\r\n\r\n`
+      );
+      // A text frame "hi", then a close frame once the client closes.
+      socket.write(Buffer.from([0x81, 0x02, 0x68, 0x69]));
+      socket.on("data", () => socket.end(Buffer.from([0x88, 0x00])));
+    });
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const url = `ws://127.0.0.1:${(server.address() as AddressInfo).port}`;
+    const result = environment.setup(globalThis, {}) as { teardown(global: object): void };
+    try {
+      const events: string[] = [];
+      const reported = await captureHostErrors(async () => {
+        const socket = new WebSocket(url);
+        await new Promise<void>((resolve) => {
+          for (const type of ["open", "message", "error"]) {
+            socket.addEventListener(type, () => events.push(type));
+          }
+          socket.addEventListener("message", () => socket.close());
+          socket.addEventListener("close", () => resolve());
+        });
+      });
+      expect(reported).toEqual([]);
+      expect(events).toEqual(["open", "message"]);
+      // The page's own events of those types stay the window's.
+      const window = (document as unknown as { _associatedWindow: { Event: typeof Event } })
+        ._associatedWindow;
+      expect(new Event("open")).toBeInstanceOf(window.Event);
+      expect(new Event("error")).toBeInstanceOf(window.Event);
+    } finally {
+      result.teardown(globalThis);
+      server.closeAllConnections();
+      server.close();
+    }
+  });
+
   it("refuses nativeDom.layout on a binding without layout", async () => {
     const { global, teardown } = await setupEnvironment();
     const layoutBinding = hasLayoutBinding(global.document);

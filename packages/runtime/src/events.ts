@@ -106,6 +106,52 @@ const eventClock: () => number =
     ? globalThis.performance.now.bind(globalThis.performance)
     : Date.now;
 
+// Node's classes as they were when the runtime loaded, before a test environment put the
+// window's on the global. Node's bundled undici extends these (test environments give
+// undici Node's classes while it loads), but its WebSocket and EventSource construct their
+// "open" and "error" events with the global Event, the window's here, and Node's
+// dispatchEvent rejects those ("The \"event\" argument must be an instance of Event").
+// The window's Event gives that caller one of Node's instead. Not browser behavior:
+// interop with the host, as for undici's timers in index.ts.
+const hostEvent = globalThis.Event as unknown as
+  | (new (type: string, init?: EventInit) => object)
+  | undefined;
+const hostEventTarget = globalThis.EventTarget as unknown as { prototype: object } | undefined;
+const hostEventCallerPrefix = "node:internal/deps/undici/";
+const hostEventStackHolder: { stack?: unknown } = {};
+
+function isHostEventCall(): boolean {
+  const errorConstructor = Error as ErrorConstructor & {
+    prepareStackTrace?: (error: Error, frames: NodeJS.CallSite[]) => unknown;
+  };
+  const prepare = errorConstructor.prepareStackTrace;
+  const limit = Error.stackTraceLimit;
+  Error.stackTraceLimit = 1;
+  // The frame below the Event constructor: undici's event factory or its dispatch.
+  errorConstructor.prepareStackTrace = (_, frames) =>
+    frames[0]?.getFileName()?.startsWith(hostEventCallerPrefix) === true;
+  try {
+    Error.captureStackTrace(hostEventStackHolder, Event);
+    if (hostEventStackHolder.stack !== true) {
+      return false;
+    }
+  } finally {
+    hostEventStackHolder.stack = undefined;
+    errorConstructor.prepareStackTrace = prepare;
+    Error.stackTraceLimit = limit;
+  }
+  // undici has loaded, so reading WebSocket costs nothing. If undici loaded with the
+  // window's classes on the global (no test environment guarded it), its targets take
+  // the window's events.
+  const webSocket = (globalThis as { WebSocket?: { prototype?: unknown } }).WebSocket;
+  return (
+    hostEventTarget !== undefined &&
+    typeof webSocket?.prototype === "object" &&
+    webSocket.prototype !== null &&
+    Object.prototype.isPrototypeOf.call(hostEventTarget.prototype, webSocket.prototype)
+  );
+}
+
 // EventModifierInit's modifiers beyond the four with their own attributes, as bits,
 // kept only for the events that set one.
 const extraModifierBits = new WeakMap<object, number>();
@@ -184,10 +230,11 @@ export class Event {
   declare readonly BUBBLING_PHASE: 3;
 
   // As in the DOM standard, the attributes are accessors on the prototype.
-  #type: string;
-  #bubbles: boolean;
-  #cancelable: boolean;
-  #composed: boolean;
+  // Assigned in the constructor, unless it returns one of Node's events (isHostEventCall).
+  #type!: string;
+  #bubbles!: boolean;
+  #cancelable!: boolean;
+  #composed!: boolean;
   // Coarsened to 5 microseconds, the finest resolution browsers expose.
   #timeStamp = Math.round(eventClock() * 200) / 200;
   #target: EventTarget | null = null;
@@ -216,6 +263,16 @@ export class Event {
       throw new TypeError(
         `Failed to construct '${new.target.name}': 1 argument required, but only 0 present.`
       );
+    }
+    // undici only constructs these two types with the global Event (see isHostEventCall).
+    if (
+      new.target === Event &&
+      (type === "open" || type === "error") &&
+      hostEvent !== undefined &&
+      (hostEvent as unknown) !== Event &&
+      isHostEventCall()
+    ) {
+      return new hostEvent(type, init ?? undefined) as Event;
     }
     // A null or undefined dictionary takes the defaults.
     const options: EventInit = init ?? {};
