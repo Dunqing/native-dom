@@ -1,0 +1,111 @@
+{
+ "task": "t146",
+ "attempt": 1,
+ "status": "landed",
+ "sha": "4bc4e59",
+ "research_sha": "c99edf3 (research/browser-mode-on-native-dom)",
+ "wip_branch": "wip/perf-2-t146",
+ "gate": "Docs-only change on main (packages/bench/README.md), so `pnpm -w fmt` is the gate per AGENTS.md. The README passes; the run still fails on tests/compat/wpt/pass-counts.json, which already fails on main at 00d1b9a (not touched here). No runtime change, so no WPT. CI not run, billing.",
+ "summary": [
+  "Added 5 projects to the browser-mode harness (research branch research/browser-mode/scripts/perf/t146/): configs with nativeDomBrowser(), pinned commits, pass-in-both file lists, and the timing driver bm3.sh after t99's bm2.sh (A/A control, release layout binding, main 00d1b9a).",
+  "Pass counts, native-dom vs Chromium: Umbraco.UI 249/1122, Bootstrap 1638/1707 (the 43 tests of collapse.spec.js never finish: infinite recursion), Preact 1436/1486, VueUse 746/759, base-ui-solid 9927/10166.",
+  "Speed (Chromium wall / native-dom wall, pass-in-both files, --maxWorkers=4): Bootstrap 1.14, Umbraco.UI 1.08, VueUse 0.99, Preact 0.87, base-ui-solid 0.77. Peak PSS is 2.0-4.0x lower on native-dom everywhere.",
+  "Main gets the README section (results table, wiring pitfalls). The harness configs and data live on the research branch, as Vuetify's and bits-ui's do: the browser-mode harness isn't on main.",
+  "react-data-grid skipped: devEngines require Node 26 and npm 12, and it runs Vitest through vite-plus."
+ ],
+ "candidates": [
+  {"project": "umbraco/Umbraco.UI", "framework": "Lit web components", "suite": "1122 tests / 87 files", "vitest": "5.1.0", "picked": true, "why": "web components: shadow DOM, form-associated custom elements, popovers"},
+  {"project": "twbs/bootstrap", "framework": "plain DOM", "suite": "1707 / 44", "vitest": "5.1.0", "picked": true, "why": "no framework; focus, dialogs, scrolling, forms, carousels"},
+  {"project": "preactjs/preact", "framework": "Preact", "suite": "1486 (+11 skipped) / 105", "vitest": "5.0.0", "picked": true, "why": "React-like core renderer; heavy DOM mutation, events, style and attribute reflection"},
+  {"project": "vueuse/vueuse", "framework": "Vue", "suite": "759 (+7) / 92", "vitest": "5.1.0", "picked": true, "why": "Vue composables over observers, pointer, keyboard, scroll and element size"},
+  {"project": "ZerNico/base-ui-solid", "framework": "Solid 2", "suite": "10166 (+478) / 431", "vitest": "5.1.0", "picked": true, "why": "large headless UI suite: focus management, pointer, popups, forms, floating positioning"},
+  {"project": "Comcast/react-data-grid", "framework": "React", "suite": "38 files", "vitest": "5.1.0 via vite-plus", "picked": false, "why": "devEngines require Node 26 and npm 12; runs Vitest through vite-plus"},
+  {"project": "inokawa/virtua", "framework": "React/Vue/Solid/Svelte", "suite": "54 files", "vitest": "5.1.1", "picked": false, "why": "virtual scrolling depends on exact layout; a candidate for a later round"},
+  {"project": "oruga-ui/oruga", "framework": "Vue", "suite": "8 browser files", "vitest": "5.0.5", "picked": false, "why": "too small; VueUse covers Vue"},
+  {"project": "Kong/kongponents", "framework": "Vue", "suite": "64 files", "vitest": "4.1.12", "picked": false, "why": "Vitest 4"},
+  {"project": "WickyNilliams/cally", "framework": "web components", "suite": "13 files", "vitest": "4.0.16", "picked": false, "why": "Vitest 4; Umbraco.UI covers web components"},
+  {"project": "melt-ui/next-gen", "framework": "Svelte", "suite": "2 files", "vitest": "3.2.4", "picked": false, "why": "Vitest 3; bits-ui covers Svelte"},
+  {"project": "liveblocks/frimousse", "framework": "React", "suite": "18 files", "vitest": "3.0.8", "picked": false, "why": "Vitest 3"}
+ ],
+ "projects": [
+  {
+   "project": "umbraco-ui", "commit": "7aa90326ce6a", "chromium": "1122/1122", "native_dom": "249/1122",
+   "speed_ratio": 1.08, "speed_detail": "3768 ms vs Chromium 4085 ms, 28 files/197 tests, 6 rounds, A/A 1.2%",
+   "mem_ratio": 2.55, "peak_pss_mb": {"native": 487, "chromium": 1244},
+   "top_failures": [
+    {"count": 820, "cause": "runtime: document.importNode (Lit's template clone) runs attributeChangedCallback on a defined custom element before its constructor has run ('this._$attributeToProperty is not a function'). Chromium clones it un-upgraded and enqueues the upgrade, so the callback runs after construction. Many downstream failures (form tests) likely follow from it."},
+    {"count": 24, "cause": "runtime: ElementInternals.setValidity() counts a dictionary member that isn't a ValidityStateFlags flag ({valid: true}) as a flag and throws; Chromium ignores it."},
+    {"count": 14, "cause": "package: userEvent.hover(el, {position}) reaches Vitest's client iframe lookup ('Cannot find iframe element')."},
+    {"count": 15, "cause": "rest: popover focus restoration, RTL direction, form tests (to recheck after the importNode fix)."}
+   ]
+  },
+  {
+   "project": "bootstrap", "commit": "ace67b724759", "chromium": "1707/1707", "native_dom": "1638/1664 run (collapse.spec.js, 43 tests, never finishes)",
+   "speed_ratio": 1.14, "speed_detail": "7178 ms vs 8148 ms, 35 files/1364 tests, 2 rounds, A/A 0.8%",
+   "mem_ratio": 2.09, "peak_pss_mb": {"native": 525, "chromium": 1095},
+   "top_failures": [
+    {"count": "43 (file hangs)", "cause": "runtime: HTMLElement.click() has no 'click in progress' flag. A click() from a handler of the same element's click re-enters (collapse accordion test) and recurses until the stack overflows, hanging the whole run. Chromium (and the HTML spec) return early."},
+    {"count": 9, "cause": "native <dialog> modal behavior: Escape/cancel handling, close events, initial focus, scroll lock."},
+    {"count": 5, "cause": "editing in the package: typing over a selection or at a collapsed caret in OTP inputs inserts instead of replacing; undo."},
+    {"count": 5, "cause": "resolved colors: contrast checks read rgba(0,0,0,0) or equal colors."},
+    {"count": 3, "cause": "sequential Tab navigation order (popup to next field, appended menu)."},
+    {"count": 4, "cause": "layout precision: scroll-padding snap offset, transform matrix rounding, 320.001 vs 320."}
+   ]
+  },
+  {
+   "project": "preact", "commit": "05d9e9bfbf89", "chromium": "1486/1486 (+11 skipped)", "native_dom": "1436/1486 (+12 skipped)",
+   "speed_ratio": 0.87, "speed_detail": "7961 ms vs 6957 ms, 86 files/802 tests, 2 rounds, A/A 1.9%. Tests take about 1.1 s (Chromium) and 1.6 s (native-dom) of the wall; the rest is startup and module loading",
+   "mem_ratio": 2.04, "peak_pss_mb": {"native": 519, "chromium": 1058},
+   "top_failures": [
+    {"count": "~30", "cause": "runtime: ChildNode.remove() calls the page-visible removeChild, so a test that patches Element.prototype.removeChild logs an extra call (keys/fragments operation logs). Chromium's remove() doesn't go through JS properties."},
+    {"count": 8, "cause": "module loading (note for coord/vitest-1): preact-render-to-string returns '' (useId, signals hydration, useSyncExternalStore server snapshot)."},
+    {"count": 5, "cause": "runtime: missing IDL attributes translate (3) and HTMLTableElement.border, and an enumerable boolean property."},
+    {"count": 5, "cause": "runtime: CSSStyleDeclaration.setProperty is a per-instance bound function, so vi.spyOn(CSSStyleDeclaration.prototype) misses it (2); shorthand/unit serialization (border-image, stopOpacity, background-size)."},
+    {"count": 2, "cause": "runtime: no SVGGElement interface (plain SVGElement); innerHTML set to a String object fails napi conversion."}
+   ]
+  },
+  {
+   "project": "vueuse", "commit": "6680e578f149", "chromium": "759/759 (+7 skipped)", "native_dom": "746/759 (+7)",
+   "speed_ratio": 0.99, "speed_detail": "14400 ms vs 14274 ms, 85 files/719 tests, 6 rounds, A/A 0.2%. Wall time is bound by tests that wait on timers (useTransition about 2.9 s on both sides)",
+   "mem_ratio": 4.03, "peak_pss_mb": {"native": 413, "chromium": 1666},
+   "top_failures": [
+    {"count": 8, "cause": "runtime: no indexedDB (useIDBKeyval)."},
+    {"count": 3, "cause": "package: keyboard events differ from Playwright's: keyCode is 0 for 'A'..'Z' and digits outside user-event's key map (onStartTyping), and held keys don't set repeat (onKeyStroke dedupe)."},
+    {"count": 1, "cause": "package: the window's integer timer ids break undici's WebSocket reconnect (fastNowTimeout.refresh)."},
+    {"count": 1, "cause": "iframe inside nested shadow DOM (out of scope)."}
+   ]
+  },
+  {
+   "project": "base-ui-solid", "commit": "7110af2ca040", "chromium": "10166/10166 (+478 skipped)", "native_dom": "9927/10166 (+475)",
+   "speed_ratio": 0.77, "speed_detail": "104750 ms vs 80234 ms, 324 files/4823 tests, 2 rounds, A/A 0.1%. Summed per-file time is 167 s vs 105 s, so the tests themselves run slower (not profiled)",
+   "mem_ratio": 2.14, "peak_pss_mb": {"native": 1451, "chromium": 3100},
+   "top_failures": [
+    {"count": "~81", "cause": "CSS transitions/animations: getAnimations() on null, data-ending-style/starting-style never set, wrong animation counts."},
+    {"count": "~19", "cause": "layout values: resolved percentages ('50%' vs px), sizes and positions."},
+    {"count": 18, "cause": "test timeouts: Menubar click and hover flows with contained/detached triggers."},
+    {"count": 11, "cause": "focus: toHaveFocus after keyboard/pointer interaction."},
+    {"count": 6, "cause": "package: an element with id 'vitest-tester-style' in the test document (Chromium keeps it in the parent page)."},
+    {"count": "~107", "cause": "other: menu, tooltip, menubar, combobox and popover open/close flows (not classified further)."}
+   ]
+  }
+ ],
+ "finding": [
+  "Package (@native-dom/vitest-browser): nativeDomBrowser() keeps a project's own test.environment (??=), so a config that sets 'jsdom' for its jsdom mode silently runs in jsdom. base-ui-solid's first run did (3893/10166). Overriding it or warning would avoid this.",
+  "Runtime candidates for new tasks (user to decide): click-in-progress flag (Bootstrap hang), order of custom element reactions on importNode/clone (Umbraco.UI, 820 tests), setValidity ignoring non-flag members (24), remove() not going through removeChild (Preact ~30), indexedDB (VueUse 8), translate/border IDL attributes, SVGGElement.",
+  "Package candidates: keyboard keyCode/repeat as Playwright sets them; hover/click with position; the 'vitest-tester-style' element in the test document; undici WebSocket with integer timer ids.",
+  "Speed: native-dom is behind Chromium on Preact (0.87: startup and module loading dominate a ~1 s test load) and base-ui-solid (0.77: the test time itself is 1.6x). None meets the >= 1.5x browser-mode target; Bootstrap (1.14) and Umbraco.UI (1.08) come closest. Peak PSS is 2-4x lower everywhere."
+ ],
+ "module_loading_notes_for_coord_vitest_1": [
+  "Preact: preact-render-to-string output is '' under native-dom (8 tests).",
+  "base-ui-solid: externalized CJS testing libraries load a second framework copy through Node; Vitest's worker pool takes Node --conditions from the root config only."
+ ],
+ "gotchas": [
+  "nativeDomBrowser() keeps the project's test.environment; check navigator.userAgent in one test.",
+  "Solid's Vite plugin defaults the environment to jsdom if browser.enabled is missing; keep the browser block.",
+  "Adding Solid's plugins at the root of an inline-projects config runs the fixtures transform twice ('Cannot redefine property: __ssrSource').",
+  "Each project's Playwright wants its own headless-shell revision: symlink /opt/pw-browsers/chromium_headless_shell-1243 as 1234/1243/1248/1254/1255.",
+  "A hanging file (stack overflow in a promise loop) writes a 160 MB log in minutes; cap logs (head -c) and run per file to isolate it.",
+  "Umbraco.UI's pass-in-both list is only 28 files: re-time it after the importNode fix."
+ ],
+ "measured_on": {"main": "00d1b9a", "binding": "release, --features layout, md5 c6d306f94953f385e17f0982421c2dca, 17331312 bytes", "machine": "4 vCPU, 15 GB, Node 22.23", "data": "research/browser-mode/data/2026-12-01-t146-more-projects/"}
+}
