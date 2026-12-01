@@ -1,0 +1,19 @@
+{
+  "id": "t175",
+  "title": ":focus-visible ignores untrusted pointer/mouse events, as Chromium",
+  "depends_on": [],
+  "files": [
+    "packages/runtime/src/html-interaction.ts (noteInputModality and the focus-visible heuristic)",
+    "docs that document the input-modality choice",
+    "benchmarks/realworld-known-failures/mui-material.json: only removing the 4 :focus-visible entries t173 added"
+  ],
+  "brief": "Item (1) of the user's \"Yes\" (decisions.md 2026-12-01 ~12:39), from t173 (results/t173-a1.json). native-dom counts dispatched (untrusted) input events as the user's for the :focus-visible heuristic (noteInputModality, a documented choice); Chromium 158 ignores untrusted pointerdown/mousedown there, so programmatic focus after a dispatched pointerdown still matches :focus-visible. Follow Chromium: probe Chromium 158 (local Playwright) for dispatched pointerdown/mousedown/keydown then focus(), element.focus() with no prior input, and focus({focusVisible}); match each case; label it Chromium (AGENTS.md 'Browser behavior'); update the documented choice in docs; add regression tests. Run every real-world suite (Node suites use fireEvent/user-event, all untrusted): if any suite's tests start failing because of this, write status 'blocked' with the list and counts before landing, so the user can decide. Done when MUI's 4 :focus-visible tests pass (ButtonBase and Chip 'has a focus-visible polyfill', Tooltip 'ignores base focus', MenuList 'should not get focusVisible class on click'; remove their known-failure entries), the gate passes, and the WPT folders it reaches (html/interaction/focus, css/selectors focus-visible) show 0 unexpected (t132 pass-count rules: subtest names recorded; drops only with --allow-pass-drops for a named, intended drop). Lighter verification (decisions.md 2026-11-30 ~14:00). Commits on main must have Dunqing as both %an and %cn (GIT_AUTHOR_*/GIT_COMMITTER_* from Dunqing's recent commits, also for rebases). Don't touch versions or tags (release on hold). In a fresh container run pnpm install and pnpm -w build first; clone real-world suites per packages/bench/README.md (bench:real silently skips missing suites). If a permission check refuses an action, don't work around it: report what wasn't run. CI not run (billing): record that.",
+  "model": null,
+  "status": "running",
+  "session": null,
+  "attempts": 1,
+  "wip_branch": null,
+  "approval": "The report session relayed (2026-12-01 ~12:39) that the user said \"Yes\" (decisions.md 2026-12-01 ~12:39).",
+  "blocked_by": null,
+  "archived": false
+}
