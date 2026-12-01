@@ -15228,9 +15228,24 @@
       "(harness)"
     ]
   },
-  "html/interaction/focus/focusgroup/tentative/top-layer-inner-focusgroup.html": 0,
-  "html/interaction/focus/focusgroup/tentative/top-layer-popover-excluded.html": 0,
-  "html/interaction/focus/focusgroup/tentative/top-layer-popover-invoker.html": 0,
+  "html/interaction/focus/focusgroup/tentative/top-layer-inner-focusgroup.html": {
+    "pass": [],
+    "fail": [
+      "(harness)"
+    ]
+  },
+  "html/interaction/focus/focusgroup/tentative/top-layer-popover-excluded.html": {
+    "pass": [],
+    "fail": [
+      "(harness)"
+    ]
+  },
+  "html/interaction/focus/focusgroup/tentative/top-layer-popover-invoker.html": {
+    "pass": [],
+    "fail": [
+      "(harness)"
+    ]
+  },
   "html/interaction/focus/focusgroup/tentative/untraversable-tabindex-minus-one.html": {
     "pass": [],
     "fail": [

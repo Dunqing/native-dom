@@ -2002,18 +2002,6 @@
       "reason": "20 of 21 subtests fail; first: assert_true: focusGroup should be a DOMTokenList instance expected true got false"
     },
     {
-      "file": "html/interaction/focus/focusgroup/tentative/top-layer-inner-focusgroup.html",
-      "reason": "Missing API: HTMLElement.prototype.showPopover() is undefined; Chromium has it. The tests also drive input through testdriver.js."
-    },
-    {
-      "file": "html/interaction/focus/focusgroup/tentative/top-layer-popover-excluded.html",
-      "reason": "Missing API: HTMLElement.prototype.showPopover() is undefined; Chromium has it. The tests also drive input through testdriver.js."
-    },
-    {
-      "file": "html/interaction/focus/focusgroup/tentative/top-layer-popover-invoker.html",
-      "reason": "Missing API: HTMLElement.prototype.showPopover() is undefined; Chromium has it. The tests also drive input through testdriver.js."
-    },
-    {
       "file": "html/interaction/focus/focusreset/focusreset-basic.tentative.html",
       "reason": "5 of 9 subtests fail; first: assert_true: document has onfocusreset expected true got false"
     },

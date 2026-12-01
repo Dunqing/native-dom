@@ -506,6 +506,21 @@
     },
     {
       "file": "packages/happy-dom/test/nodes/html-dialog-element/HTMLDialogElement.test.ts",
+      "test": "HTMLDialogElement get returnValue() Should be set when close has been called with a return value",
+      "reason": "close(result) on a dialog that is not open does nothing, so returnValue stays '' (HTML Standard; checked in Chromium 158); happy-dom sets it."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-dialog-element/HTMLDialogElement.test.ts",
+      "test": "HTMLDialogElement close() Should be possible to close the dialog with a return value",
+      "reason": "close() and close(undefined) keep the previous returnValue (checked in Chromium 158); happy-dom resets it to ''."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-dialog-element/HTMLDialogElement.test.ts",
+      "test": "HTMLDialogElement close() Should dispatch a close event",
+      "reason": "The close event fires on a later task, as in Chromium 158; happy-dom fires it synchronously."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-dialog-element/HTMLDialogElement.test.ts",
       "test": "HTMLDialogElement get open() Should be open when showModal has been called",
       "reason": "showModal() throws InvalidStateError for a dialog that is not in a document, per the HTML Standard and Chromium; happy-dom shows it."
     },
