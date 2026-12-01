@@ -1,0 +1,14 @@
+{
+  "task": "t130",
+  "status": "landed",
+  "sha": "871aac33",
+  "gate": "pass: AGENTS.md gate, native-core.yml steps and release:packages:pack, on 175ce80 and again on 871aac3 after rebasing over 602ee06 (t131). CI not run, billing.",
+  "summary": "Reproduced N2 on main 3164477: range inputs sanitized their value (10, 3, 5, 0) but native validity read the raw attribute, giving rangeOverflow/stepMismatch/rangeUnderflow, :invalid, :out-of-range and form.checkValidity() false. native-core now sanitizes range values with validity::sanitize_range (Chromium StepRange::ClampValue, mirroring the runtime's sanitizeRangeValue: midpoint for an invalid value, clamp, snap to step from min, rounding up on a tie and stepping down if that overshoots max), and range_check treats a range max below min as min. After the fix the audit probe matches Chromium: all valid, form valid. Tests: Rust unit cases in validity.rs (off-step, negative, max<min, invalid, step=any, float noise) and a runtime-elements.test.ts regression test (validity, checkValidity, :invalid/:out-of-range/:in-range).",
+  "verification": "WPT html/semantics/forms + css/selectors with the release binding at 175ce80 (same native code as 871aac3): 8498/10562 subtests, 0 unexpected, no file above or below pass-counts.json, so pass-counts.json is unchanged. Real-world suites not run: the change only affects range inputs whose value is out of range or off-step.",
+  "gotchas": [
+    "The audit's max<min case (min=5 max=1 value=3) also needed range_check's maximum raised to min, a few lines outside the listed sanitize region (forms.rs range_check).",
+    "The regression test is in packages/runtime/src/runtime-elements.test.ts, outside the task's listed files: no native-level validity test harness exists.",
+    "The partial WPT run rewrote tests/compat/wpt/report.json; it was reverted and not committed, so the full-manifest report stays intact."
+  ],
+  "wip_branch": "wip/perf-2-t130"
+}
