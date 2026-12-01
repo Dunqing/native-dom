@@ -1,0 +1,80 @@
+{
+  "task": "t170",
+  "attempt": 1,
+  "status": "landed",
+  "finding": null,
+  "research_sha": "62305da5173ffccfddd95f6cbaa3a44f60bc5326",
+  "research_path": "research/browser-mode-on-native-dom: research/browser-mode/data/2026-12-01-t170/",
+  "summary": [
+    "No regression on d6abc63 (release: native-dom v0.0.11-next.0). Release binding built with --features layout (17.3 MB, md5 293b72f8b09e2217dfac4c49884237f0, release profile checked by the harness), packages packed at 0.0.11-next.0. Correctness only, nothing timed.",
+    "Real-world (bench:real, native-dom, --runs=1 --warmup=0, each suite alone, layout off): 13 of 14 suites pass; lexical fails only the 8 known date-dependent DateTimeComponent tests (expected a day to pick), the same 8 as t142-a2 at 98503e3.",
+    "Browser mode, native-dom side via @native-dom/vitest-browser, one run each: Vuetify, Preact, Bootstrap and VueUse equal their last counts; bits-ui 1600/1620 on reruns (above 1599); Umbraco.UI 1050/1122 (up from 775, t148); base-ui-solid 9936 (up from 9927, t146). No test fails now that was missing from the recorded failure lists (t146 lists for base-ui-solid/VueUse/Preact/Umbraco.UI, t161 misses for Vuetify)."
+  ],
+  "table": [
+    {
+      "suite": "real-world: tanstack-query-core, tanstack-react-query, tanstack-solid-query, nuxt-ui, tanstack-lit-query, tldraw-editor, tldraw-ui, element-plus, reka-ui-core, mui-material, vueuse, ariakit, mantine",
+      "last": "pass (t142-a2, 98503e3; also t160)",
+      "d6abc63": "pass",
+      "regressions": []
+    },
+    {
+      "suite": "real-world: lexical",
+      "last": "8 DateTimeComponent failures, date-dependent (t142-a2)",
+      "d6abc63": "the same 8 DateTimeComponent failures",
+      "regressions": [],
+      "note": "known, by date"
+    },
+    {
+      "suite": "browser mode: Vuetify (9a5ca3b, Vitest 5.1.2)",
+      "last": "1391/1491 (t161)",
+      "d6abc63": "1391/1491",
+      "regressions": []
+    },
+    {
+      "suite": "browser mode: bits-ui",
+      "last": "1599/1620 (t154)",
+      "d6abc63": "1598/1620 r1; 1600/1620 r2, r3",
+      "regressions": [],
+      "note": "r1 extras: pin-input should handle ArrowLeft navigation correctly / should correctly replace characters when navigating back with ArrowLeft and typing, the flake t154 recorded; both pass on reruns"
+    },
+    {
+      "suite": "browser mode: Preact",
+      "last": "1467/1497 (t158)",
+      "d6abc63": "1467/1497",
+      "regressions": []
+    },
+    {
+      "suite": "browser mode: Bootstrap (per file)",
+      "last": "1680/1707 (t149)",
+      "d6abc63": "1680/1707",
+      "regressions": []
+    },
+    {
+      "suite": "browser mode: Umbraco.UI",
+      "last": "775/1122 (t148; t151 266 on its own base)",
+      "d6abc63": "1050/1122",
+      "regressions": []
+    },
+    {
+      "suite": "browser mode: VueUse",
+      "last": "746/759 + 7 skipped (t146)",
+      "d6abc63": "746 passed, 13 failed, 7 todo (766)",
+      "regressions": []
+    },
+    {
+      "suite": "browser mode: base-ui-solid",
+      "last": "9927/10166 + 478 skipped (t146)",
+      "d6abc63": "9936 passed, 233 failed, 475 skipped (10644)",
+      "regressions": []
+    }
+  ],
+  "not_run": [
+    "Chromium sides of the browser-mode projects (not needed for native-dom counts).",
+    "CI not run (billing)."
+  ],
+  "gotchas": [
+    "Umbraco.UI npm ci was allowed this time (refused for t156).",
+    "bits-ui: npx svelte-kit sync still fails (could not determine executable); ./node_modules/.bin/svelte-kit sync works.",
+    "Bootstrap counts come from perfile.sh with ND_BROWSER_PACKAGE exported; perfile.sh does not set it itself."
+  ]
+}
