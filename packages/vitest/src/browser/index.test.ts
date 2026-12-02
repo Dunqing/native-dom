@@ -1,4 +1,5 @@
-import { basename } from "node:path";
+import { cpSync, rmSync, writeFileSync } from "node:fs";
+import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { isMainThread } from "node:worker_threads";
 import { describe, expect, it } from "vite-plus/test";
@@ -14,6 +15,22 @@ import {
 
 const fixture = fileURLToPath(new URL("../../test/browser-fixture/", import.meta.url));
 const source = (path: string) => fileURLToPath(new URL(path, import.meta.url));
+
+// A project whose node_modules holds a package with @testing-library/dom's shape (a CommonJS
+// main and an ESM "module" build, no exports field) and one that re-exports it all.
+const optimizerFixture = fileURLToPath(new URL("../../test/optimizer-fixture/", import.meta.url));
+function installOptimizerFixture() {
+  const modules = join(optimizerFixture, "node_modules");
+  rmSync(modules, { recursive: true, force: true });
+  cpSync(
+    join(optimizerFixture, "deps/testing-library-dom"),
+    join(modules, "@testing-library/dom"),
+    {
+      recursive: true
+    }
+  );
+  cpSync(join(optimizerFixture, "deps/reexp"), join(modules, "reexp"), { recursive: true });
+}
 
 // The default environment, the package's dist, is checked by the consumer test.
 function configured(test: Record<string, unknown> = {}) {
@@ -162,6 +179,92 @@ describe("nativeDomBrowser()", () => {
       await vitest.close();
     }
   });
+
+  it("pre-bundles @testing-library/dom from its ESM build, keeping the project's plugins", () => {
+    installOptimizerFixture();
+    const userPlugin = { name: "user", resolveId: () => null };
+    const plugins = (client: Record<string, unknown>) => {
+      const plugin = nativeDomBrowser();
+      (plugin.config as (config: unknown) => void)({ test: { deps: { optimizer: { client } } } });
+      const optimizeDeps = { rolldownOptions: { plugins: [userPlugin] } };
+      (plugin.configEnvironment as (name: string, config: any) => void)("client", {
+        optimizeDeps
+      });
+      (plugin.configResolved as (config: unknown) => void)({ root: optimizerFixture });
+      return optimizeDeps.rolldownOptions.plugins as any[];
+    };
+    const [kept, added, ...rest] = plugins({});
+    expect(kept).toBe(userPlugin);
+    expect(rest).toEqual([]);
+    expect(added.name).toBe("native-dom:testing-library-dom-esm");
+    const domPackage = join(optimizerFixture, "node_modules/@testing-library/dom");
+    expect(added.resolveId("@testing-library/dom")).toBe(join(domPackage, "lib/dom.esm.js"));
+    expect(added.resolveId("@testing-library/dom/lib/index.js")).toBeNull();
+    // Nothing with the optimizer off.
+    expect(plugins({ enabled: false })).toEqual([userPlugin]);
+    // Nothing without a "module" field.
+    writeFileSync(
+      join(domPackage, "package.json"),
+      JSON.stringify({ name: "@testing-library/dom", main: "lib/index.js" })
+    );
+    expect(plugins({})[1].resolveId("@testing-library/dom")).toBeNull();
+  });
+
+  it(
+    "keeps @testing-library/dom's names in a package that re-exports them",
+    {
+      timeout: 60_000
+    },
+    async () => {
+      installOptimizerFixture();
+      let userPluginRan = false;
+      const vitest = await startVitest(
+        "test",
+        [],
+        {
+          root: optimizerFixture,
+          config: false,
+          watch: false,
+          reporters: [],
+          include: ["reexp.test.js"],
+          environment: source("../index.ts")
+        },
+        {
+          plugins: [nativeDomBrowser()],
+          cacheDir: join(optimizerFixture, "node_modules/.vite"),
+          optimizeDeps: {
+            include: ["reexp"],
+            rolldownOptions: {
+              plugins: [
+                {
+                  name: "user",
+                  resolveId(id: string) {
+                    if (id === "@testing-library/dom") userPluginRan = true;
+                    return null;
+                  }
+                }
+              ]
+            }
+          },
+          resolve: {
+            alias: {
+              "@native-dom/runtime/internal": source("../../../runtime/src/internal.ts"),
+              "@native-dom/runtime": source("../../../runtime/src/index.ts")
+            }
+          }
+        }
+      );
+      const files = vitest.state.getFiles();
+      await vitest.close();
+      const tasks = files.flatMap((file) => [file, ...(file.tasks ?? [])]);
+      const failures = tasks
+        .filter((task) => task.result?.state === "fail")
+        .map((task) => `${task.name}: ${task.result?.errors?.map((e) => e.message).join("; ")}`);
+      expect(failures).toEqual([]);
+      expect(tasks.filter((task) => task.result?.state === "pass")).toHaveLength(2);
+      expect(userPluginRan).toBe(true);
+    }
+  );
 
   it("runs browser-mode tests in process", { timeout: 60_000 }, async () => {
     // The project's own commands, for test/fixture/commands*.test.ts: they run here, in

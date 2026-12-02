@@ -1,0 +1,6 @@
+{
+  "name": "@testing-library/dom",
+  "version": "0.0.0",
+  "main": "lib/index.js",
+  "module": "lib/dom.esm.js"
+}

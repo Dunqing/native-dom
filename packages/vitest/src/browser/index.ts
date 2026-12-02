@@ -1,4 +1,6 @@
-import { resolve } from "node:path";
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Plugin } from "vitest/config";
 import { checkLayoutBinding } from "./layout-check.js";
@@ -55,6 +57,30 @@ const unique = (values: string[]) => [...new Set(values)];
 const toArray = <T>(value: T | T[] | undefined): T[] =>
   value === undefined ? [] : Array.isArray(value) ? value : [value];
 
+// TODO(vitest): link the upstream issue once it is filed.
+// Temporary workaround for a Vitest 5.1 bug: outside browser mode Vitest resolves with
+// `mainFields: []` and without the "module" condition (getDefaultResolveOptions), and the
+// client optimizer inherits that. @testing-library/dom has no exports field, so it is
+// pre-bundled from its CommonJS main, and an ESM bundle can't re-export a CommonJS module's
+// names: a pre-bundled package that does `export * from "@testing-library/dom"`
+// (@solidjs/testing-library) loses screen, waitFor and every query. Remove this once the
+// oldest supported Vitest 5 release has the fix (docs/design/vitest-integration.md).
+const TESTING_LIBRARY_DOM = "@testing-library/dom";
+
+// The ESM build named by the package's "module" field, as the project resolves it.
+function testingLibraryDomModule(root: string): string | undefined {
+  let manifest: string;
+  try {
+    manifest = createRequire(join(root, "package.json")).resolve(
+      `${TESTING_LIBRARY_DOM}/package.json`
+    );
+  } catch {
+    return undefined;
+  }
+  const { module } = JSON.parse(readFileSync(manifest, "utf8")) as { module?: unknown };
+  return typeof module === "string" ? join(dirname(manifest), module) : undefined;
+}
+
 /**
  * Runs a Vitest browser-mode project in Node on native-dom, with layout on:
  * `vitest/browser` (`page`, `userEvent`, locators, `expect.element`,
@@ -70,6 +96,8 @@ const toArray = <T>(value: T | T[] | undefined): T[] =>
  */
 export function nativeDomBrowser(): Plugin {
   let dist: BrowserDist | undefined;
+  // The project root, from configResolved: Vitest's --root isn't in the config yet.
+  let root: string | undefined;
   let clientOptimizer: OptimizerOptions | undefined;
   const context = ownModule("context");
   const internalBrowser = ownModule("internal-browser");
@@ -152,6 +180,26 @@ export function nativeDomBrowser(): Plugin {
           )
         ]);
       }
+      // The Vitest bug above: the optimizer bundles @testing-library/dom from its ESM build,
+      // when the project has it. Only the optimizer; the module runner resolves it as
+      // Vitest configures it.
+      if (client.enabled) {
+        let domModule: string | null | undefined;
+        const rolldownOptions = (optimizeDeps.rolldownOptions ??= {});
+        rolldownOptions.plugins = [
+          ...toArray(rolldownOptions.plugins),
+          {
+            name: "native-dom:testing-library-dom-esm",
+            resolveId(source: string) {
+              if (source !== TESTING_LIBRARY_DOM || !root) return null;
+              return (domModule ??= testingLibraryDomModule(root) ?? null);
+            }
+          }
+        ];
+      }
+    },
+    configResolved(config) {
+      root = config.root;
     },
     resolveId(source, importer) {
       if (source === "vitest/browser" || source === "@vitest/browser/context") return context;

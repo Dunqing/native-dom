@@ -45,6 +45,18 @@ say which of them native-dom sets, which it recommends, and which are upstream's
   can't remove a non-configurable property, so the global keeps the accessor, reading
   `undefined`, and a later setup on the same global points it at its own window.
 
+- `nativeDomBrowser()` makes the client optimizer bundle `@testing-library/dom` from the ESM
+  build its `module` field names (v13), a temporary workaround for a Vitest bug v10 found.
+  Outside browser mode Vitest resolves with `mainFields: []` and without the `module`
+  condition (`getDefaultResolveOptions` in Vitest 5.1.1), and the client optimizer inherits
+  that. `@testing-library/dom` has no `exports` field, so it is bundled from its CommonJS main,
+  and an ESM bundle can't re-export a CommonJS module's names: `@solidjs/testing-library` 0.8.10,
+  which does `export * from "@testing-library/dom"`, loses all 78 of its names. The workaround
+  is a `resolveId` plugin in the client environment's
+  `optimizeDeps.rolldownOptions.plugins`, appended after the project's, mapping exactly
+  `@testing-library/dom`; the module runner resolves it as Vitest configures it. Remove it once
+  the oldest supported Vitest 5 release has the fix (upstream issue: TODO, not filed yet).
+
 ## What native-dom recommends
 
 - Reused workers, through `nativeDom({ reuseWorkers: true, isolatedFiles })` (see "Reused
