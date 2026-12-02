@@ -146,6 +146,8 @@ Gotchas:
   `configResolved`. Test fixtures can't import from `dist/` (gitignored).
 - `test:consumer` can 404 for minutes on a freshly published transitive
   dependency; retry later rather than changing the lockfile.
+- jest-environment-node's global is a Proxy: define non-configurable members
+  on its target, not on the Proxy.
 
 ## Supported versions
 
