@@ -1,0 +1,59 @@
+{
+ "task": "t220",
+ "attempt": 1,
+ "status": "landed",
+ "sha": {
+  "main": [
+   "e704924 refactor(runtime): group CSS, events, SVG, layout and platform modules into folders",
+   "5a375e0 refactor(runtime): merge duplicate DOM and constructor helpers"
+  ]
+ },
+ "measured_at": "4da19a3 = same two commits on 4d8aa15 (parent). Rebased onto 1831e72 (brought 31b2d3f bench suites, 8e608a0 vitest, 1831e72 native-core hit testing; in packages/runtime only a runtime-layout.test.ts test). Gate, dist fingerprint and lazy-init check rerun on rebased 5a375e0.",
+ "gate": "AGENTS.md gate passed on 4da19a3 and again on rebased 5a375e0: cargo fmt, check, typecheck, test, build, pack:js:check, test:consumer, layout build + package tests (runtime 519/519, then 520/520 after the rebase, with layout), release:packages:pack. CI disabled until release (not re-enabled).",
+ "done_conditions": {
+  "folders": "css/ (typed-om, css-namespace, style-declaration, cssom, properties.generated), events/ (event, event-types, ui-events, media-query-list, event-init, pointer-capture), editing/ (editing, selection-modify), animations/ (animations), layout/ (geometry, dom-matrix, scrolling, visual-viewport, observers, rendering, layout), platform/ (platform, cookies, xml-http-request, file, file-reader, form-data), svg/ (values, coordinates, transforms, members, geometry = svg-geometry.ts; elements.ts from R1)",
+  "split_under_2k": "css.ts 2816 -> largest css/cssom.ts 1258; events.ts 2738 -> largest events/event.ts 1726; svg.ts 3894 -> largest svg/members.ts 1353. No split part imports another part of the same module in a cycle.",
+  "duplicate_helpers_merged": [
+   "assertIllegalConstructor (media-helpers.ts, svg.ts) and svg.ts's own ILLEGAL_CONSTRUCTOR_SYMBOL -> internal-symbols.ts",
+   "isTextNode (range.ts, selection-modify.ts) -> character-data-utils.ts",
+   "toUnsignedLong (range.ts, character-data-utils.ts) -> character-data-utils.ts",
+   "isShadowIncludingInclusiveAncestor (html-interaction.ts, element-internals.ts) -> dom-utils.ts"
+  ],
+  "no_new_lazy_init_wrappers": "0 __esm/__commonJS/init_ in dist/index.script.js on both sides",
+  "public_api": "own-property fingerprint (names, order, descriptor kinds) of every exported class's prototype and statics, a Window instance, its document, Document.prototype and window.CSS, plus export keys of index/internal: byte-identical to the parent's dist (4d8aa15) on 4da19a3 and on rebased 5a375e0. Exports maps and built entry names unchanged.",
+  "cycles": "value-import SCCs (excluding imports through index.ts): parent had events/form-data/forms/html-state/platform, custom-element-lifecycle/custom-elements, layout/rendering/scrolling/svg-geometry, media-helpers/media-primitives, html/canvas/html/media. Now: events/ui-events + forms + platform/form-data; custom-element-lifecycle/custom-elements; layout/layout + layout/rendering + layout/scrolling + svg/geometry; html/canvas/html/media. media-helpers/media-primitives is gone (helper merge). No new cycle."
+ },
+ "summary": [
+  "Moved the remaining flat runtime modules into css/, events/, editing/, animations/, layout/, platform/ and svg/, and split css.ts, events.ts and svg.ts with a TypeScript-API mover (statements assigned by line range; cross-part names exported and imported; every importer's specifiers regrouped by target). Moves only.",
+  "Splits avoid cycles between parts: style sheets and rules stay together in css/cssom.ts (an @import rule creates a sheet, a sheet builds rules); Event and EventTarget share events/event.ts (event path code checks instanceof EventTarget), with ErrorEvent and PromiseRejectionEvent there too (error reporting creates them; every other event interface extends Event at load, so event.ts must not import them). Recorded in docs/design/code-structure.md.",
+  "Module evaluation order changed in one place: events/event.ts no longer imports FormData (only ui-events.ts does), so it loads before the modules the form-data cycle pulled in ahead of events.ts. 5 load-time statements moved relative to others (NodeList/HTMLCollection names, ElementInternals reflection, KeyboardEvent and Event constants); each touches only its own module's objects, and the fingerprint is identical.",
+  "scripts/generate-css-properties.mjs writes css/properties.generated.ts (content unchanged; --check passes); doc paths updated in performance.md, editing.md, defaults.md."
+ ],
+ "wpt": {"pass": "99462/106663 subtests", "unexpected": 0, "commit": "4da19a3", "build": "release default binding (build:native) after the gate's pnpm -w build", "note": "full manifest; same as t219; report.json diff only generatedAt/durationMs, reverted"},
+ "happy_dom_upstream": {"pass": 5232, "expected_fail": 231, "unexpected": 0, "commit": "4da19a3", "note": "same as t219; report diff only generatedAt and a timing value in one expected-fail message, reverted"},
+ "real_world": {"commit": "4da19a3", "build": "release --features layout binding md5 c6d6f87b, bench:real:install (root /home/user/rw)", "passed": 14, "total": 14, "note": "each suite alone, --runs=1 --warmup=0; lexical with t191 skip-lexical.json; no suite missing"},
+ "timing_pss": {
+  "method": "release --features layout binding c6d6f87b on all sides (native-core identical between sides). new = 4da19a3 (runtime index.script.js e2c74156), parent = 4d8aa15 worktree (c57c4569 = t219's new). Four installs: two of each build on four roots (cp -al copies, Vitest caches cleared). Warmup per side, then rotating rounds; each run bench:real --suite=<s> --dom=native-dom --runs=1 --warmup=0 wrapped by t198 mem-run2.mjs (wall, tree peak PSS).",
+  "nuxt-ui": {"rounds": 4, "wall_med_s": {"new_rw": 76.2, "new_rw3": 74.29, "parent_rw2": 75.99, "parent_rw4": 75.47}, "peak_pss_med_mb": {"new_rw": 1368, "new_rw3": 1351, "parent_rw2": 1405.5, "parent_rw4": 1362}, "verdict": "new build's two installs (74.3, 76.2) straddle the parent's (75.5, 76.0); PSS not higher"},
+  "tanstack-react-query": {
+   "batch1": {"rounds": 6, "wall_med_s": {"new_rw": 9.82, "new_rw3": 9.43, "parent_rw2": 9.27, "parent_rw4": 9.31}, "peak_pss_med_mb": {"new_rw": 692.5, "new_rw3": 685.5, "parent_rw2": 680.5, "parent_rw4": 712.5}, "note": "the two installs of the new build differed by 4.1%; root rw ran slow, as in t219"},
+   "batch2_roots_swapped": {"rounds": 8, "wall_med_s": {"new_rw2": 8.60, "new_rw4": 8.85, "parent_rw": 8.80, "parent_rw3": 8.67}, "peak_pss_med_mb": {"new_rw2": 688.5, "new_rw4": 684.5, "parent_rw": 695, "parent_rw3": 687}, "note": "with roots swapped the new build is within the parent's spread; the batch-1 gap followed the rw root, not the code"}
+  },
+  "verdict": "no regression in wall time or peak PSS outside the A/A spread on either suite"
+ },
+ "gotchas": [
+  "Splitting a module can create a TDZ crash at load: if part A imports part B for a function-body use, and B's classes extend a class from A at load, evaluating A first runs B first. Check value imports between split parts (events: EventTarget's error reporting creates ErrorEvent; css: @import rules and sheets create each other) and keep such pairs in one file.",
+  "A split changes module evaluation order whenever a part stops importing what the whole module imported (events/event.ts without FormData). Diff the order of top-level side-effect statements in dist/index.script.js, and map the bundle's statements to source modules through index.script.js.map, to see which modules moved.",
+  "The real-world root /home/user/rw (the original suite checkout from setup-suites.sh) ran tanstack-react-query 4-5% slower than cp -al copies of it, for both builds (t219 saw the same). Swap roots between sides before calling a gap of that size real.",
+  "A namespace import (import * as x) must be handled separately by an import-rewriting mover: filtering by used specifiers drops it unless the namespace binding itself is checked.",
+  "Scratch tools (not committed): TypeScript-API mover with line-range plans, dist fingerprint, side-effect statement order, bundle module order via source map, SCC report."
+ ],
+ "follow_ups": [
+  "backlog (R3 leftover, user decision pending): remove the remaining cycles events/ui-events+forms+platform/form-data, custom-element-lifecycle/custom-elements, layout/layout+rendering+scrolling+svg/geometry, html/canvas/html/media; then load-order.ts can go.",
+  "backlog (optional): platform/platform.ts (1.3k) still holds Location and URL, which the target layout puts in window/; register-globals, host-globals, window-options, window-reset and history are still in src/ (the target layout's window/). Not in R3's done list.",
+  "backlog (optional, timed): isArrayIndex has two implementations (collections.ts regex, attribute-nodes.ts char loop), same results; merging changes a proxy hot path, so it needs timing. shadowIncludingRoot in aria-element-references.ts differs from dom/node-helpers.ts's (nodeType check vs instanceof), not merged.",
+  "backlog (user decision, from t219): Document split approach."
+ ],
+ "wip_branch": "wip/perf-2-t220 (= 5a375e0, landed; can be deleted)",
+ "outward_actions": "pushed main (1831e72..5a375e0) and wip/perf-2-t220 (force-with-lease after rebase, own branch); no tags, PRs, issues, deletions or CI changes"
+}
