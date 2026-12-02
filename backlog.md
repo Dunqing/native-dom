@@ -86,3 +86,8 @@ Follow-ups reported by workers after the finishing rule (decisions.md 2026-12-01
 - (from t228, 2026-12-02) Find the cause of '_$HY is not defined' under reuseWorkers on base-ui-solid (present on main too; not a second Solid copy); blocks vitest-1 v22. t239 checks first whether per-file pre-bundled deps remove it.
 - (from t228) base-ui-solid's t155 config can drop its @solidjs/testing-library inline workaround.
 - (from t228) Vuetify peak PSS differs ~100 MB between two installs of one build; more rounds/installs before PSS claims on it.
+- (from t226, 2026-12-02) Hit testing: clip-path url(#clipPath) and shape() (Chromium supports both).
+- (from t226) A lone geometry-box clip-path ignores border-radius in hit testing (Chromium rounds it).
+- (from t226) An inline (Span) box with clip-path uses the union of its fragments as its reference box.
+- (from t226) WPT runner: an option to run with Window layout, so css/css-masking/hit-test and cssom-view hit testing can be tracked.
+- (from t226) cargo clippy without the layout feature fails on unused is_editing_host (stylo/forms.rs) on main; CI runs clippy only with layout.
