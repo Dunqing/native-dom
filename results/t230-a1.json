@@ -1,0 +1,41 @@
+{
+ "task": "t230",
+ "attempt": 1,
+ "status": "landed",
+ "sha": "602276863d2ecc9c29eddaa131995560360fa42e",
+ "gate": "AGENTS.md gate plus release:packages:pack passed on 6022768 (rebased onto 81a33ed, which brought three runtime refactor commits, before the gate ran): cargo fmt, check, typecheck, test, build, pack:js:check, test:consumer, layout build + package tests (155 + 519 + 15 + 80 + 66), release:packages:pack. CI disabled until release (not re-enabled).",
+ "browser_mode": {
+  "measured_on": "parent b23efc0 (ndA, A/A ndB) vs change 07d375d (ndC; ndD second change install for Bootstrap). Same code as the landed 6022768 in packages/vitest (the rebase brought only runtime moves; not re-timed). Release binding --features layout, 17,582,384 B, md5 58b732a17f21 on every install. Clean installs without Testing Library. Node 22, 4 vCPU. t197 ph.sh/rounds.sh, t155/t146 file lists, --maxWorkers=4, own fsModuleCachePath per side, t75 mem-run2 tree peak PSS. Data: research/browser-mode/data/2026-12-02-t230/ (research cc8d90b).",
+  "target_full_suite": "base-ui-solid full suite: parent 85 failed / 10084 passed (475 skipped, matches t213), change 78 / 10091. Fixed: the 6 CheckboxGroup 'Field.Label keeps ... ids unique' tests, plus MenuFilterRoot SSR 'shows the empty state after hydration' (SSR timeout flake seen on the parent in t197). No new failures.",
+  "pass_counts_rounds": "Identical on every side and round: base-ui-solid 4823/4823 (t155 list), Preact 802/802, Vuetify 1393/1491 (same 98 failing), bits-ui 792/792, VueUse 718 + 1 expected fail, Umbraco.UI 197/197, Bootstrap 1364/1364.",
+  "wall_s_mean_A_AA_change": {
+   "base-ui-solid": [105.84, 105.84, 106.22],
+   "preact": [8.95, 8.69, 8.80],
+   "vuetify": [102.22, 102.46, 101.67],
+   "bits-ui": [22.41, 23.22, 23.36],
+   "vueuse": [14.72, 14.91, 14.92],
+   "umbraco-ui": [3.89, 3.94, 3.94],
+   "bootstrap": [7.56, 7.50, 7.57]
+  },
+  "peak_pss_mb_mean_A_AA_change": {
+   "base-ui-solid": [1414, 1453, 1412],
+   "preact": [546, 544, 542],
+   "vuetify": [3312, 3227, 3252],
+   "bits-ui": [1306, 1286, 1288],
+   "vueuse": [419, 426, 418],
+   "umbraco-ui": [361, 355, 361],
+   "bootstrap": [511, 520, 546]
+  },
+  "rounds": "warmup + 2 rounds all seven; base-ui-solid and Vuetify 4; Umbraco.UI and Bootstrap 8; Bootstrap 8 more with ndD.",
+  "pss_note": "Bootstrap's change install read +30 MB over 8 rounds (491-585 MB vs A/A 471-564). An 8-round rerun with a second change install read A 531 / A/A 512 / change ndC 516 / ndD 544 (one 770 MB outlier run that also took 10.2 s), so install-copy noise; dropping an attribute from one <style> can't add memory. All timings within the A/A spread."
+ },
+ "summary": "@native-dom/vitest/browser's injected tester <style> no longer has an id (as Vitest's Chromium tester page); setup.ts finds it again through a Symbol.for key on the document (non-enumerable), which survives the setup module being re-evaluated per file in reused workers. Styling unchanged (body min-height 100vh, margins 0). Regression fixture test/browser-fixture/tester-style.test.ts (no [id] elements, one attribute-less <style>, min-height 896px, restored once after a test clears <head>), run through index.test.ts's in-process fixture run; checked that it fails when an assertion is broken. base-ui-solid CheckboxGroup +6; no pass-count drop on any of the seven projects; timing and peak PSS within noise.",
+ "gotchas": [
+  "Bootstrap browser-mode peak PSS varies by about 90 MB between runs of one install (471-585 MB); one ndD run read 770 MB with a 10.2 s wall. Compare 8+ rounds and a second install before calling a Bootstrap PSS gap real.",
+  "packages/vitest's browser-fixture files run inside index.test.ts ('runs browser-mode tests in process'), so a new fixture adds no test to the package's count; break an assertion once to see it run.",
+  "A fresh checkout's packages/vitest tests fail (empty results) until pnpm -w build has produced the binding and dist."
+ ],
+ "follow_ups_for_backlog": [],
+ "wip_branch": "wip/perf-2-t230 (at 6022768; can be deleted)",
+ "outward_actions": "pushed main (6022768), wip/perf-2-t230, research/browser-mode-on-native-dom (cc8d90b); no tags, PRs, issues, deletions or CI changes"
+}
