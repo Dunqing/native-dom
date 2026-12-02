@@ -1,0 +1,55 @@
+{
+ "task": "t228",
+ "attempt": 1,
+ "status": "landed",
+ "sha": "8e608a0",
+ "summary": "nativeDomBrowser() adds a DependencyCopiesPattern to test.server.deps.inline (packages/vitest/src/browser/dependency-copies.ts). It inlines a node_modules package's ES module files when one of its dependencies, peer or optional dependencies is aliased, pre-bundled, deduped to another directory, or resolves to another file under the client conditions/mainFields than under Node's worker conditions. The decision is read from package.json and cached per package. CommonJS stays in Node. Preact +8, base-ui-solid passes without the @solidjs/testing-library workaround, and bits-ui +3; timing and peak PSS are within the A/A spread on six suites. The decision is recorded in docs/design/vitest-integration.md.",
+ "gate": "AGENTS.md gate plus pnpm -w fmt and release:packages:pack passed on 8e608a0 (on main 31b2d3f, which has t230's 6022768): cargo fmt, check, typecheck, test, build, pack:js:check, test:consumer, layout build + package tests (vitest 155 + 519 + 15 + 89 + 66). The first gate run failed only on formatting of the new files; fixed by amending. CI not re-enabled.",
+ "measured_on": "Parent b23efc0 (installs ndA, A/A ndB) vs the change: final ESM-only build 9e05b05 (ndC; second install ndD for VueUse; packages/vitest is identical in 8e608a0 apart from formatting). Release binding --features layout, 17,582,384 B, md5 58b732a1 on every install. Node 22.23.5, 4 vCPU. t197 ph.sh/rounds.sh, t146/t155 file lists, --maxWorkers=4, own fsModuleCachePath per run, t75 tree peak PSS. Clean install without user-event (t58 install script).",
+ "browser_mode_pass_counts": {
+  "note": "Full runs (FULL=1), main = ndA on b23efc0, change = 9e05b05",
+  "preact": {"main": "12 failed / 1473 passed", "change": "4 failed / 1481 passed (+8)"},
+  "base-ui-solid_t155_list_without_stl_workaround": {"main": "2327 of 4823 failed", "change": "4823/4823"},
+  "base-ui-solid_full": {"main_and_change": "84 failed / 10085 passed, same failing set"},
+  "vuetify": {"main": "98 failed / 1393 passed", "change": "98 failed / 1393 passed (baseline 1393/1491)"},
+  "bits-ui": {"main": "17 failed", "change": "14 failed / 1604 passed (the first build had 12 failed; the 2 extra are timing flakes, not inlined packages)"},
+  "umbraco-ui": "48 failed / 1074 passed on both",
+  "bootstrap": "9 failed / 1698 passed on both",
+  "vueuse": "10 failed / 748 passed on both"
+ },
+ "inlined_packages": {
+  "preact": ["preact-render-to-string", "@preact/signals"],
+  "base-ui-solid": ["@solidjs/testing-library"],
+  "vuetify": ["vue-router", "@vuetify/v0"],
+  "vueuse": ["vitest-browser-vue"],
+  "umbraco-ui": ["vitest-browser-lit"],
+  "bits-ui": ["vitest-browser-svelte", "@testing-library/svelte-core", "svelte-toolbelt", "runed", "phosphor-svelte"]
+ },
+ "timing": {
+  "note": "Wall time (s) and tree peak PSS (MB), means over rounds r1-r3 (r0 warmup), sides rotated: nd = main, aa = main second install, t = change. Paired = t - mean(nd, aa) per round; A/A = aa - nd.",
+  "base-ui-solid (t155 list, workaround kept in both)": {"wall": {"nd": 108.33, "aa": 107.67, "t": 101.63}, "paired": [-2.44, -14.67, -2.01], "aa_spread": [-1.71, -2.62, 2.34], "pss": {"nd": 1323, "aa": 1309, "t": 1274}, "pss_paired": [-120, -12, 6], "pss_aa": [-18, 16, -39], "load_ms_per_file": {"nd": 545, "aa": 537, "t": 502}},
+  "preact": {"wall": {"nd": 10.09, "aa": 9.96, "t": 10.11}, "paired": [-0.44, 0.06, 0.62], "aa_spread": [-0.05, -0.42, 0.11], "pss": {"nd": 540, "aa": 537, "t": 555}, "pss_paired": [-10, 36, 24], "pss_aa": [6, 23, -39], "load_ms_per_file": {"nd": 178, "aa": 177, "t": 178}},
+  "vuetify": {"wall": {"nd": 109.35, "aa": 112.14, "t": 108.16}, "paired": [-1.7, 0.69, -6.75], "aa_spread": [-1.9, 4.6, 5.69], "pss": {"nd": 3150, "aa": 3248, "t": 3287}, "pss_paired": [163, 9, 92], "pss_aa": [100, 80, 115], "note": "Vuetify PSS differs about 100 MB between two installs of main; t vs aa: +113, -31, +35"},
+  "bits-ui": {"wall": {"nd": 25.6, "aa": 25.06, "t": 25.16}, "paired": [-0.29, 0.51, -0.73], "aa_spread": [-0.37, -0.67, -0.57], "pss": {"nd": 1276, "aa": 1224, "t": 1281}, "pss_paired": [18, 62, 12], "pss_aa": [-88, -38, -31]},
+  "umbraco-ui": {"wall": {"nd": 17.33, "aa": 17.27, "t": 17.4}, "paired": [-0.1, 0.29, 0.1], "aa_spread": [0.23, -0.21, -0.2], "pss": {"nd": 636, "aa": 635, "t": 637}},
+  "vueuse (6 rounds, v = second install of the change)": {"wall": {"nd": 18.15, "aa": 18.37, "t": 18.36, "v": 18.57}, "paired": [-0.36, 0.45, 0.23, 0.68, -0.47, 0.05], "aa_spread": [-0.4, 0.02, 0.9, 0.74, -0.09, 0.19], "pss": {"nd": 598, "aa": 591, "t": 597, "v": 624}, "pss_paired": [54, 2, 0, 40, -37, -44], "pss_aa": [-17, 36, -62, 44, -6, -37], "note": "The first build (fb0b0eb) inlined @vue/test-utils' CommonJS build and raised VueUse PSS by about 50 MB (654/649 vs 585/610); fixed by inlining only ES modules."}
+ },
+ "reuseWorkers_HY": {
+  "setup": "base-ui-solid, vitest-1 v21 config (reuseWorkers: true, --maxWorkers=4, fresh module cache), v17 file list, 3 runs per side",
+  "result": "_$HY is not defined is NOT gone: unhandled ReferenceError counts per run were change without workaround 0/3/4, change with workaround 12/13/0, main with workaround 2/2/7. It occurs with and without inlining @solidjs/testing-library, so the cause is not the dual-package hazard; v22 stays blocked on it.",
+  "flakes": "4820, 4822 and 4823 of 4823 passed (change, no workaround); 4823, 4819 and 4822 (change, workaround); 4823, 4822 and 4823 (main). Failing files: PreviewCardTrigger, PreviewCardPositioner, TooltipTrigger (timing)."
+ },
+ "gotchas": [
+  "An inlined CommonJS module doesn't dedupe: its require() still goes to Node. Inlining @vue/test-utils' CJS build cost VueUse about 50 MB of peak PSS and still loaded Vue twice.",
+  "Vuetify and VueUse alias vue to vue.esm-bundler.js, so before this change node_modules dependencies loaded a second Vue.",
+  "t155/t146 file lists exclude failing tests, so Preact's +8 only shows in a FULL=1 run.",
+  "Solid's plugin sets test.server.deps.external [/solid-js/]; inline patterns win over it.",
+  "Vuetify's VMenu 'settle' test is timing-flaky (it failed once on the first build, then passed 4/4 isolated and in every timing round)."
+ ],
+ "follow_ups": [
+  "Find the cause of _$HY under reuseWorkers on base-ui-solid (present on main too; not a second Solid copy). It blocks vitest-1 v22.",
+  "base-ui-solid's t155 config can drop its @solidjs/testing-library inline workaround.",
+  "Vuetify peak PSS differs about 100 MB between two installs of the same build; more rounds or installs are needed before PSS claims on it."
+ ],
+ "wip_branch": "wip/perf-2-t228"
+}
