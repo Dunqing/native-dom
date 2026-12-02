@@ -1,6 +1,6 @@
 // The dialog and details elements.
 import { defineHTMLElementForwarders, HTMLElement } from "./html-element.js";
-import { defineEventHandlerAttributes, type Event } from "../events.js";
+import { defineEventHandlerAttributes, type Event } from "../events/event.js";
 
 export class HTMLDetailsElement extends HTMLElement {
   declare ontoggle: ((event: Event) => unknown) | null;

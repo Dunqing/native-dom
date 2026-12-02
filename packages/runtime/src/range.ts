@@ -1,10 +1,10 @@
 import { DOMException } from "./errors.js";
-import { Event } from "./events.js";
-import { DOMRect, DOMRectList } from "./geometry.js";
+import { Event } from "./events/event.js";
+import { DOMRect, DOMRectList } from "./layout/geometry.js";
 import { fragmentFromHtml } from "./html-fragment.js";
 import { activeDocument } from "./character-data-utils.js";
 import { ILLEGAL_CONSTRUCTOR_SYMBOL } from "./internal-symbols.js";
-import { isLeftToRight, modifyGranularity, moveCaret } from "./selection-modify.js";
+import { isLeftToRight, modifyGranularity, moveCaret } from "./editing/selection-modify.js";
 import type { Document, DocumentFragment, Node } from "./index.js";
 
 const ATTRIBUTE_NODE = 2;
@@ -332,7 +332,7 @@ export class Selection {
   }
 
   // Moves the focus, or the caret, by a granularity, as Chromium does; see
-  // selection-modify.ts for what works without layout.
+  // editing/selection-modify.ts for what works without layout.
   modify(alter?: string, direction?: string, granularity?: string): void {
     if (!this.#range) {
       return;

@@ -1,4 +1,4 @@
-import { URL } from "./platform.js";
+import { URL } from "./platform/platform.js";
 import type { Element } from "./index.js";
 
 export function normalizeSelectorInput(selector: unknown): string {

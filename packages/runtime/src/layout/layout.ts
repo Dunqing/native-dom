@@ -11,9 +11,9 @@ import {
   styloBindingFor,
   type StyloBinding
 } from "./rendering.js";
-import { styloDirtyControls } from "./html-state.js";
-import { svgClientRect } from "./svg-geometry.js";
-import type { Element } from "./index.js";
+import { styloDirtyControls } from "../html-state.js";
+import { svgClientRect } from "../svg/geometry.js";
+import type { Element } from "../index.js";
 
 interface LayoutBinding extends StyloBinding {
   layoutBox(id: number, version: number): number[] | null;

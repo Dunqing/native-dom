@@ -6,7 +6,7 @@ import {
 import { htmlElementState, syncSelectorFormState } from "./html-state.js";
 import { Element, HTMLElement, Node, ShadowRoot, type ShadowRootInit } from "./index.js";
 import type { NodeId } from "./node-id.js";
-import { FileList } from "./platform.js";
+import { FileList } from "./platform/platform.js";
 
 const elementIsValueSymbol = Symbol.for("isValue");
 

@@ -4,7 +4,7 @@ import type { HTMLCollection, NativeNodeList } from "../collections.js";
 import { DOMException } from "../errors.js";
 import { getAttributeOf, hasAttributeOf, setAttributeOf } from "../attribute-access.js";
 import { asciiLowercase } from "../element-names.js";
-import type { ValidityState } from "../geometry.js";
+import type { ValidityState } from "../layout/geometry.js";
 import { getHTMLElementState } from "../html-state.js";
 import { isTextSelectionInputType } from "../html-interaction.js";
 import {

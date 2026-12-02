@@ -1,10 +1,10 @@
 // The canvas element, OffscreenCanvas and the 2D context's objects.
 import { getAttributeOf, setAttributeOf } from "../attribute-access.js";
 import { HTMLElement } from "./html-element.js";
-import { DOMMatrix, type DOMMatrixInit } from "../dom-matrix.js";
+import { DOMMatrix, type DOMMatrixInit } from "../layout/dom-matrix.js";
 import { DOMException } from "../errors.js";
-import { defineEventHandlerAttributes, type Event } from "../events.js";
-import { Blob } from "../file.js";
+import { defineEventHandlerAttributes, type Event } from "../events/event.js";
+import { Blob } from "../platform/file.js";
 import { ILLEGAL_CONSTRUCTOR_SYMBOL } from "../internal-symbols.js";
 import { CanvasCaptureMediaStreamTrack, MediaStream } from "./media.js";
 

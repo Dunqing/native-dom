@@ -79,7 +79,7 @@ profile says otherwise.
 - **Add many properties to a prototype in dictionary mode.** V8 copies a
   fast-mode prototype's descriptor array on every new property, so a loop of
   hundreds of `defineProperty` calls is quadratic; adding and deleting one
-  property first makes it cheap (`css.ts`, the `CSSStyleDeclaration`
+  property first makes it cheap (`css/style-declaration.ts`, the `CSSStyleDeclaration`
   accessors). Below about 200 properties it doesn't matter: the 150 event
   handler attributes cost 0.4 ms per import.
 - **Keep Proxies to what scripts can see.** Every access through a `Proxy` runs

@@ -1,12 +1,13 @@
-import { Event, FocusEvent, trustedEvent } from "./events.js";
+import { Event, trustedEvent } from "./events/event.js";
+import { FocusEvent } from "./events/ui-events.js";
 import { HAPPY_DOM_API } from "./internal-symbols.js";
 import { isDisabledFormElement } from "./forms.js";
 import { getHTMLElementState, htmlElementState } from "./html-state.js";
 import { elementShadowRootSymbol } from "./element-symbols.js";
 import { Element, HTMLElement, ShadowRoot, type Document, type Node } from "./index.js";
 import { queueDocumentSelectionChange } from "./range.js";
-import { computedStyleFor } from "./rendering.js";
-import { flatParent, nativeScrolling, scrollIntoViewIfNeeded } from "./scrolling.js";
+import { computedStyleFor } from "./layout/rendering.js";
+import { flatParent, nativeScrolling, scrollIntoViewIfNeeded } from "./layout/scrolling.js";
 
 /**
  * What the :focus-visible heuristics track of the user's input: a key press, a pointer
@@ -1129,7 +1130,7 @@ function sequentialOrder(document: Document): Element[] {
 // --- change for the user's edits ---
 
 // Text controls the user edited since their last change event, with the value they had
-// then. Created by the first user edit (editing.ts).
+// then. Created by the first user edit (editing/editing.ts).
 let pendingChanges: WeakMap<Element, string> | null = null;
 
 /** The user edited `element`, whose value was `before`: change fires when it's committed. */

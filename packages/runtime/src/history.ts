@@ -1,5 +1,6 @@
-import { EventTarget, PopStateEvent } from "./events.js";
-import { Location, setLocationHref, URL } from "./platform.js";
+import { EventTarget } from "./events/event.js";
+import { PopStateEvent } from "./events/event-types.js";
+import { Location, setLocationHref, URL } from "./platform/platform.js";
 
 interface HistoryEntry {
   state: unknown;

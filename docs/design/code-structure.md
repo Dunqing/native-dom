@@ -227,7 +227,7 @@ form-control, style sheet and script helpers beside it). The rule from R1 stays:
 imports a class it extends, and any helper it uses, from that class's module; it imports
 every other DOM class from `index.ts`, and uses it only inside functions. Without the
 imports through `index.ts`, the runtime's import graph has no cycle through the DOM core
-(the cycles left, such as `events.ts` with `platform.ts`, are R3's modules), so every base
+(the cycles left are R3's modules, listed below), so every base
 class loads before its subclasses. Removing the imports through `index.ts` as well would
 mean late binding in every module that names an element class, which is not a move, so
 `index.ts` stays the one place that cycles go through. `index.ts` keeps only the exports:
@@ -246,6 +246,33 @@ chain; neither is a move. `wrapper-factory.ts` keeps its `switch` over tag names
 registration by the element modules would not remove a cycle while other modules import
 element classes through `index.ts`, and it changes the `createElement` hot path, so it is
 a separate, timed change.
+
+R3 moved the remaining modules into `css/`, `events/`, `editing/`, `animations/`,
+`layout/`, `platform/` and `svg/`, and split the three large ones without creating a cycle
+between their parts:
+
+- `css.ts` into `css/typed-om.ts`, `css/css-namespace.ts` (the `CSS` object, the style
+  mutation version, style-relevant attributes), `css/style-declaration.ts` and
+  `css/cssom.ts`. Style sheets and their rules stay together in `cssom.ts`: an `@import`
+  rule creates a sheet and a sheet builds its rules, so apart they would import each other.
+- `events.ts` into `events/event.ts` (`Event`, `EventTarget`, dispatch and error
+  reporting), `events/event-types.ts`, `events/ui-events.ts` and
+  `events/media-query-list.ts`. `Event` and `EventTarget` share a file because the event
+  path code checks `instanceof EventTarget`, and error reporting creates `ErrorEvent` and
+  `PromiseRejectionEvent`, which therefore live in `event.ts` too; every other event
+  interface extends `Event` when its module loads, so `event.ts` must not import them.
+- `svg.ts` into `svg/values.ts` (lengths, numbers, strings and their animated forms),
+  `svg/coordinates.ts` (points, rects, angles), `svg/transforms.ts` (matrices, transforms,
+  `preserveAspectRatio`) and `svg/members.ts` (the per-interface member tables), with
+  `svg-geometry.ts` as `svg/geometry.ts`.
+
+`events/event.ts` no longer imports `FormData` (only `ui-events.ts` does), so it now loads
+before the modules that the form-data cycle pulled in ahead of `events.ts`. Its load-time
+statements touch only its own classes, and the own-property order of every exported class,
+a `Window` and its `document` is unchanged. Cycles left after R3: `events/ui-events.ts`
+with `forms.ts` and `platform/form-data.ts`; `custom-element-lifecycle.ts` with
+`custom-elements.ts`; `layout/layout.ts`, `layout/rendering.ts`, `layout/scrolling.ts`
+and `svg/geometry.ts`; `html/canvas.ts` with `html/media.ts`.
 
 | Phase                                              | Estimate                                                                 | Done when                                                                                                                                                                                                                                                       | Files                                  |
 | -------------------------------------------------- | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |

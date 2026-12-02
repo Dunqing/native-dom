@@ -7,9 +7,9 @@ import {
   sharesShadowIncludingRoot,
   type ExplicitElementReferences
 } from "./aria-element-references.js";
-import { File } from "./file.js";
+import { File } from "./platform/file.js";
 import { DOMException } from "./errors.js";
-import { ValidityState, type ValidityStateFlags } from "./geometry.js";
+import { ValidityState, type ValidityStateFlags } from "./layout/geometry.js";
 import type { NativeNodeList } from "./collections.js";
 import { HTMLElement, ShadowRoot, type Element, type Node } from "./index.js";
 import { sharedHTMLElementMember } from "./shared-html-element-members.js";

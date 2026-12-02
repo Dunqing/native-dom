@@ -7,7 +7,7 @@ import {
   layoutClientSize,
   layoutGenerationOf
 } from "./layout.js";
-import type { Document, Element } from "./index.js";
+import type { Document, Element } from "../index.js";
 
 export type IntersectionObserverCallback = (
   entries: readonly IntersectionObserverEntry[],

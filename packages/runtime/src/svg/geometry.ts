@@ -5,9 +5,9 @@
 // getComputedTextLength, client rects of SVG elements, and hit testing inside an <svg>.
 // Values follow Chromium: client rects use the fill bounding box (no stroke), and getCTM runs
 // to the nearest viewport element, including that viewport's own x/y and viewBox mapping.
-import { computedStyleFor } from "./rendering.js";
-import { layoutBoxOf, layoutClientRect, layoutTextMetrics } from "./layout.js";
-import type { Element } from "./index.js";
+import { computedStyleFor } from "../layout/rendering.js";
+import { layoutBoxOf, layoutClientRect, layoutTextMetrics } from "../layout/layout.js";
+import type { Element } from "../index.js";
 
 /** A 2D affine matrix [a, b, c, d, e, f], mapping (x, y) to (ax + cy + e, bx + dy + f). */
 export type Matrix = [number, number, number, number, number, number];

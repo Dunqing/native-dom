@@ -4,11 +4,11 @@ import {
   customElementFormDataEntries,
   isFormAssociatedCustomElement
 } from "./element-internals.js";
-import { FormDataEvent, type MouseEvent, PointerEvent, SubmitEvent } from "./events.js";
-import { File } from "./file.js";
-import { FormData } from "./form-data.js";
+import { FormDataEvent, type MouseEvent, PointerEvent, SubmitEvent } from "./events/ui-events.js";
+import { File } from "./platform/file.js";
+import { FormData } from "./platform/form-data.js";
 import { setSelectorFormState } from "./html-state.js";
-import { setLocationHref, URL } from "./platform.js";
+import { setLocationHref, URL } from "./platform/platform.js";
 import {
   Element,
   HTMLButtonElement,

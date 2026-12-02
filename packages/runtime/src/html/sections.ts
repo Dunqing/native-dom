@@ -2,7 +2,7 @@
 import { getAttributeOf, setAttributeOf } from "../attribute-access.js";
 import { Document } from "../dom/document.js";
 import { HTMLElement } from "./html-element.js";
-import { defineEventHandlerAttributes, type Event } from "../events.js";
+import { defineEventHandlerAttributes, type Event } from "../events/event.js";
 
 export class HTMLBodyElement extends HTMLElement {
   declare onafterprint: ((event: Event) => unknown) | null;

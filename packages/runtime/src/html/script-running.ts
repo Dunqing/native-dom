@@ -1,6 +1,6 @@
 // Running connected script elements.
 import { HTMLCollection } from "../collections.js";
-import { Event } from "../events.js";
+import { Event } from "../events/event.js";
 import type { NodeId } from "../node-id.js";
 import { HAPPY_DOM_API } from "../internal-symbols.js";
 import { HTMLScriptElement } from "../index.js";

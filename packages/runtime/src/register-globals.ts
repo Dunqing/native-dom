@@ -135,7 +135,7 @@ import {
   WheelEvent,
   XMLSerializer
 } from "./index.js";
-import { checkLayoutBinding } from "./layout.js";
+import { checkLayoutBinding } from "./layout/layout.js";
 import { checkBooleanOption, checkOptionNames } from "./errors.js";
 
 const installedGlobals = new Map<string, { exists: boolean; value: unknown }>();

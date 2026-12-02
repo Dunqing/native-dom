@@ -1,5 +1,5 @@
-import { notifyIntersectionObservers } from "./observers.js";
-import { type Location, setLocationHref } from "./platform.js";
+import { notifyIntersectionObservers } from "./layout/observers.js";
+import { type Location, setLocationHref } from "./platform/platform.js";
 import { VirtualConsole, VirtualConsolePrinter } from "./virtual-console.js";
 
 export interface WindowOptions {

@@ -1,4 +1,4 @@
-import type { Element } from "./index.js";
+import type { Element } from "../index.js";
 
 const pointerCaptureIds = new WeakMap<Element, Set<number>>();
 

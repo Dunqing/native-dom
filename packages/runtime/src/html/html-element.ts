@@ -24,14 +24,15 @@ import {
   submitForm,
   syncFormNamedProperties
 } from "../forms.js";
-import { Event, MouseEvent, PointerEvent } from "../events.js";
+import { Event } from "../events/event.js";
+import { MouseEvent, PointerEvent } from "../events/ui-events.js";
 import {
   getAttributeOf,
   hasAttributeOf,
   removeAttributeOf,
   setAttributeOf
 } from "../attribute-access.js";
-import { ValidityState } from "../geometry.js";
+import { ValidityState } from "../layout/geometry.js";
 import { AUTOCAPITALIZE_INHERITING_ELEMENTS, AUTOCAPITALIZE_STATES } from "../html-constants.js";
 import { installHTMLElementIDLAttributes, reflectedLong, toIDLLong } from "../idl-reflection.js";
 import {
@@ -61,7 +62,7 @@ import {
   syncSelectionForCurrentValue,
   updateSelectionAtomically
 } from "../html-interaction.js";
-import { noteSelectionMoved } from "../editing.js";
+import { noteSelectionMoved } from "../editing/editing.js";
 import {
   afterKeydown,
   buttonCommand,
@@ -97,8 +98,8 @@ import {
   layoutOffset,
   layoutOffsetParent,
   snapSize
-} from "../layout.js";
-import { flushStyloControls, renderedInnerText } from "../rendering.js";
+} from "../layout/layout.js";
+import { flushStyloControls, renderedInnerText } from "../layout/rendering.js";
 import {
   optionElementsFor,
   optionExplicitSelected,
@@ -107,7 +108,7 @@ import {
   selectedIndexOfSingleSelect,
   syncOwnerSelectAfterOptionSelected
 } from "../select-options.js";
-import { FileList } from "../platform.js";
+import { FileList } from "../platform/platform.js";
 import { flushPendingElementInit } from "../pending-element-init.js";
 import {
   type HTMLButtonElement,

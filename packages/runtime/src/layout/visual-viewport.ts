@@ -1,4 +1,4 @@
-import { Event, EventTarget } from "./events.js";
+import { Event, EventTarget } from "../events/event.js";
 
 interface ViewportWindow {
   readonly document: {

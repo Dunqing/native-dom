@@ -1,4 +1,4 @@
-import { Event } from "./events.js";
+import { Event } from "./events/event.js";
 
 export const VirtualConsoleLogLevelEnum = {
   log: 0,

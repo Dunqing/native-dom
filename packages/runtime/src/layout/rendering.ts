@@ -1,25 +1,29 @@
 import {
   CSSStyleDeclaration,
-  CSSStyleSheet,
-  createOwnedStyleSheet,
-  cssMutationVersion,
   type NativeDeclarations,
-  type NativeStyleSheet,
-  enableStyloStyleSheets,
-  enableStyloSupports,
-  enablePresentationalHintAttributes,
   enableStyloDeclarations,
   internalDeclaration
-} from "./css.js";
+} from "../css/style-declaration.js";
+import {
+  CSSStyleSheet,
+  createOwnedStyleSheet,
+  type NativeStyleSheet,
+  enableStyloStyleSheets
+} from "../css/cssom.js";
+import {
+  cssMutationVersion,
+  enableStyloSupports,
+  enablePresentationalHintAttributes
+} from "../css/css-namespace.js";
 import { createRequire } from "node:module";
-import { happyDOMApiOf } from "./internal-symbols.js";
+import { happyDOMApiOf } from "../internal-symbols.js";
 import { nativeScrolling, scrollDestination, scrollElement } from "./scrolling.js";
 import {
   controlStateFlags,
   enableStyloControlTracking,
   htmlElementState,
   styloDirtyControls
-} from "./html-state.js";
+} from "../html-state.js";
 import {
   Element,
   SVGElement,
@@ -27,14 +31,15 @@ import {
   type HTMLElement,
   type Node,
   type ShadowRoot
-} from "./index.js";
-import { AnimationEvent, TransitionEvent, trustedEvent } from "./events.js";
+} from "../index.js";
+import { AnimationEvent, TransitionEvent } from "../events/event-types.js";
+import { trustedEvent } from "../events/event.js";
 import {
   setCssAnimationHost,
   syncCssAnimations,
   webAnimationEffects,
   type NativeCssAnimation
-} from "./animations.js";
+} from "../animations/animations.js";
 
 // Keep the CommonJS addon loader in Node when Vite evaluates a linked runtime.
 const nativeCore = createRequire(import.meta.url)(

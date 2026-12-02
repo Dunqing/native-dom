@@ -2,8 +2,8 @@
 import { Attr, NamedNodeMap } from "../attribute-nodes.js";
 import { DOMTokenList } from "../attributes.js";
 import { HTMLCollection, NativeNodeList, RadioNodeList } from "../collections.js";
+import { CSS } from "../css/css-namespace.js";
 import {
-  CSS,
   CSSConditionRule,
   CSSContainerRule,
   CSSFontFaceRule,
@@ -11,82 +11,86 @@ import {
   CSSImportRule,
   CSSKeyframeRule,
   CSSKeyframesRule,
-  CSSKeywordValue,
   CSSLayerBlockRule,
   CSSLayerStatementRule,
   CSSMediaRule,
   CSSRule,
   CSSScopeRule,
-  CSSStyleDeclaration,
   CSSStyleRule,
   CSSStyleSheet,
-  CSSStyleValue,
   CSSSupportsRule,
+  MediaList
+} from "../css/cssom.js";
+import {
+  CSSKeywordValue,
+  CSSStyleValue,
   CSSUnitValue,
-  enableComputedDeclarations,
-  MediaList,
   StylePropertyMap,
   StylePropertyMapReadOnly
-} from "../css.js";
+} from "../css/typed-om.js";
+import { CSSStyleDeclaration, enableComputedDeclarations } from "../css/style-declaration.js";
 import { CustomElementRegistry } from "../custom-elements.js";
 import { setWindowInternals } from "../window-reset.js";
 import { createDOMParserConstructor, type DOMParser, XMLSerializer } from "../document-io.js";
 import { DOMException } from "../errors.js";
 import { CustomStateSet, ElementInternals } from "../element-internals.js";
-import { FormData } from "../form-data.js";
-import { createFileReaderConstructor, type FileReader } from "../file-reader.js";
+import { FormData } from "../platform/form-data.js";
+import { createFileReaderConstructor, type FileReader } from "../platform/file-reader.js";
 import {
   AnimationEvent,
-  BeforeInputEvent,
   BeforeUnloadEvent,
   BlobEvent,
-  ClipboardEvent,
   CloseEvent,
-  CompositionEvent,
   CustomEvent,
-  defineEventHandlerAttributes,
+  HashChangeEvent,
+  MessageEvent,
+  PageTransitionEvent,
+  PopStateEvent,
+  StorageEvent,
+  TransitionEvent
+} from "../events/event-types.js";
+import {
+  BeforeInputEvent,
+  ClipboardEvent,
+  CompositionEvent,
   DragEvent,
-  ErrorEvent,
-  Event,
-  EventTarget,
   FocusEvent,
   FormDataEvent,
-  HashChangeEvent,
   InputEvent,
   KeyboardEvent,
-  MediaQueryList,
-  MediaQueryListEvent,
-  MessageEvent,
   MouseEvent,
   MutationEvent,
-  noteReturnedPromise,
-  PageTransitionEvent,
   PointerEvent,
-  PopStateEvent,
   ProgressEvent,
-  PromiseRejectionEvent,
-  reportException,
-  reportUncaughtErrorsToHost,
-  type WheelEventInit as RuntimeWheelEventInit,
-  StorageEvent,
   SubmitEvent,
   TextEvent,
   TimeEvent,
   Touch,
   TouchEvent,
   TrackEvent,
-  TransitionEvent,
   UIEvent,
   WebGLContextEvent,
   WheelEvent
-} from "../events.js";
-import { VisualViewport } from "../visual-viewport.js";
+} from "../events/ui-events.js";
+import {
+  defineEventHandlerAttributes,
+  ErrorEvent,
+  Event,
+  EventTarget,
+  noteReturnedPromise,
+  PromiseRejectionEvent,
+  reportException,
+  reportUncaughtErrorsToHost,
+  type WheelEventInit as RuntimeWheelEventInit
+} from "../events/event.js";
+import { MediaQueryList, MediaQueryListEvent } from "../events/media-query-list.js";
+import { VisualViewport } from "../layout/visual-viewport.js";
 import {
   hasPendingScrollWork,
   nativeScrolling,
   runScrollSteps,
   scrollForWheel
-} from "../scrolling.js";
+} from "../layout/scrolling.js";
 import {
   Animation,
   AnimationEffect,
@@ -96,7 +100,7 @@ import {
   CSSTransition,
   DocumentTimeline,
   KeyframeEffect
-} from "../animations.js";
+} from "../animations/animations.js";
 import {
   DOMPoint,
   DOMPointReadOnly,
@@ -104,9 +108,9 @@ import {
   DOMRectList,
   DOMRectReadOnly,
   ValidityState
-} from "../geometry.js";
-import { DOMMatrix, DOMMatrixReadOnly } from "../dom-matrix.js";
-import { Blob, File } from "../file.js";
+} from "../layout/geometry.js";
+import { DOMMatrix, DOMMatrixReadOnly } from "../layout/dom-matrix.js";
+import { Blob, File } from "../platform/file.js";
 import { History } from "../history.js";
 import {
   notePointerPress,
@@ -120,7 +124,7 @@ import {
   userClipboard,
   userEdit,
   userHistory
-} from "../editing.js";
+} from "../editing/editing.js";
 import { CommandEvent, lightDismiss, noteUserActivation, ToggleEvent } from "../top-layer.js";
 import { HAPPY_DOM_API, USER_INPUT_SYMBOL, USER_WHEEL_SYMBOL } from "../internal-symbols.js";
 import {
@@ -142,8 +146,8 @@ import {
   ResizeObserverEntry,
   ResizeObserverSize,
   runWindowObservationSteps
-} from "../observers.js";
-import { usedStyleValue } from "../layout.js";
+} from "../layout/observers.js";
+import { usedStyleValue } from "../layout/layout.js";
 import { Range, Selection, StaticRange } from "../range.js";
 import {
   applyElementScroll,
@@ -151,7 +155,7 @@ import {
   disposeDocumentRendering,
   runAnimationFrameSteps,
   syncStyloReducedMotion
-} from "../rendering.js";
+} from "../layout/rendering.js";
 import {
   Clipboard,
   clipboardEntries,
@@ -177,7 +181,7 @@ import {
   setClipboardEntries,
   Storage,
   URL
-} from "../platform.js";
+} from "../platform/platform.js";
 import { NodeFilter, NodeIterator, TreeWalker } from "../traversal.js";
 import { installInterfaceTags } from "../interface-tags.js";
 import { windowLazyHostProperties } from "../host-globals.js";
@@ -194,10 +198,17 @@ import {
   type XMLHttpRequest,
   XMLHttpRequestEventTarget,
   XMLHttpRequestUpload
-} from "../xml-http-request.js";
+} from "../platform/xml-http-request.js";
 import {
   SVGAngle,
   SVGAnimatedAngle,
+  SVGAnimatedRect,
+  SVGPoint,
+  SVGPointList,
+  SVGRect,
+  SVGUnitTypes
+} from "../svg/coordinates.js";
+import {
   SVGAnimatedBoolean,
   SVGAnimatedEnumeration,
   SVGAnimatedInteger,
@@ -205,24 +216,21 @@ import {
   SVGAnimatedLengthList,
   SVGAnimatedNumber,
   SVGAnimatedNumberList,
-  SVGAnimatedPreserveAspectRatio,
-  SVGAnimatedRect,
   SVGAnimatedString,
-  SVGAnimatedTransformList,
   SVGLength,
   SVGLengthList,
-  SVGMatrix,
   SVGNumber,
   SVGNumberList,
-  SVGPoint,
-  SVGPointList,
+  SVGStringList
+} from "../svg/values.js";
+import {
+  SVGAnimatedPreserveAspectRatio,
+  SVGAnimatedTransformList,
+  SVGMatrix,
   SVGPreserveAspectRatio,
-  SVGRect,
-  SVGStringList,
   SVGTransform,
-  SVGTransformList,
-  SVGUnitTypes
-} from "../svg.js";
+  SVGTransformList
+} from "../svg/transforms.js";
 import { notifyWindowClosed, notifyWindowCreated } from "../code-cache-hook.js";
 import {
   CanvasCaptureMediaStreamTrack,

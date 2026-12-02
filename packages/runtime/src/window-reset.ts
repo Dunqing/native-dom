@@ -3,7 +3,7 @@
 // docs/design/defaults.md, "Reused workers".
 import type { Document, Element, Window } from "./index.js";
 import { happyDOMApiOf } from "./internal-symbols.js";
-import { setLocationHref } from "./platform.js";
+import { setLocationHref } from "./platform/platform.js";
 
 /** Work a window has scheduled and not run yet, by kind. */
 export interface WindowPendingTasks {

@@ -1,7 +1,7 @@
 // Window helpers: window.open features, atob and btoa, idle callbacks, editing commands
 // and the descriptors Window installs.
 import { DOMException } from "../errors.js";
-import { windowEvent } from "../events.js";
+import { windowEvent } from "../events/event.js";
 import { HTML_NAMESPACE } from "../dom/node-helpers.js";
 import type { Window } from "./window.js";
 import type { Document } from "../dom/document.js";

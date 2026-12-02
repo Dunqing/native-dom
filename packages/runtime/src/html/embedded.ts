@@ -11,10 +11,10 @@ import { Window } from "../window/window.js";
 import type { Document } from "../dom/document.js";
 import { defineHTMLElementForwarders, HTMLElement } from "./html-element.js";
 import { parseNonNegativeInteger, resolveElementUrl } from "../dom-utils.js";
-import { defineEventHandlerAttributes, Event } from "../events.js";
+import { defineEventHandlerAttributes, Event } from "../events/event.js";
 import { toggleBooleanAttribute } from "../html-helpers.js";
 import { HAPPY_DOM_API } from "../internal-symbols.js";
-import { hasNativeLayout, layoutBoxOf } from "../layout.js";
+import { hasNativeLayout, layoutBoxOf } from "../layout/layout.js";
 import { HTMLAnchorElement } from "./text-level.js";
 
 export class HTMLPictureElement extends HTMLElement {}

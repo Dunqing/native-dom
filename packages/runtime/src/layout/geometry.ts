@@ -1,4 +1,4 @@
-import { ILLEGAL_CONSTRUCTOR_SYMBOL } from "./internal-symbols.js";
+import { ILLEGAL_CONSTRUCTOR_SYMBOL } from "../internal-symbols.js";
 
 export interface ValidityStateFlags {
   badInput?: boolean;

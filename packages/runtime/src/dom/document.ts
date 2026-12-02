@@ -15,19 +15,19 @@ import {
   querySelectorAllIds,
   querySelectorAllRange
 } from "../query-results.js";
+import { cssEscape } from "../css/css-namespace.js";
 import {
-  cssEscape,
   type CSSStyleSheet,
   observeAdoptedStyleSheets,
   replaceAdoptedStyleSheets
-} from "../css.js";
+} from "../css/cssom.js";
 import type { CustomElementDefinition } from "../custom-elements.js";
 import {
   constructCustomElementOrReport,
   upgradeCustomElementsInSubtree
 } from "../custom-element-lifecycle.js";
 import { markCustomElementCandidateSubtree } from "../custom-element-candidates.js";
-import { type CookieEntry, cookieKey, parseDocumentCookie } from "../cookies.js";
+import { type CookieEntry, cookieKey, parseDocumentCookie } from "../platform/cookies.js";
 import { DOMImplementation } from "../document-io.js";
 import { resolveUrlAgainst } from "../dom-utils.js";
 import { adoptNodeIntoDocument, importNodeIntoDocument } from "../document-node-helpers.js";
@@ -40,28 +40,29 @@ import {
 } from "../forms.js";
 import {
   BeforeUnloadEvent,
-  CompositionEvent,
   CustomEvent,
-  defineEventHandlerAttributes,
-  DragEvent,
-  Event,
-  FocusEvent,
   HashChangeEvent,
-  KeyboardEvent,
   MessageEvent,
-  MouseEvent,
   StorageEvent,
+  TransitionEvent
+} from "../events/event-types.js";
+import {
+  CompositionEvent,
+  DragEvent,
+  FocusEvent,
+  KeyboardEvent,
+  MouseEvent,
   TextEvent,
-  TransitionEvent,
   UIEvent
-} from "../events.js";
+} from "../events/ui-events.js";
+import { defineEventHandlerAttributes, Event } from "../events/event.js";
 import { getAttributeOf, setAttributeOf } from "../attribute-access.js";
 import {
   type Animation,
   animationsOf,
   documentTimeline,
   type DocumentTimeline
-} from "../animations.js";
+} from "../animations/animations.js";
 import { asciiLowercase } from "../element-names.js";
 import { SelectorMatchCache, SelectorResultCache } from "../selector-cache.js";
 import { fragmentFromHtml } from "../html-fragment.js";
@@ -79,12 +80,12 @@ import {
   runFocusFixup,
   type UserFocusInput
 } from "../html-interaction.js";
-import { canEdit, canRedo, canUndo, selectAll, userEdit, userHistory } from "../editing.js";
+import { canEdit, canRedo, canUndo, selectAll, userEdit, userHistory } from "../editing/editing.js";
 import { sharedHTMLElementMember } from "../shared-html-element-members.js";
 import type { NodeId } from "../node-id.js";
-import { notifyIntersectionObservers } from "../observers.js";
+import { notifyIntersectionObservers } from "../layout/observers.js";
 import { Range, type Selection } from "../range.js";
-import { flushStyloControls, noteStyleMutation } from "../rendering.js";
+import { flushStyloControls, noteStyleMutation } from "../layout/rendering.js";
 import {
   prepareNativeDocument,
   recordNativeCall,
@@ -92,7 +93,7 @@ import {
   recordWrapperCreated,
   runtimeStats
 } from "../stats.js";
-import { type Location, URL } from "../platform.js";
+import { type Location, URL } from "../platform/platform.js";
 import { hasPendingElementInit } from "../pending-element-init.js";
 import { NodeFilter, type NodeFilterCallback, NodeIterator, TreeWalker } from "../traversal.js";
 import { documentTitleTextContent } from "../title-text.js";
@@ -1021,7 +1022,7 @@ export class Document extends Node {
     // Chromium's table (checked in Chromium 158): the DOM standard's legacy interface names
     // plus KeyboardEvents, TransitionEvent, DeviceMotionEvent and DeviceOrientationEvent.
     // Chromium accepts TouchEvent only while it exposes the ontouch* handlers; desktop Chromium
-    // exposes neither (see eventHandlerAttributes in events.ts), so this runtime rejects it.
+    // exposes neither (see eventHandlerAttributes in events/event.ts), so this runtime rejects it.
     // Other event interfaces are only constructible.
     let event: Event;
     switch (String(eventInterface).toLowerCase()) {
@@ -1157,7 +1158,7 @@ export class Document extends Node {
 
   // The plain-text editing commands run as in Chromium: insertText, delete and
   // forwardDelete in the focused text control or editing host (input fires, beforeinput
-  // doesn't), undo and redo over the user's edits (editing.ts), and selectAll. The
+  // doesn't), undo and redo over the user's edits (editing/editing.ts), and selectAll. The
   // others (formatting, clipboard) run none and return false, as in Chromium with no
   // clipboard access; queryCommandSupported() gives Chromium's answers, so feature
   // checks see the commands Chrome has and then take the fallback that false leads to.

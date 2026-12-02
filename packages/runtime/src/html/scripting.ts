@@ -10,7 +10,7 @@ import { Text } from "../dom/character-data.js";
 import type { DocumentFragment } from "../dom/document-fragment.js";
 import { ShadowRoot } from "../dom/shadow-root.js";
 import { resolveElementUrl } from "../dom-utils.js";
-import { defineEventHandlerAttributes, type Event } from "../events.js";
+import { defineEventHandlerAttributes, type Event } from "../events/event.js";
 import { VALID_REFERRER_POLICIES } from "../html-constants.js";
 import { toggleBooleanAttribute } from "../html-helpers.js";
 import type { NodeId } from "../node-id.js";

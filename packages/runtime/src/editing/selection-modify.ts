@@ -7,7 +7,7 @@
 // edge of the hard line or the scope. With no layout there is no wrapping,
 // so a line ends only at a hard break; "line", "paragraph" and "sentence"
 // moves, which need positions on a laid-out line, do nothing.
-import type { Document, Element, Node } from "./index.js";
+import type { Document, Element, Node } from "../index.js";
 
 const ELEMENT_NODE = 1;
 const TEXT_NODE = 3;

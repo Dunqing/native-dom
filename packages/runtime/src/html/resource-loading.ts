@@ -1,8 +1,9 @@
 // Loading linked style sheets.
-import { isStyleRelevantAttribute, setImportedSheetReader } from "../css.js";
+import { isStyleRelevantAttribute } from "../css/css-namespace.js";
+import { setImportedSheetReader } from "../css/cssom.js";
 import { getAttributeOf } from "../attribute-access.js";
 import { happyDOMApiOf } from "../internal-symbols.js";
-import { URL } from "../platform.js";
+import { URL } from "../platform/platform.js";
 import { HTMLMetaElement } from "../index.js";
 import { require } from "../dom/node-helpers.js";
 import type { Node } from "../dom/node.js";

@@ -16,7 +16,7 @@ import {
   serializeNonNegativeNumber
 } from "../dom-utils.js";
 import { DOMException } from "../errors.js";
-import { defineEventHandlerAttributes, type Event, EventTarget } from "../events.js";
+import { defineEventHandlerAttributes, type Event, EventTarget } from "../events/event.js";
 import { toggleBooleanAttribute } from "../html-helpers.js";
 import { getHTMLElementState } from "../html-state.js";
 import { defineIDLConstants } from "../idl-reflection.js";

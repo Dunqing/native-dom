@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Generates packages/runtime/src/css-properties.generated.ts from the W3C's
+// Generates packages/runtime/src/css/properties.generated.ts from the W3C's
 // machine-readable CSS data in @webref/css, pinned in the workspace catalog.
 // Run `node scripts/generate-css-properties.mjs` after updating the pin and
 // commit the output; the runtime does not depend on @webref/css. With
@@ -14,7 +14,7 @@ const require = createRequire(join(root, "package.json"));
 const webrefDir = dirname(require.resolve("@webref/css/package.json"));
 const webrefVersion = JSON.parse(readFileSync(join(webrefDir, "package.json"), "utf8")).version;
 const css = JSON.parse(readFileSync(join(webrefDir, "css.json"), "utf8"));
-const output = join(root, "packages/runtime/src/css-properties.generated.ts");
+const output = join(root, "packages/runtime/src/css/properties.generated.ts");
 
 const properties = new Map(css.properties.map((property) => [property.name, property]));
 const types = new Map(css.types.filter((type) => type.syntax).map((type) => [type.name, type]));

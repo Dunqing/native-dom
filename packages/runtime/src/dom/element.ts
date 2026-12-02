@@ -21,7 +21,7 @@ import {
 import { createDataset, type DOMStringMap, DOMTokenList } from "../attributes.js";
 import { HTMLCollection, NativeNodeList } from "../collections.js";
 import type { NodeIdRange } from "../query-results.js";
-import { CSSStyleDeclaration } from "../css.js";
+import { CSSStyleDeclaration } from "../css/style-declaration.js";
 import {
   notifyCustomElementAttributeChanged,
   notifyCustomElementConnected,
@@ -39,7 +39,7 @@ import {
 } from "../element-symbols.js";
 import { ariaPropertyNames } from "../element-internals.js";
 import { isFormAssociatedElement, syncAssociatedFormNamedProperties } from "../forms.js";
-import { svgClientRect } from "../svg-geometry.js";
+import { svgClientRect } from "../svg/geometry.js";
 import {
   flatParent,
   isScrollAnimating,
@@ -48,7 +48,7 @@ import {
   scrollElement,
   scrollIntoView,
   scrollIntoViewIfNeeded
-} from "../scrolling.js";
+} from "../layout/scrolling.js";
 import {
   captureAttributeMethods,
   getAttributeOf,
@@ -56,9 +56,9 @@ import {
   removeAttributeOf,
   setAttributeOf
 } from "../attribute-access.js";
-import { animateElement, type Animation, animationsOf } from "../animations.js";
+import { animateElement, type Animation, animationsOf } from "../animations/animations.js";
 import { asciiLowercase } from "../element-names.js";
-import { DOMRect, DOMRectList } from "../geometry.js";
+import { DOMRect, DOMRectList } from "../layout/geometry.js";
 import { fragmentFromHtml } from "../html-fragment.js";
 import {
   blurAfterFocusAttributeChange,
@@ -79,7 +79,7 @@ import {
   notifyMutation,
   planAttributeMutation
 } from "../mutation.js";
-import { notifyIntersectionObservers } from "../observers.js";
+import { notifyIntersectionObservers } from "../layout/observers.js";
 import {
   ancestorScrollOffset,
   clampScroll,
@@ -89,7 +89,7 @@ import {
   layoutFragmentsOf,
   layoutScrollSize,
   pushScrollOffset
-} from "../layout.js";
+} from "../layout/layout.js";
 import {
   applyElementScroll,
   computedStyleFor,
@@ -97,7 +97,7 @@ import {
   normalizeScrollValue,
   noteShadowRootForStyle,
   styloCheckVisibility
-} from "../rendering.js";
+} from "../layout/rendering.js";
 import {
   notifySlotChanges,
   slotChangeSnapshotForSlot,
@@ -114,7 +114,7 @@ import {
   hasPointerCaptureForElement,
   releasePointerCaptureForElement,
   setPointerCaptureForElement
-} from "../pointer-capture.js";
+} from "../events/pointer-capture.js";
 import { HTMLFieldSetElement, HTMLInputElement, HTMLSlotElement } from "../index.js";
 import {
   assignedSlotFor,

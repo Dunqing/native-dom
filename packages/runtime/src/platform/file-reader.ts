@@ -1,5 +1,5 @@
-import { Event, EventTarget } from "./events.js";
-import type { Window } from "./index.js";
+import { Event, EventTarget } from "../events/event.js";
+import type { Window } from "../index.js";
 
 type WindowTimerHost = Pick<Window, "setTimeout">;
 

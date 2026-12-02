@@ -13,7 +13,7 @@ import { htmlElementToStringTag } from "../html-state.js";
 import { setSelectionToEnd } from "../html-interaction.js";
 import type { NodeId } from "../node-id.js";
 import type { notifyMutation } from "../mutation.js";
-import { notifyResizeObservers } from "../observers.js";
+import { notifyResizeObservers } from "../layout/observers.js";
 import { manualSlotForNode } from "../slots.js";
 import { type HTMLSlotElement, HTMLTextAreaElement } from "../index.js";
 import type { Document } from "./document.js";

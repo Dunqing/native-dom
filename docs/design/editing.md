@@ -7,7 +7,7 @@ fixtures in `packages/vitest/test/browser-fixture/`: `keyboard.test.ts`,
 
 ## Where it lives
 
-- `packages/runtime/src/editing.ts`: the user's text edits in the focused text control or
+- `packages/runtime/src/editing/editing.ts`: the user's text edits in the focused text control or
   the editing host holding the selection (`insertText`, line breaks and paragraphs,
   character and word deletion, paste and cut), each with `beforeinput` (cancelable,
   fired before the selection the edit applies to is read) and `input`, the frame's undo

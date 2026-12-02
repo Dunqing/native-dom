@@ -25,7 +25,7 @@ import {
 import { adoptNodeIntoDocument } from "../document-node-helpers.js";
 import { DOMException } from "../errors.js";
 import { addFormNamedProperties } from "../forms.js";
-import { type Event, EventTarget } from "../events.js";
+import { type Event, EventTarget } from "../events/event.js";
 import { getAttributeOf } from "../attribute-access.js";
 import { blurRemovedFocus, blurRemovedFocusInChildren } from "../html-interaction.js";
 import type { NodeId } from "../node-id.js";

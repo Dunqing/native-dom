@@ -4,19 +4,15 @@ import { getAttributeOf, setAttributeOf } from "../attribute-access.js";
 import { DOMTokenList } from "../attributes.js";
 import { Element } from "../dom/element.js";
 import { nonceDescriptor } from "../html/html-element.js";
-import { createOwnedStyleSheet, type CSSStyleSheet } from "../css.js";
+import { createOwnedStyleSheet, type CSSStyleSheet } from "../css/cssom.js";
 import { nextStyleOwnerOrder } from "../html/document-metadata.js";
 import { VALID_REFERRER_POLICIES } from "../html-constants.js";
 import { defineReflectedAttributes } from "../idl-reflection.js";
 import { flushPendingElementInit } from "../pending-element-init.js";
-import {
-  installSVGElementAccessors,
-  SVGAngle,
-  SVGLength,
-  SVGPreserveAspectRatio,
-  SVGTransform,
-  SVGUnitTypes
-} from "../svg.js";
+import { installSVGElementAccessors } from "./members.js";
+import { SVGAngle, SVGUnitTypes } from "./coordinates.js";
+import { SVGLength } from "./values.js";
+import { SVGPreserveAspectRatio, SVGTransform } from "./transforms.js";
 
 export class SVGElement extends Element {}
 

@@ -7,8 +7,8 @@ import "./load-order.js";
 export { Attr, NamedNodeMap } from "./attribute-nodes.js";
 export { type DOMStringMap, DOMTokenList } from "./attributes.js";
 export { HTMLCollection, NativeNodeList, RadioNodeList } from "./collections.js";
+export { CSS } from "./css/css-namespace.js";
 export {
-  CSS,
   CSSConditionRule,
   CSSContainerRule,
   CSSFontFaceRule,
@@ -16,22 +16,24 @@ export {
   CSSImportRule,
   CSSKeyframeRule,
   CSSKeyframesRule,
-  CSSKeywordValue,
   CSSLayerBlockRule,
   CSSLayerStatementRule,
   CSSMediaRule,
   CSSRule,
   CSSScopeRule,
-  CSSStyleDeclaration,
   CSSStyleRule,
   CSSStyleSheet,
-  CSSStyleValue,
   CSSSupportsRule,
+  MediaList
+} from "./css/cssom.js";
+export {
+  CSSKeywordValue,
+  CSSStyleValue,
   CSSUnitValue,
-  MediaList,
   StylePropertyMap,
   StylePropertyMapReadOnly
-} from "./css.js";
+} from "./css/typed-om.js";
+export { CSSStyleDeclaration } from "./css/style-declaration.js";
 export {
   type CustomElementConstructor,
   type CustomElementDefinition,
@@ -40,27 +42,18 @@ export {
 export { DOMImplementation, DOMParser, XMLSerializer } from "./document-io.js";
 export { DOMException } from "./errors.js";
 export { CustomStateSet, ElementInternals } from "./element-internals.js";
-export { FormData, type FormDataEntryValue } from "./form-data.js";
-export { FileReader } from "./file-reader.js";
+export { FormData, type FormDataEntryValue } from "./platform/form-data.js";
+export { FileReader } from "./platform/file-reader.js";
 export {
   type AddEventListenerOptions,
-  AnimationEvent,
   type AnimationEventInit,
-  BeforeInputEvent,
   type BeforeInputEventInit,
-  BeforeUnloadEvent,
   type BeforeUnloadEventInit,
-  BlobEvent,
   type BlobEventInit,
-  ClipboardEvent,
   type ClipboardEventInit,
-  CloseEvent,
   type CloseEventInit,
-  CompositionEvent,
   type CompositionEventInit,
-  CustomEvent,
   type CustomEventInit,
-  DragEvent,
   type DragEventInit,
   ErrorEvent,
   type ErrorEventInit,
@@ -70,57 +63,69 @@ export {
   type EventListenerOptions,
   type EventModifierInit,
   EventTarget,
-  FocusEvent,
   type FocusEventInit,
-  FormDataEvent,
-  HashChangeEvent,
   type HashChangeEventInit,
-  InputEvent,
   type InputEventInit,
-  KeyboardEvent,
   type KeyboardEventInit,
-  MediaQueryList,
-  MediaQueryListEvent,
-  MessageEvent,
   type MessageEventInit,
-  MouseEvent,
   type MouseEventInit,
-  MutationEvent,
   type MutationEventInit,
-  PageTransitionEvent,
   type PageTransitionEventInit,
-  PointerEvent,
   type PointerEventInit,
-  PopStateEvent,
   type PopStateEventInit,
-  ProgressEvent,
   type ProgressEventInit,
   PromiseRejectionEvent,
   type PromiseRejectionEventInit,
-  StorageEvent,
   type StorageEventInit,
-  SubmitEvent,
   type SubmitEventInit,
-  TextEvent,
   type TextEventInit,
-  TimeEvent,
   type TimeEventInit,
-  Touch,
-  TouchEvent,
   type TouchEventInit,
   type TouchInit,
-  TrackEvent,
   type TrackEventInit,
-  TransitionEvent,
   type TransitionEventInit,
-  UIEvent,
   type UIEventInit,
-  WebGLContextEvent,
   type WebGLContextEventInit,
-  WheelEvent,
   type WheelEventInit
-} from "./events.js";
-export { VisualViewport } from "./visual-viewport.js";
+} from "./events/event.js";
+export {
+  AnimationEvent,
+  BeforeUnloadEvent,
+  BlobEvent,
+  CloseEvent,
+  CustomEvent,
+  HashChangeEvent,
+  MessageEvent,
+  PageTransitionEvent,
+  PopStateEvent,
+  StorageEvent,
+  TransitionEvent
+} from "./events/event-types.js";
+export {
+  BeforeInputEvent,
+  ClipboardEvent,
+  CompositionEvent,
+  DragEvent,
+  FocusEvent,
+  FormDataEvent,
+  InputEvent,
+  KeyboardEvent,
+  MouseEvent,
+  MutationEvent,
+  PointerEvent,
+  ProgressEvent,
+  SubmitEvent,
+  TextEvent,
+  TimeEvent,
+  Touch,
+  TouchEvent,
+  TrackEvent,
+  UIEvent,
+  WebGLContextEvent,
+  WheelEvent
+} from "./events/ui-events.js";
+export { MediaQueryList, MediaQueryListEvent } from "./events/media-query-list.js";
+export { VisualViewport } from "./layout/visual-viewport.js";
 export {
   Animation,
   AnimationEffect,
@@ -130,7 +135,7 @@ export {
   CSSTransition,
   DocumentTimeline,
   KeyframeEffect
-} from "./animations.js";
+} from "./animations/animations.js";
 export {
   DOMPoint,
   type DOMPointInit,
@@ -140,9 +145,9 @@ export {
   DOMRectList,
   DOMRectReadOnly,
   ValidityState
-} from "./geometry.js";
-export { DOMMatrix, type DOMMatrixInit, DOMMatrixReadOnly } from "./dom-matrix.js";
-export { Blob, File } from "./file.js";
+} from "./layout/geometry.js";
+export { DOMMatrix, type DOMMatrixInit, DOMMatrixReadOnly } from "./layout/dom-matrix.js";
+export { Blob, File } from "./platform/file.js";
 export { History } from "./history.js";
 export {
   CommandEvent,
@@ -166,7 +171,7 @@ export {
   type ResizeObserverCallback,
   ResizeObserverEntry,
   ResizeObserverSize
-} from "./observers.js";
+} from "./layout/observers.js";
 export { Range, Selection, StaticRange } from "./range.js";
 export {
   Clipboard,
@@ -190,7 +195,7 @@ export {
   ScreenOrientation,
   Storage,
   URL
-} from "./platform.js";
+} from "./platform/platform.js";
 export { NodeFilter, type NodeFilterCallback, NodeIterator, TreeWalker } from "./traversal.js";
 export {
   VirtualConsole,
@@ -203,10 +208,17 @@ export {
   XMLHttpRequest,
   XMLHttpRequestEventTarget,
   XMLHttpRequestUpload
-} from "./xml-http-request.js";
+} from "./platform/xml-http-request.js";
 export {
   SVGAngle,
   SVGAnimatedAngle,
+  SVGAnimatedRect,
+  SVGPoint,
+  SVGPointList,
+  SVGRect,
+  SVGUnitTypes
+} from "./svg/coordinates.js";
+export {
   SVGAnimatedBoolean,
   SVGAnimatedEnumeration,
   SVGAnimatedInteger,
@@ -214,26 +226,23 @@ export {
   SVGAnimatedLengthList,
   SVGAnimatedNumber,
   SVGAnimatedNumberList,
-  SVGAnimatedPreserveAspectRatio,
-  SVGAnimatedRect,
   SVGAnimatedString,
-  SVGAnimatedTransformList,
   SVGLength,
   SVGLengthList,
-  SVGMatrix,
   SVGNumber,
   SVGNumberList,
-  SVGPoint,
-  SVGPointList,
+  SVGStringList
+} from "./svg/values.js";
+export {
+  SVGAnimatedPreserveAspectRatio,
+  SVGAnimatedTransformList,
+  SVGMatrix,
   SVGPreserveAspectRatio,
   SVGPreserveAspectRatioAlignEnum,
   SVGPreserveAspectRatioMeetOrSliceEnum,
-  SVGRect,
-  SVGStringList,
   SVGTransform,
-  SVGTransformList,
-  SVGUnitTypes
-} from "./svg.js";
+  SVGTransformList
+} from "./svg/transforms.js";
 export { IdleDeadline } from "./window/window-support.js";
 export { Window } from "./window/window.js";
 export { Node } from "./dom/node.js";

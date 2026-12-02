@@ -11,7 +11,7 @@
  * until its user input reaches an open dialog or popover (`documentStates`).
  */
 import { DOMException } from "./errors.js";
-import { Event, trustedEvent } from "./events.js";
+import { Event, trustedEvent } from "./events/event.js";
 import {
   dialogFocusDelegate,
   focusElement,

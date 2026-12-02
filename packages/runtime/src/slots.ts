@@ -1,4 +1,4 @@
-import { Event } from "./events.js";
+import { Event } from "./events/event.js";
 import { Comment, Element, HTMLSlotElement, ShadowRoot, type Node } from "./index.js";
 
 const elementShadowRootSymbol = Symbol.for("shadowRoot");

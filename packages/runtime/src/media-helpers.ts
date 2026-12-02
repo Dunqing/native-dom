@@ -1,4 +1,4 @@
-import { Event } from "./events.js";
+import { Event } from "./events/event.js";
 import { ILLEGAL_CONSTRUCTOR_SYMBOL } from "./internal-symbols.js";
 import { HTMLAudioElement, HTMLImageElement, HTMLOptionElement, type Document } from "./index.js";
 import { createTimeRanges, type TimeRanges } from "./media-primitives.js";

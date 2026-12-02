@@ -41,7 +41,7 @@ zero positions and breaks comparisons that pass on jsdom.
 ### Selection.modify
 
 `Selection.modify()` does not use layout, even when it is on
-(`packages/runtime/src/selection-modify.ts`). It moves over a text model of the
+(`packages/runtime/src/editing/selection-modify.ts`). It moves over a text model of the
 editing host or the body: rendered text with collapsible white space
 collapsed, and a break for each `<br>`, preserved newline and block boundary.
 Character, word, line-boundary, paragraph-boundary and document-boundary moves

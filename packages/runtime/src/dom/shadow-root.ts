@@ -3,13 +3,13 @@ import {
   type CSSStyleSheet,
   observeAdoptedStyleSheets,
   replaceAdoptedStyleSheets
-} from "../css.js";
-import { defineEventHandlerAttributes, type Event } from "../events.js";
-import { svgHitTest } from "../svg-geometry.js";
-import { type Animation, animationsOf } from "../animations.js";
+} from "../css/cssom.js";
+import { defineEventHandlerAttributes, type Event } from "../events/event.js";
+import { svgHitTest } from "../svg/geometry.js";
+import { type Animation, animationsOf } from "../animations/animations.js";
 import { isConnectedForFocus } from "../html-interaction.js";
 import type { NodeId } from "../node-id.js";
-import { layoutHitTest } from "../layout.js";
+import { layoutHitTest } from "../layout/layout.js";
 import { HTMLLinkElement, HTMLStyleElement, SVGStyleElement } from "../index.js";
 import { SVG_NAMESPACE } from "./node-helpers.js";
 import type { Node } from "./node.js";

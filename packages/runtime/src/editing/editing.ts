@@ -5,15 +5,16 @@
 // Ctrl+V). Measured against Chromium 158; see docs/design/editing.md. The history is created on a document's first edit and holds
 // its elements weakly, so a page that never edits keeps no editing state.
 
-import { ClipboardEvent, InputEvent, trustedEvent } from "./events.js";
+import { ClipboardEvent, InputEvent } from "../events/ui-events.js";
+import { trustedEvent } from "../events/event.js";
 import {
   commitPendingChange,
   focusElement,
   notePendingChange,
   pendingChangeValue
-} from "./html-interaction.js";
-import { sanitizeInputValue } from "./input-values.js";
-import { DataTransfer } from "./platform.js";
+} from "../html-interaction.js";
+import { sanitizeInputValue } from "../input-values.js";
+import { DataTransfer } from "../platform/platform.js";
 import type {
   Document,
   DocumentFragment,
@@ -22,7 +23,7 @@ import type {
   HTMLInputElement,
   Node,
   Text
-} from "./index.js";
+} from "../index.js";
 
 export type EditInputType =
   | "insertText"

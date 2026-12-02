@@ -1,5 +1,5 @@
-import { DOMException } from "./errors.js";
-import { Event, EventTarget } from "./events.js";
+import { DOMException } from "../errors.js";
+import { Event, EventTarget } from "../events/event.js";
 
 // A minimal Web Animations API. Animations keep time on their document's
 // timeline and settle their `ready` and `finished` promises and fire

@@ -1,7 +1,7 @@
-import { DOMException } from "./errors.js";
-import { fireFormDataEvent, formDataEntriesFor, isConstructingEntryList } from "./forms.js";
+import { DOMException } from "../errors.js";
+import { fireFormDataEvent, formDataEntriesFor, isConstructingEntryList } from "../forms.js";
 import { Blob, File } from "./file.js";
-import { HTMLElement } from "./index.js";
+import { HTMLElement } from "../index.js";
 
 export type FormDataEntryValue = File | string;
 

@@ -19,8 +19,8 @@ import {
   layoutClientRect,
   layoutScrollportSize
 } from "./layout.js";
-import { Event } from "./events.js";
-import type { Element } from "./index.js";
+import { Event } from "../events/event.js";
+import type { Element } from "../index.js";
 
 // Geometry and offsets come from the runtime's own state and layout, never from methods or
 // accessors a page (or a test's mock) can replace, as a browser's internals do.

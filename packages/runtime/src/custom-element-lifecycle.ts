@@ -15,7 +15,7 @@ import {
 } from "./index.js";
 import type { NodeId } from "./node-id.js";
 import { customElementSubtreeMayHaveCandidates } from "./custom-element-candidates.js";
-import { reportException } from "./events.js";
+import { reportException } from "./events/event.js";
 import { resyncUpgradedFormNamedProperties } from "./forms.js";
 
 interface CustomElementConstruction {

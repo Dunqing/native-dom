@@ -1,4 +1,4 @@
-import { FileList } from "./platform.js";
+import { FileList } from "./platform/platform.js";
 import type { Element, HTMLElement } from "./index.js";
 
 export interface HTMLElementState {

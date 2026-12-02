@@ -2,7 +2,7 @@
 import type { Window } from "../window/window.js";
 import type { Document } from "../dom/document.js";
 import { HTMLElement } from "./html-element.js";
-import { defineEventHandlerAttributes } from "../events.js";
+import { defineEventHandlerAttributes } from "../events/event.js";
 
 // Obsolete elements that keep their own interfaces (HTML Standard, "Obsolete
 // features"); their reflected attributes come from LEGACY_REFLECTED_ATTRIBUTES.

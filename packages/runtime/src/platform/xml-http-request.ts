@@ -1,6 +1,7 @@
-import { Event, EventTarget, ProgressEvent } from "./events.js";
+import { Event, EventTarget } from "../events/event.js";
+import { ProgressEvent } from "../events/ui-events.js";
 import { Blob } from "./file.js";
-import type { Document, Window } from "./index.js";
+import type { Document, Window } from "../index.js";
 
 type XMLHttpRequestBody = BodyInit | Document | null;
 type XMLHttpRequestResponseType =

@@ -1,14 +1,15 @@
-import type { Element } from "./index.js";
-import { EventTarget, HashChangeEvent, type Event } from "./events.js";
+import type { Element } from "../index.js";
+import { EventTarget, type Event } from "../events/event.js";
+import { HashChangeEvent } from "../events/event-types.js";
 import { Blob, File as NativeDOMFile } from "./file.js";
-import { DOMException, navigationError } from "./errors.js";
-import { ILLEGAL_CONSTRUCTOR_SYMBOL } from "./internal-symbols.js";
+import { DOMException, navigationError } from "../errors.js";
+import { ILLEGAL_CONSTRUCTOR_SYMBOL } from "../internal-symbols.js";
 import {
   defaultUserAgent,
   navigatorPlatform,
   navigatorProductSub,
   navigatorVendor
-} from "./profile/chromium.js";
+} from "../profile/chromium.js";
 
 type PlatformFile = NativeDOMFile | InstanceType<typeof globalThis.File>;
 type LocationEventTarget = EventTarget & {

@@ -1,7 +1,8 @@
-import type { DataTransfer, Storage } from "./platform.js";
-import type { EventTarget, Touch } from "./events.js";
-import type { Blob } from "./file.js";
-import type { HTMLElement, Window } from "./index.js";
+import type { DataTransfer, Storage } from "../platform/platform.js";
+import type { EventTarget } from "./event.js";
+import type { Touch } from "./ui-events.js";
+import type { Blob } from "../platform/file.js";
+import type { HTMLElement, Window } from "../index.js";
 
 export interface AddEventListenerOptions {
   capture?: boolean;

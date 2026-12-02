@@ -9,14 +9,14 @@ import { defineHTMLElementForwarders, HTMLElement } from "./html-element.js";
 import { DocumentFragment } from "../dom/document-fragment.js";
 import { parseNonNegativeInteger } from "../dom-utils.js";
 import { DOMException } from "../errors.js";
-import { defineEventHandlerAttributes } from "../events.js";
+import { defineEventHandlerAttributes } from "../events/event.js";
 import { VALID_INPUT_TYPES } from "../html-constants.js";
 import { installIndexedCollectionAccessors, toggleBooleanAttribute } from "../html-helpers.js";
 import { setSelectionToEnd } from "../html-interaction.js";
 import { getHTMLElementState, htmlElementState } from "../html-state.js";
 import { installNumericElementAccessors } from "../numeric-elements.js";
 import { flushPendingElementInit } from "../pending-element-init.js";
-import { FileList } from "../platform.js";
+import { FileList } from "../platform/platform.js";
 import { optionElementsFor, ownerSelectOf, selectSize } from "../select-options.js";
 
 export class HTMLButtonElement extends HTMLElement {
