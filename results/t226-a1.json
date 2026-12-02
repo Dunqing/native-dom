@@ -1,0 +1,43 @@
+{
+  "task": "t226",
+  "attempt": 1,
+  "status": "landed",
+  "sha": {
+    "main": "1831e72 fix(native-core): honour clip-path in hit testing (on 8e608a0)"
+  },
+  "measured_at": "Browser mode: wip commit 7a9322e (same native and runtime diff as 1831e72, before squash and rebase) vs parent 8e7f5ad. Release + layout bindings: new 17583048 B md5 9feb3ae9 (the post-rebase release layout build has the same md5), base 17558328 B md5 52660e54. Two installs of the new build (new, aa) give the A/A spread. 4-core cloud container, Node v22.23.4.",
+  "gate": "Passed at 1831e72 after rebasing onto 8e608a0: cargo fmt --check, pnpm -w fmt/check/typecheck/build/test/pack:js:check/test:consumer, release:packages:pack, the layout-build package tests, cargo test and clippy -D warnings with layout, release layout napi build, runtime build+test, native-core build/typecheck:dts/pack --dry-run. CI disabled.",
+  "wpt": "Not affected: all new code is under cfg(feature = \"layout\") and the WPT runner uses the binding without layout, so the manifest folders are unchanged by construction; full run skipped. Ad hoc, css/css-masking/hit-test (not in the manifest; folder added only locally) with a release layout binding: 0/8, all needs-layout, because the runner never turns on Window layout (elementFromPoint returns null). 6 of its 7 files use SVG <clipPath> url(), which this change does not support. Nothing to record in pass-counts.json.",
+  "browser_mode": {
+    "base-ui-solid": "base 10089/80/475 (r2 10090/79) -> new 10106/63/475 (r2 10105/64: a CheckboxIndicator animation test flaked once in 4 new/aa runs; it passed in the other 3 and in all base runs). +17: 15 Menubar backdrop failures, the vertical-triggers flake and the vertical ltr ArrowRight test. 0 new failures.",
+    "vuetify": "1393/98 on every side (baseline 1393/1491)",
+    "bits-ui": "1599-1601 pass on every side; base and aa flake the same pin-input tests",
+    "preact": "1473/12/12 on every side",
+    "vueuse": "749/10 on every side",
+    "umbraco-ui": "1074/48 on every side",
+    "bootstrap": "1698/9 on every side"
+  },
+  "timing_and_pss": {
+    "method": "t191 bm.sh (mem-run2.mjs: wall time and tree peak PSS), whole projects in package mode, a warm-up per side then 2 rotating rounds of base/new/aa. Means of the 2 rounds.",
+    "base-ui-solid": "wall base 245.2 s, new 230.9 s, aa 224.4 s (faster: the Menubar tests no longer wait out timeouts). Peak PSS base 2164, new 2137, aa 2131 MB (new runs 2237 and 2036)",
+    "vuetify": "wall base 137.7, new 136.1, aa 132.7 s; peak PSS base 2881, new 2826, aa 2917 MB",
+    "others": "base/new/aa: bits-ui 39.6/38.6/40.6 s, 2097/2116/2022 MB; preact 13.4/13.0/13.2 s, 604/597/591 MB; vueuse 20.5/20.7/20.6 s, 547/530/571 MB; umbraco-ui 21.0/21.0/20.6 s, 587/558/583 MB; bootstrap 14.5/14.7/14.8 s, 510/486/479 MB",
+    "verdict": "No wall-time regression outside the new-vs-aa spread; peak PSS doesn't rise on any suite (within the spread or lower)."
+  },
+  "summary": "Hit testing applies the clip-path of the box and of each clipped ancestor in the box's untransformed space: inset (rounded), circle, ellipse, polygon (nonzero and evenodd), path() and lone geometry boxes. clip-path creates a stacking context. url() and shape() aren't supported (treated as none; Chromium clips to them); docs/design/layout-precision.md records that. A 31-point probe (shape scene and Base UI InternalBackdrop polygon, with scroll) matches Chromium 158.0.8127.36. Actionability needed no change (it uses elementFromPoint). Without layout nothing is hit (runtime test). Tests: 3 Rust layout tests and 1 runtime layout test.",
+  "gotchas": [
+    "Chromium probes need <!doctype html>: in quirks mode body fills the viewport, so elementsFromPoint lists body where standards mode lists only html.",
+    "bits-ui: npx svelte-kit sync fails in the harness install; run pnpm run sync in tests/ (recurred from t191).",
+    "The WPT runner never enables Window layout, so css/css-masking hit-test files can't pass even with a layout binding.",
+    "The permission classifier refused a force-with-lease push of the squashed commit to wip/perf-2-t226, so the branch keeps the 3 pre-squash WIP commits."
+  ],
+  "followups": [
+    "clip-path url(#clipPath) and shape() in hit testing (Chromium supports both).",
+    "A lone geometry-box clip-path ignores border-radius (Chromium rounds it).",
+    "An inline (Span) box with clip-path uses the union of its fragments as its reference box.",
+    "WPT runner: an option to run with Window layout, so css/css-masking/hit-test and cssom-view hit testing can be tracked.",
+    "cargo clippy without the layout feature fails on unused is_editing_host (stylo/forms.rs) on main; CI runs clippy only with layout."
+  ],
+  "probe": "/home/user/probe/clip.mjs (container-local, not pushed)",
+  "wip_branch": "wip/perf-2-t226 (7a9322e, pre-squash WIP superseded by main 1831e72; can be deleted)"
+}
