@@ -1,0 +1,25 @@
+{
+  "task": "t198",
+  "attempt": 1,
+  "status": "landed",
+  "finding": "negative",
+  "sha": null,
+  "research_sha": "aad88c1 (research/browser-mode-on-native-dom: research/browser-mode/data/t198/, scripts in research/browser-mode/scripts/perf/t198/)",
+  "gate": "not run: no code change. CI disabled until release.",
+  "summary": "No nuxt-ui peak-PSS regression. On one machine, with release --features layout bindings for every side, each side's own harness and an identical test set (1005 known failures skipped everywhere; nuxt-ui is not among ac2e89b's 7 suites and its known-failure file is identical at all three commits), median peak PSS over 5 rotated warm rounds is c28edb3 1373 MB, 134257f 1350 MB (-1.7%), main a06134b 1369 MB (-0.3%), with an A/A copy of main at 1383 MB (+1.0% vs main). Per-side ranges are about +/-5% (1302-1449). Mean PSS (945/938/935/940) and wall time (78.4/77.4/75.0/78.1 s) agree. t174's +6.7% (1379.5 vs t99's 1293) is the machine/binding difference: c28edb3 itself measures 1373 MB here. Nothing to bisect or fix.",
+  "numbers": {
+    "method": "mem-run2.mjs (t75) tree peak PSS, --suite=nuxt-ui --dom=native-dom --runs=1 --warmup=0; r0 warm-up excluded, r1-r5 order rotated; separate realworld root and nuxt-ui 657697d copy per side",
+    "machine": "4 vCPU, 15 GB cloud container",
+    "c28edb3": {"build": "release --features layout, 17198000 B, md5 10719f47", "peak_pss_mb": [1335, 1367, 1373, 1412, 1424], "median": 1373, "median_mean_pss_mb": 945, "median_wall_s": 78.4},
+    "134257f": {"build": "release --features layout, 17393952 B, md5 dba6f52a (same as t174)", "peak_pss_mb": [1302, 1323, 1350, 1384, 1449], "median": 1350, "median_mean_pss_mb": 938, "median_wall_s": 77.4},
+    "a06134b (main)": {"build": "release --features layout, 17426624 B, md5 1b059e37", "peak_pss_mb": [1309, 1338, 1369, 1393, 1432], "median": 1369, "median_mean_pss_mb": 935, "median_wall_s": 75.0},
+    "a06134b A/A": {"build": "same binding as main, own root", "peak_pss_mb": [1329, 1339, 1383, 1420, 1423], "median": 1383, "median_mean_pss_mb": 940, "median_wall_s": 78.1}
+  },
+  "gotchas": [
+    "nuxt-ui single-run peak PSS varies about +/-5% between rounds on the same side; compare medians of 5+ rotated rounds, not one run against a recorded number.",
+    "The first run in a fresh realworld root is cold (peak about 1780 MB, +30%); exclude a warm-up round.",
+    "A realworld root can hold a cp -a copy of an installed suite clone; bench:real:install per root then takes about 10 s."
+  ],
+  "follow_ups": [],
+  "wip_branch": null
+}
