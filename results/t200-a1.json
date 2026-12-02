@@ -1,0 +1,93 @@
+{
+ "task": "t200",
+ "attempt": 1,
+ "status": "landed",
+ "sha": {
+  "main": [
+   "a8bdb8a docs: fix install tags and benchmark claims, restore dropped notes"
+  ]
+ },
+ "gate": "Docs gate on a8bdb8a (main had not moved from 8d31b30, no rebase needed): pnpm -w fmt clean; relative-link and anchor check (Node script over 39 tracked Markdown files resolving relative and blob/main links plus GitHub heading slugs) 169 links, 0 broken; pnpm -w release:packages:pack exit 0, each package README packed. Docs only, no code changes. CI disabled until release.",
+ "summary": [
+  "Package READMEs (vitest, jest-environment, vitest-environment) install @next like the root README.",
+  "README benchmark: peak PSS below happy-dom in 9 of 12 (was 10), browser mode states --maxWorkers=4 and Chromium's 790/792 bits-ui round, and adds a whole-project table from t174's fullProject data.",
+  "Restored: npm deprecate @native-dom/register as a pending action (public-api.md), Ariakit timing caution and Vuetify 95.2%/bits-ui 98.0% (defaults.md), c22bae0 rebuild timing and exact layout build command (AGENTS.md).",
+  "migration.md gains 'Changes since 0.0.10', checked against the published @native-dom/runtime 0.0.10 tarball."
+ ],
+ "items": [
+  {
+   "item": "must 1 install tags",
+   "done": "@next in packages/vitest/README.md (both installs), jest-environment, vitest-environment, with the 'until 0.0.11 is released' note",
+   "checked": "grep; packed READMEs in release:packages:pack"
+  },
+  {
+   "item": "must 2 memory claim",
+   "done": "9 of 12 vs happy-dom (lexical, reka-ui-core, tanstack-react-query above); 8 of 10 vs jsdom (mantine, reka-ui-core above)",
+   "checked": "recomputed from the README table and t174's peakPss data"
+  },
+  {
+   "item": "must 3 browser-mode table",
+   "done": "pass-in-both table now says --maxWorkers=4, warmup + 3 rounds, Chromium failed 2 of bits-ui's 792 in one round; new whole-project table (tests, passed nd/Chromium from round 2, wall, speed, PSS) for all 7 projects with default workers, 2 rounds no warmup; ranges 0.68-1.42x speed, a third to three quarters of memory",
+   "checked": "values read from research a888858 browserMode.fullProject/suites in 134257f….json (rounds 1 and 2 differ by <=2 tests)"
+  },
+  {
+   "item": "must 4 npm deprecate",
+   "done": "'## Pending' at the end of docs/design/public-api.md, noting it needs its own approval",
+   "checked": "text from 147db36^:docs/design/public-api.md"
+  },
+  {
+   "item": "must 5 Ariakit caution",
+   "done": "restored 'compare Ariakit timings only with runs from after window.happyDOM was removed' in defaults.md",
+   "checked": "147db36^:docs/design/defaults.md"
+  },
+  {
+   "item": "should migration Changes since 0.0.10",
+   "done": "new section + TOC entry: user agent, execCommand/queryCommandSupported, innerWidth assignment, requestSubmit submitter, option TypeErrors (t185), navigation reload()/javascript:/hashchange (t185/t188; URL-only navigation is unchanged from 0.0.10), setDragImage (t188), browser mode new in 0.0.11 with actionability/viewport/clipboard/selectOptions/upload for repository-build users (t189), links to Packages merged (t182) and Removed options. Timer handles noted as unchanged: 0.0.10 already returned Node Timeout objects. t183 (CLI) left out: never published.",
+   "checked": "npm pack @native-dom/runtime@0.0.10: platform.js user agent 'X11; Darwin arm64 … NativeDOM/0.0.0', no execCommand and queryCommandSupported always true, requestSubmit submitter defaults to the form, innerWidth a plain field read by media queries, setTimeout returns the host handle, Location.reload() a no-op, setDragImage throws 'Not implemented.'; @native-dom/vitest 0.0.10 has no ./browser and @native-dom/vitest-browser was never published; t182-t189 results"
+  },
+  {
+   "item": "should AGENTS.md",
+   "done": "'(measured on c22bae0)' restored; browser-mode build is '(cd packages/native-core && pnpm exec napi build --platform --release --features layout)'",
+   "checked": "147db36^:AGENTS.md; build:native is 'napi build --platform --release'"
+  },
+  {
+   "item": "should defaults.md pass rates and 1393/1491 source",
+   "done": "95.2% (1390/1460, Vitest 5.1.2, main eda6740) and 98.0% (1580/1613, main ad002d7) restored; migration.md Vuetify note now cites Vuetify 9a5ca3b, Vitest 5.1.2, --maxWorkers=4, main 2ae2442 and dd262e7, and why 3 fail in Chromium too",
+   "checked": "147db36^ defaults.md; results/t194-a1.json counts; decisions.md 2026-12-02 ~02:56"
+  },
+  {
+   "item": "nit unknown-option claim",
+   "done": "README now says the environments, nativeDom() and register() throw for unknown options; new Window(options) accepts happy-dom's options and ignores unused ones; removed options throw everywhere",
+   "checked": "packages/runtime/src/window-options.ts normalizeWindowOptions only calls checkRemovedWindowOptions; t185 result"
+  },
+  {
+   "item": "nit NATIVE_DOM_NATIVE_PROF_DIR/_HZ",
+   "done": "not added to options.md: contributor-only",
+   "checked": "native_profiler.rs is compiled only with the native-profiler cargo feature, never in a published binding; already documented in docs/design/performance.md 'Native profiling'"
+  },
+  {
+   "item": "nit dedupe",
+   "done": "README 'How it works' code-cache bullet shortened to link packages/runtime/README.md#code-cache; package READMEs keep their own layout paragraphs since each is read alone on npm",
+   "checked": "grep of code cache/layout paragraphs per file"
+  },
+  {
+   "item": "nit playwright peer",
+   "done": "root and vitest READMEs: npm and pnpm install playwright as a peer of @vitest/browser-playwright; no 'playwright install' needed",
+   "checked": "@vitest/browser-playwright 5.1.1 peerDependencies playwright '*' (not optional); it imports playwright only when launching"
+  },
+  {
+   "item": "held: links",
+   "done": "not touched, per brief"
+  }
+ ],
+ "gotchas": [
+  "The next dist-tag doesn't exist on npm yet (dist-tags: latest 0.0.10 only), so '@next' installs fail until 0.0.11-next.1 is published.",
+  "t193's link check script wasn't saved; GitHub slugs keep a trailing '-' for headings ending in punctuation after a space (#nativedom-reuseworkers-true-) and drop dots (#fix-documentexeccommand-exists).",
+  "0.0.10 is 604 commits behind main; the published tarball is the quickest way to check what 0.0.10 did."
+ ],
+ "follow_ups": [
+  "Once the next tag is published, check that README install commands work (they 404 until then).",
+  "The whole-project browser-mode numbers are from 2 rounds without warmup; a warm whole-project rerun would make that table comparable with the pass-in-both one."
+ ],
+ "wip_branch": "wip/perf-2-t200 (a8bdb8a; delete after review)"
+}
