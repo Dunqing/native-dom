@@ -60,3 +60,6 @@ Follow-ups reported by workers after the finishing rule (decisions.md 2026-12-01
 - t190: native-core lib dead-code warnings (is_editing_host unused, PATTERN_MATCH unused in tests).
 - t197: remove refreshWarmModulesAfterEntry once Vitest requests the warm snapshot after the test file's entry (vitest-1 board; v09's fix).
 - t197: optional: try the same warm-snapshot re-request in Node-mode environments (nativeDom()); v09 saw fetch wait drop but wall within noise on vueuse/tldraw-editor.
+- t202: check after the next release that the published native-core platform tarballs contain the 3.9 kB LICENSE (with the notices).
+- t202: maybe ship a generated third-party license file for the binary's Cargo dependencies (cargo-about); new release process, needs the user's go.
+- t202: @native-dom/oxlint-plugin is private and has no LICENSE; add one if it gets published.
