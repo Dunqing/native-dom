@@ -198,6 +198,10 @@ Vitest and Jest:
   `configEnvironment`; mutate it in `configResolved`.
 - On a fresh module cache Vitest orders files by size, so file order changes between
   runs: bisect order-dependent failures with a fresh `--fsModuleCachePath` per run.
+- Vitest's results cache also reorders files between runs; pin the order with a
+  sequencer (`ND_ORDER` in `research/vitest/scripts/v21` on the research branch).
+- A fixture that imports `.css` needs a `declare module "*.css"` file for `pnpm -w check`
+  (TS2882).
 - Lists of files to keep isolated under `isolate: false` depend on file order; confirm one
   over 6 or more rounds.
 - Under `isolate: false` with forks, not every fork writes a CPU profile, so summed
