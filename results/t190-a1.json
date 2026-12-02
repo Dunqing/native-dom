@@ -23,7 +23,7 @@
   "release_notes_how": "The workflows write fixed GitHub release text and create releases without --prerelease, so GitHub marks them as normal releases. Applying these notes (gh release edit <tag> --notes-file ... --prerelease) after the workflows finish is a separate outward action that needs approval.",
   "open_items": [
    "Approval of this plan (two tag pushes) after re-enabling the release workflows.",
-   "'npm deprecate @native-dom/register' (decisions.md 2026-12-01 ~13:45): still open, not run. @native-dom/vitest-browser was published too, if a deprecation is wanted for it.",
+   "'npm deprecate @native-dom/register' (decisions.md 2026-12-01 ~13:45): still open, not run. (@native-dom/vitest-browser was never published, so it needs none.)",
    "t202 (pre-publication audit) blocked: full-history secret scan not run (scanner install refused); the user decides.",
    "t202 license findings the user may want fixed before publishing: the published npm tarballs ship no LICENSE file; no NOTICE for the MPL-2.0 Stylo code (and ua.css) compiled into the native binary; Blitz attribution missing for stylo/dom.rs and hints.rs.",
    "GitHub releases are created without --prerelease (see release_notes_how).",
