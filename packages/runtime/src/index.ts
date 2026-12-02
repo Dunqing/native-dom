@@ -105,73 +105,9 @@ export {
   HashChangeEvent,
   type HashChangeEventInit,
   History,
-  HTMLAnchorElement,
-  HTMLAreaElement,
-  HTMLBaseElement,
-  HTMLBodyElement,
-  HTMLBRElement,
-  HTMLButtonElement,
   HTMLCollection,
-  HTMLDataElement,
-  HTMLDataListElement,
-  HTMLDetailsElement,
-  HTMLDialogElement,
-  HTMLDirectoryElement,
-  HTMLDivElement,
-  HTMLDListElement,
   HTMLDocument,
   HTMLElement,
-  HTMLEmbedElement,
-  HTMLFieldSetElement,
-  HTMLFontElement,
-  HTMLFormElement,
-  HTMLFrameElement,
-  HTMLFrameSetElement,
-  HTMLHeadElement,
-  HTMLHeadingElement,
-  HTMLHRElement,
-  HTMLHtmlElement,
-  HTMLIFrameElement,
-  HTMLImageElement,
-  HTMLInputElement,
-  HTMLLabelElement,
-  HTMLLegendElement,
-  HTMLLIElement,
-  HTMLLinkElement,
-  HTMLMapElement,
-  HTMLMarqueeElement,
-  HTMLMenuElement,
-  HTMLMetaElement,
-  HTMLMeterElement,
-  HTMLModElement,
-  HTMLObjectElement,
-  HTMLOListElement,
-  HTMLOptGroupElement,
-  HTMLOptionElement,
-  HTMLOutputElement,
-  HTMLParagraphElement,
-  HTMLParamElement,
-  HTMLPictureElement,
-  HTMLPreElement,
-  HTMLProgressElement,
-  HTMLQuoteElement,
-  HTMLScriptElement,
-  HTMLSelectElement,
-  HTMLSlotElement,
-  HTMLSpanElement,
-  HTMLStyleElement,
-  HTMLTableCaptionElement,
-  HTMLTableCellElement,
-  HTMLTableColElement,
-  HTMLTableElement,
-  HTMLTableRowElement,
-  HTMLTableSectionElement,
-  HTMLTemplateElement,
-  HTMLTextAreaElement,
-  HTMLTimeElement,
-  HTMLTitleElement,
-  HTMLUListElement,
-  HTMLUnknownElement,
   IdleDeadline,
   InputEvent,
   type InputEventInit,
@@ -385,6 +321,46 @@ export {
 } from "./svg/elements.js";
 export { MathMLElement } from "./mathml/elements.js";
 export {
+  HTMLBaseElement,
+  HTMLHeadElement,
+  HTMLHtmlElement,
+  HTMLLinkElement,
+  HTMLMetaElement,
+  HTMLStyleElement,
+  HTMLTitleElement
+} from "./html/document-metadata.js";
+export { HTMLBodyElement, HTMLHeadingElement, HTMLUnknownElement } from "./html/sections.js";
+export {
+  HTMLDivElement,
+  HTMLDListElement,
+  HTMLHRElement,
+  HTMLLIElement,
+  HTMLMenuElement,
+  HTMLOListElement,
+  HTMLParagraphElement,
+  HTMLPreElement,
+  HTMLUListElement
+} from "./html/grouping.js";
+export {
+  HTMLAnchorElement,
+  HTMLBRElement,
+  HTMLDataElement,
+  HTMLModElement,
+  HTMLQuoteElement,
+  HTMLSpanElement,
+  HTMLTimeElement
+} from "./html/text-level.js";
+export {
+  HTMLAreaElement,
+  HTMLEmbedElement,
+  HTMLIFrameElement,
+  HTMLImageElement,
+  HTMLMapElement,
+  HTMLObjectElement,
+  HTMLParamElement,
+  HTMLPictureElement
+} from "./html/embedded.js";
+export {
   CanvasCaptureMediaStreamTrack,
   HTMLAudioElement,
   HTMLMediaElement,
@@ -409,3 +385,37 @@ export {
   OffscreenCanvas,
   TextMetrics
 } from "./html/canvas.js";
+export {
+  HTMLTableCaptionElement,
+  HTMLTableCellElement,
+  HTMLTableColElement,
+  HTMLTableElement,
+  HTMLTableRowElement,
+  HTMLTableSectionElement
+} from "./html/table.js";
+export {
+  HTMLButtonElement,
+  HTMLDataListElement,
+  HTMLFieldSetElement,
+  HTMLFormElement,
+  HTMLInputElement,
+  HTMLLabelElement,
+  HTMLLegendElement,
+  HTMLMeterElement,
+  HTMLOptGroupElement,
+  HTMLOptionElement,
+  HTMLOutputElement,
+  HTMLProgressElement,
+  HTMLSelectElement,
+  HTMLTextAreaElement
+} from "./html/forms.js";
+export { HTMLDetailsElement, HTMLDialogElement } from "./html/dialog-popover.js";
+export { HTMLScriptElement, HTMLSlotElement, HTMLTemplateElement } from "./html/scripting.js";
+export {
+  HTMLDirectoryElement,
+  HTMLFontElement,
+  HTMLFrameElement,
+  HTMLFrameSetElement,
+  HTMLMarqueeElement
+} from "./html/obsolete.js";
+import "./html/legacy-reflection.js";

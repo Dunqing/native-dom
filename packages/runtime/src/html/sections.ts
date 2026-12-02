@@ -1,0 +1,84 @@
+// Sections (body, headings), and HTMLUnknownElement for names HTML doesn't define.
+import { getAttributeOf, setAttributeOf } from "../attribute-access.js";
+import { Document, HTMLElement } from "../core.js";
+import { defineEventHandlerAttributes, type Event } from "../events.js";
+
+export class HTMLBodyElement extends HTMLElement {
+  declare onafterprint: ((event: Event) => unknown) | null;
+  declare onbeforeprint: ((event: Event) => unknown) | null;
+  declare onbeforeunload: ((event: Event) => unknown) | null;
+  declare ongamepadconnected: ((event: Event) => unknown) | null;
+  declare ongamepaddisconnected: ((event: Event) => unknown) | null;
+  declare onhashchange: ((event: Event) => unknown) | null;
+  declare onlanguagechange: ((event: Event) => unknown) | null;
+  declare onmessage: ((event: Event) => unknown) | null;
+  declare onmessageerror: ((event: Event) => unknown) | null;
+  declare onoffline: ((event: Event) => unknown) | null;
+  declare ononline: ((event: Event) => unknown) | null;
+  declare onpagehide: ((event: Event) => unknown) | null;
+  declare onpageshow: ((event: Event) => unknown) | null;
+  declare onpopstate: ((event: Event) => unknown) | null;
+  declare onrejectionhandled: ((event: Event) => unknown) | null;
+  declare onstorage: ((event: Event) => unknown) | null;
+  declare onunhandledrejection: ((event: Event) => unknown) | null;
+  declare onunload: ((event: Event) => unknown) | null;
+
+  get text(): string {
+    return getAttributeOf(this, "text") ?? "";
+  }
+
+  set text(value: string | null) {
+    // [LegacyNullToEmptyString]
+    setAttributeOf(this, "text", value === null ? "" : String(value));
+  }
+}
+
+defineEventHandlerAttributes(HTMLBodyElement.prototype, [
+  "afterprint",
+  "beforeprint",
+  "beforeunload",
+  "gamepadconnected",
+  "gamepaddisconnected",
+  "hashchange",
+  "languagechange",
+  "message",
+  "messageerror",
+  "offline",
+  "online",
+  "pagehide",
+  "pageshow",
+  "popstate",
+  "rejectionhandled",
+  "storage",
+  "unhandledrejection",
+  "unload"
+]);
+
+export class HTMLUnknownElement extends HTMLElement {}
+
+export class HTMLHeadingElement extends HTMLElement {}
+
+// Document's obsolete color attributes reflect the body element's ("Obsolete
+// features"): text, link, vlink, alink and bgcolor.
+for (const [name, attribute] of [
+  ["fgColor", "text"],
+  ["linkColor", "link"],
+  ["vlinkColor", "vlink"],
+  ["alinkColor", "alink"],
+  ["bgColor", "bgcolor"]
+] as const) {
+  Object.defineProperty(Document.prototype, name, {
+    configurable: true,
+    enumerable: true,
+    get(this: Document): string {
+      const body = this.body;
+      return body instanceof HTMLBodyElement ? (getAttributeOf(body, attribute) ?? "") : "";
+    },
+    set(this: Document, value: unknown): void {
+      const body = this.body;
+      if (body instanceof HTMLBodyElement) {
+        setAttributeOf(body, attribute, value === null ? "" : String(value));
+      }
+    }
+  });
+}

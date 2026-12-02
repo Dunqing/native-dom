@@ -212,8 +212,11 @@ fail. R1 therefore moves the rest of `index.ts` into `core.ts`, which R2 splits 
 `dom/` and `window/`. `index.ts` keeps only the exports: it loads `core.ts`, then the
 element modules. Element modules import from `core.ts` and from each other. `core.ts` and
 all other modules import element classes from `index.ts`, and use them only inside
-functions, so `core.ts` always loads first. `wrapper-factory.ts` keeps its `switch` over
-tag names; R2 replaces it with registration once the cycle is gone, and times that change.
+functions, so `core.ts` always loads first. Statements that run at load time and touch
+classes from several element modules run in `html/legacy-reflection.ts`, which `index.ts`
+loads last, in the order `index.ts` ran them, so each prototype keeps the order of its
+properties. `wrapper-factory.ts` keeps its `switch` over tag names; R2 replaces it with
+registration once the cycle is gone, and times that change.
 
 | Phase                                              | Estimate                                                                 | Done when                                                                                                                                                                                                                                                       | Files                                  |
 | -------------------------------------------------- | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |

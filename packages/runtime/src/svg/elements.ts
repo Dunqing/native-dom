@@ -2,8 +2,9 @@
 import type { NativeDocument as NativeDocumentBinding } from "@native-dom/native-core";
 import { getAttributeOf, setAttributeOf } from "../attribute-access.js";
 import { DOMTokenList } from "../attributes.js";
-import { Element, nextStyleOwnerOrder, nonceDescriptor } from "../core.js";
+import { Element, nonceDescriptor } from "../core.js";
 import { createOwnedStyleSheet, type CSSStyleSheet } from "../css.js";
+import { nextStyleOwnerOrder } from "../html/document-metadata.js";
 import { VALID_REFERRER_POLICIES } from "../html-constants.js";
 import { defineReflectedAttributes } from "../idl-reflection.js";
 import { flushPendingElementInit } from "../pending-element-init.js";
