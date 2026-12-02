@@ -434,3 +434,7 @@ The report session reconciled the user's two answers on t213 ("yes, queue the to
 2. One small-fixes batch task (t233) for t213 items 9 (CSSStyleDeclaration dashed names, stop-opacity/stroke-width), 11 (microtask checkpoint after each rAF callback), 12 (content-visibility on boxes that can't be contained), 14 (small conformance batch), depends_on by file overlap with the reorganization.
 3. Research task t232: isolate the 7 unisolated base-ui-solid failures (started).
 4. t209 and t211 at the back of queue_order as todo, after t225-t231 and t233. Deferred items (8, 10, 15, 16, 18) wait for t224; item 13 not now; t210/t212 cancelled.
+
+## 2026-12-02 ~16:46 Queue t232's fix tasks (relayed by the report session)
+
+The user answered "yes" to queueing t232's proposed fixes (results/t232-a1.json): A t234 (sync the animation clock before every style flush that can start animations; hot path, timing/PSS vs parent; check whether it also fixes the CheckboxIndicator flake) first, then E t235 (ResizeObserver callbacks in creation order with a microtask checkpoint after each), C t236 (re-snap on scroll-snap-type change), D t237 (vertically centred <button> content, layout, Chromium-labelled). All after R4 (t221); D also after N2 (t217); further depends_on by file overlap with t225-t231 and t233. Usual rules. B stays in t225's audit.
