@@ -1,0 +1,84 @@
+{
+  "task": "t215",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "6b10827",
+  "gate": "Docs-only: pnpm -w fmt passed (274 files); relative-link and anchor check on docs/design/code-structure.md and docs/design/README.md: 0 broken. No code changed. CI disabled until release (not re-enabled).",
+  "summary": "docs/design/code-structure.md landed on main (6b10827, indexed in docs/design/README.md). Audit on 6c028a0: runtime index.ts is 17.3k lines (2.3k helpers, Document 3.0k, HTMLElement 1.7k, Node 1.7k, Window 1.5k, Element 1.4k, ~165 smaller classes 5.7k) and in an import cycle with 18 modules; native-core lib.rs holds all 252 #[napi] items; stylo/mod.rs (4.9k) mixes the StyleEngine impl with Chromium value patches. Target: runtime folders by area (dom/, html/, svg/, window/, events/, css/, platform/, profile/) with index.ts as exports only and subclasses registered through wrapper-factory; native-core napi/ split and stylo/profile/chromium.rs; vitest node/ vs browser/{commands,input}/. Moves only, public API and built entry names unchanged. About 9-12 days of worker time over 8 phases.",
+  "phases": [
+    {
+      "id": "N1",
+      "title": "Split the napi surface out of lib.rs",
+      "estimate": "1 day",
+      "done": "lib.rs under 300 lines; napi/ by area; generated index.d.ts byte-identical; native-core jobs pass",
+      "files": "packages/native-core/src/lib.rs, src/napi/"
+    },
+    {
+      "id": "N2",
+      "title": "Split stylo/mod.rs (timed)",
+      "estimate": "1-1.5 days",
+      "done": "no stylo/ file over 2k lines; Chromium helpers in stylo/profile/chromium.rs; full WPT 0 unexpected; timing/PSS within noise",
+      "files": "packages/native-core/src/stylo (not ua.css)"
+    },
+    {
+      "id": "R1",
+      "title": "Element subclasses out of runtime index.ts (timed)",
+      "estimate": "2-3 days, 3 commits",
+      "done": "~165 subclasses in html/, svg/, mathml/ registered through wrapper-factory; index.ts ~5.7k lines shorter; no new Rolldown init wrappers in dist; full WPT and happy-dom upstream 0 unexpected; real-world 14/14",
+      "files": "packages/runtime/src"
+    },
+    {
+      "id": "R2",
+      "title": "Core classes into dom/ and window/ (timed)",
+      "estimate": "2-3 days",
+      "done": "Node, Element, HTMLElement, Document (split, none over 2k) and Window moved; index.ts exports only; no import cycle; WPT, happy-dom upstream, real-world and browser-mode counts unchanged; timing/PSS within noise",
+      "files": "packages/runtime/src"
+    },
+    {
+      "id": "R3",
+      "title": "Group the remaining runtime modules",
+      "estimate": "0.5-1 day",
+      "done": "css/, events/, editing/, animations/, layout/, platform/; css.ts and events.ts under 2k lines; small duplicate helpers merged",
+      "files": "packages/runtime/src"
+    },
+    {
+      "id": "R4",
+      "title": "Runtime tests next to their modules",
+      "estimate": "1 day",
+      "done": "runtime-elements/-platform/-events/-core split by area; same test count",
+      "files": "packages/runtime/src/*.test.ts"
+    },
+    {
+      "id": "V1",
+      "title": "Vitest node/ and browser/ folders",
+      "estimate": "0.5-1 day",
+      "done": "layout per doc; commands.ts split; exports map unchanged; browser-mode pass counts unchanged",
+      "files": "packages/vitest/src"
+    },
+    {
+      "id": "B1",
+      "title": "Split bench realworld.ts",
+      "estimate": "0.5 day",
+      "done": "runner, install check, report modules; bench:real output unchanged on one suite",
+      "files": "packages/bench/src"
+    }
+  ],
+  "decisions_for_user": [
+    "Go or no-go, and which phases: all eight, or only N1, N2, R1 and R2 (most of the benefit).",
+    "Order: all phases after the release and t204 but before t206-t212/t214 (delays them ~9-12 worker-days), or each phase just before the first task that needs it (N1-N2 before t206/t207, R1-R3 before t208-t211/t214, V1 before browser-profiles phase 6).",
+    "Tests next to modules (R4) or one test/ folder per package.",
+    "Whether the profile seams (stylo/profile/, runtime/src/profile/) are created by this reorganization (proposed) or by t206."
+  ],
+  "gotchas": [
+    "The runtime is bundled by vp pack (Rolldown): moving code that stays in an import cycle can make Rolldown wrap modules in lazy init functions, a per-access cost on hot paths; each runtime phase compares dist/index.js for new init wrappers.",
+    "There is no saved docs link-check script in the repo; this task used a small inline Node check of relative links and heading anchors.",
+    "packages/cli, packages/register and packages/vitest-browser exist locally as untracked dirs holding only node_modules (leftovers of deleted packages); not in git.",
+    "git reset --hard on main was refused by the auto-mode permission check; git merge --ff-only origin/main works for syncing a clean checkout."
+  ],
+  "follow_ups": [
+    "backlog: close vitest-1 v12 (unforgeable-location helper duplicate) - already deduplicated by 9f756f6.",
+    "backlog (t215): napi-rs multiple #[napi] impl blocks per class to be confirmed on the pinned version before N1."
+  ],
+  "wip_branch": "wip/perf-2-t215",
+  "outward_actions": "none besides pushing main (6b10827) and wip/perf-2-t215; no tags, PRs, issues, deletions or CI changes"
+}
