@@ -1,7 +1,7 @@
 # Native node record
 
 Every node pays for its record in `DocumentStore`, so its layout is a memory
-decision (2026-11-29, t48's design study, designs 2 and 3).
+decision.
 
 - **Ids are 8 bytes.** `NodeId` holds the slot as a `u32` index plus one, so
   zero is the niche and `Option<NodeId>` is 8 bytes too, and a generation. The
@@ -24,7 +24,7 @@ decision (2026-11-29, t48's design study, designs 2 and 3).
 
 The record (`NodeSlot`) is 80 bytes, from 208; `document::tests` asserts the
 sizes and `zero_alloc_tests` that creating elements and short text and setting
-short attributes and data allocate nothing per node. On t48's card fixture
+short attributes and data allocate nothing per node. On a card fixture
 (16,008 nodes, release) the store holds 179 bytes per node, from 382, and
 parsing makes 5.5 allocator calls per node, from 12.5.
 

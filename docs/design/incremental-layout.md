@@ -1,7 +1,5 @@
 # Incremental layout
 
-Status: in place since the commit that adds this file.
-
 Native layout rebuilds its box tree from the document on every layout, as before.
 What is incremental is the Taffy pass: each new box is matched to the box it
 replaces, and a box whose subtree is unchanged keeps its layout cache and the

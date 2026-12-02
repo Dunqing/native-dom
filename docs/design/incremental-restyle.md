@@ -1,7 +1,5 @@
 # Incremental restyle
 
-Status: in place since the commit that adds this file.
-
 The style flush (`packages/native-core/src/stylo/mod.rs`, `StyleEngine::flush`)
 was already incremental in the way Servo and Gecko are: the store logs the
 elements whose attributes, state or child lists changed (`StyleLog`), the flush
@@ -63,13 +61,13 @@ the flush free would not move browser-mode wall time measurably.
   cache holds only elements styled earlier in the same traversal, so an element
   restyled alone (an attribute or state change) got a `ComputedValues` of its
   own, about 1.4 KB, and kept it after it matched its siblings again: the
-  "+1.4 KB per flush" t48 measured was one unshared style per element touched,
+  "+1.4 KB per flush" once measured was one unshared style per element touched,
   not a leak. Before matching an element that already has styles, the
   traversal offers the cache up to two element siblings on each side that are
   styled, have no pending hint or unhandled snapshot, share its traversal
   parent and were not visited by this traversal (which inserted them already).
   Stylo's own candidate test decides, as for any candidate, including the
-  animation check above. On t48's 100-card fixture the styles kept by 200
+  animation check above. On a 100-card fixture the styles kept by 200
   `aria-selected` flips fell from 286 KB to 128 KB; what remains is the second
   item of two-item lists, whose only sibling always differs. Chromium avoids
   this with its matched-properties cache, which outlives a recalc; Stylo has
@@ -77,7 +75,7 @@ the flush free would not move browser-mode wall time measurably.
 - **Style entries are small for non-elements.** Every synced node has an
   `Entry`, text and comments included; the element part (`StyNode`, 256 B) is
   boxed, so a non-element entry is 32 B instead of 280 B. Style memory on
-  t48's 1000-card fixture fell from 542 to 437 B per element. Elements pay one
+  a 1000-card fixture fell from 542 to 437 B per element. Elements pay one
   more allocation when first synced.
 - **Attribute syncs update in place.** When an element's attribute names are
   unchanged, a sync rewrites the changed values in the synced copy and

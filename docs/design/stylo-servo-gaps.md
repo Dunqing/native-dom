@@ -1,7 +1,5 @@
 # Stylo's Servo build: gaps and workarounds
 
-Status: describes the code as it is.
-
 native-dom computes styles and parses CSSOM with Stylo built for Servo (the
 `servo` feature of the `stylo` crate). Some CSS that Chromium supports exists in
 Stylo only for Gecko, Firefox's engine, and the Servo build drops it. This note
@@ -29,7 +27,7 @@ Chromium's initial value when nothing declares the property.
 | `-webkit-text-stroke-width`                                 | axe-core's color-contrast check                                             |
 | `scroll-margin`, `scroll-margin-top/right/bottom/left`      | nuxt-ui's chat scrolling, declared through Tailwind                         |
 | `scroll-padding`, `scroll-padding-top/right/bottom/left`    | nuxt-ui's chat scrolling, reka-ui's Drawer                                  |
-| the logical `scroll-margin-*` and `scroll-padding-*` sides  | no suite measured; Chromium parity from the t143 CSS audit                  |
+| the logical `scroll-margin-*` and `scroll-padding-*` sides  | no suite measured; Chromium parity from a CSS audit                         |
 | `resize`                                                    | element-plus's Input (inline style read back)                               |
 | `scroll-snap-type`, `scroll-snap-align`, `scroll-snap-stop` | reka-ui's Carousel (inline styles read back)                                |
 | `overflow-anchor`                                           | reka-ui's Drawer (saved and restored inline)                                |

@@ -1,11 +1,9 @@
 # Editing, keyboard input and sequential focus navigation
 
-Decided in t179 (perf-2, 2026-12-01), measured against Chromium 158.0.8127.36 with
-Playwright's keyboard. The probe cases and their Chromium event logs are the regression
-fixture `packages/vitest/test/browser-fixture/keyboard.test.ts`. Copy, cut and paste,
-`selectOptions()` and `upload()` followed in t189 (2026-12-02), measured the same way
-(Playwright's keyboard, `selectOption()` and `setInputFiles()`); their fixtures are
-`clipboard.test.ts` and `forms.test.ts` next to it.
+Measured against Chromium 158.0.8127.36 with Playwright's keyboard, `selectOption()` and
+`setInputFiles()`. The probe cases and their Chromium event logs are the regression
+fixtures in `packages/vitest/test/browser-fixture/`: `keyboard.test.ts`,
+`clipboard.test.ts` and `forms.test.ts`.
 
 ## Where it lives
 

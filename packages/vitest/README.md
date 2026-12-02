@@ -1,14 +1,15 @@
 # @native-dom/vitest
 
-Vitest environment for `native-dom`, and Vitest browser mode in Node ([Browser mode](#browser-mode)).
-
-It supports Vitest 5, the latest major.
+The Vitest 5 environment for [native-dom](https://github.com/Dunqing/native-dom), its
+config plugin, and browser mode in Node ([Browser mode](#browser-mode)).
 
 Moving a suite from jsdom, happy-dom or browser mode? See the [migration guide](https://github.com/Dunqing/native-dom/blob/main/docs/migration.md).
 
-This package creates a `Window` from `@native-dom/runtime`, copies compatible host globals such as `Blob`, `URL`, and typed arrays into the window when needed, then installs browser globals for each test environment with the keys and accessors of Vitest's `populateGlobal()`. Host classes that Node loads on first use, such as `Headers`, `Request`, `Response`, and the web streams, stay the global's own until a test reads them, so a test file that doesn't use them doesn't load undici; Node's `Request` then resolves relative URLs against the page's URL, as `fetch` does.
-
 ## Usage
+
+```sh
+pnpm add -D @native-dom/vitest vitest-environment-native-dom
+```
 
 ```ts
 // vitest.config.ts
@@ -21,13 +22,15 @@ export default defineConfig({
 });
 ```
 
-Install `vitest-environment-native-dom` for the config above. Vitest resolves custom environments by package name, so `environment: "native-dom"` loads `vitest-environment-native-dom`, which re-exports this package.
+Vitest resolves `environment: "native-dom"` as the package `vitest-environment-native-dom`,
+which re-exports this package's environment, so install both.
 
-For CLI experiments you can also point Vitest at the built environment file:
-
-```sh
-pnpm exec vitest run --environment ./node_modules/@native-dom/vitest/dist/index.js
-```
+Each test file gets a new `Window` from `@native-dom/runtime`, whose members are installed
+as globals with the keys and accessors of Vitest's `populateGlobal()`. Node's own `fetch`,
+`URL`, `Blob` and typed arrays stay in place. Host classes Node loads on first use
+(`Headers`, `Request`, `Response`, the web streams) stay lazy until a test reads them, so a
+file that doesn't use them doesn't load undici; `Request` resolves relative URLs against
+the page's URL, as `fetch` does.
 
 ## Young generation
 
@@ -70,16 +73,16 @@ export default defineConfig({
 ```
 
 Geometry then follows Chromium: box sizes and client rects, hit testing, and scrolling with
-scroll events, smooth scrolling and scroll snapping. This needs a binding built with the
-`layout` feature; with layout on, the environment throws when the binding has none. The
-published binding is built without it for now. `NATIVE_DOM_LAYOUT=1` or `0` turns layout
-on or off for every window, overriding the option.
+scroll events, smooth scrolling and scroll snapping. Published bindings include layout; a
+binding built from source needs `--features layout`, and with layout on, the environment
+throws when the binding has none. `NATIVE_DOM_LAYOUT=1` or `0` turns layout on or off for
+every window, overriding the option.
 
 ## Options
 
 `environmentOptions.nativeDom` also takes `url` (default `http://localhost:3000`) and
 `html` (default `<!DOCTYPE html>`), the test document's URL and markup. Every option and
-environment variable is listed in [`docs/options.md`](../../docs/options.md).
+environment variable is listed in [`docs/options.md`](https://github.com/Dunqing/native-dom/blob/main/docs/options.md).
 
 ## Reused workers (`isolate: false`)
 
@@ -92,11 +95,10 @@ modules, so what one file leaves behind, the next one sees.
 Use it only if your suite passes the same tests with it as without: compare the counts
 over a few runs, since which files share a worker changes from run to run. Of the suites
 native-dom measures, only Vuetify's browser-mode suite did (with `pool: "threads"` and the
-reset, 1.6x faster than the default); every other suite shared state between files in its
-own modules (see `docs/design/defaults.md`, "Reused workers"). With it,
-`@native-dom/vitest/reset` resets the window's
-own state after every file. List it first, so it runs after your setup files' `afterAll`
-hooks:
+reset, 1.6x faster than the default); the others share state between files in their own
+modules, which [`reuseWorkers`](#nativedom-reuseworkers-true-) resets. With `isolate: false`,
+`@native-dom/vitest/reset` resets the window's own state after every file. List it first,
+so it runs after your setup files' `afterAll` hooks:
 
 ```ts
 export default defineConfig({
@@ -290,13 +292,13 @@ pnpm add -D @native-dom/vitest @vitest/browser-playwright
 
 `vitest/browser` (`page`, `userEvent`, locators, `expect.element`, `commands`) resolves to Vitest's own client code running in the test worker, on top of an in-process provider that acts on native-dom's DOM the way Playwright drives Chromium:
 
-- Layout is always on, so it needs a native-dom binding built with the `layout` feature (the published one includes it from 0.0.11); the plugin throws on a binding without it.
+- Layout is always on. Published bindings include it; the plugin throws on a binding built without the `layout` feature.
 - Actions wait for Playwright's actionability checks on the located element, up to the action timeout (the `timeout` option, else `providerOptions.actionTimeout`, 5000 ms by default): clicks and hovers until it is visible, enabled (clicks) and is the element hit at the action point, `fill()` and `clear()` until it is visible, enabled and editable, `selectOptions()` until it is visible and enabled. An action that times out fails without acting, as in Chromium; `force: true` skips the checks.
 - Clicks and hovers happen at the element's center (or the `position` you pass), on the element hit there, with `clientX`/`clientY` and the held modifier keys set.
 - Pointer input follows Chromium's order: `pointerout`, `pointerleave` (inner to outer), `pointerover`, `pointerenter` (outer to inner), then the mouse equivalents, then the move events; a press focuses the nearest click-focusable ancestor; `click` is a `PointerEvent` on the nearest common ancestor of the press and the release; `dblClick()` and `tripleClick()` send Chromium's click counts in `detail`; a disabled form control gets the pointer events but no mouse events or clicks.
 - The keyboard handles Chromium's editing shortcuts: `ControlOrMeta+V`, `+X` and `+C` paste, cut and copy through the clipboard (so `userEvent.paste()` works), and `Control+Backspace`/`Delete` delete a word.
 - Each test file starts at `test.browser.viewport` (Vitest's default is 414×896), the size Vitest gives the tester iframe in Chromium; `page.viewport()` resizes the window and re-evaluates media queries.
-- `setTimeout()` and `setInterval()` return integer ids, as in Chromium, not the Node `Timeout` objects `@native-dom/vitest` returns. As before, the window's `fetch()` then runs without undici's timeouts or kept-alive connections.
+- `setTimeout()` and `setInterval()` return integer ids, as in Chromium, not the Node `Timeout` objects of the plain environment. The window's `fetch()` then uses a timer-free undici Agent, without undici's connect, headers and body timeouts or kept-alive connections; a dispatcher your suite installs globally is used as it is.
 - CSS that a test imports is processed, as a browser loads it.
 
 Screenshots, `toMatchScreenshot()`, drag and drop and CDP need a real browser and throw `NeedsBrowserError`.
@@ -332,9 +334,9 @@ The plugin sets:
 - A setup file of its own, before the project's.
 - `test.server.deps.inline`: `@vitest/browser*`, `vitest-browser-*` and `@native-dom/vitest/browser`'s own modules, so their imports of `vitest/browser` reach the in-process version. Add any other dependency that imports `vitest/browser`.
 - `test.deps.optimizer.client.enabled`: `true`, unless the project sets it. In the browser, Vite pre-bundles dependencies; in Node, Vitest's client optimizer bundles the ones `optimizeDeps.include` lists the same way (it doesn't discover others). The plugin keeps `vitest`, `vitest/browser` and the packages it inlines out of that bundle. Vitest uses `test.deps.optimizer.client.include` and `exclude`, when set, in place of `optimizeDeps.include` and `exclude`; the plugin merges the latter into them, so the entries the project and its plugins list in `optimizeDeps` still count. An entry the project names in one of the client lists stays there.
-- A temporary workaround for a Vitest 5.1 bug, while the client optimizer is on: the optimizer bundles `@testing-library/dom` from the ESM build its `module` field names, as a browser does. Vitest pre-bundles it from its CommonJS main outside browser mode, so a pre-bundled package that re-exports it (`export * from "@testing-library/dom"`, as `@solidjs/testing-library` does) loses `screen`, `waitFor` and every query. Only the optimizer resolves it this way, after the project's own optimizer plugins; the plugin is removed once Vitest fixes the bug.
+- While the client optimizer is on, a workaround for a Vitest 5.1 bug: the optimizer bundles `@testing-library/dom` from the ESM build its `module` field names, as a browser does. Outside browser mode Vitest pre-bundles it from its CommonJS main, so a pre-bundled package that re-exports it (`export * from "@testing-library/dom"`, as `@solidjs/testing-library` does) loses `screen`, `waitFor` and every query. Only the optimizer resolves it this way, after the project's own optimizer plugins.
 
-Keyboard actions (`keyboard()`, `type()`, `tab()`, and the modifiers a click holds) send the keys Vitest's Playwright provider sends to Chromium, with Playwright's US layout (`key`, `code`, `keyCode`, `location`; a held key repeats with `repeat: true`), and Chromium 158's default actions run for them: typing replaces the selection within `maxlength`, Backspace and Delete (with Ctrl, a word), Enter (a line break, a paragraph in a contenteditable, implicit form submission, activation), Space activation on release, Ctrl+A, Ctrl+Z and Ctrl+Shift+Z (undo and redo), Tab in sequential navigation order, and the arrow keys, Home and End in text controls. The edits fire `beforeinput` and `input` with Chromium's `inputType` and go through native-dom's editing (see [docs/design/editing.md](../../docs/design/editing.md)). Ctrl+C, Ctrl+X and Ctrl+V (`copy()`, `cut()`, `paste()`) fire Chromium's clipboard events and copy, cut and paste through native-dom's editing with the window's own `navigator.clipboard`; `selectOptions()` and `upload()` work as Playwright's `selectOption()` and `setInputFiles()`.
+Keyboard actions (`keyboard()`, `type()`, `tab()`, and the modifiers a click holds) send the keys Vitest's Playwright provider sends to Chromium, with Playwright's US layout (`key`, `code`, `keyCode`, `location`; a held key repeats with `repeat: true`), and Chromium 158's default actions run for them: typing replaces the selection within `maxlength`, Backspace and Delete (with Ctrl, a word), Enter (a line break, a paragraph in a contenteditable, implicit form submission, activation), Space activation on release, Ctrl+A, Ctrl+Z and Ctrl+Shift+Z (undo and redo), Tab in sequential navigation order, and the arrow keys, Home and End in text controls. The edits fire `beforeinput` and `input` with Chromium's `inputType` and go through native-dom's editing (see [docs/design/editing.md](https://github.com/Dunqing/native-dom/blob/main/docs/design/editing.md)). Ctrl+C, Ctrl+X and Ctrl+V (`copy()`, `cut()`, `paste()`) fire Chromium's clipboard events and copy, cut and paste through native-dom's editing with the window's own `navigator.clipboard`; `selectOptions()` and `upload()` work as Playwright's `selectOption()` and `setInputFiles()`.
 
 ### Custom commands
 
@@ -371,8 +373,5 @@ its repository's tooling. It has no compatibility guarantee; don't import it.
 
 ## Development
 
-```sh
-pnpm --filter @native-dom/vitest build
-pnpm --filter @native-dom/vitest typecheck
-pnpm --filter @native-dom/vitest test
-```
+See [Contributing](https://github.com/Dunqing/native-dom/blob/main/docs/contributing.md).
+`pnpm --filter @native-dom/vitest test` runs this package's tests.

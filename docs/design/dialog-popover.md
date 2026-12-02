@@ -1,7 +1,7 @@
 # Dialogs and popovers
 
 `<dialog>`, the popover API and invoker commands (`command`/`commandfor`) follow Chromium
-158, checked case by case with Playwright (t178, 2026-12-01). The code is
+158, checked case by case with Playwright. The code is
 `packages/runtime/src/top-layer.ts`, with focus and inertness in `html-interaction.ts`.
 
 ## State

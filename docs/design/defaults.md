@@ -1,15 +1,14 @@
 # Engine defaults and browser mode
 
-Status: decided, not all implemented yet.
+The defaults native-dom ships with and why. Where browsers disagree, native-dom follows
+Chromium ([browser profiles](browser-profiles.md)).
 
 ## Style engine
 
-Stylo is the only style engine, built into every binding, once it passes every
-realworld suite with no unexplained failures and no wall-time regression (the
-step-10 flip). The TypeScript cascade and CSSOM are deleted at the flip, with no
-fallback. Properties Stylo's Servo build drops are carried in Rust where real
-suites read them (as `pointer-events` keywords are); the rest are documented as
-unsupported.
+Stylo is the only style engine, built into every binding, with no TypeScript cascade
+or CSSOM to fall back to. Properties Stylo's Servo build drops are carried in Rust where
+real suites read them (as `pointer-events` keywords are); the rest are documented as
+unsupported ([stylo-servo-gaps.md](stylo-servo-gaps.md)).
 
 ## Layout
 
@@ -36,9 +35,8 @@ Without the option, element geometry is zero, as in jsdom: `offset*`,
 `client*`, `scroll*` sizes, `getBoundingClientRect()` and `getClientRects()`
 (one zero rect for a rendered element) ignore computed `width`, `height`, `left`
 and `top`. The root element's `clientWidth`/`clientHeight` still report the
-viewport. An earlier stub read sizes from computed style, which mixed Chromium
-sizes with zero positions and broke comparisons that pass on jsdom
-(2026-12-01, t142).
+viewport. Sizes are not read from computed style: that mixes Chromium sizes with
+zero positions and breaks comparisons that pass on jsdom.
 
 ### Selection.modify
 
@@ -50,28 +48,26 @@ Character, word, line-boundary, paragraph-boundary and document-boundary moves
 follow Chromium on that model. A line ends only at a hard break, as on an
 infinitely wide page; `line`, `paragraph` and `sentence` moves do nothing, and
 `left`/`right` move in logical order by the block's `direction`, not in visual
-order across bidi text (2026-11-29, t42).
+order across bidi text.
 
 ## Browser mode
 
 `@native-dom/vitest/browser` runs Vitest browser-mode suites (`vitest/browser`
 `page`, `userEvent`, locators, `expect.element`, commands) in Node on
 native-dom. Add `nativeDomBrowser()` to the browser project's plugins; it
-turns `test.browser` off for that project (see the package README). Decided
-2026-11-29 (t58, from the research shim on `research/browser-mode-on-native-dom`):
+turns `test.browser` off for that project (see the package README). Decisions:
 
 - Layout is always on, and the package keeps Chromium's input semantics:
   pointer boundary-event order, clicks at the element hit at the action point,
   and clipboard paste through `ControlOrMeta+V`. Actions wait for Playwright's
-  actionability checks and fail when the action times out, as in Chromium (t107).
+  actionability checks and fail when the action times out, as in Chromium.
 - Timers return integer ids, as in Chromium (an internal mode, not a user option), not the Node
   `Timeout` objects of the other test environments ([Timer handles](#timer-handles)):
   browser-mode tests are written against a browser, and bits-ui's pin-input test counts
-  only `typeof id === "number"` handles as cleared. The window's `fetch()` keeps the
-  timer-free undici Agent, so browser mode has no fetch timeouts, as before t115.
-  Decided 2026-11-30 (t126).
+  only `typeof id === "number"` handles as cleared. The window's `fetch()` then uses a
+  timer-free undici Agent, so browser mode has no fetch timeouts.
 - `pool: "threads"` unless the project sets a pool: as fast as forks or faster
-  with less memory and the same pass counts (t36).
+  with less memory and the same pass counts.
 - No young-generation flags (`nativeDom()` from `@native-dom/vitest/config`):
   on Vuetify's suite they raised peak PSS from 1279 to 1619 MB with the same
   wall time.
@@ -82,15 +78,15 @@ turns `test.browser` off for that project (see the package README). Decided
   Vite pre-bundles, and in Node the optimizer bundles those
   `optimizeDeps.include` lists the same way. bits-ui (svelte's entries, from
   SvelteKit's plugin) went from 1.32-1.43x to 1.55-1.68x Chromium with 15-20%
-  less CPU and no more memory; Vuetify, which lists none, is unchanged (t62).
+  less CPU and no more memory; Vuetify, which lists none, is unchanged.
   The plugin keeps `vitest`, `vitest/browser` and the packages it inlines out
   of the bundle.
-- Browser mode doesn't use `@testing-library/user-event` (t189): keys go
+- Browser mode doesn't use `@testing-library/user-event`: keys go
   through `keyboard.ts`, clicks and hovers through `pointer.ts`, and the
   clipboard shortcuts, `selectOptions()` and `upload()` through `commands.ts`
   and the runtime's editing, so a project doesn't install it, and its second
   `@testing-library/dom` and aria-query (about 0.1 s of each Vuetify file's
-  setup, t62) aren't loaded.
+  setup) aren't loaded.
 - `isolate: false` with `@native-dom/vitest/reset` stays optional (see
   "Reused workers").
 - Only Vitest 5 is supported.
@@ -98,24 +94,13 @@ turns `test.browser` off for that project (see the package README). Decided
   local socket, as Chromium mode runs them next to the provider: one copy of
   their state per run instead of per worker. base-ui-solid's `renderOnServer`
   started a Vite SSR server in each worker that used it; in the main process
-  its suite took 5% less wall time (t155). Commands that act on the page need
+  its suite took 5% less wall time. Commands that act on the page need
   in-process versions registered with `registerCommands()`, which take
   precedence.
 
-Through the package with the release layout binding, 95.2% of Vuetify's
-Chromium-passing browser tests pass (1390 of 1460, on Vitest 5.1.2, main
-eda6740), and 98.0% of bits-ui's (1580 of 1613, main ad002d7). On the timed file
-sets native-dom is 1.20x (Vuetify, eda6740) and 1.33x (bits-ui, ad002d7) faster
-than Chromium, and uses 2.3x and 1.18x less peak PSS.
-
-## Compare command (removed)
-
-`native-dom compare` (`@native-dom/cli`, decided 2026-11-29 in t67) ran a
-project's Vitest suite under its current environment and under native-dom and
-grouped the differing tests by cause. It was never published, and nothing in
-the repository's harnesses used it. Removed 2026-12-01 (t183): the user prefers
-that the runtime report unsupported cases itself, with errors at the point of
-use, over a separate migration tool. See `docs/design/public-api.md`.
+On the files that pass in both, native-dom is 1.25x (Vuetify) and 1.59x (bits-ui) as
+fast as Chromium at 134257f, with 2.1x and 1.3x less peak PSS; the README's benchmark
+section has the other projects.
 
 ## Default document
 
@@ -149,16 +134,13 @@ which dropped undici's connect, headers and body timeouts, kept-alive connection
 HTTP/2. The window still tracks a `Timeout` it returns and clears it on close. Integer
 ids, as Chromium returns, are an internal mode only `@native-dom/vitest/browser` selects
 ([Browser mode](#browser-mode)); with it, the window's `fetch()` keeps the timer-free Agent.
-The `timers: "window"` user option was removed (t117, the user's decision of 2026-11-30
-~15:49): Node `Timeout` objects are the only user-facing mode.
+There is no user option for integer ids: Node `Timeout` objects are the only user-facing
+mode.
 
 Callbacks of undici's own timers (Node's bundled copy and npm's) still get a Node
 `Timeout` the window doesn't track: a closed window skips the callbacks of its timers,
 which would stop undici's shared timer tick for every later window in the worker, and
 happy-dom's `whenAsyncComplete()` would wait for undici's keep-alive timers.
-
-Decided 2026-11-30 (t115, the user's answer "d" to t109's options), reversing `a6cbfb7`
-(t90) and `32b379f` (t93), which made integers the default.
 
 ## Linked style sheets
 
@@ -196,8 +178,7 @@ URL), up to 16 levels deep. Anything else leaves the imported sheet empty; no
 
 ## Reused workers
 
-Decided 2026-11-29 (the user: "If we can make native-dom more safe to use this option,
-we then can recommend it"). Vitest's `isolate: false` keeps a worker's modules and
+Recommended only where it is safe. Vitest's `isolate: false` keeps a worker's modules and
 environment from one test file to the next. Native-dom's part is
 `@native-dom/vitest/reset`, a setup file that resets the window's own state after each
 file: the document (keeping the `document`, `<html>`, `<head>` and `<body>` objects and the
@@ -217,10 +198,10 @@ Lexical had no direct default run to compare) matched, even with Testing Library
 cleanup registered again. Their remaining failures come from module state the suites
 share across files, not from the window. The package README lists those leaks and the
 Vitest settings for them. `deps.optimizer.client.enabled` is recommended outright: it
-changed no result in t09's runs and cut bits-ui's run by 12–13%. Data:
+changed no result in any measured suite and cut bits-ui's run by 12–13%. Data:
 `research/browser-mode/data/2026-11-29-reused-workers/` on the research branch.
 
-Decided 2026-11-30: ship `nativeDom({ reuseWorkers: true })`, opt-in, in
+`nativeDom({ reuseWorkers: true })` ships opt-in, in
 `@native-dom/vitest/config`. It reuses workers but evaluates the project's modules again for
 each file through a pool that wraps Vitest's `threads` or `forks` worker, renames it to the
 pool's name (Vitest's `isEqualRunner`) and starts it with `isolate: true`, so the worker runs
@@ -237,7 +218,7 @@ another copy or build (Preact and Solid ship separate `import` and `require` bui
 
 ## happy-dom's window API
 
-A native-dom window has no `window.happyDOM` (2026-11-29). Chromium has none,
+A native-dom window has no `window.happyDOM`. Chromium has none,
 and libraries that find one assume happy-dom and work around bugs native-dom
 doesn't have. The settings, virtual console and viewport helpers a `Window`
 keeps for happy-dom's options live under an internal symbol; the happy-dom
@@ -250,13 +231,11 @@ takes any environment that is neither jsdom (by user agent) nor happy-dom (by
 focus shims, so with native-dom's default (no layout) elements look hidden, and
 waits 150 ms instead of 4 ms after each interaction. On ariakit 5ad09adb this
 added 37 known failures and took the summed test time from 685 s to 1,579 s
-(wall 290 s to 640 s against happy-dom's 387 s), so compare Ariakit timings only with runs from after
-this change.
+(wall 290 s to 640 s against happy-dom's 387 s).
 
 ## Options
 
-Decided 2026-11-30 (t117, the user's "Verify and queue" to the options cleanup): one
-user-facing timer mode (Node `Timeout` objects; integer ids only inside browser mode), `url` and `html` as environment options, and no
+One user-facing timer mode (Node `Timeout` objects; integer ids only inside browser mode), `url` and `html` as environment options, and no
 A/B switches for settled features (`NATIVE_DOM_CODE_CACHE`, `NATIVE_DOM_SHARE_SHEETS`) or
 compatibility switches a setup file can replace (`NATIVE_DOM_VITEST_DISABLE_MATCH_MEDIA`,
 `_DISABLE_RESIZE_OBSERVER`). Removed options throw with their replacement rather than
@@ -274,7 +253,7 @@ option and variable: [`docs/options.md`](../options.md).
 
 A test environment's global (Vitest's, Jest's, `register`'s) is not the window,
 so it gets the window's named properties from a named properties object put
-between the global and its prototype (2026-11-29, t50). The object looks each
+between the global and its prototype. The object looks each
 name up in the tree when it is read: the window of the first frame with that
 name, otherwise the elements with that id or with that name on an HTML embed,
 form, img or object element, in tree order, outside shadow trees, as Chromium
@@ -287,8 +266,7 @@ undefined).
 
 ## Unforgeable location
 
-Decided 2026-12-02 (v12, the user's "yes" to extending v08's choice for Vitest, recorded
-in [vitest-integration.md](vitest-integration.md)): `location` is an own, non-configurable
+Extending the choice for Vitest's global ([vitest-integration.md](vitest-integration.md)), `location` is an own, non-configurable
 accessor on every test global, as Chromium's `[LegacyUnforgeable]` `window.location`, and
 assigning it navigates (`[PutForwards=href]`).
 
@@ -309,10 +287,9 @@ real-world suite uses `register`.
 
 ## Performance targets
 
-Set on 2026-11-28; the real-world target was restated the same day and raised
-from 2x to 4x on 2026-11-29, after the turbo-dom comparison (research branch,
-`data/2026-11-29-turbo-dom/`) showed a lighter DOM reaching about 4x on the
-suites it runs. Measured with a release binding as `AGENTS.md` describes:
+The real-world target is 4x, set after the turbo-dom comparison (research branch,
+`data/2026-11-29-turbo-dom/`) showed a lighter DOM reaching about 4x on the suites it
+runs. Measured with a release binding as `AGENTS.md` describes:
 
 - Real-world suites: native-dom's own cost is at least 4x lower than
   happy-dom's on every suite in `benchmarks/realworld-baselines.json`. Own

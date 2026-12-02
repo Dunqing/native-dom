@@ -6,9 +6,10 @@ This directory tracks compatibility against upstream happy-dom tests.
 - License: MIT
 - Pinned commit: `cd6f87ff6bcf9636294272e49c8265d12d8439ec`
 
-The MVP does not gate on the full happy-dom suite. The manifest marks each
-upstream area as `pass`, `expected-fail`, `out-of-scope`, or `not-yet-run` so
-compatibility can improve without hiding intentional scope boundaries.
+`manifest.json` marks each upstream area as `pass`, `expected-fail`,
+`out-of-scope`, or `not-yet-run`, and lists every failing test that is expected,
+with a reason: `deliberateDifferences` where native-dom follows Chromium and
+happy-dom doesn't, `knownGaps` for native-dom gaps, and `outOfScope`.
 
 ## Full upstream runner
 
@@ -25,10 +26,9 @@ writes `tests/compat/happy-dom/upstream-report.json`.
 Useful focused runs:
 
 ```sh
-pnpm compat:happy-dom:upstream -- --areas nodes
-pnpm compat:happy-dom:upstream -- --areas query-selector,event --keep
-pnpm compat:happy-dom:upstream -- --areas html-parser --limit 5 --report tmp/parser-smoke.json
-pnpm compat:happy-dom:upstream -- --areas range,selection,tree-walker --report tmp/dom-traversal.json
+pnpm compat:happy-dom:upstream -- --areas=nodes
+pnpm compat:happy-dom:upstream -- --areas=query-selector,event --keep
+pnpm compat:happy-dom:upstream -- --areas=html-parser --limit=5 --report=tmp/parser-smoke.json
 ```
 
 The report is a compatibility manifest, not a strict CI gate. It records area
@@ -42,12 +42,12 @@ Any other failure, and any import or shim error, is `unexpected-fail`, so a
 new failure cannot pass as expected because of its name. Classify it in the
 manifest with a reason, or fix it.
 
-The default area list intentionally stays on folders that are already green.
-Additional upstream folders are still tracked in `manifest.json` as
-`not-yet-run`, `expected-fail`, or `out-of-scope` so new compatibility work can
-be pulled into the runner one classified area at a time.
+The default area list stays on folders that are classified. Before landing a
+change to runtime DOM APIs, the run reports 0 unexpected failures.
 
-Use `CHECKLIST.md` for the working gap list and implementation priorities.
+`subset/` describes the smaller selected subset that
+`packages/bench/src/happy-dom-compat-subset.test.ts` runs in `pnpm -w test`,
+comparing native-dom with the installed happy-dom package.
 
 If tests are vendored into this directory, preserve the upstream copyright and
 license notice.

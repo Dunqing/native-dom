@@ -1,8 +1,9 @@
 # vitest-environment-native-dom
 
-Vitest environment package for `native-dom`.
-
-Vitest resolves custom environment names by loading a package named `vitest-environment-${name}`. This package is the adapter that lets projects configure `environment: "native-dom"` while the implementation lives in `@native-dom/vitest`.
+The package Vitest loads for `environment: "native-dom"`. Vitest resolves a custom
+environment name by loading a package named `vitest-environment-${name}`; this one
+re-exports the environment of [`@native-dom/vitest`](https://www.npmjs.com/package/@native-dom/vitest),
+which has the documentation.
 
 Moving a suite from jsdom, happy-dom or browser mode? See the [migration guide](https://github.com/Dunqing/native-dom/blob/main/docs/migration.md).
 
@@ -30,8 +31,4 @@ Its only export is the environment. For the reused-worker reset, use `@native-do
 
 ## Development
 
-```sh
-pnpm --filter vitest-environment-native-dom build
-pnpm --filter vitest-environment-native-dom typecheck
-pnpm --filter vitest-environment-native-dom test
-```
+See [Contributing](https://github.com/Dunqing/native-dom/blob/main/docs/contributing.md).

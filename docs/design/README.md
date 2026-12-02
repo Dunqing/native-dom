@@ -1,0 +1,25 @@
+# Design decisions
+
+Each file records decisions and the reasons for them. Record a new decision in the commit
+that makes it, so later work can link to it instead of restating it.
+
+Behavior and API:
+
+- [Engine defaults and browser mode](defaults.md): Stylo, layout off by default, browser
+  mode, timer handles, linked style sheets, reused workers, options, performance targets.
+- [Public API](public-api.md): what each package exports and why.
+- [Vitest integration](vitest-integration.md): what native-dom sets, recommends, and
+  leaves to Vitest or Node.
+- [Editing, keyboard input and focus navigation](editing.md).
+- [Dialogs and popovers](dialog-popover.md).
+- [Browser profiles](browser-profiles.md): keeping Chromium-specific behavior labeled for
+  a future Firefox profile.
+
+Engine:
+
+- [Writing fast runtime code](performance.md): hot-path rules, per-window setup, code
+  caching, garbage collection, measuring.
+- [Stylo's Servo build: gaps and workarounds](stylo-servo-gaps.md).
+- [Incremental restyle](incremental-restyle.md), [incremental layout](incremental-layout.md)
+  and [layout precision](layout-precision.md).
+- [Native node record](node-store.md) and [node lifetime](node-lifetime.md).

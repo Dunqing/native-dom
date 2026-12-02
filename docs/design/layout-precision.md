@@ -1,7 +1,5 @@
 # Layout precision
 
-Status: describes the code as it is (t181).
-
 With layout on, native-dom reports geometry the way Chromium 158 does, down to
 the float values tests compare with `toBe`. Taffy lays out in `f32`; Chromium
 lays out in `LayoutUnit`, a fixed-point 1/64 px. This note records how the

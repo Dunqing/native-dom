@@ -149,7 +149,7 @@ gutter need it to come from a mock of `innerWidth`.
 replaces the property with the value 500 and leaves the viewport as it is, so media
 queries, `vw` units and `documentElement.clientWidth` keep the old width, and no `resize`
 event fires. Responsive tests that assign `innerWidth` to reach a breakpoint pass under
-happy-dom and in earlier native-dom versions, and fail in Chromium and now here. Resize with
+happy-dom, and fail in Chromium and here. Resize with
 `window.resizeTo(width, height)`, the `width` and `height` window options, or, in Vitest
 browser mode, `page.viewport()`; a mock of `innerWidth` still changes what code reading the
 property sees.
@@ -159,9 +159,7 @@ property sees.
 native-dom's user agent is Chrome's reduced user agent for the host OS
 (`Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36`
 on Linux), with Chrome's `navigator.platform` (`Linux x86_64`, `MacIntel`, `Win32`) and
-`vendor` (`Google Inc.`). Earlier versions reported
-`Mozilla/5.0 (X11; Darwin arm64) … NativeDOM/0.0.0`, with that platform, on every OS. It
-names neither jsdom nor happy-dom, so libraries that check for those, or sniff for
+`vendor` (`Google Inc.`). It names neither jsdom nor happy-dom, so libraries that check for those, or sniff for
 Chrome, take their real-browser path. MUI's `isLayoutSupported()` and its browser-only
 tests, for example, expect a laid-out page: with layout off, anchors measure zero and
 warn ("anchorEl prop provided to the component is invalid"). Turn
@@ -205,13 +203,13 @@ Chromium. Code that checks for it takes its animated path; tests that expect it 
 
 ### Fix: document.execCommand exists
 
-`document.execCommand()` exists and, as no editing command is implemented, returns
-`false`, as Chromium does when a command can't run; `queryCommandEnabled()` and
-`queryCommandState()` return `false`. `queryCommandSupported()` gives Chromium's answers
-(`true` for `copy` and `bold`, `false` for `paste` and unknown commands); earlier
-versions returned `true` for any command while `execCommand` was missing, so a guarded
-`execCommand("copy")` threw a TypeError. Copy helpers now take their fallback: mock
-`navigator.clipboard` or `document.execCommand` to assert on what was copied.
+`document.execCommand()` exists. It runs `insertText`, `delete`, `forwardDelete`, `undo`,
+`redo` and `selectAll` (see [Editing](#editing-and-keyboard-events-follow-chromium));
+every other command, `copy` included, returns `false`, as Chromium does when a command
+can't run. `queryCommandSupported()` gives Chromium's answers (`true` for `copy` and
+`bold`, `false` for `paste` and unknown commands), so copy helpers that check it call
+`execCommand("copy")`, get `false` and take their fallback: mock `navigator.clipboard` or
+`document.execCommand` to assert on what was copied.
 
 ### Fix: window.event
 
@@ -329,12 +327,11 @@ needs browser mode, or `dialog.requestClose()` / `hidePopover()`.
 
 Text edits behave as in Chromium 158 (see [Editing](design/editing.md)):
 `document.execCommand()` runs `insertText`, `delete`, `forwardDelete`, `undo`, `redo` and
-`selectAll` in the focused text control or contenteditable and returns `true` (it
-returned `false` for every command), with an undo history of the user's edits; a
+`selectAll` in the focused text control or contenteditable and returns `true`, with an
+undo history of the user's edits; a
 `KeyboardEvent`'s `which` is its `keyCode` and a `MouseEvent`'s is its `button` plus one,
 whatever the init passes (jsdom and happy-dom honour an init's `which`); and
-`form.requestSubmit()` without a submitter fires `submit` with a null `submitter` (it was
-the form). In browser mode, keys are Playwright's: `userEvent.keyboard('A')` has `keyCode`
+`form.requestSubmit()` without a submitter fires `submit` with a null `submitter`. In browser mode, keys are Playwright's: `userEvent.keyboard('A')` has `keyCode`
 65 and a held key (`{a>5/}`) repeats; typing replaces the selection, Tab follows
 sequential navigation order from where focus is after keydown, and Ctrl+Z undoes. A test
 that builds `new KeyboardEvent('keydown', { which: 13 })` and reads `which` needs
@@ -344,7 +341,7 @@ that builds `new KeyboardEvent('keydown', { which: 13 })` and reads `which` need
 
 `setTimeout()` and `setInterval()` return Node's `Timeout` objects, as under Vitest's jsdom
 and happy-dom environments, not the integer ids Chromium and Jest's jsdom environment
-return (since t115; `c22bae0` to t115 returned integers). In `@native-dom/vitest` and
+return. In `@native-dom/vitest` and
 `@native-dom/jest-environment` the global timers are the window's, so this holds for code
 that calls them without `window.` too. Node code that calls `.unref()`, `.ref()` or
 `.refresh()` on a handle works; a test that checks `typeof id === "number"` or keys a map
@@ -372,7 +369,7 @@ Build the mock with `new DOMRect(x, y, width, height)` or list every field.
 
 ### Fix: no window.happyDOM
 
-There is no `window.happyDOM` (since `3b35f0d`): Chromium has none, and libraries that
+There is no `window.happyDOM`: Chromium has none, and libraries that
 find one assume happy-dom and work around its bugs. Libraries that detect happy-dom that
 way (`@ariakit/test`), or by environment name (`vite-plugin-solid`), take their
 real-browser path under native-dom:
@@ -462,10 +459,12 @@ What changes:
 - `setTimeout()` and `setInterval()` return integer ids, as in Chromium, not the Node
   `Timeout` objects of `@native-dom/vitest` ([timer handles](#fix-timer-handles-are-node-timeout-objects)).
   The window's `fetch()` replaces Node's default undici Agent with a timer-free one, so it
-  has no connect, headers or body timeouts, as before. A dispatcher your suite installs
+  has no connect, headers or body timeouts. A dispatcher your suite installs
   as the global one, including an `Agent` with default options, is used as it is.
-- Your `test.browser.commands` run in the provider's Node process, which isn't there:
-  register in-process versions with `registerCommands()` (see the package README).
+- Your `test.browser.commands` run in Vitest's main process, without a browser behind
+  them: a command that drives the page through Playwright needs an in-process version
+  registered with `registerCommands()` (see the
+  [package README](../packages/vitest/README.md#custom-commands)).
 - With `test.projects`, put the plugin in the browser project's own `plugins`.
 
 ### Fix: actions that time out
@@ -473,19 +472,16 @@ What changes:
 Actions wait for Playwright's actionability checks and fail when the action timeout
 passes, as they do in Chromium: a click on an element that is `display: none`,
 `visibility: hidden`, disabled or covered by another element, and a `fill()` on a
-disabled or read-only control, throw a `TimeoutError` instead of acting. Earlier
-versions acted anyway: on whatever was hit after about a second, on the element itself
-when it had no box, and they threw at once on a disabled element instead of waiting for
-it to be enabled. A test that now times out fails in
-Chromium too; fix the test (wait for the element, or pass `force: true` where Chromium
+disabled or read-only control, throw a `TimeoutError` instead of acting. A test that
+times out fails in Chromium too; fix the test (wait for the element, or pass `force: true` where Chromium
 would accept it).
 
 ### Fix: the viewport is `browser.viewport`
 
 Each test file starts at `test.browser.viewport`, 414×896 unless you set it, as the tester
-iframe does in Chromium. Earlier versions ignored it and ran every file at native-dom's
-1024×768, so a test that passed only at that size (a breakpoint, or an element placed
-below y=768 that is now on screen) fails as it does in Chromium. Set `browser.viewport`
+iframe does in Chromium, not at the 1024×768 of the plain environment. A test that passes
+only at another size (a breakpoint, or an element placed below the fold) fails as it does
+in Chromium. Set `browser.viewport`
 to the size the tests expect; `page.viewport()` still resizes the window within a file.
 
 ### Fix: needs a real browser
@@ -683,9 +679,10 @@ what fails, "do" is the change that makes the test portable.
 
 ### Vuetify (browser mode)
 
-- Expect: through `@native-dom/vitest/browser` on Vitest 5, 1390 of the 1460 tests that
-  pass in Chromium pass (95.2%, at main `eda6740`). Most misses need a browser (CDP touch
-  drag, `AudioContext`, `Path2D`, video, CSS `zoom`).
+- Expect: through `@native-dom/vitest/browser` on Vitest 5, 1393 of the suite's 1491
+  tests pass (at main `2ae2442`); three of the failures fail in Chromium 158 too. Most
+  other misses need a browser (CDP touch drag, `AudioContext`, `Path2D`, video, CSS
+  `zoom`).
 - Do: move the touch-drag and media tests to a [Chromium
   project](#fix-split-by-file-name). `isolate: false` with the reset passed the same tests
   as the default here (see [Reused workers](#reused-workers)).

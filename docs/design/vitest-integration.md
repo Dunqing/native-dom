@@ -1,8 +1,8 @@
 # Vitest integration
 
-Recorded 2026-11-29. The data comes from the board run `coord/vitest-1` (v01-v05) and from
-perf-2 t62. The summary, with every number's commit and build, is
-`research/vitest/README.md` on the `research/browser-mode-on-native-dom` branch.
+Run ids in parentheses (v01-v15, t62) are measurements summarized, with every number's
+commit and build, in `research/vitest/README.md` on the `research/browser-mode-on-native-dom`
+branch.
 
 Under Vitest 5, the module graph is most of a suite's cost. Every test file starts a fresh
 worker with an empty graph, so loading modules takes 62-74% of worker CPU under native-dom,
@@ -31,7 +31,7 @@ say which of them native-dom sets, which it recommends, and which are upstream's
   `isolate: false`. Nothing runs after teardown, so leaving Node's lazy globals deleted can't be
   observed (v02).
 
-- `location` is unforgeable, as in Chromium (decided 2026-11-30, v08). v07 found that two
+- `location` is unforgeable, as in Chromium (v08). v07 found that two
   tldraw-editor files replace `window.location` and, in a reused worker, the replacement
   breaks the files after them. The runtime's `Window` has `window`, `document`, `location` and
   `top` as own, non-configurable accessors (WebIDL `[LegacyUnforgeable]`), each document has
@@ -68,7 +68,7 @@ say which of them native-dom sets, which it recommends, and which are upstream's
   still does (a dependency's state, a replaced global) goes in `isolatedFiles`. Recommend it
   only where it passes the same tests as the default. A suite's list can depend on test order,
   so confirm it over six or more runs. The list is the suite's to keep, so this stays opt-in.
-  - Decided 2026-12-02 (v14): `isolatedFiles` keeps the listed files in the reuse pool and
+  - `isolatedFiles` (v14) keeps the listed files in the reuse pool and
     gives each a worker of its own through the worker's `canReuse`, which Vitest 5's pool asks
     before reusing a worker (public `PoolWorker` API). Not a second project, as v04's split
     was: an `extends: true` project concatenates `include` with the root's, so an isolated
@@ -82,7 +82,7 @@ say which of them native-dom sets, which it recommends, and which are upstream's
     `research/vitest/data/2026-12-02-v14/` on the research branch.
 - `NODE_COMPILE_CACHE`, set by the project, on Node 25 or later, or on Node 22/24 when its own
   code doesn't hit the V8 bug.
-- `fsModuleCache` on. Turning it off costs 5-49% (v04). Vitest 5.0.0 has it off by default.
+- Keep `fsModuleCache` on (Vitest 5.1's default). Turning it off costs 5-49% (v04).
 - Keep native-dom external: no `server.deps.inline` for it, which made VueUse 1.20x slower
   (v04).
 - Keep Vitest's default pool (forks) for jsdom-style suites. Threads doesn't change wall time,

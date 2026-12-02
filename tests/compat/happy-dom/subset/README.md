@@ -1,8 +1,7 @@
 # happy-dom selected compatibility subset
 
 These selected compatibility cases are derived from the API areas covered by
-the pinned upstream happy-dom suite, but are reduced to the MVP surface that
-native-dom currently intends to support.
+the pinned upstream happy-dom suite, reduced to the APIs native-dom supports.
 
 - Upstream repository: https://github.com/capricorn86/happy-dom
 - Upstream commit: `cd6f87ff6bcf9636294272e49c8265d12d8439ec`

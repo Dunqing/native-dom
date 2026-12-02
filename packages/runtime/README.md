@@ -1,8 +1,12 @@
 # @native-dom/runtime
 
-TypeScript DOM runtime facade for `native-dom`.
+The DOM of [native-dom](https://github.com/Dunqing/native-dom): `Window`, `Document`, the
+node and element classes, events, observers, forms, editing, CSSOM and storage, on top of
+the Rust binding in `@native-dom/native-core`. Behavior follows Chromium.
 
-This package exposes browser-facing classes such as `Window`, `Document`, `Node`, `Element`, `HTMLElement`, events, observers, forms, CSS objects, and storage. It wraps `@native-dom/native-core` for native parse, query, serialize, and mutation operations.
+For tests, use the environment packages, `@native-dom/vitest` or
+`@native-dom/jest-environment`, which create a window per test file. Use this package
+directly for a window outside a test runner, or for `./register`.
 
 Moving a suite from jsdom, happy-dom or browser mode? See the [migration guide](https://github.com/Dunqing/native-dom/blob/main/docs/migration.md).
 
@@ -11,11 +15,21 @@ Moving a suite from jsdom, happy-dom or browser mode? See the [migration guide](
 ```ts
 import { Window } from "@native-dom/runtime";
 
-const window = new Window("<button id='save'>Save</button>", "http://localhost:3000");
+const window = new Window({
+  html: "<button id='save'>Save</button>",
+  url: "http://localhost:3000"
+});
 const button = window.document.getElementById("save");
 
+button?.addEventListener("click", () => console.log("clicked"));
 button?.dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
+window.close();
 ```
+
+`new Window(html, url)` takes the same two values positionally. The other options
+(`width`, `height`, `layout`, `uncaughtErrors`, happy-dom's `settings`) are in
+[`docs/options.md`](https://github.com/Dunqing/native-dom/blob/main/docs/options.md#native-domruntime-new-windowoptions).
+`close()` stops the window's timers and frees its native style and layout state.
 
 ## Main Exports
 
@@ -29,7 +43,7 @@ button?.dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
 
 ## Global installer (`@native-dom/runtime/register`)
 
-Use it when a test runner or script needs DOM globals but does not use the Vitest or Jest environment packages. Prefer `@native-dom/vitest` or `@native-dom/jest-environment` when the test runner can own setup and teardown. (It was the `@native-dom/register` package before 0.0.11.)
+Use it when a test runner or script needs DOM globals but does not use the Vitest or Jest environment packages. Prefer `@native-dom/vitest` or `@native-dom/jest-environment` when the test runner can own setup and teardown. It replaces the `@native-dom/register` package of 0.0.10 and earlier.
 
 ```ts
 import { register, unregister } from "@native-dom/runtime/register";
@@ -45,10 +59,10 @@ try {
 ```
 
 `register({ layout: true })` turns on native layout (real geometry, hit testing and
-scrolling, with a binding built with the `layout` feature). It is off by default. With
-layout on, `register()` and `createWindowGlobals()` throw when the binding has none; the
-published binding is built without it for now. `url` (default `http://localhost:3000`) and
-`html` (default `<!DOCTYPE html>`) set the document's URL and markup.
+scrolling). It is off by default. Published bindings include layout; with layout on,
+`register()` and `createWindowGlobals()` throw on a binding built without it. `url`
+(default `http://localhost:3000`) and `html` (default `<!DOCTYPE html>`) set the
+document's URL and markup.
 
 `register()` creates a new `Window` and installs common DOM globals onto `globalThis`, including:
 
@@ -66,19 +80,15 @@ published binding is built without it for now. `url` (default `http://localhost:
 
 `@native-dom/runtime/internal` exports helpers shared with native-dom's other packages and its repository's tooling (window reset, layout checks, runtime stats). It has no compatibility guarantee; don't import it. For runtime stats in a Vitest run, set `NATIVE_DOM_RUNTIME_STATS=1`.
 
-## Design Notes
+## Code cache
 
-- Native nodes are wrapped lazily and cached so JS object identity remains stable.
-- The TypeScript layer owns browser semantics that depend on JS object behavior, callbacks, prototype chains, and framework compatibility.
-- The Rust layer owns compact data operations: parse, serialize, query, tree links, indexes, and selected high-volume mutations.
-- Some browser APIs are intentionally stubs or partial implementations when tests need shape compatibility but not full browser behavior.
+The runtime compiles its bundle with a V8 code cache, kept in
+`node_modules/.cache/native-dom/` (or a private directory under the system temporary
+directory), so each new test worker skips most of compiling it. Only the runtime's own code
+is cached. Stack traces name `@native-dom/runtime/dist/index.script.js`; Vitest maps them
+to the sources.
 
 ## Development
 
-```sh
-pnpm --filter @native-dom/runtime build
-pnpm --filter @native-dom/runtime typecheck
-pnpm --filter @native-dom/runtime test
-```
-
-The runtime depends on a working `@native-dom/native-core` binding at runtime. Static checks run through Vite+; tests and package builds should be run after the native binding has been built locally.
+See [Contributing](https://github.com/Dunqing/native-dom/blob/main/docs/contributing.md).
+The tests need a built binding in `packages/native-core`.

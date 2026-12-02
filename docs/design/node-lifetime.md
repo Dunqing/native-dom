@@ -1,11 +1,9 @@
 # Node lifetime: freeing removed nodes
 
-Removed nodes used to stay in the native store for the life of the document:
-`insert_node` never reused a slot, and the runtime's wrapper table never let go of
-a wrapper. A test file that renders and unmounts kept every node it ever made
-(t48: 344-557 B RSS per churned node; t47: 11.1 KB per `innerHTML` replace of a
-13-element component). Chromium frees a node once nothing reaches it, so the store
-now does too (2026-11-29, t56; t48 designs 1 and 6).
+Chromium frees a node once nothing reaches it, and so does native-dom's store. Without
+that, a test file that renders and unmounts keeps every node it ever made: 344-557 B of
+RSS per churned node, and 11.1 KB per `innerHTML` replace of a 13-element component,
+when slots were never reused and wrappers never let go.
 
 ## What may free a node
 
@@ -20,7 +18,7 @@ A removed subtree is freed when nothing can reach it:
 Identity is unchanged: a node with a wrapper is never freed, so the same node
 always has the same wrapper. The document holds the wrappers of detached trees
 weakly, so a tree script no longer reaches loses its wrappers and is then freed
-("Wrappers of detached trees", 2026-11-29, t73).
+([Wrappers of detached trees](#wrappers-of-detached-trees)).
 
 ## How the runtime marks what it holds
 
@@ -147,12 +145,11 @@ framework-style mount and unmount of a 31-node tree, every node wrapped, kept 8.
 of JavaScript heap per operation and now 0.5 KB, at the same time per operation; a
 created and dropped element 285 B and now 37 B, but 0.7 µs slower (1.96 to 2.70 µs:
 its group registration and its freeing, which base skipped). Peak memory in browser
-mode fell 20% on bits-ui (1583 to 1271 MB) and stayed level on Vuetify. CPU and the
-suites are in the board's `results/t73-a1.json`.
+mode fell 20% on bits-ui (1583 to 1271 MB) and stayed level on Vuetify.
 
 ## Counted pins
 
-A pin counts its holders (2026-11-29, t76): `TreeLinks` keeps a `Uint16Array` of counts
+A pin counts its holders: `TreeLinks` keeps a `Uint16Array` of counts
 per held chunk next to the bits, allocated when the chunk's first node is pinned, and the
 pin bit is set while the count is above zero. A count that reaches 65535 stays, so the node
 stays pinned for good. Holders release their pins in two ways:
@@ -191,8 +188,8 @@ about half the time under CPU load (Node 22.23; `runtime-node-lifetime.test.ts` 
 `pnpm -w test`). The document's wrapper-group registry is still per document; it didn't
 stall these tests at the base commit, but it may be exposed to the same failure.
 
-Measured against 62c69e4 (release binding with layout, Node 22; board `results/t76-a1.json`,
-data in `research/browser-mode/data/2026-11-29-t76/` on the research branch): JS heap kept
+Measured against 62c69e4 (release binding with layout, Node 22; data in
+`research/browser-mode/data/2026-11-29-t76/` on the research branch): JS heap kept
 after collection fell from 7980 to 1108 B per `innerHTML` replace of a queried and touched
 31-node component, and from 8426 to 363 B per mount, query and unmount. reka-ui's
 `contract.test.ts` passes under a 300 MB old-space cap, where base runs out of heap. Freed
@@ -205,7 +202,7 @@ against base's 560 MB. Reporting native memory to V8 (below) brings that collect
 
 V8 sees only the wrappers, so a store growing with nodes brought no collection sooner, and
 the freed trees of the sections above waited for a major GC that V8 scheduled from its own
-heap alone (2026-11-30, t83, after t76's proposal). Each `NativeDocument` now reports an
+heap alone. Each `NativeDocument` reports an
 estimate of its nodes' native memory with `napi_adjust_external_memory`: 280 B per live
 slot (measured at 265-277 B per node of RSS growth minus JS heap growth, for script-created
 `div`s and parsed components alike), plus 190 B once the document has a style engine (a
@@ -226,7 +223,7 @@ slots count as live; they keep an 80-byte record.
   buffers). Nodes the runtime defers (`pending-element-init.ts`)
   have no native record until they need one.
 - **Effect.** Measured on d1494fd with and without the change, release bindings with
-  `layout`, interleaved with an A/A control (board `results/t83-a1.json`). A trace of 40k
+  `layout`, interleaved with an A/A control. A trace of 40k
   `innerHTML` replacements with queries, no forced GC: peak RSS 591 to 379 MB, JS heap 348
   to 144 MB, scavenge time 439 to 337 ms, mark-compacts 3 to 6 (22 to 36 ms). Churn probes
   that free trees: RSS per operation down 21-82% (`innerHTMLQuery` 6.6 KB to 1.2 KB); the
@@ -237,9 +234,9 @@ slots count as live; they keep an 80-byte record.
 
 ## Links stored twice
 
-Links stay stored twice, in the node record and in the mirror (t48 design 2). Storing
-them once (stage 3a) was decided not worth it (2026-11-29, t75): per worker, node storage
+Links stay stored twice, in the node record and in the mirror. Storing them once was
+decided not worth it: per worker, node storage
 (native heap outside V8) is about 5-10 MB on the real-world suites, against jsdom's 4-5
 MB, and storing links once would save about 20 B per node, about 2 MB per 100k live
 nodes. Where native-dom's peak memory is above jsdom's or happy-dom's, the excess is
-elsewhere (board `results/t75-a1.json`).
+elsewhere.

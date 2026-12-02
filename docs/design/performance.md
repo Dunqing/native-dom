@@ -1,7 +1,7 @@
 # Writing fast runtime code
 
 Fewer allocations, less GC and less work per call on the runtime's hot paths are
-a goal in themselves, not only for measured hot spots (2026-11-28). The targets
+a goal in themselves, not only for measured hot spots. The targets
 are in `defaults.md` ("Performance targets"). These rules apply to
 `packages/runtime/src`; each comes from a measured case.
 
@@ -118,7 +118,7 @@ profile says otherwise.
   attributes and text are a field on the node (`_pendingInit`), not a `WeakMap`
   entry, and applied inits are reused. A `createElement` + `setAttribute` +
   `appendChild` loop retains 287 instead of 344 bytes per element, and builds a
-  row 25-30% faster (t39). The insertion that applies a pending init passes no
+  row 25-30% faster. The insertion that applies a pending init passes no
   attribute or one as plain arguments (`appendChildWithTextInit`,
   `appendChildWithAttributeAndTextInit`), since converting an array costs napi
   calls per entry.
@@ -136,8 +136,8 @@ cold, once per file, and count in full towards own cost.
   message ports and Web Crypto as lazy data properties: the first read, the
   first `Object.getOwnPropertyDescriptor` and any `Object.defineProperty` over
   one load its module, which `delete` does not. The undici ones share a load
-  of about 20 ms, which was 58% of the environment's setup on TanStack Query
-  (t32); copying `globalThis.Headers` into a window field and Vitest's
+  of about 20 ms, which was 58% of the environment's setup on TanStack Query;
+  copying `globalThis.Headers` into a window field and Vitest's
   `populateGlobal`, which reads `FormData` and `WebSocket` to save them, each
   paid it. A window exposes these as accessors that read the host on first use
   (`host-globals.ts`). The Vitest environment installs globals itself, with
@@ -156,13 +156,13 @@ cold, once per file, and count in full towards own cost.
   lazy globals: until `hostLazyGlobalNames` listed them, the first window's
   interface tagging read the host's `ErrorEvent` and loaded undici, about 21 ms
   per worker and 24% of Ariakit's environment time (its pnpm install runs Vitest
-  on Node 26; t69). Recheck the list against each new Node major.
+  on Node 26). Recheck the list against each new Node major.
 - **Leave shared values as data properties.** The window's ECMAScript
   built-ins and the host classes it shares (`Math`, `Promise`, `Map`,
   `Reflect`, the typed arrays) are the global's own objects, so the
   environment leaves them as they are instead of installing a forwarding
   accessor: with one, every `Math.max` or `new Map` in test and app code ran a
-  getter and a megamorphic load, 0.97 s (about 8% of DOM CPU) on nuxt-ui (t45).
+  getter and a megamorphic load, 0.97 s (about 8% of DOM CPU) on nuxt-ui.
   Writes to those globals then no longer reach the window object, which
   doesn't read them.
 - **Parse a stylesheet once per process.** Test files load the same framework
@@ -178,7 +178,7 @@ cold, once per file, and count in full towards own cost.
   sheets by text whatever their size: Emotion writes a `<style>` per rule
   (about 200 bytes), and MUI's tests write the same rules again after each
   test's cleanup, so its suite parsed each text about five times per test file
-  before (t123: `#replaceRules` 1.0-1.35 s down to 0.44-0.60 s of DOM CPU). The cache is process-wide, because Vitest's threads pool runs
+  before (`#replaceRules` 1.0-1.35 s down to 0.44-0.60 s of DOM CPU). The cache is process-wide, because Vitest's threads pool runs
   each test file on a new thread, so the cached copy is held under Stylo's
   read-only lock, which any thread can read and none can write. Stylo's deep
   clone keeps a nested-declarations rule's block under its old lock, so those
@@ -212,7 +212,7 @@ ESM module. With the package's three entries (`.`, `./register`, `./internal`)
 the bundle is the chunk they share, so all three get one runtime instance from
 the one script. That module's loader (`build/code-cache-loader.js`) compiles
 the script with `vm.Script` and `cachedData`. Compiling the 1 MB bundle was
-about a quarter of native-dom's own cost on TanStack Query's suites (t46),
+about a quarter of native-dom's own cost on TanStack Query's suites,
 since Vitest runs every test file in a fresh worker.
 
 - **Where.** `node_modules/.cache/native-dom/` of the outermost `node_modules`
@@ -284,8 +284,8 @@ cache five times, damages and swaps cache files, and starts concurrent writers.
 
 In real suites, most GC time is scavenges (83% on Nuxt UI), and scavenge time
 grows with the objects that survive, not with garbage: dead objects cost
-nothing, so cutting short-lived allocation does not lower GC time (t06 cut a
-microbenchmark's allocation by 29% with no GC change). Profiled with only the
+nothing, so cutting short-lived allocation does not lower GC time (cutting a
+microbenchmark's allocation by 29% changed no GC time). Profiled with only the
 objects that outlived a scavenge (`HEAP_SAMPLE_SURVIVORS=1`), Nuxt UI's
 survivors are 58% Node's module loading, 22% app and test code, 6% Vitest and
 about 6% native-dom, most of that per-window setup and the runtime's module

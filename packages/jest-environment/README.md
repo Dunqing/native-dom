@@ -1,12 +1,16 @@
 # @native-dom/jest-environment
 
-Jest environment adapter for `native-dom`.
-
-The environment extends `jest-environment-node` and makes Jest's global the window, as `jest-environment-jsdom` does.
+The Jest environment for [native-dom](https://github.com/Dunqing/native-dom). It extends
+`jest-environment-node` and makes Jest's global the window, as `jest-environment-jsdom`
+does.
 
 Moving a suite from jsdom, happy-dom or browser mode? See the [migration guide](https://github.com/Dunqing/native-dom/blob/main/docs/migration.md).
 
 ## Usage
+
+```sh
+pnpm add -D @native-dom/jest-environment
+```
 
 ```js
 // jest.config.js
@@ -33,19 +37,18 @@ export default {
 };
 ```
 
-With layout on, setup throws when the binding has none. The published binding includes
-layout from 0.0.11; a local `napi build` in native-dom's `packages/native-core` needs
-`--features layout`.
+Published bindings include layout; with layout on, setup throws on a binding built without
+it (`--features layout`).
 
 `testEnvironmentOptions.nativeDom` also takes `url` (default `http://localhost:3000`) and
 `html` (default `<!DOCTYPE html>`), the test document's URL and markup. Every option is
-listed in [`docs/options.md`](../../docs/options.md).
+listed in [`docs/options.md`](https://github.com/Dunqing/native-dom/blob/main/docs/options.md).
 
 ## Behavior
 
 Setup creates a window with `createWindowGlobals()` from `@native-dom/runtime/register` and installs its members on Jest's global, which is also `window`, `self`, `top`, `parent` and `document.defaultView`. So `jest.useFakeTimers()` reaches `window.setTimeout`, and `jest.spyOn(window, …)` or `Object.defineProperty(window, …)` reaches the globals. Methods are data properties; window state such as `innerWidth` forwards to the window. Node's own globals, such as `fetch` and `URL`, stay in place.
 
-`window`, `document`, `location` and `top` are non-configurable accessors, as in Chromium and jest-environment-jsdom: redefining them or `jest.replaceProperty` throws, deleting them does nothing, and assigning `location` navigates. To test another URL, see [the migration guide](../../docs/migration.md#fix-location-cant-be-replaced-under-jest-or-register).
+`window`, `document`, `location` and `top` are non-configurable accessors, as in Chromium and jest-environment-jsdom: redefining them or `jest.replaceProperty` throws, deleting them does nothing, and assigning `location` navigates. To test another URL, see [the migration guide](https://github.com/Dunqing/native-dom/blob/main/docs/migration.md#fix-location-cant-be-replaced-under-jest-or-register).
 
 Teardown closes the window, which stops its timers, and leaves the globals defined: tasks a test queued, such as React's scheduler `setImmediate`, still find `window` and `document` when they run. The host process's global object is never touched.
 
@@ -53,8 +56,4 @@ The interface objects (`HTMLElement`, `Element.prototype`, …) are shared by ev
 
 ## Development
 
-```sh
-pnpm --filter @native-dom/jest-environment build
-pnpm --filter @native-dom/jest-environment typecheck
-pnpm --filter @native-dom/jest-environment test
-```
+See [Contributing](https://github.com/Dunqing/native-dom/blob/main/docs/contributing.md).
