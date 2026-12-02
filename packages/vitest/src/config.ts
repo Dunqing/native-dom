@@ -14,9 +14,15 @@ export interface NativeDomPluginOptions {
    * `isolate: false` (see the README, "Reused workers"). Default `false`.
    */
   reuseWorkers?: boolean;
+  /**
+   * With `reuseWorkers`, test files that each run on a worker of their own, shared with no
+   * other file: globs relative to the project's root, as `include` takes, or absolute paths.
+   * For files that leak state other files see, or that see what others leave. Default `[]`.
+   */
+  isolatedFiles?: string[];
 }
 
-const pluginOptionNames = ["youngGeneration", "reuseWorkers"] as const;
+const pluginOptionNames = ["youngGeneration", "reuseWorkers", "isolatedFiles"] as const;
 const optionsDocs = "https://github.com/Dunqing/native-dom/blob/main/docs/options.md#user-facing";
 
 /**
@@ -39,7 +45,20 @@ function checkPluginOptions(options: unknown): void {
           ` Options: ${pluginOptionNames.join(", ")}. ${optionsDocs}`
       );
     }
-    if (value !== undefined && typeof value !== "boolean") {
+    if (value === undefined) continue;
+    if (name === "isolatedFiles") {
+      if (!Array.isArray(value) || !value.every((file) => typeof file === "string")) {
+        throw new TypeError(
+          `nativeDom(options): isolatedFiles must be an array of strings, not ${JSON.stringify(value)}. ${optionsDocs}`
+        );
+      }
+      if (value.length > 0 && (options as NativeDomPluginOptions).reuseWorkers !== true) {
+        throw new TypeError(
+          `nativeDom(options): isolatedFiles needs reuseWorkers: true; without it, every file ` +
+            `already runs on a worker of its own. ${optionsDocs}`
+        );
+      }
+    } else if (typeof value !== "boolean") {
       throw new TypeError(
         `nativeDom(options): ${name} must be true or false, not ${JSON.stringify(value)}. ${optionsDocs}`
       );
@@ -101,13 +120,14 @@ const resetSpecifiers = new Set([
 
 /**
  * Sets `test` up to reuse workers: `isolate: false`, the reuse pool around the `threads` or
- * `forks` pool it would use, the reset first in `setupFiles` and the Testing Library cleanup
+ * `forks` pool it would use (keeping `isolatedFiles` on workers of their own), the reset first in `setupFiles` and the Testing Library cleanup
  * last. Idempotent, as Vitest runs this hook again for a project that extends the config file.
  */
 function reuseWorkers(
   test: TestOptions,
   inheritedPool: PoolOption | undefined,
-  vitestNode: VitestNode
+  vitestNode: VitestNode,
+  isolatedFiles: readonly string[]
 ) {
   if (test.browser?.enabled) return;
   const base = poolName(test.pool ?? inheritedPool) ?? "forks";
@@ -117,7 +137,7 @@ function reuseWorkers(
     );
   }
   test.isolate = false;
-  test.pool = reusePool(base as ReuseBase, vitestNode);
+  test.pool = reusePool(base as ReuseBase, vitestNode, isolatedFiles);
   const own = typeof test.setupFiles === "string" ? [test.setupFiles] : (test.setupFiles ?? []);
   test.setupFiles = [resetFile, ...own.filter((file) => !resetSpecifiers.has(file)), cleanupFile];
 }
@@ -138,6 +158,7 @@ export function nativeDom(options: NativeDomPluginOptions = {}): Plugin {
   checkPluginOptions(options);
   const youngGeneration = options.youngGeneration ?? true;
   const reuse = options.reuseWorkers ?? false;
+  const isolatedFiles = [...(options.isolatedFiles ?? [])];
   return {
     name: "native-dom",
     // Vite serves files outside `server.fs.allow` to no one, the module runner included, and
@@ -156,14 +177,19 @@ export function nativeDom(options: NativeDomPluginOptions = {}): Plugin {
       if (youngGeneration) addYoungGenerationFlags(root);
       if (!reuse) return;
       const vitestNode: VitestNode = await import("vitest/node");
-      reuseWorkers(root, undefined, vitestNode);
+      reuseWorkers(root, undefined, vitestNode, isolatedFiles);
       for (const project of root.projects ?? []) {
         if (typeof project !== "object" || project === null) continue;
         const inline = project as InlineProject;
         const inherits = inline.extends === undefined || inline.extends === true;
         // A project inheriting the root's `setupFiles` gets them before its own, so the reset
         // comes after the root's setup files there.
-        reuseWorkers((inline.test ??= {}), inherits ? rootPool : undefined, vitestNode);
+        reuseWorkers(
+          (inline.test ??= {}),
+          inherits ? rootPool : undefined,
+          vitestNode,
+          isolatedFiles
+        );
       }
     }
   };

@@ -28,6 +28,7 @@ error naming their replacement; see
 | ----------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `youngGeneration` | `true`  | Size the workers' young generation (`--min-semi-space-size`, `--max-semi-space-size`).                                                             |
 | `reuseWorkers`    | `false` | Reuse workers and reset the project's modules before each file. Modules Node loads, globals and the window stay shared, as under `isolate: false`. |
+| `isolatedFiles` | `[]` | With `reuseWorkers`, test files that each run on a worker no other file uses: globs relative to the project's root, or absolute paths. |
 
 | Variable                      | Meaning                                                                                                                                                                                                                                               |
 | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

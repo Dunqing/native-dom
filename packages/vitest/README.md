@@ -193,6 +193,40 @@ need the plugin in their own configs.
   The plugin then prints a warning that names the Vitest version at the end of the run, when
   a run with more files than `maxWorkers` started a worker for each file.
 
+#### Files that need a worker of their own (`isolatedFiles`)
+
+When a few files break under `reuseWorkers`, list them in `isolatedFiles` instead of turning
+it off. Each listed file runs on a fresh worker that no other file uses, before or after it,
+as by default; the other files keep reusing workers. Entries are globs relative to the
+project's root, as `include` takes, or absolute paths, and apply to the root and every inline
+project.
+
+```ts
+export default defineConfig({
+  plugins: [
+    nativeDom({
+      reuseWorkers: true,
+      isolatedFiles: ["src/sync/LocalSyncClient.test.ts", "src/license/**/*.test.tsx"]
+    })
+  ]
+});
+```
+
+A file belongs in the list when it leaks state that later files see, or when it sees what
+earlier files leave behind; the failing file is not always the one that leaks. To find them:
+
+1. Run the suite by default and with `reuseWorkers`, with the JSON reporter, and compare the
+   failing tests. Only the files that fail with `reuseWorkers` alone are candidates.
+2. List a failing file. If it still fails, the leak comes from a file that ran before it on
+   the same worker: run Vitest with `--maxWorkers=2` and `--reporter=verbose`, or log
+   `process.pid` from a setup file, to see which files shared its worker, and list those one
+   at a time.
+3. Confirm the list over six or more runs. Which files share a worker changes from run to
+   run, so a leak can show up in one run of three.
+
+Vitest sends all of a project's files to one worker in a single batch when `maxWorkers` is 1,
+so the listed files can't get their own worker there; the plugin warns when that happens.
+
 These leak between files under `isolate: false` whatever the environment, and native-dom
 cannot reset them:
 

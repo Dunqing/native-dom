@@ -1,9 +1,14 @@
-// Run by reuse-pool.test.ts in a child process: four files on at most two reused workers.
+// Run by reuse-pool.test.ts in a child process: four files on at most two reused workers, and
+// the files in NATIVE_DOM_FIXTURE_ISOLATED (comma-separated) on workers of their own.
 import { defineConfig } from "vitest/config";
 import { nativeDom } from "../../config.ts";
 
 export default defineConfig({
-  plugins: [nativeDom({ reuseWorkers: true, youngGeneration: false })],
+  plugins: [nativeDom({
+      reuseWorkers: true,
+      youngGeneration: false,
+      isolatedFiles: process.env.NATIVE_DOM_FIXTURE_ISOLATED?.split(",") ?? []
+    })],
   test: {
     include: ["*.check.js"],
     maxWorkers: 2,
