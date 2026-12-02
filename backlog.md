@@ -63,3 +63,5 @@ Follow-ups reported by workers after the finishing rule (decisions.md 2026-12-01
 - t202: check after the next release that the published native-core platform tarballs contain the 3.9 kB LICENSE (with the notices).
 - t202: maybe ship a generated third-party license file for the binary's Cargo dependencies (cargo-about); new release process, needs the user's go.
 - t202: @native-dom/oxlint-plugin is private and has no LICENSE; add one if it gets published.
+- t205: commit the docs link-check script so the docs gate is reproducible (t200 and t205 each wrote a fresh one).
+- t205: browser-profile phases 1-7 (results/t205-a1.json) wait for the user's answers to its six questions; phase 2 waits for t204 and needs Playwright's Firefox (not installed in the container).
