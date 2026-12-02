@@ -64,7 +64,20 @@ say which of them native-dom sets, which it recommends, and which are upstream's
   answers later dependency fetches from it (t197, wrapping the worker state's `rpc.fetch`).
   Vitest requests the snapshot at the first dependency fetch, which comes from the setup files,
   so it covers only their graph. base-ui-solid browser mode: fetch wait 89 → 30 ms/file, wall
-  −4.6%. Remove it once Vitest requests the snapshot after the test file's entry.
+  −4.6%. Remove it once Vitest requests the snapshot after the test file's entry (upstream
+  issue: drafted, to file once native-dom is public; reproduction
+  https://stackblitz.com/edit/xwadyg6h; draft, prototype and measurements in
+  `research/vitest/data/2026-12-02-warm-snapshot/` on the research branch).
+
+- With `nativeDom({ reuseWorkers: true })`, the browser path's first setup file
+  (`browser/reuse.ts`, 7db5e621) resets the module nodes under this package's `dist` before
+  each file, as Vitest's `resetModules` does. Vitest skips ids matching `/\/vitest\/dist\//`,
+  meant for its own `dist`, and that also matches `@native-dom/vitest/dist/`. Without the reset,
+  this package's browser modules keep the first file's instances: a locator from the first
+  file's `Locator` class fails the next file's `instanceof` checks (v17). Remove it once
+  Vitest's pattern no longer matches scoped packages (upstream issue: drafted, to file once
+  native-dom is public; reproduction https://stackblitz.com/edit/nluxmhtt; same research
+  directory).
 
 ## What native-dom recommends
 
