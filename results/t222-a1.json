@@ -1,0 +1,44 @@
+{
+ "task": "t222",
+ "attempt": 1,
+ "status": "landed",
+ "sha": "b23efc0a875b933f0584ea2d2527cb394d3084fb",
+ "gate": "AGENTS.md gate plus release:packages:pack passed on b23efc0 (rebased onto 5a4dc66, which brought N1 c120fae) and before the rebase on 0228ddc: cargo fmt, check, typecheck, test, build, pack:js:check, test:consumer, layout build + package tests (vitest package 155 + 519 + 15 + 80 + 66 tests), release:packages:pack. CI disabled until release (not re-enabled).",
+ "exports_and_pack": "package.json exports unchanged (file not edited); built entry files unchanged. The packed list differs only in declaration files: the command declarations shared by browser/commands.d.ts and browser/commands-public.d.ts now sit in a browser/commands-<hash>.d.ts chunk (+ .map) that both re-export, and browser/commands.d.ts.map is gone; the declarations are identical text. JS: every entry and chunk matches the parent apart from chunk hashes and region comments; the browser commands chunk holds the same code in a different module order.",
+ "browser_mode": {
+  "measured_on": "parent dcde128 (ndA, A/A ndB) vs change 0228ddc (ndC; second install ndD for Vuetify). packages/vitest is identical in b23efc0 (the rebase brought only native-core N1 and docs; not re-timed). Release binding --features layout, 17,429,624 B, md5 e6a1bc857567 on every install. Node 22, 4 vCPU. t197 scripts (ph.sh, rounds.sh; t155/t146 file lists; --maxWorkers=4; own fsModuleCachePath per side; t75 mem-run2 tree peak PSS); warmup, then rotating rounds: 2 on all suites, 4 on base-ui-solid, 7 on Vuetify.",
+  "pass_counts": "Identical on every side: base-ui-solid 4823/4823, Preact 802/802, Vuetify 1393/1491 (same 98 failing; a 99th, 'should close on back when the previous entry is the landing page, and again after reopening', flaked twice on the parent and once on ndD), bits-ui 792/792, VueUse 718 + 1 expected fail, Umbraco.UI 197/197, Bootstrap 1364/1364.",
+  "wall_s_mean": {
+   "base-ui-solid": {"A": 122.95, "AA": 120.92, "change": 121.6},
+   "preact": {"A": 10.0, "AA": 10.05, "change": 9.66},
+   "vuetify": {"A": 108.34, "AA": 111.34, "change": 107.34},
+   "bits-ui": {"A": 23.13, "AA": 24.27, "change": 24.18},
+   "vueuse": {"A": 17.27, "AA": 16.72, "change": 16.77},
+   "umbraco-ui": {"A": 4.43, "AA": 4.75, "change": 4.58},
+   "bootstrap": {"A": 8.17, "AA": 8.24, "change": 8.16}
+  },
+  "base_ui_solid_module_loading": "transform 34 / 33 / 34 ms/file and import 199 / 196 / 197 ms/file (A / A/A / change): the refreshWarmModulesAfterEntry path (t197) is unchanged.",
+  "peak_pss_mb_mean": {
+   "base-ui-solid": {"A": 1433, "AA": 1450, "change": 1442},
+   "preact": {"A": 527, "AA": 529, "change": 514},
+   "vuetify": {"A": 3257, "AA": 3223, "change": 3300, "change_second_install": 3175},
+   "bits-ui": {"A": 1280, "AA": 1308, "change": 1236},
+   "vueuse": {"A": 417, "AA": 429, "change": 425},
+   "umbraco-ui": {"A": 414, "AA": 423, "change": 418},
+   "bootstrap": {"A": 525, "AA": 539, "change": 502}
+  },
+  "pss_note": "Vuetify read +77 MB on the change install (3210-3431 MB over 7 runs) against the parent install (3143-3486 MB over 7). A second install of the same change build (ndD) averaged 3175 MB and the parent install itself peaked at 3486 MB, so this is install-copy noise. Timings are within the A/A spread on every suite."
+ },
+ "summary": "Vitest package reorganized per docs/design/code-structure.md (phase V1), landed b23efc0. src/node/ holds environment, reuse-pool (+ its test), file-reset and young-generation. browser/commands.ts (1.1k lines) is now the command table (275 lines), with the actions in browser/commands/ (locate, actionability, click, fill, keys, select, upload, support, and main, formerly main-commands.ts) and input in browser/input/ (pointer, keyboard, caret). Moves only; the one code edit replaces direct writes of the caret column with resetCaret(). Built entries keep their paths, so testing-library-cleanup.ts stays in src/ and commands.ts stays beside commands/; code-structure.md records the final layout and why, and public-api.md and editing.md have the new paths. Browser-mode pass counts unchanged on all seven suites; timing and peak PSS within noise.",
+ "gotchas": [
+  "vp pack names each built file after its entry path, so moving an entry (testing-library-cleanup.ts, browser/commands.ts) renames a dist file that config.ts or the plugin loads by path: keep entries in place and move what they import.",
+  "Splitting an entry module that another entry re-exports (commands.ts via commands-public.ts) makes the dts bundler emit a shared commands-<hash>.d.ts chunk, so the packed file list changes even though the declarations are identical.",
+  "pnpm -w fmt checks Markdown only; run vp fmt on changed TS, or pnpm -w check fails on formatting.",
+  "Vuetify browser-mode peak PSS varies by about 350 MB between runs of one install (3143-3486 MB on the parent); a change-side read of 3431 MB looked like a regression until a second install of the change averaged 3175 MB."
+ ],
+ "follow_ups": [
+  "backlog: browser-profiles phase 6 can add Firefox input next to browser/input/{pointer,keyboard,caret}.ts (V1 done)."
+ ],
+ "wip_branch": "wip/perf-2-t222 (at b23efc0; can be deleted)",
+ "outward_actions": "pushed main (b23efc0) and wip/perf-2-t222; no tags, PRs, issues, deletions or CI changes"
+}
