@@ -18,7 +18,7 @@
   "wip_branch": null,
   "approval": "decisions.md 2026-12-02 ~12:36: the user answered \"yes\" to the report session's combined recommendation: install gitleaks exactly with `go install github.com/zricethezav/gitleaks/v8@v8.21.2` and scan every ref's full history; land the license fixes, CONTRIBUTING.md and SECURITY.md.",
   "blocked_by": null,
-  "archived": false,
+  "archived": true,
   "prev_sessions": [
     "session_018ogydbhVma87RmFPGz4wNk"
   ],
