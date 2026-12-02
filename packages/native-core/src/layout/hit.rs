@@ -1,7 +1,7 @@
 //! Hit testing (`elementFromPoint`, `elementsFromPoint`): boxes in reverse painting
 //! order, as CSS 2.1 Appendix E orders them within stacking contexts, clipped by their
-//! overflow-clipping ancestors, skipping boxes with `visibility` other than `visible`
-//! or `pointer-events: none`.
+//! overflow-clipping ancestors and the `clip-path` of their ancestors and themselves,
+//! skipping boxes with `visibility` other than `visible` or `pointer-events: none`.
 
 use style::computed_values::pointer_events::T as PointerEvents;
 use style::computed_values::visibility::T as Visibility;
@@ -10,7 +10,7 @@ use style::values::generics::position::GenericZIndex;
 use stylo_taffy::CopyStyleGetters as _;
 use taffy::{Point, Rect};
 
-use super::{Kind, LayoutEngine, NONE};
+use super::{clip_path, Kind, LayoutEngine, NONE};
 use crate::NodeId;
 
 fn is_positioned(style: &ComputedValues) -> bool {
@@ -26,14 +26,27 @@ fn layer(style: &ComputedValues, parent_is_flex_or_grid: bool) -> Option<i32> {
         GenericZIndex::Integer(z) => Some(z),
         GenericZIndex::Auto => None,
     };
+    // A `clip-path` other than `none` creates a stacking context (CSS Masking 1 §3.1).
     let creates_context = style.get_effects().opacity < 1.0
         || !style.get_box().transform.0.is_empty()
+        || !matches!(
+            style.get_svg().clip_path,
+            style::values::computed::basic_shape::ClipPath::None
+        )
         || (z.is_some() && (is_positioned(style) || parent_is_flex_or_grid));
     if creates_context || is_positioned(style) {
         Some(z.unwrap_or(0))
     } else {
         None
     }
+}
+
+/// The boxes in painting order, built lazily for hit testing.
+pub(super) struct PaintOrder {
+    order: Vec<u32>,
+    /// For each box, the nearest box (itself or an ancestor) whose `clip-path` clips it,
+    /// or `NONE`. Empty when no box has a `clip-path`, as in most documents.
+    clip_owner: Vec<u32>,
 }
 
 impl LayoutEngine {
@@ -86,15 +99,113 @@ impl LayoutEngine {
         }
     }
 
-    fn painting_order(&self) -> std::cell::Ref<'_, Vec<u32>> {
+    fn painting_order(&self) -> std::cell::Ref<'_, PaintOrder> {
         if self.paint_order.borrow().is_none() {
-            let mut out = Vec::with_capacity(self.boxes.len());
+            let mut order = Vec::with_capacity(self.boxes.len());
             if !self.boxes.is_empty() {
-                self.paint_context(0, &mut out);
+                self.paint_context(0, &mut order);
             }
-            self.paint_order.replace(Some(out));
+            let clip_owner = self.clip_owners();
+            self.paint_order
+                .replace(Some(PaintOrder { order, clip_owner }));
         }
         std::cell::Ref::map(self.paint_order.borrow(), |o| o.as_ref().unwrap())
+    }
+
+    /// `PaintOrder::clip_owner`: empty unless some box has a `clip-path`.
+    fn clip_owners(&self) -> Vec<u32> {
+        const UNSET: u32 = NONE - 1;
+        if !self.boxes.iter().any(|b| clip_path::clips(&b.style)) {
+            return Vec::new();
+        }
+        let mut owner = vec![UNSET; self.boxes.len()];
+        let mut chain = Vec::new();
+        for start in 0..self.boxes.len() as u32 {
+            // Walk up to a box whose owner is known, then fill in the chain below it.
+            let mut index = start;
+            let mut known = NONE;
+            while index != NONE {
+                if owner[index as usize] != UNSET {
+                    known = owner[index as usize];
+                    break;
+                }
+                chain.push(index);
+                index = self.boxes[index as usize].parent;
+            }
+            for &index in chain.iter().rev() {
+                if clip_path::clips(&self.boxes[index as usize].style) {
+                    known = index;
+                }
+                owner[index as usize] = known;
+            }
+            chain.clear();
+        }
+        owner
+    }
+
+    /// The client point `point` in the document coordinates of box `index`: boxes in
+    /// fixed subtrees stay put when the document scrolls.
+    fn document_point(
+        &self,
+        index: u32,
+        point: Point<f32>,
+        window_scroll: (f32, f32),
+    ) -> Point<f32> {
+        if self.in_fixed_subtree(index) {
+            point
+        } else {
+            Point {
+                x: point.x + window_scroll.0,
+                y: point.y + window_scroll.1,
+            }
+        }
+    }
+
+    /// Whether the `clip-path`s of the boxes from `owner` up (each box's nearest
+    /// clipped ancestor-or-self) all contain `point`.
+    fn inside_clip_paths(
+        &self,
+        clip_owner: &[u32],
+        mut owner: u32,
+        point: Point<f32>,
+        window_scroll: (f32, f32),
+    ) -> bool {
+        while owner != NONE {
+            let b = &self.boxes[owner as usize];
+            let p = self.document_point(owner, point, window_scroll);
+            // Clip paths are defined in the box's own space, before its transform.
+            let Some(inverse) = self.transforms[owner as usize].invert() else {
+                return false;
+            };
+            let local = inverse.apply(p);
+            let border_box = if b.kind == Kind::Span {
+                match b.node.and_then(|node| self.fragments(node)) {
+                    Some(rects) if !rects.is_empty() => rects.iter().fold(rects[0], |u, r| Rect {
+                        left: u.left.min(r.left),
+                        top: u.top.min(r.top),
+                        right: u.right.max(r.right),
+                        bottom: u.bottom.max(r.bottom),
+                    }),
+                    _ => return false,
+                }
+            } else {
+                let origin = self.origins[owner as usize];
+                Rect {
+                    left: origin.x,
+                    top: origin.y,
+                    right: origin.x + b.layout.size.width,
+                    bottom: origin.y + b.layout.size.height,
+                }
+            };
+            if !clip_path::contains(&b.style, &b.layout, border_box, local) {
+                return false;
+            }
+            owner = match b.parent {
+                NONE => NONE,
+                parent => clip_owner[parent as usize],
+            };
+        }
+        true
     }
 
     /// The element of box `index`: anonymous boxes belong to their parent's element.
@@ -117,15 +228,7 @@ impl LayoutEngine {
         {
             return false;
         }
-        // Boxes in fixed subtrees stay put when the document scrolls.
-        let p = if self.in_fixed_subtree(index) {
-            point
-        } else {
-            Point {
-                x: point.x + window_scroll.0,
-                y: point.y + window_scroll.1,
-            }
-        };
+        let p = self.document_point(index, point, window_scroll);
         let clip = &self.clips[if b.kind == Kind::Span {
             b.inline_root as usize
         } else {
@@ -165,9 +268,14 @@ impl LayoutEngine {
         let order = self.painting_order();
         let point = Point { x, y };
         let mut out: Vec<NodeId> = Vec::new();
-        for &index in order.iter().rev() {
+        for &index in order.order.iter().rev() {
             if !self.hits(index, point, window_scroll) {
                 continue;
+            }
+            if let Some(&owner) = order.clip_owner.get(index as usize) {
+                if !self.inside_clip_paths(&order.clip_owner, owner, point, window_scroll) {
+                    continue;
+                }
             }
             if let Some(node) = self.element_of(index) {
                 if !out.contains(&node) && !skip(node) {

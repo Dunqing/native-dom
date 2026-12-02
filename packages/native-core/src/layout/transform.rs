@@ -41,6 +41,23 @@ impl Affine {
         }
     }
 
+    /// The inverse transform, or `None` when it is singular.
+    pub fn invert(&self) -> Option<Self> {
+        let [a, b, c, d, e, f] = self.0;
+        let det = a * d - b * c;
+        if det == 0.0 || !det.is_finite() {
+            return None;
+        }
+        Some(Self([
+            d / det,
+            -b / det,
+            -c / det,
+            a / det,
+            (c * f - d * e) / det,
+            (b * e - a * f) / det,
+        ]))
+    }
+
     /// The bounding box of `rect` once transformed.
     pub fn bounds(&self, rect: Rect<f32>) -> Rect<f32> {
         if *self == Self::IDENTITY {

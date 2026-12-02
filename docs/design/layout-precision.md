@@ -52,3 +52,8 @@ results are brought to Chromium's values and what still differs.
 - `:dir()` rules are dropped by Stylo's Servo build (see
   `stylo-servo-gaps.md`).
 - A text field does not scroll its caret into view on Home, End or typing.
+- Hit testing honours `clip-path` basic shapes (`inset()`, `rect()`, `xywh()`,
+  `circle()`, `ellipse()`, `polygon()`, `path()`) and lone `<geometry-box>`
+  values, but treats `shape()` and `url()` references to an SVG `<clipPath>` as
+  `none` (Chromium clips to them), and a lone geometry box ignores
+  `border-radius`.

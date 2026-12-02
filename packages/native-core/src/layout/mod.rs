@@ -11,6 +11,7 @@
 
 mod build;
 mod cache;
+mod clip_path;
 mod hit;
 mod inline;
 mod replaced;
@@ -178,8 +179,9 @@ pub struct LayoutEngine {
     origins_dirty: bool,
     /// The document's body element, whose `overflow` can propagate to the viewport.
     body: Option<NodeId>,
-    /// Boxes in painting order, built on the first hit test after a layout.
-    paint_order: std::cell::RefCell<Option<Vec<u32>>>,
+    /// Boxes in painting order and their `clip-path` owners, built on the first hit test
+    /// after a layout.
+    paint_order: std::cell::RefCell<Option<hit::PaintOrder>>,
     key: Option<LayoutKey>,
     /// Counts the layouts that could change any box's geometry: every one but those that
     /// found the whole box tree unchanged and the viewport the same.

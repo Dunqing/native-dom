@@ -570,3 +570,87 @@ fn form_controls_have_chromium_sizes() {
     let (w, h) = size("list3");
     assert!((w - 74.17).abs() < 0.05 && h == 53.0, "{w}x{h}");
 }
+
+#[test]
+fn hit_testing_honours_clip_path_shapes() {
+    let doc = layout(
+        "<div id=under style='position:absolute; left:0; top:0; width:400px; height:400px'></div>\
+         <div id=circle style='position:absolute; left:0; top:0; width:100px; height:100px; clip-path:circle(50px)'></div>\
+         <div id=inset style='position:absolute; left:100px; top:0; width:100px; height:100px; clip-path:inset(10px 20px round 30px)'></div>\
+         <div id=ellipse style='position:absolute; left:200px; top:0; width:100px; height:50px; clip-path:ellipse(closest-side farthest-side at 50% 50%)'></div>\
+         <div id=content style='position:absolute; left:300px; top:0; width:80px; height:80px; padding:10px; clip-path:content-box'></div>\
+         <div id=path style='position:absolute; left:0; top:100px; width:100px; height:100px; clip-path:path(\"M0 0 L100 0 L0 100 Z\")'></div>\
+         <div id=evenodd style='position:absolute; left:100px; top:100px; width:100px; height:100px; \
+           clip-path:polygon(evenodd, 0 0, 100% 0, 100% 100%, 0 100%, 0 0, 25% 25%, 75% 25%, 75% 75%, 25% 75%, 25% 25%)'></div>\
+         <div id=url style='position:absolute; left:200px; top:100px; width:100px; height:100px; clip-path:url(#missing)'></div>",
+        "body { margin: 0 }",
+    );
+    let top = |x, y| doc.layout.hit_test(x, y, (0.0, 0.0), false, |_| false)[0];
+    let (under, circle) = (doc.id("under"), doc.id("circle"));
+    assert_eq!(top(50.0, 50.0), circle);
+    assert_eq!(top(5.0, 5.0), under, "outside the circle");
+    let inset = doc.id("inset");
+    assert_eq!(top(150.0, 50.0), inset);
+    assert_eq!(top(105.0, 50.0), under, "inside the left inset");
+    assert_eq!(top(122.0, 12.0), under, "outside the rounded corner");
+    let ellipse = doc.id("ellipse");
+    assert_eq!(top(250.0, 25.0), ellipse);
+    assert_eq!(top(202.0, 2.0), under);
+    let content = doc.id("content");
+    assert_eq!(top(350.0, 50.0), content);
+    assert_eq!(top(305.0, 50.0), under, "padding is outside content-box");
+    let path = doc.id("path");
+    assert_eq!(top(10.0, 110.0), path);
+    assert_eq!(top(90.0, 190.0), under, "below the diagonal");
+    let evenodd = doc.id("evenodd");
+    assert_eq!(top(110.0, 110.0), evenodd);
+    assert_eq!(top(150.0, 150.0), under, "evenodd hole");
+    // url() references aren't supported: they don't clip.
+    assert_eq!(top(250.0, 150.0), doc.id("url"));
+}
+
+#[test]
+fn hit_testing_clip_path_clips_descendants_and_follows_transforms() {
+    // Base UI's InternalBackdrop: a full-page cover with a nonzero polygon cutout.
+    let doc = layout(
+        "<button id=trigger style='position:absolute; left:100px; top:100px; width:50px; height:20px'></button>\
+         <div id=backdrop style='position:fixed; inset:0; \
+           clip-path:polygon(0% 0%, 100% 0%, 100% 100%, 0% 100%, 0% 0%, 100px 100px, 100px 120px, 150px 120px, 150px 100px, 100px 100px)'></div>\
+         <div id=parent style='position:absolute; left:0; top:300px; width:100px; height:100px; clip-path:inset(0 50px 0 0)'>\
+           <div id=child style='position:absolute; left:0; top:0; width:100px; height:100px'></div></div>\
+         <div id=moved style='position:absolute; left:200px; top:300px; width:100px; height:100px; \
+           transform:translateX(100px); clip-path:inset(0 50px 0 0)'></div>",
+        "body { margin: 0 }",
+    );
+    let top = |x, y| doc.layout.hit_test(x, y, (0.0, 0.0), false, |_| false)[0];
+    assert_eq!(top(125.0, 110.0), doc.id("trigger"));
+    assert_eq!(top(90.0, 110.0), doc.id("backdrop"));
+    // The page scrolled by 50px: the fixed backdrop and its cutout stay put, the
+    // trigger moves up out of the cutout.
+    let scrolled = |x, y| doc.layout.hit_test(x, y, (0.0, 50.0), false, |_| false);
+    assert_eq!(scrolled(125.0, 60.0), vec![doc.id("backdrop")]);
+    assert!(!scrolled(125.0, 110.0).contains(&doc.id("backdrop")));
+    assert_eq!(top(25.0, 350.0), doc.id("child"));
+    assert_ne!(top(75.0, 350.0), doc.id("child"), "clipped by the parent");
+    assert_eq!(top(325.0, 350.0), doc.id("moved"));
+    assert_ne!(
+        top(375.0, 350.0),
+        doc.id("moved"),
+        "clip follows the transform"
+    );
+}
+
+#[test]
+fn clip_path_creates_a_stacking_context() {
+    // Without a stacking context, #inner (z-index 2) would paint above #over (z-index 1).
+    let doc = layout(
+        "<div id=outer style='position:relative; width:100px; height:100px; clip-path:inset(0)'>\
+           <div id=inner style='position:absolute; inset:0; z-index:2'></div></div>\
+         <div id=over style='position:absolute; left:0; top:0; width:100px; height:100px; z-index:1'></div>",
+        "body { margin: 0 }",
+    );
+    let top = doc
+        .layout
+        .hit_test(50.0, 50.0, (0.0, 0.0), false, |_| false);
+    assert_eq!(top, vec![doc.id("over")]);
+}

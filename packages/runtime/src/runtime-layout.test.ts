@@ -412,6 +412,25 @@ describe.skipIf(!hasLayout)("field-sizing: content", () => {
 });
 
 describe.skipIf(!hasLayout)("native hit testing", () => {
+  it("honours clip-path on the element and its descendants", () => {
+    // Base UI's InternalBackdrop: a fixed cover with a polygon cutout around the trigger
+    // (nonzero fill), so the trigger stays clickable through it.
+    const html =
+      `<button id=trigger style="position: absolute; left: 100px; top: 100px; width: 50px; height: 20px"></button>` +
+      `<div id=backdrop style="position: fixed; inset: 0; clip-path: polygon(0% 0%, 100% 0%, 100% 100%, 0% 100%, 0% 0%, 100px 100px, 100px 120px, 150px 120px, 150px 100px, 100px 100px)">` +
+      `<div id=inner style="height: 50px"></div></div>`;
+    const { document } = page("body { margin: 0 }", html);
+    expect(document.elementFromPoint(125, 110)?.id).toBe("trigger");
+    expect(document.elementFromPoint(90, 110)?.id).toBe("backdrop");
+    expect(document.elementFromPoint(125, 10)?.id).toBe("inner");
+    expect(document.elementsFromPoint(125, 110).map((e) => e.id)).toEqual(["trigger", ""]);
+    // Without layout nothing is hit (docs/migration.md).
+    const off = new Window({ width: 800, height: 600 });
+    off.document.body.innerHTML = html;
+    expect(off.document.elementFromPoint(125, 110)).toBe(null);
+    expect(off.document.elementsFromPoint(90, 110)).toEqual([]);
+  });
+
   it("finds the topmost element under a point and mouse offsets", () => {
     const window = page(
       "body { margin: 0 }",
