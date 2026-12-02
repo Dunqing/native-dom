@@ -1,0 +1,88 @@
+{
+ "task": "t193",
+ "attempt": 1,
+ "status": "landed",
+ "sha": {
+  "main": [
+   "147db36 docs: rewrite the README and docs for first-time users",
+   "8d31b30 docs(agents): group and shorten the gotchas, add recent ones"
+  ]
+ },
+ "gate": "Docs gate on 8d31b30 (after rebasing over 4683989 and 9956c35): pnpm -w fmt clean; relative-link and anchor check (script resolving every relative and blob/main link plus GitHub heading slugs in 39 Markdown files, also the anchors code links to: options.md#user-facing, migration.md#navigation, defaults.md/performance.md section names) 0 broken; pnpm -w release:packages:pack exit 0 (each tarball has README.md). Docs only, no code changes. CI disabled until release.",
+ "summary": [
+  "README.md rewritten for a first-time user: getting started (install on the next tag, vitest.config.ts with nativeDom(), a first test, browser mode), usage per package, options, layout, Jest, runtime/register, what isn't supported (links migration.md#errors-for-unsupported-apis), and t174's 134257f benchmark (own cost vs happy-dom/jsdom, peak PSS, browser mode vs Chromium 158, WPT 99,462/106,663 at a06134b) with machine, method, date and the baseline file link.",
+  "Contributor/release/CI material moved to new docs/contributing.md (incl. npm trusted publishing from the native-core README); new docs/design/README.md indexes the decision records.",
+  "Package READMEs: removed the stale 'published binding is built without layout' claims, absolute links (they are packed), dev sections point to contributing.md.",
+  "Design docs keep every decision and reason (and every heading code/briefs cite) without task ids, dates and plan history; public-api.md rewritten as the current decision + exports table; migration.md drops 'earlier versions' notes and fixes the stale execCommand section; WPT README keeps the latest full run instead of a run log.",
+  "AGENTS.md: gate and expensive-suite rules unchanged; gotchas grouped by area and shortened; added t192 CARGO_TARGET_DIR staleness, t179 __vite-optional-peer-dep cache and pass-counts.json surrogates, t181 silent layout-test skip, t188 A/B worktree and quoting, t174 harness/test-count pitfall, t189 A/A install spread, v12's Jest Proxy gotcha kept."
+ ],
+ "deleted_files": [
+  {
+   "file": "tests/compat/happy-dom/CHECKLIST.md",
+   "reason": "Progress log with a May baseline (Chakra, Vitest 2 suites, old release steps); manifest.json records each expected failure with its reason and migration.md the user-facing differences."
+  }
+ ],
+ "removed_sections": [
+  {
+   "where": "README.md",
+   "what": "Why This Exists, How It Compares, Measured Numbers, microbench table (darwin snapshot), Architecture prose, Release Model, CI, Working On The Project",
+   "reason": "Outdated numbers or contributor/release material; replaced by the benchmark section, 'How it works', and docs/contributing.md."
+  },
+  {
+   "where": "docs/design/defaults.md",
+   "what": "Compare command (removed)",
+   "reason": "History of a removed, never-published CLI; one line kept in public-api.md."
+  },
+  {
+   "where": "docs/design/public-api.md",
+   "what": "npm inventory, per-package before/after and importer tables, Migration note, Step 2 change list, CLI options",
+   "reason": "Plan history; the migration note duplicated docs/migration.md#packages-merged-in-0011."
+  },
+  {
+   "where": "packages/native-core/README.md",
+   "what": "Release section and npm trust commands",
+   "reason": "Moved to docs/contributing.md (not for npm readers)."
+  },
+  {
+   "where": "packages/*/README.md",
+   "what": "per-package Development command blocks, runtime Design Notes",
+   "reason": "Duplicated contributing.md / README 'How it works'."
+  },
+  {
+   "where": "packages/vitest/README.md",
+   "what": "CLI --environment path example",
+   "reason": "Niche; the alias package covers it."
+  },
+  {
+   "where": "packages/bench/README.md",
+   "what": "00d1b9a browser-mode table and research-shim history",
+   "reason": "Superseded by the 134257f shared baseline."
+  },
+  {
+   "where": "tests/compat/wpt/README.md",
+   "what": "Per-run history paragraphs in Results",
+   "reason": "Replaced by the latest full run; b2a9dd4 three-environment table kept, labelled."
+  },
+  {
+   "where": "AGENTS.md",
+   "what": "'scripts/happy-dom-upstream-compat.mjs takes options only as --opt=value'",
+   "reason": "No longer true: parseArgs accepts '--areas value' too; the WPT runner part stays."
+  }
+ ],
+ "checks": {
+  "examples": "Ran in the test:consumer fixture (packed 0.0.11-next.1 tarballs, Vitest 5.1.2, Jest 30.4.2, kept with NATIVE_DOM_KEEP_CONSUMER_SMOKE=1): README vitest.config.ts + first test (getComputedStyle(button).display === 'inline-block') and a @vitest-environment docblock pass; environmentOptions url/html example passes (layout:true with NATIVE_DOM_VITEST_ALLOW_NO_LAYOUT=1; without it the environment throws as documented, since the gate binding has no layout); nativeDom({reuseWorkers, isolatedFiles}) and isolate:false + @native-dom/vitest/reset configs pass; a misspelled option throws the documented TypeError; Window({html,url}), Window(html,url), register/unregister, runtime export list and the native-core parseHtmlDocumentNative example run with node; Jest config with testEnvironmentOptions plus fake timers/spyOn(window) passes. Browser-mode config is identical to the one test:consumer runs (passed).",
+  "facts": "Published layout: native-core.yml builds --features layout; next dist-tag for prereleases: packages.yml/native-core.yml; CI matrix and trigger list read from the workflow files; script and option names checked against package.json and the sources."
+ },
+ "gotchas": [
+  "pnpm -w fmt:fix reformats tables; run it after editing Markdown tables.",
+  "The consumer smoke fixture lands in <repo>/tmp/ (gitignored), not the system temp dir."
+ ],
+ "follow_ups": [
+  "t193: runtime's checkLayoutBinding error still says '(the published binding is built without it)'; published bindings have layout since db4f105 (code change, out of t193's scope).",
+  "t193: README benchmark links point to research/browser-mode-on-native-dom in a private repo; publish the baseline data somewhere public (or inline it) before the README goes to npm readers.",
+  "t193: the JS packages' npm trust commands in docs/contributing.md follow the native-core ones by analogy (packages.yml); confirm them when trusted publishing is next checked.",
+  "t193: t188's gotcha 'let bench:real:install clone the suites' is not true (nothing in packages/bench clones); not added to AGENTS.md.",
+  "t193: tests/compat/wpt/report.json mixes folders from different runs (aggregate shows 16 unexpected); regenerate it from one full run."
+ ],
+ "wip_branch": "wip/perf-2-t193 (delete after review)"
+}
