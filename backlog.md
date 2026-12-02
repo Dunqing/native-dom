@@ -37,3 +37,5 @@ Follow-ups reported by workers after the finishing rule (decisions.md 2026-12-01
 - t189: number/email fields keep no selection, so copy writes nothing and paste goes to the end.
 - t189: copied text/html lacks Chromium's inline styles and meta; the clipboard is per window (Chromium's is browser-wide).
 - t189 (flagged 02:43): Vuetify browser mode 1393/1491 on main 2ae2442 vs 1395 recorded by t179 (measured on a 3aa7247 base): VFileInput 'should show number of files', 'should show total size of files in counter', VSelect 'should work with objects when using multiple and item-value' fail on main; possibly from a commit between 3aa7247 and 2ae2442 (t180, t184, t186, t177, t185, t181). t191 compares counts.
+- t195: a separate measurement of native-dom's runtime code cache size vs read cost in browser mode (the write-at-close growth raised read time; Preact pays 30 ms/file runtime load); low expected value (<=1-2% wall).
+- t195: fsModuleCache cache-key generator for nativeDomBrowser (vitest-1 v03 finding 6) remains unlanded; correctness for multi-install setups, no speed effect expected.
