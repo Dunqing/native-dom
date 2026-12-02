@@ -426,3 +426,11 @@ The report session's recommendation on t213's ranking; the user answered: "yes".
 - Deferred until t224 reports: items 8 (canvas raster), 10 (nodes without own enumerable fields), 15 (:hover), 16 (@starting-style on showModal), 18 (RTL inline layout). Item 13 (execute inserted inline scripts): not now.
 - t210 and t212 dropped unless t224 shows a need. t209 and t211 stay at the back of the queue (after A-E), no longer blocked.
 - All start once t190 has fixed the tag commit (done: dcde128), with depends_on for the reorganization phases by file overlap; usual rules.
+
+## 2026-12-02 ~16:21b Reconciling the two t213 answers (relayed by the report session)
+
+The report session reconciled the user's two answers on t213 ("yes, queue the top 7 and drop t210 and t212" given directly, and "yes" to its detailed plan); the user answered "yes" to this resolution, which supersedes the ~16:21 entry where they differ:
+1. t225-t231 stand as first queued (t225 internal reads + audit; t226 clip-path; t227 movementX/Y + Pointer Lock; t228 dual-package hazard, in perf-2; t229 image loading; t230 tester style id; t231 cdp()/dragAndDrop).
+2. One small-fixes batch task (t233) for t213 items 9 (CSSStyleDeclaration dashed names, stop-opacity/stroke-width), 11 (microtask checkpoint after each rAF callback), 12 (content-visibility on boxes that can't be contained), 14 (small conformance batch), depends_on by file overlap with the reorganization.
+3. Research task t232: isolate the 7 unisolated base-ui-solid failures (started).
+4. t209 and t211 at the back of queue_order as todo, after t225-t231 and t233. Deferred items (8, 10, 15, 16, 18) wait for t224; item 13 not now; t210/t212 cancelled.
