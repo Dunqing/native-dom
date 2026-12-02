@@ -402,3 +402,11 @@ Each phase: moves only, no behavior or public API change, the gate, and the no-r
 ## 2026-12-02 ~14:06 Large applications in the real-world harness (relayed by the report session)
 
 The user noted: "we only a libraries repo as harness, but how about real large applications projects?" and answered "yes" to the report session's proposal. Added t224 (starts now; research + harness wiring; not a release dependency; no runtime/native-core code): shortlist 8-10 open-source applications with large Vitest (5, or upgradable in the harness copy) or Jest suites on jsdom/happy-dom; wire 4-5 (React, Vue, Svelte; both runners; at least two with thousands of test files; skip apps needing databases or services) into the real-world harness; measure pass counts native-dom vs happy-dom vs jsdom, own cost and peak PSS; classify failures and rank new gaps by tests they cost (feeds the same ranking as t213).
+
+## 2026-12-02 ~15:32 Post-release tasks wait only for the fixed tag commit; triage now (relayed by the report session)
+
+The report session proposed; the user answered: "yes".
+
+1. Start t213 (triage of base-ui-solid/Preact/Bootstrap failures; research only) now, on current main, naming the commit it measured.
+2. Every post-release code task (t206-t212, t214, t216-t223) depends on "t190 has fixed the tag commit" (t190's result or a progress note names the commit; the tags are created locally on it) instead of "release tags pushed". Anything landing on main after that commit can't change the release. Their other depends_on (reorganization order, external_wait on vitest-1 v21 for t206/t222, file overlaps) stay. Ready tasks start up to the run limit as usual, reorganization phases first per queue order.
+3. t190, once it creates the tags locally, records the tag commit in its result/progress immediately (before the plan text), so the dispatcher can release the other tasks; t203 verifies exactly that commit.
