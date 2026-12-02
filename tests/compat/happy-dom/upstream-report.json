@@ -4,7 +4,7 @@
     "license": "MIT",
     "commit": "cd6f87ff6bcf9636294272e49c8265d12d8439ec"
   },
-  "generatedAt": "2026-12-01T14:41:58.496Z",
+  "generatedAt": "2026-12-02T13:54:09.207Z",
   "runner": {
     "command": "scripts/happy-dom-upstream-compat.mjs",
     "areas": [
@@ -40,8 +40,8 @@
     "areas": 21,
     "files": 211,
     "total": 5463,
-    "pass": 5237,
-    "expectedFail": 226,
+    "pass": 5232,
+    "expectedFail": 231,
     "outOfScope": 0,
     "unexpectedFail": 0,
     "skipped": 0
@@ -53,8 +53,8 @@
       "files": 167,
       "tests": {
         "total": 4020,
-        "pass": 3877,
-        "expectedFail": 143,
+        "pass": 3874,
+        "expectedFail": 146,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
@@ -118,8 +118,8 @@
       "files": 9,
       "tests": {
         "total": 76,
-        "pass": 67,
-        "expectedFail": 9,
+        "pass": 65,
+        "expectedFail": 11,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
@@ -327,13 +327,13 @@
         "area": "packages/happy-dom/test/nodes",
         "status": "expected-fail",
         "category": "behavior-mismatch",
-        "count": 112
+        "count": 114
       },
       {
         "area": "packages/happy-dom/test/nodes",
         "status": "expected-fail",
         "category": "missing-api",
-        "count": 25
+        "count": 26
       },
       {
         "area": "packages/happy-dom/test/window",
@@ -381,7 +381,7 @@
         "area": "packages/happy-dom/test/event",
         "status": "expected-fail",
         "category": "behavior-mismatch",
-        "count": 3
+        "count": 5
       },
       {
         "area": "packages/happy-dom/test/selection",
@@ -542,6 +542,12 @@
         "count": 4
       },
       {
+        "file": "packages/happy-dom/test/event/events/KeyboardEvent.test.ts",
+        "status": "expected-fail",
+        "category": "behavior-mismatch",
+        "count": 3
+      },
+      {
         "file": "packages/happy-dom/test/nodes/html-meter-element/HTMLMeterElement.test.ts",
         "status": "expected-fail",
         "category": "behavior-mismatch",
@@ -560,13 +566,13 @@
         "count": 2
       },
       {
-        "file": "packages/happy-dom/test/event/events/KeyboardEvent.test.ts",
+        "file": "packages/happy-dom/test/nodes/html-canvas-element/HTMLCanvasElement.test.ts",
         "status": "expected-fail",
         "category": "behavior-mismatch",
         "count": 2
       },
       {
-        "file": "packages/happy-dom/test/nodes/html-canvas-element/HTMLCanvasElement.test.ts",
+        "file": "packages/happy-dom/test/nodes/html-dialog-element/HTMLDialogElement.test.ts",
         "status": "expected-fail",
         "category": "behavior-mismatch",
         "count": 2
@@ -650,6 +656,12 @@
         "count": 1
       },
       {
+        "file": "packages/happy-dom/test/event/DataTransfer.test.ts",
+        "status": "expected-fail",
+        "category": "behavior-mismatch",
+        "count": 1
+      },
+      {
         "file": "packages/happy-dom/test/event/Event.test.ts",
         "status": "expected-fail",
         "category": "behavior-mismatch",
@@ -680,6 +692,12 @@
         "count": 1
       },
       {
+        "file": "packages/happy-dom/test/nodes/html-dialog-element/HTMLDialogElement.test.ts",
+        "status": "expected-fail",
+        "category": "missing-api",
+        "count": 1
+      },
+      {
         "file": "packages/happy-dom/test/nodes/html-input-element/FileList.test.ts",
         "status": "expected-fail",
         "category": "missing-api",
@@ -695,24 +713,6 @@
         "file": "packages/happy-dom/test/nodes/html-script-element/HTMLScriptElement.test.ts",
         "status": "expected-fail",
         "category": "runtime-error",
-        "count": 1
-      },
-      {
-        "file": "packages/happy-dom/test/nodes/html-slot-element/HTMLSlotElement.test.ts",
-        "status": "expected-fail",
-        "category": "behavior-mismatch",
-        "count": 1
-      },
-      {
-        "file": "packages/happy-dom/test/nodes/node/Node.test.ts",
-        "status": "expected-fail",
-        "category": "missing-api",
-        "count": 1
-      },
-      {
-        "file": "packages/happy-dom/test/nodes/svg-fe-color-matrix-element/SVGFEColorMatrixElement.test.ts",
-        "status": "expected-fail",
-        "category": "missing-api",
         "count": 1
       }
     ]
@@ -941,13 +941,13 @@
       "status": "expected-fail",
       "tests": {
         "total": 10,
-        "pass": 8,
-        "expectedFail": 2,
+        "pass": 7,
+        "expectedFail": 3,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 2,
+      "failureCount": 3,
       "failureSamples": [
         {
           "fullName": "DataTransfer get items() Returns items.",
@@ -960,6 +960,12 @@
           "status": "expected-fail",
           "category": "runtime-error",
           "message": "NotSupportedError: Failed to execute 'add' on 'DataTransferItemList': an item with the same type already exists."
+        },
+        {
+          "fullName": "DataTransfer setDragImage() Sets drag image.",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected [Function] to throw error including 'Not implemented.' but got 'Failed to execute \\'setDragImage\\' on…'"
         }
       ]
     },
@@ -1021,7 +1027,7 @@
           "fullName": "Event get timeStamp() Returns the value returned by performance.now() at the time it was created.",
           "status": "expected-fail",
           "category": "behavior-mismatch",
-          "message": "AssertionError: expected 253.72 to be 12345 // Object.is equality"
+          "message": "AssertionError: expected 247.73 to be 12345 // Object.is equality"
         }
       ]
     },
@@ -1076,14 +1082,20 @@
       "status": "expected-fail",
       "tests": {
         "total": 13,
-        "pass": 11,
-        "expectedFail": 2,
+        "pass": 10,
+        "expectedFail": 3,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 2,
+      "failureCount": 3,
       "failureSamples": [
+        {
+          "fullName": "KeyboardEvent constructor() Uses \"which\" value even when different from keyCode.",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected 13 to be 65 // Object.is equality"
+        },
         {
           "fullName": "KeyboardEvent getModifierState() Returns true when Alt key is pressed",
           "status": "expected-fail",
@@ -1716,13 +1728,13 @@
       "status": "expected-fail",
       "tests": {
         "total": 21,
-        "pass": 16,
-        "expectedFail": 5,
+        "pass": 13,
+        "expectedFail": 8,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 5,
+      "failureCount": 8,
       "failureSamples": [
         {
           "fullName": "HTMLDialogElement get open() Should be open when showModal has been called",
@@ -1731,25 +1743,25 @@
           "message": "InvalidStateError: Failed to execute 'showModal' on 'HTMLDialogElement': The element is not in a Document."
         },
         {
+          "fullName": "HTMLDialogElement get returnValue() Should be set when close has been called with a return value",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected '' to be 'foo' // Object.is equality"
+        },
+        {
           "fullName": "HTMLDialogElement close() Should be possible to close an open modal dialog",
           "status": "expected-fail",
           "category": "runtime-error",
           "message": "InvalidStateError: Failed to execute 'showModal' on 'HTMLDialogElement': The element is not in a Document."
         },
         {
+          "fullName": "HTMLDialogElement close() Should be possible to close the dialog with a return value",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected 'foo' to be '' // Object.is equality"
+        },
+        {
           "fullName": "HTMLDialogElement close() Should be possible to close the modal dialog with a return value",
-          "status": "expected-fail",
-          "category": "runtime-error",
-          "message": "InvalidStateError: Failed to execute 'showModal' on 'HTMLDialogElement': The element is not in a Document."
-        },
-        {
-          "fullName": "HTMLDialogElement close() Should dispatch a close event when closing a modal",
-          "status": "expected-fail",
-          "category": "runtime-error",
-          "message": "InvalidStateError: Failed to execute 'showModal' on 'HTMLDialogElement': The element is not in a Document."
-        },
-        {
-          "fullName": "HTMLDialogElement showModal() Should be possible to show a modal dialog",
           "status": "expected-fail",
           "category": "runtime-error",
           "message": "InvalidStateError: Failed to execute 'showModal' on 'HTMLDialogElement': The element is not in a Document."
@@ -1917,7 +1929,7 @@
           "fullName": "HTMLFormElement requestSubmit() Validates form and triggers a \"submit\" event when valid.",
           "status": "expected-fail",
           "category": "behavior-mismatch",
-          "message": "AssertionError: expected 'https://localhost:3000/?text1=value&b…' to be 'https://localhost:3000/?text1=value&c…' // Object.is equality"
+          "message": "AssertionError: expected false to be true // Object.is equality"
         },
         {
           "fullName": "HTMLFormElement requestSubmit() Fallbacks to set location URL when in the main frame of a detached Window.",
@@ -4789,6 +4801,14 @@
     },
     {
       "area": "packages/happy-dom/test/event",
+      "file": "packages/happy-dom/test/event/DataTransfer.test.ts",
+      "test": "DataTransfer setDragImage() Sets drag image.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected [Function] to throw error including 'Not implemented.' but got 'Failed to execute \\'setDragImage\\' on…'"
+    },
+    {
+      "area": "packages/happy-dom/test/event",
       "file": "packages/happy-dom/test/event/DataTransferItemList.test.ts",
       "test": "DataTransferItemList get length() Returns length.",
       "status": "expected-fail",
@@ -4825,7 +4845,15 @@
       "test": "Event get timeStamp() Returns the value returned by performance.now() at the time it was created.",
       "status": "expected-fail",
       "category": "behavior-mismatch",
-      "message": "AssertionError: expected 253.72 to be 12345 // Object.is equality"
+      "message": "AssertionError: expected 247.73 to be 12345 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/event",
+      "file": "packages/happy-dom/test/event/events/KeyboardEvent.test.ts",
+      "test": "KeyboardEvent constructor() Uses \"which\" value even when different from keyCode.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected 13 to be 65 // Object.is equality"
     },
     {
       "area": "packages/happy-dom/test/event",
@@ -5030,6 +5058,14 @@
     {
       "area": "packages/happy-dom/test/nodes",
       "file": "packages/happy-dom/test/nodes/html-dialog-element/HTMLDialogElement.test.ts",
+      "test": "HTMLDialogElement get returnValue() Should be set when close has been called with a return value",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected '' to be 'foo' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-dialog-element/HTMLDialogElement.test.ts",
       "test": "HTMLDialogElement close() Should be possible to close an open modal dialog",
       "status": "expected-fail",
       "category": "runtime-error",
@@ -5038,10 +5074,26 @@
     {
       "area": "packages/happy-dom/test/nodes",
       "file": "packages/happy-dom/test/nodes/html-dialog-element/HTMLDialogElement.test.ts",
+      "test": "HTMLDialogElement close() Should be possible to close the dialog with a return value",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected 'foo' to be '' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-dialog-element/HTMLDialogElement.test.ts",
       "test": "HTMLDialogElement close() Should be possible to close the modal dialog with a return value",
       "status": "expected-fail",
       "category": "runtime-error",
       "message": "InvalidStateError: Failed to execute 'showModal' on 'HTMLDialogElement': The element is not in a Document."
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-dialog-element/HTMLDialogElement.test.ts",
+      "test": "HTMLDialogElement close() Should dispatch a close event",
+      "status": "expected-fail",
+      "category": "missing-api",
+      "message": "TypeError: Cannot read properties of null (reading 'cancelable')"
     },
     {
       "area": "packages/happy-dom/test/nodes",
@@ -5153,7 +5205,7 @@
       "test": "HTMLFormElement requestSubmit() Validates form and triggers a \"submit\" event when valid.",
       "status": "expected-fail",
       "category": "behavior-mismatch",
-      "message": "AssertionError: expected 'https://localhost:3000/?text1=value&b…' to be 'https://localhost:3000/?text1=value&c…' // Object.is equality"
+      "message": "AssertionError: expected false to be true // Object.is equality"
     },
     {
       "area": "packages/happy-dom/test/nodes",
