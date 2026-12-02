@@ -19,5 +19,5 @@
   "wip_branch": "wip/perf-2-t187",
   "approval": "The user answered \"ye\" (read as yes; relayed by the report session, decisions.md 2026-12-02 ~00:48 item 1): option A, land 2ae2442 now (records only) as t187; the 51 other happy-dom unexpected go to t188.",
   "blocked_by": null,
-  "archived": false
+  "archived": true
 }
