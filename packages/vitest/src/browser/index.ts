@@ -28,6 +28,21 @@ const inlineDependencies = [
   /\/vitest-browser-/
 ];
 
+// With reused workers (nativeDom({ reuseWorkers: true })), also run through Vite, so a reused
+// worker evaluates them again for every file instead of keeping Node's one instance:
+// - the rest of this package: the window reset and Testing Library cleanup setup files would
+//   otherwise register their hooks for a worker's first file only;
+// - Testing Library's DOM packages: a waitFor from a later file under fake timers spun forever
+//   on state the first file's instance kept (base-ui-solid). This costs the reload per file
+//   that inlineDependencies avoids by default.
+const reuseInlineDependencies = [
+  /\/@native-dom\/vitest\/dist\//,
+  /\/@testing-library\/(dom|jest-dom)\//
+];
+
+// The setup files `nativeDom({ reuseWorkers: true })` adds, by path or specifier.
+const reuseResetFiles = new Set([ownModule("../reset"), "@native-dom/vitest/reset"]);
+
 interface OptimizerOptions {
   enabled?: boolean;
   include?: string[];
@@ -214,6 +229,16 @@ export function nativeDomBrowser(): Plugin {
     },
     configResolved(config) {
       root = config.root;
+      // The resolved config Vitest reads its test options from, after every plugin's config hook
+      // (nativeDom() adds its setup files there).
+      const test = (config as unknown as { test?: TestOptions }).test;
+      if (test && toArray(test.setupFiles).some((file) => reuseResetFiles.has(file))) {
+        test.setupFiles = [ownModule("reuse"), ...toArray(test.setupFiles)];
+        const deps = ((test.server ??= {}).deps ??= {});
+        if (deps.inline !== true) {
+          deps.inline = [...reuseInlineDependencies, ...toArray(deps.inline)];
+        }
+      }
     },
     resolveId(source, importer) {
       if (source === "vitest/browser" || source === "@vitest/browser/context") return context;

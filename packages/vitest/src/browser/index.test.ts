@@ -4,8 +4,10 @@ import { fileURLToPath } from "node:url";
 import { isMainThread } from "node:worker_threads";
 import { describe, expect, it } from "vite-plus/test";
 import { createVitest, startVitest } from "vitest/node";
+import { nativeDom } from "../config.js";
 import { nativeDomBrowser } from "./index.js";
 import { bindingHasLayout, checkLayoutBinding } from "./layout-check.js";
+import { resetOwnModules, type RunnerModule } from "./reuse.js";
 import {
   checkVitestVersions,
   refreshWarmModulesAfterEntry,
@@ -358,6 +360,122 @@ describe("nativeDomBrowser()", () => {
     expect(results.filter((task) => task.result?.state === "pass").length).toBeGreaterThanOrEqual(
       4
     );
+  });
+});
+
+describe("nativeDomBrowser() with reused workers", () => {
+  const reuseFixture = fileURLToPath(new URL("../../test/browser-reuse-fixture/", import.meta.url));
+
+  // Both plugins' config hooks, then configResolved, as Vite runs them.
+  async function configuredWith(plugins: any[], test: Record<string, unknown> = {}) {
+    const config = { root: fixture, test: { environment: "native-dom", ...test } };
+    for (const plugin of plugins) await plugin.config(config, { command: "serve", mode: "test" });
+    plugins[0].configResolved(config);
+    return config.test as Record<string, any>;
+  }
+
+  it("runs its reuse setup first and inlines this package and Testing Library's DOM", async () => {
+    const test = await configuredWith(
+      [nativeDomBrowser(), nativeDom({ reuseWorkers: true, youngGeneration: false })],
+      { setupFiles: "./setup.ts", server: { deps: { inline: ["my-lib"] } } }
+    );
+    expect(test.setupFiles.map((file: string) => basename(file))).toEqual([
+      expect.stringMatching(/^reuse\.(ts|js)$/),
+      expect.stringMatching(/^reset\.(ts|js)$/),
+      expect.stringMatching(/^setup\.(ts|js)$/),
+      "setup.ts",
+      expect.stringMatching(/^testing-library-cleanup\.(ts|js)$/)
+    ]);
+    const inline = test.server.deps.inline.map(String);
+    expect(inline).toContain(String(/\/@native-dom\/vitest\/dist\//));
+    expect(inline).toContain(String(/\/@testing-library\/(dom|jest-dom)\//));
+    expect(inline).toContain("my-lib");
+  });
+
+  it("leaves a project without reused workers as it was", async () => {
+    const test = await configuredWith([nativeDomBrowser(), nativeDom({ youngGeneration: false })]);
+    expect(test.setupFiles.map((file: string) => basename(file))).toEqual([
+      expect.stringMatching(/^setup\.(ts|js)$/)
+    ]);
+    const inline = test.server.deps.inline.map(String);
+    expect(inline).not.toContain(String(/\/@native-dom\/vitest\/dist\//));
+    expect(inline.some((entry: string) => entry.includes("testing-library"))).toBe(false);
+  });
+
+  it("resets the package's modules that Vitest's resetModules skips", () => {
+    const dir = "/p/node_modules/@native-dom/vitest/dist";
+    const node = (file: string): RunnerModule => ({
+      file,
+      promise: Promise.resolve(),
+      exports: {},
+      evaluated: true,
+      importers: new Set(["x"])
+    });
+    const modules = new Map([
+      [`${dir}/browser/context.js?v=1`, node(`${dir}/browser/context.js`)],
+      [`${dir}/browser/reuse.js?v=1`, node(`${dir}/browser/reuse.js`)],
+      [`${dir}/reset.js?v=1`, node(`${dir}/reset.js`)],
+      [`${dir}-other/a.js`, node(`${dir}-other/a.js`)]
+    ]);
+    expect(resetOwnModules(modules, dir, `${dir}/browser/reuse.js`)).toBe(2);
+    expect(modules.get(`${dir}/reset.js?v=1`)!.evaluated).toBe(false);
+    expect(modules.get(`${dir}/browser/context.js?v=1`)).toEqual({
+      file: `${dir}/browser/context.js`,
+      promise: undefined,
+      exports: undefined,
+      evaluated: false,
+      importers: new Set()
+    });
+    for (const id of [`${dir}/browser/reuse.js?v=1`, `${dir}-other/a.js`]) {
+      expect(modules.get(id)!.evaluated).toBe(true);
+    }
+  });
+
+  it("runs every file of a reused worker from a reset document", { timeout: 60_000 }, async () => {
+    const threads: { testPath: string; threadId: number }[] = [];
+    const vitest = await startVitest(
+      "test",
+      [],
+      {
+        root: reuseFixture,
+        config: false,
+        watch: false,
+        reporters: [],
+        maxWorkers: 1,
+        environment: source("../index.ts")
+      },
+      {
+        plugins: [nativeDomBrowser(), nativeDom({ reuseWorkers: true, youngGeneration: false })],
+        test: {
+          browser: {
+            commands: {
+              record: (context: any, threadId: number) =>
+                threads.push({ testPath: basename(context.testPath), threadId })
+            }
+          }
+        },
+        resolve: {
+          alias: {
+            "@native-dom/runtime/internal": source("../../../runtime/src/internal.ts"),
+            "@native-dom/runtime": source("../../../runtime/src/index.ts")
+          }
+        }
+      }
+    );
+    const results = vitest.state.getFiles().flatMap((file) => [file, ...(file.tasks ?? [])]);
+    const setupFiles = vitest.projects[0]!.config.setupFiles.map((file) => basename(file));
+    await vitest.close();
+    const failures = results
+      .filter((task) => task.result?.state === "fail")
+      .map((task) => `${task.name}: ${task.result?.errors?.map((e) => e.message).join("; ")}`);
+    expect(failures).toEqual([]);
+    expect(setupFiles[0]).toMatch(/^reuse\.(ts|js)$/);
+    expect(threads.map(({ testPath }) => testPath).sort()).toEqual([
+      "first.test.ts",
+      "second.test.ts"
+    ]);
+    // One worker ran both files.
+    expect(new Set(threads.map(({ threadId }) => threadId)).size).toBe(1);
   });
 });
 

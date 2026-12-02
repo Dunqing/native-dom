@@ -62,7 +62,7 @@
     "access": "public"
   },
   "scripts": {
-    "build": "vp pack src/index.ts src/reset.ts src/config.ts src/testing-library-cleanup.ts src/internal.ts && vp pack src/browser/index.ts src/browser/runner-state.ts src/browser/context.ts src/browser/setup.ts src/browser/commands.ts src/browser/commands-public.ts src/browser/internal-browser.ts src/browser/locators.ts --root src/browser --out-dir dist/browser",
+    "build": "vp pack src/index.ts src/reset.ts src/config.ts src/testing-library-cleanup.ts src/internal.ts && vp pack src/browser/index.ts src/browser/runner-state.ts src/browser/context.ts src/browser/setup.ts src/browser/commands.ts src/browser/commands-public.ts src/browser/internal-browser.ts src/browser/locators.ts src/browser/reuse.ts --root src/browser --out-dir dist/browser",
     "test": "vp test run --passWithNoTests",
     "typecheck": "vp check --no-fmt --no-lint --no-error-on-unmatched-pattern"
   },
