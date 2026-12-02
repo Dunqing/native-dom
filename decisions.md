@@ -328,3 +328,7 @@ t194 asked: "Accept 1393/1491 as Vuetify's browser-mode baseline on Vitest 5 and
 ## 2026-12-02 ~05:26 t188 doesn't wait for t174 (relayed by the report session)
 
 The user asked: "why t188 need to wait it?" (t174). The report session's answer: it doesn't: t174 measures the fixed commit 134257f in its own container, so t188 landing on main can't affect it. t174 is removed from t188's depends_on and t188 starts now; t193 keeps t174 (it needs the benchmark numbers).
+
+## 2026-12-02 ~05:42 Profile browser-mode module loading (relayed by the report session)
+
+Context given to the user: t153 found base-ui-solid's browser-mode module loading took 183 s summed under native-dom vs 129 s in Chromium. The user said: "profile it". Added t195: per-phase breakdown and CPU profiles on base-ui-solid and Preact at current main; fix native-dom causes under the no-regression and memory-first rules (PSS must not grow); Vitest-side findings go to the coord/vitest-1 board via the result. Starts now; not a release dependency.

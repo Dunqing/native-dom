@@ -1,0 +1,20 @@
+{
+  "id": "t195",
+  "title": "Profile browser-mode module loading: native-dom vs Chromium (base-ui-solid, Preact)",
+  "depends_on": [],
+  "files": [
+    "packages/vitest/src (browser path)",
+    "packages/bench (profiling scripts)",
+    "packages/runtime/src module-loading paths only (not t188's files)",
+    "research/browser-mode-on-native-dom data"
+  ],
+  "brief": "New task from the user (relayed by the report session, decisions.md 2026-12-02 ~05:42): \"profile it\". Context: t153 (results/t153-a1.json) found base-ui-solid's browser-mode module loading took 183 s summed under native-dom (@native-dom/vitest/browser) vs 129 s in Chromium mode. Goal: find why Vitest module loading in browser mode costs more under native-dom than in Chromium mode, on base-ui-solid and Preact at current main with the release layout binding. Check first whether the coord/vitest-1 board (branch coord/vitest-1 in Dunqing/native-dom) already measured this, and build on it. Break the 183 vs 129 s down per phase (Vite transform/resolve, module-runner fetch/eval, our transport between Vitest and the worker, worker startup, cache hits/misses, per-file vs shared modules), with CPU profiles (--execArgv; NODE_OPTIONS=--cpu-prof doesn't reach forked workers, see AGENTS.md gotchas) and counts of modules loaded per file on each side. Report the top causes with evidence and which are native-dom's (packages/vitest browser path, runtime) vs Vitest's. Fix in-scope native-dom causes under the no-regression and memory-first rules: peak PSS must not grow; each fix with timing and peak PSS vs its parent commit on the suites it reaches (decisions.md 2026-12-02 ~01:45: a regression outside the A/A spread blocks landing until fixed, or report status 'blocked' with the numbers; pass-count drops are regressions too). Vitest-side findings go into the result (a 'vitest_findings' field) for the coord/vitest-1 board; don't edit that board. Not a release dependency. Research data (profiles, scripts, per-run JSON) goes on research/browser-mode-on-native-dom (verified pushes there need no approval), pushed as you go. Ownership: packages/vitest browser path and packages/bench scripts; runtime changes only for module-loading causes, and not in t188's files (runtime location/navigation entry points, DataTransfer, tests/compat/happy-dom/manifest.json, docs/options.md, docs/migration.md; t188 is running): if a fix needs those, report it instead. Measurement rules (decisions.md 2026-11-30): release binding built with --features layout and its profile confirmed; adaptive rounds, A/A control, rotating sides, shared baselines, bisect on subsets; state the commit and build for every number; own install and --fsModuleCachePath per variant (AGENTS.md gotchas). Don't run timing while a gate runs. Lighter verification (decisions.md 2026-11-30 ~14:00) and t132 pass-count rules for WPT (subtest names; drops only with --allow-pass-drops for a named, intended drop; NodeList-static-length-getter-tampered-2.html is timing-bound, keep its '(harness)' record) apply to any landing. Run the AGENTS.md gate before pushing to main. Hold outward actions: no tag pushes, PRs, remote branch deletion, force-push of main, npm publish or deprecate, or re-enabling CI/workflows (none approved; board.json standing_approvals: verified pushes to main and research/browser-mode-on-native-dom need no approval). If a permission check refuses an action (installing a third-party project, downloading a binary), don't work around it: report what wasn't run. CI disabled until release: record that. Commits must have Dunqing as both %an and %cn (GIT_AUTHOR_*/GIT_COMMITTER_* from Dunqing's recent commits, also for rebases). Standing decisions: follow Chromium and label Chromium-specific behavior; Stylo is the only style engine; layout is opt-in; only Vitest 5. Memory is the selling point: prefer the lower-memory design. Follow-ups go to backlog.md via the result (finishing rule, decisions.md 2026-12-01 ~14:58).",
+  "model": null,
+  "status": "running",
+  "session": null,
+  "attempts": 1,
+  "wip_branch": null,
+  "approval": null,
+  "blocked_by": null,
+  "archived": false
+}
