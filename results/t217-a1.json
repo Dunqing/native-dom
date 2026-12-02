@@ -1,0 +1,54 @@
+{
+  "task": "t217",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "8e7f5ad",
+  "gate": "Passed on 8e7f5ad (rebased onto 6022768, after R1/V1 commits landed): the AGENTS.md gate (cargo fmt --check, pnpm -w check/typecheck/test/build, pack:js:check, test:consumer, layout debug binding + package tests), the native-core-layout and native-core-package commands (cargo test and clippy -D warnings with --features layout, release layout build, runtime build+test, native-core build, typecheck:dts, pack --dry-run) and pnpm -w release:packages:pack. Also passed on the pre-rebase 9dffbd2. Generated index.d.ts and index.js byte-identical to the parent c120fae (release --features layout build). No new compiler warnings (the three existing ones are unchanged). CI disabled until release (not re-enabled).",
+  "summary": [
+    "stylo/mod.rs (4896 lines) is now 297 lines: module list, shared types and the carrier helpers. StyleEngine moved to engine/ (mod.rs 539: struct, sheets, flush; sync.rs, invalidation.rs, animation.rs, values.rs as further impl blocks); state.rs, serialize.rs, device.rs, traversal.rs; tests to tests.rs (1755). Largest stylo file is now tests.rs; no file over 2k lines.",
+    "Profile seam: stylo/profile/mod.rs and profile/chromium.rs hold init_prefs (Chromium prefs), patch_chromium, chromium_transform/rotation/number, sin_cos_degrees, chromium_font_shorthand, quote_font_families, and from declarations.rs normalize_font_families, is_identifier and chromium_longhand_rank.",
+    "Moves only: a normalized line-multiset diff of old vs new stylo/ shows only imports, impl wrappers, module declarations, visibility (pub(super)/pub(in crate::stylo) for items now used across modules) and rustfmt rewraps. Plus #[inline] on 17 small helpers now called across modules (state.rs, serialize_property, chromium helpers, is_connected, namespace, ensure_entry, flat_parent, mark_ancestors_dirty, restyle_subtree, styled_element_mut): without them the --release build ran element-plus ~3% slower (see timing).",
+    "docs/design/code-structure.md updated: stylo layout as landed (engine/ directory), napi/ list gains tree.rs and query.rs, the napi mod-order rule for index.d.ts (t216 follow-up), and why the Declarations Chromium methods stay in place."
+  ],
+  "measured_on": {
+    "A": "parent c120fae (worktree, own target dir), release --features layout binding md5 f803c69d; A/A = a second bench:real:install of the same build into its own root",
+    "B_first": "9dffbd2 (moves only, no #[inline]), release --features layout md5 d13edf2a",
+    "B_final": "9dffbd2 + #[inline] (= code of 8e7f5ad before the rebase, which brought only runtime/vitest/docs commits), release --features layout md5 c6d6f87b",
+    "dist": "both sides also built with --profile dist --features layout (the published profile: fat LTO, 1 CGU)",
+    "method": "bench:real:raw --dom=native-dom --runs=1 per measurement wrapped in research t75/mem-run2.mjs (wall, tree peak PSS); separate install roots per side (suites symlinked); warmup per side, then rotating rounds; machine 4 vCPU Claude Code cloud container"
+  },
+  "timing": {
+    "element_plus_release_moves_only_6_rounds": {"A_s": 52.01, "AA_s": 51.18, "B_s": 53.66, "aa_spread_pct": -1.6, "b_vs_a_pct": 3.2, "note": "B slowest in 5/6 rounds: regression outside the A/A spread, so not landed this way"},
+    "element_plus_dist_moves_only_6_rounds": {"A_s": 54.34, "AA_s": 55.21, "B_s": 54.32, "aa_spread_pct": 1.6, "b_vs_mean_a_pct": -0.8},
+    "mui_material_dist_moves_only_6_rounds": {"A_s": 65.36, "AA_s": 66.28, "B_s": 64.07, "aa_spread_pct": 1.4, "b_vs_mean_a_pct": -2.7},
+    "mui_material_release_moves_only_6_rounds": {"A_s": 66.35, "AA_s": 65.41, "B_s": 65.13, "aa_spread_pct": -1.4, "b_vs_mean_a_pct": -1.1},
+    "element_plus_release_final_6_rounds": {"A_s": 53.00, "AA_s": 52.88, "B_s": 50.87, "aa_spread_pct": -0.2, "b_vs_mean_a_pct": -3.9, "note": "B fastest in 6/6 rounds"},
+    "mui_material_release_final_3_rounds": {"A_s": 55.96, "AA_s": 57.90, "B_s": 56.31, "aa_spread_pct": 3.5, "b_vs_mean_a_pct": -1.1}
+  },
+  "peak_pss_mb": {
+    "element_plus_release_final": {"A": 1256, "AA": 1247, "B": 1258, "aa_spread_pct": -0.7, "b_vs_mean_a_pct": 0.5, "B_runs": [1267, 1225, 1245, 1248, 1315, 1246], "A_AA_range": [1204, 1309]},
+    "mui_material_release_final": {"A": 1045, "AA": 1074, "B": 1088, "aa_spread_pct": 2.8, "b_vs_mean_a_pct": 2.7, "B_runs": [1096, 1081, 1088], "A_AA_range": [994, 1139], "note": "3 rounds; B runs inside the A/AA range; the 6-round moves-only release run had +1.8% vs A/A -1.3%, the dist run -0.2% vs +0.8%"},
+    "element_plus_dist": {"A": 1271, "AA": 1258, "B": 1252},
+    "mui_material_dist": {"A": 1052, "AA": 1060, "B": 1053}
+  },
+  "pass_counts": {
+    "wpt": "Full manifest on 8e7f5ad (release binding, build:native): 99462/106663 subtests, 0 unexpected failures; report.json identical to main's except generatedAt (pass counts unchanged).",
+    "real_world": "14/14 suites pass on 9dffbd2 (release layout binding), native-dom only. lexical: 8 DateTimeComponent tests fail on both B and the parent c120fae (date-dependent; the same tests are in research t191/skip-lexical.json); with that skip list lexical passes.",
+    "browser_mode": "Package mode (@native-dom/vitest/browser, research run-suite.sh), whole projects, A (c120fae) vs B_final: Vuetify 1393/1491 on both (= the recorded baseline), bits-ui 1600/1620 on both."
+  },
+  "gotchas": [
+    "A moves-only split can change --release performance: the release profile has 16 codegen units and thin-local LTO, and moving small hot helpers out of the module that calls them cost element-plus ~3% (outside the A/A spread); #[inline] on those helpers removed it. The published dist profile (fat LTO, 1 CGU) showed no difference either way. Measure moves on the release build too.",
+    "rustc reports false 'unused import' warnings while other errors remain; cargo fix also removes imports used only in another cfg (sheet_handle is used only by cfg(test) methods). Re-check every feature/test combination after pruning imports.",
+    "bench:real's install root is NATIVE_DOM_REALWORLD_ROOT/.native-dom-install; for an A/B with one set of suites, make a second root with symlinks to the suite checkouts and install each side into its own root.",
+    "lexical's DateTimeComponent tests fail on current dates on both sides; a full bench:real stops there. Use research t191/skip-lexical.json (--skip-tests) or a known-failure entry.",
+    "bits-ui setup (research t174/t191 setup-bm.sh): `npx svelte-kit sync` in tests/ fails with 'could not determine executable'; `pnpm run sync` works."
+  ],
+  "follow_ups": [
+    "backlog: lexical DateTimeComponent (8 tests, date-dependent) fails on main with native-dom; add them to lexical's known failures or pin the date, so bench:real doesn't stop on lexical.",
+    "backlog (t206): the Chromium resolved values that are Declarations methods (chromium_outline, chromium_text_emphasis, chromium_animation(_durations)) and carried.rs's Chromium 158 widths stay in place; moving them to profile/chromium.rs needs field visibility changes; decide with browser-profiles phase 1.",
+    "backlog: ua.css stays at stylo/ua.css (brief: don't touch ua.css); moving it into stylo/ua/ is still open per code-structure.md.",
+    "backlog: close t216's follow-up 'code-structure.md napi/ list and mod-order rule' - done in 8e7f5ad."
+  ],
+  "wip_branch": "wip/perf-2-t217",
+  "outward_actions": "pushed main (60227686..8e7f5ad) and wip/perf-2-t217 (force-updated, own branch); no tags, PRs, issues, deletions or CI changes"
+}
