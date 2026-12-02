@@ -1,5 +1,5 @@
-import { cpSync, rmSync, writeFileSync } from "node:fs";
-import { basename, join } from "node:path";
+import { cpSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { isMainThread } from "node:worker_threads";
 import { describe, expect, it } from "vite-plus/test";
@@ -75,6 +75,23 @@ describe("nativeDomBrowser()", () => {
     expect(test.server.deps.inline).toContain("my-lib");
     expect(test.server.deps.inline.length).toBeGreaterThan(1);
     expect(test.deps.optimizer.client).toEqual({ enabled: false, include: ["dep"] });
+  });
+
+  it("adds the install it runs from to the fsModuleCache key", () => {
+    const plugin = nativeDomBrowser();
+    (plugin.config as (config: unknown) => void)({ root: fixture, test: {} });
+    const generators: (() => unknown)[] = [];
+    (plugin.configureVitest as (context: unknown) => void)({
+      defineCacheKeyGenerator: (generator: () => unknown) => generators.push(generator),
+      project: { config: {} },
+      vitest: {}
+    });
+    expect(generators).toHaveLength(1);
+    const key = generators[0]!();
+    const manifest = source("../../package.json");
+    const { version } = JSON.parse(readFileSync(manifest, "utf8"));
+    expect(key).toContain(`${dirname(manifest)}@${version}`);
+    expect(key).toContain(resolveVitestDist(fixture).browser);
   });
 
   it("refuses a binding without layout", () => {

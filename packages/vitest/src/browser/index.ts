@@ -52,6 +52,16 @@ function handledByPlugin(entry: string): boolean {
   return /^vitest(\/|$)/.test(id) || inlineDependencies.some((pattern) => pattern.test(`/${id}/`));
 }
 
+// The install this plugin runs from: the package directory and its version. Vitest 5's
+// fsModuleCache key covers plugin names, not what they resolve to, so a test file transformed
+// with another install copy's paths (this package's modules, Vitest's browser dist) would be
+// served from a cache directory shared by both copies.
+function installIdentity(): string {
+  const manifest = fileURLToPath(new URL("../../package.json", import.meta.url));
+  const { version } = JSON.parse(readFileSync(manifest, "utf8")) as { version?: unknown };
+  return `${dirname(manifest)}@${String(version)}`;
+}
+
 const unique = (values: string[]) => [...new Set(values)];
 
 const toArray = <T>(value: T | T[] | undefined): T[] =>
@@ -138,8 +148,12 @@ export function nativeDomBrowser(): Plugin {
     },
     // The project's own browser commands run here, in Vitest's main process, as in
     // Chromium mode (main-commands.ts); commands registered in process with
-    // registerCommands() take precedence.
-    configureVitest({ project, vitest }) {
+    // registerCommands() take precedence. Also adds this install to the fsModuleCache key.
+    configureVitest({ defineCacheKeyGenerator, project, vitest }) {
+      // Different install copies (or Vitest copies) sharing one fsModuleCache directory get
+      // different keys (installIdentity above).
+      const cacheKey = `native-dom:browser:${installIdentity()}:${dist?.browser}:${dist?.playwright}`;
+      defineCacheKeyGenerator(() => cacheKey);
       const commands = Object.fromEntries(
         Object.entries(project.config.browser?.commands ?? {}).filter(
           ([name]) => !name.startsWith("__vitest")

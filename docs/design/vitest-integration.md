@@ -103,5 +103,6 @@ say which of them native-dom sets, which it recommends, and which are upstream's
   15 ms per file (v02). native-dom installs its globals itself and doesn't pay it. The user
   handles this with Vitest directly.
 - Vitest 5's `fsModuleCache` key covers plugin names but not their output. This is documented
-  behavior: a plugin whose output varies must call `defineCacheKeyGenerator`, and
-  `nativeDomBrowser()` doesn't do that yet (v03).
+  behavior: a plugin whose output varies must call `defineCacheKeyGenerator`. `nativeDomBrowser()`
+  adds its install (package directory, version and the Vitest browser dist it resolves) to the key
+  (v03, v15).
