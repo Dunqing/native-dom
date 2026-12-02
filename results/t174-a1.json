@@ -1,0 +1,350 @@
+{
+ "task": "t174",
+ "attempt": 1,
+ "status": "landed",
+ "sha": {
+  "research": "a888858 (research/browser-mode-on-native-dom: research/browser-mode/data/baselines/134257fca23d6e682c7ce0f60a7a9c811afcf603.json, raw data in the folder of the same name, scripts in research/browser-mode/scripts/perf/t174/)"
+ },
+ "measured_at_main": "134257f (release: native-dom v0.0.11-next.1). Release binding with --features layout, 17393952 B, md5 dba6f52a1e993df82980cab43c517591, for both the real-world runs and browser mode. Node v22.23.5, Chromium 158. CI disabled until release.",
+ "table_columns": [
+  "project/suite",
+  "metric",
+  "last recorded",
+  "now",
+  "A/A spread",
+  "verdict"
+ ],
+ "table": [
+  [
+   "ariakit",
+   "own cost happy/native / jsdom/native",
+   "t121 2.27",
+   "2.26 (native 75.56 s)",
+   "-1.6%",
+   "within noise"
+  ],
+  [
+   "element-plus",
+   "own cost happy/native / jsdom/native",
+   "t99 4.18 / 5.34",
+   "4.28 / 5.5 (native 21.04 s)",
+   "+0.4% (inflated: aa runs extra tests since ac2e89b)",
+   "within noise"
+  ],
+  [
+   "lexical",
+   "own cost happy/native / jsdom/native",
+   "t121 2.69 / 6.94",
+   "2.74 / 6.85 (native 38.16 s)",
+   "+12.8% (inflated: aa runs extra tests since ac2e89b)",
+   "within noise"
+  ],
+  [
+   "mantine",
+   "own cost happy/native / jsdom/native",
+   "t121 1.87 / 1.97",
+   "1.92 / 2.0 (native 41.51 s)",
+   "+3.0% (inflated: aa runs extra tests since ac2e89b)",
+   "within noise"
+  ],
+  [
+   "mui-material",
+   "own cost happy/native / jsdom/native",
+   "t99 2.65 / 5.19",
+   "2.74 / 5.35 (native 25.76 s)",
+   "+2.5% (inflated: aa runs extra tests since ac2e89b)",
+   "within noise"
+  ],
+  [
+   "nuxt-ui",
+   "own cost happy/native / jsdom/native",
+   "t99 2.6",
+   "2.76 (native 20.46 s)",
+   "-0.8%",
+   "better"
+  ],
+  [
+   "reka-ui-core",
+   "own cost happy/native / jsdom/native",
+   "t121 1.57 / 3.02",
+   "1.67 / 3.12 (native 50.77 s)",
+   "+2.2% (inflated: aa runs extra tests since ac2e89b)",
+   "better"
+  ],
+  [
+   "tanstack-react-query",
+   "own cost happy/native / jsdom/native",
+   "t99 3.93 / 9.02",
+   "3.71 / 8.29 (native 1.92 s)",
+   "-3.6%",
+   "A/B c28edb3 vs 134257f on this machine: -4.3%, so the ratio shift is the machine"
+  ],
+  [
+   "tanstack-solid-query",
+   "own cost happy/native / jsdom/native",
+   "t99 3.69 / 9.42",
+   "3.66 / 8.8 (native 1.01 s)",
+   "+2.6%",
+   "A/B on this machine +1.9% (noise), so the ratio shift is the machine"
+  ],
+  [
+   "tldraw-editor",
+   "own cost happy/native / jsdom/native",
+   "t99 4.8 / 13.62",
+   "4.48 / 12.21 (native 3.99 s)",
+   "-4.2%",
+   "A/B on this machine -1.5%, so the ratio shift is the machine"
+  ],
+  [
+   "tldraw-ui",
+   "own cost happy/native / jsdom/native",
+   "t99 1.35 / 2.53",
+   "1.57 / 2.95 (native 13.47 s)",
+   "+18.7% (inflated: aa runs extra tests since ac2e89b)",
+   "better (happy/native +16%)"
+  ],
+  [
+   "vueuse",
+   "own cost happy/native / jsdom/native",
+   "t99 5.56 / 13.87",
+   "5.23 / 12.85 (native 6.33 s)",
+   "+0.8% (inflated: aa runs extra tests since ac2e89b)",
+   "A/B +6.3%; bisected to ac2e89b (bench harness: 25 more vueuse tests in native-dom-only runs), not runtime; the --compare own cost is unaffected"
+  ],
+  [
+   "ariakit",
+   "peak PSS MB native (happy / jsdom)",
+   "-",
+   "2516.5 (2844.0 / None)",
+   "+1.3%",
+   "first measurement"
+  ],
+  [
+   "element-plus",
+   "peak PSS MB native (happy / jsdom)",
+   "t99 1244",
+   "1222.5 (1634.5 / 1335.5)",
+   "-2.5%",
+   "within noise"
+  ],
+  [
+   "lexical",
+   "peak PSS MB native (happy / jsdom)",
+   "-",
+   "2427.5 (2399.0 / 2454.5)",
+   "-0.3%",
+   "first measurement"
+  ],
+  [
+   "mantine",
+   "peak PSS MB native (happy / jsdom)",
+   "-",
+   "2084.0 (2365.0 / 1846.5)",
+   "+1.3%",
+   "first measurement"
+  ],
+  [
+   "mui-material",
+   "peak PSS MB native (happy / jsdom)",
+   "t99 1050",
+   "1008.0 (1200.5 / 1120.0)",
+   "+6.7%",
+   "within noise"
+  ],
+  [
+   "nuxt-ui",
+   "peak PSS MB native (happy / jsdom)",
+   "t99 1293",
+   "1379.5 (1606.5 / None)",
+   "-0.5%",
+   "higher: +6.7%, unconfirmed (machine differs, old commit not re-measured); follow-up"
+  ],
+  [
+   "reka-ui-core",
+   "peak PSS MB native (happy / jsdom)",
+   "-",
+   "1679.5 (1429.0 / 1229.0)",
+   "-6.0%",
+   "first measurement"
+  ],
+  [
+   "tanstack-react-query",
+   "peak PSS MB native (happy / jsdom)",
+   "t99 667",
+   "634.5 (617.5 / 757.5)",
+   "+1.7%",
+   "within noise"
+  ],
+  [
+   "tanstack-solid-query",
+   "peak PSS MB native (happy / jsdom)",
+   "t99 603",
+   "542.5 (603.0 / 638.0)",
+   "-0.6%",
+   "lower"
+  ],
+  [
+   "tldraw-editor",
+   "peak PSS MB native (happy / jsdom)",
+   "t99 641",
+   "600 (619 / 761)",
+   "+1.3%",
+   "lower (median of 3 rounds; r1 happy-dom/A/A outliers)"
+  ],
+  [
+   "tldraw-ui",
+   "peak PSS MB native (happy / jsdom)",
+   "t99 1503",
+   "1406.5 (1962.5 / 2013.5)",
+   "+4.0%",
+   "lower"
+  ],
+  [
+   "vueuse",
+   "peak PSS MB native (happy / jsdom)",
+   "t99 599",
+   "582.0 (594.5 / 709.0)",
+   "+3.1%",
+   "within noise"
+  ],
+  [
+   "Preact",
+   "browser mode pass-in-both wall Chromium/native-dom (PSS MB nd / Chromium)",
+   "t155 0.91",
+   "0.92 (512 / 1016); all native-dom runs pass the list",
+   "+0.7%",
+   "within noise"
+  ],
+  [
+   "bits-ui",
+   "browser mode pass-in-both wall Chromium/native-dom (PSS MB nd / Chromium)",
+   "t155 1.62",
+   "1.59 (1533 / 2067); all native-dom runs pass the list",
+   "-0.1%",
+   "within noise"
+  ],
+  [
+   "Vuetify",
+   "browser mode pass-in-both wall Chromium/native-dom (PSS MB nd / Chromium)",
+   "t161 1.20",
+   "1.25 (1130 / 2415); all native-dom runs pass the list",
+   "+0.7%",
+   "better"
+  ],
+  [
+   "VueUse",
+   "browser mode pass-in-both wall Chromium/native-dom (PSS MB nd / Chromium)",
+   "t146 0.99",
+   "1.06 (411 / 1654); all native-dom runs pass the list",
+   "+0.9%",
+   "better"
+  ],
+  [
+   "Umbraco.UI",
+   "browser mode pass-in-both wall Chromium/native-dom (PSS MB nd / Chromium)",
+   "t146 1.08",
+   "1.06 (484 / 1243); all native-dom runs pass the list",
+   "-1.9%",
+   "within noise"
+  ],
+  [
+   "Bootstrap",
+   "browser mode pass-in-both wall Chromium/native-dom (PSS MB nd / Chromium)",
+   "t146 1.14",
+   "1.22 (512 / 1103); all native-dom runs pass the list",
+   "-3.1%",
+   "better"
+  ],
+  [
+   "base-ui-solid",
+   "browser mode pass-in-both wall Chromium/native-dom (PSS MB nd / Chromium)",
+   "t155 0.85",
+   "0.94 (1287 / 2683); all native-dom runs pass the list",
+   "+0.5%",
+   "better"
+  ],
+  [
+   "Preact",
+   "browser mode whole project wall Chromium/native-dom (PSS MB nd / Chromium; passes nd)",
+   "-",
+   "0.82 (570 / 1020; 1467/1497 (Chromium 1486))",
+   "2.6%",
+   "first whole-project ratio; pass counts >= t170"
+  ],
+  [
+   "bits-ui",
+   "browser mode whole project wall Chromium/native-dom (PSS MB nd / Chromium; passes nd)",
+   "t99 1.60",
+   "1.42 (2216 / 2869; 1599-1600/1620 (Chromium 1614-1616))",
+   "-4.0%",
+   "lower (-11%) while its pass-in-both ratio is unchanged; not bisected, round 1 partly cold; follow-up: same-machine re-measure of c28edb3; pass counts >= t170"
+  ],
+  [
+   "Vuetify",
+   "browser mode whole project wall Chromium/native-dom (PSS MB nd / Chromium; passes nd)",
+   "t99 0.98",
+   "0.96 (3169 / 4090; 1391/1491 (Chromium 1460-1461))",
+   "-1.2%",
+   "within noise; pass counts >= t170"
+  ],
+  [
+   "VueUse",
+   "browser mode whole project wall Chromium/native-dom (PSS MB nd / Chromium; passes nd)",
+   "-",
+   "0.94 (527 / 1662; 746/766 (Chromium 759))",
+   "2.9%",
+   "first whole-project ratio; pass counts >= t170"
+  ],
+  [
+   "Umbraco.UI",
+   "browser mode whole project wall Chromium/native-dom (PSS MB nd / Chromium; passes nd)",
+   "-",
+   "0.68 (667 / 1493; 1072/1122 (Chromium 1122))",
+   "5.3%",
+   "first whole-project ratio; pass counts >= t170"
+  ],
+  [
+   "Bootstrap",
+   "browser mode whole project wall Chromium/native-dom (PSS MB nd / Chromium; passes nd)",
+   "-",
+   "1.07 (657 / 1234; 1690/1707 (Chromium 1707))",
+   "-1.6%",
+   "first whole-project ratio; pass counts >= t170"
+  ],
+  [
+   "base-ui-solid",
+   "browser mode whole project wall Chromium/native-dom (PSS MB nd / Chromium; passes nd)",
+   "-",
+   "0.76 (2150 / 3005; 9948-9949/10644 (Chromium 10165-10166))",
+   "0.2%",
+   "first whole-project ratio; pass counts >= t170"
+  ]
+ ],
+ "summary": "Final prerelease baseline at 134257f landed on research a888858. On this machine (about 40% slower than t99's), native-dom's own cost is 1.6-5.2x below happy-dom and 2.0-12.9x below jsdom across the 12 suites. In browser mode it is 0.92-1.59x Chromium's speed on the pass-in-both lists, using a quarter to three quarters of Chromium's PSS. A same-machine A/B against c28edb3 shows the ratio drops (react-query, solid-query, tldraw-editor) come from the machine. The vueuse +6% bisects to ac2e89b, a bench-harness change that runs 25 more tests in native-dom-only runs, so there is no runtime regression. Two unconfirmed items remain for follow-up: nuxt-ui peak PSS +6.7% vs t99, and whole-project bits-ui 1.42 vs t99's 1.60.",
+ "findings_new_tasks": [
+  "Re-measure nuxt-ui peak PSS at c28edb3 vs 134257f on one machine (t174 saw 1379.5 MB vs t99's 1293, +6.7%, A/A -0.5%); bisect if it holds.",
+  "Re-measure whole-project bits-ui browser mode at c28edb3 vs 134257f on one machine (Chromium/nd 1.42 vs t99's 1.60, while the pass-in-both list is unchanged at 1.59 vs 1.62)."
+ ],
+ "backlog_followups": [
+  "Own-cost A/A (measure.sh aa side, --dom=native-dom) should apply the same known-failure scoping as --compare, for example by running the aa side with the same --dom set or a flag that keeps happy-dom-scoped skips. Since ac2e89b it runs extra tests in 7 suites and inflates their spread.",
+  "Peak-PSS runs pass one --dom each, so since ac2e89b native-dom and jsdom run tests that happy-dom skips in those 7 suites. Run them with the same test set to compare PSS fairly.",
+  "Record lexical's 20 date-dependent DateTimeComponent tests (skipped here via skip-lexical.json) as known failures, or fix them."
+ ],
+ "gotchas": [
+  "Machine is about 40% slower than t99's (2.10GHz vs 2.30GHz): compare ratios, or re-measure the old commit on the same machine.",
+  "ac2e89b scopes happy-dom-only known failures, so any --dom=native-dom run runs more tests than a --compare run. This affects A/A, A/B, paired and PSS comparisons in element-plus, lexical, mantine, mui-material, reka-ui-core, tldraw-ui and vueuse.",
+  "Each side uses its own commit's harness, so a harness change in the range shows up as a 'regression'. Check the test counts (the 'N known failures' line) before bisecting runtime.",
+  "t99's own-cost/PSS binding had no layout; this one does.",
+  "The vueuse env metric has about 3% A/A noise with drift between rounds; single-run ABBA pairs on wall time (24 per bisect step) separated good (0.966-0.975) from bad (0.993-1.009).",
+  "lexical skipped 20 DateTimeComponent tests (skip-lexical.json); its happy-dom/jsdom caches were not warmed.",
+  "Whole-project browser-mode round 1 was partly cold.",
+  "happy-dom exits 1 in some PSS runs (element-plus scrollbar unhandled error, reka-ui-core Popover); the runs completed and their peaks are kept.",
+  "tldraw-editor PSS round 1 had outliers (happy-dom 1965 MB, A/A 1717 MB); round 3 added.",
+  "A container restart killed the chain mid-ariakit; pss.sh now skips finished runs.",
+  "Background waiters hit the 7100 s timeout and need re-arming; a waiter matching a marker must count occurrences when the log is reused.",
+  "bits-ui setup needs `pnpm exec svelte-kit sync`.",
+  "The research branch had moved far from the WIP base; land by copying files onto a fresh branch from its tip.",
+  "rsync is not installed."
+ ],
+ "wip_branch": "wip/perf-2-t174 (research repo; delete after review)"
+}
