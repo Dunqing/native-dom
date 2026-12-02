@@ -194,6 +194,10 @@ Vitest and Jest:
   plugin can't narrow a project's file list through an extending project.
 - A Vite plugin's `config()` doesn't see Vitest's `--root`; read the root in
   `configResolved`. Test fixtures can't import from `dist/` (gitignored).
+- A `test` object captured in a Vite plugin's `config` hook is stale by
+  `configEnvironment`; mutate it in `configResolved`.
+- On a fresh module cache Vitest orders files by size, so file order changes between
+  runs: bisect order-dependent failures with a fresh `--fsModuleCachePath` per run.
 - Lists of files to keep isolated under `isolate: false` depend on file order; confirm one
   over 6 or more rounds.
 - Under `isolate: false` with forks, not every fork writes a CPU profile, so summed
