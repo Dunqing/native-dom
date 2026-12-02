@@ -4,7 +4,8 @@
   "depends_on": [
     "t190",
     "t203",
-    "t207"
+    "t207",
+    "t213"
   ],
   "files": [
     "packages/runtime/src animation/Web Animations code and tests",
@@ -19,5 +20,6 @@
   "wip_branch": null,
   "approval": null,
   "blocked_by": null,
-  "archived": false
+  "archived": false,
+  "needs_user_go": "decisions.md 2026-12-02 ~13:32 item 3: after t213 lands, the report session brings its ranking to the user; start only on the user's relayed go."
 }
