@@ -1,11 +1,6 @@
 import type { Environment } from "vitest/runtime";
 import { populateGlobal } from "vitest/runtime";
 import { fileResetKey, type FileReset } from "./file-reset.js";
-import {
-  installUnforgeableGlobals,
-  releaseUnforgeableGlobals,
-  unforgeableGlobalKeys
-} from "./unforgeable.js";
 import { Window, type WindowOptions } from "@native-dom/runtime";
 import {
   checkBooleanOption,
@@ -13,7 +8,9 @@ import {
   checkOptionNames,
   getRuntimeStats,
   hostLazyGlobalNames,
+  installUnforgeableLocation,
   isUntouchedHostGlobal,
+  releaseUnforgeableLocation,
   resetRuntimeStats,
   resetWindow,
   setRuntimeStatsEnabled,
@@ -532,7 +529,7 @@ export const environment: Environment = {
           setRuntimeStatsEnabled(false);
         }
         restoreGlobals(global, keys, globalDescriptors);
-        releaseUnforgeableGlobals(global);
+        releaseUnforgeableLocation(global);
         restoreNamedProperties();
         profileRecord(teardownProfile, "totalMs", teardownStart);
         emitProfile("teardown", teardownProfile, {
@@ -759,7 +756,8 @@ function populateWindowGlobals(
   const extra = new Set(additionalKeys);
   const keys = new Set<string | symbol>();
   const consider = (key: string): void => {
-    if (keys.has(key) || windowSelfKeys.includes(key) || unforgeableGlobalKeys.has(key)) {
+    // location is installed below as an unforgeable accessor.
+    if (keys.has(key) || windowSelfKeys.includes(key) || key === "location") {
       return;
     }
     if (key in global && !extra.has(key) && !listed.has(key)) {
@@ -808,7 +806,8 @@ function populateWindowGlobals(
     );
   }
 
-  installUnforgeableGlobals(global, window);
+  // The same accessor and state register uses, so the two can take turns on one global.
+  installUnforgeableLocation(global, window);
   for (const key of windowSelfKeys) {
     captureOriginal(global, key, originals);
     global[key] = global;

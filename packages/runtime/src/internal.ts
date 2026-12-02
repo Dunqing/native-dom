@@ -7,7 +7,11 @@ export { checkBooleanOption, checkOptionNames } from "./errors.js";
 export { checkLayoutBinding } from "./layout.js";
 export { hostLazyGlobalNames, isUntouchedHostGlobal } from "./host-globals.js";
 export { inputDateIsoWeek, inputIsoWeekDate, sanitizeInputValue } from "./input-values.js";
-export { nativeDomGlobalNames } from "./register-globals.js";
+export {
+  installUnforgeableLocation,
+  nativeDomGlobalNames,
+  releaseUnforgeableLocation
+} from "./register-globals.js";
 export {
   getRuntimeStats,
   resetRuntimeStats,

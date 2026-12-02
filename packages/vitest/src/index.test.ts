@@ -1,6 +1,7 @@
 import type { AddressInfo } from "node:net";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { hostLazyGlobalNames } from "@native-dom/runtime/internal";
+import { register, unregister } from "@native-dom/runtime/register";
 import { environment } from "./index.js";
 import { fileResetKey, type FileReset } from "./file-reset.js";
 
@@ -901,6 +902,26 @@ describe("native-dom Vitest environment", () => {
       await teardown();
     }
     expect(Object.getOwnPropertyDescriptor(global, "location")?.get?.()).toBeUndefined();
+  });
+
+  it("shares register's location accessor, so both can set up on one global", async () => {
+    // Node's own global, as register uses it: its location stays non-configurable after.
+    const registered = register({ url: "https://example.test/registered" });
+    try {
+      expect(globalThis.location).toBe(registered.location);
+      const result = await environment.setup(globalThis, {});
+      try {
+        expect(globalThis.location).toBe(globalThis.document.location);
+        expect(globalThis.location.href).toBe("http://localhost:3000/");
+      } finally {
+        await result?.teardown?.(globalThis);
+      }
+      expect(globalThis.location).toBeUndefined();
+      const again = register({ url: "https://example.test/again" });
+      expect(globalThis.location).toBe(again.location);
+    } finally {
+      unregister();
+    }
   });
 });
 

@@ -43,7 +43,9 @@ say which of them native-dom sets, which it recommends, and which are upstream's
   so those two stay replaceable there. Tests that redefine, delete or `vi.stubGlobal` the
   location fail, as they do in Chromium; the real-world known failures list them. Teardown
   can't remove a non-configurable property, so the global keeps the accessor, reading
-  `undefined`, and a later setup on the same global points it at its own window.
+  `undefined`, and a later setup on the same global points it at its own window. The
+  environment uses `@native-dom/runtime/register`'s accessor and state, so the two can take
+  turns on one global (v23).
 
 - `nativeDomBrowser()` makes the client optimizer bundle `@testing-library/dom` from the ESM
   build its `module` field names (v13), a temporary workaround for a Vitest bug v10 found.
