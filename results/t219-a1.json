@@ -1,0 +1,74 @@
+{
+ "task": "t219",
+ "attempt": 1,
+ "status": "landed",
+ "sha": {
+  "main": [
+   "3e1328f refactor(runtime): split the core module into dom/, window/ and html/",
+   "4d8aa15 refactor(runtime): move Chromium's navigator values into profile/chromium.ts"
+  ]
+ },
+ "measured_at_main": "5ddfb32 = 9c7ba80 + 5ddfb32 on 81a33ed (parent). Rebased onto 8e7f5ad (brought 6022768 V-fix and 8e7f5ad N2, neither touches packages/runtime); gate and fingerprint rerun on rebased 4d8aa15.",
+ "gate": "AGENTS.md gate passed on 5ddfb32 and again on rebased 4d8aa15: cargo fmt, check, typecheck, test, build, pack:js:check, test:consumer, layout build + package tests, release:packages:pack. CI disabled until release (not re-enabled).",
+ "done_conditions": {
+  "node_element_htmlelement_window_moved": "yes: dom/node.ts 1.75k, dom/element.ts 1.6k, html/html-element.ts 1.64k, window/window.ts 1.96k lines",
+  "document_split_none_over_2k": "NOT MET: dom/document.ts is 3.18k lines (one class of ~3.0k). Document has 126 private (#) members used by most methods; they can't be reached outside the class body, so a split needs private-state accessor functions (an extra call on hot paths: wrapping, queries, creation) or a prototype-chain change, neither a move. Recorded in docs/design/code-structure.md. Decision for the user below.",
+  "index_exports_only": "yes, plus two side-effect imports: load-order.ts first, html/legacy-reflection.ts last",
+  "no_import_cycle": "partly: without the function-body imports through index.ts, the value-import graph has no cycle through the DOM core (checked with a Tarjan SCC report over runtime/src). Cycles left: the pre-existing R3 ones (events/form-data/forms/html-state/platform; custom-element-lifecycle/custom-elements; layout/rendering/scrolling/svg-geometry; media-helpers/media-primitives; html/canvas/html/media), and every module that names a DOM class still imports it from index.ts (same scheme as R1). Removing those needs late binding in each module, not a move; recorded in code-structure.md.",
+  "profile_seam": "runtime/src/profile/chromium.ts: user agent, navigator.platform, productSub, vendor (same values)",
+  "no_new_lazy_init_wrappers": "0 __esm/__commonJS/init_ wrappers in dist on both sides",
+  "public_api": "own-property fingerprint (names, order, descriptor kinds) of every exported class's prototype and statics, a Window instance, its document and Document.prototype, plus export keys of index/internal/register: byte-identical to the parent's dist (5ddfb32 and 4d8aa15)"
+ },
+ "summary": [
+  "core.ts (13.1k lines) split by a TypeScript-API mover (statement plan -> modules, imports computed from the checker, base classes imported directly, other DOM classes through index.ts when used only inside functions): dom/ (node, document, element, character-data, document-type, document-fragment, shadow-root, node-helpers, serialization, xml-parser), window/ (window, window-support, media-queries, host-timers), html/ (html-element, form-controls, resource-loading, script-running). index.ts exports from the modules directly.",
+  "load-order.ts loads the modules core.ts depended on in core.ts's import order: without it platform.ts (extends EventTarget at load) evaluated before events.ts and the bundle threw at load. With it the module evaluation order outside the DOM core equals the parent's.",
+  "Not done: Document split (see done_conditions), wrapper-factory switch -> registration (doesn't remove a cycle while modules import element classes through index.ts; createElement hot path; separate timed change), svg.ts/svg-geometry.ts into svg/ (svg.ts is 3.9k lines; moving without splitting gains nothing; R3)."
+ ],
+ "wpt": {"pass": "99462/106663 subtests", "unexpected": 0, "commit": "5ddfb32", "build": "release default binding (build:native) after the gate's pnpm -w build", "note": "full manifest; same as t218; report.json diff was only generatedAt/durationMs, reverted"},
+ "happy_dom_upstream": {"pass": 5232, "expected_fail": 231, "unexpected": 0, "commit": "5ddfb32", "note": "same as t218; report diff only generatedAt and a timing value in one expected-fail message, reverted"},
+ "real_world": {"commit": "5ddfb32", "build": "release default binding, bench:real:install", "passed": 14, "total": 14, "note": "each suite alone, --runs=1; lexical with t191 skip-lexical.json"},
+ "browser_mode": {
+  "commit": "new 5ddfb32 vs parent 81a33ed",
+  "build": "release --features layout, binding md5 58b732a17f213cacffcf6eb5a55b29bb both sides; runtime index.script.js new c57c4569 / parent 21bb8086 (= t218's new)",
+  "method": "whole project, one run per side, t191 bm.sh with installs ndA (new) and par (parent), no warmup",
+  "pass_counts_new_vs_parent": {
+   "vuetify": "1393/1491 = 1393",
+   "bits-ui": "1601/1620 = 1601",
+   "umbraco-ui": "1074/1122 = 1074",
+   "bootstrap": "1698/1707 = 1698",
+   "preact": "1473/1497 = 1473",
+   "vueuse": "749/766 = 749",
+   "base-ui-solid": "10082/10644 vs 10084 (flaky, t204/t218 range 10081-10084)"
+  },
+  "note": "no drops; same counts as t218. Single cold runs, not a timing comparison."
+ },
+ "timing_pss": {
+  "method": "release --features layout binding 58b732a1 on all sides (native-core unchanged between sides). new = 5ddfb32 root /home/user/rw; aa = same build, second install, root rw3 (hard-linked suite copy); par = 81a33ed worktree, root rw2; par2 = parent second install, root rw4. Warmup per side, then rotating rounds; each run bench:real --dom=native-dom --runs=1 wrapped by t75 mem-run2.mjs (wall, tree peak PSS).",
+  "nuxt-ui": {"rounds": 3, "wall_med_s": {"new": 75.54, "aa": 74.42, "parent": 76.25}, "new_vs_parent": "-0.9%", "aa_vs_parent": "-2.4%", "peak_pss_med_mb": {"new": 1375, "aa": 1383, "parent": 1392}, "pss": "new vs parent -1.2%, aa vs parent -0.6%"},
+  "tanstack-react-query": {
+   "batch1": {"rounds": 6, "wall_med_s": {"new": 9.37, "aa": 9.07, "parent": 9.13}, "peak_pss_med_mb": {"new": 673.5, "aa": 670.5, "parent": 654.5}, "note": "new +2.6% wall vs parent but +3.4% vs aa, the same build: the 'new' side's root rw was slower, not the code; aa vs parent -0.7%"},
+   "batch2": {"rounds": 6, "wall_med_s": {"parent": 9.22, "parent_aa": 8.95, "aa_new_build": 9.28}, "peak_pss_med_mb": {"parent": 677, "parent_aa": 671.5, "aa_new_build": 673}, "note": "two installs of the parent differ by 3.0% wall; new build +0.6% / +3.7% vs them; new build's peak PSS between the two parent installs"}
+  },
+  "verdict": "within the A/A spread on both suites for timing and peak PSS; no regression. Expected: same code, different module boundaries (bundle differs only in definition order)."
+ },
+ "gotchas": [
+  "Splitting core.ts changes the order in which the bundle evaluates the modules core.ts imported; pre-existing cycles with load-time extends (platform.ts extends events.ts's EventTarget) then throw 'Class extends value undefined' at load. load-order.ts restores the order; an ESM DFS evaluation-order script (scratch) compared new vs parent order exactly.",
+  "Bundle check for move-only runtime changes: fingerprint of own-property order + descriptors (prototypes, statics, window, document) of dist vs the parent's dist, plus diffing the order of top-level side-effect statements in dist/index.script.js (no region comments in that bundle).",
+  "Real-world A/A: two installs/roots of one build differed by 3-3.4% wall on tanstack-react-query (rw vs rw3, rw2 vs rw4); compare a new build against more than one parent install before calling ~3% real.",
+  "t191's setup-bm.sh 'npx svelte-kit sync' fails for bits-ui (as t218 noted); run 'pnpm exec svelte-kit sync' in bits-ui/tests and bits-ui/docs. Browser-mode configs must be copied from t58/configs (vuetify, bits-ui) and t146/configs (others; bootstrap's into js/tests/).",
+  "t191 scripts aren't on a wip branch; they're on research/browser-mode-on-native-dom under research/browser-mode/scripts/perf/t191 (sparse clone into /home/user/research)."
+ ],
+ "decisions_for_user": [
+  "Document stays one ~3k-line class. Options: (a) accept (Document is the one file over 2k); (b) move cold subsystems (document replacement/open/write, window and form named properties, selector-state sync, execCommand/createEvent) out via accessor functions for private state created in a static block, timed, extra call on warm paths; (c) convert some # members to module-level WeakMaps (memory/perf cost). Recommendation: (a) now, (b) only if a feature task needs to edit Document heavily.",
+  "'No import cycle': accept 'no cycle through the DOM core except function-body imports through index.ts' as R2's meaning, leaving the remaining small cycles to R3?"
+ ],
+ "follow_ups": [
+  "backlog (R3): remove the pre-existing cycles events/form-data/forms/html-state/platform, custom-element-lifecycle/custom-elements, layout/rendering/scrolling/svg-geometry, media-helpers/media-primitives, html/canvas/html/media; then load-order.ts can go.",
+  "backlog (R3): svg.ts (3.9k) and svg-geometry.ts into svg/, splitting svg.ts under 2k.",
+  "backlog (timed, optional): wrapper-factory switch -> registration by element modules (createElement hot path).",
+  "backlog (user decision): Document split approach (decisions_for_user 1).",
+  "backlog (t206): more Chromium values into profile/chromium.ts (window-support.ts's chromiumEditingCommands and chromiumPseudoEltWithoutColon, form-controls' chromiumValidationMessage)."
+ ],
+ "wip_branch": "wip/perf-2-t219 (= 4d8aa15, landed; can be deleted)",
+ "outward_actions": "pushed main (8e7f5ad..4d8aa15) and wip/perf-2-t219 (force-with-lease after rebase, own branch); no tags, PRs, issues, deletions or CI changes"
+}
