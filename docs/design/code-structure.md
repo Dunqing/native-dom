@@ -205,6 +205,16 @@ access. Each runtime phase therefore also compares `dist/index.js` with the pare
 for new init wrappers, and checks that `Window` setup registers globals in the same
 order (WPT and happy-dom upstream catch a change there).
 
+Load order during R1 and R2. An element module extends `HTMLElement`, `SVGElement` or
+`Element` when it loads, so those classes must exist before it does. If `index.ts` kept
+them and imported the element modules, ES modules would run the element modules first and
+fail. R1 therefore moves the rest of `index.ts` into `core.ts`, which R2 splits into
+`dom/` and `window/`. `index.ts` keeps only the exports: it loads `core.ts`, then the
+element modules. Element modules import from `core.ts` and from each other. `core.ts` and
+all other modules import element classes from `index.ts`, and use them only inside
+functions, so `core.ts` always loads first. `wrapper-factory.ts` keeps its `switch` over
+tag names; R2 replaces it with registration once the cycle is gone, and times that change.
+
 | Phase                                              | Estimate                                                                 | Done when                                                                                                                                                                                                                                                       | Files                                  |
 | -------------------------------------------------- | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
 | N1. Split the napi surface                         | 1 day                                                                    | `lib.rs` under 300 lines; `napi/` by area; generated `index.d.ts` byte-identical; native-core jobs pass                                                                                                                                                         | `native-core/src/lib.rs`, `src/napi/`  |
