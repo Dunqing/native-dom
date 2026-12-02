@@ -1,0 +1,291 @@
+//! Layout reads: boxes, the shared geometry buffer, fragments, hit testing and scrolling.
+
+use napi::bindgen_prelude::Result;
+use napi_derive::napi;
+
+#[cfg(feature = "layout")]
+use crate::layout;
+use crate::napi_helpers::{decode_node_id, encode_node_id};
+
+use super::document::NativeDocument;
+
+/// The number of values in a layout box (see `NativeDocument::layout_box`).
+pub(super) const GEOMETRY_LEN: usize = 26;
+
+pub(super) type GeometryBuffer = [std::cell::Cell<f64>; GEOMETRY_LEN];
+
+fn geometry_values(g: &layout::BoxGeometry) -> [f64; GEOMETRY_LEN] {
+    let flag = |b: bool| if b { 1.0 } else { 0.0 };
+    [
+        g.x,
+        g.y,
+        g.width,
+        g.height,
+        g.border.left,
+        g.border.top,
+        g.border.right,
+        g.border.bottom,
+        g.padding.left,
+        g.padding.top,
+        g.padding.right,
+        g.padding.bottom,
+        g.scroll_width,
+        g.scroll_height,
+        flag(g.position_fixed),
+        g.transformed.left,
+        g.transformed.top,
+        g.transformed.right,
+        g.transformed.bottom,
+        flag(g.scroll_reversed_x),
+        flag(g.scroll_reversed_y),
+        g.margin.left,
+        g.margin.top,
+        g.margin.right,
+        g.margin.bottom,
+        flag(g.inline),
+    ]
+    .map(|v| v as f64)
+}
+
+#[napi]
+impl NativeDocument {
+    /// The principal box of `element_id` after laying the document out (lazily: only when
+    /// the document, its styles or the viewport changed since the last layout), as
+    /// `[x, y, width, height, border left, top, right, bottom, padding left, top, right,
+    /// bottom, scrollWidth, scrollHeight, fixed, transformed left, top, right, bottom,
+    /// scroll origin reversed x, y]`,
+    /// with the border box relative to the initial containing block, and the bounding box
+    /// of the border box once transforms apply. Empty when the element generates no box; `null` when
+    /// styles were never pushed, so the runtime keeps its fallback.
+    #[napi]
+    pub fn layout_box(&mut self, element_id: i64, version: f64) -> Result<Option<Vec<f64>>> {
+        let id = decode_node_id(element_id)?;
+        if !self.layout_flush(version) {
+            return Ok(None);
+        }
+        let engine = self.layout.as_ref().unwrap();
+        Ok(Some(
+            engine
+                .geometry(id)
+                .map(|g| geometry_values(&g).to_vec())
+                .unwrap_or_default(),
+        ))
+    }
+
+    /// getComputedStyle's resolved `[left, right, top, bottom]` of a positioned element
+    /// (`LayoutEngine::insets`), NaN for `auto`. Empty for a static element or one that
+    /// generates no box; `null` when styles were never pushed.
+    #[napi]
+    pub fn layout_insets(&mut self, element_id: i64, version: f64) -> Result<Option<Vec<f64>>> {
+        let id = decode_node_id(element_id)?;
+        if !self.layout_flush(version) {
+            return Ok(None);
+        }
+        let engine = self.layout.as_ref().unwrap();
+        Ok(Some(
+            engine
+                .insets(id)
+                .map(|v| v.iter().map(|&x| x as f64).collect())
+                .unwrap_or_default(),
+        ))
+    }
+
+    /// `layout_box` without a result array: writes the values into the document's geometry
+    /// buffer (`layout_geometry_buffer`) and returns 1, or returns 0 when the element
+    /// generates no box and -1 when styles were never pushed.
+    #[napi]
+    pub fn layout_box_into(&mut self, element_id: i64, version: f64) -> Result<i32> {
+        let id = decode_node_id(element_id)?;
+        if !self.layout_flush(version) {
+            return Ok(-1);
+        }
+        let Some(g) = self.layout.as_ref().unwrap().geometry(id) else {
+            return Ok(0);
+        };
+        for (cell, value) in self.geometry.iter().zip(geometry_values(&g)) {
+            cell.set(value);
+        }
+        Ok(1)
+    }
+
+    /// The buffer `layout_box_into` writes, as a `Float64Array` over the document's memory,
+    /// or `null` where the runtime doesn't allow external buffers (the runtime then calls
+    /// `layout_box`). The runtime asks once per document and keeps the array.
+    #[napi]
+    pub fn layout_geometry_buffer<'env>(
+        &self,
+        env: &'env napi::Env,
+    ) -> Result<Option<napi::bindgen_prelude::Float64ArraySlice<'env>>> {
+        use std::{cell::Cell, rc::Rc};
+        let buffer = self.geometry.clone();
+        // Cell<f64> has f64's layout.
+        let data = buffer.as_ptr() as *mut f64;
+        let copied = Rc::new(Cell::new(false));
+        let hint = (buffer, copied.clone());
+        // SAFETY: `data` points to GEOMETRY_LEN f64s owned by the buffer, which the hint
+        // keeps alive until the array is collected; the buffer never moves.
+        let array = unsafe {
+            napi::bindgen_prelude::Float64ArraySlice::from_external(
+                env,
+                data,
+                GEOMETRY_LEN,
+                hint,
+                |_, hint| {
+                    hint.1.set(true);
+                    drop(hint.0);
+                },
+            )
+        }?;
+        // Without external buffers napi-rs copies the data and finalizes at once; a copy
+        // would go stale.
+        Ok(if copied.get() { None } else { Some(array) })
+    }
+
+    /// The border boxes of the fragments of `element_id` (one per line box an inline
+    /// element spans), as `[left, top, right, bottom, ...]`.
+    #[napi]
+    pub fn layout_fragments(&mut self, element_id: i64, version: f64) -> Result<Option<Vec<f64>>> {
+        let id = decode_node_id(element_id)?;
+        if !self.layout_flush(version) {
+            return Ok(None);
+        }
+        let engine = self.layout.as_ref().unwrap();
+        Ok(Some(
+            engine
+                .fragments(id)
+                .unwrap_or_default()
+                .iter()
+                .flat_map(|r| [r.left, r.top, r.right, r.bottom])
+                .map(|v| v as f64)
+                .collect(),
+        ))
+    }
+
+    /// The document's scrollable overflow size, `[scrollWidth, scrollHeight]`.
+    #[napi]
+    pub fn layout_document_size(&mut self, version: f64) -> Vec<f64> {
+        if !self.layout_flush(version) {
+            return Vec::new();
+        }
+        let (w, h) = self.layout.as_ref().unwrap().document_scroll_size();
+        vec![w as f64, h as f64]
+    }
+
+    /// Measures `text` in the computed font of `element_id` (for SVG text), as
+    /// `[advance width, ascent, normal line height]`; `null` without styles.
+    #[napi]
+    pub fn layout_text_metrics(
+        &mut self,
+        element_id: i64,
+        text: String,
+        version: f64,
+    ) -> Result<Option<Vec<f64>>> {
+        let id = decode_node_id(element_id)?;
+        if !self.layout_flush(version) {
+            return Ok(None);
+        }
+        let Some(style) = self
+            .stylo
+            .as_ref()
+            .and_then(|styles| styles.computed_values(&self.store, id))
+        else {
+            return Ok(None);
+        };
+        let font = layout::text::FontMetrics::from_style(&style);
+        Ok(Some(vec![
+            font.measure(&text) as f64,
+            font.ascent as f64,
+            font.normal_line_height() as f64,
+        ]))
+    }
+
+    /// The elements under the client point `(x, y)`, topmost first (only the topmost
+    /// unless `all`), given the document's scroll offset.
+    #[napi]
+    pub fn layout_hit_test(
+        &mut self,
+        x: f64,
+        y: f64,
+        scroll_x: f64,
+        scroll_y: f64,
+        all: bool,
+        version: f64,
+    ) -> Option<Vec<i64>> {
+        if !self.layout_flush(version) {
+            return None;
+        }
+        let engine = self.layout.as_ref().unwrap();
+        let store = &self.store;
+        Some(
+            engine
+                .hit_test(
+                    x as f32,
+                    y as f32,
+                    (scroll_x as f32, scroll_y as f32),
+                    all,
+                    |node| store.in_inert_subtree(node),
+                )
+                .into_iter()
+                .map(encode_node_id)
+                .collect(),
+        )
+    }
+
+    /// Records the viewport's (the document's) scroll offset, which sticky boxes follow.
+    #[napi]
+    pub fn layout_set_viewport_scroll(&mut self, x: f64, y: f64) {
+        self.layout
+            .get_or_insert_with(|| Box::new(layout::LayoutEngine::new()))
+            .set_viewport_scroll(x as f32, y as f32);
+    }
+
+    /// Records an element's scroll offset for client rects and hit testing.
+    #[napi]
+    pub fn layout_set_scroll(&mut self, element_id: i64, x: f64, y: f64) -> Result<()> {
+        let id = decode_node_id(element_id)?;
+        self.layout
+            .get_or_insert_with(|| Box::new(layout::LayoutEngine::new()))
+            .set_scroll(id, x as f32, y as f32);
+        Ok(())
+    }
+
+    /// `[layouts, build ms, layout ms, boxes reused, boxes built]`.
+    #[napi]
+    pub fn layout_stats(&self) -> Vec<f64> {
+        self.layout.as_ref().map_or_else(Vec::new, |e| {
+            vec![
+                e.stats.layouts as f64,
+                e.stats.build_ns as f64 / 1e6,
+                e.stats.layout_ns as f64 / 1e6,
+                e.stats.reused_boxes as f64,
+                e.stats.built_boxes as f64,
+            ]
+        })
+    }
+
+    /// Lays the document out if needed and returns the layout generation, which stays the
+    /// same while no box's geometry can have changed; null when the runtime never pushed
+    /// style sheets.
+    #[napi]
+    pub fn layout_generation(&mut self, version: f64) -> Option<f64> {
+        if !self.layout_flush(version) {
+            return None;
+        }
+        Some(self.layout.as_ref().unwrap().generation() as f64)
+    }
+}
+
+impl NativeDocument {
+    /// Flushes styles and layout; false when the runtime never pushed style sheets.
+    pub(super) fn layout_flush(&mut self, version: f64) -> bool {
+        let Some(styles) = self.stylo.as_mut() else {
+            return false;
+        };
+        styles.flush(&mut self.store, version);
+        let viewport = styles.viewport();
+        self.layout
+            .get_or_insert_with(|| Box::new(layout::LayoutEngine::new()))
+            .update(&self.store, styles, version, viewport);
+        true
+    }
+}

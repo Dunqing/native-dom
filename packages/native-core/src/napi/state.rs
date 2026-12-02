@@ -1,0 +1,273 @@
+//! Element state the selectors and forms read: quirks mode, form controls, focus, dialogs, popovers, custom elements.
+
+use napi::bindgen_prelude::Result;
+use napi::Env;
+use napi_derive::napi;
+
+use crate::document::{self};
+use crate::napi_helpers::{decode_node_id, encode_node_id, to_napi_error};
+#[cfg(feature = "stylo")]
+use crate::stylo;
+
+use super::document::NativeDocument;
+
+/// Registers the function constraint validation uses for the `pattern` attribute on this
+/// thread: `(pattern, value)` returns 0 when `value` matches, 1 when it doesn't, and 2 when
+/// the pattern doesn't compile. native-core has no ECMAScript regular expressions, so the
+/// runtime evaluates patterns with V8's RegExp; native-core caches each answer.
+#[napi(ts_args_type = "evaluator: (pattern: string, value: string) => number")]
+pub fn set_pattern_evaluator(
+    env: Env,
+    evaluator: napi::bindgen_prelude::Function<
+        napi::bindgen_prelude::FnArgs<(String, String)>,
+        u32,
+    >,
+) -> Result<()> {
+    #[cfg(feature = "stylo")]
+    return stylo::forms::set_pattern_evaluator(env, evaluator);
+    #[cfg(not(feature = "stylo"))]
+    {
+        let _ = (env, evaluator);
+        Ok(())
+    }
+}
+
+#[napi]
+impl NativeDocument {
+    #[napi]
+    pub fn is_quirks_mode(&self) -> bool {
+        self.store.quirks_mode
+    }
+
+    #[napi]
+    pub fn set_quirks_mode(&mut self, quirks: bool) {
+        self.store.quirks_mode = quirks;
+    }
+
+    /// Sets the document's pragma-set default language, which `:lang()` matches
+    /// for elements without a `lang` attribute.
+    #[napi]
+    pub fn set_content_language(&mut self, language: String) {
+        self.store.content_language = Some(language);
+    }
+
+    /// Sets the page's color scheme from the contents of the document's
+    /// `<meta name=color-scheme>` elements in tree order (the first that parses
+    /// applies), and returns whether it changed.
+    #[napi]
+    pub fn set_page_color_scheme(&mut self, contents: Vec<String>) -> bool {
+        #[cfg(feature = "stylo")]
+        {
+            let dark = stylo::page_color_scheme_is_dark(&contents);
+            if dark == self.store.page_color_scheme_dark {
+                return false;
+            }
+            self.store.page_color_scheme_dark = dark;
+            if let Some(engine) = self.stylo.as_mut() {
+                engine.set_page_color_scheme(&self.store, dark);
+            }
+            true
+        }
+        #[cfg(not(feature = "stylo"))]
+        {
+            let _ = contents;
+            false
+        }
+    }
+
+    #[napi]
+    pub fn set_html_document(&mut self, is_html: bool) {
+        self.store.is_html_document = is_html;
+    }
+
+    #[napi]
+    pub fn set_selector_form_state(
+        &mut self,
+        element_id: i64,
+        no_selected_option: bool,
+        checked: Option<bool>,
+        selected: Option<bool>,
+    ) -> Result<bool> {
+        self.store
+            .set_selector_form_state(
+                decode_node_id(element_id)?,
+                document::SelectorFormState {
+                    checked,
+                    selected,
+                    no_selected_option,
+                },
+            )
+            .map_err(to_napi_error)
+    }
+
+    /// Mirrors an element's runtime-only state for selector matching and validation:
+    /// a form control's current value when dirty, and `flags`: 1 `indeterminate`,
+    /// 2 a custom validity message, 4 the user edited the value, 8 a media element
+    /// is playing.
+    #[napi]
+    pub fn set_control_state(
+        &mut self,
+        element_id: i64,
+        value: Option<String>,
+        flags: u32,
+    ) -> Result<bool> {
+        self.store
+            .set_control_state(
+                decode_node_id(element_id)?,
+                document::ControlState {
+                    value,
+                    indeterminate: flags & 1 != 0,
+                    custom_error: flags & 2 != 0,
+                    edited: flags & 4 != 0,
+                    playing: flags & 8 != 0,
+                },
+            )
+            .map_err(to_napi_error)
+    }
+
+    /// An HTML form control's ValidityState as flags: 1 valueMissing, 2 typeMismatch,
+    /// 8 tooLong, 16 tooShort, 32 rangeUnderflow, 64 rangeOverflow,
+    /// 4 patternMismatch, 128 stepMismatch, 512 customError. The same check `:valid` and
+    /// `:invalid` use.
+    #[napi]
+    pub fn validity_flags(&self, element_id: i64) -> Result<u32> {
+        let id = decode_node_id(element_id)?;
+        self.store.node(id).map_err(to_napi_error)?;
+        #[cfg(feature = "stylo")]
+        return Ok(stylo::forms::validity(&self.store, id));
+        #[cfg(not(feature = "stylo"))]
+        Ok(0)
+    }
+
+    /// Records the document fragment `root_id` as the shadow root of `host_id`.
+    #[napi]
+    pub fn attach_shadow_root(&mut self, host_id: i64, root_id: i64) -> Result<()> {
+        let host = decode_node_id(host_id)?;
+        let root = decode_node_id(root_id)?;
+        self.store
+            .attach_shadow_root(host, root)
+            .map_err(to_napi_error)
+    }
+
+    /// Whether the focused element matches `:focus-visible`.
+    #[napi]
+    pub fn set_selector_focus_visible(&mut self, visible: bool) {
+        self.store.set_selector_focus_visible(visible);
+    }
+
+    /// Sets or clears a dialog's "is modal" flag (`showModal()`, `close()`),
+    /// which `:modal` matches.
+    #[napi]
+    pub fn set_dialog_modal(&mut self, node_id: i64, modal: bool) -> Result<()> {
+        self.store.set_dialog_modal(decode_node_id(node_id)?, modal);
+        Ok(())
+    }
+
+    /// Whether a dialog's "is modal" flag is set. Removing it from the
+    /// document clears the flag; as Chromium, removing its open attribute
+    /// doesn't.
+    #[napi]
+    pub fn is_dialog_modal(&self, node_id: i64) -> Result<bool> {
+        Ok(self.store.is_modal(decode_node_id(node_id)?))
+    }
+
+    /// Sets or clears a popover's showing state (`showPopover()`,
+    /// `hidePopover()`), which `:popover-open` matches.
+    #[napi]
+    pub fn set_popover_open(&mut self, node_id: i64, open: bool) -> Result<()> {
+        self.store.set_popover_open(decode_node_id(node_id)?, open);
+        Ok(())
+    }
+
+    /// Whether a popover is showing. Removing it from the document hides it,
+    /// and the auto popovers above it.
+    #[napi]
+    pub fn is_popover_open(&self, node_id: i64) -> Result<bool> {
+        Ok(self.store.is_popover_open(decode_node_id(node_id)?))
+    }
+
+    /// The top layer, bottom first, as node ids, each negated when the entry
+    /// is a modal dialog (positive for a showing popover). Empty in a document
+    /// that never showed either.
+    #[napi]
+    pub fn top_layer(&self) -> Vec<i64> {
+        self.store
+            .top_layer
+            .iter()
+            .map(|entry| {
+                let id = encode_node_id(entry.id);
+                if entry.modal {
+                    -id
+                } else {
+                    id
+                }
+            })
+            .collect()
+    }
+
+    /// The focused node and the shadow hosts through which focus is retargeted.
+    #[napi]
+    pub fn set_selector_focus(&mut self, ids: Vec<i64>) -> Result<()> {
+        let focus = ids.into_iter().map(decode_node_id).collect::<Result<_>>()?;
+        self.store.set_selector_focus(focus);
+        Ok(())
+    }
+
+    /// Sets the is value of a customized built-in element, which serialization
+    /// writes as an `is` attribute when the element has none.
+    #[napi]
+    pub fn set_is_value(&mut self, node_id: i64, value: String) -> Result<()> {
+        let id = decode_node_id(node_id)?;
+        self.store.set_is_value(id, value);
+        Ok(())
+    }
+
+    /// Records a custom element name defined in this document's registry, and
+    /// whether its definition is form-associated (`:disabled`/`:enabled` apply).
+    /// Elements created with it afterwards match `:defined`.
+    #[napi]
+    pub fn define_custom_element(&mut self, name: String, form_associated: Option<bool>) {
+        self.store
+            .define_custom_element(name, form_associated.unwrap_or(false));
+    }
+
+    /// Records that the element's custom element constructor threw, so
+    /// `:defined` does not match it. Returns whether that changed.
+    #[napi]
+    pub fn set_custom_element_failed(&mut self, node_id: i64) -> Result<bool> {
+        let id = decode_node_id(node_id)?;
+        Ok(self.store.set_custom_element_failed(id))
+    }
+
+    /// Whether the node is inside a template element's contents, where
+    /// custom elements are never upgraded.
+    #[napi]
+    pub fn is_in_template_contents(&self, node_id: i64) -> Result<bool> {
+        Ok(self.store.is_in_template_contents(decode_node_id(node_id)?))
+    }
+
+    /// Mirrors the element's custom states (`ElementInternals.states`),
+    /// which `:state()` matches.
+    #[napi]
+    pub fn set_custom_states(&mut self, node_id: i64, states: Vec<String>) -> Result<()> {
+        let id = decode_node_id(node_id)?;
+        self.store.set_custom_states(id, states);
+        Ok(())
+    }
+
+    /// Records that a custom element constructor ran for the element, so
+    /// `:defined` matches it. Returns whether that changed.
+    #[napi]
+    pub fn set_custom_element_defined(&mut self, node_id: i64) -> Result<bool> {
+        let id = decode_node_id(node_id)?;
+        Ok(self.store.set_custom_element_defined(id))
+    }
+
+    /// The element `:target` matches, or null when the URL fragment indicates none.
+    #[napi]
+    pub fn set_selector_target(&mut self, id: Option<i64>) -> Result<()> {
+        let target = id.map(decode_node_id).transpose()?;
+        self.store.set_selector_target(target);
+        Ok(())
+    }
+}

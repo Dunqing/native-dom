@@ -1,0 +1,404 @@
+//! Style: queued sheets, computed values, animations and `CSS.supports`.
+
+use napi::bindgen_prelude::Result;
+use napi_derive::napi;
+
+use crate::napi_helpers::{decode_node_id, encode_node_id, StrArg};
+#[cfg(feature = "stylo")]
+use crate::stylo;
+
+use super::cssom::StyloStyleSheet;
+use super::document::NativeDocument;
+
+/// `CSS.supports(conditionText)` and `CSS.supports(property, value)`, as Stylo's
+/// `@supports` evaluates them.
+#[napi]
+pub fn stylo_supports(condition_or_property: String, value: Option<String>) -> bool {
+    stylo::declarations::supports(&condition_or_property, value.as_deref())
+}
+
+#[napi]
+impl NativeDocument {
+    /// Queues a CSSOM sheet for the next `stylo_apply_sheets` or
+    /// `stylo_apply_shadow_sheets`.
+    #[napi]
+    pub fn stylo_queue_sheet(&mut self, sheet: &StyloStyleSheet) {
+        self.stylo_queued_sheets
+            .push(stylo::sheet_handle(&sheet.inner));
+    }
+
+    /// Makes the document's author stylesheets its first `keep` current ones followed by
+    /// the queued sheets.
+    #[napi]
+    pub fn stylo_apply_sheets(&mut self, width: u32, height: u32, keep: u32) {
+        let sheets = std::mem::take(&mut self.stylo_queued_sheets);
+        self.stylo_engine(width, height)
+            .set_author_stylesheets(sheets, keep as usize);
+    }
+
+    /// Makes the queued sheets the stylesheets of shadow root `root_id`.
+    #[napi]
+    pub fn stylo_apply_shadow_sheets(&mut self, root_id: i64) -> Result<()> {
+        let root = decode_node_id(root_id)?;
+        let sheets = std::mem::take(&mut self.stylo_queued_sheets);
+        if let Some(engine) = self.stylo.as_mut() {
+            engine.set_shadow_stylesheets(root, sheets);
+        }
+        Ok(())
+    }
+
+    /// Sets the document timeline's time, in milliseconds, that CSS animations and
+    /// transitions run on. The next computed-style read or animation tick applies it.
+    #[napi]
+    pub fn stylo_set_animation_time(&mut self, time: f64) {
+        if let Some(engine) = self.stylo.as_mut() {
+            engine.set_time(time / 1000.0);
+        }
+    }
+
+    /// Restyles for the current animation time and returns the CSS animation and
+    /// transition events found since the last tick, as `[type, element id, animation
+    /// name or property, elapsed seconds, pseudo-element, ...]`.
+    #[napi]
+    pub fn stylo_tick_animations(&mut self) -> Vec<String> {
+        let Some(engine) = self.stylo.as_mut() else {
+            return Vec::new();
+        };
+        engine.flush(&mut self.store, 0.0);
+        let mut out = Vec::new();
+        for event in engine.take_animation_events() {
+            out.push(event.kind.event_type().to_owned());
+            out.push(encode_node_id(event.target).to_string());
+            out.push(event.name);
+            // Stylo times are f32: print the f32 so 0.2 stays 0.2.
+            out.push((event.elapsed as f32).to_string());
+            out.push(
+                event
+                    .pseudo
+                    .map(|pseudo| cssparser::ToCss::to_css_string(&pseudo))
+                    .unwrap_or_default(),
+            );
+        }
+        out
+    }
+
+    /// Registers Web Animations effect `id`: its easing, its composite operation, and
+    /// its keyframes as `[computed offset, easing, composite, declarations, ...]`.
+    /// Returns false when the easing does not parse.
+    #[napi]
+    pub fn stylo_set_web_effect(
+        &mut self,
+        id: u32,
+        easing: String,
+        composite: String,
+        keyframes: Vec<String>,
+    ) -> bool {
+        let Some(engine) = self.stylo.as_mut() else {
+            return false;
+        };
+        let keyframes = keyframes
+            .chunks_exact(4)
+            .map(|k| {
+                (
+                    k[0].parse().unwrap_or(0.0),
+                    k[1].clone(),
+                    k[2].clone(),
+                    k[3].clone(),
+                )
+            })
+            .collect();
+        engine.set_web_effect(id, &easing, &composite, keyframes)
+    }
+
+    /// Sets the Web Animations effects in effect, in composite order, as `[element id,
+    /// effect id, directed progress, before phase (0 or 1), ...]`, forgetting the
+    /// registered effects not among them. Returns 0 when nothing changed, 1 when
+    /// something did, and 2 when an effect is not registered (nothing changes then).
+    #[napi]
+    pub fn stylo_set_web_animations(&mut self, effects: Vec<f64>) -> Result<u32> {
+        let Some(engine) = self.stylo.as_mut() else {
+            return Ok(0);
+        };
+        let mut active = Vec::with_capacity(effects.len() / 4);
+        for e in effects.chunks_exact(4) {
+            active.push(stylo::ActiveEffect {
+                target: decode_node_id(e[0] as i64)?,
+                effect: e[1] as u32,
+                progress: e[2],
+                before: e[3] != 0.0,
+            });
+        }
+        Ok(engine.set_web_animations(active))
+    }
+
+    /// Whether CSS animations or transitions are running or waiting to start.
+    #[napi]
+    pub fn stylo_animating(&self) -> bool {
+        self.stylo.as_ref().is_some_and(|engine| engine.animating())
+    }
+
+    /// Whether animation frames are needed to fire CSS animation or transition events.
+    #[napi]
+    pub fn stylo_needs_animation_ticks(&self) -> bool {
+        self.stylo
+            .as_ref()
+            .is_some_and(|engine| engine.needs_ticks())
+    }
+
+    /// Whether a style change may start a CSS animation or transition.
+    #[napi]
+    pub fn stylo_may_animate(&self) -> bool {
+        self.stylo
+            .as_ref()
+            .is_some_and(|engine| engine.may_animate())
+    }
+
+    /// Restyles for the current animation time and lists the CSS animations and
+    /// transitions of connected elements, as `[kind ("animation" or "transition"),
+    /// element id, pseudo-element, name or property, creation time, delay, duration,
+    /// iterations ("Infinity" for infinite), direction, fill, state ("running",
+    /// "paused" or "finished"), paused local time, ...]`, times in milliseconds. Their
+    /// events wait for the next `styloTickAnimations()`.
+    #[napi]
+    pub fn stylo_css_animations(&mut self) -> Vec<String> {
+        let Some(engine) = self.stylo.as_mut() else {
+            return Vec::new();
+        };
+        engine.flush(&mut self.store, 0.0);
+        let mut out = Vec::new();
+        for item in engine.css_animations(&self.store) {
+            let (state, paused) = match item.state {
+                stylo::CssAnimationState::Running => ("running", 0.0),
+                stylo::CssAnimationState::Paused(time) => ("paused", time),
+                stylo::CssAnimationState::Finished => ("finished", 0.0),
+            };
+            out.push(
+                if item.transition {
+                    "transition"
+                } else {
+                    "animation"
+                }
+                .to_owned(),
+            );
+            out.push(encode_node_id(item.target).to_string());
+            out.push(
+                item.pseudo
+                    .map(|pseudo| cssparser::ToCss::to_css_string(&pseudo))
+                    .unwrap_or_default(),
+            );
+            out.push(item.name);
+            out.push((item.created * 1000.0).to_string());
+            // Stylo keeps delays and durations as f32: go through the f32's shortest
+            // form, so 0.1 s reads 100 ms.
+            for time in [item.delay, item.duration] {
+                let seconds: f64 = (time as f32).to_string().parse().unwrap_or(time);
+                out.push((seconds * 1000.0).to_string());
+            }
+            out.push(if item.iterations.is_infinite() {
+                "Infinity".to_owned()
+            } else {
+                item.iterations.to_string()
+            });
+            out.push(item.direction);
+            out.push(item.fill);
+            out.push(state.to_owned());
+            out.push((paused * 1000.0).to_string());
+        }
+        out
+    }
+
+    /// Finishes (`finish` true) or cancels a CSS animation of `element_id` (by name)
+    /// or a transition (by property and creation time in milliseconds), as
+    /// `Animation.finish()` and `cancel()` do. Returns false when there is none.
+    #[napi]
+    pub fn stylo_control_css_animation(
+        &mut self,
+        element_id: i64,
+        pseudo: String,
+        transition: bool,
+        name: String,
+        created: f64,
+        finish: bool,
+    ) -> Result<bool> {
+        let target = decode_node_id(element_id)?;
+        let Some(engine) = self.stylo.as_mut() else {
+            return Ok(false);
+        };
+        let pseudo = if pseudo.is_empty() {
+            None
+        } else {
+            match stylo::pseudo_element(&pseudo) {
+                Some(pseudo) => Some(pseudo),
+                None => return Ok(false),
+            }
+        };
+        let control = if finish {
+            stylo::CssAnimationControl::Finish
+        } else {
+            stylo::CssAnimationControl::Cancel
+        };
+        Ok(engine.control_css_animation(
+            &self.store,
+            target,
+            pseudo,
+            transition.then_some(created / 1000.0),
+            &name,
+            control,
+        ))
+    }
+
+    /// Spike: the computed value of `property` on `element_id`, computed by Stylo after
+    /// syncing with the store unless `version` was synced already. `null` means the
+    /// element is not in the styled document tree, so the runtime falls back.
+    #[napi]
+    pub fn stylo_computed_value(
+        &mut self,
+        element_id: i64,
+        #[napi(ts_arg_type = "string")] property: StrArg,
+        version: f64,
+        #[napi(ts_arg_type = "string | undefined | null")] pseudo: Option<StrArg>,
+    ) -> Result<Option<String>> {
+        let id = decode_node_id(element_id)?;
+        let Some(engine) = self.stylo.as_mut() else {
+            return Ok(None);
+        };
+        engine.flush(&mut self.store, version);
+        Ok(match pseudo.as_deref() {
+            Some(pseudo) => engine.pseudo_value(&self.store, id, pseudo, &property),
+            None => engine.value(&self.store, id, &property),
+        })
+    }
+
+    /// getComputedStyle's `transform` with percentages resolved against a `width` by
+    /// `height` layout box (see `StyleEngine::transform_value`). `null` as for
+    /// [`Self::stylo_computed_value`].
+    #[napi]
+    pub fn stylo_transform(
+        &mut self,
+        element_id: i64,
+        version: f64,
+        width: f64,
+        height: f64,
+    ) -> Result<Option<String>> {
+        let id = decode_node_id(element_id)?;
+        let Some(engine) = self.stylo.as_mut() else {
+            return Ok(None);
+        };
+        engine.flush(&mut self.store, version);
+        Ok(engine.transform_value(&self.store, id, width as f32, height as f32))
+    }
+
+    /// [`Self::stylo_computed_value`] for several properties in one call: `properties`
+    /// is their names separated by spaces, and the values come back in that order,
+    /// separated by NUL (which CSS input never keeps: parsing replaces it with U+FFFD).
+    /// One string costs less to return than an array of them.
+    #[napi]
+    pub fn stylo_computed_values(
+        &mut self,
+        element_id: i64,
+        #[napi(ts_arg_type = "string")] properties: StrArg,
+        version: f64,
+        #[napi(ts_arg_type = "string | undefined | null")] pseudo: Option<StrArg>,
+    ) -> Result<Option<String>> {
+        let id = decode_node_id(element_id)?;
+        let Some(engine) = self.stylo.as_mut() else {
+            return Ok(None);
+        };
+        engine.flush(&mut self.store, version);
+        let mut values = String::new();
+        for (index, property) in properties.split(' ').enumerate() {
+            let value = match pseudo.as_deref() {
+                Some(pseudo) => engine.pseudo_value(&self.store, id, pseudo, property),
+                None => engine.value(&self.store, id, property),
+            };
+            let Some(value) = value else {
+                return Ok(None);
+            };
+            if index > 0 {
+                values.push('\0');
+            }
+            values.push_str(&value);
+        }
+        Ok(Some(values))
+    }
+
+    /// checkVisibility()'s style checks, walking the flat tree natively (see
+    /// `StyleEngine::check_visibility`). `flags`: 1 checks display (no layout boxes), 2
+    /// opacity, 4 visibility.
+    #[napi]
+    pub fn stylo_check_visibility(
+        &mut self,
+        element_id: i64,
+        version: f64,
+        flags: u32,
+    ) -> Result<bool> {
+        let id = decode_node_id(element_id)?;
+        let Some(engine) = self.stylo.as_mut() else {
+            return Ok(true);
+        };
+        engine.flush(&mut self.store, version);
+        Ok(engine.check_visibility(
+            &self.store,
+            id,
+            flags & 1 != 0,
+            flags & 2 != 0,
+            flags & 4 != 0,
+        ))
+    }
+
+    /// Spike: every longhand of `element_id` as `[name, value, ...]`.
+    #[napi]
+    pub fn stylo_computed_all(
+        &mut self,
+        element_id: i64,
+        version: f64,
+        pseudo: Option<String>,
+    ) -> Result<Option<Vec<String>>> {
+        let id = decode_node_id(element_id)?;
+        let Some(engine) = self.stylo.as_mut() else {
+            return Ok(None);
+        };
+        engine.flush(&mut self.store, version);
+        Ok(match pseudo.as_deref() {
+            Some(pseudo) => engine.pseudo_all_values(&self.store, id, pseudo),
+            None => engine.all_values(&self.store, id),
+        })
+    }
+
+    /// Spike: `[flushes, sync ms, traversal ms]`.
+    #[napi]
+    pub fn stylo_stats(&self) -> Vec<f64> {
+        self.stylo.as_ref().map_or_else(Vec::new, |e| {
+            vec![
+                e.stats.flushes as f64,
+                e.stats.sync_ns as f64 / 1e6,
+                e.stats.traverse_ns as f64 / 1e6,
+            ]
+        })
+    }
+}
+
+impl NativeDocument {
+    pub(super) fn stylo_engine(&mut self, width: u32, height: u32) -> &mut stylo::StyleEngine {
+        if self
+            .stylo
+            .as_ref()
+            .is_some_and(|e| e.viewport() != (width, height))
+        {
+            self.stylo = None;
+        }
+        let store = &self.store;
+        self.stylo.get_or_insert_with(|| {
+            let mut engine = Box::new(stylo::StyleEngine::new(width, height));
+            engine.set_page_color_scheme(store, store.page_color_scheme_dark);
+            engine
+        })
+    }
+}
+
+/// Sets the device's `prefers-reduced-motion` setting (true for `reduce`) for the
+/// stylesheets parsed after it on this thread.
+#[napi]
+pub fn stylo_set_prefers_reduced_motion(reduce: bool) {
+    stylo::set_prefers_reduced_motion(reduce);
+}

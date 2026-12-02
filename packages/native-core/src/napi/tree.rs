@@ -1,0 +1,637 @@
+//! Tree mutation: creating, inserting, removing and cloning nodes, attributes, text and serialization.
+
+use napi::bindgen_prelude::{Either, Result};
+use napi::Env;
+use napi_derive::napi;
+
+use crate::document::StoreError;
+use crate::napi_helpers::{
+    decode_node_id, encode_node_id, invalid_arg_error, to_napi_error, StrArg,
+};
+use crate::node::{ElementNamespace, NodeId, NodeKind};
+use crate::parser::{
+    create_html_fragment, insert_html_fragment, replace_with_html_fragment, set_html_fragment,
+};
+use crate::serializer::{serialize_children, serialize_node, text_content};
+#[cfg(feature = "stylo")]
+use crate::stylo;
+
+use super::document::NativeDocument;
+
+#[napi]
+impl NativeDocument {
+    #[napi]
+    pub fn create_element(
+        &mut self,
+        env: Env,
+        #[napi(ts_arg_type = "string")] local_name: StrArg,
+    ) -> i64 {
+        self.reclaim_detached(&env);
+        let id = self.store.create_element(local_name.as_str());
+        self.store.note_created(id);
+        encode_node_id(id)
+    }
+
+    /// The namespace of element `element_id` as a code: 0 HTML, 1 SVG, 2 MathML, 3 another
+    /// namespace or none, 4 not an element.
+    #[napi]
+    pub fn element_namespace_code(&self, element_id: i64) -> Result<u32> {
+        Ok(
+            match self.store.element_namespace(decode_node_id(element_id)?) {
+                Ok(ElementNamespace::Html) => 0,
+                Ok(ElementNamespace::Svg) => 1,
+                Ok(ElementNamespace::MathMl) => 2,
+                Ok(ElementNamespace::Other) => 3,
+                Err(_) => 4,
+            },
+        )
+    }
+
+    /// Sets the namespace of an element created by `createElementNS`. Elements are
+    /// HTML by default; `null` or an empty string means no namespace.
+    #[napi]
+    pub fn set_element_namespace(
+        &mut self,
+        element_id: i64,
+        namespace_uri: Option<String>,
+    ) -> Result<()> {
+        self.store
+            .set_element_namespace(
+                decode_node_id(element_id)?,
+                ElementNamespace::from_uri(namespace_uri.as_deref()),
+            )
+            .map_err(to_napi_error)
+    }
+
+    /// `createElement` and `setElementNamespace` in one call, for `createElementNS`.
+    #[napi(js_name = "createElementNS")]
+    pub fn create_element_ns(
+        &mut self,
+        env: Env,
+        #[napi(ts_arg_type = "string")] qualified_name: StrArg,
+        #[napi(ts_arg_type = "string | undefined | null")] namespace_uri: Option<StrArg>,
+    ) -> Result<i64> {
+        self.reclaim_detached(&env);
+        let id = self.store.create_element(qualified_name.as_str());
+        self.store.note_created(id);
+        let namespace = ElementNamespace::from_uri(namespace_uri.as_deref());
+        if namespace != ElementNamespace::Html {
+            self.store
+                .set_element_namespace(id, namespace)
+                .map_err(to_napi_error)?;
+        }
+        Ok(encode_node_id(id))
+    }
+
+    #[napi]
+    pub fn create_text_node(
+        &mut self,
+        env: Env,
+        #[napi(ts_arg_type = "string")] value: StrArg,
+    ) -> i64 {
+        self.reclaim_detached(&env);
+        let id = self.store.create_text(value.as_str());
+        self.store.note_created(id);
+        encode_node_id(id)
+    }
+
+    /// A text node that is a CDATA section, for XML documents.
+    #[napi(js_name = "createCDATASection")]
+    pub fn create_cdata_section(
+        &mut self,
+        env: Env,
+        #[napi(ts_arg_type = "string")] value: StrArg,
+    ) -> i64 {
+        self.reclaim_detached(&env);
+        let id = self.store.create_cdata_section(value.as_str());
+        self.store.note_created(id);
+        encode_node_id(id)
+    }
+
+    #[napi]
+    pub fn create_comment(
+        &mut self,
+        env: Env,
+        #[napi(ts_arg_type = "string")] value: StrArg,
+    ) -> i64 {
+        self.reclaim_detached(&env);
+        let id = self.store.create_comment(value.as_str());
+        self.store.note_created(id);
+        encode_node_id(id)
+    }
+
+    #[napi]
+    pub fn create_document_type(
+        &mut self,
+        env: Env,
+        name: String,
+        public_id: String,
+        system_id: String,
+    ) -> i64 {
+        self.reclaim_detached(&env);
+        let id = self.store.create_document_type(name, public_id, system_id);
+        self.store.note_created(id);
+        encode_node_id(id)
+    }
+
+    #[napi]
+    pub fn create_document_fragment(&mut self, env: Env) -> i64 {
+        self.reclaim_detached(&env);
+        let id = self.store.create_document_fragment();
+        self.store.note_created(id);
+        encode_node_id(id)
+    }
+
+    #[napi]
+    pub fn create_html_fragment(
+        &mut self,
+        env: Env,
+        html: String,
+        context_name: String,
+    ) -> Result<i64> {
+        self.reclaim_detached(&env);
+        let id =
+            create_html_fragment(&mut self.store, &html, &context_name).map_err(to_napi_error)?;
+        self.store.note_created(id);
+        Ok(encode_node_id(id))
+    }
+
+    #[napi]
+    pub fn document_type_name(&self, node_id: i64) -> Result<String> {
+        self.store
+            .document_type_name(decode_node_id(node_id)?)
+            .map_err(to_napi_error)
+    }
+
+    #[napi]
+    pub fn document_type_public_id(&self, node_id: i64) -> Result<String> {
+        self.store
+            .document_type_public_id(decode_node_id(node_id)?)
+            .map_err(to_napi_error)
+    }
+
+    #[napi]
+    pub fn document_type_system_id(&self, node_id: i64) -> Result<String> {
+        self.store
+            .document_type_system_id(decode_node_id(node_id)?)
+            .map_err(to_napi_error)
+    }
+
+    #[napi]
+    pub fn template_content(&self, element_id: i64) -> Result<Option<i64>> {
+        self.store
+            .template_content(decode_node_id(element_id)?)
+            .map(|id| id.map(encode_node_id))
+            .map_err(to_napi_error)
+    }
+
+    /// Appends `child_id` and returns the radios the insertion unchecks, as
+    /// `radios_unchecked_by_insertion` does, in the same call.
+    #[napi]
+    pub fn append_child(&mut self, parent_id: i64, child_id: i64) -> Result<Option<Vec<i64>>> {
+        let (parent, child) = (decode_node_id(parent_id)?, decode_node_id(child_id)?);
+        self.store
+            .append_child(parent, child)
+            .map_err(to_napi_error)?;
+        Ok(self.radios_unchecked_by(parent, Some(child), Some(child)))
+    }
+
+    #[napi]
+    pub fn append_children(
+        &mut self,
+        parent_id: i64,
+        child_ids: Vec<i64>,
+    ) -> Result<Either<bool, Vec<i64>>> {
+        let children = child_ids
+            .into_iter()
+            .map(decode_node_id)
+            .collect::<Result<Vec<_>>>()?;
+        let parent = decode_node_id(parent_id)?;
+        let moved = self
+            .store
+            .append_children(parent, &children)
+            .map_err(to_napi_error)?;
+        Ok(self.insertion_result(moved, parent, children.first(), children.last()))
+    }
+
+    #[napi]
+    pub fn append_child_with_element_init(
+        &mut self,
+        env: Env,
+        parent_id: i64,
+        child_id: i64,
+        attribute_names: Vec<String>,
+        attribute_values: Vec<String>,
+        #[napi(ts_arg_type = "string | undefined | null")] text_content: Option<StrArg>,
+    ) -> Result<i64> {
+        self.reclaim_detached(&env);
+        if attribute_names.len() != attribute_values.len() {
+            return Err(invalid_arg_error(
+                "attribute name/value arrays must have the same length",
+            ));
+        }
+        let child = self
+            .store
+            .append_child_with_element_init(
+                decode_node_id(parent_id)?,
+                decode_node_id(child_id)?,
+                attribute_names.into_iter().zip(attribute_values),
+                text_content.as_deref(),
+            )
+            .map_err(to_napi_error)?;
+        Ok(encode_node_id(child))
+    }
+
+    #[napi]
+    pub fn append_child_with_text_init(
+        &mut self,
+        env: Env,
+        parent_id: i64,
+        child_id: i64,
+        #[napi(ts_arg_type = "string | undefined | null")] text_content: Option<StrArg>,
+    ) -> Result<i64> {
+        self.reclaim_detached(&env);
+        let child = self
+            .store
+            .append_child_with_text_init(
+                decode_node_id(parent_id)?,
+                decode_node_id(child_id)?,
+                text_content.as_deref(),
+            )
+            .map_err(to_napi_error)?;
+        Ok(encode_node_id(child))
+    }
+
+    #[napi]
+    pub fn append_child_with_attribute_and_text_init(
+        &mut self,
+        env: Env,
+        parent_id: i64,
+        child_id: i64,
+        #[napi(ts_arg_type = "string")] attribute_name: StrArg,
+        #[napi(ts_arg_type = "string")] attribute_value: StrArg,
+        #[napi(ts_arg_type = "string | undefined | null")] text_content: Option<StrArg>,
+    ) -> Result<i64> {
+        self.reclaim_detached(&env);
+        let child = self
+            .store
+            .append_child_with_element_init(
+                decode_node_id(parent_id)?,
+                decode_node_id(child_id)?,
+                [(attribute_name, attribute_value)],
+                text_content.as_deref(),
+            )
+            .map_err(to_napi_error)?;
+        Ok(encode_node_id(child))
+    }
+
+    #[napi]
+    pub fn append_text_child(
+        &mut self,
+        env: Env,
+        parent_id: i64,
+        #[napi(ts_arg_type = "string")] value: StrArg,
+    ) -> Result<i64> {
+        self.reclaim_detached(&env);
+        let child = self
+            .store
+            .append_text_child(decode_node_id(parent_id)?, value.as_str())
+            .map_err(to_napi_error)?;
+        Ok(encode_node_id(child))
+    }
+
+    #[napi]
+    pub fn append_document_fragment(
+        &mut self,
+        parent_id: i64,
+        fragment_id: i64,
+    ) -> Result<Either<bool, Vec<i64>>> {
+        let (parent, fragment) = (decode_node_id(parent_id)?, decode_node_id(fragment_id)?);
+        let (first, last) = self.child_range(fragment)?;
+        let moved = self
+            .store
+            .append_document_fragment(parent, fragment)
+            .map_err(to_napi_error)?;
+        Ok(self.insertion_result(moved, parent, first.as_ref(), last.as_ref()))
+    }
+
+    #[napi]
+    pub fn insert_document_fragment(
+        &mut self,
+        parent_id: i64,
+        fragment_id: i64,
+        reference_id: Option<i64>,
+    ) -> Result<Either<bool, Vec<i64>>> {
+        let (parent, fragment) = (decode_node_id(parent_id)?, decode_node_id(fragment_id)?);
+        let (first, last) = self.child_range(fragment)?;
+        let moved = self
+            .store
+            .insert_document_fragment(
+                parent,
+                fragment,
+                reference_id.map(decode_node_id).transpose()?,
+            )
+            .map_err(to_napi_error)?;
+        Ok(self.insertion_result(moved, parent, first.as_ref(), last.as_ref()))
+    }
+
+    #[napi]
+    pub fn insert_before(
+        &mut self,
+        parent_id: i64,
+        child_id: i64,
+        reference_id: Option<i64>,
+    ) -> Result<Option<Vec<i64>>> {
+        let (parent, child) = (decode_node_id(parent_id)?, decode_node_id(child_id)?);
+        self.store
+            .insert_before(parent, child, reference_id.map(decode_node_id).transpose()?)
+            .map_err(to_napi_error)?;
+        Ok(self.radios_unchecked_by(parent, Some(child), Some(child)))
+    }
+
+    #[napi]
+    pub fn remove_child(&mut self, parent_id: i64, child_id: i64) -> Result<i64> {
+        let child = self
+            .store
+            .remove_child(decode_node_id(parent_id)?, decode_node_id(child_id)?)
+            .map_err(to_napi_error)?;
+        Ok(encode_node_id(child))
+    }
+
+    #[napi]
+    pub fn replace_child(
+        &mut self,
+        parent_id: i64,
+        new_child_id: i64,
+        old_child_id: i64,
+    ) -> Result<Option<Vec<i64>>> {
+        let (parent, new_child) = (decode_node_id(parent_id)?, decode_node_id(new_child_id)?);
+        self.store
+            .replace_child(parent, new_child, decode_node_id(old_child_id)?)
+            .map_err(to_napi_error)?;
+        Ok(self.radios_unchecked_by(parent, Some(new_child), Some(new_child)))
+    }
+
+    #[napi]
+    pub fn replace_children(
+        &mut self,
+        parent_id: i64,
+        child_ids: Vec<i64>,
+    ) -> Result<Either<bool, Vec<i64>>> {
+        let children = child_ids
+            .into_iter()
+            .map(decode_node_id)
+            .collect::<Result<Vec<_>>>()?;
+        let parent = decode_node_id(parent_id)?;
+        let moved = self
+            .store
+            .replace_children(parent, &children)
+            .map_err(to_napi_error)?;
+        Ok(self.insertion_result(moved, parent, children.first(), children.last()))
+    }
+
+    #[napi]
+    pub fn clone_node(&mut self, env: Env, node_id: i64, deep: bool) -> Result<i64> {
+        self.reclaim_detached(&env);
+        let clone = self
+            .store
+            .clone_node(decode_node_id(node_id)?, deep)
+            .map_err(to_napi_error)?;
+        self.store.note_created(clone);
+        Ok(encode_node_id(clone))
+    }
+
+    #[napi]
+    pub fn clear_children(&mut self, node_id: i64) -> Result<()> {
+        self.store
+            .clear_children(decode_node_id(node_id)?)
+            .map_err(to_napi_error)
+    }
+
+    #[napi]
+    pub fn set_inner_html(&mut self, env: Env, node_id: i64, html: String) -> Result<()> {
+        self.reclaim_detached(&env);
+        let node_id = decode_node_id(node_id)?;
+        let context_name = match &self.store.node(node_id).map_err(to_napi_error)?.kind {
+            NodeKind::Element(element) => element.local_name.clone(),
+            NodeKind::Document => html5ever::local_name!("html"),
+            NodeKind::DocumentFragment => html5ever::local_name!("div"),
+            _ => return Err(to_napi_error(StoreError::InvalidParent(node_id))),
+        };
+        set_html_fragment(&mut self.store, node_id, &html, &context_name).map_err(to_napi_error)
+    }
+
+    #[napi]
+    pub fn set_inner_html_with_context(
+        &mut self,
+        env: Env,
+        node_id: i64,
+        html: String,
+        context_name: String,
+    ) -> Result<()> {
+        self.reclaim_detached(&env);
+        let node_id = decode_node_id(node_id)?;
+        match &self.store.node(node_id).map_err(to_napi_error)?.kind {
+            NodeKind::Element(_) | NodeKind::Document | NodeKind::DocumentFragment => {}
+            _ => return Err(to_napi_error(StoreError::InvalidParent(node_id))),
+        }
+        set_html_fragment(&mut self.store, node_id, &html, &context_name).map_err(to_napi_error)
+    }
+
+    #[napi]
+    pub fn insert_html_fragment(
+        &mut self,
+        env: Env,
+        parent_id: i64,
+        reference_id: Option<i64>,
+        html: String,
+        context_name: String,
+    ) -> Result<bool> {
+        self.reclaim_detached(&env);
+        insert_html_fragment(
+            &mut self.store,
+            decode_node_id(parent_id)?,
+            reference_id.map(decode_node_id).transpose()?,
+            &html,
+            &context_name,
+        )
+        .map_err(to_napi_error)
+    }
+
+    #[napi]
+    pub fn replace_with_html_fragment(
+        &mut self,
+        env: Env,
+        node_id: i64,
+        html: String,
+        context_name: String,
+    ) -> Result<bool> {
+        self.reclaim_detached(&env);
+        replace_with_html_fragment(
+            &mut self.store,
+            decode_node_id(node_id)?,
+            &html,
+            &context_name,
+        )
+        .map_err(to_napi_error)
+    }
+
+    #[napi]
+    pub fn set_attribute(
+        &mut self,
+        element_id: i64,
+        #[napi(ts_arg_type = "string")] name: StrArg,
+        #[napi(ts_arg_type = "string")] value: StrArg,
+    ) -> Result<()> {
+        self.store
+            .set_attribute(decode_node_id(element_id)?, name, value)
+            .map_err(to_napi_error)
+    }
+
+    /// Whether any element may be checked; false means insertions uncheck no radio.
+    #[napi]
+    pub fn may_have_checked_elements(&self) -> bool {
+        self.store.may_have_checked_elements()
+    }
+
+    /// The radios that inserting the children of `parent_id` from `first_id` to `last_id`
+    /// unchecks (null: from its first child, to its last child), or null, allocating
+    /// nothing, when no element may be checked or none is unchecked. The runtime clears
+    /// their checkedness.
+    #[napi]
+    pub fn radios_unchecked_by_insertion(
+        &self,
+        parent_id: i64,
+        first_id: Option<i64>,
+        last_id: Option<i64>,
+    ) -> Result<Option<Vec<i64>>> {
+        if !self.store.may_have_checked_elements() {
+            return Ok(None);
+        }
+        Ok(self.radios_unchecked_by(
+            decode_node_id(parent_id)?,
+            first_id.map(decode_node_id).transpose()?,
+            last_id.map(decode_node_id).transpose()?,
+        ))
+    }
+
+    #[napi]
+    pub fn may_have_event_handler_attributes(&self) -> bool {
+        self.store.may_have_event_handler_attributes()
+    }
+
+    #[napi]
+    pub fn get_attribute(
+        &self,
+        element_id: i64,
+        #[napi(ts_arg_type = "string")] name: StrArg,
+    ) -> Result<Option<&str>> {
+        self.store
+            .attribute(decode_node_id(element_id)?, &name)
+            .map_err(to_napi_error)
+    }
+
+    #[napi]
+    pub fn attribute_names(&self, element_id: i64) -> Result<Vec<&str>> {
+        Ok(self
+            .store
+            .attribute_name_strs(decode_node_id(element_id)?)
+            .map_err(to_napi_error)?
+            .collect())
+    }
+
+    #[napi]
+    pub fn remove_attribute(
+        &mut self,
+        element_id: i64,
+        #[napi(ts_arg_type = "string")] name: StrArg,
+    ) -> Result<()> {
+        self.store
+            .remove_attribute(decode_node_id(element_id)?, name)
+            .map_err(to_napi_error)
+    }
+
+    #[napi]
+    pub fn set_text_content(
+        &mut self,
+        env: Env,
+        node_id: i64,
+        #[napi(ts_arg_type = "string")] value: StrArg,
+    ) -> Result<()> {
+        self.reclaim_detached(&env);
+        self.store
+            .set_text_content(decode_node_id(node_id)?, value)
+            .map_err(to_napi_error)
+    }
+
+    #[napi]
+    pub fn normalize_subtree(&mut self, node_id: i64) -> Result<bool> {
+        self.store
+            .normalize_subtree(decode_node_id(node_id)?)
+            .map_err(to_napi_error)
+    }
+
+    #[napi]
+    pub fn serialize_node(&self, node_id: i64) -> Result<String> {
+        serialize_node(&self.store, decode_node_id(node_id)?).map_err(to_napi_error)
+    }
+
+    #[napi]
+    pub fn serialize_children(&self, node_id: i64) -> Result<String> {
+        serialize_children(&self.store, decode_node_id(node_id)?).map_err(to_napi_error)
+    }
+
+    /// Changes whenever the node's child list or one of its child texts' data changes.
+    #[napi]
+    pub fn children_stamp(&mut self, node_id: i64) -> Result<f64> {
+        let id = decode_node_id(node_id)?;
+        self.store.node(id).map_err(to_napi_error)?;
+        Ok(self.store.children_stamp(id) as f64)
+    }
+
+    #[napi]
+    pub fn text_content(&self, node_id: i64) -> Result<String> {
+        text_content(&self.store, decode_node_id(node_id)?).map_err(to_napi_error)
+    }
+}
+
+impl NativeDocument {
+    /// What the insertions that return whether they moved anything return: false when they
+    /// didn't, else the radios inserting the children from `first` to `last` unchecks (see
+    /// `radios_unchecked_by_insertion`), or true when none.
+    pub(super) fn insertion_result(
+        &self,
+        moved: bool,
+        parent: NodeId,
+        first: Option<&NodeId>,
+        last: Option<&NodeId>,
+    ) -> Either<bool, Vec<i64>> {
+        let (Some(&first), Some(&last), true) = (first, last, moved) else {
+            return Either::A(moved);
+        };
+        match self.radios_unchecked_by(parent, Some(first), Some(last)) {
+            Some(ids) => Either::B(ids),
+            None => Either::A(true),
+        }
+    }
+
+    /// The first and last children of `parent`.
+    pub(super) fn child_range(&self, parent: NodeId) -> Result<(Option<NodeId>, Option<NodeId>)> {
+        let node = self.store.node(parent).map_err(to_napi_error)?;
+        Ok((node.first_child, node.last_child))
+    }
+
+    /// See `radios_unchecked_by_insertion`; null without a walk when no element may be checked.
+    pub(super) fn radios_unchecked_by(
+        &self,
+        parent: NodeId,
+        first: Option<NodeId>,
+        last: Option<NodeId>,
+    ) -> Option<Vec<i64>> {
+        if !self.store.may_have_checked_elements() {
+            return None;
+        }
+        let ids = stylo::forms::radios_unchecked_by_insertion(&self.store, parent, first, last);
+        (!ids.is_empty()).then(|| ids.into_iter().map(encode_node_id).collect())
+    }
+}

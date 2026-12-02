@@ -1,0 +1,652 @@
+//! `NativeDocument`, its document accessors, node metadata, live ranges, node iterators and tree traversal.
+
+use napi::bindgen_prelude::Result;
+use napi::Env;
+use napi_derive::napi;
+
+use crate::document::{BoundaryPoint, DocumentStore, IteratorPointer};
+#[cfg(feature = "layout")]
+use crate::layout;
+use crate::napi_helpers::{
+    decode_node_id, encode_node_id, to_napi_error, NodeIdBuffer, StrArg, StrRet,
+};
+use crate::node::NodeKind;
+use crate::parser::parse_html_document_cached;
+use crate::query::{self};
+#[cfg(feature = "stylo")]
+use crate::stylo;
+use std::{cell::RefCell, collections::HashMap};
+
+/// The non-empty `id` values, the non-empty `name` values the window exposes and the
+/// `form` elements of a subtree, each in tree order.
+#[napi(object)]
+pub struct WindowNamedProperties {
+    pub names: Vec<String>,
+    pub name_values: Vec<String>,
+    pub form_ids: Vec<i64>,
+}
+
+/// The window's named objects for one name: the first frame with that name, whose
+/// window the property returns, and otherwise the matching elements in tree order.
+#[napi(object)]
+pub struct WindowNamedObjects {
+    pub frame_id: Option<i64>,
+    pub element_ids: Vec<i64>,
+}
+
+#[napi(custom_finalize)]
+pub struct NativeDocument {
+    pub(super) store: DocumentStore,
+    /// The bytes of native memory this document has reported to V8 as external memory
+    /// (`report_external_memory`).
+    pub(super) external_memory: i64,
+    pub(super) selector_cache: RefCell<HashMap<String, query::ParsedSelector>>,
+    #[cfg(feature = "stylo")]
+    pub(super) stylo: Option<Box<stylo::StyleEngine>>,
+    /// CSSOM sheets queued by `stylo_queue_sheet` for the next `stylo_apply_*` call.
+    #[cfg(feature = "stylo")]
+    pub(super) stylo_queued_sheets: Vec<stylo::SheetHandle>,
+    #[cfg(feature = "layout")]
+    pub(super) layout: Option<Box<layout::LayoutEngine>>,
+    /// The values `layout_box_into` writes, shared with the runtime as one `Float64Array`
+    /// (`layout_geometry_buffer`), so a geometry read allocates nothing on either side.
+    #[cfg(feature = "layout")]
+    pub(super) geometry: std::rc::Rc<super::layout::GeometryBuffer>,
+}
+
+#[napi]
+impl NativeDocument {
+    #[napi(constructor)]
+    pub fn new() -> Self {
+        Self {
+            store: DocumentStore::new(),
+            external_memory: 0,
+            selector_cache: RefCell::new(HashMap::new()),
+            #[cfg(feature = "stylo")]
+            stylo: None,
+            #[cfg(feature = "stylo")]
+            stylo_queued_sheets: Vec::new(),
+            #[cfg(feature = "layout")]
+            layout: None,
+            #[cfg(feature = "layout")]
+            geometry: Default::default(),
+        }
+    }
+
+    #[napi]
+    pub fn document_node(&self) -> i64 {
+        encode_node_id(self.store.document_node())
+    }
+
+    #[napi]
+    pub fn document_element(&self) -> i64 {
+        encode_node_id(self.store.document_element())
+    }
+
+    #[napi]
+    pub fn document_type(&self) -> Option<i64> {
+        self.store.document_type().map(encode_node_id)
+    }
+
+    #[napi]
+    pub fn head(&self) -> i64 {
+        encode_node_id(self.store.head())
+    }
+
+    #[napi]
+    pub fn body(&self) -> i64 {
+        encode_node_id(self.store.body())
+    }
+
+    /// The root of the tree `node_id` is in (the DOM Standard's root, not the
+    /// shadow-including one), found in one call instead of a parentNode walk.
+    #[napi]
+    pub fn root_node(&self, node_id: i64) -> Result<i64> {
+        self.store
+            .root_node(decode_node_id(node_id)?)
+            .map(encode_node_id)
+            .map_err(to_napi_error)
+    }
+
+    #[napi(ts_return_type = "string")]
+    pub fn node_name(&self, node_id: i64) -> Result<StrRet> {
+        let (name, uppercase) = self
+            .store
+            .node_name_parts(decode_node_id(node_id)?)
+            .map_err(to_napi_error)?;
+        Ok(StrRet::new(name, uppercase))
+    }
+
+    /// Returns the node name and writes `[nodeType, parentId]` into `out`.
+    /// A parent id of -1 denotes a node without a parent.
+    #[napi(ts_return_type = "string")]
+    pub fn read_node_metadata(
+        &self,
+        node_id: i64,
+        #[napi(ts_arg_type = "Float64Array")] mut out: NodeIdBuffer,
+    ) -> Result<StrRet> {
+        let id = decode_node_id(node_id)?;
+        let node = self.store.node(id).map_err(to_napi_error)?;
+        let parent = node.parent.map_or(-1.0, |p| encode_node_id(p) as f64);
+        let slots = out.slots(0, 2)?;
+        slots[0] = f64::from(self.store.node_type(id).map_err(to_napi_error)?);
+        slots[1] = parent;
+        let (name, uppercase) = self.store.node_name_parts(id).map_err(to_napi_error)?;
+        Ok(StrRet::new(name, uppercase))
+    }
+
+    #[napi]
+    pub fn node_type(&self, node_id: i64) -> Result<i32> {
+        self.store
+            .node_type(decode_node_id(node_id)?)
+            .map_err(to_napi_error)
+    }
+
+    #[napi]
+    pub fn node_value(&self, node_id: i64) -> Result<Option<String>> {
+        self.store
+            .node_value(decode_node_id(node_id)?)
+            .map_err(to_napi_error)
+    }
+
+    #[napi]
+    pub fn set_node_value(
+        &mut self,
+        node_id: i64,
+        #[napi(ts_arg_type = "string")] value: StrArg,
+    ) -> Result<()> {
+        self.store
+            .set_node_value(decode_node_id(node_id)?, value)
+            .map_err(to_napi_error)
+    }
+
+    /// Sets character data replacing `count` UTF-16 code units at `offset` with
+    /// `added` code units, moving live range boundary points as replace data does.
+    #[napi]
+    pub fn replace_node_data(
+        &mut self,
+        node_id: i64,
+        #[napi(ts_arg_type = "string")] value: StrArg,
+        offset: u32,
+        count: u32,
+        added: u32,
+    ) -> Result<()> {
+        self.store
+            .replace_node_data(decode_node_id(node_id)?, value, offset, count, added)
+            .map_err(to_napi_error)
+    }
+
+    /// Registers a live range and returns its handle.
+    #[napi]
+    pub fn create_live_range(
+        &mut self,
+        start_node: i64,
+        start_offset: u32,
+        end_node: i64,
+        end_offset: u32,
+    ) -> Result<u32> {
+        let start = BoundaryPoint {
+            node: decode_node_id(start_node)?,
+            offset: start_offset,
+        };
+        let end = BoundaryPoint {
+            node: decode_node_id(end_node)?,
+            offset: end_offset,
+        };
+        Ok(self.store.create_live_range(start, end))
+    }
+
+    #[napi]
+    pub fn set_live_range(
+        &mut self,
+        handle: u32,
+        start_node: i64,
+        start_offset: u32,
+        end_node: i64,
+        end_offset: u32,
+    ) -> Result<()> {
+        let start = BoundaryPoint {
+            node: decode_node_id(start_node)?,
+            offset: start_offset,
+        };
+        let end = BoundaryPoint {
+            node: decode_node_id(end_node)?,
+            offset: end_offset,
+        };
+        self.store
+            .set_live_range(handle, start, end)
+            .map_err(to_napi_error)
+    }
+
+    /// The live range's boundary points as `[startNode, startOffset, endNode, endOffset]`.
+    #[napi]
+    pub fn live_range(&self, handle: u32) -> Result<Vec<i64>> {
+        let [start, end] = self.store.live_range(handle).map_err(to_napi_error)?;
+        Ok(vec![
+            encode_node_id(start.node),
+            start.offset as i64,
+            encode_node_id(end.node),
+            end.offset as i64,
+        ])
+    }
+
+    #[napi]
+    pub fn release_live_range(&mut self, handle: u32) {
+        self.store.release_live_range(handle);
+    }
+
+    /// Handles of the live ranges with a boundary point in `root`'s subtree.
+    #[napi]
+    pub fn live_ranges_in_subtree(&self, root: i64) -> Result<Vec<u32>> {
+        Ok(self.store.live_ranges_in_subtree(decode_node_id(root)?))
+    }
+
+    /// Registers a NodeIterator rooted at `root`, with its reference at root and the pointer before it.
+    #[napi]
+    pub fn create_node_iterator(&mut self, root: i64) -> Result<u32> {
+        Ok(self.store.create_node_iterator(decode_node_id(root)?))
+    }
+
+    /// The iterator's reference (`which` 0) or traversal candidate (1), as `[node, pointerBefore]`.
+    #[napi]
+    pub fn node_iterator_pointer(&mut self, handle: u32, which: u32) -> Result<Vec<i64>> {
+        let pointer = self
+            .store
+            .node_iterator_pointer(handle, which as usize)
+            .map_err(to_napi_error)?;
+        Ok(vec![encode_node_id(pointer.node), pointer.before as i64])
+    }
+
+    #[napi]
+    pub fn set_node_iterator_pointer(
+        &mut self,
+        handle: u32,
+        which: u32,
+        node: i64,
+        before: bool,
+    ) -> Result<()> {
+        let pointer = IteratorPointer {
+            node: decode_node_id(node)?,
+            before,
+        };
+        self.store
+            .set_node_iterator_pointer(handle, which as usize, pointer)
+            .map_err(to_napi_error)
+    }
+
+    /// One traverse step to the next node `what_to_show` shows; see `DocumentStore::node_iterator_step`.
+    #[napi]
+    pub fn node_iterator_step(
+        &mut self,
+        handle: u32,
+        next: bool,
+        what_to_show: u32,
+        from_candidate: bool,
+        accept: bool,
+    ) -> Result<Option<i64>> {
+        Ok(self
+            .store
+            .node_iterator_step(handle, next, what_to_show, from_candidate, accept)
+            .map_err(to_napi_error)?
+            .map(encode_node_id))
+    }
+
+    #[napi]
+    pub fn accept_node_iterator_candidate(&mut self, handle: u32) -> Result<()> {
+        self.store
+            .accept_node_iterator_candidate(handle)
+            .map_err(to_napi_error)
+    }
+
+    #[napi]
+    pub fn release_node_iterator(&mut self, handle: u32) {
+        self.store.release_node_iterator(handle);
+    }
+
+    /// The live range steps of splitting `node` at `offset`, once `new_node` is inserted after it.
+    #[napi]
+    pub fn split_text_ranges(&mut self, node: i64, new_node: i64, offset: u32) -> Result<()> {
+        self.store
+            .ranges_split_text(decode_node_id(node)?, decode_node_id(new_node)?, offset);
+        Ok(())
+    }
+
+    /// The live range steps of normalize for `current`, merged into `node` whose data was `length` long.
+    #[napi]
+    pub fn merge_text_ranges(&mut self, node: i64, current: i64, length: u32) -> Result<()> {
+        self.store
+            .ranges_merge_text(decode_node_id(node)?, decode_node_id(current)?, length);
+        Ok(())
+    }
+
+    #[napi]
+    pub fn parent_node(&self, node_id: i64) -> Result<Option<i64>> {
+        Ok(self
+            .store
+            .node(decode_node_id(node_id)?)
+            .map_err(to_napi_error)?
+            .parent
+            .map(encode_node_id))
+    }
+
+    #[napi]
+    pub fn first_child(&self, node_id: i64) -> Result<Option<i64>> {
+        Ok(self
+            .store
+            .node(decode_node_id(node_id)?)
+            .map_err(to_napi_error)?
+            .first_child
+            .map(encode_node_id))
+    }
+
+    #[napi]
+    pub fn last_child(&self, node_id: i64) -> Result<Option<i64>> {
+        Ok(self
+            .store
+            .node(decode_node_id(node_id)?)
+            .map_err(to_napi_error)?
+            .last_child
+            .map(encode_node_id))
+    }
+
+    #[napi]
+    pub fn next_sibling(&self, node_id: i64) -> Result<Option<i64>> {
+        Ok(self
+            .store
+            .node(decode_node_id(node_id)?)
+            .map_err(to_napi_error)?
+            .next_sibling
+            .map(encode_node_id))
+    }
+
+    #[napi]
+    pub fn previous_sibling(&self, node_id: i64) -> Result<Option<i64>> {
+        Ok(self
+            .store
+            .node(decode_node_id(node_id)?)
+            .map_err(to_napi_error)?
+            .previous_sibling
+            .map(encode_node_id))
+    }
+
+    /// Mirror chunk `chunk` of the tree links (see `document/link_mirror.rs`) as a
+    /// `Uint32Array` over the store's memory, or `null` where the runtime doesn't allow
+    /// external buffers, so the runtime keeps asking per read. Each chunk is handed out once
+    /// per document; the runtime keeps the array.
+    #[napi]
+    pub fn link_chunk<'env>(
+        &mut self,
+        env: &'env napi::Env,
+        chunk: u32,
+    ) -> Result<Option<napi::bindgen_prelude::Uint32ArraySlice<'env>>> {
+        use std::{cell::Cell, rc::Rc};
+        let chunk = self.store.link_chunk(chunk as usize);
+        let (data, len) = (chunk.as_ptr(), chunk.len());
+        let copied = Rc::new(Cell::new(false));
+        let hint = (chunk, copied.clone());
+        // SAFETY: `data` points to `len` u32s owned by the chunk, which the hint keeps alive
+        // until the array is collected; chunks never move.
+        let array = unsafe {
+            napi::bindgen_prelude::Uint32ArraySlice::from_external(
+                env,
+                data,
+                len,
+                hint,
+                |_, hint| {
+                    hint.1.set(true);
+                    drop(hint.0);
+                },
+            )
+        }?;
+        // Without external buffers napi-rs copies the data and finalizes at once; a copy
+        // would go stale.
+        Ok(if copied.get() { None } else { Some(array) })
+    }
+
+    /// The runtime's held marks for nodes `chunk * 1024 ..`, one bit per node, as a
+    /// `Uint32Array` over the store's memory (`document/lifetime.rs`), or `null` where the
+    /// runtime doesn't allow external buffers.
+    #[napi]
+    pub fn held_chunk<'env>(
+        &mut self,
+        env: &'env napi::Env,
+        chunk: u32,
+    ) -> Result<Option<napi::bindgen_prelude::Uint32ArraySlice<'env>>> {
+        use std::{cell::Cell, rc::Rc};
+        let chunk = self.store.held_chunk(chunk as usize);
+        let (data, len) = (chunk.as_ptr(), chunk.len());
+        let copied = Rc::new(Cell::new(false));
+        let hint = (chunk, copied.clone());
+        // SAFETY: `data` points to `len` u32s owned by the chunk, which the hint keeps alive
+        // until the array is collected; chunks never move.
+        let array = unsafe {
+            napi::bindgen_prelude::Uint32ArraySlice::from_external(
+                env,
+                data,
+                len,
+                hint,
+                |_, hint| {
+                    hint.1.set(true);
+                    drop(hint.0);
+                },
+            )
+        }?;
+        // Without external buffers napi-rs copies the data and finalizes at once; a copy
+        // would go stale.
+        Ok(if copied.get() { None } else { Some(array) })
+    }
+
+    #[napi]
+    pub fn is_connected(&self, node_id: i64) -> Result<bool> {
+        self.store
+            .is_connected(decode_node_id(node_id)?)
+            .map_err(to_napi_error)
+    }
+
+    #[napi]
+    pub fn contains(&self, ancestor_id: i64, node_id: i64) -> Result<bool> {
+        self.store
+            .contains(decode_node_id(ancestor_id)?, decode_node_id(node_id)?)
+            .map_err(to_napi_error)
+    }
+
+    #[napi]
+    pub fn host_including_contains(&self, ancestor_id: i64, node_id: i64) -> Result<bool> {
+        self.store
+            .host_including_contains(decode_node_id(ancestor_id)?, decode_node_id(node_id)?)
+            .map_err(to_napi_error)
+    }
+
+    #[napi]
+    pub fn compare_document_position(&self, node_id: i64, other_id: i64) -> Result<i32> {
+        self.store
+            .compare_document_position(decode_node_id(node_id)?, decode_node_id(other_id)?)
+            .map_err(to_napi_error)
+    }
+
+    #[napi]
+    pub fn document_order_ids(&self, root_id: i64) -> Result<Vec<i64>> {
+        self.store
+            .document_order(decode_node_id(root_id)?)
+            .map(|nodes| nodes.into_iter().map(encode_node_id).collect())
+            .map_err(to_napi_error)
+    }
+
+    #[napi]
+    pub fn ancestor_path_ids(&self, node_id: i64) -> Result<Vec<i64>> {
+        self.store
+            .ancestor_path(decode_node_id(node_id)?)
+            .map(|nodes| nodes.into_iter().map(encode_node_id).collect())
+            .map_err(to_napi_error)
+    }
+
+    #[napi]
+    pub fn document_order_ids_by_filter(
+        &self,
+        root_id: i64,
+        what_to_show: u32,
+    ) -> Result<Vec<i64>> {
+        self.store
+            .document_order_by_filter(decode_node_id(root_id)?, what_to_show)
+            .map(|nodes| nodes.into_iter().map(encode_node_id).collect())
+            .map_err(to_napi_error)
+    }
+
+    #[napi]
+    pub fn custom_element_candidate_ids(&self, root_id: i64) -> Result<Vec<i64>> {
+        self.store
+            .custom_element_candidates(decode_node_id(root_id)?)
+            .map(|nodes| nodes.into_iter().map(encode_node_id).collect())
+            .map_err(to_napi_error)
+    }
+
+    #[napi]
+    pub fn has_custom_element_candidate(&self, root_id: i64) -> Result<bool> {
+        self.store
+            .has_custom_element_candidate(decode_node_id(root_id)?)
+            .map_err(to_napi_error)
+    }
+
+    #[napi]
+    pub fn window_named_properties(&self, root_id: i64) -> Result<Option<WindowNamedProperties>> {
+        let properties = self
+            .store
+            .window_named_properties(decode_node_id(root_id)?)
+            .map_err(to_napi_error)?;
+        Ok(
+            properties.map(|(names, name_values, forms)| WindowNamedProperties {
+                names,
+                name_values,
+                form_ids: forms.into_iter().map(encode_node_id).collect(),
+            }),
+        )
+    }
+
+    /// The window's named objects for `name`; `includeNameAttributes` is false when
+    /// no element whose `name` the window exposes has had this one.
+    #[napi]
+    pub fn window_named_objects(
+        &self,
+        name: String,
+        include_name_attributes: bool,
+    ) -> Result<WindowNamedObjects> {
+        let objects = self
+            .store
+            .window_named_objects(&name, include_name_attributes)
+            .map_err(to_napi_error)?;
+        Ok(WindowNamedObjects {
+            frame_id: objects.frame.map(encode_node_id),
+            element_ids: objects.elements.into_iter().map(encode_node_id).collect(),
+        })
+    }
+
+    /// `windowNamedProperties(rootId)` for a subtree just inserted under
+    /// `parentId`, or null when `parentId` is not connected: an insertion asks
+    /// both in one call.
+    #[napi]
+    pub fn connected_window_named_properties(
+        &self,
+        parent_id: i64,
+        root_id: i64,
+    ) -> Result<Option<WindowNamedProperties>> {
+        if !self
+            .store
+            .is_connected(decode_node_id(parent_id)?)
+            .map_err(to_napi_error)?
+        {
+            return Ok(None);
+        }
+        self.window_named_properties(root_id)
+    }
+
+    #[napi]
+    pub fn first_element_child(&self, node_id: i64) -> Result<Option<i64>> {
+        self.store
+            .first_element_child(decode_node_id(node_id)?)
+            .map(|node| node.map(encode_node_id))
+            .map_err(to_napi_error)
+    }
+
+    #[napi]
+    pub fn last_element_child(&self, node_id: i64) -> Result<Option<i64>> {
+        self.store
+            .last_element_child(decode_node_id(node_id)?)
+            .map(|node| node.map(encode_node_id))
+            .map_err(to_napi_error)
+    }
+
+    #[napi]
+    pub fn next_element_sibling(&self, node_id: i64) -> Result<Option<i64>> {
+        self.store
+            .next_element_sibling(decode_node_id(node_id)?)
+            .map(|node| node.map(encode_node_id))
+            .map_err(to_napi_error)
+    }
+
+    #[napi]
+    pub fn previous_element_sibling(&self, node_id: i64) -> Result<Option<i64>> {
+        self.store
+            .previous_element_sibling(decode_node_id(node_id)?)
+            .map(|node| node.map(encode_node_id))
+            .map_err(to_napi_error)
+    }
+
+    #[napi]
+    pub fn child_element_count(&self, node_id: i64) -> Result<u32> {
+        self.store
+            .child_element_count(decode_node_id(node_id)?)
+            .map_err(to_napi_error)
+    }
+
+    #[napi]
+    pub fn child_nodes(&self, node_id: i64) -> Result<Vec<i64>> {
+        self.store
+            .children(decode_node_id(node_id)?)
+            .map(|nodes| nodes.into_iter().map(encode_node_id).collect())
+            .map_err(to_napi_error)
+    }
+
+    #[napi]
+    pub fn element_children(&self, node_id: i64) -> Result<Vec<i64>> {
+        self.store
+            .children(decode_node_id(node_id)?)
+            .map(|nodes| {
+                nodes
+                    .into_iter()
+                    .filter(|id| {
+                        matches!(
+                            self.store.node(*id).map(|node| &node.kind),
+                            Ok(NodeKind::Element(_))
+                        )
+                    })
+                    .map(encode_node_id)
+                    .collect()
+            })
+            .map_err(to_napi_error)
+    }
+}
+
+#[napi]
+pub fn parse_html_document_native(env: Env, html: String) -> Result<NativeDocument> {
+    let mut document = NativeDocument {
+        store: parse_html_document_cached(&html).map_err(to_napi_error)?,
+        external_memory: 0,
+        selector_cache: RefCell::new(HashMap::new()),
+        #[cfg(feature = "stylo")]
+        stylo: None,
+        #[cfg(feature = "stylo")]
+        stylo_queued_sheets: Vec::new(),
+        #[cfg(feature = "layout")]
+        layout: None,
+        #[cfg(feature = "layout")]
+        geometry: Default::default(),
+    };
+    document.report_external_memory(&env);
+    Ok(document)
+}
+
+impl Default for NativeDocument {
+    fn default() -> Self {
+        Self::new()
+    }
+}
