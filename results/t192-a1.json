@@ -1,0 +1,96 @@
+{
+  "status": "landed",
+  "finding": "negative",
+  "research_sha": "a7214f2",
+  "fix_sha": null,
+  "measurement": {
+    "commits": "A = A' = d292835 (t181's parent), B = 4f47124 (t181); release bindings with --features layout, each built from a worktree at its commit; separate installs (t58 install.sh: ndA, ndA2, ndB) with their own fsModuleCachePath; binding identity checked (layoutInsets only on B, B md5 differs, A' byte-identical to A)",
+    "workload": "Bootstrap ace67b724 browser mode via @native-dom/vitest/browser, all js/tests/unit specs but collapse.spec.js in one run (43 files, 1664 tests); peak/mean tree PSS sampled every 250 ms (t80 pss-sample.sh); round 0 warmup not counted; 6 rotating rounds because after 3 the effect was within ~2x the A/A spread; 4 vCPU / 15 GB",
+    "rounds": [
+      {
+        "round": 1,
+        "order": "A,B,A'",
+        "A_peak_mb": 882,
+        "B_peak_mb": 888,
+        "A2_peak_mb": 939,
+        "aa_spread_mb": 57,
+        "B_minus_meanA_mb": -22.5,
+        "B_in_aa_range": "inside"
+      },
+      {
+        "round": 2,
+        "order": "B,A',A",
+        "A_peak_mb": 876,
+        "B_peak_mb": 872,
+        "A2_peak_mb": 917,
+        "aa_spread_mb": 41,
+        "B_minus_meanA_mb": -24.5,
+        "B_in_aa_range": "below"
+      },
+      {
+        "round": 3,
+        "order": "A',A,B",
+        "A_peak_mb": 871,
+        "B_peak_mb": 884,
+        "A2_peak_mb": 857,
+        "aa_spread_mb": 14,
+        "B_minus_meanA_mb": 20.0,
+        "B_in_aa_range": "above +13"
+      },
+      {
+        "round": 4,
+        "order": "A,B,A'",
+        "A_peak_mb": 881,
+        "B_peak_mb": 862,
+        "A2_peak_mb": 877,
+        "aa_spread_mb": 4,
+        "B_minus_meanA_mb": -17.0,
+        "B_in_aa_range": "below"
+      },
+      {
+        "round": 5,
+        "order": "B,A',A",
+        "A_peak_mb": 910,
+        "B_peak_mb": 899,
+        "A2_peak_mb": 921,
+        "aa_spread_mb": 11,
+        "B_minus_meanA_mb": -16.5,
+        "B_in_aa_range": "below"
+      },
+      {
+        "round": 6,
+        "order": "A',A,B",
+        "A_peak_mb": 914,
+        "B_peak_mb": 884,
+        "A2_peak_mb": 866,
+        "aa_spread_mb": 48,
+        "B_minus_meanA_mb": -6.0,
+        "B_in_aa_range": "inside"
+      }
+    ],
+    "means": {
+      "A_peak_mb": 889.0,
+      "B_peak_mb": 881.5,
+      "A2_peak_mb": 896.2,
+      "A_meanpss_mb": 655,
+      "B_meanpss_mb": 650,
+      "A2_meanpss_mb": 651,
+      "mean_aa_spread_mb": 29
+    },
+    "pass_counts": "A and A' 1648/1664, B 1649/1664 in every run (B adds menu-responsive 'scroll a tall menu into view in a fixed toolbar', as t181)",
+    "wall": "19.0-20.2 s per run on every side",
+    "verdict": "not real: B is inside the A/A range in rounds 1 and 6, below both A runs in rounds 2, 4 and 5, above only in round 3 (+13 MB over a 14 MB spread); B's mean peak is 7.5 MB below A and 14.7 MB below A'. t181's +22 MB doesn't reproduce, and peaks stay 857-939 MB on every side instead of t181's ~350 MB swing between rounds."
+  },
+  "summary": [
+    "Negative finding: t181 (4f47124) doesn't raise Bootstrap browser-mode peak PSS. Over 6 rotating A/B/A' rounds B averages 881.5 MB against A 889 and A' 896, and the A/A spread averages 29 MB (4-57 MB per round). Data and method: research/browser-mode-on-native-dom a7214f2, research/browser-mode/data/2026-12-02-t192/.",
+    "No fix, so no gate run and nothing pushed to main. CI disabled until release."
+  ],
+  "gotchas": [
+    "Building the second side's napi binding in another worktree with the same CARGO_TARGET_DIR printed 'Finished in 0.10s' and copied the first side's binary (same md5): the worktree's files were older than the existing build output, so cargo treated the crate as fresh. Use a separate target dir per side (or touch the crate sources), and check each side's binding (md5 and a symbol the change adds) before measuring. t181's gotcha (shared target dir, ~35 s native-only rebuild) can hit this when the worktrees are created before the first build.",
+    "Bootstrap's full browser-mode run (all specs but collapse) takes ~20 s per run, so 6-round memory comparisons on it cost ~7 min."
+  ],
+  "wip_branch": null,
+  "follow_ups": [
+    "backlog: add the shared-CARGO_TARGET_DIR freshness gotcha (worktree files older than the last build give a stale binding) to AGENTS.md's measurement gotchas (t192)"
+  ]
+}
