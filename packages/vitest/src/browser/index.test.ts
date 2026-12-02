@@ -2,7 +2,7 @@ import { basename } from "node:path";
 import { fileURLToPath } from "node:url";
 import { isMainThread } from "node:worker_threads";
 import { describe, expect, it } from "vite-plus/test";
-import { startVitest } from "vitest/node";
+import { createVitest, startVitest } from "vitest/node";
 import { nativeDomBrowser } from "./index.js";
 import { bindingHasLayout, checkLayoutBinding } from "./layout-check.js";
 import {
@@ -117,6 +117,50 @@ describe("nativeDomBrowser()", () => {
     const ssr = { optimizeDeps: { include: ["vitest-browser-svelte"] } };
     configEnvironment("ssr", ssr);
     expect(ssr.optimizeDeps).toEqual({ include: ["vitest-browser-svelte"] });
+  });
+
+  it("merges the project's optimizeDeps into the client optimizer's lists", () => {
+    const configEnvironment = (plugin: ReturnType<typeof nativeDomBrowser>, optimizeDeps: any) =>
+      (plugin.configEnvironment as (name: string, config: any) => void)("client", {
+        optimizeDeps
+      });
+    const withLists = (client: Record<string, unknown>) => {
+      const plugin = nativeDomBrowser();
+      const config = { root: fixture, test: { deps: { optimizer: { client } } } };
+      (plugin.config as (config: unknown) => void)(config);
+      configEnvironment(plugin, {
+        include: ["solid-js", "shared", "vitest-browser-solid", "dropped"],
+        exclude: ["listed", "other"]
+      });
+      return config.test.deps.optimizer.client as Record<string, unknown>;
+    };
+    // Without lists of its own, Vitest uses optimizeDeps' and nothing changes.
+    expect(withLists({})).toEqual({ enabled: true });
+    expect(withLists({ include: ["listed", "shared"], exclude: ["dropped"] })).toEqual({
+      enabled: true,
+      // The project's own entries first; "dropped" stays out, as it excludes it.
+      include: ["listed", "shared", "solid-js", "vitest-browser-solid"],
+      // "listed" stays included; the plugin's own entry stays excluded.
+      exclude: ["dropped", "other", "vitest-browser-solid"]
+    });
+  });
+
+  it("keeps a project's optimizeDeps.include when it lists client includes", async () => {
+    const vitest = await createVitest(
+      "test",
+      { root: fixture, config: false, watch: false, reporters: [] },
+      {
+        plugins: [nativeDomBrowser()],
+        optimizeDeps: { include: ["from-project"] },
+        test: { deps: { optimizer: { client: { include: ["from-test"] } } } }
+      }
+    );
+    try {
+      const { optimizeDeps } = vitest.projects[0]!.vite.environments.client!.config;
+      expect(optimizeDeps.include).toEqual(["from-test", "from-project"]);
+    } finally {
+      await vitest.close();
+    }
   });
 
   it("runs browser-mode tests in process", { timeout: 60_000 }, async () => {

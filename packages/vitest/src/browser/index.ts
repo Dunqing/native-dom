@@ -26,10 +26,16 @@ const inlineDependencies = [
   /\/vitest-browser-/
 ];
 
+interface OptimizerOptions {
+  enabled?: boolean;
+  include?: string[];
+  exclude?: string[];
+}
+
 interface TestOptions {
   browser?: Record<string, unknown>;
   css?: unknown;
-  deps?: { optimizer?: Record<string, { enabled?: boolean } | undefined> };
+  deps?: { optimizer?: Record<string, OptimizerOptions | undefined> };
   environment?: string;
   environmentOptions?: Record<string, unknown> & { nativeDom?: Record<string, unknown> };
   pool?: string;
@@ -43,6 +49,8 @@ function handledByPlugin(entry: string): boolean {
   const id = entry.split(">").pop()!.trim();
   return /^vitest(\/|$)/.test(id) || inlineDependencies.some((pattern) => pattern.test(`/${id}/`));
 }
+
+const unique = (values: string[]) => [...new Set(values)];
 
 const toArray = <T>(value: T | T[] | undefined): T[] =>
   value === undefined ? [] : Array.isArray(value) ? value : [value];
@@ -62,6 +70,7 @@ const toArray = <T>(value: T | T[] | undefined): T[] =>
  */
 export function nativeDomBrowser(): Plugin {
   let dist: BrowserDist | undefined;
+  let clientOptimizer: OptimizerOptions | undefined;
   const context = ownModule("context");
   const internalBrowser = ownModule("internal-browser");
   const locators = ownModule("locators");
@@ -94,7 +103,10 @@ export function nativeDomBrowser(): Plugin {
       // optimizer bundles those listed in optimizeDeps.include the same way (bits-ui:
       // its svelte entries, 0.15 of the suite's time).
       const optimizer = ((test.deps ??= {}).optimizer ??= {});
-      optimizer.client = { ...optimizer.client, enabled: optimizer.client?.enabled ?? true };
+      clientOptimizer = optimizer.client = {
+        ...optimizer.client,
+        enabled: optimizer.client?.enabled ?? true
+      };
     },
     // The project's own browser commands run here, in Vitest's main process, as in
     // Chromium mode (main-commands.ts); commands registered in process with
@@ -115,9 +127,31 @@ export function nativeDomBrowser(): Plugin {
     // its own copy of the in-process `vitest/browser`.
     configEnvironment(name, config) {
       if (name !== "client") return;
-      const optimizeDeps = config.optimizeDeps;
-      const own = (optimizeDeps?.include ?? []).filter(handledByPlugin);
-      if (own.length) optimizeDeps!.exclude = [...(optimizeDeps!.exclude ?? []), ...own];
+      const optimizeDeps = (config.optimizeDeps ??= {});
+      const include = optimizeDeps.include ?? [];
+      const client = clientOptimizer ?? {};
+      const explicit = client.include ?? [];
+      const own = [...include, ...explicit].filter(handledByPlugin);
+      if (own.length) optimizeDeps.exclude = unique([...(optimizeDeps.exclude ?? []), ...own]);
+      // Vitest's optimizer takes deps.optimizer.client's include and exclude in place of
+      // optimizeDeps' (resolveOptimizerConfig: `testOptions.include || viteOptions.include`),
+      // which would drop what the project and its plugins list there (Solid's plugin
+      // includes solid-js). Merge them; an entry the project names in one of client's
+      // lists stays there.
+      if (client.include) {
+        client.include = unique([
+          ...client.include,
+          ...include.filter((entry) => !client.exclude?.includes(entry))
+        ]);
+      }
+      if (client.exclude) {
+        client.exclude = unique([
+          ...client.exclude,
+          ...(optimizeDeps.exclude ?? []).filter(
+            (entry) => !explicit.includes(entry) || handledByPlugin(entry)
+          )
+        ]);
+      }
     },
     resolveId(source, importer) {
       if (source === "vitest/browser" || source === "@vitest/browser/context") return context;
