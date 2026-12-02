@@ -94,3 +94,4 @@ Follow-ups reported by workers after the finishing rule (decisions.md 2026-12-01
 - (from t220, 2026-12-02; user decision pending) Remove the remaining runtime import cycles: events/ui-events+forms+platform/form-data, custom-element-lifecycle/custom-elements, layout/layout+rendering+scrolling+svg/geometry, html/canvas/html/media; then load-order.ts can go.
 - (from t220, optional) platform/platform.ts (1.3k) still holds Location and URL (target layout: window/); register-globals, host-globals, window-options, window-reset and history still in src/.
 - (from t220, optional, timed) isArrayIndex has two implementations (collections.ts regex, attribute-nodes.ts char loop); merging touches a proxy hot path, needs timing. shadowIncludingRoot in aria-element-references.ts differs from dom/node-helpers.ts's.
+- (from t239, 2026-12-02) base-ui-solid reuse focus-timing flakes (PreviewCardTrigger, PreviewCardPositioner, TooltipTrigger) on both main and change.
