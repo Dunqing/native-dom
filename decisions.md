@@ -398,3 +398,7 @@ The report session put its recommendations on t215's plan (docs/design/code-stru
 4. The reorganization creates the profile seams (stylo/profile/, runtime/src/profile/); the profile tasks fill them.
 
 Each phase: moves only, no behavior or public API change, the gate, and the no-regression timing/PSS check where the plan says "timed"; runtime phases check dist for lazy-init wrappers on hot paths. Only one phase touching a package runs at a time, and no feature task touching the same files runs alongside it. Tasks t216 (N1), t217 (N2), t218 (R1), t219 (R2), t220 (R3), t221 (R4), t222 (V1), t223 (B1).
+
+## 2026-12-02 ~14:06 Large applications in the real-world harness (relayed by the report session)
+
+The user noted: "we only a libraries repo as harness, but how about real large applications projects?" and answered "yes" to the report session's proposal. Added t224 (starts now; research + harness wiring; not a release dependency; no runtime/native-core code): shortlist 8-10 open-source applications with large Vitest (5, or upgradable in the harness copy) or Jest suites on jsdom/happy-dom; wire 4-5 (React, Vue, Svelte; both runners; at least two with thousands of test files; skip apps needing databases or services) into the real-world harness; measure pass counts native-dom vs happy-dom vs jsdom, own cost and peak PSS; classify failures and rank new gaps by tests they cost (feeds the same ranking as t213).
