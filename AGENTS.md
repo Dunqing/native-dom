@@ -174,6 +174,8 @@ Vitest and Jest:
 
 - jest-environment-node's global is a Proxy: define non-configurable members on its
   target, not on the Proxy.
+- The vitest package's tests import `@native-dom/runtime` from `dist`, so they
+  don't see a change to a runtime export until `pnpm -w build` runs.
 - Vitest 5's default `fsModuleCache` is `<workspace root>/node_modules/.vitest-cache`,
   shared by every package of a monorepo, and it mixes install copies across variants: give
   each timed variant its own install and `--fsModuleCachePath`. `experimental.*` and
