@@ -336,3 +336,7 @@ Context given to the user: t153 found base-ui-solid's browser-mode module loadin
 ## 2026-12-02 ~06:59 Prototype parallel prefetch in Vitest's module runner (relayed by the report session)
 
 The report session proposed prototyping t195's finding 1 (the Vite module runner fetches a test file's static imports one at a time: 99-160 ms/file wait on base-ui-solid, main thread ~84% idle). The user answered: "yes". Added t196: research only (a local Vitest/Vite patch as v07 did; evaluation order unchanged; pass counts must match), measured on base-ui-solid and Preact in browser mode vs unpatched and Chromium, plus one or two Node-mode suites; result says whether an upstream Vitest PR is worth it (no PR or issue without the user's approval of the exact text). Not a release dependency.
+
+## 2026-12-02 ~07:45 Re-request the warm-modules snapshot from native-dom's browser path (relayed by the report session)
+
+The report session proposed doing vitest-1 v09's bigger lever from native-dom's own code: re-request Vitest's fetchWarmModules snapshot (vitest#10708) after the test file's entry module (v09: base-ui-solid 90.0 -> 84.1 s, -6.6%, outside A/A). The user answered: "ok". Added t197 (after t196, which confirms Preact and PSS): no Vitest patch; pass counts unchanged on every browser-mode suite; base-ui-solid faster outside A/A, no regression elsewhere, peak PSS not growing; otherwise a negative finding for vitest-1. Not a release dependency: ships in 0.0.11-next.1 only if it lands before t190 starts.
