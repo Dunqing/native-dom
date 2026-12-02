@@ -383,3 +383,7 @@ After a harness feature survey, the report session proposed reprioritizing; the 
 3. The four queued feature tasks (t209-t212) wait for the triage; its result re-ranks them alongside touch drag via CDP (Vuetify 29), media/Web Audio/Path2D (Vuetify 22), IndexedDB (VueUse 8) and CSS zoom (Vuetify 7). The report session brings the ranking to the user before they start.
 
 Layout stays off by default (no change).
+
+## 2026-12-02 ~13:33 Reorganize code for extensibility: plan first (relayed by the report session)
+
+The user said: "also we need to reorganize our code and files to ensure future extensible". Added t215: a read-only audit and a plan doc (docs/design/code-structure.md), no code edits, not a release dependency. The result goes to the user for a go/no-go before any refactor starts.
