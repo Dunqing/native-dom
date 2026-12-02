@@ -30,3 +30,5 @@ Follow-ups reported by workers after the finishing rule (decisions.md 2026-12-01
 - t179: :active state for held Space and pointer presses.
 - t179: paste/cut through the runtime editing (undo history, insertFromPaste/deleteByCut).
 - t179: contenteditable lists/formatting and Chromium's exact Enter-after-<br> markup.
+- t187: packages/bench createRecord shouldn't write the count form 0 for a file with no subtests that ran (record '(harness)' instead).
+- t187: focusgroupstart-scope-owners.html still has the stale 'showPopover() is undefined' realGaps reason (reason only).
