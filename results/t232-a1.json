@@ -1,0 +1,121 @@
+{
+ "task": "t232",
+ "attempt": 1,
+ "status": "landed",
+ "research_sha": "ac88f30 (research/browser-mode-on-native-dom)",
+ "wip_branch": null,
+ "measured_on": {
+  "main": "dcde128",
+  "binding": "release, --features layout, md5 e6a1bc857567372c61d57d011de89440, 17429624 bytes (release size; debug is ~25 MB)",
+  "install": "one clean packed install, no @testing-library/user-event (t213 install.sh via scripts/perf/t232/setup.sh); base-ui-solid 7110af2 with t146's config",
+  "chromium": "Playwright headless shell 1243 (Chromium 158)",
+  "machine": "4 vCPU, Node 22",
+  "data": "research/browser-mode/data/2026-12-02-t232/",
+  "ci": "CI disabled until release; not run"
+ },
+ "summary": [
+  "All 7 of t213's unisolated base-ui-solid failures (C17) reproduce on dcde128: the six affected files give native-dom 635 pass, 10 fail (the 7, plus t213's C6 1 and C3a 2) and Chromium 645/645. Each has a probe checked against Chromium 158; all are native-dom gaps, none deliberate Chromium behavior or a harness issue.",
+  "Five causes. A: CSS animations started by a style flush outside the animation path (layout or style reads) get a stale start time, so getAnimations() drops them as finished while native-core still runs them (PreviewCard 3; confirmed: a clock-sync shim makes all 48 tests of the file pass). B: composedPath() reads the overridable currentTarget, which Solid's delegation overrides (Dialog closed shadow root 1). C: no re-snap when scroll-snap-type changes (ScrollArea 1). D: <button> content isn't vertically centred (Select alignItemWithTrigger, 7 px; probably reaches other suites). E: ResizeObserver callbacks run in scheduling order, not creation order, with no microtask checkpoint between them (Slider thumb 1).",
+  "The CheckboxIndicator flake no longer fails unloaded (0/6 on dcde128; t213 3/6 on 4e6d9ee). Under 3 busy loops it failed 1/6 uninstrumented and 0/10 instrumented. Instrumented runs show native taking a path Chromium doesn't (no animation listed, cause A); the split's mechanism isn't isolated. Re-check after A's fix.",
+  "Research only: no code on main. No timing or PSS (triage)."
+ ],
+ "failures": [
+  {
+   "tests": "PreviewCard detached triggers: 'opens immediately when entering trigger B during trigger A close transition', 'reopens immediately when re-hovering trigger A during its close transition', 'respects open delay on later same-trigger hovers after close lifecycle finishes'",
+   "count": 3,
+   "cause": "A: style flushes behind layout/style reads (getBoundingClientRect, offsetWidth, getComputedStyle().width, elementFromPoint, Floating UI's measuring) start CSS animations without syncing the animation clock (only list() and frames call styloSetAnimationTime). native-core reports created 0 (or the last synced time), so once the timeline is past created+duration getAnimations() returns [] although the animation runs and fires its events. Base UI sees no close animation and closes immediately.",
+   "class": "native-dom gap",
+   "repro": "probes/anim.mjs AN2-AN6, AN8, AN9; probes/an-native3.mjs (raw listing); shim run runs/p2-nd (48/48) vs runs/p1-nd (3 fail)"
+  },
+  {
+   "tests": "DialogRoot closed shadow root: nested non-modal dialog keeps the parent open on close (outer: undefined, nested: shadow root)",
+   "count": 1,
+   "cause": "B: Event.composedPath() uses this.currentTarget (events.ts:401) to hide closed-shadow nodes; Solid's delegation defines currentTarget on the instance, so Base UI's markInsideClosedShadowRoot sees the outer popup as composedPath()[0], the press counts as outside and the outer dialog closes (outside-press).",
+   "class": "native-dom gap (internal read through an overridable property, t213 C3 class)",
+   "repro": "probes/ev.mjs E1; runs/d3-d5 traces"
+  },
+  {
+   "tests": "ScrollAreaScrollbar: scroll snap on track press does not snap the initial jump-to-click position",
+   "count": 1,
+   "cause": "C: restoring/adding scroll-snap-type doesn't re-snap (Chromium re-snaps synchronously 900 -> 800); native snaps only scroll operations. t213's Z2 restored to '' and couldn't show it.",
+   "class": "native-dom gap",
+   "repro": "probes/snap.mjs Z3, Z4"
+  },
+  {
+   "tests": "SelectRoot prop multiple: aligns the first selected item with the trigger when alignItemWithTrigger is active",
+   "count": 1,
+   "cause": "D: <button> with a definite/min height doesn't centre its content vertically (span top 3 px vs Chromium 10.5 px in a 36 px button); the aligned item is 7 px off.",
+   "class": "native-dom gap (layout)",
+   "repro": "probes/button.mjs BT1, BT2, BT4"
+  },
+  {
+   "tests": "SliderThumb thumbAlignment: updates inset positions before the next paint after the control resizes",
+   "count": 1,
+   "cause": "E: ResizeObserver callbacks run in pendingObservationSteps insertion order, not observer creation order; the test's later observer runs before the slider's and reads the stale inset (40). Also no microtask checkpoint after each callback.",
+   "class": "native-dom gap",
+   "repro": "probes/ro.mjs RO3 (order), RO1-RO2 (checkpoint)"
+  },
+  {
+   "tests": "CheckboxIndicator: removes all indicators in a single commit when multiple checkboxes are unchecked",
+   "count": 0,
+   "cause": "F2 flake: 0/6 unloaded, 1/6 under CPU load (uninstrumented), 0/10 instrumented under load; native lists no ending animation (cause A) where Chromium waits for one; split mechanism not isolated.",
+   "class": "flake, native-dom only, load-dependent, likely tied to A",
+   "repro": "runs/cil*, runs/cid1-nd.t232log.txt vs runs/cidc-chromium.t232log.txt; scripts/perf/t232/loop-ci.sh"
+  }
+ ],
+ "fix_tasks_proposed": [
+  {
+   "title": "CSS animation clock synced before every style flush that can start animations",
+   "covers": "A (3) + re-check F",
+   "estimate": "S-M; hot path (style reads): timing/PSS vs parent required",
+   "area": "packages/runtime/src/rendering.ts (animation time, flush entry points), layout.ts; native-core stylo/mod.rs flush",
+   "done": "anim.mjs AN2-AN9 match Chromium; PreviewCard detached triggers +3; loop-ci.sh nd 20 under load shows no split and a running animation at data-ending-style; WPT css-animations, css-transitions, web-animations; timing/PSS vs parent",
+   "existing": "not covered by t225-t233; adjacent to t209 (script control of CSS animations), could fold in there"
+  },
+  {
+   "title": "composedPath() uses the internal current target",
+   "covers": "B (1)",
+   "estimate": "XS",
+   "area": "packages/runtime/src/events.ts:401",
+   "done": "ev.mjs E1 matches; DialogRoot closed shadow root case +1",
+   "existing": "covered by t225 (audit of internal reads through overridable properties): add E1 to its brief"
+  },
+  {
+   "title": "ResizeObserver: callbacks in observer creation order, microtask checkpoint after each",
+   "covers": "E (1)",
+   "estimate": "S",
+   "area": "packages/runtime/src/observers.ts (runObservationSteps, pendingObservationSteps)",
+   "done": "ro.mjs RO1-RO3 match; SliderThumb +1; WPT resize-observer",
+   "existing": "extends t233's rAF microtask-checkpoint item: fold in or queue after it"
+  },
+  {
+   "title": "Re-snap when scroll-snap-type (or snap areas) change",
+   "covers": "C (1)",
+   "estimate": "S",
+   "area": "packages/runtime/src/scrolling.ts and its style-change hook",
+   "done": "snap.mjs Z3-Z4 match; ScrollAreaScrollbar +1; WPT css-scroll-snap",
+   "existing": "not covered"
+  },
+  {
+   "title": "Vertically centred <button> content (HTML button layout, Chromium-labelled)",
+   "covers": "D (1, probably more elsewhere)",
+   "estimate": "M (layout)",
+   "area": "native-core layout/build.rs (IS_BUTTON)",
+   "done": "button.mjs BT1-BT4 match; Select alignItemWithTrigger +1; WPT html/rendering/widgets/button-layout; layout-gated tests and real-world pass counts not lower",
+   "existing": "not covered"
+  }
+ ],
+ "gotchas": [
+  "Instrumenting with getComputedStyle(el).animationName or getAnimations() hides cause A (listing syncs the animation clock): log attributes only.",
+  "Cause A depends on window age: a Window younger than the animation's duration passes (an-native2.mjs).",
+  "Vitest's JSON reporter truncates long toBe diffs: print with console.log and add --reporter=default (scripts/perf/t232/files.sh).",
+  "t213's scripts live under research/browser-mode/scripts/perf/t213 on the research branch, not scripts/perf/t213.",
+  "The CheckboxIndicator flake needs CPU load to show on dcde128 (scripts/perf/t232/loop-ci.sh runs 3 busy loops)."
+ ],
+ "follow_ups_for_backlog": [
+  "t232: fix tasks 1, 4 and 5 above (animation clock, re-snap on snap-type change, button content centring) are not covered by queued tasks; 2 belongs in t225's audit, 3 next to t233.",
+  "t232: setPointerCapture after a synthetic pointerdown with no buttons pressed captures on native (hasPointerCapture true), Chromium doesn't; no failure depends on it.",
+  "t232: re-check the CheckboxIndicator flake (loop-ci.sh nd 20 under load) once the animation-clock fix lands."
+ ],
+ "not_run": "No timing or PSS (triage, no product change). Gate and WPT not run (no change on main). Experiment patches not built: cause A confirmed with a test-side shim instead; B by trace and probe; C-E by probes whose values match the failures exactly (800 vs 900, 7 px, startGap 40)."
+}
