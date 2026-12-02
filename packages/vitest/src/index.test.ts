@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vite-plus/test";
 import { hostLazyGlobalNames } from "@native-dom/runtime/internal";
 import { register, unregister } from "@native-dom/runtime/register";
 import { environment } from "./index.js";
-import { fileResetKey, type FileReset } from "./file-reset.js";
+import { fileResetKey, type FileReset } from "./node/file-reset.js";
 
 /** Whether the binding is built with the `layout` feature. */
 const hasLayoutBinding = (document: Document) =>

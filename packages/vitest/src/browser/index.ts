@@ -4,7 +4,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Plugin } from "vitest/config";
 import { checkLayoutBinding } from "./layout-check.js";
-import { MAIN_COMMANDS_KEY, serveMainCommands } from "./main-commands.js";
+import { MAIN_COMMANDS_KEY, serveMainCommands } from "./commands/main.js";
 import {
   type BrowserDist,
   resolveVitestDist,
@@ -162,7 +162,7 @@ export function nativeDomBrowser(): Plugin {
       };
     },
     // The project's own browser commands run here, in Vitest's main process, as in
-    // Chromium mode (main-commands.ts); commands registered in process with
+    // Chromium mode (commands/main.ts); commands registered in process with
     // registerCommands() take precedence. Also adds this install to the fsModuleCache key.
     configureVitest({ defineCacheKeyGenerator, project, vitest }) {
       // Different install copies (or Vitest copies) sharing one fsModuleCache directory get

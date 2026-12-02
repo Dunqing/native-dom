@@ -2,8 +2,8 @@ import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { setFlagsFromString } from "node:v8";
 import type { Plugin } from "vitest/config";
-import { type ReuseBase, reusePool, reusePoolNames, type VitestNode } from "./reuse-pool.js";
-import { missingYoungGenerationFlags } from "./young-generation.js";
+import { type ReuseBase, reusePool, reusePoolNames, type VitestNode } from "./node/reuse-pool.js";
+import { missingYoungGenerationFlags } from "./node/young-generation.js";
 
 export interface NativeDomPluginOptions {
   /** Size the workers' young generation (32 MB to 64 MB semi-spaces). Default `true`. */

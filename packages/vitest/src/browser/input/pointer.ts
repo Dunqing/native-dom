@@ -1,5 +1,5 @@
 // Mouse input at client coordinates, dispatched in Chromium's order: the
-// provider's hovers and clicks (commands.ts) go through here. user-event's
+// provider's hovers and clicks (commands.ts, commands/) go through here. user-event's
 // pointer API leaves relatedTarget unset on boundary events, interleaves mouse
 // and pointer boundary events, and fires pointerenter inner to outer; Chromium
 // sends pointerout, pointerleave (inner to outer), pointerover, pointerenter

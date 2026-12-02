@@ -161,15 +161,28 @@ byte-identical.
 ```
 src/
   index.ts, config.ts       shared: nativeDom(), options
-  node/                     environment.ts, reuse-pool, file-reset, young-generation,
-                            testing-library-cleanup
-  browser/                  index.ts, context, setup, vitest-internals, layout-check
-    commands/               clipboard.ts, drag.ts, select.ts, upload.ts, index.ts
-    input/                  pointer.ts, keyboard.ts (Chromium semantics labeled;
+  reset.ts, internal.ts,    built entries, loaded by path or package subpath
+  testing-library-cleanup.ts
+  node/                     environment, reuse-pool, file-reset, young-generation
+  browser/                  index.ts, context, setup, vitest-internals, layout-check, and
+                            the other built entries (commands.ts, commands-public.ts, ...)
+    commands.ts             the command table and dispatcher
+    commands/               locate, actionability, click, fill, keys, select, upload,
+                            support (timers, NeedsBrowserError), main (project commands
+                            run in Vitest's main process)
+    input/                  pointer.ts, keyboard.ts, caret.ts (Chromium semantics labeled;
                             browser-profiles phase 6 adds Firefox's here)
 ```
 
-The exports map and built file names stay the same.
+The exports map and built file names stay the same. Each `vp pack` entry's path is its
+built file name, so the entries stay where they were: `testing-library-cleanup.ts` stays in
+`src/` (`config.ts` adds `dist/testing-library-cleanup.js` to `setupFiles` by path), and
+`browser/commands.ts` stays as the command table next to `commands/` instead of becoming
+`commands/index.ts`. Clipboard shortcuts are in `commands/keys.ts` and drag-and-drop is a
+`NeedsBrowserError` in the table, too small for files of their own. The split changes one
+declaration file: the command declarations, shared by `commands.d.ts` and
+`commands-public.d.ts`, are in a `commands-<hash>.d.ts` chunk both re-export (same names
+and declarations as before).
 
 ### Tests and bench
 

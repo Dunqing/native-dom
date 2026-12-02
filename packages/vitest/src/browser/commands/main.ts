@@ -1,8 +1,8 @@
 // A project's own browser commands (`test.browser.commands`) run in Vitest's
 // main process, as they do in Chromium mode, where @vitest/browser runs them
-// next to the provider. The plugin (index.ts) serves them over a local socket
+// next to the provider. The plugin (../index.ts) serves them over a local socket
 // and tells each worker its path with `project.provide()`; the worker's
-// command dispatcher (commands.ts) sends each call there. State a command
+// command dispatcher (../commands.ts) sends each call there. State a command
 // keeps (a server it starts, a counter) is shared by every test file, as in
 // Chromium mode, instead of being set up again in each worker.
 //

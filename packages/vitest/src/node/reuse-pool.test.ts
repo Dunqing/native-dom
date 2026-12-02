@@ -7,9 +7,9 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, test, vi } from "vitest";
 import type { PoolOptions, PoolTask, PoolWorker, WorkerRequest } from "vitest/node";
 import { isListedFile, reusePool, reuseWarning, type VitestNode } from "./reuse-pool.js";
-import { loadedCleanups } from "./testing-library-cleanup.js";
+import { loadedCleanups } from "../testing-library-cleanup.js";
 
-const fixture = fileURLToPath(new URL("./fixtures/reuse/", import.meta.url));
+const fixture = fileURLToPath(new URL("../fixtures/reuse/", import.meta.url));
 const vitestBin = join(
   dirname(createRequire(import.meta.url).resolve("vitest/package.json")),
   "vitest.mjs"

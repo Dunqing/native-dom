@@ -16,10 +16,10 @@ fixtures in `packages/vitest/test/browser-fixture/`: `keyboard.test.ts`,
 - `packages/runtime/src/html-interaction.ts`: sequential focus navigation (Tab), its
   starting point, and `change` for edited controls when focus leaves them or Enter
   commits an input.
-- `packages/vitest/src/browser/keyboard.ts`: Vitest's Playwright keyboard (US layout,
+- `packages/vitest/src/browser/input/keyboard.ts`: Vitest's Playwright keyboard (US layout,
   user-event's key syntax, held keys) and Chromium's default actions, which reach the
   runtime through the `Symbol.for("nativeDom.userInput")` hook (`edit`, `history`,
-  `selectAll`, `tab`, `clipboard`). `packages/vitest/src/browser/commands.ts` runs
+  `selectAll`, `tab`, `clipboard`). `packages/vitest/src/browser/commands/` runs
   `selectOptions()` and `upload()` as Playwright's injected script does. Browser mode
   doesn't use `@testing-library/user-event`.
 

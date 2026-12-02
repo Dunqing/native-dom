@@ -66,10 +66,10 @@ imports, so a setup file and the plugin share one command registry.
 - `internal.ts` imports `index.ts` first: the runtime's modules import each other in a
   cycle through it, and loading another module first broke class definitions in source
   runs.
-- `@native-dom/vitest`'s environment is `src/environment.ts`, re-exported by
+- `@native-dom/vitest`'s environment is `src/node/environment.ts`, re-exported by
   `src/index.ts`, so `installWindowGlobals` can be on `./internal` without being on `.`;
   `dist/index.js` stays the environment file, which the real-world harness loads by path.
-  The young-generation flags are in `src/young-generation.ts` for the same reason.
+  The young-generation flags are in `src/node/young-generation.ts` for the same reason.
 - Browser mode builds with a second `vp pack` into `dist/browser` (`--root src/browser`),
   so its shared chunks stay under `dist/browser/`, which `nativeDomBrowser()` inlines
   through Vite. The test environment it sets is the package's own `dist/index.js`,

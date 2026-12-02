@@ -1,4 +1,4 @@
-// Run by reuse-pool.test.ts in a child process: four files on at most two reused workers, and
+// Run by node/reuse-pool.test.ts in a child process: four files on at most two reused workers, and
 // the files in NATIVE_DOM_FIXTURE_ISOLATED (comma-separated) on workers of their own.
 import { defineConfig } from "vitest/config";
 import { nativeDom } from "../../config.ts";
