@@ -1,0 +1,109 @@
+{
+ "task": "t218",
+ "attempt": 1,
+ "status": "landed",
+ "sha": {
+  "main": [
+   "327f523 refactor(runtime): move the SVG and MathML element classes out of index.ts",
+   "a0f0648 refactor(runtime): move the media and canvas classes out of the core module",
+   "81a33ed refactor(runtime): move the remaining HTML element classes out of the core module"
+  ]
+ },
+ "measured_at_main": "ec3c0b2 (the same three commits on dcde128, before rebasing onto b23efc0; the rebase brought only N1, V1 and a docs commit, none touching packages/runtime: git diff dcde128 b23efc0 -- packages/runtime is empty). Gate rerun on 81a33ed.",
+ "gate": "AGENTS.md gate passed on ec3c0b2 and again on rebased 81a33ed: cargo fmt, check, typecheck, test, build, pack:js:check, test:consumer, layout build + package tests (runtime 519/519 with layout), release:packages:pack. CI disabled until release (not re-enabled).",
+ "summary": [
+  "157 classes moved out of runtime index.ts: 73 SVG element interfaces to svg/elements.ts, MathMLElement to mathml/elements.ts, and HTML elements to html/ (forms, table, embedded, dialog-popover, text-level, grouping, sections, document-metadata, scripting, obsolete, media, canvas). Helpers that only those classes use moved with them. 4.7k lines in the new modules.",
+  "Deviation from the plan, recorded in docs/design/code-structure.md (Migration, 'Load order during R1 and R2'): subclasses run `extends HTMLElement` when their module loads, so index.ts can't keep the base classes and also import the element modules (ESM would evaluate the subclasses first, causing a TDZ error). The rest of index.ts therefore moved to core.ts (13.1k lines; R2 splits it into dom/ and window/). index.ts is now the export list (421 lines): it loads core.ts first, then the element modules. core.ts and other modules import element classes from index.ts, only inside functions. Load-time statements that touch several element modules (legacy reflected attributes, then form relList and getSVGDocument, which ran after them) moved to html/legacy-reflection.ts, which loads last, so prototype property order is unchanged.",
+  "wrapper-factory.ts keeps its switch (it imports from index.ts as before): no registration table in R1. Replacing it is a hot-path change, and the cycle stays until R2, so the doc assigns it to R2, timed.",
+  "Moves only, checked mechanically: d.ts export names (index 399, internal 17, register 4) and runtime export keys identical to dcde128's dist; a fingerprint of own-property names, order and descriptor kinds for every exported class's prototype and statics, a Window instance and Document.prototype is byte-identical to dcde128's (also on 81a33ed). dist has 0 __esm/init_ lazy-init wrappers, same as before."
+ ],
+ "wpt": {
+  "pass": "99462/106663 subtests",
+  "unexpected": 0,
+  "commit": "ec3c0b2",
+  "build": "release default binding (build:native) after pnpm -w build",
+  "note": "same count as t204's report; full manifest"
+ },
+ "happy_dom_upstream": {
+  "pass": 5232,
+  "expected_fail": 231,
+  "unexpected": 0,
+  "commit": "ec3c0b2",
+  "note": "report diff was only generatedAt and a timeStamp value in one expected-fail message; reverted, not committed"
+ },
+ "real_world": {
+  "commit": "ec3c0b2",
+  "build": "release default binding via bench:real:prepare (15.9 MB, release, stylo)",
+  "passed": 14,
+  "total": 14,
+  "note": "each suite alone, --runs=1; lexical with t191's skip-lexical.json (the 6 date-dependent DateTimeComponent tests, t170 exception)"
+ },
+ "browser_mode": {
+  "commit": "new ec3c0b2 vs parent dcde128",
+  "build": "release --features layout, binding md5 e6a1bc857567372c61d57d011de89440 on both sides (native-core unchanged); runtime index.script.js new 21bb8086 / parent 174e8251",
+  "method": "whole project, one run per side, t191 bm.sh with installs ndA (new) and par (parent)",
+  "pass_counts_new_vs_parent": {
+   "vuetify": "1393/1491 = 1393",
+   "umbraco-ui": "1074/1122 = 1074",
+   "bootstrap": "1698/1707 = 1698",
+   "preact": "1473/1497 = 1473",
+   "vueuse": "749/766 = 749",
+   "bits-ui": "1601/1620 vs 1599 (flaky, t204 range 1599-1601)",
+   "base-ui-solid": "10083/10644 vs 10082 (flaky, t204 range 10081-10084)"
+  },
+  "note": "no drops; same counts as t204"
+ },
+ "timing_pss": {
+  "method": "warmup per side + 6 rotating rounds (3, then 3 more since nuxt-ui was within 2x A/A spread) of new (ec3c0b2, root rw), A/A (same build, second install, root rw3) and parent (dcde128 worktree, root rw2; hard-linked suite copies, Vitest caches cleared); each run bench:real --dom=native-dom --runs=1 wrapped by t198 mem-run2.mjs (tree peak PSS). Release --features layout binding e6a1bc85 on all sides (harness: release, stylo+layout, layout off).",
+  "nuxt-ui": {
+   "wall_med_s": {
+    "new": 75.11,
+    "aa": 73.3,
+    "parent": 73.91
+   },
+   "new_vs_parent": "+1.6%",
+   "aa_spread": "new vs aa +2.5% (aa vs parent -0.8%)",
+   "peak_pss_med_mb": {
+    "new": 1361,
+    "aa": 1365,
+    "parent": 1374
+   },
+   "pss": "new vs parent -0.9%, new vs aa -0.3%",
+   "env_med_ms": {
+    "new": 7689,
+    "aa": 7608,
+    "parent": 7833
+   }
+  },
+  "tanstack-react-query": {
+   "wall_med_s": {
+    "new": 8.8,
+    "aa": 8.83,
+    "parent": 8.58
+   },
+   "new_vs_parent": "+2.6%",
+   "aa_spread": "aa vs parent +3.0%, new vs aa -0.4%",
+   "peak_pss_med_mb": {
+    "new": 693,
+    "aa": 683,
+    "parent": 684
+   },
+   "pss": "new vs parent +1.4%, aa range 666-704 vs new 680-771 (one 771 outlier)"
+  },
+  "verdict": "within the A/A spread on both suites for timing and peak PSS; no regression found. Expected: the bundle is the same code in a different module order."
+ },
+ "gotchas": [
+  "Element subclasses can't move out of a module that also defines their base class and imports them: ESM evaluates the imported subclass first (TDZ). Hence core.ts plus a thin index.ts. Any new element module must import base classes from ../core.js, and nothing except index.ts and element modules may import core.ts directly.",
+  "A mover script (TypeScript API: selects declarations, adds helpers used only by the moved classes, computes imports, adds exports) made the move mechanical; scratch only, not committed. It sees only core.ts's users: nextStyleOwnerOrder followed HTMLStyleElement into html/document-metadata.ts, and svg/elements.ts needed its import fixed by hand.",
+  "A fingerprint of own-property order (prototypes, statics, window, document) of the built dist against the parent's dist is a fast, strong check for move-only runtime changes; it caught nothing here but is the check that makes the legacy-reflection ordering verifiable.",
+  "Real-world JSON from bench:real:raw has text lines before the JSON object; parse from the first line starting with '{'.",
+  "A fresh container needs the suites (t191 setup-suites.sh, ~3 min) and the 7 browser-mode projects (t191 setup-bm.sh with `pnpm exec svelte-kit sync`, configs from t58/t146, install-clean.sh per side, ~5 min)."
+ ],
+ "follow_ups": [
+  "backlog (R2): replace wrapper-factory's switch with registration by the element modules once the core cycle is gone, timed (createElement hot path).",
+  "backlog (R2/R3): svg.ts and svg-geometry.ts still in src/; the target layout puts them in svg/ (not in R1's done list).",
+  "backlog (R2): core.ts (13.1k lines) is the split target: Node, Element, HTMLElement (with the form helpers it uses), Document, Window, CharacterData/Text/Comment, DocumentFragment/ShadowRoot."
+ ],
+ "wip_branch": "wip/perf-2-t218 (= 81a33ed, landed; can be deleted)",
+ "outward_actions": "pushed main (b23efc0..81a33ed) and wip/perf-2-t218 (force-with-lease after rebase, own branch); no tags, PRs, issues, deletions or CI changes"
+}
