@@ -135,6 +135,11 @@ Gotchas:
 - A fresh checkout needs `pnpm -w build` before `pnpm -w test`
   (jest-environment can't find `@native-dom/runtime/internal` otherwise), and
   `pnpm -w build` replaces a release layout binding with a non-layout one.
+- A fresh container has no real-world suites: clone them as
+  `packages/bench/README.md` says and run `bench:real` once (it skips missing
+  suites and still exits 0).
+- With `extends: true`, Vitest 5 concatenates array options such as `include`,
+  so a plugin can't narrow a project's file list through an extending project.
 
 ## Supported versions
 
