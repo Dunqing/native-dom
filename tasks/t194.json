@@ -8,11 +8,13 @@
   ],
   "brief": "Under the user's standing rule (decisions.md 2026-12-02 ~01:45, \"we can't accept performance regression i think\"), relayed by the report session 2026-12-02 ~02:42. Vuetify browser mode (Vitest 5, t161's vitest5.sh setup) dropped from 1395/1491 (t179, measured on a 3aa7247 base) to 1393 on main 2ae2442 (results/t189-a1.json): VFileInput 'should show number of files', VFileInput 'should show total size of files in counter', VSelect 'should work with objects when using multiple and item-value' fail on main. Bisect between 3aa7247 and 2ae2442 on a shortened reproducing subset (those spec files) with the release layout binding; candidates t180 (20c3769, 2fa7a8a, 4e12f90), t184 (ecdb516), t186 (8ad5573, CI only), t177 (3348311), t185 (d292835), t181 (4f47124); confirm the culprit once with the full project. Fix following Chromium 158 (AGENTS.md 'Browser behavior'; probe Chromium with Playwright for the behavior the tests rely on), keeping the culprit commit's intended behavior. Done: Vuetify back to >= 1395/1491 with no other browser-mode project or real-world suite dropping (Bootstrap 1698, VueUse 749, bits-ui 1600, Preact 1473, base-ui-solid ~10060, Umbraco.UI 1072; real-world 14/14 with lexical's date failures excepted), the AGENTS.md gate, WPT folders the fix reaches (t132 pass-count rules), and the no-regression check: timing and peak PSS on the suites the fix reaches vs the parent commit (measurement rules decisions.md 2026-11-30: adaptive rounds, A/A control, release binding); a regression outside the A/A spread blocks landing (report 'blocked' with the numbers). Browser mode no longer needs user-event (t189 dd262e7). Land on main; verified pushes need no approval; nothing else is pre-approved. Commits on main must have Dunqing as both %an and %cn (GIT_AUTHOR_*/GIT_COMMITTER_* from Dunqing's recent commits, also for rebases). Don't touch versions or tags. CI disabled until release: record that. If a permission check refuses an action, don't work around it: report what wasn't run. Follow-ups go to backlog.md via the result (finishing rule). Lighter verification (decisions.md 2026-11-30 ~14:00).",
   "model": null,
-  "status": "blocked",
+  "status": "landed",
   "session": "session_018ogydZsEMBk83khQcLU7Zk",
   "attempts": 1,
   "wip_branch": null,
   "approval": null,
   "blocked_by": null,
-  "archived": false
+  "archived": false,
+  "finding": "negative",
+  "note": "Closed by the user's \"yes\" (decisions.md 2026-12-02 ~02:56); no code change."
 }
