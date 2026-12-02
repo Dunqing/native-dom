@@ -4,11 +4,13 @@ import { defineConfig } from "vitest/config";
 import { nativeDom } from "../../config.ts";
 
 export default defineConfig({
-  plugins: [nativeDom({
+  plugins: [
+    nativeDom({
       reuseWorkers: true,
       youngGeneration: false,
       isolatedFiles: process.env.NATIVE_DOM_FIXTURE_ISOLATED?.split(",") ?? []
-    })],
+    })
+  ],
   test: {
     include: ["*.check.js"],
     maxWorkers: 2,
