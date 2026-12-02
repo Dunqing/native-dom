@@ -1,5 +1,5 @@
 import { DOMException } from "./errors.js";
-import { Document, Window } from "./index.js";
+import { Document, Window, type Node } from "./index.js";
 
 export function activeDocument(): Document {
   const candidate = (globalThis as { document?: unknown }).document;
@@ -21,7 +21,7 @@ export function isValidXmlName(value: string): boolean {
 }
 
 // WebIDL's conversion to unsigned long, which offsets and counts use.
-function toUnsignedLong(value: number): number {
+export function toUnsignedLong(value: unknown): number {
   const number = Math.trunc(Number(value));
   return Number.isFinite(number) ? ((number % 2 ** 32) + 2 ** 32) % 2 ** 32 : 0;
 }
@@ -42,4 +42,9 @@ export function substringCharacterData(data: string, offset: number, count: numb
   const start = normalizeCharacterDataOffset(data, offset);
   const normalizedCount = normalizeCharacterDataCount(count);
   return data.slice(start, start + normalizedCount);
+}
+
+// A Text node in the DOM Standard's sense, which includes CDATA sections (types 3 and 4).
+export function isTextNode(node: Node): boolean {
+  return node.nodeType === 3 || node.nodeType === 4;
 }

@@ -2,14 +2,12 @@ import { DOMException } from "./errors.js";
 import { Event } from "./events/event.js";
 import { DOMRect, DOMRectList } from "./layout/geometry.js";
 import { fragmentFromHtml } from "./html-fragment.js";
-import { activeDocument } from "./character-data-utils.js";
+import { activeDocument, isTextNode, toUnsignedLong } from "./character-data-utils.js";
 import { ILLEGAL_CONSTRUCTOR_SYMBOL } from "./internal-symbols.js";
 import { isLeftToRight, modifyGranularity, moveCaret } from "./editing/selection-modify.js";
 import type { Document, DocumentFragment, Node } from "./index.js";
 
 const ATTRIBUTE_NODE = 2;
-const TEXT_NODE = 3;
-const CDATA_SECTION_NODE = 4;
 const PROCESSING_INSTRUCTION_NODE = 7;
 const COMMENT_NODE = 8;
 const DOCUMENT_TYPE_NODE = 10;
@@ -1321,11 +1319,6 @@ function shadowIncludingRoots(node: Node): Node[] {
   return roots;
 }
 
-// A Text node in the DOM Standard's sense, which includes CDATA sections.
-function isTextNode(node: Node): boolean {
-  return node.nodeType === TEXT_NODE || node.nodeType === CDATA_SECTION_NODE;
-}
-
 function isCharacterData(node: Node): boolean {
   return (
     isTextNode(node) ||
@@ -1748,13 +1741,4 @@ function assertNode(node: unknown, method: string): asserts node is Node {
       `Failed to execute '${method}' on 'Range': parameter 1 is not of type 'Node'.`
     );
   }
-}
-
-// WebIDL's conversion to unsigned long.
-function toUnsignedLong(value: unknown): number {
-  const number = Number(value);
-  if (!Number.isFinite(number)) {
-    return 0;
-  }
-  return ((Math.trunc(number) % 2 ** 32) + 2 ** 32) % 2 ** 32;
 }

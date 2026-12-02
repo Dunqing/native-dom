@@ -1,5 +1,5 @@
 import { URL } from "./platform/platform.js";
-import type { Element } from "./index.js";
+import { ShadowRoot, type Element, type Node } from "./index.js";
 
 export function normalizeSelectorInput(selector: unknown): string {
   if (typeof selector === "symbol") {
@@ -83,4 +83,14 @@ export function resolveUrlAgainst(value: string, base: string): string {
   } catch {
     return value;
   }
+}
+
+export function isShadowIncludingInclusiveAncestor(ancestor: Node, node: Node): boolean {
+  for (let current: Node | null = node; current;) {
+    if (current === ancestor) {
+      return true;
+    }
+    current = current instanceof ShadowRoot ? current.host : current.parentNode;
+  }
+  return false;
 }

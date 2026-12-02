@@ -4,9 +4,9 @@ import * as svgGeometry from "./geometry.js";
 import type { Element as RuntimeElement } from "../index.js";
 import { DOMRect } from "../layout/geometry.js";
 import { DOMException } from "../errors.js";
+import { ILLEGAL_CONSTRUCTOR_SYMBOL } from "../internal-symbols.js";
 import {
   cached,
-  ILLEGAL_CONSTRUCTOR_SYMBOL,
   access,
   SVGAnimatedLength,
   SVGAnimatedString,

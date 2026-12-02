@@ -22,6 +22,7 @@ import { getHTMLElementState } from "../html-state.js";
 import { defineIDLConstants } from "../idl-reflection.js";
 import {
   CAPABILITIES_SYMBOL,
+  assertIllegalConstructor,
   ID_SYMBOL,
   ILLEGAL_CONSTRUCTOR_SYMBOL,
   KIND_SYMBOL,
@@ -31,7 +32,6 @@ import {
   TRACK_SYMBOL
 } from "../internal-symbols.js";
 import {
-  assertIllegalConstructor,
   clonePlainValue,
   defaultMediaCapabilities,
   defaultMediaSettings,

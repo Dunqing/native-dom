@@ -1,3 +1,4 @@
+import { isShadowIncludingInclusiveAncestor } from "./dom-utils.js";
 import { Event, trustedEvent } from "./events/event.js";
 import { FocusEvent } from "./events/ui-events.js";
 import { HAPPY_DOM_API } from "./internal-symbols.js";
@@ -340,16 +341,6 @@ export function popoverAutofocusDelegate(popover: Element): Element | null {
     popover,
     (element) => element.hasAttribute("autofocus") && canFocus(element)
   );
-}
-
-export function isShadowIncludingInclusiveAncestor(ancestor: Node, node: Node): boolean {
-  for (let current: Node | null = node; current;) {
-    if (current === ancestor) {
-      return true;
-    }
-    current = current instanceof ShadowRoot ? current.host : current.parentNode;
-  }
-  return false;
 }
 
 export function blurElement(element: Element): void {

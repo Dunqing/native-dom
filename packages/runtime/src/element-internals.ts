@@ -1,3 +1,4 @@
+import { isShadowIncludingInclusiveAncestor } from "./dom-utils.js";
 import {
   ariaElementReferencePropertyNames,
   cachedFrozenElements,
@@ -280,16 +281,6 @@ function convertValidityStateFlags(flags: unknown): NonNullable<ValidityStateFla
     }
   }
   return result;
-}
-
-function isShadowIncludingInclusiveAncestor(ancestor: Node, node: Node): boolean {
-  for (let current: Node | null = node; current;) {
-    if (current === ancestor) {
-      return true;
-    }
-    current = current instanceof ShadowRoot ? current.host : current.parentNode;
-  }
-  return false;
 }
 
 export function attachElementInternals(element: HTMLElement): ElementInternals {

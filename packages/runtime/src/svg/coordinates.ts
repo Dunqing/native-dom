@@ -1,7 +1,6 @@
 import { isObjectPrototypeMethod } from "../collections.js";
+import { ILLEGAL_CONSTRUCTOR_SYMBOL, assertIllegalConstructor } from "../internal-symbols.js";
 import {
-  ILLEGAL_CONSTRUCTOR_SYMBOL,
-  assertIllegalConstructor,
   numberValue,
   formatNumber,
   angleValueInDegrees,

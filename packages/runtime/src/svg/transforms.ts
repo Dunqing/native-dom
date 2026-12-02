@@ -1,12 +1,7 @@
 import { isObjectPrototypeMethod } from "../collections.js";
 import { DOMMatrix } from "../layout/dom-matrix.js";
-import {
-  numberValue,
-  formatNumber,
-  ILLEGAL_CONSTRUCTOR_SYMBOL,
-  assertIllegalConstructor,
-  access
-} from "./values.js";
+import { ILLEGAL_CONSTRUCTOR_SYMBOL, assertIllegalConstructor } from "../internal-symbols.js";
+import { numberValue, formatNumber, access } from "./values.js";
 import type { AttributeAccess, AttributeHost } from "./values.js";
 
 type MatrixValues = [number, number, number, number, number, number];

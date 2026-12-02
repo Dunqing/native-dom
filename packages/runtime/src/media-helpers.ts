@@ -1,5 +1,5 @@
 import { Event } from "./events/event.js";
-import { ILLEGAL_CONSTRUCTOR_SYMBOL } from "./internal-symbols.js";
+import { assertIllegalConstructor, ILLEGAL_CONSTRUCTOR_SYMBOL } from "./internal-symbols.js";
 import { HTMLAudioElement, HTMLImageElement, HTMLOptionElement, type Document } from "./index.js";
 import { createTimeRanges, type TimeRanges } from "./media-primitives.js";
 
@@ -91,12 +91,6 @@ export function createOptionConstructor(
     defaultSelected?: boolean,
     selected?: boolean
   ) => HTMLOptionElement;
-}
-
-export function assertIllegalConstructor(symbol: symbol | undefined): void {
-  if (symbol !== ILLEGAL_CONSTRUCTOR_SYMBOL) {
-    throw new TypeError("Illegal constructor");
-  }
 }
 
 export function defineSymbolValue(target: object, symbol: symbol, value: unknown): void {

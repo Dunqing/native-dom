@@ -7,6 +7,7 @@
 // edge of the hard line or the scope. With no layout there is no wrapping,
 // so a line ends only at a hard break; "line", "paragraph" and "sentence"
 // moves, which need positions on a laid-out line, do nothing.
+import { isTextNode } from "../character-data-utils.js";
 import type { Document, Element, Node } from "../index.js";
 
 const ELEMENT_NODE = 1;
@@ -292,10 +293,6 @@ function scopeWhiteSpace(model: TextModel, scope: Node): string {
     return "collapse";
   }
   return model.getStyle(scope as Element).getPropertyValue("white-space-collapse") || "collapse";
-}
-
-function isTextNode(node: Node): boolean {
-  return node.nodeType === TEXT_NODE || node.nodeType === CDATA_SECTION_NODE;
 }
 
 function childIndex(node: Node): number {

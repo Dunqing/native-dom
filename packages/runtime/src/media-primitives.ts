@@ -1,6 +1,5 @@
 import { EventTarget } from "./events/event.js";
-import { ILLEGAL_CONSTRUCTOR_SYMBOL } from "./internal-symbols.js";
-import { assertIllegalConstructor } from "./media-helpers.js";
+import { assertIllegalConstructor, ILLEGAL_CONSTRUCTOR_SYMBOL } from "./internal-symbols.js";
 
 export class TimeRanges {
   constructor(symbol?: symbol) {

@@ -32,3 +32,9 @@ export function happyDOMApiOf(window: unknown): HappyDOMDetachedWindowAPI | unde
   } | null;
   return view?.[HAPPY_DOM_API] ?? view?.document?._associatedWindow?.[HAPPY_DOM_API];
 }
+
+export function assertIllegalConstructor(symbol: symbol | undefined): void {
+  if (symbol !== ILLEGAL_CONSTRUCTOR_SYMBOL) {
+    throw new TypeError("Illegal constructor");
+  }
+}

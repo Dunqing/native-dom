@@ -1,6 +1,5 @@
+import { assertIllegalConstructor, ILLEGAL_CONSTRUCTOR_SYMBOL } from "../internal-symbols.js";
 import { isObjectPrototypeMethod } from "../collections.js";
-
-export const ILLEGAL_CONSTRUCTOR_SYMBOL = Symbol.for("illegalConstructor");
 
 export type AttributeHost = {
   addEventListener?(type: string, listener: (event: unknown) => void): void;
@@ -43,12 +42,6 @@ const SVG_LENGTH_UNIT_SUFFIX = new Map<number, string>(
 
 const cache = new WeakMap<object, Map<string, unknown>>();
 export const eventHandlerCache = new WeakMap<object, Map<string, (event: unknown) => void>>();
-
-export function assertIllegalConstructor(symbol: symbol): void {
-  if (symbol !== ILLEGAL_CONSTRUCTOR_SYMBOL) {
-    throw new TypeError("Illegal constructor");
-  }
-}
 
 export function cached<T>(host: object, key: string, create: () => T): T {
   let entries = cache.get(host);

@@ -10,6 +10,7 @@
  * (`elementStates`, a WeakMap entry freed with the element) and nothing for a document
  * until its user input reaches an open dialog or popover (`documentStates`).
  */
+import { isShadowIncludingInclusiveAncestor } from "./dom-utils.js";
 import { DOMException } from "./errors.js";
 import { Event, trustedEvent } from "./events/event.js";
 import {
@@ -18,7 +19,6 @@ import {
   noteModalDocument,
   topmostModalDialog,
   isConnectedForFocus,
-  isShadowIncludingInclusiveAncestor,
   popoverAutofocusDelegate
 } from "./html-interaction.js";
 import { HTMLElement, type Document, type Element, type Node } from "./index.js";
