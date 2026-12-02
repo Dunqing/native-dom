@@ -33,3 +33,7 @@ Follow-ups reported by workers after the finishing rule (decisions.md 2026-12-01
 - t187: packages/bench createRecord shouldn't write the count form 0 for a file with no subtests that ran (record '(harness)' instead).
 - t187: focusgroupstart-scope-owners.html still has the stale 'showPopover() is undefined' realGaps reason (reason only).
 - t192: record in AGENTS.md's measurement gotchas that a shared CARGO_TARGET_DIR with worktree files older than the last build gives a stale binding (cargo sees the crate as fresh); check each side's md5 and a symbol the change adds.
+- t189: setting select.value to a value no option has leaves the selection unchanged; Chromium deselects all (selectedIndex -1).
+- t189: number/email fields keep no selection, so copy writes nothing and paste goes to the end.
+- t189: copied text/html lacks Chromium's inline styles and meta; the clipboard is per window (Chromium's is browser-wide).
+- t189 (flagged 02:43): Vuetify browser mode 1393/1491 on main 2ae2442 vs 1395 recorded by t179 (measured on a 3aa7247 base): VFileInput 'should show number of files', 'should show total size of files in counter', VSelect 'should work with objects when using multiple and item-value' fail on main; possibly from a commit between 3aa7247 and 2ae2442 (t180, t184, t186, t177, t185, t181). t191 compares counts.

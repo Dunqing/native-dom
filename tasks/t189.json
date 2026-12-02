@@ -9,10 +9,10 @@
   ],
   "brief": "decisions.md 2026-12-02 ~00:48 item 3 (the user's \"ye\"). Since t182 (bfad560) @testing-library/user-event is an optional peer of @native-dom/vitest resolved from the suite's root; t179 (cec90fc) moved keys to Playwright-style US-layout keys, but Ctrl+C/X/V, selectOptions and upload still import user-event, so projects that don't install it fail those actions ('Could not resolve \"@testing-library/user-event\"'; results/t179-a1.json gotchas). Remove the remaining hard need: implement clipboard shortcuts (copy/cut/paste with Chromium's events and insertFromPaste/deleteByCut through t179's runtime editing where it fits), selectOptions and upload following Chromium/Playwright as t179 did for keys, so @native-dom/vitest/browser doesn't import user-event at all (drop the optional peer if nothing needs it). Done: in a clean install WITHOUT user-event (no __vite-optional-peer-dep stub: delete node_modules/.vite and fsModuleCache; research t58/install.sh packs native-core, runtime and vitest, use dist/browser/index.js), Bootstrap, VueUse, Vuetify (Vitest 5) and bits-ui browser mode at or above cec90fc's counts (Bootstrap 1697/1707, VueUse 749/766, Vuetify 1395/1491, bits-ui 1600/1620); probe matrix of the new actions vs Chromium 158 (Playwright) in the result; the AGENTS.md gate plus release:packages:pack and test:consumer (published package touched). Memory first (decisions.md 2026-12-01 ~13:27): peak PSS on those suites within the A/A spread; state lazy and freed with its window. Don't touch versions or tags. Commits on main must have Dunqing as both %an and %cn (GIT_AUTHOR_*/GIT_COMMITTER_* from Dunqing's recent commits, also for rebases). CI disabled until release: record that. If a permission check refuses an action (installing a third-party project, downloading a binary), don't work around it: report what wasn't run. Follow-ups go to backlog.md via the result (finishing rule, decisions.md 2026-12-01 ~14:58). Lighter verification (decisions.md 2026-11-30 ~14:00). t132 pass-count rules for WPT (subtest names; drops only with --allow-pass-drops for a named, intended drop; NodeList-static-length-getter-tampered-2.html is timing-bound, keep its '(harness)' record).",
   "model": null,
-  "status": "running",
+  "status": "landed",
   "session": "session_018ogydaDfBGwZGqCFWj4Y1T",
   "attempts": 1,
-  "wip_branch": null,
+  "wip_branch": "wip/perf-2-t189",
   "approval": null,
   "blocked_by": null,
   "archived": false
