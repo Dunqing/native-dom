@@ -54,3 +54,4 @@ Follow-ups reported by workers after the finishing rule (decisions.md 2026-12-01
 - t200 review (report session 10:01): restore "Vitest 5.0.0 has fsModuleCache off (5.1.1 defaults it on)" in docs/design/vitest-integration.md (dropped by t193; left out of t200 because t197 owns that file while it runs).
 - t200: once the next dist-tag is published, check that the README install commands (@next) work; they 404 until 0.0.11-next.1 is on npm.
 - t200: the whole-project browser-mode numbers in the README are from 2 rounds without warmup; a warm whole-project rerun would make that table comparable with the pass-in-both one.
+- t201: the README whole-project browser-mode table mixes two machines (t174 for six projects, t199 for bits-ui); rerun all seven on one machine with warmup + 4 rounds before the next README benchmark refresh.
