@@ -1,0 +1,125 @@
+{
+  "task": "t195",
+  "attempt": 1,
+  "status": "landed",
+  "finding": "negative (no native-dom fix; research only)",
+  "sha": null,
+  "research_sha": "470c5b6 (research/browser-mode-on-native-dom: research/browser-mode/data/2026-12-02-t195/)",
+  "wip_branch": null,
+  "gate": "No change to main, so no gate run. CI disabled until release.",
+  "measured_on": {
+    "main": "dd262e7",
+    "binding": "release, --features layout, 17,426,624 B, md5 1b059e37bf44...",
+    "machine": "4 vCPU, 15 GB, Node 22.23.5",
+    "harness": "t146 pins/configs/pass-in-both lists, --maxWorkers=4, own --fsModuleCachePath per side, mem-run2 peak PSS, t153 phase reporter; base-ui-solid's renderOnServer now in Vitest's main process (nativeDomBrowser main commands). No A/A install copy: repeat-run spread nd 100.2-104.7 s (4 runs), Chromium 84.5-86.7 s (2)."
+  },
+  "summary": [
+    "base-ui-solid (324 files, dd262e7 release layout): native-dom 100.2-104.7 s vs Chromium 84.5-86.7 s; peak PSS 1.0-1.45 GB vs 2.6-3.0 GB. Module loading (env+transform+setup+import) is 640-710 ms/file vs 435-475 ms; the tests phase is close (391-398 vs 357-371 ms/file). Preact (86 files): 8.4 vs 7.5-7.6 s; module loading 208 vs 69-77 ms/file.",
+    "Per file, native-dom loads 525 non-builtin modules through Node's loader on base-ui-solid (470 from node_modules, mostly Testing Library's CJS tree: two aria-query copies of ~150 files each, @testing-library/dom, user-event) plus 249 through Vitest's module runner; Chromium loads 210 resources (19 pre-bundled dep chunks). Preact: 56 + 44 vs 48.",
+    "Top causes (worker CPU, profiled): fresh thread + isolate per file: compile 15.3%/17.2% (base-ui-solid/Preact) and Node thread bootstrap 3.7%/10.5%; Chromium's iframes share one renderer isolate and its caches (Vitest/Node). Externals through Node's loader every file: 20-29%, Testing Library ~100-130 ms/file on base-ui-solid (Vitest externalization; Chromium pre-bundles). Sequential module fetch over the runner RPC: 99-160 ms/file fetch wait with Vitest's main thread mostly idle (20.9 s CPU of a 129 s run) (Vite module runner). native-dom's own per-file runtime load + env setup: 30-37 + 12-15 ms, 3.9%/12% of worker CPU, already code-cached; its browser-client modules evaluate in 0.16 s total.",
+    "Experiments: pre-bundling Chromium's discovered deps where they bundle correctly under Node (chlist3) cut 166 Node loads/file but wall 105.9 s (no change); the full list drops CommonJS re-exports (3631 failures); jest-dom + TL dom alone replaced Solid's include (32 SSR hydration failures, 102.5 s). v07 partial reuse in browser mode: 144.7 s, 1821/4823 passing, peak PSS 6.4 GB; setup+import 148.6 -> 18.7 s summed bounds reuse's possible win. Nothing to land."
+  ],
+  "per_phase": {
+    "base-ui-solid_native-dom": {
+      "runs": "warm/v07base, dd262e7 release layout",
+      "wall_s": [
+        101.5,
+        100.2
+      ],
+      "summed_s": {
+        "transform_fetch_wait": [
+          47.2,
+          32.1
+        ],
+        "setup": [
+          80.3,
+          83.8
+        ],
+        "import": [
+          63.6,
+          64.8
+        ],
+        "tests": [
+          126.6,
+          129.0
+        ],
+        "env": [
+          21.8,
+          23.6
+        ]
+      }
+    },
+    "base-ui-solid_chromium": {
+      "runs": "warm/cnt, dd262e7",
+      "wall_s": [
+        84.5,
+        86.7
+      ],
+      "summed_s": {
+        "setup": [
+          18.2,
+          18.9
+        ],
+        "import_incl_fetch": [
+          122.0,
+          135.5
+        ],
+        "tests": [
+          120.1,
+          115.6
+        ]
+      }
+    },
+    "preact_native-dom": {
+      "run": "warm, dd262e7 release layout",
+      "wall_s": 8.4,
+      "summed_s": {
+        "transform_fetch_wait": 6.7,
+        "setup": 4.1,
+        "import": 1.8,
+        "tests": 1.8,
+        "env": 5.3
+      }
+    },
+    "preact_chromium": {
+      "runs": "warm/cnt",
+      "wall_s": [
+        7.6,
+        7.5
+      ],
+      "summed_s": {
+        "setup": [
+          0.9,
+          1.6
+        ],
+        "import_incl_fetch": [
+          5.0,
+          5.0
+        ],
+        "tests": [
+          1.2,
+          1.3
+        ]
+      }
+    }
+  },
+  "native_dom_vs_vitest": "native-dom: runtime load + window setup (3.9%/12% of worker CPU, already code-cached; no new lever) and the nativeDomBrowser optimizer config (pre-bundling tried, no gain). Vitest/Vite/Node: per-file isolate and recompilation, Node-loader externals without a code cache, sequential runner fetch, Node-side optimizer's CJS re-export handling.",
+  "vitest_findings": [
+    "Vite module runner fetches imports one at a time (each __vite_ssr_import__ awaited, a MessagePort round trip): 99-160 ms/file of fetch wait on base-ui-solid, 78 on Preact, while Vitest's main thread is ~84% idle (dd262e7, release layout). A browser fetches a module's static imports in parallel. Prefetching a module's static imports in parallel would target this.",
+    "Externals are loaded by Node's loader in every fresh worker with no compile cache: Testing Library's CJS tree is ~470 files/file on base-ui-solid (two aria-query copies), ~100-130 ms/file; compile is 15-17% of worker CPU. Reinforces README lever 6 (module-runner code cache) and Node compile cache on V8 13.7+.",
+    "The Node-side client optimizer (deps.optimizer.client with noDiscovery) bundles @solidjs/testing-library's `export * from '@testing-library/dom'` against the CJS dist/index.js and drops the re-exports (screen/waitFor undefined); Chromium's browser-mode optimizer resolves dom.esm.js. Repro: research t195 configs, ND_OPT_FROM=1 with the full list (chlist1).",
+    "deps.optimizer.client.include replaces viteOptions.optimizeDeps.include rather than merging (resolveOptimizerConfig: testOptions.include || viteOptions.include): setting it dropped Solid's plugin include, loaded Solid twice and failed 32 SSR hydration tests.",
+    "v07 partial reuse in browser mode (base-ui-solid, Vitest 5.1.0 patch, isolate:false + @native-dom/vitest/reset): 144.7 s vs 100.2 s, 1821/4823 passing (220/324 files fail from leaked DOM/module state), peak PSS 6.4 vs 1.0 GB; setup+import summed 148.6 -> 18.7 s. Plain isolate:false: 130.1 s, 1580 passing, 5.2 GB. Not viable for this suite."
+  ],
+  "gotchas": [
+    "Vitest's node-side optimizer cache is node_modules/.vite/vitest/<sha1(project name)> inside each project root, shared by every variant with the same project name: variants with different optimizer includes overwrite each other's pre-bundle (re-optimized on each switch). Chromium's browser instance uses the sha1('') dir, separate.",
+    "deps.optimizer.client.include overrides the Vite optimizeDeps.include a framework plugin set (Solid's); merge it explicitly in experiments.",
+    "--import preloads work in Vitest threads-pool workers via test.execArgv (module.registerHooks counts every load), but not in eval'd workers.",
+    "Profiling with --cpu-prof in NODE_OPTIONS also profiles thread workers (324 profiles) and slows base-ui-solid ~28% (129 vs 101 s); compare shares, not absolutes.",
+    "The t146 base-ui-solid config still registers renderOnServer in process; with main-process commands on main, drop that setup file (ND_INPROC_SSR now opt-in in the t195 config)."
+  ],
+  "follow_ups": [
+    "t195: consider a separate measurement of native-dom's runtime code cache size vs read cost in browser mode (the write-at-close growth raised read time; Preact pays 30 ms/file runtime load) - low expected value (<=1-2% wall).",
+    "t195: fsModuleCache cache-key generator for nativeDomBrowser (vitest-1 v03 finding 6) remains unlanded; correctness for multi-install setups, no speed effect expected."
+  ]
+}
