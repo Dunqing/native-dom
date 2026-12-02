@@ -1,0 +1,23 @@
+{
+  "id": "t209",
+  "title": "Web Animations control of CSS-driven animations",
+  "depends_on": [
+    "t190",
+    "t203",
+    "t207"
+  ],
+  "files": [
+    "packages/runtime/src animation/Web Animations code and tests",
+    "packages/native-core/src/stylo animation hooks",
+    "packages/native-core/src lib.rs bindings for animations"
+  ],
+  "brief": "Starts only after the 0.0.11-next.1 release tags are pushed (t190 landed; decisions.md 2026-12-02 ~13:14, the user's \"yes\"). Feature (decisions.md ~13:14 B1). Done: Element.getAnimations()/document.getAnimations() CSSAnimation/CSSTransition objects whose pause/play/reverse/currentTime seek/playbackRate/finish/cancel reach the style engine (computed style follows); script-created effects on pseudo-elements (pseudoElement option, ::before/::after/::marker); animationend/transitionend vs the finished promise and onfinish ordering under fake timers as Chromium 158 does (check in Playwright's Chromium); regression tests; checked on base-ui-solid browser mode (pass counts unchanged or better); WPT css/css-animations, css/css-transitions, web-animations 0 unexpected with pass counts >= current (full manifest if runtime element/event code changes); the AGENTS.md gate plus the native-core-layout/native-core-package commands; timing/PSS check on base-ui-solid and one more suite vs the parent commit. backlog.md has a timing-bound flake in runtime-elements.test.ts ('keeps CSS transitions running across fake timers a test installs and removes'): fix it here if it's in your area. Rules for every task (copy, don't drop): Memory-first: memory is the selling point; a feature must not raise peak PSS (report it). No-regression rule (decisions.md 2026-12-02, the user: \"we can't accept performance regression i think\"): compare timing and peak PSS on the suites the change reaches against the parent commit before landing; a regression outside the A/A spread, or any pass-count drop, blocks landing until fixed, or report blocked with the numbers. Measurement rules (decisions.md 2026-11-30): release binding built with --features layout and profile confirmed; adaptive rounds, A/A control, rotating sides, shared baselines, bisect on subsets; state commit and build for every number. Lighter verification (decisions.md 2026-11-30 ~14:00). t132 pass-count rules for WPT (subtest names; drops only with --allow-pass-drops for a named, intended drop; NodeList-static-length-getter-tampered-2.html is timing-bound, keep its '(harness)' record); run every WPT folder the change can reach, the full manifest for runtime changes to elements, events or custom elements (AGENTS.md). Follow Chromium where browsers disagree (Chromium 158; label Chromium-specific behavior so a Firefox profile can differ, docs/design/browser-profiles.md); Stylo is the only style engine; layout is opt-in (without layout, behave as documented); only Vitest 5. Hold outward actions: no tag pushes, PRs, issues, remote branch deletion, force-push of main or history rewrite, npm publish or deprecate, GitHub release edits, repository visibility change, or re-enabling CI/workflows (none approved; board.json standing_approvals: verified pushes to main and research/browser-mode-on-native-dom need no approval). CI disabled until release: record that. Commits on main must have Dunqing as both %an and %cn (GIT_AUTHOR_*/GIT_COMMITTER_* from Dunqing's recent commits, also for rebases). If a permission check refuses an action (installing a third-party project, downloading a binary), don't work around it: stop and report blocked with what wasn't run. Follow-ups go to backlog.md via the result (finishing rule, decisions.md 2026-12-01 ~14:58; every regression is a task). Record a new design decision in docs/design/ in the commit that makes it.",
+  "model": null,
+  "status": "todo",
+  "session": null,
+  "attempts": 0,
+  "wip_branch": null,
+  "approval": null,
+  "blocked_by": null,
+  "archived": false
+}
