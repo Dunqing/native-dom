@@ -71,3 +71,5 @@ Follow-ups reported by workers after the finishing rule (decisions.md 2026-12-01
 - t204: pre-existing native-dom vs Chromium UA-style mismatches seen in probes: search box-sizing; file/image appearance none; marquee overflow !important and vertical white-space; list-box option min-block-size 1.2em (native uses min-inline-size); disabled checkbox/radio/color/textarea/select colors; optgroup; rtc font-size; embed[hidden]; area and SVG link cursor; placeholder/marker/file-selector-button pseudo details.
 - t204: reword comments still naming Chromium's html.css in packages/native-core/src/layout/replaced.rs:549 and layout/tests.rs:537 ('Chromium sizes').
 - t204: its browser-mode timing/PSS raw data stayed local (/home/user/t204/data/bm in its container); the numbers are in results/t204-a1.json only.
+- t216: close the t215 item 'napi-rs multiple #[napi] impl blocks per class': confirmed on napi 3.10.5 / napi-derive 3.5.10.
+- t216: napi_helpers.rs could move to napi/helpers.rs.
