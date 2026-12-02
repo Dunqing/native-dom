@@ -438,3 +438,9 @@ The report session reconciled the user's two answers on t213 ("yes, queue the to
 ## 2026-12-02 ~16:46 Queue t232's fix tasks (relayed by the report session)
 
 The user answered "yes" to queueing t232's proposed fixes (results/t232-a1.json): A t234 (sync the animation clock before every style flush that can start animations; hot path, timing/PSS vs parent; check whether it also fixes the CheckboxIndicator flake) first, then E t235 (ResizeObserver callbacks in creation order with a microtask checkpoint after each), C t236 (re-snap on scroll-snap-type change), D t237 (vertically centred <button> content, layout, Chromium-labelled). All after R4 (t221); D also after N2 (t217); further depends_on by file overlap with t225-t231 and t233. Usual rules. B stays in t225's audit.
+
+## 2026-12-02 ~18:49 Start t203 now; bring in n8n editor-ui and Element Web (relayed by the report session)
+
+The user answered "Yes" to both:
+1. Start t203 now in parallel with t191 (verify dcde128 against 3ed8b2a as briefed). The tag plan goes to the user only once t203 has passed and t191's Preact PSS lead is reported (a confirmed regression gets a fix task first, per the no-regression rule).
+2. t238, after t224 lands: bring in n8n editor-ui and Element Web, which t224 dropped because installing git-hosted deps as tarballs from codeload.github.com got HTTP 403 (environment network is unrestricted; likely the session's GitHub repository scoping in the proxy, unverified). Try (a) add_repo the dependency repositories with read access, then install; (b) install those deps via git clone (pnpm/npm override to git+https or a local path) in the harness copy only. If both fail, report the exact refusal (host, status, message) and read the remote docs topics github.access / environment.network. If they install, wire them in like t224 and measure under the same rules. Harness changes on main with the gate; data on research/browser-mode-on-native-dom.
