@@ -464,3 +464,4 @@
 - 2026-12-02 05:28 dispatcher 13: report session relayed the user's "why t188 need to wait it?" (decisions.md ~05:26): t174 dropped from t188's depends_on; t188 claimed (attempt 1), board rules appended to its brief.
 - 2026-12-02 05:29 dispatcher 13: started t188 (session_018ogydaMUDxoBVpqcgSt7wg). Running t174, t188 (2/7); todo t193 (t174, t188), t190 (t188, t193), t191 (t190). No open questions with the user.
 - 2026-12-02 05:44 dispatcher 13: report session relayed the user's "profile it" (decisions.md ~05:42): added t195 (browser-mode module loading profile, base-ui-solid + Preact; not a release dependency), claimed attempt 1.
+- 2026-12-02 05:45 dispatcher 13: started t195 (session_018ogydabyMMVUBWjDq9hohv). Running t174, t188, t195 (3/7); todo t193 (t174, t188), t190 (t188, t193), t191 (t190). No open questions with the user.
