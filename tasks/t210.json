@@ -21,5 +21,5 @@
   "archived": true,
   "needs_user_go": "decisions.md 2026-12-02 ~13:32 item 3: after t213 lands, the report session brings its ranking to the user; start only on the user's relayed go.",
   "t190_counts_done_when": "t190 has fixed the tag commit (recorded in results/t190-a2.json or progress.md), decisions.md 2026-12-02 ~15:32",
-  "cancel_reason": "decisions.md 2026-12-02 ~16:20, the user: \"yes, queue the top 7 and drop t210 and t212\""
+  "cancel_reason": "decisions.md 2026-12-02 ~16:20, the user: \"yes, queue the top 7 and drop t210 and t212\"; decisions.md ~16:21: dropped unless t224 shows a need"
 }

@@ -414,3 +414,15 @@ The report session proposed; the user answered: "yes".
 ## 2026-12-02 ~16:20 Queue t213's top 7; drop t210 and t212 (the user, directly in the dispatcher session)
 
 After t213's ranking (results/t213-a1.json), the user said: "yes, queue the top 7 and drop t210 and t212". Added t225-t231 (t213 ranks 1-7); t210 (dialog/popover/commandfor) and t212 (@container) are cancelled. t209 and t211 were not mentioned: they stay blocked on the user's go. The new tasks follow the reorganization order (decisions.md ~13:41): runtime tasks after R4 (t221), Vitest tasks after V1 (t222), native-core after N2 (t217).
+
+## 2026-12-02 ~16:21 t213 ranking, detailed (relayed by the report session)
+
+The report session's recommendation on t213's ranking; the user answered: "yes". This refines the user's direct "yes, queue the top 7 and drop t210 and t212" (~16:20); where they differ, this later one applies:
+
+- A. Small-fixes batch (t225): t213 items 1 (internal reads use internal state, not overridable defaultPrevented/inert; the verified 2-line patch plus an audit of similar reads), 6 (tester style without an id), 9 (CSSStyleDeclaration dashed names, stop-opacity/stroke-width), 11 (microtask checkpoint after each rAF callback), 12 (content-visibility on boxes that can't be contained), 14 (small conformance batch). ~28 tests.
+- B. Hit testing honours clip-path (t226, 16 tests). C. movementX/Y and Pointer Lock (t227, 15). D. cdp() Input.dispatchMouseEvent/dispatchTouchEvent + dragAndDrop (t231; 6 here + Vuetify's 29). E. Image loading with lazily allocated state (t229; memory-first: PSS must not rise on suites without images; 9).
+- F. Research: isolate the 7 unisolated base-ui-solid failures (t232; starts now).
+- Item 4 (dual-package hazard): not a perf-2 task; the report session passes it to the vitest-1 coordinator (t228 cancelled). Item 6 merges into A (t230 cancelled).
+- Deferred until t224 reports: items 8 (canvas raster), 10 (nodes without own enumerable fields), 15 (:hover), 16 (@starting-style on showModal), 18 (RTL inline layout). Item 13 (execute inserted inline scripts): not now.
+- t210 and t212 dropped unless t224 shows a need. t209 and t211 stay at the back of the queue (after A-E), no longer blocked.
+- All start once t190 has fixed the tag commit (done: dcde128), with depends_on for the reorganization phases by file overlap; usual rules.

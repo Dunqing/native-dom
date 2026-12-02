@@ -1,0 +1,17 @@
+{
+  "id": "t232",
+  "title": "Research: isolate the 7 unisolated base-ui-solid browser-mode failures and the CheckboxIndicator flake",
+  "depends_on": [],
+  "files": [
+    "research data only (research/browser-mode-on-native-dom, data/ under a t232 folder); no code on main"
+  ],
+  "brief": "decisions.md 2026-12-02 ~16:21 item F (the user's \"yes\"). Starts now; research only. t213 (results/t213-a1.json, cause C17 and flake F2; data research/browser-mode/data/2026-12-02-t213/, research c9eacdf; measured on main 4e6d9ee) left 7 base-ui-solid failures unisolated: PreviewCard close transition 3 (popup has no running animation when Base UI checks; isolated CSS animations match Chromium), Dialog nested non-modal in a closed shadow root 1, Select alignItemWithTrigger 7 px off 1, Slider thumb ResizeObserver before paint 1, ScrollArea re-snap after track release 1; plus the native-only CheckboxIndicator 'removes all indicators in a single commit' flake. On current main (state the SHA), release binding with --features layout and profile confirmed, t213's clean install scripts (scripts/perf/t213): give each a minimal repro checked against Chromium 158 (Playwright's Chromium), classify (native-dom gap, deliberate Chromium behavior, harness/test issue, flake), and propose fix tasks with estimate, file area and done condition (the t225-t231 tasks on the board may already cover some: say which). Push data to research/browser-mode-on-native-dom (verified pushes need no approval). Done: status 'landed' with the research SHA. Hold outward actions: no tag pushes, PRs, issues, remote branch deletion, force-push or history rewrite, npm publish or deprecate, GitHub release edits, visibility change, or re-enabling CI/workflows (none approved). CI disabled until release. If a permission check refuses an action, don't work around it: stop and report blocked. Follow-ups go to backlog.md via the result (finishing rule, decisions.md 2026-12-01 ~14:58). Lighter verification (decisions.md 2026-11-30 ~14:00). Measurement rules (decisions.md 2026-11-30) for any number; state commit and build. Follow Chromium; Stylo only; layout opt-in; only Vitest 5.",
+  "model": null,
+  "status": "running",
+  "session": null,
+  "attempts": 1,
+  "wip_branch": null,
+  "approval": null,
+  "blocked_by": null,
+  "archived": false
+}
