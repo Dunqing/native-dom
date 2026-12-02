@@ -68,3 +68,6 @@ Follow-ups reported by workers after the finishing rule (decisions.md 2026-12-01
 - t215: close vitest-1 v12 (unforgeable-location helper duplicate): already deduplicated by 9f756f6.
 - t215: confirm napi-rs allows multiple #[napi] impl blocks per class on the pinned version before reorganization phase N1.
 - t215: packages/cli, packages/register and packages/vitest-browser can exist locally as untracked node_modules-only dirs (deleted packages); harmless.
+- t204: pre-existing native-dom vs Chromium UA-style mismatches seen in probes: search box-sizing; file/image appearance none; marquee overflow !important and vertical white-space; list-box option min-block-size 1.2em (native uses min-inline-size); disabled checkbox/radio/color/textarea/select colors; optgroup; rtc font-size; embed[hidden]; area and SVG link cursor; placeholder/marker/file-selector-button pseudo details.
+- t204: reword comments still naming Chromium's html.css in packages/native-core/src/layout/replaced.rs:549 and layout/tests.rs:537 ('Chromium sizes').
+- t204: its browser-mode timing/PSS raw data stayed local (/home/user/t204/data/bm in its container); the numbers are in results/t204-a1.json only.
