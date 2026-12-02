@@ -278,15 +278,19 @@ most two tests.
 | Project       | Tests | Passed, native-dom / Chromium | native-dom | Chromium | Speed | Peak PSS MB, native-dom / Chromium |
 | ------------- | ----: | ----------------------------- | ---------: | -------: | ----: | ---------------------------------- |
 | base-ui-solid | 10644 | 9949 / 10166                  |    304.1 s |  229.8 s |  0.76 | 2150 / 3005                        |
-| bits-ui       |  1620 | 1600 / 1616                   |     49.3 s |   70.2 s |  1.42 | 2216 / 2869                        |
+| bits-ui¹      |  1620 | 1600 / 1616                   |     35.6 s |   59.9 s |  1.68 | 1978 / 3221                        |
 | Bootstrap     |  1707 | 1690 / 1707                   |     20.4 s |   21.8 s |  1.07 | 657 / 1234                         |
 | Preact        |  1497 | 1467 / 1486                   |     14.4 s |   11.9 s |  0.82 | 570 / 1020                         |
 | Umbraco.UI    |  1122 | 1072 / 1122                   |     23.5 s |   15.9 s |  0.68 | 667 / 1493                         |
 | Vuetify       |  1491 | 1391 / 1461                   |    155.6 s |  149.4 s |  0.96 | 3169 / 4090                        |
 | VueUse        |   766 | 746 / 759                     |     23.6 s |   22.1 s |  0.94 | 527 / 1662                         |
 
-On whole projects native-dom is 0.68–1.42x Chromium's speed and uses a third to three
-quarters of its memory.
+¹ bits-ui is from a later rerun of `134257f` on another machine, with a warmup and the
+medians of four rounds per side ([t199's data](https://github.com/Dunqing/native-dom/tree/research/browser-mode-on-native-dom/research/browser-mode/data/2026-12-02-t199-bits-ui-whole)):
+the first run's 1.42x didn't reproduce; its first round was likely partly cold.
+
+On whole projects native-dom is 0.68–1.68x Chromium's speed and uses 0.32 (VueUse) to
+0.78 (Vuetify) of its peak memory.
 
 **Web platform tests.** On the full selection in [`tests/compat/wpt`](tests/compat/wpt/README.md)
 (2,631 files), native-dom passes 99,462 of 106,663 subtests (93.2%) at `a06134b`, without

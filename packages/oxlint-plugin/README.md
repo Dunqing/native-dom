@@ -209,7 +209,7 @@ JS plugins need Oxlint 1.61 or later. Oxlint resolves each `jsPlugins` entry fro
 
 ### Recommended config
 
-This config turns on the plugin's rules for test files, adds built-in rules that catch copied and assertion-free tests, and uses [`eslint-plugin-playwright`](https://github.com/playwright-community/eslint-plugin-playwright) for the waits that make end-to-end tests slow. Install the plugins next to the config first: `pnpm add -D @native-dom/oxlint-plugin eslint-plugin-playwright`. Adjust the globs to your layout.
+This config turns on the plugin's rules for test files, adds built-in rules that catch copied and assertion-free tests, and uses [`eslint-plugin-playwright`](https://github.com/playwright-community/eslint-plugin-playwright) for the waits that make end-to-end tests slow. The plugin isn't on npm yet: build it in a checkout of this repository with `pnpm --filter @native-dom/oxlint-plugin build`, and replace `"@native-dom/oxlint-plugin"` below with the absolute path of the checkout's `packages/oxlint-plugin/dist/index.js`. Install the other plugin next to the config: `pnpm add -D eslint-plugin-playwright`. Adjust the globs to your layout.
 
 ```json
 {
