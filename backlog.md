@@ -41,3 +41,5 @@ Follow-ups reported by workers after the finishing rule (decisions.md 2026-12-01
 - t195: fsModuleCache cache-key generator for nativeDomBrowser (vitest-1 v03 finding 6) remains unlanded; correctness for multi-install setups, no speed effect expected.
 - t196: if the user wants upstream contact, post the drafted vite#23822 comment (text in research/browser-mode/data/2026-12-02-t196/README.md on research/browser-mode-on-native-dom) after approval of the exact text.
 - t196: optional: measure t196 prefetch + v09 snapshot fix together on base-ui-solid in one run.
+- t188: link clicks to another document still do nothing (forms.ts activateHyperlinkForClick handles same-document fragments only); consider making them URL-only like script navigation.
+- t188: setDragImage's Element check is duck-typed on nodeType === 1; a brand check would match Chromium for spoofed objects.
