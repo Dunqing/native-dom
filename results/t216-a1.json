@@ -1,0 +1,21 @@
+{
+  "task": "t216",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "c120fae",
+  "gate": "Passed on c120fae (parent dcde128, main unmoved): the AGENTS.md gate (cargo fmt --check, pnpm -w check/typecheck/test/build, pack:js:check, test:consumer, layout debug binding + package tests), the native-core-layout and native-core-package commands (cargo test and clippy -D warnings with --features layout, release layout build, runtime build+test, native-core build, typecheck:dts, pack --dry-run) and pnpm -w release:packages:pack. Generated index.d.ts and index.js byte-identical to dcde128 (cmp) for both the default and the --features layout builds. CI disabled until release (not re-enabled).",
+  "summary": "native-core lib.rs (2927 lines) is now 58 lines: module list, re-exports (every former root-level pub napi item re-exported, so the Rust API is unchanged) and test modules. The #[napi] surface moved to src/napi/: lifetime.rs (167), layout.rs (289), style.rs (402), cssom.rs (238), document.rs (650: NativeDocument, accessors, ranges, iterators, traversal), state.rs (271), tree.rs (635: mutation, attributes, serialization), query.rs (296: compiled selectors, queries, ids/names/forms). Moves only: a normalized line diff shows only imports, pub(super) visibility, impl-block wrappers and per-item cfgs folded into module-level cfgs. Not timed: N1 isn't a timed phase and no function body changed.",
+  "napi_multiple_impl_blocks": "Confirmed on napi 3.10.5 / napi-derive 3.5.10: #[napi] impl blocks for one class across modules work, and the d.ts is byte-identical.",
+  "gotchas": [
+    "napi-derive appends each item's type def to one intermediate file in macro-expansion order, and the CLI keeps that order for a class's members. So the order of `mod` declarations in napi/mod.rs decides NativeDocument's member order in index.d.ts. rustfmt (reorder_modules) sorts adjacent `mod` lines alphabetically, which reordered the d.ts on the first try; each `mod` stands alone separated by blank lines, with a comment. Adding a new napi module: put it after `query` (or where its members should appear) and diff index.d.ts.",
+    "Top-level exports and classes in index.d.ts are sorted by name by the CLI, so only class member order depends on module order.",
+    "A fresh checkout needed pnpm -w build before pnpm -w test (known AGENTS.md gotcha); the first gate attempt failed on that alone."
+  ],
+  "follow_ups": [
+    "backlog: docs/design/code-structure.md lists napi/ as document, state, cssom, style, layout, lifetime; the landed split also has tree.rs (mutation) and query.rs (selectors and lookups), and the mod-order rule for index.d.ts member order. Update the doc (docs-only) or record it in N2's commit.",
+    "backlog: close the t215 item 'napi-rs multiple #[napi] impl blocks per class to be confirmed' - confirmed by t216.",
+    "backlog: napi_helpers.rs could move to napi/helpers.rs (left in place, outside t216's files)."
+  ],
+  "wip_branch": "wip/perf-2-t216",
+  "outward_actions": "pushed main (dcde128..c120fae) and wip/perf-2-t216; no tags, PRs, issues, deletions or CI changes"
+}
