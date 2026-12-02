@@ -1,0 +1,33 @@
+{
+  "task": "t194",
+  "attempt": 1,
+  "status": "blocked",
+  "sha": null,
+  "question": "No native-dom regression to fix: Chromium 158 fails the same 3 Vuetify tests with the same received text, and t179's own tree also gives 1393-level results here, so 1395 isn't reproducible and can only be reached by diverging from Chromium. Accept 1393/1491 as Vuetify's browser-mode baseline on Vitest 5 and close t194 without a code change?",
+  "culprit": "None in native-dom. The 3 tests (VFileInput 'should show number of files', 'should show total size of files in counter', VSelect 'should work with objects when using multiple and item-value') fail identically on 3aa7247, on t179's measured tree (cec90fc cherry-picked onto 3aa7247), on main dd262e7, and in Chromium. Cause: Vitest 5.1.2's expect(element).toHaveTextContent compares the whole normalized textContent (@vitest/browser dist/expect-element.js: pass = text === expected). The VSelect test asserts both 'Item 1' and 'Item 2' as the whole text, so it can't pass in any browser; t161's pass run already lists all 3 as failing on Chromium and native-dom (2026-12-01-t161/reports.tar.gz, t161-pass). Why t179 recorded 1395 isn't known (no per-test reports for t179 were kept); unverified guess: a harness or module-cache difference in that run.",
+  "gate": "Not run: no code change.",
+  "counts": {
+    "method": "Vuetify 9a5ca3b on Vitest 5.1.2 (t161/vitest5.sh), @native-dom/vitest/browser via t58/install.sh, t58 vitest.package.config.ts, release layout binding, --maxWorkers=4, own fsModuleCachePath per install; subset src/components/VFileInput + src/components/VSelect (104 tests)",
+    "main_dd262e7": "101/104",
+    "base_3aa7247": "101/104",
+    "t179_tree_cec90fc_on_3aa7247": "101/104",
+    "chromium_headless_shell_1234_playwright": "101/104",
+    "same_failures_on_all_four": true,
+    "full_project": "not rerun; t189 measured 1393/1491 on main 2ae2442 and dd262e7's change in every interleaved run",
+    "other_projects": "not run (no change)"
+  },
+  "timing_pss": "Not measured: no code change.",
+  "summary": [
+    "Vuetify's 1395 -> 1393 drop isn't a native-dom regression. The three tests fail on 3aa7247, on t179's tree, on main and on Chromium 158 alike, because Vitest 5's toHaveTextContent matches the whole text (Chromium prints the same received text: '1MB file, 2MB file2 files', '... 2 files (3.0 MB in total)', 'Item 1,Item 2').",
+    "Making them pass would mean diverging from Chromium, which AGENTS.md rules out, so the done condition (>= 1395) can't be met. Proposed: take 1393/1491 as the Vuetify baseline; the Chromium-parity count is unchanged."
+  ],
+  "gotchas": [
+    "results/t179-a1.json's 1395 isn't reproducible from t179's own code: cec90fc cherry-picked cleanly onto 3aa7247 gives the same 3 failures. Compare per-test lists against a Chromium run before bisecting a pass-count drop.",
+    "Vuetify's chromium-headless-shell for its Playwright is build 1234; install with PLAYWRIGHT_BROWSERS_PATH and vuetify/node_modules/playwright-core/cli.js."
+  ],
+  "wip_branch": "wip/perf-2-t194 (be6cfb0: scripts and per-run JSON under wip-t194/); can be deleted",
+  "follow_ups": [],
+  "ci": "CI disabled until release",
+  "not_run": "Nothing refused by a permission check. No gate, WPT, real-world or timing runs: no code change.",
+  "measured_on": "main dd262e7, 3aa7247, and cec90fc cherry-picked onto 3aa7247; release layout binding; Chromium headless shell 1234 via Vuetify's Playwright"
+}
