@@ -74,3 +74,4 @@ Follow-ups reported by workers after the finishing rule (decisions.md 2026-12-01
 - t216: close the t215 item 'napi-rs multiple #[napi] impl blocks per class': confirmed on napi 3.10.5 / napi-derive 3.5.10.
 - t216: napi_helpers.rs could move to napi/helpers.rs.
 - t232 (awaiting the user's go via the report session): CSS animation clock synced before every style flush that can start animations (cause A, PreviewCard 3 + CheckboxIndicator flake; S-M, hot path); ResizeObserver callbacks in creation order with a microtask checkpoint after each (E, 1; S); re-snap when scroll-snap-type changes (C, 1; S); vertically centred <button> content (D, 1+; M, layout). Cause B (composedPath currentTarget) added to t225.
+- t222: browser-profiles phase 6 can add Firefox input next to packages/vitest/src/browser/input/{pointer,keyboard,caret}.ts.
