@@ -312,3 +312,7 @@ The user said: "we can't accept performance regression i think". Applied as a st
 1. Every slowdown or memory increase outside the A/A spread that t174 finds becomes a fix task (bisect, then fix), not a backlog entry.
 2. Every future brief that can affect runtime hot paths adds: before landing, compare timing and peak PSS on the suites the change reaches against the parent commit (measurement rules, 2026-11-30); a regression outside the A/A spread blocks landing until fixed, or the worker reports it blocked with the numbers.
 3. t191 (verification of t190's release commit) also compares timing and peak PSS against t174's baseline on all suites; any regression outside the A/A spread is reported before the tag plan is approved, so features landed after 134257f (t177, t179, t180, t181, t184, t185, t187, t188, t189) are covered.
+
+## 2026-12-02 ~01:47 README rewrite (relayed by the report session)
+
+The user asked: "have we rewrite README.md make it readable unslop and has clear get started and usage documentation? also include latest benchmark." It hasn't been rewritten (README.md is 324 lines edited incrementally). Added t193 (rewrite README.md and check the package READMEs; after t174, t188, t189); t190 waits for it so 0.0.11-next.1 ships with it.
