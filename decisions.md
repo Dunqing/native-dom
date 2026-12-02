@@ -387,3 +387,14 @@ Layout stays off by default (no change).
 ## 2026-12-02 ~13:33 Reorganize code for extensibility: plan first (relayed by the report session)
 
 The user said: "also we need to reorganize our code and files to ensure future extensible". Added t215: a read-only audit and a plan doc (docs/design/code-structure.md), no code edits, not a release dependency. The result goes to the user for a go/no-go before any refactor starts.
+
+## 2026-12-02 ~13:41 Code reorganization: go, all eight phases, just in time (relayed by the report session)
+
+The report session put its recommendations on t215's plan (docs/design/code-structure.md, 6b10827) to the user, who answered: "Yes".
+
+1. Go, all eight phases (N1, N2, R1, R2, R3, R4, V1, B1), each a separate task, after the release.
+2. Just-in-time order: N1 and N2 before the first profile style task (t206/t207); R1, R2, R3 before the runtime feature tasks (t208-t211, t214); V1 before profile phase 6 (browser mode); R4 right after R3; B1 any time a slot is free. The triage (t213, research) doesn't wait for any of them.
+3. Tests move next to their modules (R4).
+4. The reorganization creates the profile seams (stylo/profile/, runtime/src/profile/); the profile tasks fill them.
+
+Each phase: moves only, no behavior or public API change, the gate, and the no-regression timing/PSS check where the plan says "timed"; runtime phases check dist for lazy-init wrappers on hot paths. Only one phase touching a package runs at a time, and no feature task touching the same files runs alongside it. Tasks t216 (N1), t217 (N2), t218 (R1), t219 (R2), t220 (R3), t221 (R4), t222 (V1), t223 (B1).
