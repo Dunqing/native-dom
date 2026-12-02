@@ -305,3 +305,10 @@ The user answered "ye" (read as yes by the report session) to four recommendatio
 ## 2026-12-02 ~01:44 Release waits for t188 (relayed by the report session)
 
 The user said "Ok" to the report session's recommendation that the release wait for t188: t190 depends on t187, t188 and t189, so 0.0.11-next.1 includes the URL-only navigation change, and t190's release notes describe t188's behavior.
+
+## 2026-12-02 ~01:45 No performance regressions (relayed by the report session; standing rule)
+
+The user said: "we can't accept performance regression i think". Applied as a standing rule:
+1. Every slowdown or memory increase outside the A/A spread that t174 finds becomes a fix task (bisect, then fix), not a backlog entry.
+2. Every future brief that can affect runtime hot paths adds: before landing, compare timing and peak PSS on the suites the change reaches against the parent commit (measurement rules, 2026-11-30); a regression outside the A/A spread blocks landing until fixed, or the worker reports it blocked with the numbers.
+3. t191 (verification of t190's release commit) also compares timing and peak PSS against t174's baseline on all suites; any regression outside the A/A spread is reported before the tag plan is approved, so features landed after 134257f (t177, t179, t180, t181, t184, t185, t187, t188, t189) are covered.
