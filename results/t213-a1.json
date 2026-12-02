@@ -1,0 +1,507 @@
+{
+ "task": "t213",
+ "attempt": 1,
+ "status": "landed",
+ "research_sha": "c9eacdf (research/browser-mode-on-native-dom)",
+ "wip_branch": "wip/perf-2-t213",
+ "measured_on": {
+  "main": "4e6d9ee",
+  "binding": "release, --features layout, md5 46f98c90c5c4019b459938987a81afbc, 17427848 bytes (release size; debug is ~25 MB)",
+  "install": "one clean packed install per project, no @testing-library/user-event (scripts/perf/t213/install.sh); base-ui-solid's own tests still use the project's user-event for createRenderer's `user`",
+  "chromium": "Playwright headless shell 1243 (Chromium 158)",
+  "machine": "4 vCPU, 15 GB, Node 22",
+  "data": "research/browser-mode/data/2026-12-02-t213/",
+  "ci": "CI disabled until release; not run"
+ },
+ "summary": [
+  "Counts on 4e6d9ee are much lower than the brief's: base-ui-solid 85 failing (was 218), Preact 12 (was 30), Bootstrap 9 (was 17; collapse.spec.js no longer hangs). Two native-dom runs gave the same set except one Menubar flake; Chromium passes every test, so no failure is deliberate Chromium behavior.",
+  "106 failures fall into 31 causes, each with a repro checked against Chromium 158 (probes/run.mjs, output in probes-output.txt) except 7 base-ui-solid tests left unisolated.",
+  "Largest causes: clip-path ignored by hit testing (16 base-ui-solid Menubar), missing movementX/Y + Pointer Lock (15), internal reads of overridable JS properties: defaultPrevented and inert (13; verified by an experiment patch that fixed exactly 13 with no new failures), image loading (9), Preact dual-package dependency loading in the package (8; inlining fixes all 8), the package's id'd tester style (6).",
+  "Of the user's candidates, only touch drag via CDP (CDP 4 + dragAndDrop 2), media (image loading 9 if it includes <img>, canvas pixels 4) and CSS zoom (1) cover failures here; t209 possibly 4 (unconfirmed), t211 1, t210/t212/IndexedDB 0.",
+  "Research only: no code on main. Memory: no product change measured; the image/canvas proposals carry a memory risk noted in their done conditions."
+ ],
+ "projects": {
+  "base-ui-solid": {
+   "chromium": "10166/10166 (+478 skipped)",
+   "native_dom": "10084 pass, 85 fail (+475 skipped), r1 and r2"
+  },
+  "bootstrap": {
+   "chromium": "1707/1707",
+   "native_dom": "1698 pass, 9 fail, r1 and r2"
+  },
+  "preact": {
+   "chromium": "1486 (+11 skipped)",
+   "native_dom": "1473 pass, 12 fail (+12 skipped), r1 and r2"
+  }
+ },
+ "causes": {
+  "base-ui-solid": [
+   {
+    "id": "C1",
+    "cause": "Hit testing (elementFromPoint, actionability) ignores clip-path: Base UI's InternalBackdrop has a polygon cutout around the open trigger, so a second click/hover on a trigger waits until the test times out",
+    "count": 15,
+    "plus_flake": 1,
+    "class": "native-dom gap",
+    "repro": "repro-tests/T213debug.test.tsx (C1: native hits the backdrop div, Chromium the trigger)"
+   },
+   {
+    "id": "C2",
+    "cause": "MouseEvent/PointerEvent movementX/movementY missing (init ignored, getter undefined); no Pointer Lock API (requestPointerLock, pointerLockElement, exitPointerLock)",
+    "count": 15,
+    "tests": "NumberField scrub 10, Toast swipe 2, useListNavigation WebKit 2, Select scroll arrow 1",
+    "class": "native-dom gap",
+    "repro": "probes/misc.mjs M1"
+   },
+   {
+    "id": "C3a",
+    "cause": "dispatchEvent's return value and activation behavior read the overridable event.defaultPrevented instead of the canceled flag; user-event calls preventDefault() and then shadows defaultPrevented, so label/checkbox/link activation runs twice",
+    "count": 6,
+    "tests": "Switch 3, Field.Item 1, Select Field.Label 2",
+    "class": "native-dom gap (verified: experiment x1 fixed these 6)",
+    "repro": "probes/ev.mjs E1-E3"
+   },
+   {
+    "id": "C3b",
+    "cause": "Focusability reads element.inert (html-interaction.ts isInertElement) instead of the attribute; FloatingFocusManager.test sets HTMLElement.prototype.inert = true",
+    "count": 7,
+    "class": "native-dom gap (verified: experiment x2 fixed these 7)",
+    "repro": "probes/inert.mjs N3"
+   },
+   {
+    "id": "C4",
+    "cause": "No image loading: no load/error, complete false, naturalWidth 0, decode() size 0 (data: and http URLs, missing src)",
+    "count": 9,
+    "tests": "Avatar",
+    "class": "native-dom gap",
+    "repro": "probes/img.mjs I1-I4"
+   },
+   {
+    "id": "C5",
+    "cause": "@native-dom/vitest/browser adds <style id=\"vitest-tester-style\"> (setup.ts:30); tests counting id'd elements see one more",
+    "count": 6,
+    "tests": "CheckboxGroup",
+    "class": "harness/package",
+    "repro": "test source; packages/vitest/src/browser/setup.ts:30"
+   },
+   {
+    "id": "C6",
+    "cause": "cdp() undefined: Input.dispatchMouseEvent 2, Input.dispatchTouchEvent 1, HeapProfiler.collectGarbage 1",
+    "count": 4,
+    "class": "package gap",
+    "repro": "test source"
+   },
+   {
+    "id": "C7",
+    "cause": "userEvent.dragAndDrop throws NeedsBrowserError",
+    "count": 2,
+    "tests": "Menu",
+    "class": "package gap",
+    "repro": "test source"
+   },
+   {
+    "id": "C8",
+    "cause": "Nodes have own enumerable fields (_document, _id, _pendingInit, _lifetimeGroup, _recordedNamespace): JSON.stringify(element) throws a cycle error (Chromium \"{}\"); events lack own isTrusted",
+    "count": 2,
+    "tests": "useControlled",
+    "class": "native-dom gap",
+    "repro": "probes/own.mjs O1"
+   },
+   {
+    "id": "C9",
+    "cause": "No microtask checkpoint between requestAnimationFrame callbacks of one frame (native a,b,m,p; Chromium a,m,p,b)",
+    "count": 2,
+    "tests": "FloatingPortal",
+    "class": "native-dom gap",
+    "repro": "probes/raf.mjs R1"
+   },
+   {
+    "id": "C10",
+    "cause": "content-visibility:hidden on a display:contents or inline box hides its contents (Chromium: no effect)",
+    "count": 2,
+    "tests": "tabbable",
+    "class": "native-dom gap",
+    "repro": "probes/cv.mjs C1-C2"
+   },
+   {
+    "id": "C11",
+    "cause": "Inserted inline <script> doesn't execute (no document.currentScript); undocumented",
+    "count": 2,
+    "tests": "Tabs.Indicator pre-hydration script",
+    "class": "native-dom gap, needs a design decision (script execution)",
+    "repro": "probes/script.mjs X1"
+   },
+   {
+    "id": "C12",
+    "cause": "form.elements puts form=-associated controls after descendants, not in tree order",
+    "count": 1,
+    "class": "native-dom gap",
+    "repro": "probes/form.mjs F1"
+   },
+   {
+    "id": "C13",
+    "cause": "span[tabindex][disabled] refuses focus (disabled applies only to form controls)",
+    "count": 1,
+    "tests": "CompositeRoot",
+    "class": "native-dom gap",
+    "repro": "probes/misc.mjs M2"
+   },
+   {
+    "id": "C14",
+    "cause": "Number input with non-numeric text: validity.badInput stays false",
+    "count": 1,
+    "tests": "Field.Validity",
+    "class": "native-dom gap",
+    "repro": "probes/misc.mjs M3 (execCommand insertText; the test types with user-event)"
+   },
+   {
+    "id": "C15",
+    "cause": "CSS zoom on the root element",
+    "count": 1,
+    "tests": "Select.Popup",
+    "class": "native-dom gap",
+    "repro": "test source"
+   },
+   {
+    "id": "C16",
+    "cause": "Test focuses an input in window.parent (tester's parent frame)",
+    "count": 1,
+    "tests": "Toast.Viewport",
+    "class": "harness/test (no parent frame; iframes out of scope): known failure",
+    "repro": "test source"
+   },
+   {
+    "id": "C17",
+    "cause": "Not isolated: PreviewCard close transition 3 (popup has no running animation when Base UI checks; isolated CSS animations match Chromium); Dialog nested non-modal in a closed shadow root 1; Select alignItemWithTrigger 7 px off 1; Slider thumb ResizeObserver before paint 1; ScrollArea re-snap after track release 1 (programmatic re-snap matches Chromium)",
+    "count": 7,
+    "class": "unclassified",
+    "repro": "none yet"
+   },
+   {
+    "id": "F1",
+    "cause": "Flake: Menubar 'role moves between triggers ... when vertical' fails in one of three variants per run, after C1's timeouts (counted in C1 plus_flake)",
+    "count": 0,
+    "class": "flake (follows C1)"
+   },
+   {
+    "id": "F2",
+    "cause": "Flake: CheckboxIndicator 'removes all indicators in a single commit' passed both full runs, failed 2/3 and 1/3 isolated reruns on main and on the experiment",
+    "count": 0,
+    "class": "flake, native-dom only (timing)"
+   }
+  ],
+  "bootstrap": [
+   {
+    "id": "B-C1",
+    "cause": "Canvas 2D draws nothing: getImageData zeros; fillStyle not serialized as #rrggbb",
+    "count": 4,
+    "class": "native-dom gap",
+    "repro": "probes/pb.mjs B3"
+   },
+   {
+    "id": "B-C2",
+    "cause": ":hover never matches in styling (pointer moves, no hover state)",
+    "count": 1,
+    "class": "native-dom gap",
+    "repro": "repro-tests/t213-repro.spec.js"
+   },
+   {
+    "id": "B-C3",
+    "cause": "No transition from @starting-style when showModal() displays a dialog",
+    "count": 1,
+    "class": "native-dom gap",
+    "repro": "repro-tests/t213-repro.spec.js"
+   },
+   {
+    "id": "B-C4",
+    "cause": ":dir(rtl) in author stylesheets doesn't match (Element.matches does)",
+    "count": 1,
+    "class": "native-dom gap",
+    "repro": "probes/pb.mjs B2"
+   },
+   {
+    "id": "B-C5",
+    "cause": "RTL inline layout: inline-blocks laid out left to right",
+    "count": 1,
+    "class": "native-dom gap",
+    "repro": "probes/pb.mjs B4"
+   },
+   {
+    "id": "B-C6",
+    "cause": "querySelector('#\\\\30 \\\\/my\\\\/id') (CSS.escape output) finds nothing",
+    "count": 1,
+    "class": "native-dom gap",
+    "repro": "probes/pb.mjs B1"
+   }
+  ],
+  "preact": [
+   {
+    "id": "P-C1",
+    "cause": "Dual package: preact-render-to-string and @preact/signals load through Node with their own preact; Preact aliases preact to source and Chromium pre-bundles them through the alias. server.deps.inline for both fixes all 8",
+    "count": 8,
+    "class": "harness/package",
+    "repro": "repro-tests/preact-vitest.t213inline.config.mjs"
+   },
+   {
+    "id": "P-C2",
+    "cause": "CSSStyleDeclaration lacks dashed attribute names (style['background-size'] = 'cover' makes an expando)",
+    "count": 2,
+    "class": "native-dom gap",
+    "repro": "probes/pb.mjs P2b"
+   },
+   {
+    "id": "P-C3",
+    "cause": "innerHTML/outerHTML/insertAdjacentHTML throw on non-strings instead of ToString",
+    "count": 1,
+    "class": "native-dom gap",
+    "repro": "probes/pb.mjs P1, P1b"
+   },
+   {
+    "id": "P-C4",
+    "cause": "Stylo: stop-opacity unsupported in a div's style; strokeWidth = 2 serializes as 2px",
+    "count": 1,
+    "class": "native-dom gap",
+    "repro": "probes/pb.mjs P4"
+   }
+  ]
+ },
+ "fix_tasks_ranked": [
+  {
+   "rank": 1,
+   "title": "Internal reads use internal state, not overridable JS properties",
+   "tests": 13,
+   "estimate": "S (patch verified: 2 lines fixed 13); add an audit of other internal reads (hidden, disabled, tabIndex, type, ...)",
+   "area": "packages/runtime/src/events.ts (dispatch result), index.ts HTMLElement.dispatchEvent, html-interaction.ts isInertElement",
+   "done": "probes ev.mjs E1-E3 and inert.mjs N3 match Chromium; base-ui-solid +13; hot-path timing/PSS vs parent (dispatchEvent)",
+   "covers": [
+    "C3a",
+    "C3b"
+   ]
+  },
+  {
+   "rank": 2,
+   "title": "Hit testing honours clip-path (basic shapes, polygon with holes)",
+   "tests": 16,
+   "estimate": "M",
+   "area": "native-core layout hit testing (elementFromPoint), packages/vitest browser actionability",
+   "done": "Menubar 15 + flake green; a probe with InternalBackdrop's polygon matches Chromium; WPT css-masking hit-testing folders",
+   "covers": [
+    "C1",
+    "F1"
+   ]
+  },
+  {
+   "rank": 3,
+   "title": "movementX/movementY on MouseEvent/PointerEvent (init and package pointer moves) and the Pointer Lock API as headless Chromium 158",
+   "tests": 15,
+   "estimate": "S-M",
+   "area": "packages/runtime/src/events.ts, event-init.ts; packages/vitest/src/browser/pointer.ts",
+   "done": "misc.mjs M1 matches; base-ui-solid +15; WPT pointerevents/pointerlock folders",
+   "covers": [
+    "C2"
+   ]
+  },
+  {
+   "rank": 4,
+   "title": "Package: avoid the dual-package hazard for externalized deps that import an aliased/pre-bundled package (inline them as Vite's optimizer would)",
+   "tests": 8,
+   "estimate": "M (coordinate with coord/vitest-1: module loading)",
+   "area": "packages/vitest/src/browser (nativeDomBrowser)",
+   "done": "Preact +8 with t146's config unchanged; base-ui-solid passes without its @solidjs/testing-library inline workaround",
+   "covers": [
+    "P-C1"
+   ]
+  },
+  {
+   "rank": 5,
+   "title": "Image loading for <img>/Image: data: and http(s) via the host, load/error, complete, naturalWidth/Height, decode()",
+   "tests": 9,
+   "estimate": "M; memory: parse only headers for dimensions, no pixel buffers, state lazy and freed with the element",
+   "area": "packages/runtime (media-helpers.ts or new image.ts), document-io.ts",
+   "done": "img.mjs I1-I4 match; Avatar +9; peak PSS within A/A on suites with images",
+   "covers": [
+    "C4"
+   ]
+  },
+  {
+   "rank": 6,
+   "title": "Package: tester style without an id",
+   "tests": 6,
+   "estimate": "XS",
+   "area": "packages/vitest/src/browser/setup.ts",
+   "done": "CheckboxGroup +6",
+   "covers": [
+    "C5"
+   ]
+  },
+  {
+   "rank": 7,
+   "title": "cdp() session: Input.dispatchMouseEvent/dispatchTouchEvent through pointer.ts, HeapProfiler.collectGarbage; userEvent.dragAndDrop with layout",
+   "tests": 6,
+   "estimate": "M (the user's 'touch drag via CDP' candidate, Vuetify 29)",
+   "area": "packages/vitest/src/browser (commands, pointer.ts)",
+   "done": "base-ui-solid +6 (C6 4, C7 2) and Vuetify touch-drag failures",
+   "covers": [
+    "C6",
+    "C7"
+   ]
+  },
+  {
+   "rank": 8,
+   "title": "Canvas 2D: fillRect/clearRect raster into getImageData, fillStyle/strokeStyle serialization",
+   "tests": 4,
+   "estimate": "M; memory: allocate pixels lazily per canvas",
+   "area": "packages/runtime canvas",
+   "done": "pb.mjs B3 matches; Bootstrap +4; PSS within A/A",
+   "covers": [
+    "B-C1"
+   ]
+  },
+  {
+   "rank": 9,
+   "title": "CSSStyleDeclaration dashed attribute names; stop-opacity and unitless stroke-width as Chromium",
+   "tests": 3,
+   "estimate": "S",
+   "area": "packages/runtime/src/css.ts, css-properties.generated.ts; Stylo patch_chromium",
+   "done": "pb.mjs P2b, P4 match; Preact +3",
+   "covers": [
+    "P-C2",
+    "P-C4"
+   ]
+  },
+  {
+   "rank": 10,
+   "title": "Nodes without own enumerable fields (move _document/_id/... behind symbols or private fields); own isTrusted on events",
+   "tests": 2,
+   "estimate": "M; hot path (node creation): timing/PSS vs parent required",
+   "area": "packages/runtime node classes",
+   "done": "own.mjs O1 matches; useControlled +2",
+   "covers": [
+    "C8"
+   ]
+  },
+  {
+   "rank": 11,
+   "title": "Microtask checkpoint after each requestAnimationFrame callback",
+   "tests": 2,
+   "estimate": "S; timing-sensitive, run all browser-mode projects",
+   "area": "packages/runtime frame loop",
+   "done": "raf.mjs R1 matches; FloatingPortal +2",
+   "covers": [
+    "C9"
+   ]
+  },
+  {
+   "rank": 12,
+   "title": "content-visibility only on boxes that can be contained",
+   "tests": 2,
+   "estimate": "S",
+   "area": "runtime visibility/focusability checks",
+   "done": "cv.mjs C1-C2 match; tabbable +2",
+   "covers": [
+    "C10"
+   ]
+  },
+  {
+   "rank": 13,
+   "title": "Execute inserted inline scripts (classic, sync, currentScript): design decision first",
+   "tests": 2,
+   "estimate": "M; ask the user (security/scope)",
+   "area": "runtime script element",
+   "done": "script.mjs X1 matches; Tabs +2",
+   "covers": [
+    "C11"
+   ]
+  },
+  {
+   "rank": 14,
+   "title": "Small conformance fixes batch: innerHTML/outerHTML/insertAdjacentHTML ToString; form.elements tree order; focusable non-control [disabled]; CSS.escape selector \\30 \\/; :dir() in author stylesheets",
+   "tests": 5,
+   "estimate": "S each",
+   "area": "runtime (html-fragment.ts, forms.ts, html-interaction.ts), native-core query/stylo",
+   "done": "pb.mjs P1/P1b/B1/B2, form.mjs F1, misc.mjs M2 match; +5",
+   "covers": [
+    "P-C3",
+    "C12",
+    "C13",
+    "B-C6",
+    "B-C4"
+   ]
+  },
+  {
+   "rank": 15,
+   "title": ":hover/:active state in style matching driven by pointer.ts",
+   "tests": 1,
+   "estimate": "M (likely more tests elsewhere use hover styles)",
+   "area": "native-core stylo element state, packages/vitest pointer.ts",
+   "done": "t213-repro.spec.js hover cases pass; Bootstrap +1",
+   "covers": [
+    "B-C2"
+   ]
+  },
+  {
+   "rank": 16,
+   "title": "@starting-style transitions when an element becomes displayed (dialog showModal)",
+   "tests": 1,
+   "estimate": "M",
+   "area": "runtime animations.ts / stylo",
+   "done": "t213-repro.spec.js starting-style case; Bootstrap +1",
+   "covers": [
+    "B-C3"
+   ]
+  },
+  {
+   "rank": 17,
+   "title": "Investigate the 7 unisolated base-ui-solid failures and the CheckboxIndicator flake",
+   "tests": 7,
+   "estimate": "research S-M",
+   "area": "research",
+   "done": "a repro per test or a known failure",
+   "covers": [
+    "C17",
+    "F2"
+   ]
+  },
+  {
+   "rank": 18,
+   "title": "RTL inline layout",
+   "tests": 1,
+   "estimate": "M-L (layout)",
+   "area": "native-core layout",
+   "done": "pb.mjs B4 matches; Bootstrap +1",
+   "covers": [
+    "B-C5"
+   ]
+  }
+ ],
+ "user_candidates": {
+  "t209 Web Animations control of CSS animations": "possibly C17's PreviewCard 3 (unconfirmed) and B-C3 @starting-style 1 if in scope",
+  "t210 dialog/popover/commandfor focus and inertness": "none directly; C3b (inert read) is a separate 2-line fix (rank 1)",
+  "t211 editing/keyboard": "C14 badInput 1",
+  "t212 @container": "none in these suites",
+  "touch drag via CDP (Vuetify 29)": "C6 + C7: 6 here (rank 7)",
+  "media/Web Audio/Path2D (Vuetify 22)": "C4 image loading 9 and B-C1 canvas pixels 4 if scoped to include <img> and canvas raster (ranks 5 and 8)",
+  "IndexedDB (VueUse 8)": "none in these suites",
+  "CSS zoom (Vuetify 7)": "C15 1"
+ },
+ "memory": "Research only; no product change, no PSS measured. Ranks 5 and 8 keep state that must be lazy and freed with the element (memory-first rule).",
+ "gotchas": [
+  "base-ui-solid's createRenderer `user` and several test files use the project's own @testing-library/user-event (patchFocus, shadowed defaultPrevented): 'clean install without user-event' only removes the package's copy.",
+  "Vitest's console output for passing tests isn't shown in the default reporter; make the debug test fail or grep for the log prefix exactly (a bare 'C' line is easy to miss).",
+  "probes/run.mjs hangs if an expression throws inside a timer: wrap bodies in try/catch with a Promise.race timeout.",
+  "A JS-only experiment worktree can reuse main's release .node (copy it into packages/native-core before the JS build): saves the ~2-3 min native build.",
+  "Debug test files left in a suite inflate its pass counts: compare runs by test path, not totals."
+ ],
+ "follow_ups_for_backlog": [
+  "Fix tasks ranked 1-18 above (fix_tasks_ranked), to be ranked with the user's candidates by the report session.",
+  "click({ delay }) in the package doesn't wait between press and release (repro-tests/t213-repro2.spec.js); no failure depends on it.",
+  "Scoped custom element registries: Preact's 'uses the scoped custom element registry of the container' is skipped on native-dom (feature-detected), run in Chromium 158.",
+  "border-image shorthand serialization ('2' vs Chromium 'none 2 / 1 / 0 stretch'); no failure depends on it.",
+  "Toast.Viewport parent-frame focus test: record as a known failure (iframes out of scope)."
+ ],
+ "not_run": "No timing or PSS (triage only; no product change). WPT and the gate not run (no change on main).",
+ "totals": {
+  "base-ui-solid": 85,
+  "bootstrap": 9,
+  "preact": 12
+ }
+}
