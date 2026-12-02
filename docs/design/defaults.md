@@ -218,6 +218,18 @@ adapters: an import from the package resolves from where it is installed, which 
 another copy or build (Preact and Solid ship separate `import` and `require` builds). Data:
 `research/vitest/data/2026-11-30-v09/` on the research branch.
 
+Files that still leak go in `nativeDom({ reuseWorkers: true, isolatedFiles })` (v14, main
+fc32079), which gives each listed file a worker no other file uses instead of a second
+project. Through the plugin, VueUse ran at 0.25x the default's wall time and tldraw-editor at
+0.32x, with the default's pass counts in 3 of 3 rounds and about 1.5x its peak RSS; neither
+needs a list any more (c43bdf2, same source as fc32079, release binding 16,641,176 B). Data:
+`research/vitest/data/2026-12-02-v14/` on the research branch. The package README's
+"Recommended settings" points suites at it. Not in browser mode yet: with
+`nativeDomBrowser()`, bits-ui failed 119–154 of 792 tests and base-ui-solid hung (v17, main
+d0bc51ae, release `--features layout` binding), because the plugin's browser modules aren't
+reset per file and its setup files run once per worker. Data:
+`research/vitest/data/2026-12-02-v17/`.
+
 ## happy-dom's window API
 
 A native-dom window has no `window.happyDOM`. Chromium has none,
@@ -300,10 +312,11 @@ runs. Measured with a release binding as `AGENTS.md` describes:
   spends itself (samples whose nearest JavaScript frame is the library's,
   with the native code it calls, not the test callbacks it runs), summed over
   workers. Wall time is not the
-  target: in these suites Vitest's module loading is 45–63% of CPU under both
-  libraries, which caps the wall-time ratio near 1.2–1.35x however fast
-  native-dom gets (research branch,
-  `research/browser-mode/data/2026-11-28-timing-d8e3211/`). The wall-time
+  target: in these suites Vitest's module loading is 62–74% of worker CPU
+  under native-dom and 68–79% under happy-dom, so the happy-dom/native-dom
+  wall-time ratio is 1.23–1.34x and would be at most about 1.37–1.52x with
+  native-dom's own cost at zero (v01, main 1eb1fe0, release binding; research
+  branch, `research/vitest/data/2026-11-29-v01/`). The wall-time
   budgets in `realworld-baselines.json` still guard against regressions.
   The harness measures own cost with `--own-cost`, and `bench:real:guard`
   prints each suite's gap to the target without failing on it (see

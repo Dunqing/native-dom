@@ -86,6 +86,35 @@ every window, overriding the option.
 `html` (default `<!DOCTYPE html>`), the test document's URL and markup. Every option and
 environment variable is listed in [`docs/options.md`](https://github.com/Dunqing/native-dom/blob/main/docs/options.md).
 
+## Recommended settings
+
+Most of a small test file's time goes to Vitest loading its module graph again: 62–74% of
+worker CPU on the suites native-dom measured (main 1eb1fe0, release binding). These settings
+are what helps, measured on native-dom's real-world suites with 4 CPUs and Node 22:
+
+- **Keep Vitest's `fsModuleCache` on** (Vitest 5.1's default; 5.0.0 has it off). Turning it
+  off made suites 5–49% slower (main 1eb1fe0, release binding). Its default location,
+  `<workspace root>/node_modules/.vitest-cache`, is shared by every package of a monorepo;
+  that is fine for normal runs. Give each variant its own `--fsModuleCachePath` only when you
+  benchmark several installs or builds against each other, so one doesn't use the other's
+  cached transforms.
+- **Reuse workers with [`nativeDom({ reuseWorkers: true })`](#nativedom-reuseworkers-true-)**
+  when the suite passes the same tests with it as without, over six or more runs; list files
+  that still leak in [`isolatedFiles`](#files-that-need-a-worker-of-their-own-isolatedfiles).
+  VueUse ran at 0.25x the default's wall time and tldraw-editor at 0.32x, with the default's
+  pass counts in every round, at about 1.5x its peak RSS (main fc32079, release binding).
+  Not yet in browser mode: see [Reused workers in browser mode](#reused-workers-in-browser-mode).
+- **Pool:** keep Vitest's default, `forks`, outside browser mode. `threads` didn't change wall
+  time, made react-query's tests about 10% slower, and breaks suites that set the time zone
+  per process. In browser mode `nativeDomBrowser()` picks `threads`: wall time tied with
+  `forks` on bits-ui, with less memory (main 978a15a, release `--features layout` binding).
+- **Browser mode's client optimizer:** leave it on, as `nativeDomBrowser()` sets it. The plugin
+  also works around a Vitest 5.1 bug that drops `@testing-library/dom`'s exports from
+  pre-bundled packages that re-export it (`@solidjs/testing-library`); nothing to configure.
+- Nothing to set for module fetching in browser mode: the remaining per-file fetch wait comes
+  from when Vitest requests its warm-module snapshot (before the test file's imports), which
+  is Vitest's to fix (Vitest 5.1.2, checked on main d0bc51ae).
+
 ## Reused workers (`isolate: false`)
 
 By default Vitest gives every test file a fresh worker state: its modules are imported
@@ -369,6 +398,8 @@ registerCommands({
 ### Reused workers in browser mode
 
 `isolate: false` with `pool: "threads"` and the per-file reset from `@native-dom/vitest/reset` works in browser mode too; it is optional. List the reset first among the project's `test.setupFiles` (see "Reused workers" above). It cut the wall time of the Vuetify and bits-ui browser-mode suites by about a third, but only Vuetify passed the same tests as with isolation: libraries that register test hooks when a module loads (`vitest-browser-svelte`'s cleanup, Testing Library adapters) do so for the first file of each worker only, and need them registered again in a setup file. Compare pass counts over a few runs before relying on it.
+
+`nativeDom({ reuseWorkers: true })` is not yet safe in browser mode. With `nativeDomBrowser()`, Vuetify passed the default's tests at 0.62x its wall time, but bits-ui failed 119–154 of 792 tests (2.18x slower, waiting out timeouts) and base-ui-solid hung in one run (main d0bc51ae, release `--features layout` binding): the plugin's own browser modules aren't reset between files, and its reset and cleanup setup files run for a worker's first file only.
 
 ## Internal entry point
 
