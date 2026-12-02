@@ -45,6 +45,8 @@ listed in [`docs/options.md`](../../docs/options.md).
 
 Setup creates a window with `createWindowGlobals()` from `@native-dom/runtime/register` and installs its members on Jest's global, which is also `window`, `self`, `top`, `parent` and `document.defaultView`. So `jest.useFakeTimers()` reaches `window.setTimeout`, and `jest.spyOn(window, …)` or `Object.defineProperty(window, …)` reaches the globals. Methods are data properties; window state such as `innerWidth` forwards to the window. Node's own globals, such as `fetch` and `URL`, stay in place.
 
+`window`, `document`, `location` and `top` are non-configurable accessors, as in Chromium and jest-environment-jsdom: redefining them or `jest.replaceProperty` throws, deleting them does nothing, and assigning `location` navigates. To test another URL, see [the migration guide](../../docs/migration.md#fix-location-cant-be-replaced-under-jest-or-register).
+
 Teardown closes the window, which stops its timers, and leaves the globals defined: tasks a test queued, such as React's scheduler `setImmediate`, still find `window` and `document` when they run. The host process's global object is never touched.
 
 The interface objects (`HTMLElement`, `Element.prototype`, …) are shared by every test file in a worker, where jsdom makes new ones per window. Teardown undoes a file's changes to them: a property whose value, getter or setter the test file made goes back to what it was, or is removed if the file added it. So a patch such as `HTMLElement.prototype.scrollIntoView = () => {}` in a setup file, or Testing Library's user-event wrapping `focus`, doesn't reach the next file or keep its context alive.

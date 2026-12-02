@@ -229,6 +229,21 @@ move the code that reads `location` behind a function the test can mock.
 Assigning `location.href` (or calling `location.assign()`) changes only the URL
 ([Navigation](#navigation)); the starting URL is `environmentOptions.nativeDom.url`.
 
+### Fix: location can't be replaced under Jest or register
+
+`@native-dom/jest-environment` and `@native-dom/runtime/register` install `location` as a
+non-configurable accessor too, so `Object.defineProperty(window, "location", …)`,
+`jest.replaceProperty(window, "location", …)` and `jest.spyOn(window, "location", "get")`
+throw there, as they do under jest-environment-jsdom, and `delete window.location` leaves
+it in place (under Jest without throwing, even in strict code: the vm context's global
+doesn't report the failure). Assigning `location` navigates. Location's members are
+unforgeable as well, so `jest.spyOn(location, "assign")` throws; spy on your own wrapper
+instead. To start at another URL, set `testEnvironmentOptions.nativeDom.url` (or
+`register({ url })`); to change it during a test, use `history.replaceState(null, "",
+"/next?q=1")` (same origin) or assign `location.hash`. Under Jest the global is the window,
+so `window`, `document` and `top` can't be replaced either, as under
+jest-environment-jsdom; under `register`, whose global is Node's, they stay replaceable.
+
 ### Fix: validation messages
 
 `validationMessage` is Chromium's text ("Please fill out this field.", "Please select

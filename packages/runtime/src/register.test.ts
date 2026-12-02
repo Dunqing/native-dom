@@ -223,6 +223,25 @@ describe("register", () => {
     expect(globalThis.requestAnimationFrame(() => {})).toBe(1);
   });
 
+  it("installs location as a non-configurable accessor that navigates", () => {
+    const window = register({ url: "https://example.test/start" });
+    const descriptor = Object.getOwnPropertyDescriptor(globalThis, "location")!;
+    expect(descriptor.configurable).toBe(false);
+    expect(globalThis.location).toBe(window.location);
+    expect(() => Object.defineProperty(globalThis, "location", { value: {} })).toThrow(TypeError);
+    expect(Reflect.deleteProperty(globalThis, "location")).toBe(false);
+    (globalThis as { location: unknown }).location = "#next";
+    expect(window.location.href).toBe("https://example.test/start#next");
+
+    // The global keeps the accessor after unregister, unset, and the next register
+    // points it at its own window.
+    unregister();
+    expect(globalThis.location).toBeUndefined();
+    const next = register({ url: "https://example.test/other" });
+    expect(globalThis.location).toBe(next.location);
+    expect(Object.getOwnPropertyDescriptor(globalThis, "location")!.get).toBe(descriptor.get);
+  });
+
   it("can unregister globals", () => {
     register();
     unregister();

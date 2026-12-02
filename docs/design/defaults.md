@@ -285,6 +285,28 @@ own properties shadow named ones. The `Window` object itself still gets an own
 accessor per name, which stays after its last element goes (it then reads
 undefined).
 
+## Unforgeable location
+
+Decided 2026-12-02 (v12, the user's "yes" to extending v08's choice for Vitest, recorded
+in [vitest-integration.md](vitest-integration.md)): `location` is an own, non-configurable
+accessor on every test global, as Chromium's `[LegacyUnforgeable]` `window.location`, and
+assigning it navigates (`[PutForwards=href]`).
+
+- `@native-dom/jest-environment`: the Jest global is the window, so `window`, `document`,
+  `location` and `top` are all non-configurable, as on Chromium's window and on
+  jest-environment-jsdom's. The server-imitation reason that keeps `window` and `document`
+  replaceable on Vitest's global doesn't apply: a Jest suite that imitates a server
+  switches to `@jest-environment node`, since jsdom never allowed deleting them. `self`,
+  `parent` and `frames` stay configurable (`[Replaceable]`). Jest makes a new global per
+  test file, so teardown leaves them as they are.
+- `@native-dom/runtime/register`: the global is Node's, as with Vitest, so only `location`
+  is non-configurable. `unregister()` can't remove it: the global keeps the accessor,
+  reading `undefined`, and the next `register()` points it at its own window. Its state is
+  looked up as an own property only, as v08 found for Vitest.
+
+Mantine, the only Jest suite in the real-world harness, never replaces `location`; no
+real-world suite uses `register`.
+
 ## Performance targets
 
 Set on 2026-11-28; the real-world target was restated the same day and raised

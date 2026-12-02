@@ -58,7 +58,7 @@ published binding is built without it for now. `url` (default `http://localhost:
 - Observer, CSS, storage, selection, range, form, and collection globals.
 - Timer and animation-frame functions bound to the created window.
 
-`unregister()` restores values that existed before registration and removes globals that were created by `register()`.
+`unregister()` restores values that existed before registration and removes globals that were created by `register()`, except `location`: as in Chromium, it is a non-configurable accessor (assigning it navigates), so it stays on the global, reading `undefined` until the next `register()`.
 
 `createWindowGlobals()` creates the window and returns the same globals as a `Map` by name, without installing them, for environments with their own global object, as `@native-dom/jest-environment` uses.
 

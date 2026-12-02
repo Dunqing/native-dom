@@ -10,11 +10,16 @@ type EnvironmentContext = ConstructorParameters<typeof TestEnvironment>[1];
 // worker, and the window and document must stay usable after teardown.
 const jestProtectSymbol = Symbol.for("$$jest-protect-from-deletion");
 
-// Names that refer to the window itself, which is the Jest global.
-const windowSelfNames = ["window", "self", "top", "parent", "frames"];
+// Names that refer to the window itself, which is the Jest global. window and top are
+// [LegacyUnforgeable]; self, parent and frames are [Replaceable].
+const windowSelfNames = ["self", "parent", "frames"];
+
+// The window's [LegacyUnforgeable] members, own non-configurable accessors on the global
+// as in Chromium (and jsdom). See docs/design/defaults.md, "Unforgeable location".
+const unforgeableNames = ["window", "document", "location", "top"];
 
 // Node's deprecated aliases for the global, which Jest leaves out.
-const skippedNames = new Set(["GLOBAL", "root", ...windowSelfNames]);
+const skippedNames = new Set(["GLOBAL", "root", ...windowSelfNames, ...unforgeableNames]);
 
 /**
  * A Jest environment whose global is the window, as with jest-environment-jsdom:
@@ -69,7 +74,12 @@ export default class NativeDomEnvironment extends TestEnvironment {
     });
     this.#window = window;
     this.#restoreInterfaces = recordInterfaces(this.global, globals);
-    installWindow(this.global as unknown as Record<string, unknown>, window, globals);
+    installWindow(
+      this.global as unknown as Record<string, unknown>,
+      window,
+      globals,
+      proxyTarget(this)
+    );
     // The modern fake timers pick the timers they fake from the global when they are
     // created, which jest-environment-node does before the window is installed, so
     // `jest.useFakeTimers()` would leave requestAnimationFrame and requestIdleCallback
@@ -173,13 +183,50 @@ function recordInterfaces(global: object, globals: ReadonlyMap<string, unknown>)
   };
 }
 
+/**
+ * jest-environment-node's context global is backed by a Proxy whose defineProperty trap
+ * wraps every setter, so a non-configurable accessor with a setter defined through it
+ * breaks the Proxy invariant (the target's setter differs from the one asked for). The
+ * unforgeable members go on the Proxy's target, which the global reads through.
+ */
+function proxyTarget(environment: object): object | undefined {
+  const target = (environment as unknown as { _globalProxy?: { global?: unknown } })._globalProxy
+    ?.global;
+  return typeof target === "object" && target !== null ? target : undefined;
+}
+
 function installWindow(
   global: Record<string, unknown>,
   window: object,
-  globals: ReadonlyMap<string, unknown>
+  globals: ReadonlyMap<string, unknown>,
+  unforgeableTarget: object = global
 ): void {
   const target = window as Record<string, unknown>;
   const installed = new Set<string>();
+
+  // Redefining or deleting these throws in strict code, assigning window, document or
+  // top does nothing, and assigning location navigates ([PutForwards=href]). Jest makes
+  // a new global for each test file, so nothing has to undo them at teardown.
+  const document = target.document as object;
+  protect(document);
+  protect(target.location);
+  const unforgeable = (name: string, get: () => unknown, set?: (value: unknown) => void) =>
+    Object.defineProperty(unforgeableTarget, name, {
+      configurable: false,
+      enumerable: true,
+      get,
+      set
+    });
+  unforgeable("window", () => global);
+  unforgeable("top", () => global);
+  unforgeable("document", () => target.document);
+  unforgeable(
+    "location",
+    () => target.location,
+    (value: unknown) => {
+      (target.location as { href: string }).href = value as string;
+    }
+  );
 
   for (const [name, value] of globals) {
     if (skippedNames.has(name)) {
@@ -235,7 +282,6 @@ function installWindow(
     window as { _installNamedPropertiesObject(global: object): () => void }
   )._installNamedPropertiesObject(global);
 
-  const document = target.document as object;
   Object.defineProperty(document, "defaultView", {
     configurable: true,
     enumerable: true,

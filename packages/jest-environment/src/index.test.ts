@@ -40,6 +40,45 @@ describe("@native-dom/jest-environment", () => {
     await environment.teardown();
   });
 
+  it("makes window, document, location and top unforgeable, as in Chromium", async () => {
+    const environment = createEnvironment();
+    await environment.setup();
+    try {
+      expect(
+        run(
+          environment,
+          `["window", "document", "location", "top", "self"].map(
+             (name) => Object.getOwnPropertyDescriptor(globalThis, name).configurable)`
+        )
+      ).toEqual([false, false, false, false, true]);
+      // Through Jest's vm context global, a failed delete or assignment doesn't throw
+      // even in strict code, but leaves the property as it was.
+      expect(
+        run(
+          environment,
+          `"use strict"; delete window.location; delete globalThis.document;
+           [typeof location, typeof document]`
+        )
+      ).toEqual(["object", "object"]);
+      expect(() =>
+        run(environment, `Object.defineProperty(window, "location", { value: {} });`)
+      ).toThrow("Cannot redefine property: location");
+      expect(() =>
+        run(environment, `Object.defineProperty(globalThis, "document", { value: null });`)
+      ).toThrow("Cannot redefine property: document");
+      expect(
+        run(
+          environment,
+          `window = null; document = null; top = null; location = "#next";
+           [window === globalThis, document.defaultView === window, top === window,
+            location === window.location, location.hash]`
+        )
+      ).toEqual([true, true, true, true, "#next"]);
+    } finally {
+      await environment.teardown();
+    }
+  });
+
   it("returns Node's Timeout objects from the timers", async () => {
     const environment = createEnvironment();
     await environment.setup();

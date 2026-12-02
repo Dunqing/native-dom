@@ -765,7 +765,11 @@ export function register(options: RegisterOptions = {}): Window {
   checkBooleanOption(options?.layout, "register(options).layout");
   const { window, globals } = createWindowGlobals(options);
   for (const [name, value] of globals) {
-    installGlobal(name, value);
+    if (name === "location") {
+      installUnforgeableLocation(globalThis, window);
+    } else {
+      installGlobal(name, value);
+    }
   }
   // Elements by id or name, as bare identifiers, looked up live through the global's
   // prototype chain.
@@ -775,7 +779,11 @@ export function register(options: RegisterOptions = {}): Window {
 }
 
 export function unregister(): void {
+  releaseUnforgeableLocation(globalThis);
   for (const name of nativeDomGlobalNames) {
+    if (name === "location") {
+      continue;
+    }
     const original = installedGlobals.get(name);
     if (original?.exists) {
       Object.defineProperty(globalThis, name, {
@@ -804,4 +812,56 @@ function installGlobal(name: string, value: unknown): void {
     writable: true,
     value
   });
+}
+
+// See docs/design/defaults.md, "Unforgeable location".
+interface UnforgeableLocationState {
+  window: { location: { href: string } } | null;
+}
+
+const unforgeableLocationKey = Symbol.for("@native-dom/runtime:unforgeable-location");
+
+/**
+ * Defines `location` on `global` as an own, non-configurable accessor that reads the
+ * window's Location, as Chromium's [LegacyUnforgeable] window.location: redefining or
+ * deleting it throws in strict code, and assigning it navigates ([PutForwards=href]).
+ * A non-configurable property can't be redefined, so a later call on the same global
+ * points the existing accessor at its window instead.
+ */
+export function installUnforgeableLocation(
+  global: object,
+  window: { location: { href: string } }
+): void {
+  const existing = unforgeableLocationState(global);
+  if (existing) {
+    existing.window = window;
+    return;
+  }
+  const state: UnforgeableLocationState = { window };
+  Object.defineProperty(global, unforgeableLocationKey, { configurable: true, value: state });
+  Object.defineProperty(global, "location", {
+    enumerable: true,
+    configurable: false,
+    get: () => state.window?.location,
+    set(value: unknown) {
+      if (state.window) {
+        state.window.location.href = value as string;
+      }
+    }
+  });
+}
+
+/** Detaches the accessor from its window; the global keeps it, reading undefined. */
+export function releaseUnforgeableLocation(global: object): void {
+  const state = unforgeableLocationState(global);
+  if (state) {
+    state.window = null;
+  }
+}
+
+// Own only: a global made with Object.create(globalThis) inherits the realm global's state.
+function unforgeableLocationState(global: object): UnforgeableLocationState | undefined {
+  return Object.getOwnPropertyDescriptor(global, unforgeableLocationKey)?.value as
+    | UnforgeableLocationState
+    | undefined;
 }
