@@ -1,0 +1,80 @@
+{
+ "task": "t205",
+ "attempt": 1,
+ "status": "landed",
+ "sha": {
+  "main": [
+   "6c028a0 docs(design): design the browser option for Chromium and Firefox profiles"
+  ]
+ },
+ "gate": "Docs gate on 6c028a0 (rebased on main 4724e37): pnpm -w fmt clean; relative-link and anchor check (Node script over 41 tracked Markdown files, relative and blob/main links plus GitHub heading slugs) 176 links, 0 broken. Docs only, no code changes; ua.css untouched. CI disabled until release.",
+ "summary": [
+  "docs/design/browser-profiles.md is now a design for browser: \"chromium\" | \"firefox\" (WebKit later): one environment option for Vitest, vitest-environment, Jest and the runtime Window; nativeDomBrowser() infers it from test.browser.instances[].browser.",
+  "Per-profile table plus an inventory of 'Chromium' mentions on 4724e37 outside tests: native-core 214 in 29 files, runtime 260 in 39, vitest 49 in 10, jest-environment 3, vitest-environment 0 (many are agreements, not divergences; phase 1 classifies).",
+  "Profile fixed per process: Stylo prefs are process-global statics and parsed sheet contents/code cache are shared per process; per-window rejected. Hot-path cost: static read in native serialization only; runtime picks implementations at window setup.",
+  "Memory (estimated, not measured): Chromium process never parses the Firefox UA sheet; +10-30 KB file-backed binary text. Phase 2 measures PSS against main with an A/A control.",
+  "docs/design/README.md index line updated."
+ ],
+ "phases": [
+  {
+   "phase": "1. Option and classification",
+   "estimate": "1 day",
+   "done": "browser accepted/checked by runtime, Vitest, browser mode, Jest; \"firefox\" throws 'not supported yet'; profile fixed per process (native OnceLock); every Chromium mention classified as divergence or agreement; gate passes",
+   "files": "runtime window-options.ts, packages/vitest/src, packages/jest-environment/src, native-core/src/lib.rs, docs/options.md"
+  },
+  {
+   "phase": "2. Style split and references",
+   "estimate": "2-3 days",
+   "done": "Firefox UA rules, prefs, serialization, resolved values, inheritance keyed on profile; Playwright Firefox installed, probe sets match Firefox except listed gaps; Chromium WPT and real-world unchanged; Chromium timing and PSS within noise of main",
+   "files": "native-core/src/stylo, packages/bench probe scripts (after t204)"
+  },
+  {
+   "phase": "3. Runtime and navigator",
+   "estimate": "2 days",
+   "done": "every runtime divergence has a Firefox implementation or recorded gap; navigator, events, API availability per profile; tests run both profiles where they differ",
+   "files": "packages/runtime/src"
+  },
+  {
+   "phase": "4. Layout and fonts",
+   "estimate": "1-2 days",
+   "done": "form-control intrinsic sizes and default fonts per profile; layout tests pass in both",
+   "files": "native-core/src/layout, stylo/forms.rs"
+  },
+  {
+   "phase": "5. WPT and known failures",
+   "estimate": "1-2 days",
+   "done": "--browser=firefox run with pass-counts.firefox.json, 0 unexpected; browsers tags on known failures; happy-dom upstream 0 unexpected in both",
+   "files": "packages/bench, tests/compat/wpt"
+  },
+  {
+   "phase": "6. Browser mode",
+   "estimate": "1-2 days",
+   "done": "nativeDomBrowser() reads the instance's browser; Firefox input semantics where Playwright's Firefox differs; browser-mode suites pass against Playwright's Firefox",
+   "files": "packages/vitest/src/browser"
+  },
+  {
+   "phase": "7. Docs and release",
+   "estimate": "0.5 day",
+   "done": "\"firefox\" no longer throws; options, READMEs, migration notes describe the profile and its gaps",
+   "files": "docs, package READMEs"
+  }
+ ],
+ "open_questions": [
+  "Is one profile per process acceptable? It rules out switching profiles per file with Jest's docblock inside one worker.",
+  "Firefox UA rules: copy Gecko's html.css/forms.css (MPL-2.0, same license as the repo, with attribution) or write our own from the HTML Standard as t204 does for Chromium?",
+  "Which Firefox to match (Playwright's pinned build or current stable), and which platform's navigator values by default?",
+  "Should nativeDomBrowser() infer the profile from the browser-mode instance, or require the option?",
+  "Do Firefox WPT and real-world runs join the gate, or run only when profile code changes?",
+  "Which phases to queue now; is a first release with styles and navigator only (phases 1-2 and part of 3) useful?"
+ ],
+ "gotchas": [
+  "Playwright's Firefox isn't installed in the cloud container (/opt/pw-browsers has only chromium-1243); no download was attempted, since this task needed no reference run. Phase 2 needs it (may need approval if a permission check refuses the download).",
+  "pnpm -w fmt only checks; fix with `pnpm exec vp fmt <files>`. A ts code block with object-literal fragments gets reformatted.",
+  "t200's link-check script still isn't saved in the repo; this run used a fresh Node script (relative + blob/main links, GitHub slugs)."
+ ],
+ "follow_ups": [
+  "Queue phases per the user's answers; phase 2 waits for t204.",
+  "Consider committing the docs link-check script so the docs gate is reproducible."
+ ],
+ "wip_branch": "wip/perf-2-t205"
+}
