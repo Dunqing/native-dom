@@ -1,0 +1,46 @@
+{
+  "task": "t197",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "bdd7af59515b41133a173acb97faef285e2cdd8f",
+  "research_sha": "88fe37e (research/browser-mode-on-native-dom: research/browser-mode/data/2026-12-02-t197/; run 1 at c6c65f7)",
+  "wip_branch": "wip/perf-2-t197 (at bdd7af5; can be deleted)",
+  "gate": "Passed on bdd7af5 (rebased onto 3ed8b2a): cargo fmt, check, typecheck, test, build, pack:js:check, test:consumer, layout build + package tests, release:packages:pack. Also passed on e4c76e6 (on a06134b) and 969e414 (on d0bc51a). CI disabled until release.",
+  "summary": [
+    "@native-dom/vitest/browser's setup file wraps the worker state's rpc.fetch (vitest-internals.ts refreshWarmModulesAfterEntry). Once this run's test-file entry is fetched, it calls fetchWarmModules again and answers later dependency fetches from that snapshot. No Vitest patch; the runner's mock/builtin/cached/first-snapshot checks still run first. Recorded in docs/design/vitest-integration.md.",
+    "base-ui-solid browser mode: 111.4/110.4 s (A/A) -> 105.3 s on d0bc51a (6 rounds, faster than the A mean in every round, mean paired -5.6 s); 112.2/108.8 -> 105.5 s on a06134b (4 rounds); 113.2/114.5 -> 106.4 s in run 4 (3 rounds). Fetch wait 89-93 -> 29-33 ms/file, load 542 -> 461 ms/file.",
+    "Other suites (Preact, Vuetify, bits-ui, VueUse, Umbraco.UI, Bootstrap) are within the A/A spread. bits-ui, pooled over 8 rounds vs a06134b: +0.19 s, A/A gaps up to +-1.8 s. Peak PSS is within the A/A spread everywhere.",
+    "A non-blocking variant (don't wait for the snapshot) lost most of the base-ui-solid gain (111.2 s vs 106.4 s blocking), so the blocking version landed."
+  ],
+  "measured_on": {
+    "binding": "release, napi build --platform --release --features layout, 17,426,624 B, md5 1b059e37bf44 (same file as t195/t196)",
+    "machine": "4 vCPU, 15 GB, Node 22.23.4, Claude Code cloud container",
+    "harness": "t146/t58 configs and t155/t146 file lists (base-ui-solid 324, preact 86, bits-ui 33, bootstrap 35, umbraco-ui 28, vueuse 85 files; Vuetify whole browser project), --maxWorkers=4, t75 mem-run2 tree peak PSS, own packed install copy and --fsModuleCachePath per side, warmup round, then interleaved rounds rotating side order. A and A/A are two installs of the parent build.",
+    "runs": "run 1: parent d0bc51a vs 94bfee9; run 2/3: parent a06134b vs e4c76e6 (code identical to bdd7af5); run 4: a06134b vs e4c76e6 vs non-blocking variant. The landed commit's code was timed; the last rebase brought only docs and a runtime location change (46839890), not re-timed."
+  },
+  "pass_counts": "Identical on every side in every run: base-ui-solid 4823/4823 (one parent-side flake in run 1 r4: MenuFilterRoot.react17 SSR test timed out at 5.7 s), Preact 802/802, Vuetify 1393/1491 (same 98 failing tests in all 9 run-1 runs), bits-ui 792/792, VueUse 718 + 1 expected fail, Umbraco.UI 197/197, Bootstrap 1364/1364 (t146 file list).",
+  "timing_s_mean": {
+    "run1_d0bc51a": {"base-ui-solid": [111.44, 110.35, 105.32], "preact": [8.11, 8.83, 8.11], "vuetify": [98.53, 99.31, 98.91], "bits-ui": [22.79, 22.56, 22.69], "vueuse": [15.31, 15.19, 15.02], "umbraco-ui": [3.98, 4.08, 3.98], "bootstrap": [7.35, 7.54, 7.5], "_order": "A, A/A, change; 3 rounds (base-ui-solid 6)"},
+    "run2_3_a06134b": {"base-ui-solid": [112.22, 108.79, 105.47], "vuetify": [99.72, 101.09, 99.82], "bits-ui": [21.67, 21.29, 22.02], "preact": [8.44, 8.38, 7.82], "vueuse": [14.61, 13.72, 13.9], "umbraco-ui": [3.51, 3.84, 3.97], "bootstrap": [7.36, 6.76, 6.95], "_order": "A, A/A, change; base-ui-solid/vuetify/bits-ui 4 rounds, others 1"},
+    "run4_a06134b": {"base-ui-solid": [113.15, 114.46, 106.42, 111.18], "bits-ui": [22.34, 22.23, 22.12, 21.82], "_order": "A, A/A, change, non-blocking variant"}
+  },
+  "peak_pss_mb_mean": {
+    "run1_d0bc51a": {"base-ui-solid": [1399, 1397, 1414], "preact": [513, 529, 526], "vuetify": [3181, 3207, 3151], "bits-ui": [1242, 1265, 1255], "vueuse": [416, 422, 419], "umbraco-ui": [376, 385, 371], "bootstrap": [546, 541, 530]},
+    "run2_3_a06134b": {"base-ui-solid": [1387, 1334, 1396], "vuetify": [3259, 3313, 3234], "bits-ui": [1262, 1258, 1234], "preact": [521, 530, 507], "vueuse": [418, 420, 420], "umbraco-ui": [414, 387, 392], "bootstrap": [506, 519, 501]},
+    "note": "base-ui-solid run ranges: A/A 1304-1498 vs change 1338-1505 (run 1); within the A/A spread."
+  },
+  "vitest_findings": [
+    "vitest#10708's fetchWarmModules is requested at the first dependency fetch, which comes from the setup files, so the snapshot covers only the setup graph. Re-requesting it once the test file's entry has been fetched (from native-dom, by wrapping state.rpc.fetch) gave base-ui-solid browser mode -4.5% to -6% wall across three runs, fetch wait 90 -> 30 ms/file, with no pass-count or PSS change. Upstream fix: request (or refresh) the snapshot after the test file's entry, as v09's V09_SNAPFIX did.",
+    "First-wave workers get no hits (the server has no graph yet) and wait for the extra RPC; not waiting (answer only once the snapshot arrives) loses most of the gain on base-ui-solid (111.2 vs 106.4 s), so an upstream fix should keep the wait.",
+    "Vitest's worker rpc is a Proxy that answers every property with a remote call, so a marker property on it always reads truthy; use a WeakSet to recognize a wrapped rpc."
+  ],
+  "gotchas": [
+    "In browser mode, window timers return integer ids (no unref); debug instrumentation in the worker needs node:timers.",
+    "Vitest's worker state (and its rpc) is new for every run, so a wrapper installed from a setup file applies per test-file run."
+  ],
+  "follow_ups": [
+    "t197: remove refreshWarmModulesAfterEntry once Vitest requests the warm snapshot after the test file's entry (vitest-1 board; v09's fix).",
+    "t197: optional - try the same re-request in Node-mode environments (nativeDom()); v09 saw fetch wait drop but wall within noise on vueuse/tldraw-editor.",
+    "t197: wip/perf-2-t197 can be deleted (merged as bdd7af5)."
+  ]
+}
