@@ -1,0 +1,221 @@
+{
+  "task": "t204",
+  "attempt": 1,
+  "status": "done",
+  "sha": "dcde128",
+  "commits": [
+    "63bdef3 fix(native-core): write the UA sheet's Chromium rules from the HTML Standard",
+    "db0b826 test(wpt): refresh the report from a full run",
+    "dcde128 test(compat): refresh the happy-dom upstream report"
+  ],
+  "measured_at_main": "4724e37 (WIP base, before rebase onto 7cba764; rebase brought only Vitest/docs commits; gate rerun on dcde128)",
+  "gate": "GATE-OK on dcde128 after rebase: full AGENTS.md gate + native-core-layout and native-core-package commands + release:packages:pack (also GATE-OK on 931240a before rebase)",
+  "summary": "Replaced ua.css's html.css-derived block (old lines 81-350, form controls) and scattered Chromium rules with rules written from the HTML Standard rendering chapter or, where Chromium differs, values measured from Chromium 158's getComputedStyle and labeled Chromium. Chromium's html.css was not opened. Computed styles unchanged: 0 diffs across 82 elements x 80 properties (plus override, vertical, dark and inheritance variants) between the old and new sheet. Blitz/Gecko MPL parts kept. NOTICE, packages/native-core/LICENSE and 8 npm/*/LICENSE files gain a WHATWG CC BY 4.0 attribution paragraph; ua.css header states both sources. .gitleaksignore added with fingerprint 382ecfac...:packages/vitest/src/fixtures/localhost-key.pem:private-key:1; gitleaks v8.21.2 over all refs (2589 commits): no leaks.",
+  "rewritten_rules": [
+    {
+      "rule": "a:any-link { cursor: pointer }",
+      "source": "HTML Standard rendering chapter (CC BY 4.0) #phrasing-content-3"
+    },
+    {
+      "rule": "input, button, select, textarea: letter-spacing/word-spacing/line-height/text-transform/text-indent/text-shadow/text-align: initial; appearance: auto",
+      "source": "HTML Standard rendering chapter (CC BY 4.0) #form-controls"
+    },
+    {
+      "rule": "meter, progress appearance; textarea white-space: pre-wrap",
+      "source": "HTML Standard rendering chapter (CC BY 4.0)"
+    },
+    {
+      "rule": "input[type=hidden] display: none !important; appearance none",
+      "source": "HTML Standard rendering chapter (CC BY 4.0)"
+    },
+    {
+      "rule": "input overflow: clip !important; overflow-clip-margin: 0; image input overflow-clip-margin content-box !important",
+      "source": "HTML Standard rendering chapter (CC BY 4.0)"
+    },
+    {
+      "rule": "option display: block",
+      "source": "HTML Standard rendering chapter (CC BY 4.0)"
+    },
+    {
+      "rule": "checkbox, radio, button types, color, select: box-sizing: border-box",
+      "source": "HTML Standard rendering chapter (CC BY 4.0)"
+    },
+    {
+      "rule": ":focus-visible outline: auto",
+      "source": "HTML Standard rendering chapter (CC BY 4.0)"
+    },
+    {
+      "rule": "mark { background: yellow; color: black }",
+      "source": "HTML Standard rendering chapter (CC BY 4.0)"
+    },
+    {
+      "rule": "[hidden] display none",
+      "source": "HTML Standard rendering chapter (CC BY 4.0) #hidden-elements"
+    },
+    {
+      "rule": "marquee display/inline-block etc.",
+      "source": "HTML Standard rendering chapter (CC BY 4.0); Chromium: width 100%, nowrap"
+    },
+    {
+      "rule": "form controls font 13.3333px Arial, color rgb(0,0,0), inline-block, margin 0",
+      "source": "Chromium 158 getComputedStyle, measured in Playwright (clean-room)"
+    },
+    {
+      "rule": "text-field borders 2px inset rgb(118,118,118); textarea 1px solid, monospace, break-word",
+      "source": "Chromium 158 getComputedStyle, measured in Playwright (clean-room)"
+    },
+    {
+      "rule": "hidden/file/image inputs padding 0, border none, transparent background; file input color inherit, pre, baseline, text-align start !important, text-overflow ellipsis !important",
+      "source": "Chromium 158 getComputedStyle, measured in Playwright (clean-room)"
+    },
+    {
+      "rule": "checkbox/radio 13px size, margins 3px 3px 3px 4px / 3px 3px 0 5px, radio radius 50%",
+      "source": "Chromium 158 getComputedStyle, measured in Playwright (clean-room)"
+    },
+    {
+      "rule": "buttons padding 1px 6px, 2px outset rgb(0,0,0), background rgb(239,239,239); button-type inputs pre, user-select none",
+      "source": "Chromium 158 getComputedStyle, measured in Playwright (clean-room)"
+    },
+    {
+      "rule": "range margin 2px, color rgb(157,150,142)",
+      "source": "Chromium 158 getComputedStyle, measured in Playwright (clean-room)"
+    },
+    {
+      "rule": "disabled colors rgba(16,16,16,.3), rgba(239,239,239,.3), rgba(118,118,118,.3), rgb(84,84,84)",
+      "source": "Chromium 158 getComputedStyle, measured in Playwright (clean-room)"
+    },
+    {
+      "rule": "select 1px solid rgb(118,118,118), rgb(239,239,239), pre, align-items center; drop-down overflow clip !important, content-box !important",
+      "source": "Chromium 158 getComputedStyle, measured in Playwright (clean-room)"
+    },
+    {
+      "rule": "list box select overflow hidden scroll, text-bottom, white, nowrap",
+      "source": "Chromium 158 getComputedStyle, measured in Playwright (clean-room)"
+    },
+    {
+      "rule": "option padding-inline 2px, padding-block-end 1px, min-inline-size 1.2em, nowrap; drop-down options 24px min size",
+      "source": "Chromium 158 getComputedStyle, measured in Playwright (clean-room)"
+    },
+    {
+      "rule": ":focus-visible outline auto 1px rgb(16,16,16)",
+      "source": "Chromium 158 getComputedStyle, measured in Playwright (clean-room)"
+    },
+    {
+      "rule": "replaced elements clip at content box",
+      "source": "Chromium 158 getComputedStyle, measured in Playwright (clean-room)"
+    },
+    {
+      "rule": "input[type=color] 50x27, 1px solid black, rgb(239,239,239)",
+      "source": "Chromium 158 getComputedStyle, measured in Playwright (clean-room)"
+    },
+    {
+      "rule": "progress/meter 1em tall, vertical-align -0.2em, 10em / 5em wide",
+      "source": "Chromium 158 getComputedStyle, measured in Playwright (clean-room)"
+    },
+    {
+      "rule": "::placeholder rgb(117,117,117); ::marker isolate, tabular-nums, pre, text-transform none",
+      "source": "Chromium 158 getComputedStyle, measured in Playwright (clean-room)"
+    },
+    {
+      "rule": "fieldset ThreeDFace as rgb(239,239,239); caption -webkit-center; rt/rtc half size; popover comment",
+      "source": "Chromium 158 getComputedStyle, measured in Playwright (clean-room) (comments/values reworded)"
+    },
+    {
+      "rule": "carried.rs textarea resize: both comment; stylo/mod.rs test doc comment",
+      "source": "Chromium 158 getComputedStyle, measured in Playwright (clean-room)"
+    }
+  ],
+  "wpt": {
+    "pass": "99462/106663 subtests",
+    "unexpected": 0,
+    "build": "release default binding, 931240a (ua.css identical in dcde128)",
+    "note": "committed report was stale at 99409; refreshed"
+  },
+  "happy_dom_upstream": {
+    "pass": 5232,
+    "expected_fail": 231,
+    "unexpected": 0,
+    "commit": "931240a"
+  },
+  "real_world": {
+    "commit": "305249b (= 63bdef3+reports before rebase; same native-core)",
+    "build": "release default binding via bench:real:prepare",
+    "passed": 13,
+    "total": 14,
+    "suites_passed": [
+      "tanstack-react-query",
+      "tanstack-solid-query",
+      "nuxt-ui",
+      "tanstack-lit-query",
+      "tldraw-editor",
+      "tldraw-ui",
+      "element-plus",
+      "reka-ui-core",
+      "mui-material",
+      "vueuse",
+      "ariakit",
+      "mantine",
+      "tanstack-query-core"
+    ],
+    "lexical": "fails only the 6 date-dependent DateTimeComponent tests ('expected a day to pick'), the t170 exception; not a UA-sheet effect"
+  },
+  "browser_mode": {
+    "build": "release --features layout; new = 931240a binding md5 e6a1bc857567372c61d57d011de89440 (nd and aa copies), parent = 4724e37 md5 3e22943f2bd1eca1e7483cc5db8e945e (par); profiles confirmed release",
+    "pass_counts_new_vs_parent": {
+      "umbraco-ui": "1074/1122 = 1074/1122",
+      "vuetify": "1393/1491 = 1393/1491 (baseline 1393/1491)",
+      "bits-ui": "1599-1601/1620 vs 1600/1620; aa copy 1599-1601 (flaky, t174 saw 1599-1600)",
+      "bootstrap": "1698/1707 = 1698/1707",
+      "preact": "1473/1497 = 1473/1497",
+      "base-ui-solid": "10082-10084/10644 vs 10081-10084; aa 10083-10084 (flaky)",
+      "vueuse": "749/766 = 749/766"
+    },
+    "timing_pss": {
+      "method": "whole project, warmup + rotating nd/aa/par rounds (4 rounds for Vuetify and bits-ui, 2 for the rest), tree peak PSS via mem-run2",
+      "vuetify": {
+        "wall_med_s": {
+          "nd": 127.4,
+          "aa": 128.6,
+          "par": 128.7
+        },
+        "nd_vs_par": "-1.0%",
+        "aa_spread": "nd vs aa -0.9%",
+        "peak_pss_med_mb": {
+          "nd": 2794,
+          "aa": 2822,
+          "par": 2821.5
+        },
+        "pss_range_mb": "nd 2606-3026, aa 2693-2987, par 2768-2847"
+      },
+      "bits-ui": {
+        "wall_med_s": {
+          "nd": 35,
+          "aa": 32.9,
+          "par": 36
+        },
+        "nd_vs_par": "-2.8%",
+        "aa_spread": "nd vs aa +6.4%",
+        "peak_pss_med_mb": {
+          "nd": 1882,
+          "aa": 1816.5,
+          "par": 1863
+        },
+        "pss_range_mb": "nd 1850-1917, aa 1795-1841, par 1725-2053"
+      },
+      "verdict": "no regression outside the A/A spread on either style-heavy suite; data in /home/user/t204/data/bm (local only)"
+    }
+  },
+  "gotchas": [
+    "bench:real runs only the 3 default-tier suites; --extended adds the other 11, and it stops at the first failing suite (lexical's date-dependent tests), so run vueuse, ariakit, mantine, tanstack-query-core separately.",
+    "t191's setup-bm needs `pnpm exec svelte-kit sync` (not npx) in bits-ui tests/ and docs/.",
+    "Browser-mode configs must be copied from research scripts/perf/t146/configs and t58/configs.",
+    "Background Bash defaults to a 30-min limit; pass timeout up to 7200000 for browser-mode runs (bm.sh skips existing json, so it resumes).",
+    "The committed WPT report and happy-dom upstream report were stale (99409 vs 99462; KeyboardEvent/DataTransfer changes from t188); both refreshed."
+  ],
+  "follow_ups": [
+    "Pre-existing native-dom vs Chromium mismatches seen in probes (not changed here): search box-sizing; file/image appearance none; marquee overflow !important and vertical white-space; list-box option min-block-size 1.2em (native uses min-inline-size); disabled checkbox/radio/color/textarea/select colors; optgroup; rtc font-size; embed[hidden]; area and SVG link cursor; placeholder/marker/file-selector-button pseudo details.",
+    "Comments still naming Chromium's html.css outside ua.css: packages/native-core/src/layout/replaced.rs:549, packages/native-core/src/layout/tests.rs:537 (comments only; reword to 'Chromium sizes').",
+    "Delete wip/perf-2-t204 (cloud proxy may refuse remote deletion)."
+  ],
+  "wip_branch": "wip/perf-2-t204"
+}
