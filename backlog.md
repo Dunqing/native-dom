@@ -83,3 +83,6 @@ Follow-ups reported by workers after the finishing rule (decisions.md 2026-12-01
 - t224: classify Mattermost's 12 unclassified failures and 2 flaky tests.
 - t224: Superset: wire with sharding or --workerIdleMemoryLimit and a wrapper for its jsdom subclass.
 - t224: own-cost analysis doesn't recognize Jest workers; add Jest worker support.
+- (from t228, 2026-12-02) Find the cause of '_$HY is not defined' under reuseWorkers on base-ui-solid (present on main too; not a second Solid copy); blocks vitest-1 v22. t239 checks first whether per-file pre-bundled deps remove it.
+- (from t228) base-ui-solid's t155 config can drop its @solidjs/testing-library inline workaround.
+- (from t228) Vuetify peak PSS differs ~100 MB between two installs of one build; more rounds/installs before PSS claims on it.
