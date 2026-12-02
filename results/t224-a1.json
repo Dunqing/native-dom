@@ -1,0 +1,284 @@
+{
+ "task": "t224",
+ "attempt": 1,
+ "status": "landed",
+ "sha": {
+  "main": "31b2d3f62de73b4b55a1cba586e6dfeb073cf30b",
+  "research": "5cf27fed79d9420930fffbb77829f0a825aab4cd"
+ },
+ "gate": "AGENTS.md gate passed at 31b2d3f (rebased on main 4d8aa15): cargo fmt --check, pnpm -w check, typecheck, test, build, pack:js:check, test:consumer, debug layout napi build and './packages/*' tests. No native-core or workspace config change, so no native-core-layout/package jobs; bench is unpublished, so no release:packages:pack. Measurements ran at 8debba2 + harness wip; the rebase brought only runtime refactors and docs.",
+ "summary": [
+  "New harness tier 'apps' (runs only with --suite or --apps): gitbutler (Svelte 5, Vitest 5, 56 files/454 tests), directus (Vue 3, Vitest 5, 407 files/~118,900 tests, own happy-dom 21), mattermost (React 19, Jest 30, 1376 files/18,657 tests, native-dom+jsdom). Pinned clones, install script bench:real:apps:install, known-failure files, README table with licenses, baselines.",
+  "Own cost: native-dom is 4.1x cheaper than happy-dom and 5.6x cheaper than jsdom on GitButler, 2.9x and 8.5x on Directus. Wall: GitButler 12.9 s vs 16.5/18.0 s; Directus 214.8 s vs 235.2/297.7 s.",
+  "Mattermost (Jest) is the first suite where native-dom loses: 705.8 s vs jsdom 612.3 s wall (earlier round 663 vs 565 s), peak PSS 8.6 GB vs 5.4 GB. Own cost not measurable (own-cost analysis recognizes Vitest workers only).",
+  "57 Mattermost tests and 2 Directus tests (+1 excluded file) cost by native-dom gaps; top gap: detached EventTarget methods with undefined this (41 tests)."
+ ],
+ "shortlist": [
+  {
+   "app": "GitButler apps/desktop",
+   "stack": "Svelte 5, Vitest 3.2->5.1.2, jsdom",
+   "license": "FSL-1.1-MIT",
+   "status": "wired",
+   "reason": "Svelte coverage; all tests pass in all three DOMs after excluding 15 files that fail to load anywhere"
+  },
+  {
+   "app": "Directus app",
+   "stack": "Vue 3, Vitest 4.1->5.1.2, happy-dom 21",
+   "license": "MSCL-1.0-GPL",
+   "status": "wired",
+   "reason": "thousands of tests (~118,900), happy-dom upstream"
+  },
+  {
+   "app": "Mattermost webapp/channels",
+   "stack": "React 19, Jest 30.5, jsdom",
+   "license": "Apache-2.0 (webapp/)",
+   "status": "wired",
+   "reason": "large Jest suite (1376 files); jsdom upstream; happy-dom left out (8343 of 18,512 tests fail)"
+  },
+  {
+   "app": "n8n editor-ui",
+   "stack": "Vue, Vitest 5, ~1650 files",
+   "status": "skipped",
+   "reason": "install fetches a codeload.github.com tarball; network policy returned 403 (not worked around)"
+  },
+  {
+   "app": "Element Web",
+   "stack": "React, Vitest 5, happy-dom, ~800 files",
+   "status": "skipped",
+   "reason": "same codeload.github.com 403"
+  },
+  {
+   "app": "Apache Superset frontend",
+   "stack": "React, Jest 30, ~1675 files",
+   "status": "dropped",
+   "reason": "workers reach 4-6 GB under jsdom and native-dom; OOM kills in a 16 GB container; needs sharding/workerIdleMemoryLimit and a wrapper for its jsdom subclass"
+  },
+  {
+   "app": "Sentry static",
+   "stack": "React, Jest",
+   "status": "not tried",
+   "reason": "custom Jest environment subclass and service fixtures"
+  },
+  {
+   "app": "Grafana",
+   "stack": "React, Jest 29",
+   "status": "not tried",
+   "reason": "Jest 29, heavy install"
+  },
+  {
+   "app": "Twenty front",
+   "stack": "React, Jest 29",
+   "status": "not tried",
+   "reason": "Jest 29"
+  },
+  {
+   "app": "Metabase frontend",
+   "stack": "React, Jest 30",
+   "status": "not tried",
+   "reason": "install size and build-time codegen"
+  },
+  {
+   "app": "Immich web",
+   "stack": "Svelte, Vitest",
+   "status": "not tried",
+   "reason": "moved to browser mode"
+  },
+  {
+   "app": "Excalidraw",
+   "stack": "React, Vitest 3, ~160 files",
+   "status": "not tried",
+   "reason": "smaller than existing suites"
+  }
+ ],
+ "numbers": {
+  "build": "main 8debba2 + t224 harness, release napi build --features layout (stylo+layout, layout off), md5 f8bcef5577df9bc944fe3d771279369a, 4-core 16 GB container, 2026-12-02; --own-cost rounds (1 timed + 1 profiled run per DOM) interleaved with an A/A native-dom round on a second install copy, rotated order; peak PSS via t75 mem-run2",
+  "gitbutler": {
+   "rounds": 3,
+   "wall_ms": {
+    "native": 12854,
+    "native_aa": 12526,
+    "happy": 16475,
+    "jsdom": 18010
+   },
+   "own_cost_ms": {
+    "native": 4128,
+    "native_aa": 4004,
+    "happy": 16786,
+    "jsdom": 23233
+   },
+   "peak_pss_mb": {
+    "native": [
+     698,
+     705
+    ],
+    "native_aa": [
+     942,
+     690
+    ],
+    "happy": [
+     728,
+     721
+    ],
+    "jsdom": [
+     748,
+     752
+    ]
+   }
+  },
+  "directus": {
+   "rounds": 2,
+   "wall_ms": {
+    "native": 214802,
+    "native_aa": 220328,
+    "happy": 235168,
+    "jsdom": 297676
+   },
+   "own_cost_ms": {
+    "native": 39903,
+    "native_aa": 40180,
+    "happy": 114353,
+    "jsdom": 337627
+   },
+   "peak_pss_mb": {
+    "native": [
+     3066
+    ],
+    "happy": [
+     2803
+    ],
+    "jsdom": [
+     2829
+    ],
+    "native_aa": "failed (pnpm engine check in the copy)"
+   }
+  },
+  "mattermost": {
+   "rounds": 1,
+   "wall_ms": {
+    "native": 705844,
+    "native_aa": 758809,
+    "jsdom": 612308,
+    "earlier_round": {
+     "native": 663040,
+     "jsdom": 564770
+    }
+   },
+   "own_cost_ms": "n/a (Jest workers)",
+   "peak_pss_mb": {
+    "native": [
+     8597
+    ],
+    "native_aa": [
+     8826
+    ],
+    "jsdom": [
+     5379
+    ]
+   }
+  },
+  "data": "research/browser-mode-on-native-dom, research/browser-mode/data/2026-12-02-t224 (summary.json, runs/, probes/)"
+ },
+ "ranked_gaps": [
+  {
+   "gap": "EventTarget add/removeEventListener and dispatchEvent with undefined this (detached method) throw; Chromium 158 uses the global object (WebIDL)",
+   "tests": 41,
+   "suite": "mattermost",
+   "repro": "'use strict'; const rm = document.body.removeEventListener; rm('x', () => {})  // Chromium: no throw"
+  },
+  {
+   "gap": "window.screen attributes are own data properties, not Screen.prototype accessors",
+   "tests": 6,
+   "suite": "mattermost",
+   "repro": "Object.getOwnPropertyDescriptor(Screen.prototype,'height')?.get  // Chromium: function"
+  },
+  {
+   "gap": "CSSStyleDeclaration lacks dashed-name properties and own indexed keys",
+   "tests": 4,
+   "suite": "mattermost",
+   "repro": "el.style['background-color'] = 'red'; el.style.backgroundColor  // Chromium: 'red'"
+  },
+  {
+   "gap": "contain-intrinsic-size unsupported",
+   "tests": 3,
+   "suite": "mattermost",
+   "repro": "el.style.containIntrinsicSize = '100px'; el.style.containIntrinsicSize  // Chromium: '100px'"
+  },
+  {
+   "gap": "DOMException not instanceof Error of the test realm under @native-dom/jest-environment",
+   "tests": 2,
+   "suite": "mattermost",
+   "repro": "new DOMException('x') instanceof Error  // inside a Jest test; Chromium: true"
+  },
+  {
+   "gap": "window.print missing",
+   "tests": 1,
+   "suite": "mattermost",
+   "repro": "typeof window.print  // Chromium: 'function'"
+  },
+  {
+   "gap": "style.transform scale(1, 1) serializes as scale(1)",
+   "tests": 1,
+   "suite": "directus",
+   "repro": "el.style.transform='scale(1, 1)'; el.style.transform  // Chromium: 'scale(1, 1)'"
+  },
+  {
+   "gap": "select.value set to a value no option has keeps the first option",
+   "tests": 1,
+   "suite": "directus",
+   "repro": "select.value='nope'; [select.value, select.selectedIndex]  // Chromium: ['', -1]"
+  },
+  {
+   "gap": "stroke-dasharray '0, 78.5' serializes as '0px, 78.5px'",
+   "tests": "1 file (3 tests, excluded)",
+   "suite": "directus",
+   "repro": "el.style.strokeDasharray='0, 78.5'; el.style.strokeDasharray  // Chromium: '0, 78.5'"
+  },
+  {
+   "gap": "white-space longhand order; detached querySelector throws DOMException where Chromium throws TypeError",
+   "tests": 0
+  }
+ ],
+ "classification": {
+  "directus": {
+   "native_dom_gaps": 2,
+   "excluded_gap_files": 1,
+   "chromium_behavior_expectations_follow_happy_dom": 30,
+   "jsdom_only_failures": 85,
+   "excluded_files": 5
+  },
+  "mattermost": {
+   "native_dom_gaps": 57,
+   "chromium_behavior_expectations_follow_jsdom": 37,
+   "out_of_scope_nested_iframes": 2,
+   "run_in_place_act_warnings": 2,
+   "flaky": 2,
+   "unclassified": 12,
+   "excluded_timing_file": 1
+  },
+  "gitbutler": {
+   "failures": 0,
+   "excluded_files": "15 that fail to load in every DOM"
+  }
+ },
+ "gotchas": [
+  "codeload.github.com returns 403 through the cloud proxy; apps whose lockfiles pull git tarballs (n8n, Element Web) can't install.",
+  "Mattermost's lockfile needs npm 11 (npx npm@11.6.2 ci) and its postinstall (patch-package + platform builds); Directus needs engine-strict off and its workspace deps built; GitButler needs build+prepare+package and svelte-kit sync.",
+  "A copied pnpm workspace (A/A root) can trigger pnpm's verify-deps-before-run install and fail on engines; set npm_config_verify_deps_before_run=false.",
+  "@native-dom/jest-environment ignores jsdom's top-level testEnvironmentOptions.url; the harness passes nativeDom.url too.",
+  "Jest suites report no own cost (worker profiles not recognized) and no Vitest phases.",
+  "Mattermost under native-dom peaks at 8.6-8.8 GB PSS; don't run it beside other suites. Its syntax-highlighting time-budget tests fail under load in every DOM (now excluded).",
+  "Background measurement over 2 h hits the tool timeout; the measure script is resumable (skips finished runs)."
+ ],
+ "follow_ups": [
+  "Fix detached EventTarget this (41 Mattermost tests): treat undefined/null this as the global object for EventTarget methods, per WebIDL.",
+  "Move Screen attributes to Screen.prototype accessors (6 tests).",
+  "CSSStyleDeclaration dashed-name properties and indexed own keys (4 tests).",
+  "Support contain-intrinsic-size (3), window.print (1), DOMException realm under jest-environment (2), scale(1, 1) and stroke-dasharray serialization, select.value with no matching option.",
+  "Investigate Mattermost: native-dom 15% slower wall and 60% more memory than jsdom under Jest; add Jest worker support to the own-cost analysis first.",
+  "Map jsdom's testEnvironmentOptions.url in @native-dom/jest-environment (usability).",
+  "Classify Mattermost's 12 unclassified failures and 2 flaky tests.",
+  "Superset: wire with sharding or --workerIdleMemoryLimit and a wrapper for its jsdom subclass.",
+  "n8n and Element Web need codeload.github.com allowed in the environment's network policy."
+ ],
+ "wip_branch": "wip/perf-2-t224 (now equals main 31b2d3f; delete after review)"
+}
