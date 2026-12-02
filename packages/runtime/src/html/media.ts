@@ -7,7 +7,9 @@ import {
 } from "../attribute-access.js";
 import { DOMTokenList } from "../attributes.js";
 import { isObjectPrototypeMethod } from "../collections.js";
-import { type DocumentFragment, HTMLElement, Window } from "../core.js";
+import { Window } from "../window/window.js";
+import { HTMLElement } from "./html-element.js";
+import type { DocumentFragment } from "../dom/document-fragment.js";
 import {
   parseNonNegativeInteger,
   resolveElementUrl,

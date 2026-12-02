@@ -1,0 +1,268 @@
+// ShadowRoot, and the hit testing and style sheet helpers it shares with Document.
+import {
+  type CSSStyleSheet,
+  observeAdoptedStyleSheets,
+  replaceAdoptedStyleSheets
+} from "../css.js";
+import { defineEventHandlerAttributes, type Event } from "../events.js";
+import { svgHitTest } from "../svg-geometry.js";
+import { type Animation, animationsOf } from "../animations.js";
+import { isConnectedForFocus } from "../html-interaction.js";
+import type { NodeId } from "../node-id.js";
+import { layoutHitTest } from "../layout.js";
+import { HTMLLinkElement, HTMLStyleElement, SVGStyleElement } from "../index.js";
+import { SVG_NAMESPACE } from "./node-helpers.js";
+import type { Node } from "./node.js";
+import type { Document } from "./document.js";
+import type { Element } from "./element.js";
+import { DocumentFragment } from "./document-fragment.js";
+
+export interface ShadowRootInit {
+  clonable?: boolean;
+  delegatesFocus?: boolean;
+  mode: "open" | "closed";
+  serializable?: boolean;
+  slotAssignment?: "manual" | "named";
+}
+
+/**
+ * The elements native layout hits at a client point, topmost first, retargeted
+ * against `scope` (DOM retargeting): elements in shadow trees that `scope` is not
+ * inside report their host.
+ */
+export function hitElements(
+  document: Document,
+  scope: Document | ShadowRoot,
+  x: number,
+  y: number,
+  all: boolean
+): Element[] {
+  // With layout off this finds nothing (null, []) rather than throwing: libraries call it in
+  // event handlers (reka-ui's Tooltip, Lexical's click handling), 2026-12-01, t185.
+  const ids = layoutHitTest(document, Number(x), Number(y), all) ?? [];
+  const hits: Element[] = [];
+  for (const id of ids) {
+    const element = document._wrap(id as NodeId) as Element;
+    // Inside an <svg>, the shape painted at the point (and its SVG ancestors) come first.
+    if (element.namespaceURI === SVG_NAMESPACE && element.localName === "svg") {
+      const shape = svgHitTest(element, Number(x), Number(y));
+      for (let n: Element | null = shape; n && n !== element; n = n.parentElement) {
+        hits.push(n);
+      }
+    }
+    hits.push(element);
+  }
+  const elements: Element[] = [];
+  for (const hit of hits) {
+    let element = hit;
+    let root = element.getRootNode();
+    while (root instanceof ShadowRoot && !isShadowIncludingInclusiveAncestor(root, scope)) {
+      element = root.host;
+      root = element.getRootNode();
+    }
+    if (!elements.includes(element)) {
+      elements.push(element);
+      if (!all) {
+        break;
+      }
+    }
+  }
+  return elements;
+}
+
+function isShadowIncludingInclusiveAncestor(ancestor: Node, node: Node): boolean {
+  for (let current: Node | null = node; current;) {
+    if (current === ancestor) {
+      return true;
+    }
+    const root = current.getRootNode();
+    if (root === current) {
+      current = root instanceof ShadowRoot ? root.host : null;
+    } else {
+      current = root;
+    }
+  }
+  return false;
+}
+
+/** The sheets of a document's or shadow root's style and link elements, in tree order. */
+export function ownedStyleSheets(owners: readonly Element[]): CSSStyleSheet[] {
+  const sheets: CSSStyleSheet[] = [];
+  for (const element of owners) {
+    const sheet =
+      element instanceof HTMLStyleElement ||
+      element instanceof HTMLLinkElement ||
+      element instanceof SVGStyleElement
+        ? element.sheet
+        : null;
+    if (sheet !== null) {
+      sheets.push(sheet);
+    }
+  }
+  return sheets;
+}
+
+export class ShadowRoot extends DocumentFragment {
+  #adoptedStyleSheets: CSSStyleSheet[] = [];
+  #styleSheetOwners: Element[] = [];
+  #styleSheetOwnersVersion = -1;
+  #adoptedStyleSheetList: CSSStyleSheet[] | null = null;
+  readonly #clonable: boolean;
+  readonly #delegatesFocus: boolean;
+  #host: Element;
+  readonly #mode: "open" | "closed";
+  readonly #serializable: boolean;
+  readonly #slotAssignment: "manual" | "named";
+
+  constructor(document: Document, id: NodeId, host: Element, init: ShadowRootInit) {
+    super(document, id, "#document-fragment");
+    document._noteShadowRoot();
+    const options = init;
+    this.#host = host;
+    this.#mode = init.mode;
+    this.#clonable = Boolean(options.clonable);
+    this.#delegatesFocus = Boolean(options.delegatesFocus);
+    this.#serializable = Boolean(options.serializable);
+    this.#slotAssignment = options.slotAssignment === "manual" ? "manual" : "named";
+  }
+
+  declare onslotchange: ((event: Event) => unknown) | null;
+
+  elementFromPoint(x: number, y: number): Element | null {
+    return hitElements(this._document, this, x, y, false)[0] ?? null;
+  }
+
+  elementsFromPoint(x: number, y: number): Element[] {
+    return hitElements(this._document, this, x, y, true);
+  }
+
+  get clonable(): boolean {
+    return this.#clonable;
+  }
+
+  get delegatesFocus(): boolean {
+    return this.#delegatesFocus;
+  }
+
+  get host(): Element {
+    return this.#host;
+  }
+
+  /** Points the root at a new wrapper for its host, which an upgrade creates. */
+  _setHost(host: Element): void {
+    this.#host = host;
+  }
+
+  get mode(): "open" | "closed" {
+    return this.#mode;
+  }
+
+  get serializable(): boolean {
+    return this.#serializable;
+  }
+
+  get slotAssignment(): "manual" | "named" {
+    return this.#slotAssignment;
+  }
+
+  get innerHTML(): string {
+    return super.innerHTML;
+  }
+
+  set innerHTML(html: string) {
+    super.innerHTML = html;
+  }
+
+  /** The sheets of the shadow tree's style and link elements, without adopted sheets. */
+  get styleSheets(): readonly CSSStyleSheet[] {
+    const version = this._document._treeVersion();
+    if (version !== this.#styleSheetOwnersVersion) {
+      this.#styleSheetOwners = [...this.querySelectorAll("style,link")];
+      this.#styleSheetOwnersVersion = version;
+    }
+    return ownedStyleSheets(this.#styleSheetOwners);
+  }
+
+  get adoptedStyleSheets(): CSSStyleSheet[] {
+    return (this.#adoptedStyleSheetList ??= observeAdoptedStyleSheets(this.#adoptedStyleSheets));
+  }
+
+  set adoptedStyleSheets(value: CSSStyleSheet[]) {
+    replaceAdoptedStyleSheets(this.#adoptedStyleSheets, value);
+  }
+
+  /** The adopted sheets, read without the Proxy scripts see. */
+  _adoptedSheets(): readonly CSSStyleSheet[] {
+    return this.#adoptedStyleSheets;
+  }
+
+  get isConnected(): boolean {
+    return this.host.isConnected;
+  }
+
+  get activeElement(): Element | null {
+    if (!isConnectedForFocus(this.host)) {
+      return null;
+    }
+    // The focused element retargeted against this root: it, or the shadow
+    // host in this tree whose shadow tree, at any depth, holds it.
+    let node: Element | null = this._document._activeElementRaw();
+    while (node) {
+      const root = node.getRootNode();
+      if (root === this) {
+        return node;
+      }
+      node = root instanceof ShadowRoot ? root.host : null;
+    }
+    return null;
+  }
+
+  get fullscreenElement(): null {
+    return null;
+  }
+
+  get pictureInPictureElement(): null {
+    return null;
+  }
+
+  get pointerLockElement(): null {
+    return null;
+  }
+
+  getAnimations(): Animation[] {
+    return animationsOf(this._document, (target) => this.contains(target as unknown as Node));
+  }
+
+  setHTMLUnsafe(html: string): void {
+    this.innerHTML = String(html);
+  }
+
+  cloneNode(deep = false): ShadowRoot {
+    const clone = new ShadowRoot(
+      this._document,
+      this._document._native.createDocumentFragment(),
+      this.host,
+      {
+        mode: this.mode,
+        clonable: this.clonable,
+        delegatesFocus: this.delegatesFocus,
+        serializable: this.serializable,
+        slotAssignment: this.slotAssignment
+      } as ShadowRootInit & {
+        clonable?: boolean;
+        delegatesFocus?: boolean;
+        serializable?: boolean;
+        slotAssignment?: "manual" | "named";
+      }
+    );
+    this._document._storeWrapper(clone._nativeId, clone);
+    if (deep) {
+      for (const child of this.childNodes) {
+        clone._appendChild(child.cloneNode(true));
+      }
+    }
+    return clone;
+  }
+}
+
+defineEventHandlerAttributes(ShadowRoot.prototype, ["slotchange"]);

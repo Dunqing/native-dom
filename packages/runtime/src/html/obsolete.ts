@@ -1,5 +1,7 @@
 // Obsolete elements HTML still defines interfaces for: dir, font, frame, frameset, marquee.
-import { type Document, HTMLElement, type Window } from "../core.js";
+import type { Window } from "../window/window.js";
+import type { Document } from "../dom/document.js";
+import { HTMLElement } from "./html-element.js";
 import { defineEventHandlerAttributes } from "../events.js";
 
 // Obsolete elements that keep their own interfaces (HTML Standard, "Obsolete

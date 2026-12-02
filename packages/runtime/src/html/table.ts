@@ -1,7 +1,8 @@
 // Table elements.
 import { getAttributeOf, setAttributeOf } from "../attribute-access.js";
 import type { HTMLCollection } from "../collections.js";
-import { HTMLElement, removeNode } from "../core.js";
+import { removeNode } from "../dom/node.js";
+import { HTMLElement } from "./html-element.js";
 import {
   reflectedKeyword,
   reflectedUnsignedLong,

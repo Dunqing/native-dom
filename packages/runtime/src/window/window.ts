@@ -1,0 +1,1959 @@
+// Window.
+import { Attr, NamedNodeMap } from "../attribute-nodes.js";
+import { DOMTokenList } from "../attributes.js";
+import { HTMLCollection, NativeNodeList, RadioNodeList } from "../collections.js";
+import {
+  CSS,
+  CSSConditionRule,
+  CSSContainerRule,
+  CSSFontFaceRule,
+  CSSGroupingRule,
+  CSSImportRule,
+  CSSKeyframeRule,
+  CSSKeyframesRule,
+  CSSKeywordValue,
+  CSSLayerBlockRule,
+  CSSLayerStatementRule,
+  CSSMediaRule,
+  CSSRule,
+  CSSScopeRule,
+  CSSStyleDeclaration,
+  CSSStyleRule,
+  CSSStyleSheet,
+  CSSStyleValue,
+  CSSSupportsRule,
+  CSSUnitValue,
+  enableComputedDeclarations,
+  MediaList,
+  StylePropertyMap,
+  StylePropertyMapReadOnly
+} from "../css.js";
+import { CustomElementRegistry } from "../custom-elements.js";
+import { setWindowInternals } from "../window-reset.js";
+import { createDOMParserConstructor, type DOMParser, XMLSerializer } from "../document-io.js";
+import { DOMException } from "../errors.js";
+import { CustomStateSet, ElementInternals } from "../element-internals.js";
+import { FormData } from "../form-data.js";
+import { createFileReaderConstructor, type FileReader } from "../file-reader.js";
+import {
+  AnimationEvent,
+  BeforeInputEvent,
+  BeforeUnloadEvent,
+  BlobEvent,
+  ClipboardEvent,
+  CloseEvent,
+  CompositionEvent,
+  CustomEvent,
+  defineEventHandlerAttributes,
+  DragEvent,
+  ErrorEvent,
+  Event,
+  EventTarget,
+  FocusEvent,
+  FormDataEvent,
+  HashChangeEvent,
+  InputEvent,
+  KeyboardEvent,
+  MediaQueryList,
+  MediaQueryListEvent,
+  MessageEvent,
+  MouseEvent,
+  MutationEvent,
+  noteReturnedPromise,
+  PageTransitionEvent,
+  PointerEvent,
+  PopStateEvent,
+  ProgressEvent,
+  PromiseRejectionEvent,
+  reportException,
+  reportUncaughtErrorsToHost,
+  type WheelEventInit as RuntimeWheelEventInit,
+  StorageEvent,
+  SubmitEvent,
+  TextEvent,
+  TimeEvent,
+  Touch,
+  TouchEvent,
+  TrackEvent,
+  TransitionEvent,
+  UIEvent,
+  WebGLContextEvent,
+  WheelEvent
+} from "../events.js";
+import { VisualViewport } from "../visual-viewport.js";
+import {
+  hasPendingScrollWork,
+  nativeScrolling,
+  runScrollSteps,
+  scrollForWheel
+} from "../scrolling.js";
+import {
+  Animation,
+  AnimationEffect,
+  AnimationPlaybackEvent,
+  AnimationTimeline,
+  CSSAnimation,
+  CSSTransition,
+  DocumentTimeline,
+  KeyframeEffect
+} from "../animations.js";
+import {
+  DOMPoint,
+  DOMPointReadOnly,
+  DOMRect,
+  DOMRectList,
+  DOMRectReadOnly,
+  ValidityState
+} from "../geometry.js";
+import { DOMMatrix, DOMMatrixReadOnly } from "../dom-matrix.js";
+import { Blob, File } from "../file.js";
+import { History } from "../history.js";
+import {
+  notePointerPress,
+  noteUserKeyboardInput,
+  sequentialFocusNavigation
+} from "../html-interaction.js";
+import {
+  type ClipboardCommand,
+  type EditInputType,
+  selectAll,
+  userClipboard,
+  userEdit,
+  userHistory
+} from "../editing.js";
+import { CommandEvent, lightDismiss, noteUserActivation, ToggleEvent } from "../top-layer.js";
+import { HAPPY_DOM_API, USER_INPUT_SYMBOL, USER_WHEEL_SYMBOL } from "../internal-symbols.js";
+import {
+  createAudioConstructor,
+  createImageConstructor,
+  createOptionConstructor
+} from "../media-helpers.js";
+import { RemotePlayback, TimeRanges } from "../media-primitives.js";
+import {
+  disconnectMutationObserversForDocument,
+  MutationObserver,
+  MutationRecord
+} from "../mutation.js";
+import {
+  hasPendingObservationSteps,
+  IntersectionObserver,
+  IntersectionObserverEntry,
+  ResizeObserver,
+  ResizeObserverEntry,
+  ResizeObserverSize,
+  runWindowObservationSteps
+} from "../observers.js";
+import { usedStyleValue } from "../layout.js";
+import { Range, Selection, StaticRange } from "../range.js";
+import {
+  applyElementScroll,
+  computedStyleFor,
+  disposeDocumentRendering,
+  runAnimationFrameSteps,
+  syncStyloReducedMotion
+} from "../rendering.js";
+import {
+  Clipboard,
+  clipboardEntries,
+  ClipboardItem,
+  DataTransfer,
+  DataTransferItem,
+  DataTransferItemList,
+  FileList,
+  Location,
+  MimeType,
+  MimeTypeArray,
+  navigateLocation,
+  Navigator,
+  navigatorClipboard,
+  Permissions,
+  PermissionStatus,
+  Plugin,
+  PluginArray,
+  Screen,
+  ScreenDetailed,
+  ScreenDetails,
+  ScreenOrientation,
+  setClipboardEntries,
+  Storage,
+  URL
+} from "../platform.js";
+import { NodeFilter, NodeIterator, TreeWalker } from "../traversal.js";
+import { installInterfaceTags } from "../interface-tags.js";
+import { windowLazyHostProperties } from "../host-globals.js";
+import {
+  createFetchFunction,
+  createHappyDOMApi,
+  createVirtualConsole,
+  type HappyDOMDetachedWindowAPI,
+  normalizeWindowOptions,
+  type WindowOptions
+} from "../window-options.js";
+import {
+  createXMLHttpRequestConstructor,
+  type XMLHttpRequest,
+  XMLHttpRequestEventTarget,
+  XMLHttpRequestUpload
+} from "../xml-http-request.js";
+import {
+  SVGAngle,
+  SVGAnimatedAngle,
+  SVGAnimatedBoolean,
+  SVGAnimatedEnumeration,
+  SVGAnimatedInteger,
+  SVGAnimatedLength,
+  SVGAnimatedLengthList,
+  SVGAnimatedNumber,
+  SVGAnimatedNumberList,
+  SVGAnimatedPreserveAspectRatio,
+  SVGAnimatedRect,
+  SVGAnimatedString,
+  SVGAnimatedTransformList,
+  SVGLength,
+  SVGLengthList,
+  SVGMatrix,
+  SVGNumber,
+  SVGNumberList,
+  SVGPoint,
+  SVGPointList,
+  SVGPreserveAspectRatio,
+  SVGRect,
+  SVGStringList,
+  SVGTransform,
+  SVGTransformList,
+  SVGUnitTypes
+} from "../svg.js";
+import { notifyWindowClosed, notifyWindowCreated } from "../code-cache-hook.js";
+import {
+  CanvasCaptureMediaStreamTrack,
+  CanvasGradient,
+  CanvasPattern,
+  CanvasRenderingContext2D,
+  HTMLAnchorElement,
+  HTMLAreaElement,
+  HTMLAudioElement,
+  HTMLBaseElement,
+  HTMLBodyElement,
+  HTMLBRElement,
+  HTMLButtonElement,
+  HTMLCanvasElement,
+  HTMLDataElement,
+  HTMLDataListElement,
+  HTMLDetailsElement,
+  HTMLDialogElement,
+  HTMLDirectoryElement,
+  HTMLDivElement,
+  HTMLDListElement,
+  HTMLEmbedElement,
+  HTMLFieldSetElement,
+  HTMLFontElement,
+  HTMLFormElement,
+  HTMLFrameElement,
+  HTMLFrameSetElement,
+  HTMLHeadElement,
+  HTMLHeadingElement,
+  HTMLHRElement,
+  HTMLHtmlElement,
+  HTMLIFrameElement,
+  HTMLImageElement,
+  HTMLInputElement,
+  HTMLLabelElement,
+  HTMLLegendElement,
+  HTMLLIElement,
+  HTMLLinkElement,
+  HTMLMapElement,
+  HTMLMarqueeElement,
+  HTMLMediaElement,
+  HTMLMenuElement,
+  HTMLMetaElement,
+  HTMLMeterElement,
+  HTMLModElement,
+  HTMLObjectElement,
+  HTMLOListElement,
+  HTMLOptGroupElement,
+  HTMLOptionElement,
+  HTMLOutputElement,
+  HTMLParagraphElement,
+  HTMLParamElement,
+  HTMLPictureElement,
+  HTMLPreElement,
+  HTMLProgressElement,
+  HTMLQuoteElement,
+  HTMLScriptElement,
+  HTMLSelectElement,
+  HTMLSlotElement,
+  HTMLSourceElement,
+  HTMLSpanElement,
+  HTMLStyleElement,
+  HTMLTableCaptionElement,
+  HTMLTableCellElement,
+  HTMLTableColElement,
+  HTMLTableElement,
+  HTMLTableRowElement,
+  HTMLTableSectionElement,
+  HTMLTemplateElement,
+  HTMLTextAreaElement,
+  HTMLTimeElement,
+  HTMLTitleElement,
+  HTMLTrackElement,
+  HTMLUListElement,
+  HTMLUnknownElement,
+  HTMLVideoElement,
+  ImageBitmap,
+  ImageData,
+  MathMLElement,
+  MediaStream,
+  MediaStreamTrack,
+  OffscreenCanvas,
+  SVGAElement,
+  SVGAnimateElement,
+  SVGAnimateMotionElement,
+  SVGAnimateTransformElement,
+  SVGAnimationElement,
+  SVGCircleElement,
+  SVGClipPathElement,
+  SVGComponentTransferFunctionElement,
+  SVGDefsElement,
+  SVGDescElement,
+  SVGElement,
+  SVGEllipseElement,
+  SVGFEBlendElement,
+  SVGFEColorMatrixElement,
+  SVGFEComponentTransferElement,
+  SVGFECompositeElement,
+  SVGFEConvolveMatrixElement,
+  SVGFEDiffuseLightingElement,
+  SVGFEDisplacementMapElement,
+  SVGFEDistantLightElement,
+  SVGFEDropShadowElement,
+  SVGFEFloodElement,
+  SVGFEFuncAElement,
+  SVGFEFuncBElement,
+  SVGFEFuncGElement,
+  SVGFEFuncRElement,
+  SVGFEGaussianBlurElement,
+  SVGFEImageElement,
+  SVGFEMergeElement,
+  SVGFEMergeNodeElement,
+  SVGFEMorphologyElement,
+  SVGFEOffsetElement,
+  SVGFEPointLightElement,
+  SVGFESpecularLightingElement,
+  SVGFESpotLightElement,
+  SVGFETileElement,
+  SVGFETurbulenceElement,
+  SVGFilterElement,
+  SVGForeignObjectElement,
+  SVGGElement,
+  SVGGeometryElement,
+  SVGGradientElement,
+  SVGGraphicsElement,
+  SVGImageElement,
+  SVGLinearGradientElement,
+  SVGLineElement,
+  SVGMarkerElement,
+  SVGMaskElement,
+  SVGMetadataElement,
+  SVGMPathElement,
+  SVGPathElement,
+  SVGPatternElement,
+  SVGPolygonElement,
+  SVGPolylineElement,
+  SVGRadialGradientElement,
+  SVGRectElement,
+  SVGScriptElement,
+  SVGSetElement,
+  SVGStopElement,
+  SVGStyleElement,
+  SVGSVGElement,
+  SVGSwitchElement,
+  SVGSymbolElement,
+  SVGTextContentElement,
+  SVGTextElement,
+  SVGTextPathElement,
+  SVGTextPositioningElement,
+  SVGTitleElement,
+  SVGTSpanElement,
+  SVGUseElement,
+  SVGViewElement,
+  TextMetrics,
+  TextTrack,
+  TextTrackCue,
+  TextTrackCueList,
+  TextTrackList,
+  VTTCue
+} from "../index.js";
+import {
+  hostClearInterval,
+  hostClearTimeout,
+  hostQueueMicrotask,
+  hostScheduleTask,
+  hostSetInterval,
+  hostSetTimeout,
+  idleClearTimeout,
+  idleScheduleTask,
+  idleSetTimeout,
+  isHostTimerCall,
+  type TimerHandle,
+  timerId
+} from "./host-timers.js";
+import { evaluateScriptSymbol, isThenable, nodeStream } from "../dom/node-helpers.js";
+import { evaluateMediaQuery, normalizeMediaQuery } from "./media-queries.js";
+import {
+  chromiumPseudoEltWithoutColon,
+  createDocumentFragmentConstructor,
+  IdleDeadline,
+  type IdleRequestCallback,
+  type IdleRequestOptions,
+  parseWindowOpenFeatures,
+  PerformanceObserverEntryList,
+  resolveWindowOpenUrl,
+  windowAtob,
+  windowBtoa,
+  windowEventDescriptor,
+  windowNamedPropertyOwners,
+  windowViewportDescriptors
+} from "./window-support.js";
+import { Node } from "../dom/node.js";
+import { Document, HTMLDocument, XMLDocument } from "../dom/document.js";
+import { Element } from "../dom/element.js";
+import { HTMLElement } from "../html/html-element.js";
+import {
+  CDATASection,
+  CharacterData,
+  Comment,
+  ProcessingInstruction,
+  Text
+} from "../dom/character-data.js";
+import { DocumentType } from "../dom/document-type.js";
+import { DocumentFragment } from "../dom/document-fragment.js";
+import { ShadowRoot } from "../dom/shadow-root.js";
+
+// getComputedStyle's declarations read computed styles and used values from here.
+enableComputedDeclarations(computedStyleFor, usedStyleValue);
+
+export class Window extends EventTarget {
+  #animationFrameHandle = 0;
+  /** Callbacks waiting for the next animation frame, by handle, in request order. */
+  readonly #animationFrames = new Map<number, (time: number) => void>();
+  #cancelAnimationFrameTask: (() => void) | null = null;
+  /**
+   * `#timeoutCount` when the pending frame was scheduled on the next macrotask, or -1 when
+   * no frame is pending or it waits for a delay (a smooth scroll's next step).
+   */
+  #frameTaskTimeoutCount = -1;
+  /** How many timeouts this window has set, to order frames after earlier timeouts. */
+  #timeoutCount = 0;
+  #idleCallbackHandle = 0;
+  /** Idle callbacks waiting for the next idle period, by handle, in request order. */
+  readonly #idleCallbacks = new Map<
+    number,
+    { callback: IdleRequestCallback; cancelTimeout: (() => void) | null }
+  >();
+  #cancelIdlePeriodTask: (() => void) | null = null;
+  #idlePeriodAfterFrame = false;
+  // Documents whose focused element the next rendering step checks (queueFocusFixup).
+  readonly #focusFixups = new Set<Document>();
+  // Pending timers by id: a handle, its id and the id as a string all name the same timer.
+  readonly #timeouts = new Map<number, TimerHandle>();
+  readonly #intervals = new Map<number, TimerHandle>();
+  readonly #nodeTimers: boolean;
+  readonly #asyncTasks = new Set<Promise<unknown>>();
+  #waitUntilCompletePromise: Promise<void> | null = null;
+  #closed = false;
+  readonly #selection: Selection;
+  /** The URL and viewport the window started with, which `resetWindow` restores. */
+  readonly #initialState: { url: string; width: number; height: number };
+  #document!: Document;
+  #location!: Location;
+  // Own accessors from Window.#unforgeables.
+  declare readonly document: Document;
+  declare readonly window: Window;
+  declare readonly top: Window;
+  declare readonly location: Location;
+  readonly Window = Window;
+  readonly self = this;
+  readonly globalThis = this;
+  readonly global = (globalThis as Record<string, unknown>).global;
+  readonly GLOBAL = (globalThis as Record<string, unknown>).GLOBAL;
+  readonly root = (globalThis as Record<string, unknown>).root;
+  readonly parent = this;
+  readonly frames = this;
+  readonly opener: Window | null = null;
+  name = "";
+  readonly history: History;
+  readonly [HAPPY_DOM_API]: HappyDOMDetachedWindowAPI;
+  /** Whether this window's documents use native layout (the `layout` option). */
+  _nativeLayout: boolean;
+  readonly Image: new (width?: number, height?: number) => HTMLImageElement;
+  readonly Audio: new (src?: string) => HTMLAudioElement;
+  readonly Option: new (
+    text?: string,
+    value?: string,
+    defaultSelected?: boolean,
+    selected?: boolean
+  ) => HTMLOptionElement;
+  readonly console: typeof globalThis.console;
+  readonly navigator: Navigator;
+  readonly screen: Screen;
+  readonly localStorage = new Storage();
+  readonly sessionStorage = new Storage();
+  readonly URL = URL;
+  readonly URLSearchParams = globalThis.URLSearchParams;
+  readonly Blob = Blob;
+  readonly File = File;
+  readonly FileReader: typeof FileReader;
+  readonly XMLHttpRequest: typeof XMLHttpRequest;
+  readonly XMLHttpRequestEventTarget = XMLHttpRequestEventTarget;
+  readonly XMLHttpRequestUpload = XMLHttpRequestUpload;
+  // Host classes Node loads on first access: own accessors until read (host-globals.ts).
+  declare readonly Headers: typeof globalThis.Headers;
+  declare readonly Request: typeof globalThis.Request;
+  declare readonly Response: typeof globalThis.Response;
+  readonly AbortController = globalThis.AbortController;
+  readonly AbortSignal = globalThis.AbortSignal;
+  readonly fetch: typeof globalThis.fetch;
+  readonly Object = globalThis.Object;
+  readonly Function = globalThis.Function;
+  readonly Boolean = globalThis.Boolean;
+  readonly Number = globalThis.Number;
+  readonly String = globalThis.String;
+  readonly Symbol = globalThis.Symbol;
+  readonly BigInt = globalThis.BigInt;
+  readonly Error = globalThis.Error;
+  readonly EvalError = globalThis.EvalError;
+  readonly RangeError = globalThis.RangeError;
+  readonly ReferenceError = globalThis.ReferenceError;
+  readonly SyntaxError = globalThis.SyntaxError;
+  readonly TypeError = globalThis.TypeError;
+  readonly URIError = globalThis.URIError;
+  readonly AggregateError = globalThis.AggregateError;
+  readonly Array = globalThis.Array;
+  readonly ArrayBuffer = globalThis.ArrayBuffer;
+  readonly DataView = globalThis.DataView;
+  readonly Int8Array = globalThis.Int8Array;
+  readonly Int16Array = globalThis.Int16Array;
+  readonly Int32Array = globalThis.Int32Array;
+  readonly Uint8Array = globalThis.Uint8Array;
+  readonly Uint8ClampedArray = globalThis.Uint8ClampedArray;
+  readonly Uint16Array = globalThis.Uint16Array;
+  readonly Uint32Array = globalThis.Uint32Array;
+  readonly Float32Array = globalThis.Float32Array;
+  readonly Float64Array = globalThis.Float64Array;
+  readonly BigInt64Array = globalThis.BigInt64Array;
+  readonly BigUint64Array = globalThis.BigUint64Array;
+  readonly Date = globalThis.Date;
+  readonly RegExp = globalThis.RegExp;
+  readonly Promise = globalThis.Promise;
+  readonly Map = globalThis.Map;
+  readonly Set = globalThis.Set;
+  readonly WeakMap = globalThis.WeakMap;
+  readonly WeakSet = globalThis.WeakSet;
+  readonly Math = globalThis.Math;
+  readonly JSON = globalThis.JSON;
+  readonly Reflect = globalThis.Reflect;
+  readonly Intl = globalThis.Intl;
+  readonly Buffer = globalThis.Buffer;
+  readonly PerformanceObserver = globalThis.PerformanceObserver;
+  readonly PerformanceEntry = globalThis.PerformanceEntry;
+  readonly PerformanceObserverEntryList = PerformanceObserverEntryList;
+  readonly performance = globalThis.performance;
+  declare readonly crypto: typeof globalThis.crypto;
+  declare readonly BroadcastChannel: typeof globalThis.BroadcastChannel;
+  declare readonly MessageChannel: typeof globalThis.MessageChannel;
+  declare readonly MessagePort: typeof globalThis.MessagePort;
+  declare readonly WebSocket: typeof globalThis.WebSocket;
+  readonly TextEncoder = globalThis.TextEncoder;
+  readonly TextDecoder = globalThis.TextDecoder;
+  readonly WritableStream = nodeStream.Writable;
+  declare readonly ReadableStream: typeof globalThis.ReadableStream;
+  readonly TransformStream = nodeStream.Transform;
+  readonly atob = windowAtob;
+  readonly btoa = windowBtoa;
+  readonly eval = globalThis.eval;
+  readonly parseInt = globalThis.parseInt;
+  readonly parseFloat = globalThis.parseFloat;
+  readonly isNaN = globalThis.isNaN;
+  readonly isFinite = globalThis.isFinite;
+  readonly encodeURI = globalThis.encodeURI;
+  readonly encodeURIComponent = globalThis.encodeURIComponent;
+  readonly decodeURI = globalThis.decodeURI;
+  readonly decodeURIComponent = globalThis.decodeURIComponent;
+  readonly escape = globalThis.escape;
+  readonly unescape = globalThis.unescape;
+  readonly customElements = new CustomElementRegistry();
+  declare innerWidth: number;
+  declare innerHeight: number;
+  /** The viewport size, which innerWidth and innerHeight report. */
+  _viewportWidth: number;
+  _viewportHeight: number;
+  outerWidth: number;
+  outerHeight: number;
+  devicePixelRatio = 1;
+  screenLeft = 0;
+  screenX = 0;
+  screenTop = 0;
+  screenY = 0;
+  readonly Attr = Attr;
+  readonly FormData = FormData;
+  readonly Storage = Storage;
+  readonly Node = Node;
+  readonly Element = Element;
+  readonly ElementInternals = ElementInternals;
+  readonly CustomStateSet = CustomStateSet;
+  readonly HTMLElement = HTMLElement;
+  readonly HTMLUnknownElement = HTMLUnknownElement;
+  readonly HTMLHtmlElement = HTMLHtmlElement;
+  readonly HTMLBodyElement = HTMLBodyElement;
+  readonly HTMLBRElement = HTMLBRElement;
+  readonly HTMLDataListElement = HTMLDataListElement;
+  readonly HTMLDetailsElement = HTMLDetailsElement;
+  readonly HTMLDialogElement = HTMLDialogElement;
+  readonly HTMLDivElement = HTMLDivElement;
+  readonly HTMLHeadElement = HTMLHeadElement;
+  readonly HTMLHeadingElement = HTMLHeadingElement;
+  readonly HTMLHRElement = HTMLHRElement;
+  readonly SVGElement = SVGElement;
+  readonly SVGSVGElement = SVGSVGElement;
+  readonly SVGTextContentElement = SVGTextContentElement;
+  readonly SVGAElement = SVGAElement;
+  readonly SVGPathElement = SVGPathElement;
+  readonly SVGStyleElement = SVGStyleElement;
+  readonly SVGScriptElement = SVGScriptElement;
+  readonly SVGAnimateElement = SVGAnimateElement;
+  readonly SVGAnimateMotionElement = SVGAnimateMotionElement;
+  readonly SVGAnimateTransformElement = SVGAnimateTransformElement;
+  readonly SVGAnimationElement = SVGAnimationElement;
+  readonly SVGCircleElement = SVGCircleElement;
+  readonly SVGClipPathElement = SVGClipPathElement;
+  readonly SVGComponentTransferFunctionElement = SVGComponentTransferFunctionElement;
+  readonly SVGDefsElement = SVGDefsElement;
+  readonly SVGDescElement = SVGDescElement;
+  readonly SVGEllipseElement = SVGEllipseElement;
+  readonly SVGFEBlendElement = SVGFEBlendElement;
+  readonly SVGFEColorMatrixElement = SVGFEColorMatrixElement;
+  readonly SVGFEComponentTransferElement = SVGFEComponentTransferElement;
+  readonly SVGFECompositeElement = SVGFECompositeElement;
+  readonly SVGFEConvolveMatrixElement = SVGFEConvolveMatrixElement;
+  readonly SVGFEDiffuseLightingElement = SVGFEDiffuseLightingElement;
+  readonly SVGFEDisplacementMapElement = SVGFEDisplacementMapElement;
+  readonly SVGFEDistantLightElement = SVGFEDistantLightElement;
+  readonly SVGFEDropShadowElement = SVGFEDropShadowElement;
+  readonly SVGFEFloodElement = SVGFEFloodElement;
+  readonly SVGFEFuncAElement = SVGFEFuncAElement;
+  readonly SVGFEFuncBElement = SVGFEFuncBElement;
+  readonly SVGFEFuncGElement = SVGFEFuncGElement;
+  readonly SVGFEFuncRElement = SVGFEFuncRElement;
+  readonly SVGFEGaussianBlurElement = SVGFEGaussianBlurElement;
+  readonly SVGFEImageElement = SVGFEImageElement;
+  readonly SVGFEMergeElement = SVGFEMergeElement;
+  readonly SVGFEMergeNodeElement = SVGFEMergeNodeElement;
+  readonly SVGFEMorphologyElement = SVGFEMorphologyElement;
+  readonly SVGFEOffsetElement = SVGFEOffsetElement;
+  readonly SVGFEPointLightElement = SVGFEPointLightElement;
+  readonly SVGFESpecularLightingElement = SVGFESpecularLightingElement;
+  readonly SVGFESpotLightElement = SVGFESpotLightElement;
+  readonly SVGFETileElement = SVGFETileElement;
+  readonly SVGFETurbulenceElement = SVGFETurbulenceElement;
+  readonly SVGFilterElement = SVGFilterElement;
+  readonly SVGForeignObjectElement = SVGForeignObjectElement;
+  readonly SVGGElement = SVGGElement;
+  readonly SVGGeometryElement = SVGGeometryElement;
+  readonly SVGGradientElement = SVGGradientElement;
+  readonly SVGGraphicsElement = SVGGraphicsElement;
+  readonly SVGImageElement = SVGImageElement;
+  readonly SVGLineElement = SVGLineElement;
+  readonly SVGLinearGradientElement = SVGLinearGradientElement;
+  readonly SVGMPathElement = SVGMPathElement;
+  readonly SVGMarkerElement = SVGMarkerElement;
+  readonly SVGMaskElement = SVGMaskElement;
+  readonly SVGMetadataElement = SVGMetadataElement;
+  readonly SVGPatternElement = SVGPatternElement;
+  readonly SVGPolygonElement = SVGPolygonElement;
+  readonly SVGPolylineElement = SVGPolylineElement;
+  readonly SVGRadialGradientElement = SVGRadialGradientElement;
+  readonly SVGRectElement = SVGRectElement;
+  readonly SVGSetElement = SVGSetElement;
+  readonly SVGStopElement = SVGStopElement;
+  readonly SVGSwitchElement = SVGSwitchElement;
+  readonly SVGSymbolElement = SVGSymbolElement;
+  readonly SVGTSpanElement = SVGTSpanElement;
+  readonly SVGTextElement = SVGTextElement;
+  readonly SVGTextPathElement = SVGTextPathElement;
+  readonly SVGTextPositioningElement = SVGTextPositioningElement;
+  readonly SVGTitleElement = SVGTitleElement;
+  readonly SVGUseElement = SVGUseElement;
+  readonly SVGViewElement = SVGViewElement;
+  readonly SVGAngle = SVGAngle;
+  readonly SVGUnitTypes = SVGUnitTypes;
+  readonly SVGAnimatedAngle = SVGAnimatedAngle;
+  readonly SVGAnimatedBoolean = SVGAnimatedBoolean;
+  readonly SVGAnimatedEnumeration = SVGAnimatedEnumeration;
+  readonly SVGAnimatedInteger = SVGAnimatedInteger;
+  readonly SVGAnimatedLength = SVGAnimatedLength;
+  readonly SVGAnimatedLengthList = SVGAnimatedLengthList;
+  readonly SVGAnimatedNumber = SVGAnimatedNumber;
+  readonly SVGAnimatedNumberList = SVGAnimatedNumberList;
+  readonly SVGAnimatedPreserveAspectRatio = SVGAnimatedPreserveAspectRatio;
+  readonly SVGAnimatedRect = SVGAnimatedRect;
+  readonly SVGAnimatedString = SVGAnimatedString;
+  readonly SVGAnimatedTransformList = SVGAnimatedTransformList;
+  readonly SVGLength = SVGLength;
+  readonly SVGLengthList = SVGLengthList;
+  readonly DOMMatrix = DOMMatrix;
+  readonly DOMMatrixReadOnly = DOMMatrixReadOnly;
+  readonly SVGMatrix = SVGMatrix;
+  readonly SVGNumber = SVGNumber;
+  readonly SVGNumberList = SVGNumberList;
+  readonly SVGPoint = SVGPoint;
+  readonly SVGPointList = SVGPointList;
+  readonly SVGPreserveAspectRatio = SVGPreserveAspectRatio;
+  readonly SVGRect = SVGRect;
+  readonly SVGStringList = SVGStringList;
+  readonly SVGTransform = SVGTransform;
+  readonly SVGTransformList = SVGTransformList;
+  readonly MathMLElement = MathMLElement;
+  readonly DocumentFragment: typeof DocumentFragment;
+  readonly ShadowRoot = ShadowRoot;
+  readonly HTMLAnchorElement = HTMLAnchorElement;
+  readonly HTMLAreaElement = HTMLAreaElement;
+  readonly HTMLBaseElement = HTMLBaseElement;
+  readonly HTMLButtonElement = HTMLButtonElement;
+  readonly HTMLCanvasElement = HTMLCanvasElement;
+  readonly CanvasGradient = CanvasGradient;
+  readonly CanvasPattern = CanvasPattern;
+  readonly CanvasRenderingContext2D = CanvasRenderingContext2D;
+  readonly ImageData = ImageData;
+  readonly TextMetrics = TextMetrics;
+  readonly HTMLDataElement = HTMLDataElement;
+  readonly HTMLDListElement = HTMLDListElement;
+  readonly HTMLFormElement = HTMLFormElement;
+  readonly HTMLEmbedElement = HTMLEmbedElement;
+  readonly HTMLFieldSetElement = HTMLFieldSetElement;
+  readonly HTMLFormControlCollection = HTMLCollection;
+  readonly HTMLIFrameElement = HTMLIFrameElement;
+  readonly HTMLImageElement = HTMLImageElement;
+  readonly HTMLMediaElement = HTMLMediaElement;
+  readonly HTMLAudioElement = HTMLAudioElement;
+  readonly HTMLVideoElement = HTMLVideoElement;
+  readonly HTMLInputElement = HTMLInputElement;
+  readonly HTMLLabelElement = HTMLLabelElement;
+  readonly HTMLLegendElement = HTMLLegendElement;
+  readonly HTMLLIElement = HTMLLIElement;
+  readonly HTMLLinkElement = HTMLLinkElement;
+  readonly HTMLMapElement = HTMLMapElement;
+  readonly HTMLMetaElement = HTMLMetaElement;
+  readonly HTMLModElement = HTMLModElement;
+  readonly HTMLMenuElement = HTMLMenuElement;
+  readonly HTMLDirectoryElement = HTMLDirectoryElement;
+  readonly HTMLFontElement = HTMLFontElement;
+  readonly HTMLFrameElement = HTMLFrameElement;
+  readonly HTMLFrameSetElement = HTMLFrameSetElement;
+  readonly HTMLMarqueeElement = HTMLMarqueeElement;
+  readonly HTMLMeterElement = HTMLMeterElement;
+  readonly HTMLObjectElement = HTMLObjectElement;
+  readonly HTMLOListElement = HTMLOListElement;
+  readonly HTMLOptGroupElement = HTMLOptGroupElement;
+  readonly HTMLOptionElement = HTMLOptionElement;
+  readonly HTMLOptionsCollection = HTMLCollection;
+  readonly HTMLOutputElement = HTMLOutputElement;
+  readonly HTMLParagraphElement = HTMLParagraphElement;
+  readonly HTMLParamElement = HTMLParamElement;
+  readonly HTMLPictureElement = HTMLPictureElement;
+  readonly HTMLPreElement = HTMLPreElement;
+  readonly HTMLProgressElement = HTMLProgressElement;
+  readonly HTMLQuoteElement = HTMLQuoteElement;
+  readonly HTMLScriptElement = HTMLScriptElement;
+  readonly HTMLSelectElement = HTMLSelectElement;
+  readonly HTMLSlotElement = HTMLSlotElement;
+  readonly HTMLSourceElement = HTMLSourceElement;
+  readonly HTMLStyleElement = HTMLStyleElement;
+  readonly HTMLSpanElement = HTMLSpanElement;
+  readonly HTMLTableCaptionElement = HTMLTableCaptionElement;
+  readonly HTMLTableCellElement = HTMLTableCellElement;
+  readonly HTMLTableColElement = HTMLTableColElement;
+  readonly HTMLTableElement = HTMLTableElement;
+  readonly HTMLTableRowElement = HTMLTableRowElement;
+  readonly HTMLTableSectionElement = HTMLTableSectionElement;
+  readonly HTMLTemplateElement = HTMLTemplateElement;
+  readonly HTMLTextAreaElement = HTMLTextAreaElement;
+  readonly HTMLTimeElement = HTMLTimeElement;
+  readonly HTMLTitleElement = HTMLTitleElement;
+  readonly HTMLTrackElement = HTMLTrackElement;
+  readonly HTMLUListElement = HTMLUListElement;
+  readonly HTMLCollection = HTMLCollection;
+  readonly NodeList = NativeNodeList;
+  readonly RadioNodeList = RadioNodeList;
+  readonly Document = Document;
+  readonly HTMLDocument = Document;
+  readonly XMLDocument = Document;
+  readonly CharacterData = CharacterData;
+  readonly Text = Text;
+  readonly Comment = Comment;
+  readonly ProcessingInstruction = ProcessingInstruction;
+  readonly DOMParser: typeof DOMParser;
+  readonly DocumentType = DocumentType;
+  readonly DOMRect = DOMRect;
+  readonly DOMRectList = DOMRectList;
+  readonly DOMRectReadOnly = DOMRectReadOnly;
+  readonly DOMPoint = DOMPoint;
+  readonly DOMPointReadOnly = DOMPointReadOnly;
+  readonly EventTarget = EventTarget;
+  readonly Event = Event;
+  readonly AudioProcessingEvent = Event;
+  readonly CSSFontFaceLoadEvent = Event;
+  readonly DeviceLightEvent = Event;
+  readonly DeviceMotionEvent = Event;
+  readonly DeviceOrientationEvent = Event;
+  readonly DeviceProximityEvent = Event;
+  readonly DOMTransactionEvent = Event;
+  readonly EditingBeforeInputEvent = Event;
+  readonly FetchEvent = Event;
+  readonly GamepadEvent = Event;
+  readonly IDBVersionChangeEvent = Event;
+  readonly MediaStreamEvent = Event;
+  readonly OfflineAudioCompletionEvent = Event;
+  readonly OverconstrainedError = Event;
+  readonly PaymentRequestUpdateEvent = Event;
+  readonly RelatedEvent = Event;
+  readonly RTCDataChannelEvent = Event;
+  readonly RTCIdentityErrorEvent = Event;
+  readonly RTCIdentityEvent = Event;
+  readonly RTCPeerConnectionIceEvent = Event;
+  readonly SensorEvent = Event;
+  readonly SVGEvent = Event;
+  readonly SVGZoomEvent = Event;
+  readonly UserProximityEvent = Event;
+  readonly BeforeInputEvent = BeforeInputEvent;
+  readonly BeforeUnloadEvent = BeforeUnloadEvent;
+  readonly BlobEvent = BlobEvent;
+  readonly ErrorEvent = ErrorEvent;
+  readonly PromiseRejectionEvent = PromiseRejectionEvent;
+  readonly CloseEvent = CloseEvent;
+  readonly AnimationEvent = AnimationEvent;
+  readonly CompositionEvent = CompositionEvent;
+  readonly CustomEvent = CustomEvent;
+  readonly HashChangeEvent = HashChangeEvent;
+  readonly UIEvent = UIEvent;
+  readonly MouseEvent = MouseEvent;
+  readonly DragEvent = DragEvent;
+  readonly WheelEvent = WheelEvent;
+  readonly PointerEvent = PointerEvent;
+  readonly KeyboardEvent = KeyboardEvent;
+  readonly MessageEvent = MessageEvent;
+  readonly InputEvent = InputEvent;
+  readonly MutationEvent = MutationEvent;
+  readonly FocusEvent = FocusEvent;
+  readonly ProgressEvent = ProgressEvent;
+  readonly SubmitEvent = SubmitEvent;
+  readonly FormDataEvent = FormDataEvent;
+  readonly PopStateEvent = PopStateEvent;
+  readonly PageTransitionEvent = PageTransitionEvent;
+  readonly StorageEvent = StorageEvent;
+  readonly ClipboardEvent = ClipboardEvent;
+  readonly TextEvent = TextEvent;
+  readonly TimeEvent = TimeEvent;
+  readonly Touch = Touch;
+  readonly TouchEvent = TouchEvent;
+  readonly TrackEvent = TrackEvent;
+  readonly TransitionEvent = TransitionEvent;
+  readonly WebGLContextEvent = WebGLContextEvent;
+  readonly MediaStream = MediaStream;
+  readonly MediaStreamTrack = MediaStreamTrack;
+  readonly CanvasCaptureMediaStreamTrack = CanvasCaptureMediaStreamTrack;
+  readonly ImageBitmap = ImageBitmap;
+  readonly OffscreenCanvas = OffscreenCanvas;
+  readonly RemotePlayback = RemotePlayback;
+  readonly TimeRanges = TimeRanges;
+  readonly TextTrack = TextTrack;
+  readonly TextTrackCue = TextTrackCue;
+  readonly TextTrackCueList = TextTrackCueList;
+  readonly TextTrackList = TextTrackList;
+  readonly VTTCue = VTTCue;
+  readonly ResizeObserver = ResizeObserver;
+  readonly IdleDeadline = IdleDeadline;
+  readonly VisualViewport = VisualViewport;
+  readonly CDATASection = CDATASection;
+  readonly Animation = Animation;
+  readonly AnimationEffect = AnimationEffect;
+  readonly AnimationPlaybackEvent = AnimationPlaybackEvent;
+  readonly ToggleEvent = ToggleEvent;
+  readonly CommandEvent = CommandEvent;
+  readonly AnimationTimeline = AnimationTimeline;
+  readonly CSSAnimation = CSSAnimation;
+  readonly CSSTransition = CSSTransition;
+  readonly DocumentTimeline = DocumentTimeline;
+  readonly KeyframeEffect = KeyframeEffect;
+  #visualViewport: VisualViewport | null = null;
+
+  get visualViewport(): VisualViewport {
+    this.#visualViewport ??= new VisualViewport(this);
+    return this.#visualViewport;
+  }
+  readonly ResizeObserverEntry = ResizeObserverEntry;
+  readonly ResizeObserverSize = ResizeObserverSize;
+  readonly IntersectionObserver = IntersectionObserver;
+  readonly IntersectionObserverEntry = IntersectionObserverEntry;
+  readonly Selection = Selection;
+  readonly DataTransfer = DataTransfer;
+  readonly DataTransferItem = DataTransferItem;
+  readonly DataTransferItemList = DataTransferItemList;
+  readonly FileList = FileList;
+  readonly MutationObserver = MutationObserver;
+  readonly MutationRecord = MutationRecord;
+  readonly DOMException = DOMException;
+  readonly Range = Range;
+  readonly StaticRange = StaticRange;
+  readonly TreeWalker = TreeWalker;
+  readonly NodeIterator = NodeIterator;
+  readonly ValidityState = ValidityState;
+  readonly NodeFilter = NodeFilter;
+  readonly Location = Location;
+  readonly History = History;
+  readonly Navigator = Navigator;
+  readonly MimeType = MimeType;
+  readonly MimeTypeArray = MimeTypeArray;
+  readonly Plugin = Plugin;
+  readonly PluginArray = PluginArray;
+  readonly Permissions = Permissions;
+  readonly PermissionStatus = PermissionStatus;
+  readonly Clipboard = Clipboard;
+  readonly ClipboardItem = ClipboardItem;
+  readonly Screen = Screen;
+  readonly ScreenDetailed = ScreenDetailed;
+  readonly ScreenDetails = ScreenDetails;
+  readonly ScreenOrientation = ScreenOrientation;
+  readonly MediaQueryList = MediaQueryList;
+  readonly MediaQueryListEvent = MediaQueryListEvent;
+  readonly NamedNodeMap = NamedNodeMap;
+  readonly DOMTokenList = DOMTokenList;
+  readonly XMLSerializer = XMLSerializer;
+  readonly CSSStyleDeclaration = CSSStyleDeclaration;
+  readonly CSS = CSS;
+  readonly CSSConditionRule = CSSConditionRule;
+  readonly CSSContainerRule = CSSContainerRule;
+  readonly CSSFontFaceRule = CSSFontFaceRule;
+  readonly CSSImportRule = CSSImportRule;
+  readonly CSSGroupingRule = CSSGroupingRule;
+  readonly CSSKeyframeRule = CSSKeyframeRule;
+  readonly CSSKeyframesRule = CSSKeyframesRule;
+  readonly CSSKeywordValue = CSSKeywordValue;
+  readonly CSSRule = CSSRule;
+  readonly CSSStyleRule = CSSStyleRule;
+  readonly CSSMediaRule = CSSMediaRule;
+  readonly CSSScopeRule = CSSScopeRule;
+  readonly CSSStyleSheet = CSSStyleSheet;
+  readonly CSSStyleValue = CSSStyleValue;
+  readonly CSSSupportsRule = CSSSupportsRule;
+  readonly CSSLayerBlockRule = CSSLayerBlockRule;
+  readonly CSSLayerStatementRule = CSSLayerStatementRule;
+  readonly CSSUnitValue = CSSUnitValue;
+  readonly MediaList = MediaList;
+  readonly StylePropertyMap = StylePropertyMap;
+  readonly StylePropertyMapReadOnly = StylePropertyMapReadOnly;
+  readonly CustomElementRegistry = CustomElementRegistry;
+
+  // window, document, location and top are [LegacyUnforgeable] (HTML, "The Window
+  // object"): own, non-configurable accessors of each window, so code can't redefine or
+  // delete them, as in Chromium. Assigning location navigates ([PutForwards=href]).
+  static readonly #unforgeables: PropertyDescriptorMap = {
+    window: {
+      enumerable: true,
+      configurable: false,
+      get(this: Window) {
+        return this;
+      }
+    },
+    document: {
+      enumerable: true,
+      configurable: false,
+      get(this: Window) {
+        return this.#document;
+      }
+    },
+    location: {
+      enumerable: true,
+      configurable: false,
+      get(this: Window) {
+        return this.#location;
+      },
+      set(this: Window, value: unknown) {
+        this.#location.href = value as string;
+      }
+    },
+    top: {
+      enumerable: true,
+      configurable: false,
+      get(this: Window) {
+        return this;
+      }
+    }
+  };
+
+  constructor(html?: string, url?: string);
+  constructor(options?: WindowOptions);
+  constructor(htmlOrOptions: string | WindowOptions = "", url = "about:blank") {
+    super();
+    Object.defineProperties(this, Window.#unforgeables);
+    // window.event is [Replaceable] and, as a [Global] interface's attribute, an own property.
+    Object.defineProperty(this, "event", windowEventDescriptor);
+    Object.defineProperties(this, windowViewportDescriptors);
+    Object.defineProperties(this, windowLazyHostProperties);
+    const options = normalizeWindowOptions(htmlOrOptions, url);
+    this._nativeLayout = options.layout;
+    this.#nodeTimers = options.timers === "node";
+    if (options.uncaughtErrors === "host") {
+      reportUncaughtErrorsToHost(this);
+    }
+    this._viewportWidth = options.width;
+    this._viewportHeight = options.height;
+    this.outerWidth = options.width;
+    this.outerHeight = options.height;
+    this.navigator = new Navigator({
+      sendBeacon: (beaconUrl, data) => {
+        void this.fetch(beaconUrl, {
+          body: data ?? undefined,
+          keepalive: true,
+          method: "POST"
+        });
+        return true;
+      },
+      userAgent: options.navigatorUserAgent
+    });
+    this.screen = new Screen(options.width, options.height);
+    this.#location = new Location(options.url, this);
+    this.history = new History(this.location, this);
+    this.fetch = createFetchFunction(this.location, options.timers);
+    this.#document = new Document(this, options.html);
+    this.customElements._setDocument(this.document);
+    this.#selection = new Selection(this.document);
+    this.#initialState = { url: this.location.href, width: options.width, height: options.height };
+    this.FileReader = createFileReaderConstructor(this);
+    this.XMLHttpRequest = createXMLHttpRequestConstructor(this);
+    this.DOMParser = createDOMParserConstructor(this);
+    this.DocumentFragment = createDocumentFragmentConstructor(this);
+    this[HAPPY_DOM_API] = createHappyDOMApi(
+      this,
+      options,
+      () => this.#closeWindow(true),
+      () => this.#waitUntilComplete()
+    );
+    syncStyloReducedMotion(this);
+    this.console = options.consoleProvided
+      ? options.console
+      : createVirtualConsole(this[HAPPY_DOM_API].virtualConsolePrinter);
+    this.Image = createImageConstructor(this.document);
+    this.Audio = createAudioConstructor(this.document);
+    this.Option = createOptionConstructor(this.document);
+    Object.defineProperties(this, windowOwnScrollProperties);
+    installInterfaceTags(this);
+    this.document._installWindowNamedPropertiesForSubtree(this.document);
+    // Style sheet links in the initial markup load as the parser inserts them.
+    // (Internal: the public method can be patched, as the happy-dom compat shim does.)
+    const document = this.document;
+    for (const link of document._elementsByQualifiedName(document._documentNodeId(), "link")) {
+      (link as HTMLLinkElement)._processStylesheet();
+    }
+    for (const meta of document._elementsByQualifiedName(document._documentNodeId(), "meta")) {
+      if (meta instanceof HTMLMetaElement) {
+        meta._processPragma();
+      }
+    }
+    for (const style of document._elementsByQualifiedName(document._documentNodeId(), "style")) {
+      if (style instanceof HTMLStyleElement) {
+        style._queueLoadEvent();
+      }
+    }
+    notifyWindowCreated();
+  }
+
+  // Timer handles are Node's Timeout objects by default, not the integers browsers
+  // return: test environments make these the global timers, and Node code (undici,
+  // libraries, test helpers) calls unref(), ref() or refresh() on what they return,
+  // as it can under Vitest's jsdom and happy-dom environments (docs/design/defaults.md).
+  // Browser mode's internal integer-id mode returns integer ids, as Chromium does; Node's
+  // Timeout converts to its id, and Node's clearTimeout and clearInterval take it.
+  setTimeout(handler: TimerHandler, timeout?: number, ...arguments_: unknown[]): number {
+    if (isHostTimerCall(handler)) {
+      return hostSetTimeout(handler as () => void, timeout, ...arguments_) as unknown as number;
+    }
+    this.#timeoutCount++;
+    const timer = hostSetTimeout(() => {
+      this.#timeouts.delete(id);
+      if (this.#closed) {
+        return;
+      }
+      this.#runTimerHandler(handler, arguments_);
+    }, timeout);
+    const id = timerId(timer);
+    this.#timeouts.set(id, timer);
+    return (this.#nodeTimers ? timer : id) as number;
+  }
+
+  // As in Chromium, timeouts and intervals share one id pool, so either function clears
+  // either kind of timer, and an id converted from a string clears it too.
+  clearTimeout(handle?: TimerHandle | number): void {
+    this.#clearTimer(handle);
+  }
+
+  setInterval(handler: TimerHandler, timeout?: number, ...arguments_: unknown[]): number {
+    if (isHostTimerCall(handler)) {
+      return hostSetInterval(handler as () => void, timeout, ...arguments_) as unknown as number;
+    }
+    const timer = hostSetInterval(() => {
+      if (this.#closed) {
+        return;
+      }
+      this.#runTimerHandler(handler, arguments_);
+    }, timeout);
+    const id = timerId(timer);
+    this.#intervals.set(id, timer);
+    return (this.#nodeTimers ? timer : id) as number;
+  }
+
+  clearInterval(handle?: TimerHandle | number): void {
+    this.#clearTimer(handle);
+  }
+
+  #clearTimer(handle: unknown): void {
+    if (handle === undefined || handle === null) {
+      return;
+    }
+    const id =
+      typeof handle === "number" || typeof handle === "string" || typeof handle === "object"
+        ? Number(handle)
+        : Number.NaN;
+    const timer = this.#timeouts.get(id) ?? this.#intervals.get(id);
+    if (timer === undefined) {
+      // Not a pending window timer: a host timer (see isHostTimerCall) or a stale handle.
+      hostClearTimeout(handle as TimerHandle);
+      return;
+    }
+    this.#timeouts.delete(id);
+    this.#intervals.delete(id);
+    hostClearTimeout(timer);
+  }
+
+  // Node's Timeout#close() and [Symbol.dispose]() clear a timer without going through
+  // the window's clearTimeout; Node marks such a timer _destroyed.
+  #forgetClosedTimers(): void {
+    if (!this.#nodeTimers) {
+      return;
+    }
+    for (const timers of [this.#timeouts, this.#intervals]) {
+      for (const [id, timer] of timers) {
+        if ((timer as { _destroyed?: boolean })._destroyed) {
+          timers.delete(id);
+        }
+      }
+    }
+  }
+
+  getComputedStyle(element: Element, pseudoElement?: string | null): CSSStyleDeclaration {
+    // native-core parses a pseudoElt that starts with a colon. Without one, Chromium
+    // still reads the legacy pseudo-element names, unlike the CSSOM spec (see
+    // chromiumPseudoEltWithoutColon).
+    let pseudo = pseudoElement == null ? "" : String(pseudoElement);
+    if (pseudo !== "" && pseudo.charCodeAt(0) !== 58 /* ":" */) {
+      pseudo = chromiumPseudoEltWithoutColon(pseudo);
+    }
+    return new CSSStyleDeclaration("", null, element, false, pseudo);
+  }
+
+  queueMicrotask(callback: VoidFunction): void {
+    hostQueueMicrotask(() => {
+      if (this.#closed) {
+        return;
+      }
+      this.#runTimerHandler(callback, []);
+    });
+  }
+
+  // There is no display to wait for, so a frame runs on the next macrotask
+  // instead of after 16 ms. Frames keep their semantics: every callback
+  // requested before a frame starts runs in it with one shared timestamp, and
+  // callbacks requested during a frame wait for the next one.
+  requestAnimationFrame(callback: (time: number) => void): number {
+    const id = ++this.#animationFrameHandle;
+    if (this.#closed) {
+      return id;
+    }
+    this.#animationFrames.set(id, callback);
+    // A frame already scheduled for rendering work (observations, scroll events) before
+    // the page set a timeout would run ahead of it. Chromium runs a timeout set before
+    // requestAnimationFrame first, so the frame moves behind it.
+    if (
+      this.#cancelAnimationFrameTask &&
+      this.#frameTaskTimeoutCount !== -1 &&
+      this.#frameTaskTimeoutCount !== this.#timeoutCount
+    ) {
+      this.#cancelAnimationFrameTask();
+      this.#cancelAnimationFrameTask = null;
+    }
+    if (!this.#cancelAnimationFrameTask) {
+      this.#scheduleFrameTask();
+    }
+    return id;
+  }
+
+  /**
+   * Wheel input from automation (the browser-mode shim): fires `wheel` at `target` and,
+   * unless it is cancelled, scrolls the way Chromium does for a trusted wheel event.
+   * Events from `dispatchEvent` are untrusted and do not scroll, as in browsers.
+   */
+  [USER_WHEEL_SYMBOL](target: Element, init: RuntimeWheelEventInit = {}): boolean {
+    const event = new WheelEvent("wheel", {
+      bubbles: true,
+      cancelable: true,
+      composed: true,
+      view: this,
+      ...init
+    });
+    const allowed = target.dispatchEvent(event);
+    if (allowed && nativeScrolling(target)) {
+      scrollForWheel(target, event.deltaX, event.deltaY, event.deltaMode);
+    }
+    return allowed;
+  }
+
+  /**
+   * Key and pointer-press input from automation (the browser-mode shim), which dispatches
+   * untrusted events but stands for the user's input, for the :focus-visible heuristics:
+   * a keydown (before dispatching it), a Tab focus move (after it), and a primary press
+   * whose mousedown wasn't cancelled, which focuses `focus` (the pressed focusable area,
+   * or none to blur) as Chromium's press does. Also the user's Escape keydowns (close
+   * requests) and primary pointerdown/pointerup targets (light dismiss), for dialogs and
+   * popovers. And the default actions of the user's keys, after their keydown (and
+   * keypress) went undisturbed: a text edit with its beforeinput and input events
+   * ("edit", returning false when nothing editable has focus), undo and redo
+   * ("history"), Ctrl+A ("selectAll"), Tab or Shift+Tab ("tab"), and Ctrl+C, Ctrl+X and
+   * Ctrl+V ("clipboard", with the window's own clipboard; resolves when done).
+   */
+  [USER_INPUT_SYMBOL](
+    input:
+      | { type: "keydown"; key?: string; ctrlKey?: boolean; metaKey?: boolean; altKey?: boolean }
+      | { type: "tabFocus" }
+      | { type: "press"; focus: Element | null; target?: Node | null }
+      | { type: "pointerdown" | "pointerup"; target: Element }
+      | { type: "edit"; inputType: EditInputType; data?: string | null }
+      | { type: "history"; redo: boolean }
+      | { type: "selectAll" }
+      | { type: "tab"; shift: boolean }
+      | { type: "clipboard"; command: ClipboardCommand }
+  ): boolean | "canceled" | void | Promise<void> {
+    const document = this.document;
+    if (input.type === "clipboard") {
+      const clipboard = navigatorClipboard(this.navigator);
+      const run = (entries: [string, string][]) =>
+        userClipboard(document, input.command, entries, (written) =>
+          setClipboardEntries(clipboard, written)
+        );
+      // Only a paste reads the clipboard, whose items may hold promises.
+      return input.command === "paste"
+        ? clipboardEntries(clipboard).then(run)
+        : Promise.resolve(run([]));
+    }
+    if (input.type === "edit") {
+      return userEdit(document, input.inputType, input.data ?? null);
+    }
+    if (input.type === "history") {
+      return userHistory(document, input.redo);
+    }
+    if (input.type === "selectAll") {
+      selectAll(document);
+      return true;
+    }
+    if (input.type === "tab") {
+      sequentialFocusNavigation(document, input.shift);
+      return true;
+    }
+    if (input.type === "keydown") {
+      noteUserKeyboardInput(document, input);
+      // An Escape keydown is the user's close request once dispatched (afterKeydown).
+      noteUserActivation(document, input.key);
+    } else if (input.type === "tabFocus") {
+      document._noteUserInput("keyboardFocus");
+    } else if (input.type === "press") {
+      notePointerPress(document, input.focus, input.target);
+    } else {
+      // The user's primary pointerdown and pointerup, for popover and dialog light dismiss.
+      lightDismiss(document, input.type, input.target);
+    }
+  }
+
+  /**
+   * Makes sure a frame runs, for rendering work such as scroll events: on the next macrotask,
+   * or after `delay` ms for animations that advance with time (smooth scrolls), so they step
+   * at about 60 Hz instead of spinning.
+   */
+  _scheduleRenderingFrame(delay = 0): void {
+    if (this.#closed || this.#cancelAnimationFrameTask) {
+      return;
+    }
+    if (delay === 0) {
+      this.#scheduleFrameTask();
+      return;
+    }
+    const handle = hostSetTimeout(() => this.#runAnimationFrame(), delay);
+    this.#cancelAnimationFrameTask = () => hostClearTimeout(handle);
+    this.#frameTaskTimeoutCount = -1;
+  }
+
+  /** Runs runFocusFixup for `document` at the end of the next rendering step. */
+  _scheduleFocusFixup(document: Document): void {
+    if (this.#closed || this.#focusFixups.has(document)) {
+      return;
+    }
+    this.#focusFixups.add(document);
+    this._scheduleRenderingFrame();
+  }
+
+  /** Schedules the next frame on the next macrotask. */
+  #scheduleFrameTask(): void {
+    this.#cancelAnimationFrameTask = hostScheduleTask(() => this.#runAnimationFrame());
+    this.#frameTaskTimeoutCount = this.#timeoutCount;
+  }
+
+  cancelAnimationFrame(id: number): void {
+    this.#animationFrames.delete(id);
+    if (
+      this.#animationFrames.size === 0 &&
+      this.#cancelAnimationFrameTask &&
+      !hasPendingScrollWork(this) &&
+      !hasPendingObservationSteps(this) &&
+      this.#focusFixups.size === 0
+    ) {
+      this.#cancelAnimationFrameTask();
+      this.#cancelAnimationFrameTask = null;
+    }
+  }
+
+  #runAnimationFrame(): void {
+    this.#cancelAnimationFrameTask = null;
+    if (this.#closed) {
+      return;
+    }
+    // The scroll steps of the rendering update run before the frame's callbacks.
+    runScrollSteps(this);
+    if (this.#closed) {
+      return;
+    }
+    // Then CSS animations and transitions update and fire their events.
+    runAnimationFrameSteps(this.document);
+    if (this.#closed) {
+      return;
+    }
+    if (this.#idlePeriodAfterFrame) {
+      this.#idlePeriodAfterFrame = false;
+      // After this frame's callbacks, which run synchronously below.
+      hostQueueMicrotask(() => {
+        this.#cancelIdlePeriodTask ??= idleScheduleTask(() => this.#runIdlePeriod());
+      });
+    }
+    const handles = [...this.#animationFrames.keys()];
+    const time = this.performance.now();
+    for (const handle of handles) {
+      const callback = this.#animationFrames.get(handle);
+      // Cancelled by an earlier callback of this frame.
+      if (!callback) {
+        continue;
+      }
+      this.#animationFrames.delete(handle);
+      this.#runTimerHandler(callback, [time]);
+      if (this.#closed) {
+        return;
+      }
+    }
+    // Resize and intersection observations follow the frame's callbacks.
+    runWindowObservationSteps(this, this.#invokeObserverCallback);
+    // Focus fixup ends the rendering update.
+    if (this.#focusFixups.size > 0 && !this.#closed) {
+      const documents = [...this.#focusFixups];
+      this.#focusFixups.clear();
+      for (const document of documents) {
+        document._runFocusFixup();
+      }
+    }
+  }
+
+  readonly #invokeObserverCallback = (callback: () => void): void => {
+    if (!this.#closed) {
+      this.#runTimerHandler(callback, []);
+    }
+  };
+
+  // An idle period starts on the macrotask after the pending animation
+  // frame, as browsers run idle callbacks after rendering. Callbacks
+  // requested before the period starts share its 50 ms deadline; callbacks
+  // requested during it wait for the next one. With `timeout`, a callback
+  // that has not run by then runs with `didTimeout` true. Idle periods use
+  // the global timers as they are when requested, so a test's fake timers
+  // drive them, as fake-timer libraries drive requestIdleCallback in
+  // browsers.
+  requestIdleCallback(callback: IdleRequestCallback, options?: IdleRequestOptions): number {
+    if (typeof callback !== "function") {
+      throw new TypeError(
+        "Failed to execute 'requestIdleCallback' on 'Window': parameter 1 is not of type 'Function'."
+      );
+    }
+    const id = ++this.#idleCallbackHandle;
+    if (this.#closed) {
+      return id;
+    }
+    const timeout = Math.max(0, Number(options?.timeout ?? 0) || 0);
+    let cancelTimeout: (() => void) | null = null;
+    if (timeout > 0) {
+      const handle = idleSetTimeout(() => {
+        const entry = this.#idleCallbacks.get(id);
+        if (!entry || this.#closed) {
+          return;
+        }
+        this.#idleCallbacks.delete(id);
+        const now = this.performance.now();
+        this.#runTimerHandler(entry.callback, [new IdleDeadline(now, true, this.performance)]);
+      }, timeout);
+      cancelTimeout = () => idleClearTimeout(handle);
+    }
+    this.#idleCallbacks.set(id, { callback, cancelTimeout });
+    this.#cancelIdlePeriodTask ??= idleScheduleTask(() => this.#runIdlePeriod());
+    return id;
+  }
+
+  cancelIdleCallback(id: number): void {
+    const entry = this.#idleCallbacks.get(id);
+    if (!entry) {
+      return;
+    }
+    entry.cancelTimeout?.();
+    this.#idleCallbacks.delete(id);
+    if (this.#idleCallbacks.size === 0 && this.#cancelIdlePeriodTask) {
+      this.#cancelIdlePeriodTask();
+      this.#cancelIdlePeriodTask = null;
+    }
+  }
+
+  #runIdlePeriod(): void {
+    this.#cancelIdlePeriodTask = null;
+    if (this.#closed) {
+      return;
+    }
+    // Wait for an animation frame requested before this period; the frame
+    // starts the period when it ends.
+    if (this.#cancelAnimationFrameTask) {
+      this.#idlePeriodAfterFrame = true;
+      return;
+    }
+    const handles = [...this.#idleCallbacks.keys()];
+    const deadline = this.performance.now() + 50;
+    for (const handle of handles) {
+      const entry = this.#idleCallbacks.get(handle);
+      // Cancelled by an earlier callback of this period.
+      if (!entry) {
+        continue;
+      }
+      this.#idleCallbacks.delete(handle);
+      entry.cancelTimeout?.();
+      this.#runTimerHandler(entry.callback, [new IdleDeadline(deadline, false, this.performance)]);
+      if (this.#closed) {
+        return;
+      }
+    }
+  }
+
+  matchMedia(query: string): MediaQueryList {
+    const media = normalizeMediaQuery(String(query));
+    return new MediaQueryList(media, () => evaluateMediaQuery(media, this), this);
+  }
+
+  /**
+   * Whether `query` matches this window's own viewport and device settings. Style sheet
+   * media is evaluated here, never through the script-visible matchMedia, which tests
+   * commonly stub: as in Chromium, a stub doesn't change which sheets apply.
+   */
+  _mediaMatches(query: string): boolean {
+    return evaluateMediaQuery(normalizeMediaQuery(query), this);
+  }
+
+  get scrollX(): number {
+    return this.document.documentElement.scrollLeft;
+  }
+
+  get pageXOffset(): number {
+    return this.scrollX;
+  }
+
+  get scrollY(): number {
+    return this.document.documentElement.scrollTop;
+  }
+
+  get pageYOffset(): number {
+    return this.scrollY;
+  }
+
+  scroll(options?: ScrollToOptions): void;
+  scroll(x: number, y: number): void;
+  scroll(first?: number | ScrollToOptions, second?: number): void {
+    applyElementScroll(this.document.documentElement, "scroll", first, second, false, "Window");
+  }
+
+  scrollTo(options?: ScrollToOptions): void;
+  scrollTo(x: number, y: number): void;
+  scrollTo(first?: number | ScrollToOptions, second?: number): void {
+    applyElementScroll(this.document.documentElement, "scrollTo", first, second, false, "Window");
+  }
+
+  scrollBy(options?: ScrollToOptions): void;
+  scrollBy(x: number, y: number): void;
+  scrollBy(first?: number | ScrollToOptions, second?: number): void {
+    applyElementScroll(this.document.documentElement, "scrollBy", first, second, true, "Window");
+  }
+
+  resizeTo(width: number, height: number): void {
+    this[HAPPY_DOM_API].setWindowSize({ width, height });
+  }
+
+  resizeBy(width: number, height: number): void {
+    this.resizeTo(
+      this._viewportWidth + (Number.isFinite(Number(width)) ? Number(width) : 0),
+      this._viewportHeight + (Number.isFinite(Number(height)) ? Number(height) : 0)
+    );
+  }
+
+  open(url = "", target = "_blank", features = ""): Window | null {
+    const resolvedUrl = resolveWindowOpenUrl(url, this.location.href);
+    const normalizedTarget = target === "" || target === undefined ? "_blank" : String(target);
+    if (
+      normalizedTarget === "_self" ||
+      normalizedTarget === "_top" ||
+      normalizedTarget === "_parent"
+    ) {
+      const targetWindow =
+        normalizedTarget === "_top" && this.top !== this
+          ? this.top
+          : normalizedTarget === "_parent" && this.parent !== this
+            ? this.parent
+            : this;
+      navigateLocation(targetWindow.location, resolvedUrl, "Failed to execute 'open' on 'Window'");
+      return targetWindow === this ? null : targetWindow;
+    }
+
+    const parsedFeatures = parseWindowOpenFeatures(features);
+    const openedWindow = new Window({
+      height: parsedFeatures.height ?? this._viewportHeight,
+      layout: this._nativeLayout,
+      settings: this[HAPPY_DOM_API].settings as WindowOptions["settings"],
+      url: resolvedUrl,
+      width: parsedFeatures.width ?? this._viewportWidth
+    });
+    if (normalizedTarget !== "_blank") {
+      openedWindow.name = normalizedTarget;
+    }
+    if (!parsedFeatures.noopener) {
+      Object.defineProperty(openedWindow, "opener", {
+        configurable: true,
+        value: this
+      });
+    }
+    return parsedFeatures.noopener ? null : openedWindow;
+  }
+
+  postMessage(message: unknown, targetOrigin = "*"): void {
+    const expectedOrigin = String(targetOrigin);
+    const recipientOrigin = this.location.origin;
+    if (expectedOrigin !== "*" && expectedOrigin !== recipientOrigin) {
+      throw new DOMException(
+        "Failed to execute 'postMessage' on 'Window': The target origin provided ('" +
+          expectedOrigin +
+          "') does not match the recipient window's origin ('" +
+          recipientOrigin +
+          "').",
+        "SecurityError"
+      );
+    }
+
+    let data: unknown;
+    try {
+      data = globalThis.structuredClone(message);
+    } catch {
+      throw new DOMException(
+        "Failed to execute 'postMessage' on 'Window': The provided message cannot be serialized.",
+        "InvalidStateError"
+      );
+    }
+
+    const event = new MessageEvent("message", {
+      data,
+      origin: this.location.origin,
+      source: this
+    });
+    this.setTimeout(() => this.dispatchEvent(event), 0);
+  }
+
+  getScreenDetails(): Promise<ScreenDetails> {
+    return Promise.resolve(
+      new ScreenDetails(this.screen.width, this.screen.height, this.devicePixelRatio)
+    );
+  }
+
+  getSelection(): Selection {
+    return this.#selection;
+  }
+
+  focus(): void {}
+
+  blur(): void {}
+
+  // There is no user to answer simple dialogs, so they return at once with
+  // the value browsers give when a dialog is dismissed, as jsdom's do.
+  alert(_message?: unknown): void {}
+
+  confirm(_message?: unknown): boolean {
+    return false;
+  }
+
+  prompt(_message?: unknown, _defaultValue?: unknown): string | null {
+    return null;
+  }
+
+  get closed(): boolean {
+    return this.#closed;
+  }
+
+  /**
+   * Gives `global`, a test environment's global that this window's properties were
+   * copied onto, the window's named properties: a named properties object, as the HTML
+   * Standard's, between the global and its prototype. Bare identifiers and `global[name]`
+   * then find elements by id or name live, including after removal and renaming, with no
+   * work per inserted element. A name the global has itself shadows it, as an own
+   * property of the window does. Returns a function that restores the prototype.
+   */
+  _installNamedPropertiesObject(global: object): () => void {
+    const previous = Reflect.getPrototypeOf(global);
+    const target: object = Object.create(previous);
+    const named = (key: string | symbol): unknown =>
+      typeof key === "string" ? this.document._windowNamedValue(key) : undefined;
+    const namedProperties = new Proxy(target, {
+      has: (target, key) => named(key) !== undefined || Reflect.has(target, key),
+      get: (target, key, receiver) => named(key) ?? Reflect.get(target, key, receiver),
+      getOwnPropertyDescriptor: (target, key) => {
+        const value = named(key);
+        return value === undefined
+          ? Reflect.getOwnPropertyDescriptor(target, key)
+          : { value, writable: true, enumerable: false, configurable: true };
+      }
+    });
+    Reflect.setPrototypeOf(global, namedProperties);
+    return () => {
+      if (Reflect.getPrototypeOf(global) === namedProperties) {
+        Reflect.setPrototypeOf(global, previous);
+      }
+    };
+  }
+
+  /**
+   * Whether the window's own `key` is a named property (an element's id or name), which a
+   * named properties object from `_installNamedPropertiesObject` serves instead.
+   */
+  _isNamedProperty(key: string): boolean {
+    return windowNamedPropertyOwners.get(this)?.has(key) ?? false;
+  }
+
+  close(): void {
+    this.#closeWindow(true);
+  }
+
+  /**
+   * Closes the window as its process or worker stops: as `close()`, but leaves the
+   * native style and layout engines to the exit, which frees them anyway (Vitest
+   * tears environments down only as the worker stops).
+   */
+  _closeBeforeExit(): void {
+    this.#closeWindow(false);
+  }
+
+  async #waitUntilComplete(): Promise<void> {
+    this.#waitUntilCompletePromise ??= this.#drainAsyncTasks().finally(() => {
+      this.#waitUntilCompletePromise = null;
+    });
+    return this.#waitUntilCompletePromise;
+  }
+
+  async #drainAsyncTasks(): Promise<void> {
+    let idleTurns = 0;
+    for (let iteration = 0; iteration < 200; iteration++) {
+      await new Promise<void>((resolve) => {
+        hostSetTimeout(resolve, this.#pendingAsyncTaskCount() === 0 ? 0 : 10);
+      });
+      if (this.#closed) {
+        return;
+      }
+      await new Promise<void>((resolve) => {
+        if (typeof globalThis.setImmediate === "function") {
+          globalThis.setImmediate(resolve);
+        } else {
+          hostSetTimeout(resolve, 0);
+        }
+      });
+      await Promise.resolve();
+      if (this.#pendingAsyncTaskCount() === 0) {
+        idleTurns++;
+        if (idleTurns >= 100) {
+          return;
+        }
+      } else {
+        idleTurns = 0;
+      }
+    }
+  }
+
+  #pendingAsyncTaskCount(): number {
+    this.#forgetClosedTimers();
+    return (
+      this.#timeouts.size +
+      this.#intervals.size +
+      this.#animationFrames.size +
+      (hasPendingScrollWork(this) ? 1 : 0) +
+      (hasPendingObservationSteps(this) ? 1 : 0) +
+      this.#focusFixups.size +
+      this.#asyncTasks.size
+    );
+  }
+
+  // Chromium reports an exception a callback throws (an `error` event), and leaves a
+  // promise the callback returns alone: one that rejects unhandled is reported as
+  // an unhandled rejection, and one handled elsewhere isn't reported.
+  #runTimerHandler(handler: TimerHandler, arguments_: unknown[]): void {
+    let result: unknown;
+    try {
+      result =
+        typeof handler === "function"
+          ? handler(...arguments_)
+          : globalThis.Function(String(handler)).call(this);
+    } catch (error) {
+      reportException(this, error);
+      return;
+    }
+    noteReturnedPromise(this, result);
+  }
+
+  #trackAsyncTask(value: unknown): void {
+    if (!isThenable(value)) {
+      return;
+    }
+    const task = Promise.resolve(value).catch(() => {});
+    this.#asyncTasks.add(task);
+    void task.finally(() => {
+      this.#asyncTasks.delete(task);
+    });
+  }
+
+  _trackAsyncTask(value: unknown): void {
+    this.#trackAsyncTask(value);
+  }
+
+  #closeWindow(disposeRendering: boolean): void {
+    this.#closed = true;
+    disconnectMutationObserversForDocument(this.document);
+    if (disposeRendering) {
+      disposeDocumentRendering(this.document);
+    }
+    for (const timer of this.#timeouts.values()) {
+      hostClearTimeout(timer);
+    }
+    this.#timeouts.clear();
+    for (const timer of this.#intervals.values()) {
+      hostClearInterval(timer);
+    }
+    this.#intervals.clear();
+    this.#cancelAnimationFrameTask?.();
+    this.#cancelAnimationFrameTask = null;
+    this.#animationFrames.clear();
+    this.#cancelIdlePeriodTask?.();
+    this.#cancelIdlePeriodTask = null;
+    for (const entry of this.#idleCallbacks.values()) {
+      entry.cancelTimeout?.();
+    }
+    this.#idleCallbacks.clear();
+    this.#asyncTasks.clear();
+    notifyWindowClosed();
+  }
+
+  cancelAsync(): void {
+    this.close();
+  }
+
+  static {
+    setWindowInternals({
+      pendingTasks: (window) => {
+        window.#forgetClosedTimers();
+        return {
+          timeouts: window.#timeouts.size,
+          intervals: window.#intervals.size,
+          animationFrames: window.#animationFrames.size,
+          idleCallbacks: window.#idleCallbacks.size,
+          asyncTasks: window.#asyncTasks.size
+        };
+      },
+      initialState: (window) => window.#initialState
+    });
+  }
+
+  [evaluateScriptSymbol](code: string): unknown {
+    return this.eval(String(code));
+  }
+}
+
+// Windows expose their scroll offsets as own accessors, like a browser global. Every window
+// must install the same getter functions: redefining an accessor with a different getter
+// makes V8 convert the object, with its ~450 properties, to dictionary mode.
+const windowOwnScrollProperties: PropertyDescriptorMap = Object.fromEntries(
+  ["pageXOffset", "pageYOffset", "scrollX", "scrollY"].map((name) => [
+    name,
+    {
+      configurable: true,
+      enumerable: true,
+      get: Object.getOwnPropertyDescriptor(Window.prototype, name)?.get
+    }
+  ])
+);
+
+for (const name of [
+  "addEventListener",
+  "attachEvent",
+  "detachEvent",
+  "dispatchEvent",
+  "removeEventListener"
+]) {
+  const descriptor = Object.getOwnPropertyDescriptor(EventTarget.prototype, name);
+  if (descriptor) {
+    Object.defineProperty(Window.prototype, name, descriptor);
+  }
+}
+
+defineEventHandlerAttributes(Window.prototype, [
+  "abort",
+  "afterprint",
+  "animationcancel",
+  "animationend",
+  "animationiteration",
+  "animationstart",
+  "appinstalled",
+  "auxclick",
+  "beforeinput",
+  "beforeinstallprompt",
+  "beforematch",
+  "beforeprint",
+  "beforetoggle",
+  "beforeunload",
+  "beforexrselect",
+  "blur",
+  "cancel",
+  "canplay",
+  "canplaythrough",
+  "change",
+  "click",
+  "close",
+  "command",
+  "contentvisibilityautostatechange",
+  "contextlost",
+  "contextmenu",
+  "contextrestored",
+  "cuechange",
+  "dblclick",
+  "devicemotion",
+  "deviceorientation",
+  "deviceorientationabsolute",
+  "drag",
+  "dragend",
+  "dragenter",
+  "dragleave",
+  "dragover",
+  "dragstart",
+  "drop",
+  "durationchange",
+  "emptied",
+  "ended",
+  "error",
+  "focus",
+  "formdata",
+  "gamepadconnected",
+  "gamepaddisconnected",
+  "gotpointercapture",
+  "hashchange",
+  "input",
+  "invalid",
+  "keydown",
+  "keypress",
+  "keyup",
+  "languagechange",
+  "load",
+  "loadeddata",
+  "loadedmetadata",
+  "loadstart",
+  "lostpointercapture",
+  "message",
+  "messageerror",
+  "mousedown",
+  "mouseenter",
+  "mouseleave",
+  "mousemove",
+  "mouseout",
+  "mouseover",
+  "mouseup",
+  "mousewheel",
+  "offline",
+  "online",
+  "pagehide",
+  "pagereveal",
+  "pageshow",
+  "pageswap",
+  "pause",
+  "play",
+  "playing",
+  "pointercancel",
+  "pointerdown",
+  "pointerenter",
+  "pointerleave",
+  "pointermove",
+  "pointerout",
+  "pointerover",
+  "pointerrawupdate",
+  "pointerup",
+  "popstate",
+  "progress",
+  "ratechange",
+  "rejectionhandled",
+  "reset",
+  "resize",
+  "scroll",
+  "scrollend",
+  "scrollsnapchange",
+  "scrollsnapchanging",
+  "search",
+  "securitypolicyviolation",
+  "seeked",
+  "seeking",
+  "select",
+  "selectionchange",
+  "selectstart",
+  "slotchange",
+  "stalled",
+  "storage",
+  "submit",
+  "suspend",
+  "timeupdate",
+  "toggle",
+  "transitioncancel",
+  "transitionend",
+  "transitionrun",
+  "transitionstart",
+  "unhandledrejection",
+  "unload",
+  "volumechange",
+  "waiting",
+  "webkitanimationend",
+  "webkitanimationiteration",
+  "webkitanimationstart",
+  "webkittransitionend",
+  "wheel"
+]);

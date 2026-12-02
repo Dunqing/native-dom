@@ -1,17 +1,14 @@
 // Scripting: script, template and slot.
 import { getAttributeOf, hasAttributeOf, setAttributeOf } from "../attribute-access.js";
 import { DOMTokenList } from "../attributes.js";
-import {
-  defineHTMLElementForwarders,
-  type Document,
-  type DocumentFragment,
-  Element,
-  fetchPriorityOf,
-  HTMLElement,
-  type Node,
-  ShadowRoot,
-  Text
-} from "../core.js";
+import type { Node } from "../dom/node.js";
+import type { Document } from "../dom/document.js";
+import { Element } from "../dom/element.js";
+import { defineHTMLElementForwarders, HTMLElement } from "./html-element.js";
+import { fetchPriorityOf } from "./resource-loading.js";
+import { Text } from "../dom/character-data.js";
+import type { DocumentFragment } from "../dom/document-fragment.js";
+import { ShadowRoot } from "../dom/shadow-root.js";
 import { resolveElementUrl } from "../dom-utils.js";
 import { defineEventHandlerAttributes, type Event } from "../events.js";
 import { VALID_REFERRER_POLICIES } from "../html-constants.js";

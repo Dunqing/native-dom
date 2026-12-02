@@ -1,0 +1,1595 @@
+// Element: attributes, shadow roots, selectors, geometry and the ARIA reflection.
+import {
+  Attr,
+  attrForElement,
+  attributeNodeKey,
+  attrOwnerElementSymbol,
+  attrValueSymbol,
+  detachStoredAttributeNode,
+  detachStoredAttributeNodesByName,
+  elementAttributeNodes,
+  inferredAttributeNamespace,
+  NamedNodeMap,
+  normalizeAttributeNamespace,
+  noteAttributeNodesChanged,
+  recordParsedAttributeNamespaces,
+  setStoredAttributeNode,
+  storedAttributeNode,
+  storedAttributeNodesFor,
+  suppressedAttributeNodeSync
+} from "../attribute-nodes.js";
+import { createDataset, type DOMStringMap, DOMTokenList } from "../attributes.js";
+import { HTMLCollection, NativeNodeList } from "../collections.js";
+import type { NodeIdRange } from "../query-results.js";
+import { CSSStyleDeclaration } from "../css.js";
+import {
+  notifyCustomElementAttributeChanged,
+  notifyCustomElementConnected,
+  notifyCustomElementDisconnected
+} from "../custom-element-lifecycle.js";
+import {
+  type AriaElementReferenceProperty,
+  installAriaElementReferenceProperties
+} from "../aria-element-references.js";
+import { DOMException } from "../errors.js";
+import {
+  elementNamespaceURISymbol,
+  elementShadowRootSymbol,
+  elementTagNameSymbol
+} from "../element-symbols.js";
+import { ariaPropertyNames } from "../element-internals.js";
+import { isFormAssociatedElement, syncAssociatedFormNamedProperties } from "../forms.js";
+import { svgClientRect } from "../svg-geometry.js";
+import {
+  flatParent,
+  isScrollAnimating,
+  nativeScrolling,
+  noteScrolled,
+  scrollElement,
+  scrollIntoView,
+  scrollIntoViewIfNeeded
+} from "../scrolling.js";
+import {
+  captureAttributeMethods,
+  getAttributeOf,
+  hasAttributeOf,
+  removeAttributeOf,
+  setAttributeOf
+} from "../attribute-access.js";
+import { animateElement, type Animation, animationsOf } from "../animations.js";
+import { asciiLowercase } from "../element-names.js";
+import { DOMRect, DOMRectList } from "../geometry.js";
+import { fragmentFromHtml } from "../html-fragment.js";
+import {
+  blurAfterFocusAttributeChange,
+  blurElement,
+  blurFocusInDisabledFieldset,
+  blurRemovedFocus,
+  blurRemovedFocusInChildren,
+  focusElement,
+  reportInvalidIframeSandboxFlags
+} from "../html-interaction.js";
+import { popoverAttributeChanged } from "../top-layer.js";
+import type { NodeId } from "../node-id.js";
+import { ILLEGAL_CONSTRUCTOR_SYMBOL } from "../internal-symbols.js";
+import {
+  deliverAttributeMutation,
+  hasMutationObservers,
+  mayObserveParentlessNode,
+  notifyMutation,
+  planAttributeMutation
+} from "../mutation.js";
+import { notifyIntersectionObservers } from "../observers.js";
+import {
+  ancestorScrollOffset,
+  clampScroll,
+  isInlineBox,
+  layoutBoxOf,
+  layoutClientSize,
+  layoutFragmentsOf,
+  layoutScrollSize,
+  pushScrollOffset
+} from "../layout.js";
+import {
+  applyElementScroll,
+  computedStyleFor,
+  elementDisplay,
+  normalizeScrollValue,
+  noteShadowRootForStyle,
+  styloCheckVisibility
+} from "../rendering.js";
+import {
+  notifySlotChanges,
+  slotChangeSnapshotForSlot,
+  slotChangeSnapshotForSlottable
+} from "../slots.js";
+import { recordOperation, runtimeStats } from "../stats.js";
+import {
+  canDeferElementInit,
+  flushPendingElementInit,
+  pendingElementAttribute,
+  setPendingElementAttribute
+} from "../pending-element-init.js";
+import {
+  hasPointerCaptureForElement,
+  releasePointerCaptureForElement,
+  setPointerCaptureForElement
+} from "../pointer-capture.js";
+import { HTMLFieldSetElement, HTMLInputElement, HTMLSlotElement } from "../index.js";
+import {
+  assignedSlotFor,
+  HTML_NAMESPACE,
+  invalidSelectorError,
+  isDefaultNamespaceOf,
+  lookupNamespacePrefix,
+  lookupNamespaceURIFor,
+  normalizeSelectorForMethod,
+  notifyResizeObserversForAttribute,
+  selectorReceiverName,
+  validateAttributeName,
+  XMLNS_NAMESPACE
+} from "./node-helpers.js";
+import { applyInputTypeChange, canonicalInputType } from "../html/form-controls.js";
+import { serializeChildHTMLWithShadowRoots } from "./serialization.js";
+import { exposesWindowName } from "../window/window-support.js";
+import type { Window } from "../window/window.js";
+import { Node } from "./node.js";
+import type { Document } from "./document.js";
+import { styleRelevantAttribute } from "../html/resource-loading.js";
+import { liveElementChildren } from "../html/script-running.js";
+import type { ShadowRootInit } from "./shadow-root.js";
+import { HTMLElement, ShadowRoot } from "../index.js";
+
+// Merges with the AriaReflectedProperties interface below.
+// oxlint-disable-next-line typescript/no-unsafe-declaration-merging
+export class Element extends Node {
+  #attributes: NamedNodeMap | null = null;
+  #children: HTMLCollection<Element> | null = null;
+  #classList: DOMTokenList | null = null;
+  #dataset: DOMStringMap | null = null;
+  #localName: string | null = null;
+  /**
+   * The namespace of an element made by createElement, which keeps it here rather than in
+   * its document's maps; undefined when the document records or infers it.
+   */
+  _recordedNamespace: string | null | undefined = undefined;
+  #tagName = "";
+  #tagNameDocument: Document | null = null;
+  // Whether this HTML document lowercases this element's attribute names, once known.
+  #lowercasesAttributeNames: boolean | null = null;
+  #shadowRoot: ShadowRoot | null = null;
+  #style: CSSStyleDeclaration | null = null;
+  #scrollLeft = 0;
+  #scrollTop = 0;
+
+  get children(): HTMLCollection<Element> {
+    // One live collection per element, as the DOM Standard requires: el.children === el.children.
+    this.#children ??= liveElementChildren(this, () => {
+      flushPendingElementInit(this);
+      return this._document._native.elementChildren(this._id);
+    });
+    return this.#children;
+  }
+
+  get childElementCount(): number {
+    flushPendingElementInit(this);
+    return this._document._native.childElementCount(this._id);
+  }
+
+  get firstElementChild(): Element | null {
+    flushPendingElementInit(this);
+    const id = this._document._native.firstElementChild(this._id);
+    return id == null ? null : (this._document._wrap(id) as Element);
+  }
+
+  get lastElementChild(): Element | null {
+    flushPendingElementInit(this);
+    const id = this._document._native.lastElementChild(this._id);
+    return id == null ? null : (this._document._wrap(id) as Element);
+  }
+
+  get previousElementSibling(): Element | null {
+    const id = this._document._native.previousElementSibling(this._id);
+    return id == null ? null : (this._document._wrap(id) as Element);
+  }
+
+  get nextElementSibling(): Element | null {
+    const id = this._document._native.nextElementSibling(this._id);
+    return id == null ? null : (this._document._wrap(id) as Element);
+  }
+
+  get nodeName(): string {
+    return this.tagName;
+  }
+
+  /**
+   * The DOM standard's HTML-uppercased qualified name: uppercase only for an HTML element
+   * in an HTML document, so an <svg> or an element adopted into an XML document keeps its
+   * case. Kept per document once the element's namespace is recorded.
+   */
+  get tagName(): string {
+    const tagName = (this as Record<symbol, unknown>)[elementTagNameSymbol];
+    if (typeof tagName === "string") {
+      return tagName;
+    }
+    const document = this._document;
+    if (this.#tagNameDocument === document) {
+      return this.#tagName;
+    }
+    const nativeName = this._nativeNodeName;
+    let name: string;
+    if (document.contentType === "text/html" && this.namespaceURI === HTML_NAMESPACE) {
+      name = nativeName;
+    } else {
+      const prefix = this.prefix;
+      name = prefix === null ? this.localName : `${prefix}:${this.localName}`;
+    }
+    if (document._hasRecordedNamespace(this._id)) {
+      this.#tagName = name;
+      this.#tagNameDocument = document;
+    }
+    return name;
+  }
+
+  get localName(): string {
+    this.#localName ??= this._document._localNameFor(this._id, this._nativeNodeName);
+    return this.#localName;
+  }
+
+  get namespaceURI(): string | null {
+    const namespaceURI = (this as Record<symbol, unknown>)[elementNamespaceURISymbol];
+    if (typeof namespaceURI === "string") {
+      return namespaceURI;
+    }
+    const recorded = this._recordedNamespace;
+    if (recorded !== undefined) {
+      return recorded;
+    }
+    return this._document._namespaceFor(this._id);
+  }
+
+  get prefix(): string | null {
+    return this._document._prefixFor(this._id);
+  }
+
+  get shadowRoot(): ShadowRoot | null {
+    return this.#shadowRoot?.mode === "open" ? this.#shadowRoot : null;
+  }
+
+  attachShadow(init: ShadowRootInit): ShadowRoot {
+    if (this.#shadowRoot) {
+      throw new DOMException("Shadow root has already been attached.", "NotSupportedError");
+    }
+    const mode = init.mode;
+    if (mode !== "open" && mode !== "closed") {
+      throw new TypeError('Shadow root mode must be "open" or "closed".');
+    }
+    const root = new ShadowRoot(
+      this._document,
+      this._document._native.createDocumentFragment(),
+      this,
+      init
+    );
+    this._document._storeWrapper(root._nativeId, root);
+    this._document._native.attachShadowRoot(this._id, root._nativeId);
+    this._document._keepWithTree(this, root);
+    noteShadowRootForStyle(root);
+    this.#shadowRoot = root;
+    Object.defineProperty(this, elementShadowRootSymbol, {
+      configurable: true,
+      value: root
+    });
+    return root;
+  }
+
+  focus(options?: FocusOptions & { focusVisible?: boolean }): void {
+    const before = this._document._activeElementRaw();
+    focusElement(this, options?.focusVisible);
+    // Chromium scrolls a newly focused element into view, centering it if needed.
+    const focused = this._document._activeElementRaw();
+    if (!options?.preventScroll && focused && focused !== before && nativeScrolling(focused)) {
+      scrollIntoViewIfNeeded(focused);
+    }
+  }
+
+  blur(): void {
+    blurElement(this);
+  }
+
+  get innerHTML(): string {
+    flushPendingElementInit(this);
+    return this._document._native.serializeChildren(this._id);
+  }
+
+  set innerHTML(html: string) {
+    flushPendingElementInit(this);
+    blurRemovedFocusInChildren(this);
+    const hasObservers = hasMutationObservers();
+    const hasCustomElements = this._document._hasCustomElementDefinitions();
+    if (!hasObservers && !hasCustomElements) {
+      this._document._native.setInnerHtml(this._id, html);
+      this._document._bumpMutationVersion();
+      if (this.isConnected) {
+        this._document._installWindowNamedPropertiesForSubtree(this);
+      }
+      this._document._addFormNamedPropertiesForInsertion(this._id, [this._id]);
+      this._document._uncheckRadiosForInsertion(this._id, null, null);
+      return;
+    }
+
+    const removedNodes = [...this.childNodes];
+    this._document._native.setInnerHtml(this._id, html);
+    this._document._bumpMutationVersion();
+    if (this.isConnected) {
+      this._document._installWindowNamedPropertiesForSubtree(this);
+    }
+    this._document._addFormNamedPropertiesForInsertion(this._id, [this._id]);
+    this._document._uncheckRadiosForInsertion(this._id, null, null);
+    const addedNodes = [...this.childNodes];
+    if (hasCustomElements && this.isConnected) {
+      for (const removedNode of removedNodes) {
+        notifyCustomElementDisconnected(removedNode);
+      }
+      for (const addedNode of addedNodes) {
+        notifyCustomElementConnected(addedNode);
+      }
+    }
+    if (hasObservers) {
+      notifyMutation({
+        type: "childList",
+        target: this,
+        addedNodes,
+        removedNodes,
+        attributeName: null,
+        oldValue: null
+      });
+    }
+  }
+
+  getInnerHTML(options: { includeShadowRoots?: boolean } = {}): string {
+    return options.includeShadowRoots
+      ? serializeChildHTMLWithShadowRoots(this, options)
+      : this.innerHTML;
+  }
+
+  getHTML(options: { serializableShadowRoots?: boolean; shadowRoots?: ShadowRoot[] } = {}): string {
+    return options.serializableShadowRoots || (options.shadowRoots?.length ?? 0) > 0
+      ? serializeChildHTMLWithShadowRoots(this, options)
+      : this.innerHTML;
+  }
+
+  get outerHTML(): string {
+    flushPendingElementInit(this);
+    return this._document._native.serializeNode(this._id);
+  }
+
+  set outerHTML(html: string) {
+    flushPendingElementInit(this);
+    const parentId = this._document._native.parentNode(this._id);
+    if (parentId == null) {
+      return;
+    }
+    blurRemovedFocus(this);
+    if (!hasMutationObservers() && !this._document._hasCustomElementDefinitions()) {
+      // The replacement lands between these siblings, which only matter to wrapped forms and
+      // to checked radios.
+      const hasFormsAbove = this._document._hasFormWrappers();
+      const mayUncheckRadios = this._document._native.mayHaveCheckedElements();
+      const previousSiblingId =
+        hasFormsAbove || mayUncheckRadios
+          ? (this._document._native.previousSibling(this._id) ?? null)
+          : null;
+      const nextSiblingId =
+        hasFormsAbove || mayUncheckRadios
+          ? (this._document._native.nextSibling(this._id) ?? null)
+          : null;
+      if (this._document._native.replaceWithHtmlFragment(this._id, html, "div")) {
+        this._document._bumpMutationVersion();
+        const parent = this._document._wrap(parentId);
+        if (parent.isConnected) {
+          this._document._installWindowNamedPropertiesForSubtree(parent);
+        }
+        if (hasFormsAbove) {
+          this._document._addFormNamedPropertiesForInsertedRange(
+            parentId,
+            previousSiblingId,
+            nextSiblingId
+          );
+        }
+        if (mayUncheckRadios) {
+          this._document._uncheckRadiosForInsertedRange(parentId, previousSiblingId, nextSiblingId);
+        }
+      }
+      return;
+    }
+    const parent = this._document._wrap(parentId);
+    const fragment = fragmentFromHtml(this._document, html);
+    parent._replaceChild(fragment, this);
+  }
+
+  get id(): string {
+    return getAttributeOf(this, "id") ?? "";
+  }
+
+  set id(value: string) {
+    setAttributeOf(this, "id", value);
+  }
+
+  get slot(): string {
+    return getAttributeOf(this, "slot") ?? "";
+  }
+
+  set slot(value: string) {
+    setAttributeOf(this, "slot", String(value));
+  }
+
+  get className(): string {
+    return getAttributeOf(this, "class") ?? "";
+  }
+
+  set className(value: string) {
+    setAttributeOf(this, "class", value);
+  }
+
+  get classList(): DOMTokenList {
+    this.#classList ??= new DOMTokenList(this, "class");
+    return this.#classList;
+  }
+
+  set classList(value: string | DOMTokenList) {
+    this.className = String(value);
+  }
+
+  get role(): string | null {
+    return getAttributeOf(this, "role");
+  }
+
+  set role(value: string | null) {
+    if (value == null) {
+      removeAttributeOf(this, "role");
+      return;
+    }
+    setAttributeOf(this, "role", String(value));
+  }
+
+  get dataset(): DOMStringMap {
+    this.#dataset ??= createDataset(this);
+    return this.#dataset;
+  }
+
+  get style(): CSSStyleDeclaration {
+    this.#style ??= new CSSStyleDeclaration(getAttributeOf(this, "style") ?? "", this);
+    return this.#style;
+  }
+
+  set style(value: string | CSSStyleDeclaration) {
+    const cssText = value == null ? "" : String(value);
+    this.style.cssText = cssText;
+    if (cssText === "") {
+      setAttributeOf(this, "style", "");
+    }
+  }
+
+  // The root element's client area is the viewport, excluding scrollbars,
+  // which a headless window does not draw.
+  get clientWidth(): number {
+    const box = layoutBoxOf(this);
+    if (box !== undefined) {
+      return layoutClientSize(this, box, "width");
+    }
+    const viewport = this.#viewportWindow();
+    return viewport ? viewport._viewportWidth : 0;
+  }
+
+  get clientHeight(): number {
+    const box = layoutBoxOf(this);
+    if (box !== undefined) {
+      return layoutClientSize(this, box, "height");
+    }
+    const viewport = this.#viewportWindow();
+    return viewport ? viewport._viewportHeight : 0;
+  }
+
+  // Without native layout, the root element's client area is still the
+  // viewport.
+  #viewportWindow(): Window | null {
+    const document = this._document;
+    return document.documentElement === this && document._isShownInWindow()
+      ? document._associatedWindow
+      : null;
+  }
+
+  get clientLeft(): number {
+    const box = layoutBoxOf(this);
+    return box && !isInlineBox(this) ? Math.round(box.borderLeft) : 0;
+  }
+
+  get clientTop(): number {
+    const box = layoutBoxOf(this);
+    return box && !isInlineBox(this) ? Math.round(box.borderTop) : 0;
+  }
+
+  get scrollWidth(): number {
+    const box = layoutBoxOf(this);
+    if (box !== undefined) {
+      return layoutScrollSize(this, box, "width");
+    }
+    return this.clientWidth;
+  }
+
+  get scrollHeight(): number {
+    const box = layoutBoxOf(this);
+    if (box !== undefined) {
+      return layoutScrollSize(this, box, "height");
+    }
+    return this.clientHeight;
+  }
+
+  get scrollLeft(): number {
+    this.#reclampScroll();
+    return this.#scrollLeft;
+  }
+
+  /**
+   * Keeps the stored offsets within the scroll range as content changes size, as Chromium
+   * clamps them after layout (firing scroll when that moves them).
+   */
+  #reclampScroll(): void {
+    if (
+      (this.#scrollLeft === 0 && this.#scrollTop === 0) ||
+      !nativeScrolling(this) ||
+      isScrollAnimating(this) ||
+      // Boxless elements keep their offsets, which Chromium restores when they are laid out.
+      layoutBoxOf(this) == null
+    ) {
+      return;
+    }
+    const x = clampScroll(this, this.#scrollLeft, "width");
+    const y = clampScroll(this, this.#scrollTop, "height");
+    if (x !== this.#scrollLeft || y !== this.#scrollTop) {
+      this.#scrollLeft = x;
+      this.#scrollTop = y;
+      pushScrollOffset(this, x, y);
+      noteScrolled(this);
+    }
+  }
+
+  set scrollLeft(value: number) {
+    if (nativeScrolling(this)) {
+      scrollElement(this, normalizeScrollValue(value), undefined, "auto");
+      return;
+    }
+    this.#scrollLeft = clampScroll(this, normalizeScrollValue(value), "width");
+    pushScrollOffset(this, this.#scrollLeft, this.#scrollTop);
+    notifyIntersectionObservers();
+  }
+
+  get scrollTop(): number {
+    this.#reclampScroll();
+    return this.#scrollTop;
+  }
+
+  set scrollTop(value: number) {
+    if (nativeScrolling(this)) {
+      scrollElement(this, undefined, normalizeScrollValue(value), "auto");
+      return;
+    }
+    this.#scrollTop = clampScroll(this, normalizeScrollValue(value), "height");
+    pushScrollOffset(this, this.#scrollLeft, this.#scrollTop);
+    notifyIntersectionObservers();
+  }
+
+  /** The scroll offset, for the runtime's own use (not through page-replaceable accessors). */
+  _scrollPosition(): [number, number] {
+    this.#reclampScroll();
+    return [this.#scrollLeft, this.#scrollTop];
+  }
+
+  /** Moves the scroll offset (clamped) without events or snapping; true when it changed. */
+  _setScrollOffset(left: number, top: number): boolean {
+    const x = Number.isFinite(left) ? clampScroll(this, left, "width") : this.#scrollLeft;
+    const y = Number.isFinite(top) ? clampScroll(this, top, "height") : this.#scrollTop;
+    if (x === this.#scrollLeft && y === this.#scrollTop) {
+      return false;
+    }
+    this.#scrollLeft = x;
+    this.#scrollTop = y;
+    pushScrollOffset(this, x, y);
+    notifyIntersectionObservers();
+    return true;
+  }
+
+  /** The slot this element is assigned to in an open shadow tree, or null. */
+  get assignedSlot(): HTMLSlotElement | null {
+    return assignedSlotFor(this, true);
+  }
+
+  animate(
+    keyframes: Parameters<typeof animateElement>[1],
+    options?: Parameters<typeof animateElement>[2]
+  ): Animation {
+    return animateElement(this, keyframes, options);
+  }
+
+  getAnimations(options?: { subtree?: boolean }): Animation[] {
+    const document = this.ownerDocument;
+    if (!document) {
+      return [];
+    }
+    const subtree = Boolean(options?.subtree);
+    // An element's own animations leave out those of its pseudo-elements, and its
+    // subtree's include a ::before or ::after only while it is generated (Chromium).
+    return animationsOf(document, (target, pseudoElement) =>
+      subtree
+        ? this.contains(target as unknown as Node) &&
+          (pseudoElement === null ||
+            !/^::?(before|after)$/i.test(pseudoElement) ||
+            !["none", "normal", ""].includes(
+              computedStyleFor(target as unknown as Element, pseudoElement).content
+            ))
+        : target === this && pseudoElement === null
+    );
+  }
+
+  getBoundingClientRect(): DOMRect {
+    const box = layoutBoxOf(this);
+    if (box !== undefined) {
+      if (box === null) {
+        // Elements inside an <svg> have no CSS box; their geometry comes from SVG.
+        const svg = svgClientRect(this);
+        return svg
+          ? new DOMRect(svg.minX, svg.minY, svg.maxX - svg.minX, svg.maxY - svg.minY)
+          : new DOMRect(0, 0, 0, 0);
+      }
+      const scroll = ancestorScrollOffset(this, box);
+      const [left, top, right, bottom] = box.transformed;
+      // Chromium's rect is floats: its size is the float difference of the edges.
+      return new DOMRect(
+        left - scroll.x,
+        top - scroll.y,
+        Math.fround(right - left),
+        Math.fround(bottom - top)
+      );
+    }
+    // Layout off: all geometry is zero, as in jsdom (docs/design/defaults.md).
+    return new DOMRect(0, 0, 0, 0);
+  }
+
+  /**
+   * CSSOM View's checkVisibility(): false without a box (not connected, display: none on
+   * it or a flat-tree ancestor, display: contents) or under content-visibility: hidden,
+   * and, when asked, for opacity: 0 on it or an ancestor or a visibility other than
+   * visible.
+   */
+  checkVisibility(options?: {
+    checkOpacity?: boolean;
+    checkVisibilityCSS?: boolean;
+    opacityProperty?: boolean;
+    visibilityProperty?: boolean;
+    contentVisibilityAuto?: boolean;
+  }): boolean {
+    if (!this.isConnected) {
+      return false;
+    }
+    const box = layoutBoxOf(this);
+    if (box === null && !svgClientRect(this)) {
+      return false;
+    }
+    const checkOpacity = Boolean(options?.checkOpacity || options?.opacityProperty);
+    const checkVisibilityCSS = Boolean(options?.checkVisibilityCSS || options?.visibilityProperty);
+    const own = computedStyleFor(this);
+    // Stylo walks the flat tree itself, in one call.
+    const visible = styloCheckVisibility(
+      own,
+      (box === undefined ? 1 : 0) | (checkOpacity ? 2 : 0) | (checkVisibilityCSS ? 4 : 0)
+    );
+    if (visible !== null) {
+      return visible;
+    }
+    if (box === undefined && own.display === "contents") {
+      return false;
+    }
+    for (let element: Element | null = this; element; element = flatParent(element)) {
+      const style = element === this ? own : computedStyleFor(element);
+      if (box === undefined && style.display === "none") {
+        return false;
+      }
+      const contentVisibility = style.getPropertyValue("content-visibility");
+      if (element !== this && contentVisibility === "hidden") {
+        return false;
+      }
+      if (checkOpacity && style.opacity === "0") {
+        return false;
+      }
+    }
+    if (checkVisibilityCSS) {
+      return own.visibility !== "hidden" && own.visibility !== "collapse";
+    }
+    return true;
+  }
+
+  getClientRects(): DOMRectList {
+    const fragments = layoutFragmentsOf(this);
+    if (fragments !== undefined) {
+      const box = layoutBoxOf(this);
+      if (!box) {
+        const svg = svgClientRect(this);
+        return new DOMRectList(
+          ILLEGAL_CONSTRUCTOR_SYMBOL,
+          svg ? [new DOMRect(svg.minX, svg.minY, svg.maxX - svg.minX, svg.maxY - svg.minY)] : []
+        );
+      }
+      const scroll = ancestorScrollOffset(this, box);
+      const rects: DOMRect[] = [];
+      for (let i = 0; i + 3 < fragments.length; i += 4) {
+        rects.push(
+          new DOMRect(
+            fragments[i] - scroll.x,
+            fragments[i + 1] - scroll.y,
+            fragments[i + 2] - fragments[i],
+            fragments[i + 3] - fragments[i + 1]
+          )
+        );
+      }
+      return new DOMRectList(ILLEGAL_CONSTRUCTOR_SYMBOL, rects);
+    }
+    if (this.ownerDocument && this.isConnected && elementDisplay(this) !== "none") {
+      return new DOMRectList(ILLEGAL_CONSTRUCTOR_SYMBOL, [this.getBoundingClientRect()]);
+    }
+    return new DOMRectList(ILLEGAL_CONSTRUCTOR_SYMBOL);
+  }
+
+  setAttribute(name: string, value: string): void {
+    if (name?.length === 4 && this instanceof HTMLInputElement && asciiLowercase(name) === "type") {
+      const previousType = canonicalInputType(this);
+      this.#setAttribute(name, value);
+      applyInputTypeChange(this, previousType);
+      return;
+    }
+    if (name?.length === 7 && this instanceof HTMLElement && asciiLowercase(name) === "popover") {
+      const oldValue = this.getAttribute("popover");
+      this.#setAttribute(name, value);
+      popoverAttributeChanged(this, oldValue);
+      return;
+    }
+    this.#setAttribute(name, value);
+    if (
+      name?.length === 8 &&
+      this instanceof HTMLFieldSetElement &&
+      asciiLowercase(name) === "disabled"
+    ) {
+      blurFocusInDisabledFieldset(this);
+    } else if (this._document._activeElementRaw() === this) {
+      blurAfterFocusAttributeChange(this, asciiLowercase(String(name)), false);
+    }
+  }
+
+  #setAttribute(name: string, value: string): void {
+    if (runtimeStats.enabled) {
+      recordOperation("setAttribute");
+    }
+    validateAttributeName(name, "setAttribute", "Element");
+    const normalizedName = this.#normalizeAttributeName(name);
+    const shouldSyncFormNames =
+      (normalizedName === "id" || normalizedName === "name") &&
+      this instanceof HTMLElement &&
+      isFormAssociatedElement(this);
+    const stringValue = String(value);
+    if (
+      normalizedName === "sandbox" &&
+      this instanceof HTMLElement &&
+      this.localName === "iframe"
+    ) {
+      reportInvalidIframeSandboxFlags(this, stringValue);
+    }
+    const slotSnapshot =
+      normalizedName === "slot"
+        ? slotChangeSnapshotForSlottable(this)
+        : this instanceof HTMLSlotElement && normalizedName === "name"
+          ? slotChangeSnapshotForSlot(this)
+          : null;
+    const windowNameFromAttribute = normalizedName === "name" && exposesWindowName(this);
+    const shouldSyncWindowName =
+      (normalizedName === "id" || windowNameFromAttribute) && stringValue !== "";
+    const hasObservers = hasMutationObservers();
+    const hasCustomElements = this._document._hasCustomElementDefinitions();
+    if (!suppressedAttributeNodeSync.has(this)) {
+      const inferredNamespace = inferredAttributeNamespace(normalizedName);
+      if (inferredNamespace !== null || elementAttributeNodes.has(this)) {
+        setStoredAttributeNode(this, normalizedName, inferredNamespace, stringValue);
+      }
+    }
+    // An element without a parent defers its init; one with a pending init has none.
+    // Both reads come from the tree-link mirror, without a napi call when it answers.
+    // Observers of other nodes can't see a parentless element, so it defers with them too.
+    const parentless =
+      !hasCustomElements &&
+      (this._pendingInit !== null || this._parentId() === null) &&
+      !(hasObservers && mayObserveParentlessNode(this));
+    if (parentless || (!hasObservers && !hasCustomElements)) {
+      const connected = !parentless && this.isConnected;
+      if (parentless) {
+        setPendingElementAttribute(this, normalizedName, stringValue);
+        this.#syncStyleObjectFromAttribute(normalizedName, stringValue);
+        // A deferred element has no parent, so it is not rendered and asking costs a napi call.
+        this._document._bumpMutationVersion(false, false);
+        notifyResizeObserversForAttribute(this, normalizedName);
+        notifySlotChanges(slotSnapshot);
+        return;
+      }
+      flushPendingElementInit(this);
+      this._document._native.setAttribute(this._id, normalizedName, stringValue);
+      this.#syncStyleObjectFromAttribute(normalizedName, stringValue);
+      this._document._bumpMutationVersion(
+        styleRelevantAttribute(normalizedName, this) &&
+          (connected || this._document._isRenderedForStyle(this)),
+        false
+      );
+      notifyResizeObserversForAttribute(this, normalizedName);
+      if (shouldSyncWindowName && (connected || this.isConnected)) {
+        this._document._installWindowNamedProperty(stringValue, windowNameFromAttribute);
+      }
+      if (shouldSyncFormNames) {
+        syncAssociatedFormNamedProperties(this);
+      }
+      notifySlotChanges(slotSnapshot);
+      return;
+    }
+
+    flushPendingElementInit(this);
+    // Read the old value only for a custom element callback or an observer
+    // that asked for it; decide which observers are interested before the
+    // change, as the DOM queues their records.
+    const mutationPlan = hasObservers ? planAttributeMutation(this, normalizedName) : null;
+    const oldValue =
+      hasCustomElements || mutationPlan?.needsOldValue
+        ? getAttributeOf(this, normalizedName)
+        : null;
+    this._document._native.setAttribute(this._id, normalizedName, stringValue);
+    this.#syncStyleObjectFromAttribute(normalizedName, stringValue);
+    this._document._bumpMutationVersion(
+      styleRelevantAttribute(normalizedName, this) && this._document._isRenderedForStyle(this),
+      false
+    );
+    notifyResizeObserversForAttribute(this, normalizedName);
+    if (shouldSyncWindowName && this.isConnected) {
+      this._document._installWindowNamedProperty(stringValue, windowNameFromAttribute);
+    }
+    if (shouldSyncFormNames) {
+      syncAssociatedFormNamedProperties(this);
+    }
+    if (hasCustomElements) {
+      notifyCustomElementAttributeChanged(this, normalizedName, oldValue, stringValue);
+    }
+    if (mutationPlan) {
+      deliverAttributeMutation(mutationPlan, this, normalizedName, oldValue);
+    }
+    notifySlotChanges(slotSnapshot);
+  }
+
+  getAttribute(name: string): string | null {
+    const normalizedName = this.#normalizeAttributeName(name);
+    const pendingValue = pendingElementAttribute(this, normalizedName);
+    return pendingValue === undefined
+      ? this._document._native.getAttribute(this._id, normalizedName)
+      : pendingValue;
+  }
+
+  #syncStyleObjectFromAttribute(name: string, value: string | null): void {
+    const cssText = value ?? "";
+    if (name === "style" && this.#style && this.#style.cssText !== cssText) {
+      this.#style._setCssTextFromAttribute(cssText);
+    }
+  }
+
+  getAttributeNS(namespaceURI: string | null, localName: string): string | null {
+    const normalizedNamespace = normalizeAttributeNamespace(namespaceURI);
+    if (normalizedNamespace !== null) {
+      recordParsedAttributeNamespaces(this);
+    }
+    // The *NS methods match the local name exactly, without HTML's lowercasing.
+    const normalizedLocalName = String(localName);
+    const stored = storedAttributeNode(this, normalizedNamespace, normalizedLocalName);
+    if (stored) {
+      return stored[attrValueSymbol];
+    }
+    return normalizedNamespace === null ? getAttributeOf(this, normalizedLocalName) : null;
+  }
+
+  setAttributeNS(namespaceURI: string | null, qualifiedName: string, value: string): void {
+    recordParsedAttributeNamespaces(this);
+    const normalizedNamespace = normalizeAttributeNamespace(namespaceURI);
+    const normalizedName = String(qualifiedName);
+    const previousNullNamespaceValue =
+      normalizedNamespace === null ? null : getAttributeOf(this, normalizedName);
+    const storedAttributes = elementAttributeNodes.get(this);
+    const hasStoredNonNullNamespaceAttribute =
+      normalizedNamespace !== null &&
+      [...(storedAttributes?.values() ?? [])].some(
+        (attribute) => attribute.name === normalizedName && attribute.namespaceURI !== null
+      );
+    const shouldPreserveNullNamespaceAttribute =
+      normalizedNamespace !== null &&
+      normalizedNamespace !== XMLNS_NAMESPACE &&
+      previousNullNamespaceValue !== null &&
+      (storedAttributeNode(this, null, normalizedName) !== null ||
+        !hasStoredNonNullNamespaceAttribute);
+    if (
+      shouldPreserveNullNamespaceAttribute &&
+      storedAttributeNode(this, null, normalizedName) === null
+    ) {
+      setStoredAttributeNode(this, normalizedName, null, previousNullNamespaceValue);
+    }
+    const previousNamespacedValue =
+      normalizedNamespace === null
+        ? null
+        : this.getAttributeNS(
+            normalizedNamespace,
+            normalizedName.slice(normalizedName.indexOf(":") + 1)
+          );
+    setStoredAttributeNode(this, normalizedName, normalizedNamespace, String(value));
+    if (normalizedNamespace !== null) {
+      flushPendingElementInit(this);
+      this._document._native.setAttribute(this._id, normalizedName, String(value));
+      if (shouldPreserveNullNamespaceAttribute && previousNullNamespaceValue !== null) {
+        this._document._native.setAttribute(this._id, normalizedName, previousNullNamespaceValue);
+      }
+      this._document._bumpMutationVersion();
+      if (this._document._hasCustomElementDefinitions()) {
+        notifyCustomElementAttributeChanged(
+          this,
+          normalizedName.slice(normalizedName.indexOf(":") + 1),
+          previousNamespacedValue,
+          String(value),
+          normalizedNamespace
+        );
+      }
+      return;
+    }
+    suppressedAttributeNodeSync.add(this);
+    try {
+      setAttributeOf(this, normalizedName, value);
+      if (shouldPreserveNullNamespaceAttribute && previousNullNamespaceValue !== null) {
+        setAttributeOf(this, normalizedName, previousNullNamespaceValue);
+      }
+    } finally {
+      suppressedAttributeNodeSync.delete(this);
+    }
+  }
+
+  removeAttributeNS(namespaceURI: string | null, localName: string): void {
+    const normalizedNamespace = normalizeAttributeNamespace(namespaceURI);
+    if (normalizedNamespace !== null) {
+      recordParsedAttributeNamespaces(this);
+    }
+    // The *NS methods match the local name exactly, without HTML's lowercasing.
+    const normalizedLocalName = String(localName);
+    const stored = storedAttributeNode(this, normalizedNamespace, normalizedLocalName);
+    if (stored) {
+      detachStoredAttributeNode(this, normalizedNamespace, normalizedLocalName);
+      suppressedAttributeNodeSync.add(this);
+      try {
+        removeAttributeOf(this, stored.name);
+      } finally {
+        suppressedAttributeNodeSync.delete(this);
+      }
+      return;
+    }
+    if (normalizedNamespace === null) {
+      removeAttributeOf(this, normalizedLocalName);
+    }
+  }
+
+  hasAttributeNS(namespaceURI: string | null, localName: string): boolean {
+    return this.getAttributeNS(namespaceURI, localName) !== null;
+  }
+
+  getAttributeNode(name: string): Attr | null {
+    const normalizedName = this.#normalizeAttributeName(name);
+    return attrForElement(this, normalizedName);
+  }
+
+  getAttributeNodeNS(namespaceURI: string | null, localName: string): Attr | null {
+    return attrForElement(this, String(localName), namespaceURI);
+  }
+
+  setAttributeNode(attribute: Attr): Attr | null {
+    return this.setAttributeNodeNS(attribute);
+  }
+
+  setAttributeNodeNS(attribute: Attr): Attr | null {
+    if (!(attribute instanceof Attr)) {
+      throw new TypeError(
+        "Failed to execute 'setAttributeNode' on 'Element': parameter 1 is not of type 'Attr'."
+      );
+    }
+    const previous = this.getAttributeNodeNS(attribute.namespaceURI, attribute.localName);
+    const key = attributeNodeKey(attribute.namespaceURI, attribute.localName);
+    const nextValue = attribute.value ?? "";
+    if (attribute.ownerElement && attribute.ownerElement !== this) {
+      attribute.ownerElement.removeAttributeNode(attribute);
+    }
+    attribute[attrValueSymbol] = nextValue;
+    attribute[attrOwnerElementSymbol] = this;
+    storedAttributeNodesFor(this).set(key, attribute);
+    noteAttributeNodesChanged();
+    this.setAttributeNS(attribute.namespaceURI, attribute.name, nextValue);
+    if (previous && previous !== attribute) {
+      previous[attrOwnerElementSymbol] = null;
+    }
+    return previous === attribute ? null : previous;
+  }
+
+  removeAttributeNode(attribute: Attr): Attr {
+    if (!(attribute instanceof Attr)) {
+      throw new TypeError(
+        "Failed to execute 'removeAttributeNode' on 'Element': parameter 1 is not of type 'Attr'."
+      );
+    }
+    const current = this.getAttributeNodeNS(attribute.namespaceURI, attribute.localName);
+    if (!current) {
+      throw new DOMException("The node is not an attribute of this element.", "NotFoundError");
+    }
+    this.removeAttributeNS(attribute.namespaceURI, attribute.localName);
+    detachStoredAttributeNode(this, attribute.namespaceURI, attribute.localName);
+    current[attrOwnerElementSymbol] = null;
+    return current;
+  }
+
+  hasAttribute(name: string): boolean {
+    return getAttributeOf(this, name) !== null;
+  }
+
+  hasAttributes(): boolean {
+    return this.getAttributeNames().length > 0;
+  }
+
+  getAttributeNames(): string[] {
+    const names = this._document._native.attributeNames(this._id);
+    const pendingInit = this._pendingInit;
+    let nextNames = names;
+    if (pendingInit) {
+      const { attributeNames, attributeValues } = pendingInit;
+      if (attributeValues.includes(null)) {
+        nextNames = names.filter((name) => attributeValues[attributeNames.indexOf(name)] !== null);
+      }
+      for (let index = 0; index < attributeNames.length; index++) {
+        const name = attributeNames[index];
+        if (attributeValues[index] !== null && !nextNames.includes(name)) {
+          nextNames.push(name);
+        }
+      }
+    }
+    const storedAttributes = elementAttributeNodes.get(this);
+    if (!storedAttributes || storedAttributes.size === 0) {
+      return nextNames;
+    }
+    const storedByName = new Map<string, Attr[]>();
+    for (const attribute of storedAttributes.values()) {
+      const names = storedByName.get(attribute.name);
+      if (names) {
+        names.push(attribute);
+      } else {
+        storedByName.set(attribute.name, [attribute]);
+      }
+    }
+    const orderedNames: string[] = [];
+    const emittedStoredAttributes = new Set<Attr>();
+    for (const name of nextNames) {
+      const stored =
+        storedByName.get(name) ??
+        (this.namespaceURI === HTML_NAMESPACE ? storedByName.get(name.toLowerCase()) : undefined);
+      if (!stored) {
+        orderedNames.push(name);
+        continue;
+      }
+      for (const attribute of stored) {
+        orderedNames.push(attribute.name);
+        emittedStoredAttributes.add(attribute);
+      }
+    }
+    for (const attribute of storedAttributes.values()) {
+      if (!emittedStoredAttributes.has(attribute)) {
+        orderedNames.push(attribute.name);
+      }
+    }
+    return orderedNames;
+  }
+
+  get attributes(): NamedNodeMap {
+    // One live map per element, as the DOM Standard requires: el.attributes === el.attributes.
+    this.#attributes ??= new NamedNodeMap(this._attributeNodes(), this, true);
+    return this.#attributes;
+  }
+
+  /** The element's attributes as Attr nodes, in order, which its live NamedNodeMap holds. */
+  _attributeNodes(): Attr[] {
+    recordParsedAttributeNamespaces(this);
+    const names = this.getAttributeNames();
+    const nodes: Attr[] = [];
+    const stored = elementAttributeNodes.get(this);
+    if (stored === undefined || stored.size === 0) {
+      for (const name of names) {
+        const attribute = attrForElement(this, name);
+        if (attribute !== null) {
+          nodes.push(attribute);
+        }
+      }
+      return nodes;
+    }
+    // Attributes in different namespaces can share a qualified name: each gets its own node.
+    const storedByName = new Map<string, Attr[]>();
+    for (const attribute of stored.values()) {
+      const attributes = storedByName.get(attribute.name);
+      if (attributes) {
+        attributes.push(attribute);
+      } else {
+        storedByName.set(attribute.name, [attribute]);
+      }
+    }
+    for (const name of names) {
+      const attribute = storedByName.get(name)?.shift() ?? attrForElement(this, name);
+      if (attribute !== null) {
+        nodes.push(attribute);
+      }
+    }
+    return nodes;
+  }
+
+  matches(selector: string): boolean {
+    const normalizedSelector = normalizeSelectorForMethod(selector, "matches", this);
+    try {
+      flushPendingElementInit(this);
+      return this._document._matchesSelector(this._id, normalizedSelector);
+    } catch {
+      throw invalidSelectorError("matches", selectorReceiverName(this), normalizedSelector);
+    }
+  }
+
+  webkitMatchesSelector(selector: string): boolean {
+    return this.matches(selector);
+  }
+
+  scrollIntoView(arg?: boolean | ScrollIntoViewOptions): void {
+    if (nativeScrolling(this)) {
+      scrollIntoView(this, arg);
+    }
+  }
+
+  /** Chromium's non-standard scrollIntoViewIfNeeded (centers by default). */
+  scrollIntoViewIfNeeded(centerIfNeeded = true): void {
+    if (nativeScrolling(this)) {
+      scrollIntoViewIfNeeded(this, centerIfNeeded !== false);
+    }
+  }
+
+  removeAttribute(name: string): void {
+    if (name?.length === 4 && this instanceof HTMLInputElement && asciiLowercase(name) === "type") {
+      const previousType = canonicalInputType(this);
+      this.#removeAttribute(name);
+      applyInputTypeChange(this, previousType);
+      return;
+    }
+    if (name?.length === 7 && this instanceof HTMLElement && asciiLowercase(name) === "popover") {
+      const oldValue = this.getAttribute("popover");
+      this.#removeAttribute(name);
+      popoverAttributeChanged(this, oldValue);
+      return;
+    }
+    this.#removeAttribute(name);
+    if (this._document._activeElementRaw() === this) {
+      blurAfterFocusAttributeChange(this, asciiLowercase(String(name)), true);
+    }
+  }
+
+  #removeAttribute(name: string): void {
+    if (runtimeStats.enabled) {
+      recordOperation("removeAttribute");
+    }
+    const normalizedName = this.#normalizeAttributeName(name);
+    const shouldSyncFormNames =
+      (normalizedName === "id" || normalizedName === "name" || normalizedName === "form") &&
+      this instanceof HTMLElement &&
+      isFormAssociatedElement(this);
+    const oldValue = getAttributeOf(this, normalizedName);
+    if (oldValue === null) {
+      return;
+    }
+    const slotSnapshot =
+      normalizedName === "slot"
+        ? slotChangeSnapshotForSlottable(this)
+        : this instanceof HTMLSlotElement && normalizedName === "name"
+          ? slotChangeSnapshotForSlot(this)
+          : null;
+    if (!suppressedAttributeNodeSync.has(this)) {
+      detachStoredAttributeNodesByName(this, normalizedName);
+    }
+    const hasObservers = hasMutationObservers();
+    const hasCustomElements = this._document._hasCustomElementDefinitions();
+    const deferred = canDeferElementInit(this, hasObservers, hasCustomElements);
+    if (deferred || (!hasObservers && !hasCustomElements)) {
+      if (deferred) {
+        setPendingElementAttribute(this, normalizedName, null);
+        this.#syncStyleObjectFromAttribute(normalizedName, null);
+        // Not rendered: a deferred element has no parent.
+        this._document._bumpMutationVersion(false, false);
+        notifyResizeObserversForAttribute(this, normalizedName);
+        if (shouldSyncFormNames) {
+          syncAssociatedFormNamedProperties(this);
+        }
+        notifySlotChanges(slotSnapshot);
+        return;
+      }
+      flushPendingElementInit(this);
+      this._document._native.removeAttribute(this._id, normalizedName);
+      this.#syncStyleObjectFromAttribute(normalizedName, null);
+      this._document._bumpMutationVersion(
+        styleRelevantAttribute(normalizedName, this) && this._document._isRenderedForStyle(this),
+        false
+      );
+      notifyResizeObserversForAttribute(this, normalizedName);
+      if (shouldSyncFormNames) {
+        syncAssociatedFormNamedProperties(this);
+      }
+      notifyCustomElementAttributeChanged(this, normalizedName, oldValue, null);
+      notifySlotChanges(slotSnapshot);
+      return;
+    }
+    flushPendingElementInit(this);
+    if (!hasMutationObservers()) {
+      this._document._native.removeAttribute(this._id, normalizedName);
+      this.#syncStyleObjectFromAttribute(normalizedName, null);
+      this._document._bumpMutationVersion(
+        styleRelevantAttribute(normalizedName, this) && this._document._isRenderedForStyle(this),
+        false
+      );
+      notifyResizeObserversForAttribute(this, normalizedName);
+      if (shouldSyncFormNames) {
+        syncAssociatedFormNamedProperties(this);
+      }
+      notifyCustomElementAttributeChanged(this, normalizedName, oldValue, null);
+      notifySlotChanges(slotSnapshot);
+      return;
+    }
+
+    this._document._native.removeAttribute(this._id, normalizedName);
+    this.#syncStyleObjectFromAttribute(normalizedName, null);
+    this._document._bumpMutationVersion(
+      styleRelevantAttribute(normalizedName, this) && this._document._isRenderedForStyle(this),
+      false
+    );
+    notifyResizeObserversForAttribute(this, normalizedName);
+    if (shouldSyncFormNames) {
+      syncAssociatedFormNamedProperties(this);
+    }
+    notifyCustomElementAttributeChanged(this, normalizedName, oldValue, null);
+    notifyMutation({
+      type: "attributes",
+      target: this,
+      addedNodes: [],
+      removedNodes: [],
+      attributeName: normalizedName,
+      oldValue
+    });
+    notifySlotChanges(slotSnapshot);
+  }
+
+  toggleAttribute(name: string, force?: boolean): boolean {
+    validateAttributeName(name, "toggleAttribute", "Element");
+    if (force === true) {
+      setAttributeOf(this, name, "");
+      return true;
+    }
+    if (force === false) {
+      removeAttributeOf(this, name);
+      return false;
+    }
+    if (hasAttributeOf(this, name)) {
+      removeAttributeOf(this, name);
+      return false;
+    }
+    setAttributeOf(this, name, "");
+    return true;
+  }
+
+  querySelector(selector: string): Element | null {
+    const normalizedSelector = normalizeSelectorForMethod(selector, "querySelector", this);
+    flushPendingElementInit(this);
+    let id: NodeId | null;
+    try {
+      id = this._document._querySelector(this._id, normalizedSelector);
+    } catch {
+      throw invalidSelectorError("querySelector", selectorReceiverName(this), normalizedSelector);
+    }
+    return id == null ? null : (this._document._wrap(id) as Element);
+  }
+
+  querySelectorAll(selector: string): NativeNodeList<Element> {
+    const normalizedSelector = normalizeSelectorForMethod(selector, "querySelectorAll", this);
+    flushPendingElementInit(this);
+    let result: NodeIdRange | readonly NodeId[];
+    try {
+      result = this._document._querySelectorAllResult(this._id, normalizedSelector);
+    } catch {
+      throw invalidSelectorError(
+        "querySelectorAll",
+        selectorReceiverName(this),
+        normalizedSelector
+      );
+    }
+    return new NativeNodeList(this._document, result);
+  }
+
+  closest(selector: string): Element | null {
+    flushPendingElementInit(this);
+    const normalizedSelector = normalizeSelectorForMethod(selector, "closest", this);
+    let id: NodeId | null;
+    try {
+      id = this._document._closest(this._id, normalizedSelector);
+    } catch {
+      throw invalidSelectorError("closest", selectorReceiverName(this), normalizedSelector);
+    }
+    return id == null ? null : (this._document._wrap(id) as Element);
+  }
+
+  getElementsByTagName(qualifiedName: string): HTMLCollection<Element> {
+    flushPendingElementInit(this);
+    return this._document._elementsByQualifiedName(this._id, String(qualifiedName));
+  }
+
+  getElementsByTagNameNS(namespace: string | null, localName: string): HTMLCollection<Element> {
+    flushPendingElementInit(this);
+    return this._document._elementsByNamespace(this._id, namespace, String(localName));
+  }
+
+  getElementsByClassName(classNames: string): HTMLCollection<Element> {
+    flushPendingElementInit(this);
+    const names = String(classNames);
+    // Live: the ids are read again once the document changes, and follow the element
+    // when it is adopted.
+    return new HTMLCollection(
+      this._document,
+      () => this._document._elementsByClassName(this._id, names),
+      undefined,
+      { owner: this }
+    );
+  }
+
+  insertAdjacentElement(position: string, element: Element): Element | null {
+    if (!(element instanceof Element)) {
+      throw new TypeError(
+        "Failed to execute 'insertAdjacentElement' on 'Element': parameter 2 is not of type 'Element'."
+      );
+    }
+    return this.#insertAdjacentNode(position, element) ? element : null;
+  }
+
+  insertAdjacentHTML(position: string, html: string): void {
+    flushPendingElementInit(this);
+    if (!hasMutationObservers() && !this._document._hasCustomElementDefinitions()) {
+      const normalized = position.toLowerCase();
+      let moved = false;
+      let installRootId: NodeId | null = null;
+      let previousSiblingId: NodeId | null = null;
+      let referenceId: NodeId | null = null;
+      switch (normalized) {
+        case "beforebegin": {
+          const parentId = this._document._native.parentNode(this._id);
+          if (parentId != null) {
+            previousSiblingId = this._document._native.previousSibling(this._id) ?? null;
+            referenceId = this._id;
+            moved = this._document._native.insertHtmlFragment(parentId, referenceId, html, "div");
+            installRootId = parentId;
+          }
+          break;
+        }
+        case "afterbegin":
+          referenceId = this._document._native.firstChild(this._id) ?? null;
+          moved = this._document._native.insertHtmlFragment(this._id, referenceId, html, "div");
+          installRootId = this._id;
+          break;
+        case "beforeend":
+          previousSiblingId = this._document._native.lastChild(this._id) ?? null;
+          moved = this._document._native.insertHtmlFragment(this._id, null, html, "div");
+          installRootId = this._id;
+          break;
+        case "afterend": {
+          const parentId = this._document._native.parentNode(this._id);
+          if (parentId != null) {
+            previousSiblingId = this._id;
+            referenceId = this._document._native.nextSibling(this._id) ?? null;
+            moved = this._document._native.insertHtmlFragment(parentId, referenceId, html, "div");
+            installRootId = parentId;
+          }
+          break;
+        }
+        default:
+          throw new DOMException(
+            "Position must be one of beforebegin, afterbegin, beforeend, or afterend",
+            "SyntaxError"
+          );
+      }
+      if (moved) {
+        this._document._bumpMutationVersion();
+        if (installRootId != null) {
+          const installRoot = this._document._wrap(installRootId);
+          if (installRoot.isConnected) {
+            this._document._installWindowNamedPropertiesForInsertedRange(
+              installRootId,
+              previousSiblingId,
+              referenceId
+            );
+          }
+          this._document._addFormNamedPropertiesForInsertedRange(
+            installRootId,
+            previousSiblingId,
+            referenceId
+          );
+          this._document._uncheckRadiosForInsertedRange(
+            installRootId,
+            previousSiblingId,
+            referenceId
+          );
+        }
+      }
+      return;
+    }
+    this.#insertAdjacentNode(position, fragmentFromHtml(this._document, html));
+  }
+
+  insertAdjacentText(position: string, data: string): void {
+    const text = String(data);
+    if (text === "") {
+      return;
+    }
+    this.#insertAdjacentNode(position, this._document.createTextNode(text));
+  }
+
+  scroll(options?: ScrollToOptions): void;
+  scroll(x: number, y: number): void;
+  scroll(first?: number | ScrollToOptions, second?: number): void {
+    applyElementScroll(this, "scroll", first, second, false);
+  }
+
+  scrollTo(options?: ScrollToOptions): void;
+  scrollTo(x: number, y: number): void;
+  scrollTo(first?: number | ScrollToOptions, second?: number): void {
+    applyElementScroll(this, "scrollTo", first, second, false);
+  }
+
+  scrollBy(options?: ScrollToOptions): void;
+  scrollBy(x: number, y: number): void;
+  scrollBy(first?: number | ScrollToOptions, second?: number): void {
+    applyElementScroll(this, "scrollBy", first, second, true);
+  }
+
+  setPointerCapture(pointerId: number): void {
+    setPointerCaptureForElement(this, pointerId);
+  }
+
+  hasPointerCapture(pointerId: number): boolean {
+    return hasPointerCaptureForElement(this, pointerId);
+  }
+
+  releasePointerCapture(pointerId: number): void {
+    releasePointerCaptureForElement(this, pointerId);
+  }
+
+  #insertAdjacentNode(position: string, node: Node): Node | null {
+    switch (position.toLowerCase()) {
+      case "beforebegin":
+        return this.parentNode ? this.parentNode._insertBefore(node, this) : null;
+      case "afterbegin":
+        return this._insertBefore(node, this.firstChild);
+      case "beforeend":
+        return this._appendChild(node);
+      case "afterend":
+        return this.parentNode ? this.parentNode._insertBefore(node, this.nextSibling) : null;
+      default:
+        throw new DOMException(
+          "Position must be one of beforebegin, afterbegin, beforeend, or afterend",
+          "SyntaxError"
+        );
+    }
+  }
+
+  #normalizeAttributeName(name: string): string {
+    const value = typeof name === "string" ? name : String(name);
+    // Most names have no uppercase, so lowercasing would not change them.
+    if (lowercaseAttributeNames.has(value)) {
+      return value;
+    }
+    let lowercase = this.#lowercasesAttributeNames;
+    if (lowercase === null) {
+      lowercase =
+        this._document.contentType === "text/html" && this.namespaceURI === HTML_NAMESPACE;
+      // An element's namespace is fixed once it is recorded; until then it may still be
+      // inferred from a future parent, so the answer is not kept.
+      if (
+        this._document._hasRecordedNamespace(this._id) &&
+        !Object.hasOwn(this, elementNamespaceURISymbol)
+      ) {
+        this.#lowercasesAttributeNames = lowercase;
+      }
+    }
+    // ASCII lowercase: toLowerCase() also maps letters such as "Ä".
+    const lower = value.toLowerCase();
+    if (lower === value) {
+      // toLowerCase() maps A-Z too, so the name has no ASCII uppercase.
+      if (lowercaseAttributeNames.size >= LOWERCASE_ATTRIBUTE_NAME_LIMIT) {
+        lowercaseAttributeNames.clear();
+      }
+      lowercaseAttributeNames.add(value);
+      return value;
+    }
+    if (!lowercase) {
+      return value;
+    }
+    return !nonAsciiPattern.test(value) ? lower : asciiLowercase(value);
+  }
+}
+
+const nonAsciiPattern = /[\u0080-\uffff]/;
+/** Attribute names without ASCII uppercase, which every element keeps as they are; bounded. */
+const lowercaseAttributeNames = new Set<string>();
+const LOWERCASE_ATTRIBUTE_NAME_LIMIT = 4096;
+
+captureAttributeMethods(Element.prototype);
+
+// Attr is a node, so it has the namespace lookups too, from its element.
+for (const [name, lookup] of [
+  ["lookupPrefix", lookupNamespacePrefix],
+  ["lookupNamespaceURI", lookupNamespaceURIFor],
+  ["isDefaultNamespace", isDefaultNamespaceOf]
+] as const) {
+  Object.defineProperty(Attr.prototype, name, {
+    configurable: true,
+    writable: true,
+    value(this: Attr, argument: string | null) {
+      return lookup(this, argument);
+    }
+  });
+}
+
+type AriaReflectedProperties = {
+  [Property in Exclude<(typeof ariaPropertyNames)[number], "role">]: string | null;
+} & {
+  ariaActiveDescendantElement: Element | null;
+} & {
+  [Property in Exclude<AriaElementReferenceProperty, "ariaActiveDescendantElement">]:
+    | readonly Element[]
+    | null;
+};
+// The ARIA properties installed below.
+// oxlint-disable-next-line typescript/no-unsafe-declaration-merging
+export interface Element extends AriaReflectedProperties {}
+
+// ARIAMixin: each aria* property reflects its aria-* attribute as a nullable
+// string, as role does above; ariaAutoComplete reflects aria-autocomplete.
+for (const property of ariaPropertyNames) {
+  if (property === "role") {
+    continue;
+  }
+  const attribute = `aria-${property.slice(4).toLowerCase()}`;
+  Object.defineProperty(Element.prototype, property, {
+    configurable: true,
+    enumerable: true,
+    get(this: Element): string | null {
+      return getAttributeOf(this, attribute);
+    },
+    set(this: Element, value: string | null) {
+      if (value == null) {
+        removeAttributeOf(this, attribute);
+      } else {
+        setAttributeOf(this, attribute, String(value));
+      }
+    }
+  });
+}
+installAriaElementReferenceProperties(Element.prototype);
+
+export interface ScrollIntoViewOptions {
+  behavior?: "auto" | "instant" | "smooth";
+  block?: "start" | "center" | "end" | "nearest";
+  inline?: "start" | "center" | "end" | "nearest";
+}

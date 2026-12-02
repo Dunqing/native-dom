@@ -1,6 +1,6 @@
 // The canvas element, OffscreenCanvas and the 2D context's objects.
 import { getAttributeOf, setAttributeOf } from "../attribute-access.js";
-import { HTMLElement } from "../core.js";
+import { HTMLElement } from "./html-element.js";
 import { DOMMatrix, type DOMMatrixInit } from "../dom-matrix.js";
 import { DOMException } from "../errors.js";
 import { defineEventHandlerAttributes, type Event } from "../events.js";

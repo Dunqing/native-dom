@@ -217,18 +217,35 @@ access. Each runtime phase therefore also compares `dist/index.js` with the pare
 for new init wrappers, and checks that `Window` setup registers globals in the same
 order (WPT and happy-dom upstream catch a change there).
 
-Load order during R1 and R2. An element module extends `HTMLElement`, `SVGElement` or
-`Element` when it loads, so those classes must exist before it does. If `index.ts` kept
-them and imported the element modules, ES modules would run the element modules first and
-fail. R1 therefore moves the rest of `index.ts` into `core.ts`, which R2 splits into
-`dom/` and `window/`. `index.ts` keeps only the exports: it loads `core.ts`, then the
-element modules. Element modules import from `core.ts` and from each other. `core.ts` and
-all other modules import element classes from `index.ts`, and use them only inside
-functions, so `core.ts` always loads first. Statements that run at load time and touch
-classes from several element modules run in `html/legacy-reflection.ts`, which `index.ts`
-loads last, in the order `index.ts` ran them, so each prototype keeps the order of its
-properties. `wrapper-factory.ts` keeps its `switch` over tag names; R2 replaces it with
-registration once the cycle is gone, and times that change.
+Load order. An element module extends `HTMLElement`, `SVGElement` or `Element` when it
+loads, so those classes must exist before it does. If `index.ts` kept them and imported the
+element modules, ES modules would run the element modules first and fail. R1 therefore
+moved the rest of `index.ts` into `core.ts`, and R2 split `core.ts` into `dom/` (`Node`,
+`Document`, `Element`, character data, `DocumentType`, `DocumentFragment`, `ShadowRoot` and
+their helpers), `window/` (`Window` and its helpers) and `html/html-element.ts` (with the
+form-control, style sheet and script helpers beside it). The rule from R1 stays: a module
+imports a class it extends, and any helper it uses, from that class's module; it imports
+every other DOM class from `index.ts`, and uses it only inside functions. Without the
+imports through `index.ts`, the runtime's import graph has no cycle through the DOM core
+(the cycles left, such as `events.ts` with `platform.ts`, are R3's modules), so every base
+class loads before its subclasses. Removing the imports through `index.ts` as well would
+mean late binding in every module that names an element class, which is not a move, so
+`index.ts` stays the one place that cycles go through. `index.ts` keeps only the exports:
+it first loads `load-order.ts`, which loads the modules `core.ts` depended on in the order
+`core.ts` loaded them (`platform.ts` extends `events.ts`'s `EventTarget` at load time, and
+only that order loads `events.ts` first), then the DOM core, then the element modules.
+Statements that run at load time and touch classes from several element modules run in
+`html/legacy-reflection.ts`, which `index.ts` loads last, in the order `index.ts` ran them,
+so each prototype keeps the order of its properties.
+
+`Document` stays one class of about 3,000 lines in `dom/document.ts`. It has 126 private
+members (`#` fields and methods) that most of its methods use, and private members can't
+be used outside the class body, so a split needs accessor functions for private state
+(an extra call on hot paths such as wrapping and queries) or a change to the prototype
+chain; neither is a move. `wrapper-factory.ts` keeps its `switch` over tag names:
+registration by the element modules would not remove a cycle while other modules import
+element classes through `index.ts`, and it changes the `createElement` hot path, so it is
+a separate, timed change.
 
 | Phase                                              | Estimate                                                                 | Done when                                                                                                                                                                                                                                                       | Files                                  |
 | -------------------------------------------------- | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |

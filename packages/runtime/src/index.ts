@@ -1,38 +1,14 @@
-// The package's exports. core.ts holds the DOM core (Node, Element, HTMLElement, Document,
-// Window) and loads first; the element modules below extend its classes as they load. Other
-// runtime modules import element classes from this file rather than from their modules, so
-// that core.ts always loads first (docs/design/code-structure.md, "Migration").
+// The package's exports. The DOM core (dom/, window/, html/html-element.ts) loads before the
+// element modules below, which extend its classes as they load. Modules import a base class
+// they extend from its module, and every other DOM class from this file, using it only
+// inside functions, so a base class always loads before its subclasses
+// (docs/design/code-structure.md, "Migration").
+import "./load-order.js";
+export { Attr, NamedNodeMap } from "./attribute-nodes.js";
+export { type DOMStringMap, DOMTokenList } from "./attributes.js";
+export { HTMLCollection, NativeNodeList, RadioNodeList } from "./collections.js";
 export {
-  type AddEventListenerOptions,
-  Animation,
-  AnimationEffect,
-  AnimationEvent,
-  type AnimationEventInit,
-  AnimationPlaybackEvent,
-  AnimationTimeline,
-  Attr,
-  BeforeInputEvent,
-  type BeforeInputEventInit,
-  BeforeUnloadEvent,
-  type BeforeUnloadEventInit,
-  Blob,
-  BlobEvent,
-  type BlobEventInit,
-  CDATASection,
-  CharacterData,
-  Clipboard,
-  ClipboardEvent,
-  type ClipboardEventInit,
-  ClipboardItem,
-  CloseEvent,
-  type CloseEventInit,
-  CommandEvent,
-  type CommandEventInit,
-  Comment,
-  CompositionEvent,
-  type CompositionEventInit,
   CSS,
-  CSSAnimation,
   CSSConditionRule,
   CSSContainerRule,
   CSSFontFaceRule,
@@ -51,40 +27,41 @@ export {
   CSSStyleSheet,
   CSSStyleValue,
   CSSSupportsRule,
-  CSSTransition,
   CSSUnitValue,
+  MediaList,
+  StylePropertyMap,
+  StylePropertyMapReadOnly
+} from "./css.js";
+export {
   type CustomElementConstructor,
   type CustomElementDefinition,
-  CustomElementRegistry,
+  CustomElementRegistry
+} from "./custom-elements.js";
+export { DOMImplementation, DOMParser, XMLSerializer } from "./document-io.js";
+export { DOMException } from "./errors.js";
+export { CustomStateSet, ElementInternals } from "./element-internals.js";
+export { FormData, type FormDataEntryValue } from "./form-data.js";
+export { FileReader } from "./file-reader.js";
+export {
+  type AddEventListenerOptions,
+  AnimationEvent,
+  type AnimationEventInit,
+  BeforeInputEvent,
+  type BeforeInputEventInit,
+  BeforeUnloadEvent,
+  type BeforeUnloadEventInit,
+  BlobEvent,
+  type BlobEventInit,
+  ClipboardEvent,
+  type ClipboardEventInit,
+  CloseEvent,
+  type CloseEventInit,
+  CompositionEvent,
+  type CompositionEventInit,
   CustomEvent,
   type CustomEventInit,
-  CustomStateSet,
-  DataTransfer,
-  DataTransferItem,
-  DataTransferItemList,
-  Document,
-  DocumentFragment,
-  DocumentTimeline,
-  DocumentType,
-  DOMException,
-  DOMImplementation,
-  DOMMatrix,
-  type DOMMatrixInit,
-  DOMMatrixReadOnly,
-  DOMParser,
-  DOMPoint,
-  type DOMPointInit,
-  DOMPointReadOnly,
-  DOMRect,
-  type DOMRectInit,
-  DOMRectList,
-  DOMRectReadOnly,
-  type DOMStringMap,
-  DOMTokenList,
   DragEvent,
   type DragEventInit,
-  Element,
-  ElementInternals,
   ErrorEvent,
   type ErrorEventInit,
   Event,
@@ -93,93 +70,141 @@ export {
   type EventListenerOptions,
   type EventModifierInit,
   EventTarget,
-  File,
-  FileList,
-  FileReader,
   FocusEvent,
   type FocusEventInit,
-  FormData,
-  type FormDataEntryValue,
   FormDataEvent,
-  type HappyDOMDetachedWindowAPI,
   HashChangeEvent,
   type HashChangeEventInit,
-  History,
-  HTMLCollection,
-  HTMLDocument,
-  HTMLElement,
-  IdleDeadline,
   InputEvent,
   type InputEventInit,
-  IntersectionObserver,
-  type IntersectionObserverCallback,
-  IntersectionObserverEntry,
-  type IntersectionObserverInit,
   KeyboardEvent,
   type KeyboardEventInit,
-  KeyframeEffect,
-  Location,
-  MediaList,
   MediaQueryList,
   MediaQueryListEvent,
   MessageEvent,
   type MessageEventInit,
-  MimeType,
-  MimeTypeArray,
   MouseEvent,
   type MouseEventInit,
   MutationEvent,
   type MutationEventInit,
+  PageTransitionEvent,
+  type PageTransitionEventInit,
+  PointerEvent,
+  type PointerEventInit,
+  PopStateEvent,
+  type PopStateEventInit,
+  ProgressEvent,
+  type ProgressEventInit,
+  PromiseRejectionEvent,
+  type PromiseRejectionEventInit,
+  StorageEvent,
+  type StorageEventInit,
+  SubmitEvent,
+  type SubmitEventInit,
+  TextEvent,
+  type TextEventInit,
+  TimeEvent,
+  type TimeEventInit,
+  Touch,
+  TouchEvent,
+  type TouchEventInit,
+  type TouchInit,
+  TrackEvent,
+  type TrackEventInit,
+  TransitionEvent,
+  type TransitionEventInit,
+  UIEvent,
+  type UIEventInit,
+  WebGLContextEvent,
+  type WebGLContextEventInit,
+  WheelEvent,
+  type WheelEventInit
+} from "./events.js";
+export { VisualViewport } from "./visual-viewport.js";
+export {
+  Animation,
+  AnimationEffect,
+  AnimationPlaybackEvent,
+  AnimationTimeline,
+  CSSAnimation,
+  CSSTransition,
+  DocumentTimeline,
+  KeyframeEffect
+} from "./animations.js";
+export {
+  DOMPoint,
+  type DOMPointInit,
+  DOMPointReadOnly,
+  DOMRect,
+  type DOMRectInit,
+  DOMRectList,
+  DOMRectReadOnly,
+  ValidityState
+} from "./geometry.js";
+export { DOMMatrix, type DOMMatrixInit, DOMMatrixReadOnly } from "./dom-matrix.js";
+export { Blob, File } from "./file.js";
+export { History } from "./history.js";
+export {
+  CommandEvent,
+  type CommandEventInit,
+  ToggleEvent,
+  type ToggleEventInit
+} from "./top-layer.js";
+export { RemotePlayback, TimeRanges } from "./media-primitives.js";
+export {
   MutationObserver,
   type MutationObserverInit,
   MutationRecord,
-  type MutationRecordType,
-  NamedNodeMap,
-  NativeNodeList,
+  type MutationRecordType
+} from "./mutation.js";
+export {
+  IntersectionObserver,
+  type IntersectionObserverCallback,
+  IntersectionObserverEntry,
+  type IntersectionObserverInit,
+  ResizeObserver,
+  type ResizeObserverCallback,
+  ResizeObserverEntry,
+  ResizeObserverSize
+} from "./observers.js";
+export { Range, Selection, StaticRange } from "./range.js";
+export {
+  Clipboard,
+  ClipboardItem,
+  DataTransfer,
+  DataTransferItem,
+  DataTransferItemList,
+  FileList,
+  Location,
+  MimeType,
+  MimeTypeArray,
   Navigator,
-  Node,
-  NodeFilter,
-  type NodeFilterCallback,
-  NodeIterator,
-  PageTransitionEvent,
-  type PageTransitionEventInit,
   PermissionNameEnum,
   Permissions,
   PermissionStatus,
   Plugin,
   PluginArray,
-  PointerEvent,
-  type PointerEventInit,
-  PopStateEvent,
-  type PopStateEventInit,
-  ProcessingInstruction,
-  ProgressEvent,
-  type ProgressEventInit,
-  PromiseRejectionEvent,
-  type PromiseRejectionEventInit,
-  RadioNodeList,
-  Range,
-  RemotePlayback,
-  ResizeObserver,
-  type ResizeObserverCallback,
-  ResizeObserverEntry,
-  ResizeObserverSize,
   Screen,
   ScreenDetailed,
   ScreenDetails,
   ScreenOrientation,
-  type ScrollIntoViewOptions,
-  Selection,
-  ShadowRoot,
-  type ShadowRootInit,
-  StaticRange,
   Storage,
-  StorageEvent,
-  type StorageEventInit,
-  StylePropertyMap,
-  StylePropertyMapReadOnly,
-  SubmitEvent,
-  type SubmitEventInit,
+  URL
+} from "./platform.js";
+export { NodeFilter, type NodeFilterCallback, NodeIterator, TreeWalker } from "./traversal.js";
+export {
+  VirtualConsole,
+  VirtualConsoleLogLevelEnum,
+  VirtualConsoleLogTypeEnum,
+  VirtualConsolePrinter
+} from "./virtual-console.js";
+export type { HappyDOMDetachedWindowAPI, WindowOptions } from "./window-options.js";
+export {
+  XMLHttpRequest,
+  XMLHttpRequestEventTarget,
+  XMLHttpRequestUpload
+} from "./xml-http-request.js";
+export {
   SVGAngle,
   SVGAnimatedAngle,
   SVGAnimatedBoolean,
@@ -207,45 +232,24 @@ export {
   SVGStringList,
   SVGTransform,
   SVGTransformList,
-  SVGUnitTypes,
-  Text,
-  TextEvent,
-  type TextEventInit,
-  TimeEvent,
-  type TimeEventInit,
-  TimeRanges,
-  ToggleEvent,
-  type ToggleEventInit,
-  Touch,
-  TouchEvent,
-  type TouchEventInit,
-  type TouchInit,
-  TrackEvent,
-  type TrackEventInit,
-  TransitionEvent,
-  type TransitionEventInit,
-  TreeWalker,
-  UIEvent,
-  type UIEventInit,
-  URL,
-  ValidityState,
-  VirtualConsole,
-  VirtualConsoleLogLevelEnum,
-  VirtualConsoleLogTypeEnum,
-  VirtualConsolePrinter,
-  VisualViewport,
-  WebGLContextEvent,
-  type WebGLContextEventInit,
-  WheelEvent,
-  type WheelEventInit,
-  Window,
-  type WindowOptions,
-  XMLDocument,
-  XMLHttpRequest,
-  XMLHttpRequestEventTarget,
-  XMLHttpRequestUpload,
-  XMLSerializer
-} from "./core.js";
+  SVGUnitTypes
+} from "./svg.js";
+export { IdleDeadline } from "./window/window-support.js";
+export { Window } from "./window/window.js";
+export { Node } from "./dom/node.js";
+export { Document, HTMLDocument, XMLDocument } from "./dom/document.js";
+export { Element, type ScrollIntoViewOptions } from "./dom/element.js";
+export { HTMLElement } from "./html/html-element.js";
+export {
+  CDATASection,
+  CharacterData,
+  Comment,
+  ProcessingInstruction,
+  Text
+} from "./dom/character-data.js";
+export { DocumentType } from "./dom/document-type.js";
+export { DocumentFragment } from "./dom/document-fragment.js";
+export { ShadowRoot, type ShadowRootInit } from "./dom/shadow-root.js";
 export {
   SVGAElement,
   SVGAnimateElement,

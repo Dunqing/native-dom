@@ -2,14 +2,10 @@
 import type { NativeDocument as NativeDocumentBinding } from "@native-dom/native-core";
 import { getAttributeOf, hasAttributeOf, setAttributeOf } from "../attribute-access.js";
 import { DOMTokenList } from "../attributes.js";
-import {
-  defineHTMLElementForwarders,
-  type Document,
-  fetchPriorityOf,
-  hostScheduleTask,
-  HTMLElement,
-  readLinkedStylesheet
-} from "../core.js";
+import { hostScheduleTask } from "../window/host-timers.js";
+import type { Document } from "../dom/document.js";
+import { defineHTMLElementForwarders, HTMLElement } from "./html-element.js";
+import { fetchPriorityOf, readLinkedStylesheet } from "./resource-loading.js";
 import { createOwnedStyleSheet, type CSSStyleSheet } from "../css.js";
 import { resolveElementUrl, resolveUrlAgainst } from "../dom-utils.js";
 import { defineEventHandlerAttributes, Event } from "../events.js";

@@ -1,0 +1,3184 @@
+// Document: element creation, wrappers and their lifetime, query caches, focus and the
+// document's own state. HTMLDocument and XMLDocument are Document itself.
+import type {
+  NativeDocument as NativeDocumentBinding,
+  WindowNamedProperties
+} from "@native-dom/native-core";
+import { LINK_FIRST_CHILD, TreeLinks } from "../tree-links.js";
+import { WrapperGroup } from "../wrapper-groups.js";
+import { Attr } from "../attribute-nodes.js";
+import { activeDocument, isValidXmlName } from "../character-data-utils.js";
+import { HTMLCollection, NativeNodeList } from "../collections.js";
+import {
+  compiledSelector,
+  type NodeIdRange,
+  querySelectorAllIds,
+  querySelectorAllRange
+} from "../query-results.js";
+import {
+  cssEscape,
+  type CSSStyleSheet,
+  observeAdoptedStyleSheets,
+  replaceAdoptedStyleSheets
+} from "../css.js";
+import type { CustomElementDefinition } from "../custom-elements.js";
+import {
+  constructCustomElementOrReport,
+  upgradeCustomElementsInSubtree
+} from "../custom-element-lifecycle.js";
+import { markCustomElementCandidateSubtree } from "../custom-element-candidates.js";
+import { type CookieEntry, cookieKey, parseDocumentCookie } from "../cookies.js";
+import { DOMImplementation } from "../document-io.js";
+import { resolveUrlAgainst } from "../dom-utils.js";
+import { adoptNodeIntoDocument, importNodeIntoDocument } from "../document-node-helpers.js";
+import { DOMException } from "../errors.js";
+import {
+  addFormNamedProperties,
+  type FormNamedPropertiesInsertion,
+  isFormAssociatedElement,
+  syncFormNamedProperties
+} from "../forms.js";
+import {
+  BeforeUnloadEvent,
+  CompositionEvent,
+  CustomEvent,
+  defineEventHandlerAttributes,
+  DragEvent,
+  Event,
+  FocusEvent,
+  HashChangeEvent,
+  KeyboardEvent,
+  MessageEvent,
+  MouseEvent,
+  StorageEvent,
+  TextEvent,
+  TransitionEvent,
+  UIEvent
+} from "../events.js";
+import { getAttributeOf, setAttributeOf } from "../attribute-access.js";
+import {
+  type Animation,
+  animationsOf,
+  documentTimeline,
+  type DocumentTimeline
+} from "../animations.js";
+import { asciiLowercase } from "../element-names.js";
+import { SelectorMatchCache, SelectorResultCache } from "../selector-cache.js";
+import { fragmentFromHtml } from "../html-fragment.js";
+import { reflectedKeyword } from "../idl-reflection.js";
+import {
+  controlStateFlags,
+  htmlElementState,
+  setSelectorFormState,
+  styloDirtyControls
+} from "../html-state.js";
+import {
+  documentActiveElement,
+  isConnectedForFocus,
+  queueFocusFixup,
+  runFocusFixup,
+  type UserFocusInput
+} from "../html-interaction.js";
+import { canEdit, canRedo, canUndo, selectAll, userEdit, userHistory } from "../editing.js";
+import { sharedHTMLElementMember } from "../shared-html-element-members.js";
+import type { NodeId } from "../node-id.js";
+import { notifyIntersectionObservers } from "../observers.js";
+import { Range, type Selection } from "../range.js";
+import { flushStyloControls, noteStyleMutation } from "../rendering.js";
+import {
+  prepareNativeDocument,
+  recordNativeCall,
+  recordOperation,
+  recordWrapperCreated,
+  runtimeStats
+} from "../stats.js";
+import { type Location, URL } from "../platform.js";
+import { hasPendingElementInit } from "../pending-element-init.js";
+import { NodeFilter, type NodeFilterCallback, NodeIterator, TreeWalker } from "../traversal.js";
+import { documentTitleTextContent } from "../title-text.js";
+import { createHTMLElementWrapper, createSVGElementWrapper } from "../wrapper-factory.js";
+import {
+  HTMLFormElement,
+  HTMLHtmlElement,
+  type HTMLIFrameElement,
+  type HTMLImageElement,
+  type HTMLScriptElement,
+  HTMLUnknownElement,
+  MathMLElement
+} from "../index.js";
+import { hostSetTimeout } from "../window/host-timers.js";
+import {
+  HTML_NAMESPACE,
+  htmlNodeNames,
+  invalidSelectorError,
+  isValidElementLocalName,
+  LOWERCASE_ASCII_NAME,
+  MATHML_ANNOTATION_XML_HTML_ENCODINGS,
+  MATHML_NAMESPACE,
+  NATIVE_NAMESPACE_URIS,
+  NO_NODE,
+  normalizeSelectorForMethod,
+  ownDocument,
+  parseHtmlDocumentNative,
+  selectorMayMatchTarget,
+  selectorMayMatchTargetOrDirection,
+  storeElementIsValue,
+  SVG_NAMESPACE,
+  validateAndExtractElementName,
+  validateAttributeName,
+  XML_NAMESPACE
+} from "./node-helpers.js";
+import { parseXmlIntoDocument } from "./xml-parser.js";
+import {
+  chromiumEditingCommands,
+  requireCommandArgument,
+  windowNamedPropertyOwners
+} from "../window/window-support.js";
+import { Node } from "./node.js";
+import { liveElementChildren } from "../html/script-running.js";
+import { hitElements, ownedStyleSheets } from "./shadow-root.js";
+import {
+  CDATASection,
+  Comment,
+  DocumentFragment,
+  DocumentType,
+  Element,
+  HTMLElement,
+  ProcessingInstruction,
+  ShadowRoot,
+  Text,
+  Window
+} from "../index.js";
+
+// Read both slots into locals before constructing a wrapper or recursing.
+const wrapMetadata = new Float64Array(2);
+/** Node ids past this aren't mirrored or marked, so their wrappers sit in a `Map`. */
+const MAX_DENSE_NODE_ID = 0x7fffffff;
+/** A node id's slot index plus one (`NodeId::to_js_number`). */
+const NODE_ID_INDEX_MASK = 0xffffff;
+/** Wrappers made between sweeps of detached trees (`#sweepDetachedWrappers`). */
+const WRAPPER_SWEEP_INTERVAL = 4096;
+/** Ancestors `#groupOfTree` reads before it asks native-core. */
+const MAX_GROUP_WALK = 32;
+
+// document.location is [LegacyUnforgeable] (HTML, "The Document object"): an own,
+// non-configurable accessor of each document, as in Chromium. It is null for a document
+// without a browsing context: one from createDocument(), createHTMLDocument(),
+// cloneNode() or DOMParser. Assigning it navigates ([PutForwards=href]).
+const documentLocationDescriptor: PropertyDescriptor = {
+  enumerable: true,
+  configurable: false,
+  get(this: Document): Location | null {
+    return this.defaultView && !this._withoutBrowsingContext
+      ? this._associatedWindow.location
+      : null;
+  },
+  set(this: Document, value: unknown) {
+    const location = this.location;
+    if (location) {
+      location.href = value as string;
+    }
+  }
+};
+
+export class Document extends Node {
+  #children: HTMLCollection<Element> | null = null;
+  readonly defaultView: Window;
+  readonly _associatedWindow: Window;
+  readonly implementation: DOMImplementation;
+  _native: NativeDocumentBinding;
+  /** The native tree links, read without a napi call; replaced with `_native`. */
+  _links: TreeLinks;
+  /** Wrappers by slot index (`#wrapperFor`); a wrapper whose id differs is another node's. */
+  #wrappers: (Node | undefined)[] = [];
+  /** Wrappers of ids past the mirrored range, which have no dense slot. */
+  #wideWrappers: Map<NodeId, Node> | null = null;
+  /** Wrappers adopted into another document, by their old id here. */
+  #adoptedWrappers: Map<NodeId, Node> | null = null;
+  /**
+   * Wrappers of swept detached trees, held weakly (wrapper-groups.ts): the group of each slot's
+   * wrapper, and the wrapper's position in it.
+   */
+  #weakGroups: (WeakRef<WrapperGroup | Node> | undefined)[] = [];
+  #weakPositions: number[] = [];
+  #weakCount = 0;
+  #wrappersSinceSweep = 0;
+  #groupRegistry: FinalizationRegistry<number[] | number> | null = null;
+  /** The group of wrappers alone in their trees (`WrapperGroup.single`). */
+  #singleGroup: WrapperGroup | null = null;
+  /** Ids of collected groups, released to native-core in one call per batch. */
+  #releasedIds: number[] = [];
+  /** Advances when the native store is replaced, so releases for the old one are ignored. */
+  #storeEpoch = 0;
+  /** Whether a form has a wrapper, whose named properties insertions must then keep current. */
+  #hasFormWrappers = false;
+  #activeElement: Element | null = null;
+  #selectorFocusIds: readonly NodeId[] = [];
+  #selectorFocusVersion = -1;
+  #selectorTargetId: NodeId | null = null;
+  #selectorTargetHash: string | null = null;
+  #selectorTargetVersion = -1;
+  #documentNodeId: NodeId;
+  #documentElementId: NodeId;
+  #headId: NodeId;
+  #bodyId: NodeId;
+  #treeRootsVersion = -1;
+  #mutationVersion = 0;
+  #focusFixupQueued = false;
+  // The base URL baseURI last computed, for this mutation version and document URL.
+  #baseUrl = "";
+  #baseUrlFallback = "";
+  #baseUrlVersion = -1;
+  #styleVersion = 0;
+  #treeVersion = 0;
+  #styleSheetOwners: Element[] = [];
+  #styleSheetOwnersVersion = -1;
+  #hasMetaElements = false;
+  #pageColorSchemeVersion = -1;
+  #eventHandlerAttributesVersion = -1;
+  #mayHaveEventHandlerAttributes = true;
+  /** Element namespaces; null for elements in no namespace. */
+  #namespaces = new Map<NodeId, string | null>();
+  #localNames = new Map<NodeId, string>();
+  #prefixes = new Map<NodeId, string>();
+  #tagNameCache = new Map<string, { version: number; ids: readonly NodeId[] }>();
+  #cookies = new Map<string, CookieEntry>();
+  #adoptedStyleSheets: CSSStyleSheet[] = [];
+  #adoptedStyleSheetList: CSSStyleSheet[] | null = null;
+  #queryAllCache = new Map<string, NodeIdRange>();
+  #lastQueryAllRootId: NodeId | null = null;
+  #lastQueryAllSelector = "";
+  #lastQueryAllRange: NodeIdRange | null = null;
+  #queryOneCache = new SelectorResultCache<NodeId | null>();
+  #lastQueryOneRootId: NodeId | null = null;
+  #lastQueryOneSelector = "";
+  #lastQueryOneVersion = -1;
+  #lastQueryOneId: NodeId | null = null;
+  #classNameCache = new Map<
+    string,
+    { readonly version: number; readonly ids: readonly NodeId[] }
+  >();
+  #lastClassNameRootId: NodeId | null = null;
+  #lastClassNameSelector = "";
+  #lastClassNameVersion = -1;
+  #lastClassNameIds: readonly NodeId[] = [];
+  #matchesCache = new SelectorMatchCache();
+  #closestCache = new SelectorResultCache<NodeId | null>();
+  #lastClosestId: NodeId | null = null;
+  #lastClosestSelector = "";
+  #lastClosestVersion = -1;
+  #lastClosestResult: NodeId | null = null;
+  #lastContainsAncestorId: NodeId | null = null;
+  #lastContainsNodeId: NodeId | null = null;
+  #lastContainsVersion = -1;
+  #lastContainsResult = false;
+  #lastCompareLeftId: NodeId | null = null;
+  #lastCompareRightId: NodeId | null = null;
+  #lastCompareVersion = -1;
+  #lastCompareResult = 0;
+  #customElementRegistryVersion = -1;
+  #hasCustomElementDefinitions = false;
+  #windowNamedProperties = new Set<string>();
+  /**
+   * Every name an element in this document has had as an id or exposed name while
+   * connected, whether or not the window got a property for it: the names the
+   * environment global's named properties object (`installWindowNamedPropertiesObject`)
+   * looks up. A superset; the lookup reads the tree.
+   */
+  readonly #windowNamedCandidates = new Set<string>();
+  /** The candidates that came from a `name` attribute, which the lookup also checks. */
+  readonly #windowNameAttributeNames = new Set<string>();
+  static readonly #windowNamedPropertyDescriptors = new Map<string, PropertyDescriptor>();
+  #hasWritten = false;
+  #currentScript: HTMLScriptElement | null = null;
+  #readyState: "interactive" | "complete" = "interactive";
+  #contentType = "text/html";
+
+  constructor(defaultView?: Window, html = "") {
+    // `new Document()` creates an empty XML document without a browsing
+    // context, as in browsers.
+    const constructed = !(defaultView instanceof Window);
+    if (runtimeStats.enabled) {
+      recordNativeCall("parseHtmlDocumentNative");
+    }
+    const native = prepareNativeDocument(parseHtmlDocumentNative(constructed ? "" : html));
+    const documentNodeId = native.documentNode();
+    super(ownDocument, documentNodeId, "#document");
+    Object.defineProperty(this, "location", documentLocationDescriptor);
+    const window = constructed ? activeDocument()._associatedWindow : defaultView;
+    this.defaultView = constructed ? (null as unknown as Window) : window;
+    this._associatedWindow = window;
+    this._native = native;
+    this._links = new TreeLinks(native, documentNodeId);
+    this.#documentNodeId = documentNodeId;
+    this.#documentElementId = native.documentElement();
+    this.#headId = native.head();
+    this.#bodyId = native.body();
+    this.#cacheHtmlDocumentNamespaces();
+    this.implementation = new DOMImplementation(this);
+    if (runtimeStats.enabled) {
+      recordWrapperCreated("#document");
+    }
+    if (constructed) {
+      this._replaceWithCreatedDocument(null, "", null);
+    }
+    hostSetTimeout(() => {
+      if (this.#readyState === "complete") {
+        return;
+      }
+      this.#readyState = "complete";
+      super.dispatchEvent(new Event("readystatechange"));
+    }, 0);
+  }
+
+  get documentElement(): Element {
+    this.#refreshTreeRoots();
+    return this.#documentElementId === NO_NODE
+      ? (null as unknown as Element)
+      : (this._wrap(this.#documentElementId) as Element);
+  }
+
+  /**
+   * Re-derives the document element, the head element, and the body element
+   * from the tree once it has changed: replacing `<html>`'s children (for
+   * example `documentElement.innerHTML = ""`) or removing and re-adding
+   * `<body>` must not leave these pointing at detached nodes.
+   */
+  #refreshTreeRoots(): void {
+    const version = this.#treeVersion;
+    if (this.#treeRootsVersion === version) {
+      return;
+    }
+    this.#treeRootsVersion = version;
+    const native = this._native;
+    if (this.#contentType !== "text/html") {
+      // An XML document's element child is its document element, which the
+      // runtime also hands out as head and body.
+      const root = native.firstElementChild(this.#documentNodeId) ?? NO_NODE;
+      this.#documentElementId = root;
+      this.#headId = root;
+      this.#bodyId = root;
+      return;
+    }
+    const root = native.firstElementChild(this.#documentNodeId);
+    this.#documentElementId = root ?? NO_NODE;
+    this.#headId = NO_NODE;
+    this.#bodyId = NO_NODE;
+    if (root == null || native.nodeName(root) !== "HTML") {
+      return;
+    }
+    for (let child = native.firstElementChild(root); child != null;) {
+      const name = native.nodeName(child);
+      if (name === "HEAD" && this.#headId === NO_NODE) {
+        this.#headId = child;
+      } else if ((name === "BODY" || name === "FRAMESET") && this.#bodyId === NO_NODE) {
+        this.#bodyId = child;
+      }
+      if (this.#headId !== NO_NODE && this.#bodyId !== NO_NODE) {
+        return;
+      }
+      child = native.nextElementSibling(child);
+    }
+  }
+
+  get children(): HTMLCollection<Element> {
+    this.#children ??= liveElementChildren(this, () => this._native.elementChildren(this._id));
+    return this.#children;
+  }
+
+  get childElementCount(): number {
+    return this._native.childElementCount(this._id);
+  }
+
+  get firstElementChild(): Element | null {
+    const id = this._native.firstElementChild(this._id);
+    return id == null ? null : (this._wrap(id) as Element);
+  }
+
+  get lastElementChild(): Element | null {
+    const id = this._native.lastElementChild(this._id);
+    return id == null ? null : (this._wrap(id) as Element);
+  }
+
+  get doctype(): DocumentType | null {
+    const id = this._native.documentType();
+    return id == null ? null : (this._wrap(id) as DocumentType);
+  }
+
+  get head(): Element {
+    this.#refreshTreeRoots();
+    return this.#headId === NO_NODE
+      ? (null as unknown as Element)
+      : (this._wrap(this.#headId, "HEAD") as Element);
+  }
+
+  get body(): HTMLElement {
+    this.#refreshTreeRoots();
+    return this.#bodyId === NO_NODE
+      ? (null as unknown as HTMLElement)
+      : (this._wrap(this.#bodyId) as HTMLElement);
+  }
+
+  /** The html element's dir attribute, as an enumerated attribute. */
+  get dir(): string {
+    const root = this.documentElement;
+    return root instanceof HTMLHtmlElement
+      ? reflectedKeyword(getAttributeOf(root, "dir"), ["ltr", "rtl", "auto"])
+      : "";
+  }
+
+  set dir(value: string) {
+    const root = this.documentElement;
+    if (root instanceof HTMLHtmlElement) {
+      setAttributeOf(root, "dir", String(value));
+    }
+  }
+
+  get URL(): string {
+    return this._associatedWindow.location.href;
+  }
+
+  get documentURI(): string {
+    return this.URL;
+  }
+
+  get domain(): string {
+    try {
+      return new globalThis.URL(this.URL).hostname;
+    } catch {
+      return "";
+    }
+  }
+
+  // An own accessor from documentLocationDescriptor.
+  declare readonly location: Location | null;
+
+  /**
+   * The document base URL: the frozen base URL of the first base element with an href,
+   * which falls back to the document's URL when it doesn't parse or is a data: or
+   * javascript: URL. Element URLs resolve against it, so it is kept until a mutation.
+   */
+  get baseURI(): string {
+    const url = this.URL;
+    if (this.#baseUrlVersion === this.#mutationVersion && this.#baseUrlFallback === url) {
+      return this.#baseUrl;
+    }
+    let baseUrl = url;
+    const href = this.querySelector("base[href]")?.getAttribute("href");
+    if (href != null) {
+      const frozen = resolveUrlAgainst(href, url);
+      if (URL.canParse(frozen) && !/^(?:data|javascript):/i.test(frozen)) {
+        baseUrl = frozen;
+      }
+    }
+    this.#baseUrl = baseUrl;
+    this.#baseUrlFallback = url;
+    this.#baseUrlVersion = this.#mutationVersion;
+    return baseUrl;
+  }
+
+  get characterSet(): string {
+    const label = this.head?.querySelector("meta[charset]")?.getAttribute("charset");
+    // The Encoding Standard's labels for UTF-8 all name "UTF-8".
+    return label == null ||
+      /^\s*(utf-?8|unicode-1-1-utf-8|unicode11utf8|unicode20utf8|x-unicode20utf8)\s*$/i.test(label)
+      ? "UTF-8"
+      : label;
+  }
+
+  get charset(): string {
+    return this.characterSet;
+  }
+
+  /** "BackCompat" in quirks mode, which the parser picks for a missing or legacy doctype. */
+  get compatMode(): string {
+    return this._native.isQuirksMode() ? "BackCompat" : "CSS1Compat";
+  }
+
+  get inputEncoding(): string {
+    return this.characterSet;
+  }
+
+  get contentType(): string {
+    return this.#contentType;
+  }
+
+  get referrer(): string {
+    return "";
+  }
+
+  get readyState(): string {
+    return this.#readyState;
+  }
+
+  get visibilityState(): string {
+    return "visible";
+  }
+
+  get hidden(): boolean {
+    return this.visibilityState !== "visible";
+  }
+
+  /** Forgets every cookie, and returns how many there were (window-reset.ts). */
+  _clearCookies(): number {
+    const count = this.#cookies.size;
+    this.#cookies.clear();
+    return count;
+  }
+
+  get cookie(): string {
+    return [...this.#cookies.values()]
+      .map((cookie) => (cookie.hasValue ? `${cookie.name}=${cookie.value}` : cookie.name))
+      .join("; ");
+  }
+
+  set cookie(value: string) {
+    const cookie = parseDocumentCookie(String(value), this._associatedWindow.location.href);
+    if (!cookie) {
+      return;
+    }
+    const key = cookieKey(cookie);
+    this.#cookies.delete(key);
+    if (!cookie.expired) {
+      this.#cookies.set(key, cookie);
+    }
+  }
+
+  get styleSheets(): readonly CSSStyleSheet[] {
+    // Which elements own sheets changes only with the tree.
+    const version = this._treeVersion();
+    if (version !== this.#styleSheetOwnersVersion) {
+      this.#styleSheetOwners = [...this.querySelectorAll("style,link")];
+      this.#styleSheetOwnersVersion = version;
+    }
+    // Styles are computed after the sheets are read here, so this is where the page's
+    // color scheme catches up with its <meta> elements.
+    if (this.#hasMetaElements) {
+      this.#syncPageColorScheme();
+    }
+    return ownedStyleSheets(this.#styleSheetOwners);
+  }
+
+  /** Internal: a <meta> element was connected, so the page may have a color scheme. */
+  _noteMetaElement(): void {
+    this.#hasMetaElements = true;
+    this.#pageColorSchemeVersion = -1;
+  }
+
+  /**
+   * Gives Stylo the page's color scheme, as Chromium takes it: the content of the
+   * first <meta name=color-scheme> in tree order whose content parses as a
+   * `color-scheme` value. Elements whose `color-scheme` is `normal` use it. Rechecked
+   * on every mutation once a <meta> has been connected (a meta set through innerHTML
+   * before then is missed, as for content-language).
+   */
+  #syncPageColorScheme(): void {
+    if (this.#pageColorSchemeVersion === this.#mutationVersion) {
+      return;
+    }
+    const contents: string[] = [];
+    for (const meta of this._elementsByQualifiedName(this._documentNodeId(), "meta")) {
+      const name = getAttributeOf(meta, "name");
+      const content = getAttributeOf(meta, "content");
+      if (content !== null && name?.toLowerCase() === "color-scheme") {
+        contents.push(content);
+      }
+    }
+    if (this._native.setPageColorScheme(contents)) {
+      // Every element's used color scheme may have changed, though the tree didn't.
+      this._bumpMutationVersion(true, false);
+    }
+    this.#pageColorSchemeVersion = this.#mutationVersion;
+  }
+
+  get adoptedStyleSheets(): CSSStyleSheet[] {
+    return (this.#adoptedStyleSheetList ??= observeAdoptedStyleSheets(this.#adoptedStyleSheets));
+  }
+
+  set adoptedStyleSheets(value: CSSStyleSheet[]) {
+    replaceAdoptedStyleSheets(this.#adoptedStyleSheets, value);
+  }
+
+  /** The adopted sheets, read without the Proxy scripts see. */
+  _adoptedSheets(): readonly CSSStyleSheet[] {
+    return this.#adoptedStyleSheets;
+  }
+
+  get links(): HTMLCollection<Element> {
+    return this.querySelectorAll("a[href],area[href]");
+  }
+
+  get forms(): HTMLCollection<HTMLFormElement> {
+    return new HTMLCollection(
+      this,
+      [...this.querySelectorAll("form")].map((element) => element._nativeId)
+    );
+  }
+
+  get images(): HTMLCollection<HTMLImageElement> {
+    return new HTMLCollection(
+      this,
+      [...this.querySelectorAll("img")].map((element) => element._nativeId)
+    );
+  }
+
+  get scripts(): HTMLCollection<HTMLScriptElement> {
+    return new HTMLCollection(
+      this,
+      [...this.querySelectorAll("script")].map((element) => element._nativeId)
+    );
+  }
+
+  hasFocus(): boolean {
+    // A document without a browsing context, such as createHTMLDocument()'s, has no focus.
+    return this.defaultView !== null && this.documentElement?.isConnected === true;
+  }
+
+  get title(): string {
+    const title = this.head.querySelector("title");
+    if (!title) {
+      return "";
+    }
+    return documentTitleTextContent(title).trim();
+  }
+
+  set title(value: string) {
+    let title = this.head.querySelector("title");
+    if (!title) {
+      title = this.createElement("title");
+      this.head._appendChild(title);
+    }
+    title.textContent = String(value);
+  }
+
+  get ownerDocument(): null {
+    return null;
+  }
+
+  #shadowRootCount = 0;
+
+  /** @internal Records that a shadow root was created in this document. */
+  _noteShadowRoot(): void {
+    this.#shadowRootCount++;
+  }
+
+  /** @internal Whether any shadow root was ever created in this document. */
+  _hasShadowRoots(): boolean {
+    return this.#shadowRootCount > 0;
+  }
+
+  get timeline(): DocumentTimeline {
+    return documentTimeline(this);
+  }
+
+  getAnimations(): Animation[] {
+    return animationsOf(this, () => true);
+  }
+
+  get activeElement(): Element | null {
+    if (this.#activeElement?.ownerDocument === this && isConnectedForFocus(this.#activeElement)) {
+      return documentActiveElement(this.#activeElement);
+    }
+    this._setActiveElement(null);
+    return this.body;
+  }
+
+  get currentScript(): HTMLScriptElement | null {
+    return this.#currentScript;
+  }
+
+  get scrollingElement(): Element {
+    return this.documentElement;
+  }
+
+  querySelector(selector: string): Element | null {
+    const normalizedSelector = normalizeSelectorForMethod(selector, "querySelector", "Document");
+    let id: NodeId | null;
+    try {
+      id = this._querySelector(this.#documentNodeId, normalizedSelector);
+    } catch {
+      throw invalidSelectorError("querySelector", "Document", normalizedSelector);
+    }
+    return id == null ? null : (this._wrap(id) as Element);
+  }
+
+  querySelectorAll(selector: string): NativeNodeList<Element> {
+    const normalizedSelector = normalizeSelectorForMethod(selector, "querySelectorAll", "Document");
+    let result: NodeIdRange | readonly NodeId[];
+    try {
+      result = this._querySelectorAllResult(this.#documentNodeId, normalizedSelector);
+    } catch {
+      throw invalidSelectorError("querySelectorAll", "Document", normalizedSelector);
+    }
+    return new NativeNodeList(this, result);
+  }
+
+  getElementById(id: string): Element | null {
+    const value = String(id);
+    if (value === "") {
+      return null;
+    }
+    const nativeId = this._native.elementById(this.#documentNodeId, value);
+    return nativeId == null ? null : (this._wrap(nativeId) as Element);
+  }
+
+  createAttribute(name: string): Attr {
+    validateAttributeName(name, "createAttribute", "Document");
+    const qualifiedName = String(name);
+    const attr = new Attr(
+      this.#contentType === "text/html" ? asciiLowercase(qualifiedName) : qualifiedName,
+      null,
+      "",
+      this
+    );
+    return attr;
+  }
+
+  createAttributeNS(namespaceURI: string | null, qualifiedName: string): Attr {
+    return new Attr(String(qualifiedName), namespaceURI, "", this);
+  }
+
+  createElement(localName: string, options?: { is?: string }): HTMLElement {
+    if (runtimeStats.enabled) {
+      recordOperation("createElement");
+    }
+    // The common case: a tag name seen before, which is valid and already lowercase.
+    if (this.#contentType === "text/html" && typeof localName === "string") {
+      const nodeName = htmlNodeNames.get(localName);
+      if (nodeName !== undefined) {
+        return this.#createHTMLElement(localName, nodeName, options, true);
+      }
+    }
+    if (!isValidElementLocalName(String(localName))) {
+      throw new DOMException(
+        `Failed to execute 'createElement' on 'Document': The tag name provided ('${String(localName)}') is not a valid name.`,
+        "InvalidCharacterError"
+      );
+    }
+    // In an XML document the name keeps its case, and the element is in the
+    // HTML namespace only for an XHTML document.
+    if (this.#contentType !== "text/html" && !String(localName).includes(":")) {
+      return this.createElementNS(
+        this.#contentType === "application/xhtml+xml" ? HTML_NAMESPACE : null,
+        String(localName),
+        options
+      ) as HTMLElement;
+    }
+    const normalizedName = asciiLowercase(localName);
+    const nodeName = normalizedName.toUpperCase();
+    // Only an ASCII name is its node name in lowercase, which lets the element keep its
+    // names on the wrapper (see #createHTMLElement); the cache holds only those.
+    const ascii = /^\p{ASCII}*$/u.test(normalizedName);
+    if (normalizedName === localName && ascii && htmlNodeNames.size < 512) {
+      htmlNodeNames.set(normalizedName, nodeName);
+    }
+    return this.#createHTMLElement(normalizedName, nodeName, options, ascii);
+  }
+
+  /**
+   * `namesOnWrapper`: the local name is the node name in lowercase, so the element can
+   * keep its namespace and local name on the wrapper instead of in this document's maps,
+   * which would otherwise gain two long-lived entries per created element.
+   */
+  #createHTMLElement(
+    normalizedName: string,
+    nodeName: string,
+    options: { is?: string } | undefined,
+    namesOnWrapper: boolean
+  ): HTMLElement {
+    const id = this._native.createElement(normalizedName);
+    const definition = this.#customElementDefinitionForCreation(normalizedName, options);
+    if (definition || !namesOnWrapper) {
+      // A custom element's constructor can read its names before it has a wrapper.
+      this.#namespaces.set(id, HTML_NAMESPACE);
+      this.#localNames.set(id, normalizedName);
+    }
+    if (definition) {
+      const element = storeElementIsValue(
+        this.#constructCreatedCustomElement(id, nodeName, definition),
+        options?.is
+      ) as HTMLElement;
+      markCustomElementCandidateSubtree(element);
+      return element;
+    }
+    const wrapper = this._wrapCreatedHTMLElement(id, nodeName);
+    wrapper._recordedNamespace = HTML_NAMESPACE;
+    const element = storeElementIsValue(wrapper, options?.is) as HTMLElement;
+    if (normalizedName.includes("-") || options?.is?.includes("-")) {
+      markCustomElementCandidateSubtree(element);
+    }
+    return element;
+  }
+
+  createElementNS(
+    namespaceURI: string | null,
+    qualifiedName: string,
+    options: { is?: string } = {}
+  ): Element {
+    const name = String(qualifiedName);
+    const validated = validateAndExtractElementName(
+      namespaceURI === null || namespaceURI === undefined ? null : String(namespaceURI),
+      name,
+      "createElementNS"
+    );
+    return this._createElementNSUnchecked(
+      validated.namespace,
+      validated.prefix,
+      validated.localName,
+      options
+    );
+  }
+
+  /**
+   * createElementNS() without validating the name: for copies of elements
+   * whose names were valid where they were made, such as a parsed
+   * `<:good:times:>` with no prefix, which importNode() and adoptNode() keep.
+   */
+  _createElementNSUnchecked(
+    namespaceURI: string | null,
+    elementPrefix: string | null,
+    elementLocalName: string,
+    options: { is?: string } = {}
+  ): Element {
+    if (runtimeStats.enabled) {
+      recordOperation("createElementNS");
+    }
+    const name = elementPrefix === null ? elementLocalName : `${elementPrefix}:${elementLocalName}`;
+    const nodeName = namespaceURI === HTML_NAMESPACE ? name.toUpperCase() : name;
+    const id = this._native.createElementNS(name, namespaceURI || null);
+    // The qualified name keeps the prefix; the local name is the part after it.
+    const prefix = elementPrefix;
+    const localName = elementLocalName;
+    if (
+      (namespaceURI === SVG_NAMESPACE || namespaceURI === MATHML_NAMESPACE) &&
+      prefix === null &&
+      LOWERCASE_ASCII_NAME.test(localName)
+    ) {
+      // An SVG or MathML element whose local name is its node name in lowercase keeps its
+      // namespace on the wrapper, as #createHTMLElement does, not in this document's maps.
+      const element = this.#createElementWrapper(id, nodeName, namespaceURI) as Element;
+      element._recordedNamespace = namespaceURI;
+      this.#remember(id, element);
+      if (runtimeStats.enabled) {
+        recordWrapperCreated(nodeName);
+      }
+      if (name.includes("-") || options.is?.includes("-")) {
+        markCustomElementCandidateSubtree(element);
+      }
+      return element;
+    }
+    this.#namespaces.set(id, namespaceURI || null);
+    this.#localNames.set(id, localName);
+    if (prefix !== null) {
+      this.#prefixes.set(id, prefix);
+    }
+    if (namespaceURI === HTML_NAMESPACE) {
+      const definition = this.#customElementDefinitionForCreation(localName, options);
+      if (definition) {
+        const element = storeElementIsValue(
+          this.#constructCreatedCustomElement(id, nodeName, definition),
+          options.is
+        ) as HTMLElement;
+        markCustomElementCandidateSubtree(element);
+        return element;
+      }
+      if (name !== asciiLowercase(name)) {
+        const element = new HTMLUnknownElement(this, id, nodeName);
+        this.#remember(id, element);
+        if (runtimeStats.enabled) {
+          recordWrapperCreated(nodeName);
+        }
+        storeElementIsValue(element, options.is);
+        if (name.includes("-") || options.is?.includes("-")) {
+          markCustomElementCandidateSubtree(element);
+        }
+        return element;
+      }
+    }
+    const element = this._wrap(id, nodeName) as Element;
+    if (namespaceURI === HTML_NAMESPACE) {
+      storeElementIsValue(element, options.is);
+    }
+    if (name.includes("-") || options.is?.includes("-")) {
+      markCustomElementCandidateSubtree(element);
+    }
+    return element;
+  }
+
+  createTextNode(value?: unknown): Text {
+    if (arguments.length === 0) {
+      throw new TypeError(
+        "Failed to execute 'createTextNode' on 'Document': 1 argument required, but only 0 present."
+      );
+    }
+    if (runtimeStats.enabled) {
+      recordOperation("createTextNode");
+    }
+    const id = this._native.createTextNode(String(value));
+    const node = new Text(this, id, "#text");
+    this.#remember(id, node);
+    if (runtimeStats.enabled) {
+      recordWrapperCreated("#text");
+    }
+    return node;
+  }
+
+  createComment(value?: unknown): Comment {
+    if (arguments.length === 0) {
+      throw new TypeError(
+        "Failed to execute 'createComment' on 'Document': 1 argument required, but only 0 present."
+      );
+    }
+    if (runtimeStats.enabled) {
+      recordOperation("createComment");
+    }
+    const id = this._native.createComment(String(value));
+    const node = new Comment(this, id, "#comment");
+    this.#remember(id, node);
+    if (runtimeStats.enabled) {
+      recordWrapperCreated("#comment");
+    }
+    return node;
+  }
+
+  createCDATASection(data: string): CDATASection {
+    if (arguments.length < 1) {
+      throw new TypeError(
+        "Failed to execute 'createCDATASection' on 'Document': 1 argument required, but only 0 present."
+      );
+    }
+    if (this.#contentType === "text/html") {
+      throw new DOMException(
+        "Failed to execute 'createCDATASection' on 'Document': This operation is not supported for HTML documents.",
+        "NotSupportedError"
+      );
+    }
+    const text = String(data);
+    if (text.includes("]]>")) {
+      throw new DOMException(
+        "Failed to execute 'createCDATASection' on 'Document': String cannot contain ']]>' since that is the end delimiter of a CData section.",
+        "InvalidCharacterError"
+      );
+    }
+    const id = this._native.createCDATASection(text);
+    const node = new CDATASection(this, id, "#cdata-section");
+    this.#remember(id, node);
+    return node;
+  }
+
+  createProcessingInstruction(target: string, data: string): ProcessingInstruction {
+    if (arguments.length < 2) {
+      throw new TypeError(
+        `Failed to execute 'createProcessingInstruction' on 'Document': 2 arguments required, but only ${arguments.length} present.`
+      );
+    }
+    const normalizedTarget = String(target);
+    const normalizedData = String(data);
+    if (!isValidXmlName(normalizedTarget)) {
+      throw new DOMException(
+        `Failed to execute 'createProcessingInstruction' on 'Document': The target provided ('${normalizedTarget}') is not a valid name.`,
+        "InvalidCharacterError"
+      );
+    }
+    if (normalizedData.includes("?>")) {
+      throw new DOMException(
+        `Failed to execute 'createProcessingInstruction' on 'Document': The data provided ('?>') contains '?>'`,
+        "InvalidCharacterError"
+      );
+    }
+    const id = this._native.createComment(normalizedData);
+    const node = new ProcessingInstruction(this, id, normalizedTarget);
+    this.#remember(id, node);
+    if (runtimeStats.enabled) {
+      recordWrapperCreated(normalizedTarget);
+    }
+    return node;
+  }
+
+  createDocumentFragment(): DocumentFragment {
+    if (runtimeStats.enabled) {
+      recordOperation("createDocumentFragment");
+    }
+    const id = this._native.createDocumentFragment();
+    const fragment = new DocumentFragment(this, id, "#document-fragment");
+    this.#remember(id, fragment);
+    if (runtimeStats.enabled) {
+      recordWrapperCreated("#document-fragment");
+    }
+    return fragment;
+  }
+
+  createRange(): Range {
+    return new Range(this);
+  }
+
+  createEvent(eventInterface: string): Event {
+    if (arguments.length === 0) {
+      throw new TypeError(
+        "Failed to execute 'createEvent' on 'Document': 1 argument required, but only 0 present."
+      );
+    }
+    // Chromium's table (checked in Chromium 158): the DOM standard's legacy interface names
+    // plus KeyboardEvents, TransitionEvent, DeviceMotionEvent and DeviceOrientationEvent.
+    // Chromium accepts TouchEvent only while it exposes the ontouch* handlers; desktop Chromium
+    // exposes neither (see eventHandlerAttributes in events.ts), so this runtime rejects it.
+    // Other event interfaces are only constructible.
+    let event: Event;
+    switch (String(eventInterface).toLowerCase()) {
+      case "beforeunloadevent":
+        event = new BeforeUnloadEvent("") as unknown as Event;
+        break;
+      case "compositionevent":
+        event = new CompositionEvent("");
+        break;
+      case "customevent":
+        event = new CustomEvent("");
+        break;
+      // The window's DeviceMotionEvent and DeviceOrientationEvent are Event.
+      case "devicemotionevent":
+      case "deviceorientationevent":
+        event = new Event("");
+        break;
+      case "dragevent":
+        event = new DragEvent("");
+        break;
+      case "event":
+      case "events":
+      case "htmlevents":
+      case "svgevents":
+        event = new Event("");
+        break;
+      case "focusevent":
+        event = new FocusEvent("");
+        break;
+      case "hashchangeevent":
+        event = new HashChangeEvent("");
+        break;
+      case "keyboardevent":
+      case "keyboardevents":
+        event = new KeyboardEvent("");
+        break;
+      case "messageevent":
+        event = new MessageEvent("");
+        break;
+      case "mouseevent":
+      case "mouseevents":
+        event = new MouseEvent("");
+        break;
+      case "storageevent":
+        event = new StorageEvent("");
+        break;
+      case "textevent":
+        event = new TextEvent("");
+        break;
+      case "transitionevent":
+        event = new TransitionEvent("");
+        break;
+      case "uievent":
+      case "uievents":
+        event = new UIEvent("");
+        break;
+      default:
+        throw new DOMException(
+          `The event interface "${eventInterface}" is not supported.`,
+          "NotSupportedError"
+        );
+    }
+    return event._clearInitialized();
+  }
+
+  getSelection(): Selection {
+    return this._associatedWindow.getSelection();
+  }
+
+  createTreeWalker(
+    root: Node,
+    whatToShow: number = NodeFilter.SHOW_ALL,
+    filter: NodeFilterCallback | null = null
+  ): TreeWalker {
+    return new TreeWalker(root, whatToShow, filter);
+  }
+
+  createNodeIterator(
+    root: Node,
+    whatToShow: number = NodeFilter.SHOW_ALL,
+    filter: NodeFilterCallback | null = null
+  ): NodeIterator {
+    return new NodeIterator(root, whatToShow, filter);
+  }
+
+  importNode<T extends Node>(node: T, deep = false): T {
+    if (node instanceof Attr) {
+      // An Attr is cloned with its namespace, prefix and value, as the DOM standard has it.
+      return new Attr(node.name, node.namespaceURI, node.value, this) as unknown as T;
+    }
+    const imported = importNodeIntoDocument(this, node, deep);
+    if (!this._hasCustomElementDefinitions()) {
+      return imported as T;
+    }
+    // Clone's upgrade reactions: the copy's custom elements, in tree order.
+    upgradeCustomElementsInSubtree(imported);
+    return this._wrap(imported._nativeId) as T;
+  }
+
+  adoptNode<T extends Node>(node: T): T {
+    if (node instanceof Document) {
+      throw new DOMException("Document nodes cannot be adopted.", "NotSupportedError");
+    }
+    if (node.ownerDocument === this) {
+      node.parentNode?._removeChild(node);
+      return node;
+    }
+
+    return adoptNodeIntoDocument(this, node);
+  }
+
+  getElementsByTagName(qualifiedName: string): HTMLCollection<Element> {
+    return this._elementsByQualifiedName(this.#documentNodeId, String(qualifiedName));
+  }
+
+  getElementsByTagNameNS(namespace: string | null, localName: string): HTMLCollection<Element> {
+    return this._elementsByNamespace(this.#documentNodeId, namespace, String(localName));
+  }
+
+  getElementsByClassName(classNames: string): HTMLCollection<Element> {
+    const rootId = this.#documentNodeId;
+    const names = String(classNames);
+    // Live: the ids are read again once the document changes.
+    return new HTMLCollection(this, () => this._elementsByClassName(rootId, names));
+  }
+
+  getElementsByName(name: string): NativeNodeList<Element> {
+    return new NativeNodeList(
+      this,
+      this._native.elementsByName(this.#documentNodeId, String(name))
+    );
+  }
+
+  // The plain-text editing commands run as in Chromium: insertText, delete and
+  // forwardDelete in the focused text control or editing host (input fires, beforeinput
+  // doesn't), undo and redo over the user's edits (editing.ts), and selectAll. The
+  // others (formatting, clipboard) run none and return false, as in Chromium with no
+  // clipboard access; queryCommandSupported() gives Chromium's answers, so feature
+  // checks see the commands Chrome has and then take the fallback that false leads to.
+  execCommand(commandId: string, showUI?: boolean, value?: string): boolean {
+    requireCommandArgument("execCommand", arguments.length);
+    void showUI;
+    switch (String(commandId).toLowerCase()) {
+      case "inserttext":
+        return (
+          userEdit(this, "insertText", value === undefined ? "" : String(value), true) === true
+        );
+      case "delete":
+        return userEdit(this, "deleteContentBackward", null, true) === true;
+      case "forwarddelete":
+        return userEdit(this, "deleteContentForward", null, true) === true;
+      case "undo":
+        return userHistory(this, false, true);
+      case "redo":
+        return userHistory(this, true, true);
+      case "selectall":
+        selectAll(this);
+        return true;
+      default:
+        return false;
+    }
+  }
+
+  queryCommandEnabled(commandId: string): boolean {
+    requireCommandArgument("queryCommandEnabled", arguments.length);
+    switch (String(commandId).toLowerCase()) {
+      case "inserttext":
+      case "delete":
+      case "forwarddelete":
+        return canEdit(this);
+      case "undo":
+        return canUndo(this);
+      case "redo":
+        return canRedo(this);
+      case "selectall":
+        return true;
+      default:
+        return false;
+    }
+  }
+
+  queryCommandIndeterm(commandId: string): boolean {
+    requireCommandArgument("queryCommandIndeterm", arguments.length);
+    void commandId;
+    return false;
+  }
+
+  queryCommandState(commandId: string): boolean {
+    requireCommandArgument("queryCommandState", arguments.length);
+    void commandId;
+    return false;
+  }
+
+  queryCommandSupported(commandId: string): boolean {
+    requireCommandArgument("queryCommandSupported", arguments.length);
+    return chromiumEditingCommands.has(String(commandId).toLowerCase());
+  }
+
+  queryCommandValue(commandId: string): string {
+    requireCommandArgument("queryCommandValue", arguments.length);
+    void commandId;
+    return "";
+  }
+
+  elementFromPoint(x: number, y: number): Element | null {
+    return hitElements(this, this, x, y, false)[0] ?? null;
+  }
+
+  elementsFromPoint(x: number, y: number): Element[] {
+    return hitElements(this, this, x, y, true);
+  }
+
+  open(): Document {
+    this._replaceWithHtml("");
+    this.#hasWritten = false;
+    this.#readyState = "interactive";
+    return this;
+  }
+
+  close(): void {}
+
+  dispatchEvent(event: Event): boolean {
+    if (event.type !== "load") {
+      return super.dispatchEvent(event);
+    }
+    Object.defineProperty(this, "_eventPath", {
+      configurable: true,
+      value: () => [this]
+    });
+    try {
+      return super.dispatchEvent(event);
+    } finally {
+      delete (this as unknown as { _eventPath?: unknown })._eventPath;
+    }
+  }
+
+  write(...markup: string[]): void {
+    const html = markup.map((part) => String(part)).join("");
+    if (!this.#hasWritten) {
+      this._replaceWithHtml(html);
+      this.#hasWritten = true;
+      return;
+    }
+
+    this.body._appendChild(fragmentFromHtml(this, html));
+  }
+
+  cloneNode(deep = false): Document {
+    // A shallow clone has no children, so it can be given its own document
+    // element; a deep one copies every child, the doctype and comments too.
+    const clone = new Window("").document;
+    clone._replaceWithEmptyDocument(this.contentType);
+    if (deep) {
+      for (const child of this.childNodes) {
+        clone._appendChild(clone.importNode(child, true));
+      }
+    }
+    Object.defineProperty(clone, "defaultView", {
+      configurable: true,
+      value: null
+    });
+    Object.defineProperty(clone, Symbol.for("window"), {
+      configurable: true,
+      value: this.defaultView
+    });
+    return clone;
+  }
+
+  // The user's input as Chromium's :focus-visible heuristics track it (see focusVisibleFor):
+  // whether the user's last focus move was a pointer press, and whether a key was pressed
+  // since the last pointer press.
+  #focusedByPointer = false;
+  #keyboardSincePress = false;
+
+  _noteUserInput(input: UserFocusInput): void {
+    if (input === "keyboard") {
+      this.#keyboardSincePress = true;
+    } else if (input === "pointerPress") {
+      this.#keyboardSincePress = false;
+    } else {
+      this.#focusedByPointer = input === "pointerFocus";
+    }
+  }
+
+  /** Whether script focus shows a focus ring (see focusVisibleFor). */
+  _scriptFocusVisible(): boolean {
+    return !this.#focusedByPointer || this.#keyboardSincePress;
+  }
+
+  _setFocusVisible(visible: boolean): void {
+    this._native.setSelectorFocusVisible?.(visible);
+  }
+
+  _setActiveElement(element: Element | null): void {
+    if (this.#activeElement === element) {
+      return;
+    }
+    this.#activeElement = element;
+    if (!element && this.#selectorFocusIds.length > 0) {
+      this._native.setSelectorFocus([]);
+      this.#selectorFocusIds = [];
+    }
+    this._bumpMutationVersion();
+  }
+
+  /**
+   * Internal: mirrors the focus into the native store before styles are computed, as
+   * selector queries do before matching.
+   */
+  _syncSelectorFocusForStyle(): void {
+    this.#syncSelectorFocus(":focus");
+  }
+
+  #syncSelectorState(selector: string, subject?: NodeId): void {
+    // Each sync is for a pseudo-class; most selectors have none, and role queries
+    // match every element against about a hundred selectors.
+    if (!selector.includes(":")) {
+      return;
+    }
+    // Form pseudo-classes read the runtime's control state (values, custom validity).
+    if (styloDirtyControls.size > 0) {
+      flushStyloControls();
+    }
+    if (selectorMayMatchTargetOrDirection(selector)) {
+      // Syncing the target can bump the mutation version, which the focus sync records.
+      this.#syncSelectorTarget(selector);
+      this.#syncSelectorDirection(selector, subject);
+    }
+    this.#syncSelectorFocus(selector);
+  }
+
+  /**
+   * `:dir()` on a `dir=auto` input or textarea reads its current value,
+   * which the runtime holds, so the connected ones mirror it first.
+   */
+  #syncSelectorDirection(selector: string, subject?: NodeId): void {
+    if (selector.length < 6 || !/:dir\(/i.test(selector)) {
+      return;
+    }
+    const ids = querySelectorAllIds(
+      this._native,
+      this.#documentNodeId,
+      compiledSelector("input[dir=auto i], textarea[dir=auto i]")
+    );
+    // matches() on a control outside the document.
+    if (subject !== undefined) {
+      ids.push(subject);
+    }
+    let changed = false;
+    for (const id of ids) {
+      const element = this.#wrapperFor(id) as HTMLElement | undefined;
+      const state = element && htmlElementState.get(element);
+      if (!state) {
+        continue;
+      }
+      changed =
+        this._native.setControlState(id, state.value ?? null, controlStateFlags(state)) || changed;
+    }
+    if (changed) {
+      this._bumpMutationVersion(true, false);
+    }
+  }
+
+  /**
+   * Resolves the element `:target` matches from the URL fragment, as the HTML
+   * spec's indicated part of the document: the first element with that id,
+   * otherwise the first `a` element with that name. Raw fragment first, then
+   * percent-decoded. Recomputed when the fragment or the tree changes.
+   */
+  #syncSelectorTarget(selector: string): void {
+    if (!selectorMayMatchTarget(selector)) {
+      return;
+    }
+    const window = this.defaultView as Window | null;
+    const hash = window ? window.location.hash : "";
+    if (
+      this.#selectorTargetVersion === this.#mutationVersion &&
+      this.#selectorTargetHash === hash
+    ) {
+      return;
+    }
+    const target = this.#indicatedElementId(hash);
+    if (target !== this.#selectorTargetId) {
+      this._native.setSelectorTarget(target);
+      this.#selectorTargetId = target;
+      this._bumpMutationVersion();
+    }
+    this.#selectorTargetHash = hash;
+    this.#selectorTargetVersion = this.#mutationVersion;
+  }
+
+  #indicatedElementId(hash: string): NodeId | null {
+    const raw = hash.startsWith("#") ? hash.slice(1) : hash;
+    if (!raw) {
+      return null;
+    }
+    const fragments = [raw];
+    try {
+      const decoded = decodeURIComponent(raw);
+      if (decoded !== raw) {
+        fragments.push(decoded);
+      }
+    } catch {
+      // Keep only the raw fragment.
+    }
+    for (const fragment of fragments) {
+      const byId =
+        this._native.elementById(this.#documentNodeId, fragment) ??
+        this._native.querySelector(this.#documentNodeId, `a[name=${cssEscape(fragment)}]`);
+      if (byId != null) {
+        return byId;
+      }
+    }
+    return null;
+  }
+
+  #syncSelectorFocus(selector: string): void {
+    let active = this.#activeElement;
+    if (
+      !active ||
+      this.#selectorFocusVersion === this.#mutationVersion ||
+      !selector.includes(":")
+    ) {
+      return;
+    }
+    if (active.ownerDocument !== this) {
+      this._setActiveElement(null);
+      return;
+    }
+    const ids = [active._nativeId];
+    let root = active.getRootNode();
+    while (root instanceof ShadowRoot) {
+      active = root.host;
+      ids.push(active._nativeId);
+      root = active.getRootNode();
+    }
+    if (root !== this) {
+      this._setActiveElement(null);
+      return;
+    }
+    if (
+      ids.length !== this.#selectorFocusIds.length ||
+      ids.some((id, i) => id !== this.#selectorFocusIds[i])
+    ) {
+      this._native.setSelectorFocus(ids);
+      this.#selectorFocusIds = ids;
+    }
+    this.#selectorFocusVersion = this.#mutationVersion;
+  }
+
+  _activeElementRaw(): Element | null {
+    return this.#activeElement;
+  }
+
+  _setCurrentScript(script: HTMLScriptElement | null): void {
+    this.#currentScript = script;
+  }
+
+  _replaceWithHtml(html: string): void {
+    if (runtimeStats.enabled) {
+      recordNativeCall("parseHtmlDocumentNative");
+    }
+    this._native = prepareNativeDocument(parseHtmlDocumentNative(html));
+    this.#contentType = "text/html";
+    this.#storeEpoch++;
+    this.#groupRegistry = null;
+    this.#singleGroup = null;
+    this.#releasedIds = [];
+    this.#resetWrappers();
+    this.#activeElement = null;
+    this.#selectorFocusIds = [];
+    this.#selectorTargetId = null;
+    this.#selectorTargetVersion = -1;
+    this.#documentNodeId = this._native.documentNode();
+    this._links = new TreeLinks(this._native, this.#documentNodeId);
+    this.#documentElementId = this._native.documentElement();
+    this.#headId = this._native.head();
+    this.#bodyId = this._native.body();
+    this.#namespaces.clear();
+    this.#cacheHtmlDocumentNamespaces();
+    this.#localNames.clear();
+    this.#prefixes.clear();
+    this.#tagNameCache.clear();
+    this.#readyState = "interactive";
+    this.#mutationVersion++;
+    this.#styleVersion++;
+    this.#treeVersion++;
+    this.#queryAllCache.clear();
+    this.#queryOneCache.clear();
+    this.#classNameCache.clear();
+    this.#matchesCache.clear();
+    this.#closestCache.clear();
+    this.#lastQueryAllRootId = null;
+    this.#lastQueryOneRootId = null;
+    this.#lastClassNameRootId = null;
+    this.#lastClosestId = null;
+    (this as unknown as { _id: NodeId })._id = this.#documentNodeId;
+    this.#resetWindowNamedProperties();
+    this._installWindowNamedPropertiesForSubtree(this);
+  }
+
+  _replaceWithXml(xml: string, contentType = "application/xml"): void {
+    this.#resetDocumentForReplacement(contentType);
+    const root =
+      parseXmlIntoDocument(this, xml) ?? this.createElementNS(XML_NAMESPACE, "parsererror");
+    if (!root.parentNode) {
+      this._appendChild(root);
+    }
+    this.#documentElementId = root._nativeId;
+    this.#headId = root._nativeId;
+    this.#bodyId = root._nativeId;
+  }
+
+  /** Empties the document: no children, no document element, head or body. */
+  _replaceWithEmptyDocument(contentType: string): void {
+    this.#resetDocumentForReplacement(contentType);
+    this.#documentElementId = NO_NODE;
+    this.#headId = NO_NODE;
+    this.#bodyId = NO_NODE;
+  }
+
+  _replaceWithCreatedDocument(
+    namespaceURI: string | null,
+    qualifiedName: string,
+    docType: DocumentType | null
+  ): void {
+    // createDocument()'s content type follows the namespace.
+    this.#resetDocumentForReplacement(
+      namespaceURI === HTML_NAMESPACE
+        ? "application/xhtml+xml"
+        : namespaceURI === SVG_NAMESPACE
+          ? "image/svg+xml"
+          : "application/xml"
+    );
+    // Without a root element the document has no document element, head or body.
+    this.#documentElementId = NO_NODE;
+    this.#headId = NO_NODE;
+    this.#bodyId = NO_NODE;
+    // The given doctype itself is appended, and so adopted, as the DOM standard has it.
+    if (docType) {
+      this._appendChild(docType);
+    }
+    if (qualifiedName) {
+      const root = this.createElementNS(namespaceURI, qualifiedName);
+      this._appendChild(root);
+      this.#documentElementId = root._nativeId;
+      this.#headId = root._nativeId;
+      this.#bodyId = root._nativeId;
+    }
+  }
+
+  #resetDocumentForReplacement(contentType: string): void {
+    this._native.clearChildren(this.#documentNodeId);
+    this.#contentType = contentType;
+    this._native.setHtmlDocument(contentType === "text/html");
+    // A document created by script is in no-quirks mode.
+    this._native.setQuirksMode(false);
+    this.#resetWrappers();
+    this._setActiveElement(null);
+    this.#namespaces.clear();
+    this.#localNames.clear();
+    this.#prefixes.clear();
+    this.#tagNameCache.clear();
+    this.#readyState = "interactive";
+    this.#mutationVersion++;
+    this.#styleVersion++;
+    this.#treeVersion++;
+    this.#queryAllCache.clear();
+    this.#queryOneCache.clear();
+    this.#classNameCache.clear();
+    this.#matchesCache.clear();
+    this.#closestCache.clear();
+    this.#lastQueryAllRootId = null;
+    this.#lastQueryOneRootId = null;
+    this.#lastClassNameRootId = null;
+    this.#lastClosestId = null;
+    this.#lastContainsAncestorId = null;
+    this.#lastContainsNodeId = null;
+    this.#lastCompareLeftId = null;
+    this.#lastCompareRightId = null;
+    this.#customElementRegistryVersion = -1;
+    this.#hasCustomElementDefinitions = false;
+    (this as unknown as { _id: NodeId })._id = this.#documentNodeId;
+    this.#resetWindowNamedProperties();
+  }
+
+  _mutationVersion(): number {
+    return this.#mutationVersion;
+  }
+
+  /** The rendering step's focus fixup, which the next DOM change queues again. */
+  _runFocusFixup(): void {
+    this.#focusFixupQueued = false;
+    runFocusFixup(this);
+  }
+
+  /** Advances on every mutation that can change some element's computed style. */
+  _styleVersion(): number {
+    return this.#styleVersion;
+  }
+
+  /** Advances on every mutation except attribute changes. */
+  _treeVersion(): number {
+    return this.#treeVersion;
+  }
+
+  /**
+   * Whether `node` is in the document or in a shadow tree, where its style
+   * can affect other elements' computed styles. Attribute changes on nodes in
+   * detached trees only affect that tree, whose cached styles are keyed by the
+   * full mutation version instead.
+   */
+  _isRenderedForStyle(node: Node): boolean {
+    return node.isConnected || node.getRootNode() instanceof ShadowRoot;
+  }
+
+  /** The existing wrapper for `id`, without creating one. */
+  _existingWrapper(id: NodeId): Node | undefined {
+    return this.#wrapperFor(id);
+  }
+
+  /** Whether this is the document its window shows, so events propagate on to the window. */
+  _isShownInWindow(): boolean {
+    return this._associatedWindow?.document === this;
+  }
+
+  /**
+   * False only when `target` cannot have an `on*` event handler content attribute: none is
+   * pending on it and the native store has none at all.
+   */
+  _mayHaveEventHandlerAttribute(target: object | null): boolean {
+    if (target !== null && hasPendingElementInit(target)) {
+      return true;
+    }
+    if (this.#eventHandlerAttributesVersion !== this.#mutationVersion) {
+      this.#mayHaveEventHandlerAttributes = this._native.mayHaveEventHandlerAttributes();
+      this.#eventHandlerAttributesVersion = this.#mutationVersion;
+    }
+    return this.#mayHaveEventHandlerAttributes;
+  }
+
+  _documentNodeId(): NodeId {
+    return this.#documentNodeId;
+  }
+
+  /** Replacement stores may reuse the numeric ids held by old wrappers. */
+  _ownsWrapper(node: Node): boolean {
+    return this.#wrapperFor(node._nativeId) === node;
+  }
+
+  /** `id`'s wrapper, if it has one. */
+  #wrapperFor(id: NodeId): Node | undefined {
+    if (id > MAX_DENSE_NODE_ID) {
+      return this.#wideWrappers?.get(id);
+    }
+    const index = (id & NODE_ID_INDEX_MASK) - 1;
+    const node = this.#wrappers[index];
+    if (node !== undefined && node._nativeId === id) {
+      return node;
+    }
+    if (this.#weakCount !== 0) {
+      const weak = this.#weakWrapperFor(id, index);
+      if (weak !== undefined) {
+        return weak;
+      }
+    }
+    return this.#adoptedWrappers === null ? undefined : this.#adoptedWrappers.get(id);
+  }
+
+  #weakWrapperFor(id: NodeId, index: number): Node | undefined {
+    const target = this.#weakGroups[index]?.deref();
+    if (target === undefined) {
+      return undefined;
+    }
+    const node =
+      target instanceof WrapperGroup
+        ? (target.nodes[this.#weakPositions[index]!] as Node | undefined)
+        : target;
+    return node !== undefined && node._nativeId === id ? node : undefined;
+  }
+
+  /**
+   * Caches `node` as the wrapper of `id`, a node just created (it has no other wrapped node
+   * in its tree), and marks the node held, so it is never freed.
+   */
+  #remember(id: NodeId, node: Node): void {
+    if (id > MAX_DENSE_NODE_ID) {
+      (this.#wideWrappers ??= new Map()).set(id, node);
+      return;
+    }
+    const index = (id & NODE_ID_INDEX_MASK) - 1;
+    const wrappers = this.#wrappers;
+    // Fill up to the slot, so the array stays dense rather than turn into a dictionary.
+    while (wrappers.length < index) {
+      wrappers.push(undefined);
+    }
+    wrappers[index] = node;
+    this._links.hold(id);
+    if (++this.#wrappersSinceSweep >= WRAPPER_SWEEP_INTERVAL) {
+      this._sweepDetachedWrappers();
+    }
+  }
+
+  /**
+   * `#remember` for a node that may be in a tree whose wrappers the document holds weakly:
+   * the new wrapper joins that tree's group, so it lives and dies with the others.
+   */
+  #rememberFound(id: NodeId, node: Node): void {
+    this.#remember(id, node);
+    if (this.#weakCount !== 0 && id <= MAX_DENSE_NODE_ID && node._lifetimeGroup === null) {
+      const group = this.#groupOfTree(id);
+      if (group !== null) {
+        this.#joinGroup(group, id, node);
+      }
+    }
+  }
+
+  /**
+   * Pins ids an id loop keeps without wrappers while the user code it runs may remove them,
+   * until the next microtask checkpoint.
+   */
+  _holdIds(ids: ArrayLike<NodeId>): void {
+    this._links.pinBriefly(ids);
+  }
+
+  /**
+   * Keeps `node`, a wrapper moving to another document, as the wrapper of its old id here,
+   * which static lists and event paths may still name. Its id is about to change.
+   */
+  _wrapperAdoptedAway(node: Node): void {
+    const id = node._nativeId;
+    if (this.#wrapperFor(id) !== node) {
+      return;
+    }
+    const group = node._lifetimeGroup;
+    if (group !== null) {
+      this._dissolveWrapperGroup(group, node);
+    }
+    if (id <= MAX_DENSE_NODE_ID) {
+      this.#wrappers[(id & NODE_ID_INDEX_MASK) - 1] = undefined;
+      (this.#adoptedWrappers ??= new Map()).set(id, node);
+    }
+  }
+
+  /**
+   * Keeps `node`, wrapped just now, with `anchor`'s tree: in `anchor`'s group when the
+   * document holds that tree weakly (a shadow root attached to a grouped host).
+   */
+  _keepWithTree(anchor: Node, node: Node): void {
+    if (
+      anchor._lifetimeGroup !== null &&
+      node._lifetimeGroup === null &&
+      this.#wrapperFor(node._nativeId) === node
+    ) {
+      this.#joinGroup(this.#groupFor(anchor), node._nativeId, node);
+    }
+  }
+
+  /**
+   * Before `node` is inserted under `parent`, one of which the document holds weakly: a
+   * grouped parent takes the node's tree into its group, as a detached tree being built
+   * does, and a node joining a strongly held tree goes back to strong entries.
+   */
+  _keepTreesForInsertion(parent: Node, node: Node | null): void {
+    const parentGroup = parent._lifetimeGroup;
+    if (node === null) {
+      // A string: `#toNode` makes its text node join the parent's group.
+      return;
+    }
+    const nodeGroup = node._lifetimeGroup;
+    if (parentGroup !== null && parentGroup.document === this && node.ownerDocument === this) {
+      if (nodeGroup !== null) {
+        this.#groupFor(parent).link(this.#groupFor(node));
+        return;
+      }
+      // A strong node that roots its own tree joins; one moved out of another tree (a
+      // connected one, possibly) leaves the parent's tree strong instead.
+      const id = node._nativeId;
+      const links = this._links;
+      if (id <= MAX_DENSE_NODE_ID && links.parentOrHost(id) === 0) {
+        const group = this.#groupFor(parent);
+        if (links.read(id, LINK_FIRST_CHILD) === null) {
+          if (this.#wrapperFor(id) === node) {
+            this.#joinGroup(group, id, node);
+          }
+          return;
+        }
+        const wrapped = this._native.wrappedNodesInTree?.(id);
+        if (wrapped !== undefined && wrapped !== null) {
+          for (let position = 0; position < wrapped.length; position++) {
+            const other = wrapped[position]!;
+            const wrapper = this.#wrappers[(other & NODE_ID_INDEX_MASK) - 1];
+            if (wrapper !== undefined && wrapper._nativeId === other) {
+              this.#joinGroup(group, other, wrapper);
+            }
+          }
+          return;
+        }
+      }
+      parentGroup.document._dissolveWrapperGroup(parentGroup, parent);
+      return;
+    }
+    if (parentGroup !== null) {
+      parentGroup.document._dissolveWrapperGroup(parentGroup, parent);
+    }
+    if (nodeGroup !== null) {
+      nodeGroup.document._dissolveWrapperGroup(nodeGroup, node);
+    }
+  }
+
+  #resetWrappers(): void {
+    this.#wrappers = [];
+    this.#wideWrappers = null;
+    this.#adoptedWrappers = null;
+    this.#weakGroups = [];
+    this.#weakPositions = [];
+    this.#weakCount = 0;
+    this.#wrappersSinceSweep = 0;
+  }
+
+  /**
+   * Moves the wrappers of detached trees nothing but wrappers keeps into groups the document
+   * holds weakly (wrapper-groups.ts). Runs every `WRAPPER_SWEEP_INTERVAL` wrappers.
+   */
+  _sweepDetachedWrappers(): void {
+    this.#wrappersSinceSweep = 0;
+    const native = this._native;
+    if (native.detachedWrapperTrees === undefined || !this._links.freeing) {
+      return;
+    }
+    const trees = native.detachedWrapperTrees();
+    let position = 0;
+    while (position < trees.length) {
+      const count = trees[position++]!;
+      this.#groupTree(trees, position, position + count);
+      position += count;
+    }
+  }
+
+  #groupTree(ids: Uint32Array, start: number, end: number): void {
+    const nodes: Node[] = [];
+    const groupIds: number[] = [];
+    let joined: WrapperGroup | null = null;
+    let others: WrapperGroup[] | null = null;
+    for (let position = start; position < end; position++) {
+      const id = ids[position]!;
+      const index = (id & NODE_ID_INDEX_MASK) - 1;
+      const strong = this.#wrappers[index];
+      if (strong !== undefined && strong._nativeId === id) {
+        nodes.push(strong);
+        groupIds.push(id);
+        continue;
+      }
+      const weak = this.#weakCount === 0 ? undefined : this.#weakWrapperFor(id, index);
+      const group =
+        weak === undefined || weak._lifetimeGroup === null ? null : this.#groupFor(weak);
+      if (group === null) {
+        // Marked without a wrapper here (a wrapper adopted into another document, or
+        // collected and not yet released): leave the tree as it is.
+        return;
+      }
+      if (joined === null) {
+        joined = group;
+      } else if (group !== joined && !(others ??= []).includes(group)) {
+        others.push(group);
+      }
+    }
+    if (nodes.length === 0) {
+      return;
+    }
+    if (nodes.length === 1 && joined === null) {
+      this.#holdAlone(groupIds[0]!, nodes[0]!);
+      return;
+    }
+    let group: WrapperGroup;
+    if (joined !== null) {
+      group = joined;
+      for (let position = 0; position < nodes.length; position++) {
+        this.#joinGroup(group, groupIds[position]!, nodes[position]!);
+      }
+    } else {
+      group = new WrapperGroup(this, nodes, groupIds, this.#storeEpoch);
+      for (let position = 0; position < nodes.length; position++) {
+        this.#holdWeakly(groupIds[position]!, nodes[position]!, group, position);
+      }
+      this.#registerGroup(group);
+    }
+    if (others !== null) {
+      for (const other of others) {
+        group.link(other);
+      }
+    }
+  }
+
+  #registry(): FinalizationRegistry<number[] | number> {
+    if (this.#groupRegistry === null) {
+      // A replaced store gets a new registry; the old one's groups are ignored.
+      const epoch = this.#storeEpoch;
+      this.#groupRegistry = new FinalizationRegistry((ids) => {
+        if (epoch === this.#storeEpoch) {
+          this.#releaseGroup(ids);
+        }
+      });
+    }
+    return this.#groupRegistry;
+  }
+
+  #registerGroup(group: WrapperGroup): void {
+    this.#registry().register(group, group.ids, group);
+  }
+
+  /** Holds `node`, the only wrapper in its detached tree, weakly without a group object. */
+  #holdAlone(id: NodeId, node: Node): void {
+    const index = (id & NODE_ID_INDEX_MASK) - 1;
+    node._lifetimeGroup = this.#singleGroup ??= new WrapperGroup(
+      this,
+      [],
+      [],
+      this.#storeEpoch,
+      true
+    );
+    this.#wrappers[index] = undefined;
+    const groups = this.#weakGroups;
+    while (groups.length < index) {
+      groups.push(undefined);
+      this.#weakPositions.push(0);
+    }
+    groups[index] = new WeakRef(node);
+    this.#weakCount++;
+    this._links.setGrouped(id, true);
+    this.#registry().register(node, id, node);
+  }
+
+  /** The group of `node`, which the document holds weakly: its own once it is alone no more. */
+  #groupFor(node: Node): WrapperGroup {
+    const group = node._lifetimeGroup!;
+    if (!group.single) {
+      return group;
+    }
+    this.#groupRegistry?.unregister(node);
+    const id = node._nativeId;
+    const own = new WrapperGroup(this, [node], [id], this.#storeEpoch);
+    this.#weakCount--;
+    this.#holdWeakly(id, node, own, 0);
+    this.#registerGroup(own);
+    return own;
+  }
+
+  /** Moves `node`, at `position` in `group`, from its strong entry to a weak one. */
+  #holdWeakly(id: NodeId, node: Node, group: WrapperGroup, position: number): void {
+    const index = (id & NODE_ID_INDEX_MASK) - 1;
+    node._lifetimeGroup = group;
+    this.#wrappers[index] = undefined;
+    const groups = this.#weakGroups;
+    const positions = this.#weakPositions;
+    while (groups.length < index) {
+      groups.push(undefined);
+      positions.push(0);
+    }
+    groups[index] = group.ref;
+    positions[index] = position;
+    this.#weakCount++;
+    this._links.setGrouped(id, true);
+  }
+
+  #joinGroup(group: WrapperGroup, id: NodeId, node: Node): void {
+    const position = group.nodes.length;
+    group.nodes.push(node);
+    group.ids.push(id);
+    this.#holdWeakly(id, node, group, position);
+  }
+
+  /**
+   * The group of the tree `id` is in, or null when the document holds that tree's wrappers
+   * strongly. Asks the nearest wrapped ancestor, as a tree's wrappers are all in one group or
+   * all strong; native-core answers when no ancestor has a wrapper.
+   */
+  #groupOfTree(id: NodeId): WrapperGroup | null {
+    const links = this._links;
+    let current = id;
+    for (let depth = 0; depth < MAX_GROUP_WALK; depth++) {
+      const next = links.parentOrHost(current);
+      if (next === undefined) {
+        break;
+      }
+      if (next === 0) {
+        if (current === this.#documentNodeId) {
+          return null;
+        }
+        if (current === id && links.read(id, LINK_FIRST_CHILD) === null) {
+          // A node by itself: no other wrapper shares its tree, unless it is a
+          // template's contents.
+          if (!this._native.isInTemplateContents(id)) {
+            return null;
+          }
+        }
+        break;
+      }
+      current = next;
+      if (current > MAX_DENSE_NODE_ID) {
+        break;
+      }
+      const index = (current & NODE_ID_INDEX_MASK) - 1;
+      const strong = this.#wrappers[index];
+      if (strong !== undefined && strong._nativeId === current) {
+        return null;
+      }
+      const weak = this.#weakWrapperFor(current, index);
+      if (weak !== undefined) {
+        return this.#groupFor(weak);
+      }
+    }
+    const wrapped = this._native.wrappedNodesInTree?.(id);
+    if (wrapped === undefined || wrapped === null) {
+      this.#wrapWalkEnd(id, current);
+      return null;
+    }
+    for (let position = 0; position < wrapped.length; position++) {
+      const other = wrapped[position]!;
+      if (other === id) {
+        continue;
+      }
+      const index = (other & NODE_ID_INDEX_MASK) - 1;
+      const wrapper = this.#wrappers[index];
+      if (wrapper !== undefined && wrapper._nativeId === other) {
+        break;
+      }
+      const weak = this.#weakWrapperFor(other, index);
+      if (weak !== undefined) {
+        return this.#groupFor(weak);
+      }
+    }
+    this.#wrapWalkEnd(id, current);
+    return null;
+  }
+
+  /**
+   * Wraps `current`, the ancestor of `id` a walk of `#groupOfTree` ended at without finding
+   * a wrapper, in a tree held strongly: the next walk from that tree ends there instead of
+   * asking native-core again. Wrapping node after node of such a tree (Range-set.html does)
+   * was otherwise quadratic.
+   */
+  #wrapWalkEnd(id: NodeId, current: NodeId): void {
+    if (current !== id && current <= MAX_DENSE_NODE_ID && this.#wrapperFor(current) === undefined) {
+      this._wrap(current);
+    }
+  }
+
+  /**
+   * Holds the wrappers of `group`, and of every group joined with it, strongly again: one of
+   * its nodes is being inserted, or a node into one of them.
+   */
+  _dissolveWrapperGroup(group: WrapperGroup, node: Node): void {
+    if (group.single) {
+      this.#groupRegistry?.unregister(node);
+      if (node._lifetimeGroup === group) {
+        node._lifetimeGroup = null;
+        const id = node._nativeId;
+        const index = (id & NODE_ID_INDEX_MASK) - 1;
+        if (group.epoch === this.#storeEpoch && this.#weakWrapperFor(id, index) === node) {
+          this.#weakGroups[index] = undefined;
+          this.#weakCount--;
+          this.#wrappers[index] = node;
+          this._links.setGrouped(id, false);
+        }
+      }
+      return;
+    }
+    const pending = [group];
+    while (pending.length > 0) {
+      const current = pending.pop()!;
+      if (current.dissolved) {
+        continue;
+      }
+      current.dissolved = true;
+      this.#groupRegistry?.unregister(current);
+      const currentStore = current.epoch === this.#storeEpoch;
+      const ids = current.ids;
+      const nodes = current.nodes as Node[];
+      for (let position = 0; position < nodes.length; position++) {
+        const node = nodes[position]!;
+        if (node._lifetimeGroup !== current) {
+          continue;
+        }
+        node._lifetimeGroup = null;
+        const id = ids[position]!;
+        const index = (id & NODE_ID_INDEX_MASK) - 1;
+        if (currentStore && this.#weakWrapperFor(id, index) === node) {
+          this.#weakGroups[index] = undefined;
+          this.#weakCount--;
+          this.#wrappers[index] = node;
+          this._links.setGrouped(id, false);
+        }
+      }
+      if (current.links !== null) {
+        pending.push(...current.links);
+      }
+    }
+  }
+
+  /** A group's finalizer: its wrappers are gone, so the store may free their nodes. */
+  #releaseGroup(held: number[] | number): void {
+    const ids = typeof held === "number" ? [held] : held;
+    const released = this.#releasedIds;
+    if (released.length === 0) {
+      // Finalizers run together after a collection: release them in one call.
+      queueMicrotask(() => this.#flushReleasedIds());
+    }
+    for (const id of ids) {
+      const index = (id & NODE_ID_INDEX_MASK) - 1;
+      const weak = this.#weakGroups[index];
+      if (weak !== undefined && weak.deref() === undefined) {
+        this.#weakGroups[index] = undefined;
+        this.#weakCount--;
+      }
+      // A wrapper made since for the same node keeps it.
+      const strong = this.#wrappers[index];
+      if (strong !== undefined && strong._nativeId === id) {
+        continue;
+      }
+      released.push(id);
+    }
+  }
+
+  #flushReleasedIds(): void {
+    const released = this.#releasedIds;
+    if (released.length > 0) {
+      this.#releasedIds = [];
+      this._native.releaseWrappers?.(Uint32Array.from(released));
+    }
+  }
+
+  _storeWrapper(id: NodeId, node: Node): void {
+    // A new wrapper for the same element, as an upgrade makes, keeps the namespace the
+    // old one recorded.
+    const previous = this.#wrapperFor(id);
+    if (previous !== undefined && previous._lifetimeGroup !== null) {
+      this._dissolveWrapperGroup(previous._lifetimeGroup, previous);
+    }
+    if (node._lifetimeGroup !== null) {
+      node._lifetimeGroup.document._dissolveWrapperGroup(node._lifetimeGroup, node);
+    }
+    if (
+      previous !== node &&
+      previous instanceof Element &&
+      node instanceof Element &&
+      node._recordedNamespace === undefined
+    ) {
+      node._recordedNamespace = previous._recordedNamespace;
+    }
+    this.#rememberFound(id, node);
+    if (node instanceof HTMLFormElement) {
+      this.#hasFormWrappers = true;
+    }
+  }
+
+  /**
+   * Set for a document without a browsing context that shares a window, as
+   * DOMParser's do: it has no custom element registry, so nothing in it is
+   * upgraded.
+   */
+  _withoutBrowsingContext = false;
+
+  /** Above zero while nodes are copied, when custom elements are not constructed. */
+  _customElementConstructionSuppressed = 0;
+
+  /** Set once a node is adopted from a document with custom element definitions. */
+  _hasAdoptedCustomElements = false;
+
+  /**
+   * Whether mutations here may run custom element reactions: the document has
+   * definitions, or custom elements were adopted into it from one that does.
+   */
+  _mayRunCustomElementReactions(): boolean {
+    return this._hasAdoptedCustomElements || this._hasCustomElementDefinitions();
+  }
+
+  _hasCustomElementDefinitions(): boolean {
+    if (runtimeStats.enabled) {
+      recordOperation("customElementCheckCalls");
+    }
+    if (this._withoutBrowsingContext) {
+      return false;
+    }
+    const registry = this._associatedWindow.customElements;
+    if (
+      typeof registry?._version !== "function" ||
+      typeof registry?._hasDefinitions !== "function"
+    ) {
+      return false;
+    }
+    const version = registry._version();
+    if (version !== this.#customElementRegistryVersion) {
+      if (runtimeStats.enabled) {
+        recordOperation("customElementRegistryReads");
+      }
+      this.#customElementRegistryVersion = version;
+      this.#hasCustomElementDefinitions = registry._hasDefinitions();
+    }
+    return this.#hasCustomElementDefinitions;
+  }
+
+  /**
+   * createElement() of a defined custom element runs its constructor. When
+   * that throws, Chromium reports the exception and returns an
+   * HTMLUnknownElement in the "failed" state, as the HTML Standard says.
+   */
+  #constructCreatedCustomElement(
+    id: NodeId,
+    nodeName: string,
+    definition: CustomElementDefinition
+  ): HTMLElement {
+    const element = constructCustomElementOrReport(this, id, nodeName, definition, "create");
+    if (element) {
+      return element;
+    }
+    const unknown = new HTMLUnknownElement(this, id, nodeName);
+    this.#remember(id, unknown);
+    return unknown;
+  }
+
+  #customElementDefinitionForCreation(
+    localName: string,
+    options: { is?: string } | undefined
+  ): CustomElementDefinition | undefined {
+    if (this._customElementConstructionSuppressed > 0 || !this._hasCustomElementDefinitions()) {
+      return undefined;
+    }
+    const registry = this._associatedWindow.customElements;
+    if (options?.is !== undefined) {
+      const definition = registry._definitionFor(options.is);
+      return definition?.extends === localName ? definition : undefined;
+    }
+    if (!localName.includes("-")) {
+      return undefined;
+    }
+    const definition = registry._definitionFor(localName);
+    return definition?.extends === undefined ? definition : undefined;
+  }
+
+  _installWindowNamedPropertiesForSubtree(node: Node): void {
+    this.#installWindowNamedPropertiesForSubtreeId(node._nativeId);
+  }
+
+  /** `_installWindowNamedPropertiesForSubtree` for `rootId` just inserted under `parentId`. */
+  _installWindowNamedPropertiesForInsertion(parentId: NodeId, rootId: NodeId): void {
+    let properties: WindowNamedProperties | null;
+    try {
+      // Null when the parent isn't connected.
+      properties = this._native.connectedWindowNamedProperties(parentId, rootId);
+    } catch {
+      return;
+    }
+    if (properties !== null) {
+      this.#installWindowNamedProperties(properties);
+    }
+  }
+
+  #installWindowNamedPropertiesForSubtreeId(rootId: NodeId): void {
+    let properties: WindowNamedProperties | null;
+    try {
+      // Null, without allocating, when the subtree has no ids and no forms.
+      properties = this._native.windowNamedProperties(rootId);
+    } catch {
+      return;
+    }
+    if (properties !== null) {
+      this.#installWindowNamedProperties(properties);
+    }
+  }
+
+  #installWindowNamedProperties({ names, nameValues, formIds }: WindowNamedProperties): void {
+    for (const name of names) {
+      this._installWindowNamedProperty(name);
+    }
+    for (const name of nameValues) {
+      this._installWindowNamedProperty(name, true);
+    }
+    // A form without a wrapper cannot be observed; `_wrap` syncs its names when it is created.
+    for (const formId of formIds) {
+      const form = this.#wrapperFor(formId);
+      if (form instanceof HTMLElement && form.nodeName === "FORM") {
+        syncFormNamedProperties(form);
+      }
+    }
+  }
+
+  /**
+   * The wrapped forms at or above `parentId`, with the names of the controls that inserting the
+   * subtrees of `rootIds` below it adds to them, or null when it adds none. A form without a
+   * wrapper installs its named properties when it is wrapped.
+   */
+  _formNamedPropertiesForInsertion(
+    parentId: NodeId,
+    rootIds: NodeId[]
+  ): FormNamedPropertiesInsertion | null {
+    if (!this.#hasFormWrappers) {
+      return null;
+    }
+    // One call, which returns null for the many insertions with no form above them.
+    const inserted = this._native.insertedFormControlNames(parentId, rootIds);
+    if (!inserted) {
+      return null;
+    }
+    let forms: HTMLElement[] | null = null;
+    for (const formId of inserted.formIds) {
+      const wrapper = this.#wrapperFor(formId);
+      if (wrapper instanceof HTMLElement && wrapper.nodeName === "FORM") {
+        (forms ??= []).push(wrapper);
+      }
+    }
+    if (!forms) {
+      return null;
+    }
+    // As in `_formControlNames`, only HTML elements are controls.
+    const names: string[] = [];
+    for (let index = 0; index < inserted.names.length; index++) {
+      if (this.#isHTMLElementId(inserted.nodeIds[index])) {
+        names.push(inserted.names[index]);
+      }
+    }
+    return names.length > 0 ? { forms, names } : null;
+  }
+
+  /** Installs named properties on the wrapped forms above `parentId` for inserted controls. */
+  _addFormNamedPropertiesForInsertion(parentId: NodeId, rootIds: NodeId[]): void {
+    const insertion = this._formNamedPropertiesForInsertion(parentId, rootIds);
+    if (insertion) {
+      addFormNamedProperties(insertion);
+    }
+  }
+
+  /**
+   * Unchecks the radios that inserting the children of `parentId` from `firstId` to `lastId`
+   * (null: from its first child, to its last child, as after `innerHTML`) takes the
+   * checkedness from: as in Chromium, a checked radio that is connected or has a form owner
+   * unchecks the rest of its group when inserted, and of several inserted together the last
+   * stays checked. One native call, which returns null at once when no element in the store
+   * may be checked.
+   */
+  _uncheckRadiosForInsertion(
+    parentId: NodeId,
+    firstId: NodeId | null,
+    lastId: NodeId | null
+  ): void {
+    const ids = this._native.radiosUncheckedByInsertion(parentId, firstId, lastId);
+    if (ids !== null) {
+      this._uncheckRadios(ids);
+    }
+  }
+
+  /**
+   * Clears the checkedness of the radios an insertion took out of their groups, as
+   * `radiosUncheckedByInsertion` and the native `appendChild`, `insertBefore` and
+   * `replaceChild` return them.
+   */
+  _uncheckRadios(ids: readonly NodeId[]): void {
+    for (const id of ids) {
+      setSelectorFormState(this._wrap(id) as HTMLElement, "checked", false);
+    }
+  }
+
+  /** The children of `parentId` after `previousSiblingId` and before `referenceId`. */
+  #childIdsBetween(
+    parentId: NodeId,
+    previousSiblingId: NodeId | null,
+    referenceId: NodeId | null
+  ): NodeId[] {
+    const ids: NodeId[] = [];
+    let current: NodeId | null =
+      previousSiblingId == null
+        ? (this._native.firstChild(parentId) ?? null)
+        : (this._native.nextSibling(previousSiblingId) ?? null);
+    while (current != null && current !== referenceId) {
+      ids.push(current);
+      current = this._native.nextSibling(current) ?? null;
+    }
+    return ids;
+  }
+
+  /** `_uncheckRadiosForInsertion` for children inserted from HTML between two siblings. */
+  _uncheckRadiosForInsertedRange(
+    parentId: NodeId,
+    previousSiblingId: NodeId | null,
+    referenceId: NodeId | null
+  ): void {
+    if (!this._native.mayHaveCheckedElements()) {
+      return;
+    }
+    const firstId =
+      previousSiblingId == null ? null : (this._native.nextSibling(previousSiblingId) ?? null);
+    const lastId = referenceId == null ? null : (this._native.previousSibling(referenceId) ?? null);
+    if (
+      (previousSiblingId != null && (firstId == null || firstId === referenceId)) ||
+      (referenceId != null && (lastId == null || lastId === previousSiblingId))
+    ) {
+      return;
+    }
+    this._uncheckRadiosForInsertion(parentId, firstId, lastId);
+  }
+
+  /**
+   * Installs named properties on the wrapped forms at or above `parentId` for the controls in
+   * its children after `previousSiblingId` and before `referenceId`, just inserted from HTML.
+   */
+  _addFormNamedPropertiesForInsertedRange(
+    parentId: NodeId,
+    previousSiblingId: NodeId | null,
+    referenceId: NodeId | null
+  ): void {
+    if (!this.#hasFormWrappers) {
+      return;
+    }
+    this._addFormNamedPropertiesForInsertion(
+      parentId,
+      this.#childIdsBetween(parentId, previousSiblingId, referenceId)
+    );
+  }
+
+  /** Whether some form has a wrapper, so insertions may need to update its named properties. */
+  _hasFormWrappers(): boolean {
+    return this.#hasFormWrappers;
+  }
+
+  _installWindowNamedPropertiesForInsertedRange(
+    parentId: NodeId,
+    previousSiblingId: NodeId | null,
+    referenceId: NodeId | null
+  ): void {
+    let current: NodeId | null =
+      previousSiblingId == null
+        ? (this._native.firstChild(parentId) ?? null)
+        : (this._native.nextSibling(previousSiblingId) ?? null);
+    // Pass ids: wrapping the inserted nodes here would create wrappers nothing asked for.
+    while (current != null && current !== referenceId) {
+      this.#installWindowNamedPropertiesForSubtreeId(current);
+      current = this._native.nextSibling(current) ?? null;
+    }
+  }
+
+  _installWindowNamedProperty(name: string, fromNameAttribute = false): void {
+    const property = String(name);
+    if (!property) {
+      return;
+    }
+    if (fromNameAttribute) {
+      this.#windowNameAttributeNames.add(property);
+    }
+    this.#windowNamedCandidates.add(property);
+    if (this.#windowNamedProperties.has(property)) {
+      return;
+    }
+
+    const windowObject = this._associatedWindow as unknown as Record<PropertyKey, unknown>;
+    if (property in windowObject) {
+      return;
+    }
+
+    Object.defineProperty(
+      windowObject,
+      property,
+      Document.#windowNamedPropertyDescriptor(property)
+    );
+    let owners = windowNamedPropertyOwners.get(windowObject);
+    if (!owners) {
+      owners = new Map();
+      windowNamedPropertyOwners.set(windowObject, owners);
+    }
+    owners.set(property, this);
+    this.#windowNamedProperties.add(property);
+  }
+
+  /**
+   * One accessor pair per name, shared by every window so that installing it keeps the window
+   * on a shared hidden class (see `windowOwnScrollProperties`). The getter finds the document
+   * that installed the name through `windowNamedPropertyOwners`.
+   *
+   * A static private field, not a static private method: V8 (seen on Node 22.23) segfaults
+   * lazily compiling a method of a class with more than ~75 private names and a static private
+   * method when the code comes from a code cache (`NODE_COMPILE_CACHE`, `vm.Script`
+   * `cachedData`). `Document` has that many private names.
+   */
+  static readonly #windowNamedPropertyDescriptor = (name: string): PropertyDescriptor => {
+    let descriptor = Document.#windowNamedPropertyDescriptors.get(name);
+    if (descriptor) {
+      return descriptor;
+    }
+    descriptor = {
+      configurable: true,
+      enumerable: false,
+      get(this: object): Window | Element | HTMLCollection<Element> | undefined {
+        const owner = windowNamedPropertyOwners.get(this)?.get(name);
+        return owner ? owner.#windowNamedElementValue(name) : undefined;
+      },
+      set(this: object, value: unknown): void {
+        const owners = windowNamedPropertyOwners.get(this);
+        const owner = owners?.get(name);
+        if (owner) {
+          owner.#windowNamedProperties.delete(name);
+          owners?.delete(name);
+        }
+        Object.defineProperty(this, name, {
+          configurable: true,
+          enumerable: true,
+          writable: true,
+          value
+        });
+      }
+    };
+    Document.#windowNamedPropertyDescriptors.set(name, descriptor);
+    return descriptor;
+  };
+
+  #resetWindowNamedProperties(): void {
+    const windowObject = this._associatedWindow as unknown as Record<PropertyKey, unknown>;
+    const owners = windowNamedPropertyOwners.get(windowObject);
+    for (const property of this.#windowNamedProperties) {
+      delete windowObject[property];
+      if (owners?.get(property) === this) {
+        owners.delete(property);
+      }
+    }
+    this.#windowNamedProperties.clear();
+    this.#windowNamedCandidates.clear();
+    this.#windowNameAttributeNames.clear();
+  }
+
+  /**
+   * The value of the window's named property `name`, or undefined when it has none: an
+   * environment global's named properties object reads this. Names no element has had
+   * cost one `Set` lookup.
+   */
+  _windowNamedValue(name: string): Window | Element | HTMLCollection<Element> | undefined {
+    return this.#windowNamedCandidates.has(name) ? this.#windowNamedElementValue(name) : undefined;
+  }
+
+  /**
+   * The HTML Standard's named objects of the window: the window of the first frame named
+   * `name`, else the elements with that id or with that name and a local name the window
+   * exposes it for, in tree order, in the document tree (not in shadow trees).
+   */
+  #windowNamedElementValue(name: string): Window | Element | HTMLCollection<Element> | undefined {
+    const { frameId, elementIds } = this._native.windowNamedObjects(
+      name,
+      this.#windowNameAttributeNames.has(name)
+    );
+    if (frameId != null) {
+      return (this._wrap(frameId) as HTMLIFrameElement).contentWindow ?? undefined;
+    }
+    if (elementIds.length === 0) {
+      return undefined;
+    }
+    if (elementIds.length === 1) {
+      return this._wrap(elementIds[0]) as Element;
+    }
+    return new HTMLCollection(
+      this,
+      () =>
+        this._native.windowNamedObjects(name, this.#windowNameAttributeNames.has(name)).elementIds,
+      elementIds
+    );
+  }
+
+  /**
+   * Advances the mutation version. `styleRelevant` is false only for
+   * attribute changes that cannot affect computed style (see
+   * isStyleRelevantAttribute), which then keep cached computed styles.
+   * `treeChanged` is false for attribute changes, which keep caches of tree
+   * structure and text such as childNodes, contains, and textContent.
+   */
+  _bumpMutationVersion(styleRelevant = true, treeChanged = true): void {
+    if (runtimeStats.enabled) {
+      recordOperation("mutationBumps");
+    }
+    this.#mutationVersion++;
+    if (styleRelevant) {
+      this.#styleVersion++;
+      notifyIntersectionObservers();
+      noteStyleMutation(this);
+    }
+    // A change can leave the focused element unfocusable (focus fixup).
+    if (this.#activeElement !== null && !this.#focusFixupQueued) {
+      this.#focusFixupQueued = true;
+      queueFocusFixup(this);
+    }
+    if (treeChanged) {
+      this.#treeVersion++;
+    }
+    // Cache entries are version-tagged, so hot mutation loops only need to
+    // advance the version. Periodic pruning bounds stale entries; the
+    // single-node selector caches drop theirs on the next store.
+    if (
+      (this.#mutationVersion & 1023) === 0 &&
+      (this.#queryAllCache.size > 0 || this.#classNameCache.size > 0)
+    ) {
+      this.#queryAllCache.clear();
+      this.#classNameCache.clear();
+    }
+  }
+
+  /**
+   * The live descendant elements of `rootId` with this qualified name, which
+   * HTML elements of an HTML document match in lowercase. A lowercase name
+   * runs as a type selector, which matches the same elements; other names
+   * compare each element's qualified name.
+   */
+  _elementsByQualifiedName(rootId: NodeId, qualifiedName: string): HTMLCollection<Element> {
+    const html = this.contentType === "text/html";
+    if (qualifiedName === "*" || (html && /^[a-z][a-z0-9-]*$/.test(qualifiedName))) {
+      const key = `${rootId}\u0000${qualifiedName}`;
+      return new HTMLCollection(
+        this,
+        () => {
+          // Collections for the same name share their ids until the tree changes.
+          const cached = this.#tagNameCache.get(key);
+          if (cached?.version === this.#treeVersion) {
+            return cached.ids;
+          }
+          let ids = this._querySelectorAll(rootId, qualifiedName);
+          // The selector matches a prefixed element by its local name alone, and
+          // any element in lowercase, where an element outside HTML must match
+          // its local name exactly.
+          if (qualifiedName !== "*" && (this.#prefixes.size > 0 || this.#localNames.size > 0)) {
+            ids = ids.filter(
+              (id) =>
+                !this.#prefixes.has(id) &&
+                (this.#localNames.get(id) ?? qualifiedName) === qualifiedName
+            );
+          }
+          if (this.#tagNameCache.size > 256) {
+            this.#tagNameCache.clear();
+          }
+          this.#tagNameCache.set(key, { version: this.#treeVersion, ids });
+          return ids;
+        },
+        undefined,
+        { namedItemMode: "first", treeOnly: true }
+      );
+    }
+    const lowercase = asciiLowercase(qualifiedName);
+    return this.#elementsMatching(rootId, (id, namespace, localName) => {
+      const prefix = this.#prefixes.get(id);
+      const name = prefix === undefined ? localName : `${prefix}:${localName}`;
+      return name === (html && namespace === HTML_NAMESPACE ? lowercase : qualifiedName);
+    });
+  }
+
+  /** The live descendant elements of `rootId` in this namespace with this local name. */
+  _elementsByNamespace(
+    rootId: NodeId,
+    namespace: string | null,
+    localName: string
+  ): HTMLCollection<Element> {
+    const wanted =
+      namespace === null || namespace === undefined || namespace === "" ? null : String(namespace);
+    return this.#elementsMatching(
+      rootId,
+      (_id, elementNamespace, elementLocalName) =>
+        (wanted === "*" || elementNamespace === wanted) &&
+        (localName === "*" || elementLocalName === localName)
+    );
+  }
+
+  #elementsMatching(
+    rootId: NodeId,
+    matches: (id: NodeId, namespace: string | null, localName: string) => boolean
+  ): HTMLCollection<Element> {
+    return new HTMLCollection(
+      this,
+      () =>
+        this._native
+          .documentOrderIdsByFilter(rootId, 1)
+          .filter(
+            (id) =>
+              id !== rootId &&
+              matches(id, this._namespaceFor(id), this._localNameFor(id, this._native.nodeName(id)))
+          ),
+      undefined,
+      { namedItemMode: "first", treeOnly: true }
+    );
+  }
+
+  _namespaceFor(id: NodeId): string | null {
+    const namespace = this.#namespaces.get(id);
+    if (namespace !== undefined) {
+      return namespace;
+    }
+    const recorded = this.#wrapperNamespace(id);
+    if (recorded !== undefined) {
+      return recorded;
+    }
+    return this.#inferNamespaceFor(id, this._native.nodeName(id));
+  }
+
+  /** The namespace an element created by createElement keeps on its wrapper. */
+  #wrapperNamespace(id: NodeId): string | null | undefined {
+    const wrapper = this.#wrapperFor(id);
+    return wrapper instanceof Element ? wrapper._recordedNamespace : undefined;
+  }
+
+  _hasRecordedNamespace(id: NodeId): boolean {
+    return this.#namespaces.has(id) || this.#wrapperNamespace(id) !== undefined;
+  }
+
+  _localNameFor(id: NodeId, nodeName: string): string {
+    return this.#localNames.get(id) ?? nodeName.toLowerCase();
+  }
+
+  /** The local name createElementNS recorded for `id`, if any (parsed elements have none). */
+  _recordedLocalName(id: NodeId): string | undefined {
+    return this.#localNames.get(id);
+  }
+
+  _prefixFor(id: NodeId): string | null {
+    return this.#prefixes.get(id) ?? null;
+  }
+
+  _copyClonedElementNames(source: NodeId, clone: NodeId, deep: boolean): void {
+    // Native cloneNode copies the native node data, not the explicit names and
+    // namespace URIs stored here. Copy them before creating any clone wrappers.
+    const copy = (sourceId: NodeId, cloneId: NodeId): void => {
+      const localName = this.#localNames.get(sourceId);
+      if (localName !== undefined) {
+        this.#localNames.set(cloneId, localName);
+        this.#namespaces.set(cloneId, this.#namespaces.get(sourceId) ?? null);
+        const prefix = this.#prefixes.get(sourceId);
+        if (prefix !== undefined) this.#prefixes.set(cloneId, prefix);
+        return;
+      }
+      // An element created by createElement keeps its namespace on its wrapper, and its
+      // local name is its node name in lowercase, which the clone shares.
+      const namespace = this.#wrapperNamespace(sourceId);
+      if (namespace !== undefined) {
+        this.#namespaces.set(cloneId, namespace);
+      }
+    };
+    if (!deep) {
+      copy(source, clone);
+      return;
+    }
+    const originals = this._native.documentOrderIds(source);
+    const copies = this._native.documentOrderIds(clone);
+    for (let index = 0; index < originals.length; index++) {
+      copy(originals[index], copies[index]);
+    }
+  }
+
+  #inferNamespaceFor(id: NodeId, nodeName: string, knownParent?: NodeId | null): string {
+    const localName = nodeName.toLowerCase();
+    if (localName === "svg") {
+      this.#namespaces.set(id, SVG_NAMESPACE);
+      return SVG_NAMESPACE;
+    }
+    if (localName === "math") {
+      this.#namespaces.set(id, MATHML_NAMESPACE);
+      return MATHML_NAMESPACE;
+    }
+    const parentId = knownParent === undefined ? this._native.parentNode(id) : knownParent;
+    if (parentId != null) {
+      const parentNamespace = this._namespaceFor(parentId);
+      // Children of <foreignObject> are HTML; foreignObject itself is SVG.
+      if (
+        parentNamespace === SVG_NAMESPACE &&
+        (localName === "foreignobject" ||
+          this._native.nodeName(parentId).toLowerCase() !== "foreignobject")
+      ) {
+        this.#namespaces.set(id, SVG_NAMESPACE);
+        return SVG_NAMESPACE;
+      }
+      if (parentNamespace === MATHML_NAMESPACE) {
+        if (this.#isMathMLAnnotationXmlHtmlIntegrationPoint(parentId)) {
+          this.#namespaces.set(id, HTML_NAMESPACE);
+          return HTML_NAMESPACE;
+        }
+        this.#namespaces.set(id, MATHML_NAMESPACE);
+        return MATHML_NAMESPACE;
+      }
+    }
+    if (parentId != null) {
+      this.#namespaces.set(id, HTML_NAMESPACE);
+    } else if (this.#contentType === "text/html") {
+      // A parentless element has nothing to infer from, so read the namespace its creator
+      // gave it (the parser or a clone of it) and keep it, as an element's namespace is fixed.
+      const namespace = NATIVE_NAMESPACE_URIS[this._native.elementNamespaceCode(id)];
+      if (namespace !== undefined) {
+        this.#namespaces.set(id, namespace);
+        return namespace;
+      }
+    }
+    return HTML_NAMESPACE;
+  }
+
+  #isMathMLAnnotationXmlHtmlIntegrationPoint(id: NodeId): boolean {
+    if (this._native.nodeName(id).toLowerCase() !== "annotation-xml") {
+      return false;
+    }
+    const encoding = this._native.getAttribute(id, "encoding")?.trim().toLowerCase();
+    return encoding !== undefined && MATHML_ANNOTATION_XML_HTML_ENCODINGS.has(encoding);
+  }
+
+  #cacheHtmlDocumentNamespaces(): void {
+    this.#namespaces.set(this.#documentElementId, HTML_NAMESPACE);
+    this.#namespaces.set(this.#headId, HTML_NAMESPACE);
+    this.#namespaces.set(this.#bodyId, HTML_NAMESPACE);
+  }
+
+  /**
+   * The static result of `querySelectorAll`: a published id range, or the ids
+   * of a selector filtered in JavaScript. Repeated queries at one mutation
+   * version share the range.
+   */
+  _querySelectorAllResult(rootId: NodeId, selector: string): NodeIdRange | readonly NodeId[] {
+    this.#syncSelectorState(selector);
+
+    const last = this.#lastQueryAllRange;
+    if (
+      last !== null &&
+      last.version === this.#mutationVersion &&
+      this.#lastQueryAllRootId === rootId &&
+      this.#lastQueryAllSelector === selector
+    ) {
+      return last;
+    }
+
+    const key = `${rootId}\u0000${selector}`;
+    let range = this.#queryAllCache.get(key);
+    if (range?.version !== this.#mutationVersion) {
+      range = querySelectorAllRange(
+        this._native,
+        rootId,
+        compiledSelector(selector),
+        this.#mutationVersion,
+        range?.length ?? 0
+      );
+      this.#queryAllCache.set(key, range);
+    }
+    this.#lastQueryAllRootId = rootId;
+    this.#lastQueryAllSelector = selector;
+    this.#lastQueryAllRange = range;
+    return range;
+  }
+
+  /** The matching ids in a new array, for internal callers; this uses no result page. */
+  _querySelectorAll(rootId: NodeId, selector: string): readonly NodeId[] {
+    this.#syncSelectorState(selector);
+    return querySelectorAllIds(this._native, rootId, compiledSelector(selector));
+  }
+
+  _querySelector(rootId: NodeId, selector: string): NodeId | null {
+    this.#syncSelectorState(selector);
+
+    if (
+      this.#lastQueryOneVersion === this.#mutationVersion &&
+      this.#lastQueryOneRootId === rootId &&
+      this.#lastQueryOneSelector === selector
+    ) {
+      return this.#lastQueryOneId;
+    }
+
+    const cached = this.#queryOneCache.get(this.#mutationVersion, selector, rootId);
+    if (cached !== undefined) {
+      this.#lastQueryOneRootId = rootId;
+      this.#lastQueryOneSelector = selector;
+      this.#lastQueryOneVersion = this.#mutationVersion;
+      this.#lastQueryOneId = cached;
+      return cached;
+    }
+    const id = this._native.querySelectorCompiled(rootId, compiledSelector(selector)) ?? null;
+    this.#queryOneCache.set(this.#mutationVersion, selector, rootId, id);
+    this.#lastQueryOneRootId = rootId;
+    this.#lastQueryOneSelector = selector;
+    this.#lastQueryOneVersion = this.#mutationVersion;
+    this.#lastQueryOneId = id;
+    return id;
+  }
+
+  _elementsByClassName(rootId: NodeId, classNames: string): readonly NodeId[] {
+    if (
+      this.#lastClassNameVersion === this.#mutationVersion &&
+      this.#lastClassNameRootId === rootId &&
+      this.#lastClassNameSelector === classNames
+    ) {
+      return this.#lastClassNameIds;
+    }
+
+    const key = `${rootId}\u0000${classNames}`;
+    const cached = this.#classNameCache.get(key);
+    if (cached?.version === this.#mutationVersion) {
+      this.#lastClassNameRootId = rootId;
+      this.#lastClassNameSelector = classNames;
+      this.#lastClassNameVersion = this.#mutationVersion;
+      this.#lastClassNameIds = cached.ids;
+      return cached.ids;
+    }
+    const ids = this._native.elementsByClassName(rootId, classNames);
+    this.#classNameCache.set(key, {
+      version: this.#mutationVersion,
+      ids
+    });
+    this.#lastClassNameRootId = rootId;
+    this.#lastClassNameSelector = classNames;
+    this.#lastClassNameVersion = this.#mutationVersion;
+    this.#lastClassNameIds = ids;
+    return ids;
+  }
+
+  _formControlIds(formId: NodeId): readonly NodeId[] {
+    const nativeIds = this._native.formControlIds(formId);
+    const form = this._wrap(formId);
+    if (!(form instanceof HTMLElement) || form.localName !== "form") {
+      return nativeIds;
+    }
+    if (!this._hasCustomElementDefinitions()) {
+      return nativeIds;
+    }
+    const rootId = form.isConnected ? this.#documentNodeId : formId;
+    const nativeIdSet = new Set(nativeIds);
+    const customIds = new Set<NodeId>();
+    const orderIds = this._native.documentOrderIds(rootId);
+    // Wrapping may run constructors that remove later ones.
+    this._holdIds(orderIds);
+    for (const id of orderIds) {
+      if (nativeIdSet.has(id) || this._native.nodeType(id) !== Node.ELEMENT_NODE) {
+        continue;
+      }
+      const element = this._wrap(id);
+      if (
+        element instanceof HTMLElement &&
+        isFormAssociatedElement(element) &&
+        sharedHTMLElementMember(element, "form") === form
+      ) {
+        customIds.add(id);
+      }
+    }
+    if (customIds.size === 0) {
+      return nativeIds;
+    }
+    const combined = new Set([...nativeIds, ...customIds]);
+    const ids: NodeId[] = [];
+    for (const id of this._native.documentOrderIds(this.#documentNodeId)) {
+      if (combined.has(id)) {
+        ids.push(id);
+      }
+    }
+    if (form.isConnected) {
+      return ids;
+    }
+    return this._native.documentOrderIds(formId).filter((id) => combined.has(id));
+  }
+
+  /**
+   * Non-empty `name` and `id` values of the form's HTML controls, read without wrapping them.
+   * Returns null when custom elements are defined: they can join the form.
+   */
+  _formControlNames(formId: NodeId): string[] | null {
+    if (this._hasCustomElementDefinitions()) {
+      return null;
+    }
+    const { nodeIds, names } = this._native.formControlNames(formId);
+    const result: string[] = [];
+    for (let index = 0; index < names.length; index++) {
+      if (this.#isHTMLElementId(nodeIds[index])) {
+        result.push(names[index]);
+      }
+    }
+    return result;
+  }
+
+  /** Whether `_wrap(id)` is or would be an HTMLElement, without creating the wrapper. */
+  #isHTMLElementId(id: NodeId): boolean {
+    const wrapper = this.#wrapperFor(id);
+    if (wrapper) {
+      return wrapper instanceof HTMLElement;
+    }
+    const namespace = this._namespaceFor(id);
+    return namespace !== SVG_NAMESPACE && namespace !== MATHML_NAMESPACE;
+  }
+
+  _matchesSelector(id: NodeId, selector: string): boolean {
+    this.#syncSelectorState(selector, id);
+    const handle = compiledSelector(selector);
+    const version = this.#mutationVersion;
+    const cached = this.#matchesCache.get(version, handle, selector, id);
+    if (cached !== undefined) {
+      return cached;
+    }
+    const result = this._native.matchesSelectorCompiled(id, handle);
+    this.#matchesCache.set(version, handle, selector, id, result);
+    return result;
+  }
+
+  _closest(id: NodeId, selector: string): NodeId | null {
+    this.#syncSelectorState(selector);
+
+    if (
+      this.#lastClosestVersion === this.#mutationVersion &&
+      this.#lastClosestId === id &&
+      this.#lastClosestSelector === selector
+    ) {
+      return this.#lastClosestResult;
+    }
+
+    const cached = this.#closestCache.get(this.#mutationVersion, selector, id);
+    if (cached !== undefined) {
+      this.#lastClosestId = id;
+      this.#lastClosestSelector = selector;
+      this.#lastClosestVersion = this.#mutationVersion;
+      this.#lastClosestResult = cached;
+      return cached;
+    }
+    const result = this._native.closestCompiled(id, compiledSelector(selector)) ?? null;
+    this.#closestCache.set(this.#mutationVersion, selector, id, result);
+    this.#lastClosestId = id;
+    this.#lastClosestSelector = selector;
+    this.#lastClosestVersion = this.#mutationVersion;
+    this.#lastClosestResult = result;
+    return result;
+  }
+
+  _contains(ancestorId: NodeId, nodeId: NodeId): boolean {
+    if (
+      this.#lastContainsVersion === this.#treeVersion &&
+      this.#lastContainsAncestorId === ancestorId &&
+      this.#lastContainsNodeId === nodeId
+    ) {
+      return this.#lastContainsResult;
+    }
+    const result = this._native.contains(ancestorId, nodeId);
+    this.#lastContainsAncestorId = ancestorId;
+    this.#lastContainsNodeId = nodeId;
+    this.#lastContainsVersion = this.#treeVersion;
+    this.#lastContainsResult = result;
+    return result;
+  }
+
+  _compareDocumentPosition(leftId: NodeId, rightId: NodeId): number {
+    if (
+      this.#lastCompareVersion === this.#treeVersion &&
+      this.#lastCompareLeftId === leftId &&
+      this.#lastCompareRightId === rightId
+    ) {
+      return this.#lastCompareResult;
+    }
+    const result = this._native.compareDocumentPosition(leftId, rightId);
+    this.#lastCompareLeftId = leftId;
+    this.#lastCompareRightId = rightId;
+    this.#lastCompareVersion = this.#treeVersion;
+    this.#lastCompareResult = result;
+    return result;
+  }
+
+  _wrapCreatedHTMLElement(id: NodeId, nodeName: string): HTMLElement {
+    const wrapper = createHTMLElementWrapper(this, id, nodeName);
+    this.#remember(id, wrapper);
+    // A new form has no controls, so its named properties wait for the first insertion.
+    if (nodeName === "FORM") {
+      this.#hasFormWrappers = true;
+    }
+    if (runtimeStats.enabled) {
+      recordWrapperCreated(nodeName);
+    }
+    return wrapper;
+  }
+
+  _wrap(id: NodeId, knownNodeName: string | null = null): Node {
+    if (id === this.#documentNodeId) {
+      if (runtimeStats.enabled) {
+        runtimeStats.wrappers.documentHits++;
+      }
+      return this;
+    }
+
+    const existing = this.#wrapperFor(id);
+    if (existing) {
+      if (runtimeStats.enabled) {
+        runtimeStats.wrappers.cacheHits++;
+      }
+      return existing;
+    }
+
+    if (knownNodeName != null) {
+      const wrapper =
+        knownNodeName === "#text"
+          ? new Text(this, id, knownNodeName)
+          : knownNodeName === "#cdata-section"
+            ? new CDATASection(this, id, knownNodeName)
+            : knownNodeName === "#comment"
+              ? new Comment(this, id, knownNodeName)
+              : knownNodeName === "#document-fragment"
+                ? new DocumentFragment(this, id, knownNodeName)
+                : this.#createElementWrapper(id, knownNodeName, this._namespaceFor(id));
+      this.#rememberFound(id, wrapper);
+      if (runtimeStats.enabled) {
+        recordWrapperCreated(knownNodeName);
+      }
+      if (knownNodeName === "FORM") {
+        this.#initializeFormWrapper(wrapper);
+      }
+      return wrapper;
+    }
+
+    const nodeName = this._native.readNodeMetadata(id, wrapMetadata);
+    const nodeType = wrapMetadata[0];
+    const parentId = wrapMetadata[1] < 0 ? null : wrapMetadata[1];
+    const wrapper =
+      nodeType === Node.TEXT_NODE
+        ? new Text(this, id, nodeName)
+        : nodeType === Node.CDATA_SECTION_NODE
+          ? new CDATASection(this, id, nodeName)
+          : nodeType === Node.COMMENT_NODE
+            ? new Comment(this, id, nodeName)
+            : nodeType === Node.DOCUMENT_TYPE_NODE
+              ? new DocumentType(this, id, nodeName)
+              : nodeType === Node.DOCUMENT_FRAGMENT_NODE
+                ? new DocumentFragment(this, id, nodeName)
+                : this.#createElementWrapper(
+                    id,
+                    nodeName,
+                    // Same as `_namespaceFor(id)`, reusing the name and parent read above.
+                    this.#namespaces.has(id)
+                      ? (this.#namespaces.get(id) ?? null)
+                      : this.#inferNamespaceFor(id, nodeName, parentId)
+                  );
+    this.#rememberFound(id, wrapper);
+    if (runtimeStats.enabled) {
+      recordWrapperCreated(nodeName);
+    }
+    if (nodeName === "FORM") {
+      this.#initializeFormWrapper(wrapper);
+    }
+    return wrapper;
+  }
+
+  /**
+   * Installs a form's named properties when its wrapper is created, the first point at which
+   * they can be read, instead of for every form when a document is parsed or inserted.
+   */
+  #initializeFormWrapper(wrapper: Node): void {
+    if (wrapper instanceof HTMLElement) {
+      this.#hasFormWrappers = true;
+      syncFormNamedProperties(wrapper);
+    }
+  }
+
+  #createElementWrapper(id: NodeId, nodeName: string, namespace: string | null): Node {
+    // The native name is uppercased; only an HTML element's tagName is.
+    if (namespace !== HTML_NAMESPACE && !this.#localNames.has(id)) {
+      nodeName = nodeName.toLowerCase();
+    }
+    return namespace === SVG_NAMESPACE
+      ? createSVGElementWrapper(this, id, nodeName)
+      : namespace === MATHML_NAMESPACE
+        ? new MathMLElement(this, id, nodeName)
+        : createHTMLElementWrapper(this, id, nodeName);
+  }
+}
+
+export const HTMLDocument = Document;
+export const XMLDocument = Document;
+defineEventHandlerAttributes(Document.prototype, ["readystatechange"]);

@@ -1,5 +1,5 @@
 // The dialog and details elements.
-import { defineHTMLElementForwarders, HTMLElement } from "../core.js";
+import { defineHTMLElementForwarders, HTMLElement } from "./html-element.js";
 import { defineEventHandlerAttributes, type Event } from "../events.js";
 
 export class HTMLDetailsElement extends HTMLElement {

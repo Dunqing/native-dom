@@ -7,7 +7,9 @@ import {
 } from "../attribute-access.js";
 import { DOMTokenList } from "../attributes.js";
 import { HTMLCollection } from "../collections.js";
-import { defineHTMLElementForwarders, type Document, HTMLElement, Window } from "../core.js";
+import { Window } from "../window/window.js";
+import type { Document } from "../dom/document.js";
+import { defineHTMLElementForwarders, HTMLElement } from "./html-element.js";
 import { parseNonNegativeInteger, resolveElementUrl } from "../dom-utils.js";
 import { defineEventHandlerAttributes, Event } from "../events.js";
 import { toggleBooleanAttribute } from "../html-helpers.js";

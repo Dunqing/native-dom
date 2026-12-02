@@ -1,7 +1,7 @@
 // Text-level elements: a, span, br, data, time, q (and blockquote), ins and del.
 import { getAttributeOf, setAttributeOf } from "../attribute-access.js";
 import { DOMTokenList } from "../attributes.js";
-import { defineHTMLElementForwarders, HTMLElement } from "../core.js";
+import { defineHTMLElementForwarders, HTMLElement } from "./html-element.js";
 import { resolveElementUrl } from "../dom-utils.js";
 import type { Event } from "../events.js";
 import { elementHrefUrl, mutateElementHrefUrl } from "../url-elements.js";

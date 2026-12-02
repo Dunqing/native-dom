@@ -1,6 +1,7 @@
 // Sections (body, headings), and HTMLUnknownElement for names HTML doesn't define.
 import { getAttributeOf, setAttributeOf } from "../attribute-access.js";
-import { Document, HTMLElement } from "../core.js";
+import { Document } from "../dom/document.js";
+import { HTMLElement } from "./html-element.js";
 import { defineEventHandlerAttributes, type Event } from "../events.js";
 
 export class HTMLBodyElement extends HTMLElement {

@@ -1,5 +1,6 @@
 // MathMLElement: every MathML element.
-import { Element, nonceDescriptor } from "../core.js";
+import { Element } from "../dom/element.js";
+import { nonceDescriptor } from "../html/html-element.js";
 
 export class MathMLElement extends Element {}
 

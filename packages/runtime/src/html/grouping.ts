@@ -1,6 +1,6 @@
 // Grouping content: div, p, pre, hr, lists and menu.
 import { getAttributeOf, hasAttributeOf, setAttributeOf } from "../attribute-access.js";
-import { defineHTMLElementForwarders, HTMLElement } from "../core.js";
+import { defineHTMLElementForwarders, HTMLElement } from "./html-element.js";
 import { toggleBooleanAttribute } from "../html-helpers.js";
 import { reflectedLong, toIDLLong } from "../idl-reflection.js";
 

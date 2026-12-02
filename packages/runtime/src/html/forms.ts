@@ -2,17 +2,11 @@
 // datalist, textarea, output, meter and progress.
 import { getAttributeOf, hasAttributeOf, setAttributeOf } from "../attribute-access.js";
 import { HTMLCollection } from "../collections.js";
-import {
-  defineHTMLElementForwarders,
-  Document,
-  DocumentFragment,
-  HTMLElement,
-  Node,
-  optionText,
-  outputDefaultValueOverrides,
-  removeNode,
-  setOptionAtIndex
-} from "../core.js";
+import { optionText, outputDefaultValueOverrides, setOptionAtIndex } from "./form-controls.js";
+import { Node, removeNode } from "../dom/node.js";
+import { Document } from "../dom/document.js";
+import { defineHTMLElementForwarders, HTMLElement } from "./html-element.js";
+import { DocumentFragment } from "../dom/document-fragment.js";
 import { parseNonNegativeInteger } from "../dom-utils.js";
 import { DOMException } from "../errors.js";
 import { defineEventHandlerAttributes } from "../events.js";
