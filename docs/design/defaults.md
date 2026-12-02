@@ -72,7 +72,11 @@ turns `test.browser` off for that project (see the package README). Decisions:
   on Vuetify's suite they raised peak PSS from 1279 to 1619 MB with the same
   wall time.
 - Testing Library is not inlined: Vite transforming it per file cost Vuetify
-  about 1 s of wall time; only packages that import `vitest/browser` are.
+  about 1 s of wall time; only packages that import `vitest/browser` are, and
+  dependencies Node would load a second copy for: one that uses a package Vite
+  aliases, deduplicates, pre-bundles or picks with other export conditions
+  (Preact's `preact-render-to-string`, `@solidjs/testing-library`). A browser
+  loads one copy; see `vitest-integration.md`.
 - Vitest's client dependency optimizer is on unless the project sets it
   (`test.deps.optimizer.client.enabled`): a browser loads the dependencies
   Vite pre-bundles, and in Node the optimizer bundles those

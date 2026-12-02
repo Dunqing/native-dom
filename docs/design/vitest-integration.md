@@ -59,6 +59,32 @@ say which of them native-dom sets, which it recommends, and which are upstream's
   `@testing-library/dom`; the module runner resolves it as Vitest configures it. Remove it once
   the oldest supported Vitest 5 release has the fix (upstream issue: TODO, not filed yet).
 
+- `nativeDomBrowser()` inlines a dependency that Vitest would leave to Node when Node would
+  load a second copy of a package it uses (t228). Vitest externalizes the ESM files of
+  `node_modules` packages, and Node resolves their imports without the project's
+  `resolve.alias` and `resolve.dedupe`, the client optimizer's pre-bundles and the client
+  environment's export conditions. The test files get Vite's copy and the dependency gets
+  Node's: Preact's `preact-render-to-string` and `@preact/signals` loaded `node_modules/preact`
+  while Preact's config aliases `preact` to its source (8 tests), `@solidjs/testing-library`
+  loaded Solid's server build while Solid's plugin adds `browser` to the client conditions
+  (base-ui-solid inlined it by hand; without that 2327 of 4823 tests fail), and Vuetify's `vue`
+  alias (`vue.esm-bundler.js`) left `vue-router` and `@vuetify/v0` on Node's Vue. A browser
+  serves every module through Vite, so there is one copy. The plugin adds a pattern to
+  `test.server.deps.inline` (`dependency-copies.ts`) that matches a package's ES module
+  files when one of its dependencies, peer or optional dependencies is aliased, deduplicated to
+  another directory, pre-bundled, or resolves to another file under the client's conditions
+  and main fields than under Node's (`node`, `import`, `module-sync` and the `--conditions`
+  Vitest gives its workers). It reads `package.json` files, not imports, and caches per
+  package. Vitest, Vite and pre-bundled files stay in Node, and so do CommonJS
+  files: an inlined CommonJS module still loads its dependencies with Node's `require()`, so
+  inlining it only evaluates it again for every test file. The first version inlined VueUse's
+  `@vue/test-utils`, which Vitest's conditions resolve to its CommonJS build: 1.6 MB per file,
+  +50 MB peak PSS (two installs each side), and Vue still loaded twice. Inlining everything
+  (`server.deps.inline: true`) would also give one copy, but Vite would transform every
+  dependency per file, which cost Vuetify about 1 s for Testing Library alone. Wall time and
+  peak PSS stayed within the A/A spread on base-ui-solid, Preact, Vuetify, bits-ui, VueUse and
+  Umbraco.UI.
+
 - The browser path's setup file asks Vitest's server for its warm-modules snapshot
   (`fetchWarmModules`, vitest#10708) again once the test file's entry has been fetched, and
   answers later dependency fetches from it (t197, wrapping the worker state's `rpc.fetch`).

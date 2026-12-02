@@ -6,6 +6,11 @@ import type { Plugin } from "vitest/config";
 import { checkLayoutBinding } from "./layout-check.js";
 import { MAIN_COMMANDS_KEY, serveMainCommands } from "./commands/main.js";
 import {
+  DependencyCopiesPattern,
+  packageName,
+  type ResolveDifferences
+} from "./dependency-copies.js";
+import {
   type BrowserDist,
   resolveVitestDist,
   resolveVitestDistModule
@@ -106,6 +111,60 @@ function testingLibraryDomModule(root: string): string | undefined {
   return typeof module === "string" ? join(dirname(manifest), module) : undefined;
 }
 
+interface ResolveOptions {
+  alias?: readonly { find: string | RegExp }[];
+  conditions?: readonly string[];
+  dedupe?: readonly string[];
+  mainFields?: readonly string[];
+}
+
+// The parts of Vite's resolved config resolveDifferences reads (vite isn't a dependency).
+interface ResolvedViteConfig {
+  root: string;
+  cacheDir?: string;
+  isProduction?: boolean;
+  resolve?: ResolveOptions;
+  optimizeDeps?: { disabled?: boolean | string; include?: string[] };
+  environments?: Record<
+    string,
+    { resolve?: ResolveOptions; optimizeDeps?: ResolvedViteConfig["optimizeDeps"] } | undefined
+  >;
+  ssr?: { resolve?: { conditions?: readonly string[] } };
+}
+
+// What Vite's client environment, which serves the test files, resolves differently from Node
+// in Vitest's workers (dependency-copies.ts).
+function resolveDifferences(config: ResolvedViteConfig): ResolveDifferences {
+  const client = config.environments?.client;
+  const mode = (condition: string) =>
+    condition === "development|production"
+      ? config.isProduction
+        ? "production"
+        : "development"
+      : condition;
+  const optimizeDeps = client?.optimizeDeps ?? config.optimizeDeps ?? {};
+  const resolve = { ...config.resolve, ...client?.resolve };
+  return {
+    root: config.root,
+    cacheDir: config.cacheDir ?? join(config.root, "node_modules/.vite"),
+    alias: config.resolve?.alias ?? [],
+    dedupe: resolve.dedupe ?? [],
+    prebundled:
+      optimizeDeps.disabled === true ? [] : toArray(optimizeDeps.include).map(packageName),
+    viteConditions: [...(resolve.conditions ?? []).map(mode), "import"],
+    mainFields: resolve.mainFields ?? [],
+    // Node's own conditions, then the --conditions Vitest starts its workers with
+    // (resolveConditions in Vitest: Vite's ssr.resolve.conditions).
+    nodeConditions: [
+      "node",
+      "node-addons",
+      "import",
+      ...((process.features as { require_module?: boolean }).require_module ? ["module-sync"] : []),
+      ...(config.ssr?.resolve?.conditions ?? []).map(mode)
+    ]
+  };
+}
+
 /**
  * Runs a Vitest browser-mode project in Node on native-dom, with layout on:
  * `vitest/browser` (`page`, `userEvent`, locators, `expect.element`,
@@ -127,6 +186,7 @@ export function nativeDomBrowser(): Plugin {
   const context = ownModule("context");
   const internalBrowser = ownModule("internal-browser");
   const locators = ownModule("locators");
+  const dependencyCopies = new DependencyCopiesPattern();
   return {
     name: "native-dom:browser",
     enforce: "pre",
@@ -232,6 +292,13 @@ export function nativeDomBrowser(): Plugin {
       // The resolved config Vitest reads its test options from, after every plugin's config hook
       // (nativeDom() adds its setup files there).
       const test = (config as unknown as { test?: TestOptions }).test;
+      if (test) {
+        const deps = ((test.server ??= {}).deps ??= {});
+        if (deps.inline !== true) {
+          dependencyCopies.configure(resolveDifferences(config as ResolvedViteConfig));
+          deps.inline = [...toArray(deps.inline), dependencyCopies];
+        }
+      }
       if (test && toArray(test.setupFiles).some((file) => reuseResetFiles.has(file))) {
         test.setupFiles = [ownModule("reuse"), ...toArray(test.setupFiles)];
         const deps = ((test.server ??= {}).deps ??= {});
