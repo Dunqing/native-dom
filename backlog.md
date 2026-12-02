@@ -79,3 +79,7 @@ Follow-ups reported by workers after the finishing rule (decisions.md 2026-12-01
 - t217: ua.css stays at stylo/ua.css; moving it into stylo/ua/ is still open per code-structure.md.
 - t219 (timed, optional): wrapper-factory switch -> registration by element modules (createElement hot path).
 - t219 (awaiting the user): Document stays one ~3k-line class (126 # members); options (a) accept, (b) move cold subsystems via accessor functions (timed), (c) WeakMaps; and whether R3 removes the remaining module cycles (then load-order.ts can go).
+- t224: map jsdom's testEnvironmentOptions.url in @native-dom/jest-environment (usability; the harness passes nativeDom.url).
+- t224: classify Mattermost's 12 unclassified failures and 2 flaky tests.
+- t224: Superset: wire with sharding or --workerIdleMemoryLimit and a wrapper for its jsdom subclass.
+- t224: own-cost analysis doesn't recognize Jest workers; add Jest worker support.
