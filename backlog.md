@@ -51,3 +51,4 @@ Follow-ups reported by workers after the finishing rule (decisions.md 2026-12-01
 - t193: README benchmark links point to research/browser-mode-on-native-dom in a private repo; publish the baseline data somewhere public (or inline it) before the README goes to npm readers.
 - t193: the JS packages' npm trust commands in docs/contributing.md follow the native-core ones by analogy (packages.yml); confirm them when trusted publishing is next checked.
 - t193: tests/compat/wpt/report.json mixes folders from different runs (aggregate shows 16 unexpected); regenerate it from one full run.
+- t200 review (report session 10:01): restore "Vitest 5.0.0 has fsModuleCache off (5.1.1 defaults it on)" in docs/design/vitest-integration.md (dropped by t193; left out of t200 because t197 owns that file while it runs).
