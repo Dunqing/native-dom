@@ -140,6 +140,12 @@ Gotchas:
   suites and still exits 0).
 - With `extends: true`, Vitest 5 concatenates array options such as `include`,
   so a plugin can't narrow a project's file list through an extending project.
+- Under `pnpm exec`, Node's `require` can resolve packages through the global
+  `NODE_PATH`, so a test can pass on a package the project doesn't install.
+- A Vite plugin's `config()` doesn't see Vitest's `--root`; read the root in
+  `configResolved`. Test fixtures can't import from `dist/` (gitignored).
+- `test:consumer` can 404 for minutes on a freshly published transitive
+  dependency; retry later rather than changing the lockfile.
 
 ## Supported versions
 
