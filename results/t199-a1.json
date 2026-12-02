@@ -1,0 +1,30 @@
+{
+  "task": "t199",
+  "attempt": 1,
+  "status": "landed",
+  "finding": "negative",
+  "research_sha": "92d8c79 (research/browser-mode-on-native-dom: research/browser-mode/data/2026-12-02-t199-bits-ui-whole/, scripts in research/browser-mode/scripts/perf/t199/)",
+  "sha": null,
+  "gate": "not run: no fix (measurement only). CI disabled until release.",
+  "summary": "No regression. On one machine, whole-project bits-ui browser mode takes the same wall time at c28edb3 and 134257f: paired per-round ratio 1.012/1.014/0.989/0.991 (median 1.000), inside the 134257f A/A spread (0.945-1.067). Chromium/native-dom is 1.70 at c28edb3, 1.68 at 134257f (A/A 1.71) and 1.76 at main a06134b, so t174's 1.42 does not reproduce; it was likely a run artifact (t174 notes round 1 partly cold). 134257f passes 12 more tests than c28edb3 and loses none; main passes one more than 134257f. Peak PSS is lower at 134257f (1978 MB) than c28edb3 (2136 MB). Nothing to bisect or fix.",
+  "measured": "bits-ui 951affd, whole browser project. Release binding with --features layout per side, each packed into its own install: c28edb3 17199000 B md5 abcf6d93d85859bc27ea6caf376beb8b (browser mode from @native-dom/vitest-browser, which c28edb3 still had); 134257f 17394304 B md5 1a9fb7b2d326f08414e7622219982fdf (two installs: s134, aa); main a06134b 17427432 B md5 9a070650a02f72d352f275e87e7cea8b. Chromium: Playwright headless shell 1243 (linked as 1248). Node v22.23.5, 4 vCPU Xeon @ 2.30GHz, 15 GB. A warmup per side, then 4 rotating rounds of 5 sides; own --fsModuleCachePath per side; wall and tree peak PSS from t75/mem-run2.mjs.",
+  "table_columns": ["side", "median wall s (4 rounds)", "Chromium/side", "median peak PSS MB", "passed / 1620 per round"],
+  "table": [
+    ["Chromium", 59.88, null, 3221, "1616, 1616, 1616, 1618"],
+    ["c28edb3", 35.22, 1.70, 2136, "1588, 1588, 1587, 1587"],
+    ["134257f", 35.57, 1.68, 1978, "1600, 1600, 1599, 1600"],
+    ["134257f A/A", 34.94, 1.71, 2052, "1599, 1600, 1600, 1599"],
+    ["main a06134b", 34.12, 1.76, 2032, "1600, 1601, 1601, 1601"]
+  ],
+  "paired_wall_vs_134257f": {"c28edb3": [1.012, 1.014, 0.989, 0.991], "A/A": [1.019, 0.945, 1.067, 0.966], "main": [0.961, 0.946, 1.047, 0.919]},
+  "per_test_pass_comparison": "Union over rounds. c28edb3-only passes: none. 134257f-only vs c28edb3: 12 (combobox and dropdown-menu fieldset-disabled triggers, 3 dropdown-menu CheckboxGroup value tests, 2 popover openOnHover close tests, rating-group hover previews, and others; listed in summary.json). main-only vs 134257f: 1 (dialog: trap focus and restore it inside a shadow root); 134257f-only vs main: none. Flaky within a side: one pin-input ArrowLeft test (c28edb3, 134257f, main), one navigation-menu hover test (A/A), 5 in Chromium.",
+  "gotchas": [
+    "c28edb3 has browser mode in the separate @native-dom/vitest-browser package (no @native-dom/vitest ./browser export): pack it too and point ND_BROWSER_PACKAGE at vitest-browser/dist/index.js (scripts/perf/t199/install-c28.sh).",
+    "bits-ui setup: `npx svelte-kit sync` fails under npm 10 ('could not determine executable'); use `pnpm exec svelte-kit sync` in tests/ and docs/.",
+    "bits-ui's Playwright 1.64.1 expects headless shell 1248; linking /opt/pw-browsers/chromium_headless_shell-1243 as 1248 in PLAYWRIGHT_BROWSERS_PATH works.",
+    "pkill -f on the driver script name killed only the current run's child, and the loop went on; with a second driver started, two runs overlapped. Kill the driver's PID tree and check with ps before restarting.",
+    "A worker restart re-ran setup-repo, which leaves pnpm-workspace.yaml modified in the research clone; stash it before rebasing."
+  ],
+  "follow_ups": [],
+  "wip_branch": null
+}
