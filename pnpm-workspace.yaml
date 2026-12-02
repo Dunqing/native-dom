@@ -9,7 +9,6 @@ catalog:
   "@napi-rs/cli": 3.11.1
   "@testing-library/dom": 10.4.1
   "@testing-library/react": 16.3.2
-  "@testing-library/user-event": 14.6.1
   "@types/jsdom": 28.0.1
   "@types/node": 25.6.2
   "@types/react": 19.2.14
@@ -33,8 +32,6 @@ catalog:
 
 catalogs:
   peer:
-    "@testing-library/dom": ">=10.4.0 <11"
-    "@testing-library/user-event": ">=14.6.0 <15"
     "@vitest/browser": ">=5.0.0 <6"
     "@vitest/browser-playwright": ">=5.0.0 <6"
     oxlint: ">=1.61.0 <2"

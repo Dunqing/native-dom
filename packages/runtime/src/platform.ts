@@ -383,9 +383,40 @@ export class ClipboardItem {
   }
 }
 
+/** The clipboard's text entries (type, text), read without a permission check: a paste. */
+export let clipboardEntries: (clipboard: Clipboard) => Promise<[string, string][]>;
+/** Replaces the clipboard's contents without a permission check: a copy or cut. */
+export let setClipboardEntries: (clipboard: Clipboard, entries: [string, string][]) => void;
+
+// The window's own clipboard, which the user's copy, cut and paste use even when script
+// replaces navigator.clipboard (it stands for the system clipboard).
+const navigatorClipboards = new WeakMap<Navigator, Clipboard>();
+
+export function navigatorClipboard(navigator: Navigator): Clipboard {
+  return navigatorClipboards.get(navigator)!;
+}
+
 export class Clipboard {
   readonly #permissions: Permissions;
   #items: ClipboardItem[] = [];
+
+  static {
+    clipboardEntries = async (clipboard) => {
+      const entries: [string, string][] = [];
+      for (const item of clipboard.#items) {
+        for (const type of item.types) {
+          const value = await item.getType(type);
+          if (type.startsWith("text/")) {
+            entries.push([type, await value.text()]);
+          }
+        }
+      }
+      return entries;
+    };
+    setClipboardEntries = (clipboard, entries) => {
+      clipboard.#items = [new ClipboardItem(Object.fromEntries(entries))];
+    };
+  }
 
   constructor(_windowOrPermissions?: unknown) {
     this.#permissions =
@@ -640,6 +671,7 @@ export class Navigator {
     this.platform = navigatorPlatform(this.userAgent);
     this.permissions = new Permissions();
     this.clipboard = new Clipboard(this.permissions);
+    navigatorClipboards.set(this, this.clipboard);
     this.#sendBeacon =
       init.sendBeacon ??
       ((url, data) => {

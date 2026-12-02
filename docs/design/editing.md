@@ -2,14 +2,18 @@
 
 Decided in t179 (perf-2, 2026-12-01), measured against Chromium 158.0.8127.36 with
 Playwright's keyboard. The probe cases and their Chromium event logs are the regression
-fixture `packages/vitest/test/browser-fixture/keyboard.test.ts`.
+fixture `packages/vitest/test/browser-fixture/keyboard.test.ts`. Copy, cut and paste,
+`selectOptions()` and `upload()` followed in t189 (2026-12-02), measured the same way
+(Playwright's keyboard, `selectOption()` and `setInputFiles()`); their fixtures are
+`clipboard.test.ts` and `forms.test.ts` next to it.
 
 ## Where it lives
 
 - `packages/runtime/src/editing.ts`: the user's text edits in the focused text control or
   the editing host holding the selection (`insertText`, line breaks and paragraphs,
-  character and word deletion), each with `beforeinput` (cancelable, fired before the
-  selection the edit applies to is read) and `input`, and the frame's undo history.
+  character and word deletion, paste and cut), each with `beforeinput` (cancelable,
+  fired before the selection the edit applies to is read) and `input`, the frame's undo
+  history, and the user's copy, cut and paste with their clipboard events.
   `document.execCommand()` runs the same edits without `beforeinput`, as Chromium does.
 - `packages/runtime/src/html-interaction.ts`: sequential focus navigation (Tab), its
   starting point, and `change` for edited controls when focus leaves them or Enter
@@ -17,7 +21,9 @@ fixture `packages/vitest/test/browser-fixture/keyboard.test.ts`.
 - `packages/vitest/src/browser/keyboard.ts`: Vitest's Playwright keyboard (US layout,
   user-event's key syntax, held keys) and Chromium's default actions, which reach the
   runtime through the `Symbol.for("nativeDom.userInput")` hook (`edit`, `history`,
-  `selectAll`, `tab`). `@testing-library/user-event` is no longer used for keys.
+  `selectAll`, `tab`, `clipboard`). `packages/vitest/src/browser/commands.ts` runs
+  `selectOptions()` and `upload()` as Playwright's injected script does. Browser mode
+  doesn't use `@testing-library/user-event`.
 
 ## Chromium behaviour kept
 
@@ -52,17 +58,58 @@ fixture `packages/vitest/test/browser-fixture/keyboard.test.ts`.
   default button's click or, with at most one blocking field, `requestSubmit()`.
 - `which` is on `UIEvent.prototype`: a key's `keyCode`, a mouse button plus one, else 0;
   an init's `which` is ignored.
+- Ctrl+C, Ctrl+X, Ctrl+V: `copy`, `cut` or `paste` (a `ClipboardEvent`, bubbling,
+  cancelable, composed, with `clipboardData`) goes to the focused text control, else the
+  element where the selection starts, else the focused element or the body; password
+  fields fire no copy or cut. Copy writes the selection (a control's text as
+  `text/plain`; a page or editing-host selection also as `text/html`), nothing when it is
+  collapsed. A cancelled copy or cut writes what its listeners `setData()`, else leaves
+  the clipboard; `setData()` without cancelling is ignored. Cut writes and deletes only an
+  editable, non-read-only selection (`deleteByCut`); the clipboard keeps the text when
+  its `beforeinput` is cancelled. Paste inserts into the focused text control or editing
+  host (`insertFromPaste`): a control's `beforeinput` carries the clipboard text and its
+  `input` what went in (an input joins lines with spaces; `maxlength` cuts it, and a paste
+  cut to nothing still fires `input` with null data); a rich editing host gets a
+  `dataTransfer` and no `data`, its first line joins the caret's line and each further
+  line is a `<div>` (markup on the clipboard is inserted, without scripts and styles); a
+  `plaintext-only` host gets `data` and literal line breaks. Read-only fields take no
+  paste and fire no `beforeinput`. Paste and cut are undo steps of their own.
+- The clipboard is the window's own `navigator.clipboard` (the one the window was created
+  with, even when script replaces the property), so `writeText()` before Ctrl+V and
+  `readText()` after Ctrl+C see the keyboard's copy.
+- `selectOptions()` (Playwright's `selectOption()`): no focus or click; options match on
+  `value` or `label` (the `label` attribute when present, not the text) or are the
+  elements given, in document order, the first only on a single select; it waits, until
+  the action timeout, for a visible, enabled select whose wanted options exist and are
+  enabled; then the selection is cleared, the options selected, and `input` (bubbling,
+  composed) and `change` (bubbling) fire even when nothing changed. A non-select (after
+  label retargeting) throws "Element is not a <select> element".
+- `upload()` (`setInputFiles()`): no focus, click, visibility, enabled or `accept`
+  checks; the files replace the selection and `input` and `change` fire, even for the
+  same files or none. More than one file for a non-`multiple` input throws; another
+  input type is left alone; a non-input throws "Node is not an HTMLInputElement". A file
+  without a type gets one from its extension (Chromium's common types, else
+  `application/octet-stream`); paths resolve against the project root.
 
 ## Not matched (follow-ups)
 
 - `:active` while Space is held (native-dom has no `:active` state for keys or pointers).
 - Contenteditable editing covers text, `<br>` and `<div>` paragraphs; lists, tables and
   formatting commands aren't modelled, and undo restores the host's markup (new nodes).
-- Paste and cut still go through user-event's clipboard and aren't in the undo history.
+- Copy from email and number fields copies nothing: native-dom keeps no selection in
+  them (Chromium copies their selected text).
+- Copied `text/html` is the range's markup; Chromium's adds inline computed styles and a
+  `<meta charset>`, so a test reading it sees different markup (pasted, both insert the
+  same elements when the styles are the defaults).
+- The clipboard belongs to the window; Chromium's is the browser's, shared by every
+  page and kept between test files.
+- No `select` event for the selection a cut or paste moves (the keyboard's own events
+  match).
 
 ## Memory
 
 Nothing is allocated until a page edits: the undo history (`WeakMap` per document, steps
 holding their element through a `WeakRef`), raw number/email text, the pending-change map
 and the Tab starting point (one plain position per document, no live range) are created
-on first use and go with their element or window.
+on first use and go with their element or window. The clipboard holds one
+`ClipboardItem` of strings once something is copied, on the window's `Clipboard`.

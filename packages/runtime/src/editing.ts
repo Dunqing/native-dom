@@ -1,11 +1,11 @@
 // User editing: the text edits a key press, or document.execCommand(), makes in the
 // focused text control or in the editing host holding the selection, with their
 // beforeinput and input events, and the frame's undo history (Ctrl+Z, Ctrl+Shift+Z,
-// execCommand("undo"/"redo")). Measured against Chromium 158; see
-// docs/design/editing.md. The history is created on a document's first edit and holds
+// execCommand("undo"/"redo")), and the user's copy, cut and paste (Ctrl+C, Ctrl+X,
+// Ctrl+V). Measured against Chromium 158; see docs/design/editing.md. The history is created on a document's first edit and holds
 // its elements weakly, so a page that never edits keeps no editing state.
 
-import { InputEvent, trustedEvent } from "./events.js";
+import { ClipboardEvent, InputEvent, trustedEvent } from "./events.js";
 import {
   commitPendingChange,
   focusElement,
@@ -13,7 +13,16 @@ import {
   pendingChangeValue
 } from "./html-interaction.js";
 import { sanitizeInputValue } from "./input-values.js";
-import type { Document, Element, HTMLElement, HTMLInputElement, Node, Text } from "./index.js";
+import { DataTransfer } from "./platform.js";
+import type {
+  Document,
+  DocumentFragment,
+  Element,
+  HTMLElement,
+  HTMLInputElement,
+  Node,
+  Text
+} from "./index.js";
 
 export type EditInputType =
   | "insertText"
@@ -22,7 +31,16 @@ export type EditInputType =
   | "deleteContentBackward"
   | "deleteContentForward"
   | "deleteWordBackward"
-  | "deleteWordForward";
+  | "deleteWordForward"
+  | "insertFromPaste"
+  | "deleteByCut";
+
+/** What a paste into a rich editing host inserts: the clipboard's text, or its markup. */
+interface PasteContent {
+  text: string;
+  html: string | null;
+  entries: [string, string][];
+}
 
 /** Where an edit goes: the focused text control, or the editing host with the selection. */
 type EditTarget =
@@ -176,7 +194,8 @@ function fireInput(
   target: Element,
   type: "beforeinput" | "input",
   inputType: string,
-  data: string | null
+  data: string | null,
+  paste?: PasteContent
 ): boolean {
   const event = trustedEvent(
     new InputEvent(type, {
@@ -184,7 +203,9 @@ function fireInput(
       cancelable: type === "beforeinput",
       composed: true,
       inputType,
-      data
+      data,
+      // A paste into a rich editing host carries the clipboard's data, not text.
+      dataTransfer: paste ? dataTransferOf(paste.entries) : null
     })
   );
   return target.dispatchEvent(event);
@@ -199,7 +220,8 @@ export function userEdit(
   document: Document,
   inputType: EditInputType,
   data: string | null,
-  fromCommand = false
+  fromCommand = false,
+  paste?: PasteContent
 ): boolean | "canceled" {
   const target = editTarget(document);
   if (!target) {
@@ -220,7 +242,7 @@ export function userEdit(
   ) {
     inputType = "insertLineBreak";
   }
-  if (!fromCommand && !fireInput(element, "beforeinput", inputType, data)) {
+  if (!fromCommand && !fireInput(element, "beforeinput", inputType, data, paste)) {
     return "canceled";
   }
   // A beforeinput listener may have moved focus or the selection.
@@ -247,7 +269,7 @@ export function userEdit(
   try {
     inserted = now.control
       ? editControl(now.control, inputType, data)
-      : editEditable(now.host, inputType, data);
+      : editEditable(now.host, inputType, data, paste);
   } finally {
     editing = false;
   }
@@ -261,8 +283,12 @@ export function userEdit(
   if (now.control) {
     notePendingChange(now.control, valueBefore!);
   }
-  record(document, element, kind, before, snapshot(now));
-  fireInput(element, "input", inputType, inserted);
+  const after = snapshot(now);
+  // A paste that maxlength cut to nothing still fires input, with nothing to undo.
+  if (!sameState(before, after)) {
+    record(document, element, kind, before, after);
+  }
+  fireInput(element, "input", inputType, inserted, paste);
   return true;
 }
 
@@ -470,6 +496,21 @@ function editControl(
         return undefined;
       }
       break;
+    case "insertFromPaste":
+      text = (data ?? "").replace(/\r\n?/g, "\n");
+      // An input takes pasted lines joined by spaces.
+      if (control.localName !== "textarea") {
+        text = text.replace(/\n/g, " ");
+      }
+      if (control.type.toLowerCase() === "number" && !NUMBER_CHARACTERS.test(text)) {
+        return undefined;
+      }
+      break;
+    case "deleteByCut":
+      if (start === end) {
+        return undefined;
+      }
+      break;
     case "insertLineBreak":
     case "insertParagraph":
       // Enter edits a textarea only; an input's Enter is implicit submission.
@@ -493,9 +534,11 @@ function editControl(
       break;
     }
   }
-  if (inputType === "insertText" || text === "\n") {
+  const paste = inputType === "insertFromPaste";
+  if (inputType === "insertText" || paste || text === "\n") {
     // maxlength limits what the selection's replacement adds (Chromium cuts the text,
-    // and a cut to nothing still replaces a selection).
+    // and a cut to nothing still replaces a selection; a paste cut to nothing still
+    // fires input).
     const maxLength =
       control.localName === "textarea" || control.type.toLowerCase() !== "number"
         ? control.maxLength
@@ -505,11 +548,11 @@ function editControl(
       if (text.length > room) {
         text = text.slice(0, room);
       }
-      if (!text && start === end) {
+      if (!text && start === end && !paste) {
         return undefined;
       }
     }
-    eventData = inputType === "insertText" ? text : null;
+    eventData = inputType === "insertText" ? text : paste ? text || null : null;
   }
   const next = value.slice(0, start) + text + value.slice(end);
   const caret = start + text.length;
@@ -634,7 +677,8 @@ function isPlaceholderBreak(node: Node | null): boolean {
 function editEditable(
   host: HTMLElement,
   inputType: EditInputType,
-  data: string | null
+  data: string | null,
+  paste?: PasteContent
 ): string | null | undefined {
   const document = host.ownerDocument!;
   const selection = document.getSelection();
@@ -656,6 +700,34 @@ function editEditable(
     offset = Math.min(startOffset, (startText as Text).length);
   }
   const caret = (at: Node, position: number) => selection.collapse(at, position);
+  if (inputType === "deleteByCut") {
+    if (!hadSelection) {
+      return undefined;
+    }
+    caret(range.startContainer, range.startOffset);
+    return null;
+  }
+  if (inputType === "insertFromPaste") {
+    caret(node, offset);
+    const plaintextOnly = host.getAttribute("contenteditable")?.toLowerCase() === "plaintext-only";
+    const text = (plaintextOnly ? data : paste?.text)?.replace(/\r\n?/g, "\n") ?? "";
+    if (plaintextOnly) {
+      return editEditable(host, "insertText", text) ?? (hadSelection ? text : undefined);
+    }
+    if (paste?.html != null) {
+      return insertMarkup(host, node, offset, paste.html) || hadSelection ? null : undefined;
+    }
+    // Plain text: the first line joins the caret's line, each further line is a paragraph.
+    text.split("\n").forEach((line, index) => {
+      if (index > 0) {
+        editEditable(host, "insertParagraph", null);
+      }
+      if (line) {
+        editEditable(host, "insertText", line);
+      }
+    });
+    return text || hadSelection ? null : undefined;
+  }
   switch (inputType) {
     case "insertText": {
       const text = data ?? "";
@@ -758,6 +830,35 @@ function editEditable(
       return mergeParagraphs(host, node, backward) ? null : undefined;
     }
   }
+}
+
+/**
+ * Pasted markup at (node, offset), without what Chromium's paste drops (scripts, styles,
+ * document metadata); the caret goes after it. Returns whether anything was inserted.
+ */
+function insertMarkup(host: HTMLElement, node: Node, offset: number, html: string): boolean {
+  const document = host.ownerDocument!;
+  const template = document.createElement("template") as HTMLElement & {
+    content: DocumentFragment;
+  };
+  template.innerHTML = html;
+  const fragment = template.content;
+  for (const dropped of fragment.querySelectorAll("script, style, meta, title, link")) {
+    dropped.remove();
+  }
+  const last = fragment.lastChild;
+  if (!last) {
+    return false;
+  }
+  insertAt(node, offset, fragment);
+  const selection = document.getSelection()!;
+  if (last.nodeType === 3) {
+    selection.collapse(last, (last as Text).length);
+  } else {
+    const parent = last.parentNode!;
+    selection.collapse(parent, Array.prototype.indexOf.call(parent.childNodes, last) + 1);
+  }
+  return true;
 }
 
 function insertAt(container: Node, offset: number, child: Node): void {
@@ -927,4 +1028,155 @@ export function selectAll(document: Document): void {
   if (selection && root) {
     selection.selectAllChildren(root);
   }
+}
+
+// --- Clipboard ---
+
+export type ClipboardCommand = "copy" | "cut" | "paste";
+
+function dataTransferOf(entries: [string, string][]): DataTransfer {
+  const transfer = new DataTransfer();
+  for (const [type, text] of entries) {
+    transfer.setData(type, text);
+  }
+  return transfer;
+}
+
+/**
+ * The selection a copy or cut takes: the focused text control's selected text, or the
+ * document selection's text and markup. Null when nothing is selected; email and number
+ * fields keep no selection here, so they have none.
+ */
+function selectedContent(
+  document: Document,
+  control: HTMLInputElement | null
+): { text: string; html: string | null } | null {
+  if (control) {
+    if (!hasSelectionApi(control)) {
+      return null;
+    }
+    const start = control.selectionStart ?? 0;
+    const end = control.selectionEnd ?? 0;
+    return start === end ? null : { text: control.value.slice(start, end), html: null };
+  }
+  const selection = document.getSelection();
+  if (!selection?.rangeCount || selection.isCollapsed) {
+    return null;
+  }
+  const container = document.createElement("div");
+  container.append(selection.getRangeAt(0).cloneContents());
+  return { text: selection.toString(), html: container.innerHTML };
+}
+
+function contentEntries(content: { text: string; html: string | null }): [string, string][] {
+  return content.html === null
+    ? [["text/plain", content.text]]
+    : [
+        ["text/plain", content.text],
+        ["text/html", content.html]
+      ];
+}
+
+/**
+ * The user's Ctrl+C, Ctrl+X or Ctrl+V, as Chromium 158 runs them. The copy, cut or paste
+ * event (a ClipboardEvent with clipboardData) goes to the focused text control, else to the
+ * element where the selection starts, else to the focused element or the body. Then, unless
+ * a listener cancelled it:
+ * - copy writes the selection (a text control's text, or the page's text and markup) to
+ *   the clipboard; a cancelled copy or cut writes the data its listeners set, if any;
+ * - cut writes an editable selection and deletes it (beforeinput and input, deleteByCut;
+ *   the clipboard keeps the text when beforeinput is cancelled);
+ * - paste inserts the clipboard's text into the focused text control or editing host
+ *   (insertFromPaste: data in a text control or plaintext-only host, a dataTransfer with the
+ *   clipboard's types in a rich host, which takes its markup).
+ * Password fields fire no copy or cut. `clipboard` holds the clipboard's text entries for a
+ * paste; `write` replaces them.
+ */
+export function userClipboard(
+  document: Document,
+  command: ClipboardCommand,
+  clipboard: [string, string][],
+  write: (entries: [string, string][]) => void
+): void {
+  const active = deepActiveElement(document);
+  const control = active && isTextControl(active) ? active : null;
+  if (control && command !== "paste" && control.type.toLowerCase() === "password") {
+    return;
+  }
+  const transfer = new DataTransfer();
+  if (command === "paste") {
+    for (const [type, text] of clipboard) {
+      transfer.setData(type, text);
+    }
+  }
+  const event = trustedEvent(
+    new ClipboardEvent(command, {
+      bubbles: true,
+      cancelable: true,
+      composed: true,
+      clipboardData: transfer
+    })
+  );
+  if (!clipboardEventTarget(document, control, active).dispatchEvent(event)) {
+    if (command !== "paste") {
+      const entries = transfer.items
+        .filter((item) => item.kind === "string")
+        .map((item): [string, string] => [item.type, item._stringData ?? ""]);
+      if (entries.length) {
+        write(entries);
+      }
+    }
+    return;
+  }
+  if (command === "paste") {
+    const text = clipboard.find(([type]) => type === "text/plain")?.[1] ?? "";
+    const html = clipboard.find(([type]) => type === "text/html")?.[1] ?? null;
+    const target = editTarget(document);
+    if (!target || (!text && html === null)) {
+      return;
+    }
+    if (
+      target.control ||
+      target.host.getAttribute("contenteditable")?.toLowerCase() === "plaintext-only"
+    ) {
+      userEdit(document, "insertFromPaste", text);
+    } else {
+      userEdit(document, "insertFromPaste", null, false, { text, html, entries: clipboard });
+    }
+    return;
+  }
+  const content = selectedContent(document, control);
+  if (!content) {
+    return;
+  }
+  if (command === "cut") {
+    // Only an editable selection is cut (a read-only one isn't copied either).
+    const target = editTarget(document);
+    if (!target || target.control?.readOnly) {
+      return;
+    }
+    write(contentEntries(content));
+    userEdit(document, "deleteByCut", null);
+    return;
+  }
+  write(contentEntries(content));
+}
+
+function clipboardEventTarget(
+  document: Document,
+  control: HTMLInputElement | null,
+  active: Element | null
+): Element {
+  if (control) {
+    return control;
+  }
+  const selection = document.getSelection();
+  if (selection?.rangeCount) {
+    const start = selection.getRangeAt(0).startContainer;
+    const element = start.nodeType === 1 ? (start as Element) : start.parentElement;
+    if (element?.isConnected) {
+      return element;
+    }
+  }
+  return active ?? document.body ?? document.documentElement!;
 }

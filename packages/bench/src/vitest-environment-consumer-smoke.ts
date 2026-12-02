@@ -17,12 +17,10 @@ const tempRoot = join(projectRoot, "tmp");
 const consumerViteVersion = "8.0.12";
 const consumerVitestVersion = "5.1.2";
 const consumerJestVersion = "30.4.2";
-// Browser mode's optional peers of @native-dom/vitest, installed for the browser-mode test only.
-const browserPeers = [
-  `@vitest/browser-playwright@${consumerVitestVersion}`,
-  "@testing-library/user-event@14.6.1",
-  "@testing-library/dom@10.4.1"
-];
+// Browser mode's optional peer of @native-dom/vitest, installed for the browser-mode test only.
+const browserPeers = [`@vitest/browser-playwright@${consumerVitestVersion}`];
+// Browser mode doesn't use Testing Library: the browser-mode test runs without it installed.
+const absentPackages = ["@testing-library/user-event", "@testing-library/dom"];
 mkdirSync(tempRoot, { recursive: true });
 
 const fixtureRoot = mkdtempSync(join(tempRoot, "native-dom-consumer-smoke."));
@@ -83,6 +81,7 @@ try {
     consumerEnv()
   );
   installLocalNativeBinding(nativeBindingPath);
+  run("node", ["without-testing-library.mjs"], fixtureRoot, { ...consumerEnv(), NODE_PATH: "" });
   // The packed binding is the default build, without layout.
   run("npm", ["run", "test:browser"], fixtureRoot, {
     ...consumerEnv(),
@@ -204,6 +203,23 @@ console.log("@native-dom/vitest loads without browser mode's peers");
   );
 
   writeFileSync(
+    join(fixtureRoot, "without-testing-library.mjs"),
+    `import { createRequire } from "node:module";
+
+const require = createRequire(import.meta.url);
+for (const name of ${JSON.stringify(absentPackages)}) {
+  let found = true;
+  try {
+    require.resolve(name + "/package.json");
+  } catch {
+    found = false;
+  }
+  if (found) throw new Error(name + " is installed; the browser-mode test needs it absent");
+}
+`
+  );
+
+  writeFileSync(
     join(fixtureRoot, "vitest.browser.config.mjs"),
     `import { defineConfig } from "vitest/config";
 import { playwright } from "@vitest/browser-playwright";
@@ -233,6 +249,19 @@ it("runs a browser-mode test in Node through @native-dom/vitest/browser", async 
   expect(document.querySelector("input")!.value).toBe("Ada");
   expect(clicks).toBe(1);
   await expect.element(page.getByRole("button", { name: "Save" })).toBeInTheDocument();
+});
+
+it("copies, pastes and uploads without @testing-library/user-event", async () => {
+  document.body.innerHTML = '<input id="a" value="hello"><input id="b"><input id="f" type="file">';
+  const [a, b, f] = document.querySelectorAll("input");
+  a.focus();
+  a.setSelectionRange(1, 4);
+  await userEvent.copy();
+  b.focus();
+  await userEvent.paste();
+  expect(b.value).toBe("ell");
+  await userEvent.upload(f, new File(["hi"], "a.txt", { type: "text/plain" }));
+  expect(f.files![0].name).toBe("a.txt");
 });
 `
   );

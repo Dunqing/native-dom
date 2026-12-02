@@ -423,7 +423,7 @@ without starting a browser. Install it with browser mode's peers, then add
 `nativeDomBrowser()` to the browser project's `plugins`:
 
 ```sh
-pnpm add -D @native-dom/vitest @vitest/browser-playwright @testing-library/user-event @testing-library/dom
+pnpm add -D @native-dom/vitest @vitest/browser-playwright
 ```
 
 ```ts
@@ -721,8 +721,8 @@ what fails, "do" is the change that makes the test portable.
   `import { nativeDomBrowser } from "@native-dom/vitest-browser"` with
   `import { nativeDomBrowser } from "@native-dom/vitest/browser"`, and
   `@native-dom/vitest-browser/commands` with `@native-dom/vitest/browser/commands`.
-  Install `@vitest/browser-playwright`, `@testing-library/user-event` and
-  `@testing-library/dom` yourself; they are optional peers now.
+  Install `@vitest/browser-playwright` yourself; it is an optional peer now. Browser
+  mode no longer needs `@testing-library/user-event` or `@testing-library/dom`.
 - `@native-dom/register` moved into the runtime:
   `import { register, unregister } from "@native-dom/runtime/register"`. Uninstall
   `@native-dom/register`; it gets no further releases.

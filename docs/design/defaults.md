@@ -85,11 +85,12 @@ turns `test.browser` off for that project (see the package README). Decided
   less CPU and no more memory; Vuetify, which lists none, is unchanged (t62).
   The plugin keeps `vitest`, `vitest/browser` and the packages it inlines out
   of the bundle.
-- `@testing-library/user-event`, which the provider's clipboard shortcuts,
-  `selectOptions()` and `upload()` use (keys go through `keyboard.ts`, clicks
-  and hovers through `pointer.ts`), loads on a test file's first such action, not with the setup file:
-  it brings a second `@testing-library/dom` and aria-query next to the
-  framework's Testing Library, about 0.1 s of each Vuetify file's setup (t62).
+- Browser mode doesn't use `@testing-library/user-event` (t189): keys go
+  through `keyboard.ts`, clicks and hovers through `pointer.ts`, and the
+  clipboard shortcuts, `selectOptions()` and `upload()` through `commands.ts`
+  and the runtime's editing, so a project doesn't install it, and its second
+  `@testing-library/dom` and aria-query (about 0.1 s of each Vuetify file's
+  setup, t62) aren't loaded.
 - `isolate: false` with `@native-dom/vitest/reset` stays optional (see
   "Reused workers").
 - Only Vitest 5 is supported.

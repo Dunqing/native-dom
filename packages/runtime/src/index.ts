@@ -325,8 +325,10 @@ import {
   canUndo,
   noteSelectionMoved,
   selectAll,
+  userClipboard,
   userEdit,
   userHistory,
+  type ClipboardCommand,
   type EditInputType
 } from "./editing.js";
 import {
@@ -504,7 +506,10 @@ import {
   ScreenOrientation,
   Storage,
   URL,
-  navigateLocation
+  clipboardEntries,
+  navigateLocation,
+  navigatorClipboard,
+  setClipboardEntries
 } from "./platform.js";
 import {
   appendPendingElementInit,
@@ -3307,7 +3312,8 @@ export class Window extends EventTarget {
    * popovers. And the default actions of the user's keys, after their keydown (and
    * keypress) went undisturbed: a text edit with its beforeinput and input events
    * ("edit", returning false when nothing editable has focus), undo and redo
-   * ("history"), Ctrl+A ("selectAll"), and Tab or Shift+Tab ("tab").
+   * ("history"), Ctrl+A ("selectAll"), Tab or Shift+Tab ("tab"), and Ctrl+C, Ctrl+X and
+   * Ctrl+V ("clipboard", with the window's own clipboard; resolves when done).
    */
   [USER_INPUT_SYMBOL](
     input:
@@ -3319,8 +3325,20 @@ export class Window extends EventTarget {
       | { type: "history"; redo: boolean }
       | { type: "selectAll" }
       | { type: "tab"; shift: boolean }
-  ): boolean | "canceled" | void {
+      | { type: "clipboard"; command: ClipboardCommand }
+  ): boolean | "canceled" | void | Promise<void> {
     const document = this.document;
+    if (input.type === "clipboard") {
+      const clipboard = navigatorClipboard(this.navigator);
+      const run = (entries: [string, string][]) =>
+        userClipboard(document, input.command, entries, (written) =>
+          setClipboardEntries(clipboard, written)
+        );
+      // Only a paste reads the clipboard, whose items may hold promises.
+      return input.command === "paste"
+        ? clipboardEntries(clipboard).then(run)
+        : Promise.resolve(run([]));
+    }
     if (input.type === "edit") {
       return userEdit(document, input.inputType, input.data ?? null);
     }

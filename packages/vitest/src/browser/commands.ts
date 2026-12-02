@@ -3,15 +3,14 @@
 // here they run against native-dom's DOM, acting where Chromium would: once
 // the target passes Playwright's actionability checks, at the element hit at
 // the action point, with Chromium's event order (pointer.ts), and with
-// @testing-library/user-event for keyboard and form input.
-import { readFileSync } from "node:fs";
-import { basename, resolve } from "node:path";
-import type { UserEvent, userEvent as UserEventApi } from "@testing-library/user-event";
+// Playwright's keyboard (keyboard.ts) and form actions.
+import { readFileSync, statSync } from "node:fs";
+import { basename, extname, resolve } from "node:path";
 import type { Locator, selectorEngine as SelectorEngine } from "@vitest/browser/locators";
 import { inject } from "vitest";
 import { connectMainCommands, MAIN_COMMANDS_KEY, type MainCommandsInfo } from "./main-commands.js";
 import { Keyboard, nextInputTask, runKeyboard } from "./keyboard.js";
-import { moveTo, press, release, resetPointer, setModifiers } from "./pointer.js";
+import { moveTo, press, release, resetPointer, setModifiers, userInputHook } from "./pointer.js";
 import { currentTestPath, runnerConfig } from "./vitest-internals.js";
 
 // Captured before tests can install fake timers.
@@ -53,29 +52,8 @@ export function nativeWindowApi(): NativeWindowApi | undefined {
   return win?.[key] ?? win?.document?._associatedWindow?.[key];
 }
 
-// Loaded on the first keyboard or pointer action, not with the setup file:
-// user-event brings its own @testing-library/dom and aria-query, a second
-// copy next to the one a framework's Testing Library loads, and a test file
-// that never types or clicks through a provider command doesn't need it
-// (about 0.1 s of each Vuetify file's setup).
-let userEventModule: Promise<{ userEvent: typeof UserEventApi }> | undefined;
-let ue: UserEvent | undefined;
-async function user(): Promise<UserEvent> {
-  const { userEvent } = await (userEventModule ??= import("@testing-library/user-event"));
-  // delay: null keeps user-event from awaiting setTimeout between actions, so
-  // fake timers do not stall it (a real provider runs outside the page clock).
-  // Actions go to the hit-tested element, which already skips
-  // pointer-events:none boxes, so user-event's own check is off.
-  ue ??= userEvent.setup({
-    delay: null,
-    document: (globalThis as any).document,
-    pointerEventsCheck: 0
-  });
-  return ue;
-}
 /** Forgets the keyboard and pointer state between tests (setup.ts). */
 export function resetUser(): void {
-  ue = undefined;
   keyboard.reset();
   pressedKeys.clear();
   lastVertical = null;
@@ -213,7 +191,11 @@ function actionTimeout(options?: ActionOptions): number {
 }
 
 class ActionTimeoutError extends Error {
-  constructor(action: string, timeout: number, reason: string) {
+  constructor(
+    action: string,
+    timeout: number,
+    readonly reason: string
+  ) {
     super(`[native-dom] locator.${action}: Timeout ${timeout}ms exceeded: ${reason}`);
     this.name = "TimeoutError";
   }
@@ -479,8 +461,8 @@ const pendingChange = new WeakMap<object, string>();
 function trackChange(el: any, before: string) {
   if (pendingChange.has(el)) return;
   pendingChange.set(el, before);
-  // user-event fires change on blur for what it typed (a capturing listener on
-  // the document, so before this one); then this one has nothing to do.
+  // Typing after fill leaves native-dom's own pending change, which may fire
+  // change on blur first; then this one has nothing to do.
   const changed = () => {
     pendingChange.delete(el);
     el.removeEventListener("change", changed);
@@ -516,9 +498,6 @@ async function fill(el: any, text: string) {
     if (!fillTypesInto.has(type) && !fillSetsValue.has(type)) {
       throw new Error(`fill: Input of type "${type}" cannot be filled`);
     }
-    // These have no selection API, so the caret after fill is user-event's
-    // own (below): load it now, so it watches the element from its focus.
-    if (type === "email" || type === "number") await user();
     if (type === "number") {
       text = text.trim();
       if (Number.isNaN(Number(text)))
@@ -553,10 +532,9 @@ async function fill(el: any, text: string) {
     return;
   }
   const before = el.value;
-  // user-event keeps its own copy of the value and selection it last
-  // displayed. Assigning the value through the element (user-event's
-  // interceptor) resets that copy; the prototype setter below then changes it
-  // behind React's value tracker, so React sees the input.
+  // Assigning the value through the element records it in React's value
+  // tracker (a setter on the element); the prototype setter below then changes
+  // it behind the tracker, so React sees the input.
   el.value = before;
   // Playwright selects the whole value first, so beforeinput listeners see the
   // edit replace it (Vuetify's date mask reads the selection there). As in
@@ -572,18 +550,13 @@ async function fill(el: any, text: string) {
   const value = maxLength >= 0 && text.length > maxLength ? text.slice(0, maxLength) : text;
   setNativeValue(el, value);
   // Chromium leaves the caret after the inserted text, where the value setter
-  // puts it. Set again through the element, so user-event drops the caret it
-  // recorded for the old value; the selection doesn't change, so no select
-  // event. Types without a selection (email, number) have a null selectionStart.
+  // puts it; the selection doesn't change, so no select event. Types without a
+  // selection (email, number) have a null selectionStart.
   if (el.selectionStart != null) el.setSelectionRange(el.value.length, el.value.length);
   if (el.localName === "textarea" && el.value.includes("\n")) {
     if (el.value === "\n") inputEvent(el, "input", { inputType: "insertLineBreak", data: null });
     else lineInputs(el, el.value);
   } else inputEvent(el, "input", { inputType, data: text ? value : null });
-  // Types without a selection API: an assignment through the element puts
-  // user-event's caret at the end, so a later type() appends. After the input
-  // event, so React's value tracker has already seen the change.
-  if (el.selectionStart == null) el.value = el.value;
   trackChange(el, before);
 }
 
@@ -731,19 +704,102 @@ const keyboard = new Keyboard({
 });
 const pressedKeys = new Set<string>();
 
-// Ctrl+V, Ctrl+X and Ctrl+C paste, cut and copy through user-event's clipboard
-// (Vitest's userEvent.paste(), cut() and copy() send these chords).
+// Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste through native-dom's editing, with the
+// window's own clipboard (Vitest's userEvent.copy(), cut() and paste() send these chords).
 async function clipboardShortcut(key: "c" | "x" | "v") {
-  if (key === "v") {
-    // Read before user() replaces navigator.clipboard with its stub.
-    const clipboard = (globalThis as any).navigator?.clipboard;
-    const pasted = clipboard ? await clipboard.readText() : "";
-    await (await user()).paste(pasted);
-  } else if (key === "x") {
-    await (await user()).cut();
-  } else {
-    await (await user()).copy();
+  const command = key === "c" ? "copy" : key === "x" ? "cut" : "paste";
+  await userInputHook()?.({ type: "clipboard", command });
+}
+
+/**
+ * The options Playwright's selectOption picks: each option matching a wanted value (its
+ * value or label, or the option element itself), only the first for a single select.
+ * Null while a wanted value has no enabled option (Playwright waits for one).
+ */
+function optionsToSelect(
+  select: HTMLSelectElement,
+  wanted: (string | Element)[]
+): HTMLOptionElement[] | null {
+  let remaining = wanted.slice();
+  const chosen: HTMLOptionElement[] = [];
+  const matches = (option: HTMLOptionElement, value: string | Element) =>
+    typeof value === "string" ? option.value === value || option.label === value : option === value;
+  for (const option of select.options) {
+    if (!remaining.some((value) => matches(option, value))) continue;
+    if (option.disabled || (option.parentElement as HTMLOptGroupElement | null)?.disabled) {
+      return null;
+    }
+    chosen.push(option);
+    if (!select.multiple) {
+      remaining = [];
+      break;
+    }
+    remaining = remaining.filter((value) => !matches(option, value));
   }
+  return remaining.length ? null : chosen;
+}
+
+// As Playwright's injected selectOptions: clear the selection (its `select.value =
+// undefined`), select the options, then input and change, even when the selection is
+// what it was.
+function selectOptions(select: HTMLSelectElement, chosen: HTMLOptionElement[]) {
+  for (const option of select.options) option.selected = false;
+  for (const option of chosen) option.selected = true;
+  const EventCtor = (globalThis as any).Event;
+  select.dispatchEvent(new EventCtor("input", { bubbles: true, composed: true }));
+  select.dispatchEvent(new EventCtor("change", { bubbles: true }));
+}
+
+// As Playwright's setInputFiles: a file input gets the files (replacing its selection, even
+// with the same files), then input and change; other inputs are left alone.
+function setInputFiles(el: Element, files: File[]) {
+  if (el.localName !== "input") throw new Error("Node is not an HTMLInputElement");
+  const input = el as HTMLInputElement;
+  if (input.type.toLowerCase() !== "file") return;
+  if (files.length > 1 && !input.multiple) {
+    throw new Error("Non-multiple file input can only accept single file");
+  }
+  const transfer = new (globalThis as any).DataTransfer();
+  for (const file of files) transfer.items.add(file);
+  input.files = transfer.files;
+  const EventCtor = (globalThis as any).Event;
+  input.dispatchEvent(new EventCtor("input", { bubbles: true, composed: true }));
+  input.dispatchEvent(new EventCtor("change", { bubbles: true }));
+}
+
+// The types Chromium gives common file extensions (Playwright's buffers without a type, and
+// paths); others are application/octet-stream.
+const MIME_TYPES: Record<string, string> = {
+  ".avif": "image/avif",
+  ".bmp": "image/bmp",
+  ".css": "text/css",
+  ".csv": "text/csv",
+  ".gif": "image/gif",
+  ".htm": "text/html",
+  ".html": "text/html",
+  ".ico": "image/x-icon",
+  ".jpeg": "image/jpeg",
+  ".jpg": "image/jpeg",
+  ".js": "text/javascript",
+  ".json": "application/json",
+  ".md": "text/markdown",
+  ".mjs": "text/javascript",
+  ".mp3": "audio/mpeg",
+  ".mp4": "video/mp4",
+  ".pdf": "application/pdf",
+  ".png": "image/png",
+  ".svg": "image/svg+xml",
+  ".txt": "text/plain",
+  ".wasm": "application/wasm",
+  ".wav": "audio/wav",
+  ".webm": "video/webm",
+  ".webp": "image/webp",
+  ".xml": "text/xml",
+  ".zip": "application/zip"
+};
+
+function mimeTypeOf(name: string): string {
+  return MIME_TYPES[extname(name).toLowerCase()] ?? "application/octet-stream";
 }
 
 /** Vitest's selectAll for {selectall}: the focused element's text. */
@@ -752,11 +808,8 @@ function selectActive() {
   if (element && typeof element.select === "function") element.select();
 }
 
-// Caret movement in text controls, as Chromium's default actions do it.
-// user-event moves the caret for ArrowLeft/Right and Home/End only, ignores
-// Shift, and takes Home/End to the ends of a whole <textarea>; it leaves
-// ArrowUp/Down to the page. Lines here are the value's hard lines: there is no
-// soft wrapping to follow.
+// Caret movement in text controls, as Chromium's default actions do it. Lines
+// here are the value's hard lines: there is no soft wrapping to follow.
 const selectableInputTypes = new Set(["text", "search", "url", "tel", "password"]);
 
 function caretControl(target: any): target is HTMLInputElement | HTMLTextAreaElement {
@@ -917,9 +970,36 @@ const builtins: Record<string, Handler> = {
     await providerLatency();
   },
   async __vitest_selectOptions(selector: any, values: any[], options?: any) {
-    const { element } = await actionable("selectOption", selector, ["visible", "enabled"], options);
-    const resolved = values.map((v) => (typeof v === "string" ? v : resolveSelector(v.element)));
-    await (await user()).selectOptions(retarget(element), resolved as any);
+    const timeout = actionTimeout(options);
+    const deadline = realNow() + timeout;
+    for (let attempt = 0; ; attempt++) {
+      // Each attempt waits for an actionable select within what is left of the timeout.
+      const { element } = await actionable("selectOption", selector, ["visible", "enabled"], {
+        ...options,
+        timeout: Math.max(1, deadline - realNow())
+      }).catch((error) => {
+        if (error instanceof ActionTimeoutError) {
+          throw new ActionTimeoutError("selectOption", timeout, error.reason);
+        }
+        if (error instanceof LocatorTimeoutError) {
+          throw new LocatorTimeoutError("selectOption", timeout, selectorOf(selector));
+        }
+        throw error;
+      });
+      const select = retarget(element);
+      if (select.localName !== "select") throw new Error("Element is not a <select> element");
+      const wanted = values.map((v) => (typeof v === "string" ? v : resolveSelector(v.element)));
+      const chosen = optionsToSelect(select as HTMLSelectElement, wanted);
+      if (chosen) {
+        selectOptions(select as HTMLSelectElement, chosen);
+        await providerLatency();
+        return;
+      }
+      if (realNow() >= deadline) {
+        throw new ActionTimeoutError("selectOption", timeout, "did not find some options");
+      }
+      await sleep(Math.min([0, 20, 100, 100][attempt] ?? 500, Math.max(0, deadline - realNow())));
+    }
   },
   async __vitest_upload(selector: any, files: any[], options?: any) {
     // Playwright's setInputFiles has no actionability checks beyond attachment.
@@ -927,15 +1007,20 @@ const builtins: Record<string, Handler> = {
     const el = retarget(
       await waitForSelector(selector, timeout, { action: "setInputFiles", timeout })
     );
+    const root = runnerConfig()?.root ?? process.cwd();
     const list = files.map((f) => {
       if (typeof f === "string") {
-        const path = resolve(f);
-        return new File([readFileSync(path)], basename(path));
+        const path = resolve(root, f);
+        return new File([readFileSync(path)], basename(path), {
+          type: mimeTypeOf(path),
+          lastModified: statSync(path).mtimeMs
+        });
       }
       const bytes = Buffer.from(f.base64, "base64");
-      return new File([bytes], f.name, { type: f.mimeType });
+      return new File([bytes], f.name, { type: f.mimeType || mimeTypeOf(f.name) });
     });
-    await (await user()).upload(el as HTMLElement, list);
+    setInputFiles(el, list);
+    await providerLatency();
   },
   __vitest_dragAndDrop() {
     throw new NeedsBrowserError("userEvent.dragAndDrop (pointer coordinates and hit testing)");

@@ -70,19 +70,11 @@
     "@native-dom/runtime": "workspace:^"
   },
   "peerDependencies": {
-    "@testing-library/dom": "catalog:peer",
-    "@testing-library/user-event": "catalog:peer",
     "@vitest/browser": "catalog:peer",
     "@vitest/browser-playwright": "catalog:peer",
     "vitest": "catalog:peer"
   },
   "peerDependenciesMeta": {
-    "@testing-library/dom": {
-      "optional": true
-    },
-    "@testing-library/user-event": {
-      "optional": true
-    },
     "@vitest/browser": {
       "optional": true
     },
@@ -91,8 +83,6 @@
     }
   },
   "devDependencies": {
-    "@testing-library/dom": "catalog:",
-    "@testing-library/user-event": "catalog:",
     "@vitest/browser": "catalog:",
     "@vitest/browser-playwright": "catalog:",
     "playwright": "catalog:",

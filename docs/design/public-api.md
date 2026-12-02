@@ -132,6 +132,8 @@ Dependencies of `@native-dom/vitest` after: `@native-dom/runtime`. Peers:
 `@testing-library/user-event`, `@testing-library/dom` (all optional, needed
 only for `./browser`; `nativeDomBrowser()` already throws a named error when
 `@vitest/browser-playwright` is missing and gets the same for user-event).
+Superseded by t189 (2026-12-02): browser mode no longer uses user-event, and
+both Testing Library peers were dropped (see [editing.md](editing.md)).
 `.` and `./config` must not import any of them, which the consumer smoke checks
 by installing without them.
 
@@ -208,7 +210,8 @@ those cases is a separate question.
 >   `import { nativeDomBrowser } from "@native-dom/vitest/browser"`, and
 >   `@native-dom/vitest-browser/commands` with
 >   `@native-dom/vitest/browser/commands`. Install `@vitest/browser-playwright`
->   and `@testing-library/user-event` yourself; they are optional peers now.
+>   yourself; it is an optional peer now (t189 dropped `@testing-library/user-event`
+>   and `/dom`, which browser mode no longer uses).
 > - `@native-dom/register` moved into the runtime:
 >   `import { register, unregister } from "@native-dom/runtime/register"`.
 >   Uninstall `@native-dom/register`; it gets no further releases.

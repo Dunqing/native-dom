@@ -246,13 +246,13 @@ The benchmark harness parses these records to track environment overhead in real
 
 `@native-dom/vitest/browser` runs Vitest browser-mode tests in Node on `native-dom`, without starting a browser, with `@vitest/browser-playwright` as the project's provider. Moving a browser-mode suite, or keeping some tests on a real browser? See the [migration guide](https://github.com/Dunqing/native-dom/blob/main/docs/migration.md#from-vitest-browser-mode).
 
-Browser mode needs packages the environment doesn't, so they are optional peer dependencies; install them in the project:
+Browser mode needs `@vitest/browser-playwright`, which the environment doesn't, so it is an optional peer dependency; install it in the project:
 
 ```sh
-pnpm add -D @native-dom/vitest @vitest/browser-playwright @testing-library/user-event @testing-library/dom
+pnpm add -D @native-dom/vitest @vitest/browser-playwright
 ```
 
-`nativeDomBrowser()` throws an error naming `@vitest/browser-playwright` when it is missing. `@native-dom/vitest` and `@native-dom/vitest/config` don't load any of them.
+`nativeDomBrowser()` throws an error naming `@vitest/browser-playwright` when it is missing. `@native-dom/vitest` and `@native-dom/vitest/config` don't load it. Browser mode doesn't use `@testing-library/user-event`.
 
 `vitest/browser` (`page`, `userEvent`, locators, `expect.element`, `commands`) resolves to Vitest's own client code running in the test worker, on top of an in-process provider that acts on native-dom's DOM the way Playwright drives Chromium:
 
@@ -299,7 +299,7 @@ The plugin sets:
 - `test.server.deps.inline`: `@vitest/browser*`, `vitest-browser-*` and `@native-dom/vitest/browser`'s own modules, so their imports of `vitest/browser` reach the in-process version. Add any other dependency that imports `vitest/browser`.
 - `test.deps.optimizer.client.enabled`: `true`, unless the project sets it. In the browser, Vite pre-bundles dependencies; in Node, Vitest's client optimizer bundles the ones `optimizeDeps.include` lists the same way (it doesn't discover others). The plugin keeps `vitest`, `vitest/browser` and the packages it inlines out of that bundle.
 
-Keyboard actions (`keyboard()`, `type()`, `tab()`, and the modifiers a click holds) send the keys Vitest's Playwright provider sends to Chromium, with Playwright's US layout (`key`, `code`, `keyCode`, `location`; a held key repeats with `repeat: true`), and Chromium 158's default actions run for them: typing replaces the selection within `maxlength`, Backspace and Delete (with Ctrl, a word), Enter (a line break, a paragraph in a contenteditable, implicit form submission, activation), Space activation on release, Ctrl+A, Ctrl+Z and Ctrl+Shift+Z (undo and redo), Tab in sequential navigation order, and the arrow keys, Home and End in text controls. The edits fire `beforeinput` and `input` with Chromium's `inputType` and go through native-dom's editing (see [docs/design/editing.md](../../docs/design/editing.md)). Ctrl+C, Ctrl+X and Ctrl+V, `selectOptions()` and `upload()` run through `@testing-library/user-event`, which the plugin loads on the first such action of a test file, not with its setup file. Clicks and hovers don't use it.
+Keyboard actions (`keyboard()`, `type()`, `tab()`, and the modifiers a click holds) send the keys Vitest's Playwright provider sends to Chromium, with Playwright's US layout (`key`, `code`, `keyCode`, `location`; a held key repeats with `repeat: true`), and Chromium 158's default actions run for them: typing replaces the selection within `maxlength`, Backspace and Delete (with Ctrl, a word), Enter (a line break, a paragraph in a contenteditable, implicit form submission, activation), Space activation on release, Ctrl+A, Ctrl+Z and Ctrl+Shift+Z (undo and redo), Tab in sequential navigation order, and the arrow keys, Home and End in text controls. The edits fire `beforeinput` and `input` with Chromium's `inputType` and go through native-dom's editing (see [docs/design/editing.md](../../docs/design/editing.md)). Ctrl+C, Ctrl+X and Ctrl+V (`copy()`, `cut()`, `paste()`) fire Chromium's clipboard events and copy, cut and paste through native-dom's editing with the window's own `navigator.clipboard`; `selectOptions()` and `upload()` work as Playwright's `selectOption()` and `setInputFiles()`.
 
 ### Custom commands
 
