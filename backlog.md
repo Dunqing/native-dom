@@ -65,3 +65,6 @@ Follow-ups reported by workers after the finishing rule (decisions.md 2026-12-01
 - t202: @native-dom/oxlint-plugin is private and has no LICENSE; add one if it gets published.
 - t205: commit the docs link-check script so the docs gate is reproducible (t200 and t205 each wrote a fresh one).
 - t205: browser-profile phases 1-7 (results/t205-a1.json) wait for the user's answers to its six questions; phase 2 waits for t204 and needs Playwright's Firefox (not installed in the container).
+- t215: close vitest-1 v12 (unforgeable-location helper duplicate): already deduplicated by 9f756f6.
+- t215: confirm napi-rs allows multiple #[napi] impl blocks per class on the pinned version before reorganization phase N1.
+- t215: packages/cli, packages/register and packages/vitest-browser can exist locally as untracked node_modules-only dirs (deleted packages); harmless.
