@@ -53,16 +53,12 @@ describe.each(["threads", "forks"] as const)("reuseWorkers with %s", (pool) => {
     const lines = runFixture(pool, ["b.check.js", "**/d.check.js"]);
     const workerOf = new Map(lines.map((line) => line.split(/:(.*)/s) as [string, string]));
     expect([...workerOf.keys()].sort()).toEqual(["a", "b", "c", "d"]);
-    // A fresh thread can reuse a terminated one's id, so compare forks' pids only.
-    if (pool === "forks") {
-      expect(new Set(workerOf.values()).size).toBe(4);
-    } else {
-      for (const file of ["b", "d"]) {
-        const others = lines.filter((line) => !line.startsWith(`${file}:`));
-        expect(others.map((line) => line.slice(line.indexOf(":") + 1))).not.toContain(
-          workerOf.get(file)
-        );
-      }
+    // The unlisted files a and c may share a worker or not, depending on the queue order.
+    for (const file of ["b", "d"]) {
+      const others = lines.filter((line) => !line.startsWith(`${file}:`));
+      expect(others.map((line) => line.slice(line.indexOf(":") + 1))).not.toContain(
+        workerOf.get(file)
+      );
     }
   });
 });
