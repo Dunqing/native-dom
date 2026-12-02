@@ -1,0 +1,28 @@
+{
+  "task": "t201",
+  "attempt": 1,
+  "status": "landed",
+  "sha": { "main": ["3ed8b2a docs: correct browser-mode ranges and the oxlint plugin install"] },
+  "gate": "Docs gate on 3ed8b2a (main had not moved from 541b415, no rebase needed): pnpm -w fmt clean; relative-link and anchor check (Node script over 39 tracked Markdown files, relative and blob/main links plus GitHub heading slugs) 172 links, 0 broken; pnpm -w release:packages:pack not run: no packed README changed (root README isn't packed; @native-dom/oxlint-plugin is private and not in that script). Docs only, no code changes. CI disabled until release.",
+  "summary": [
+    "README whole-project browser-mode table: bits-ui row from t199's 134257f rerun (1600/1616, 35.6 s vs 59.9 s, 1.68x, 1978/3221 MB) with a footnote linking t199's data; speed range now 0.68-1.68x, memory 0.32 (VueUse) to 0.78 (Vuetify) of Chromium's peak PSS.",
+    "oxlint-plugin README: no npm install; build from a checkout and point jsPlugins at packages/oxlint-plugin/dist/index.js (verified with oxlint).",
+    "migration.md unchanged: the timers note is correct and @native-dom/cli was never published."
+  ],
+  "items": [
+    {"item": "1 memory range", "done": "'a third to three quarters' -> '0.32 (VueUse) to 0.78 (Vuetify) of its peak memory', for the whole-project table", "checked": "recomputed peakPssMB.native/chromium from research a888858's 134257f….json browserMode.fullProject (base-ui-solid 0.715, bits-ui 0.772, bootstrap 0.533, preact 0.559, umbraco 0.447, vuetify 0.775, vueuse 0.317); with t199's bits-ui (1978/3221 = 0.614) the range is unchanged. The pass-in-both table's 'a quarter to three quarters' (0.25-0.74) was checked and is right."},
+    {"item": "2 oxlint-plugin install", "done": "replaced 'pnpm add -D @native-dom/oxlint-plugin …' with: not on npm yet, build with pnpm --filter @native-dom/oxlint-plugin build and use the absolute path of dist/index.js in jsPlugins; install only eslint-plugin-playwright", "checked": "package.json private: true, no npm package (npm view 404); built it and ran oxlint 1.94 with jsPlugins set to the dist path from an outside directory: no-real-delay reported"},
+    {"item": "3 timers note", "done": "no change: correct", "checked": "npm pack @native-dom/runtime@0.0.10: Window.setTimeout returns hostSetTimeout's handle (Node Timeout); @native-dom/vitest 0.0.10 installs the window's setTimeout/setInterval as globals; @native-dom/jest-environment 0.0.10 installs @native-dom/register's globals, which bind window.setTimeout"},
+    {"item": "4 @native-dom/cli", "done": "no change", "checked": "npm view @native-dom/cli: E404, never published"},
+    {"item": "5 bits-ui row", "done": "row from t199's 134257f medians (summary.json s134: wall 35.57 s, PSS 1977.5, passes 1600,1600,1599,1600; Chromium 59.88 s, 3221, 1616 x3/1618) with footnote: later rerun on another machine, warmup + medians of 4 rounds, the first run's 1.42x didn't reproduce, its first round likely partly cold; rest of the table stays at t174", "checked": "research/browser-mode-on-native-dom tip (contains 92d8c79), research/browser-mode/data/2026-12-02-t199-bits-ui-whole/summary.json"}
+  ],
+  "gotchas": [
+    "git fetch of a research SHA (a888858) by hash fails ('couldn't find remote ref'); fetch the branch tip with --depth=1 instead, the files are there.",
+    "oxlint isn't in the root node_modules/.bin; use packages/oxlint-plugin/node_modules/.bin/oxlint."
+  ],
+  "follow_ups": [
+    "README whole-project table mixes two machines (t174 for six projects, t199 for bits-ui): rerun all seven on one machine with warmup + 4 rounds before the next README benchmark refresh.",
+    "Held, unchanged: links question (repo is private) stays with the user."
+  ],
+  "wip_branch": "wip/perf-2-t201 (at 3ed8b2a, same as main; user deletes)"
+}
