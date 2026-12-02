@@ -46,3 +46,4 @@ Follow-ups reported by workers after the finishing rule (decisions.md 2026-12-01
 - t174: own-cost A/A (measure.sh aa side, --dom=native-dom) should apply the same known-failure scoping as --compare; since ac2e89b it runs extra tests in 7 suites and inflates their spread.
 - t174: peak-PSS runs pass one --dom each, so since ac2e89b native-dom and jsdom run tests that happy-dom skips in 7 suites; run them with the same test set to compare PSS fairly.
 - t174: record lexical's 20 date-dependent DateTimeComponent tests (skipped via skip-lexical.json) as known failures, or fix them.
+- vitest-1 v12 (via the report session): packages/vitest/src/unforgeable.ts duplicates the runtime's register-globals unforgeable-location helper (main 4683989); dedupe after t197, which owns the browser path.
