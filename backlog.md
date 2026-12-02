@@ -58,3 +58,5 @@ Follow-ups reported by workers after the finishing rule (decisions.md 2026-12-01
 - t190: fix the timing-bound flake in runtime-elements.test.ts 'keeps CSS transitions running across fake timers a test installs and removes' (failed once in 12 runs at 3ed8b2a with AbortError from CSSTransition.cancel via syncCssAnimations).
 - t190: release workflows: pass --prerelease to gh release create for versions with '-', and take the release notes from a file instead of fixed text.
 - t190: native-core lib dead-code warnings (is_editing_host unused, PATTERN_MATCH unused in tests).
+- t197: remove refreshWarmModulesAfterEntry once Vitest requests the warm snapshot after the test file's entry (vitest-1 board; v09's fix).
+- t197: optional: try the same warm-snapshot re-request in Node-mode environments (nativeDom()); v09 saw fetch wait drop but wall within noise on vueuse/tldraw-editor.
