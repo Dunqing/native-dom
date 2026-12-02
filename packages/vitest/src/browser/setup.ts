@@ -7,9 +7,10 @@ import { Locator, selectorEngine } from "@vitest/browser/locators";
 import "@vitest/browser/dist/expect-element.js";
 import { beforeEach } from "vitest";
 import { installLocators, nativeWindowApi, resetUser } from "./commands.js";
-import { runnerConfig } from "./vitest-internals.js";
+import { refreshWarmModulesAfterEntry, runnerConfig } from "./vitest-internals.js";
 
 installLocators({ Locator, selectorEngine });
+refreshWarmModulesAfterEntry();
 
 // The style Vitest's browser tester page puts in <head>: with it, body fills
 // the viewport, so a click on document.body lands on body, not on whatever

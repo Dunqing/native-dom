@@ -15,6 +15,8 @@
 //   internal-browser.ts stand-in.
 // - The worker state's current test file (currentTestPath()), the testPath a
 //   browser command's context gets.
+// - The worker state's rpc (its fetch and fetchWarmModules calls), wrapped by
+//   refreshWarmModulesAfterEntry().
 //
 // Everything else uses public exports: @vitest/browser/locators' Locator and
 // selectorEngine, and the `vitest/browser` API. They are checked against the
@@ -150,4 +152,69 @@ export function installRunnerState(dispatch: (name: string, args: unknown[]) => 
   };
   win.__vitest_browser_runner__ = state;
   w.__vitest_browser_runner__ = state;
+}
+
+type FetchArgs = [
+  id: string,
+  importer: string | undefined,
+  environment: string,
+  ...rest: unknown[]
+];
+
+interface WorkerRpc {
+  fetch(...args: FetchArgs): Promise<any>;
+  fetchWarmModules(environment: string, files: string[]): Promise<Record<string, any> | null>;
+}
+
+// The rpcs refreshWarmModulesAfterEntry() returned. Not a marker property: Vitest's rpc is a
+// proxy that answers every property with a remote call.
+const refreshedRpcs = new WeakSet<object>();
+
+// Vite's unwrapId: drops the "/@id/" prefix and turns "__x00__" back into a NUL.
+const unwrapId = (id: string) =>
+  id.startsWith("/@id/") ? id.slice("/@id/".length).replace("__x00__", "\0") : id;
+
+/**
+ * Asks Vitest's server for its warm-modules snapshot a second time, once this
+ * run's test file has been fetched, and answers later dependency fetches from
+ * it. Vitest's module runner requests the snapshot at the first dependency
+ * fetch, which comes from the setup files before the test file is fetched, so
+ * it covers only the setup files' graph (about 16 of 240 modules a file on
+ * base-ui-solid); the rest are fetched one round trip at a time. Only the final
+ * server fetch is replaced: the runner's mock, builtin, `cached` and first
+ * snapshot checks still run before it. Remove this once Vitest requests the
+ * snapshot after the test file's entry (docs/design/vitest-integration.md).
+ */
+export function refreshWarmModulesAfterEntry(
+  state: any = (globalThis as any).__vitest_worker__
+): void {
+  const rpc: WorkerRpc | undefined = state?.rpc;
+  if (!rpc || refreshedRpcs.has(rpc)) return;
+  const files = new Set<string>((state.ctx?.files ?? []).map((file: any) => file.filepath));
+  let snapshot: Promise<Record<string, any> | null> | undefined;
+  let snapshotEnvironment: string | undefined;
+  async function fetch(...args: FetchArgs) {
+    const [id, importer, environment] = args;
+    if (snapshot && importer != null && environment === snapshotEnvironment) {
+      const warm = await snapshot;
+      const rawId = unwrapId(id);
+      // The snapshot crosses the worker boundary without its null prototype.
+      const hit =
+        warm &&
+        (Object.hasOwn(warm, id) ? warm[id] : Object.hasOwn(warm, rawId) ? warm[rawId] : undefined);
+      if (hit) return hit;
+    }
+    const result = await rpc!.fetch(...args);
+    if (!snapshot && importer == null && result?.file && files.has(result.file)) {
+      snapshotEnvironment = environment;
+      snapshot = rpc!.fetchWarmModules(environment, [...files]).catch(() => null);
+    }
+    return result;
+  }
+  state.rpc = new Proxy(rpc, {
+    get(target, key) {
+      return key === "fetch" ? fetch : (target as any)[key];
+    }
+  });
+  refreshedRpcs.add(state.rpc);
 }

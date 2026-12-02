@@ -8,6 +8,7 @@ import { nativeDomBrowser } from "./index.js";
 import { bindingHasLayout, checkLayoutBinding } from "./layout-check.js";
 import {
   checkVitestVersions,
+  refreshWarmModulesAfterEntry,
   resolveVitestDist,
   resolveVitestDistModule,
   SUPPORTED_VITEST_MAJOR
@@ -357,5 +358,73 @@ describe("nativeDomBrowser()", () => {
     expect(results.filter((task) => task.result?.state === "pass").length).toBeGreaterThanOrEqual(
       4
     );
+  });
+});
+
+describe("refreshWarmModulesAfterEntry()", () => {
+  function fakeState() {
+    const calls: string[] = [];
+    const warm = {
+      "/src/a.ts": {
+        cached: true,
+        tmp: "/tmp/a",
+        file: "/src/a.ts",
+        id: "/src/a.ts",
+        url: "/src/a.ts"
+      },
+      "\0virtual": { externalize: "x", type: "module" }
+    };
+    const methods = {
+      fetch: async (id: string, importer: string | undefined, _environment: string) => {
+        calls.push(`fetch ${id} ${importer ?? "-"}`);
+        return { code: "", file: id, id, url: id };
+      },
+      fetchWarmModules: async (environment: string, files: string[]) => {
+        calls.push(`warm ${environment} ${files.join(",")}`);
+        return warm;
+      },
+      other: () => "other"
+    };
+    // Vitest's rpc answers every property with a remote call.
+    const rpc = new Proxy(methods, {
+      get: (target, key) => (target as any)[key] ?? (() => `remote ${String(key)}`)
+    }) as typeof methods;
+    const state = { rpc, ctx: { files: [{ filepath: "/test/a.test.ts" }] } };
+    refreshWarmModulesAfterEntry(state);
+    return { calls, state, warm, rpc };
+  }
+
+  it("asks for the snapshot after the test file's entry and answers dependencies from it", async () => {
+    const { calls, state, warm } = fakeState();
+    await state.rpc.fetch("/setup.ts", undefined, "client");
+    await state.rpc.fetch("/src/a.ts", "/setup.ts", "client");
+    expect(calls).toEqual(["fetch /setup.ts -", "fetch /src/a.ts /setup.ts"]);
+    await state.rpc.fetch("/test/a.test.ts", undefined, "client");
+    expect(await state.rpc.fetch("/src/a.ts", "/test/a.test.ts", "client")).toBe(warm["/src/a.ts"]);
+    expect(await state.rpc.fetch("/@id/__x00__virtual", "/test/a.test.ts", "client")).toBe(
+      warm["\0virtual"]
+    );
+    // Not in the snapshot, the entry itself, another environment: the server answers.
+    await state.rpc.fetch("/src/b.ts", "/test/a.test.ts", "client");
+    await state.rpc.fetch("/src/a.ts", undefined, "client");
+    await state.rpc.fetch("/src/a.ts", "/test/a.test.ts", "ssr");
+    expect(calls).toEqual([
+      "fetch /setup.ts -",
+      "fetch /src/a.ts /setup.ts",
+      "fetch /test/a.test.ts -",
+      "warm client /test/a.test.ts",
+      "fetch /src/b.ts /test/a.test.ts",
+      "fetch /src/a.ts -",
+      "fetch /src/a.ts /test/a.test.ts"
+    ]);
+  });
+
+  it("wraps the rpc once and forwards its other calls", () => {
+    const { state, rpc } = fakeState();
+    const wrapped = state.rpc;
+    refreshWarmModulesAfterEntry(state);
+    expect(state.rpc).toBe(wrapped);
+    expect(state.rpc.other()).toBe("other");
+    expect(state.rpc.fetchWarmModules).toBe(rpc.fetchWarmModules);
   });
 });

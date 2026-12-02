@@ -57,6 +57,13 @@ say which of them native-dom sets, which it recommends, and which are upstream's
   `@testing-library/dom`; the module runner resolves it as Vitest configures it. Remove it once
   the oldest supported Vitest 5 release has the fix (upstream issue: TODO, not filed yet).
 
+- The browser path's setup file asks Vitest's server for its warm-modules snapshot
+  (`fetchWarmModules`, vitest#10708) again once the test file's entry has been fetched, and
+  answers later dependency fetches from it (t197, wrapping the worker state's `rpc.fetch`).
+  Vitest requests the snapshot at the first dependency fetch, which comes from the setup files,
+  so it covers only their graph. base-ui-solid browser mode: fetch wait 89 → 30 ms/file, wall
+  −4.6%. Remove it once Vitest requests the snapshot after the test file's entry.
+
 ## What native-dom recommends
 
 - Reused workers, through `nativeDom({ reuseWorkers: true, isolatedFiles })` (see "Reused
