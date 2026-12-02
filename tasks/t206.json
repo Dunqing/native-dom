@@ -25,5 +25,6 @@
   "wip_branch": null,
   "approval": null,
   "blocked_by": null,
-  "archived": false
+  "archived": false,
+  "external_wait": "vitest-1 v21 (coord/vitest-1, session_018ogydbBmMckwYmBbcRfDh4) edits packages/vitest/src/file-reset.ts, reset code + tests, docs/design/defaults.md Reused workers: start only after it lands (check coord/vitest-1 results) or ask the vitest-1 dispatcher session_018ogydbQAifrrzbowN88hKV."
 }
