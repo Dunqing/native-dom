@@ -3,7 +3,8 @@
   "title": "happy-dom upstream 0 unexpected: URL-only navigation, which=13, setDragImage",
   "depends_on": [
     "t174",
-    "t187"
+    "t187",
+    "t194"
   ],
   "files": [
     "packages/runtime/src location/navigation entry points (t185's)",

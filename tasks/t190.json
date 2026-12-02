@@ -5,7 +5,8 @@
     "t187",
     "t188",
     "t189",
-    "t193"
+    "t193",
+    "t194"
   ],
   "files": [
     "all published package.json versions, packages/native-core npm/* platform packages, Cargo.toml, Cargo.lock (only if a version change is needed)",
