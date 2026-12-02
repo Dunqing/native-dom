@@ -563,7 +563,10 @@ function restoreGlobals(
 
 function createFileReset(window: Window): FileReset {
   return {
-    end(file, leftovers = {}) {
+    end(file, leftovers = {}, { modulesReset = false } = {}) {
+      if (modulesReset) {
+        removeModuleStyles(window.document);
+      }
       const pending = resetWindow(window);
       const left: Record<string, number | boolean> = {};
       for (const key of Object.keys(pending) as (keyof WindowPendingTasks)[]) {
@@ -585,6 +588,21 @@ function createFileReset(window: Window): FileReset {
       }
     }
   };
+}
+
+/**
+ * Removes the `<style>` elements Vite's module evaluator inserted for the file's CSS imports.
+ * `resetWindow` keeps style sheets, for libraries that record what they inserted in module
+ * state a reused worker keeps. When the worker evaluates the modules again for the next file,
+ * a CSS module inserts its element again where a file imports it (Vitest's `updateStyle` looks
+ * the element up by `data-vite-dev-id`, keeping no state), and one left in place applies to
+ * files that never imported it: bits-ui's Tailwind sheet broke alert-dialog's focus tests in
+ * the files after one that imported it. See docs/design/defaults.md, "Reused workers".
+ */
+function removeModuleStyles(document: Window["document"]): void {
+  for (const style of [...document.querySelectorAll("style[data-vite-dev-id]")]) {
+    style.remove();
+  }
 }
 
 /**

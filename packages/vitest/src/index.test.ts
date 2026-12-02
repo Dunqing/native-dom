@@ -769,6 +769,27 @@ describe("native-dom Vitest environment", () => {
     }
   });
 
+  it("drops the file's CSS imports when the worker evaluates its modules again", async () => {
+    const { global, teardown } = await setupEnvironment();
+    const document = global.document;
+    const fileReset = (global as unknown as Record<symbol, FileReset>)[fileResetKey];
+    try {
+      // As Vite's module evaluator inserts a CSS import, next to a library's sheet.
+      const imported = document.createElement("style");
+      imported.setAttribute("data-vite-dev-id", "/src/app.css");
+      const library = document.createElement("style");
+      document.head.append(imported, library);
+
+      fileReset.end("a.test.ts");
+      expect([...document.head.children]).toEqual([imported, library]);
+
+      fileReset.end("b.test.ts", {}, { modulesReset: true });
+      expect([...document.head.children]).toEqual([library]);
+    } finally {
+      await teardown();
+    }
+  });
+
   it("resets the window when a test replaced its scroll accessors", async () => {
     const { global, teardown } = await setupEnvironment();
     const window = global.window;

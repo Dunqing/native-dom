@@ -186,7 +186,8 @@ environment from one test file to the next. Native-dom's part is
 file: the document (keeping the `document`, `<html>`, `<head>` and `<body>` objects and the
 style sheets in `<head>`), the URL and history, storage, cookies, focus, scroll and
 viewport, and fake timers. It reports pending timers, frames and idle callbacks
-(`NATIVE_DOM_VITEST_LEFTOVERS=1`) and leaves them, listeners, observers and globals alone:
+(`NATIVE_DOM_VITEST_LEFTOVERS=1`) and leaves them, listeners, observers and globals alone
+(under `reuseWorkers` it also drops the file's CSS imports; see below):
 libraries set those up lazily from module state that the worker keeps, and undoing them
 broke later files (a cancelled timer hung Ariakit, a disconnected observer broke tldraw's
 command palette, restoring `fetch` undid vueuse's mock server).
@@ -229,6 +230,25 @@ needs a list any more (c43bdf2, same source as fc32079, release binding 16,641,1
 d0bc51ae, release `--features layout` binding), because the plugin's browser modules aren't
 reset per file and its setup files run once per worker. Data:
 `research/vitest/data/2026-12-02-v17/`.
+
+What the reset drops under `reuseWorkers` (v21): the `<style data-vite-dev-id>` elements that
+Vite's module evaluator inserted for CSS imports, on top of the window's own state above. The
+worker evaluates the CSS module again where a later file imports it, and Vitest's `updateStyle`
+finds its element by that attribute and keeps no state, so the sheet comes back for files that
+use it; left in place, it applied to files that never imported it. bits-ui's
+`dismissible-layer/outside-click-timing` imports Tailwind (`app.css`) through its Combobox
+fixture, and with that sheet `alert-dialog`'s four focus tests timed out in the next file; on one
+reused worker with a fresh module cache, bits-ui went from 779 to 792 of 792. The reset keeps
+everything else under `reuseWorkers` too, as under `isolate: false`: other style sheets (a
+CSS-in-JS library that Node loads keeps its module state), listeners, observers, timers and
+globals. v17 suspected listeners and globals that earlier files' module instances leave (its
+cause 4); v21 ruled them out for bits-ui and found no evidence for them in base-ui-solid. Removing the listeners earlier
+files left on the window, document, `<html>`, `<head>` and `<body>` (Svelte's delegated
+handlers) and bits-ui's layer registries on `globalThis` didn't fix bits-ui, and neither that
+nor clearing the window's timers stopped base-ui-solid's `_$HY is not defined` errors, which
+need its hydrating test files and don't reproduce from any single pair of them. That error stays
+open. The reset can tell the two modes apart because the reuse pool starts its workers with
+`isolate: true`. Data: `research/vitest/data/2026-12-02-v21/` on the research branch.
 
 ## happy-dom's window API
 

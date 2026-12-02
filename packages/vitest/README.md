@@ -165,7 +165,9 @@ leaks from file to file, and that is what broke most suites above. `reuseWorkers
 workers and resets the project's modules before each file: a worker keeps its window and
 the modules Node loaded, and evaluates your project's modules again for every file, as the
 default does. Only the module reset is per file: what Node loads and what the window holds
-stay shared, as under `isolate: false`.
+stay shared, as under `isolate: false`. The window reset then also removes the `<style>` elements of
+the file's CSS imports, which Vite inserts again for the files that import them, so one file's
+CSS doesn't apply to the next.
 
 ```ts
 // vitest.config.ts
