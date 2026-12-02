@@ -2,6 +2,11 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
+/* Derived from Blitz's default style sheet (blitz-dom/assets/default.css,
+ * https://github.com/DioxusLabs/blitz), which comes from Servo's and Gecko's HTML style
+ * sheets. Rules marked "Chromium's html.css" follow Chromium's
+ * third_party/blink/renderer/core/html/resources/html.css. See NOTICE. */
+
 @namespace url(http://www.w3.org/1999/xhtml);
 
 /* Chromium's default standard font, which getComputedStyle reports for text no rule sets
