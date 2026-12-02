@@ -77,3 +77,5 @@ Follow-ups reported by workers after the finishing rule (decisions.md 2026-12-01
 - t222: browser-profiles phase 6 can add Firefox input next to packages/vitest/src/browser/input/{pointer,keyboard,caret}.ts.
 - t217: lexical DateTimeComponent (8 date-dependent tests) fails on main with native-dom; add them to lexical's known failures or pin the date so bench:real doesn't stop on lexical.
 - t217: ua.css stays at stylo/ua.css; moving it into stylo/ua/ is still open per code-structure.md.
+- t219 (timed, optional): wrapper-factory switch -> registration by element modules (createElement hot path).
+- t219 (awaiting the user): Document stays one ~3k-line class (126 # members); options (a) accept, (b) move cold subsystems via accessor functions (timed), (c) WeakMaps; and whether R3 removes the remaining module cycles (then load-order.ts can go).
