@@ -332,3 +332,7 @@ The user asked: "why t188 need to wait it?" (t174). The report session's answer:
 ## 2026-12-02 ~05:42 Profile browser-mode module loading (relayed by the report session)
 
 Context given to the user: t153 found base-ui-solid's browser-mode module loading took 183 s summed under native-dom vs 129 s in Chromium. The user said: "profile it". Added t195: per-phase breakdown and CPU profiles on base-ui-solid and Preact at current main; fix native-dom causes under the no-regression and memory-first rules (PSS must not grow); Vitest-side findings go to the coord/vitest-1 board via the result. Starts now; not a release dependency.
+
+## 2026-12-02 ~06:59 Prototype parallel prefetch in Vitest's module runner (relayed by the report session)
+
+The report session proposed prototyping t195's finding 1 (the Vite module runner fetches a test file's static imports one at a time: 99-160 ms/file wait on base-ui-solid, main thread ~84% idle). The user answered: "yes". Added t196: research only (a local Vitest/Vite patch as v07 did; evaluation order unchanged; pass counts must match), measured on base-ui-solid and Preact in browser mode vs unpatched and Chromium, plus one or two Node-mode suites; result says whether an upstream Vitest PR is worth it (no PR or issue without the user's approval of the exact text). Not a release dependency.
