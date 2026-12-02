@@ -12,8 +12,8 @@ Behavior and API:
   leaves to Vitest or Node.
 - [Editing, keyboard input and focus navigation](editing.md).
 - [Dialogs and popovers](dialog-popover.md).
-- [Browser profiles](browser-profiles.md): keeping Chromium-specific behavior labeled for
-  a future Firefox profile.
+- [Browser profiles](browser-profiles.md): the planned `browser: "chromium" | "firefox"`
+  option, and keeping Chromium-specific behavior labeled until then.
 
 Engine:
 
