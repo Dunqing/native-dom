@@ -1,0 +1,27 @@
+{
+ "task": "t239",
+ "attempt": 1,
+ "status": "landed",
+ "sha": "136cce1",
+ "summary": "With nativeDom({ reuseWorkers: true }) in browser mode, nativeDomBrowser() adds Vite's pre-bundled deps directories (<cacheDir>/deps/ and deps_<environment>/, built from the resolved config.cacheDir, which Vitest sets to node_modules/.vite/vitest/<hash>) to test.server.deps.inline in configResolved, so they are evaluated per file as in Chromium; the default mode is unchanged. This removes base-ui-solid's '_$HY is not defined' under reuse: 0 errors in 3/3 full runs (main: 2 per run, exit 1 in 3/3), and the deterministic pair (useIsHydrating then FieldControl.port, one worker) goes from exit 1 to exit 0. t228's dual-package fix doesn't change the picture: the cause is one Solid instance per worker shared across files (v24), which t228's inlining didn't touch. New two-file reused-worker fixture with a pre-bundled stateful dep (fails without the change: second file sees visit() === 2). docs/design/defaults.md 'Reused workers' corrected (v21's assumption that pre-bundled deps reset per file was wrong) and the package README's browser-mode reuse note updated.",
+ "gate": "AGENTS.md gate plus pnpm -w fmt and release:packages:pack passed on 136cce1 after rebasing onto 5a375e0 (rerun after the rebase brought in 1831e72, e704924, 5a375e0): cargo fmt, fmt, check, typecheck, test, build, pack:js:check, test:consumer, release:packages:pack, layout build + package tests (vitest 155, runtime 519, 15, 89, 66). First run failed only on formatting of index.test.ts; fixed. CI disabled until release; not re-enabled.",
+ "measured_on": "Parent 8e608a0 (installs ndA, ndB = A/A, ndD = reuse) vs the change (ndC default, ndE reuse; packages/vitest identical to 136cce1). Release binding --features layout, 17,559,536 B, md5 f4589001b927513e50c9ca8b403e3547 in all 15 install copies. Node 22, 4 vCPU. v17 file lists, --maxWorkers=4, own fsModuleCachePath per side, warmup + 3 rotating rounds, tree peak PSS (v17 mem-cpu-run.mjs). Data: research/vitest/data/2026-12-02-t239/ at 1a19b1b on research/browser-mode-on-native-dom.",
+ "timing": {
+  "note": "Means r1-r3. nd/aa = main default (A/A), td = change default, rp = main reuse, rc = change reuse. Wall s / peak PSS MB.",
+  "base-ui-solid": {"wall": {"nd": 78.6, "aa": 77.9, "td": 79.1, "rp": 33.2, "rc": 37.4}, "pss": {"nd": 1298, "aa": 1301, "td": 1290, "rp": 3305, "rc": 3353}, "ratio_vs_default": {"rp": 0.42, "rc": 0.48}, "rc_rounds": [40.2, 35.9, 36.1], "rp_rounds": [35.9, 32.1, 31.7], "rp_pss_rounds": [3396, 3122, 3398], "rc_pss_rounds": [3353, 3349, 3356]},
+  "bits-ui": {"wall": {"nd": 17.9, "aa": 18.5, "td": 18.6, "rp": 14.5, "rc": 14.9}, "pss": {"nd": 1618, "aa": 1397, "td": 1301, "rp": 2109, "rc": 1950}},
+  "vuetify": {"wall": {"nd": 17.9, "aa": 17.2, "td": 17.6, "rp": 10.9, "rc": 10.6}, "pss": {"nd": 1169, "aa": 1188, "td": 1213, "rp": 1782, "rc": 1772}}
+ },
+ "regression_note": "base-ui-solid reuse is +4.2 s (+13%) against main's reuse, outside the A/A spread; it is the expected cost of evaluating Solid per file (v24 planned 0.43x -> 0.50x; measured 0.42x -> 0.48x) and main's reuse fails every run on that suite (exit 1, _$HY), so its time is not a passing baseline. Landed under that reading; flag to the user if the no-regression rule should apply to it. Default mode: within the A/A spread on all three suites. Peak PSS: no increase beyond spread (base-ui-solid +48 MB against a 276 MB rp spread; bits-ui -159; Vuetify -10).",
+ "pass_counts": {"base-ui-solid": "default 4823/4823 all sides; reuse 4820-4823 on both main and change (PreviewCard/Tooltip trigger focus-timing flakes, same set as t228)", "bits-ui": "792/792 all sides", "vuetify": "408/423 all sides (v17 list)"},
+ "gotchas": [
+  "Vitest sets the project's Vite cacheDir to <cacheDir>/vitest/<hash>, so the pre-bundled deps live in node_modules/.vite/vitest/<hash>/deps/; the resolved config.cacheDir in configResolved already includes that.",
+  "v17's bm.sh runs only the JSON reporter, which drops unhandled errors: count _$HY with the default reporter (v24 bm.sh or a separate run).",
+  "A soft reset onto a moved main stages the reverse of the new main commits: squash onto your own base first, then rebase."
+ ],
+ "follow_ups": [
+  "Solid upstream issue draft (v24 plan[1]) still needs the user's approval to post; base-ui-solid's helper deletes _$HY while Solid still refers to it.",
+  "base-ui-solid reuse focus-timing flakes (PreviewCardTrigger, PreviewCardPositioner, TooltipTrigger) on both main and change."
+ ],
+ "wip_branch": "wip/perf-2-t239 (136cce1, same as main; delete after review)"
+}
