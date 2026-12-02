@@ -132,6 +132,9 @@ Gotchas:
   counts.
 - The WPT runner and `scripts/happy-dom-upstream-compat.mjs` take options only
   as `--opt=value`.
+- A fresh checkout needs `pnpm -w build` before `pnpm -w test`
+  (jest-environment can't find `@native-dom/runtime/internal` otherwise), and
+  `pnpm -w build` replaces a release layout binding with a non-layout one.
 
 ## Supported versions
 
