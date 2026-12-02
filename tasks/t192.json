@@ -1,0 +1,18 @@
+{
+  "id": "t192",
+  "title": "Re-measure Bootstrap peak PSS around t181",
+  "depends_on": [],
+  "files": [
+    "research data only (research/browser-mode-on-native-dom, data/ under a t192 folder)",
+    "a fix only if the signal is real: t181's files (packages/native-core/src/layout/, packages/runtime/src/css.ts resolved values, layout.ts, geometry.ts, scrolling.ts)"
+  ],
+  "brief": "decisions.md 2026-12-02 ~00:48 item 4 (the user's \"ye\"). t181 (4f47124) measured Bootstrap browser-mode peak PSS +22 MB over a 3 MB A/A spread in round 2 (+9 MB over 1 MB in round 1; Bootstrap peaks swing ~350 MB between rounds; results/t181-a1.json). Settle it: Bootstrap browser mode (release layout binding), 4f47124 vs its parent d292835, interleaved rotating A/B/A' rounds with an A/A control (decisions.md 2026-11-30 measurement rules: adaptive rounds, 6 rounds when the effect is within ~2x the A/A spread), per-side installs, tree peak PSS (t80 pss-sample.sh or t179's mem-run2.mjs). If the difference is clearly outside the A/A spread, find the cause (bisect within t181's change on a reproducing subset of spec files, heap/native attribution) and fix it so peak PSS returns within the spread without losing t181's fixed tests; land through the gate. If not real, land the research data as a negative finding. Don't touch versions or tags. Commits on main must have Dunqing as both %an and %cn (GIT_AUTHOR_*/GIT_COMMITTER_* from Dunqing's recent commits, also for rebases). CI disabled until release: record that. If a permission check refuses an action (installing a third-party project, downloading a binary), don't work around it: report what wasn't run. Follow-ups go to backlog.md via the result (finishing rule, decisions.md 2026-12-01 ~14:58). Lighter verification (decisions.md 2026-11-30 ~14:00). t132 pass-count rules for WPT (subtest names; drops only with --allow-pass-drops for a named, intended drop; NodeList-static-length-getter-tampered-2.html is timing-bound, keep its '(harness)' record).",
+  "model": null,
+  "status": "running",
+  "session": null,
+  "attempts": 1,
+  "wip_branch": null,
+  "approval": null,
+  "blocked_by": null,
+  "archived": false
+}

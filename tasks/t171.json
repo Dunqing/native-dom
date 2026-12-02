@@ -13,11 +13,11 @@
   ],
   "brief": "Item (1) of the user's \"follow your recommendation\" (decisions.md 2026-12-01 ~12:10). t166's plan is cancelled (its 0.0.11-next.0 tags were never pushed; its version commit d6abc63 stays on main). Prepare the next prerelease, 0.0.11-next.1 (or whatever version the release scripts require after d6abc63), at current main for npm's next dist-tag, as t166 did (results/t166-a1.json: bump the version files directly, since scripts/release-unified.mjs pushes main and tags itself; native-core publishes with --features layout, decisions.md 2026-11-30 ~14:11). Run release:unified:check, the pack checks (pack:js:check, release:packages:pack, native-core pack --dry-run), the gate and the native-core.yml steps; land the version commit on main (verified pushes need no approval). Create tags native-core-v<version> (annotated) and packages-v<version> (lightweight) locally, but DO NOT push them: pushing tags publishes to npm and is not approved. Write status 'blocked' with the exact plan: commits and SHAs on main, tag names and the SHA each points to, the dist-tag, the workflows the tags trigger, push order, and the release-notes point (t117's breaking option removals, 765194e). State that GitHub Actions currently doesn't start jobs (billing); don't block on it. Commits on main must have Dunqing as both %an and %cn (GIT_AUTHOR_*/GIT_COMMITTER_* from Dunqing's recent commits, also for rebases). In a fresh container run pnpm install and pnpm -w build before pnpm -w test. If a permission check refuses an action (cloning or installing a third-party project, downloading a binary), don't work around it: report what wasn't run. CI not run (billing): record that. Since decisions.md 2026-12-01 ~13:33 it depends on t182 (public API consolidation) landing, so the prerelease ships the consolidated API; its package list follows t182's (packages.yml).",
   "model": null,
-  "status": "blocked",
+  "status": "cancel",
   "session": "session_018ogydYsSj1kRC1vMcT3ssU",
   "attempts": 1,
   "wip_branch": "wip/perf-2-t171",
-  "approval": "The user said \"approve\" (relayed by the report session session_018ogydbWi7zR8BTvLYG71rN, 2026-12-01 ~16:53) for exactly: (1) git push origin native-core-v0.0.11-next.1 (annotated, tag object 76589fb -> 134257f), then (2) git push origin packages-v0.0.11-next.1 (lightweight -> 134257f). Not covered: release notes text. HOLD: don't requeue to push until the report session sends \"go\" (the Native Core and JS Packages workflows are disabled_manually; a tag push now would trigger nothing, and re-pushing a tag later needs a new approval).",
+  "approval": null,
   "blocked_by": null,
-  "archived": false
+  "archived": true
 }
