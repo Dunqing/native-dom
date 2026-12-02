@@ -55,3 +55,6 @@ Follow-ups reported by workers after the finishing rule (decisions.md 2026-12-01
 - t200: once the next dist-tag is published, check that the README install commands (@next) work; they 404 until 0.0.11-next.1 is on npm.
 - t200: the whole-project browser-mode numbers in the README are from 2 rounds without warmup; a warm whole-project rerun would make that table comparable with the pass-in-both one.
 - t201: the README whole-project browser-mode table mixes two machines (t174 for six projects, t199 for bits-ui); rerun all seven on one machine with warmup + 4 rounds before the next README benchmark refresh.
+- t190: fix the timing-bound flake in runtime-elements.test.ts 'keeps CSS transitions running across fake timers a test installs and removes' (failed once in 12 runs at 3ed8b2a with AbortError from CSSTransition.cancel via syncCssAnimations).
+- t190: release workflows: pass --prerelease to gh release create for versions with '-', and take the release notes from a file instead of fixed text.
+- t190: native-core lib dead-code warnings (is_editing_host unused, PATTERN_MATCH unused in tests).
