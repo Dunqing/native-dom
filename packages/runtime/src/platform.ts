@@ -3,6 +3,12 @@ import { EventTarget, HashChangeEvent, type Event } from "./events.js";
 import { Blob, File as NativeDOMFile } from "./file.js";
 import { DOMException, navigationError } from "./errors.js";
 import { ILLEGAL_CONSTRUCTOR_SYMBOL } from "./internal-symbols.js";
+import {
+  defaultUserAgent,
+  navigatorPlatform,
+  navigatorProductSub,
+  navigatorVendor
+} from "./profile/chromium.js";
 
 type PlatformFile = NativeDOMFile | InstanceType<typeof globalThis.File>;
 type LocationEventTarget = EventTarget & {
@@ -472,45 +478,6 @@ function navigatorAppVersion(userAgent: string): string {
   return userAgent.startsWith("Mozilla/") ? userAgent.slice("Mozilla/".length) : userAgent;
 }
 
-// Chromium: the reduced user agent and navigator.platform Chrome reports on the host's
-// OS (Chrome 158, the version Playwright's Chromium was at when this was set). The OS
-// part is frozen as in Chrome's reduced user agent ("Intel Mac OS X 10_15_7" on every
-// Mac), and there is no engine-specific token, so user-agent checks for jsdom or
-// happy-dom don't match and sniffers see Chrome.
-const chromiumMajorVersion = 158;
-
-function hostOS(): string | undefined {
-  return (globalThis as { process?: { platform?: string } }).process?.platform;
-}
-
-function chromiumUserAgentOS(os = hostOS()): string {
-  switch (os) {
-    case "darwin":
-      return "Macintosh; Intel Mac OS X 10_15_7";
-    case "win32":
-      return "Windows NT 10.0; Win64; x64";
-    default:
-      return "X11; Linux x86_64";
-  }
-}
-
-const defaultUserAgent = `Mozilla/5.0 (${chromiumUserAgentOS()}) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${chromiumMajorVersion}.0.0.0 Safari/537.36`;
-
-// Chromium's navigator.platform for the OS the user agent names, or for the host OS
-// when it names none of Chrome's desktop ones.
-function navigatorPlatform(userAgent: string): string {
-  if (userAgent.includes("Windows")) {
-    return "Win32";
-  }
-  if (userAgent.includes("Macintosh")) {
-    return "MacIntel";
-  }
-  if (userAgent.includes("Linux")) {
-    return "Linux x86_64";
-  }
-  return navigatorPlatform(chromiumUserAgentOS());
-}
-
 export class MimeType {
   readonly description: string;
   readonly enabledPlugin: Plugin | null;
@@ -663,9 +630,8 @@ export class Navigator {
   readonly platform: string;
   readonly plugins = new PluginArray();
   readonly product = "Gecko";
-  // Chromium's productSub and vendor (Firefox: "20100101" and "").
-  readonly productSub = "20030107";
-  readonly vendor = "Google Inc.";
+  readonly productSub = navigatorProductSub;
+  readonly vendor = navigatorVendor;
   readonly vendorSub = "";
   readonly webdriver = true;
   readonly #sendBeacon: (url: string, data?: BodyInit | null) => boolean;
@@ -816,11 +782,10 @@ Object.defineProperties(Navigator.prototype, {
       return navigatorOwnValue(this, "product", "Gecko");
     }
   },
-  // Chromium's productSub and vendor (Firefox: "20100101" and "").
   productSub: {
     configurable: true,
     get(this: Navigator): string {
-      return navigatorOwnValue(this, "productSub", "20030107");
+      return navigatorOwnValue(this, "productSub", navigatorProductSub);
     }
   },
   toString: {
@@ -838,7 +803,7 @@ Object.defineProperties(Navigator.prototype, {
   vendor: {
     configurable: true,
     get(this: Navigator): string {
-      return navigatorOwnValue(this, "vendor", "Google Inc.");
+      return navigatorOwnValue(this, "vendor", navigatorVendor);
     }
   },
   vendorSub: {
