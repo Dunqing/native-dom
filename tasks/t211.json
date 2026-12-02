@@ -4,7 +4,6 @@
   "depends_on": [
     "t190",
     "t209",
-    "t210",
     "t213",
     "t221"
   ],
@@ -19,7 +18,7 @@
   "attempts": 0,
   "wip_branch": null,
   "approval": null,
-  "blocked_by": "the user's go on t213's ranking (decisions.md 2026-12-02 ~13:32 item 3); sent to the report session 16:18",
+  "blocked_by": "the user's go (t213 ranking: covers 1 test; not in the user's top-7 answer, decisions.md ~16:20)",
   "archived": false,
   "needs_user_go": "decisions.md 2026-12-02 ~13:32 item 3: after t213 lands, the report session brings its ranking to the user; start only on the user's relayed go.",
   "t190_counts_done_when": "t190 has fixed the tag commit (recorded in results/t190-a2.json or progress.md), decisions.md 2026-12-02 ~15:32"

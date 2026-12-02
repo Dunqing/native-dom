@@ -410,3 +410,7 @@ The report session proposed; the user answered: "yes".
 1. Start t213 (triage of base-ui-solid/Preact/Bootstrap failures; research only) now, on current main, naming the commit it measured.
 2. Every post-release code task (t206-t212, t214, t216-t223) depends on "t190 has fixed the tag commit" (t190's result or a progress note names the commit; the tags are created locally on it) instead of "release tags pushed". Anything landing on main after that commit can't change the release. Their other depends_on (reorganization order, external_wait on vitest-1 v21 for t206/t222, file overlaps) stay. Ready tasks start up to the run limit as usual, reorganization phases first per queue order.
 3. t190, once it creates the tags locally, records the tag commit in its result/progress immediately (before the plan text), so the dispatcher can release the other tasks; t203 verifies exactly that commit.
+
+## 2026-12-02 ~16:20 Queue t213's top 7; drop t210 and t212 (the user, directly in the dispatcher session)
+
+After t213's ranking (results/t213-a1.json), the user said: "yes, queue the top 7 and drop t210 and t212". Added t225-t231 (t213 ranks 1-7); t210 (dialog/popover/commandfor) and t212 (@container) are cancelled. t209 and t211 were not mentioned: they stay blocked on the user's go. The new tasks follow the reorganization order (decisions.md ~13:41): runtime tasks after R4 (t221), Vitest tasks after V1 (t222), native-core after N2 (t217).
