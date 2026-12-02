@@ -3,8 +3,7 @@
   "title": "ElementInternals validity for form-associated custom elements",
   "depends_on": [
     "t190",
-    "t203",
-    "t206"
+    "t203"
   ],
   "files": [
     "packages/runtime/src ElementInternals, form-associated custom elements and constraint validation code and tests",
