@@ -16,10 +16,12 @@ type LocationEventTarget = EventTarget & {
 export let setLocationHref: (location: Location, href: string) => void;
 
 /**
- * Navigates `location` to `url` (already resolved) for script: a fragment navigation updates
- * the URL and fires hashchange; navigation to another document throws NotSupportedError,
- * as native-dom has one document per window (docs/migration.md, "Navigation"). `context` is
- * the message's prefix, as "Failed to execute 'assign' on 'Location'".
+ * Navigates `location` to `url` (already resolved) for script. native-dom has one document
+ * per window and loads nothing (docs/migration.md, "Navigation"): a navigation to another
+ * URL updates the URL in place, as happy-dom's Window does, and a fragment navigation also
+ * fires hashchange; a `javascript:` URL, which would run script in place of loading a URL,
+ * throws NotSupportedError. `context` is the message's prefix, as "Failed to execute
+ * 'assign' on 'Location'".
  */
 export let navigateLocation: (location: Location, url: string, context: string) => void;
 
@@ -133,23 +135,28 @@ export class Location {
     this.#navigate(this.#resolveHref(value), "Failed to execute 'replace' on 'Location'");
   }
 
+  /** Reloading loads the document again, which native-dom can't do: NotSupportedError. */
   reload(): void {
-    throw navigationError("Failed to execute 'reload' on 'Location'", this.#href);
+    throw navigationError("Failed to execute 'reload' on 'Location'", this.#href, "reload");
   }
 
   /**
-   * The HTML Standard's "navigate" for script: a URL equal to the current one but for a
-   * fragment it has is a fragment navigation; any other URL loads another document.
+   * The HTML Standard's "navigate" for script, without the load: a URL equal to the current
+   * one but for a fragment it has is a fragment navigation, which fires hashchange; any other
+   * URL would load another document in a browser, and here only becomes the URL, keeping
+   * the document (happy-dom's Window does the same). A `javascript:` URL runs script
+   * instead, which native-dom doesn't do.
    */
   #navigate(url: string, context: string): void {
-    const fragment = url.indexOf("#");
-    if (fragment !== -1 && url.slice(0, fragment) === withoutFragment(this.#href)) {
-      const oldURL = this.#href;
-      this.#href = url;
-      this.#dispatchHashChange(oldURL, url);
-      return;
+    if (url.slice(0, 11).toLowerCase() === "javascript:") {
+      throw navigationError(context, url, "javascript");
     }
-    throw navigationError(context, url);
+    const oldURL = this.#href;
+    this.#href = url;
+    const fragment = url.indexOf("#");
+    if (fragment !== -1 && url.slice(0, fragment) === withoutFragment(oldURL)) {
+      this.#dispatchHashChange(oldURL, url);
+    }
   }
 
   toString(): string {
@@ -1168,11 +1175,22 @@ export class DataTransfer {
   }
 
   /**
-   * Does nothing: the drag image is drag feedback that no DOM API reads, so Chromium's
-   * observable behavior is the same. (It threw "Not implemented." before, which failed drag
-   * handlers of libraries that set one.)
+   * Does nothing beyond Chromium's argument check: the drag image is drag feedback that no
+   * DOM API reads, so Chromium's observable behavior is the same. Fewer than 3 arguments
+   * or a non-element image throw Chromium's TypeErrors (checked in Chromium 158).
    */
-  setDragImage(_image: Element, _x: number, _y: number): void {}
+  setDragImage(_image: Element, _x: number, _y: number): void {
+    if (arguments.length < 3) {
+      throw new TypeError(
+        `Failed to execute 'setDragImage' on 'DataTransfer': 3 arguments required, but only ${arguments.length} present.`
+      );
+    }
+    if (typeof _image !== "object" || _image === null || _image.nodeType !== 1) {
+      throw new TypeError(
+        "Failed to execute 'setDragImage' on 'DataTransfer': parameter 1 is not of type 'Element'."
+      );
+    }
+  }
 }
 
 export class DataTransferItem {

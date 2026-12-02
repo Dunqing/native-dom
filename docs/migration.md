@@ -226,8 +226,8 @@ has none).
 properties onto the global as configurable ones, so this works there. Change the URL with
 `history.replaceState` (same origin) or `environmentOptions.nativeDom.url` instead, or
 move the code that reads `location` behind a function the test can mock.
-Navigating to another document throws ([Navigation](#navigation)); set the starting URL
-with `environmentOptions.nativeDom.url` instead.
+Assigning `location.href` (or calling `location.assign()`) changes only the URL
+([Navigation](#navigation)); the starting URL is `environmentOptions.nativeDom.url`.
 
 ### Fix: validation messages
 
@@ -782,26 +782,36 @@ fallback path, as under jsdom.
 
 ### Navigation
 
-native-dom has one document per window and loads nothing. Script navigation to another
-document throws a `NotSupportedError` `DOMException`: assigning `location.href`,
+native-dom has one document per window and loads nothing. A script navigation to another
+URL changes only the URL, as happy-dom's `Window` does: assigning `location.href`,
 `location.pathname`, `location.search`, `location.host`, `location.hostname`,
 `location.port` or `location.protocol`, `location.assign()`, `location.replace()`,
-`location.reload()`, assigning `window.location` or `document.location`, and
-`window.open(url, "_self")` (or `_parent`, `_top`). The URL stays as it was.
+assigning `window.location` or `document.location`, and `window.open(url, "_self")` (or
+`_parent`, `_top`). The document, its DOM and the window's globals stay as they were,
+`history.length` doesn't grow, and no `load`, `unload` or `popstate` event fires. In
+Chromium, the same code loads the new URL's document, so a test that expects the new
+page's content or a fresh `window` can't pass.
 
-What works:
+Two navigations count as a load and throw a `NotSupportedError` `DOMException`, leaving
+the URL as it was:
+
+- `location.reload()`: it loads the document again.
+- A `javascript:` URL (`location.href = "javascript:…"`): it runs script in place of a
+  URL.
+
+What else works:
 
 - Fragment navigation: `location.hash = "#x"`, or a URL that differs only in its
   fragment (`location.assign("#x")`), updates the URL and fires `hashchange`, as in
-  Chromium.
+  Chromium. A URL that differs in more than its fragment fires no `hashchange`.
 - `history.pushState()` and `replaceState()` change the URL within the origin.
 - The starting URL is `environmentOptions.nativeDom.url` (Jest:
   `testEnvironmentOptions.nativeDom.url`; `new Window({ url })`).
 - `window.open(url)` with another target opens a new window with an empty document at
   that URL.
 - A link click or form submission doesn't throw, since it runs as a click's default
-  action: a same-document link scrolls to its fragment, a GET submission updates the URL,
-  and nothing loads.
+  action: a same-document link scrolls to its fragment (a link to another document does
+  nothing), a GET submission updates the URL, and nothing loads.
 
 Iframes get a document of their own: an empty one at `about:blank`, or their `srcdoc`.
 An iframe with a `src` gets an empty document at that URL; nothing is

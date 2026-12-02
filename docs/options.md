@@ -19,7 +19,7 @@ error naming their replacement; see
 | Option   | Default                 | Meaning                                                                                                                                                                |
 | -------- | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `layout` | `false`                 | Lay documents out with the native layout engine (a binding built with the `layout` feature): real geometry, hit testing and scrolling. Off: jsdom-style zero geometry. |
-| `url`    | `http://localhost:3000` | The test document's URL.                                                                                                                                               |
+| `url`    | `http://localhost:3000` | The test document's URL. Assigning `location.href` later changes only the URL ([Navigation](migration.md#navigation)).                                                 |
 | `html`   | `<!DOCTYPE html>`       | The test document's markup. Without a doctype the document is in quirks mode, as in Chromium.                                                                          |
 
 `nativeDom(options)`, the Vitest plugin from `@native-dom/vitest/config`:

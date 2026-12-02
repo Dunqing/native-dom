@@ -971,8 +971,11 @@ describe("runtime platform", () => {
     expect(popup?.closed).toBe(true);
 
     expect(window.open("/private", "_blank", "noopener")).toBeNull();
-    // Navigating this window to another document isn't supported; a fragment is.
-    expect(() => window.open("/self", "_self")).toThrow(/doesn't navigate to another document/);
+    // Navigating this window only changes its URL; nothing loads.
+    const document = window.document;
+    expect(window.open("/self", "_self")).toBeNull();
+    expect(window.location.href).toBe("https://example.test/self");
+    expect(window.document).toBe(document);
     expect(window.open("#self", "_self")).toBeNull();
     expect(window.location.hash).toBe("#self");
   });
@@ -3387,13 +3390,9 @@ describe("runtime platform", () => {
     expect(() => Object.defineProperty(window, "location", { value: {} })).toThrow(TypeError);
     expect(Reflect.deleteProperty(window, "location")).toBe(false);
     expect(Reflect.set(window, "document", null)).toBe(false);
-    // [PutForwards=href]: assigning location navigates, which native-dom supports for a
-    // fragment only.
-    const before = window.location.href;
-    expect(() => {
-      (window as unknown as { location: unknown }).location = new URL("http://localhost/next");
-    }).toThrow(window.DOMException);
-    expect(window.location.href).toBe(before);
+    // [PutForwards=href]: assigning location navigates, which in native-dom changes the URL.
+    (window as unknown as { location: unknown }).location = new URL("http://localhost/next");
+    expect(window.location.href).toBe("http://localhost/next");
     (window as unknown as { location: unknown }).location = "#next";
     expect(window.location.hash).toBe("#next");
 
@@ -3439,7 +3438,7 @@ describe("runtime platform", () => {
       enumerable: false,
       configurable: false
     });
-    expect(String(location)).toBe("http://localhost/start#from-document");
+    expect(String(location)).toBe("http://localhost/next#from-document");
   });
 
   it("supports location and history state basics", async () => {
@@ -3477,14 +3476,30 @@ describe("runtime platform", () => {
     expect(window.location.pathname).toBe("/first");
     expect(states).toEqual([{ page: 1 }]);
 
-    // Navigation to another document throws NotSupportedError and leaves the URL as it was.
+    // Navigation to another URL only changes the URL: the document stays, and history
+    // gets no entry (happy-dom's Window does the same).
+    const document = window.document;
+    window.location.assign("/assigned");
+    expect(window.location.href).toBe("http://localhost/assigned");
+    window.location.href = "https://other.test/page?x=1";
+    expect(window.location.origin).toBe("https://other.test");
+    window.location.pathname = "/path";
+    window.location.search = "?q=1";
+    expect(window.location.href).toBe("https://other.test/path?q=1");
+    // A different path with a fragment is not a fragment navigation: no hashchange.
+    window.location.replace("/replaced#hash");
+    expect(window.location.href).toBe("https://other.test/replaced#hash");
+    (window as unknown as { location: string }).location = "http://localhost/first?tab=a#top";
+    expect(window.location.href).toBe("http://localhost/first?tab=a#top");
+    expect(window.document).toBe(document);
+    expect(window.history.length).toBe(2);
+
+    // A reload or a javascript: URL would need a load or script: NotSupportedError, and the
+    // URL stays as it was.
     for (const navigate of [
-      () => window.location.assign("/assigned"),
-      () => window.location.replace("/replaced#hash"),
       () => window.location.reload(),
-      () => (window.location.href = "/other"),
-      () => (window.location.pathname = "/other"),
-      () => (window.location.search = "?q=1")
+      () => (window.location.href = "javascript:void 0"),
+      () => window.location.assign("JavaScript:void 0")
     ]) {
       expect(navigate).toThrow(
         expect.objectContaining({

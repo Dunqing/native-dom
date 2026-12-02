@@ -1372,8 +1372,19 @@ describe("runtime events", () => {
     expect(dataTransfer.files).toHaveLength(1);
     dataTransfer.clearData();
     expect(dataTransfer.files).toHaveLength(1);
-    // No DOM API reads the drag image, so it does nothing, with no error.
+    // No DOM API reads the drag image, so it does nothing beyond Chromium's argument checks.
     expect(dataTransfer.setDragImage(button, 0, 0)).toBeUndefined();
+    const setDragImage = dataTransfer.setDragImage as (...args: unknown[]) => void;
+    expect(() => setDragImage.call(dataTransfer)).toThrow(
+      new TypeError(
+        "Failed to execute 'setDragImage' on 'DataTransfer': 3 arguments required, but only 0 present."
+      )
+    );
+    expect(() => setDragImage.call(dataTransfer, {}, 0, 0)).toThrow(
+      new TypeError(
+        "Failed to execute 'setDragImage' on 'DataTransfer': parameter 1 is not of type 'Element'."
+      )
+    );
     expect(new window.ClipboardEvent("copy").clipboardData).toBeNull();
   });
 

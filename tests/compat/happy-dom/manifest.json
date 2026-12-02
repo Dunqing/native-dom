@@ -1598,6 +1598,16 @@
       "file": "packages/happy-dom/test/nodes/svg-script-element/SVGScriptElement.test.ts",
       "test": "SVGScriptElement constructor() Should be an instanceof SVGGraphicsElement",
       "reason": "In Chromium 158 SVGGradientElement and SVGScriptElement derive from SVGElement, not SVGGraphicsElement."
+    },
+    {
+      "file": "packages/happy-dom/test/event/DataTransfer.test.ts",
+      "test": "DataTransfer setDragImage() Sets drag image.",
+      "reason": "setDragImage() with no arguments throws Chromium's TypeError \"Failed to execute 'setDragImage' on 'DataTransfer': 3 arguments required, but only 0 present.\" (checked in Chromium 158); happy-dom throws 'Not implemented.'."
+    },
+    {
+      "file": "packages/happy-dom/test/event/events/KeyboardEvent.test.ts",
+      "test": "KeyboardEvent constructor() Uses \"which\" value even when different from keyCode.",
+      "reason": "Chromium ignores a 'which' init member: new KeyboardEvent('keydown', { keyCode: 13, which: 65 }).which is 13, keyCode's value (checked in Chromium 158); happy-dom returns 65."
     }
   ],
   "knownGaps": [

@@ -12,14 +12,23 @@ export function docsLink(page: string, anchor: string): string {
 }
 
 /**
- * The error script navigation to another document throws: native-dom has one document per
- * window and loads nothing (docs/migration.md, "Navigation"). `context` is Chromium's
- * prefix, as "Failed to execute 'assign' on 'Location'".
+ * The error a script navigation native-dom can't follow throws: a reload, or a `javascript:`
+ * URL. native-dom has one document per window and loads nothing; other navigations only
+ * change the URL (docs/migration.md, "Navigation"). `context` is Chromium's prefix, as
+ * "Failed to execute 'reload' on 'Location'".
  */
-export function navigationError(context: string, url: string): DOMException {
+export function navigationError(
+  context: string,
+  url: string,
+  kind: "reload" | "javascript"
+): DOMException {
+  const what =
+    kind === "reload"
+      ? `native-dom doesn't reload the document (${url})`
+      : `native-dom doesn't run javascript: URLs (${url})`;
   return new DOMException(
-    `${context}: native-dom doesn't navigate to another document (${url}); only fragment ` +
-      "changes and history.pushState()/replaceState() change the URL. " +
+    `${context}: ${what}; navigating to another URL only changes the URL, keeping the ` +
+      "document. " +
       docsLink("migration.md", "navigation"),
     "NotSupportedError"
   );

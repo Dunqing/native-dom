@@ -7681,7 +7681,7 @@
   "dom/events/event-global-is-still-set-when-coercing-beforeunload-result.html": {
     "pass": [],
     "fail": [
-      "window.event is still set when 'beforeunload' result is coerced to string"
+      "(harness)"
     ]
   },
   "dom/events/event-global-is-still-set-when-reporting-exception-onerror.html": {
@@ -15740,7 +15740,7 @@
   "html/semantics/document-metadata/the-base-element/base_target_does_not_affect_location_assignment.html": {
     "pass": [],
     "fail": [
-      "base_target_does_not_affect_location_assignment"
+      "(harness)"
     ]
   },
   "html/semantics/document-metadata/the-base-element/base-data.html": 3,
