@@ -79,3 +79,8 @@ imports, so a setup file and the plugin share one command registry.
 - `packages/vitest` runs its tests as two Vitest projects: `environment`, and `browser`
   with `NATIVE_DOM_VITEST_ALLOW_NO_LAYOUT=1`, since the environment's own layout test needs
   that variable unset.
+
+## Pending
+
+- After the 0.0.11 release (an outward action that needs its own approval): `npm deprecate
+  @native-dom/register "moved to @native-dom/runtime/register"`.

@@ -16,6 +16,7 @@ to from tooling and issue reports. Rename one only together with its references.
 - [Speed settings](#speed-settings)
 - [Tests that stay on a real browser](#tests-that-stay-on-a-real-browser)
 - [Notes per library](#notes-per-library)
+- [Changes since 0.0.10](#changes-since-0010)
 - [Packages merged in 0.0.11](#packages-merged-in-0011)
 - [Removed options](#removed-options)
 - [Errors for unsupported APIs](#errors-for-unsupported-apis)
@@ -680,7 +681,9 @@ what fails, "do" is the change that makes the test portable.
 ### Vuetify (browser mode)
 
 - Expect: through `@native-dom/vitest/browser` on Vitest 5, 1393 of the suite's 1491
-  tests pass (at main `2ae2442`); three of the failures fail in Chromium 158 too. Most
+  tests pass (Vuetify `9a5ca3b` on Vitest 5.1.2, `--maxWorkers=4`, at main `2ae2442` and
+  again with `dd262e7`); three of the failures fail the same way in Chromium 158, since
+  Vitest 5's `toHaveTextContent()` compares the whole text. Most
   other misses need a browser (CDP touch drag, `AudioContext`, `Path2D`, video, CSS
   `zoom`).
 - Do: move the touch-drag and media tests to a [Chromium
@@ -726,6 +729,48 @@ what fails, "do" is the change that makes the test portable.
   geometry](#fix-tests-calibrated-to-zero-geometry) fail (Element Plus scroll mocks,
   reka-ui's 39, which fail in Chromium too, and tldraw's palette and click at `(0, 0)`).
 - Do: keep layout off for those files, or drop the geometry mocks.
+
+## Changes since 0.0.10
+
+Behavior that changed since 0.0.10, the last release on npm's `latest` tag. Each change
+follows Chromium 158; the linked section has the fix for a test that relied on the old
+behavior.
+
+- The user agent is Chrome's reduced user agent for the host OS, with Chrome's
+  `navigator.platform` and `vendor`; 0.0.10 reported
+  `Mozilla/5.0 (X11; Darwin arm64) … NativeDOM/0.0.0` on every OS
+  ([libraries that take native-dom for a browser](#fix-libraries-that-take-native-dom-for-a-browser)).
+- `document.execCommand()` exists and runs the editing commands Chromium runs;
+  `queryCommandSupported()` gives Chromium's answers. 0.0.10 had no `execCommand` and
+  returned `true` from `queryCommandSupported()` for any command, so a guarded
+  `execCommand("copy")` threw a `TypeError` ([execCommand](#fix-documentexeccommand-exists)).
+- Assigning `window.innerWidth` or `innerHeight` replaces the property and leaves the
+  viewport as it is. In 0.0.10, media queries read the assigned value
+  ([assigning innerWidth](#fix-assigning-innerwidth-doesnt-resize)).
+- `form.requestSubmit()` without a submitter fires `submit` with a null `submitter`; 0.0.10
+  passed the form ([editing and keyboard events](#editing-and-keyboard-events-follow-chromium)).
+- An unknown or misspelled option of the Vitest and Jest environments, `nativeDom()` or
+  `register()` throws a `TypeError` naming the closest one, and a non-boolean `layout`
+  throws ([Options](#options)).
+- Script navigation to another URL still changes only the URL, as in 0.0.10. New:
+  `location.reload()` (a no-op in 0.0.10) and `javascript:` URLs throw
+  `NotSupportedError`, and a fragment-only change through `location.href`, `assign()` or
+  `replace()` fires `hashchange` ([Navigation](#navigation)).
+- `DataTransfer.setDragImage()` throws Chromium's `TypeError`s for a missing or
+  non-element argument and otherwise does nothing; 0.0.10 threw `Not implemented.`
+- Browser mode (`@native-dom/vitest/browser`) is new in 0.0.11. If you ran it from a
+  repository build: actions now wait for Playwright's actionability checks and time out
+  as in Chromium, where earlier builds acted anyway
+  ([actions that time out](#fix-actions-that-time-out)); each test file starts at
+  `browser.viewport` (414×896 unless set), where earlier builds used 1024×768
+  ([viewport](#fix-the-viewport-is-browserviewport)); and Ctrl+C, Ctrl+X, Ctrl+V,
+  `selectOptions()` and `upload()` work without `@testing-library/user-event`, as
+  Playwright's `selectOption()` and `setInputFiles()`.
+- Packages merged and options removed: see [Packages merged in 0.0.11](#packages-merged-in-0011)
+  and [Removed options](#removed-options).
+
+Timers are unchanged: 0.0.10 also returned Node's `Timeout` objects
+([timer handles](#fix-timer-handles-are-node-timeout-objects)).
 
 ## Packages merged in 0.0.11
 

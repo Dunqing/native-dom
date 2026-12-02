@@ -20,10 +20,11 @@ export default defineConfig({
 });
 ```
 
-Install it with `@native-dom/vitest`, whose environment it re-exports:
+Install it with `@native-dom/vitest`, whose environment it re-exports. Until 0.0.11 is released, the current
+version is on the `next` tag:
 
 ```sh
-pnpm add -D vitest-environment-native-dom @native-dom/vitest
+pnpm add -D vitest-environment-native-dom@next @native-dom/vitest@next
 ```
 
 Its only export is the environment. For the reused-worker reset, use `@native-dom/vitest/reset`

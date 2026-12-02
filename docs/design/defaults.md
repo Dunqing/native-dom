@@ -98,7 +98,9 @@ turns `test.browser` off for that project (see the package README). Decisions:
   in-process versions registered with `registerCommands()`, which take
   precedence.
 
-On the files that pass in both, native-dom is 1.25x (Vuetify) and 1.59x (bits-ui) as
+Through the package with the release layout binding, 95.2% of Vuetify's
+Chromium-passing browser tests pass (1390 of 1460, on Vitest 5.1.2, main `eda6740`), and
+98.0% of bits-ui's (1580 of 1613, main `ad002d7`). On the files that pass in both, native-dom is 1.25x (Vuetify) and 1.59x (bits-ui) as
 fast as Chromium at 134257f, with 2.1x and 1.3x less peak PSS; the README's benchmark
 section has the other projects.
 
@@ -231,7 +233,8 @@ takes any environment that is neither jsdom (by user agent) nor happy-dom (by
 focus shims, so with native-dom's default (no layout) elements look hidden, and
 waits 150 ms instead of 4 ms after each interaction. On ariakit 5ad09adb this
 added 37 known failures and took the summed test time from 685 s to 1,579 s
-(wall 290 s to 640 s against happy-dom's 387 s).
+(wall 290 s to 640 s against happy-dom's 387 s), so compare Ariakit timings only with
+runs from after `window.happyDOM` was removed.
 
 ## Options
 

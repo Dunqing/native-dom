@@ -95,13 +95,14 @@ Runtime hot-path code follows the rules in `docs/design/performance.md`.
 `pnpm -w check`, `pnpm -w test` and `pnpm -w build` replace the binding in
 `packages/native-core` (the first two with a debug build, the last with a release build
 without layout). Before timing anything, rebuild the release binding with
-`pnpm --filter @native-dom/native-core build:native` (add `--features layout` through
-`napi build` for browser mode) and confirm it: size is a weak check (about 15 MB release,
+`pnpm --filter @native-dom/native-core build:native` (for browser mode,
+`(cd packages/native-core && pnpm exec napi build --platform --release --features layout)`)
+and confirm it: size is a weak check (about 15 MB release,
 25 MB debug), and the bench harness checks the build profile itself (see
 `packages/bench/README.md`).
 
 Reuse one Cargo target dir within a container: a release rebuild after a one-commit
-native change takes about 29 s, against about 140 s cold. sccache isn't worth it here
+native change takes about 29 s, against about 140 s cold (measured on `c22bae0`). sccache isn't worth it here
 (about 10% faster, cache local to the container).
 
 ## Decisions

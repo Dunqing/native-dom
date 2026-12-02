@@ -7,8 +7,10 @@ Moving a suite from jsdom, happy-dom or browser mode? See the [migration guide](
 
 ## Usage
 
+Until 0.0.11 is released, the current version is on the `next` tag:
+
 ```sh
-pnpm add -D @native-dom/vitest vitest-environment-native-dom
+pnpm add -D @native-dom/vitest@next vitest-environment-native-dom@next
 ```
 
 ```ts
@@ -285,8 +287,10 @@ The benchmark harness parses these records to track environment overhead in real
 Browser mode needs `@vitest/browser-playwright`, which the environment doesn't, so it is an optional peer dependency; install it in the project:
 
 ```sh
-pnpm add -D @native-dom/vitest @vitest/browser-playwright
+pnpm add -D @native-dom/vitest@next @vitest/browser-playwright
 ```
+
+npm and pnpm also install `playwright`, a peer dependency of `@vitest/browser-playwright`. native-dom doesn't start a browser, so you don't need to download one with `playwright install`.
 
 `nativeDomBrowser()` throws an error naming `@vitest/browser-playwright` when it is missing. `@native-dom/vitest` and `@native-dom/vitest/config` don't load it. Browser mode doesn't use `@testing-library/user-event`.
 

@@ -79,6 +79,10 @@ locators, `expect.element`, `commands` from `vitest/browser`) in Node. Keep your
 pnpm add -D @native-dom/vitest@next @vitest/browser-playwright
 ```
 
+npm and pnpm also install `playwright`, a peer dependency of `@vitest/browser-playwright`.
+native-dom doesn't start a browser, so you don't need to download one with
+`playwright install`.
+
 ```ts
 // vitest.config.ts
 import { defineConfig } from "vitest/config";
@@ -204,8 +208,10 @@ try {
 ### Options and errors
 
 Every option and environment variable is in [`docs/options.md`](docs/options.md). An
-unknown or misspelled option throws a `TypeError` naming the closest one; options
-removed in 0.0.11 throw with their replacement.
+unknown or misspelled option of the Vitest and Jest environments, `nativeDom()` or
+`register()` throws a `TypeError` naming the closest one. `new Window(options)` accepts
+happy-dom's options and ignores the ones it doesn't use. Options removed in 0.0.11 throw
+with their replacement everywhere.
 
 ## Benchmarks
 
@@ -239,14 +245,17 @@ most of a suite's wall time. Peak memory is the PSS of the whole process tree.
 | vueuse               |                6.3 s |                  5.23x |             12.85x | 582 / 595 / 709                             |
 
 Own cost is 1.6–5.2x lower than happy-dom's and 2.0–12.9x lower than jsdom's. Peak
-memory is lower than happy-dom's in 10 of 12 suites and lower than jsdom's in 8 of 10;
-reka-ui-core and mantine use more. In the peak-memory runs of seven suites, native-dom
+memory is lower than happy-dom's in 9 of 12 suites (lexical, reka-ui-core and
+tanstack-react-query use more) and lower than jsdom's in 8 of 10 (mantine and
+reka-ui-core use more). In the peak-memory runs of seven suites, native-dom
 and jsdom also run tests that happy-dom's known failures skip. ariakit and nuxt-ui have
 no jsdom setup.
 
 **Browser mode.** `@native-dom/vitest/browser` against the same project on Playwright's
-Chromium 158, on the test files that pass under both, all of them passing in every run.
-Speed is Chromium's wall time over native-dom's, so above 1 means native-dom is faster.
+Chromium 158. Speed is Chromium's wall time over native-dom's, so above 1 means
+native-dom is faster. The first table runs the test files that pass under both, with
+`--maxWorkers=4`, one warmup and three rounds per side; every file passed in every
+native-dom run (Chromium failed 2 of bits-ui's 792 tests in one round).
 
 | Project       | Tests | native-dom | Chromium | Speed | Peak PSS MB, native-dom / Chromium |
 | ------------- | ----: | ---------: | -------: | ----: | ---------------------------------- |
@@ -258,8 +267,26 @@ Speed is Chromium's wall time over native-dom's, so above 1 means native-dom is 
 | Vuetify       |   576 |     35.1 s |   43.8 s |  1.25 | 1130 / 2415                        |
 | VueUse        |   719 |     17.4 s |   18.4 s |  1.06 | 411 / 1654                         |
 
-native-dom uses a quarter to three quarters of Chromium's memory, at 0.92–1.59x its
-speed.
+On these files native-dom uses a quarter to three quarters of Chromium's memory, at
+0.92–1.59x its speed.
+
+The second table runs each whole browser project, including the files that fail under
+native-dom, with Vitest's default workers and two rounds per side without a warmup (the
+first round partly cold). Passed is the second round's count; the first differed by at
+most two tests.
+
+| Project       | Tests | Passed, native-dom / Chromium | native-dom | Chromium | Speed | Peak PSS MB, native-dom / Chromium |
+| ------------- | ----: | ----------------------------- | ---------: | -------: | ----: | ---------------------------------- |
+| base-ui-solid | 10644 | 9949 / 10166                  |    304.1 s |  229.8 s |  0.76 | 2150 / 3005                        |
+| bits-ui       |  1620 | 1600 / 1616                   |     49.3 s |   70.2 s |  1.42 | 2216 / 2869                        |
+| Bootstrap     |  1707 | 1690 / 1707                   |     20.4 s |   21.8 s |  1.07 | 657 / 1234                         |
+| Preact        |  1497 | 1467 / 1486                   |     14.4 s |   11.9 s |  0.82 | 570 / 1020                         |
+| Umbraco.UI    |  1122 | 1072 / 1122                   |     23.5 s |   15.9 s |  0.68 | 667 / 1493                         |
+| Vuetify       |  1491 | 1391 / 1461                   |    155.6 s |  149.4 s |  0.96 | 3169 / 4090                        |
+| VueUse        |   766 | 746 / 759                     |     23.6 s |   22.1 s |  0.94 | 527 / 1662                         |
+
+On whole projects native-dom is 0.68–1.42x Chromium's speed and uses a third to three
+quarters of its memory.
 
 **Web platform tests.** On the full selection in [`tests/compat/wpt`](tests/compat/wpt/README.md)
 (2,631 files), native-dom passes 99,462 of 106,663 subtests (93.2%) at `a06134b`, without
@@ -290,10 +317,9 @@ style engine doesn't support.
   sees: wrappers and their identity, prototypes, events, observers, custom elements,
   forms, editing, timers and the test-runner integration. It reads tree links from a
   typed array shared with Rust instead of calling native for each one.
-- The runtime's bundle is compiled once per install with a V8 code cache
-  (`node_modules/.cache/native-dom/`), so each new test worker skips most of compiling
-  it. Stack traces name `@native-dom/runtime/dist/index.script.js`; Vitest maps them to
-  the sources.
+- The runtime's bundle is compiled once per install with a V8 code cache, so each new
+  test worker skips most of compiling it
+  ([details](packages/runtime/README.md#code-cache)).
 
 ## Documentation
 

@@ -8,8 +8,10 @@ Moving a suite from jsdom, happy-dom or browser mode? See the [migration guide](
 
 ## Usage
 
+Until 0.0.11 is released, the current version is on the `next` tag:
+
 ```sh
-pnpm add -D @native-dom/jest-environment
+pnpm add -D @native-dom/jest-environment@next
 ```
 
 ```js
