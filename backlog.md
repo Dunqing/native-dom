@@ -43,3 +43,6 @@ Follow-ups reported by workers after the finishing rule (decisions.md 2026-12-01
 - t196: optional: measure t196 prefetch + v09 snapshot fix together on base-ui-solid in one run.
 - t188: link clicks to another document still do nothing (forms.ts activateHyperlinkForClick handles same-document fragments only); consider making them URL-only like script navigation.
 - t188: setDragImage's Element check is duck-typed on nodeType === 1; a brand check would match Chromium for spoofed objects.
+- t174: own-cost A/A (measure.sh aa side, --dom=native-dom) should apply the same known-failure scoping as --compare; since ac2e89b it runs extra tests in 7 suites and inflates their spread.
+- t174: peak-PSS runs pass one --dom each, so since ac2e89b native-dom and jsdom run tests that happy-dom skips in 7 suites; run them with the same test set to compare PSS fairly.
+- t174: record lexical's 20 date-dependent DateTimeComponent tests (skipped via skip-lexical.json) as known failures, or fix them.
