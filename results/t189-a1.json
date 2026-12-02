@@ -1,0 +1,571 @@
+{
+  "task": "t189",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "dd262e7",
+  "wip_branch": "wip/perf-2-t189",
+  "gate": "AGENTS.md gate passed on the landed tree (change on main 2ae2442; main unchanged at push, so no rerun): cargo fmt, check, typecheck, test, build, pack:js:check, test:consumer, layout debug build + layout-gated package tests; the native-core-layout/-package jobs (pnpm-lock.yaml and pnpm-workspace.yaml changed): cargo test --features layout, clippy -D warnings, release layout build, runtime build+test, native-core build, typecheck:dts, pack --dry-run; release:packages:pack. WPT (lighter verification, release binding), folders html/semantics/forms, selection, dom/events, html/interaction/focus: 38418/40161 subtests, 0 unexpected, pass-counts.json unchanged. CI disabled until release.",
+  "summary": [
+    "@native-dom/vitest/browser no longer imports @testing-library/user-event. Ctrl+C/X/V go through a new 'clipboard' command of the runtime's user-input hook (editing.ts userClipboard), as Chromium 158: copy/cut/paste ClipboardEvents with clipboardData; copy writes the selection (text/plain, plus text/html for page and editing-host selections) or what a cancelling listener set; cut deletes an editable selection (deleteByCut; the clipboard keeps the text when beforeinput is cancelled); paste inserts with insertFromPaste (inputs join lines with spaces, maxlength cuts, rich hosts get a dataTransfer and markup or <div> lines, plaintext-only gets data); each is its own undo step. The clipboard is the window's own Clipboard, so navigator.clipboard sees keyboard copies.",
+    "selectOptions() and upload() follow Playwright's selectOption()/setInputFiles() in commands.ts: value/label/element matching in document order, waiting for a visible, enabled select and enabled options, input+change every time, Playwright's errors; upload sets files through DataTransfer with no focus, click or accept checks, MIME types from extensions, paths against the project root. fill() no longer loads user-event for email/number.",
+    "Optional peers @testing-library/user-event and /dom dropped from @native-dom/vitest (and the pnpm catalogs); the consumer smoke runs browser mode with neither installed and exercises copy, paste and upload. Docs: editing.md (behaviour and what isn't matched), defaults.md, a public-api.md note, migration.md, the vitest README.",
+    "Probe matrix: 67 cases recorded in Chromium 158.0.8127.36 with Playwright; 65 identical in native-dom browser mode (fixtures packages/vitest/test/browser-fixture/clipboard.test.ts, generated from the recordings, and forms.test.ts); 2 not matched (number-field caret, email selection), kept as test.fails."
+  ],
+  "probe_matrix": [
+    {
+      "case": "copy-paste-input",
+      "group": "copy/cut/paste (Playwright keyboard Control+C/X/V)",
+      "chromium_158": "event log recorded (158.0.8127.36)",
+      "native_dom": "identical event log (fixture clipboard.test.ts)"
+    },
+    {
+      "case": "cut-input-undo-redo",
+      "group": "copy/cut/paste (Playwright keyboard Control+C/X/V)",
+      "chromium_158": "event log recorded (158.0.8127.36)",
+      "native_dom": "identical event log (fixture clipboard.test.ts)"
+    },
+    {
+      "case": "paste-undo",
+      "group": "copy/cut/paste (Playwright keyboard Control+C/X/V)",
+      "chromium_158": "event log recorded (158.0.8127.36)",
+      "native_dom": "identical event log (fixture clipboard.test.ts)"
+    },
+    {
+      "case": "paste-then-type-undo",
+      "group": "copy/cut/paste (Playwright keyboard Control+C/X/V)",
+      "chromium_158": "event log recorded (158.0.8127.36)",
+      "native_dom": "identical event log (fixture clipboard.test.ts)"
+    },
+    {
+      "case": "copy-collapsed",
+      "group": "copy/cut/paste (Playwright keyboard Control+C/X/V)",
+      "chromium_158": "event log recorded (158.0.8127.36)",
+      "native_dom": "identical event log (fixture clipboard.test.ts)"
+    },
+    {
+      "case": "copy-setdata-prevent",
+      "group": "copy/cut/paste (Playwright keyboard Control+C/X/V)",
+      "chromium_158": "event log recorded (158.0.8127.36)",
+      "native_dom": "identical event log (fixture clipboard.test.ts)"
+    },
+    {
+      "case": "copy-setdata-no-prevent",
+      "group": "copy/cut/paste (Playwright keyboard Control+C/X/V)",
+      "chromium_158": "event log recorded (158.0.8127.36)",
+      "native_dom": "identical event log (fixture clipboard.test.ts)"
+    },
+    {
+      "case": "copy-prevent-nodata",
+      "group": "copy/cut/paste (Playwright keyboard Control+C/X/V)",
+      "chromium_158": "event log recorded (158.0.8127.36)",
+      "native_dom": "identical event log (fixture clipboard.test.ts)"
+    },
+    {
+      "case": "cut-prevent",
+      "group": "copy/cut/paste (Playwright keyboard Control+C/X/V)",
+      "chromium_158": "event log recorded (158.0.8127.36)",
+      "native_dom": "identical event log (fixture clipboard.test.ts)"
+    },
+    {
+      "case": "paste-prevent",
+      "group": "copy/cut/paste (Playwright keyboard Control+C/X/V)",
+      "chromium_158": "event log recorded (158.0.8127.36)",
+      "native_dom": "identical event log (fixture clipboard.test.ts)"
+    },
+    {
+      "case": "paste-beforeinput-cancel",
+      "group": "copy/cut/paste (Playwright keyboard Control+C/X/V)",
+      "chromium_158": "event log recorded (158.0.8127.36)",
+      "native_dom": "identical event log (fixture clipboard.test.ts)"
+    },
+    {
+      "case": "cut-beforeinput-cancel",
+      "group": "copy/cut/paste (Playwright keyboard Control+C/X/V)",
+      "chromium_158": "event log recorded (158.0.8127.36)",
+      "native_dom": "identical event log (fixture clipboard.test.ts)"
+    },
+    {
+      "case": "cut-readonly",
+      "group": "copy/cut/paste (Playwright keyboard Control+C/X/V)",
+      "chromium_158": "event log recorded (158.0.8127.36)",
+      "native_dom": "identical event log (fixture clipboard.test.ts)"
+    },
+    {
+      "case": "paste-readonly",
+      "group": "copy/cut/paste (Playwright keyboard Control+C/X/V)",
+      "chromium_158": "event log recorded (158.0.8127.36)",
+      "native_dom": "identical event log (fixture clipboard.test.ts)"
+    },
+    {
+      "case": "paste-maxlength",
+      "group": "copy/cut/paste (Playwright keyboard Control+C/X/V)",
+      "chromium_158": "event log recorded (158.0.8127.36)",
+      "native_dom": "identical event log (fixture clipboard.test.ts)"
+    },
+    {
+      "case": "paste-maxlength-full",
+      "group": "copy/cut/paste (Playwright keyboard Control+C/X/V)",
+      "chromium_158": "event log recorded (158.0.8127.36)",
+      "native_dom": "identical event log (fixture clipboard.test.ts)"
+    },
+    {
+      "case": "paste-multiline-input",
+      "group": "copy/cut/paste (Playwright keyboard Control+C/X/V)",
+      "chromium_158": "event log recorded (158.0.8127.36)",
+      "native_dom": "identical event log (fixture clipboard.test.ts)"
+    },
+    {
+      "case": "paste-multiline-textarea",
+      "group": "copy/cut/paste (Playwright keyboard Control+C/X/V)",
+      "chromium_158": "event log recorded (158.0.8127.36)",
+      "native_dom": "identical event log (fixture clipboard.test.ts)"
+    },
+    {
+      "case": "cut-textarea",
+      "group": "copy/cut/paste (Playwright keyboard Control+C/X/V)",
+      "chromium_158": "event log recorded (158.0.8127.36)",
+      "native_dom": "identical event log (fixture clipboard.test.ts)"
+    },
+    {
+      "case": "page-selection-copy",
+      "group": "copy/cut/paste (Playwright keyboard Control+C/X/V)",
+      "chromium_158": "event log recorded (158.0.8127.36)",
+      "native_dom": "identical event log (fixture clipboard.test.ts)"
+    },
+    {
+      "case": "page-selection-cut",
+      "group": "copy/cut/paste (Playwright keyboard Control+C/X/V)",
+      "chromium_158": "event log recorded (158.0.8127.36)",
+      "native_dom": "identical event log (fixture clipboard.test.ts)"
+    },
+    {
+      "case": "nothing-focused",
+      "group": "copy/cut/paste (Playwright keyboard Control+C/X/V)",
+      "chromium_158": "event log recorded (158.0.8127.36)",
+      "native_dom": "identical event log (fixture clipboard.test.ts)"
+    },
+    {
+      "case": "paste-nonedit-focus",
+      "group": "copy/cut/paste (Playwright keyboard Control+C/X/V)",
+      "chromium_158": "event log recorded (158.0.8127.36)",
+      "native_dom": "identical event log (fixture clipboard.test.ts)"
+    },
+    {
+      "case": "ce-paste-text",
+      "group": "copy/cut/paste (Playwright keyboard Control+C/X/V)",
+      "chromium_158": "event log recorded (158.0.8127.36)",
+      "native_dom": "identical event log (fixture clipboard.test.ts)"
+    },
+    {
+      "case": "ce-paste-multiline",
+      "group": "copy/cut/paste (Playwright keyboard Control+C/X/V)",
+      "chromium_158": "event log recorded (158.0.8127.36)",
+      "native_dom": "identical event log (fixture clipboard.test.ts)"
+    },
+    {
+      "case": "ce-cut",
+      "group": "copy/cut/paste (Playwright keyboard Control+C/X/V)",
+      "chromium_158": "event log recorded (158.0.8127.36)",
+      "native_dom": "identical event log (fixture clipboard.test.ts)"
+    },
+    {
+      "case": "ce-copy-to-ce",
+      "group": "copy/cut/paste (Playwright keyboard Control+C/X/V)",
+      "chromium_158": "event log recorded (158.0.8127.36)",
+      "native_dom": "identical event log (fixture clipboard.test.ts)"
+    },
+    {
+      "case": "ce-plaintext-paste",
+      "group": "copy/cut/paste (Playwright keyboard Control+C/X/V)",
+      "chromium_158": "event log recorded (158.0.8127.36)",
+      "native_dom": "identical event log (fixture clipboard.test.ts)"
+    },
+    {
+      "case": "paste-number",
+      "group": "copy/cut/paste (Playwright keyboard Control+C/X/V)",
+      "chromium_158": "event log recorded (158.0.8127.36)",
+      "native_dom": "differs: native-dom keeps a number field's caret at the end, so the paste lands after the value (Chromium's focus() puts it at the start); kept as test.fails"
+    },
+    {
+      "case": "paste-blur-change",
+      "group": "copy/cut/paste (Playwright keyboard Control+C/X/V)",
+      "chromium_158": "event log recorded (158.0.8127.36)",
+      "native_dom": "identical event log (fixture clipboard.test.ts)"
+    },
+    {
+      "case": "cut-beforeinput-cancel-clip",
+      "group": "copy/cut/paste (Playwright keyboard Control+C/X/V)",
+      "chromium_158": "event log recorded (158.0.8127.36)",
+      "native_dom": "identical event log (fixture clipboard.test.ts)"
+    },
+    {
+      "case": "cut-readonly-clip",
+      "group": "copy/cut/paste (Playwright keyboard Control+C/X/V)",
+      "chromium_158": "event log recorded (158.0.8127.36)",
+      "native_dom": "identical event log (fixture clipboard.test.ts)"
+    },
+    {
+      "case": "copy-password",
+      "group": "copy/cut/paste (Playwright keyboard Control+C/X/V)",
+      "chromium_158": "event log recorded (158.0.8127.36)",
+      "native_dom": "identical event log (fixture clipboard.test.ts)"
+    },
+    {
+      "case": "copy-email",
+      "group": "copy/cut/paste (Playwright keyboard Control+C/X/V)",
+      "chromium_158": "event log recorded (158.0.8127.36)",
+      "native_dom": "differs: native-dom keeps no selection in email fields, so copy writes nothing; kept as test.fails"
+    },
+    {
+      "case": "paste-replace-selection",
+      "group": "copy/cut/paste (Playwright keyboard Control+C/X/V)",
+      "chromium_158": "event log recorded (158.0.8127.36)",
+      "native_dom": "identical event log (fixture clipboard.test.ts)"
+    },
+    {
+      "case": "ce-cut-undo",
+      "group": "copy/cut/paste (Playwright keyboard Control+C/X/V)",
+      "chromium_158": "event log recorded (158.0.8127.36)",
+      "native_dom": "identical event log (fixture clipboard.test.ts)"
+    },
+    {
+      "case": "ce-paste-over-selection",
+      "group": "copy/cut/paste (Playwright keyboard Control+C/X/V)",
+      "chromium_158": "event log recorded (158.0.8127.36)",
+      "native_dom": "identical event log (fixture clipboard.test.ts)"
+    },
+    {
+      "case": "paste-event-target-shadow",
+      "group": "copy/cut/paste (Playwright keyboard Control+C/X/V)",
+      "chromium_158": "event log recorded (158.0.8127.36)",
+      "native_dom": "identical event log (fixture clipboard.test.ts)"
+    },
+    {
+      "case": "select-by-value",
+      "group": "selectOptions (locator.selectOption)",
+      "chromium_158": "events, result or error recorded (158.0.8127.36)",
+      "native_dom": "same events, values and errors (fixture forms.test.ts)"
+    },
+    {
+      "case": "select-by-label",
+      "group": "selectOptions (locator.selectOption)",
+      "chromium_158": "events, result or error recorded (158.0.8127.36)",
+      "native_dom": "same events, values and errors (fixture forms.test.ts)"
+    },
+    {
+      "case": "select-same",
+      "group": "selectOptions (locator.selectOption)",
+      "chromium_158": "events, result or error recorded (158.0.8127.36)",
+      "native_dom": "same events, values and errors (fixture forms.test.ts)"
+    },
+    {
+      "case": "select-label-option",
+      "group": "selectOptions (locator.selectOption)",
+      "chromium_158": "events, result or error recorded (158.0.8127.36)",
+      "native_dom": "same events, values and errors (fixture forms.test.ts)"
+    },
+    {
+      "case": "select-multiple",
+      "group": "selectOptions (locator.selectOption)",
+      "chromium_158": "events, result or error recorded (158.0.8127.36)",
+      "native_dom": "same events, values and errors (fixture forms.test.ts)"
+    },
+    {
+      "case": "select-multiple-empty",
+      "group": "selectOptions (locator.selectOption)",
+      "chromium_158": "events, result or error recorded (158.0.8127.36)",
+      "native_dom": "same events, values and errors (fixture forms.test.ts)"
+    },
+    {
+      "case": "select-element",
+      "group": "selectOptions (locator.selectOption)",
+      "chromium_158": "events, result or error recorded (158.0.8127.36)",
+      "native_dom": "same events, values and errors (fixture forms.test.ts)"
+    },
+    {
+      "case": "select-two-on-single",
+      "group": "selectOptions (locator.selectOption)",
+      "chromium_158": "events, result or error recorded (158.0.8127.36)",
+      "native_dom": "same events, values and errors (fixture forms.test.ts)"
+    },
+    {
+      "case": "select-via-label",
+      "group": "selectOptions (locator.selectOption)",
+      "chromium_158": "events, result or error recorded (158.0.8127.36)",
+      "native_dom": "same events, values and errors (fixture forms.test.ts)"
+    },
+    {
+      "case": "select-optgroup",
+      "group": "selectOptions (locator.selectOption)",
+      "chromium_158": "events, result or error recorded (158.0.8127.36)",
+      "native_dom": "same events, values and errors (fixture forms.test.ts)"
+    },
+    {
+      "case": "select-missing",
+      "group": "selectOptions (locator.selectOption)",
+      "chromium_158": "events, result or error recorded (158.0.8127.36)",
+      "native_dom": "same events, values and errors (fixture forms.test.ts)"
+    },
+    {
+      "case": "select-disabled-option",
+      "group": "selectOptions (locator.selectOption)",
+      "chromium_158": "events, result or error recorded (158.0.8127.36)",
+      "native_dom": "same events, values and errors (fixture forms.test.ts)"
+    },
+    {
+      "case": "select-disabled",
+      "group": "selectOptions (locator.selectOption)",
+      "chromium_158": "events, result or error recorded (158.0.8127.36)",
+      "native_dom": "same events, values and errors (fixture forms.test.ts)"
+    },
+    {
+      "case": "select-hidden",
+      "group": "selectOptions (locator.selectOption)",
+      "chromium_158": "events, result or error recorded (158.0.8127.36)",
+      "native_dom": "same events, values and errors (fixture forms.test.ts)"
+    },
+    {
+      "case": "select-not-select",
+      "group": "selectOptions (locator.selectOption)",
+      "chromium_158": "events, result or error recorded (158.0.8127.36)",
+      "native_dom": "same events, values and errors (fixture forms.test.ts)"
+    },
+    {
+      "case": "upload-one",
+      "group": "upload (locator.setInputFiles)",
+      "chromium_158": "events, result or error recorded (158.0.8127.36)",
+      "native_dom": "same events, values and errors (fixture forms.test.ts)"
+    },
+    {
+      "case": "upload-file-props",
+      "group": "upload (locator.setInputFiles)",
+      "chromium_158": "events, result or error recorded (158.0.8127.36)",
+      "native_dom": "same events, values and errors (fixture forms.test.ts)"
+    },
+    {
+      "case": "upload-two-multiple",
+      "group": "upload (locator.setInputFiles)",
+      "chromium_158": "events, result or error recorded (158.0.8127.36)",
+      "native_dom": "same events, values and errors (fixture forms.test.ts)"
+    },
+    {
+      "case": "upload-mime-infer",
+      "group": "upload (locator.setInputFiles)",
+      "chromium_158": "events, result or error recorded (158.0.8127.36)",
+      "native_dom": "same events, values and errors (fixture forms.test.ts)"
+    },
+    {
+      "case": "upload-two-single",
+      "group": "upload (locator.setInputFiles)",
+      "chromium_158": "events, result or error recorded (158.0.8127.36)",
+      "native_dom": "same events, values and errors (fixture forms.test.ts)"
+    },
+    {
+      "case": "upload-empty",
+      "group": "upload (locator.setInputFiles)",
+      "chromium_158": "events, result or error recorded (158.0.8127.36)",
+      "native_dom": "same events, values and errors (fixture forms.test.ts)"
+    },
+    {
+      "case": "upload-same-twice",
+      "group": "upload (locator.setInputFiles)",
+      "chromium_158": "events, result or error recorded (158.0.8127.36)",
+      "native_dom": "same events, values and errors (fixture forms.test.ts)"
+    },
+    {
+      "case": "upload-accept",
+      "group": "upload (locator.setInputFiles)",
+      "chromium_158": "events, result or error recorded (158.0.8127.36)",
+      "native_dom": "same events, values and errors (fixture forms.test.ts)"
+    },
+    {
+      "case": "upload-disabled",
+      "group": "upload (locator.setInputFiles)",
+      "chromium_158": "events, result or error recorded (158.0.8127.36)",
+      "native_dom": "same events, values and errors (fixture forms.test.ts)"
+    },
+    {
+      "case": "upload-hidden",
+      "group": "upload (locator.setInputFiles)",
+      "chromium_158": "events, result or error recorded (158.0.8127.36)",
+      "native_dom": "same events, values and errors (fixture forms.test.ts)"
+    },
+    {
+      "case": "upload-via-label",
+      "group": "upload (locator.setInputFiles)",
+      "chromium_158": "events, result or error recorded (158.0.8127.36)",
+      "native_dom": "same events, values and errors (fixture forms.test.ts)"
+    },
+    {
+      "case": "upload-not-file",
+      "group": "upload (locator.setInputFiles)",
+      "chromium_158": "events, result or error recorded (158.0.8127.36)",
+      "native_dom": "same events, values and errors (fixture forms.test.ts)"
+    },
+    {
+      "case": "upload-div",
+      "group": "upload (locator.setInputFiles)",
+      "chromium_158": "events, result or error recorded (158.0.8127.36)",
+      "native_dom": "same events, values and errors (fixture forms.test.ts)"
+    },
+    {
+      "case": "clipboard-api-writeText-then-paste, copy-then-readText (secure origin)",
+      "group": "clipboard API",
+      "chromium_158": "events, result or error recorded (158.0.8127.36)",
+      "native_dom": "same events, values and errors (fixture forms.test.ts)"
+    }
+  ],
+  "browser_mode_without_user_event": {
+    "method": "research t58/install.sh without the Testing Library packages (packs native-core, runtime, vitest; dist/browser/index.js), release layout binding (17.4 MB), no user-event resolvable from the suites, node_modules/.vite and fsModuleCache deleted before the run, --maxWorkers=4",
+    "bootstrap": "1698/1707 (cec90fc: 1697)",
+    "vueuse": "749/766 (cec90fc: 749)",
+    "vuetify": "1393/1491 (cec90fc: 1395). Main 2ae2442 gives 1393 too in every interleaved run here, with the same failures: VFileInput 'should show number of files' and 'should show total size of files in counter' and VSelect 'should work with objects when using multiple and item-value' fail on main and the change alike in 3/3 focused runs each. Not from this change.",
+    "bits_ui": "1600/1620 (cec90fc: 1600); 1599-1601 over the interleaved runs on main and the change alike (pin-input flake)"
+  },
+  "peak_pss_mb": {
+    "method": "tree peak PSS per run (research t75/mem-run2.mjs), medians of interleaved rotating rounds after a warmup; A = main 2ae2442 (user-event symlinked into the suite so it runs), B = this change, C = second install of A (A/A); own fsModuleCachePath per side; one process (threads pool)",
+    "bootstrap": {
+      "A_runs": [
+        642,
+        589,
+        636
+      ],
+      "A": 636,
+      "B_runs": [
+        632,
+        630,
+        598
+      ],
+      "B": 630,
+      "C_runs": [
+        588,
+        633,
+        630
+      ],
+      "C": 630,
+      "B_minus_A": -6,
+      "AA": -6
+    },
+    "vueuse": {
+      "A_runs": [
+        588,
+        581,
+        558,
+        551,
+        618,
+        578,
+        610,
+        614,
+        556,
+        571,
+        579,
+        567
+      ],
+      "A": 578.5,
+      "B_runs": [
+        617,
+        591,
+        598,
+        649,
+        615,
+        581,
+        616,
+        588,
+        608,
+        603,
+        593,
+        589
+      ],
+      "B": 600.5,
+      "C_runs": [
+        614,
+        573,
+        591,
+        601,
+        585,
+        600,
+        606,
+        586,
+        564,
+        546,
+        581,
+        589
+      ],
+      "C": 587.5,
+      "B_minus_A": 22,
+      "AA": 9
+    },
+    "vuetify": {
+      "A_runs": [
+        2911,
+        3013,
+        2970,
+        2931,
+        3047,
+        3012
+      ],
+      "A": 2991,
+      "B_runs": [
+        2950,
+        3023,
+        3024,
+        2929,
+        2948,
+        3159
+      ],
+      "B": 2986.5,
+      "C_runs": [
+        2991,
+        2953,
+        2888,
+        3138,
+        3043,
+        3025
+      ],
+      "C": 3008,
+      "B_minus_A": -4.5,
+      "AA": 17
+    },
+    "bits-ui": {
+      "A_runs": [
+        1286,
+        1397,
+        1276
+      ],
+      "A": 1286,
+      "B_runs": [
+        1335,
+        1186,
+        1157
+      ],
+      "B": 1186,
+      "C_runs": [
+        1275,
+        1328,
+        1331
+      ],
+      "C": 1328,
+      "B_minus_A": -100,
+      "AA": 42
+    },
+    "vueuse_note": "After 12 rounds VueUse showed B-A +22 vs A/A +9, so a second install of B (D) was added for 6 more rounds: A 585, B 619.5, C 606, D 581.5. B/B (38) exceeds B-A; pooled (B+D)-(A+C) +16.5, inside both spreads: install-copy noise. VueUse's tests never call the changed actions and the bundles differ by ~23 KB.",
+    "verdict": "within the A/A spread on all four suites"
+  },
+  "memory_first": "met: the clipboard holds one ClipboardItem of strings on the window's Clipboard, created on the first copy or cut (found through a WeakMap keyed by Navigator) and freed with the window; a paste allocates its DataTransfer per action; selectOptions and upload keep no state. Peak PSS within the A/A spread on Bootstrap, VueUse, Vuetify and bits-ui.",
+  "gotchas": [
+    "A container restart killed a background measurement mid-way; /home/user survived, so the run resumed from the saved per-run JSON (mem.jsonl de-duplicated by label).",
+    "Two installs of one build differed by 38 MB peak PSS on VueUse: one A/A control can make a +20 MB gap look real; add a second install of B before calling it.",
+    "Main needs user-event resolvable from the suite root (symlink into <suite>/node_modules/@testing-library) to run browser mode at all; this change doesn't, so the clean B runs and the interleaved A/B/C rounds need different suite states.",
+    "Chromium probes through page.setContent (about:blank) have no navigator.clipboard (not a secure context) and share one clipboard across contexts: prime the clipboard with a keyboard copy per case, and use a routed http://localhost page for the clipboard API.",
+    "Fixture code generated from page.evaluate snippets needs types (getSelection()!, (e: any)) or pnpm -w check fails."
+  ],
+  "follow_ups": [
+    "runtime: setting select.value to a value no option has leaves a multiple select's selection (and a single select's selectedIndex) unchanged; Chromium deselects all (selectedIndex -1). Verified with a throwaway runtime test; browser-mode selectOptions now clears the options itself.",
+    "runtime editing: number/email fields keep no selection, so copy from them writes nothing and paste goes to the end (the 2 unmatched probe cases).",
+    "Copied text/html is the range's markup without Chromium's inline styles and meta; the clipboard is per window (Chromium's is browser-wide, across test files).",
+    "Vuetify browser mode is 1393/1491 on main 2ae2442 here vs 1395 recorded on cec90fc (same on main and this change; VFileInput counter x2, VSelect multiple item-value): worth a look in the next baseline."
+  ],
+  "measured_on": "main 2ae2442 (A, C) vs the change on 2ae2442 (B, D), release layout binding; landed dd262e7 on 2ae2442",
+  "ci": "CI disabled until release",
+  "not_run": "Nothing refused by a permission check. Full WPT manifest, happy-dom upstream and the real-world harness not run (lighter verification: no DOM API change; the new code runs only through the browser-mode hook and the browser-mode commands)."
+}
