@@ -6,7 +6,8 @@
     "t213",
     "t222",
     "t227",
-    "t228"
+    "t228",
+    "t239"
   ],
   "files": [
     "packages/vitest/src/browser (commands, cdp(), pointer/touch input, dragAndDrop)"
