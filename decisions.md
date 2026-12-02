@@ -324,3 +324,7 @@ The user widened t193: "no only README.md, we need to rewrite all docs include A
 ## 2026-12-02 ~02:56 Vuetify browser-mode baseline is 1393/1491 (relayed by the report session)
 
 t194 asked: "Accept 1393/1491 as Vuetify's browser-mode baseline on Vitest 5 and close t194 without a code change?" The user answered: "yes". Reason (t194, results/t194-a1.json): Chromium 158 fails the same 3 tests (VFileInput x2, VSelect x1) with the same received text, because Vitest 5's toHaveTextContent compares the whole text; t179's 1395 isn't reproducible. t194 closes as landed with no code change (finding: negative); t188 and t190 no longer wait on it.
+
+## 2026-12-02 ~05:26 t188 doesn't wait for t174 (relayed by the report session)
+
+The user asked: "why t188 need to wait it?" (t174). The report session's answer: it doesn't: t174 measures the fixed commit 134257f in its own container, so t188 landing on main can't affect it. t174 is removed from t188's depends_on and t188 starts now; t193 keeps t174 (it needs the benchmark numbers).
