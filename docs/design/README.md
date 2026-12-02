@@ -14,6 +14,8 @@ Behavior and API:
 - [Dialogs and popovers](dialog-popover.md).
 - [Browser profiles](browser-profiles.md): the planned `browser: "chromium" | "firefox"`
   option, and keeping Chromium-specific behavior labeled until then.
+- [Code structure](code-structure.md): the planned reorganization of the runtime,
+  native-core and Vitest sources so profiles and web APIs each have one place.
 
 Engine:
 
