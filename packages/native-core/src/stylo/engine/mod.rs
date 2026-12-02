@@ -1,0 +1,527 @@
+//! `StyleEngine`: author and shadow sheets, flushing (sync, invalidation, restyle) and
+//! the read API. Its methods are split by area into the submodules.
+
+use crate::document::StyleChange;
+use crate::stylo::device::{make_device, NoPainters};
+use crate::stylo::dom::{Entry, ShadowState, Shared, SN};
+use crate::stylo::profile::chromium::init_prefs;
+#[cfg(test)]
+use crate::stylo::sheet_handle;
+use crate::stylo::state::focus_within_set;
+use crate::stylo::traversal::RecalcStyle;
+use crate::stylo::{carried, effects, forms, sheets, verify};
+use crate::stylo::{
+    is_connected, quirks_mode, url_data, AnimationEvent, EngineSheet, SheetHandle, UA_CSS,
+};
+use crate::{DocumentStore, NodeId, NodeKind};
+use selectors::matching::QuirksMode;
+use std::sync::atomic::Ordering;
+use style::animation::DocumentAnimationSet;
+use style::context::SharedStyleContext;
+use style::global_style_data::GLOBAL_STYLE_DATA;
+use style::media_queries::MediaList;
+use style::queries::values::PrefersColorScheme;
+use style::selector_parser::SnapshotMap;
+use style::servo_arc::Arc;
+use style::shared_lock::StylesheetGuards;
+use style::stylesheets::{AllowImportRules, DocumentStyleSheet, Origin, Stylesheet, UrlExtraData};
+use style::stylist::Stylist;
+use style::thread_state::{self, ThreadState};
+use style::traversal::DomTraversal;
+use style::traversal_flags::TraversalFlags;
+use style::Atom;
+
+mod animation;
+mod invalidation;
+mod sync;
+mod values;
+
+pub struct StyleEngine {
+    pub(super) shared: Box<Shared>,
+    pub(super) stylist: Stylist,
+    url: UrlExtraData,
+    viewport: (u32, u32),
+    author_sources: Vec<String>,
+    author_sheets: Vec<EngineSheet>,
+    /// The Stylo sheets the stylist has for `author_sheets`, in order.
+    author_segments: Vec<DocumentStyleSheet>,
+    pub(super) nodes: Vec<Option<Box<Entry>>>,
+    pub(super) snapshots: SnapshotMap,
+    pub(super) animations: DocumentAnimationSet,
+    /// Web Animations effects, which the runtime times (`effects.rs`).
+    pub(super) web_effects: effects::WebEffects,
+    /// The document timeline's time in seconds, which CSS animations and transitions
+    /// run on (see `set_time`).
+    pub(super) now: f64,
+    /// Whether animations or transitions are running, so time passing restyles.
+    animating: bool,
+    /// Whether a running transition or finite animation has events still to fire.
+    needs_ticks: bool,
+    /// Whether time passed since the last flush while `animating`.
+    pub(super) time_dirty: bool,
+    /// Whether the stylesheets or an inline style mention transitions or animations.
+    sheets_may_animate: bool,
+    inline_may_animate: bool,
+    /// Animation and transition events the flushes found, for the runtime to fire.
+    pub(super) animation_events: Vec<AnimationEvent>,
+    epoch: Option<u64>,
+    sheets_dirty: bool,
+    /// Whether a sheet uses `:has()`, which child-list changes must then invalidate.
+    sheets_have_relative_selectors: bool,
+    /// Styled elements whose child lists changed since the last flush, with their old
+    /// children, for `:has()` invalidation.
+    child_lists: Vec<(NodeId, Vec<NodeId>)>,
+    /// Elements whose custom states changed since the last flush, with the states
+    /// added or removed, for `:has()` invalidation.
+    custom_states_changed: Vec<(NodeId, Vec<Atom>)>,
+    pub(super) shadow: Box<ShadowState>,
+    /// Elements with form states that depend on other elements.
+    pub(super) stateful: rustc_hash::FxHashSet<NodeId>,
+    shadow_sources: rustc_hash::FxHashMap<NodeId, Vec<String>>,
+    /// Shadow roots whose stylesheets changed since the last flush.
+    shadow_sheets_changed: Vec<NodeId>,
+    /// How many syncs found an element's inputs changed, which the verify mode checks.
+    pub(super) sync_changes: u64,
+    /// The flush each element was last synced in, indexed by node index, so a flush
+    /// syncs an element the style log names several times only once.
+    synced_in: Vec<u32>,
+    flush_count: u32,
+    /// The other half of the style log's change buffer (`flush`).
+    change_scratch: Vec<StyleChange>,
+    pub stats: EngineStats,
+}
+
+#[derive(Default, Clone, Copy, Debug)]
+pub struct EngineStats {
+    pub flushes: u64,
+    /// Flushes that restyle for reasons the runtime's style version does not track:
+    /// a full sync, sheet changes and animation time. Layout keys its cache on it with
+    /// that version, so syncing an attribute no selector reads does not re-lay out.
+    pub restyles: u64,
+    pub sync_ns: u64,
+    pub traverse_ns: u64,
+}
+
+impl StyleEngine {
+    /// Whether the next flush needs the entries of removed nodes: `:has()` invalidation
+    /// compares a changed child list with the old children it synced. A full restyle
+    /// (the style log overflowed) doesn't.
+    pub fn needs_removed_entries(&self, store: &DocumentStore) -> bool {
+        self.sheets_have_relative_selectors
+            && !store.style_log.overflowed
+            && !store.style_log.changes.is_empty()
+    }
+
+    /// Drops the entries of nodes the store freed, whose slots new nodes may take.
+    pub fn forget_slots(&mut self, slots: &[u32]) {
+        for &slot in slots {
+            let index = slot as usize;
+            if let Some(entry) = self.nodes.get_mut(index) {
+                *entry = None;
+            }
+            if let Some(synced) = self.synced_in.get_mut(index) {
+                *synced = 0;
+            }
+        }
+    }
+
+    pub fn new(width: u32, height: u32) -> Self {
+        init_prefs();
+        let lock = sheets::lock();
+        let url = url_data();
+        let mut stylist = Stylist::new(
+            make_device(width as f32, height as f32),
+            QuirksMode::NoQuirks,
+        );
+        let ua_css = format!("{UA_CSS}\n{}", carried::registrations());
+        let ua = Stylesheet::from_str(
+            &ua_css,
+            url.clone(),
+            Origin::UserAgent,
+            Arc::new(lock.wrap(MediaList::empty())),
+            lock.clone(),
+            None,
+            None,
+            QuirksMode::NoQuirks,
+            AllowImportRules::No,
+        );
+        stylist.append_stylesheet(DocumentStyleSheet(Arc::new(ua)), &lock.read());
+        Self {
+            shared: Box::new(Shared {
+                store: std::cell::Cell::new(std::ptr::null()),
+                nodes: std::cell::Cell::new(std::ptr::null()),
+                shadow: std::cell::Cell::new(std::ptr::null()),
+                lock,
+                removed: std::cell::Cell::new(std::ptr::null()),
+            }),
+            stylist,
+            url,
+            viewport: (width, height),
+            author_sources: Vec::new(),
+            author_sheets: Vec::new(),
+            author_segments: Vec::new(),
+            nodes: Vec::new(),
+            snapshots: SnapshotMap::new(),
+            animations: DocumentAnimationSet::default(),
+            web_effects: effects::WebEffects::default(),
+            now: 0.0,
+            animating: false,
+            needs_ticks: false,
+            time_dirty: false,
+            sheets_may_animate: false,
+            inline_may_animate: false,
+            animation_events: Vec::new(),
+            epoch: None,
+            sheets_dirty: true,
+            sheets_have_relative_selectors: false,
+            child_lists: Vec::new(),
+            custom_states_changed: Vec::new(),
+            shadow: Box::default(),
+            stateful: rustc_hash::FxHashSet::default(),
+            shadow_sources: rustc_hash::FxHashMap::default(),
+            shadow_sheets_changed: Vec::new(),
+            sync_changes: 0,
+            synced_in: Vec::new(),
+            flush_count: 0,
+            change_scratch: Vec::new(),
+            stats: EngineStats::default(),
+        }
+    }
+
+    pub fn viewport(&self) -> (u32, u32) {
+        self.viewport
+    }
+
+    /// Replaces the author stylesheets with sheets parsed from `sources`, if their text
+    /// changed.
+    /// For tests, which style from CSS text (the runtime pushes CSSOM sheets).
+    #[cfg(test)]
+    pub fn set_author_sheets(&mut self, sources: Vec<String>) {
+        if sources == self.author_sources {
+            return;
+        }
+        let sheets = sources
+            .iter()
+            .map(|css| sheets::CssomSheet::new(css))
+            .collect::<Vec<_>>();
+        self.set_author_stylesheets(sheets.iter().map(sheet_handle).collect(), 0);
+        self.author_sources = sources;
+    }
+
+    /// Sets the page's used color scheme for `color-scheme: normal`, which Stylo reads
+    /// from the device's color scheme (`media.rs` keeps `prefers-color-scheme` queries
+    /// off it), and restyles the document when it changes: every element whose
+    /// `color-scheme` is `normal` resolves system colors against it.
+    pub fn set_page_color_scheme(&mut self, store: &DocumentStore, dark: bool) {
+        let scheme = if dark {
+            PrefersColorScheme::Dark
+        } else {
+            PrefersColorScheme::Light
+        };
+        if self.stylist.device().color_scheme() == scheme {
+            return;
+        }
+        self.stylist.device_mut().set_color_scheme(scheme);
+        self.restyle_subtree(store, store.document_element());
+        self.sheets_dirty = true;
+    }
+
+    /// Makes the author stylesheets the first `keep` current CSSOM sheets followed by
+    /// `added`. CSSOM sheets change in place: a kept sheet may have new rules.
+    pub fn set_author_stylesheets(&mut self, added: Vec<SheetHandle>, keep: usize) {
+        let keep = keep.min(self.author_sheets.len());
+        let content_changed = self.author_sheets[..keep]
+            .iter()
+            .any(|sheet| sheet.state.generation.get() != sheet.seen);
+        let mut wanted: Vec<EngineSheet> = self
+            .author_sheets
+            .drain(..)
+            .take(keep)
+            .map(|sheet| EngineSheet::of(sheet.state))
+            .collect();
+        wanted.extend(added.into_iter().map(EngineSheet::of));
+        let wanted_flat: Vec<&Arc<Stylesheet>> =
+            wanted.iter().flat_map(|sheet| &sheet.segments).collect();
+        let current = &self.author_segments;
+        let extends = wanted_flat.len() >= current.len()
+            && current
+                .iter()
+                .zip(&wanted_flat)
+                .all(|(have, want)| Arc::ptr_eq(&have.0, want));
+        if extends && wanted_flat.len() == current.len() && !content_changed {
+            self.author_sheets = wanted;
+            return;
+        }
+        let guard = self.shared.lock.read();
+        if extends {
+            // Appended sheets go into the cascade data incrementally.
+            for sheet in &wanted_flat[current.len()..] {
+                let sheet = DocumentStyleSheet((*sheet).clone());
+                self.stylist.append_stylesheet(sheet.clone(), &guard);
+                self.author_segments.push(sheet);
+            }
+        } else {
+            for sheet in self.author_segments.drain(..) {
+                self.stylist.remove_stylesheet(sheet, &guard);
+            }
+            for sheet in &wanted_flat {
+                let sheet = DocumentStyleSheet((*sheet).clone());
+                self.stylist.append_stylesheet(sheet.clone(), &guard);
+                self.author_segments.push(sheet);
+            }
+        }
+        if content_changed {
+            // Rules changed in place: rebuild the author cascade data, without the
+            // invalidation scans that removing and re-adding the sheets would cost.
+            self.stylist
+                .force_stylesheet_origins_dirty(style::stylesheets::OriginSet::ORIGIN_AUTHOR);
+        }
+        drop(guard);
+        self.sheets_have_relative_selectors = wanted
+            .iter()
+            .any(|sheet| sheet.state.has_relative_selectors.get());
+        self.sheets_may_animate = wanted.iter().any(|sheet| sheet.state.may_animate.get());
+        self.author_sheets = wanted;
+        self.author_sources.clear();
+        self.sheets_dirty = true;
+    }
+
+    /// Replaces the stylesheets of the shadow root `root` with sheets parsed from
+    /// `sources`, if their text changed.
+    /// For tests, which style from CSS text (the runtime pushes CSSOM sheets).
+    #[cfg(test)]
+    pub fn set_shadow_sheets(&mut self, root: NodeId, sources: Vec<String>) {
+        if self.shadow_sources.get(&root) == Some(&sources) {
+            return;
+        }
+        let sheets = sources
+            .iter()
+            .map(|css| sheets::CssomSheet::new(css))
+            .collect::<Vec<_>>();
+        self.set_shadow_stylesheets(root, sheets.iter().map(sheet_handle).collect());
+        self.shadow_sources.insert(root, sources);
+    }
+
+    /// Replaces the stylesheets of the shadow root `root` with CSSOM sheets.
+    pub fn set_shadow_stylesheets(&mut self, root: NodeId, sheets: Vec<SheetHandle>) {
+        let guard = self.shared.lock.read();
+        let mut styles = style::author_styles::AuthorStyles::new();
+        for state in sheets {
+            if state.has_relative_selectors.get() {
+                self.sheets_have_relative_selectors = true;
+            }
+            if state.may_animate.get() {
+                self.sheets_may_animate = true;
+            }
+            for sheet in state.segments.borrow().iter() {
+                styles
+                    .stylesheets
+                    .append_stylesheet(DocumentStyleSheet(sheet.clone()), &guard);
+            }
+        }
+        styles.flush(&mut self.stylist, &guard);
+        drop(guard);
+        self.shadow.styles.insert(root, styles);
+        self.shadow_sources.remove(&root);
+        self.shadow_sheets_changed.push(root);
+        self.sheets_dirty = true;
+    }
+
+    /// Brings styles up to date with the store: re-syncs the nodes its style log names
+    /// (or the whole document when the log cannot be trusted) and runs Stylo.
+    pub fn flush(&mut self, store: &mut DocumentStore, _version: f64) {
+        // The log's buffer and `change_scratch` swap places each flush, so neither
+        // side allocates once both have grown.
+        let mut changes = std::mem::replace(
+            &mut store.style_log.changes,
+            std::mem::take(&mut self.change_scratch),
+        );
+        let overflowed = std::mem::take(&mut store.style_log.overflowed);
+        // The quirks mode changes the selector maps (case-insensitive classes and IDs)
+        // and how style attributes parse. It changes only with the whole document (a new
+        // parse or document.open()), so the synced entries go and the document re-syncs.
+        let quirks = quirks_mode(store);
+        if self.stylist.quirks_mode() != quirks {
+            self.stylist.set_quirks_mode(quirks);
+            self.nodes.clear();
+            self.synced_in.clear();
+            self.sheets_dirty = true;
+            self.epoch = None;
+        }
+        let full = overflowed || self.epoch != Some(store.style_log.epoch);
+        if !full
+            && changes.is_empty()
+            && !self.sheets_dirty
+            && !self.time_dirty
+            && !self.web_effects.dirty
+        {
+            self.change_scratch = changes;
+            return;
+        }
+        if full
+            || self.sheets_dirty
+            || self.web_effects.dirty
+            || !self.shadow_sheets_changed.is_empty()
+            || (self.time_dirty && self.animating_layout())
+        {
+            self.stats.restyles += 1;
+        }
+        self.time_dirty = false;
+        self.epoch = Some(store.style_log.epoch);
+        self.sheets_dirty = false;
+        let store = &*store;
+        self.stats.flushes += 1;
+        self.flush_count = self.flush_count.wrapping_add(1);
+        if self.flush_count == 0 {
+            self.synced_in.fill(0);
+            self.flush_count = 1;
+        }
+        let start = std::time::Instant::now();
+        let root = store.document_element();
+        if !matches!(store.node(root).map(|n| &n.kind), Ok(NodeKind::Element(_))) {
+            return;
+        }
+        let focus_within = focus_within_set(store);
+        let mut form_changed = false;
+        if full {
+            self.ensure_entry(store.document_node());
+            self.sync_subtree(store, root, &focus_within);
+        } else {
+            form_changed = changes.iter().any(|change| {
+                let (StyleChange::Attributes(id)
+                | StyleChange::State(id)
+                | StyleChange::Children(id)) = *change;
+                self.stateful.contains(&id) || forms::in_form_context(store, id)
+            });
+            for change in changes.drain(..) {
+                let (StyleChange::Attributes(id)
+                | StyleChange::State(id)
+                | StyleChange::Children(id)) = change;
+                // A sync reads the store as it is now, so syncing an element again in
+                // the same flush finds nothing new.
+                if self.synced_in.get(id.index()) == Some(&self.flush_count)
+                    || !is_connected(store, id)
+                {
+                    continue;
+                }
+                match self.sync_node(store, id, &focus_within) {
+                    Some(synced) => {
+                        if synced.affects_descendants {
+                            self.sync_subtree(store, id, &focus_within);
+                            self.restyle_subtree(store, id);
+                        } else {
+                            // Children added since the last flush.
+                            for child in synced.added {
+                                self.sync_subtree(store, child, &focus_within);
+                            }
+                        }
+                    }
+                    None if matches!(change, StyleChange::Children(_)) => {
+                        // The document or a shadow root, which sync_node does not mark.
+                        if self.synced_in.len() <= id.index() {
+                            self.synced_in.resize(id.index() + 1, 0);
+                        }
+                        self.synced_in[id.index()] = self.flush_count;
+                        if store
+                            .node(id)
+                            .is_ok_and(|n| matches!(n.kind, NodeKind::Document))
+                        {
+                            self.sync_subtree(store, root, &focus_within);
+                        } else if let Some(host) = store.shadow_host_of(id) {
+                            // A shadow root's children changed: resync its tree and
+                            // restyle the host's flat subtree.
+                            self.sync_subtree(store, id, &focus_within);
+                            self.restyle_subtree(store, host);
+                        }
+                    }
+                    None => {}
+                }
+            }
+        }
+        changes.clear();
+        self.change_scratch = changes;
+        // Form states depend on other elements (fieldsets, radio groups, a form's
+        // controls, a select's options), so recompute them all after any change.
+        if form_changed {
+            let stateful: Vec<NodeId> = self.stateful.iter().copied().collect();
+            for id in stateful {
+                if self.synced_in.get(id.index()) == Some(&self.flush_count) {
+                    continue;
+                }
+                if is_connected(store, id) {
+                    self.sync_node(store, id, &focus_within);
+                } else {
+                    self.stateful.remove(&id);
+                }
+            }
+        }
+        for root in std::mem::take(&mut self.shadow_sheets_changed) {
+            if let Some(host) = store.shadow_host_of(root) {
+                self.restyle_subtree(store, host);
+            }
+        }
+        self.assign_slots(store);
+        let synced = std::time::Instant::now();
+        self.stats.sync_ns += (synced - start).as_nanos() as u64;
+
+        self.shared.store.set(store);
+        self.shared.nodes.set(&self.nodes);
+        self.shared.shadow.set(&*self.shadow);
+        thread_state::enter(ThreadState::LAYOUT);
+        self.tick_animations(store);
+        self.apply_web_effects_before_traversal(store);
+        let child_lists = std::mem::take(&mut self.child_lists);
+        let custom_states_changed = std::mem::take(&mut self.custom_states_changed);
+        // A second pass restyles elements whose Web Animations keyframes had to be
+        // computed against the base style the first one gave them.
+        for pass in 0..2 {
+            if pass == 1 && !self.apply_web_effects_after_traversal(store) {
+                break;
+            }
+            let guard = self.shared.lock.read();
+            let guards = StylesheetGuards::same(&guard);
+            let root_el = SN(self.nodes[root.index()].as_deref().unwrap());
+            self.stylist
+                .flush(&guards)
+                .process_style(root_el, Some(&self.snapshots));
+            if pass == 0 && self.sheets_have_relative_selectors {
+                self.invalidate_relative_selectors_for_child_lists(store, &child_lists);
+                self.invalidate_relative_selectors_for_custom_states(&custom_states_changed);
+                self.invalidate_relative_selectors();
+            }
+            let context = SharedStyleContext {
+                traversal_flags: TraversalFlags::empty(),
+                stylist: &self.stylist,
+                options: GLOBAL_STYLE_DATA.options.clone(),
+                guards,
+                visited_styles_enabled: false,
+                animations: self.animations.clone(),
+                current_time_for_animations: self.now,
+                snapshot_map: &self.snapshots,
+                registered_speculative_painters: &NoPainters,
+            };
+            let token = RecalcStyle::pre_traverse(root_el, &context);
+            if token.should_traverse() {
+                let traversal = RecalcStyle {
+                    context,
+                    stamp: self.flush_count.wrapping_mul(2).wrapping_add(pass),
+                };
+                style::driver::traverse_dom(&traversal, token, None);
+            }
+        }
+        for opaque in self.snapshots.keys() {
+            if let Some(Some(Entry { el: Some(node), .. })) =
+                self.nodes.get(opaque.0 - 1).map(|e| e.as_deref())
+            {
+                node.has_snapshot.store(false, Ordering::Relaxed);
+            }
+        }
+        self.snapshots.clear();
+        self.settle_animations();
+        thread_state::exit(ThreadState::LAYOUT);
+        self.stats.traverse_ns += synced.elapsed().as_nanos() as u64;
+        if verify::enabled() {
+            self.verify_full(store, root);
+        }
+    }
+}

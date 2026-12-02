@@ -1,0 +1,114 @@
+//! `RecalcStyle`, the sequential Stylo traversal a flush runs.
+
+use crate::stylo::dom::SN;
+use std::sync::atomic::Ordering;
+use style::context::{SharedStyleContext, StyleContext};
+use style::data::RestyleKind;
+use style::dom::{TElement, TNode};
+use style::style_resolver::{PrimaryStyle, ResolvedStyle};
+use style::traversal::{recalc_style_at, DomTraversal};
+
+pub(super) struct RecalcStyle<'a> {
+    pub(super) context: SharedStyleContext<'a>,
+    /// Marks the elements this traversal has visited (`StyNode::traversed`).
+    pub(super) stamp: u32,
+}
+
+impl RecalcStyle<'_> {
+    /// Offers Stylo's style sharing cache the styled siblings of an element about to be
+    /// matched again, before `recalc_style_at` looks it up there.
+    ///
+    /// The cache only holds elements styled earlier in the same traversal. An incremental
+    /// restyle of one element (an attribute or state change) visits none of its siblings,
+    /// so the element would get a ComputedValues of its own (about 1.4 KB) even when a
+    /// sibling has the same style, and keep it after it matches its siblings again.
+    /// Stylo's candidate test decides whether sharing is valid, as for any candidate. A
+    /// sibling is offered only while its style is current: no pending hint or unhandled
+    /// snapshot (invalidation has set every hint at this depth before the traversal
+    /// reaches it), and not visited by this traversal, which inserted it already.
+    fn offer_siblings<'dom>(&self, context: &mut StyleContext<SN<'dom>>, el: SN<'dom>) {
+        const PER_SIDE: usize = 2;
+        // A visited previous sibling means a broad restyle: the traversal inserted it
+        // already, and the siblings after this element still have hints.
+        if selectors::Element::prev_sibling_element(&el)
+            .is_some_and(|s| s.sty().traversed.load(Ordering::Relaxed) == self.stamp)
+        {
+            return;
+        }
+        let depth = context.thread_local.current_dom_depth;
+        let parent = TElement::traversal_parent(&el);
+        let mut offer = |candidate: SN<'dom>| {
+            let sty = candidate.sty();
+            if sty.traversed.load(Ordering::Relaxed) == self.stamp {
+                return;
+            }
+            let Some(data) = sty.element_data() else {
+                return;
+            };
+            let Some(style) = data.styles.get_primary() else {
+                return;
+            };
+            if !data.hint.is_empty()
+                || (candidate.has_snapshot() && !candidate.handled_snapshot())
+                || TElement::traversal_parent(&candidate) != parent
+            {
+                return;
+            }
+            let primary = PrimaryStyle {
+                style: ResolvedStyle(style.clone()),
+                reused_via_rule_node: false,
+            };
+            context.thread_local.sharing_cache.insert_if_possible(
+                &candidate,
+                &primary,
+                None,
+                depth,
+                context.shared,
+            );
+        };
+        let walk = |from: Option<SN<'dom>>, next: fn(&SN<'dom>) -> Option<SN<'dom>>| {
+            std::iter::successors(from, next).take(PER_SIDE)
+        };
+        let prev = |s: &SN<'dom>| selectors::Element::prev_sibling_element(s);
+        let next = |s: &SN<'dom>| selectors::Element::next_sibling_element(s);
+        for sibling in walk(prev(&el), prev).chain(walk(next(&el), next)) {
+            offer(sibling);
+        }
+    }
+}
+
+impl<'dom> DomTraversal<SN<'dom>> for RecalcStyle<'_> {
+    fn process_preorder<F: FnMut(SN<'dom>)>(
+        &self,
+        context: &mut StyleContext<SN<'dom>>,
+        node: SN<'dom>,
+        note_child: F,
+    ) {
+        if let Some(el) = node.as_element() {
+            el.sty().traversed.store(self.stamp, Ordering::Relaxed);
+            let mut data = unsafe { el.ensure_data() };
+            if data.has_styles()
+                && matches!(
+                    data.restyle_kind(context.shared),
+                    Some(RestyleKind::MatchAndCascade)
+                )
+            {
+                self.offer_siblings(context, el);
+            }
+            recalc_style_at(self, context, el, &mut data, note_child);
+            unsafe { el.unset_dirty_descendants() };
+        }
+    }
+
+    fn needs_postorder_traversal() -> bool {
+        false
+    }
+
+    fn process_postorder(&self, _context: &mut StyleContext<SN<'dom>>, _node: SN<'dom>) {
+        unreachable!()
+    }
+
+    fn shared_context(&self) -> &SharedStyleContext<'_> {
+        &self.context
+    }
+}

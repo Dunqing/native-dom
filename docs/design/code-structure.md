@@ -130,20 +130,25 @@ Rules:
 src/
   lib.rs              module list, init, feature gates
   napi/               the #[napi] surface, split by area: document.rs (tree, traversal,
-                      ranges, iterators), state.rs (selector, form, dialog, popover state),
-                      cssom.rs (sheet, rule and declaration classes), style.rs (stylo_*),
-                      layout.rs (layout_*), lifetime.rs (wrappers, freeing)
+                      ranges, iterators), tree.rs (mutation, attributes, serialization),
+                      query.rs (selectors, ids, names, forms), state.rs (selector, form,
+                      dialog, popover state), cssom.rs (sheet, rule and declaration
+                      classes), style.rs (stylo_*), layout.rs (layout_*), lifetime.rs
+                      (wrappers, freeing)
   stylo/
-    mod.rs            module list and shared types
-    engine.rs         StyleEngine: sheets, restyle, queries
+    mod.rs            module list, shared types and carrier helpers
+    engine/           StyleEngine: mod.rs (struct, sheets, flush), sync.rs (side
+                      table, slots), invalidation.rs (:has()), animation.rs (timeline),
+                      values.rs (computed and resolved values)
     state.rs          attribute snapshots, element state, focus-within
     traversal.rs      RecalcStyle
     serialize.rs      serialize_property, shorthands
     device.rs         make_device, font metrics
     profile/
-      mod.rs          the profile enum read from the process OnceLock (t206)
-      chromium.rs     patch_chromium and the chromium_* helpers, Chromium resolved
-                      values from declarations.rs and carried.rs, Chromium prefs
+      mod.rs          the profile module list; t206 adds the profile enum read from
+                      the process OnceLock
+      chromium.rs     Chromium prefs, patch_chromium and the chromium_* helpers,
+                      font-family syntax and longhand order from declarations.rs
     ua/               shared rules plus labeled Chromium rules (after t204);
                       firefox.css arrives with t207
     tests.rs
@@ -152,9 +157,16 @@ src/
 `layout/replaced.rs` and `stylo/forms.rs` keep their structure; their Chromium intrinsic
 sizes move into a table that browser-profiles phase 4 can key on the profile.
 
-napi-rs accepts several `#[napi] impl` blocks for one class; phase N1 confirms that on
-the pinned version before moving anything, and checks that the generated `index.d.ts` is
-byte-identical.
+napi-rs accepts several `#[napi] impl` blocks for one class (confirmed in N1 on napi
+3.10.5). The order of the `mod` declarations in `napi/mod.rs` decides the order of a
+class's members in the generated `index.d.ts`, so each `mod` stands alone (rustfmt sorts
+adjacent ones); a new napi module goes where its members should appear, and the change
+diffs `index.d.ts`.
+
+The Chromium resolved values that are `Declarations` methods (`chromium_outline`,
+`chromium_text_emphasis`, `chromium_animation`) and the Chromium widths in `carried.rs`
+stay in place: moving them needs field visibility changes, and browser-profiles phase 1
+decides which are real divergences.
 
 ### Vitest package
 

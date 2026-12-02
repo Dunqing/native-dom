@@ -1,0 +1,1755 @@
+use super::{CssAnimationControl, StyleEngine};
+use crate::{parse_html_document, DocumentStore, NodeId, NodeKind};
+
+#[test]
+fn serializes_matrix_numbers_as_chromium() {
+    use super::profile::chromium::{chromium_number, sin_cos_degrees};
+    // C's `%.6g`, as Chromium 158 prints matrix() components.
+    for (value, text) in [
+        (0.0, "0"),
+        (-0.0, "0"),
+        (1.0, "1"),
+        (0.7071067811865476, "0.707107"),
+        (123456.7, "123457"),
+        (999999.5, "1e+06"),
+        (1234567.0, "1.23457e+06"),
+        (0.0001234, "0.0001234"),
+        (0.00001234, "1.234e-05"),
+        (1.7453292519943295e-9, "1.74533e-09"),
+        (-0.000001, "-1e-06"),
+    ] {
+        assert_eq!(chromium_number(value), text, "{value}");
+    }
+    assert_eq!(sin_cos_degrees(90.0), (1.0, 0.0));
+    assert_eq!(sin_cos_degrees(-90.0), (-1.0, 0.0));
+    assert_eq!(sin_cos_degrees(450.0), (1.0, 0.0));
+}
+
+const CSS: &str = "
+    .a { color: rgb(1, 0, 0) } .a > .b { color: rgb(2, 0, 0) }
+    li:nth-child(2n) { margin-left: 3px } p:empty { width: 4px }
+    .x ~ .y { height: 5px } [data-on] span { padding-left: 6px }
+    :focus { outline-width: 7px } div:has(> .z) { border-left-width: 8px; border-left-style: solid }";
+
+#[test]
+fn parses_pseudo_elt_as_css() {
+    use super::{pseudo_element, PseudoElement};
+    for text in [
+        ":before",
+        "::before",
+        "::BEFORE",
+        ":bef\\oRE",
+        "::be/**/fore",
+    ] {
+        let parsed = pseudo_element(text);
+        if text.contains("/**/") {
+            assert_eq!(parsed, None, "{text:?}");
+        } else {
+            assert_eq!(parsed, Some(PseudoElement::Before), "{text:?}");
+        }
+    }
+    assert_eq!(pseudo_element("::\\000041fter"), Some(PseudoElement::After));
+    assert_eq!(pseudo_element("::marker"), Some(PseudoElement::Marker));
+    for text in [
+        "",
+        "before",
+        ":marker",
+        ":backdrop",
+        "::before ",
+        "::before,",
+        "::before,::after",
+        "::before@after",
+        "::\"before\"",
+        "::before\u{0}",
+        "::before-->",
+        "::before0",
+        ":::before",
+        ": :before",
+        "::before(test)",
+        "::totallynotapseudo",
+    ] {
+        assert_eq!(pseudo_element(text), None, "{text:?}");
+    }
+}
+
+fn elements(store: &DocumentStore) -> Vec<NodeId> {
+    let mut out = Vec::new();
+    let mut stack = vec![store.document_element()];
+    while let Some(id) = stack.pop() {
+        let node = store.node(id).unwrap();
+        if matches!(node.kind, NodeKind::Element(_)) {
+            out.push(id);
+        }
+        let mut child = node.first_child;
+        while let Some(c) = child {
+            stack.push(c);
+            child = store.node(c).unwrap().next_sibling;
+        }
+    }
+    out
+}
+
+const PROPS: [&str; 7] = [
+    "color",
+    "margin-left",
+    "width",
+    "height",
+    "padding-left",
+    "outline-width",
+    "border-left-width",
+];
+
+/// The incrementally maintained engine agrees with a fresh engine after each mutation.
+fn assert_matches_fresh(store: &mut DocumentStore, engine: &mut StyleEngine, step: &str) {
+    assert_matches_fresh_with(store, engine, CSS, step);
+}
+
+fn assert_matches_fresh_with(
+    store: &mut DocumentStore,
+    engine: &mut StyleEngine,
+    css: &str,
+    step: &str,
+) {
+    engine.flush(store, 0.0);
+    let mut fresh = StyleEngine::new(1024, 768);
+    fresh.set_author_sheets(vec![css.to_owned()]);
+    let mut copy = store.clone();
+    fresh.flush(&mut copy, 0.0);
+    for id in elements(store) {
+        for prop in PROPS {
+            assert_eq!(
+                engine.value(store, id, prop),
+                fresh.value(&copy, id, prop),
+                "{step}: {prop} of {id:?}"
+            );
+        }
+    }
+}
+
+/// An element restyled alone shares its ComputedValues with a sibling of the same
+/// style instead of keeping one of its own (`RecalcStyle::offer_siblings`).
+#[test]
+fn incremental_restyle_shares_with_siblings() {
+    let css = "li[aria-selected=true] { color: rgb(9, 0, 0) }";
+    let mut store = parse_html_document(
+        "<ul><li aria-selected=false>a</li><li aria-selected=true>b</li>\
+         <li aria-selected=false>c</li></ul>",
+    )
+    .unwrap();
+    let mut engine = StyleEngine::new(1024, 768);
+    engine.set_author_sheets(vec![css.to_owned()]);
+    engine.flush(&mut store, 0.0);
+    let items: Vec<NodeId> = elements(&store)
+        .into_iter()
+        .filter(|id| store.attribute(*id, "aria-selected").unwrap().is_some())
+        .collect();
+    let primary = |engine: &StyleEngine, id: NodeId| {
+        let entry = engine.nodes[id.index()].as_deref().unwrap();
+        let data = entry.el.as_deref().unwrap().element_data().unwrap();
+        &**data.styles.primary() as *const style::properties::ComputedValues
+    };
+    let selected = |store: &DocumentStore, id: NodeId| {
+        store.attribute(id, "aria-selected").unwrap() == Some("true")
+    };
+    let (on, off): (Vec<NodeId>, Vec<NodeId>) =
+        items.into_iter().partition(|id| selected(&store, *id));
+    let on = on[0];
+    for id in off {
+        store.set_attribute(id, "aria-selected", "true").unwrap();
+        assert_matches_fresh_with(&mut store, &mut engine, css, "select");
+        assert_eq!(
+            engine.value(&store, id, "color"),
+            engine.value(&store, on, "color")
+        );
+        assert_eq!(primary(&engine, id), primary(&engine, on), "{id:?} shares");
+    }
+}
+
+/// Inserting and removing elements invalidates the `:has()` subjects they affect:
+/// ancestors, earlier siblings, and tree-structural pseudo-classes in the argument.
+#[test]
+fn has_invalidation_on_child_list_changes() {
+    const HAS_CSS: &str = "
+        .anc:has(.t) { color: rgb(1, 0, 0) } .sib:has(~ .t) { margin-left: 2px }
+        .adj:has(+ .t) { width: 3px } .e:has(:empty) { height: 4px }
+        .f:has(> .t:first-child) { padding-left: 5px }
+        .n:has(> :nth-child(3)) { outline-width: 6px; outline-style: solid }
+        .anc:has(.t) + .after { border-left-width: 7px; border-left-style: solid }";
+    let mut store = parse_html_document(
+        "<div class=anc id=anc><section><div id=deep></div></section></div><p class=after></p>\
+         <div class=sib></div><div class=adj id=adj></div><div id=mid></div>\
+         <div class='e f n' id=e><i>x</i><i>y</i></div>",
+    )
+    .unwrap();
+    let mut engine = StyleEngine::new(1024, 768);
+    engine.set_author_sheets(vec![HAS_CSS.to_owned()]);
+    assert_matches_fresh_with(&mut store, &mut engine, HAS_CSS, "initial");
+    let by_id = |store: &DocumentStore, id: &str| {
+        store
+            .element_by_id(store.document_node(), id)
+            .unwrap()
+            .unwrap()
+    };
+    let make_t = |store: &mut DocumentStore| {
+        let t = store.create_element("div");
+        store.set_attribute(t, "class", "t").unwrap();
+        t
+    };
+
+    let deep = by_id(&store, "deep");
+    let t = make_t(&mut store);
+    store.append_child(deep, t).unwrap();
+    assert_matches_fresh_with(&mut store, &mut engine, HAS_CSS, "descendant inserted");
+    store.remove_child(deep, t).unwrap();
+    assert_matches_fresh_with(&mut store, &mut engine, HAS_CSS, "descendant removed");
+
+    let body = store.node(by_id(&store, "mid")).unwrap().parent.unwrap();
+    let mid = by_id(&store, "mid");
+    let t = make_t(&mut store);
+    store.insert_before(body, t, Some(mid)).unwrap();
+    assert_matches_fresh_with(&mut store, &mut engine, HAS_CSS, "sibling inserted");
+    store.remove_child(body, t).unwrap();
+    assert_matches_fresh_with(&mut store, &mut engine, HAS_CSS, "sibling removed");
+    store.remove_child(body, mid).unwrap();
+    let t = make_t(&mut store);
+    store.append_child(body, t).unwrap();
+    assert_matches_fresh_with(&mut store, &mut engine, HAS_CSS, "later sibling appended");
+
+    let e = by_id(&store, "e");
+    let empty = store.create_element("b");
+    store.append_child(e, empty).unwrap();
+    assert_matches_fresh_with(&mut store, &mut engine, HAS_CSS, "empty child appended");
+    let first = store.node(e).unwrap().first_child.unwrap();
+    let t = make_t(&mut store);
+    store.insert_before(e, t, Some(first)).unwrap();
+    assert_matches_fresh_with(&mut store, &mut engine, HAS_CSS, "first child inserted");
+    store.remove_child(e, t).unwrap();
+    store.remove_child(e, empty).unwrap();
+    assert_matches_fresh_with(&mut store, &mut engine, HAS_CSS, "children removed");
+}
+
+/// A tree inserted into a later sibling's subtree, then a class changed inside it,
+/// as in WPT's has-in-adjacent-position.html.
+#[test]
+fn has_invalidation_in_inserted_sibling_subtree() {
+    const HAS_CSS: &str = "div:has(~ div .test) + #subject { color: rgb(1, 0, 0) }";
+    let mut store = parse_html_document(
+        "<main><div id=prev><div><div></div></div></div><div id=subject></div>\
+         <div id=next><div id=next_child><div></div></div></div></main>",
+    )
+    .unwrap();
+    let mut engine = StyleEngine::new(1024, 768);
+    engine.set_author_sheets(vec![HAS_CSS.to_owned()]);
+    assert_matches_fresh_with(&mut store, &mut engine, HAS_CSS, "initial");
+    let by_id = |store: &DocumentStore, id: &str| {
+        store
+            .element_by_id(store.document_node(), id)
+            .unwrap()
+            .unwrap()
+    };
+    let next = by_id(&store, "next");
+    let new_element = store.create_element("div");
+    let new_child = store.create_element("div");
+    store.set_attribute(new_child, "class", "test").unwrap();
+    store.append_child(new_element, new_child).unwrap();
+    store.append_child(next, new_element).unwrap();
+    assert_matches_fresh_with(&mut store, &mut engine, HAS_CSS, "tree inserted");
+    store.set_attribute(new_child, "class", "").unwrap();
+    assert_matches_fresh_with(&mut store, &mut engine, HAS_CSS, "class removed");
+    store.set_attribute(new_child, "class", "test").unwrap();
+    assert_matches_fresh_with(&mut store, &mut engine, HAS_CSS, "class added");
+}
+
+/// A state change matched through `:is()` with a never-matching alternative, as in
+/// WPT's is-where-pseudo-containing-hard-pseudo-and-never-matching.html.
+#[test]
+fn is_with_has_and_focus_within() {
+    const IS_CSS: &str = ".c { color: rgb(1, 0, 0) }
+        #s1:is(.c:has(.d):focus-within, .never) { color: rgb(2, 0, 0) }
+        #s3:is(:nth-child(1 of .c):focus-within, .never) { color: rgb(3, 0, 0) }";
+    let mut store = parse_html_document(
+        "<div id=s1 class=c><div class=d></div><a id=a1 href=#>x</a></div>\
+         <div><div id=s3 class=c><div class=d></div><a id=a3 href=#>x</a></div></div>",
+    )
+    .unwrap();
+    let mut engine = StyleEngine::new(1024, 768);
+    engine.set_author_sheets(vec![IS_CSS.to_owned()]);
+    assert_matches_fresh_with(&mut store, &mut engine, IS_CSS, "initial");
+    for anchor in ["a1", "a3"] {
+        let a = store
+            .element_by_id(store.document_node(), anchor)
+            .unwrap()
+            .unwrap();
+        store.set_selector_focus(vec![a]);
+        assert_matches_fresh_with(&mut store, &mut engine, IS_CSS, "focused");
+        store.set_selector_focus(Vec::new());
+        assert_matches_fresh_with(&mut store, &mut engine, IS_CSS, "blurred");
+    }
+}
+
+/// Custom states restyle what `:state()` reaches: the element, later siblings and
+/// `:nth-child(of)` among the siblings.
+#[test]
+fn custom_state_changes_restyle() {
+    const STATE_CSS: &str = ":state(--a) { color: rgb(1, 0, 0) }
+        :state(--a) + p { width: 2px }
+        :nth-child(2 of :state(--a)) { height: 3px }";
+    let mut store = parse_html_document("<x-a id=a></x-a><p></p><x-a id=b></x-a><p></p>").unwrap();
+    let mut engine = StyleEngine::new(1024, 768);
+    engine.set_author_sheets(vec![STATE_CSS.to_owned()]);
+    assert_matches_fresh_with(&mut store, &mut engine, STATE_CSS, "initial");
+    let by_id = |store: &DocumentStore, id: &str| {
+        store
+            .element_by_id(store.document_node(), id)
+            .unwrap()
+            .unwrap()
+    };
+    let (a, b) = (by_id(&store, "a"), by_id(&store, "b"));
+    store.set_custom_states(a, vec!["--a".into()]);
+    assert_matches_fresh_with(&mut store, &mut engine, STATE_CSS, "first state");
+    store.set_custom_states(b, vec!["--a".into()]);
+    assert_matches_fresh_with(&mut store, &mut engine, STATE_CSS, "second state");
+    assert_eq!(engine.value(&store, b, "height").as_deref(), Some("3px"));
+    assert_eq!(
+        engine.value(&store, a, "color").as_deref(),
+        Some("rgb(1, 0, 0)")
+    );
+    store.set_custom_states(a, Vec::new());
+    assert_matches_fresh_with(&mut store, &mut engine, STATE_CSS, "first cleared");
+}
+
+#[test]
+fn incremental_sync_matches_full_sync() {
+    let mut store = parse_html_document(
+        "<div class=a><span class=b>t</span><p></p><ul><li>1</li><li>2</li><li>3</li></ul>\
+         <i class=x></i><i></i><i class=y></i><div id=h></div></div>",
+    )
+    .unwrap();
+    let mut engine = StyleEngine::new(1024, 768);
+    engine.set_author_sheets(vec![CSS.to_owned()]);
+    assert_matches_fresh(&mut store, &mut engine, "initial");
+
+    let find = |store: &DocumentStore, tag: &str, nth: usize| {
+        elements(store)
+            .into_iter()
+            .filter(|id| store.is_element_named(*id, tag))
+            .nth(nth)
+            .unwrap()
+    };
+    let div = find(&store, "div", 0);
+    store.set_attribute(div, "class", "").unwrap();
+    assert_matches_fresh(&mut store, &mut engine, "class removed");
+    store.set_attribute(div, "class", "a").unwrap();
+    store.set_attribute(div, "data-on", "").unwrap();
+    assert_matches_fresh(&mut store, &mut engine, "attribute added");
+
+    let ul = find(&store, "ul", 0);
+    let first_li = find(&store, "li", 0);
+    store.remove_child(ul, first_li).unwrap();
+    assert_matches_fresh(&mut store, &mut engine, "li removed");
+    store.append_child(ul, first_li).unwrap();
+    assert_matches_fresh(&mut store, &mut engine, "li moved to end");
+
+    let p = find(&store, "p", 0);
+    let text = store.create_text("x");
+    store.append_child(p, text).unwrap();
+    assert_matches_fresh(&mut store, &mut engine, "p no longer empty");
+
+    let detached = store.create_element("span");
+    let inner = store.create_element("b");
+    store.set_attribute(inner, "class", "z").unwrap();
+    store.append_child(detached, inner).unwrap();
+    let h = find(&store, "div", 1);
+    store.append_child(h, detached).unwrap();
+    assert_matches_fresh(&mut store, &mut engine, "subtree inserted");
+    let z = elements(&store)
+        .into_iter()
+        .find(|id| store.is_element_named(*id, "b"))
+        .unwrap();
+    let hd = find(&store, "div", 1);
+    store.append_child(hd, z).unwrap();
+    assert_matches_fresh(&mut store, &mut engine, ":has child appended");
+
+    let i_first = find(&store, "i", 0);
+    store.set_attribute(i_first, "class", "").unwrap();
+    assert_matches_fresh(&mut store, &mut engine, "sibling combinator source removed");
+
+    let span = find(&store, "span", 0);
+    store
+        .set_attribute(span, "style", "color: rgb(9, 9, 9)")
+        .unwrap();
+    assert_matches_fresh(&mut store, &mut engine, "style attribute");
+
+    store.set_selector_focus(vec![span]);
+    assert_matches_fresh(&mut store, &mut engine, "focus moved");
+    store.set_selector_focus(Vec::new());
+    assert_matches_fresh(&mut store, &mut engine, "focus cleared");
+}
+
+#[test]
+fn restyles_when_presentational_attributes_change() {
+    let mut store = parse_html_document("<table><tr><td>x</td></tr></table><img>").unwrap();
+    let mut engine = StyleEngine::new(1024, 768);
+    engine.set_author_sheets(Vec::new());
+    engine.flush(&mut store, 0.0);
+    let find = |store: &DocumentStore, tag: &str| {
+        elements(store)
+            .into_iter()
+            .find(|id| store.is_element_named(*id, tag))
+            .unwrap()
+    };
+    let (table, td, img) = (
+        find(&store, "table"),
+        find(&store, "td"),
+        find(&store, "img"),
+    );
+    assert_eq!(
+        engine.value(&store, td, "padding-top").as_deref(),
+        Some("1px")
+    );
+
+    store.set_attribute(td, "bgcolor", "#abcdef").unwrap();
+    store.set_attribute(img, "width", "40").unwrap();
+    store.set_attribute(table, "cellpadding", "7").unwrap();
+    store.set_attribute(table, "border", "1").unwrap();
+    engine.flush(&mut store, 0.0);
+    let value = |engine: &StyleEngine, store: &DocumentStore, id, prop| {
+        engine.value(store, id, prop).unwrap()
+    };
+    assert_eq!(
+        value(&engine, &store, td, "background-color"),
+        "rgb(171, 205, 239)"
+    );
+    assert_eq!(value(&engine, &store, img, "width"), "40px");
+    assert_eq!(value(&engine, &store, td, "padding-top"), "7px");
+    assert_eq!(value(&engine, &store, td, "border-top-style"), "inset");
+
+    store.remove_attribute(table, "cellpadding").unwrap();
+    store.remove_attribute(td, "bgcolor").unwrap();
+    engine.flush(&mut store, 0.0);
+    assert_eq!(value(&engine, &store, td, "padding-top"), "1px");
+    assert_eq!(
+        value(&engine, &store, td, "background-color"),
+        "rgba(0, 0, 0, 0)"
+    );
+}
+
+#[test]
+fn min_size_auto_resolves_like_chromium() {
+    let mut store = parse_html_document(
+        "<div id=block><p></p></div><div style='display:flex'><span></span></div>",
+    )
+    .unwrap();
+    let mut engine = StyleEngine::new(1024, 768);
+    engine.set_author_sheets(Vec::new());
+    engine.flush(&mut store, 0.0);
+    let all = elements(&store);
+    let p = *all
+        .iter()
+        .find(|id| store.is_element_named(**id, "p"))
+        .unwrap();
+    let span = *all
+        .iter()
+        .find(|id| store.is_element_named(**id, "span"))
+        .unwrap();
+    assert_eq!(engine.value(&store, p, "min-width").as_deref(), Some("0px"));
+    assert_eq!(
+        engine.value(&store, span, "min-width").as_deref(),
+        Some("auto")
+    );
+    assert_eq!(
+        engine.value(&store, span, "min-height").as_deref(),
+        Some("auto")
+    );
+}
+
+#[test]
+fn styles_shadow_trees_through_slots() {
+    let mut store = parse_html_document(
+        "<div id=host><span id=a>a</span><span slot=named id=b>b</span><em>unslotted?</em></div>",
+    )
+    .unwrap();
+    let all = elements(&store);
+    let by_id = |store: &DocumentStore, id: &str| {
+        elements(store)
+            .into_iter()
+            .find(|n| {
+                matches!(&store.node(*n).unwrap().kind, NodeKind::Element(e)
+                    if e.attributes.get("id") == Some(id))
+            })
+            .unwrap()
+    };
+    let host = by_id(&store, "host");
+    let _ = all;
+    let root = store.create_document_fragment();
+    let wrapper = store.create_element("p");
+    store.set_attribute(wrapper, "class", "in").unwrap();
+    let default_slot = store.create_element("slot");
+    let named_slot = store.create_element("slot");
+    store.set_attribute(named_slot, "name", "named").unwrap();
+    store.append_child(wrapper, default_slot).unwrap();
+    store.append_child(wrapper, named_slot).unwrap();
+    store.append_child(root, wrapper).unwrap();
+    store.attach_shadow_root(host, root).unwrap();
+
+    let mut engine = StyleEngine::new(1024, 768);
+    engine.set_author_sheets(vec!["span { margin-left: 1px }".to_owned()]);
+    engine.set_shadow_sheets(
+        root,
+        vec![":host { color: rgb(1, 2, 3) } .in { height: 4px } \
+              ::slotted(span) { width: 5px } slot[name=named] { color: rgb(7, 8, 9) }"
+            .to_owned()],
+    );
+    engine.flush(&mut store, 0.0);
+    let a = by_id(&store, "a");
+    let b = by_id(&store, "b");
+    let value = |engine: &StyleEngine, store: &DocumentStore, id, p| {
+        engine.value(store, id, p).unwrap_or_default()
+    };
+    assert_eq!(value(&engine, &store, host, "color"), "rgb(1, 2, 3)");
+    assert_eq!(value(&engine, &store, wrapper, "height"), "4px");
+    assert_eq!(value(&engine, &store, a, "width"), "5px");
+    assert_eq!(value(&engine, &store, a, "margin-left"), "1px");
+    // Slotted nodes inherit from their slot.
+    assert_eq!(value(&engine, &store, a, "color"), "rgb(1, 2, 3)");
+    assert_eq!(
+        value(&engine, &store, named_slot, "color"),
+        "rgb(7, 8, 9)",
+        "named slot"
+    );
+    assert_eq!(
+        engine.shadow.assigned.get(&b),
+        Some(&named_slot),
+        "b assigned"
+    );
+    assert_eq!(value(&engine, &store, b, "color"), "rgb(7, 8, 9)");
+
+    // Reassigning a node restyles it.
+    store.set_attribute(b, "slot", "").unwrap();
+    engine.flush(&mut store, 0.0);
+    assert_eq!(value(&engine, &store, b, "color"), "rgb(1, 2, 3)");
+
+    // Changing the shadow sheets restyles the shadow tree.
+    engine.set_shadow_sheets(root, vec![".in { height: 6px }".to_owned()]);
+    engine.flush(&mut store, 0.0);
+    assert_eq!(value(&engine, &store, wrapper, "height"), "6px");
+    assert_eq!(value(&engine, &store, a, "width"), "auto");
+}
+
+#[test]
+fn reports_svg_pointer_events_keywords_like_chromium() {
+    let mut store = parse_html_document(
+        "<div id=a style='pointer-events: none'><input id=b style='pointer-events: ALL'>\
+         <span id=c><b id=d></b></span></div><p id=e class=svg></p><p id=f class=svg></p>",
+    )
+    .unwrap();
+    let mut engine = StyleEngine::new(1024, 768);
+    engine.set_author_sheets(vec![
+        ".svg { pointer-events: visiblePainted !important } #f { pointer-events: none }".to_owned(),
+    ]);
+    engine.flush(&mut store, 0.0);
+    let all = elements(&store);
+    let get = |name: &str| {
+        let id = *all
+            .iter()
+            .find(|n| {
+                matches!(&store.node(**n).unwrap().kind, NodeKind::Element(e)
+                    if e.attributes.get("id") == Some(name))
+            })
+            .unwrap();
+        engine.value(&store, id, "pointer-events").unwrap()
+    };
+    assert_eq!(get("a"), "none");
+    assert_eq!(get("b"), "all");
+    assert_eq!(get("c"), "none");
+    assert_eq!(get("d"), "none");
+    assert_eq!(get("e"), "visiblepainted");
+    // `!important` on the class rule beats the id rule, as in the cascade.
+    assert_eq!(get("f"), "visiblepainted");
+    assert_eq!(
+        super::carry_svg_pointer_events("a{--pointer-events:all;x-pointer-events:all}"),
+        "a{--pointer-events:all;x-pointer-events:all}"
+    );
+}
+
+#[test]
+fn restyles_has_subjects_when_their_arguments_change() {
+    let mut store = parse_html_document(
+        "<div class=card><span id=a></span><div id=box></div><i id=marker></i></div>",
+    )
+    .unwrap();
+    let mut engine = StyleEngine::new(1024, 768);
+    engine.set_author_sheets(vec![
+        ".card:has([data-selected]) #box { padding-left: 3px } \
+         .card:has(.on) #box { padding-top: 4px } .card:has(:focus) #box { margin-top: 5px }"
+            .to_owned(),
+    ]);
+    engine.flush(&mut store, 0.0);
+    let find = |store: &DocumentStore, name: &str| {
+        elements(store)
+            .into_iter()
+            .find(|n| {
+                matches!(&store.node(*n).unwrap().kind, NodeKind::Element(e)
+                    if e.attributes.get("id") == Some(name))
+            })
+            .unwrap()
+    };
+    let (bx, marker, a) = (
+        find(&store, "box"),
+        find(&store, "marker"),
+        find(&store, "a"),
+    );
+    let value =
+        |engine: &StyleEngine, store: &DocumentStore, prop| engine.value(store, bx, prop).unwrap();
+    assert_eq!(value(&engine, &store, "padding-left"), "0px");
+
+    store.set_attribute(marker, "data-selected", "").unwrap();
+    store.set_attribute(a, "class", "on").unwrap();
+    store.set_selector_focus(vec![marker]);
+    engine.flush(&mut store, 0.0);
+    assert_eq!(value(&engine, &store, "padding-left"), "3px");
+    assert_eq!(value(&engine, &store, "padding-top"), "4px");
+    assert_eq!(value(&engine, &store, "margin-top"), "5px");
+
+    store.remove_attribute(marker, "data-selected").unwrap();
+    store.set_attribute(a, "class", "").unwrap();
+    store.set_selector_focus(Vec::new());
+    engine.flush(&mut store, 0.0);
+    assert_eq!(value(&engine, &store, "padding-left"), "0px");
+    assert_eq!(value(&engine, &store, "padding-top"), "0px");
+    assert_eq!(value(&engine, &store, "margin-top"), "0px");
+}
+
+#[test]
+fn inherits_user_select_like_chromium() {
+    let mut store = parse_html_document(
+        "<div id=a style='user-select: none'><span id=b></span><svg><g id=c></g></svg>\
+         <i id=d style='user-select: text'><b id=e></b></i></div><p id=f></p>\
+         <input id=g type=submit>",
+    )
+    .unwrap();
+    let mut engine = StyleEngine::new(1024, 768);
+    engine.set_author_sheets(Vec::new());
+    engine.flush(&mut store, 0.0);
+    let all = elements(&store);
+    let get = |name: &str| {
+        let id = *all
+            .iter()
+            .find(|n| {
+                matches!(&store.node(**n).unwrap().kind, NodeKind::Element(e)
+                    if e.attributes.get("id") == Some(name))
+            })
+            .unwrap();
+        engine.value(&store, id, "user-select").unwrap()
+    };
+    assert_eq!(get("b"), "none");
+    assert_eq!(get("c"), "none");
+    assert_eq!(get("e"), "text");
+    assert_eq!(get("f"), "auto");
+    assert_eq!(get("g"), "none");
+    let alias = |name: &str| {
+        let id = *all
+            .iter()
+            .find(|n| {
+                matches!(&store.node(**n).unwrap().kind, NodeKind::Element(e)
+                    if e.attributes.get("id") == Some(name))
+            })
+            .unwrap();
+        engine.value(&store, id, "-webkit-user-select").unwrap()
+    };
+    assert_eq!(alias("b"), "none");
+    assert_eq!(alias("e"), "text");
+    assert_eq!(alias("f"), "auto");
+}
+
+/// Values Chromium 158 reports where the UA sheet had Servo's or Gecko's (A16).
+#[test]
+fn ua_sheet_follows_chromium() {
+    let mut store = parse_html_document(
+        "<a id=link href=#>x</a><mark id=mark>m</mark><img id=img usemap=#m>\
+         <canvas id=canvas></canvas><input id=text><input id=check type=checkbox>\
+         <input id=color type=color><progress id=progress></progress>\
+         <select id=menu></select><select id=list multiple></select>\
+         <marquee id=marquee>m</marquee><div id=popover popover></div>\
+         <select><option id=option>o</option></select>",
+    )
+    .unwrap();
+    let mut engine = StyleEngine::new(1024, 768);
+    engine.set_author_sheets(Vec::new());
+    engine.flush(&mut store, 0.0);
+    let all = elements(&store);
+    let get = |name: &str, property: &str| {
+        let id = *all
+            .iter()
+            .find(|n| {
+                matches!(&store.node(**n).unwrap().kind, NodeKind::Element(e)
+                    if e.attributes.get("id") == Some(name))
+            })
+            .unwrap();
+        engine.value(&store, id, property).unwrap()
+    };
+    assert_eq!(get("link", "cursor"), "pointer");
+    assert_eq!(get("mark", "background-color"), "rgb(255, 255, 0)");
+    assert_eq!(get("img", "color"), "rgb(0, 0, 0)");
+    assert_eq!(get("img", "overflow"), "clip");
+    assert_eq!(get("canvas", "user-select"), "auto");
+    assert_eq!(get("text", "overflow"), "clip");
+    assert_eq!(get("check", "overflow"), "visible");
+    assert_eq!(get("color", "inline-size"), "50px");
+    assert_eq!(get("color", "block-size"), "27px");
+    assert_eq!(get("progress", "inline-size"), "160px");
+    assert_eq!(get("menu", "overflow"), "clip");
+    assert_eq!(get("list", "overflow"), "hidden scroll");
+    assert_eq!(get("list", "vertical-align"), "text-bottom");
+    assert_eq!(get("marquee", "overflow"), "hidden");
+    assert_eq!(get("popover", "position"), "fixed");
+    assert_eq!(get("popover", "display"), "none");
+    assert_eq!(get("option", "min-block-size"), "24px");
+    assert_eq!(get("option", "padding-bottom"), "1px");
+}
+
+#[test]
+fn matches_defined_by_custom_element_state() {
+    let mut store = parse_html_document(
+        "<x-a id=a></x-a><button id=b is=x-b></button><svg><g id=c></g></svg><p id=d></p>",
+    )
+    .unwrap();
+    let mut engine = StyleEngine::new(1024, 768);
+    engine.set_author_sheets(vec![":not(:defined) { width: 1px }".to_owned()]);
+    engine.flush(&mut store, 0.0);
+    let all = elements(&store);
+    let find = |store: &DocumentStore, name: &str| {
+        *all.iter()
+            .find(|n| {
+                matches!(&store.node(**n).unwrap().kind, NodeKind::Element(e)
+                    if e.attributes.get("id") == Some(name))
+            })
+            .unwrap()
+    };
+    let width = |engine: &StyleEngine, store: &DocumentStore, name: &str| {
+        engine.value(store, find(store, name), "width").unwrap()
+    };
+    assert_eq!(width(&engine, &store, "a"), "1px");
+    assert_eq!(width(&engine, &store, "b"), "1px");
+    assert_eq!(width(&engine, &store, "c"), "auto");
+    assert_eq!(width(&engine, &store, "d"), "auto");
+    // A constructor ran for the element: it now matches :defined.
+    let a = find(&store, "a");
+    assert!(store.set_custom_element_defined(a));
+    engine.flush(&mut store, 0.0);
+    assert_eq!(width(&engine, &store, "a"), "auto");
+    assert_eq!(width(&engine, &store, "b"), "1px");
+}
+
+#[test]
+fn restyles_modal_and_open_state_changes() {
+    let mut store =
+        parse_html_document("<dialog id=a></dialog><dialog id=b></dialog><details id=c></details>")
+            .unwrap();
+    let mut engine = StyleEngine::new(1024, 768);
+    engine.set_author_sheets(vec![
+        "dialog { width: 1px } :modal { width: 2px } details:open { width: 3px }".to_owned(),
+    ]);
+    engine.flush(&mut store, 0.0);
+    let all = elements(&store);
+    let find = |store: &DocumentStore, name: &str| {
+        *all.iter()
+            .find(|n| {
+                matches!(&store.node(**n).unwrap().kind, NodeKind::Element(e)
+                    if e.attributes.get("id") == Some(name))
+            })
+            .unwrap()
+    };
+    let width = |engine: &StyleEngine, store: &DocumentStore, name: &str| {
+        engine.value(store, find(store, name), "width").unwrap()
+    };
+    let (a, c) = (find(&store, "a"), find(&store, "c"));
+    assert_eq!(width(&engine, &store, "c"), "auto");
+    // showModal() on one of two sibling dialogs: the other must not
+    // share its style.
+    store.set_attribute(a, "open", "").unwrap();
+    store.set_dialog_modal(a, true);
+    store.set_attribute(c, "open", "").unwrap();
+    engine.flush(&mut store, 0.0);
+    assert_eq!(width(&engine, &store, "a"), "2px");
+    assert_eq!(width(&engine, &store, "b"), "1px");
+    assert_eq!(width(&engine, &store, "c"), "3px");
+    // close()
+    store.remove_attribute(a, "open").unwrap();
+    store.set_dialog_modal(a, false);
+    store.remove_attribute(c, "open").unwrap();
+    engine.flush(&mut store, 0.0);
+    assert_eq!(width(&engine, &store, "a"), "1px");
+    assert_eq!(width(&engine, &store, "c"), "auto");
+}
+
+#[test]
+fn applies_web_animation_effects() {
+    let mut store = parse_html_document(
+        "<div id=a style='translate: -100px; width: 10px; color: red'><span id=c></span></div>",
+    )
+    .unwrap();
+    let mut engine = StyleEngine::new(1024, 768);
+    engine.set_author_sheets(vec![".wide { width: 30px }".to_owned()]);
+    engine.flush(&mut store, 0.0);
+    let all = elements(&store);
+    let find = |name: &str| {
+        *all.iter()
+            .find(|n| {
+                matches!(&store.node(**n).unwrap().kind, NodeKind::Element(e)
+                    if e.attributes.get("id") == Some(name))
+            })
+            .unwrap()
+    };
+    let (a, c) = (find("a"), find("c"));
+    let keyframes = |frames: &[(f64, &str)]| {
+        frames
+            .iter()
+            .map(|(offset, css)| {
+                (
+                    *offset,
+                    "linear".to_owned(),
+                    "auto".to_owned(),
+                    css.to_string(),
+                )
+            })
+            .collect::<Vec<_>>()
+    };
+    assert!(engine.set_web_effect(
+        1,
+        "linear",
+        "replace",
+        keyframes(&[
+            (0.0, "transform: none"),
+            (1.0, "transform: translateX(100px)")
+        ]),
+    ));
+    // Only `to`: the start is the underlying value, as in Web Animations.
+    assert!(engine.set_web_effect(
+        2,
+        "linear",
+        "replace",
+        keyframes(&[(1.0, "width: 20px; color: blue")])
+    ));
+    let active = |progress: f64| {
+        vec![
+            super::ActiveEffect {
+                target: a,
+                effect: 1,
+                progress,
+                before: false,
+            },
+            super::ActiveEffect {
+                target: a,
+                effect: 2,
+                progress,
+                before: false,
+            },
+        ]
+    };
+    assert_eq!(engine.set_web_animations(active(0.25)), 1);
+    engine.flush(&mut store, 0.0);
+    assert_eq!(
+        engine.value(&store, a, "transform").unwrap(),
+        "matrix(1, 0, 0, 1, 25, 0)"
+    );
+    assert_eq!(engine.value(&store, a, "translate").unwrap(), "-100px");
+    assert_eq!(engine.value(&store, a, "width").unwrap(), "12.5px");
+    // Descendants inherit animated values.
+    assert_eq!(engine.value(&store, c, "color").unwrap(), "rgb(191, 0, 64)");
+
+    assert_eq!(engine.set_web_animations(active(0.5)), 1);
+    engine.flush(&mut store, 0.0);
+    assert_eq!(
+        engine.value(&store, a, "transform").unwrap(),
+        "matrix(1, 0, 0, 1, 50, 0)"
+    );
+    assert_eq!(engine.value(&store, a, "width").unwrap(), "15px");
+
+    // A new base style moves the implicit start keyframe.
+    store.set_attribute(a, "class", "wide").unwrap();
+    engine.flush(&mut store, 0.0);
+    assert_eq!(engine.value(&store, a, "width").unwrap(), "15px");
+    store
+        .set_attribute(a, "style", "translate: -100px; width: 30px; color: red")
+        .unwrap();
+    engine.flush(&mut store, 0.0);
+    assert_eq!(engine.value(&store, a, "width").unwrap(), "25px");
+
+    assert_eq!(engine.set_web_animations(Vec::new()), 1);
+    engine.flush(&mut store, 0.0);
+    assert_eq!(engine.value(&store, a, "transform").unwrap(), "none");
+    assert_eq!(engine.value(&store, a, "width").unwrap(), "30px");
+    assert_eq!(engine.value(&store, c, "color").unwrap(), "rgb(255, 0, 0)");
+}
+
+#[test]
+fn runs_css_transitions_and_animations_on_the_timeline() {
+    let mut store = parse_html_document(
+        "<div id=a style='width: 100px; transition: width 1s linear'></div><p id=b></p>",
+    )
+    .unwrap();
+    let mut engine = StyleEngine::new(1024, 768);
+    engine.set_author_sheets(vec![
+        "@keyframes grow { from { height: 0px } to { height: 100px } } \
+         .anim { animation: grow 2s linear 2 }"
+            .to_owned(),
+    ]);
+    engine.flush(&mut store, 0.0);
+    let all = elements(&store);
+    let find = |store: &DocumentStore, name: &str| {
+        *all.iter()
+            .find(|n| {
+                matches!(&store.node(**n).unwrap().kind, NodeKind::Element(e)
+                    if e.attributes.get("id") == Some(name))
+            })
+            .unwrap()
+    };
+    let (a, b) = (find(&store, "a"), find(&store, "b"));
+    let value = |engine: &StyleEngine, store: &DocumentStore, id, property| {
+        engine.value(store, id, property).unwrap()
+    };
+    let events = |engine: &mut StyleEngine| -> Vec<(&'static str, String, f64)> {
+        engine
+            .take_animation_events()
+            .into_iter()
+            .map(|e| (e.kind.event_type(), e.name, e.elapsed))
+            .collect()
+    };
+    assert_eq!(value(&engine, &store, a, "width"), "100px");
+    assert!(!engine.animating());
+
+    store
+        .set_attribute(a, "style", "width: 200px; transition: width 1s linear")
+        .unwrap();
+    store.set_attribute(b, "class", "anim").unwrap();
+    engine.flush(&mut store, 1.0);
+    assert!(engine.animating());
+    assert_eq!(value(&engine, &store, a, "width"), "100px");
+    assert_eq!(value(&engine, &store, b, "height"), "0px");
+    assert_eq!(
+        events(&mut engine),
+        [
+            ("transitionrun", "width".to_owned(), 0.0),
+            ("transitionstart", "width".to_owned(), 0.0),
+            ("animationstart", "grow".to_owned(), 0.0),
+        ]
+    );
+
+    engine.set_time(0.5);
+    engine.flush(&mut store, 1.0);
+    assert_eq!(value(&engine, &store, a, "width"), "150px");
+    assert_eq!(value(&engine, &store, b, "height"), "25px");
+    assert!(events(&mut engine).is_empty());
+
+    engine.set_time(2.5);
+    engine.flush(&mut store, 1.0);
+    assert_eq!(value(&engine, &store, a, "width"), "200px");
+    assert_eq!(value(&engine, &store, b, "height"), "25px");
+    assert_eq!(
+        events(&mut engine),
+        [
+            ("transitionend", "width".to_owned(), 1.0),
+            ("animationiteration", "grow".to_owned(), 2.0),
+        ]
+    );
+
+    engine.set_time(4.5);
+    engine.flush(&mut store, 1.0);
+    assert_eq!(
+        events(&mut engine),
+        [("animationend", "grow".to_owned(), 4.0)]
+    );
+    assert!(!engine.animating());
+    assert_eq!(value(&engine, &store, b, "height"), "auto");
+}
+
+#[test]
+fn reports_a_running_pseudo_element_transition() {
+    let mut store = parse_html_document("<div id=a></div>").unwrap();
+    let mut engine = StyleEngine::new(1024, 768);
+    engine.set_author_sheets(vec![
+        "#a::before { content: 'x'; color: rgb(0, 0, 0); transition: color 1s linear } \
+         #a.on::before { color: rgb(200, 100, 0) }"
+            .to_owned(),
+    ]);
+    engine.flush(&mut store, 0.0);
+    let a = store
+        .element_by_id(store.document_node(), "a")
+        .unwrap()
+        .unwrap();
+    let before = |engine: &StyleEngine, store: &DocumentStore| {
+        engine.pseudo_value(store, a, "::before", "color").unwrap()
+    };
+    store.set_attribute(a, "class", "on").unwrap();
+    engine.flush(&mut store, 0.0);
+    engine.set_time(0.5);
+    engine.flush(&mut store, 0.0);
+    // Chromium reports the transition's current value, as for the element itself.
+    assert_eq!(before(&engine, &store), "rgb(100, 50, 0)");
+    // A restyle of the originating element keeps the running transition.
+    store.set_attribute(a, "style", "width: 10px").unwrap();
+    engine.flush(&mut store, 0.0);
+    assert_eq!(before(&engine, &store), "rgb(100, 50, 0)");
+    engine.set_time(0.75);
+    engine.flush(&mut store, 0.0);
+    assert_eq!(before(&engine, &store), "rgb(150, 75, 0)");
+    engine.set_time(2.0);
+    engine.flush(&mut store, 0.0);
+    assert_eq!(before(&engine, &store), "rgb(200, 100, 0)");
+}
+
+#[test]
+fn lists_finishes_and_cancels_css_transitions_and_animations() {
+    let mut store = parse_html_document("<div id=a></div><div id=b></div>").unwrap();
+    let mut engine = StyleEngine::new(1024, 768);
+    engine.set_author_sheets(vec![
+        "#a { opacity: 0; transition: opacity 1s linear 0.5s } #a.on { opacity: 1 } \
+         @keyframes fade { to { opacity: 0.5 } } \
+         #b.on { animation: fade 2s linear 3 alternate forwards }"
+            .to_owned(),
+    ]);
+    engine.flush(&mut store, 0.0);
+    let id = |store: &DocumentStore, name| {
+        store
+            .element_by_id(store.document_node(), name)
+            .unwrap()
+            .unwrap()
+    };
+    let (a, b) = (id(&store, "a"), id(&store, "b"));
+    let kinds = |engine: &mut StyleEngine| -> Vec<&'static str> {
+        engine
+            .take_animation_events()
+            .into_iter()
+            .map(|e| e.kind.event_type())
+            .collect()
+    };
+    engine.set_time(1.0);
+    store.set_attribute(a, "class", "on").unwrap();
+    store.set_attribute(b, "class", "on").unwrap();
+    engine.flush(&mut store, 0.0);
+    let mut listed = engine.css_animations(&store);
+    listed.sort_by_key(|item| item.transition);
+    assert_eq!(listed.len(), 2);
+    let (animation, transition) = (&listed[0], &listed[1]);
+    assert_eq!(
+        (animation.target, animation.name.as_str(), animation.created),
+        (b, "fade", 1.0)
+    );
+    assert_eq!(
+        (
+            animation.iterations,
+            animation.direction.as_str(),
+            animation.fill.as_str()
+        ),
+        (3.0, "alternate", "forwards")
+    );
+    assert_eq!(
+        (
+            transition.target,
+            transition.name.as_str(),
+            transition.created
+        ),
+        (a, "opacity", 1.0)
+    );
+    assert_eq!((transition.delay, transition.duration), (0.5, 1.0));
+    assert_eq!(kinds(&mut engine), ["transitionrun", "animationstart"]);
+
+    // finish() during the delay: the transition starts and ends, and the element
+    // takes the end value.
+    assert!(engine.control_css_animation(
+        &store,
+        a,
+        None,
+        Some(1.0),
+        "opacity",
+        CssAnimationControl::Finish
+    ));
+    engine.flush(&mut store, 0.0);
+    assert_eq!(engine.value(&store, a, "opacity").unwrap(), "1");
+    assert_eq!(kinds(&mut engine), ["transitionstart", "transitionend"]);
+
+    // cancel() applies the end value without starting another transition.
+    store.set_attribute(a, "class", "").unwrap();
+    engine.set_time(2.0);
+    engine.flush(&mut store, 0.0);
+    engine.set_time(2.75);
+    engine.flush(&mut store, 0.0);
+    assert_eq!(engine.value(&store, a, "opacity").unwrap(), "0.75");
+    assert!(engine.control_css_animation(
+        &store,
+        a,
+        None,
+        Some(2.0),
+        "opacity",
+        CssAnimationControl::Cancel
+    ));
+    engine.flush(&mut store, 0.0);
+    assert_eq!(engine.value(&store, a, "opacity").unwrap(), "0");
+    assert!(engine
+        .css_animations(&store)
+        .iter()
+        .all(|item| !item.transition));
+    assert_eq!(
+        kinds(&mut engine),
+        ["transitionrun", "transitionstart", "transitioncancel"]
+    );
+
+    // finish() of an animation ends its last iteration.
+    assert!(engine.control_css_animation(
+        &store,
+        b,
+        None,
+        None,
+        "fade",
+        CssAnimationControl::Finish
+    ));
+    engine.flush(&mut store, 0.0);
+    assert_eq!(kinds(&mut engine), ["animationend"]);
+    assert!(!engine.control_css_animation(
+        &store,
+        b,
+        None,
+        None,
+        "missing",
+        CssAnimationControl::Cancel
+    ));
+}
+
+#[test]
+fn shares_no_web_animation_styles() {
+    // #a fades through element.animate() while its sibling restyles in the same
+    // traversal; the sibling must not take #a's animated opacity from the style
+    // sharing cache.
+    let mut store =
+        parse_html_document("<div id=p><div id=a></div><div id=b></div></div>").unwrap();
+    let mut engine = StyleEngine::new(1024, 768);
+    engine.set_author_sheets(vec![".x div { color: red }".to_owned()]);
+    engine.flush(&mut store, 0.0);
+    let by_id = |store: &DocumentStore, id: &str| {
+        store
+            .element_by_id(store.document_node(), id)
+            .unwrap()
+            .unwrap()
+    };
+    let (a, b, p) = (by_id(&store, "a"), by_id(&store, "b"), by_id(&store, "p"));
+    let frames = [(0.0, "opacity: 1"), (1.0, "opacity: 0")]
+        .iter()
+        .map(|(offset, css)| {
+            (
+                *offset,
+                "linear".to_owned(),
+                "auto".to_owned(),
+                css.to_string(),
+            )
+        })
+        .collect();
+    assert!(engine.set_web_effect(1, "linear", "replace", frames));
+    let active = vec![super::ActiveEffect {
+        target: a,
+        effect: 1,
+        progress: 0.25,
+        before: false,
+    }];
+    assert_eq!(engine.set_web_animations(active), 1);
+    engine.flush(&mut store, 0.0);
+    store.set_attribute(p, "class", "x").unwrap();
+    engine.flush(&mut store, 0.0);
+    assert_eq!(engine.value(&store, a, "opacity").unwrap(), "0.75");
+    assert_eq!(engine.value(&store, b, "opacity").unwrap(), "1");
+}
+
+#[test]
+fn shares_no_animated_pseudo_element_styles() {
+    // #a's ::after transitions while its siblings restyle in the same traversal; the
+    // style sharing cache must not hand them #a's animated ::after (the verify mode,
+    // on in tests, restyles everything from scratch and catches it).
+    let mut store = parse_html_document(
+        "<div id=p><button id=a></button><button id=b></button><button></button></div>",
+    )
+    .unwrap();
+    let mut engine = StyleEngine::new(1024, 768);
+    engine.set_author_sheets(vec![
+        "button::after { content: ''; opacity: 0; transition: opacity 1s linear } \
+         button.on::after { opacity: 0.25 } .x button { color: red }"
+            .to_owned(),
+    ]);
+    engine.flush(&mut store, 0.0);
+    let by_id = |store: &DocumentStore, id: &str| {
+        store
+            .element_by_id(store.document_node(), id)
+            .unwrap()
+            .unwrap()
+    };
+    let (a, b, p) = (by_id(&store, "a"), by_id(&store, "b"), by_id(&store, "p"));
+    store.set_attribute(a, "class", "on").unwrap();
+    engine.flush(&mut store, 0.0);
+    engine.set_time(2.0);
+    engine.flush(&mut store, 0.0);
+    store.set_attribute(a, "class", "").unwrap();
+    engine.flush(&mut store, 0.0);
+    engine.set_time(2.5);
+    store.set_attribute(p, "class", "x").unwrap();
+    engine.flush(&mut store, 0.0);
+    let after = |id| {
+        engine
+            .pseudo_value(&store, id, "::after", "opacity")
+            .unwrap()
+    };
+    assert_eq!(after(a), "0.125");
+    assert_eq!(after(b), "0");
+}
+
+#[test]
+fn serializes_computed_transforms_as_chromium_matrices() {
+    // Expected values recorded from Chromium.
+    let cases = [
+        ("none", "none"),
+        ("translateY(-50px)", "matrix(1, 0, 0, 1, 0, -50)"),
+        (
+            "rotate(45deg)",
+            "matrix(0.707107, 0.707107, -0.707107, 0.707107, 0, 0)",
+        ),
+        (
+            "scale(1.5) translate(10.123456px, 3px)",
+            "matrix(1.5, 0, 0, 1.5, 15.1852, 4.5)",
+        ),
+        ("translate(50%, 10px)", "matrix(1, 0, 0, 1, 100, 10)"),
+        (
+            "rotateX(30deg)",
+            "matrix3d(1, 0, 0, 0, 0, 0.866025, 0.5, 0, 0, -0.5, 0.866025, 0, 0, 0, 0, 1)",
+        ),
+        (
+            "translate3d(1px,2px,3px)",
+            "matrix3d(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 1, 2, 3, 1)",
+        ),
+        ("skewX(10deg)", "matrix(1, 0, 0.176327, 1, 0, 0)"),
+        ("translateZ(0)", "matrix(1, 0, 0, 1, 0, 0)"),
+    ];
+    let html: String = cases
+        .iter()
+        .enumerate()
+        .map(|(i, (transform, _))| {
+            format!(
+                "<div id=t{i} style='width: 200px; height: 100px; transform: {transform}'></div>"
+            )
+        })
+        .collect();
+    let mut store = parse_html_document(&html).unwrap();
+    let mut engine = StyleEngine::new(1024, 768);
+    engine.set_author_sheets(Vec::new());
+    engine.flush(&mut store, 0.0);
+    let all = elements(&store);
+    for (i, (transform, expected)) in cases.iter().enumerate() {
+        let name = format!("t{i}");
+        let id = *all
+            .iter()
+            .find(|n| {
+                matches!(&store.node(**n).unwrap().kind, NodeKind::Element(e)
+                    if e.attributes.get("id") == Some(&name))
+            })
+            .unwrap();
+        assert_eq!(
+            engine.value(&store, id, "transform").unwrap(),
+            *expected,
+            "{transform}"
+        );
+    }
+}
+
+#[test]
+fn computes_legacy_word_break_break_word() {
+    // Chromium keeps `break-word` as the computed word-break.
+    let mut store = parse_html_document("<div id=a style='word-break: break-word'></div>").unwrap();
+    let mut engine = StyleEngine::new(1024, 768);
+    engine.set_author_sheets(Vec::new());
+    engine.flush(&mut store, 0.0);
+    let a = elements(&store)
+        .into_iter()
+        .find(|n| {
+            matches!(&store.node(*n).unwrap().kind, NodeKind::Element(e)
+                if e.attributes.get("id") == Some("a"))
+        })
+        .unwrap();
+    assert_eq!(engine.value(&store, a, "word-break").unwrap(), "break-word");
+}
+
+#[test]
+fn styles_children_added_with_an_attribute_change() {
+    let mut store = parse_html_document("<div id=a style='display: none'></div>").unwrap();
+    let mut engine = StyleEngine::new(1024, 768);
+    engine.set_author_sheets(Vec::new());
+    engine.flush(&mut store, 0.0);
+    let a = elements(&store)
+        .into_iter()
+        .find(|n| {
+            matches!(&store.node(*n).unwrap().kind, NodeKind::Element(e)
+                if e.attributes.get("id") == Some("a"))
+        })
+        .unwrap();
+    // The attribute and the child change before one flush.
+    store
+        .set_attribute(a, "style".to_owned(), "visibility: hidden".to_owned())
+        .unwrap();
+    let child = store.create_element("span");
+    store.append_child(a, child).unwrap();
+    engine.flush(&mut store, 1.0);
+    assert_eq!(
+        engine.value(&store, child, "visibility").as_deref(),
+        Some("hidden")
+    );
+}
+
+#[test]
+fn computes_carried_gecko_only_properties_like_chromium() {
+    let mut store = parse_html_document(
+        "<div id=a style='font-size: 10px; scroll-margin-top: 1em; scrollbar-gutter: stable; \
+         -webkit-text-stroke-width: 2px'><p id=b></p></div>\
+         <section id=c class=pad></section>",
+    )
+    .unwrap();
+    let mut engine = StyleEngine::new(1024, 768);
+    engine.set_author_sheets(vec![
+        ".pad { scroll-padding: 1px 2px; content-visibility: hidden }".to_owned(),
+    ]);
+    engine.flush(&mut store, 0.0);
+    let all = elements(&store);
+    let get = |name: &str, property: &str| {
+        let id = *all
+            .iter()
+            .find(|n| {
+                matches!(&store.node(**n).unwrap().kind, NodeKind::Element(e)
+                    if e.attributes.get("id") == Some(name))
+            })
+            .unwrap();
+        engine.value(&store, id, property).unwrap()
+    };
+    assert_eq!(get("a", "scroll-margin-top"), "10px");
+    assert_eq!(get("a", "scroll-margin"), "10px 0px 0px");
+    assert_eq!(get("a", "scrollbar-gutter"), "stable");
+    // Not inherited, except -webkit-text-stroke-width.
+    assert_eq!(get("b", "scroll-margin-top"), "0px");
+    assert_eq!(get("b", "scrollbar-gutter"), "auto");
+    assert_eq!(get("b", "-webkit-text-stroke-width"), "2px");
+    assert_eq!(get("c", "scroll-padding-left"), "2px");
+    assert_eq!(get("c", "scroll-padding"), "1px 2px");
+    assert_eq!(get("c", "content-visibility"), "hidden");
+    assert_eq!(get("b", "content-visibility"), "visible");
+    assert_eq!(get("b", "scroll-padding-top"), "auto");
+}
+
+#[test]
+fn computes_form_states() {
+    let mut store = parse_html_document(
+        "<form id=f><fieldset id=fs><input id=a required placeholder=p>\
+         <input id=r1 type=radio name=g><input id=r2 type=radio name=g></fieldset></form>\
+         <div lang=fr-CA><p id=l>x</p></div>",
+    )
+    .unwrap();
+    let mut engine = StyleEngine::new(1024, 768);
+    engine.set_author_sheets(vec![
+        "input:invalid { margin-left: 1px } input:placeholder-shown { margin-top: 2px } \
+         input:disabled { margin-right: 3px } input:indeterminate { margin-bottom: 4px } \
+         form:invalid { padding-left: 5px } p:lang(fr) { padding-top: 6px }"
+            .to_owned(),
+    ]);
+    let find = |store: &DocumentStore, name: &str| {
+        elements(store)
+            .into_iter()
+            .find(|n| {
+                matches!(&store.node(*n).unwrap().kind, NodeKind::Element(e)
+                    if e.attributes.get("id") == Some(name))
+            })
+            .unwrap()
+    };
+    let (a, r1, r2, f, fs) = (
+        find(&store, "a"),
+        find(&store, "r1"),
+        find(&store, "r2"),
+        find(&store, "f"),
+        find(&store, "fs"),
+    );
+    let l = find(&store, "l");
+    engine.flush(&mut store, 0.0);
+    let v = |e: &StyleEngine, s: &DocumentStore, id, p| e.value(s, id, p).unwrap();
+    assert_eq!(v(&engine, &store, a, "margin-left"), "1px");
+    assert_eq!(v(&engine, &store, a, "margin-top"), "2px");
+    assert_eq!(v(&engine, &store, r1, "margin-bottom"), "4px");
+    assert_eq!(v(&engine, &store, f, "padding-left"), "5px");
+    assert_eq!(v(&engine, &store, l, "padding-top"), "6px");
+
+    // A dirty value mirrored from the runtime fills the input.
+    store
+        .set_control_state(
+            a,
+            crate::document::ControlState {
+                value: Some("x".into()),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    // Checking another radio in the group clears both radios' indeterminate state.
+    store
+        .set_selector_form_state(
+            r2,
+            crate::document::SelectorFormState {
+                checked: Some(true),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    engine.flush(&mut store, 0.0);
+    assert_eq!(v(&engine, &store, a, "margin-left"), "0px");
+    assert_eq!(v(&engine, &store, a, "margin-top"), "0px");
+    assert_eq!(v(&engine, &store, f, "padding-left"), "0px");
+    assert_eq!(v(&engine, &store, r1, "margin-bottom"), "0px");
+
+    // Disabling the fieldset disables its controls.
+    store.set_attribute(fs, "disabled", "").unwrap();
+    engine.flush(&mut store, 0.0);
+    assert_eq!(v(&engine, &store, a, "margin-right"), "3px");
+}
+
+/// Toggling a select's `disabled` restyles its options and optgroups, which match
+/// `:disabled` with it, as in Chromium.
+#[test]
+fn restyles_options_when_their_select_is_disabled() {
+    let mut store = parse_html_document(
+        "<select id=s disabled><option id=o1></option><optgroup id=og>\
+         <option id=o2></option></optgroup></select>",
+    )
+    .unwrap();
+    let mut engine = StyleEngine::new(1024, 768);
+    engine.set_author_sheets(vec![
+        "option:disabled, optgroup:disabled { margin-left: 1px } \
+         option:enabled, optgroup:enabled { margin-left: 2px }"
+            .to_owned(),
+    ]);
+    let find = |name: &str| {
+        elements(&store)
+            .into_iter()
+            .find(|n| {
+                matches!(&store.node(*n).unwrap().kind, NodeKind::Element(e)
+                    if e.attributes.get("id") == Some(name))
+            })
+            .unwrap()
+    };
+    let ids = ["o1", "og", "o2"].map(find);
+    let s = find("s");
+    let margins = |e: &StyleEngine, store: &DocumentStore| {
+        ids.map(|id| e.value(store, id, "margin-left").unwrap())
+    };
+    engine.flush(&mut store, 0.0);
+    assert_eq!(margins(&engine, &store), ["1px"; 3]);
+    store.remove_attribute(s, "disabled").unwrap();
+    engine.flush(&mut store, 0.0);
+    assert_eq!(margins(&engine, &store), ["2px"; 3]);
+    store.set_attribute(s, "disabled", "").unwrap();
+    engine.flush(&mut store, 0.0);
+    assert_eq!(margins(&engine, &store), ["1px"; 3]);
+}
+
+#[test]
+fn page_color_scheme_resolves_normal_and_leaves_media_queries_light() {
+    use super::page_color_scheme_is_dark as dark;
+    let list = |items: &[&str]| items.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+    assert!(!dark(&list(&[])));
+    assert!(dark(&list(&["dark"])));
+    assert!(dark(&list(&[" only dark\n"])));
+    assert!(!dark(&list(&["light dark"])));
+    assert!(!dark(&list(&["normal", "dark"])));
+    // The first content that parses applies.
+    assert!(dark(&list(&[
+        "",
+        "light,dark",
+        ",,invalid",
+        "dark",
+        "light"
+    ])));
+    assert!(!dark(&list(&["dark; color: red"])));
+    assert!(!dark(&list(&["inherit", "dark"])));
+
+    let css = "@media (prefers-color-scheme: dark) { #n { width: 1px } } \
+               @media (prefers-color-scheme: light) { #n { height: 2px } } \
+               #n { color: CanvasText } #o { color-scheme: only light; color: CanvasText }";
+    let mut store = parse_html_document("<div id=n></div><div id=o></div>").unwrap();
+    let by_id = |store: &DocumentStore, id: &str| {
+        elements(store)
+            .into_iter()
+            .find(|n| {
+                matches!(&store.node(*n).unwrap().kind, NodeKind::Element(e)
+                    if e.attributes.get("id") == Some(id))
+            })
+            .unwrap()
+    };
+    let (n, o) = (by_id(&store, "n"), by_id(&store, "o"));
+    let mut engine = StyleEngine::new(1024, 768);
+    engine.set_author_sheets(vec![css.to_owned()]);
+    engine.flush(&mut store, 0.0);
+    let light = engine.value(&store, n, "color").unwrap();
+    for dark in [true, false] {
+        engine.set_page_color_scheme(&store, dark);
+        engine.flush(&mut store, 0.0);
+        let value = |id, p| engine.value(&store, id, p).unwrap_or_default();
+        assert_eq!(value(n, "color") != light, dark);
+        assert_eq!(value(n, "color-scheme"), "normal");
+        assert_eq!(value(o, "color"), light);
+        assert_eq!([value(n, "width"), value(n, "height")], ["auto", "2px"]);
+    }
+    let sheet = super::sheets::CssomSheet::new(css);
+    assert_eq!(sheet.rule_prelude(&[0]), "(prefers-color-scheme: dark)");
+    assert_eq!(sheet.rule_prelude(&[1]), "(prefers-color-scheme: light)");
+}
+
+#[test]
+fn prefers_reduced_motion_follows_the_device_setting() {
+    let css = "@media (prefers-reduced-motion: reduce) { div { width: 1px } } \
+               @media (PREFERS-REDUCED-MOTION:no-preference) { div { height: 2px } } \
+               @media not (prefers-reduced-motion) { div { margin-left: 3px } }";
+    for reduce in [false, true] {
+        super::set_prefers_reduced_motion(reduce);
+        let mut store = parse_html_document("<div id=d></div>").unwrap();
+        let div = elements(&store)
+            .into_iter()
+            .find(|n| {
+                matches!(&store.node(*n).unwrap().kind, NodeKind::Element(e)
+                    if e.attributes.get("id") == Some("d"))
+            })
+            .unwrap();
+        let mut engine = StyleEngine::new(1024, 768);
+        engine.set_author_sheets(vec![css.to_owned()]);
+        engine.flush(&mut store, 0.0);
+        let value = |p| engine.value(&store, div, p).unwrap_or_default();
+        let want = if reduce {
+            ["1px", "auto", "0px"]
+        } else {
+            ["auto", "2px", "3px"]
+        };
+        let got = [value("width"), value("height"), value("margin-left")];
+        assert_eq!(got, want.map(String::from), "{reduce}");
+
+        let sheet = super::sheets::CssomSheet::new(css);
+        assert_eq!(sheet.rule_prelude(&[0]), "(prefers-reduced-motion: reduce)");
+        assert_eq!(
+            sheet.rule_prelude(&[1]),
+            "(prefers-reduced-motion: no-preference)"
+        );
+        assert_eq!(sheet.rule_prelude(&[2]), "not (prefers-reduced-motion)");
+        assert!(sheet
+            .rule_css_text(&[0])
+            .starts_with("@media (prefers-reduced-motion: reduce) {"));
+    }
+    super::set_prefers_reduced_motion(false);
+}
+
+#[test]
+fn textarea_overflow_computes_visible_as_auto() {
+    let mut store = parse_html_document(
+        "<textarea id=a></textarea><textarea id=b style='overflow: visible'></textarea>\
+         <textarea id=c style='overflow-y: hidden'></textarea>\
+         <textarea id=d style='overflow-x: clip'></textarea><div id=e></div>",
+    )
+    .unwrap();
+    let mut engine = StyleEngine::new(1024, 768);
+    engine.flush(&mut store, 0.0);
+    let by_id = |id: &str| {
+        elements(&store)
+            .into_iter()
+            .find(|n| {
+                matches!(&store.node(*n).unwrap().kind, NodeKind::Element(e)
+                    if e.attributes.get("id") == Some(id))
+            })
+            .unwrap()
+    };
+    let value = |id, p| engine.value(&store, by_id(id), p).unwrap_or_default();
+    assert_eq!(value("a", "overflow"), "auto");
+    assert_eq!(value("b", "overflow-x"), "auto");
+    assert_eq!(value("c", "overflow"), "auto hidden");
+    assert_eq!(value("c", "overflow-block"), "hidden");
+    assert_eq!(value("d", "overflow"), "clip auto");
+    assert_eq!(value("e", "overflow"), "visible");
+}
+
+#[test]
+fn pseudo_element_styles_resolve_whether_or_not_they_generate_a_box() {
+    let mut store = parse_html_document(
+        "<div id=a style='color: rgb(9, 9, 9)'></div><input id=b placeholder=p>\
+         <ul><li id=c>x</li></ul>",
+    )
+    .unwrap();
+    let mut engine = StyleEngine::new(1024, 768);
+    engine.set_author_sheets(vec![
+        "#a::before { content: 'x'; width: 1px } #a::after { height: 2px } \
+         #b::placeholder { color: rgb(4, 5, 6) } #c::marker { color: rgb(7, 8, 9) }"
+            .to_owned(),
+    ]);
+    engine.flush(&mut store, 0.0);
+    let by_id = |id: &str| {
+        elements(&store)
+            .into_iter()
+            .find(|n| {
+                matches!(&store.node(*n).unwrap().kind, NodeKind::Element(e)
+                    if e.attributes.get("id") == Some(id))
+            })
+            .unwrap()
+    };
+    let value = |id, pseudo, p| engine.pseudo_value(&store, by_id(id), pseudo, p);
+    let some = |v: &str| Some(v.to_owned());
+    assert_eq!(value("a", "::before", "width"), some("1px"));
+    assert_eq!(value("a", ":before", "content"), some("\"x\""));
+    // A matched ::after without content, and an unmatched ::first-line, still have
+    // styles: their rules and what they inherit.
+    assert_eq!(value("a", "::AFTER", "height"), some("2px"));
+    assert_eq!(value("a", "::after", "color"), some("rgb(9, 9, 9)"));
+    assert_eq!(value("a", "::first-line", "color"), some("rgb(9, 9, 9)"));
+    assert_eq!(value("b", "::placeholder", "color"), some("rgb(4, 5, 6)"));
+    assert_eq!(value("c", "::marker", "color"), some("rgb(7, 8, 9)"));
+    assert_eq!(value("a", "::nope", "color"), None);
+}
+/// The properties behind the Servo prefs `init_prefs` enables parse and compute, and
+/// getComputedStyle reports zoomed elements' lengths unzoomed, as Chromium does.
+#[test]
+fn chromium_prefs_and_zoom() {
+    let mut store = parse_html_document(
+        "<div id=outer style='zoom: 2'><div id=zoomed style='line-height: 1.5; \
+         font-size: 10px; width: 20px; height: 10px; transform: translate(10px, 50%)'>\
+         </div><p id=em style='line-height: 2em; font-size: 10px'></p></div>\
+         <div id=emphasis style='text-emphasis: filled red'></div>\
+         <div id=plain style='counter-reset: a 2; writing-mode: vertical-rl; margin-inline-start: 5px; text-overflow: ellipsis; \
+         -webkit-text-fill-color: blue; scrollbar-width: thin; font-size-adjust: 0.5; \
+         font-variant-caps: all-petite-caps'></div>\
+         <input id=input><input id=hidden type=hidden><button id=button></button>",
+    )
+    .unwrap();
+    let mut engine = StyleEngine::new(1024, 768);
+    engine.flush(&mut store, 0.0);
+    let value = |id: &str, property: &str| {
+        let node = store
+            .element_by_id(store.document_node(), id)
+            .unwrap()
+            .unwrap();
+        engine.value(&store, node, property).unwrap()
+    };
+    assert_eq!(value("outer", "zoom"), "2");
+    assert_eq!(value("zoomed", "zoom"), "1");
+    assert_eq!(value("zoomed", "line-height"), "15px");
+    assert_eq!(value("em", "line-height"), "20px");
+    assert_eq!(value("zoomed", "width"), "20px");
+    assert_eq!(value("zoomed", "transform"), "matrix(1, 0, 0, 1, 10, 5)");
+    assert_eq!(value("plain", "zoom"), "1");
+    assert_eq!(value("emphasis", "text-emphasis-style"), "circle");
+    assert_eq!(value("emphasis", "text-emphasis-color"), "rgb(255, 0, 0)");
+    assert_eq!(value("plain", "counter-reset"), "a 2");
+    assert_eq!(value("plain", "writing-mode"), "vertical-rl");
+    assert_eq!(value("plain", "margin-top"), "5px");
+    assert_eq!(value("plain", "text-overflow"), "ellipsis");
+    assert_eq!(value("plain", "-webkit-text-fill-color"), "rgb(0, 0, 255)");
+    assert_eq!(value("plain", "scrollbar-width"), "thin");
+    assert_eq!(value("plain", "font-size-adjust"), "0.5");
+    assert_eq!(value("plain", "font-variant-caps"), "all-petite-caps");
+    assert_eq!(value("input", "appearance"), "auto");
+    assert_eq!(value("button", "appearance"), "auto");
+    assert_eq!(value("hidden", "appearance"), "none");
+    assert_eq!(value("plain", "appearance"), "none");
+}
+
+/// The computed `font` shorthand quotes family names with spaces, as `font-family`
+/// does in Chromium, not the whole value.
+#[test]
+fn font_shorthand_quotes_only_family_names() {
+    let mut store = parse_html_document(
+        "<!doctype html><p id=p></p><p id=list style=\"font: italic bold 12px/30px Georgia, \
+         'Times New Roman', serif\"></p>",
+    )
+    .unwrap();
+    let mut engine = StyleEngine::new(1024, 768);
+    engine.flush(&mut store, 0.0);
+    let value = |id: &str| {
+        let node = store
+            .element_by_id(store.document_node(), id)
+            .unwrap()
+            .unwrap();
+        engine.value(&store, node, "font").unwrap()
+    };
+    assert_eq!(value("p"), "16px \"Times New Roman\"");
+    assert_eq!(
+        value("list"),
+        "italic 700 12px / 30px Georgia, \"Times New Roman\", serif"
+    );
+}
+
+/// Without a doctype the document is in quirks mode: class and ID selectors in style
+/// rules match case-insensitively, and a style attribute takes unitless lengths and
+/// hex colors without `#`, as in Chromium. A doctype turns both off.
+#[test]
+fn quirks_mode_applies_to_selectors_and_style_attributes() {
+    let html =
+        "<div id=p class=Foo style='margin-top: 7; color: ff0000'></div><div id=q class=Foo></div>";
+    for (doctype, quirks) in [("", true), ("<!doctype html>", false)] {
+        let mut store = parse_html_document(&format!("{doctype}{html}")).unwrap();
+        let mut engine = StyleEngine::new(1024, 768);
+        engine.set_author_sheets(vec![
+            ".foo { color: rgb(0, 0, 255) } #Q { margin-left: 3px }".into(),
+        ]);
+        engine.flush(&mut store, 0.0);
+        let value = |id: &str, property: &str| {
+            let node = store
+                .element_by_id(store.document_node(), id)
+                .unwrap()
+                .unwrap();
+            engine.value(&store, node, property).unwrap()
+        };
+        if quirks {
+            assert_eq!(value("p", "margin-top"), "7px");
+            assert_eq!(value("p", "color"), "rgb(255, 0, 0)");
+            assert_eq!(value("q", "color"), "rgb(0, 0, 255)");
+            assert_eq!(value("q", "margin-left"), "3px");
+        } else {
+            assert_eq!(value("p", "margin-top"), "0px");
+            assert_eq!(value("p", "color"), "rgb(0, 0, 0)");
+            assert_eq!(value("q", "color"), "rgb(0, 0, 0)");
+            assert_eq!(value("q", "margin-left"), "0px");
+        }
+    }
+}
+
+#[test]
+fn css_supports_follows_what_parses() {
+    use super::declarations::supports;
+    for (condition, expected) in [
+        ("(display: grid)", true),
+        ("display: grid", true),
+        ("(zoom: 2)", true),
+        ("text-emphasis: filled", true),
+        ("(color: nonsense)", false),
+        ("(frobnicate: 1)", false),
+        ("not (frobnicate: 1)", true),
+        ("(display: grid) and (line-clamp: 2)", false),
+        ("selector(:has(a))", true),
+        ("selector(::-webkit-nope)", false),
+        ("resize: both", true),
+        ("display: grid; color: red", false),
+        ("", false),
+    ] {
+        assert_eq!(supports(condition, None), expected, "{condition:?}");
+    }
+    for (property, value, expected) in [
+        ("display", "grid", true),
+        ("DISPLAY", "grid", true),
+        ("display", "grid !important", false),
+        ("display", "nonsense", false),
+        ("display", "grid; color: red", false),
+        ("zoom", "150%", true),
+        ("appearance", "auto", true),
+        ("--custom", "anything [here]", true),
+        ("line-clamp", "2", false),
+        ("ruby-position", "under", false),
+        ("scroll-margin-top", "4px", true),
+    ] {
+        assert_eq!(
+            supports(property, Some(value)),
+            expected,
+            "{property}: {value}"
+        );
+    }
+}

@@ -1,0 +1,423 @@
+//! `:has()` invalidation for attribute, child-list and custom-state changes.
+
+use crate::stylo::dom;
+use crate::stylo::dom::StyNode;
+use crate::stylo::StyleEngine;
+use crate::{DocumentStore, NodeId};
+use std::sync::atomic::Ordering;
+use style::attr::AttrValue;
+use style::dom::{TElement, TNode};
+use style::values::AtomIdent;
+use style::Atom;
+use stylo_dom::ElementState;
+
+impl StyleEngine {
+    /// Invalidates the subjects of `:has()` selectors whose arguments the changes recorded
+    /// in snapshots may affect (an attribute on a descendant, say). Stylo's snapshot
+    /// invalidation covers an element's own selectors, descendants and siblings; relative
+    /// selectors are the embedder's to invalidate, as Gecko does.
+    pub(super) fn invalidate_relative_selectors(&self) {
+        use style::invalidation::element::invalidator::SiblingTraversalMap;
+        use style::invalidation::element::relative_selector::RelativeSelectorInvalidator;
+        let quirks_mode = self.stylist.quirks_mode();
+        let snapshots =
+            style::invalidation::element::element_wrapper::Snapshots::new(&self.snapshots);
+        for opaque in self.snapshots.keys() {
+            let Some(Some(entry)) = self.nodes.get(opaque.0 - 1).map(|e| e.as_deref()) else {
+                continue;
+            };
+            if entry.el.is_none() {
+                continue;
+            }
+            let element = dom::SN(entry);
+            let Some(snapshot) = self.snapshots.get(&element) else {
+                continue;
+            };
+            let invalidator = RelativeSelectorInvalidator {
+                element,
+                quirks_mode,
+                snapshots: Some(&snapshots),
+                invalidated: dom::relative_selector_invalidated,
+                sibling_traversal_map: SiblingTraversalMap::default(),
+            };
+            invalidator.invalidate_relative_selectors_for_this(
+                &self.stylist,
+                |element, scope, data, quirks_mode, collector| {
+                    let map = data.relative_selector_invalidation_map();
+                    for name in &snapshot.changed_attrs {
+                        if let Some(dependencies) =
+                            map.other_attribute_affecting_selectors.get(name)
+                        {
+                            for dependency in dependencies {
+                                collector.add_dependency(dependency, *element, scope);
+                            }
+                        }
+                    }
+                    // The old and new ids and classes; dependencies whose compound did
+                    // not change are dropped by the collector.
+                    let old = |name: &str| {
+                        snapshot.attrs.iter().flatten().find_map(|(ident, value)| {
+                            (&*ident.local_name.0 == name).then_some(value)
+                        })
+                    };
+                    let mut ids: Vec<Atom> = element.id().cloned().into_iter().collect();
+                    if let Some(AttrValue::Atom(id)) = old("id") {
+                        ids.push(id.clone());
+                    }
+                    for id in &ids {
+                        if let Some(dependencies) = map.id_to_selector.get(id, quirks_mode) {
+                            for dependency in dependencies {
+                                collector.add_dependency(dependency, *element, scope);
+                            }
+                        }
+                    }
+                    let mut classes: Vec<Atom> = Vec::new();
+                    element.each_class(|class| classes.push(class.0.clone()));
+                    if let Some(AttrValue::TokenList(_, old_classes)) = old("class") {
+                        classes.extend(old_classes.iter().cloned());
+                    }
+                    for class in &classes {
+                        if let Some(dependencies) = map.class_to_selector.get(class, quirks_mode) {
+                            for dependency in dependencies {
+                                collector.add_dependency(dependency, *element, scope);
+                            }
+                        }
+                    }
+                    let changed_state = snapshot
+                        .state
+                        .map_or(ElementState::empty(), |old| old ^ element.state());
+                    if !changed_state.is_empty() {
+                        map.state_affecting_selectors.lookup_with_additional(
+                            *element,
+                            quirks_mode,
+                            None,
+                            &[],
+                            changed_state,
+                            |dependency| {
+                                if dependency.state.intersects(changed_state) {
+                                    collector.add_dependency(&dependency.dep, *element, scope);
+                                }
+                                true
+                            },
+                        );
+                    }
+                },
+            );
+        }
+    }
+
+    /// Invalidates the subjects of `:has()` selectors that elements inserted into or
+    /// removed from `child_lists` may affect, along with the `:empty`, `:first-child`,
+    /// `:last-child` and `:nth-*()` arguments the changes may flip. This follows Gecko's
+    /// `RestyleManager` and its `Servo_StyleSet_MaybeInvalidateRelativeSelectorFor*`
+    /// glue, run once per changed child list at flush time instead of per mutation.
+    pub(super) fn invalidate_relative_selectors_for_child_lists(
+        &self,
+        store: &DocumentStore,
+        child_lists: &[(NodeId, Vec<NodeId>)],
+    ) {
+        use selectors::matching::ElementSelectorFlags as Flags;
+        use selectors::Element as _;
+        use style::invalidation::element::invalidation_map::TSStateForInvalidation as Ts;
+        use style::invalidation::element::invalidator::SiblingTraversalMap;
+        use style::invalidation::element::relative_selector::{
+            DomMutationOperation, RelativeSelectorInvalidator,
+        };
+        if child_lists.is_empty() {
+            return;
+        }
+        let stylist = &self.stylist;
+        let quirks_mode = stylist.quirks_mode();
+        let entry = |id: NodeId| -> Option<dom::SN<'_>> {
+            store.node(id).ok()?;
+            self.nodes
+                .get(id.index())
+                .and_then(|e| e.as_deref())
+                .filter(|e| e.id == id)
+                .map(dom::SN)
+        };
+        let element = |id: NodeId| entry(id).filter(|e| e.as_element().is_some());
+        let invalidator = |element, sibling_traversal_map| RelativeSelectorInvalidator {
+            element,
+            quirks_mode,
+            snapshots: None,
+            invalidated: dom::relative_selector_invalidated,
+            sibling_traversal_map,
+        };
+        let mutation = |e, map, subtree, inherited, operation| {
+            invalidator(e, map).invalidate_relative_selectors_for_dom_mutation(
+                subtree, stylist, inherited, operation,
+            );
+        };
+        let inherit = |parent: Option<dom::SN<'_>>, prev: Option<dom::SN<'_>>| {
+            let mut inherited = Flags::empty();
+            if let Some(parent) = parent {
+                inherited |= parent
+                    .relative_selector_search_direction()
+                    .intersection(Flags::RELATIVE_SELECTOR_SEARCH_DIRECTION_ANCESTOR);
+            }
+            if let Some(prev) = prev {
+                inherited |= prev
+                    .relative_selector_search_direction()
+                    .intersection(Flags::RELATIVE_SELECTOR_SEARCH_DIRECTION_ANCESTOR_SIBLING);
+            }
+            inherited
+        };
+        let tree_structural = |e, state: Ts| {
+            invalidator(e, SiblingTraversalMap::default()).invalidate_relative_selectors_for_this(
+                stylist,
+                |element, scope, data, quirks_mode, collector| {
+                    data.relative_invalidation_map_attributes()
+                        .ts_state_to_selector
+                        .lookup_with_additional(
+                            *element,
+                            quirks_mode,
+                            None,
+                            &[],
+                            ElementState::empty(),
+                            |dependency| {
+                                if dependency.state.intersects(state) {
+                                    collector.add_dependency(&dependency.dep, *element, scope);
+                                }
+                                true
+                            },
+                        );
+                },
+            );
+        };
+
+        // What each list lost and gained. A kept element whose order changed counts as
+        // removed and inserted again.
+        let mut removed_links = rustc_hash::FxHashMap::default();
+        let mut lists = Vec::with_capacity(child_lists.len());
+        for (parent, old) in child_lists {
+            let Some(parent_el) = element(*parent) else {
+                continue;
+            };
+            let new = &parent_el.sty().children;
+            let new_set: rustc_hash::FxHashSet<NodeId> = new.iter().copied().collect();
+            let old_set: rustc_hash::FxHashSet<NodeId> = old.iter().copied().collect();
+            let reordered = !old
+                .iter()
+                .filter(|c| new_set.contains(c))
+                .eq(new.iter().filter(|c| old_set.contains(c)));
+            let mut removed = Vec::new();
+            for (i, &child) in old.iter().enumerate() {
+                if reordered || !new_set.contains(&child) {
+                    let alive = |id: &NodeId| store.node(*id).is_ok();
+                    removed_links.insert(
+                        child,
+                        dom::OldLinks {
+                            parent: *parent,
+                            prev: i.checked_sub(1).map(|j| old[j]).filter(alive),
+                            next: old.get(i + 1).copied().filter(alive),
+                        },
+                    );
+                    removed.push(child);
+                }
+            }
+            let inserted: Vec<NodeId> = new
+                .iter()
+                .copied()
+                .filter(|c| reordered || !old_set.contains(c))
+                .collect();
+            lists.push((parent_el, old, removed, inserted));
+        }
+
+        // Removals, with each removed node back in its old place.
+        self.shared.removed.set(&removed_links);
+        for (_, _, removed, _) in &lists {
+            for &id in removed {
+                let Some(e) = element(id) else {
+                    continue;
+                };
+                let search_direction = e.relative_selector_search_direction();
+                if search_direction.is_empty() {
+                    continue;
+                }
+                let (prev, next) = (e.prev_sibling_element(), e.next_sibling_element());
+                let inherited = inherit(selectors::Element::parent_element(&e), prev);
+                if inherited.is_empty() {
+                    continue;
+                }
+                if let Some(next) = next {
+                    // The removed element may have been the one the search matched, so
+                    // the next sibling continues the search path.
+                    next.apply_selector_flags(search_direction);
+                }
+                if let (Some(prev), Some(next)) = (prev, next) {
+                    let map =
+                        SiblingTraversalMap::new(prev, prev.prev_sibling_element(), Some(next));
+                    mutation(
+                        prev,
+                        map,
+                        false,
+                        Flags::empty(),
+                        DomMutationOperation::SideEffectPrevSibling,
+                    );
+                    let map =
+                        SiblingTraversalMap::new(next, Some(prev), next.next_sibling_element());
+                    mutation(
+                        next,
+                        map,
+                        false,
+                        Flags::empty(),
+                        DomMutationOperation::SideEffectNextSibling,
+                    );
+                }
+                let map = SiblingTraversalMap::default();
+                mutation(e, map, true, inherited, DomMutationOperation::Remove);
+            }
+        }
+        self.shared.removed.set(std::ptr::null());
+
+        for (parent, old, _, inserted) in &lists {
+            for &id in inserted {
+                let Some(e) = element(id) else {
+                    continue;
+                };
+                let inherited = inherit(
+                    selectors::Element::parent_element(&e),
+                    e.prev_sibling_element(),
+                );
+                if inherited.is_empty() {
+                    continue;
+                }
+                if let (Some(prev), Some(next)) =
+                    (e.prev_sibling_element(), e.next_sibling_element())
+                {
+                    if !prev.relative_selector_search_direction().is_empty() {
+                        // The inserted element may bridge a gap in a sibling search path.
+                        e.apply_selector_flags(Flags::RELATIVE_SELECTOR_SEARCH_DIRECTION_SIBLING);
+                        // Pretend the inserted element is not there.
+                        let map =
+                            SiblingTraversalMap::new(prev, prev.prev_sibling_element(), Some(next));
+                        mutation(
+                            prev,
+                            map,
+                            false,
+                            Flags::empty(),
+                            DomMutationOperation::SideEffectPrevSibling,
+                        );
+                        let map =
+                            SiblingTraversalMap::new(next, Some(prev), next.next_sibling_element());
+                        mutation(
+                            next,
+                            map,
+                            false,
+                            Flags::empty(),
+                            DomMutationOperation::SideEffectNextSibling,
+                        );
+                    }
+                }
+                mutation(
+                    e,
+                    SiblingTraversalMap::default(),
+                    true,
+                    inherited,
+                    DomMutationOperation::Insert,
+                );
+            }
+
+            // Tree-structural pseudo-classes in `:has()` arguments.
+            let elements_of = |list: &[NodeId]| -> Vec<dom::SN<'_>> {
+                list.iter().filter_map(|&c| element(c)).collect()
+            };
+            let old_elements: Vec<NodeId> = old
+                .iter()
+                .copied()
+                .filter(|&c| element(c).is_some())
+                .collect();
+            let new_elements = elements_of(&parent.sty().children);
+            if old_elements.is_empty() || new_elements.is_empty() {
+                // Conservatively: text children are not compared.
+                tree_structural(*parent, Ts::EMPTY);
+            }
+            let ids = |e: &dom::SN<'_>| e.0.id;
+            let old_first = old_elements.first().copied();
+            let old_last = old_elements.last().copied();
+            let new_first = new_elements.first().map(ids);
+            let new_last = new_elements.last().map(ids);
+            if old_first != new_first {
+                // The new edge element, and the old one if it is still a child.
+                let old_first = old_first.filter(|e| parent.sty().children.contains(e));
+                for e in [new_first, old_first]
+                    .into_iter()
+                    .flatten()
+                    .filter_map(element)
+                {
+                    tree_structural(e, Ts::NTH_EDGE_FIRST);
+                }
+            }
+            if old_last != new_last {
+                // The new edge element, and the old one if it is still a child.
+                let old_last = old_last.filter(|e| parent.sty().children.contains(e));
+                for e in [new_last, old_last]
+                    .into_iter()
+                    .flatten()
+                    .filter_map(element)
+                {
+                    tree_structural(e, Ts::NTH_EDGE_LAST);
+                }
+            }
+            let flags =
+                Flags::from_bits_retain(parent.sty().selector_flags.load(Ordering::Relaxed));
+            if flags.intersects(Flags::HAS_SLOW_SELECTOR_NTH | Flags::HAS_SLOW_SELECTOR_NTH_OF) {
+                for e in new_elements {
+                    tree_structural(e, Ts::NTH);
+                }
+            }
+        }
+    }
+
+    /// A styled element's style node.
+    #[inline]
+    pub(super) fn styled_element_mut(&mut self, id: NodeId) -> Option<&mut StyNode> {
+        let entry = self.nodes.get_mut(id.index())?.as_deref_mut()?;
+        if entry.id != id {
+            return None;
+        }
+        entry.el.as_deref_mut().filter(|sty| sty.is_styled())
+    }
+
+    /// Invalidates the subjects of `:has()` selectors whose arguments test custom states
+    /// that changed, as Gecko's `MaybeInvalidateRelativeSelectorCustomStateDependency`.
+    pub(super) fn invalidate_relative_selectors_for_custom_states(
+        &self,
+        changes: &[(NodeId, Vec<Atom>)],
+    ) {
+        use style::invalidation::element::invalidator::SiblingTraversalMap;
+        use style::invalidation::element::relative_selector::RelativeSelectorInvalidator;
+        for (id, states) in changes {
+            let Some(Some(entry)) = self.nodes.get(id.index()).map(|e| e.as_deref()) else {
+                continue;
+            };
+            if entry.id != *id || entry.el.as_deref().is_none_or(|sty| !sty.is_styled()) {
+                continue;
+            }
+            let invalidator = RelativeSelectorInvalidator {
+                element: dom::SN(entry),
+                quirks_mode: self.stylist.quirks_mode(),
+                snapshots: None,
+                invalidated: dom::relative_selector_invalidated,
+                sibling_traversal_map: SiblingTraversalMap::default(),
+            };
+            invalidator.invalidate_relative_selectors_for_this(
+                &self.stylist,
+                |element, scope, data, _, collector| {
+                    let map = data.relative_selector_invalidation_map();
+                    for state in states {
+                        if let Some(dependencies) = map
+                            .custom_state_affecting_selectors
+                            .get(AtomIdent::cast(state))
+                        {
+                            for dependency in dependencies {
+                                collector.add_dependency(dependency, *element, scope);
+                            }
+                        }
+                    }
+                },
+            );
+        }
+    }
+}

@@ -23,7 +23,7 @@ use style::stylesheets::{ImportRule, StylesheetLoader};
 use style::values::CssUrl;
 use style_traits::{CssStringWriter, ToCss};
 
-use super::declarations::normalize_font_families;
+use super::profile::chromium::normalize_font_families;
 use super::{carry_unsupported, uncarry_unsupported, url_data, POINTER_EVENTS_CARRIER};
 
 thread_local! {

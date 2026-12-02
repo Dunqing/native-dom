@@ -7,6 +7,7 @@
 //! - Longhands that an `outline`, `list-style` or `text-decoration` shorthand left out
 //!   report `initial`.
 
+use super::profile::chromium::{chromium_longhand_rank, normalize_font_families};
 use cssparser::{
     parse_important, AtRuleParser, CowRcStr, DeclarationParser, Delimiter, Parser, ParserState,
     QualifiedRuleParser, RuleBodyItemParser, RuleBodyParser,
@@ -23,8 +24,6 @@ use style::properties::{
 use style::servo_arc::Arc;
 use style::shared_lock::Locked;
 use style::stylesheets::{CssRuleType, Origin, UrlExtraData};
-use style::values::computed::font::{FamilyName, FontFamilyNameSyntax, SingleFontFamily};
-use style::values::specified::font::FontFamily;
 use style_traits::{CssStringWriter, ParseError, ParsingMode, StyleParseErrorKind};
 
 pub(super) fn url_data() -> UrlExtraData {
@@ -49,44 +48,6 @@ pub(super) fn with_context<R>(url: &UrlExtraData, f: impl FnOnce(&mut ParserCont
         Default::default(),
     );
     f(&mut context)
-}
-
-/// Whether `name` serializes as a single CSS identifier.
-fn is_identifier(name: &str) -> bool {
-    let mut parser = Parser::new(name);
-    matches!(parser.next_including_whitespace(), Ok(cssparser::Token::Ident(ident)) if &**ident == name)
-        && parser.is_exhausted()
-}
-
-/// Rewrites font family names to the syntax Chromium serializes them in.
-pub(super) fn normalize_font_families(declaration: &mut PropertyDeclaration) {
-    let PropertyDeclaration::FontFamily(FontFamily::Values(list)) = declaration else {
-        return;
-    };
-    let wanted = |name: &FamilyName| {
-        if is_identifier(&name.name) {
-            FontFamilyNameSyntax::Identifiers
-        } else {
-            FontFamilyNameSyntax::Quoted
-        }
-    };
-    if list.iter().all(|family| match family {
-        SingleFontFamily::FamilyName(name) => name.syntax == wanted(name),
-        SingleFontFamily::Generic(_) => true,
-    }) {
-        return;
-    }
-    let families: Vec<SingleFontFamily> = list
-        .iter()
-        .map(|family| match family {
-            SingleFontFamily::FamilyName(name) => SingleFontFamily::FamilyName(FamilyName {
-                name: name.name.clone(),
-                syntax: wanted(name),
-            }),
-            generic => generic.clone(),
-        })
-        .collect();
-    list.list = style::ArcSlice::from_iter(families.into_iter());
 }
 
 /// Shorthands whose omitted longhands Chromium reports as `initial`.
@@ -243,37 +204,6 @@ fn explicit_longhands(
         }
     }
     Some(explicit)
-}
-
-/// Chromium's order for the longhands a shorthand expands to, where it differs from
-/// Stylo's (`item()` lists them in this order).
-fn chromium_longhand_rank(shorthand: ShorthandId, longhand: LonghandId) -> Option<usize> {
-    use LonghandId as L;
-    const BORDER: [LonghandId; 17] = [
-        L::BorderTopWidth,
-        L::BorderRightWidth,
-        L::BorderBottomWidth,
-        L::BorderLeftWidth,
-        L::BorderTopStyle,
-        L::BorderRightStyle,
-        L::BorderBottomStyle,
-        L::BorderLeftStyle,
-        L::BorderTopColor,
-        L::BorderRightColor,
-        L::BorderBottomColor,
-        L::BorderLeftColor,
-        L::BorderImageSource,
-        L::BorderImageSlice,
-        L::BorderImageWidth,
-        L::BorderImageOutset,
-        L::BorderImageRepeat,
-    ];
-    match shorthand {
-        ShorthandId::Border | ShorthandId::BorderImage => {
-            BORDER.iter().position(|l| *l == longhand)
-        }
-        _ => None,
-    }
 }
 
 /// Splits a serialized list at its top-level commas.

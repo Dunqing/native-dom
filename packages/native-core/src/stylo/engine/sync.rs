@@ -1,0 +1,554 @@
+//! Syncing the engine's per-element side table with the store, and slot assignment.
+
+use crate::stylo::dom::{Entry, StyNode};
+use crate::stylo::state::{
+    apply_attrs, changed_attr_names, derive_from_attrs, element_state, snapshot_attrs,
+};
+use crate::stylo::{forms, sheets};
+use crate::stylo::{is_connected, namespace, quirks_mode, StyleEngine, Synced};
+use crate::{DocumentStore, ElementNamespace, NodeId, NodeKind};
+use html5ever::{local_name, ns, LocalName};
+use std::sync::atomic::Ordering;
+use style::invalidation::element::restyle_hints::RestyleHint;
+use style::selector_parser::ServoElementSnapshot;
+use style::values::GenericAtomIdent;
+use style::Atom;
+
+impl StyleEngine {
+    #[inline]
+    pub(super) fn ensure_entry(&mut self, id: NodeId) {
+        let index = id.index();
+        if self.nodes.len() <= index {
+            self.nodes.resize_with(index + 1, || None);
+        }
+        if self.nodes[index]
+            .as_ref()
+            .is_none_or(|e| e.id != id || e.el.is_some())
+        {
+            self.nodes[index] = Some(Box::new(Entry {
+                id,
+                shared: &*self.shared,
+                el: None,
+            }));
+        }
+    }
+
+    /// Syncs `root` and everything below it.
+    pub(in crate::stylo) fn sync_subtree(
+        &mut self,
+        store: &DocumentStore,
+        root: NodeId,
+        focus_within: &[NodeId],
+    ) {
+        let mut stack = vec![root];
+        while let Some(id) = stack.pop() {
+            match self.sync_node(store, id, focus_within) {
+                Some(synced) => {
+                    if synced.affects_descendants {
+                        self.restyle_subtree(store, id);
+                    }
+                    let start = stack.len();
+                    let mut child = store.node(id).ok().and_then(|n| n.first_child);
+                    while let Some(c) = child {
+                        stack.push(c);
+                        child = store.node(c).ok().and_then(|n| n.next_sibling);
+                    }
+                    stack[start..].reverse();
+                    if let Some(shadow_root) = store.shadow_root_of(id) {
+                        stack.push(shadow_root);
+                    }
+                }
+                None => {
+                    self.ensure_entry(id);
+                    if store.shadow_host_of(id).is_some() {
+                        let mut child = store.node(id).ok().and_then(|n| n.first_child);
+                        while let Some(c) = child {
+                            stack.push(c);
+                            child = store.node(c).ok().and_then(|n| n.next_sibling);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// Syncs one element's attributes, state and child list with the store, recording
+    /// what Stylo needs to invalidate. Returns `None` for non-elements.
+    pub(in crate::stylo) fn sync_node(
+        &mut self,
+        store: &DocumentStore,
+        id: NodeId,
+        focus_within: &[NodeId],
+    ) -> Option<Synced> {
+        let node = store.node(id).ok()?;
+        let NodeKind::Element(element) = &node.kind else {
+            return None;
+        };
+        let index = id.index();
+        if self.nodes.len() <= index {
+            self.nodes.resize_with(index + 1, || None);
+        }
+        if self.synced_in.len() <= index {
+            self.synced_in.resize(index + 1, 0);
+        }
+        self.synced_in[index] = self.flush_count;
+        // Compare with the synced copy in place, and copy only what changed.
+        let existing = match self.nodes[index].as_deref() {
+            Some(Entry {
+                id: existing,
+                el: Some(sty),
+                ..
+            }) if *existing == id && sty.local == element.local_name => Some(sty),
+            _ => None,
+        };
+        let fresh = existing.is_none();
+        let children_changed = existing.is_none_or(|sty| {
+            let mut synced = sty.children.iter();
+            let mut child = node.first_child;
+            while let Some(c) = child {
+                if synced.next() != Some(&c) {
+                    return true;
+                }
+                child = store.node(c).ok().and_then(|n| n.next_sibling);
+            }
+            synced.next().is_some()
+        });
+        let attrs_changed = existing.is_none_or(|sty| {
+            sty.attrs.len() != element.attributes.len()
+                || !sty
+                    .attrs
+                    .iter()
+                    .zip(element.attributes.iter())
+                    .all(|((a, av), (b, bv))| &**a == b && av == bv)
+        });
+        let custom_states_changed_any = existing.is_none_or(|sty| {
+            let new = store.custom_states(id);
+            sty.custom_states.len() != new.len()
+                || !sty
+                    .custom_states
+                    .iter()
+                    .zip(new)
+                    .all(|(a, b)| &**a == b.as_str())
+        });
+        let local = match existing {
+            Some(sty) => sty.local.clone(),
+            None => element.local_name.clone(),
+        };
+        let ns = namespace(element.namespace);
+        let children: Vec<NodeId> = if children_changed {
+            let mut children = Vec::new();
+            let mut child = node.first_child;
+            while let Some(c) = child {
+                children.push(c);
+                child = store.node(c).ok().and_then(|n| n.next_sibling);
+            }
+            children
+        } else {
+            Vec::new()
+        };
+        // A value change keeps the names in order: update the synced copy in place
+        // below instead of building a new list.
+        let in_place = attrs_changed
+            && existing.is_some_and(|sty| {
+                sty.attrs.len() == element.attributes.len()
+                    && sty
+                        .attrs
+                        .iter()
+                        .zip(element.attributes.iter())
+                        .all(|((a, _), (b, _))| &**a == b)
+            });
+        let attrs: Vec<(LocalName, String)> = if attrs_changed && !in_place {
+            element
+                .attributes
+                .entries()
+                .iter()
+                .map(|attribute| (attribute.name.clone(), attribute.value.to_string()))
+                .collect()
+        } else {
+            Vec::new()
+        };
+        if attrs_changed
+            && !self.inline_may_animate
+            && element
+                .attributes
+                .iter()
+                .any(|(n, v)| n == "style" && sheets::mentions_animation(v))
+        {
+            self.inline_may_animate = true;
+        }
+        let state = element_state(store, id, &local, &ns, &element.attributes, focus_within);
+        if ns == ns!(html)
+            && (forms::has_dependent_state(&local)
+                || forms::is_form_associated_custom_element(store, id, &local))
+        {
+            self.stateful.insert(id);
+        }
+        let mut affects_descendants = false;
+        let custom_states: Vec<Atom> = if custom_states_changed_any {
+            store
+                .custom_states(id)
+                .iter()
+                .map(|state| Atom::from(state.as_str()))
+                .collect()
+        } else {
+            Vec::new()
+        };
+        let mut dirty = false;
+        let mut added;
+        let mut custom_states_changed = Vec::new();
+        if fresh {
+            let mut sty = StyNode::new(local, ns);
+            sty.containing_shadow = self.containing_shadow_of(store, node.parent);
+            apply_attrs(
+                &mut sty,
+                attrs,
+                &self.shared.lock,
+                &self.url,
+                quirks_mode(store),
+            );
+            sty.state = state;
+            sty.custom_states = custom_states;
+            sty.children = children.clone();
+            sty.shadow_root = store.shadow_root_of(id);
+            self.nodes[index] = Some(Box::new(Entry {
+                id,
+                shared: &*self.shared,
+                el: Some(Box::new(sty)),
+            }));
+            added = children.clone();
+            dirty = true;
+        } else {
+            let conservative_children = self.sheets_have_relative_selectors;
+            let containing_shadow = self.containing_shadow_of(store, node.parent);
+            let sty = self.nodes[index]
+                .as_mut()
+                .unwrap()
+                .el
+                .as_deref_mut()
+                .unwrap();
+            sty.containing_shadow = containing_shadow;
+            let state_changed = sty.state != state;
+            // An unstyled element (under `display: none`) can still match a `:has()`
+            // argument, so it needs a snapshot when a sheet uses `:has()`.
+            let changed = if !attrs_changed {
+                Vec::new()
+            } else if in_place {
+                sty.attrs
+                    .iter()
+                    .zip(element.attributes.iter())
+                    .filter(|((_, a), (_, b))| a != b)
+                    .map(|((name, _), _)| GenericAtomIdent(name.clone()))
+                    .collect()
+            } else {
+                changed_attr_names(&sty.attrs, &attrs)
+            };
+            let style_changed = changed.iter().any(|n| n.0 == local_name!("style"));
+            affects_descendants = changed
+                .iter()
+                .any(|n| matches!(&*n.0, "lang" | "dir" | "contenteditable"));
+            if (attrs_changed || state_changed) && (sty.is_styled() || conservative_children) {
+                let snapshot = ServoElementSnapshot {
+                    state: Some(sty.state),
+                    attrs: attrs_changed.then(|| snapshot_attrs(&sty.attrs)),
+                    changed_attrs: changed.clone(),
+                    class_changed: attrs_changed,
+                    id_changed: attrs_changed,
+                    other_attributes_changed: attrs_changed,
+                };
+                self.snapshots
+                    .insert(style::dom::OpaqueNode(index + 1), snapshot);
+                sty.has_snapshot.store(true, Ordering::Relaxed);
+                sty.snapshot_handled.store(false, Ordering::Relaxed);
+                dirty = true;
+            }
+            if attrs_changed {
+                let had_hints = sty.hints.is_some();
+                let had_cell_style = sty.cell_style.is_some();
+                if in_place {
+                    for ((_, value), (_, new)) in
+                        sty.attrs.iter_mut().zip(element.attributes.iter())
+                    {
+                        if value != new {
+                            value.clear();
+                            value.push_str(new);
+                        }
+                    }
+                    derive_from_attrs(
+                        sty,
+                        Some(&changed),
+                        &self.shared.lock,
+                        &self.url,
+                        quirks_mode(store),
+                    );
+                } else {
+                    apply_attrs(sty, attrs, &self.shared.lock, &self.url, quirks_mode(store));
+                }
+                // Snapshots only drive selector invalidation; a new style attribute or
+                // presentational attribute needs its own hint, as in Servo.
+                if had_hints || sty.hints.is_some() {
+                    if let Some(mut data) = sty.element_data_mut() {
+                        data.hint.insert(RestyleHint::RESTYLE_SELF);
+                    }
+                    dirty = true;
+                }
+                if had_cell_style || sty.cell_style.is_some() {
+                    // The cells under this table cascade its padding.
+                    affects_descendants = true;
+                }
+                if style_changed {
+                    if let Some(mut data) = sty.element_data_mut() {
+                        data.hint.insert(RestyleHint::RESTYLE_STYLE_ATTRIBUTE);
+                    }
+                    dirty = true;
+                }
+            }
+            sty.state = state;
+            let shadow_root = store.shadow_root_of(id);
+            let shadow_attached = sty.shadow_root != shadow_root;
+            sty.shadow_root = shadow_root;
+            if shadow_attached {
+                if let Some(mut data) = sty.element_data_mut() {
+                    data.hint.insert(RestyleHint::restyle_subtree());
+                }
+                sty.dirty_descendants.store(true, Ordering::Relaxed);
+                dirty = true;
+            }
+            if custom_states_changed_any {
+                if sty.is_styled() {
+                    // Servo's snapshots do not record custom states, so restyle what
+                    // `:state()` can reach outside `:has()`: the element, its
+                    // descendants and its siblings (`:state(a) ~ b`, `:nth-child(of)`).
+                    custom_states_changed = sty
+                        .custom_states
+                        .iter()
+                        .filter(|s| !custom_states.contains(s))
+                        .chain(
+                            custom_states
+                                .iter()
+                                .filter(|s| !sty.custom_states.contains(s)),
+                        )
+                        .cloned()
+                        .collect();
+                    if let Some(mut data) = sty.element_data_mut() {
+                        data.hint.insert(RestyleHint::restyle_subtree());
+                    }
+                    dirty = true;
+                }
+                sty.custom_states = custom_states;
+            }
+            if children_changed {
+                if conservative_children && sty.is_styled() {
+                    self.child_lists.push((id, sty.children.clone()));
+                }
+                added = children
+                    .iter()
+                    .copied()
+                    .filter(|c| !sty.children.contains(c))
+                    .collect();
+                // New children are styled because they have no data. Existing children
+                // only need restyling when a selector depends on sibling position or
+                // emptiness, which Stylo records as selector flags on this element.
+                // `:has()` subjects the change affects are invalidated at flush time
+                // (`invalidate_relative_selectors_for_child_lists`).
+                let flags = selectors::matching::ElementSelectorFlags::from_bits_retain(
+                    sty.selector_flags.load(Ordering::Relaxed),
+                );
+                if !flags.is_empty() {
+                    if let Some(mut data) = sty.element_data_mut() {
+                        data.hint.insert(RestyleHint::restyle_subtree());
+                    }
+                }
+                sty.children = children.clone();
+                sty.dirty_descendants.store(true, Ordering::Relaxed);
+                dirty = true;
+            } else {
+                added = Vec::new();
+            }
+            if shadow_attached {
+                added.extend(shadow_root);
+            }
+        }
+        if !custom_states_changed.is_empty() {
+            if let Some(parent) = node.parent.and_then(|p| self.styled_element_mut(p)) {
+                if let Some(mut data) = parent.element_data_mut() {
+                    data.hint.insert(RestyleHint::restyle_subtree());
+                }
+                parent.dirty_descendants.store(true, Ordering::Relaxed);
+            }
+            if self.sheets_have_relative_selectors {
+                self.custom_states_changed.push((id, custom_states_changed));
+            }
+        }
+        if dirty {
+            self.sync_changes += 1;
+            self.mark_ancestors_dirty(store, id);
+        }
+        for c in &children {
+            if !matches!(store.node(*c).map(|n| &n.kind), Ok(NodeKind::Element(_))) {
+                self.ensure_entry(*c);
+            }
+        }
+        Some(Synced {
+            added,
+            affects_descendants,
+        })
+    }
+
+    /// The shadow root containing a node whose DOM parent is `parent`, from the
+    /// parent's synced entry (parents sync before their children).
+    fn containing_shadow_of(
+        &self,
+        store: &DocumentStore,
+        parent: Option<NodeId>,
+    ) -> Option<NodeId> {
+        let parent = parent?;
+        if store.shadow_host_of(parent).is_some() {
+            return Some(parent);
+        }
+        match self.nodes.get(parent.index()).and_then(|e| e.as_deref()) {
+            Some(Entry {
+                id, el: Some(sty), ..
+            }) if *id == parent => sty.containing_shadow,
+            _ => None,
+        }
+    }
+
+    /// The parent in the flat tree Stylo traverses: a slotted node's slot, a shadow
+    /// root's host, otherwise the DOM parent.
+    #[inline]
+    pub(in crate::stylo) fn flat_parent(
+        &self,
+        store: &DocumentStore,
+        id: NodeId,
+    ) -> Option<NodeId> {
+        if let Some(slot) = self.shadow.assigned.get(&id) {
+            return Some(*slot);
+        }
+        let parent = store.node(id).ok()?.parent?;
+        Some(store.shadow_host_of(parent).unwrap_or(parent))
+    }
+
+    #[inline]
+    pub(in crate::stylo) fn mark_ancestors_dirty(&self, store: &DocumentStore, id: NodeId) {
+        let mut parent = self.flat_parent(store, id);
+        while let Some(p) = parent {
+            if let Some(Some(Entry {
+                id, el: Some(sty), ..
+            })) = self.nodes.get(p.index()).map(|e| e.as_deref())
+            {
+                if *id == p {
+                    sty.dirty_descendants.store(true, Ordering::Relaxed);
+                }
+            }
+            parent = self.flat_parent(store, p);
+        }
+    }
+
+    #[inline]
+    pub(in crate::stylo) fn restyle_subtree(&self, store: &DocumentStore, id: NodeId) {
+        if let Some(Some(Entry {
+            id: entry_id,
+            el: Some(sty),
+            ..
+        })) = self.nodes.get(id.index()).map(|e| e.as_deref())
+        {
+            if *entry_id == id {
+                if let Some(mut data) = sty.element_data_mut() {
+                    data.hint.insert(RestyleHint::restyle_subtree());
+                }
+                sty.dirty_descendants.store(true, Ordering::Relaxed);
+            }
+        }
+        self.mark_ancestors_dirty(store, id);
+    }
+
+    /// Assigns each host's children to its shadow tree's slots by name, and restyles
+    /// whatever moved. Manual slot assignment is not supported.
+    pub(super) fn assign_slots(&mut self, store: &DocumentStore) {
+        let mut assigned = rustc_hash::FxHashMap::default();
+        let mut slots: rustc_hash::FxHashMap<NodeId, Vec<NodeId>> =
+            rustc_hash::FxHashMap::default();
+        for (host, root) in store.shadow_hosts() {
+            if !is_connected(store, host) {
+                continue;
+            }
+            // Slots of this shadow tree in tree order (not descending into nested trees,
+            // which are separate fragments), first slot per name.
+            let mut by_name: Vec<(String, NodeId)> = Vec::new();
+            let mut stack = vec![root];
+            while let Some(id) = stack.pop() {
+                let Ok(node) = store.node(id) else { continue };
+                if let NodeKind::Element(element) = &node.kind {
+                    if element.namespace == ElementNamespace::Html
+                        && element.local_name == html5ever::local_name!("slot")
+                    {
+                        let name = element
+                            .attributes
+                            .get("name")
+                            .map(str::to_owned)
+                            .unwrap_or_default();
+                        if !by_name.iter().any(|(n, _)| *n == name) {
+                            by_name.push((name, id));
+                        }
+                        slots.entry(id).or_default();
+                    }
+                }
+                let mut children = Vec::new();
+                let mut child = node.first_child;
+                while let Some(c) = child {
+                    children.push(c);
+                    child = store.node(c).ok().and_then(|n| n.next_sibling);
+                }
+                stack.extend(children.into_iter().rev());
+            }
+            let mut child = store.node(host).ok().and_then(|n| n.first_child);
+            while let Some(c) = child {
+                let node = store.node(c).unwrap();
+                let name = match &node.kind {
+                    NodeKind::Element(element) => Some(
+                        element
+                            .attributes
+                            .get("slot")
+                            .map(str::to_owned)
+                            .unwrap_or_default(),
+                    ),
+                    NodeKind::Text(_) => Some(String::new()),
+                    _ => None,
+                };
+                if let Some(slot) = name.and_then(|name| {
+                    by_name
+                        .iter()
+                        .find(|(n, _)| *n == name)
+                        .map(|(_, slot)| *slot)
+                }) {
+                    assigned.insert(c, slot);
+                    slots.entry(slot).or_default().push(c);
+                }
+                child = node.next_sibling;
+            }
+        }
+        let mut moved: Vec<NodeId> = Vec::new();
+        for (node, slot) in &assigned {
+            if self.shadow.assigned.get(node) != Some(slot) {
+                moved.push(*node);
+            }
+        }
+        for node in self.shadow.assigned.keys() {
+            if !assigned.contains_key(node) {
+                moved.push(*node);
+            }
+        }
+        let changed_slots: Vec<NodeId> = slots
+            .iter()
+            .filter(|(slot, nodes)| self.shadow.slots.get(slot) != Some(nodes))
+            .map(|(slot, _)| *slot)
+            .collect();
+        self.shadow.assigned = assigned;
+        self.shadow.slots = slots;
+        for node in moved.into_iter().chain(changed_slots) {
+            if is_connected(store, node) {
+                self.restyle_subtree(store, node);
+            }
+        }
+    }
+}
