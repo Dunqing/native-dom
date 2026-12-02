@@ -45,6 +45,17 @@ const reuseInlineDependencies = [
   /\/@testing-library\/(dom|jest-dom)\//
 ];
 
+// With reused workers, Vite's pre-bundled deps (`<cacheDir>/deps/`, `deps_<environment>/` for
+// other environments) run through Vite too. Vitest externalizes them, so Node's ESM cache keeps
+// one instance per worker that resetModules can't evaluate again, and their module state crossed
+// files: a Solid hydration in one file left state that broke the next file's first render
+// (base-ui-solid, `_$HY is not defined`). Chromium and the default mode evaluate them per file.
+// Vitest matches its own cacheDir check with `id.includes`, and so does this pattern.
+function prebundledDependencies(cacheDir: string): RegExp {
+  const dir = cacheDir.replaceAll("\\", "/").replace(/\/$/, "");
+  return new RegExp(`${dir.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/deps(_[^/]+)?/`);
+}
+
 // The setup files `nativeDom({ reuseWorkers: true })` adds, by path or specifier.
 const reuseResetFiles = new Set([ownModule("../reset"), "@native-dom/vitest/reset"]);
 
@@ -303,7 +314,11 @@ export function nativeDomBrowser(): Plugin {
         test.setupFiles = [ownModule("reuse"), ...toArray(test.setupFiles)];
         const deps = ((test.server ??= {}).deps ??= {});
         if (deps.inline !== true) {
-          deps.inline = [...reuseInlineDependencies, ...toArray(deps.inline)];
+          deps.inline = [
+            ...reuseInlineDependencies,
+            ...(config.cacheDir ? [prebundledDependencies(config.cacheDir)] : []),
+            ...toArray(deps.inline)
+          ];
         }
       }
     },

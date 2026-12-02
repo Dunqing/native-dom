@@ -1,4 +1,4 @@
-import { cpSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { isMainThread } from "node:worker_threads";
@@ -368,7 +368,11 @@ describe("nativeDomBrowser() with reused workers", () => {
 
   // Both plugins' config hooks, then configResolved, as Vite runs them.
   async function configuredWith(plugins: any[], test: Record<string, unknown> = {}) {
-    const config = { root: fixture, test: { environment: "native-dom", ...test } };
+    const config = {
+      root: fixture,
+      cacheDir: "/p/node_modules/.vite",
+      test: { environment: "native-dom", ...test }
+    };
     for (const plugin of plugins) await plugin.config(config, { command: "serve", mode: "test" });
     plugins[0].configResolved(config);
     return config.test as Record<string, any>;
@@ -390,6 +394,16 @@ describe("nativeDomBrowser() with reused workers", () => {
     expect(inline).toContain(String(/\/@native-dom\/vitest\/dist\//));
     expect(inline).toContain(String(/\/@testing-library\/(dom|jest-dom)\//));
     expect(inline).toContain("my-lib");
+    // Vite's pre-bundled deps, which Vitest would otherwise leave to Node's ESM cache.
+    const runsInVite = (id: string) =>
+      test.server.deps.inline.some(
+        (entry: unknown) =>
+          entry instanceof RegExp && entry.source.includes("deps") && entry.test(id)
+      );
+    expect(runsInVite("/p/node_modules/.vite/deps/solid-js.js?v=1")).toBe(true);
+    expect(runsInVite("/p/node_modules/.vite/deps_ssr/solid-js.js")).toBe(true);
+    expect(runsInVite("/p/node_modules/.vite-other/deps/solid-js.js")).toBe(false);
+    expect(runsInVite("/p/node_modules/solid-js/dist/solid.js")).toBe(false);
   });
 
   it("leaves a project without reused workers as it was", async () => {
@@ -399,6 +413,7 @@ describe("nativeDomBrowser() with reused workers", () => {
     ]);
     const inline = test.server.deps.inline.map(String);
     expect(inline).not.toContain(String(/\/@native-dom\/vitest\/dist\//));
+    expect(inline.some((entry: string) => entry.includes("\\/deps"))).toBe(false);
     expect(inline.some((entry: string) => entry.includes("testing-library"))).toBe(false);
   });
 
@@ -433,6 +448,12 @@ describe("nativeDomBrowser() with reused workers", () => {
 
   it("runs every file of a reused worker from a reset document", { timeout: 60_000 }, async () => {
     const threads: { testPath: string; threadId: number }[] = [];
+    // A package with module state, pre-bundled by the client optimizer.
+    const modules = join(reuseFixture, "node_modules");
+    rmSync(modules, { recursive: true, force: true });
+    cpSync(join(reuseFixture, "deps/reuse-state"), join(modules, "reuse-state"), {
+      recursive: true
+    });
     const vitest = await startVitest(
       "test",
       [],
@@ -446,6 +467,8 @@ describe("nativeDomBrowser() with reused workers", () => {
       },
       {
         plugins: [nativeDomBrowser(), nativeDom({ reuseWorkers: true, youngGeneration: false })],
+        cacheDir: join(modules, ".vite"),
+        optimizeDeps: { include: ["reuse-state"] },
         test: {
           browser: {
             commands: {
@@ -476,6 +499,13 @@ describe("nativeDomBrowser() with reused workers", () => {
     ]);
     // One worker ran both files.
     expect(new Set(threads.map(({ threadId }) => threadId)).size).toBe(1);
+    // The client optimizer pre-bundled it (into <cacheDir>/vitest/<hash>/deps/).
+    const vite = join(modules, ".vite");
+    expect(
+      readdirSync(vite, { recursive: true })
+        .map(String)
+        .filter((f) => f.endsWith("deps/reuse-state.js"))
+    ).toHaveLength(1);
   });
 });
 

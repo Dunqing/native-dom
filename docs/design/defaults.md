@@ -250,9 +250,32 @@ cause 4); v21 ruled them out for bits-ui and found no evidence for them in base-
 files left on the window, document, `<html>`, `<head>` and `<body>` (Svelte's delegated
 handlers) and bits-ui's layer registries on `globalThis` didn't fix bits-ui, and neither that
 nor clearing the window's timers stopped base-ui-solid's `_$HY is not defined` errors, which
-need its hydrating test files and don't reproduce from any single pair of them. That error stays
-open. The reset can tell the two modes apart because the reuse pool starts its workers with
-`isolate: true`. Data: `research/vitest/data/2026-12-02-v21/` on the research branch.
+need its hydrating test files (v21 found no pair that reproduced it; v24 did, below). The reset
+can tell the two modes apart because the reuse pool starts its workers with `isolate: true`.
+Data: `research/vitest/data/2026-12-02-v21/` on the research branch.
+
+Vite's pre-bundled deps are evaluated again for every file under `reuseWorkers` in browser mode
+(v24, t239). v21 assumed the worker's per-file `resetModules()` covered them; it doesn't. Vitest
+externalizes everything under Vite's `cacheDir` (`node_modules/.vite/vitest/<hash>/deps/`), so
+Node's ESM cache loads them once per worker and resetting their module-runner nodes changes
+nothing: a reused worker kept one `solid-js` and one `@solidjs/web` for all of its files.
+Chromium, and native-dom's default mode, give each file fresh instances. That was the
+`_$HY is not defined` error: a hydration without delegated events in one file left Solid's
+`sharedConfig.events` set, the next file's first evented render queued Solid's
+`runHydrationEvents()`, and it wrote to `_$HY`, which base-ui-solid's test helper had already
+deleted (Solid and the helper share the bug; Chromium only hides it by giving each file a fresh
+Solid). `useIsHydrating.test.tsx` then `FieldControl.port.test.tsx` on one reused worker
+reproduces it. With `reuseWorkers`, `nativeDomBrowser()` adds `<cacheDir>/deps/` (and the
+`deps_<environment>/` directories) to `test.server.deps.inline` in `configResolved`, so the module
+runner evaluates them per file; the default mode still leaves them to Node, loaded once per
+worker. On base-ui-solid (v17's 324 files, `--maxWorkers=4`, main 8e608a0, release `--features layout`
+binding), reuse went from 2 unhandled `_$HY` errors and exit 1 in each of 3 runs to none,
+at 0.48x the default's wall time instead of 0.42x (37.4 s against 33.2 s, means of 3
+interleaved rounds; the default took 78.3 s), with the same peak PSS (3353 against 3305 MB,
+rounds 3122-3398). On bits-ui and Vuetify reuse stayed within the A/A spread (14.9 against
+14.5 s, 10.6 against 10.9 s; peak PSS 1950 against 2109 MB and 1772 against 1782 MB), and the
+default mode didn't change. Data: `research/vitest/data/2026-12-02-v24/` and
+`research/vitest/data/2026-12-02-t239/` on the research branch.
 
 ## happy-dom's window API
 
