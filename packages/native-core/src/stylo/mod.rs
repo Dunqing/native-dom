@@ -3803,7 +3803,7 @@ mod tests {
         assert_eq!(alias("f"), "auto");
     }
 
-    /// Chromium 158 html.css values the UA sheet had from Servo or Gecko (A16).
+    /// Values Chromium 158 reports where the UA sheet had Servo's or Gecko's (A16).
     #[test]
     fn ua_sheet_follows_chromium() {
         let mut store = parse_html_document(

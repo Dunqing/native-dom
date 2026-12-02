@@ -4,8 +4,11 @@
 
 /* Derived from Blitz's default style sheet (blitz-dom/assets/default.css,
  * https://github.com/DioxusLabs/blitz), which comes from Servo's and Gecko's HTML style
- * sheets. Rules marked "Chromium's html.css" follow Chromium's
- * third_party/blink/renderer/core/html/resources/html.css. See NOTICE. */
+ * sheets. Rules that cite the HTML Standard follow the style sheets in its rendering
+ * chapter (https://html.spec.whatwg.org/multipage/rendering.html, (c) WHATWG (Apple,
+ * Google, Mozilla, Microsoft), CC BY 4.0, https://creativecommons.org/licenses/by/4.0/;
+ * adapted to this engine). Rules marked Chromium give the values Chromium reports through
+ * getComputedStyle, measured in Chromium and written for this sheet. See NOTICE. */
 
 @namespace url(http://www.w3.org/1999/xhtml);
 
@@ -68,7 +71,8 @@ a[href] {
   text-decoration: underline;
 }
 
-/* Chromium's html.css: a:-webkit-any-link { cursor: pointer }. */
+/* https://html.spec.whatwg.org/#phrasing-content-3 gives links the pointer cursor;
+ * here only a elements get it (Chromium also gives it to area and SVG links). */
 a:any-link {
   cursor: pointer;
 }
@@ -78,90 +82,119 @@ input[type="tel"]:dir(ltr) {
   direction: ltr;
 }
 
-/* Form controls, after Chromium's html.css: its non-appearance-base rules, with the
- * system colors and the small-control font resolved to the values Chromium reports
- * through getComputedStyle (light color scheme). */
+/* Form controls.
+ *
+ * A rule that cites a section of the HTML Standard's rendering chapter
+ * (https://html.spec.whatwg.org/multipage/rendering.html) follows the style sheet that
+ * section suggests. The other rules are Chromium-specific: they give the values Chromium
+ * 158 reports through getComputedStyle for its default controls in the light color
+ * scheme, and the declarations it keeps when a page overrides them (the !important
+ * ones), measured in Chromium and written for this engine. */
+
+/* https://html.spec.whatwg.org/#form-controls and
+ * https://html.spec.whatwg.org/#the-select-element-2: controls don't take the page's
+ * text spacing, transforms or alignment, and have a native appearance. */
 input,
-textarea,
-select,
-button {
-  margin: 0;
-  font: 400 13.3333px Arial;
-  color: rgb(0, 0, 0);
-  letter-spacing: normal;
-  word-spacing: normal;
-  line-height: normal;
-  text-transform: none;
-  text-indent: 0;
-  text-shadow: none;
-  display: inline-block;
-  text-align: start;
-}
-
-textarea {
-  cursor: text;
-  white-space: pre-wrap;
-  overflow-wrap: break-word;
-  font-family: monospace;
-  border: 1px solid rgb(118, 118, 118);
-  background-color: rgb(255, 255, 255);
-  padding: 2px;
-}
-
-input {
-  cursor: text;
-  padding: 1px 2px;
-  border: 2px inset rgb(118, 118, 118);
-  background-color: rgb(255, 255, 255);
-}
-
-/* Chromium's html.css gives the form controls a native appearance, except hidden
- * inputs. */
-input,
-textarea,
-select,
 button,
+select,
+textarea {
+  letter-spacing: initial;
+  word-spacing: initial;
+  line-height: initial;
+  text-transform: initial;
+  text-indent: initial;
+  text-shadow: initial;
+  text-align: initial;
+  appearance: auto;
+}
+
+/* https://html.spec.whatwg.org/#the-meter-element-2 and
+ * https://html.spec.whatwg.org/#the-progress-element-2 */
 meter,
 progress {
   appearance: auto;
 }
 
+/* Chromium: every control is an inline block without margins, in black 13.3333px Arial
+ * (textareas in monospace, below). */
+input,
+button,
+select,
+textarea {
+  display: inline-block;
+  margin: 0;
+  font: 13.3333px Arial;
+  color: rgb(0, 0, 0);
+}
+
+/* https://html.spec.whatwg.org/#form-controls */
+textarea {
+  white-space: pre-wrap;
+}
+
+/* Chromium: text fields have a white background, a text cursor and a gray border, inset
+ * on inputs and solid on textareas. */
+input,
+textarea {
+  cursor: text;
+  background-color: rgb(255, 255, 255);
+}
+
+input {
+  padding: 1px 2px;
+  border: 2px inset rgb(118, 118, 118);
+}
+
+textarea {
+  padding: 2px;
+  border: 1px solid rgb(118, 118, 118);
+  font-family: monospace;
+  overflow-wrap: break-word;
+}
+
 /* https://html.spec.whatwg.org/#hidden-elements */
 input[type="hidden" i] {
   display: none !important;
+}
+
+/* https://html.spec.whatwg.org/#form-controls */
+input[type="hidden" i] {
   appearance: none;
 }
 
-input[type="hidden" i],
-input[type="image" i],
-input[type="file" i] {
-  padding: initial;
-  background-color: initial;
-  border: initial;
+/* Chromium: hidden, file and image inputs drop the text-field box and cursor. */
+input:is([type="hidden" i], [type="file" i], [type="image" i]) {
+  padding: 0;
+  border: none;
+  background-color: transparent;
   cursor: default;
-}
-
-input[type="file" i] {
-  align-items: baseline;
-  color: inherit;
-  text-align: start !important;
-  text-overflow: ellipsis !important;
-  white-space: pre;
 }
 
 input[type="image" i] {
   cursor: pointer;
 }
 
-input[type="radio" i],
-input[type="checkbox" i] {
+/* Chromium: a file input takes its parent's color, lays its button and label out on one
+ * line, and keeps start alignment and an ellipsis whatever the page sets. */
+input[type="file" i] {
+  color: inherit;
+  white-space: pre;
+  align-items: baseline;
+  text-align: start !important;
+  text-overflow: ellipsis !important;
+}
+
+/* https://html.spec.whatwg.org/#form-controls: border-box. Chromium: 13px boxes with no
+ * text-field decoration; checkboxes and radios have different margins, and radios are
+ * round. */
+input:is([type="checkbox" i], [type="radio" i]) {
   box-sizing: border-box;
+  inline-size: 13px;
+  block-size: 13px;
+  padding: 0;
+  border: none;
+  background-color: transparent;
   cursor: default;
-  padding: initial;
-  background-color: initial;
-  border: initial;
-  width: 13px;
-  height: 13px;
 }
 
 input[type="checkbox" i] {
@@ -173,18 +206,16 @@ input[type="radio" i] {
   border-radius: 50%;
 }
 
-input[type="button" i],
-input[type="submit" i],
-input[type="reset" i] {
-  user-select: none;
+/* Chromium: the label of a button-type input keeps its spaces and can't be selected. */
+input:is([type="button" i], [type="submit" i], [type="reset" i]) {
   white-space: pre;
+  user-select: none;
 }
 
-input[type="button" i],
-input[type="submit" i],
-input[type="reset" i],
+/* https://html.spec.whatwg.org/#form-controls: centered, border-box. Chromium: a light
+ * gray face with a 2px outset border. */
+input:is([type="button" i], [type="submit" i], [type="reset" i]),
 button {
-  cursor: default;
   box-sizing: border-box;
   text-align: center;
   padding-block: 1px;
@@ -192,6 +223,7 @@ button {
   border: 2px outset rgb(0, 0, 0);
   background-color: rgb(239, 239, 239);
   color: rgb(0, 0, 0);
+  cursor: default;
 }
 
 /* Button-flavored inputs clip their contents to the border box and never
@@ -202,100 +234,107 @@ input[type="button" i] {
   overflow: clip !important;
 }
 
+/* Chromium: a range input has a 2px margin and no text-field box. */
 input[type="range" i] {
-  padding: initial;
-  border: initial;
   margin: 2px;
-  cursor: default;
+  padding: 0;
+  border: none;
   color: rgb(157, 150, 142);
+  cursor: default;
 }
 
-input[type="button" i]:disabled,
-input[type="submit" i]:disabled,
-input[type="reset" i]:disabled,
+/* Chromium: disabled controls fade. */
+input:is([type="button" i], [type="submit" i], [type="reset" i]):disabled,
 button:disabled {
+  color: rgba(16, 16, 16, 0.3);
   background-color: rgba(239, 239, 239, 0.3);
   border-color: rgba(118, 118, 118, 0.3);
-  color: rgba(16, 16, 16, 0.3);
 }
 
 input:disabled,
 textarea:disabled {
-  cursor: default;
-  background-color: rgba(239, 239, 239, 0.3);
   color: rgb(84, 84, 84);
+  background-color: rgba(239, 239, 239, 0.3);
+  cursor: default;
 }
 
 input:disabled {
   border-color: rgba(118, 118, 118, 0.3);
 }
 
-input[type="checkbox" i]:disabled,
-input[type="file" i]:disabled,
-input[type="hidden" i]:disabled,
-input[type="image" i]:disabled,
-input[type="radio" i]:disabled,
-input[type="range" i]:disabled {
-  background-color: initial;
+input:is(
+    [type="checkbox" i],
+    [type="radio" i],
+    [type="file" i],
+    [type="hidden" i],
+    [type="image" i],
+    [type="range" i]
+  ):disabled {
+  background-color: transparent;
 }
 
+/* https://html.spec.whatwg.org/#the-select-element-2: border-box. Chromium: a light
+ * gray drop-down with a 1px gray border, its text on one line and centered vertically. */
 select {
   box-sizing: border-box;
-  align-items: center;
-  white-space: pre;
-  color: rgb(0, 0, 0);
-  background-color: rgb(239, 239, 239);
   border: 1px solid rgb(118, 118, 118);
-  cursor: default;
   border-radius: 0;
+  background-color: rgb(239, 239, 239);
+  color: rgb(0, 0, 0);
+  white-space: pre;
+  align-items: center;
+  cursor: default;
 }
 
-/* Chromium's html.css: options of a drop-down select (no `multiple`, `size` at most 1)
- * get 24px minimum sizes; others 1.2em wide. */
+/* https://html.spec.whatwg.org/#the-select-element-2: options are blocks. Chromium: one
+ * line each, with 2px side and 1px bottom padding and a minimum size; options of a
+ * drop-down select (no `multiple`, `size` at most 1) are at least 24px square. */
 option {
   display: block;
   padding-inline: 2px;
   padding-block-end: 1px;
-  white-space: nowrap;
   min-inline-size: 1.2em;
+  white-space: nowrap;
   cursor: default;
 }
 
-select:not([multiple], [size]) option,
-select:is([size="0"], [size="1"]):not([multiple]) option {
+select:not([multiple]):is(:not([size]), [size="0"], [size="1"]) option {
   min-inline-size: 24px;
   min-block-size: 24px;
 }
 
-/* Chromium's html.css: `:focus-visible { outline: auto 1px -webkit-focus-ring-color }`,
- * with the ring color resolved to the value Chromium reports (light color scheme). */
+/* https://html.spec.whatwg.org/#phrasing-content-3 gives :focus-visible an auto
+ * outline; Chromium reports it 1px wide in rgb(16, 16, 16). */
 :focus-visible {
   outline: auto 1px rgb(16, 16, 16);
 }
 
-/* Chromium's html.css clips inputs (other than checkboxes, radios and ranges) and
- * selects to their border box, whatever the page says. */
-input:not([type="checkbox" i], [type="radio" i], [type="range" i]) {
+/* https://html.spec.whatwg.org/#form-controls */
+input:not([type="range" i], [type="checkbox" i], [type="radio" i]) {
   overflow: clip !important;
   overflow-clip-margin: 0 !important;
 }
 
-input[type="image" i],
+input[type="image" i] {
+  overflow-clip-margin: content-box !important;
+}
+
+/* Chromium: a drop-down select clips to its content box, whatever the page sets. */
 select:not([multiple]):is(:not([size]), [size="0"], [size="1"]) {
   overflow: clip !important;
   overflow-clip-margin: content-box !important;
 }
 
-/* Chromium's html.css: a select with `multiple` or a `size` above 1 is a list box. */
-select[multiple],
-select[size]:not([size="0"], [size="1"]) {
+/* Chromium: a select with `multiple` or a `size` above 1 is a white list box that
+ * scrolls vertically, aligned to the text bottom. */
+select:is([multiple], [size]:not([size="0"], [size="1"])) {
   overflow: hidden scroll;
   vertical-align: text-bottom;
   background-color: rgb(255, 255, 255);
   white-space: nowrap;
 }
 
-/* Chromium's html.css: replaced elements clip to their content box. */
+/* Chromium: replaced elements clip their overflow at the content box. */
 img,
 video,
 canvas,
@@ -306,8 +345,8 @@ object {
   overflow-clip-margin: content-box;
 }
 
-/* Chromium's html.css: the color input's swatch button, with ButtonFace and
- * ButtonBorder resolved to the values Chromium reports. */
+/* https://html.spec.whatwg.org/#form-controls: border-box. Chromium: a 50px by 27px
+ * swatch button with a 1px black border on a light gray face. */
 input[type="color" i] {
   box-sizing: border-box;
   inline-size: 50px;
@@ -318,11 +357,12 @@ input[type="color" i] {
   cursor: default;
 }
 
-/* Chromium's html.css: progress and meter sizes. */
+/* Chromium: progress bars are 10em by 1em and meters 5em by 1em, border-box, sitting
+ * 0.2em below the baseline. */
 progress,
 meter {
-  box-sizing: border-box;
   display: inline-block;
+  box-sizing: border-box;
   block-size: 1em;
   vertical-align: -0.2em;
 }
@@ -335,13 +375,13 @@ meter {
   inline-size: 5em;
 }
 
-/* Chromium's html.css: `::placeholder` is internal-light-dark(#757575, #a9a9a9)
- * (light color scheme here). */
+/* Chromium: placeholder text is rgb(117, 117, 117) in the light color scheme. */
 ::placeholder {
   color: rgb(117, 117, 117);
 }
 
-/* Chromium's html.css. */
+/* Chromium: markers are isolated, use tabular digits, keep their spaces and ignore the
+ * list's text-transform. */
 ::marker {
   unicode-bidi: isolate;
   font-variant-numeric: tabular-nums;
@@ -349,7 +389,8 @@ meter {
   text-transform: none;
 }
 
-/* https://html.spec.whatwg.org/#the-fieldset-and-legend-elements */
+/* https://html.spec.whatwg.org/#the-fieldset-and-legend-elements, with ThreeDFace as
+ * the rgb(239, 239, 239) Chromium reports. */
 fieldset {
   display: block;
   margin-inline: 2px;
@@ -749,6 +790,7 @@ table[rules][rules="groups"] > tbody {
 }
 
 /* caption inherits from table not table-outer */
+/* Chromium reports -webkit-center for a caption's text-align. */
 caption {
   display: table-caption;
   text-align: -webkit-center;
@@ -905,10 +947,11 @@ nobr {
   white-space: nowrap;
 }
 
-/* Chromium's Mark and MarkText system colors (Stylo's servo build has its own). */
+/* https://html.spec.whatwg.org/#phrasing-content-3 (the Mark and MarkText system colors
+ * of Stylo's servo build differ from Chromium's yellow and black). */
 mark {
-  background: rgb(255, 255, 0);
-  color: rgb(0, 0, 0);
+  background: yellow;
+  color: black;
 }
 
 /* titles */
@@ -1192,14 +1235,15 @@ dialog::backdrop {
   background: rgba(0, 0, 0, 0.1);
 }
 
-/* Chromium's html.css has `width: -webkit-fill-available`, which the layout lacks;
- * 100% matches it for a marquee with no margin, border or padding. */
+/* https://html.spec.whatwg.org/#the-marquee-element-2, without its !important on
+ * overflow. Chromium: a marquee fills the available width (100% here, the same for a
+ * marquee with no margin, border or padding) and keeps its text on one line. */
 marquee {
-  inline-size: 100%;
   display: inline-block;
-  overflow: hidden;
-  white-space: nowrap;
   text-align: initial;
+  overflow: hidden;
+  inline-size: 100%;
+  white-space: nowrap;
 }
 
 marquee:is([direction="up"], [direction="down"]) {
@@ -1225,7 +1269,7 @@ rtc {
   display: ruby-text-container;
 }
 
-/* Chromium's html.css: `rt { line-height: normal; font-size: 50% }`, no nowrap. */
+/* Chromium: ruby text is half the size of its base. */
 rtc,
 rt {
   font-size: 50%;
@@ -1305,8 +1349,8 @@ slot {
   }
 }
 
-/* Popover UA style, https://html.spec.whatwg.org/#flow-content-3, unconditional as in
- * Chromium's html.css (Gecko gated it behind a pref). */
+/* Popover UA style, https://html.spec.whatwg.org/#flow-content-3, always on, as
+ * Chromium ships popovers (Gecko gated it behind a pref). */
 [popover]:not(:popover-open):not(dialog[open]) {
   display: none;
 }
@@ -1335,7 +1379,8 @@ dialog:popover-open {
   background-color: transparent;
 }
 
-/* native-dom: Blitz applies `hidden` as a presentational hint; Chromium's UA sheet has this rule. */
+/* https://html.spec.whatwg.org/#hidden-elements (without its embed exception). Blitz
+ * applies `hidden` as a presentational hint instead. */
 [hidden]:not([hidden="until-found" i]) {
   display: none;
 }

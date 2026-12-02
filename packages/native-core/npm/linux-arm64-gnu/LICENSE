@@ -46,6 +46,14 @@ Public License, v. 2.0. Its source code form is the file above in
 https://github.com/Dunqing/native-dom. A copy of the MPL is available at
 https://mozilla.org/MPL/2.0/.
 
+Rules in that file that cite the HTML Standard are adapted from the style sheets
+in its rendering chapter (https://html.spec.whatwg.org/multipage/rendering.html).
+The HTML Standard is Copyright (c) WHATWG (Apple, Google, Mozilla, Microsoft) and
+licensed under the Creative Commons Attribution 4.0 International License
+(https://creativecommons.org/licenses/by/4.0/). The adaptations are licensed as
+part of that file. Rules marked Chromium give values measured from Chromium's
+getComputedStyle results.
+
 -------------------------------------------------------------------------------
 Blitz (MIT OR Apache-2.0, used under the MIT License)
 -------------------------------------------------------------------------------

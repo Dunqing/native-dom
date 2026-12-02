@@ -508,8 +508,8 @@ pub(super) fn registrations() -> String {
             }
         }
     }
-    // Chromium's UA sheet (html.css) makes textareas resizable. The rule lives here
-    // rather than in ua.css because only the carrier can hold it.
+    // Chromium makes textareas resizable (getComputedStyle reports `resize: both`). The
+    // rule lives here rather than in ua.css because only the carrier can hold it.
     css.push_str(&format!("textarea {{ {}: auto }}\n", carrier("resize")));
     css
 }

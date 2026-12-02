@@ -1,0 +1,3 @@
+# Self-signed CN=localhost key for the HTTP/2 test server in packages/vitest/src/index.test.ts.
+# It matches the committed localhost-cert.pem and protects nothing.
+382ecfacff906a94f6a513663a649072b229c6ce:packages/vitest/src/fixtures/localhost-key.pem:private-key:1
