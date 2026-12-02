@@ -1,0 +1,36 @@
+{
+  "task": "t188",
+  "status": "landed",
+  "sha": "a06134b658d9b3cffafd70fbe5b442520004d807",
+  "gate": "pass on a06134b (rebased onto 49263c1): cargo fmt check, check, typecheck, test, build, pack:js:check, test:consumer, layout debug binding + package tests, release:packages:pack. CI disabled until release.",
+  "summary": [
+    "Script navigation to another URL (location.href/assign/replace, window.location =, window.open _self/_top/_parent) now changes only the URL like happy-dom: document, globals and history stay; no load/unload/popstate.",
+    "Only reload() and javascript: URLs (case-insensitive) count as a load and throw NotSupportedError linking migration.md#navigation; fragment-only changes still fire hashchange.",
+    "DataTransfer.setDragImage() throws Chromium's TypeErrors (argument count, non-Element), messages checked in Chromium 158.",
+    "happy-dom manifest records setDragImage and KeyboardEvent which=13 as Chromium deliberate differences; docs/options.md and docs/migration.md#navigation updated."
+  ],
+  "checks": {
+    "happy_dom_upstream": "5232 pass, 231 expected-fail, 0 unexpected (pre-rebase tree 19bc21f = same runtime as a06134b; baseline dd262e7: 5183 pass, 51 unexpected)",
+    "wpt_full": "99462/106663 subtests, 0 unexpected after restoring two location-assignment records to '(harness)' (now needs-navigation timeouts, 0 passes before and after); release default binding, ee08231",
+    "realworld": "14 suites, native-dom, release default binding, ee08231: 13 pass; lexical only the 6 date-dependent DateTimeComponent failures (t170 exception)",
+    "memory_first": "no new state: changes are in existing navigation entry points and an argument check"
+  },
+  "perf": {
+    "setup": "A = main dd262e7, B = this change (ee08231 runtime, same as a06134b), C = second install of dd262e7 (A/A control); release default binding; 1 warmup per side then 3 rotated rounds; peak PSS of the process tree sampled every 0.25 s; medians",
+    "vueuse": "wall A 18.72 s, B 19.24 (+2.8%), C 19.77 (+5.6%); PSS A 643 MB, B 655, C 641",
+    "tldraw-editor": "wall A 9.41 s, B 9.49 (+0.9%), C 9.82 (+4.3%); PSS A 713, B 706, C 702",
+    "lexical": "process wall A 117.5 s, B 117.1 (-0.3%), C 118.8 (+1.1%); PSS A 2791, B 2748, C 2838",
+    "mantine": "process wall A 190.5 s, B 181.7 (-4.6%), C 182.5 (-4.2%); PSS A 2246, B 2240, C 2196",
+    "verdict": "every B-A within the A/A spread: no regression. The rebase onto 49263c1 only brought vitest/docs commits, not remeasured."
+  },
+  "gotchas": [
+    "bench:real refuses an install that differs from the workspace build, so the parent side of an A/B needs its own git worktree (built runtime/vitest/jest-environment, copied native-core binding) and installs run from it.",
+    "Real-world suites aren't pre-cloned in a fresh container; set NATIVE_DOM_REALWORLD_ROOT and let bench:real:install clone them.",
+    "Quote the gate's --filter './packages/*' when running it through eval or a loop, or the shell expands the glob (Task \"./packages/cli\" not found)."
+  ],
+  "follow_ups": [
+    "Link clicks to another document still do nothing (forms.ts activateHyperlinkForClick handles same-document fragments only); consider making them URL-only like script navigation.",
+    "setDragImage's Element check is duck-typed on nodeType === 1; a brand check would match Chromium for spoofed objects."
+  ],
+  "wip_branch": "wip/perf-2-t188 (can be deleted)"
+}
