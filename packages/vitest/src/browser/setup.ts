@@ -14,7 +14,10 @@ refreshWarmModulesAfterEntry();
 
 // The style Vitest's browser tester page puts in <head>: with it, body fills
 // the viewport, so a click on document.body lands on body, not on whatever
-// a test rendered at the top of the page.
+// a test rendered at the top of the page. Like the tester page's, the element
+// has no id or other attribute, so tests that count id'd elements don't see
+// it; it is found again through a symbol on the document, which survives this
+// module being evaluated again for each file in a reused worker.
 const testerStyle = `html {
   padding: 0;
   margin: 0;
@@ -24,14 +27,15 @@ body {
   margin: 0;
   min-height: 100vh;
 }`;
+const testerStyleKey = Symbol.for("@native-dom/vitest/tester-style");
 
 function ensureTesterStyle() {
   const document = (globalThis as any).document;
-  if (!document?.head || document.getElementById("vitest-tester-style")) return;
+  if (!document?.head || document[testerStyleKey]?.isConnected) return;
   const style = document.createElement("style");
-  style.id = "vitest-tester-style";
   style.textContent = testerStyle;
   document.head.prepend(style);
+  Object.defineProperty(document, testerStyleKey, { value: style, configurable: true });
 }
 
 ensureTesterStyle();
