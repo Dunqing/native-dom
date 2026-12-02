@@ -1,0 +1,16 @@
+{
+  "task": "t187",
+  "attempt": 2,
+  "status": "landed",
+  "sha": "2ae2442",
+  "approval": "decisions.md 2026-12-02 ~00:48 item 1 (option A), relayed by dispatcher 12",
+  "gate": "No rebase needed: 2ae2442's parent is main's head cec90fc, unchanged since attempt 1. The AGENTS.md gate passed on 6e1caac (identical tree), and the full WPT manifest (release default binding, after pnpm -w build) gave 99462/106663 subtests, 0 unexpected, on that tree. Records only (tests/compat/wpt manifest.json and pass-counts.json, tests/compat/happy-dom/manifest.json); no native-core, configuration or published-package files, so the native-core and release:packages:pack jobs don't apply. Dunqing is %an and %cn. CI disabled until release.",
+  "wpt": "0 unexpected (full manifest, 99462/106663).",
+  "happy_dom": "The 3 HTMLDialogElement entries are recorded as Chromium 158 behavior; 51 other unexpected entries from t185/t179 remain and go to t188.",
+  "summary": [
+    "Landed 2ae2442 on main: the 3 focusgroup top-layer WPT files are recorded as '(harness)' timeouts (testdriver send_keys) instead of t178's degenerate 0, and their stale realGaps reasons are dropped; 3 happy-dom dialog close/returnValue tests are recorded as expected failures per Chromium 158.",
+    "Cause, probes and follow-ups are in results/t187-a1.json."
+  ],
+  "wip_branch": "wip/perf-2-t187 (at 2ae2442; can be deleted)",
+  "ci": "CI disabled until release"
+}
