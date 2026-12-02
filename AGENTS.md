@@ -200,6 +200,10 @@ Vitest and Jest:
   runs: bisect order-dependent failures with a fresh `--fsModuleCachePath` per run.
 - Vitest's results cache also reorders files between runs; pin the order with a
   sequencer (`ND_ORDER` in `research/vitest/scripts/v21` on the research branch).
+  A sequencer set in a project config is ignored: set it at the root. A two-file
+  reproduction of a cross-file bug needs `--maxWorkers=1`.
+- Under `reuseWorkers`, Vite's pre-bundled deps are Vitest externals, so Node's ESM
+  cache keeps one instance per worker and `resetModules` doesn't re-evaluate them.
 - A fixture that imports `.css` needs a `declare module "*.css"` file for `pnpm -w check`
   (TS2882).
 - Lists of files to keep isolated under `isolate: false` depend on file order; confirm one
