@@ -1,0 +1,94 @@
+{
+ "task": "t202",
+ "attempt": 1,
+ "status": "blocked",
+ "sha": { "main": [] },
+ "question": "Installing a secret scanner (go install github.com/zricethezav/gitleaks/v8@v8.21.2) was refused by the session's permission check, so the full-history secret scan (item 1) did not run. Per the brief I did not work around it (no grep substitute) and landed nothing. Decide: allow installing gitleaks or trufflehog in a rerun of t202, or run it yourself, e.g. `git clone --mirror https://github.com/Dunqing/native-dom && gitleaks git --log-opts=\"--all\" native-dom.git`. Items 2-5 below are read-only findings; the item 2/3 fixes are ready to land in the rerun.",
+ "gate": "Not run: nothing landed. CI disabled until release.",
+ "summary": [
+  "Secret scan NOT run: scanner install refused by the permission check (no gitleaks or trufflehog in the container).",
+  "Read-only audit on a mirror clone (316 refs: 284 wip/ branches, 14 other branches, 17 tags), main at 541b415.",
+  "License gaps: ua.css (MPL-2.0) has no provenance line, Blitz-adapted files have no copyright notice, the published npm tarballs ship no LICENSE, and there is no NOTICE for the native binary. CONTRIBUTING.md and SECURITY.md are missing. Fixes not landed because the task is blocked.",
+  "10 commits on main have Claude <noreply@anthropic.com> as committer (author Dunqing), matching the report session's count."
+ ],
+ "secrets": "NOT SCANNED (scanner install refused). Unknown until a full-history scan of all 316 refs runs.",
+ "license": {
+  "findings": [
+   "LICENSE (root, MIT, 'native-dom contributors') present; no NOTICE file.",
+   "packages/native-core/src/stylo/ua.css has the MPL-2.0 header but no line naming the upstream sheet it derives from (stylo/mod.rs:3806 says the UA sheet had values 'from Servo or Gecko'). It is compiled into the .node binary (include_str! at stylo/mod.rs:99), so published binaries contain MPL-2.0 code.",
+   "ua.css also copies rules and values from Chromium's html.css (comments at lines 66, 76, 113, 248). Chromium's html.css carries BSD-style Apple/Google copyright headers: needs the user's judgment on attribution.",
+   "packages/native-core/src/stylo/hints.rs and dom.rs are 'Adapted from Blitz ... (MIT OR Apache-2.0)', but no Blitz copyright or license text is reproduced anywhere.",
+   "Published npm packages (runtime, vitest, vitest-environment, jest-environment, native-core, oxlint-plugin) declare MIT but have no LICENSE in their package directory, so the tarballs ship without license text; native-core's platform binaries also bundle MPL-2.0 Stylo crates with no third-party notice.",
+   "tests/compat/happy-dom has happy-dom's MIT LICENSE; packages/bench/src/happy-dom-compat-helpers.ts credits it. tests/compat/wpt holds only manifest/results (no vendored WPT tests) and names upstream's BSD-3-Clause. OK.",
+   "No other MPL-licensed or ported files found (grep for MPL, 'Mozilla Public License', ported/copied/adapted/derived from)."
+  ],
+  "fixes_ready_not_landed": [
+   "ua.css: provenance comment under the MPL header (confirm the exact upstream sheet first).",
+   "Root NOTICE: Blitz MIT/Apache-2.0 attribution for stylo/dom.rs and hints.rs; ua.css under MPL-2.0 with source in this repository; Stylo crates MPL-2.0; Chromium html.css attribution if wanted.",
+   "LICENSE (and NOTICE for native-core) in each published package; check with release:packages:pack."
+  ],
+  "user_judgment": [
+   "Whether the Chromium html.css values in ua.css need BSD attribution.",
+   "Whether to ship a generated third-party license file for the native binary's Cargo dependencies (e.g. cargo-about); that would be new release process."
+  ]
+ },
+ "files_added": "None (blocked). Missing and ready for the rerun: CONTRIBUTING.md (pointing to docs/contributing.md) and SECURITY.md (GitHub private vulnerability reporting, which the user enables in repository settings).",
+ "large_files_and_branches": {
+  "counts": "316 refs: 284 wip/ branches, 14 other branches, 17 tags. Mirror pack 83 MiB.",
+  "largest_branches_unique_vs_main_uncompressed_MB": {
+   "wip/vitest-v09": 552.0,
+   "research/browser-mode-on-native-dom": 310.1,
+   "wip/perf-2-t174": 293.3,
+   "wip/vitest-1-v15-repro": 275.2,
+   "wip/perf-2-t182-research": 269.7,
+   "wip/perf-2-t153": 264.2,
+   "wip/perf-2-t146": 261.4,
+   "wip/vitest-v10": 251.5,
+   "wip/perf-2-t72": 180.9,
+   "wip/perf-2-t41-fixid": 173.1,
+   "wip/perf-2-t41": 173.0,
+   "coord/perf-2": 75.9
+  },
+  "largest_blobs": [
+   "research/browser-mode/data/2026-11-29-reused-workers/passcounts/ariakit-noiso-clean.json 55.8 MB",
+   "research/vitest/data/2026-11-30-v09/fixed/reka-ui-core/warmup-partial.log.err 10.1 MB",
+   "research/browser-mode/data/2026-11-28-module-reuse/chromium-trace/chromium.json.gz 6.4 MB",
+   "many 4.6-6.2 MB passcount JSON and nuxt-ui/reka-ui-core *.log.err files under research/"
+  ],
+  "not_to_publish_candidates": [
+   "All 284 wip/ branches (work in progress, research data, logs).",
+   "coord/perf-2 and coord/vitest-1: boards with session ids, trigger ids and quoted user decisions.",
+   "claude/oxlint-require-browser-reason, claude/tender-edison-jq72ig (agent scratch branches).",
+   "triage/layout-classified, triage/realworld-stylo-layout, t108, spike/stylo-computed-style, perf/window-construction, fix/dom-insertion-form-names, feat/servo-structural-selectors: stale feature or spike branches (check whether merged).",
+   "research/browser-mode-on-native-dom and research/engine-components: keep only if the research data is meant to be public (~310 MB of logs and JSON on the first).",
+   "*.log.err research logs may contain local paths and environment details; not scanned."
+  ]
+ },
+ "agent_commits_on_main": {
+  "count": 10,
+  "note": "Author Dunqing, committer Claude <noreply@anthropic.com>; the other 1078 commits on main are Dunqing/Dunqing.",
+  "commits": [
+   "cedd7d5 2026-11-28 docs(runtime): put hostScheduleTask's comment back on it",
+   "b0f684d 2026-11-28 fix(runtime): fire selectionchange at text controls",
+   "0c9dc81 2026-11-27 fix(native-core): match :defined by each element's custom element state",
+   "e690652 2026-11-27 fix(runtime): give event interfaces their toStringTag",
+   "980266c 2026-11-27 fix(runtime): size ResizeObserver entries without window.getComputedStyle",
+   "e012e99 2026-11-27 fix(runtime): find body and head in the current tree",
+   "c6a1992 2026-11-27 fix(runtime): leave unnamed radios out of radio groups",
+   "2b39c99 2026-11-27 feat(vitest): add a switch that removes ResizeObserver",
+   "04a179c 2026-11-27 fix(runtime): give br, div, span, and other elements their own classes",
+   "c2c9f00 2026-11-27 fix(runtime): keep custom property names as written"
+  ]
+ },
+ "gotchas": [
+  "Installing a scanner with go install is refused by the auto-mode permission check in worker sessions; a rerun needs the user to allow it, or the user runs the scan.",
+  "Per-branch size with cat-file %(objectsize:disk) gives meaningless sums for deltified objects; use %(objectsize) (uncompressed)."
+ ],
+ "follow_ups": [
+  "Full-history secret scan of all refs (blocked on scanner permission).",
+  "Land CONTRIBUTING.md, SECURITY.md, NOTICE, ua.css provenance and per-package LICENSE once unblocked (gate: pnpm -w fmt, docs link check, release:packages:pack, AGENTS.md gate for the ua.css comment).",
+  "User: choose branches to delete or keep before the repository goes public; enable private vulnerability reporting.",
+  "User: decide about the 10 Claude-committed commits on main (history rewrite is the user's call)."
+ ],
+ "wip_branch": null
+}
