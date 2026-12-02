@@ -1,0 +1,223 @@
+{
+  "task": "t203",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "dff162b5d8871e7cb45f96de17fd7890968ec98e",
+  "research_branch": "research/browser-mode-on-native-dom",
+  "data": "research/browser-mode/data/2026-12-02-t203 (README.md has the table), scripts research/browser-mode/scripts/perf/t203",
+  "measured": {
+    "new": "dcde1284dba141dc995ba93aa76b7c3fc19b594a (worktree /home/user/nd-new)",
+    "old": "3ed8b2a (worktree /home/user/nd-old)",
+    "build": "each commit in its own worktree and own CARGO_TARGET_DIR: pnpm -w build, then napi build --platform --release --features layout. dcde128 binding md5 38e4e24bed7fde19c4fdbc9afe1502d1 (17,430,576 B); 3ed8b2a md5 e4a442e8974ef0c242d438d11ad2fe56 (17,426,464 B). Release profile confirmed: no overflow-check panic strings in either .node; the real-world harness reported both as release, stylo+layout (layout off). Installs carry the same md5s.",
+    "machine": "one 4-vCPU cloud container, 15 GB, Node 22.23.5, 2026-12-02"
+  },
+  "commits_in_range": [
+    "bdd7af5 perf(vitest): re-request the warm-modules snapshot after the test file entry in browser mode",
+    "9f756f6 refactor(vitest): use register unforgeable location helper",
+    "f7810e2 docs(agents): record a gotcha from v23",
+    "4724e37 docs: add license notices, CONTRIBUTING.md and SECURITY.md",
+    "6c028a0 docs(design): design the browser option for Chromium and Firefox profiles",
+    "6b10827 docs(design): plan the code reorganization for profiles and new web APIs",
+    "7db5e62 fix(vitest): evaluate native-dom modules per file in reused browser-mode workers",
+    "8debba2 docs(agents): record gotchas from v20",
+    "4e6d9ee docs(design): record the Vitest issues behind two workarounds",
+    "6dd4b20 fix(vitest): drop a file CSS imports between files in reused workers",
+    "7cba764 docs(agents): record gotchas from v21",
+    "63bdef3 fix(native-core): write the UA sheet Chromium rules from the HTML Standard",
+    "db0b826 test(wpt): refresh the report from a full run",
+    "dcde128 test(compat): refresh the happy-dom upstream report"
+  ],
+  "commits_note": "git log 3ed8b2a..dcde128 lists exactly these 14 (matches the brief). Code-affecting: bdd7af5, 9f756f6, 7db5e62, 6dd4b20 (packages/vitest browser mode) and 63bdef3 (native-core ua.css); the rest are docs, metadata or reports.",
+  "method": "Browser mode: whole browser project per project (t191 bm.sh adapted: sides new = dcde128 install ndN, aa = second dcde128 install ndN2, old = 3ed8b2a install ndO; install-clean.sh, no @testing-library/user-event or /dom in any install, checked), own fsModuleCachePath per side, warmup per side, then rotating rounds: 3 on all 7 projects, 6 on base-ui-solid, Vuetify, bits-ui and Preact (adaptive rule: effects within ~2x A/A). Peak PSS of the whole Vitest process tree via t75 mem-run2.mjs. bits-ui PSS follow-up: warmup + 8 rotating rounds with 4 sides (new, aa, old, old2 = second 3ed8b2a install). Real-world: all 14 suites, native-dom side, --extended --runs=1 --warmup=0, each suite alone, alternating sides per suite, roots rw (dcde128) and rw-old (3ed8b2a, hard-linked suite copies).",
+  "timed_suites_choice": "base-ui-solid (required) plus bits-ui and Vuetify: the most module loading after base-ui-solid by transformed modules in the per-side fsModuleCache (base-ui-solid 1506, bits-ui 782, Vuetify 746, Umbraco.UI 390, VueUse 370, Bootstrap 100); they are also the two style-heavy suites t204 timed. Preact PSS added as the brief asks (t191 lead).",
+  "table": [
+    {
+      "suite": "base-ui-solid",
+      "count_3ed8b2a": "10081-10085/10644 (t191: 10082-10085; here 10081-10085)",
+      "count_dcde128": "10082-10084/10644",
+      "wall_s_mean": {
+        "new": 239.47,
+        "aa": 243.35,
+        "old": 251.68,
+        "new_vs_old": "-4.9%"
+      },
+      "peak_pss_mb": {
+        "mean": {
+          "new": 1973,
+          "aa": 1994,
+          "old": 1925
+        },
+        "median": {
+          "new": 1939.5,
+          "aa": 1943.5,
+          "old": 1949
+        },
+        "new_vs_old_mean": "+2.5% (Welch t=0.63)"
+      },
+      "aa_spread": "wall 1.6%, PSS 1.1% (per-run PSS range 1772-2209 MB)",
+      "rounds": 6,
+      "verdict": "no regression: faster; PSS medians equal, mean difference driven by one 2209 MB run, not significant"
+    },
+    {
+      "suite": "Vuetify (Vitest 5)",
+      "count_3ed8b2a": "1393/1491",
+      "count_dcde128": "1392-1393/1491 (one 1392: VSelect virtual list ... divider flaked once in 7 new runs)",
+      "wall_s_mean": {
+        "new": 120.41,
+        "aa": 120.76,
+        "old": 120.67,
+        "new_vs_old": "-0.2%"
+      },
+      "peak_pss_mb": {
+        "mean": {
+          "new": 2707,
+          "aa": 2696,
+          "old": 2684
+        },
+        "median": {
+          "new": 2714,
+          "aa": 2707,
+          "old": 2660.5
+        },
+        "new_vs_old_mean": "+0.9% (t=0.66; aa vs old +0.4%)"
+      },
+      "aa_spread": "wall 0.3%, PSS 0.4% (per-run range 2552-2787 MB)",
+      "rounds": 6,
+      "verdict": "no regression"
+    },
+    {
+      "suite": "bits-ui",
+      "count_3ed8b2a": "1599-1601/1620",
+      "count_dcde128": "1599-1601/1620",
+      "wall_s_mean": {
+        "new": 31.31,
+        "aa": 31.32,
+        "old": 31.54,
+        "new_vs_old": "-0.7%"
+      },
+      "peak_pss_mb": {
+        "mean": {
+          "new": 1837,
+          "aa": 1829,
+          "old": 1792
+        },
+        "new_vs_old_mean": "+2.5% (t=1.60) in the main run",
+        "follow_up_8_rounds": {
+          "new": 1787,
+          "aa": 1799,
+          "old": 1813,
+          "old2": 1837,
+          "pooled_dcde128_vs_3ed8b2a": "1793 vs 1825 MB, -1.7% (t=-1.38)",
+          "old_vs_old2": "1.3%"
+        }
+      },
+      "aa_spread": "wall 0.0%, PSS 0.4% (dcde128 installs), 1.3% (3ed8b2a installs)",
+      "rounds": "6 + 8",
+      "verdict": "no regression: the +2.5% read in the main run reversed to -1.7% with a second 3ed8b2a install and 8 more rounds"
+    },
+    {
+      "suite": "Preact",
+      "count_3ed8b2a": "1473/1497",
+      "count_dcde128": "1473/1497",
+      "wall_s_mean": {
+        "new": 11,
+        "aa": 11.47,
+        "old": 11.23,
+        "new_vs_old": "-2.0%"
+      },
+      "peak_pss_mb": {
+        "mean": {
+          "new": 591,
+          "aa": 610,
+          "old": 601
+        },
+        "new_vs_old_mean": "-1.7%"
+      },
+      "aa_spread": "wall 4.3%, PSS 3.2%",
+      "rounds": 6,
+      "verdict": "no regression; t191 Preact PSS lead (+8% vs t174) is not from the dcde128 commits (it predates 3ed8b2a or is install noise)"
+    },
+    {
+      "suite": "VueUse",
+      "count_3ed8b2a": "749/766",
+      "count_dcde128": "749/766",
+      "wall_s_mean": {
+        "new": 18.26,
+        "aa": 17.69,
+        "old": 18.48
+      },
+      "peak_pss_mb": {
+        "mean": {
+          "new": 560,
+          "aa": 534,
+          "old": 571
+        }
+      },
+      "rounds": 3,
+      "verdict": "counts equal; no slowdown"
+    },
+    {
+      "suite": "Umbraco.UI",
+      "count_3ed8b2a": "1074/1122",
+      "count_dcde128": "1074/1122",
+      "wall_s_mean": {
+        "new": 17.65,
+        "aa": 17.75,
+        "old": 17.64
+      },
+      "peak_pss_mb": {
+        "mean": {
+          "new": 569,
+          "aa": 570,
+          "old": 562
+        }
+      },
+      "rounds": 3,
+      "verdict": "counts equal; no slowdown"
+    },
+    {
+      "suite": "Bootstrap",
+      "count_3ed8b2a": "1698/1707",
+      "count_dcde128": "1698/1707",
+      "wall_s_mean": {
+        "new": 13.6,
+        "aa": 13.46,
+        "old": 13.4
+      },
+      "peak_pss_mb": {
+        "mean": {
+          "new": 506,
+          "aa": 493,
+          "old": 499
+        }
+      },
+      "rounds": 3,
+      "verdict": "counts equal; within A/A"
+    }
+  ],
+  "browser_mode_failures": "The set of tests failing in every run is identical on new, aa and old for all 7 projects (base-ui-solid 84, Vuetify 98, bits-ui 17, Preact 12, VueUse 10, Umbraco.UI 48, Bootstrap 9). Run-to-run differences are flaky tests that also flake on 3ed8b2a or the A/A install (base-ui-solid menubar arrow-key/hover tests, checkbox indicator animation; bits-ui pin-input ArrowLeft, tooltip hover-leave), except Vuetify VSelect virtual list with selection should not fight the user scrolling when items include a divider, which failed once in 7 dcde128 runs and passed in all 7 A/A-install and 7 3ed8b2a runs; listed as a flake (backlog). Counts match t191 3ed8b2a ranges (research e79f21a, bm-whole).",
+  "real_world": {
+    "commit": "dcde128 vs 3ed8b2a, same run, alternating",
+    "build": "release --features layout bindings above, harness: release, stylo+layout, layout off",
+    "result": "13/14 suites exit 0 on both (tanstack-query-core, tanstack-react-query, tanstack-solid-query, nuxt-ui, tanstack-lit-query, tldraw-editor, tldraw-ui, element-plus, reka-ui-core, mui-material, vueuse, ariakit, mantine); lexical exits 1 on both with the same 8 DateTimeComponent date-dependent failures (t170 exception), same as t191 rw.out on 3ed8b2a. The harness prints no pass counts; exit 0 means every non-known-failure test passed."
+  },
+  "summary": [
+    "dcde128 verified against 3ed8b2a: no pass-count drop on any of the 7 browser-mode projects or the 14 Node real-world suites.",
+    "Timing: no slowdown on any suite; base-ui-solid -4.9% (bdd7af5/7db5e62 browser-mode work), others within the A/A spread.",
+    "Peak PSS: no regression outside the A/A spread. bits-ui read +2.5% in the main run; a follow-up with a second 3ed8b2a install and 8 more rounds gave -1.7%, so it was install/run noise. Preact PSS -1.7%, so t191 Preact lead is not in this range.",
+    "The tag plan (t190 attempt 2) can go to the user as far as t203 is concerned; CI disabled until release (not re-enabled)."
+  ],
+  "gotchas": [
+    "Two installs of the same build differ by about 1-1.5% in mean peak PSS on bits-ui (40 MB): an A/A install on only one side can make a 2.5% lead look real; add a second install of the old side before calling it.",
+    "The rebuilt dcde128 binding md5 (38e4e24b) differs from t204/t222 e6a1bc85 for the same commit: release builds here are not byte-reproducible across worktrees/target dirs; compare by commit and profile, not md5.",
+    "bm.sh needs rsync-free copying: the container has no rsync or cpio.",
+    "t191 setup-bm.sh needs pnpm exec svelte-kit sync instead of npx (as t204 noted); configs must be copied from t58/t146 configs."
+  ],
+  "follow_ups": [
+    "backlog (t203): Vuetify VSelect virtual list with selection should not fight the user scrolling when items include a divider failed once in 7 dcde128 runs (0 in the other 14); watch for a flake.",
+    "backlog (t203): delete wip/perf-2-t203 (pre-rebase copy of the data; the research branch has it)."
+  ],
+  "wip_branch": "wip/perf-2-t203",
+  "ci": "CI disabled until release (not re-enabled)",
+  "outward_actions": "pushed research/browser-mode-on-native-dom (dff162b) and wip/perf-2-t203; no tags, PRs, issues, deletions, force-pushes or CI changes"
+}
