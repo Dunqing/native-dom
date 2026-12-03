@@ -748,12 +748,25 @@ impl<'a> TElement for SN<'a> {
         &self,
         context: &SharedStyleContext,
     ) -> Option<Arc<Locked<PropertyDeclarationBlock>>> {
+        // An ended animation without fill stays in its set (engine/animation.rs) with
+        // no values: no empty block for it.
         let css = if self.sty().may_have_animations.load(Ordering::Relaxed) {
-            context.animations.get_animation_declarations(
-                &AnimationSetKey::new_for_non_pseudo(TNode::opaque(self)),
-                context.current_time_for_animations,
-                &self.shared().lock,
-            )
+            context
+                .animations
+                .sets
+                .read()
+                .get(&AnimationSetKey::new_for_non_pseudo(TNode::opaque(self)))
+                .and_then(|set| {
+                    set.get_value_map_for_active_animations(context.current_time_for_animations)
+                })
+                .filter(|map| !map.is_empty())
+                .map(|map| {
+                    Arc::new(
+                        self.shared()
+                            .lock
+                            .wrap(PropertyDeclarationBlock::from_animation_value_map(&map)),
+                    )
+                })
         } else {
             None
         };

@@ -1,12 +1,212 @@
 //! The document timeline: CSS animations and transitions, Web Animations ticks and
 //! their events.
+//!
+//! Stylo runs the animations; this file moves them along the timeline and fires their
+//! events as Chromium does (CSS Animations 2, "Event dispatch"), which needs a little
+//! state Stylo doesn't keep, in [`AnimationMarks`]:
+//!
+//! - An ended animation stays in its set, paused at its end. Stylo drops a `Finished`
+//!   animation at the element's next restyle, which would lose `animation-fill-mode:
+//!   forwards` and let a later update of the element's animations (a changed
+//!   `animation-name` list, or changed `@keyframes`) start it again.
+//! - Whether an animation's `animationstart` fired: an animation created paused in its
+//!   active phase fires it at once, and Stylo marks every updated animation as new.
 
+use crate::stylo::dom::Entry;
 use crate::stylo::{is_connected, AnimationEvent, AnimationEventKind, StyleEngine};
 use crate::DocumentStore;
+use rustc_hash::FxHashMap;
 use std::sync::atomic::Ordering;
-use style::animation::{AnimationState, KeyframesIterationState};
+use style::animation::{
+    Animation, AnimationSetKey, AnimationState, ElementAnimationSet, KeyframesIterationState,
+    Transition,
+};
 use style::invalidation::element::restyle_hints::RestyleHint;
+use style::properties::longhands::animation_direction::computed_value::single_value::T as AnimationDirection;
+use style::properties::longhands::animation_fill_mode::computed_value::single_value::T as FillMode;
 use style::properties::{LonghandId, PropertyDeclarationId};
+use style::Atom;
+
+/// What the engine knows of each CSS animation beyond Stylo's state, by set and name
+/// (Stylo keeps one animation per name in a set).
+#[derive(Default)]
+pub(in crate::stylo) struct AnimationMarks(FxHashMap<AnimationSetKey, Vec<Mark>>);
+
+struct Mark {
+    name: Atom,
+    /// Ended: its `animationend` fired. It is held as paused at the end of its last
+    /// iteration, which started at this time.
+    ended: Option<f64>,
+}
+
+impl AnimationMarks {
+    fn get(&self, key: &AnimationSetKey, name: &Atom) -> Option<&Mark> {
+        self.0.get(key)?.iter().find(|mark| mark.name == *name)
+    }
+
+    pub(in crate::stylo) fn ended(&self, key: &AnimationSetKey, name: &Atom) -> Option<f64> {
+        self.get(key, name)?.ended
+    }
+
+    /// Records that the animation's start was delivered.
+    fn start(&mut self, key: &AnimationSetKey, name: &Atom) {
+        let marks = self.0.entry(key.clone()).or_default();
+        if !marks.iter().any(|mark| mark.name == *name) {
+            marks.push(Mark {
+                name: name.clone(),
+                ended: None,
+            });
+        }
+    }
+
+    fn end(&mut self, key: &AnimationSetKey, name: &Atom, started_at: f64) {
+        let marks = self.0.entry(key.clone()).or_default();
+        match marks.iter_mut().find(|mark| mark.name == *name) {
+            Some(mark) => mark.ended = Some(started_at),
+            None => marks.push(Mark {
+                name: name.clone(),
+                ended: Some(started_at),
+            }),
+        }
+    }
+}
+
+/// The iteration the animation is in, counted from 0.
+fn iteration(animation: &Animation) -> f64 {
+    match animation.iteration_state {
+        KeyframesIterationState::Finite(current, _)
+        | KeyframesIterationState::Infinite(current) => current,
+    }
+}
+
+/// The iteration count, infinite for `infinite`.
+fn iterations(animation: &Animation) -> f64 {
+    match animation.iteration_state {
+        KeyframesIterationState::Finite(_, max) => max,
+        KeyframesIterationState::Infinite(_) => f64::INFINITY,
+    }
+}
+
+/// The active duration, in seconds.
+pub(in crate::stylo) fn active_duration(animation: &Animation) -> f64 {
+    let iterations = iterations(animation);
+    if iterations == 0.0 {
+        0.0
+    } else {
+        iterations * animation.duration
+    }
+}
+
+/// When the first iteration starts on the timeline (after the delay).
+fn first_iteration_start(animation: &Animation) -> f64 {
+    animation.started_at - iteration(animation) * animation.duration
+}
+
+/// The `elapsedTime` of an `animationstart`: how far into its active duration a
+/// negative delay starts it.
+pub(in crate::stylo) fn start_elapsed(animation: &Animation) -> f64 {
+    // `+ 0.0` turns the -0 of a zero delay into 0.
+    (-animation.delay).clamp(0.0, active_duration(animation)) + 0.0
+}
+
+/// The `elapsedTime` of an `animationcancel`: its active time when canceled. A canceled
+/// animation has lost its paused progress, so this counts from its start.
+fn cancel_elapsed(animation: &Animation, now: f64) -> f64 {
+    (now - first_iteration_start(animation)).clamp(0.0, active_duration(animation))
+}
+
+fn transition_start_elapsed(transition: &Transition) -> f64 {
+    (-transition.delay).clamp(0.0, transition.property_animation.duration) + 0.0
+}
+
+fn transition_name(transition: &Transition) -> String {
+    transition
+        .property_animation
+        .property_id()
+        .name()
+        .into_owned()
+}
+
+/// Moves `animation` on by `n` whole iterations, as Stylo's private `iterate_by` does.
+fn iterate(animation: &mut Animation, n: f64) {
+    if n < 1.0 {
+        return;
+    }
+    match &mut animation.iteration_state {
+        KeyframesIterationState::Finite(current, _)
+        | KeyframesIterationState::Infinite(current) => *current += n,
+    }
+    animation.started_at += animation.duration * n;
+    if matches!(
+        animation.direction,
+        AnimationDirection::Alternate | AnimationDirection::AlternateReverse
+    ) && n % 2.0 == 1.0
+    {
+        animation.current_direction = match animation.current_direction {
+            AnimationDirection::Normal => AnimationDirection::Reverse,
+            _ => AnimationDirection::Normal,
+        };
+    }
+}
+
+/// The whole iterations a running animation completed by `now`, up to its last one.
+/// Stylo's `iterate_if_necessary` moves one iteration a call, so after a gap of several
+/// an infinite animation would show a past iteration's end.
+fn completed_iterations(animation: &Animation, now: f64) -> f64 {
+    let passed = ((now - animation.started_at) / animation.duration).ceil() - 1.0;
+    let remaining = iterations(animation) - iteration(animation);
+    passed.min(remaining.ceil() - 1.0).max(0.0)
+}
+
+/// Holds `animation` at the end of its active duration: paused there, so that Stylo
+/// keeps it and its fill applies (see the module comment).
+fn hold_at_end(animation: &mut Animation) {
+    let remaining = iterations(animation) - iteration(animation);
+    animation.state = AnimationState::Paused(remaining.clamp(0.0, 1.0));
+}
+
+/// Moves a finite animation to its last iteration and holds it at its end, as
+/// `finish()` does.
+fn finish(animation: &mut Animation) {
+    let last = (iterations(animation).ceil() - 1.0).max(0.0);
+    iterate(animation, last - iteration(animation));
+    hold_at_end(animation);
+}
+
+/// The entry of the element an animation set belongs to.
+pub(in crate::stylo) fn set_entry<'a>(
+    nodes: &'a [Option<Box<Entry>>],
+    key: &AnimationSetKey,
+) -> Option<&'a Entry> {
+    nodes.get(key.node.0 - 1).and_then(|e| e.as_deref())
+}
+
+fn ticking(state: &AnimationState) -> bool {
+    matches!(state, AnimationState::Pending | AnimationState::Running)
+}
+
+/// Whether a style was computed for the set's element (or pseudo-element) and it isn't
+/// `display: none`. The traversal clears the styles of a `display: none` element's
+/// descendants.
+fn rendered(entry: &Entry, key: &AnimationSetKey) -> bool {
+    let Some(data) = entry.el.as_deref().and_then(|sty| sty.element_data()) else {
+        return false;
+    };
+    let Some(primary) = data.styles.get_primary() else {
+        return false;
+    };
+    if primary.get_box().display.is_none() {
+        return false;
+    }
+    match &key.pseudo_element {
+        None => true,
+        Some(pseudo) => data
+            .styles
+            .pseudos
+            .get(pseudo)
+            .is_some_and(|style| !style.get_box().display.is_none()),
+    }
+}
 
 impl StyleEngine {
     /// Sets the document timeline's time, in seconds. Time only moves forward; when
@@ -24,11 +224,9 @@ impl StyleEngine {
     pub(super) fn animating_layout(&self) -> bool {
         let sets = self.animations.sets.read();
         sets.values().any(|set| {
-            set.animations
-                .iter()
-                .any(|a| !matches!(a.state, AnimationState::Finished | AnimationState::Canceled))
+            set.animations.iter().any(|a| ticking(&a.state))
                 || set.transitions.iter().any(|t| {
-                    !matches!(t.state, AnimationState::Finished | AnimationState::Canceled)
+                    ticking(&t.state)
                         && !matches!(
                             t.property_animation.property_id(),
                             PropertyDeclarationId::Longhand(
@@ -73,25 +271,29 @@ impl StyleEngine {
 
     /// Advances the running animations and transitions to `now` before a traversal, as
     /// Servo's script thread does: starts the ones whose delay ended, iterates and
-    /// finishes keyframe animations, finishes transitions, and marks their elements for
-    /// restyling so the traversal applies their values at `now`.
+    /// ends keyframe animations, finishes transitions, and marks their elements for
+    /// restyling so the traversal applies their values at `now`. When the timeline
+    /// hasn't moved since the last tick, nothing has changed, and only the sets of
+    /// elements that left the document go.
     pub(super) fn tick_animations(&mut self, store: &DocumentStore) {
         let now = self.now;
+        let moved = now != self.ticked_at;
+        self.ticked_at = now;
         let mut animated = Vec::new();
         let mut events = Vec::new();
         let mut sets = self.animations.sets.write();
         for (key, set) in sets.iter_mut() {
-            let entry = self
-                .nodes
-                .get(key.node.0 - 1)
-                .and_then(|e| e.as_deref())
-                .filter(|entry| is_connected(store, entry.id));
+            let entry = set_entry(&self.nodes, key).filter(|entry| is_connected(store, entry.id));
             let Some(entry) = entry else {
                 // The element left the document: it is never restyled to cancel them.
                 set.animations.clear();
                 set.transitions.clear();
                 continue;
             };
+            // Paused and ended animations hold their values while time passes.
+            if !moved || !set.needs_animation_ticks() {
+                continue;
+            }
             // Each event with the time it happened, which orders the tick's events.
             let mut event = |kind, name: String, elapsed: f64, at: f64| {
                 events.push((
@@ -106,53 +308,51 @@ impl StyleEngine {
                 ))
             };
             for animation in set.animations.iter_mut() {
-                if animation.state == AnimationState::Pending && animation.started_at <= now {
+                let was_pending = animation.state == AnimationState::Pending;
+                if was_pending && animation.started_at <= now {
                     animation.state = AnimationState::Running;
+                    self.marks.start(key, &animation.name);
                     event(
                         AnimationEventKind::AnimationStart,
                         animation.name.to_string(),
-                        0.0,
+                        start_elapsed(animation),
                         animation.started_at,
                     );
                 }
-                if animation.iterate_if_necessary(now) {
-                    let iteration = match animation.iteration_state {
-                        KeyframesIterationState::Infinite(current)
-                        | KeyframesIterationState::Finite(current, _) => current,
-                    };
-                    event(
-                        AnimationEventKind::AnimationIteration,
-                        animation.name.to_string(),
-                        iteration * animation.duration,
-                        animation.started_at,
-                    );
+                if animation.state != AnimationState::Running {
+                    continue;
                 }
-                if animation.state == AnimationState::Running && animation.has_ended(now) {
-                    animation.state = AnimationState::Finished;
-                    let iterations = match animation.iteration_state {
-                        KeyframesIterationState::Finite(_, max) => max,
-                        KeyframesIterationState::Infinite(current) => current,
-                    };
+                let completed = completed_iterations(animation, now);
+                iterate(animation, completed);
+                if animation.has_ended(now) {
+                    // Into the after phase: only `animationend`, even when iterations
+                    // passed since the last tick.
+                    let started_at = animation.started_at;
+                    let end = first_iteration_start(animation) + active_duration(animation);
+                    hold_at_end(animation);
+                    self.marks.end(key, &animation.name, started_at);
                     event(
                         AnimationEventKind::AnimationEnd,
                         animation.name.to_string(),
-                        iterations * animation.duration,
-                        animation.started_at + animation.duration,
+                        active_duration(animation),
+                        end,
+                    );
+                } else if completed >= 1.0 && !was_pending {
+                    event(
+                        AnimationEventKind::AnimationIteration,
+                        animation.name.to_string(),
+                        iteration(animation) * animation.duration,
+                        animation.started_at,
                     );
                 }
             }
             for transition in set.transitions.iter_mut() {
-                let name = transition
-                    .property_animation
-                    .property_id()
-                    .name()
-                    .into_owned();
                 if transition.state == AnimationState::Pending && transition.start_time <= now {
                     transition.state = AnimationState::Running;
                     event(
                         AnimationEventKind::TransitionStart,
-                        name.clone(),
-                        0.0,
+                        transition_name(transition),
+                        transition_start_elapsed(transition),
                         transition.start_time,
                     );
                 }
@@ -160,7 +360,7 @@ impl StyleEngine {
                     transition.state = AnimationState::Finished;
                     event(
                         AnimationEventKind::TransitionEnd,
-                        name,
+                        transition_name(transition),
                         transition.property_animation.duration,
                         transition.start_time + transition.property_animation.duration,
                     );
@@ -188,23 +388,34 @@ impl StyleEngine {
         }
     }
 
-    /// After a traversal: reports the transitions it started (`transitionrun`, and
-    /// `transitionstart` when they have no delay, as Chromium fires both in one frame)
-    /// and the animations and transitions it canceled, then drops finished ones.
+    /// After a traversal: reports the transitions and animations it started
+    /// (`transitionrun`, and `transitionstart` when they have no delay, as Chromium
+    /// fires both in one frame) and the ones it canceled, then drops finished and
+    /// canceled ones.
     pub(super) fn settle_animations(&mut self) {
         let now = self.now;
         let mut events = Vec::new();
         let pending_events = &mut self.animation_events;
+        let marks = &mut self.marks;
         let mut sets = self.animations.sets.write();
         for (key, set) in sets.iter_mut() {
-            let Some(target) = self
-                .nodes
-                .get(key.node.0 - 1)
-                .and_then(|e| e.as_deref())
-                .map(|entry| entry.id)
-            else {
+            let Some(entry) = set_entry(&self.nodes, key) else {
                 continue;
             };
+            let target = entry.id;
+            // Only sets the traversal created, updated or canceled have something to
+            // settle; most hold animations that just ran on.
+            let touched = set
+                .animations
+                .iter()
+                .any(|a| a.is_new || a.state == AnimationState::Canceled)
+                || set
+                    .transitions
+                    .iter()
+                    .any(|t| t.is_new || t.state == AnimationState::Canceled);
+            if !touched {
+                continue;
+            }
             let mut event = |kind, name: String, elapsed: f64| {
                 events.push(AnimationEvent {
                     kind,
@@ -215,26 +426,41 @@ impl StyleEngine {
                 })
             };
             for transition in set.transitions.iter_mut() {
-                let name = transition
-                    .property_animation
-                    .property_id()
-                    .name()
-                    .into_owned();
                 if transition.state == AnimationState::Canceled {
                     let elapsed = (now - transition.start_time)
                         .clamp(0.0, transition.property_animation.duration);
-                    event(AnimationEventKind::TransitionCancel, name, elapsed);
+                    event(
+                        AnimationEventKind::TransitionCancel,
+                        transition_name(transition),
+                        elapsed,
+                    );
                 } else if transition.is_new {
-                    event(AnimationEventKind::TransitionRun, name.clone(), 0.0);
+                    let elapsed = transition_start_elapsed(transition);
+                    event(
+                        AnimationEventKind::TransitionRun,
+                        transition_name(transition),
+                        elapsed,
+                    );
                     if transition.state == AnimationState::Pending && transition.start_time <= now {
                         transition.state = AnimationState::Running;
-                        event(AnimationEventKind::TransitionStart, name, 0.0);
+                        event(
+                            AnimationEventKind::TransitionStart,
+                            transition_name(transition),
+                            elapsed,
+                        );
                     }
                 }
                 transition.is_new = false;
             }
             for animation in set.animations.iter_mut() {
+                let mark = marks.get(key, &animation.name);
+                let started = mark.is_some();
+                let ended = mark.and_then(|mark| mark.ended);
                 if animation.state == AnimationState::Canceled {
+                    // An ended animation leaves silently (from the after phase).
+                    if ended.is_some() {
+                        continue;
+                    }
                     // Canceled before a frame delivered its start: Chromium fires
                     // neither event.
                     let queued = pending_events.iter().position(|e| {
@@ -250,31 +476,53 @@ impl StyleEngine {
                     event(
                         AnimationEventKind::AnimationCancel,
                         animation.name.to_string(),
-                        0.0,
+                        cancel_elapsed(animation, now),
                     );
-                } else if animation.is_new
-                    && animation.state == AnimationState::Pending
-                    && animation.started_at <= now
-                {
-                    animation.state = AnimationState::Running;
-                    event(
-                        AnimationEventKind::AnimationStart,
-                        animation.name.to_string(),
-                        0.0,
-                    );
+                    continue;
+                }
+                if let Some(started_at) = ended {
+                    // An update of the element's animations rebuilt it from its style,
+                    // which unpauses it: hold it at its end again.
+                    if !matches!(animation.state, AnimationState::Paused(_)) {
+                        animation.started_at = started_at;
+                        hold_at_end(animation);
+                    }
+                } else if animation.is_new && !started {
+                    let active = match animation.state {
+                        AnimationState::Pending => animation.started_at <= now,
+                        // Created paused: in its active phase unless still in its delay.
+                        AnimationState::Paused(progress) => progress >= 0.0,
+                        _ => false,
+                    };
+                    if active {
+                        if animation.state == AnimationState::Pending {
+                            animation.state = AnimationState::Running;
+                        }
+                        marks.start(key, &animation.name);
+                        event(
+                            AnimationEventKind::AnimationStart,
+                            animation.name.to_string(),
+                            start_elapsed(animation),
+                        );
+                    }
                 }
                 animation.is_new = false;
             }
             set.clear_canceled_animations();
+            if let Some(set_marks) = marks.0.get_mut(key) {
+                set_marks.retain(|mark| set.animations.iter().any(|a| a.name == mark.name));
+            }
         }
         let mut finished = Vec::new();
         sets.retain(|key, set| {
             let keep = !set.is_empty();
             if !keep {
                 finished.push(key.node);
+                marks.0.remove(key);
             }
             keep
         });
+        marks.0.retain(|_, set_marks| !set_marks.is_empty());
         for node in finished {
             if sets.keys().any(|key| key.node == node) {
                 continue;
@@ -289,9 +537,6 @@ impl StyleEngine {
             }
         }
         self.animating = sets.values().any(|set| set.needs_animation_ticks());
-        let ticking = |state: &AnimationState| {
-            matches!(state, AnimationState::Pending | AnimationState::Running)
-        };
         self.needs_ticks = sets.values().any(|set| {
             set.transitions.iter().any(|t| ticking(&t.state))
                 || set.animations.iter().any(|a| {
@@ -302,5 +547,452 @@ impl StyleEngine {
         drop(sets);
         events.sort_by_key(|event| event.target.index());
         self.animation_events.extend(events);
+    }
+
+    /// After a traversal's first pass, the changes to animations whose values that pass
+    /// already applied, so that the second pass restyles their elements (returns
+    /// whether it must run):
+    ///
+    /// - The animations and transitions of elements that aren't rendered are canceled,
+    ///   as Servo does for nodes that leave the fragment tree. Their cancel events
+    ///   follow in `settle_animations`.
+    /// - Stylo cancels an animation that leaves `animation-name` after the cascade gave
+    ///   the element its value, and doesn't recascade.
+    /// - Animations created past their end (by a negative delay longer than their
+    ///   active duration) start and end at once, as in Chromium. Stylo gives a pending
+    ///   animation its end keyframe there, which is right only when it fills forwards.
+    pub(super) fn settle_first_pass(&mut self, store: &DocumentStore) -> bool {
+        let now = self.now;
+        let mut restyle = Vec::new();
+        let mut sets = self.animations.sets.write();
+        for (key, set) in sets.iter_mut() {
+            let Some(entry) = set_entry(&self.nodes, key) else {
+                continue;
+            };
+            if !rendered(entry, key) {
+                if !set.is_empty() {
+                    cancel_unrendered(set, &self.marks, key);
+                    // Inside a display: none subtree the element has no style to fix.
+                    if entry
+                        .el
+                        .as_deref()
+                        .is_some_and(|sty| sty.element_data().is_some())
+                    {
+                        restyle.push(entry.id);
+                    }
+                }
+                continue;
+            }
+            if set
+                .animations
+                .iter()
+                .any(|a| a.state == AnimationState::Canceled)
+            {
+                restyle.push(entry.id);
+            }
+            for animation in set.animations.iter_mut() {
+                if !animation.is_new
+                    || animation.state != AnimationState::Pending
+                    || animation.started_at > now
+                {
+                    continue;
+                }
+                let remaining = iterations(animation) - iteration(animation);
+                let progress = (now - animation.started_at) / animation.duration;
+                if remaining > 1.0 || progress < remaining {
+                    continue;
+                }
+                let started = self.marks.get(key, &animation.name).is_some();
+                let mut event = |kind, elapsed| {
+                    self.animation_events.push(AnimationEvent {
+                        kind,
+                        target: entry.id,
+                        name: animation.name.to_string(),
+                        elapsed,
+                        pseudo: key.pseudo_element,
+                    })
+                };
+                if !started {
+                    event(AnimationEventKind::AnimationStart, start_elapsed(animation));
+                }
+                event(AnimationEventKind::AnimationEnd, active_duration(animation));
+                self.marks.start(key, &animation.name);
+                self.marks.end(key, &animation.name, animation.started_at);
+                hold_at_end(animation);
+                animation.is_new = false;
+                if !fills_forwards(animation) {
+                    restyle.push(entry.id);
+                }
+            }
+        }
+        drop(sets);
+        restyle.dedup();
+        for &id in &restyle {
+            if let Some(sty) = self.nodes[id.index()]
+                .as_ref()
+                .and_then(|e| e.el.as_deref())
+            {
+                if let Some(mut data) = sty.element_data_mut() {
+                    data.hint.insert(RestyleHint::RESTYLE_SELF);
+                }
+            }
+            self.mark_ancestors_dirty(store, id);
+        }
+        !restyle.is_empty()
+    }
+
+    /// Whether a CSS animation ended and is held at its end (see the module comment).
+    pub(in crate::stylo) fn animation_ended(&self, key: &AnimationSetKey, name: &Atom) -> bool {
+        self.marks.ended(key, name).is_some()
+    }
+
+    /// Ends a CSS animation for `finish()`: its last iteration, held at its end.
+    /// Returns whether its start had been delivered, false when `finish()` jumped over
+    /// its delay. The caller checked that it is finite and hasn't ended.
+    pub(in crate::stylo) fn finish_css_animation(
+        marks: &mut AnimationMarks,
+        key: &AnimationSetKey,
+        animation: &mut Animation,
+    ) -> bool {
+        let started = marks.get(key, &animation.name).is_some();
+        finish(animation);
+        marks.end(key, &animation.name, animation.started_at);
+        started
+    }
+}
+
+/// Cancels the animations and transitions of an element that isn't rendered. The ones
+/// Stylo just created, and ended ones, go silently, as Chromium never creates or keeps
+/// them for an element without a box.
+fn cancel_unrendered(set: &mut ElementAnimationSet, marks: &AnimationMarks, key: &AnimationSetKey) {
+    set.animations.retain(|animation| {
+        let mark = marks.get(key, &animation.name);
+        let ended = mark.is_some_and(|mark| mark.ended.is_some());
+        !ended && !(animation.is_new && mark.is_none())
+    });
+    set.transitions.retain(|transition| !transition.is_new);
+    set.cancel_all_animations();
+}
+
+/// Whether an ended animation still applies its end values.
+pub(in crate::stylo) fn fills_forwards(animation: &Animation) -> bool {
+    matches!(animation.fill_mode, FillMode::Forwards | FillMode::Both)
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::stylo::{CssAnimationControl, CssAnimationState, StyleEngine};
+    use crate::{parse_html_document, DocumentStore, NodeId};
+
+    const KEYFRAMES: &str = "@keyframes w { from { width: 0px } to { width: 100px } } \
+                             @keyframes h { from { height: 0px } to { height: 100px } } \
+                             div { width: 40px; height: 40px }";
+
+    struct Doc {
+        store: DocumentStore,
+        engine: StyleEngine,
+    }
+
+    impl Doc {
+        fn new(html: &str, css: &str) -> Self {
+            let mut doc = Doc {
+                store: parse_html_document(html).unwrap(),
+                engine: StyleEngine::new(1024, 768),
+            };
+            doc.engine
+                .set_author_sheets(vec![format!("{KEYFRAMES} {css}")]);
+            doc.flush();
+            doc
+        }
+
+        fn id(&self, name: &str) -> NodeId {
+            self.store
+                .element_by_id(self.store.document_node(), name)
+                .unwrap()
+                .unwrap()
+        }
+
+        fn flush(&mut self) {
+            self.engine.flush(&mut self.store, 0.0);
+        }
+
+        fn at(&mut self, seconds: f64) {
+            self.engine.set_time(seconds);
+            self.flush();
+        }
+
+        fn set(&mut self, id: &str, attribute: &str, value: &str) {
+            let id = self.id(id);
+            self.store.set_attribute(id, attribute, value).unwrap();
+            self.flush();
+        }
+
+        fn value(&self, id: &str, property: &str) -> String {
+            self.engine
+                .value(&self.store, self.id(id), property)
+                .unwrap()
+        }
+
+        /// The events since the last call, as `type:name:elapsed`.
+        fn events(&mut self) -> Vec<String> {
+            self.engine
+                .take_animation_events()
+                .into_iter()
+                .map(|e| format!("{}:{}:{}", e.kind.event_type(), e.name, e.elapsed))
+                .collect()
+        }
+    }
+
+    #[test]
+    fn an_ended_animation_keeps_its_fill_across_restyles() {
+        let mut doc = Doc::new(
+            "<div id=a></div>",
+            "#a.go { animation: w 1s linear forwards } #a.x { color: red }",
+        );
+        doc.set("a", "class", "go");
+        doc.at(2.0);
+        assert_eq!(doc.events(), ["animationstart:w:0", "animationend:w:1"]);
+        assert_eq!(doc.value("a", "width"), "100px");
+        // The element's own restyle keeps the fill (Stylo drops finished animations).
+        doc.set("a", "class", "go x");
+        assert_eq!(doc.value("a", "width"), "100px");
+        doc.set("a", "style", "height: 5px");
+        doc.at(3.0);
+        assert_eq!(doc.value("a", "width"), "100px");
+        let listed = doc.engine.css_animations(&doc.store);
+        assert_eq!(listed.len(), 1);
+        assert_eq!(listed[0].state, CssAnimationState::Finished);
+        assert!(!doc.engine.animating());
+        // Removing it from animation-name drops it without an animationcancel.
+        doc.set("a", "class", "x");
+        assert_eq!(doc.value("a", "width"), "40px");
+        assert!(doc.events().is_empty());
+        assert!(doc.engine.css_animations(&doc.store).is_empty());
+    }
+
+    #[test]
+    fn an_ended_animation_without_fill_is_not_listed_or_restarted() {
+        let mut doc = Doc::new(
+            "<div id=a></div>",
+            // A new name goes first: Stylo starts no name after one it already has
+            // (docs/design/stylo-servo-gaps.md).
+            "#a.go { animation: w 1s linear } #a.two { animation: h 1s linear, w 1s linear }",
+        );
+        doc.set("a", "class", "go");
+        doc.at(2.0);
+        assert_eq!(doc.events(), ["animationstart:w:0", "animationend:w:1"]);
+        assert_eq!(doc.value("a", "width"), "40px");
+        assert!(doc.engine.css_animations(&doc.store).is_empty());
+        // A new animation-name list keeps the ended animation as it is.
+        doc.set("a", "class", "two");
+        assert_eq!(doc.events(), ["animationstart:h:0"]);
+        assert_eq!(doc.value("a", "width"), "40px");
+        assert_eq!(doc.value("a", "height"), "0px");
+        doc.at(3.5);
+        assert_eq!(doc.events(), ["animationend:h:1"]);
+    }
+
+    #[test]
+    fn changed_keyframes_reach_animations() {
+        let mut doc = Doc::new(
+            "<div id=a></div><div id=b></div><div id=c></div>",
+            "#a { animation: w 2s linear } #b { animation: later 1s linear } \
+             #c { animation: h 1s linear forwards }",
+        );
+        assert_eq!(doc.events(), ["animationstart:w:0", "animationstart:h:0"]);
+        doc.at(1.0);
+        assert_eq!(doc.events(), ["animationend:h:1"]);
+        assert_eq!(doc.value("a", "width"), "50px");
+        // Keyframes added later start the animation that names them, and changed ones
+        // apply to the running animation. The ended one keeps its end.
+        doc.engine.set_author_sheets(vec![
+            format!(
+                "{KEYFRAMES} #a {{ animation: w 2s linear }} #b {{ animation: later 1s linear }} \
+                 #c {{ animation: h 1s linear forwards }}"
+            )
+            .replace("to { width: 100px }", "to { width: 200px }"),
+            "@keyframes later { to { height: 10px } }".to_owned(),
+        ]);
+        doc.flush();
+        assert_eq!(doc.value("a", "width"), "100px");
+        assert_eq!(doc.value("c", "height"), "100px");
+        assert_eq!(doc.events(), ["animationstart:later:0"]);
+        doc.at(2.5);
+        assert_eq!(doc.events(), ["animationend:w:2", "animationend:later:1"]);
+    }
+
+    #[test]
+    fn display_none_cancels_animations_and_transitions() {
+        let mut doc = Doc::new(
+            "<section id=p><div id=a></div><div id=t></div></section><div id=n></div>",
+            "#a { animation: w 1s linear } #t { opacity: 1; transition: opacity 1s linear } \
+             #t.on { opacity: 0 } .hide { display: none } \
+             #n.go { display: none; animation: w 1s linear }",
+        );
+        doc.set("t", "class", "on");
+        assert_eq!(
+            doc.events(),
+            [
+                "animationstart:w:0",
+                "transitionrun:opacity:0",
+                "transitionstart:opacity:0"
+            ]
+        );
+        // An element that is display: none from the start runs no animation.
+        doc.set("n", "class", "go");
+        assert!(doc.events().is_empty());
+        assert!(doc
+            .engine
+            .css_animations(&doc.store)
+            .iter()
+            .all(|item| item.target != doc.id("n")));
+        // An ancestor becoming display: none cancels them.
+        doc.engine.set_time(0.25);
+        doc.set("p", "class", "hide");
+        assert_eq!(
+            doc.events(),
+            ["animationcancel:w:0.25", "transitioncancel:opacity:0.25"]
+        );
+        assert!(!doc.engine.animating());
+        // Shown again, the animation starts over.
+        doc.engine.set_time(0.5);
+        doc.set("p", "class", "");
+        assert_eq!(doc.events(), ["animationstart:w:0"]);
+        doc.at(1.0);
+        assert_eq!(doc.value("a", "width"), "50px");
+        // The element itself becoming display: none.
+        doc.set("a", "class", "hide");
+        assert_eq!(doc.events(), ["animationcancel:w:0.5"]);
+    }
+
+    #[test]
+    fn events_have_their_elapsed_times() {
+        let mut doc = Doc::new(
+            "<div id=a></div><div id=b></div><div id=t></div>",
+            "#a.go { animation: w 1s linear -0.25s 3 } #b.go { animation: w 1s linear -5s } \
+             #t { opacity: 1; transition: opacity 1s linear -0.25s } #t.on { opacity: 0 }",
+        );
+        doc.set("a", "class", "go");
+        doc.set("b", "class", "go");
+        doc.set("t", "class", "on");
+        // Created past its end, the second starts and ends at once.
+        assert_eq!(
+            doc.events(),
+            [
+                "animationstart:w:0.25",
+                "animationstart:w:1",
+                "animationend:w:1",
+                "transitionrun:opacity:0.25",
+                "transitionstart:opacity:0.25"
+            ]
+        );
+        assert_eq!(doc.value("b", "width"), "40px");
+        doc.at(0.75);
+        assert_eq!(doc.events(), ["transitionend:opacity:1"]);
+        // Canceled while running: its active time.
+        doc.set("a", "class", "");
+        assert_eq!(doc.events(), ["animationcancel:w:1"]);
+    }
+
+    #[test]
+    fn an_animation_created_paused_starts_once() {
+        let mut doc = Doc::new(
+            "<div id=a></div>",
+            "#a.go { animation: w 1s linear paused } #a.go.run { animation-play-state: running }",
+        );
+        doc.set("a", "class", "go");
+        assert_eq!(doc.events(), ["animationstart:w:0"]);
+        doc.at(1.0);
+        doc.set("a", "class", "go run");
+        doc.at(1.5);
+        assert_eq!(doc.value("a", "width"), "50px");
+        doc.set("a", "class", "go");
+        doc.set("a", "class", "go run");
+        doc.at(2.5);
+        assert_eq!(doc.events(), ["animationend:w:1"]);
+    }
+
+    #[test]
+    fn a_gap_of_several_iterations_lands_in_the_right_one() {
+        let mut doc = Doc::new(
+            "<div id=a></div>",
+            "#a.go { animation: w 1s linear infinite alternate }",
+        );
+        doc.set("a", "class", "go");
+        doc.events();
+        // 5.25 s: the sixth iteration, which runs in reverse.
+        doc.at(5.25);
+        assert_eq!(doc.value("a", "width"), "75px");
+        assert_eq!(doc.events(), ["animationiteration:w:5"]);
+        doc.at(6.5);
+        assert_eq!(doc.value("a", "width"), "50px");
+    }
+
+    #[test]
+    fn time_that_did_not_move_fires_and_changes_nothing() {
+        let mut doc = Doc::new(
+            "<div id=a></div><div id=b></div>",
+            "#a { animation: w 1s linear infinite } #b.x { color: red }",
+        );
+        doc.at(0.25);
+        doc.events();
+        for class in ["x", "", "x"] {
+            doc.set("b", "class", class);
+            assert_eq!(doc.value("a", "width"), "25px");
+        }
+        assert!(doc.events().is_empty());
+    }
+
+    #[test]
+    fn finish_ends_at_the_last_iteration_with_its_fill() {
+        let mut doc = Doc::new(
+            "<div id=a></div><div id=b></div><div id=c></div>",
+            "#a.go { animation: w 1s linear forwards } \
+             #b.go { animation: w 1s linear 3 alternate both } \
+             #c.go { animation: w 1s linear 2s forwards }",
+        );
+        for id in ["a", "b", "c"] {
+            doc.set(id, "class", "go");
+        }
+        doc.events();
+        doc.at(0.25);
+        for id in ["a", "b", "c"] {
+            let target = doc.id(id);
+            assert!(doc.engine.control_css_animation(
+                &doc.store,
+                target,
+                None,
+                None,
+                "w",
+                CssAnimationControl::Finish
+            ));
+        }
+        doc.flush();
+        assert_eq!(doc.value("a", "width"), "100px");
+        // The third iteration runs forwards again.
+        assert_eq!(doc.value("b", "width"), "100px");
+        assert_eq!(doc.value("c", "width"), "100px");
+        assert_eq!(
+            doc.events(),
+            [
+                "animationend:w:1",
+                "animationend:w:3",
+                "animationstart:w:0",
+                "animationend:w:1"
+            ]
+        );
+        // Finished: finish() again does nothing, and a restyle keeps the fill.
+        let a = doc.id("a");
+        assert!(doc.engine.control_css_animation(
+            &doc.store,
+            a,
+            None,
+            None,
+            "w",
+            CssAnimationControl::Finish
+        ));
+        doc.set("a", "style", "color: red");
+        assert_eq!(doc.value("a", "width"), "100px");
+        assert!(doc.events().is_empty());
     }
 }

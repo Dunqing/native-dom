@@ -294,6 +294,25 @@ Limits:
 
 ## Animations in the Servo build
 
+The engine moves CSS animations along the timeline and fires their events
+(`stylo/engine/animation.rs`), where Servo's script thread and layout do it:
+
+- An ended animation stays in its element's set, held paused at its end, until
+  `animation-name` drops it or the element leaves; Stylo would drop a finished
+  animation at the element's next restyle, which loses `animation-fill-mode:
+  forwards` and lets a later update of the element's animations start it again.
+  `getAnimations()` lists it while it fills. While it holds one, an element
+  shares no styles with its siblings.
+- Stylo's `maybe_start_animations` stops at the first name of `animation-name`
+  it already runs, so a name added after it doesn't start (it does when added
+  before). This holds for ended animations too, since they stay.
+- Animations of an element that is `display: none`, or inside one, are canceled
+  after the first traversal pass (Servo cancels the animations of nodes missing
+  from the fragment tree after layout); ones Stylo just created on it go without
+  events.
+- A tick at a timeline time that hasn't moved restyles nothing, and paused or
+  ended animations don't restyle their elements as time passes.
+
 - Style sharing: Servo's `TElement::has_animations` checks only the element's
   own CSS animation set, so the sharing cache could copy the styles of a sibling
   with an animated `::before` or `::after`, or with Web Animations effects.

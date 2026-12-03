@@ -31,7 +31,7 @@ use style::traversal::DomTraversal;
 use style::traversal_flags::TraversalFlags;
 use style::Atom;
 
-mod animation;
+pub(super) mod animation;
 mod invalidation;
 mod sync;
 mod values;
@@ -59,6 +59,10 @@ pub struct StyleEngine {
     needs_ticks: bool,
     /// Whether time passed since the last flush while `animating`.
     pub(super) time_dirty: bool,
+    /// The timeline time of the last animation tick (`tick_animations`).
+    ticked_at: f64,
+    /// What Stylo's animation state doesn't keep (`engine/animation.rs`).
+    pub(super) marks: animation::AnimationMarks,
     /// Whether the stylesheets or an inline style mention transitions or animations.
     sheets_may_animate: bool,
     inline_may_animate: bool,
@@ -180,6 +184,8 @@ impl StyleEngine {
             animations: DocumentAnimationSet::default(),
             web_effects: effects::WebEffects::default(),
             now: 0.0,
+            ticked_at: f64::NAN,
+            marks: Default::default(),
             animating: false,
             needs_ticks: false,
             time_dirty: false,
@@ -516,7 +522,10 @@ impl StyleEngine {
         // A second pass restyles elements whose Web Animations keyframes had to be
         // computed against the base style the first one gave them.
         for pass in 0..2 {
-            if pass == 1 && !self.apply_web_effects_after_traversal(store) {
+            // Both run: `|`, not `||`.
+            if pass == 1
+                && !(self.apply_web_effects_after_traversal(store) | self.settle_first_pass(store))
+            {
                 break;
             }
             let guard = self.shared.lock.read();
@@ -531,7 +540,13 @@ impl StyleEngine {
                 self.invalidate_relative_selectors();
             }
             let context = SharedStyleContext {
-                traversal_flags,
+                // The second pass restyles elements whose animations the first one
+                // updated.
+                traversal_flags: if pass == 0 {
+                    traversal_flags
+                } else {
+                    TraversalFlags::empty()
+                },
                 stylist: &self.stylist,
                 options: GLOBAL_STYLE_DATA.options.clone(),
                 guards,

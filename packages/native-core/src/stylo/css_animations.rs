@@ -6,10 +6,10 @@
 use style::animation::{AnimationSetKey, AnimationState, KeyframesIterationState};
 use style::dom::OpaqueNode;
 use style::invalidation::element::restyle_hints::RestyleHint;
-use style::properties::longhands::animation_direction::computed_value::single_value::T as AnimationDirection;
 use style::selector_parser::PseudoElement;
 use style_traits::ToCss;
 
+use super::engine::animation::{active_duration, fills_forwards, set_entry, start_elapsed};
 use super::{is_connected, AnimationEvent, AnimationEventKind, StyleEngine};
 use crate::{DocumentStore, NodeId};
 
@@ -51,10 +51,6 @@ pub enum CssAnimationControl {
     Cancel,
 }
 
-fn direction_name(direction: AnimationDirection) -> String {
-    direction.to_css_string()
-}
-
 impl StyleEngine {
     /// The CSS animations and transitions of connected elements and their
     /// pseudo-elements, as of the last flush. Canceled ones are left out.
@@ -62,10 +58,7 @@ impl StyleEngine {
         let sets = self.animations.sets.read();
         let mut out = Vec::new();
         for (key, set) in sets.iter() {
-            let Some(target) = self
-                .nodes
-                .get(key.node.0 - 1)
-                .and_then(|e| e.as_deref())
+            let Some(target) = set_entry(&self.nodes, key)
                 .map(|entry| entry.id)
                 .filter(|id| is_connected(store, *id))
             else {
@@ -100,8 +93,15 @@ impl StyleEngine {
                     KeyframesIterationState::Finite(current, max) => (current, max),
                     KeyframesIterationState::Infinite(current) => (current, f64::INFINITY),
                 };
+                // An ended animation is listed while it fills, as getAnimations() lists
+                // the animations in effect.
+                let ended = self.animation_ended(key, &animation.name);
+                if ended && !fills_forwards(animation) {
+                    continue;
+                }
                 let state = match animation.state {
                     AnimationState::Canceled => continue,
+                    _ if ended => CssAnimationState::Finished,
                     AnimationState::Finished => CssAnimationState::Finished,
                     // The progress counts from the current iteration.
                     AnimationState::Paused(progress) => CssAnimationState::Paused(
@@ -119,7 +119,7 @@ impl StyleEngine {
                     delay: animation.delay,
                     duration: animation.duration,
                     iterations,
-                    direction: direction_name(animation.direction),
+                    direction: animation.direction.to_css_string(),
                     fill: animation.fill_mode.to_css_string(),
                     state,
                 });
@@ -199,15 +199,24 @@ impl StyleEngine {
                 };
                 match control {
                     CssAnimationControl::Finish => {
-                        if found.state == AnimationState::Finished {
+                        if self.marks.ended(&key, &found.name).is_some() {
                             return true;
                         }
-                        let KeyframesIterationState::Finite(_, max) = found.iteration_state else {
+                        if matches!(found.iteration_state, KeyframesIterationState::Infinite(_)) {
                             return false;
-                        };
-                        found.iteration_state = KeyframesIterationState::Finite(max, max);
-                        found.state = AnimationState::Finished;
-                        event = Some((AnimationEventKind::AnimationEnd, max * found.duration));
+                        }
+                        // It ends at its last iteration's end, where its fill applies;
+                        // still in its delay, it starts as it ends.
+                        if !Self::finish_css_animation(&mut self.marks, &key, found) {
+                            started = Some(AnimationEvent {
+                                kind: AnimationEventKind::AnimationStart,
+                                target,
+                                name: name.to_owned(),
+                                elapsed: start_elapsed(found),
+                                pseudo,
+                            });
+                        }
+                        event = Some((AnimationEventKind::AnimationEnd, active_duration(found)));
                     }
                     CssAnimationControl::Cancel => found.state = AnimationState::Canceled,
                 }
