@@ -1,0 +1,45 @@
+{
+ "task": "t246",
+ "attempt": 1,
+ "status": "landed",
+ "sha": "c25d932",
+ "research_sha": "35c297d48e5bd3cf6b110fb3515a903b8c176afd",
+ "research_path": "research/browser-mode-on-native-dom: research/browser-mode/data/2026-12-03-t246/ (README.md, probes/, scripts/)",
+ "wip_branch": "wip/perf-2-t246 (3d01fc1: cbb7457 + fixup; squashed into c25d932, same tree)",
+ "gate": "pass at 3d01fc1 (main unchanged since 136cce1, so no rerun after the squash): cargo fmt, pnpm -w check, typecheck, test, build, pack:js:check, test:consumer, layout debug build + per-package tests (runtime 521 with layout), cargo test --features layout (198), clippy -D warnings, release layout build, runtime build+test, native-core build, typecheck:dts, pack --dry-run, release:packages:pack. CI disabled until release.",
+ "summary": "Fixed. 4f47124 (t181) made getComputedStyle's left/right/top/bottom of a positioned element resolve from layout, which runs in zoomed px, without dividing by the element's effective zoom. Vuetify's connected location strategy subtracts parseFloat(getComputedStyle(el).left) when el.style.left is set, so under html/body zoom 1.25 it subtracted 1300 instead of 1040 and placed the overlay past the right edge. LayoutEngine::insets now divides by effective zoom as Chromium's ZoomAdjustedPixelValue does, reports a fixed length exactly as specified (Chromium gives '10.3px' at any zoom; native-dom gave '10.2969px' even at zoom 1), and resolves a relative box's auto side from the opposite inset in floats (FloatValueForLength). The runtime formats those values without re-truncating them (cssNumber split out of chromiumLength). Both Vuetify 'CSS zoom should stay inside the viewport with html/body zoom 1.25' tests pass; Chromium 158's values were probed for 9 inset cases and match, apart from one fixed-right value affected by Chromium's scrollbar on the probe page.",
+ "cause": "4f47124 (t181), LayoutEngine::insets / runtime usedInset: insets resolved from layout were reported in zoomed px. Confirmed by probe rather than bisect: 134257f returns the specified 780px (the test passes); 136cce1 returns 1300px for left: 1040px under zoom 1.25 (Chromium 158: unzoomed specified value); 4f47124 is the only commit in 134257f..main that resolves insets from layout.",
+ "measured_on": {
+  "base": "136cce1 (parent), release --features layout, md5 76a2db8a840603121aa951e90f5319a3",
+  "fix": "cbb7457 (same runtime and native code as c25d932), release --features layout, md5 913d011e6993ff1805a221f5feca2fe3; aa = second install of that build",
+  "machine": "Claude Code cloud container, 4 vCPU; Chromium 158 headless shell; t191 install-clean.sh installs"
+ },
+ "pass_counts": {
+  "method": "whole browser project, 1 round per side, probe files excluded",
+  "vuetify": "base 1393/1491, fix 1395/1491 (+ the two zoom 1.25 'stay inside the viewport' tests)",
+  "bits-ui": "1605/1620 both (pin-input ArrowLeft tests swapped between sides; 3 reruns per side show both flaky on both)",
+  "preact": "1481/1497 both",
+  "vueuse": "749/766 both",
+  "base-ui-solid": "10106/10644 both",
+  "umbraco-ui": "1074/1122 both",
+  "bootstrap": "1698/1707 both",
+  "wpt": "css/cssom, intersection-observer, resize-observer: 1782/2505, 0 unexpected, equal to the recorded 1782 (release binding without layout, as the runner records)"
+ },
+ "timing_pss": {
+  "method": "files mode (t161/t155 pass-in-both lists), maxWorkers 4, warmup + 5 rotating rounds, sides base/fix/aa, tree peak PSS via t75 mem-run2.mjs",
+  "vuetify": "wall median base 27.36 s, fix 26.40 s (-3.5%), aa 26.80 s (A/A +1.5%); peak PSS 1208 / 1224 / 1218 MB (fix +1.3%, A/A -0.5%; per-run ranges base 1089-1245, fix 1157-1234)",
+  "bits-ui": "wall median base 18.64 s, fix 18.24 s (-2.2%), aa 18.79 s (A/A +3.0%); peak PSS 1247 / 1229 / 1245 MB (fix -1.4%, A/A +1.3%; per-run ranges base 1189-1370, fix 1126-1321)",
+  "verdict": "no timing or memory regression outside the spread"
+ },
+ "gotchas": [
+  "The research branch's per-project configs: base-ui-solid also needs t155/configs/base-ui-solid/base-ui-solid-commands.ts next to vitest.package.config.mts.",
+  "The WPT runner's --report=<absolute path> lands under packages/bench/<path> (AGENTS.md says so); move it out before git status gets noisy.",
+  "A probe spec dropped into a project's test folder is picked up by whole-project runs; exclude it from pass counts or delete it before measuring.",
+  "The cloud stop hook asks to push unpushed commits on any local branch: keep WIP on a local branch named like its pushed wip/ branch."
+ ],
+ "follow_ups": [
+  "Vuetify browser mode: VOverlay 'CSS zoom should stay attached to the activator' (html/body, 0.8 and 1.25) still fail, as at 134257f: Vuetify reads document.body.currentCSSZoom, which native-dom lacks (falls back to documentElement.clientWidth / body.clientWidth, and body.clientWidth isn't unzoomed: 1280 vs Chromium's 1024). Add Element.currentCSSZoom with layout (the 2026-11-30 gap package D) and unzoom clientWidth/clientHeight/offset*/scroll* by the element's effective zoom as Chromium's AdjustForAbsoluteZoom does.",
+  "getComputedStyle's used width/height/margin/padding with layout aren't unzoomed either (width: 20px under zoom 1.25 reports 25px; Chromium 20px); pre-existing since before 134257f."
+ ],
+ "ci": "CI disabled until release"
+}
