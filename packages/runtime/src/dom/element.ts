@@ -1093,7 +1093,12 @@ export class Element extends Node {
   }
 
   hasAttribute(name: string): boolean {
-    return getAttributeOf(this, name) !== null;
+    const normalizedName = this.#normalizeAttributeName(name);
+    const pendingValue = pendingElementAttribute(this, normalizedName);
+    // Native answers without making the value a string.
+    return pendingValue === undefined
+      ? this._document._native.hasAttribute(this._id, normalizedName)
+      : pendingValue !== null;
   }
 
   hasAttributes(): boolean {
@@ -1241,8 +1246,16 @@ export class Element extends Node {
       (normalizedName === "id" || normalizedName === "name" || normalizedName === "form") &&
       this instanceof HTMLElement &&
       isFormAssociatedElement(this);
-    const oldValue = getAttributeOf(this, normalizedName);
-    if (oldValue === null) {
+    // Observers and custom elements see the old value; otherwise only whether there was one
+    // matters, which native answers without making the value a string.
+    const hasObservers = hasMutationObservers();
+    const hasCustomElements = this._document._hasCustomElementDefinitions();
+    const oldValue =
+      hasObservers || hasCustomElements ? getAttributeOf(this, normalizedName) : null;
+    if (
+      oldValue === null &&
+      (hasObservers || hasCustomElements || !hasAttributeOf(this, normalizedName))
+    ) {
       return;
     }
     const slotSnapshot =
@@ -1254,8 +1267,6 @@ export class Element extends Node {
     if (!suppressedAttributeNodeSync.has(this)) {
       detachStoredAttributeNodesByName(this, normalizedName);
     }
-    const hasObservers = hasMutationObservers();
-    const hasCustomElements = this._document._hasCustomElementDefinitions();
     const deferred = canDeferElementInit(this, hasObservers, hasCustomElements);
     if (deferred || (!hasObservers && !hasCustomElements)) {
       if (deferred) {

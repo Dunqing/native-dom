@@ -289,3 +289,42 @@ it("doesn't call replaced attribute methods from the runtime's own attribute cha
   }
   expect(calls).toEqual([]);
 });
+
+describe("attribute presence and long values", () => {
+  it("answers hasAttribute and removeAttribute from the stored attribute", () => {
+    const { document } = new Window("<!doctype html><body><div title=''></div>");
+    const div = document.querySelector("div")!;
+    expect(div.hasAttribute("title")).toBe(true);
+    expect(div.hasAttribute("TITLE")).toBe(true);
+    expect(div.hasAttribute("lang")).toBe(false);
+    div.removeAttribute("lang");
+    div.removeAttribute("TITLE");
+    expect(div.hasAttribute("title")).toBe(false);
+    // An element still waiting for its first insertion answers from its pending attributes.
+    const fresh = document.createElement("span");
+    fresh.setAttribute("data-x", "");
+    expect(fresh.hasAttribute("data-x")).toBe(true);
+    fresh.removeAttribute("data-x");
+    expect(fresh.hasAttribute("data-x")).toBe(false);
+  });
+
+  it("keeps long values with any characters whole", () => {
+    const { document } = new Window("<!doctype html><body><div></div>");
+    const div = document.querySelector("div")!;
+    // Past the inline buffer of a native string argument: ASCII, two- and four-byte
+    // characters, and a lone surrogate, which becomes U+FFFD as in a UTF-8 round trip.
+    for (const value of [
+      "a".repeat(300),
+      "é".repeat(400),
+      "😀".repeat(300),
+      "\ud800".repeat(300)
+    ]) {
+      div.setAttribute("title", value);
+      expect(div.getAttribute("title")).toBe(value.replace(/\ud800/g, "�"));
+      div.className = `${value} b`;
+      expect(div.classList.contains("b")).toBe(true);
+    }
+    div.innerHTML = `<i>${"é".repeat(500)}</i>`;
+    expect(div.textContent).toBe("é".repeat(500));
+  });
+});

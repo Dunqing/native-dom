@@ -583,6 +583,20 @@ impl NativeDocument {
             .map_err(to_napi_error)
     }
 
+    /// Whether the element has the attribute, without making its value a string.
+    #[napi]
+    pub fn has_attribute(
+        &self,
+        element_id: i64,
+        #[napi(ts_arg_type = "string")] name: StrArg,
+    ) -> Result<bool> {
+        Ok(self
+            .store
+            .attribute(decode_node_id(element_id)?, &name)
+            .map_err(to_napi_error)?
+            .is_some())
+    }
+
     #[napi]
     pub fn attribute_names(&self, element_id: i64) -> Result<Vec<&str>> {
         Ok(self
