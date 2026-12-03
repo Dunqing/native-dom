@@ -47,6 +47,13 @@ say which of them native-dom sets, which it recommends, and which are upstream's
   environment uses `@native-dom/runtime/register`'s accessor and state, so the two can take
   turns on one global (v23).
 
+- A listener added with `window.addEventListener` sees the runtime's `Window` as
+  `event.target`, `event.currentTarget` and `this`, not `window`: on Vitest's global, `window`
+  is Node's global, and the window's methods are bound to the `Window` (in Chromium all three
+  are `window`). Jest's environment behaves the same way. Left as it is for now (t258 decision
+  D8, the default "no change now"): making the global the event target would change what
+  existing suites see.
+
 - `nativeDomBrowser()` makes the client optimizer bundle `@testing-library/dom` from the ESM
   build its `module` field names (v13), a temporary workaround for a Vitest bug v10 found.
   Outside browser mode Vitest resolves with `mainFields: []` and without the `module`
