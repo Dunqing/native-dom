@@ -152,6 +152,9 @@ pub struct BoxGeometry {
     /// Whether this is an inline box (a span of line fragments), whose used width,
     /// height and margins getComputedStyle does not report.
     pub inline: bool,
+    /// The box's effective `zoom` (the product of its and its ancestors' `zoom`). The
+    /// geometry above is in zoomed px; Chromium's CSSOM getters divide by this.
+    pub zoom: f32,
 }
 
 pub struct LayoutEngine {
@@ -716,6 +719,7 @@ impl LayoutEngine {
                 transformed: self.transforms[root].bounds(rect),
                 margin: Rect::zero(),
                 inline: true,
+                zoom: b.style.effective_zoom.value(),
             });
         }
         let origin = self.origins[index as usize];
@@ -743,6 +747,7 @@ impl LayoutEngine {
             }),
             margin: layout.margin,
             inline: false,
+            zoom: b.style.effective_zoom.value(),
         })
     }
 

@@ -17,7 +17,7 @@ import {
 } from "../css/css-namespace.js";
 import { createRequire } from "node:module";
 import { happyDOMApiOf } from "../internal-symbols.js";
-import { nativeScrolling, scrollDestination, scrollElement } from "./scrolling.js";
+import { nativeScrolling, scrollDestination, scrollElement, scrollZoom } from "./scrolling.js";
 import {
   controlStateFlags,
   enableStyloControlTracking,
@@ -742,15 +742,17 @@ export function applyElementScroll(
 ): void {
   const options = parseScrollArguments(functionName, first, second, receiverName);
   if (nativeScrolling(element)) {
+    // Layout keeps offsets in zoomed px (see Element#scrollLeft).
     const base = scrollDestination(element);
+    const zoom = scrollZoom(element);
     const left =
       options.left === undefined
         ? undefined
-        : normalizeScrollValue(options.left) + (relative ? base[0] : 0);
+        : normalizeScrollValue(options.left) * zoom + (relative ? base[0] : 0);
     const top =
       options.top === undefined
         ? undefined
-        : normalizeScrollValue(options.top) + (relative ? base[1] : 0);
+        : normalizeScrollValue(options.top) * zoom + (relative ? base[1] : 0);
     scrollElement(element, left, top, options.behavior, relative ? "direction" : "end");
     return;
   }

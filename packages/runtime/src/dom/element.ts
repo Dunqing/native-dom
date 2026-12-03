@@ -47,7 +47,9 @@ import {
   noteScrolled,
   scrollElement,
   scrollIntoView,
-  scrollIntoViewIfNeeded
+  scrollIntoViewIfNeeded,
+  scrollZoom,
+  unzoomScroll
 } from "../layout/scrolling.js";
 import {
   captureAttributeMethods,
@@ -85,9 +87,10 @@ import {
   clampScroll,
   isInlineBox,
   layoutBoxOf,
-  layoutClientSize,
   layoutFragmentsOf,
-  layoutScrollSize,
+  cssomClientSize,
+  cssomPx,
+  cssomScrollSize,
   pushScrollOffset
 } from "../layout/layout.js";
 import {
@@ -470,12 +473,22 @@ export class Element extends Node {
     }
   }
 
+  /**
+   * The element's effective zoom with layout (the product of its and its ancestors' `zoom`
+   * over the page zoom, here 1); 1 without layout or for an element that generates no box,
+   * as Chromium reports for one without a computed style.
+   */
+  get currentCSSZoom(): number {
+    return layoutBoxOf(this)?.zoom ?? 1;
+  }
+
   // The root element's client area is the viewport, excluding scrollbars,
-  // which a headless window does not draw.
+  // which a headless window does not draw. With layout, client*, offset* and scroll*
+  // are in the element's own CSS px: layout's zoomed px over its effective zoom.
   get clientWidth(): number {
     const box = layoutBoxOf(this);
     if (box !== undefined) {
-      return layoutClientSize(this, box, "width");
+      return cssomClientSize(this, box, "width");
     }
     const viewport = this.#viewportWindow();
     return viewport ? viewport._viewportWidth : 0;
@@ -484,7 +497,7 @@ export class Element extends Node {
   get clientHeight(): number {
     const box = layoutBoxOf(this);
     if (box !== undefined) {
-      return layoutClientSize(this, box, "height");
+      return cssomClientSize(this, box, "height");
     }
     const viewport = this.#viewportWindow();
     return viewport ? viewport._viewportHeight : 0;
@@ -501,18 +514,18 @@ export class Element extends Node {
 
   get clientLeft(): number {
     const box = layoutBoxOf(this);
-    return box && !isInlineBox(this) ? Math.round(box.borderLeft) : 0;
+    return box && !isInlineBox(this) ? cssomPx(box.borderLeft, box) : 0;
   }
 
   get clientTop(): number {
     const box = layoutBoxOf(this);
-    return box && !isInlineBox(this) ? Math.round(box.borderTop) : 0;
+    return box && !isInlineBox(this) ? cssomPx(box.borderTop, box) : 0;
   }
 
   get scrollWidth(): number {
     const box = layoutBoxOf(this);
     if (box !== undefined) {
-      return layoutScrollSize(this, box, "width");
+      return cssomScrollSize(this, box, "width");
     }
     return this.clientWidth;
   }
@@ -520,14 +533,16 @@ export class Element extends Node {
   get scrollHeight(): number {
     const box = layoutBoxOf(this);
     if (box !== undefined) {
-      return layoutScrollSize(this, box, "height");
+      return cssomScrollSize(this, box, "height");
     }
     return this.clientHeight;
   }
 
+  // Offsets are kept in layout's zoomed px (whole px) and reported in the element's own
+  // CSS px, as floats under zoom (Chromium's float scroll offsets over the zoom).
   get scrollLeft(): number {
     this.#reclampScroll();
-    return this.#scrollLeft;
+    return this.#scrollLeft === 0 ? 0 : unzoomScroll(this.#scrollLeft, scrollZoom(this));
   }
 
   /**
@@ -556,25 +571,25 @@ export class Element extends Node {
 
   set scrollLeft(value: number) {
     if (nativeScrolling(this)) {
-      scrollElement(this, normalizeScrollValue(value), undefined, "auto");
+      scrollElement(this, normalizeScrollValue(value) * scrollZoom(this), undefined, "auto");
       return;
     }
-    this.#scrollLeft = clampScroll(this, normalizeScrollValue(value), "width");
+    this.#scrollLeft = clampScroll(this, normalizeScrollValue(value) * scrollZoom(this), "width");
     pushScrollOffset(this, this.#scrollLeft, this.#scrollTop);
     notifyIntersectionObservers();
   }
 
   get scrollTop(): number {
     this.#reclampScroll();
-    return this.#scrollTop;
+    return this.#scrollTop === 0 ? 0 : unzoomScroll(this.#scrollTop, scrollZoom(this));
   }
 
   set scrollTop(value: number) {
     if (nativeScrolling(this)) {
-      scrollElement(this, undefined, normalizeScrollValue(value), "auto");
+      scrollElement(this, undefined, normalizeScrollValue(value) * scrollZoom(this), "auto");
       return;
     }
-    this.#scrollTop = clampScroll(this, normalizeScrollValue(value), "height");
+    this.#scrollTop = clampScroll(this, normalizeScrollValue(value) * scrollZoom(this), "height");
     pushScrollOffset(this, this.#scrollLeft, this.#scrollTop);
     notifyIntersectionObservers();
   }

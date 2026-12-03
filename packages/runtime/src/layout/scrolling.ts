@@ -173,6 +173,22 @@ function isSmooth(element: Element, behavior: ScrollBehavior | undefined): boole
   return computedStyleFor(element).getPropertyValue("scroll-behavior") === "smooth";
 }
 
+/**
+ * The factor between an element's scroll offsets as scrollLeft/scrollTop report them (its
+ * CSS px) and as layout keeps them (zoomed px): its effective zoom, as Chromium's
+ * `AdjustForAbsoluteZoom::AdjustScroll`; 1 for the root element (the viewport's offsets
+ * divide by the page zoom only) and without layout.
+ */
+export function scrollZoom(element: Element): number {
+  const box = layoutBoxOf(element);
+  return box && box.zoom !== 1 && element !== element.ownerDocument?.documentElement ? box.zoom : 1;
+}
+
+/** A scroll offset in layout's zoomed px over `zoom` (`scrollZoom`), as Chromium's float. */
+export function unzoomScroll(value: number, zoom: number): number {
+  return zoom === 1 ? value : Math.fround(value / zoom);
+}
+
 /** Where `element` is scrolling to: a running smooth scroll's end, or where it is. */
 export function scrollDestination(element: Element): [number, number] {
   const window = windowOf(element);

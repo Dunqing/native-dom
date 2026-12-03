@@ -32,6 +32,21 @@ results are brought to Chromium's values and what still differs.
   Values are in the element's own CSS px, divided by its effective `zoom`
   (`ZoomAdjustedPixelValue`), so Vuetify's overlays place themselves correctly
   under a zoomed `html` or `body`.
+- **Zoom.** Layout runs in zoomed px, and each box carries its effective `zoom`
+  (`BoxGeometry::zoom`, the last value of the geometry buffer). As in Chromium,
+  `currentCSSZoom` is that zoom (a float32, so `0.8` reads `0.800000011920929`;
+  1 for an element without a box), getBoundingClientRect and getClientRects stay
+  in zoomed px, and the CSSOM getters report the element's own CSS px:
+  `client*`, `offset*` and `scrollWidth`/`scrollHeight` divide the pixel-snapped
+  value by the zoom, truncate to layout units and round
+  (`AdjustForAbsoluteZoom::AdjustLayoutUnit`); `scrollLeft`/`scrollTop` keep
+  whole zoomed px internally, multiply what a page sets and return the float32
+  quotient (`AdjustScroll`); getComputedStyle's used `width`, `height`,
+  `margin-*` and `padding-*` divide the layout-unit value
+  (`ZoomAdjustedPixelValue`). The root element's values are the viewport's and
+  the document's, which Chromium divides by the page zoom only (1 here), so
+  `documentElement.clientWidth` stays the viewport width under `html { zoom }`.
+  Without layout nothing changes: geometry is 0 and `currentCSSZoom` is 1.
 - **Transformed overflow.** A scroll container's scrollable overflow includes
   the transformed border boxes of descendants with a transform (CSS Overflow 3
   §2.2), which Taffy leaves out. The extents are kept per scroll container only

@@ -115,6 +115,11 @@ export interface LayoutBox {
   marginBottom: number;
   /** An inline box: a span of line fragments, with no used width, height or margins. */
   inline: boolean;
+  /**
+   * The effective `zoom` (the product of the element's and its ancestors' `zoom`). The
+   * geometry above is in zoomed px; the CSSOM getters divide by it (`cssomPx`).
+   */
+  zoom: number;
 }
 
 interface Native {
@@ -313,7 +318,8 @@ function readLayoutBox(
       marginTop: values[22],
       marginRight: values[23],
       marginBottom: values[24],
-      inline: values[25] === 1
+      inline: values[25] === 1,
+      zoom: values[26]
     };
     return entry.storage;
   }
@@ -344,6 +350,7 @@ function readLayoutBox(
   box.marginRight = values[23];
   box.marginBottom = values[24];
   box.inline = values[25] === 1;
+  box.zoom = values[26];
   return box;
 }
 
@@ -428,7 +435,9 @@ export function usedStyleValue(element: Element, property: string): string | nul
     default:
       value = box.paddingLeft;
   }
-  return `${chromiumLength(property.startsWith("margin") ? value : Math.max(value, 0))}px`;
+  // Chromium's ZoomAdjustedPixelValue: the layout-unit value divided by the effective zoom.
+  const units = layoutUnits(property.startsWith("margin") ? value : Math.max(value, 0));
+  return `${cssNumber(box.zoom === 1 ? units : units / box.zoom)}px`;
 }
 
 const physicalInsets = ["left", "right", "top", "bottom"];
@@ -613,12 +622,9 @@ function svgViewBox(svg: Element): [number, number] | null {
   return size.every((value) => Number.isFinite(value) && value >= 0) ? size : null;
 }
 
-/**
- * A length as Chromium serializes a layout value: truncated to its 1/64 px layout units
- * (allowing for float error), with at most six significant digits, ties to even.
- */
-function chromiumLength(value: number): string {
-  return cssNumber(Math.trunc(value * 64 + Math.sign(value) * 1e-3) / 64);
+/** A float px value truncated to Chromium's 1/64 px layout units (allowing for float error). */
+function layoutUnits(value: number): number {
+  return Math.trunc(value * 64 + Math.sign(value) * 1e-3) / 64;
 }
 
 /** A number as Chromium serializes a CSS value: at most six significant digits, ties to even. */
@@ -649,6 +655,61 @@ export function documentScrollSize(element: Element): [number, number] | undefin
   }
   const size = native.binding.layoutDocumentSize(native.version);
   return size.length === 2 ? [size[0], size[1]] : undefined;
+}
+
+/**
+ * A whole-pixel CSSOM value (clientWidth, offsetLeft, scrollWidth, ...) from a layout value
+ * in zoomed px, as Chromium's `AdjustForAbsoluteZoom::AdjustLayoutUnit(...).Round()`:
+ * divided by the element's effective zoom, truncated to 1/64 px layout units, then rounded.
+ * Chromium 158 doesn't pixel-snap these sizes to the box's position.
+ */
+export function cssomPx(value: number, box: LayoutBox): number {
+  return Math.round(box.zoom === 1 ? value : layoutUnits(value / box.zoom));
+}
+
+/** clientWidth or clientHeight: the viewport's for the root element (see `cssomPx`). */
+export function cssomClientSize(
+  element: Element,
+  box: LayoutBox | null,
+  axis: "width" | "height"
+): number {
+  if (!box) {
+    return 0;
+  }
+  if (element === element.ownerDocument?.documentElement) {
+    return viewportSize(element)[axis];
+  }
+  if (isInlineBox(element)) {
+    return 0;
+  }
+  return cssomPx(
+    axis === "width"
+      ? box.width - box.borderLeft - box.borderRight
+      : box.height - box.borderTop - box.borderBottom,
+    box
+  );
+}
+
+/**
+ * scrollWidth or scrollHeight: the document's for the root element, which Chromium divides
+ * by the page zoom only (1 here), not the root's own zoom (see `cssomPx`).
+ */
+export function cssomScrollSize(
+  element: Element,
+  box: LayoutBox | null,
+  axis: "width" | "height"
+): number {
+  if (!box) {
+    return 0;
+  }
+  if (element === element.ownerDocument?.documentElement) {
+    const size = documentScrollSize(element);
+    return size ? Math.round(axis === "width" ? size[0] : size[1]) : 0;
+  }
+  if (isInlineBox(element)) {
+    return 0;
+  }
+  return cssomPx(axis === "width" ? box.scrollWidth : box.scrollHeight, box);
 }
 
 /** Chromium's pixel snapping of a size at an offset: round both edges. */
@@ -908,6 +969,7 @@ export function layoutOffsetParent(element: Element): Element | null {
   return null;
 }
 
+/** offsetLeft or offsetTop, in the element's own CSS px (see `cssomPx`). */
 export function layoutOffset(element: Element, axis: "x" | "y"): number {
   const box = layoutBoxOf(element);
   if (!box) {
@@ -915,15 +977,15 @@ export function layoutOffset(element: Element, axis: "x" | "y"): number {
   }
   const parent = layoutOffsetParent(element);
   if (!parent || parent === element.ownerDocument?.body) {
-    return Math.round(box[axis]);
+    return cssomPx(box[axis], box);
   }
   const parentBox = layoutBoxOf(parent);
   if (!parentBox) {
-    return Math.round(box[axis]);
+    return cssomPx(box[axis], box);
   }
   const origin =
     axis === "x" ? parentBox.x + parentBox.borderLeft : parentBox.y + parentBox.borderTop;
-  return Math.round(box[axis] - origin);
+  return cssomPx(box[axis] - origin, box);
 }
 
 /**

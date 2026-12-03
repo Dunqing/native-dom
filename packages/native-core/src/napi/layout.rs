@@ -10,7 +10,7 @@ use crate::napi_helpers::{decode_node_id, encode_node_id};
 use super::document::NativeDocument;
 
 /// The number of values in a layout box (see `NativeDocument::layout_box`).
-pub(super) const GEOMETRY_LEN: usize = 26;
+pub(super) const GEOMETRY_LEN: usize = 27;
 
 pub(super) type GeometryBuffer = [std::cell::Cell<f64>; GEOMETRY_LEN];
 
@@ -43,6 +43,7 @@ fn geometry_values(g: &layout::BoxGeometry) -> [f64; GEOMETRY_LEN] {
         g.margin.right,
         g.margin.bottom,
         flag(g.inline),
+        g.zoom,
     ]
     .map(|v| v as f64)
 }
@@ -53,7 +54,7 @@ impl NativeDocument {
     /// the document, its styles or the viewport changed since the last layout), as
     /// `[x, y, width, height, border left, top, right, bottom, padding left, top, right,
     /// bottom, scrollWidth, scrollHeight, fixed, transformed left, top, right, bottom,
-    /// scroll origin reversed x, y]`,
+    /// scroll origin reversed x, y, margin left, top, right, bottom, inline, effective zoom]`,
     /// with the border box relative to the initial containing block, and the bounding box
     /// of the border box once transforms apply. Empty when the element generates no box; `null` when
     /// styles were never pushed, so the runtime keeps its fallback.

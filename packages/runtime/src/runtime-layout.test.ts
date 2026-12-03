@@ -1091,6 +1091,89 @@ describe.skipIf(!hasLayout)("layout precision", () => {
     expect(insets(window)).toEqual(["10.3px", "-10.3px", "0px", "0px"]);
   });
 
+  it("reports CSSOM geometry in the element's own CSS px under zoom", () => {
+    // Values from Chromium 158 (at 1280x800, where the viewport-sized ones scale).
+    const geometry = (element: unknown) => {
+      const e = element as HTMLElement;
+      return [
+        e.currentCSSZoom,
+        e.clientWidth,
+        e.clientHeight,
+        e.clientLeft,
+        e.clientTop,
+        e.offsetWidth,
+        e.offsetHeight,
+        e.offsetLeft,
+        e.offsetTop,
+        e.scrollWidth,
+        e.scrollHeight
+      ];
+    };
+    let window = page("html, body { margin: 0 }", `<div style="height: 50px"></div>`);
+    let { documentElement: html, body } = window.document;
+    html.style.setProperty("zoom", "1.25");
+    // The root's client and scroll sizes are the viewport's and the document's.
+    expect(geometry(html)).toEqual([1.25, 800, 600, 0, 0, 640, 50, 0, 0, 800, 600]);
+    expect(geometry(body)).toEqual([1.25, 640, 50, 0, 0, 640, 50, 0, 0, 640, 50]);
+    html.style.setProperty("zoom", "");
+    body.style.setProperty("zoom", "0.8");
+    expect(geometry(html)).toEqual([1, 800, 600, 0, 0, 800, 40, 0, 0, 800, 600]);
+    expect(geometry(body)).toEqual([0.800000011920929, 1000, 50, 0, 0, 1000, 50, 0, 0, 1000, 50]);
+
+    window = page(
+      "html, body { margin: 0 }",
+      `<div style="zoom: 1.25; padding: 10px; width: 300px">
+        <div id=p style="position: relative; margin: 3px 0 0 7px; border: 2.5px solid; width: 201px">
+          <div id=b style="width: 20px; height: 33.3px; padding: 3px 5% 1.5px 4px; border: 1px solid; margin: 2px 10% 3px 4.4px; overflow: auto">
+            <div style="width: 300px; height: 400px"></div></div>
+          <div id=n style="zoom: 2; width: 10px; height: 10px; margin-left: 13px"></div>
+          <span>x</span><div id=none style="display: none"></div><div id=c style="display: contents"></div>
+          <div id=bb style="box-sizing: border-box; width: 50%; height: 21px; padding: 2px"></div>
+        </div></div>`
+    );
+    const byId = (id: string) => window.document.getElementById(id) as HTMLElement;
+    expect(geometry(byId("p"))).toEqual([1.25, 201, 104, 2, 2, 206, 109, 17, 13, 201, 104]);
+    expect(geometry(byId("b"))).toEqual([1.25, 34, 38, 1, 1, 36, 39, 4, 2, 314, 405]);
+    expect(geometry(byId("n"))).toEqual([2.5, 10, 10, 0, 0, 10, 10, 13, 22, 10, 10]);
+    expect(geometry(byId("bb"))).toEqual([1.25, 101, 21, 0, 0, 101, 21, 0, 83, 101, 21]);
+    for (const id of ["none", "c"]) {
+      expect(geometry(byId(id))).toEqual([1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+    }
+    const used = (id: string, ...properties: string[]) =>
+      properties.map((p) => window.getComputedStyle(byId(id)).getPropertyValue(p));
+    expect(
+      used("b", "width", "height", "margin-left", "margin-right", "padding-right", "padding-bottom")
+    ).toEqual(["20px", "33.3px", "4.4px", "20.1px", "10.05px", "1.5px"]);
+    expect(used("bb", "width", "height")).toEqual(["100.5px", "21px"]);
+    expect(used("p", "width", "height", "border-left-width")).toEqual([
+      "201px",
+      "103.8px",
+      "2.4px"
+    ]);
+    // getBoundingClientRect stays in zoomed px.
+    const rect = byId("b").getBoundingClientRect();
+    expect([rect.left, rect.width, rect.height]).toEqual([29.75, 44.5625, 49.25]);
+    // Scroll offsets: whole zoomed px inside, float32 CSS px outside.
+    const b = byId("b");
+    b.scrollTop = 40;
+    b.scrollLeft = 33;
+    expect([b.scrollTop, b.scrollLeft]).toEqual([40, 32.79999923706055]);
+    b.scrollTo({ top: 100, left: 10 });
+    expect([b.scrollTop, b.scrollLeft]).toEqual([100, 10.399999618530273]);
+    b.scrollBy({ top: 7, left: 3 });
+    expect([b.scrollTop, b.scrollLeft]).toEqual([107.19999694824219, 13.600000381469727]);
+  });
+
+  it("rounds CSSOM sizes and offsets without pixel snapping, as Chromium 158", () => {
+    const window = page(
+      "body { margin: 0 }",
+      `<div style="position: relative"><div id=t style="position: absolute; left: 0.5px; top: 0.3px; width: 10.5px; height: 10.3px; border: 1px solid"></div></div>`
+    );
+    const t = window.document.getElementById("t") as HTMLElement;
+    expect([t.offsetWidth, t.offsetHeight, t.offsetLeft, t.offsetTop]).toEqual([13, 12, 1, 0]);
+    expect([t.clientWidth, t.clientHeight]).toEqual([11, 10]);
+  });
+
   it("keeps geometry in 1/64 px layout units", () => {
     const window = page(
       "",

@@ -688,3 +688,20 @@ fn insets_unzoom_and_keep_fixed_lengths() {
         "{left} {right}"
     );
 }
+
+/// Geometry is in zoomed px and carries the effective zoom, which the CSSOM getters
+/// (`currentCSSZoom`, clientWidth, ...) divide by.
+#[test]
+fn geometry_reports_effective_zoom() {
+    let doc = layout(
+        "<div id=z style='zoom:1.25'><div id=n style='zoom:2; width:10px; height:10px'></div>\
+           <span id=s>x</span></div><div id=o style='width:10px; height:10px'></div>",
+        "body { margin: 0 }",
+    );
+    let geometry = |id: &str| doc.layout.geometry(doc.id(id)).unwrap();
+    assert_eq!(geometry("z").zoom, 1.25);
+    assert_eq!(geometry("s").zoom, 1.25);
+    let n = geometry("n");
+    assert_eq!((n.zoom, n.width, n.height), (2.5, 25.0, 25.0));
+    assert_eq!(geometry("o").zoom, 1.0);
+}

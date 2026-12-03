@@ -97,7 +97,7 @@ import {
   layoutBoxOf,
   layoutOffset,
   layoutOffsetParent,
-  snapSize
+  cssomPx
 } from "../layout/layout.js";
 import { flushStyloControls, renderedInnerText } from "../layout/rendering.js";
 import {
@@ -227,7 +227,7 @@ export class HTMLElement extends Element {
   get offsetWidth(): number {
     const box = layoutBoxOf(this);
     if (box !== undefined) {
-      return box ? snapSize(box.width, box.x) : 0;
+      return box ? cssomPx(box.width, box) : 0;
     }
     return 0;
   }
@@ -235,7 +235,7 @@ export class HTMLElement extends Element {
   get offsetHeight(): number {
     const box = layoutBoxOf(this);
     if (box !== undefined) {
-      return box ? snapSize(box.height, box.y) : 0;
+      return box ? cssomPx(box.height, box) : 0;
     }
     return 0;
   }
