@@ -507,6 +507,38 @@ describe("what outlives a window or a node", () => {
     window.close();
   });
 
+  it("drops a signal's abort listener with the listener it removes", async () => {
+    const window = new Window();
+    const { document } = window;
+    const controller = new window.AbortController();
+    const removed = document.createElement("div");
+    const once = document.createElement("div");
+    function listen(target: Element, options: { once?: boolean } = {}): WeakRef<object> {
+      const callback = (): void => {};
+      target.addEventListener("click", callback, { ...options, signal: controller.signal });
+      if (target === removed) {
+        target.removeEventListener("click", callback);
+      }
+      return new WeakRef(callback);
+    }
+    // Removed, run once, and on a target that is gone.
+    const references = [
+      listen(removed),
+      listen(once, { once: true }),
+      listen(document.createElement("div"))
+    ];
+    once.dispatchEvent(new window.Event("click"));
+    await collectDetached(document);
+    expect(collected(references)).toEqual([true, true, true]);
+    // An abort still removes the listeners it was given for.
+    let calls = 0;
+    removed.addEventListener("click", () => calls++, { signal: controller.signal });
+    controller.abort();
+    removed.dispatchEvent(new window.Event("click"));
+    expect(calls).toBe(0);
+    window.close();
+  });
+
 });
 
 type FillMode = "none" | "forwards";

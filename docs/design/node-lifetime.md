@@ -252,6 +252,10 @@ only what a page can still observe (the audit's reproductions, t255 and t254, F0
   set at once. The finish timer keeps the Node process alive only while script waits for the
   end (it read `finished`, listens for `finish` or set `onfinish`), as Chromium keeps such an
   animation alive; closing the window clears it.
+- **`{ signal }` listeners.** The abort listener a `signal` option adds is removed with its
+  listener (`removeEventListener`, a `once` listener's run) and holds the registration
+  weakly, so a long-lived signal keeps neither a removed listener nor a target that is gone.
+  Its record lives in a side table, so listeners without a signal pay nothing.
 
 ## Links stored twice
 

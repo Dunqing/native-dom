@@ -524,6 +524,24 @@ interface ListenerRecord {
   handler: string | null;
 }
 
+// The abort listener each `signal` option added, removed with its listener. A side table, made
+// on first use, rather than a field: most listeners have no signal, and a field costs each
+// record 8 bytes.
+// The entry also names the record's list, which the abort listener doesn't hold itself.
+let signalRegistrations: WeakMap<
+  ListenerRecord,
+  { signal: AbortSignal; listener: () => void; list: ListenerRecord[] }
+> | null = null;
+
+/** Removes the abort listener `record`'s signal option added, when it is removed. */
+function releaseListenerSignal(record: ListenerRecord): void {
+  const registration = signalRegistrations?.get(record);
+  if (registration !== undefined) {
+    signalRegistrations!.delete(record);
+    registration.signal.removeEventListener("abort", registration.listener);
+  }
+}
+
 function listenerSignal(signal: unknown): AbortSignal {
   // An AbortSignal of another realm, such as a test runner's own context, is accepted too.
   if (
@@ -843,22 +861,29 @@ export class EventTarget {
     listeners.push(record);
     if (signal !== undefined) {
       // The signal's abort removes this registration only, not one the same callback made
-      // again after a removeEventListener (DOM "add an event listener", step 6).
-      const list = listeners;
-      signal.addEventListener(
-        "abort",
-        () => {
-          if (record.removed) {
-            return;
-          }
-          record.removed = true;
-          const index = list.indexOf(record);
-          if (index !== -1) {
-            list.splice(index, 1);
-          }
-        },
-        { once: true }
-      );
+      // again after a removeEventListener (DOM "add an event listener", step 6). The
+      // abort listener holds the registration weakly and goes when it is removed, so a
+      // long-lived signal keeps neither a removed listener nor a target that is gone.
+      const reference = new WeakRef(record);
+      const onAbort = (): void => {
+        const registered = reference.deref();
+        const registration = registered && signalRegistrations?.get(registered);
+        if (registration === undefined || registered!.removed) {
+          return;
+        }
+        registered!.removed = true;
+        signalRegistrations!.delete(registered!);
+        const index = registration.list.indexOf(registered!);
+        if (index !== -1) {
+          registration.list.splice(index, 1);
+        }
+      };
+      signal.addEventListener("abort", onAbort, { once: true });
+      (signalRegistrations ??= new WeakMap()).set(record, {
+        signal,
+        listener: onAbort,
+        list: listeners
+      });
     }
   }
 
@@ -878,8 +903,10 @@ export class EventTarget {
     }
     const index = indexOfListener(listeners, listener, capture);
     if (index !== -1) {
-      listeners[index]!.removed = true;
+      const record = listeners[index]!;
+      record.removed = true;
       listeners.splice(index, 1);
+      releaseListenerSignal(record);
     }
   }
 
