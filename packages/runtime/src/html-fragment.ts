@@ -1,10 +1,32 @@
 import type { Document, DocumentFragment } from "./index.js";
+import type { NodeId } from "./node-id.js";
 import { markCustomElementCandidateSubtree } from "./custom-element-candidates.js";
 
-export function fragmentFromHtml(document: Document, html: string): DocumentFragment {
+/**
+ * An innerHTML or outerHTML value: a `[LegacyNullToEmptyString] DOMString`, so null is the
+ * empty string and anything else converts with ToString.
+ */
+export function markupFromNullable(value: unknown): string {
+  return typeof value === "string" ? value : value === null ? "" : String(value);
+}
+
+/**
+ * Parses `html` into a new fragment in the context of element `contextId`, as
+ * insertAdjacentHTML, the outerHTML setter and createContextualFragment do: the element in
+ * its namespace, or a `body` element when null, not an element, or an HTML `html` element.
+ */
+export function fragmentFromHtml(
+  document: Document,
+  html: string,
+  contextId: NodeId | null = null
+): DocumentFragment {
+  const namespace = contextId === null ? undefined : document._fragmentContextNamespace(contextId);
   const fragment = document._wrap(
-    document._native.createHtmlFragment(String(html), "div")
+    document._native.createHtmlFragment(html, contextId, namespace)
   ) as DocumentFragment;
+  if (namespace !== undefined) {
+    document._recordParsedOtherNamespaces(fragment._nativeId, namespace);
+  }
   markCustomElementCandidateSubtree(fragment);
   return fragment;
 }

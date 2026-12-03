@@ -1,6 +1,8 @@
+use crate::node::{ElementNamespace, NodeKind};
+use crate::serializer::serialized_tag_name;
 use crate::{DocumentStore, NodeId, StoreError};
 use html5ever::tendril::TendrilSink;
-use html5ever::{ns, LocalName, QualName};
+use html5ever::{local_name, ns, Attribute, LocalName, Namespace, QualName};
 
 mod cache;
 mod sink;
@@ -15,10 +17,13 @@ pub fn parse_html_document(html: &str) -> Result<DocumentStore, StoreError> {
     finish_parse_output(output)
 }
 
-pub fn parse_html_fragment(html: &str, context_name: &str) -> Result<DocumentStore, StoreError> {
+pub fn parse_html_fragment(
+    html: &str,
+    context: impl Into<FragmentContext>,
+) -> Result<DocumentStore, StoreError> {
     let store = DocumentStore::new_empty_document();
     let document = store.document_node();
-    let output = parse_fragment_into_sink(store, document, html, context_name);
+    let output = parse_fragment_into_sink(store, document, html, context.into());
     let mut store = output.store;
     if let Some(error) = output.error {
         return Err(error);
@@ -32,11 +37,12 @@ pub fn parse_html_fragment(html: &str, context_name: &str) -> Result<DocumentSto
 pub fn create_html_fragment(
     store: &mut DocumentStore,
     html: &str,
-    context_name: &str,
+    context: impl Into<FragmentContext>,
 ) -> Result<NodeId, StoreError> {
+    let context = context.into();
     let fragment = store.create_document_fragment();
     let mut target = std::mem::replace(store, DocumentStore::new_empty_document());
-    let output = parse_fragment_into_sink(target, fragment, html, context_name);
+    let output = parse_fragment_into_sink(target, fragment, html, context);
     target = output.store;
     let result = match output.error {
         Some(error) => Err(error),
@@ -53,15 +59,16 @@ pub fn set_html_fragment(
     store: &mut DocumentStore,
     parent: NodeId,
     html: &str,
-    context_name: &str,
+    context: impl Into<FragmentContext>,
 ) -> Result<(), StoreError> {
+    let context = context.into();
     let mut target = std::mem::replace(store, DocumentStore::new_empty_document());
     if let Err(error) = target.clear_children(parent) {
         *store = target;
         return Err(error);
     }
 
-    let output = parse_fragment_into_sink(target, parent, html, context_name);
+    let output = parse_fragment_into_sink(target, parent, html, context);
     let mut target = output.store;
     let result = match output.error {
         Some(error) => Err(error),
@@ -78,8 +85,9 @@ pub fn insert_html_fragment(
     parent: NodeId,
     reference: Option<NodeId>,
     html: &str,
-    context_name: &str,
+    context: impl Into<FragmentContext>,
 ) -> Result<bool, StoreError> {
+    let context = context.into();
     store.node(parent)?;
     if let Some(reference) = reference {
         store.node(reference)?;
@@ -87,7 +95,7 @@ pub fn insert_html_fragment(
 
     let fragment = store.create_document_fragment();
     let mut target = std::mem::replace(store, DocumentStore::new_empty_document());
-    let output = parse_fragment_into_sink(target, fragment, html, context_name);
+    let output = parse_fragment_into_sink(target, fragment, html, context);
     target = output.store;
     let result = match output.error {
         Some(error) => Err(error),
@@ -104,36 +112,123 @@ pub fn replace_with_html_fragment(
     store: &mut DocumentStore,
     node: NodeId,
     html: &str,
-    context_name: &str,
+    context: impl Into<FragmentContext>,
 ) -> Result<bool, StoreError> {
     let Some(parent) = store.node(node)?.parent else {
         return Ok(false);
     };
-    insert_html_fragment(store, parent, Some(node), html, context_name)?;
+    insert_html_fragment(store, parent, Some(node), html, context)?;
     store.remove_child(parent, node)?;
     store.refresh_document_pointers();
     Ok(true)
+}
+
+/// The context element of a fragment parse: its qualified name, with the SVG name in its
+/// adjusted case (`foreignObject`), and the attributes the tree builder reads from it (a
+/// MathML `annotation-xml` element's `encoding`, which makes it an HTML integration point).
+pub struct FragmentContext {
+    name: QualName,
+    attributes: Vec<Attribute>,
+}
+
+impl FragmentContext {
+    /// An HTML element named `local_name`.
+    pub fn html(local_name: &str) -> Self {
+        // Callers pass lowercase names; lowercasing only the others keeps a known
+        // name a static atom with no allocation.
+        let local_name = if local_name.bytes().any(|byte| byte.is_ascii_uppercase()) {
+            LocalName::from(local_name.to_ascii_lowercase())
+        } else {
+            LocalName::from(local_name)
+        };
+        Self::html_atom(local_name)
+    }
+
+    fn html_atom(local_name: LocalName) -> Self {
+        Self {
+            name: QualName::new(None, ns!(html), local_name),
+            attributes: Vec::new(),
+        }
+    }
+
+    /// The context `node` gives a fragment parse: the element itself, in its namespace.
+    /// `other_namespace` is the namespace URI of an element outside HTML, SVG and MathML,
+    /// which the store doesn't keep (`None` or empty: no namespace). With `html_as_body`, a
+    /// node that isn't an element, or an HTML `html` element, gives a `body` context, as
+    /// insertAdjacentHTML, the outerHTML setter and createContextualFragment use.
+    pub fn for_node(
+        store: &DocumentStore,
+        node: NodeId,
+        other_namespace: Option<&str>,
+        html_as_body: bool,
+    ) -> Result<Self, StoreError> {
+        let element = match &store.node(node)?.kind {
+            NodeKind::Element(element) => element,
+            _ if html_as_body => return Ok(Self::html_atom(local_name!("body"))),
+            NodeKind::Document => return Ok(Self::html_atom(local_name!("html"))),
+            NodeKind::DocumentFragment => return Ok(Self::html_atom(local_name!("div"))),
+            _ => return Err(StoreError::InvalidParent(node)),
+        };
+        Ok(match element.namespace {
+            ElementNamespace::Html => {
+                if html_as_body && element.local_name == local_name!("html") {
+                    Self::html_atom(local_name!("body"))
+                } else {
+                    Self::html_atom(element.local_name.clone())
+                }
+            }
+            ElementNamespace::Svg => Self {
+                name: QualName::new(
+                    None,
+                    ns!(svg),
+                    LocalName::from(serialized_tag_name(element)),
+                ),
+                attributes: Vec::new(),
+            },
+            ElementNamespace::MathMl => {
+                let mut attributes = Vec::new();
+                if element.local_name == local_name!("annotation-xml") {
+                    if let Some(encoding) = element.attributes.get("encoding") {
+                        attributes.push(Attribute {
+                            name: QualName::new(None, ns!(), local_name!("encoding")),
+                            value: encoding.into(),
+                        });
+                    }
+                }
+                Self {
+                    name: QualName::new(None, ns!(mathml), element.local_name.clone()),
+                    attributes,
+                }
+            }
+            ElementNamespace::Other => Self {
+                name: QualName::new(
+                    None,
+                    Namespace::from(other_namespace.unwrap_or("")),
+                    element.local_name.clone(),
+                ),
+                attributes: Vec::new(),
+            },
+        })
+    }
+}
+
+impl From<&str> for FragmentContext {
+    fn from(local_name: &str) -> Self {
+        Self::html(local_name)
+    }
 }
 
 fn parse_fragment_into_sink(
     store: DocumentStore,
     document: NodeId,
     html: &str,
-    context_name: &str,
+    context: FragmentContext,
 ) -> ParseOutput {
-    // Callers pass lowercase names; lowercasing only the others keeps a known
-    // name a static atom with no allocation.
-    let local_name = if context_name.bytes().any(|byte| byte.is_ascii_uppercase()) {
-        LocalName::from(context_name.to_ascii_lowercase())
-    } else {
-        LocalName::from(context_name)
-    };
-    let context_name = QualName::new(None, ns!(html), local_name);
     html5ever::parse_fragment(
         HtmlSink::new(store, document),
         Default::default(),
-        context_name,
-        vec![],
+        context.name,
+        context.attributes,
         false,
     )
     .one(html)

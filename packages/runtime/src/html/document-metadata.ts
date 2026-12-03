@@ -123,7 +123,10 @@ export class HTMLTitleElement extends HTMLElement {
   }
 
   set innerHTML(html: string) {
-    this.textContent = String(html);
+    // The title context parses its markup as RCDATA: one text node, character references
+    // decoded. Like a textContent assignment, it isn't markup for documentTitleTextContent.
+    getHTMLElementState(this).titleRawTextContent = true;
+    super.innerHTML = html;
   }
 }
 

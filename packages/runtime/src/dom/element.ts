@@ -63,7 +63,7 @@ import {
 import { animateElement, type Animation, animationsOf } from "../animations/animations.js";
 import { asciiLowercase } from "../element-names.js";
 import { DOMRect, DOMRectList } from "../layout/geometry.js";
-import { fragmentFromHtml } from "../html-fragment.js";
+import { fragmentFromHtml, markupFromNullable } from "../html-fragment.js";
 import {
   blurAfterFocusAttributeChange,
   blurElement,
@@ -309,13 +309,20 @@ export class Element extends Node {
     return this._document._native.serializeChildren(this._id);
   }
 
-  set innerHTML(html: string) {
+  set innerHTML(value: string) {
+    const html = markupFromNullable(value);
     flushPendingElementInit(this);
     blurRemovedFocusInChildren(this);
+    // The parser takes the context's namespace from the store, except another namespace's
+    // URI, which only the document keeps.
+    const namespace = this._document._fragmentContextNamespace(this._id);
     const hasObservers = hasMutationObservers();
     const hasCustomElements = this._document._hasCustomElementDefinitions();
     if (!hasObservers && !hasCustomElements) {
-      this._document._native.setInnerHtml(this._id, html);
+      this._document._native.setInnerHtml(this._id, html, namespace);
+      if (namespace !== undefined) {
+        this._document._recordParsedOtherNamespaces(this._id, namespace);
+      }
       this._document._bumpMutationVersion();
       if (this.isConnected) {
         this._document._installWindowNamedPropertiesForSubtree(this);
@@ -326,7 +333,10 @@ export class Element extends Node {
     }
 
     const removedNodes = [...this.childNodes];
-    this._document._native.setInnerHtml(this._id, html);
+    this._document._native.setInnerHtml(this._id, html, namespace);
+    if (namespace !== undefined) {
+      this._document._recordParsedOtherNamespaces(this._id, namespace);
+    }
     this._document._bumpMutationVersion();
     if (this.isConnected) {
       this._document._installWindowNamedPropertiesForSubtree(this);
@@ -371,12 +381,21 @@ export class Element extends Node {
     return this._document._native.serializeNode(this._id);
   }
 
-  set outerHTML(html: string) {
+  set outerHTML(value: string) {
+    const html = markupFromNullable(value);
     flushPendingElementInit(this);
     const parentId = this._document._native.parentNode(this._id);
     if (parentId == null) {
       return;
     }
+    if (parentId === this._document._nativeId) {
+      throw new DOMException(
+        "Failed to set the 'outerHTML' property on 'Element': This element's parent is of type '#document', which is not an element node.",
+        "NoModificationAllowedError"
+      );
+    }
+    // The replacement is parsed in the parent's context (a body element for a fragment).
+    const namespace = this._document._fragmentContextNamespace(parentId);
     blurRemovedFocus(this);
     if (!hasMutationObservers() && !this._document._hasCustomElementDefinitions()) {
       // The replacement lands between these siblings, which only matter to wrapped forms and
@@ -391,7 +410,10 @@ export class Element extends Node {
         hasFormsAbove || mayUncheckRadios
           ? (this._document._native.nextSibling(this._id) ?? null)
           : null;
-      if (this._document._native.replaceWithHtmlFragment(this._id, html, "div")) {
+      if (this._document._native.replaceWithHtmlFragment(this._id, html, namespace)) {
+        if (namespace !== undefined) {
+          this._document._recordParsedOtherNamespaces(parentId, namespace);
+        }
         this._document._bumpMutationVersion();
         const parent = this._document._wrap(parentId);
         if (parent.isConnected) {
@@ -411,7 +433,7 @@ export class Element extends Node {
       return;
     }
     const parent = this._document._wrap(parentId);
-    const fragment = fragmentFromHtml(this._document, html);
+    const fragment = fragmentFromHtml(this._document, html, parentId);
     parent._replaceChild(fragment, this);
   }
 
@@ -1387,84 +1409,88 @@ export class Element extends Node {
   }
 
   insertAdjacentHTML(position: string, html: string): void {
+    const where = String(position).toLowerCase();
+    const markup = String(html);
     flushPendingElementInit(this);
-    if (!hasMutationObservers() && !this._document._hasCustomElementDefinitions()) {
-      const normalized = position.toLowerCase();
-      let moved = false;
-      let installRootId: NodeId | null = null;
-      let previousSiblingId: NodeId | null = null;
-      let referenceId: NodeId | null = null;
-      switch (normalized) {
-        case "beforebegin": {
-          const parentId = this._document._native.parentNode(this._id);
-          if (parentId != null) {
-            previousSiblingId = this._document._native.previousSibling(this._id) ?? null;
-            referenceId = this._id;
-            moved = this._document._native.insertHtmlFragment(parentId, referenceId, html, "div");
-            installRootId = parentId;
-          }
-          break;
-        }
-        case "afterbegin":
-          referenceId = this._document._native.firstChild(this._id) ?? null;
-          moved = this._document._native.insertHtmlFragment(this._id, referenceId, html, "div");
-          installRootId = this._id;
-          break;
-        case "beforeend":
-          previousSiblingId = this._document._native.lastChild(this._id) ?? null;
-          moved = this._document._native.insertHtmlFragment(this._id, null, html, "div");
-          installRootId = this._id;
-          break;
-        case "afterend": {
-          const parentId = this._document._native.parentNode(this._id);
-          if (parentId != null) {
-            previousSiblingId = this._id;
-            referenceId = this._document._native.nextSibling(this._id) ?? null;
-            moved = this._document._native.insertHtmlFragment(parentId, referenceId, html, "div");
-            installRootId = parentId;
-          }
-          break;
-        }
-        default:
+    // The markup is parsed in the context of the element it goes into.
+    let contextId: NodeId;
+    switch (where) {
+      case "beforebegin":
+      case "afterend": {
+        const parentId = this._document._native.parentNode(this._id);
+        if (parentId == null || parentId === this._document._nativeId) {
           throw new DOMException(
-            "Position must be one of beforebegin, afterbegin, beforeend, or afterend",
-            "SyntaxError"
-          );
-      }
-      if (moved) {
-        this._document._bumpMutationVersion();
-        if (installRootId != null) {
-          const installRoot = this._document._wrap(installRootId);
-          if (installRoot.isConnected) {
-            this._document._installWindowNamedPropertiesForInsertedRange(
-              installRootId,
-              previousSiblingId,
-              referenceId
-            );
-          }
-          this._document._addFormNamedPropertiesForInsertedRange(
-            installRootId,
-            previousSiblingId,
-            referenceId
-          );
-          this._document._uncheckRadiosForInsertedRange(
-            installRootId,
-            previousSiblingId,
-            referenceId
+            parentId == null
+              ? "Failed to execute 'insertAdjacentHTML' on 'Element': The element has no parent."
+              : "Failed to execute 'insertAdjacentHTML' on 'Element': The element has a parent of type '#document'.",
+            "NoModificationAllowedError"
           );
         }
+        contextId = parentId;
+        break;
       }
+      case "afterbegin":
+      case "beforeend":
+        contextId = this._id;
+        break;
+      default:
+        throw new DOMException(
+          "Position must be one of beforebegin, afterbegin, beforeend, or afterend",
+          "SyntaxError"
+        );
+    }
+    if (hasMutationObservers() || this._document._hasCustomElementDefinitions()) {
+      this.#insertAdjacentNode(where, fragmentFromHtml(this._document, markup, contextId));
       return;
     }
-    this.#insertAdjacentNode(position, fragmentFromHtml(this._document, html));
+    const namespace = this._document._fragmentContextNamespace(contextId);
+    let previousSiblingId: NodeId | null;
+    let referenceId: NodeId | null;
+    switch (where) {
+      case "beforebegin":
+        previousSiblingId = this._document._native.previousSibling(this._id) ?? null;
+        referenceId = this._id;
+        break;
+      case "afterbegin":
+        previousSiblingId = null;
+        referenceId = this._document._native.firstChild(this._id) ?? null;
+        break;
+      case "beforeend":
+        previousSiblingId = this._document._native.lastChild(this._id) ?? null;
+        referenceId = null;
+        break;
+      default:
+        previousSiblingId = this._id;
+        referenceId = this._document._native.nextSibling(this._id) ?? null;
+        break;
+    }
+    // The native call parses in the context of the parent it inserts into, contextId.
+    if (!this._document._native.insertHtmlFragment(contextId, referenceId, markup, namespace)) {
+      return;
+    }
+    if (namespace !== undefined) {
+      this._document._recordParsedOtherNamespaces(contextId, namespace);
+    }
+    this._document._bumpMutationVersion();
+    const installRoot = this._document._wrap(contextId);
+    if (installRoot.isConnected) {
+      this._document._installWindowNamedPropertiesForInsertedRange(
+        contextId,
+        previousSiblingId,
+        referenceId
+      );
+    }
+    this._document._addFormNamedPropertiesForInsertedRange(
+      contextId,
+      previousSiblingId,
+      referenceId
+    );
+    this._document._uncheckRadiosForInsertedRange(contextId, previousSiblingId, referenceId);
   }
 
   insertAdjacentText(position: string, data: string): void {
-    const text = String(data);
-    if (text === "") {
-      return;
-    }
-    this.#insertAdjacentNode(position, this._document.createTextNode(text));
+    const where = String(position);
+    this.#insertAdjacentNode(where, this._document.createTextNode(String(data)));
   }
 
   scroll(options?: ScrollToOptions): void;
@@ -1498,7 +1524,7 @@ export class Element extends Node {
   }
 
   #insertAdjacentNode(position: string, node: Node): Node | null {
-    switch (position.toLowerCase()) {
+    switch (String(position).toLowerCase()) {
       case "beforebegin":
         return this.parentNode ? this.parentNode._insertBefore(node, this) : null;
       case "afterbegin":

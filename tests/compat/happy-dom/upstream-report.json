@@ -4,7 +4,7 @@
     "license": "MIT",
     "commit": "cd6f87ff6bcf9636294272e49c8265d12d8439ec"
   },
-  "generatedAt": "2026-12-02T13:54:09.207Z",
+  "generatedAt": "2026-12-03T20:01:43.823Z",
   "runner": {
     "command": "scripts/happy-dom-upstream-compat.mjs",
     "areas": [
@@ -40,8 +40,8 @@
     "areas": 21,
     "files": 211,
     "total": 5463,
-    "pass": 5232,
-    "expectedFail": 231,
+    "pass": 5231,
+    "expectedFail": 232,
     "outOfScope": 0,
     "unexpectedFail": 0,
     "skipped": 0
@@ -53,8 +53,8 @@
       "files": 167,
       "tests": {
         "total": 4020,
-        "pass": 3874,
-        "expectedFail": 146,
+        "pass": 3873,
+        "expectedFail": 147,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
@@ -327,7 +327,7 @@
         "area": "packages/happy-dom/test/nodes",
         "status": "expected-fail",
         "category": "behavior-mismatch",
-        "count": 114
+        "count": 115
       },
       {
         "area": "packages/happy-dom/test/nodes",
@@ -566,6 +566,12 @@
         "count": 2
       },
       {
+        "file": "packages/happy-dom/test/nodes/element/Element.test.ts",
+        "status": "expected-fail",
+        "category": "behavior-mismatch",
+        "count": 2
+      },
+      {
         "file": "packages/happy-dom/test/nodes/html-canvas-element/HTMLCanvasElement.test.ts",
         "status": "expected-fail",
         "category": "behavior-mismatch",
@@ -663,12 +669,6 @@
       },
       {
         "file": "packages/happy-dom/test/event/Event.test.ts",
-        "status": "expected-fail",
-        "category": "behavior-mismatch",
-        "count": 1
-      },
-      {
-        "file": "packages/happy-dom/test/nodes/element/Element.test.ts",
         "status": "expected-fail",
         "category": "behavior-mismatch",
         "count": 1
@@ -1027,7 +1027,7 @@
           "fullName": "Event get timeStamp() Returns the value returned by performance.now() at the time it was created.",
           "status": "expected-fail",
           "category": "behavior-mismatch",
-          "message": "AssertionError: expected 247.73 to be 12345 // Object.is equality"
+          "message": "AssertionError: expected 216.615 to be 12345 // Object.is equality"
         }
       ]
     },
@@ -1433,14 +1433,20 @@
       "status": "expected-fail",
       "tests": {
         "total": 173,
-        "pass": 172,
-        "expectedFail": 1,
+        "pass": 171,
+        "expectedFail": 2,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 1,
+      "failureCount": 2,
       "failureSamples": [
+        {
+          "fullName": "Element insertAdjacentText() Does nothing is an emptry string is sent.",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected false to be true // Object.is equality"
+        },
         {
           "fullName": "Element toString() Returns the same as outerHTML.",
           "status": "expected-fail",
@@ -4845,7 +4851,7 @@
       "test": "Event get timeStamp() Returns the value returned by performance.now() at the time it was created.",
       "status": "expected-fail",
       "category": "behavior-mismatch",
-      "message": "AssertionError: expected 247.73 to be 12345 // Object.is equality"
+      "message": "AssertionError: expected 216.615 to be 12345 // Object.is equality"
     },
     {
       "area": "packages/happy-dom/test/event",
@@ -4998,6 +5004,14 @@
       "status": "expected-fail",
       "category": "behavior-mismatch",
       "message": "AssertionError: expected DOMException{ stack: 'InvalidCharact…' } to deeply equal DOMException{ stack: 'Error: Failed …' }"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/element/Element.test.ts",
+      "test": "Element insertAdjacentText() Does nothing is an emptry string is sent.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected false to be true // Object.is equality"
     },
     {
       "area": "packages/happy-dom/test/nodes",

@@ -8,6 +8,7 @@ import {
 } from "../custom-element-lifecycle.js";
 import type { NodeId } from "../node-id.js";
 import { hasMutationObservers } from "../mutation.js";
+import { markupFromNullable } from "../html-fragment.js";
 import { invalidSelectorError, normalizeSelectorForMethod } from "./node-helpers.js";
 import { Node } from "./node.js";
 import type { Element } from "./element.js";
@@ -54,14 +55,24 @@ export class DocumentFragment extends Node {
   }
 
   set innerHTML(html: string) {
-    this._setInnerHTMLWithContext(html, "div");
+    this._setInnerHTMLWithContext(markupFromNullable(html), null);
   }
 
-  _setInnerHTMLWithContext(html: string, contextName: string): void {
+  /**
+   * Replaces the children with `html` parsed in the context of element `contextId` (a
+   * template's contents in the template's, a shadow root's in its host's), or of a `div`
+   * when null.
+   */
+  _setInnerHTMLWithContext(html: string, contextId: NodeId | null): void {
+    const namespace =
+      contextId === null ? undefined : this._document._fragmentContextNamespace(contextId);
     if (!hasMutationObservers()) {
       const wasConnected = this.isConnected;
       const previousChildren = wasConnected ? [...this.childNodes] : [];
-      this._document._native.setInnerHtmlWithContext(this._id, html, contextName);
+      this._document._native.setInnerHtmlWithContext(this._id, html, contextId, namespace);
+      if (namespace !== undefined) {
+        this._document._recordParsedOtherNamespaces(this._id, namespace);
+      }
       this._document._bumpMutationVersion();
       this._document._uncheckRadiosForInsertion(this._id, null, null);
       for (const child of previousChildren) {
@@ -77,11 +88,13 @@ export class DocumentFragment extends Node {
     while (this.firstChild) {
       this._removeChild(this.firstChild);
     }
-    this._appendChild(
-      this._document._wrap(
-        this._document._native.createHtmlFragment(String(html), contextName)
-      ) as DocumentFragment
-    );
+    const fragment = this._document._wrap(
+      this._document._native.createHtmlFragment(html, contextId, namespace)
+    ) as DocumentFragment;
+    if (namespace !== undefined) {
+      this._document._recordParsedOtherNamespaces(fragment._id, namespace);
+    }
+    this._appendChild(fragment);
   }
 
   querySelector(selector: string): Element | null {

@@ -16,6 +16,7 @@ import type { Node } from "./node.js";
 import type { Document } from "./document.js";
 import type { Element } from "./element.js";
 import { DocumentFragment } from "./document-fragment.js";
+import { markupFromNullable } from "../html-fragment.js";
 
 export interface ShadowRootInit {
   clonable?: boolean;
@@ -170,7 +171,8 @@ export class ShadowRoot extends DocumentFragment {
   }
 
   set innerHTML(html: string) {
-    super.innerHTML = html;
+    // Parsed in the context of the host, as in browsers.
+    this._setInnerHTMLWithContext(markupFromNullable(html), this.#host._nativeId);
   }
 
   /** The sheets of the shadow tree's style and link elements, without adopted sheets. */

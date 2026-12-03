@@ -20,7 +20,9 @@ decision.
   integration points; it keeps a URI only for another namespace, which the
   store doesn't. SVG names the parser camel-cases (`clipPath`) are stored in
   lowercase and restored from the HTML Standard's table by the serializer and
-  the runtime's `localName`.
+  the runtime's `localName`. A fragment parse takes the context element's
+  namespace and adjusted name (`FragmentContext`), so `svg.innerHTML` parses
+  foreign content.
 - **Short strings are inline.** Attribute values and text and comment data are
   `CompactString`s, inline up to 24 bytes. Setting a value or data copies into
   the existing buffer. napi arguments that become such strings are `StrArg`s,

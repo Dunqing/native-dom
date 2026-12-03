@@ -591,6 +591,11 @@
     },
     {
       "file": "packages/happy-dom/test/nodes/element/Element.test.ts",
+      "test": "Element insertAdjacentText() Does nothing is an emptry string is sent.",
+      "reason": "insertAdjacentText() with an empty string inserts an empty Text node (DOM Standard; checked in Chromium 158); happy-dom inserts nothing."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/element/Element.test.ts",
       "test": "Element toString() Returns the same as outerHTML.",
       "reason": "Element.prototype.toString() returns \"[object HTMLDivElement]\" as in browsers and jsdom; happy-dom returns outerHTML."
     },

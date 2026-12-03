@@ -1,7 +1,8 @@
 use super::{
     create_html_fragment, insert_html_fragment, parse_html_document, parse_html_fragment,
-    replace_with_html_fragment,
+    replace_with_html_fragment, set_html_fragment, FragmentContext,
 };
+use crate::node::ElementNamespace;
 use crate::{query_selector, serialize_children, serialize_node, text_content};
 
 #[test]
@@ -328,4 +329,120 @@ fn caps_parsed_depth_at_chromiums_512_open_elements() {
     // The template is the 503rd open element (html, body, 500 divs, template), so its
     // contents nest 10 deep before the rest flatten, as in Chromium 158.
     assert_eq!(first_child_depth(&store, content), 10);
+}
+
+fn namespaces_of_children(
+    store: &crate::DocumentStore,
+    parent: crate::NodeId,
+) -> Vec<ElementNamespace> {
+    let mut namespaces = Vec::new();
+    let mut child = store.node(parent).unwrap().first_child;
+    while let Some(id) = child {
+        if let Ok(namespace) = store.element_namespace(id) {
+            namespaces.push(namespace);
+        }
+        child = store.node(id).unwrap().next_sibling;
+    }
+    namespaces
+}
+
+#[test]
+fn parses_fragments_in_a_foreign_context_element() {
+    let mut store = parse_html_document(
+        "<svg><g id=g></g><foreignObject id=fo></foreignObject><title id=t></title></svg>\
+         <math><mrow id=r></mrow><annotation-xml id=ax encoding=text/html></annotation-xml></math>",
+    )
+    .unwrap();
+    let body = store.body();
+    let find = |store: &crate::DocumentStore, selector| {
+        query_selector(store, body, selector).unwrap().unwrap()
+    };
+
+    // An SVG context: self-closing tags close, names keep the parser's case.
+    let g = find(&store, "#g");
+    let context = FragmentContext::for_node(&store, g, None, false).unwrap();
+    set_html_fragment(&mut store, g, "<path/><linearGradient/><p>x</p>", context).unwrap();
+    assert_eq!(
+        serialize_children(&store, g).unwrap(),
+        "<path></path><linearGradient></linearGradient><p>x</p>"
+    );
+    assert_eq!(
+        namespaces_of_children(&store, g),
+        [
+            ElementNamespace::Svg,
+            ElementNamespace::Svg,
+            ElementNamespace::Html
+        ]
+    );
+
+    // foreignObject (adjusted from the store's lowercase name) and title are HTML integration
+    // points.
+    for selector in ["#fo", "#t"] {
+        let point = find(&store, selector);
+        let context = FragmentContext::for_node(&store, point, None, false).unwrap();
+        set_html_fragment(&mut store, point, "<b>x</b><circle/>", context).unwrap();
+        assert_eq!(
+            namespaces_of_children(&store, point),
+            [ElementNamespace::Html, ElementNamespace::Html],
+            "{selector}"
+        );
+    }
+
+    let mrow = find(&store, "#r");
+    let context = FragmentContext::for_node(&store, mrow, None, false).unwrap();
+    set_html_fragment(&mut store, mrow, "<mi>x</mi><mspace/><mn>1</mn>", context).unwrap();
+    assert_eq!(
+        serialize_children(&store, mrow).unwrap(),
+        "<mi>x</mi><mspace></mspace><mn>1</mn>"
+    );
+
+    // annotation-xml with an HTML encoding is an integration point through its attribute.
+    let annotation = find(&store, "#ax");
+    let context = FragmentContext::for_node(&store, annotation, None, false).unwrap();
+    set_html_fragment(&mut store, annotation, "<p>z</p><mi/>", context).unwrap();
+    assert_eq!(
+        namespaces_of_children(&store, annotation),
+        [ElementNamespace::Html, ElementNamespace::Html]
+    );
+}
+
+#[test]
+fn parses_fragments_in_another_namespace_and_body_contexts() {
+    let mut store = parse_html_document("<div id=d></div>").unwrap();
+    let body = store.body();
+    let other = store.create_element("foo");
+    store
+        .set_element_namespace(other, ElementNamespace::Other)
+        .unwrap();
+    store.append_child(body, other).unwrap();
+    let context = FragmentContext::for_node(&store, other, Some(""), false).unwrap();
+    set_html_fragment(&mut store, other, "<b>x</b><tr><td>y", context).unwrap();
+    assert_eq!(
+        serialize_children(&store, other).unwrap(),
+        "<b>x</b><tr><td>y</td></tr>"
+    );
+    assert_eq!(
+        namespaces_of_children(&store, other),
+        [ElementNamespace::Html, ElementNamespace::Other]
+    );
+
+    // insertAdjacentHTML's context: an HTML html element, or a node that isn't an element,
+    // gives a body context; innerHTML's keeps the html element.
+    let html = store.document_element();
+    let context = FragmentContext::for_node(&store, html, None, true).unwrap();
+    let fragment = create_html_fragment(&mut store, "<head></head><p>x</p>", context).unwrap();
+    assert_eq!(serialize_children(&store, fragment).unwrap(), "<p>x</p>");
+    let document = store.document_node();
+    let context = FragmentContext::for_node(&store, document, None, true).unwrap();
+    let fragment = create_html_fragment(&mut store, "<tr><td>x</td></tr>", context).unwrap();
+    assert_eq!(serialize_children(&store, fragment).unwrap(), "x");
+
+    let table = store.create_element("table");
+    store.append_child(body, table).unwrap();
+    let context = FragmentContext::for_node(&store, table, None, true).unwrap();
+    assert!(insert_html_fragment(&mut store, table, None, "<tr><td>x</td></tr>", context).unwrap());
+    assert_eq!(
+        serialize_children(&store, table).unwrap(),
+        "<tbody><tr><td>x</td></tr></tbody>"
+    );
 }

@@ -974,8 +974,19 @@ export class Range {
     this.selectNode(newParent);
   }
 
-  createContextualFragment(html: string): DocumentFragment {
-    return fragmentFromHtml(this.#document, html);
+  createContextualFragment(fragment: string): DocumentFragment {
+    const html = String(fragment);
+    // The context is the start node if it is an element, the parent of a Text or Comment
+    // start node, or else a body element (which fragmentFromHtml uses for a context that
+    // isn't an element, or is an HTML html element).
+    const node = this.startContainer;
+    const type = node.nodeType;
+    // ELEMENT_NODE; TEXT_NODE, CDATA_SECTION_NODE, COMMENT_NODE.
+    const contextNode =
+      type === 1 ? node : type === 3 || type === 4 || type === 8 ? node.parentNode : null;
+    return contextNode === null
+      ? fragmentFromHtml(this.#document, html)
+      : fragmentFromHtml(contextNode.ownerDocument ?? this.#document, html, contextNode._nativeId);
   }
 
   getBoundingClientRect(): DOMRect {

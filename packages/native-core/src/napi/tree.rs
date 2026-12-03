@@ -11,6 +11,7 @@ use crate::napi_helpers::{
 use crate::node::{ElementNamespace, NodeId, NodeKind};
 use crate::parser::{
     create_html_fragment, insert_html_fragment, replace_with_html_fragment, set_html_fragment,
+    FragmentContext,
 };
 use crate::serializer::{serialize_children, serialize_node, text_content};
 #[cfg(feature = "stylo")]
@@ -140,15 +141,28 @@ impl NativeDocument {
     }
 
     #[napi]
+    /// Parses `html` into a new fragment in the context of element `context_id` (see
+    /// `FragmentContext::for_node`; a `body` element when absent). `context_namespace` is
+    /// the namespace URI of a context outside HTML, SVG and MathML (empty: no namespace).
     pub fn create_html_fragment(
         &mut self,
         env: Env,
         html: String,
-        context_name: String,
+        context_id: Option<i64>,
+        context_namespace: Option<String>,
     ) -> Result<i64> {
         self.reclaim_detached(&env);
-        let id =
-            create_html_fragment(&mut self.store, &html, &context_name).map_err(to_napi_error)?;
+        let context = match context_id {
+            Some(context_id) => FragmentContext::for_node(
+                &self.store,
+                decode_node_id(context_id)?,
+                context_namespace.as_deref(),
+                true,
+            )
+            .map_err(to_napi_error)?,
+            None => FragmentContext::html("body"),
+        };
+        let id = create_html_fragment(&mut self.store, &html, context).map_err(to_napi_error)?;
         self.store.note_created(id);
         Ok(encode_node_id(id))
     }
@@ -406,25 +420,36 @@ impl NativeDocument {
     }
 
     #[napi]
-    pub fn set_inner_html(&mut self, env: Env, node_id: i64, html: String) -> Result<()> {
+    /// Replaces the children of `node_id` with `html` parsed in its context: the element
+    /// itself in its namespace (`html` for a document, `div` for a fragment).
+    /// `context_namespace` is the namespace URI of an element outside HTML, SVG and MathML
+    /// (empty: no namespace).
+    pub fn set_inner_html(
+        &mut self,
+        env: Env,
+        node_id: i64,
+        html: String,
+        context_namespace: Option<String>,
+    ) -> Result<()> {
         self.reclaim_detached(&env);
         let node_id = decode_node_id(node_id)?;
-        let context_name = match &self.store.node(node_id).map_err(to_napi_error)?.kind {
-            NodeKind::Element(element) => element.local_name.clone(),
-            NodeKind::Document => html5ever::local_name!("html"),
-            NodeKind::DocumentFragment => html5ever::local_name!("div"),
-            _ => return Err(to_napi_error(StoreError::InvalidParent(node_id))),
-        };
-        set_html_fragment(&mut self.store, node_id, &html, &context_name).map_err(to_napi_error)
+        let context =
+            FragmentContext::for_node(&self.store, node_id, context_namespace.as_deref(), false)
+                .map_err(to_napi_error)?;
+        set_html_fragment(&mut self.store, node_id, &html, context).map_err(to_napi_error)
     }
 
+    /// Replaces the children of `node_id` with `html` parsed in the context of element
+    /// `context_id` (a `div` when absent): a template's contents in the template's, a shadow
+    /// root's children in its host's. `context_namespace` as for `set_inner_html`.
     #[napi]
     pub fn set_inner_html_with_context(
         &mut self,
         env: Env,
         node_id: i64,
         html: String,
-        context_name: String,
+        context_id: Option<i64>,
+        context_namespace: Option<String>,
     ) -> Result<()> {
         self.reclaim_detached(&env);
         let node_id = decode_node_id(node_id)?;
@@ -432,9 +457,24 @@ impl NativeDocument {
             NodeKind::Element(_) | NodeKind::Document | NodeKind::DocumentFragment => {}
             _ => return Err(to_napi_error(StoreError::InvalidParent(node_id))),
         }
-        set_html_fragment(&mut self.store, node_id, &html, &context_name).map_err(to_napi_error)
+        let context = match context_id {
+            Some(context_id) => FragmentContext::for_node(
+                &self.store,
+                decode_node_id(context_id)?,
+                context_namespace.as_deref(),
+                false,
+            )
+            .map_err(to_napi_error)?,
+            None => FragmentContext::html("div"),
+        };
+        set_html_fragment(&mut self.store, node_id, &html, context).map_err(to_napi_error)
     }
 
+    /// Inserts `html` into `parent_id` before `reference_id`, parsed in the context of
+    /// `parent_id`, as insertAdjacentHTML does: the element in its namespace, or a `body`
+    /// element for a parent that isn't an element or is an HTML `html` element.
+    /// `context_namespace` is the namespace URI of a parent outside HTML, SVG and MathML
+    /// (empty: no namespace).
     #[napi]
     pub fn insert_html_fragment(
         &mut self,
@@ -442,35 +482,42 @@ impl NativeDocument {
         parent_id: i64,
         reference_id: Option<i64>,
         html: String,
-        context_name: String,
+        context_namespace: Option<String>,
     ) -> Result<bool> {
         self.reclaim_detached(&env);
+        let parent_id = decode_node_id(parent_id)?;
+        let context =
+            FragmentContext::for_node(&self.store, parent_id, context_namespace.as_deref(), true)
+                .map_err(to_napi_error)?;
         insert_html_fragment(
             &mut self.store,
-            decode_node_id(parent_id)?,
+            parent_id,
             reference_id.map(decode_node_id).transpose()?,
             &html,
-            &context_name,
+            context,
         )
         .map_err(to_napi_error)
     }
 
+    /// Replaces `node_id` with `html` parsed in the context of its parent, as the outerHTML
+    /// setter does (see `insert_html_fragment`). False when the node has no parent.
     #[napi]
     pub fn replace_with_html_fragment(
         &mut self,
         env: Env,
         node_id: i64,
         html: String,
-        context_name: String,
+        context_namespace: Option<String>,
     ) -> Result<bool> {
         self.reclaim_detached(&env);
-        replace_with_html_fragment(
-            &mut self.store,
-            decode_node_id(node_id)?,
-            &html,
-            &context_name,
-        )
-        .map_err(to_napi_error)
+        let node_id = decode_node_id(node_id)?;
+        let Some(parent_id) = self.store.node(node_id).map_err(to_napi_error)?.parent else {
+            return Ok(false);
+        };
+        let context =
+            FragmentContext::for_node(&self.store, parent_id, context_namespace.as_deref(), true)
+                .map_err(to_napi_error)?;
+        replace_with_html_fragment(&mut self.store, node_id, &html, context).map_err(to_napi_error)
     }
 
     #[napi]

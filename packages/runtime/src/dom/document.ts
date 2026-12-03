@@ -2791,6 +2791,38 @@ export class Document extends Node {
     return NATIVE_NAMESPACE_URIS[code] ?? (code === 3 ? null : HTML_NAMESPACE);
   }
 
+  /**
+   * The namespace URI a fragment parse in the context of element `id` passes to the native
+   * parser: that of an element outside HTML, SVG and MathML ("" for none), which the store
+   * doesn't keep; undefined for any other element.
+   */
+  _fragmentContextNamespace(id: NodeId): string | undefined {
+    const namespace = this.#namespaces.get(id);
+    if (
+      namespace === undefined ||
+      namespace === HTML_NAMESPACE ||
+      namespace === SVG_NAMESPACE ||
+      namespace === MATHML_NAMESPACE
+    ) {
+      return undefined;
+    }
+    return namespace ?? "";
+  }
+
+  /**
+   * After a fragment parse in a context outside HTML, SVG and MathML (`namespace`, "" for
+   * none), records that namespace for the elements under `rootId` it made in it: the parser
+   * gives them the context's namespace, whose URI the store doesn't keep.
+   */
+  _recordParsedOtherNamespaces(rootId: NodeId, namespace: string): void {
+    const uri = namespace === "" ? null : namespace;
+    for (const id of this._native.documentOrderIdsByFilter(rootId, 1)) {
+      if (!this.#namespaces.has(id) && this._native.elementNamespaceCode(id) === 3) {
+        this.#namespaces.set(id, uri);
+      }
+    }
+  }
+
   #cacheHtmlDocumentNamespaces(): void {
     this.#namespaces.set(this.#documentElementId, HTML_NAMESPACE);
     this.#namespaces.set(this.#headId, HTML_NAMESPACE);
