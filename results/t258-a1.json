@@ -1,0 +1,2523 @@
+{
+ "task": "t258",
+ "attempt": 1,
+ "status": "landed",
+ "research_sha": "026f0ee578e10856c90930e833afdf128cc09ee8",
+ "research_dir": "research/audit/2026-12-03-t258/ on research/browser-mode-on-native-dom: README.md is the merged list with the 61 briefs; fix-tasks.json has each brief as one string with the rules appended; findings.tsv lists all 486 inputs with their disposition; merge-data.mjs + merge.mjs regenerate everything and fail on an unassigned finding; inventory/ holds one normalized JSONL per audit",
+ "main_sha_checked": "aeccfbc8964d16136edf6aec9ff399802d5db65c",
+ "landed_on_main": "nothing (merge only, no code changes; nothing queued)",
+ "ci": "CI disabled until release",
+ "gate": "not run (nothing to land); no reproduction or benchmark was run: every number is quoted from its audit",
+ "inputs": {
+  "audits": {
+   "t251": 82,
+   "t252": 95,
+   "t253": 40,
+   "t254": 77,
+   "t255": 92,
+   "t256": 64
+  },
+  "folded": 36,
+  "total": 486,
+  "folded_sources": "VS Code exploration gaps (8), t238 gaps (5), t233 items (5), t241 items 4 and 7 (2), t235 (1), t262's Proxy finding (1), t270's follow-ups (2), the 2026-12-02 audit's open items t256 doesn't cover (11), Window members noted by t256 (1)"
+ },
+ "counts_before": {
+  "A": {
+   "high": 11,
+   "medium": 35,
+   "low": 36,
+   "total": 82
+  },
+  "B": {
+   "high": 16,
+   "medium": 41,
+   "low": 38,
+   "total": 95
+  },
+  "C": {
+   "high": 8,
+   "medium": 14,
+   "low": 18,
+   "total": 40
+  },
+  "D": {
+   "high": 19,
+   "medium": 37,
+   "low": 21,
+   "total": 77
+  },
+  "E": {
+   "high": 12,
+   "medium": 52,
+   "low": 28,
+   "total": 92
+  },
+  "F": {
+   "high": 5,
+   "medium": 28,
+   "low": 31,
+   "total": 64
+  },
+  "folded": {
+   "high": 1,
+   "medium": 13,
+   "low": 22,
+   "total": 36
+  }
+ },
+ "duplicates_merged": 18,
+ "dropped": 6,
+ "dropped_reasons": "5 already in backlog.md or waiting on backlog t180 (t256 F14, D03, D10; t252 r3 X1, r3 C10), 1 with no action proposed (t253 C18). No counted finding was fixed on main between 09aaeff and aeccfbc: t256 F01 and t262 Proxy case were re-read in packages/jest-environment/src/index.ts at aeccfbc and are still open; the innerText fix f794627 closes no counted finding",
+ "counts_after_dedupe": {
+  "high": 70,
+  "medium": 210,
+  "low": 182,
+  "total": 462
+ },
+ "counts_by_tier": {
+  "tier1": {
+   "tasks": 16,
+   "high": 40,
+   "medium": 44,
+   "low": 28
+  },
+  "tier2": {
+   "tasks": 22,
+   "high": 28,
+   "medium": 95,
+   "low": 48
+  },
+  "tier3": {
+   "tasks": 22,
+   "high": 2,
+   "medium": 68,
+   "low": 106
+  },
+  "tier4": {
+   "tasks": 1,
+   "high": 0,
+   "medium": 3,
+   "low": 0
+  }
+ },
+ "summary": [
+  "486 findings in (450 from the six audits, 36 folded in by the brief), 462 after 18 duplicates and 6 drops: 70 high, 210 medium, 182 low, in 60 proposed fix tasks (F01-F60) plus F61, three large optional items not proposed for now. Every task is a ready-to-queue brief (scope, files, done condition, verification, dependencies) under the fix-task flow with an Opus review.",
+  "Tier 1 (16 tasks, 40 of the 70 high findings): F01 ten process-killing or permanently-breaking bugs; F02-F06 wrong results ordinary test code hits (markup setters, restyle after moves, style declaration names, handler return values, deferred attributes); F07-F10 leaks across files (observers, shadow roots, animations, MutationObservers, custom elements) and wrappers that outlive their node; F11-F12 animations; F13 selector parser; F14-F15 browser-mode targeting and plugin setup (holds the 2026-12-02 must-fix server.fs.allow item); F16 Jest teardown (t256 F01 + t262).",
+  "Tier 2 (22 tasks, 28 high): speed cliffs and bytes per object, ranked by what is quadratic or unbounded because t257 (draft) found own cost flat and no suite-level change from its two prototypes: restyle removal (F20, F18, F21), store insertion and index costs (F19), layout (F23-F25, F36), queries (F26), parser conformance (F27), memory (F28, F29, F34). Tier 3 (22 tasks, 2 high): the rest, cleanup, oxlint, docs.",
+  "t234 (blocked on this list) waits for F11, F12, F37 and F07 (t251 animations H1/H2 and all t255 AN findings). F01, F03, F12, F13, F16, F56, F57 touch no runtime file the reorganization moves and can start at once; runtime tasks wait for t221 and t242, event and form tasks also for t225 and t241.",
+  "Twelve questions for the user (D1-D12), each with a default so nothing blocks: node-lifetime.md maps (D1), one selector parser (D2), a frame timer for animations (D3), implement-or-document for four Stylo gaps (D4), two CSSOM choices (D5), the parser table repair pass and html5ever (D6), Playwright stable wait (D7), environment behavior changes (D8), three Chromium-vs-standard cases (D9), incremental layout and large optional items (D10), Range rects (D11), inert template document (D12).",
+  "t257 and t271 had not landed. t257's draft (research 1f23409) is slotted, not counted: its ten findings map to F18, F34, F42, F06, F19, F50, F35, F16; t271 is expected to land on F16, F08, F28, F47."
+ ],
+ "decisions_for_user": [
+  {
+   "id": "D1",
+   "question": "Revisit node-lifetime.md's 'small leak' note for the document's #namespaces/#localNames maps?",
+   "default_and_why": "t254 M4 measured it: +241 MB of JS heap over 4M createElementNS(HTML, 'div'), 50 to 262 MB over 240k innerHTML replaces; the reader's prototypes bring both to about 0 and run 25-45% faster. Recommended: yes (F28).",
+   "tasks": [
+    "F28"
+   ]
+  },
+  {
+   "id": "D2",
+   "question": "Selector engine: one parser (K1, M) or eleven separate fixes (S each)?",
+   "default_and_why": "K1 removes about 560 unreachable lines and the whole bug class; it changes every selector's parse path, so it needs the differential test and a timing A/B. Recommended: K1, test first (F13).",
+   "tasks": [
+    "F13"
+   ]
+  },
+  {
+   "id": "D3",
+   "question": "May a style flush that starts an animation schedule a frame (a timer where none exists today)?",
+   "default_and_why": "Without it, animations started by a read, an unpushed sheet or a CSSOM change never fire events (t251 animations M1). rendering.ts:1016-1022 avoids a timer today on purpose. Recommended: yes, only while needs_ticks is set (F11).",
+   "tasks": [
+    "F11"
+   ]
+  },
+  {
+   "id": "D4",
+   "question": "Implement or document: zero-duration animations, the Stylo list-append bug (needs a patched crate or an upstream fix), :user-valid/:user-invalid, ::part()?",
+   "default_and_why": "Each is M or needs a patched Stylo; none is recorded in stylo-servo-gaps.md. Default in this list: document all four in F57, implement none.",
+   "tasks": [
+    "F12",
+    "F43",
+    "F61",
+    "F57"
+   ]
+  },
+  {
+   "id": "D5",
+   "question": "Record two CSSOM choices: relative url() stays as written in computed values (as jsdom and happy-dom; Chromium resolves it), and the sheet contents cache can hold more than the documented 2 MB?",
+   "default_and_why": "t251 cssom 1 and 21. Default: record both in docs/design (the url(#id) part is fixed in F22 either way).",
+   "tasks": [
+    "F22",
+    "F40"
+   ]
+  },
+  {
+   "id": "D6",
+   "question": "Delete the parser's table repair pass although happy-dom's upstream suite may expect the repaired trees; and html5ever's three tree-builder bugs: upstream report or a patched crate?",
+   "default_and_why": "Chromium keeps a <table> inside a <p> in quirks mode; AGENTS.md says follow Chromium. An upstream report is an outward action (held). Default: delete the pass and list any happy-dom expectation change; leave html5ever as a recorded gap (F27).",
+   "tasks": [
+    "F27"
+   ]
+  },
+  {
+   "id": "D7",
+   "question": "Add Playwright's 'stable' wait (same rect on two animation frames) before browser-mode pointer actions?",
+   "default_and_why": "Without it actions run mid-transition (t256 I03); with it each pointer action costs about a frame while something animates. Default: not until measured on Vuetify and bits-ui (F39).",
+   "tasks": [
+    "F39"
+   ]
+  },
+  {
+   "id": "D8",
+   "question": "Environment behavior changes: Jest's export conditions default to ['browser'] (F07); register() and Node's lazy globals, unregister() closing the window (F08, F09); window as event target under Jest and Vitest (F11); indexedDB in scope or not (V:7)?",
+   "default_and_why": "Each changes what existing suites load or see. Defaults: F07 yes if Mantine and Mattermost pass counts hold; F08/F09 document; F11 no change now; indexedDB out of scope.",
+   "tasks": [
+    "F16",
+    "F47",
+    "F50"
+   ]
+  },
+  {
+   "id": "D9",
+   "question": "Three places where Chromium differs from the DOM Standard: classList.add() creating class=\"\"; NodeIterator's reference after removing several children; normalize()'s boundary points.",
+   "default_and_why": "AGENTS.md says follow Chromium, but in the last two Chromium leaves a reference outside the root and the auditors recommend the standard. Default: follow Chromium for class=\"\" (label it), keep the standard for the other two and record why.",
+   "tasks": [
+    "F45",
+    "F48"
+   ]
+  },
+  {
+   "id": "D10",
+   "question": "Reopen incremental-layout.md's 'rebuild the box tree' decision, and queue the large optional items (text around floats, the style table's attribute copy)?",
+   "default_and_why": "With reuse the rebuild is now 85-93% of a relayout (t253 P2); skipping clean subtrees is M-L. Default: record the new split in F36, don't queue the large items yet (F61).",
+   "tasks": [
+    "F36",
+    "F61"
+   ]
+  },
+  {
+   "id": "D11",
+   "question": "Range.getBoundingClientRect()/getClientRects() with layout and caretRangeFromPoint (M-L): now or later?",
+   "default_and_why": "Editors and selection-anchored popovers read them (t255 LY13). Default: later, as a feature task; F17 leaves it out.",
+   "tasks": [
+    "F17"
+   ]
+  },
+  {
+   "id": "D12",
+   "question": "Give template contents their own inert document (content.ownerDocument !== document)?",
+   "default_and_why": "A recorded WPT gap; today's shared document makes custom elements construct at clone time, which F33 fixes without the design change. Default: no.",
+   "tasks": [
+    "F33"
+   ]
+  }
+ ],
+ "slots_for_addenda": [
+  {
+   "from": "t257 finding 1 (radio scan on every insertion; prototype 425577f)",
+   "to": "F18",
+   "note": "same as t251 forms-ua M7; t257's suite A/B saw no suite-level change (inside the A/A spread), microbenchmark -76% to -97%"
+  },
+  {
+   "from": "t257 finding 2 (17-slot list for a type's first listener; prototype 409102a)",
+   "to": "F34",
+   "note": "the cheap part of t255 EV08; -42% retained per first listener; can land on its own"
+  },
+  {
+   "from": "t257 finding 3 (an inline style write parses, serializes the block and is parsed again)",
+   "to": "F42",
+   "note": "new; M; 13-32% of the binding's CPU, 8.2% of DOM CPU by entry; overlaps t255 CS10 in F34: decide the owner when t257 lands"
+  },
+  {
+   "from": "t257 finding 4 (a StyloDeclarations object and a Proxy per el.style)",
+   "to": "F34",
+   "note": "refines t255 CS10"
+  },
+  {
+   "from": "t257 finding 5 (insertBefore applies a pending init one attribute at a time)",
+   "to": "F06",
+   "note": "new; S"
+  },
+  {
+   "from": "t257 finding 6 (getAttribute behind hasAttribute and removeAttribute)",
+   "to": "F19",
+   "note": "same as t254 low-10"
+  },
+  {
+   "from": "t257 finding 7 (window globals read through a keyed load)",
+   "to": "F50",
+   "note": "new; S"
+  },
+  {
+   "from": "t257 finding 8 (layoutGeneration is a native call per geometry read)",
+   "to": "F35",
+   "note": "new; S; browser mode"
+  },
+  {
+   "from": "t257 finding 9 (SHA-1 of the code cache in every worker)",
+   "to": "F50",
+   "note": "new; S; per-worker setup, with backlog t244"
+  },
+  {
+   "from": "t257 finding 10 (Jest teardown walks every interface per file)",
+   "to": "F16",
+   "note": "new; S-M; 4.7% of Mantine's DOM CPU"
+  },
+  {
+   "from": "t257 'Weights for the audits' findings' (final numbers)",
+   "to": "ranking",
+   "note": "used here from its draft at research 1f23409: restyle removal first (F20, F18, F21), layout rebuild (F36, F23), listener records (F34), MutationObserver matching (F09). Re-rank tier 2 if the final report moves them"
+  },
+  {
+   "from": "t271 (Mattermost own cost under Jest: why only 1.5x ahead of jsdom)",
+   "to": "F16, F08, F28, F47",
+   "note": "expected to land on the Jest environment's per-file setup and teardown (F16), new Text() without a global document (F08), the per-process maps (F28) and window setup (F47); add its hot frames to those briefs or as a new task after F16"
+  }
+ ],
+ "proposed_fix_tasks": [
+  {
+   "id": "F01",
+   "rank": 1,
+   "tier": 1,
+   "name": "abort-fixes",
+   "title": "Stop page script from aborting, segfaulting or hanging the process",
+   "size": "M (ten S fixes)",
+   "findings_high_medium_low": [
+    6,
+    4,
+    0
+   ],
+   "findings": [
+    "B:R1-01",
+    "B:r4-H1",
+    "B:r3-C2",
+    "B:U1",
+    "C:C5",
+    "A:cssom-3",
+    "D:C8",
+    "B:R1-03",
+    "B:r3-C8",
+    "B:r4-H3"
+   ],
+   "scope": "One commit per bug, each with the audit's reproduction as a regression test: stale root pointers after document.replaceChild (R1-01); :lang() with a non-ASCII lang (r4 H1); :nth-child(- n-2147483647) overflow (r3 C2); the pattern evaluator running JavaScript inside a native call (U1: evaluate in the runtime before the call or pass the mismatch bit); html{position:sticky} (C5, candidate in t253 experiment/candidate-fixes.diff); a sheet with @IMPORT entering the process-wide contents cache (cssom 3, with a two-thread test); template.content.appendChild(template) accepted, then a segfault or a hung wrapper sweep (t254 C8 with t252 R1-02: JS check and native host_including_contains); ID/CLASS indexed as id/class with a stale entry that makes getElementById throw for the document's life (R1-03); 5,000 nested :not( (r3 C8: a nesting limit that throws SyntaxError); the parser's missing 512-element depth cap (r4 H3, Chromium's kMaximumHTMLParserDOMTreeDepth; label it Chromium).",
+   "files": [
+    "packages/native-core/src/document/{attributes.rs:256-267 (root/head/body pointers),mutation.rs,language.rs:178,traversal.rs:397-416,lifetime.rs:54-68}",
+    "packages/native-core/src/query.rs:148-161, query/parser.rs (nesting limit only)",
+    "packages/native-core/src/stylo/{validity.rs:483-493,sheets.rs:366-384}",
+    "packages/native-core/src/layout/mod.rs:607",
+    "packages/native-core/src/parser/sink.rs (512 depth cap)",
+    "packages/runtime/src/dom/node-helpers.ts:149-158, tree-links.ts:356-384 (template host check), the pattern call site"
+   ],
+   "expected_effect": "Removes nine ways one test file takes its whole worker down (exit 134/139, or a hang with no error) and one that makes getElementById throw for the rest of the document's life. No memory or time effect expected.",
+   "depends_on": [],
+   "decisions": [],
+   "flow": "fix-task flow (board.json fix_task_flow): fix to wip/perf-2-<id>, then an independent review task on claude-opus-5-5 that reproduces, reruns the gate and lands it"
+  },
+  {
+   "id": "F02",
+   "rank": 2,
+   "tier": 1,
+   "name": "fragment-context",
+   "title": "Markup setters: ToString arguments and the real context element (table, select, SVG, MathML)",
+   "size": "M",
+   "findings_high_medium_low": [
+    5,
+    1,
+    1
+   ],
+   "findings": [
+    "D:C1",
+    "D:C2",
+    "B:r2-H1",
+    "B:r2-H2",
+    "B:r2-L12",
+    "D:med-c21",
+    "D:C7"
+   ],
+   "scope": "innerHTML/outerHTML/insertAdjacentHTML/shadow root and template innerHTML stringify their argument (null gives '' where the IDL says so); insertAdjacentHTML, the outerHTML setter and createContextualFragment pass the real context element instead of 'div'; the native fragment entry points take the context's namespace and adjusted local name, so svg.innerHTML and math.innerHTML parse as foreign content; a parsed element's namespace comes from the store, not from its parent (HTML integration points); position and parent validation of insertAdjacentText/HTML; classList.toggle(force), toggleAttribute(force) and cloneNode(deep) convert with Boolean().",
+   "files": [
+    "packages/runtime/src/dom/element.ts:307-324,369-411,1292-1308,1382-1461; dom/shadow-root.ts; range.ts:977; attributes.ts:141-157; dom/node.ts:1123-1125",
+    "packages/native-core/src/napi/tree.rs:411-422, parser.rs:118-140 (fragment context QualName)",
+    "packages/runtime/src/dom/document.ts:2773-2816 (namespace of a parsed element from native metadata)"
+   ],
+   "expected_effect": "Fixes the two top findings of the runtime audit (non-string innerHTML throws a napi Error; table rows inserted with insertAdjacentHTML lose their markup) and the SVG innerHTML nesting bug; covers t233's item P-C3.",
+   "depends_on": [
+    "F01",
+    "t221",
+    "t242"
+   ],
+   "decisions": [],
+   "flow": "fix-task flow (board.json fix_task_flow): fix to wip/perf-2-<id>, then an independent review task on claude-opus-5-5 that reproduces, reruns the gate and lands it"
+  },
+  {
+   "id": "F03",
+   "rank": 3,
+   "tier": 1,
+   "name": "restyle-after-moves",
+   "title": "Stylo incremental restyle: moved subtrees, :empty, :has() under display:none, and a fuzz test",
+   "size": "M",
+   "findings_high_medium_low": [
+    3,
+    3,
+    4
+   ],
+   "findings": [
+    "A:C1",
+    "A:C2",
+    "A:C3",
+    "A:C5",
+    "A:C15",
+    "A:C16",
+    "A:C17",
+    "A:C18",
+    "A:anim-L9",
+    "A:anim-T1"
+   ],
+   "scope": "Start from t251 experiment/candidate-fixes.diff (C1, C2a, C3, C5; not gated). C1: restyle_subtree for added children that already have style data, and drop their animation sets. C2: (a) slot assignment before the sync; (b) minimize the remaining invalidate_upwards hang (8 of 80 move seeds) first, then a conservative path for moves in :has() removal invalidation. C3: restyle on a text-data change between empty and not when HAS_EMPTY_SELECTOR is set. C5: record child-list changes under unstyled parents for :has(). Also the shadow-sheet flags overwritten by set_author_stylesheets (C16), :host(:has()) under the Chromium profile (C15), animation sets of forgotten slots (anim L9), the double clones in sync (C17), and verify mode's blind spots (anim T1).",
+   "files": [
+    "packages/native-core/src/stylo/engine/{sync.rs,mod.rs:109-126,280-283,413-416,463,invalidation}",
+    "packages/native-core/src/stylo/verify.rs",
+    "packages/native-core/src/stylo/tests.rs and a seeded verify-mode test modelled on t251 fuzz/fuzz.mjs"
+   ],
+   "expected_effect": "A moved element (portal, Teleport, KeepAlive, sortable list) no longer keeps its old inherited values and matched rules; .badge:empty follows text.data; no more silent infinite flush after a slotted move.",
+   "depends_on": [
+    "F01"
+   ],
+   "decisions": [],
+   "flow": "fix-task flow (board.json fix_task_flow): fix to wip/perf-2-<id>, then an independent review task on claude-opus-5-5 that reproduces, reruns the gate and lands it"
+  },
+  {
+   "id": "F04",
+   "rank": 4,
+   "tier": 1,
+   "name": "style-declaration-names",
+   "title": "CSSStyleDeclaration: dashed and Webkit names, iteration, null and blank values, property-name methods",
+   "size": "S-M",
+   "findings_high_medium_low": [
+    1,
+    5,
+    0
+   ],
+   "findings": [
+    "E:CS01",
+    "E:CS02",
+    "E:CS04",
+    "E:CS05",
+    "E:CS07",
+    "T238:1"
+   ],
+   "scope": "Dashed and -webkit- names as prototype accessors next to the camelCase ones (no per-object memory), also on computed styles; Symbol.iterator; one setter path (null removes, undefined and blank do nothing, as Chromium) replacing the 48 hand-written accessor pairs; capital-W Webkit* accessors and no Moz/ms/O ones (Chromium-labelled); setProperty/getPropertyValue/removeProperty lowercase non-custom names and stop accepting camelCase; getComputedStyle reads the document's sheets through an internal path, not the public document.styleSheets getter.",
+   "files": [
+    "packages/runtime/src/css/style-declaration.ts",
+    "packages/runtime/src/layout/rendering.ts:397 (computed declaration iteration) and its internal read of the document's sheets"
+   ],
+   "expected_effect": "jest-dom toHaveStyle and React/Preact inline styles with dashed or Webkit names behave as in Chromium; covers t233 item 9 and t224 gap 3.",
+   "depends_on": [
+    "t221",
+    "t242"
+   ],
+   "decisions": [],
+   "flow": "fix-task flow (board.json fix_task_flow): fix to wip/perf-2-<id>, then an independent review task on claude-opus-5-5 that reproduces, reruns the gate and lands it"
+  },
+  {
+   "id": "F05",
+   "rank": 5,
+   "tier": 1,
+   "name": "event-basics",
+   "title": "Events: handler return values, disabled click(), throwing listeners, error reporting",
+   "size": "S-M",
+   "findings_high_medium_low": [
+    2,
+    1,
+    2
+   ],
+   "findings": [
+    "E:EV01",
+    "E:FM01",
+    "E:EV03",
+    "E:EV11",
+    "E:EV12"
+   ],
+   "scope": "An event handler's return value cancels (false; beforeunload and onerror rules per the HTML Standard); click() on a disabled control fires nothing; a throwing listener on a window-less EventTarget is reported and doesn't abort the dispatch or leave the event dispatching; window.reportError, the 'Uncaught <Name>: ' prefix of ErrorEvent.message; addEventListener rejects non-callables as Chromium does, load doesn't reach window capture listeners, subclass toString tag, ErrorEvent.error. (EV11's third part, a throwing custom element reaction reaching the caller, is t254 C6 in F10.)",
+   "files": [
+    "packages/runtime/src/events/event.ts:359,774,1100-1118,1323-1327,1526",
+    "packages/runtime/src/html/html-element.ts:1383-1398 (click())",
+    "packages/runtime/src/window (reportError)"
+   ],
+   "expected_effect": "onclick = () => false and onsubmit = () => false cancel; a disabled button's click() does nothing; one throwing listener no longer breaks later dispatches.",
+   "depends_on": [
+    "t221",
+    "t242",
+    "t225",
+    "t241"
+   ],
+   "decisions": [],
+   "flow": "fix-task flow (board.json fix_task_flow): fix to wip/perf-2-<id>, then an independent review task on claude-opus-5-5 that reproduces, reruns the gate and lands it"
+  },
+  {
+   "id": "F06",
+   "rank": 6,
+   "tier": 1,
+   "name": "pending-element-init",
+   "title": "Deferred element init: attributes visible to selectors, attribute order, cheaper flush",
+   "size": "S",
+   "findings_high_medium_low": [
+    1,
+    2,
+    0
+   ],
+   "findings": [
+    "B:r4-H2",
+    "D:med-c17",
+    "B:r4-M8"
+   ],
+   "scope": "Defer an element's attributes only while it is childless (or flush the tree root before a selector runs from a descendant); stop deferring removals so remove-then-set keeps Chromium's attribute order; time the multi-attribute init against per-attribute calls and keep the faster. Slot for t257 finding 5 (insertBefore applies a pending init one attribute at a time).",
+   "files": [
+    "packages/runtime/src/pending-element-init.ts",
+    "packages/runtime/src/dom/element.ts:822,1224",
+    "packages/native-core/src/napi/tree.rs:217-243 (init argument shape, only if the A/B shows a gain)"
+   ],
+   "expected_effect": "x.appendChild(y); x.className = 'a'; y.closest('.a') finds x (9 of 16 selector probes differ today).",
+   "depends_on": [
+    "t221",
+    "t242"
+   ],
+   "decisions": [],
+   "flow": "fix-task flow (board.json fix_task_flow): fix to wip/perf-2-<id>, then an independent review task on claude-opus-5-5 that reproduces, reruns the gate and lands it"
+  },
+  {
+   "id": "F07",
+   "rank": 7,
+   "tier": 1,
+   "name": "leaks-observers-animations",
+   "title": "Leaks that outlive a test file: observers, shadow roots, animations, signals, form names",
+   "size": "M",
+   "findings_high_medium_low": [
+    3,
+    2,
+    1
+   ],
+   "findings": [
+    "E:LY02",
+    "D:M1",
+    "E:AN01",
+    "E:AN08",
+    "E:EV09",
+    "E:FM26"
+   ],
+   "scope": "ResizeObserver/IntersectionObserver sets per window and released when the last target goes; shadow roots held weakly (or derived natively); an animation is untracked when it ends without fill or its target is gone; animation timers unref'd and cleared at window.close(); a { signal } listener's abort closure removed with the listener; the module-level form-name map pruned.",
+   "files": [
+    "packages/runtime/src/layout/observers.ts:109-120,418-419",
+    "packages/runtime/src/layout/rendering.ts:158,183-186 (styloShadowRoots)",
+    "packages/runtime/src/animations/animations.ts:742-801,847-893,968-972 (tracking and timers)",
+    "packages/runtime/src/events/event.ts:844-862 (signal closure)",
+    "packages/runtime/src/forms.ts:789-808 (formNamedPropertyDescriptors)"
+   ],
+   "expected_effect": "Removes retention that grows with the number of files a worker runs (Jest, isolate:false, reuse pool, browser mode): +33 KB per window with an observer, 1.3 KB + 0.9 KB native per shadow host, 2.3 KB per animated mount cycle.",
+   "depends_on": [
+    "t221",
+    "t242"
+   ],
+   "decisions": [],
+   "flow": "fix-task flow (board.json fix_task_flow): fix to wip/perf-2-<id>, then an independent review task on claude-opus-5-5 that reproduces, reruns the gate and lands it"
+  },
+  {
+   "id": "F08",
+   "rank": 8,
+   "tier": 1,
+   "name": "node-lifetime-correctness",
+   "title": "Wrappers that outlive their node: new Text(), tag-name lists, static lists, document.open()",
+   "size": "M",
+   "findings_high_medium_low": [
+    4,
+    0,
+    0
+   ],
+   "findings": [
+    "D:C4",
+    "D:L1",
+    "D:L2",
+    "D:L3"
+   ],
+   "scope": "new Text()/new Comment()/new ProcessingInstruction() store their wrapper and resolve the document from the constructor's window, never building a Window; getElementsByTagName(NS) lists keep their owner; a static list made after a sweep keeps the context node's wrapper or group; document.open()/write() empty and re-parse in the existing store so old wrappers don't alias new nodes.",
+   "files": [
+    "packages/runtime/src/dom/character-data.ts:80-82,171,256; character-data-utils.ts",
+    "packages/runtime/src/dom/element.ts:1350-1358; dom/document.ts:1238-1268,1484-1524,1733-1741,2632-2660; collections.ts:51-62",
+    "packages/native-core/src/parser.rs + napi (a parse-into-this-store entry for document.open/write)"
+   ],
+   "expected_effect": "No 'invalid node id' after GC for lists and held text nodes; removes a 543 us and 47 KB per call path that the Jest environment can hit.",
+   "depends_on": [
+    "t221",
+    "t242"
+   ],
+   "decisions": [],
+   "flow": "fix-task flow (board.json fix_task_flow): fix to wip/perf-2-<id>, then an independent review task on claude-opus-5-5 that reproduces, reruns the gate and lands it"
+  },
+  {
+   "id": "F09",
+   "rank": 9,
+   "tier": 1,
+   "name": "mutation-observers",
+   "title": "MutationObserver registrations on nodes (leak, cross-document records, cost), delivery order; ResizeObserver order",
+   "size": "M-L",
+   "findings_high_medium_low": [
+    2,
+    2,
+    2
+   ],
+   "findings": [
+    "D:M2",
+    "D:C9",
+    "D:med-c1",
+    "D:low-8",
+    "T235",
+    "E:LY20"
+   ],
+   "scope": "Registrations live on the observed node and keep the observer alive (no process-wide Set); a per-document count gates the observed paths, and a record is built only when a registration wants it; no match across documents; transient observers; one microtask checkpoint delivering in creation order; setAttributeNS records; a throwing callback is reported to window.onerror; Chromium's record order for normalize/splitText/Range (label it Chromium). Folded from t235 (decisions.md 2026-12-03 ~13:42): ResizeObserver callbacks in observer creation order with a microtask checkpoint after each, plus the depth loop and its error (LY20).",
+   "files": [
+    "packages/runtime/src/mutation.ts",
+    "packages/runtime/src/layout/observers.ts:149-178,517-533 (ResizeObserver broadcast loop only)",
+    "the observed fast-path checks in dom/node.ts and dom/element.ts"
+   ],
+   "expected_effect": "With one observer anywhere (waitFor's default) appendChild is 4x, textContent 14x and innerHTML 4x slower today, and observers are never collected (1 KB each). t257: mutation.ts:146 is 0.7% of DOM CPU and 4.6% of reka-ui-core's allocated bytes.",
+   "depends_on": [
+    "t221",
+    "t242",
+    "F07"
+   ],
+   "decisions": [],
+   "flow": "fix-task flow (board.json fix_task_flow): fix to wip/perf-2-<id>, then an independent review task on claude-opus-5-5 that reproduces, reruns the gate and lands it"
+  },
+  {
+   "id": "F10",
+   "rank": 10,
+   "tier": 1,
+   "name": "custom-element-callbacks",
+   "title": "Custom elements: disconnectedCallback on replace-all paths, throwing callbacks, pending-upgrade leak",
+   "size": "M",
+   "findings_high_medium_low": [
+    3,
+    0,
+    0
+   ],
+   "findings": [
+    "D:C3",
+    "D:C6",
+    "D:M3"
+   ],
+   "scope": "textContent, innerText, replaceChildren(), document.open() and document.title notify removed connected custom elements whether or not a MutationObserver exists; each callback runs in try/catch with reportException so a throw doesn't abort the DOM operation; the pending-upgrade list goes, define() asks native for connected candidates by name.",
+   "files": [
+    "packages/runtime/src/custom-element-lifecycle.ts:257-266,336-357,575-604,638-650",
+    "packages/runtime/src/dom/node.ts:292-309,1113-1120 (textContent, replaceChildren)",
+    "packages/native-core/src (a connected-candidates-by-name query, if not already exported)"
+   ],
+   "expected_effect": "disconnectedCallback no longer depends on whether something observes the document; undefined dashed elements (Vue Test Utils stubs, Angular hosts) stop leaking 1.3-2.9 KB each.",
+   "depends_on": [
+    "t221",
+    "t242",
+    "F09"
+   ],
+   "decisions": [],
+   "flow": "fix-task flow (board.json fix_task_flow): fix to wip/perf-2-<id>, then an independent review task on claude-opus-5-5 that reproduces, reruns the gate and lands it"
+  },
+  {
+   "id": "F11",
+   "rank": 11,
+   "tier": 1,
+   "name": "css-animations-start",
+   "title": "CSS animations and transitions start without a style read; computed style after they end (runtime)",
+   "size": "M",
+   "findings_high_medium_low": [
+    2,
+    2,
+    0
+   ],
+   "findings": [
+    "E:AN03",
+    "A:anim-H1",
+    "A:anim-M1",
+    "D:med-s7"
+   ],
+   "scope": "A per-document JavaScript hint (sheet text or an inline style write holds transition or animation) replaces the lagging native flag, so animations start and fire events without a read and the styloMayAnimate() napi call per style-relevant mutation goes; the computed-style cache key changes when an animation tick ran; a frame is scheduled when a read, an unpushed sheet or a CSSOM change starts an animation (decision D3: it adds a timer). Must land before t234 (CSS animation clock sync), which waits on it.",
+   "files": [
+    "packages/runtime/src/layout/rendering.ts:853-867,915-945,1010-1022",
+    "packages/runtime/src/dom/document.ts:2600-2604"
+   ],
+   "expected_effect": "animationend/transitionend fire in documents nobody reads a style from; getComputedStyle shows the end value after a transition. Unblocks t234.",
+   "depends_on": [
+    "t221",
+    "t242",
+    "F07"
+   ],
+   "decisions": [
+    "D3"
+   ],
+   "flow": "fix-task flow (board.json fix_task_flow): fix to wip/perf-2-<id>, then an independent review task on claude-opus-5-5 that reproduces, reruns the gate and lands it"
+  },
+  {
+   "id": "F12",
+   "rank": 12,
+   "tier": 1,
+   "name": "css-animations-engine",
+   "title": "CSS animations in the engine: fill forwards, timeline origin, display:none, late @keyframes, finish()",
+   "size": "M-L",
+   "findings_high_medium_low": [
+    2,
+    7,
+    4
+   ],
+   "findings": [
+    "A:anim-H2",
+    "A:anim-H4",
+    "A:anim-M2",
+    "A:anim-M5",
+    "A:anim-M6",
+    "A:anim-M8",
+    "A:anim-M4",
+    "A:anim-M9",
+    "A:anim-L1",
+    "A:anim-L2",
+    "A:anim-L3",
+    "A:anim-L8",
+    "A:anim-T2"
+   ],
+   "scope": "Keep an ended animation's fill values across the element's next restyle (H2); give a new engine the document's timeline time and keep animations across a viewport resize (H4); cancel animations under display:none (M2); ForCSSRuleChanges when @keyframes changed (M5); no RESTYLE_SELF when the timeline didn't move (M6); finish() on a filling animation (M8); elapsedTime, paused start, multi-iteration gaps (L1-L3); the missing engine tests (T2). Zero-duration animations (M4) and the list-append bug in Stylo's maybe_start_animations (M9) need decision D4: synthesize or patch the crate, or record both in stylo-servo-gaps.md. Must land before t234.",
+   "files": [
+    "packages/native-core/src/stylo/engine/animation.rs",
+    "packages/native-core/src/stylo/css_animations.rs",
+    "packages/native-core/src/stylo/dom.rs:747-785",
+    "packages/native-core/src/napi/style.rs:53-57,382-396",
+    "packages/native-core/src/stylo/engine/mod.rs:167,492-502"
+   ],
+   "expected_effect": "animation-fill-mode: forwards survives a class change; a 500 ms animation present at first flush ends at 500 ms, not at process age 250 ms.",
+   "depends_on": [
+    "F03"
+   ],
+   "decisions": [
+    "D4"
+   ],
+   "flow": "fix-task flow (board.json fix_task_flow): fix to wip/perf-2-<id>, then an independent review task on claude-opus-5-5 that reproduces, reruns the gate and lands it"
+  },
+  {
+   "id": "F13",
+   "rank": 13,
+   "tier": 1,
+   "name": "selector-engine",
+   "title": "One selector parser: build the fast chains from Servo's parsed selector (or fix eleven bugs one by one)",
+   "size": "M",
+   "findings_high_medium_low": [
+    2,
+    7,
+    4
+   ],
+   "findings": [
+    "B:r3-C1",
+    "B:r3-C3",
+    "B:r3-C4",
+    "B:r3-C5",
+    "B:r3-C6",
+    "B:r3-C7",
+    "B:r3-C9",
+    "B:r3-C11",
+    "B:r3-C12",
+    "B:r3-C13",
+    "B:r3-C14",
+    "B:r3-K1",
+    "B:r3-T1"
+   ],
+   "scope": "First the differential test between the hand engine and the Servo engine (T1). Then decision D2: K1 (parse every selector with Servo's parser and translate the list into the fast chains; removes about 560 unreachable lines and fixes C1, C3-C7, C11 at once) or the eleven S fixes. Also :host/:host() in queries from a shadow root, the Chromium-only names (:-webkit-any, &), :link on SVG <a>, quirks-mode getElementsByClassName.",
+   "files": [
+    "packages/native-core/src/query/{parser.rs,servo.rs,tests.rs}",
+    "packages/native-core/src/query.rs (matcher)",
+    "packages/native-core/src/document/attributes.rs:175-219 (quirks-mode class lookup)"
+   ],
+   "expected_effect": "Ids and classes that start with a digit (UUIDs, Tailwind 2xl:) are found; a test can no longer pass on a selector that throws in every browser. Covers t233's B-C6.",
+   "depends_on": [
+    "F01"
+   ],
+   "decisions": [
+    "D2"
+   ],
+   "flow": "fix-task flow (board.json fix_task_flow): fix to wip/perf-2-<id>, then an independent review task on claude-opus-5-5 that reproduces, reruns the gate and lands it"
+  },
+  {
+   "id": "F14",
+   "rank": 14,
+   "tier": 1,
+   "name": "browser-action-targeting",
+   "title": "Browser mode: click point, nested scrollers, retargeting to the enclosing button or link",
+   "size": "M",
+   "findings_high_medium_low": [
+    2,
+    1,
+    0
+   ],
+   "findings": [
+    "F:I01",
+    "F:I02",
+    "F:I05"
+   ],
+   "scope": "Aim at the first content fragment (getClientRects()[0], clamped to the viewport), as Playwright does; scroll a clipping scroll-container ancestor after the first hit test misses; compare the hit against closest(button, [role=button], a, [role=link]) and retry misses with Playwright's scroll alignments.",
+   "files": [
+    "packages/vitest/src/browser/commands/actionability.ts",
+    "packages/vitest/tests fixture cases from t256 repro/input-layer/ with their Chromium logs"
+   ],
+   "expected_effect": "Targets that Chromium clicks no longer time out with 'intercepts pointer events'.",
+   "depends_on": [
+    "t265"
+   ],
+   "decisions": [],
+   "flow": "fix-task flow (board.json fix_task_flow): fix to wip/perf-2-<id>, then an independent review task on claude-opus-5-5 that reproduces, reruns the gate and lands it"
+  },
+  {
+   "id": "F15",
+   "rank": 15,
+   "tier": 1,
+   "name": "browser-plugin-config",
+   "title": "nativeDomBrowser(): fs.allow, default timeouts, action deadline, file commands, option checks",
+   "size": "M",
+   "findings_high_medium_low": [
+    1,
+    6,
+    8
+   ],
+   "findings": [
+    "F:F05",
+    "F:F03",
+    "F:F04",
+    "F:F06",
+    "F:F13",
+    "F:F15",
+    "F:F18",
+    "F:I11",
+    "O:4",
+    "O:5",
+    "O:6",
+    "O:7",
+    "O:11",
+    "O:12",
+    "O:nits"
+   ],
+   "scope": "Add the package dist and Vitest's browser dists to server.fs.allow (the 2026-12-02 audit's must-fix item 1); browser mode's 15 s/30 s default timeouts; actions take the test's remaining time; readFile/writeFile/removeFile with Vitest's semantics; commands isn't a thenable; __vitest_fileInfo against the project root; no binding load in the main process under forks; transitive and subpath dependency copies. The 2026-12-02 audit's open items 4-7, 11, 12 and nits (CLI --pool with reuseWorkers, removed variables set to 0, './' isolatedFiles patterns, nativeDom.html under reuse, inherited test.environment).",
+   "files": [
+    "packages/vitest/src/browser/{index.ts,vitest-internals.ts,commands.ts,context.ts,layout-check.ts,dependency-copies.ts}",
+    "packages/vitest/src/config.ts; node/environment.ts (the nativeDom.html reuse case only)",
+    "package.json (pack:js:check entries)"
+   ],
+   "expected_effect": "Browser mode works from a normal install; tests get Vitest's browser-mode timeouts.",
+   "depends_on": [
+    "t265",
+    "F14"
+   ],
+   "decisions": [],
+   "flow": "fix-task flow (board.json fix_task_flow): fix to wip/perf-2-<id>, then an independent review task on claude-opus-5-5 that reproduces, reruns the gate and lands it"
+  },
+  {
+   "id": "F16",
+   "rank": 16,
+   "tier": 1,
+   "name": "jest-environment-teardown",
+   "title": "Jest environment: restore interface objects by baseline; Proxy-safe; browser export conditions",
+   "size": "S-M",
+   "findings_high_medium_low": [
+    1,
+    1,
+    2
+   ],
+   "findings": [
+    "F:F01",
+    "T262",
+    "F:F07",
+    "F:F12"
+   ],
+   "scope": "Teardown restores every key whose descriptor differs from the baseline, redefines deleted members and deletes new keys, so primitive patches, deletions and primitive overwrites don't reach the next file (F01, still open at aeccfbc after 3f35001 and 0fb2b70); try/catch per key so a throwing Proxy counts as made by the file (t262); customExportConditions defaults to ['browser'] like jest-environment-jsdom (decision D8: it changes which builds load); jest-environment-node as a ^30 range or peer. Slot for t257 finding 10 (the teardown walk is 4.7% of Mantine's DOM CPU: compare key counts first).",
+   "files": [
+    "packages/jest-environment/src/index.ts:31,133-190; index.test.ts; package.json; README.md",
+    "docs/migration.md (export conditions)"
+   ],
+   "expected_effect": "A file's Object.defineProperty(HTMLElement.prototype, 'offsetHeight', {value: 50}) no longer leaks into every later file of the worker.",
+   "depends_on": [],
+   "decisions": [
+    "D8"
+   ],
+   "flow": "fix-task flow (board.json fix_task_flow): fix to wip/perf-2-<id>, then an independent review task on claude-opus-5-5 that reproduces, reruns the gate and lands it"
+  },
+  {
+   "id": "F17",
+   "rank": 17,
+   "tier": 2,
+   "name": "layout-bindings-correctness",
+   "title": "Layout bindings: offsetParent, body offsets, IntersectionObserver thresholds, scroll arguments, rAF checkpoint",
+   "size": "M",
+   "findings_high_medium_low": [
+    3,
+    11,
+    3
+   ],
+   "findings": [
+    "E:LY01",
+    "E:LY03",
+    "E:LY04",
+    "E:LY09",
+    "E:LY10",
+    "E:LY11",
+    "E:LY12",
+    "E:LY14",
+    "E:LY15",
+    "E:LY16",
+    "E:LY17",
+    "E:LY18",
+    "E:LY19",
+    "E:LY23",
+    "E:LY13",
+    "T233:11",
+    "T233:12"
+   ],
+   "scope": "offsetParent walks the flat tree and honours containing-block ancestors; body.offsetTop/Left; isIntersecting follows the thresholds; IO targets in shadow trees; scroll clamp and scroll event at layout when content shrinks; single-argument scrollTo/scrollBy; ResizeObserverEntry fields; scrollTop of display:none and reinserted elements; DOMMatrix and DOMRect values and DOMRect members as prototype accessors (also settles t256 D13); a microtask checkpoint after each requestAnimationFrame callback (t233 item 11); content-visibility only on boxes that can be contained (t233 item 12). Range rects with layout (LY13, M-L) only if the user wants it now (D11).",
+   "files": [
+    "packages/runtime/src/layout/{layout.ts:359-441,778-788,963-989,scrolling.ts,observers.ts (entries, thresholds, margins),geometry.ts,dom-matrix.ts,visual-viewport.ts}",
+    "packages/runtime/src/dom/element.ts:542-566; range.ts:981-987",
+    "packages/runtime/src/window/window.ts (animation frame loop: microtask checkpoint)",
+    "packages/runtime/src/html-interaction.ts (content-visibility on boxes that can't be contained)"
+   ],
+   "expected_effect": "el.offsetParent !== null works for web components; 'fully visible' IntersectionObserver logic is right; Floating UI's getOffsetParent starts from the right element.",
+   "depends_on": [
+    "t221",
+    "t242",
+    "F09",
+    "F07"
+   ],
+   "decisions": [
+    "D11"
+   ],
+   "flow": "fix-task flow (board.json fix_task_flow): fix to wip/perf-2-<id>, then an independent review task on claude-opus-5-5 that reproduces, reruns the gate and lands it"
+  },
+  {
+   "id": "F18",
+   "rank": 18,
+   "tier": 2,
+   "name": "forms-state-cost",
+   "title": "Stylo form states: recompute only what changed; no scan of checked controls per insertion",
+   "size": "M",
+   "findings_high_medium_low": [
+    1,
+    2,
+    2
+   ],
+   "findings": [
+    "A:forms-H1",
+    "A:forms-M7",
+    "A:forms-M3",
+    "A:forms-L5",
+    "A:forms-L6"
+   ],
+   "scope": "A per-flush cache per select and radio group and recompute only on option, radio or form changes (H1); return before the radio scan when the inserted node has no children and isn't a candidate, then checked named radios in their own set (M7; t257's prototype 425577f on wip/perf-2-t257 is the first step); form_changed when a stateful subtree enters or leaves through a non-form parent (M3); the stateful set forgets removed controls (L5).",
+   "files": [
+    "packages/native-core/src/stylo/forms.rs:41-84,320-340,449-523,776-794,957-966,1030-1044",
+    "packages/native-core/src/stylo/engine/mod.rs:390-395,445-457; engine/sync.rs:180-185",
+    "packages/native-core/src/napi/tree.rs:625-636"
+   ],
+   "expected_effect": "Removes a quadratic cost that grows with form size: 25 ms per flush with a 1000-option select. t257: the radio scan is 42% of native insertBefore samples on reka-ui-core (0.7% of its DOM CPU).",
+   "depends_on": [
+    "F03"
+   ],
+   "decisions": [],
+   "flow": "fix-task flow (board.json fix_task_flow): fix to wip/perf-2-<id>, then an independent review task on claude-opus-5-5 that reproduces, reruns the gate and lands it"
+  },
+  {
+   "id": "F19",
+   "rank": 19,
+   "tier": 2,
+   "name": "store-insert-and-index-cost",
+   "title": "Node store: insertion that doesn't grow with depth, class writes, index removal, fragment parse setup",
+   "size": "M",
+   "findings_high_medium_low": [
+    2,
+    5,
+    7
+   ],
+   "findings": [
+    "B:r2-H3",
+    "B:r2-H4",
+    "B:R1-08",
+    "B:R1-12",
+    "B:R1-10",
+    "B:R1-21",
+    "B:r2-M8",
+    "B:r2-M12",
+    "B:r2-L6",
+    "B:r2-L10",
+    "B:r4-L7",
+    "B:U6",
+    "D:low-10",
+    "T270:2"
+   ],
+   "scope": "Skip the ancestor walks for a childless child (H3); look for head/body among the document element's children and only when the target is the document or its root (H4, after F01's pointer fix); split class values once and diff (R1-08); class/id index removal without a list scan and free_nodes with one retain pass (R1-12, R1-10); innerHTML = '' returns after clear_children and the sink borrows the store (r2 M8); long string arguments read once (U6); a native hasAttribute and a removeAttribute that reads the old value only when needed (t254 low-10; slot for t257 finding 6). Each change with its own microbenchmark; unsafe only under the standing rule (no gain, no unsafe). Optional: a native rendered-text-fragment builder for multi-line innerText (t270: 15-50 us against 2.5 us through innerHTML), only if a suite reaches it.",
+   "files": [
+    "packages/native-core/src/document/{mutation.rs:5-8,215-220,510-523,attributes.rs:303-363,lifetime.rs:395-464}",
+    "packages/native-core/src/document.rs (arena reserve), parser.rs (fragment entry points), serializer.rs, napi_helpers.rs, napi/document.rs",
+    "packages/runtime/src/dom/element.ts:1054-1060,1209 (native hasAttribute, removeAttribute result)"
+   ],
+   "expected_effect": "Removes five quadratic or depth-proportional costs on the most-used DOM calls; innerHTML = '' is what every Testing Library cleanup runs.",
+   "depends_on": [
+    "F01",
+    "F02"
+   ],
+   "decisions": [],
+   "flow": "fix-task flow (board.json fix_task_flow): fix to wip/perf-2-<id>, then an independent review task on claude-opus-5-5 that reproduces, reruns the gate and lands it"
+  },
+  {
+   "id": "F20",
+   "rank": 20,
+   "tier": 2,
+   "name": "style-cost-shadow-roots-and-sheets",
+   "title": "Style reads that don't scale with shadow roots or <style> elements",
+   "size": "M",
+   "findings_high_medium_low": [
+    2,
+    0,
+    0
+   ],
+   "findings": [
+    "A:C4",
+    "E:CS03"
+   ],
+   "scope": "set_shadow_stylesheets returns early when a root's handles and generations are unchanged, and slot assignment is recomputed only when dirty (C4); the runtime keys its sheet collection on a 'sheet owners' version that moves only when a style/link connects, disconnects or changes, instead of walking every <style> and <link> after any mutation, and pushes a shadow root's sheets only when they changed (CS03, t251 X1).",
+   "files": [
+    "packages/native-core/src/stylo/engine/mod.rs:306-328; engine/sync.rs:467-553 (set_shadow_stylesheets, assign_slots)",
+    "packages/runtime/src/layout/rendering.ts:553-571; dom/document.ts:548-560; html/document-metadata (sheet owners version)"
+   ],
+   "expected_effect": "The largest expected speed gain on shadow-DOM suites (Lit, Shoelace, Ionic, FAST) and on Emotion/MUI outside speedy mode (a <style> per rule).",
+   "depends_on": [
+    "F03",
+    "F11",
+    "F07"
+   ],
+   "decisions": [],
+   "flow": "fix-task flow (board.json fix_task_flow): fix to wip/perf-2-<id>, then an independent review task on claude-opus-5-5 that reproduces, reruns the gate and lands it"
+  },
+  {
+   "id": "F21",
+   "rank": 21,
+   "tier": 2,
+   "name": "presentational-hints-and-ua-sheet",
+   "title": "Presentational hints: shared blocks, no rebuild per attribute sync; UA sheet and font-relative units",
+   "size": "M",
+   "findings_high_medium_low": [
+    1,
+    3,
+    3
+   ],
+   "findings": [
+    "A:forms-H2",
+    "A:forms-M4",
+    "A:forms-M10",
+    "A:forms-M6",
+    "A:forms-L1",
+    "A:forms-L2",
+    "A:forms-L3"
+   ],
+   "scope": "Intern hint blocks by (local name, namespace, hint-relevant attributes) so Stylo's pointer-compared style sharing works again (H2); keep hints when no hint attribute changed (M4); the three silently dropped UA rules (@namespace placement, bdo, dir=auto) and the 17 + 18 differing UA and hint rows (Chromium-labelled sections of ua.css); ch/ex/cap from layout's font tables and lh under line-height: normal (M6); delete about 100 dead ua.css lines.",
+   "files": [
+    "packages/native-core/src/stylo/{state.rs:49-51,hints.rs,ua.css,device.rs:21-38}",
+    "packages/native-core/src/stylo/engine/sync.rs:288-297; stylo/dom.rs:840-875"
+   ],
+   "expected_effect": "0.9-2.1 KB less per element with a presentational attribute; removes a whole-table restyle per class change.",
+   "depends_on": [
+    "F03"
+   ],
+   "decisions": [],
+   "flow": "fix-task flow (board.json fix_task_flow): fix to wip/perf-2-<id>, then an independent review task on claude-opus-5-5 that reproduces, reruns the gate and lands it"
+  },
+  {
+   "id": "F22",
+   "rank": 22,
+   "tier": 2,
+   "name": "cssom-rules-high",
+   "title": "CSSOM rules: url(#id) values, insertRule cost, media/keyframes edits that reach Stylo",
+   "size": "M",
+   "findings_high_medium_low": [
+    2,
+    3,
+    0
+   ],
+   "findings": [
+    "A:cssom-1",
+    "A:cssom-2",
+    "A:cssom-7",
+    "A:cssom-9",
+    "E:CS13"
+   ],
+   "scope": "Computed url(#id) serializes as url(\"#id\") (Chromium patch; relative url() stays as written: decision D5); appending with insertRule doesn't copy the rule list and doesn't cost a Stylo sheet per rule; CSSMediaRule.media.mediaText/appendMedium, CSSKeyframesRule.name and keyText reach Stylo (also the VS Code gap); a transition or animation set through rule.style sets may_animate, flags sniffed case-insensitively; editing one rule's declaration doesn't rebuild the sheet (30.8 ms per edit+read at 5,000 rules).",
+   "files": [
+    "packages/native-core/src/stylo/sheets.rs:446-448,543-638,721,893-925; stylo/mod.rs:75-77; stylo/serialize.rs",
+    "packages/runtime/src/css/cssom.ts:84-89,150-156,258-270,428-447"
+   ],
+   "expected_effect": "jest-dom toHaveStyle with clip-path/fill url(#id) passes; speedy-mode CSS-in-JS stops paying a quadratic insertRule.",
+   "depends_on": [
+    "F01",
+    "t221",
+    "t242"
+   ],
+   "decisions": [
+    "D5"
+   ],
+   "flow": "fix-task flow (board.json fix_task_flow): fix to wip/perf-2-<id>, then an independent review task on claude-opus-5-5 that reproduces, reruns the gate and lands it"
+  },
+  {
+   "id": "F23",
+   "rank": 23,
+   "tier": 2,
+   "name": "layout-hit-testing",
+   "title": "Hit testing: stacking contexts, transformed and rounded boxes, linear paint-order build",
+   "size": "M",
+   "findings_high_medium_low": [
+    2,
+    3,
+    0
+   ],
+   "findings": [
+    "C:C1",
+    "C:C14",
+    "C:P1",
+    "C:P4",
+    "C:P5"
+   ],
+   "scope": "A positioned box without z-index doesn't start a paint context; the missing stacking-context triggers (will-change, translate/rotate/scale, isolation, filter, contain: paint) and a float paint phase (C1); hit tests through the inverse transform, border-radius and per-axis overflow clip (C14); paint order built from each root's atoms, linear (P1); a fixed-subtree bit instead of ancestor walks for hit tests and geometry reads (P4, P5).",
+   "files": [
+    "packages/native-core/src/layout/{hit.rs,clip_path.rs}",
+    "packages/native-core/src/layout/mod.rs:273,428-437,501-514,694,926-944 (fixed-subtree bit)"
+   ],
+   "expected_effect": "A z-index: 1000 menu inside a position: relative wrapper is clickable in browser mode; removes a quadratic step after every layout.",
+   "depends_on": [
+    "F01"
+   ],
+   "decisions": [],
+   "flow": "fix-task flow (board.json fix_task_flow): fix to wip/perf-2-<id>, then an independent review task on claude-opus-5-5 that reproduces, reruns the gate and lands it"
+  },
+  {
+   "id": "F24",
+   "rank": 24,
+   "tier": 2,
+   "name": "layout-inline-and-positioned",
+   "title": "Inline layout: positioned inlines, nowrap with inline blocks, half-leading, word breaking, span cost",
+   "size": "M-L",
+   "findings_high_medium_low": [
+    2,
+    3,
+    2
+   ],
+   "findings": [
+    "C:C2",
+    "C:C4",
+    "C:C9",
+    "C:C11",
+    "C:C15",
+    "C:C17",
+    "C:P3"
+   ],
+   "scope": "An absolutely positioned child of a positioned non-atomic inline resolves against that inline's fragments, and position: relative moves a span (C2); nowrap holds around atomic inlines (C4); the half-leading is floored as Chromium does (C9; about 30 of the 103 differing probes); overflow-wrap, word-break and <wbr> (C11); advances in font units, rounding per run (C15); the small value differences (C17); the quadratic steps per span (P3).",
+   "files": [
+    "packages/native-core/src/layout/inline.rs",
+    "packages/native-core/src/layout/build.rs:198-205,351-365",
+    "packages/native-core/src/layout/{font_tables.rs,text.rs:124-133}"
+   ],
+   "expected_effect": "A hidden input with position: absolute; inset: 0 in a relative label no longer covers the viewport and takes every hit test; chip and tab rows stop wrapping.",
+   "depends_on": [
+    "F23"
+   ],
+   "decisions": [],
+   "flow": "fix-task flow (board.json fix_task_flow): fix to wip/perf-2-<id>, then an independent review task on claude-opus-5-5 that reproduces, reruns the gate and lands it"
+  },
+  {
+   "id": "F25",
+   "rank": 25,
+   "tier": 2,
+   "name": "layout-replaced-scroll-sticky",
+   "title": "Layout: replaced aspect ratio, control baselines and sizes, scrollable overflow, sticky cells",
+   "size": "M",
+   "findings_high_medium_low": [
+    1,
+    3,
+    1
+   ],
+   "findings": [
+    "C:C3",
+    "C:C10",
+    "C:C12",
+    "C:C8",
+    "C:P6"
+   ],
+   "scope": "A replaced element with width/height attributes keeps its aspect ratio when CSS sets one dimension, with the aspect-ratio: auto w / h hint on the style side (C3 with t251 forms-ua M5); textarea baseline and width, date/time input sizes, fieldset legend (C10; the button centring stays in backlog t237); scrollable overflow: last child's margin, propagated body overflow, transformed descendants, re-clamp (C12; (d) is in t253's candidate diff); a sticky table cell's containing block (C8); a scroll write places only the scroller's subtree (P6). Verify first the four unverified notes from t255 (root scrollable overflow and absolutely positioned descendants; scrollHeight and bottom padding; <br>/empty span height 18; input clientWidth 181).",
+   "files": [
+    "packages/native-core/src/layout/replaced.rs",
+    "packages/native-core/src/layout/mod.rs:375-386,411,441-536,604-622,671-679,910-924",
+    "packages/native-core/src/stylo/hints.rs:340-344,410-427 (aspect-ratio hint for img/canvas/video/input type=image)"
+   ],
+   "expected_effect": "img { max-width: 100%; height: auto } (Tailwind preflight) sizes images as Chromium does in browser mode.",
+   "depends_on": [
+    "F24",
+    "F21"
+   ],
+   "decisions": [],
+   "flow": "fix-task flow (board.json fix_task_flow): fix to wip/perf-2-<id>, then an independent review task on claude-opus-5-5 that reproduces, reruns the gate and lands it"
+  },
+  {
+   "id": "F26",
+   "rank": 26,
+   "tier": 2,
+   "name": "query-speed",
+   "title": "Selector queries: stop at the first match, no exponential backtracking, tree-order without a sort",
+   "size": "M",
+   "findings_high_medium_low": [
+    2,
+    3,
+    2
+   ],
+   "findings": [
+    "B:r3-S1",
+    "B:r3-S2",
+    "B:r3-S4",
+    "B:r3-S5",
+    "B:r3-S7",
+    "B:R1-09",
+    "B:r4-M2"
+   ],
+   "scope": "querySelector tests the selector during the walk and returns the first match (S1); a three-way result cuts combinator backtracking (S2); candidates from the rightmost compound's smallest index list, also for lists (S4, S5); index candidates collected by a tree walk when not ascending (R1-09); the per-candidate walk to the root (r4 M2); quirks-mode index use and the closest() cache (S7). Several fall out of F13 if K1 is chosen: rebase on it.",
+   "files": [
+    "packages/native-core/src/query.rs:297-342,492-618,685-713",
+    "packages/native-core/src/document/traversal.rs:64-71,151-173,452-468",
+    "packages/runtime/src/{query-results.ts,selector-cache.ts}"
+   ],
+   "expected_effect": "Removes four query cliffs (exponential, quadratic or whole-document) that a single unlucky selector triggers.",
+   "depends_on": [
+    "F13"
+   ],
+   "decisions": [],
+   "flow": "fix-task flow (board.json fix_task_flow): fix to wip/perf-2-<id>, then an independent review task on claude-opus-5-5 that reproduces, reruns the gate and lands it"
+  },
+  {
+   "id": "F27",
+   "rank": 27,
+   "tier": 2,
+   "name": "parser-conformance",
+   "title": "HTML parser: drop the table repair pass, quirks mode and form owner for fragments, noscript, declarative shadow roots, WPT folders",
+   "size": "M-L",
+   "findings_high_medium_low": [
+    2,
+    7,
+    4
+   ],
+   "findings": [
+    "B:r2-H5",
+    "B:r2-H6",
+    "B:r2-M2",
+    "B:r2-M3",
+    "B:r2-M4",
+    "B:r2-M5",
+    "B:r2-M6",
+    "B:r2-M7",
+    "B:r2-M11",
+    "B:r2-L1",
+    "B:r2-L2",
+    "B:r2-L3",
+    "B:r2-L4"
+   ],
+   "scope": "Add the WPT folders first and record what fails (H6). Delete the post-parse table repair pass and the tests that assert it, pass the document's quirks mode and the context's form owner to fragment parses (H5, M3, M4); the scripting flag for <noscript> (M2); attribute names with quotes (M5); declarative shadow roots on a document parse (M6); template contents only for HTML templates (M7); void-element innerHTML, the 'is' attribute order, <selectedcontent>. html5ever's three tree-builder bugs (M11) need decision D6 (upstream report or a patched crate; reports are outward actions, held).",
+   "files": [
+    "packages/native-core/src/parser.rs, parser/{sink.rs,tests.rs,cache.rs (scripting flag key)}",
+    "packages/native-core/src/serializer.rs:23-33,77-92,186-187",
+    "packages/native-core/src/document/mutation.rs:485-494",
+    "tests/compat/wpt/manifest.json (html/syntax, domparsing, shadow-dom/declarative folders) and pass-counts.json"
+   ],
+   "expected_effect": "A <table> inside a <p> stays there in quirks-mode documents (any document without a doctype, the default new Window()); forms inside tables own their controls.",
+   "depends_on": [
+    "F02",
+    "F19"
+   ],
+   "decisions": [
+    "D6"
+   ],
+   "flow": "fix-task flow (board.json fix_task_flow): fix to wip/perf-2-<id>, then an independent review task on claude-opus-5-5 that reproduces, reruns the gate and lands it"
+  },
+  {
+   "id": "F28",
+   "rank": 28,
+   "tier": 2,
+   "name": "dom-caches-memory",
+   "title": "Runtime maps that only grow: namespaces, adopted wrappers, event paths, per-id window properties",
+   "size": "M",
+   "findings_high_medium_low": [
+    1,
+    3,
+    3
+   ],
+   "findings": [
+    "D:M4",
+    "D:med-m2",
+    "D:med-m3",
+    "D:med-m4",
+    "D:med-m5",
+    "D:low-16",
+    "B:r3-M2"
+   ],
+   "scope": "createElementNS(HTML namespace, lowercase name) takes the createElement path and a wrapped parsed element keeps its namespace on the wrapper (M4 steps 1 and 2; step 3, the namespace code from native metadata, is F02's r2 H2); decision D1 first: node-lifetime.md records these maps as a small leak. Adopted wrappers released; one per-document event-path cache keyed by the mutation version (also frees the textContent cache); the Window's named properties served from one prototype-chain object instead of a descriptor per id; bounded selector result caches; the native string-selector cache removed.",
+   "files": [
+    "packages/runtime/src/dom/document.ts:249-258,292,871-875,1755-1768,2466-2537,2773-2816,3145",
+    "packages/runtime/src/dom/node.ts:139-142,247-253,302,1437-1513",
+    "packages/native-core/src/napi/{document.rs:43,query.rs:281-298} (selector_cache)"
+   ],
+   "expected_effect": "Bounds JS heap growth in long-lived windows and reused workers: four maps that only grow today.",
+   "depends_on": [
+    "t221",
+    "t242",
+    "F08",
+    "F02"
+   ],
+   "decisions": [
+    "D1"
+   ],
+   "flow": "fix-task flow (board.json fix_task_flow): fix to wip/perf-2-<id>, then an independent review task on claude-opus-5-5 that reproduces, reruns the gate and lands it"
+  },
+  {
+   "id": "F29",
+   "rank": 29,
+   "tier": 2,
+   "name": "store-memory",
+   "title": "Node store memory: free churn under :has(), report string bytes, shrink after large frees, bound the parse cache",
+   "size": "M",
+   "findings_high_medium_low": [
+    0,
+    6,
+    2
+   ],
+   "findings": [
+    "B:R1-04",
+    "B:R1-05",
+    "B:R1-07",
+    "B:R1-06",
+    "B:R1-15",
+    "B:r2-M9",
+    "B:r2-M10",
+    "B:r2-L5"
+   ],
+   "scope": "With a :has() rule and an engine, churn under one parent is freed without waiting for a style read (R1-04); the external-memory report and the sweep trigger count string bytes (R1-05); scratch buffers dropped and emptied tables shrunk (R1-07); exact capacity for the first attributes (R1-06); compact index keys (R1-15); a parsed document's arena slack trimmed (r2 M9); the parse cache bounded by what it holds (r2 M10, about 22 MB per thread today). Goes with backlog t268's item (report a document's fixed native cost).",
+   "files": [
+    "packages/native-core/src/napi/lifetime.rs:24-68",
+    "packages/native-core/src/document/lifetime.rs:317,396-464; document.rs:8,263-275,889-892,1168-1173; node.rs:148-162",
+    "packages/native-core/src/parser/{cache.rs,sink.rs:23,91-100}"
+   ],
+   "expected_effect": "Native memory that is never given back today; the selling point is memory.",
+   "depends_on": [
+    "F19"
+   ],
+   "decisions": [],
+   "flow": "fix-task flow (board.json fix_task_flow): fix to wip/perf-2-<id>, then an independent review task on claude-opus-5-5 that reproduces, reruns the gate and lands it"
+  },
+  {
+   "id": "F30",
+   "rank": 30,
+   "tier": 2,
+   "name": "forms-correctness",
+   "title": "Forms and focus correctness batch (runtime), with form ownership in the store",
+   "size": "M (S each)",
+   "findings_high_medium_low": [
+    0,
+    12,
+    8
+   ],
+   "findings": [
+    "E:FM03",
+    "E:FM04",
+    "E:FM05",
+    "E:FM06",
+    "E:FM09",
+    "E:FM12",
+    "E:FM13",
+    "E:FM14",
+    "E:FM16",
+    "E:FM18",
+    "E:FM19",
+    "E:FM20",
+    "E:FM22",
+    "E:FM24",
+    "E:FM25",
+    "D:med-c6",
+    "B:r4-M5",
+    "B:r4-L3",
+    "T233:form-order",
+    "T233:disabled-focus"
+   ],
+   "scope": "One commit per item with its probe as a test: range/color dirty value after a type change, select.type, file inputs in FormData and reset, focus() rechecks after blur handlers, checkbox/radio input events composed and trusted, textarea cols/rows as numbers, invalid doesn't bubble and validation focuses the first invalid control, select() focuses, autofocus, reflection values, validity identity, radio rename, FormData submitter, label.focus(), value edge cases, blur when the focused element is moved or replaced (Chromium), form.elements membership by form owner and in tree order, select.options without nested options, non-control [disabled] elements stay focusable.",
+   "files": [
+    "packages/runtime/src/{forms.ts,html-interaction.ts:128-179,346-356}",
+    "packages/runtime/src/html/{forms.ts,form-controls.ts,html-element.ts:501-503,533-539,980-985,1213-1239,1287-1294,1377-1378,1457-1463}",
+    "packages/runtime/src/platform/form-data.ts; dom/node.ts:429-575,727-840,927-983 (blur on move/replace)",
+    "packages/native-core/src/document/traversal.rs:612-655,884-890 (form.elements membership and order, select.options)"
+   ],
+   "expected_effect": "Twenty Chromium differences in form controls; react-hook-form and jQuery-style serializers read select.type; validate-on-blur patterns work.",
+   "depends_on": [
+    "t221",
+    "t242",
+    "t225",
+    "t241",
+    "F05"
+   ],
+   "decisions": [],
+   "flow": "fix-task flow (board.json fix_task_flow): fix to wip/perf-2-<id>, then an independent review task on claude-opus-5-5 that reproduces, reruns the gate and lands it"
+  },
+  {
+   "id": "F31",
+   "rank": 31,
+   "tier": 2,
+   "name": "forms-speed",
+   "title": "Forms speed: select option access, focus(), form.elements, Tab, input.value",
+   "size": "M-L",
+   "findings_high_medium_low": [
+    1,
+    4,
+    1
+   ],
+   "findings": [
+    "E:FM02",
+    "E:FM07",
+    "E:FM08",
+    "E:FM11",
+    "E:FM21",
+    "E:FM17"
+   ],
+   "scope": "select.options length/index/selected served from a version-tagged cache and selectedness kept as state, which also fixes the explicit-unselect rule (FM02 with FM17); one native 'rendered for focus' walk (FM07); form.elements cached per form and names synced per mutation version (FM08); Tab candidates from one native call (FM11); input.value get/set with the canonical type cached (FM21).",
+   "files": [
+    "packages/runtime/src/{select-options.ts,html-interaction.ts:483-502,646-658,880-978,input-values.ts,forms.ts:31-82,703-760}",
+    "packages/runtime/src/html/{html-element.ts:651-728,826-873,1170-1180,form-controls.ts}",
+    "packages/native-core/src (a 'rendered for focus' walk and a focus-candidates query)"
+   ],
+   "expected_effect": "Removes a quadratic loop React runs on every commit of a controlled <select>, and cuts focus() about 3x.",
+   "depends_on": [
+    "t221",
+    "t242",
+    "F30"
+   ],
+   "decisions": [],
+   "flow": "fix-task flow (board.json fix_task_flow): fix to wip/perf-2-<id>, then an independent review task on claude-opus-5-5 that reproduces, reruns the gate and lands it"
+  },
+  {
+   "id": "F32",
+   "rank": 32,
+   "tier": 2,
+   "name": "clone-import-adopt",
+   "title": "cloneNode, importNode and adoption: native paths, clone state, shadow trees, processing instructions",
+   "size": "M-L",
+   "findings_high_medium_low": [
+    1,
+    4,
+    2
+   ],
+   "findings": [
+    "D:S1",
+    "D:med-s2",
+    "D:med-s9",
+    "D:med-c8",
+    "D:med-c20",
+    "D:low-6",
+    "D:low-7"
+   ],
+   "scope": "Same-document importNode takes the cloneNode path (S1); cloneNode skips the name copy and group lookup for fresh clones (med-s2, prototyped); a native cross-store clone for importNode/adoptNode across documents (med-s9, M-L); adoption moves a host's shadow tree and resets the textContent cache (med-c8); clone state for select/option and clonable shadow roots (med-c20); shadowRoot.cloneNode throws, getHTML, setHTMLUnsafe (low-6); a native processing-instruction kind so PIs survive clone and serialization (low-7, M).",
+   "files": [
+    "packages/runtime/src/{document-node-helpers.ts,clone-state.ts}",
+    "packages/runtime/src/dom/{document.ts:1111-1122,2743-2771,shadow-root.ts:236-265,character-data.ts:256}",
+    "packages/native-core/src (cross-store clone returning id pairs; a processing-instruction node kind)"
+   ],
+   "expected_effect": "Lit's template path (importNode) stops being a per-node JavaScript copy.",
+   "depends_on": [
+    "t221",
+    "t242",
+    "F08",
+    "F28"
+   ],
+   "decisions": [],
+   "flow": "fix-task flow (board.json fix_task_flow): fix to wip/perf-2-<id>, then an independent review task on claude-opus-5-5 that reproduces, reruns the gate and lands it"
+  },
+  {
+   "id": "F33",
+   "rank": 33,
+   "tier": 2,
+   "name": "custom-element-reactions",
+   "title": "Custom element reaction queue per operation; candidate-id walks instead of wrapper walks",
+   "size": "M-L",
+   "findings_high_medium_low": [
+    2,
+    3,
+    1
+   ],
+   "findings": [
+    "D:C5",
+    "D:S2",
+    "D:med-c11",
+    "D:med-c15",
+    "D:med-s8",
+    "D:low-4"
+   ],
+   "scope": "A reaction queue per operation ([CEReactions]): insert every node, then run the callbacks (C5); iterate native customElementCandidateIds and keep the definition on the wrapper, so a subtree under one custom element isn't walked through wrappers and setAttribute loses three napi calls (S2); no upgrade at clone time inside template contents (med-c11; a separate inert contents document is decision D12); formDisabledCallback, formResetCallback and ElementInternals.labels (med-c15; relation to t214); form.elements without a document walk when definitions exist (med-s8); define() validation (low-4).",
+   "files": [
+    "packages/runtime/src/{custom-element-lifecycle.ts,custom-elements.ts,wrapper-factory.ts:323-357}",
+    "packages/runtime/src/dom/{node.ts:551,821,1123-1146,document-fragment.ts:60-74,document.ts:2932-2974}"
+   ],
+   "expected_effect": "connectedCallback sees its siblings, as in Chromium; a 177x slowdown under custom elements goes.",
+   "depends_on": [
+    "t221",
+    "t242",
+    "F10"
+   ],
+   "decisions": [
+    "D12"
+   ],
+   "flow": "fix-task flow (board.json fix_task_flow): fix to wip/perf-2-<id>, then an independent review task on claude-opus-5-5 that reproduces, reruns the gate and lands it"
+  },
+  {
+   "id": "F34",
+   "rank": 34,
+   "tier": 2,
+   "name": "per-object-memory",
+   "title": "Bytes per object: listeners, style objects, Proxy handlers, element fields, undo history",
+   "size": "M-L",
+   "findings_high_medium_low": [
+    0,
+    5,
+    1
+   ],
+   "findings": [
+    "E:EV08",
+    "E:CS10",
+    "D:med-m1",
+    "D:low-11",
+    "E:ED02",
+    "E:LY05"
+   ],
+   "scope": "Each item is its own commit with bytes per object before and after: the first listener's one-slot list (t257 prototype 409102a: 304 to 176 B) and then flat records (EV08); cssText in a field and no native block or Proxy until needed (CS10; slot for t257 finding 4); one module-level Proxy handler per class (about -450 B per classList, dataset, attributes or collection); rarely used Element fields behind one pointer (low-11, only if the timing holds); the layout box as a Float64Array (LY05); the undo history shares strings and is capped by bytes (ED02).",
+   "files": [
+    "packages/runtime/src/events/event.ts:754,802-843 (listener records)",
+    "packages/runtime/src/css/style-declaration.ts:84,182,251; window/window.ts:1160-1169; layout/rendering.ts:111",
+    "packages/runtime/src/{attributes.ts:45-87,276-322,attribute-nodes.ts:201-256,collections.ts} (one Proxy handler per class)",
+    "packages/runtime/src/dom/element.ts:149-166 (rare data); layout/layout.ts:246,296-323,849; editing/editing.ts:296-353"
+   ],
+   "expected_effect": "Several hundred bytes less per element that has a listener, an inline style or a classList; t257 measured the listener step at -42% retained per first listener and no suite-level time change.",
+   "depends_on": [
+    "t221",
+    "t242",
+    "t225",
+    "t241",
+    "F04",
+    "F05",
+    "F09",
+    "F17"
+   ],
+   "decisions": [],
+   "flow": "fix-task flow (board.json fix_task_flow): fix to wip/perf-2-<id>, then an independent review task on claude-opus-5-5 that reproduces, reruns the gate and lands it"
+  },
+  {
+   "id": "F35",
+   "rank": 35,
+   "tier": 2,
+   "name": "layout-bindings-speed",
+   "title": "Layout bindings: cheaper geometry and scroll reads, IntersectionObserver recompute, detached-tree invalidation",
+   "size": "M",
+   "findings_high_medium_low": [
+    0,
+    4,
+    1
+   ],
+   "findings": [
+    "E:LY06",
+    "E:LY07",
+    "E:LY08",
+    "E:LY22",
+    "B:R1-11"
+   ],
+   "scope": "offsetTop/offsetParent/clientWidth read only what they need per ancestor; scroll reads remember the last clamp; one per-document 'inputs current' stamp checked first, and renderInputs per document instead of process-wide; IntersectionObserver targets recomputed only when their inputs moved; a child-list change in a detached tree doesn't invalidate the document's layout and styles. Slot for t257 finding 8 (layoutGeneration is a native call per geometry read: 1.6-2.1% of browser-mode DOM CPU).",
+   "files": [
+    "packages/runtime/src/layout/{layout.ts:135-176,651-713,804-817,904-948,rendering.ts:538-557,observers.ts:425-442,593-602}",
+    "packages/native-core/src/document.rs:631-641; document/mutation.rs (render-inputs version for detached trees)"
+   ],
+   "expected_effect": "Measure-then-build loops (virtualizers, Floating UI) stop forcing a full relayout per detached mutation.",
+   "depends_on": [
+    "F17",
+    "F34"
+   ],
+   "decisions": [],
+   "flow": "fix-task flow (board.json fix_task_flow): fix to wip/perf-2-<id>, then an independent review task on claude-opus-5-5 that reproduces, reruns the gate and lands it"
+  },
+  {
+   "id": "F36",
+   "rank": 36,
+   "tier": 2,
+   "name": "layout-memory-and-rebuild",
+   "title": "Layout: bytes per box, lazy font metrics, cheaper box-tree rebuild",
+   "size": "M-L",
+   "findings_high_medium_low": [
+    2,
+    3,
+    3
+   ],
+   "findings": [
+    "C:M1",
+    "C:M2",
+    "C:M3",
+    "C:M4",
+    "C:M5",
+    "C:P2",
+    "C:P7",
+    "C:C13"
+   ],
+   "scope": "The first cached measurement doesn't reserve four entries (M1; t253 candidate-cache-capacity.diff); rare LBox fields behind one pointer (M2), compact inline boxes (M3), indexed transforms and clips (M4), no inline content for empty elements (M5); font metrics only for controls that need them and a memoized face per font-family list (P2); the repeated work in the build (P7); reuse compares line_if_empty (C13, in the candidate diff). Skipping the rebuild of clean subtrees reopens incremental-layout.md's decision (D10): record the new split (rebuild 85-93% of layout time) there either way.",
+   "files": [
+    "packages/native-core/src/layout/{cache.rs,tree.rs,build.rs:69-128,206-244,text.rs:150-194,reuse.rs:164-181}",
+    "packages/native-core/src/layout/mod.rs:54-86,165-171,277-290 (LBox fields and side arrays)",
+    "docs/design/incremental-layout.md"
+   ],
+   "expected_effect": "Layout holds 0.7-1.5 KB per element after the first layout (204 MB for 200,000 flex elements): about a quarter less, and a one-leaf relayout about 2x faster.",
+   "depends_on": [
+    "F25"
+   ],
+   "decisions": [
+    "D10"
+   ],
+   "flow": "fix-task flow (board.json fix_task_flow): fix to wip/perf-2-<id>, then an independent review task on claude-opus-5-5 that reproduces, reruns the gate and lands it"
+  },
+  {
+   "id": "F37",
+   "rank": 37,
+   "tier": 2,
+   "name": "web-animations",
+   "title": "Web Animations: commitStyles, replaced animations, effect list per read, seeking, keyframe forms",
+   "size": "M-L",
+   "findings_high_medium_low": [
+    0,
+    6,
+    2
+   ],
+   "findings": [
+    "E:AN02",
+    "E:AN04",
+    "E:AN05",
+    "E:AN06",
+    "E:AN07",
+    "E:AN09",
+    "A:anim-M3",
+    "A:anim-L7"
+   ],
+   "scope": "commitStyles() writes the inline style; the 'remove replaced animations' step with remove events; the script-animation effect list memoized per tracked version, tree version and task time, progress through a shared Float64Array; seeking and replaying a finished animation; property-indexed keyframes per the spec (offset/easing/composite lists, per-property spacing), TypeErrors for bad easing and offsets; element.animate() on a transitioned property doesn't start transitions. Must land before t234 (the brief: all of t255's AN findings). Relation: t209 (Web Animations control of CSS-driven animations) edits the same files; run one after the other.",
+   "files": [
+    "packages/runtime/src/animations/animations.ts",
+    "packages/runtime/src/layout/rendering.ts:627-681 (syncWebAnimations)",
+    "packages/native-core/src/stylo/effects.rs:448-463,543-570"
+   ],
+   "expected_effect": "Motion's WAAPI path (commitStyles, property-indexed keyframes) behaves as in Chromium; a page with many running animations stops paying per style read.",
+   "depends_on": [
+    "t221",
+    "t242",
+    "F11",
+    "F12",
+    "F07"
+   ],
+   "decisions": [],
+   "flow": "fix-task flow (board.json fix_task_flow): fix to wip/perf-2-<id>, then an independent review task on claude-opus-5-5 that reproduces, reruns the gate and lands it"
+  },
+  {
+   "id": "F38",
+   "rank": 38,
+   "tier": 2,
+   "name": "event-dispatch-and-activation",
+   "title": "Activation on any click target, handler content attributes, dispatch cost",
+   "size": "M-L",
+   "findings_high_medium_low": [
+    1,
+    2,
+    0
+   ],
+   "findings": [
+    "E:EV02",
+    "E:EV04",
+    "E:EV07"
+   ],
+   "scope": "The activation target is found on the event path in EventTarget.dispatchEvent for any Node target (a click on an SVG icon or text inside a submit button, label or link activates), which removes the second ancestor walk; handler content attributes compile once per attribute value with the element, form owner and document in scope; composed events take the native path when the document has no shadow roots and ancestor ids come from the tree-links mirror.",
+   "files": [
+    "packages/runtime/src/events/event.ts:886-985,1663-1720",
+    "packages/runtime/src/html/html-element.ts:1296-1380; forms.ts:229-264",
+    "packages/runtime/src/dom/node.ts:1434-1473 (event path)"
+   ],
+   "expected_effect": "Clicking an icon inside a button works in browser mode (it dispatches at the hit-tested element).",
+   "depends_on": [
+    "t221",
+    "t242",
+    "t225",
+    "t241",
+    "F05",
+    "F30",
+    "F34"
+   ],
+   "decisions": [],
+   "flow": "fix-task flow (board.json fix_task_flow): fix to wip/perf-2-<id>, then an independent review task on claude-opus-5-5 that reproduces, reruns the gate and lands it"
+  },
+  {
+   "id": "F39",
+   "rank": 39,
+   "tier": 3,
+   "name": "browser-input-fidelity",
+   "title": "Browser-mode input: press/release retargeting, pointer fields, selection, pointer capture, held keys",
+   "size": "M-L",
+   "findings_high_medium_low": [
+    0,
+    6,
+    5
+   ],
+   "findings": [
+    "F:I04",
+    "F:I06",
+    "F:I07",
+    "F:I12",
+    "F:I13",
+    "F:I14",
+    "F:I15",
+    "F:I03",
+    "E:EV06",
+    "O:15",
+    "O:17"
+   ],
+   "scope": "Hit-test again before mousedown and release (document pointerup fires when the pressed element unmounts); Chromium's pointer event fields (pressure 0.5, integer mouse coordinates); a press on a button, link or select keeps the page's selection; one capture target per pointer id with gotpointercapture/lostpointercapture and capture-aware moves; one held-key state; the five small mismatches; redundant rect reads; fixture cases for all of them. The 'stable' wait before pointer actions is decision D7 (about a frame per action while something animates).",
+   "files": [
+    "packages/vitest/src/browser/commands/{click.ts,keyboard-session.ts,actionability.ts:14}",
+    "packages/vitest/src/browser/input/{pointer.ts,keyboard.ts:293}",
+    "packages/runtime/src/events/pointer-capture.ts"
+   ],
+   "expected_effect": "Sliders, resizable panels and drag ends work; react-aria's isVirtualClick sees a real press.",
+   "depends_on": [
+    "F14",
+    "F15",
+    "t231",
+    "t227"
+   ],
+   "decisions": [
+    "D7"
+   ],
+   "flow": "fix-task flow (board.json fix_task_flow): fix to wip/perf-2-<id>, then an independent review task on claude-opus-5-5 that reproduces, reruns the gate and lands it"
+  },
+  {
+   "id": "F40",
+   "rank": 40,
+   "tier": 3,
+   "name": "cssom-rules-rest",
+   "title": "CSSOM rules, second batch: supports, nested selectorText, @import supports(), rule lists, rule.style clones",
+   "size": "M",
+   "findings_high_medium_low": [
+    0,
+    4,
+    6
+   ],
+   "findings": [
+    "A:cssom-5",
+    "A:cssom-6",
+    "A:cssom-8",
+    "A:cssom-18",
+    "A:cssom-20",
+    "A:cssom-21",
+    "A:cssom-22",
+    "E:CS08",
+    "E:CS12",
+    "E:CS14"
+   ],
+   "scope": "CSS.supports('pointer-events', v) and the other supports differences; selectorText on a nested rule; an @import with a false supports(); CSSStyleRule.insertRule/deleteRule, typed rule classes, WebIDL index conversion; cssRules and styleSheets as live list objects with a wrapper per index access (570 B less per rule for CSS-in-JS); reading rule.style doesn't deep-clone the shared sheet; used values for more properties; the contents-cache bound (decision D5: document or evict).",
+   "files": [
+    "packages/native-core/src/stylo/{sheets.rs,declarations.rs:1281-1324,mod.rs:194-213}",
+    "packages/runtime/src/css/cssom.ts; dom/document.ts (styleSheets); layout/layout.ts:359-441"
+   ],
+   "expected_effect": "Less memory per rule for speedy-mode CSS-in-JS; fewer CSSOM differences.",
+   "depends_on": [
+    "F22"
+   ],
+   "decisions": [
+    "D5"
+   ],
+   "flow": "fix-task flow (board.json fix_task_flow): fix to wip/perf-2-<id>, then an independent review task on claude-opus-5-5 that reproduces, reruns the gate and lands it"
+  },
+  {
+   "id": "F41",
+   "rank": 41,
+   "tier": 3,
+   "name": "media-queries",
+   "title": "Media queries: one evaluator (Stylo's), rewrites only inside preludes, constant features the Servo build lacks",
+   "size": "M",
+   "findings_high_medium_low": [
+    0,
+    3,
+    0
+   ],
+   "findings": [
+    "A:cssom-4",
+    "A:C9",
+    "E:CS06"
+   ],
+   "scope": "Rewrite (prefers-reduced-motion) and (prefers-color-scheme) only inside @media/@import/@custom-media preludes (today custom property values, strings and attribute selectors are rewritten too); rewrite the constant features the Servo build lacks (forced-colors, prefers-contrast, display-mode, scripting, update, color, color-gamut) with Chromium's values; matchMedia evaluates and serializes through Stylo's media list.",
+   "files": [
+    "packages/native-core/src/stylo/media.rs",
+    "packages/runtime/src/window/media-queries.ts (to delete)"
+   ],
+   "expected_effect": "Tailwind's not-forced-colors and motion-safe variants apply as in Chromium; matchMedia('(min-width: 0)') is true.",
+   "depends_on": [
+    "F22"
+   ],
+   "decisions": [],
+   "flow": "fix-task flow (board.json fix_task_flow): fix to wip/perf-2-<id>, then an independent review task on claude-opus-5-5 that reproduces, reruns the gate and lands it"
+  },
+  {
+   "id": "F42",
+   "rank": 42,
+   "tier": 3,
+   "name": "declaration-serialization",
+   "title": "Declarations: carried properties, Chromium serialization, contain-intrinsic-size, SVG values",
+   "size": "M",
+   "findings_high_medium_low": [
+    0,
+    1,
+    10
+   ],
+   "findings": [
+    "A:cssom-10",
+    "A:cssom-11",
+    "A:cssom-12",
+    "A:cssom-13",
+    "A:cssom-14",
+    "A:cssom-15",
+    "A:cssom-16",
+    "A:cssom-19",
+    "T241:4",
+    "T241:7",
+    "T233:svg"
+   ],
+   "scope": "Carried and pointer-events declarations with uppercase names, '! important' and comments; canonical carried values; the rewrite stays out of custom property values; uncarry folds every shorthand; !important order and longhand order (only if a suite compares the strings); transform-origin without the zero z offset; quoted generic font families; one allocation-free serialization pass (3.7-13.6 us today for a block with a carried property). Folded: contain-intrinsic-size parses and serializes (t241 item 4); scale(1, 1) and stroke-dasharray (t241 item 7); stop-opacity and unitless stroke-width (t233). Slot for t257 finding 3 (an inline style write does the work three times: 13-32% of the binding's CPU).",
+   "files": [
+    "packages/native-core/src/stylo/{carried.rs,declarations.rs,profile/chromium.rs}",
+    "packages/native-core/src/stylo/sheets.rs:150-177"
+   ],
+   "expected_effect": "Five known real-world failures pass; style attribute text matches Chromium in more cases.",
+   "depends_on": [
+    "F40"
+   ],
+   "decisions": [],
+   "flow": "fix-task flow (board.json fix_task_flow): fix to wip/perf-2-<id>, then an independent review task on claude-opus-5-5 that reproduces, reruns the gate and lands it"
+  },
+  {
+   "id": "F43",
+   "rank": 43,
+   "tier": 3,
+   "name": "form-state-selectors",
+   "title": "Form-state selectors: stylesheet :target, one option:checked, one 'barred from validation', edge cases",
+   "size": "M",
+   "findings_high_medium_low": [
+    0,
+    4,
+    2
+   ],
+   "findings": [
+    "A:forms-M1",
+    "A:forms-M2",
+    "A:forms-M9",
+    "A:forms-M8",
+    "A:forms-L4",
+    "A:forms-L7"
+   ],
+   "scope": "URLTARGET in the element state so stylesheet :target follows the fragment; one option:checked implementation for stylesheets, matches() and the runtime; 'barred from constraint validation' decided once in native-core; the twelve differing validation rows; a test that compares stylesheet state, matches() and the runtime property for one probe list (t251 forms-ua/pseudo.mjs). :user-valid/:user-invalid is decision D4 (implement, M, or record the gap).",
+   "files": [
+    "packages/native-core/src/stylo/{state.rs:136-178,forms.rs:320-395,830-1026,validity.rs:45-62}",
+    "packages/native-core/src/query/servo.rs:868",
+    "packages/runtime/src/{forms.ts:655-683,input-values.ts} (use the native 'barred' bit)"
+   ],
+   "expected_effect": "The three places that answer :checked and :invalid stop disagreeing.",
+   "depends_on": [
+    "F18",
+    "F30"
+   ],
+   "decisions": [
+    "D4"
+   ],
+   "flow": "fix-task flow (board.json fix_task_flow): fix to wip/perf-2-<id>, then an independent review task on claude-opus-5-5 that reproduces, reruns the gate and lands it"
+  },
+  {
+   "id": "F44",
+   "rank": 44,
+   "tier": 3,
+   "name": "shadow-dom-runtime",
+   "title": "Shadow DOM in the runtime: slotchange, event retargeting, attachShadow rules, composed root",
+   "size": "M",
+   "findings_high_medium_low": [
+    0,
+    5,
+    0
+   ],
+   "findings": [
+    "D:med-c10",
+    "D:med-s1",
+    "D:med-c4",
+    "D:med-c9",
+    "E:EV05"
+   ],
+   "scope": "A per-window signal-slots list flushed at the mutation-observer microtask (one slotchange per slot, for all twenty mutation methods), which removes the per-append slot snapshot; relatedTarget retargeting and focus/mouse events that stop at the shadow root; attachShadow's allowed names and disabledFeatures; getRootNode({ composed: true }) through a detached host.",
+   "files": [
+    "packages/runtime/src/slots.ts",
+    "packages/runtime/src/dom/element.ts:262-286; dom/node.ts:1160",
+    "packages/runtime/src/events/event.ts:886-985"
+   ],
+   "expected_effect": "slotchange fires once per microtask as in Chromium; hosts with many children stop paying O(children) per append.",
+   "depends_on": [
+    "t221",
+    "t242",
+    "t225",
+    "t241",
+    "F09",
+    "F33",
+    "F38"
+   ],
+   "decisions": [],
+   "flow": "fix-task flow (board.json fix_task_flow): fix to wip/perf-2-<id>, then an independent review task on claude-opus-5-5 that reproduces, reruns the gate and lands it"
+  },
+  {
+   "id": "F45",
+   "rank": 45,
+   "tier": 3,
+   "name": "collections-and-attributes",
+   "title": "Collections, NamedNodeMap, DOMTokenList, Attr, dataset: liveness, identity, cost",
+   "size": "L",
+   "findings_high_medium_low": [
+    0,
+    8,
+    4
+   ],
+   "findings": [
+    "D:med-c13",
+    "D:med-s6",
+    "D:med-s5",
+    "D:med-s3",
+    "D:med-s4",
+    "D:med-c2",
+    "D:med-c3",
+    "D:med-c18",
+    "D:low-3",
+    "D:low-5",
+    "D:low-9",
+    "B:r4-L4"
+   ],
+   "scope": "Live collections with one object per node and name (table.rows, getElementsByName, forms, links) and a forEach that ends on a growing list; named misses answered from a per-version map; NamedNodeMap refilled by one native call keyed on a per-element counter; DOMTokenList keeps what it wrote; setAttributeNS validation and exact names; Attr as a light Node; a DOMStringMap class and typed reflections; mixin members per interface; ARIA element reflection. classList.add() creating class=\"\" is decision D9 (Chromium does, the standard and WPT don't).",
+   "files": [
+    "packages/runtime/src/{collections.ts,attributes.ts,attribute-nodes.ts,aria-element-references.ts}",
+    "packages/runtime/src/dom/{document.ts:606-632,1152-1157,element.ts:900-1052,1554}; html/table.ts:50-66",
+    "packages/native-core/src/document/attributes.rs:222-236"
+   ],
+   "expected_effect": "x === x for collection getters; morphing libraries and serializers that read attributes stop paying a napi call per attribute.",
+   "depends_on": [
+    "t221",
+    "t242",
+    "F34",
+    "F28"
+   ],
+   "decisions": [
+    "D9"
+   ],
+   "flow": "fix-task flow (board.json fix_task_flow): fix to wip/perf-2-<id>, then an independent review task on claude-opus-5-5 that reproduces, reruns the gate and lands it"
+  },
+  {
+   "id": "F46",
+   "rank": 46,
+   "tier": 3,
+   "name": "document-and-node-api",
+   "title": "Document and Node API batch: prepend order, body/title, illegal constructors, missing members, argument checks",
+   "size": "M (S each)",
+   "findings_high_medium_low": [
+    0,
+    8,
+    10
+   ],
+   "findings": [
+    "D:med-c5",
+    "D:med-c7",
+    "D:med-c12",
+    "D:med-c16",
+    "D:med-c19",
+    "D:med-c22",
+    "D:med-c23",
+    "D:med-c24",
+    "D:low-1",
+    "D:low-2",
+    "D:low-14",
+    "D:low-15",
+    "D:low-17",
+    "D:low-18",
+    "D:low-19",
+    "B:r2-L11",
+    "T238:3",
+    "T270:1"
+   ],
+   "scope": "One commit per item with its probe as a test: prepend(a, c) when a is the first child; documentElement.replaceWith; plain Element outside HTML/SVG/MathML; Illegal constructor for HTMLElement, DocumentType, DOMTokenList, CanvasRenderingContext2D and friends; document.links/anchors/embeds/plugins/designMode/lastModified/fullscreenElement and named properties; the body setter and title getter/setter; cookie Max-Age; load not reaching window listeners; argument checks; tagName ASCII uppercasing (low-2's selector part, a dangling combinator accepted, is t252 r3 C7 in F13); head/body by namespace; DOMParser documents (defaultView null, readyState complete, no HTML parse of XML, no Window per createHTMLDocument); title.innerHTML entities; innerText's br through an internal path (t270).",
+   "files": [
+    "packages/runtime/src/dom/{document.ts,node.ts:388-396,577-644,1148-1170,1388-1402,document-type.ts}",
+    "packages/runtime/src/{document-io.ts,title-text.ts,platform/cookies.ts,html/canvas.ts}",
+    "packages/runtime/src/html/html-element.ts (innerText/outerText br through an internal HTML-namespace path)"
+   ],
+   "expected_effect": "Eighteen small Chromium differences on Document and Node.",
+   "depends_on": [
+    "t221",
+    "t242",
+    "F08",
+    "F28",
+    "F32"
+   ],
+   "decisions": [],
+   "flow": "fix-task flow (board.json fix_task_flow): fix to wip/perf-2-<id>, then an independent review task on claude-opus-5-5 that reproduces, reruns the gate and lands it"
+  },
+  {
+   "id": "F47",
+   "rank": 47,
+   "tier": 3,
+   "name": "window-and-register-shape",
+   "title": "Window and register(): missing members, [Global] operations, navigator accessors, event and DOMRect shapes, small missing APIs",
+   "size": "M",
+   "findings_high_medium_low": [
+    1,
+    3,
+    9
+   ],
+   "findings": [
+    "V:1",
+    "T238:2",
+    "T238:4",
+    "X:window-members",
+    "F:F02",
+    "F:F08",
+    "F:F09",
+    "E:EV10",
+    "E:CS09",
+    "V:5",
+    "V:6",
+    "V:7",
+    "V:9"
+   ],
+   "scope": "register() installs every window member (customElements, addEventListener, postMessage, ...: 207 names missing today); Window operations are own configurable properties of the global object ([Global]); navigator attributes as Navigator.prototype accessors under register; the missing Window members; [Replaceable] scrollX/scrollY/pageXOffset/pageYOffset/visualViewport and non-throwing accessor setters in the Vitest environment; event init conversion and prototype accessors; a minimal document.fonts; roundRect, TouchList.item, Trusted Types. Decisions D8: what register() does with Node's lazy globals (it loads undici: 14 ms, 4 MB) and whether unregister() closes the window; indexedDB (out of scope by default: jsdom and happy-dom ship none).",
+   "files": [
+    "packages/runtime/src/{register-globals.ts,window/window.ts:897,1485-1497}",
+    "packages/runtime/src/events (event interface accessors, TouchList.item)",
+    "packages/runtime/src/html/canvas.ts (roundRect); a document.fonts module; a trustedTypes module",
+    "packages/vitest/src/node/environment.ts (accessor setters that don't half-apply)"
+   ],
+   "expected_effect": "Libraries that touch customElements at import load under register(); VS Code's dom.ts loads without a shim.",
+   "depends_on": [
+    "t221",
+    "t242",
+    "t225",
+    "t241",
+    "F05",
+    "F34"
+   ],
+   "decisions": [
+    "D8"
+   ],
+   "flow": "fix-task flow (board.json fix_task_flow): fix to wip/perf-2-<id>, then an independent review task on claude-opus-5-5 that reproduces, reruns the gate and lands it"
+  },
+  {
+   "id": "F48",
+   "rank": 48,
+   "tier": 3,
+   "name": "live-ranges-and-iterators",
+   "title": "Live ranges and NodeIterators: cost per removal, replace order, iterator after a fragment replace",
+   "size": "M",
+   "findings_high_medium_low": [
+    0,
+    4,
+    3
+   ],
+   "findings": [
+    "B:r4-M3",
+    "B:r4-M4",
+    "B:R1-17",
+    "B:r4-M6",
+    "V:3",
+    "B:R1-22",
+    "B:r4-L9"
+   ],
+   "scope": "NodeIterators indexed by root and ranges with a child count, so a removal doesn't visit every live iterator or walk a parent's children (1,000 iterators: 511 to 5,841 ns per append+remove; a range on a parent makes removal from the end quadratic); insertBefore(node, node) runs the live-range steps; outerHTML and multi-node replace remove before they insert; the iterator keeps walking after its current node is replaced by a fragment of its children (DOMPurify; VS Code gap 3). R1-22 and r4 L9 (Chromium quirks that leave a reference outside the root) are decision D9: default no change, recorded.",
+   "files": [
+    "packages/native-core/src/document/{node_iterators.rs,ranges.rs,mutation.rs:226-231}",
+    "packages/native-core/src/parser.rs:103-116; napi/tree.rs:461-477; packages/runtime/src/dom/node.ts:955-956"
+   ],
+   "expected_effect": "DOMPurify's walk visits what Chromium visits; libraries that drop iterators stop slowing every removal until GC.",
+   "depends_on": [
+    "F19"
+   ],
+   "decisions": [
+    "D9"
+   ],
+   "flow": "fix-task flow (board.json fix_task_flow): fix to wip/perf-2-<id>, then an independent review task on claude-opus-5-5 that reproduces, reruns the gate and lands it"
+  },
+  {
+   "id": "F49",
+   "rank": 49,
+   "tier": 3,
+   "name": "computed-value-reads",
+   "title": "Computed-style reads for pseudo-elements, hidden subtrees and nodes outside the flat tree",
+   "size": "M",
+   "findings_high_medium_low": [
+    0,
+    1,
+    2
+   ],
+   "findings": [
+    "A:C6",
+    "A:C12",
+    "A:C13"
+   ],
+   "scope": "getComputedStyle(el, '::before'/'::after') cascades only the pseudo against the stored primary style and keeps on-demand results until the next change (5-8x a normal read today), likewise reads inside display: none (4x); elements outside the flat tree report empty computed styles as Chromium does; min-width: auto resolves against the flat parent.",
+   "files": [
+    "packages/native-core/src/stylo/engine/values.rs:26-82,418-434"
+   ],
+   "expected_effect": "Cheaper getByRole on suites whose stylesheet has ::before/::after rules (Tailwind preflight).",
+   "depends_on": [
+    "F03",
+    "F20"
+   ],
+   "decisions": [],
+   "flow": "fix-task flow (board.json fix_task_flow): fix to wip/perf-2-<id>, then an independent review task on claude-opus-5-5 that reproduces, reruns the gate and lands it"
+  },
+  {
+   "id": "F50",
+   "rank": 50,
+   "tier": 3,
+   "name": "vitest-environment",
+   "title": "Vitest environment: undici guard by call site, cleanup scan, browser dist without source maps, window as event target",
+   "size": "S-M",
+   "findings_high_medium_low": [
+    0,
+    2,
+    2
+   ],
+   "findings": [
+    "F:F16",
+    "F:F17",
+    "F:I10",
+    "F:F11"
+   ],
+   "scope": "The undici guard checks call sites instead of formatting a stack (18.9 us per read of the global Event until undici loads; 1.3 us measured for the candidate); the Testing Library cleanup rescans only when the module map grew; dist/browser built without source maps or sourcesContent (65% of the bytes a worker reads per file), measured with t243's method. Slots for t257 findings 7 (unforgeable window globals read through a keyed load) and 9 (SHA-1 of the code cache per worker). F11 (a window listener's event.target isn't window under Jest and Vitest) is decision D8.",
+   "files": [
+    "packages/vitest/src/node/environment.ts:923-947",
+    "packages/vitest/src/testing-library-cleanup.ts:54-59",
+    "vite.config.ts:81 (dist/browser source maps)"
+   ],
+   "expected_effect": "Less per-file load in browser mode (t243: about 1.5 MB of main-process peak PSS per KB fetched per file on Preact).",
+   "depends_on": [
+    "F15"
+   ],
+   "decisions": [
+    "D8"
+   ],
+   "flow": "fix-task flow (board.json fix_task_flow): fix to wip/perf-2-<id>, then an independent review task on claude-opus-5-5 that reproduces, reruns the gate and lands it"
+  },
+  {
+   "id": "F51",
+   "rank": 51,
+   "tier": 3,
+   "name": "editing-and-keyboard",
+   "title": "Editing: selectAll in a host, execCommand gaps, keyboard default actions, fill() and clear()",
+   "size": "M",
+   "findings_high_medium_low": [
+    0,
+    3,
+    2
+   ],
+   "findings": [
+    "E:ED01",
+    "E:ED03",
+    "E:ED04",
+    "F:I08",
+    "F:I09"
+   ],
+   "scope": "selectAll with a focused editing host selects the host; execCommand copy, insertParagraph, insertLineBreak, insertHTML; one undo step for adjacent insertText; keyboard default actions (arrows on radio/select/range/number, caret moves, Enter on a checkbox, Escape on search); fill() fires change before Enter submits, accepts '#FF0000', is undoable; clear() sends key events. Relation: t211 (editing and keyboard feature task) edits the same files; run after it and drop what it covers.",
+   "files": [
+    "packages/runtime/src/editing/editing.ts",
+    "packages/vitest/src/browser/input/keyboard.ts:402-455; commands/fill.ts",
+    "docs/design/editing.md"
+   ],
+   "expected_effect": "copy-to-clipboard fallbacks (execCommand('copy')) and keyboard-driven radios, selects and sliders work.",
+   "depends_on": [
+    "t211",
+    "F39",
+    "F34"
+   ],
+   "decisions": [],
+   "flow": "fix-task flow (board.json fix_task_flow): fix to wip/perf-2-<id>, then an independent review task on claude-opus-5-5 that reproduces, reruns the gate and lands it"
+  },
+  {
+   "id": "F52",
+   "rank": 52,
+   "tier": 3,
+   "name": "layout-tables",
+   "title": "Table layout: zero unvisited boxes, anonymous boxes, captions, rowspan, widths, fixed layout, collapse",
+   "size": "M-L",
+   "findings_high_medium_low": [
+    0,
+    1,
+    0
+   ],
+   "findings": [
+    "C:C7"
+   ],
+   "scope": "First zero or lay out the boxes the table pass never visits (S; 135 of 138 failing verify-fuzz seeds, and a debug binding aborts on them), then adopt t253's fuzz/fuzz.mjs in verify mode as a regression test; then by value: min/max-width, captions, percentage and <col> widths, height distribution (S-M each), anonymous rows and cells, rowspan, table-layout: fixed, collapsed borders (M each). Stop where browser-mode pass counts stop moving and record the rest in layout-precision.md.",
+   "files": [
+    "packages/native-core/src/layout/table.rs",
+    "docs/design/layout-precision.md (what stays approximated)"
+   ],
+   "expected_effect": "No stale geometry from an earlier layout in tables; closer table sizes in browser mode.",
+   "depends_on": [
+    "F36"
+   ],
+   "decisions": [],
+   "flow": "fix-task flow (board.json fix_task_flow): fix to wip/perf-2-<id>, then an independent review task on claude-opus-5-5 that reproduces, reruns the gate and lands it"
+  },
+  {
+   "id": "F53",
+   "rank": 53,
+   "tier": 3,
+   "name": "deep-trees",
+   "title": "Recursive tree walks as loops (serialize, textContent, cloneNode, normalize)",
+   "size": "M",
+   "findings_high_medium_low": [
+    0,
+    1,
+    1
+   ],
+   "findings": [
+    "B:r4-M7",
+    "B:r2-L9"
+   ],
+   "scope": "After F01's 512-element parser cap only script-built trees get deep; make the store's recursive walks iterative so they don't overflow the native stack at 20,000-95,000 levels (Chromium survives textContent, normalize, labels and form.elements there). Layout's own depth limit (about 2,650 levels) is recorded, not changed: Chrome's renderer crashes earlier on the same probe.",
+   "files": [
+    "packages/native-core/src/serializer.rs:41,125,139-157",
+    "packages/native-core/src/document/mutation.rs:326-358,474-483; document.rs:1177-1189; parser.rs:196-208"
+   ],
+   "expected_effect": "Removes the remaining segfaults on deep script-built trees.",
+   "depends_on": [
+    "F19",
+    "F27"
+   ],
+   "decisions": [],
+   "flow": "fix-task flow (board.json fix_task_flow): fix to wip/perf-2-<id>, then an independent review task on claude-opus-5-5 that reproduces, reruns the gate and lands it"
+  },
+  {
+   "id": "F54",
+   "rank": 54,
+   "tier": 3,
+   "name": "language-and-direction",
+   "title": ":lang() and dir=auto details",
+   "size": "S",
+   "findings_high_medium_low": [
+    0,
+    0,
+    3
+   ],
+   "findings": [
+    "B:r4-L1",
+    "B:r4-L2",
+    "A:C14"
+   ],
+   "scope": "dir=auto by bidi class (RLM/LRM, NKo digits, Arabic-letter characters); xml:lang by namespace, dir only on HTML elements, <slot dir=auto> from its assigned nodes; :lang(\"\") doesn't match lang=\"\".",
+   "files": [
+    "packages/native-core/src/document/language.rs:21-32,82-94,147-159",
+    "packages/native-core/src/stylo/dom.rs:830-833"
+   ],
+   "expected_effect": "RTL detection matches Chromium for marks and digits.",
+   "depends_on": [
+    "F01"
+   ],
+   "decisions": [],
+   "flow": "fix-task flow (board.json fix_task_flow): fix to wip/perf-2-<id>, then an independent review task on claude-opus-5-5 that reproduces, reruns the gate and lands it"
+  },
+  {
+   "id": "F55",
+   "rank": 55,
+   "tier": 3,
+   "name": "xml-parser",
+   "title": "XML: parsererror documents, attribute scanning, processing instructions, XMLSerializer escapes",
+   "size": "M-L",
+   "findings_high_medium_low": [
+    0,
+    1,
+    0
+   ],
+   "findings": [
+    "D:med-c14"
+   ],
+   "scope": "A small scanner that returns an error position and Chromium's parsererror document for malformed input; '>' inside quoted attributes; PIs as PIs (with F32's native PI kind); XMLSerializer without &nbsp; and with XML escaping.",
+   "files": [
+    "packages/runtime/src/dom/xml-parser.ts",
+    "packages/runtime/src/dom/serialization.ts (XML rules)"
+   ],
+   "expected_effect": "Feed, SOAP and SVG-as-XML parsing report errors as Chromium does.",
+   "depends_on": [
+    "t221",
+    "t242",
+    "F32",
+    "F27"
+   ],
+   "decisions": [],
+   "flow": "fix-task flow (board.json fix_task_flow): fix to wip/perf-2-<id>, then an independent review task on claude-opus-5-5 that reproduces, reruns the gate and lands it"
+  },
+  {
+   "id": "F56",
+   "rank": 56,
+   "tier": 3,
+   "name": "oxlint-plugin",
+   "title": "oxlint plugin: helper after the test, deferred scope analysis, false negatives, tests",
+   "size": "M",
+   "findings_high_medium_low": [
+    0,
+    5,
+    7
+   ],
+   "findings": [
+    "F:O01",
+    "F:O02",
+    "F:O03",
+    "F:O04",
+    "F:O05",
+    "F:O06",
+    "F:O07",
+    "F:O08",
+    "F:O09",
+    "F:O10",
+    "F:O11",
+    "F:O12"
+   ],
+   "scope": "weak-assertions-only filters helpers at Program:exit (three false reports today); scope queries deferred to Program:exit and made only for candidates (about 22% of lint time; the prototype gave the same diagnostics); the false negatives and positives in O03-O10 (re-run each with oxlint first: the sub-reviewer's cases weren't saved); the missing tests; shared helper-graph code.",
+   "files": [
+    "packages/oxlint-plugin/src/{shared.ts,cli.test.ts,rules/*.ts}",
+    "packages/oxlint-plugin/README.md"
+   ],
+   "expected_effect": "Fewer false reports from the migration lint rules. The package is private.",
+   "depends_on": [],
+   "decisions": [],
+   "flow": "fix-task flow (board.json fix_task_flow): fix to wip/perf-2-<id>, then an independent review task on claude-opus-5-5 that reproduces, reruns the gate and lands it"
+  },
+  {
+   "id": "F57",
+   "rank": 57,
+   "tier": 3,
+   "name": "docs-corrections",
+   "title": "Docs: claims that disagree with the data or the code, and Stylo/layout gaps to record",
+   "size": "S-M (docs-only gate)",
+   "findings_high_medium_low": [
+    1,
+    7,
+    14
+   ],
+   "findings": [
+    "F:D01",
+    "F:D02",
+    "F:D04",
+    "F:D05",
+    "F:D06",
+    "F:D07",
+    "F:D08",
+    "F:D09",
+    "F:D11",
+    "F:D12",
+    "F:D14",
+    "F:D15",
+    "F:D16",
+    "F:D17",
+    "F:D18",
+    "F:D19",
+    "O:13",
+    "O:19",
+    "A:cssom-23",
+    "A:anim-L6",
+    "C:C16",
+    "B:R1-19"
+   ],
+   "scope": "Scope the client-optimizer recommendation to browser mode (D01; the data says it breaks solid-query under environment 'native-dom'); the Window console default (D02) and the CDP error (D04) corrected in the docs unless the user prefers the code change; the README memory verdict stated as three groups with the noise threshold, and the own-cost ratios named with their commit (D05, D06: with t201's rerun when the release resumes); the young-generation cost (90-130 MB); stale counts and commit labels; the undocumented Stylo gaps (@counter-style, @starting-style, text-wrap: balance, filter: url(), transition-behavior, ...), what layout doesn't implement (vertical writing-mode, multi-column, subgrid, ...) and table.rs's approximations; lone surrogates as a limit of UTF-8 storage; the napi pin's loss of type tags.",
+   "files": [
+    "README.md, packages/vitest/README.md, packages/runtime/README.md",
+    "docs/{migration.md,options.md,contributing.md}",
+    "docs/design/{defaults.md,stylo-servo-gaps.md,layout-precision.md,node-store.md}"
+   ],
+   "expected_effect": "The README's memory and speed claims match the recorded data.",
+   "depends_on": [],
+   "decisions": [
+    "D4"
+   ],
+   "flow": "fix-task flow (board.json fix_task_flow): fix to wip/perf-2-<id>, then an independent review task on claude-opus-5-5 that reproduces, reruns the gate and lands it"
+  },
+  {
+   "id": "F58",
+   "rank": 58,
+   "tier": 3,
+   "name": "cleanup-native",
+   "title": "native-core cleanup: dead exports and code, unneeded unsafe impls, missing store tests",
+   "size": "M",
+   "findings_high_medium_low": [
+    0,
+    0,
+    19
+   ],
+   "findings": [
+    "B:U2",
+    "B:U3",
+    "B:U4",
+    "B:U5",
+    "B:R1-23",
+    "B:R1-24",
+    "B:r4-L8",
+    "B:r2-L7",
+    "B:r2-L8",
+    "C:S1",
+    "C:S2",
+    "C:S3",
+    "C:S4",
+    "C:S5",
+    "C:S6",
+    "C:S7",
+    "C:S8",
+    "C:S9",
+    "C:S10"
+   ],
+   "scope": "Delete the six unneeded unsafe impl Send/Sync (t252 lead/no-send-sync.diff compiles) and the shared-deref fix in element_data_mut; bounds and class checks on the raw binding calls; a debug_assert in StrArg; exports nothing calls; unreachable sink code; the store's dead stats and twin constructors; layout's ten simplifications; the missing store tests and cost guards. After the fix tasks that touch the same files, so it doesn't conflict with them.",
+   "files": [
+    "packages/native-core/src/{document.rs,document/link_mirror.rs,napi_helpers.rs,napi/*.rs (exports nothing calls),stylo/dom.rs:73-74,134-139,192-193}",
+    "packages/native-core/src/parser/sink.rs (create_pi, ignored nodes), layout/*.rs (S1-S10)",
+    "packages/native-core/Cargo.toml (napi pin comment)"
+   ],
+   "expected_effect": "Less code; no behavior change intended.",
+   "depends_on": [
+    "F13",
+    "F19",
+    "F27",
+    "F36",
+    "F48"
+   ],
+   "decisions": [],
+   "flow": "fix-task flow (board.json fix_task_flow): fix to wip/perf-2-<id>, then an independent review task on claude-opus-5-5 that reproduces, reruns the gate and lands it"
+  },
+  {
+   "id": "F59",
+   "rank": 59,
+   "tier": 3,
+   "name": "cleanup-runtime-and-tests",
+   "title": "Runtime cleanup, the four-path mutation test, public surface",
+   "size": "M",
+   "findings_high_medium_low": [
+    0,
+    0,
+    7
+   ],
+   "findings": [
+    "D:low-12",
+    "D:low-13",
+    "D:low-20",
+    "E:CS15",
+    "E:FM27",
+    "E:LY24",
+    "F:F10"
+   ],
+   "scope": "A table-driven test that runs each mutation method under the four path combinations (observers or not, custom element definitions or not) and compares callbacks, records and the tree: it would have caught four of the runtime audit's findings; the two missing WPT folders with their gaps recorded; the dead code in forms, CSSOM, layout bindings and DOM core; non-DOM runtime exports to ./internal and '_' names off the Vitest global (moving '_' members to private fields is L and timed: not in this task).",
+   "files": [
+    "packages/runtime/src (dead code listed by the audits)",
+    "packages/runtime/src/*.test.ts (a table-driven mutation test)",
+    "tests/compat/wpt/manifest.json (html/dom/documents/dom-tree-accessors, html/webappapis/dynamic-markup-insertion)",
+    "packages/runtime/src/index.ts and ./internal (non-DOM exports), docs/design/public-api.md"
+   ],
+   "expected_effect": "A regression net for the mutation paths; a smaller public surface.",
+   "depends_on": [
+    "F09",
+    "F10",
+    "F33",
+    "F45",
+    "F46"
+   ],
+   "decisions": [],
+   "flow": "fix-task flow (board.json fix_task_flow): fix to wip/perf-2-<id>, then an independent review task on claude-opus-5-5 that reproduces, reruns the gate and lands it"
+  },
+  {
+   "id": "F60",
+   "rank": 60,
+   "tier": 3,
+   "name": "realworld-triage",
+   "title": "Classify the 41 unclassified Element Web and n8n failures against Chromium 158",
+   "size": "M (research)",
+   "findings_high_medium_low": [
+    0,
+    1,
+    0
+   ],
+   "findings": [
+    "T238:5"
+   ],
+   "scope": "Research task (no fix): reduce each of the 41 tests (Element Web 17, 12 of them a dialog focus lock on Cancel vs Close; n8n 24, 9 of them SigninView focusInitially) to a probe, compare with Chromium 158, and file each under an existing fix task of this list or as a new finding.",
+   "files": [
+    "benchmarks/realworld-known-failures/{element-web,n8n}.json",
+    "research/realworld/data/<date>-<id>/ on research/browser-mode-on-native-dom"
+   ],
+   "expected_effect": "Turns 41 unknowns into known causes; most are probably focus items of F30.",
+   "depends_on": [
+    "F30"
+   ],
+   "decisions": [],
+   "flow": "fix-task flow (board.json fix_task_flow): fix to wip/perf-2-<id>, then an independent review task on claude-opus-5-5 that reproduces, reruns the gate and lands it"
+  },
+  {
+   "id": "F61",
+   "rank": 61,
+   "tier": 4,
+   "name": "optional-large",
+   "title": "Large optional items: text around floats, the style table's attribute copy, ::part()",
+   "size": "L each (not proposed for now)",
+   "findings_high_medium_low": [
+    0,
+    3,
+    0
+   ],
+   "findings": [
+    "C:C6",
+    "A:C8",
+    "A:C7"
+   ],
+   "scope": "Three separate tasks if the user wants them, each needing a go first (D4, D10): line boxes that flow around floats (L); matching against the store instead of a second copy of every attribute (L; 200-300 B per element with a few attributes); ::part() and exportparts (M; today the rules never match and the gap is undocumented). Until then F57 records the gaps.",
+   "files": [
+    "packages/native-core/src/layout/inline.rs:400-405 (floats)",
+    "packages/native-core/src/stylo/dom.rs:44,523-528,627-632; engine/sync.rs:160-169"
+   ],
+   "expected_effect": "Floats: browser-mode fidelity for float layouts. Attribute copy: the largest single style-memory item found. ::part(): web-component theming rules apply.",
+   "depends_on": [
+    "F24",
+    "F03"
+   ],
+   "decisions": [
+    "D4",
+    "D10"
+   ],
+   "flow": "fix-task flow (board.json fix_task_flow): fix to wip/perf-2-<id>, then an independent review task on claude-opus-5-5 that reproduces, reruns the gate and lands it"
+  }
+ ],
+ "fix_task_flow_note": "Every proposed task follows board.json fix_task_flow (decisions.md 2026-12-03 ~07:05): the fix task pushes gated, rebased commits to wip/perf-2-<id> and writes landed with wip_branch and no main SHA; its own review task (model claude-opus-5-5, fresh session, no effort unless the user names one) reproduces each bug, reruns the gate, spot-checks timing and memory, and lands on main or reports blocked. The full briefs with done conditions, verification and the copied rules (memory-first, no-regression, screen-first measurement, unsafe rule, outward-action hold) are in fix-tasks.json. The model for the fix tasks themselves is not decided (t259/t260 were Opus high before they were cancelled).",
+ "gotchas": [
+  "The audits' reports reuse ids (C1 exists in four of them) and t254's Medium and Low entries have none: use the audit-letter prefix and the inventory ids (D:med-c1 ...).",
+  "Sub-agents can extract a 40-90 finding report into JSONL in 5-12 minutes each with counts that match the report; ask them to reconcile against the report totals and to list ambiguities, which is where the merges and two-way severities showed up.",
+  "t257 pushes its draft report to the research branch while it runs: its Weights section was usable for ranking before its result existed; re-check tier 2 when it lands.",
+  "The research branch moves under several workers: fetch --depth 50 and rebase before every push (one plain push was rejected).",
+  "Generated Markdown needs < escaped outside code spans (titles such as <style> elements would open an HTML tag)."
+ ],
+ "follow_ups": [
+  "When t257 lands: add its findings to the slotted tasks (README Slots table) and re-rank tier 2 if its final weights differ from the draft.",
+  "When t271 lands: add its Mattermost hot frames to F16, F08, F28, F47 or as a new task after F16.",
+  "t234's depends_on should become the queued ids of F11, F12, F37 and F07.",
+  "VS Code exploration gaps not in the brief (window !== globalThis under register(), createImageBitmap, 410 untriaged layout/value differences) are listed under Leads; the report session decides."
+ ],
+ "wip_branch": null,
+ "outward_actions": "none beyond pushes to research/browser-mode-on-native-dom (verified, standing approval) and this result file on coord/perf-2"
+}
