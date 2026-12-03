@@ -231,10 +231,11 @@ impl StyleEngine {
         // Moves restyle instead the `:has()` anchors (elements a `:has()` was evaluated
         // on, which Stylo flags) that a search could have reached each moved node from:
         // its old parent's inclusive ancestors, their siblings (`:has(~ a b)`) and the
-        // old parent's children (`:has(+ a)`), within the old parent's tree. The other
-        // removals keep their own invalidation: they walk their old links, and the moved
-        // nodes their new ones, so no parent chain cycles (a removal under a moved or
-        // detached parent isn't recorded, its list being unstyled).
+        // old parent's children (`:has(+ a)`), within the old parent's tree, as far as
+        // the searches' flags say one went. The other removals keep their own
+        // invalidation: they walk their old links, and the moved nodes their new ones, so
+        // no parent chain cycles (a removal under a moved or detached parent isn't
+        // recorded, its list being unstyled).
         let moved: rustc_hash::FxHashSet<NodeId> = removed_links
             .iter()
             .filter(|&(&id, links)| {
@@ -264,19 +265,38 @@ impl StyleEngine {
                 }
                 out
             };
+            // A search descending into an element flags it `..._DIRECTION_ANCESTOR`, and
+            // the anchor of a sibling search (`:has(~ a)`, `:has(+ a b)`) is flagged
+            // `..._DIRECTION_SIBLING`, so the walk up stops at the first ancestor no
+            // search entered, and takes only siblings that searched their siblings.
+            let searched = |id: NodeId, direction: Flags| {
+                element(id).is_some_and(|e| e.sty().selector_flags().intersects(direction))
+            };
+            let sibling_anchor = |c: NodeId| {
+                anchor(c) && searched(c, Flags::RELATIVE_SELECTOR_SEARCH_DIRECTION_SIBLING)
+            };
             let mut seen = rustc_hash::FxHashSet::default();
             let mut parents = rustc_hash::FxHashSet::default();
             let mut anchors = Vec::new();
             for links in moved.iter().map(|id| &removed_links[id]) {
                 if parents.insert(links.parent) {
-                    anchors.extend(children(links.parent).into_iter().filter(|&c| anchor(c)));
+                    anchors.extend(
+                        children(links.parent)
+                            .into_iter()
+                            .filter(|&c| sibling_anchor(c)),
+                    );
                 }
                 let mut current = Some(links.parent);
                 while let Some(id) = current.filter(|id| seen.insert(*id)) {
+                    if anchor(id) {
+                        anchors.push(id);
+                    }
+                    if !searched(id, Flags::RELATIVE_SELECTOR_SEARCH_DIRECTION_ANCESTOR) {
+                        break;
+                    }
                     let parent = store.node(id).ok().and_then(|n| n.parent);
-                    match parent {
-                        Some(p) => anchors.extend(children(p).into_iter().filter(|&c| anchor(c))),
-                        None => anchors.extend(Some(id).filter(|&id| anchor(id))),
+                    if let Some(p) = parent {
+                        anchors.extend(children(p).into_iter().filter(|&c| sibling_anchor(c)));
                     }
                     current = parent.filter(|&p| element(p).is_some());
                 }

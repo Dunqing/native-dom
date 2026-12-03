@@ -2348,3 +2348,32 @@ fn has_rules_follow_moves_through_nth_of_and_moved_parents() {
     store.append_child(r, a).unwrap();
     assert_matches_fresh_with(&mut store, &mut engine, CSS, "moved into a removed child");
 }
+
+/// Moves out of the reach of sibling and descendant `:has()` searches: `:has(+ .b)` on
+/// the moved node's previous sibling, `:has(~ .w .b)` on its old ancestor's previous
+/// sibling and `:has(.b)` a few levels up.
+#[test]
+fn has_sibling_searches_follow_a_move() {
+    const CSS: &str = ".s:has(+ .b) { color: rgb(255, 0, 0) }
+        .t:has(~ .w .b) { color: rgb(0, 128, 0) }
+        .d:has(.b) { color: rgb(0, 0, 255) }";
+    let html = "<div><i class=s></i><span class=b id=b1></span></div>\
+        <div><i class=t></i><p class=w><span><span class=b id=b2></span></span></p></div>\
+        <div class=d><div><div><span class=b id=b3></span></div></div></div><div id=o></div>";
+    let by_id = |store: &DocumentStore, id: &str| {
+        store
+            .element_by_id(store.document_node(), id)
+            .unwrap()
+            .unwrap()
+    };
+    let mut store = parse_html_document(html).unwrap();
+    let mut engine = StyleEngine::new(1024, 768);
+    engine.set_author_sheets(vec![CSS.to_owned()]);
+    assert_matches_fresh_with(&mut store, &mut engine, CSS, "initial");
+    let o = by_id(&store, "o");
+    for id in ["b1", "b2", "b3"] {
+        let b = by_id(&store, id);
+        store.append_child(o, b).unwrap();
+        assert_matches_fresh_with(&mut store, &mut engine, CSS, id);
+    }
+}
