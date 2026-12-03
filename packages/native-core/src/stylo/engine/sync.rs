@@ -432,6 +432,9 @@ impl StyleEngine {
         }
         if dirty {
             self.sync_changes += 1;
+            if let Some(changed) = &mut self.verify_changed {
+                changed.push(id);
+            }
             self.mark_ancestors_dirty(store, id);
         }
         for &c in &added {

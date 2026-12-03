@@ -25,6 +25,8 @@ mod validity;
 mod verify;
 
 #[cfg(test)]
+mod fuzz_tests;
+#[cfg(test)]
 mod tests;
 
 pub use css_animations::{CssAnimationControl, CssAnimationState};

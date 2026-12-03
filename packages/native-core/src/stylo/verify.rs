@@ -38,8 +38,8 @@ impl StyleEngine {
                     .is_some_and(|sty| sty.may_have_animations.load(Ordering::Relaxed))
             })
             .collect();
-        let changes = self.sync_changes;
         let focus_within = super::focus_within_set(store);
+        self.verify_changed = Some(Vec::new());
         self.sync_subtree(store, root, &focus_within);
         let stateful: Vec<NodeId> = self.stateful.iter().copied().collect();
         for id in stateful {
@@ -47,24 +47,43 @@ impl StyleEngine {
                 self.sync_node(store, id, &focus_within);
             }
         }
-        let missed_sync = self.sync_changes != changes || !self.snapshots.is_empty();
+        let missed = self.verify_changed.take().unwrap_or_default();
+        let missed_sync = !missed.is_empty() || !self.snapshots.is_empty();
         if missed_sync {
             // Report the elements whose synced inputs were stale, then restyle anyway so
             // the style comparison below names what that changed.
             eprintln!(
-                "native-dom style verify: a full sync found {} changes the style log missed",
-                self.sync_changes - changes
+                "native-dom style verify: a full sync found {} changes the style log missed: {}",
+                missed.len(),
+                missed
+                    .iter()
+                    .take(20)
+                    .map(|id| describe(store, *id))
+                    .collect::<Vec<_>>()
+                    .join(", ")
             );
         }
         self.restyle_subtree(store, root);
-        self.full_traversal(store, root);
+        let animations = self.full_traversal(store, root);
         let after: Vec<Option<ElementStyles>> = before
             .iter()
             .map(|(id, _)| self.element_styles(*id))
             .collect();
         let mut mismatches = Vec::new();
+        // Elements only one of the two styled: the flush left one unstyled (the full
+        // restyle would otherwise repair it unseen), or kept styles the full restyle
+        // drops.
+        for (id, _) in self.styled_elements(store) {
+            if !before.iter().any(|(b, _)| *b == id) {
+                mismatches.push((id, vec!["styled only by the full restyle".to_owned()]));
+            }
+        }
         for ((id, old), new) in before.iter().zip(after) {
             let Some(new) = new else {
+                mismatches.push((
+                    *id,
+                    vec!["styled only by the incremental restyle".to_owned()],
+                ));
                 continue;
             };
             let mut diff = diff_styles(old.primary(), new.primary());
@@ -92,6 +111,50 @@ impl StyleEngine {
             if !diff.is_empty() {
                 mismatches.push((*id, diff));
             }
+        }
+        // The CSS animations and transitions each element runs: the full restyle ran
+        // into a copy, which starts what the flush should have started and cancels
+        // what it should have cancelled.
+        let running = |set: &style::animation::DocumentAnimationSet| {
+            let mut out: Vec<(usize, String)> = set
+                .sets
+                .read()
+                .iter()
+                .flat_map(|(key, set)| {
+                    let animations = set
+                        .animations
+                        .iter()
+                        .filter(|a| a.state != style::animation::AnimationState::Canceled)
+                        .map(|a| format!("animation {}", a.name));
+                    let transitions = set
+                        .transitions
+                        .iter()
+                        .filter(|t| t.state != style::animation::AnimationState::Canceled)
+                        .map(|t| format!("transition {:?}", t.property_animation.property_id()));
+                    animations
+                        .chain(transitions)
+                        .map(|name| (key.node.0 - 1, format!("{name} ({:?})", key.pseudo_element)))
+                        .collect::<Vec<_>>()
+                })
+                .collect();
+            out.sort();
+            out
+        };
+        let (incremental, full) = (running(&self.animations), running(&animations));
+        if incremental != full {
+            mismatches.push((
+                root,
+                vec![format!(
+                    "animations only incremental: {:?}; only full: {:?}",
+                    incremental
+                        .iter()
+                        .filter(|a| !full.contains(a))
+                        .collect::<Vec<_>>(),
+                    full.iter()
+                        .filter(|a| !incremental.contains(a))
+                        .collect::<Vec<_>>()
+                )],
+            ));
         }
         // Keep the incremental styles, so the verify mode leaves later flushes and layout's
         // reuse of unchanged styles as they would be without it.
@@ -211,8 +274,14 @@ impl StyleEngine {
         copy
     }
 
-    /// Restyles whatever the hints and dirty bits mark, with no snapshots.
-    fn full_traversal(&mut self, store: &DocumentStore, root: NodeId) {
+    /// Restyles whatever the hints and dirty bits mark, with no snapshots, into a copy of
+    /// the animation sets, which it returns.
+    fn full_traversal(
+        &mut self,
+        store: &DocumentStore,
+        root: NodeId,
+    ) -> style::animation::DocumentAnimationSet {
+        let animations = self.copy_animations();
         self.shared.store.set(store);
         self.shared.nodes.set(&self.nodes);
         self.shared.shadow.set(&*self.shadow);
@@ -232,7 +301,7 @@ impl StyleEngine {
                 visited_styles_enabled: false,
                 // A copy of the running animations and transitions, so the restyle applies
                 // their values but starts and cancels nothing the page sees.
-                animations: self.copy_animations(),
+                animations: animations.clone(),
                 current_time_for_animations: self.now,
                 snapshot_map: &self.snapshots,
                 registered_speculative_painters: &NoPainters,
@@ -257,6 +326,7 @@ impl StyleEngine {
         }
         self.snapshots.clear();
         style::thread_state::exit(style::thread_state::ThreadState::LAYOUT);
+        animations
     }
 }
 
@@ -296,6 +366,15 @@ fn diff_styles(old: &ComputedValues, new: &ComputedValues) -> Vec<String> {
         if a != b && !stylo_equal(old, new, &pid) {
             out.push(format!("{name}: {a} -> {b}"));
         }
+    }
+    if old.custom_properties() != new.custom_properties() {
+        let text = |s: &ComputedValues| -> String {
+            format!("{:?}", s.custom_properties())
+                .chars()
+                .take(300)
+                .collect()
+        };
+        out.push(format!("custom properties: {} -> {}", text(old), text(new)));
     }
     for name in carried::computed_names() {
         let (a, b) = (

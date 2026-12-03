@@ -99,6 +99,8 @@ pub struct StyleEngine {
     shadow_sheets_changed: Vec<NodeId>,
     /// How many syncs found an element's inputs changed, which the verify mode checks.
     pub(super) sync_changes: u64,
+    /// While the verify mode re-syncs, the elements whose inputs it found changed.
+    pub(super) verify_changed: Option<Vec<NodeId>>,
     /// The flush each element was last synced in, indexed by node index, so a flush
     /// syncs an element the style log names several times only once.
     synced_in: Vec<u32>,
@@ -222,6 +224,7 @@ impl StyleEngine {
             shadow_sources: rustc_hash::FxHashMap::default(),
             shadow_sheets_changed: Vec::new(),
             sync_changes: 0,
+            verify_changed: None,
             synced_in: Vec::new(),
             flush_count: 0,
             change_scratch: Vec::new(),

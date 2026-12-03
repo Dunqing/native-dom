@@ -76,7 +76,14 @@ the flush free would not move browser-mode wall time measurably.
   transitions, so it applies their current values but starts or cancels
   nothing the page sees. Values Stylo counts equal though they serialize
   differently (the same color in two color spaces) are not reported; see
-  `stylo-servo-gaps.md`.
+  `stylo-servo-gaps.md`. It also reports elements only one of the two restyles
+  styled (the full restyle would otherwise repair them unseen), names the
+  elements a sync found the log missed, compares custom properties, and compares
+  which CSS animations and transitions run after each. It does not check flushes
+  that return early with nothing logged, or Web Animations keyframes (the full
+  restyle reuses each element's effect values). A seeded random test
+  (`stylo/fuzz_tests.rs`) runs tree, attribute, text, focus, shadow-root and sheet
+  changes through it, with and without moves.
 - **No style sharing from animated elements.** `TElement::has_animations`
   also counts Web Animations effects and the `::before` and `::after`
   animation sets. Servo's version checks only the element's own CSS
