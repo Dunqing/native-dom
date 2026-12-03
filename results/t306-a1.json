@@ -1,0 +1,21 @@
+{
+  "task": "t306",
+  "attempt": 1,
+  "status": "blocked",
+  "sha": null,
+  "reviewed": "b9462fc1 (wip/perf-2-t290, base main 1714fce; main has not moved)",
+  "wip_branch": "wip/perf-2-t306",
+  "gate": "pass on b9462fc1: cargo fmt --check, check, typecheck, test, build, pack:js:check, test:consumer, debug layout build + package tests (runtime 524/524), release:packages:pack. A fresh container needs pnpm -w build before the gate (the first run failed at pnpm -w test without runtime dist, the documented gotcha).",
+  "summary": "Done condition met: all 10 targeting fixture cases fail at main 1714fce and pass at b9462fc1; the rest of the browser fixture is unchanged (the same 7 harness-only commands.test.ts failures on both sides). Blocked on a new bug the fix introduces: contentRects() replaces a culled inline's rects with its first child's when that child is atomic or replaced, so a <label> or <a> that starts with a zero-size control or image (label around a 0x0 checkbox, an opacity:0 0x0 radio, a link starting with a 0x0 img) has no box of 1 px² and the click times out with \"element is outside of the viewport\". Main clicks all three; Chromium 158.0.8127.36 with Playwright clicks the text and checks the control (verified in this container). Suggested fix for a fix round: keep the inline's own rects after the child's (child first, then the inline's fragments, as DOM.getContentQuads orders them), so the area filter falls through to the text. Failing cases added to targeting.test.ts on wip/perf-2-t306 (d7c9ce4, Dunqing %an/%cn) with the Chromium results. The rest of the diff matches Playwright (retarget button-link, forceScrollOptions cycle, CenterIfNeeded reveal), and the defaults.md entry is consistent with decisions ~14:48 (no D-item applies).",
+  "findings": [
+    "Regression vs main and Chromium: a zero-size first child of a culled inline label or link makes pointer actions time out (packages/vitest/src/browser/commands/actionability.ts contentRects/firstContentBox). Repro: the three new cases at the end of packages/vitest/test/browser-fixture/targeting.test.ts on wip/perf-2-t306."
+  ],
+  "not_run": "Screen and a Preact memory slice were not run: landing is blocked, and the fix worker's screen showed only dist +3.2 KB in the browser closure. The fix round's review should run them.",
+  "gotchas": [
+    "packages/vitest/src/browser/index.test.ts asserts only that the browser fixture has no failures, so layout-gated cases that skip still pass the gate. To see per-case states, run startVitest on test/browser-fixture with a filter and write the task states to a file (console.log from the inner run is swallowed).",
+    "Playwright with Chromium 158 in the container gives ground truth for input-layer probes (require('playwright'), page.setContent)."
+  ],
+  "follow_ups": [
+    "Fix round for the zero-size-first-child regression (new fix task with its own review)."
+  ]
+}
