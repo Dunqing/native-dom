@@ -122,6 +122,64 @@ function readonlyComputedStyle(action: string, what: string): DOMException {
   );
 }
 
+// The attribute setters' path into CSSStyleDeclaration (set in its static block).
+let setStyleAttribute: (declaration: CSSStyleDeclaration, property: string, value: unknown) => void;
+
+// Types for the attributes the runtime and its tests use; every property has its
+// accessors on the prototype (see the end of this file).
+// oxlint-disable-next-line typescript/no-unsafe-declaration-merging
+export interface CSSStyleDeclaration {
+  display: string;
+  flexDirection: string;
+  backgroundColor: string;
+  color: string;
+  cursor: string;
+  direction: string;
+  font: string;
+  fontSize: string;
+  visibility: string;
+  pointerEvents: string;
+  opacity: string;
+  outlineColor: string;
+  outlineStyle: string;
+  outlineWidth: string;
+  outline: string;
+  animation: string;
+  content: string;
+  width: string;
+  inlineSize: string;
+  minWidth: string;
+  height: string;
+  blockSize: string;
+  border: string;
+  borderColor: string;
+  borderRadius: string;
+  clip: string;
+  clipPath: string;
+  caretColor: string;
+  margin: string;
+  overflow: string;
+  padding: string;
+  whiteSpace: string;
+  wordWrap: string;
+  transitionDuration: string;
+  animationDuration: string;
+  animationName: string;
+  top: string;
+  right: string;
+  bottom: string;
+  left: string;
+  position: string;
+  transform: string;
+  transformOrigin: string;
+  WebkitTransform: string;
+  boxSizing: string;
+  zIndex: string;
+  touchAction: string;
+  userSelect: string;
+}
+
+// oxlint-disable-next-line typescript/no-unsafe-declaration-merging
 export class CSSStyleDeclaration {
   parentRule: CSSRule | null = null;
 
@@ -297,7 +355,7 @@ export class CSSStyleDeclaration {
         if (colon === -1) {
           continue;
         }
-        const name = normalizeStyleName(declaration.slice(0, colon));
+        const name = propertyNameArgument(declaration.slice(0, colon).trim());
         const { value: text, priority } = parseCssDeclarationValue(declaration.slice(colon + 1));
         if (name && text) {
           (this.#descriptors ??= new Map()).set(name, { value: text, priority });
@@ -334,508 +392,151 @@ export class CSSStyleDeclaration {
     return self.#computedElement ? -1 : self.#version;
   }
 
-  get display(): string {
-    return this.getPropertyValue("display");
-  }
-
-  set display(value: string) {
-    this.setProperty("display", value);
-  }
-
-  get flexDirection(): string {
-    return this.getPropertyValue("flex-direction");
-  }
-
-  set flexDirection(value: string) {
-    this.setProperty("flex-direction", value);
-  }
-
-  get backgroundColor(): string {
-    return this.getPropertyValue("background-color");
-  }
-
-  set backgroundColor(value: string) {
-    this.setProperty("background-color", value);
-  }
-
-  get color(): string {
-    return this.getPropertyValue("color");
-  }
-
-  set color(value: string) {
-    this.setProperty("color", value);
-  }
-
-  get cursor(): string {
-    return this.getPropertyValue("cursor");
-  }
-
-  set cursor(value: string) {
-    this.setProperty("cursor", value);
-  }
-
-  get direction(): string {
-    return this.getPropertyValue("direction");
-  }
-
-  set direction(value: string) {
-    this.setProperty("direction", value);
-  }
-
-  get font(): string {
-    return this.getPropertyValue("font");
-  }
-
-  set font(value: string) {
-    this.setProperty("font", value);
-  }
-
-  get fontSize(): string {
-    return this.getPropertyValue("font-size");
-  }
-
-  set fontSize(value: string) {
-    this.setProperty("font-size", value);
-  }
-
-  get visibility(): string {
-    return this.getPropertyValue("visibility");
-  }
-
-  set visibility(value: string) {
-    this.setProperty("visibility", value);
-  }
-
-  get pointerEvents(): string {
-    return this.getPropertyValue("pointer-events");
-  }
-
-  set pointerEvents(value: string) {
-    this.setProperty("pointer-events", value);
-  }
-
-  get opacity(): string {
-    return this.getPropertyValue("opacity");
-  }
-
-  set opacity(value: string) {
-    this.setProperty("opacity", value);
-  }
-
-  get outlineColor(): string {
-    return this.getPropertyValue("outline-color");
-  }
-
-  set outlineColor(value: string) {
-    this.setProperty("outline-color", value);
-  }
-
-  get outlineStyle(): string {
-    return this.getPropertyValue("outline-style");
-  }
-
-  set outlineStyle(value: string) {
-    this.setProperty("outline-style", value);
-  }
-
-  get outlineWidth(): string {
-    return this.getPropertyValue("outline-width");
-  }
-
-  set outlineWidth(value: string) {
-    this.setProperty("outline-width", value);
-  }
-
-  get outline(): string {
-    return this.getPropertyValue("outline");
-  }
-
-  set outline(value: string) {
-    this.setProperty("outline", value);
-  }
-
-  get animation(): string {
-    return this.getPropertyValue("animation");
-  }
-
-  set animation(value: string) {
-    this.setProperty("animation", value);
-  }
-
-  get content(): string {
-    return this.getPropertyValue("content");
-  }
-
-  set content(value: string) {
-    this.setProperty("content", value);
-  }
-
-  get width(): string {
-    return this.getPropertyValue("width");
-  }
-
-  set width(value: string) {
-    this.setProperty("width", value);
-  }
-
-  get inlineSize(): string {
-    return this.getPropertyValue("inline-size");
-  }
-
-  set inlineSize(value: string) {
-    this.setProperty("inline-size", value);
-  }
-
-  get minWidth(): string {
-    return this.getPropertyValue("min-width");
-  }
-
-  set minWidth(value: string) {
-    this.setProperty("min-width", value);
-  }
-
-  get height(): string {
-    return this.getPropertyValue("height");
-  }
-
-  set height(value: string) {
-    this.setProperty("height", value);
-  }
-
-  get blockSize(): string {
-    return this.getPropertyValue("block-size");
-  }
-
-  set blockSize(value: string) {
-    this.setProperty("block-size", value);
-  }
-
-  get border(): string {
-    return this.getPropertyValue("border");
-  }
-
-  set border(value: string) {
-    this.setProperty("border", value);
-  }
-
-  get borderColor(): string {
-    return this.getPropertyValue("border-color");
-  }
-
-  set borderColor(value: string) {
-    this.setProperty("border-color", value);
-  }
-
-  get borderRadius(): string {
-    return this.getPropertyValue("border-radius");
-  }
-
-  set borderRadius(value: string) {
-    this.setProperty("border-radius", value);
-  }
-
-  get clip(): string {
-    return this.getPropertyValue("clip");
-  }
-
-  set clip(value: string) {
-    this.setProperty("clip", value);
-  }
-
-  get clipPath(): string {
-    return this.getPropertyValue("clip-path");
-  }
-
-  set clipPath(value: string) {
-    this.setProperty("clip-path", value);
-  }
-
-  get caretColor(): string {
-    return this.getPropertyValue("caret-color");
-  }
-
-  set caretColor(value: string) {
-    this.setProperty("caret-color", value);
-  }
-
-  get margin(): string {
-    return this.getPropertyValue("margin");
-  }
-
-  set margin(value: string) {
-    this.setProperty("margin", value);
-  }
-
-  get overflow(): string {
-    return this.getPropertyValue("overflow");
-  }
-
-  set overflow(value: string) {
-    this.setProperty("overflow", value);
-  }
-
-  get padding(): string {
-    return this.getPropertyValue("padding");
-  }
-
-  set padding(value: string) {
-    this.setProperty("padding", value);
-  }
-
-  get whiteSpace(): string {
-    return this.getPropertyValue("white-space");
-  }
-
-  set whiteSpace(value: string) {
-    this.setProperty("white-space", value);
-  }
-
-  get wordWrap(): string {
-    return this.getPropertyValue("word-wrap");
-  }
-
-  set wordWrap(value: string) {
-    this.setProperty("word-wrap", value);
-  }
-
-  get transitionDuration(): string {
-    return this.getPropertyValue("transition-duration");
-  }
-
-  set transitionDuration(value: string) {
-    this.setProperty("transition-duration", value);
-  }
-
-  get animationDuration(): string {
-    return this.getPropertyValue("animation-duration");
-  }
-
-  set animationDuration(value: string) {
-    this.setProperty("animation-duration", value);
-  }
-
-  get animationName(): string {
-    return this.getPropertyValue("animation-name");
-  }
-
-  set animationName(value: string) {
-    this.setProperty("animation-name", value);
-  }
-
-  get top(): string {
-    return this.getPropertyValue("top");
-  }
-
-  set top(value: string) {
-    this.setProperty("top", value);
-  }
-
-  get right(): string {
-    return this.getPropertyValue("right");
-  }
-
-  set right(value: string) {
-    this.setProperty("right", value);
-  }
-
-  get bottom(): string {
-    return this.getPropertyValue("bottom");
-  }
-
-  set bottom(value: string) {
-    this.setProperty("bottom", value);
-  }
-
-  get left(): string {
-    return this.getPropertyValue("left");
-  }
-
-  set left(value: string) {
-    this.setProperty("left", value);
-  }
-
-  get position(): string {
-    return this.getPropertyValue("position");
-  }
-
-  set position(value: string) {
-    this.setProperty("position", value);
-  }
-
-  get transform(): string {
-    return this.getPropertyValue("transform");
-  }
-
-  set transform(value: string) {
-    this.setProperty("transform", value);
-  }
-
-  get transformOrigin(): string {
-    return this.getPropertyValue("transform-origin");
-  }
-
-  set transformOrigin(value: string) {
-    this.setProperty("transform-origin", value);
-  }
-
-  get WebkitTransform(): string {
-    return this.getPropertyValue("WebkitTransform");
-  }
-
-  set WebkitTransform(value: string) {
-    this.setProperty("WebkitTransform", value);
-  }
-
-  get MozTransform(): string {
-    return this.getPropertyValue("MozTransform");
-  }
-
-  set MozTransform(value: string) {
-    this.setProperty("MozTransform", value);
-  }
-
-  get msTransform(): string {
-    return this.getPropertyValue("msTransform");
-  }
-
-  set msTransform(value: string) {
-    this.setProperty("msTransform", value);
-  }
-
-  get OTransform(): string {
-    return this.getPropertyValue("OTransform");
-  }
-
-  set OTransform(value: string) {
-    this.setProperty("OTransform", value);
-  }
-
-  get boxSizing(): string {
-    return this.getPropertyValue("boxSizing");
-  }
-
-  set boxSizing(value: string) {
-    this.setProperty("boxSizing", value);
-  }
-
-  get zIndex(): string {
-    return this.getPropertyValue("zIndex");
-  }
-
-  set zIndex(value: string) {
-    this.setProperty("zIndex", value);
-  }
-
-  get touchAction(): string {
-    return this.getPropertyValue("touchAction");
-  }
-
-  set touchAction(value: string) {
-    this.setProperty("touchAction", value);
-  }
-
-  get userSelect(): string {
-    return this.getPropertyValue("userSelect");
-  }
-
-  set userSelect(value: string) {
-    this.setProperty("userSelect", value);
-  }
-
   item(index: number): string {
     const self = CSSStyleDeclaration.#target(this);
+    if (arguments.length === 0) {
+      throw missingArguments("item", 1, 0);
+    }
+    // WebIDL's unsigned long: "1" is 1, -1 is 2^32 - 1, NaN is 0.
+    const position = Number(index) >>> 0;
     const computed = self.#computed();
     if (computed) {
-      return computed.item(index);
+      return computed.item(position);
     }
     const stylo = self.#stylo();
     if (stylo) {
-      return stylo.item(index);
+      return stylo.item(position);
     }
-    return self.#descriptors ? ([...self.#descriptors.keys()][index] ?? "") : "";
+    return self.#descriptors ? ([...self.#descriptors.keys()][position] ?? "") : "";
   }
 
   getPropertyValue(name: string): string {
     const self = CSSStyleDeclaration.#target(this);
+    if (arguments.length === 0) {
+      throw missingArguments("getPropertyValue", 1, 0);
+    }
+    return self._propertyValue(propertyNameArgument(name));
+  }
+
+  /**
+   * Internal: getPropertyValue with a CSS property name, which the attribute getters
+   * pass; StyloComputedStyle overrides it.
+   */
+  _propertyValue(property: string): string {
+    const self = CSSStyleDeclaration.#target(this);
     const element = self.#computedElement;
     if (element) {
       if (self.#computedPseudo === "") {
-        const used = usedValueFor(element, String(name).toLowerCase());
+        const used = usedValueFor(element, property);
         if (used != null) {
           return used;
         }
       }
-      return computedDeclarationFor(element, self.#computedPseudo).getPropertyValue(name);
+      return computedDeclarationFor(element, self.#computedPseudo)._propertyValue(property);
     }
-    const normalized = normalizeStyleName(name);
     const stylo = self.#stylo();
     if (stylo) {
-      let value = self.#nativeRead(normalized);
+      let value = self.#nativeRead(property);
       if (value === undefined) {
-        value = stylo.getPropertyValue(normalized);
-        self.#nativeReads!.set(normalized, value);
+        value = stylo.getPropertyValue(property);
+        self.#nativeReads!.set(property, value);
       }
       return value;
     }
-    return self.#descriptors?.get(normalized)?.value ?? "";
+    return self.#descriptors?.get(property)?.value ?? "";
   }
 
   getPropertyPriority(name: string): string {
     const self = CSSStyleDeclaration.#target(this);
+    if (arguments.length === 0) {
+      throw missingArguments("getPropertyPriority", 1, 0);
+    }
+    const property = propertyNameArgument(name);
     const computed = self.#computed();
     if (computed) {
-      return computed.getPropertyPriority(name);
+      return computed.getPropertyPriority(property);
     }
-    const normalized = normalizeStyleName(name);
     const stylo = self.#stylo();
     if (stylo) {
-      return stylo.getPropertyPriority(normalized);
+      return stylo.getPropertyPriority(property);
     }
-    return self.#descriptors?.get(normalized)?.priority ?? "";
+    return self.#descriptors?.get(property)?.priority ?? "";
   }
 
-  setProperty(name: string, value: string | number | null, priority = ""): void {
+  // CSSOM's setProperty: `value` and `priority` are [LegacyNullToEmptyString], so null is
+  // "" (which removes the property) and undefined is "undefined" (an invalid value).
+  setProperty(name: string, value: string | number | null, priority: string | null = ""): void {
     const self = CSSStyleDeclaration.#target(this);
-    const normalized = normalizeStyleName(name);
-    if (self.#computedElement) {
+    if (arguments.length < 2) {
+      throw missingArguments("setProperty", 2, arguments.length);
+    }
+    self.#setProperty(
+      propertyNameArgument(name),
+      value === null ? "" : String(value),
+      priority === null ? "" : String(priority),
+      false
+    );
+  }
+
+  static {
+    setStyleAttribute = (declaration, property, value) => {
+      CSSStyleDeclaration.#target(declaration).#setProperty(
+        property,
+        value === null ? "" : String(value),
+        "",
+        true
+      );
+    };
+  }
+
+  // setProperty's steps, which the attribute setters take with a CSS property name.
+  #setProperty(property: string, text: string, priority: string, attribute: boolean): void {
+    if (this.#computedElement) {
       throw readonlyComputedStyle(
-        "Failed to execute 'setProperty'",
-        `the '${normalized}' property is read-only`
+        attribute
+          ? `Failed to set a named property '${property}'`
+          : "Failed to execute 'setProperty'",
+        `the '${property}' property is read-only`
       );
     }
-    const lowerPriority = String(priority).toLowerCase();
+    if (text === "") {
+      this.#removeProperty(property);
+      return;
+    }
+    const lowerPriority = priority === "" ? "" : asciiLowercase(priority);
     if (lowerPriority !== "" && lowerPriority !== "important") {
       return;
     }
-    const text = value == null ? "" : String(value);
-    if (text.trim() === "") {
-      self.#removeProperty(normalized);
-      return;
-    }
-    const stylo = self.#stylo();
+    const stylo = this.#stylo();
     if (stylo) {
       // An inline style writes its attribute back, so it takes the new text in the same
-      // call; a rule's block isn't serialized on every write.
-      if (self.#element) {
-        const cssText = stylo.setPropertyCssText(normalized, text, lowerPriority === "important");
+      // call; a rule's block isn't serialized on every write. A blank value doesn't parse,
+      // except as a custom property's.
+      if (this.#element) {
+        const cssText = stylo.setPropertyCssText(property, text, lowerPriority === "important");
         if (cssText !== null) {
-          self.#changed();
-          self.#syncText(cssText);
+          this.#changed();
+          this.#syncText(cssText);
         }
-      } else if (stylo.setProperty(normalized, text, lowerPriority === "important") === 1) {
-        self.#changed();
+      } else if (stylo.setProperty(property, text, lowerPriority === "important") === 1) {
+        this.#changed();
       }
       return;
     }
-    (self.#descriptors ??= new Map()).set(normalized, {
-      value: text.trim(),
-      priority: lowerPriority
-    });
-    self.#changed();
+    const trimmed = text.trim();
+    if (trimmed === "") {
+      return;
+    }
+    (this.#descriptors ??= new Map()).set(property, { value: trimmed, priority: lowerPriority });
+    this.#changed();
   }
 
   removeProperty(name: string): string {
-    return CSSStyleDeclaration.#target(this).#removeProperty(normalizeStyleName(name));
+    const self = CSSStyleDeclaration.#target(this);
+    if (arguments.length === 0) {
+      throw missingArguments("removeProperty", 1, 0);
+    }
+    return self.#removeProperty(propertyNameArgument(name));
   }
 
   // removeProperty's steps, which setProperty also takes for an empty value without
@@ -1053,57 +754,83 @@ webkitUserModify webkitUserSelect webkitWritingMode
   .trim()
   .split(/\s+/);
 
-// V8 keeps a class prototype in fast mode and copies its property table on
-// every addition, so adding ~750 accessors one by one costs about 13 ms per
-// import. Deleting a property first switches the prototype to dictionary mode,
-// where each addition is cheap; V8 makes it fast again once it is used as a
-// prototype, so lookups are unaffected.
-(CSSStyleDeclaration.prototype as unknown as Record<string, unknown>).__nativeDomDictionaryMode =
-  true;
-delete (CSSStyleDeclaration.prototype as unknown as Record<string, unknown>)
-  .__nativeDomDictionaryMode;
-for (const property of cssStyleDeclarationPropertyNames) {
-  if (Object.prototype.hasOwnProperty.call(CSSStyleDeclaration.prototype, property)) {
-    continue;
-  }
-  Object.defineProperty(CSSStyleDeclaration.prototype, property, {
-    configurable: true,
-    enumerable: true,
-    get(this: CSSStyleDeclaration): string {
-      return this.getPropertyValue(cssPropertyNameForIDLAttribute(property));
-    },
-    set(this: CSSStyleDeclaration, value: string): void {
-      this.setProperty(cssPropertyNameForIDLAttribute(property), String(value));
+// Each property's attributes: the camelCase name, the CSS name (`margin-top`,
+// `-webkit-box-shadow`) and, for a -webkit- property, the capital-W name
+// (`WebkitBoxShadow`, React's spelling). Chromium has these and no Moz, ms or O ones.
+// They share one getter and setter, which take getPropertyValue's and setProperty's
+// steps with the CSS name, so null removes the property and undefined is an invalid
+// value.
+defineStyleAttributes(CSSStyleDeclaration.prototype as unknown as Record<string, unknown>);
+
+// A function of its own, not top-level code: its loop is long enough for V8 to compile
+// the function it runs in with Sparkplug, which for the bundle's top level is about
+// 540 KB of machine code kept for the process.
+function defineStyleAttributes(prototype: Record<string, unknown>): void {
+  // V8 keeps a class prototype in fast mode and copies its property table on every
+  // addition, so adding ~1,600 accessors one by one costs tens of ms per import.
+  // Deleting a property first switches the prototype to dictionary mode, where each
+  // addition is cheap.
+  prototype.__nativeDomDictionaryMode = true;
+  delete prototype.__nativeDomDictionaryMode;
+  for (const attribute of cssStyleDeclarationPropertyNames) {
+    const property = cssPropertyNameForIDLAttribute(attribute);
+    const descriptor: PropertyDescriptor = {
+      configurable: true,
+      enumerable: true,
+      get(this: CSSStyleDeclaration): string {
+        return this._propertyValue(property);
+      },
+      set(this: CSSStyleDeclaration, value: unknown): void {
+        setStyleAttribute(this, property, value);
+      }
+    };
+    const names =
+      property.charCodeAt(0) === 45 /* "-" */
+        ? [attribute, property, `W${attribute.slice(1)}`]
+        : [attribute, property];
+    for (const name of names) {
+      if (!Object.prototype.hasOwnProperty.call(prototype, name)) {
+        Object.defineProperty(prototype, name, descriptor);
+      }
     }
-  });
+  }
 }
 
-// normalizeStyleName's results for the names it has seen, bounded: scripts choose them.
-const normalizedStyleNames = new Map<string, string>();
-
-function normalizeStyleName(name: string): string {
-  let normalized = normalizedStyleNames.get(name);
-  if (normalized !== undefined) {
-    return normalized;
-  }
-  const trimmed = name.trim();
-  // Custom property names are case-sensitive and never camel-cased.
-  normalized = trimmed.startsWith("--")
-    ? trimmed
-    : trimmed.replace(/[A-Z]/g, (character) => `-${character.toLowerCase()}`).toLowerCase();
-  if (normalizedStyleNames.size >= 2048) {
-    normalizedStyleNames.clear();
-  }
-  normalizedStyleNames.set(name, normalized);
-  return normalized;
+/**
+ * A property name passed to getPropertyValue, setProperty and the like: a custom
+ * property's as is, any other ASCII-lowercased (CSSOM); not trimmed or camel-cased.
+ */
+function propertyNameArgument(name: unknown): string {
+  const text = typeof name === "string" ? name : String(name);
+  return text.startsWith("--") ? text : asciiLowercase(text);
 }
 
-function cssPropertyNameForIDLAttribute(name: string): string {
-  if (name === "cssFloat") {
+function asciiLowercase(text: string): string {
+  for (let index = 0; index < text.length; index++) {
+    const code = text.charCodeAt(index);
+    if (code >= 65 && code <= 90) {
+      return text.replace(/[A-Z]+/g, (upper) => upper.toLowerCase());
+    }
+  }
+  return text;
+}
+
+function missingArguments(method: string, required: number, present: number): TypeError {
+  return new TypeError(
+    `Failed to execute '${method}' on 'CSSStyleDeclaration': ${required} argument${
+      required === 1 ? "" : "s"
+    } required, but only ${present} present.`
+  );
+}
+
+// The CSS property an IDL attribute names: `marginTop` is margin-top, `webkitBoxShadow`
+// -webkit-box-shadow, `cssFloat` float.
+function cssPropertyNameForIDLAttribute(attribute: string): string {
+  if (attribute === "cssFloat") {
     return "float";
   }
-  // Chromium also names -webkit- properties with a lowercase `webkit` prefix.
-  return /^webkit[A-Z]/.test(name) ? `-${normalizeStyleName(name)}` : normalizeStyleName(name);
+  const dashed = attribute.replace(/[A-Z]/g, (character) => `-${character.toLowerCase()}`);
+  return dashed.startsWith("webkit-") ? `-${dashed}` : dashed;
 }
 
 function parseCssDeclarationValue(value: string): { priority: string; value: string } {

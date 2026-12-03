@@ -41,7 +41,9 @@ it("supports inline style and getComputedStyle basics", () => {
   // As in Chromium, the outline shorthand serializes in place.
   expect(element.style.item(element.style.length - 1)).toBe("top");
   expect(element.style.outlineStyle).toBe("none");
-  expect(element.style.getPropertyValue("backgroundColor")).toBe("red");
+  // Chromium: property names are CSS names, so a camelCase one reads nothing.
+  expect(element.style.getPropertyValue("backgroundColor")).toBe("");
+  expect(element.style.getPropertyValue("background-color")).toBe("red");
   expect(element.style.getPropertyValue("outline-color")).toBe("initial");
   const styleAttribute = element.getAttributeNode("style");
   expect(styleAttribute).toBeInstanceOf(Attr);
@@ -739,6 +741,125 @@ it("makes getComputedStyle's declarations read-only", () => {
     }
   }
   expect(window.getComputedStyle(div).color).toBe("rgb(0, 0, 0)");
+});
+
+it("has CSS-name and Webkit attributes next to the camelCase ones, as Chromium", () => {
+  const window = new Window();
+  const { document } = window;
+  document.head.innerHTML = "<style>#a { background-color: #fff; margin-top: 0 }</style>";
+  document.body.innerHTML = "<div id=a style='color: blue; margin-top: 3px'></div><div id=b></div>";
+  const a = document.getElementById("a")!;
+  const style = a.style as unknown as Record<string, unknown>;
+  expect([style["margin-top"], "margin-top" in style, "background-color" in style]).toEqual([
+    "3px",
+    true,
+    true
+  ]);
+  const b = document.getElementById("b")!.style as unknown as Record<string, unknown>;
+  b["background-color"] = "red";
+  b["font-size"] = "12px";
+  b["-webkit-user-select"] = "none";
+  b.WebkitTransition = "opacity 1s";
+  b.WebkitBoxShadow = "0 0 1px red";
+  expect(document.getElementById("b")!.getAttribute("style")).toBe(
+    "background-color: red; font-size: 12px; user-select: none; transition: opacity 1s; box-shadow: red 0px 0px 1px;"
+  );
+  expect([b.backgroundColor, b.webkitTransition, b.WebkitTransition, b.userSelect]).toEqual([
+    "red",
+    "opacity 1s",
+    "opacity 1s",
+    "none"
+  ]);
+  // Prototype accessors, so declarations don't grow: one getter and setter per property.
+  const proto = window.CSSStyleDeclaration.prototype;
+  const camel = Object.getOwnPropertyDescriptor(proto, "webkitBoxShadow")!;
+  for (const name of ["-webkit-box-shadow", "WebkitBoxShadow"]) {
+    expect(Object.getOwnPropertyDescriptor(proto, name)!.get).toBe(camel.get);
+  }
+  expect(Object.hasOwn(b, "background-color")).toBe(false);
+  // Chromium has no Moz, ms or O attributes.
+  for (const name of ["MozTransform", "msTransform", "OTransform"]) {
+    expect(name in b, name).toBe(false);
+  }
+  // Computed styles have them too. jest-dom's toHaveStyle normalizes the expected value
+  // through a style's CSS-name attribute and compares it with the computed one.
+  const computed = window.getComputedStyle(a) as unknown as Record<string, unknown>;
+  expect([computed["background-color"], computed["margin-top"]]).toEqual([
+    "rgb(255, 255, 255)",
+    "3px"
+  ]);
+  const copy = document.createElement("div").style as unknown as Record<string, unknown>;
+  copy["background-color"] = "#fff";
+  expect(copy["background-color"]).toBe(computed["background-color"]);
+});
+
+it("removes a property set to null and ignores undefined and blank values, as Chromium", () => {
+  const window = new Window();
+  const element = window.document.createElement("div");
+  const style = element.style as unknown as Record<string, unknown>;
+  element.style.cssText = "margin-left: 1px; padding-top: 2px; color: red; z-index: 2";
+  style.marginLeft = null;
+  style["padding-top"] = null;
+  expect(element.getAttribute("style")).toBe("color: red; z-index: 2;");
+  style.color = undefined;
+  style.zIndex = " ";
+  style.color = "\n";
+  element.style.setProperty("color", " ");
+  element.style.setProperty("color", undefined as unknown as string);
+  expect(element.getAttribute("style")).toBe("color: red; z-index: 2;");
+  element.style.setProperty("color", null);
+  expect(element.getAttribute("style")).toBe("z-index: 2;");
+  // A blank custom property value is a value.
+  element.style.setProperty("--space", " ");
+  expect(element.style.cssText).toBe("z-index: 2; --space: ;");
+});
+
+it("takes CSS property names in its methods, ASCII case-insensitively, as Chromium", () => {
+  const window = new Window();
+  const element = window.document.createElement("div");
+  const { style } = element;
+  style.setProperty("COLOR", "red");
+  style.setProperty("Background-Color", "blue");
+  expect(element.getAttribute("style")).toBe("color: red; background-color: blue;");
+  expect([style.getPropertyValue("COLOR"), style.getPropertyPriority("Color")]).toEqual([
+    "red",
+    ""
+  ]);
+  // camelCase names and untrimmed names aren't property names.
+  style.setProperty("marginTop", "1px");
+  expect(style.getPropertyValue("backgroundColor")).toBe("");
+  expect(style.removeProperty("backgroundColor")).toBe("");
+  expect(style.getPropertyValue(" color ")).toBe("");
+  expect(element.getAttribute("style")).toBe("color: red; background-color: blue;");
+  // Custom property names stay case-sensitive.
+  style.setProperty("--Gap", "1px");
+  expect([style.getPropertyValue("--Gap"), style.getPropertyValue("--gap")]).toEqual(["1px", ""]);
+  // A null priority is "" and the priority is case-insensitive.
+  style.setProperty("color", "green", null);
+  expect(style.getPropertyPriority("color")).toBe("");
+  style.setProperty("color", "pink", "IMPORTANT");
+  expect(style.getPropertyPriority("color")).toBe("important");
+  // WebIDL conversions: missing arguments throw, others become strings or indexes.
+  const loose = style as unknown as Record<string, (...args: unknown[]) => unknown>;
+  for (const call of [
+    () => loose.getPropertyValue!(),
+    () => loose.setProperty!("color"),
+    () => loose.removeProperty!(),
+    () => loose.item!()
+  ]) {
+    expect(call).toThrow(TypeError);
+  }
+  expect([
+    style.getPropertyValue(undefined as unknown as string),
+    style.getPropertyPriority(null as unknown as string)
+  ]).toEqual(["", ""]);
+  expect([
+    loose.item!("1"),
+    loose.item!(-1),
+    loose.item!(1.7),
+    loose.item!(4294967296),
+    loose.item!(null)
+  ]).toEqual(["background-color", "", "background-color", "color", "color"]);
 });
 
 it("computes styles from the document's sheets when a test replaces document.styleSheets", () => {

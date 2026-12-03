@@ -16,7 +16,7 @@ applied (`git grep -n -i chromium` reproduces the list); they drift with later e
 mention by its text.
 
 Totals: native-core 232 mentions (88 D, 52 D?, 80 A, 12 in `#[cfg(test)]` modules);
-runtime 284 (62 D, 103 D?, 106 A, 13 the `browser` option itself); Vitest and Jest 54
+runtime 284 (63 D, 103 D?, 105 A, 13 the `browser` option itself); Vitest and Jest 54
 (13 D, 11 D?, 30 A); vitest-environment none.
 
 ## Chromium mentions in native-core: Firefox-profile classification
@@ -212,7 +212,7 @@ Test-only (`#[cfg(test)]`): `lib.rs` 107, 110, 111, 112, 115; `stylo/carried.rs`
 ## Chromium mentions in packages/runtime/src: phase 1 classification
 
 Measured with `git grep -n -i chromium -- packages/runtime/src ':!*test*' ':!*fixtures*'`.
-284 mentions: 62 divergence, 103 divergence?, 106 agreement, 13 profile-option plumbing (neither: the `browser` option this phase adds). "Divergences" column = divergence + divergence? (the latter in parentheses); the "Other" column counts plumbing.
+284 mentions: 63 divergence, 103 divergence?, 105 agreement, 13 profile-option plumbing (neither: the `browser` option this phase adds). "Divergences" column = divergence + divergence? (the latter in parentheses); the "Other" column counts plumbing.
 
 ### 1. Per file
 
@@ -237,7 +237,7 @@ Measured with `git grep -n -i chromium -- packages/runtime/src ':!*test*' ':!*fi
 | layout/rendering.ts         |        7 |         1 (1) |          6 |      0 |
 | platform/platform.ts        |        7 |         2 (0) |          5 |      0 |
 | svg/members.ts              |        7 |         5 (1) |          2 |      0 |
-| css/style-declaration.ts    |        6 |         2 (0) |          4 |      0 |
+| css/style-declaration.ts    |        6 |         3 (0) |          3 |      0 |
 | window-options.ts           |        6 |         0 (0) |          2 |      4 |
 | window/window-support.ts    |        6 |         6 (2) |          0 |      0 |
 | dom/node.ts                 |        5 |         0 (0) |          5 |      0 |
@@ -267,7 +267,7 @@ Measured with `git grep -n -i chromium -- packages/runtime/src ':!*test*' ':!*fi
 | select-options.ts           |        1 |         1 (1) |          0 |      0 |
 | profile/browser.ts          |        1 |         0 (0) |          0 |      1 |
 | wrapper-factory.ts          |        1 |         1 (0) |          0 |      0 |
-| **Total**                   |  **284** | **165 (103)** |    **106** | **13** |
+| **Total**                   |  **284** | **166 (103)** |    **105** | **13** |
 
 ### 2. Divergences by area
 
@@ -295,9 +295,10 @@ Paths are relative to `packages/runtime/src`. `divergence?` entries carry a `[?]
 - `events/ui-events.ts:182` [?] — offsetX/Y from padding edge as fractional values; Firefox rounding/coordinates may differ (unverified)
 - `range.ts:537` [?] — text control in shadow tree reports selectionchange at document; Firefox unverified
 
-#### API availability (15: 10 divergence, 5 divergence?)
+#### API availability (16: 11 divergence, 5 divergence?)
 
-- `css/style-declaration.ts:896` — CSSStyleDeclaration camelCase property list is Chromium 158's; Firefox (CSS2Properties) has its own set (Moz*/fewer webkit*)
+- `css/style-declaration.ts:598` — CSSStyleDeclaration camelCase property list is Chromium 158's; Firefox (CSS2Properties) has its own set (Moz*/fewer webkit*)
+- `css/style-declaration.ts:760` — CSS-name and capital-W `Webkit*` attributes and no Moz, ms or O ones, as Chromium; Firefox has `Moz*` attributes
 - `dom/element.ts:1174` — scrollIntoViewIfNeeded is Chromium/WebKit-only; Firefox has no such method
 - `events/event.ts:587` — no ontouch* handlers but TouchEvent/Touch constructible; desktop Firefox does not expose TouchEvent/Touch at all (no ontouch* either)
 - `idl-reflection.ts:4` [?] — obsolete presentational attributes Chromium exposes; Firefox's set differs slightly (unverified)
@@ -476,7 +477,7 @@ Profile-option plumbing (not classified): errors.ts:82; errors.ts:85; errors.ts:
 - aria-element-references.ts: 263 HTML reflect-element sets ""
 - clone-state.ts: 21 HTML input cloning steps
 - css/cssom.ts: 373 import media forwards, CSSOM spec; 757 insertRule default index 0 (spec); 800 legacy rules/addRule, CSSOM spec; Firefox has them; 993 ObservableArray per WebIDL; 1012 adoptedStyleSheets checks per CSSOM
-- css/style-declaration.ts: 57 prototype methods, both browsers; 842 CSSOM removeProperty steps; 877 style="" left after emptying (both); 1105 CSSOM webkit-cased attribute
+- css/style-declaration.ts: 57 prototype methods, both browsers; 544 CSSOM removeProperty steps; 579 style="" left after emptying (both)
 - custom-element-lifecycle.ts: 209 HTML: no registry without browsing context; 428 HTML failed-upgrade state; 573 HTML custom element candidates only
 - document-io.ts: 102 HTML: DOMParser doc has no registry
 - dom/document.ts: 166 [LegacyUnforgeable] per HTML; 570 HTML meta color-scheme rule; 2232 HTML failed custom element constructor; 2363 HTML radio group insertion steps

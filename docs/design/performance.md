@@ -82,6 +82,14 @@ profile says otherwise.
   property first makes it cheap (`css/style-declaration.ts`, the `CSSStyleDeclaration`
   accessors). Below about 200 properties it doesn't matter: the 150 event
   handler attributes cost 0.4 ms per import.
+- **Put a declaration's CSS attributes on the prototype.** Chromium answers
+  `style["margin-top"]` and `style.WebkitTransition` as named properties of each
+  declaration, own and enumerable (`Object.keys(el.style)` lists about 1,000 names).
+  native-dom defines every spelling (camelCase, the CSS name, and capital-W `Webkit` for
+  -webkit- properties) as prototype accessors that share one getter and setter per
+  property (`css/style-declaration.ts`), so a declaration holds no entries for them
+  and its Proxy needs no `ownKeys` trap. `Object.keys` and own-property descriptors
+  differ from Chromium; reads, writes and `in` match.
 - **Keep Proxies to what scripts can see.** Every access through a `Proxy` runs
   its trap, about 4x a plain object's access. A declaration scripts read by
   index needs one, but the computed styles behind `getComputedStyle` are the

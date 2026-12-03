@@ -482,8 +482,8 @@ class StyloComputedStyle extends CSSStyleDeclaration {
     return visible;
   }
 
-  override getPropertyValue(name: string): string {
-    const property = cssPropertyName(name);
+  // getPropertyValue's steps for a CSS property name (see CSSStyleDeclaration).
+  override _propertyValue(property: string): string {
     let value = this._styloValues.get(property);
     if (value === undefined) {
       value =
@@ -520,25 +520,6 @@ class StyloComputedStyle extends CSSStyleDeclaration {
   override get cssText(): string {
     return "";
   }
-}
-
-// cssPropertyName's results for the names it has seen, bounded: scripts choose them.
-const cssPropertyNames = new Map<string, string>();
-
-function cssPropertyName(name: string): string {
-  let property = cssPropertyNames.get(name);
-  if (property === undefined) {
-    property = name.startsWith("--")
-      ? name
-      : name.includes("-")
-        ? name.toLowerCase()
-        : name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
-    if (cssPropertyNames.size >= 2048) {
-      cssPropertyNames.clear();
-    }
-    cssPropertyNames.set(name, property);
-  }
-  return property;
 }
 
 /**

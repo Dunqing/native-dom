@@ -67,7 +67,7 @@ Playwright's Firefox first:
 | Package                  | Mentions | Divergence | Divergence? | Agreement | Main divergence areas                                                                                                                           |
 | ------------------------ | -------: | ---------: | ----------: | --------: | ----------------------------------------------------------------------------------------------------------------------------------------------- |
 | `packages/native-core`   |      232 |         88 |          52 |        80 | UA form-control rules, serialization patches (`declarations.rs`, `patch_chromium`), resolved values, prefs, 1/64 px layout units, control sizes |
-| `packages/runtime`       |      284 |         62 |         103 |       106 | `navigator`, editing commands, scroll and layout geometry, API availability (touch, `scrollIntoViewIfNeeded`), validation messages, CSSOM       |
+| `packages/runtime`       |      284 |         63 |         103 |       105 | `navigator`, editing commands, scroll and layout geometry, API availability (touch, `scrollIntoViewIfNeeded`), validation messages, CSSOM       |
 | Vitest and Jest packages |       54 |         13 |          11 |        30 | browser-mode input (`fill`, keyboard defaults, pointer order), the reported browser name (`context.ts`, `vitest-internals.ts`)                  |
 
 Native-core counts leave out 12 mentions in `#[cfg(test)]` modules, and runtime counts
