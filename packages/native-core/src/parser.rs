@@ -7,14 +7,19 @@ use html5ever::{local_name, ns, Attribute, LocalName, Namespace, QualName};
 mod cache;
 mod sink;
 pub use cache::parse_html_document_cached;
-use sink::{HtmlSink, ParseOutput};
+use sink::HtmlSink;
 
 pub fn parse_html_document(html: &str) -> Result<DocumentStore, StoreError> {
-    let store = DocumentStore::new_empty_document();
+    let mut store = DocumentStore::new_empty_document();
     let document = store.document_node();
-    let output =
-        html5ever::parse_document(HtmlSink::new(store, document), Default::default()).one(html);
-    finish_parse_output(output)
+    let output = html5ever::parse_document(HtmlSink::new(&mut store, document), Default::default())
+        .one(html);
+    if let Some(error) = output.error {
+        return Err(error);
+    }
+    normalize_malformed_table_content(&mut store, document)?;
+    store.refresh_document_pointers();
+    Ok(store)
 }
 
 /// Parses `html` as a whole document into `store`'s own document node, after removing the
@@ -26,16 +31,13 @@ pub fn parse_html_document_into(store: &mut DocumentStore, html: &str) -> Result
     store.clear_children(document)?;
     // The parser decides the mode from the new markup's doctype.
     store.quirks_mode = false;
-    let target = std::mem::replace(store, DocumentStore::new_empty_document());
     let output =
-        html5ever::parse_document(HtmlSink::new(target, document), Default::default()).one(html);
-    let mut target = output.store;
+        html5ever::parse_document(HtmlSink::new(store, document), Default::default()).one(html);
     let result = match output.error {
         Some(error) => Err(error),
-        None => normalize_malformed_table_content(&mut target, document),
+        None => normalize_malformed_table_content(store, document),
     };
-    target.refresh_document_pointers();
-    *store = target;
+    store.refresh_document_pointers();
     result
 }
 
@@ -43,15 +45,9 @@ pub fn parse_html_fragment(
     html: &str,
     context: impl Into<FragmentContext>,
 ) -> Result<DocumentStore, StoreError> {
-    let store = DocumentStore::new_empty_document();
+    let mut store = DocumentStore::new_empty_document();
     let document = store.document_node();
-    let output = parse_fragment_into_sink(store, document, html, context.into());
-    let mut store = output.store;
-    if let Some(error) = output.error {
-        return Err(error);
-    }
-    unwrap_fragment_document_element(&mut store, document)?;
-    normalize_malformed_table_content(&mut store, document)?;
+    parse_fragment_into(&mut store, document, html, context.into())?;
     store.refresh_document_pointers();
     Ok(store)
 }
@@ -63,18 +59,13 @@ pub fn create_html_fragment(
 ) -> Result<NodeId, StoreError> {
     let context = context.into();
     let fragment = store.create_document_fragment();
-    let mut target = std::mem::replace(store, DocumentStore::new_empty_document());
-    let output = parse_fragment_into_sink(target, fragment, html, context);
-    target = output.store;
-    let result = match output.error {
-        Some(error) => Err(error),
-        None => unwrap_fragment_document_element(&mut target, fragment)
-            .and_then(|()| normalize_malformed_table_content(&mut target, fragment))
-            .map(|()| fragment),
-    };
-    target.refresh_document_pointers();
-    *store = target;
-    result
+    if html.is_empty() && context.parses_empty_markup_to_nothing() {
+        return Ok(fragment);
+    }
+    // A fragment isn't in the document: its parse leaves the document's pointers as they
+    // were.
+    parse_fragment_into(store, fragment, html, context)?;
+    Ok(fragment)
 }
 
 pub fn set_html_fragment(
@@ -84,21 +75,14 @@ pub fn set_html_fragment(
     context: impl Into<FragmentContext>,
 ) -> Result<(), StoreError> {
     let context = context.into();
-    let mut target = std::mem::replace(store, DocumentStore::new_empty_document());
-    if let Err(error) = target.clear_children(parent) {
-        *store = target;
-        return Err(error);
+    // Clearing children refreshes the document's pointers itself when `parent` is the
+    // document or its root element.
+    store.clear_children(parent)?;
+    if html.is_empty() && context.parses_empty_markup_to_nothing() {
+        return Ok(());
     }
-
-    let output = parse_fragment_into_sink(target, parent, html, context);
-    let mut target = output.store;
-    let result = match output.error {
-        Some(error) => Err(error),
-        None => unwrap_fragment_document_element(&mut target, parent)
-            .and_then(|()| normalize_malformed_table_content(&mut target, parent)),
-    };
-    target.refresh_document_pointers();
-    *store = target;
+    let result = parse_fragment_into(store, parent, html, context);
+    refresh_pointers_after_insertion(store, parent);
     result
 }
 
@@ -114,19 +98,18 @@ pub fn insert_html_fragment(
     if let Some(reference) = reference {
         store.node(reference)?;
     }
+    if html.is_empty() && context.parses_empty_markup_to_nothing() {
+        // What inserting an empty fragment checks before finding nothing to insert.
+        return match store.node(parent)?.kind {
+            NodeKind::Element(_) | NodeKind::Document | NodeKind::DocumentFragment => Ok(false),
+            _ => Err(StoreError::InvalidParent(parent)),
+        };
+    }
 
     let fragment = store.create_document_fragment();
-    let mut target = std::mem::replace(store, DocumentStore::new_empty_document());
-    let output = parse_fragment_into_sink(target, fragment, html, context);
-    target = output.store;
-    let result = match output.error {
-        Some(error) => Err(error),
-        None => unwrap_fragment_document_element(&mut target, fragment)
-            .and_then(|()| normalize_malformed_table_content(&mut target, fragment))
-            .and_then(|()| target.insert_document_fragment(parent, fragment, reference)),
-    };
-    target.refresh_document_pointers();
-    *store = target;
+    let result = parse_fragment_into(store, fragment, html, context)
+        .and_then(|()| store.insert_document_fragment(parent, fragment, reference));
+    refresh_pointers_after_insertion(store, parent);
     result
 }
 
@@ -141,8 +124,16 @@ pub fn replace_with_html_fragment(
     };
     insert_html_fragment(store, parent, Some(node), html, context)?;
     store.remove_child(parent, node)?;
-    store.refresh_document_pointers();
+    refresh_pointers_after_insertion(store, parent);
     Ok(true)
+}
+
+/// The document's head and body pointers name children of its root element: only a change
+/// to the document's or the root's children can move them.
+fn refresh_pointers_after_insertion(store: &mut DocumentStore, parent: NodeId) {
+    if parent == store.document_node() || parent == store.document_element() {
+        store.refresh_document_pointers();
+    }
 }
 
 /// The context element of a fragment parse: its qualified name, with the SVG name in its
@@ -154,6 +145,12 @@ pub struct FragmentContext {
 }
 
 impl FragmentContext {
+    /// Whether empty markup parses to no nodes in this context. In an HTML `html` element,
+    /// the end of input still inserts a head and a body.
+    fn parses_empty_markup_to_nothing(&self) -> bool {
+        !(self.name.ns == ns!(html) && self.name.local == local_name!("html"))
+    }
+
     /// An HTML element named `local_name`.
     pub fn html(local_name: &str) -> Self {
         // Callers pass lowercase names; lowercasing only the others keeps a known
@@ -240,31 +237,26 @@ impl From<&str> for FragmentContext {
     }
 }
 
-fn parse_fragment_into_sink(
-    store: DocumentStore,
-    document: NodeId,
+/// Parses `html` in `context` and appends the result to `parent`'s children.
+fn parse_fragment_into(
+    store: &mut DocumentStore,
+    parent: NodeId,
     html: &str,
     context: FragmentContext,
-) -> ParseOutput {
-    html5ever::parse_fragment(
-        HtmlSink::new(store, document),
+) -> Result<(), StoreError> {
+    let output = html5ever::parse_fragment(
+        HtmlSink::new(store, parent),
         Default::default(),
         context.name,
         context.attributes,
         false,
     )
-    .one(html)
-}
-
-fn finish_parse_output(output: ParseOutput) -> Result<DocumentStore, StoreError> {
-    let mut store = output.store;
+    .one(html);
     if let Some(error) = output.error {
         return Err(error);
     }
-    let document = store.document_node();
-    normalize_malformed_table_content(&mut store, document)?;
-    store.refresh_document_pointers();
-    Ok(store)
+    unwrap_fragment_document_element(store, parent)?;
+    normalize_malformed_table_content(store, parent)
 }
 
 fn unwrap_fragment_document_element(

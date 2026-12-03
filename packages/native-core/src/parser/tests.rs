@@ -469,3 +469,53 @@ fn parses_fragments_in_another_namespace_and_body_contexts() {
         "<tbody><tr><td>x</td></tr></tbody>"
     );
 }
+
+#[test]
+fn empty_fragment_parses_clear_or_insert_nothing() {
+    let mut store =
+        parse_html_document("<!DOCTYPE html><body><div id=host><b>x</b></div>").unwrap();
+    let host = store.elements_by_id("host")[0];
+    set_html_fragment(&mut store, host, "", "div").unwrap();
+    assert_eq!(serialize_children(&store, host).unwrap(), "");
+
+    let fragment = create_html_fragment(&mut store, "", "div").unwrap();
+    assert!(store.node(fragment).unwrap().first_child.is_none());
+
+    assert!(!insert_html_fragment(&mut store, host, None, "", "div").unwrap());
+    let text = store.create_text("t");
+    store.append_child(host, text).unwrap();
+    assert!(insert_html_fragment(&mut store, text, None, "", "div").is_err());
+    assert!(insert_html_fragment(&mut store, text, None, "<i></i>", "div").is_err());
+}
+
+#[test]
+fn fragment_parses_into_the_root_refresh_the_head_and_body() {
+    let mut store =
+        parse_html_document("<!DOCTYPE html><head><title>t</title></head><body><p>a</p>").unwrap();
+    let html = store.document_element();
+    set_html_fragment(
+        &mut store,
+        html,
+        "<head></head><body><main>b</main></body>",
+        "html",
+    )
+    .unwrap();
+    assert_eq!(
+        serialize_children(&store, store.body()).unwrap(),
+        "<main>b</main>"
+    );
+    assert_eq!(store.node(store.head()).unwrap().parent, Some(html));
+
+    // Empty markup in an html context still makes a head and a body.
+    set_html_fragment(&mut store, html, "", "html").unwrap();
+    assert_eq!(
+        serialize_children(&store, html).unwrap(),
+        "<head></head><body></body>"
+    );
+    assert_eq!(store.node(store.body()).unwrap().parent, Some(html));
+    let fragment = create_html_fragment(&mut store, "", "html").unwrap();
+    assert_eq!(
+        serialize_children(&store, fragment).unwrap(),
+        "<head></head><body></body>"
+    );
+}

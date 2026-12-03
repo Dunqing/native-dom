@@ -10,12 +10,13 @@ use std::cell::{Cell, Ref, RefCell, RefMut};
 const MAX_PARSER_TREE_DEPTH: u32 = 512;
 
 pub(super) struct ParseOutput {
-    pub(super) store: DocumentStore,
     pub(super) error: Option<StoreError>,
 }
 
-pub(super) struct HtmlSink {
-    store: RefCell<DocumentStore>,
+/// Builds the parsed nodes in the store it borrows: a fragment parse needs no store of
+/// its own.
+pub(super) struct HtmlSink<'store> {
+    store: RefCell<&'store mut DocumentStore>,
     document: NodeId,
     /// Arena index of the first node this parse can create. The side tables
     /// below are indexed from it, so their size follows the parsed markup
@@ -34,8 +35,8 @@ pub(super) struct HtmlSink {
     error: RefCell<Option<StoreError>>,
 }
 
-impl HtmlSink {
-    pub(super) fn new(store: DocumentStore, document: NodeId) -> Self {
+impl<'store> HtmlSink<'store> {
+    pub(super) fn new(store: &'store mut DocumentStore, document: NodeId) -> Self {
         let first_new_index = store.arena_len();
         Self {
             store: RefCell::new(store),
@@ -54,11 +55,11 @@ impl HtmlSink {
     /// TreeSink callbacks take `&self`. Each borrow ends before the next one
     /// starts, so a still-held borrow is a bug and panics instead of aliasing.
     fn store(&self) -> Ref<'_, DocumentStore> {
-        self.store.borrow()
+        Ref::map(self.store.borrow(), |store| &**store)
     }
 
     fn store_mut(&self) -> RefMut<'_, DocumentStore> {
-        self.store.borrow_mut()
+        RefMut::map(self.store.borrow_mut(), |store| &mut **store)
     }
 
     fn record_error(&self, error: StoreError) {
@@ -348,8 +349,11 @@ fn attribute_qualified_name(name: &QualName) -> LocalName {
     }
 }
 
-impl TreeSink for HtmlSink {
-    type ElemName<'a> = Ref<'a, QualName>;
+impl TreeSink for HtmlSink<'_> {
+    type ElemName<'a>
+        = Ref<'a, QualName>
+    where
+        Self: 'a;
     type Handle = NodeId;
     type Output = ParseOutput;
 
@@ -361,7 +365,7 @@ impl TreeSink for HtmlSink {
             reused,
             ..
         } = self;
-        let mut store = store.into_inner();
+        let store = store.into_inner();
         // Nodes the parse made and left without a parent, such as a fragment parse's
         // context element, can be freed like removed ones.
         let reused = reused.into_inner();
@@ -369,7 +373,6 @@ impl TreeSink for HtmlSink {
             (first_new_index..store.arena_len()).chain(reused.keys().map(|&index| index as usize)),
         );
         ParseOutput {
-            store,
             error: error.into_inner(),
         }
     }
