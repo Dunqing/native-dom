@@ -10,7 +10,7 @@
   ],
   "brief": "decisions.md 2026-12-03 ~13:38 (relayed by the report session): to queuing Mattermost hot-frame profiling after t257, reusing t257's method, the user said \"yes\". Research only, no landing on main. Context: t250 (results/t250-a1.json, main fe25d548) measured Mattermost native-dom own cost 94-100 s vs jsdom 144 s (1.5x), while native-dom's usual real-world lead is 3-6x (t238: Element Web 3.0x vs happy-dom, 5.9x vs jsdom). Method: t250's in-process Jest profiling (fe25d548, --jest-shards) and t257's ranking method (results/t257-a<n>.json and its report). On Mattermost: rank native-dom's own-cost hot frames and allocations by self time, compare per category with jsdom's, explain why the lead is only 1.5x here, and propose fixes with estimated gains (ranked, size S/M/L, expected own-cost and memory effect; the unsafe-code decision applies to proposals in native-core, decisions.md ~05:58). Use t267's screen (pnpm --filter @native-dom/bench screen) and shards (t240's shard 1/8 --runInBand), not full-suite rounds; record machine time used; state commit and build for every number (release binding with --features layout). Write data and the report to research/realworld/data/<date>-t271/ on research/browser-mode-on-native-dom (Dunqing as %an and %cn). Findings go to the report session as an addendum to t258's merged list (t258 doesn't wait on this task; decisions.md ~13:51). CI disabled until release. The release is paused by the user: no tag, release, npm or workflow action. Hold other outward actions; if a permission check refuses an action, report blocked.",
   "model": null,
-  "status": "running",
+  "status": "landed",
   "session": "session_018ogydc51L8MPvhtsJuqcbN",
   "attempts": 1,
   "wip_branch": null,
