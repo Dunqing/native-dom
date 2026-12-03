@@ -640,6 +640,41 @@ describe("DOM Standard details", () => {
   });
 });
 
+describe("insertion of childless nodes", () => {
+  // A node with no children, shadow root or template contents skips the ancestor check.
+  it("still rejects a childless shadow host inserted into its own shadow tree", () => {
+    const { document } = new Window("<!doctype html><body>");
+    const hierarchy = expect.objectContaining({ name: "HierarchyRequestError" });
+    for (const mode of ["open", "closed"] as const) {
+      const host = document.createElement("div");
+      document.body.appendChild(host);
+      const root = host.attachShadow({ mode });
+      expect(() => root.appendChild(host)).toThrow(hierarchy);
+      const inner = document.createElement("span");
+      root.appendChild(inner);
+      expect(() => inner.appendChild(host)).toThrow(hierarchy);
+      expect(host.parentNode).toBe(document.body);
+    }
+    const leaf = document.createElement("i");
+    expect(() => leaf.appendChild(leaf)).toThrow(hierarchy);
+  });
+
+  it("inserts leaves at any depth and rejects the top of a deep chain", () => {
+    const { document } = new Window("<!doctype html><body>");
+    let parent: Element = document.body;
+    for (let i = 0; i < 40; i++) {
+      parent = parent.appendChild(document.createElement("div"));
+    }
+    const leaf = document.createElement("span");
+    parent.appendChild(leaf);
+    expect(leaf.parentNode).toBe(parent);
+    const top = document.body.firstElementChild!;
+    expect(() => parent.appendChild(top)).toThrow(
+      expect.objectContaining({ name: "HierarchyRequestError" })
+    );
+  });
+});
+
 describe("template contents and host-including ancestors", () => {
   // Chromium throws HierarchyRequestError: a template's contents have the template as
   // their host. native-dom made a cycle that hung the wrapper sweep or segfaulted.

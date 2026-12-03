@@ -138,6 +138,9 @@ export function ensurePreInsertionValidity(
   // Only nodes that can have children can be ancestors, and only in the
   // parent's document. One native call walks up from the parent through its
   // ancestors and the shadow hosts above them, without wrapping any of them.
+  // An element with no children, shadow root or template contents, the usual
+  // inserted node, contains only itself: no walk, so insertion costs the same
+  // at any depth.
   if (node === parent) {
     throw hierarchyRequestError(method, "The new child element contains the parent.");
   }
@@ -152,6 +155,12 @@ export function ensurePreInsertionValidity(
     if (
       document !== null &&
       document === parentDocument &&
+      !(
+        nodeType === Node.ELEMENT_NODE &&
+        (node as unknown as Record<symbol, ShadowRoot | undefined>)[elementShadowRootSymbol] ===
+          undefined &&
+        document._links.isChildlessOutsideTemplates(node._nativeId)
+      ) &&
       (document._links.isHostIncludingInclusiveAncestor(node._nativeId, parent._nativeId) ??
         document._native.hostIncludingContains(node._nativeId, parent._nativeId))
     ) {

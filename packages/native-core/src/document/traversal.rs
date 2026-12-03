@@ -523,6 +523,11 @@ impl DocumentStore {
         node_id: NodeId,
     ) -> Result<bool, StoreError> {
         self.node(ancestor_id)?;
+        self.node(node_id)?;
+        // As for insertion: a node with no host-including descendants contains only itself.
+        if ancestor_id != node_id && self.has_no_host_including_descendants(ancestor_id)? {
+            return Ok(false);
+        }
         let mut current = node_id;
         loop {
             if current == ancestor_id {

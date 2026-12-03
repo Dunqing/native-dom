@@ -360,6 +360,15 @@ export class TreeLinks {
     this.#templateContents = true;
   }
 
+  /**
+   * Whether `id` has no children and no template contents: the mirror records no first
+   * child, and script holds no template element (only a held one can be the node asked
+   * about). The caller rules out a shadow root. False when the mirror can't tell.
+   */
+  isChildlessOutsideTemplates(id: number): boolean {
+    return !this.#templateContents && this.read(id, LINK_FIRST_CHILD) === null;
+  }
+
   /** Whether `ancestor` is `id` or one of its ancestors; undefined when native must answer. */
   isInclusiveAncestor(ancestor: number, id: number): boolean | undefined {
     return this.#isInclusiveAncestor(ancestor, id, false);

@@ -1098,3 +1098,40 @@ fn insertion_rejects_host_including_ancestors_across_template_contents() {
     store.append_child(body, other).unwrap();
     assert!(!store.host_including_contains(template, other).unwrap());
 }
+
+#[test]
+fn insertion_of_a_childless_node_still_rejects_itself_and_its_shadow_tree() {
+    // A node with no children, shadow root or template contents skips the ancestor walk;
+    // the node itself and a host whose shadow root is empty still take it.
+    let mut store = DocumentStore::new();
+    let body = store.body();
+    let leaf = store.create_element("span");
+    store.append_child(body, leaf).unwrap();
+    assert!(store.append_child(leaf, leaf).is_err());
+    assert!(store.insert_before(leaf, leaf, None).is_err());
+
+    let host = store.create_element("div");
+    store.append_child(body, host).unwrap();
+    let shadow = store.create_document_fragment();
+    store.attach_shadow_root(host, shadow).unwrap();
+    assert!(store.append_child(shadow, host).is_err());
+    assert_eq!(store.node(host).unwrap().parent, Some(body));
+
+    let template = store.create_element("template");
+    let content = store.create_document_fragment();
+    store.set_template_content(template, content).unwrap();
+    assert!(store.append_child(content, template).is_err());
+
+    // A deep chain takes childless nodes, and still rejects the top of the chain.
+    let mut parent = body;
+    for _ in 0..64 {
+        let child = store.create_element("span");
+        store.append_child(parent, child).unwrap();
+        parent = child;
+    }
+    let top = store.node(body).unwrap().last_child.unwrap();
+    assert!(store.append_child(parent, top).is_err());
+    let text = store.create_text("x");
+    store.append_child(parent, text).unwrap();
+}
+

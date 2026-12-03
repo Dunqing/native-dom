@@ -215,13 +215,12 @@ impl DocumentStore {
         child: NodeId,
         reference: Option<NodeId>,
     ) -> Result<NodeId, StoreError> {
-        self.ensure_parent_node(parent)?;
-        self.node(child)?;
-        self.ensure_not_ancestor(child, parent)?;
-
         let Some(reference) = reference else {
             return self.append_child(parent, child);
         };
+        self.ensure_parent_node(parent)?;
+        self.node(child)?;
+        self.ensure_not_ancestor(child, parent)?;
 
         if child == reference {
             if self.node(child)?.parent == Some(parent) {
@@ -519,6 +518,13 @@ impl DocumentStore {
         possible_ancestor: NodeId,
         node: NodeId,
     ) -> Result<(), StoreError> {
+        // A node with no children, shadow root or template contents has no host-including
+        // descendants, so it is an ancestor of nothing: skip the walk up from `node`, whose
+        // length is `node`'s depth. Most insertions are such nodes, every parsed one
+        // included, so insertion cost doesn't grow with the parent's depth.
+        if possible_ancestor != node && self.has_no_host_including_descendants(possible_ancestor)? {
+            return Ok(());
+        }
         let mut current = Some(node);
         while let Some(id) = current {
             if id == possible_ancestor {
@@ -530,6 +536,22 @@ impl DocumentStore {
             };
         }
         Ok(())
+    }
+
+    /// Whether `id` has no children, shadow root or template contents: whether it is no
+    /// node's host-including ancestor.
+    pub(super) fn has_no_host_including_descendants(&self, id: NodeId) -> Result<bool, StoreError> {
+        let node = self.node(id)?;
+        if node.first_child.is_some() {
+            return Ok(false);
+        }
+        Ok(match &node.kind {
+            NodeKind::Element(element) => {
+                element.template_content.is_none()
+                    && (self.shadow_roots.is_empty() || !self.shadow_roots.contains_key(&id))
+            }
+            _ => true,
+        })
     }
 
     fn reparent_sibling_range(

@@ -558,6 +558,25 @@ impl NativeDocument {
         parent_id: i64,
         root_id: i64,
     ) -> Result<Option<WindowNamedProperties>> {
+        // A childless root without names, the usual insertion, answers without the walk up
+        // from the parent that tells whether it is connected. A larger subtree is walked
+        // only when it is connected.
+        let root = decode_node_id(root_id)?;
+        let childless = self
+            .store
+            .node(root)
+            .map_err(to_napi_error)?
+            .first_child
+            .is_none();
+        if childless
+            && self
+                .store
+                .window_named_properties(root)
+                .map_err(to_napi_error)?
+                .is_none()
+        {
+            return Ok(None);
+        }
         if !self
             .store
             .is_connected(decode_node_id(parent_id)?)
