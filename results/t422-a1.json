@@ -1,0 +1,40 @@
+{
+  "task": "t422",
+  "attempt": 1,
+  "status": "landed",
+  "sha": {
+    "main": "d95e31b2 (942f10e7..d95e31b2, 8 commits; Dunqing as %an and %cn)",
+    "commits": [
+      "ad1d0fb1 fix(native-core): restyle moved elements and stop flushes looping after moves",
+      "b46d78b4 fix(native-core): reject :has() inside :host() as Chromium",
+      "963b4074 test(native-core): check more in style verify mode and fuzz restyles",
+      "5d3d13cc fix(native-core): fire cancel events for CSS animations a move drops",
+      "40e54dc9 test(wpt): record the :empty under :has() subtests that pass now",
+      "3b8a2297 perf(native-core): restyle only the :has() anchors a move left",
+      "ec756b0a fix(native-core): restyle the siblings of :has() anchors a move left",
+      "d95e31b2 perf(native-core): follow :has() search flags to the anchors a move left"
+    ],
+    "wip": "wip/perf-2-t422-r7 @ d95e31b2 (earlier rounds: wip/perf-2-t422, -r1 ... -r6; new branch per rebase since force-push is refused)"
+  },
+  "gate": "AGENTS.md gate plus native-core-layout/native-core-package steps and release:packages:pack: all 18 steps passed on d95e31b2 = the pushed main (cargo test with layout 265, clippy -D warnings clean, runtime 611/611 with layout, 554+57 skipped without, consumer smoke passed); also passed on each earlier rebase (2e411c21, 378d5f33, 8de70ae6). WPT full manifest on 2e411c21 (same move/invalidation code, main 1a1ed2e3), release binding: 99404/106673 subtests, 1 unexpected = the timing-bound NodeList-static-length-getter-tampered-2.html (its '(harness)' record missing because the subtest finished in time; reproduced in a dom/nodes rerun; not style-related, as reported by t158/t163/t191 and others); no pass-count changes. Not rerun after the last two rebases (main's animation and selector-query commits) or the animation-marks fix. CI disabled until release (not run).",
+  "summary": "Landed t279's six commits plus two follow-ups on main d95e31b2. Fix (ec756b0a): a move restyled only the subtrees of the :has() anchors it left and dropped every removal's invalidation, so .a:has(.b) + .c, .x:has(.b) ~ .y .z and :nth-last-child(of :has()) kept stale styles; non-subject anchors now also restyle their later siblings' subtrees, anchors under an nth-of-flagged parent all siblings', and only moved nodes take the anchor path (other removals keep the normal pass; e950ea8's test folded in). Perf (d95e31b2): re-measuring t279's move microbenchmark showed f9b4070's walk restyling every flagged sibling of the old ancestors (6x on a :has() sheet with many anchors); it now follows Stylo's search-direction flags and is at or below main. Rebase fix: main's b59eac8d added animation start/end marks; t279's cancel-on-move commit (5d3d13cc) now drops a moved set's marks (animationstart fires again) and lets an ended animation leave without animationcancel.",
+  "verification": {
+    "tests": "e950ea8's has_sibling_rules_follow_a_move_out_of_the_anchor passes; new has_rules_follow_moves_through_nth_of_and_moved_parents (fails without the nth-of handling), has_sibling_searches_follow_a_move (fails if the walk drops sibling anchors or stops at the old parent), moved_elements_restart_ended_animations_silently (fails without the ended check). moved_elements_do_not_transition_from_their_old_style failed after rebasing onto b59eac8d and passes with the marks fix.",
+    "runtime_cases": "6 cases (t295's 3 failing ones recreated from its description, plus move-back, cross-anchor and nth-of moves), getComputedStyle vs a fresh document: 6/6 OK on the final invalidation code (release binding, with and without layout).",
+    "fuzz": "Rust fuzz CSS gains .a:has(> .b) + .c, div:has(> .x) ~ p span, and div:has(> .b) ~ slot in the shadow sheet; committed 12x60 passes. One-off sweep, one process per seed, 80 seeds x 150 steps: moves 0/80 fail on the final invalidation code, with these rules and with universal-subject variants. t251 fuzz.mjs with the same sibling rules, release layout binding, verify on, 80 seeds x 150 steps: nomove 0/80, move 0/80, no hangs. Neither fuzzer caught f9b4070's regression at this size (f9b4070 also 0/80 with moves); the regression tests and runtime cases cover it.",
+    "microbenchmark": "Move a 60-element subtree between two .box parents + getComputedStyle, ~1300-element doc, release no-layout, 5 interleaved processes per side, base main e18b8539 vs head 8942280a (final invalidation code) vs A/A head, ms per move: no :has() sheet base 0.050-0.053, head 0.072-0.089, A/A 0.072-0.077 (t279's intended cost of styling moved subtrees as new, accepted in t279); :has() sheet (.box:has(.mark) + 60 .row:has(> .cell.mark)) base 0.091-0.100, head 0.083-0.087, A/A 0.084-0.087 (f9b4070 + sibling fix before the narrowing: 0.62-0.65); sibling :has() sheet base 1.32-1.43, head 1.24-1.26, A/A 1.25-1.40.",
+    "screen": "pnpm --filter @native-dom/bench screen, base main e18b8539 vs head 8942280a vs A/A head, release layout,alloc-counter, 3 runs: no CHANGED row; style rustCallsPerOp 33/33/33, jsBytes equal."
+  },
+  "scope_note": "The animation-marks rebase fix adds AnimationMarks::forget in packages/native-core/src/stylo/engine/animation.rs (outside the task's files; the marks are private to that module).",
+  "fix_questions": [
+    "Pre-existing, no moves involved: the Rust fuzzer at 150 steps without moves fails seed 7 (div:nth-child(odd of .a) kept on a display:none div after .a toggles; also with the original fuzz CSS) and seed 77 (.a:has(.b) kept on #root); both fail identically on f9b4070. Recommend a fix task in the stylo invalidation area.",
+    "Pre-existing: :has() inside :nth-child(of) misses invalidation on class changes (li:nth-last-child(2 of .a:has(> .c), li) after toggling .c; 6 of 80 seeds when added to the fuzz CSS). Left out of the fuzz CSS; recommend a fix task."
+  ],
+  "gotchas": [
+    "Fuzz seeds run in one process can fail where they pass alone (state carries between seeds); judge fuzz failures with one process per seed (env-driven test, test binary per seed).",
+    "After a rebase that changes runtime code, pnpm -w test reads a stale runtime dist (jest-environment 'invalid node id'); run pnpm -w build first.",
+    "libtest hides panic output of passing tests: when catching per-seed panics in a loop, run with --nocapture.",
+    "Main moved 4 times during landing (each rebase needs the gate again, ~8 min); main's animation rewrite (b59eac8d) broke a t279 test only after rebasing."
+  ],
+  "wip_branch": "wip/perf-2-t422-r7"
+}
