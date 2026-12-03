@@ -135,6 +135,7 @@ struct EngineSheet {
     state: SheetHandle,
     segments: Vec<Arc<Stylesheet>>,
     seen: u64,
+    seen_declarations: u64,
 }
 
 impl EngineSheet {
@@ -143,6 +144,7 @@ impl EngineSheet {
         Self {
             segments,
             seen: state.generation.get(),
+            seen_declarations: state.declarations.get(),
             state,
         }
     }

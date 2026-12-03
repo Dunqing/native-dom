@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
+  CSSKeyframesRule,
   CSSMediaRule,
   CSSStyleRule,
   HTMLElement,
@@ -811,6 +812,92 @@ describe("style sheets that apply", () => {
     expect(list).toHaveLength(3);
   });
 });
+
+describe("CSSOM rule edits that reach the cascade", () => {
+  const load = (css: string, body: string) => {
+    const window = new Window({ html: `<!doctype html><style>${css}</style>${body}` });
+    const { document } = window;
+    const rules = document.styleSheets[0].cssRules;
+    const computed = (id: string) => window.getComputedStyle(document.getElementById(id)!);
+    return { window, document, rules, computed };
+  };
+
+  it("applies a @media rule's new media list", () => {
+    const { rules, computed } = load("@media screen { #a { color: rgb(255, 0, 0) } }", "<p id=a>");
+    const media = rules[0] as CSSMediaRule;
+    expect(computed("a").color).toBe("rgb(255, 0, 0)");
+    media.media.mediaText = "print";
+    expect(media.conditionText).toBe("print");
+    expect(computed("a").color).toBe("rgb(0, 0, 0)");
+    media.media.appendMedium("(min-width:0px)");
+    expect(media.media.mediaText).toBe("print, (min-width: 0px)");
+    expect(media.cssText.replace(/\s+/g, " ")).toBe(
+      "@media print, (min-width: 0px) { #a { color: rgb(255, 0, 0); } }"
+    );
+    expect(computed("a").color).toBe("rgb(255, 0, 0)");
+  });
+
+  it("applies a keyframe's new keyText and a @keyframes rule's new name", () => {
+    const { rules, computed } = load(
+      "@keyframes grow { 0% { width: 100px } 100% { width: 200px } } " +
+        "@keyframes spin { 0% { height: 100px } 100% { height: 200px } } " +
+        "#a { width: 0px; animation: grow 100s -50s paused linear } " +
+        "#b { height: 0px; animation: other 100s -50s paused linear }",
+      "<div id=a></div><div id=b></div>"
+    );
+    const grow = rules[0] as CSSKeyframesRule;
+    expect(computed("a").width).toBe("150px");
+    grow.cssRules[1].keyText = "50%";
+    expect(grow.cssRules[1].keyText).toBe("50%");
+    expect(computed("a").width).toBe("200px");
+    expect(() => {
+      grow.cssRules[1].keyText = "nope";
+    }).toThrow(expect.objectContaining({ name: "SyntaxError" }));
+    expect(grow.cssRules[1].keyText).toBe("50%");
+    grow.cssRules[0].keyText = "from";
+    expect(grow.cssRules[0].keyText).toBe("0%");
+
+    expect(computed("b").height).toBe("0px");
+    (rules[1] as CSSKeyframesRule).name = "other";
+    expect((rules[1] as CSSKeyframesRule).name).toBe("other");
+    expect(computed("b").height).toBe("150px");
+
+    // A keyframe that doesn't parse is ignored.
+    grow.appendRule("nope");
+    expect(grow.cssRules).toHaveLength(2);
+  });
+
+  it("invalidates :has() written in any case", () => {
+    const { document, computed } = load(
+      ".p:HAS(.c) { color: rgb(255, 0, 0) }",
+      "<div class=p id=p><span id=s>x</span></div>"
+    );
+    expect(computed("p").color).toBe("rgb(0, 0, 0)");
+    document.getElementById("s")!.className = "c";
+    expect(computed("p").color).toBe("rgb(255, 0, 0)");
+  });
+
+  it("starts a transition given through rule.style", () => {
+    const { document, rules, computed } = load(
+      "#a { opacity: 1 } #a.x { opacity: 0 }",
+      "<div id=a>x</div>"
+    );
+    (rules[0] as CSSStyleRule).style.setProperty("transition", "opacity 1s");
+    expect(computed("a").opacity).toBe("1");
+    const element = document.getElementById("a")!;
+    element.className = "x";
+    expect(computed("a").opacity).toBe("1");
+    expect(element.getAnimations()).toHaveLength(1);
+  });
+
+  it("restyles after a rule's declarations change", () => {
+    const { rules, computed } = load("#a { color: rgb(255, 0, 0) }", "<p id=a>");
+    const style = (rules[0] as CSSStyleRule).style;
+    for (const color of ["rgb(0, 0, 255)", "rgb(0, 128, 0)", "rgb(255, 0, 0)"]) {
+      style.color = color;
+      expect(computed("a").color).toBe(color);
+    }
+  });
 });
 
 it("serializes a computed fragment-only url() as written", () => {

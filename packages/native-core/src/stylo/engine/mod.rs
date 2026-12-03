@@ -66,6 +66,13 @@ pub struct StyleEngine {
     pub(super) animation_events: Vec<AnimationEvent>,
     epoch: Option<u64>,
     sheets_dirty: bool,
+    /// Whether a style rule's declarations changed in place: the document restyles
+    /// with the cascade data it has (`SheetState::declarations`).
+    restyle_document: bool,
+    /// Whether the rules changed since the last flush, which may have changed
+    /// `@keyframes` rules: the next traversal then updates running CSS animations from
+    /// them, as Gecko's does after a CSSOM edit.
+    rules_changed: bool,
     /// Whether a sheet uses `:has()`, which child-list changes must then invalidate.
     sheets_have_relative_selectors: bool,
     /// Styled elements whose child lists changed since the last flush, with their old
@@ -181,6 +188,8 @@ impl StyleEngine {
             animation_events: Vec::new(),
             epoch: None,
             sheets_dirty: true,
+            restyle_document: false,
+            rules_changed: false,
             sheets_have_relative_selectors: false,
             child_lists: Vec::new(),
             custom_states_changed: Vec::new(),
@@ -241,6 +250,9 @@ impl StyleEngine {
         let content_changed = self.author_sheets[..keep]
             .iter()
             .any(|sheet| sheet.state.generation.get() != sheet.seen);
+        let declarations_changed = self.author_sheets[..keep]
+            .iter()
+            .any(|sheet| sheet.state.declarations.get() != sheet.seen_declarations);
         let mut wanted: Vec<EngineSheet> = self
             .author_sheets
             .drain(..)
@@ -257,18 +269,30 @@ impl StyleEngine {
                 .zip(&wanted_flat)
                 .all(|(have, want)| Arc::ptr_eq(&have.0, want));
         if extends && wanted_flat.len() == current.len() && !content_changed {
+            if declarations_changed {
+                // The cascade data points at the edited blocks: restyle, don't rebuild.
+                self.sheets_may_animate = wanted.iter().any(|sheet| sheet.state.may_animate.get());
+                self.restyle_document = true;
+                self.sheets_dirty = true;
+            }
             self.author_sheets = wanted;
             return;
         }
         let guard = self.shared.lock.read();
         if extends {
-            // Appended sheets go into the cascade data incrementally.
+            // Appended sheets go into the cascade data incrementally. Running animations
+            // only need updating when the new rules include @keyframes.
+            self.rules_changed |= content_changed
+                || wanted_flat[current.len()..]
+                    .iter()
+                    .any(|sheet| sheets::has_keyframes(sheet, &guard));
             for sheet in &wanted_flat[current.len()..] {
                 let sheet = DocumentStyleSheet((*sheet).clone());
                 self.stylist.append_stylesheet(sheet.clone(), &guard);
                 self.author_segments.push(sheet);
             }
         } else {
+            self.rules_changed = true;
             for sheet in self.author_segments.drain(..) {
                 self.stylist.remove_stylesheet(sheet, &guard);
             }
@@ -333,6 +357,7 @@ impl StyleEngine {
         self.shadow_sources.remove(&root);
         self.shadow_sheets_changed.push(root);
         self.sheets_dirty = true;
+        self.rules_changed = true;
     }
 
     /// Brings styles up to date with the store: re-syncs the nodes its style log names
@@ -388,6 +413,9 @@ impl StyleEngine {
         let root = store.document_element();
         if !matches!(store.node(root).map(|n| &n.kind), Ok(NodeKind::Element(_))) {
             return;
+        }
+        if std::mem::take(&mut self.restyle_document) {
+            self.restyle_subtree(store, root);
         }
         let focus_within = focus_within_set(store);
         let mut form_changed = false;
@@ -478,6 +506,11 @@ impl StyleEngine {
         thread_state::enter(ThreadState::LAYOUT);
         self.tick_animations(store);
         self.apply_web_effects_before_traversal(store);
+        let traversal_flags = if std::mem::take(&mut self.rules_changed) {
+            TraversalFlags::ForCSSRuleChanges
+        } else {
+            TraversalFlags::empty()
+        };
         let child_lists = std::mem::take(&mut self.child_lists);
         let custom_states_changed = std::mem::take(&mut self.custom_states_changed);
         // A second pass restyles elements whose Web Animations keyframes had to be
@@ -498,7 +531,7 @@ impl StyleEngine {
                 self.invalidate_relative_selectors();
             }
             let context = SharedStyleContext {
-                traversal_flags: TraversalFlags::empty(),
+                traversal_flags,
                 stylist: &self.stylist,
                 options: GLOBAL_STYLE_DATA.options.clone(),
                 guards,

@@ -14,6 +14,11 @@ export interface NativeStyleSheet {
    *  @import rule at `path`, or null for any other rule. */
   importInfo(path: number[]): (string | null)[] | null;
   setImportMedia(path: number[], text: string): boolean;
+  /** Sets the media list of the @media rule at `path`. */
+  setMediaText(path: number[], text: string): boolean;
+  setKeyframesName(path: number[], name: string): boolean;
+  /** False when `text` doesn't parse as a keyframe selector list. */
+  setKeyText(path: number[], text: string): boolean;
   /** The sheet an @import rule's rules load into. */
   importSheet(path: number[]): NativeStyleSheet | null;
   ruleCount(path: number[]): number;
@@ -148,11 +153,15 @@ export class CSSGroupingRule extends CSSRule {
 }
 
 export class CSSConditionRule extends CSSGroupingRule {
-  readonly conditionText: string;
+  readonly #conditionText: string;
 
   constructor(type: number, conditionText: string, rules: CSSRule[] = []) {
     super(type, rules);
-    this.conditionText = conditionText.trim();
+    this.#conditionText = conditionText.trim();
+  }
+
+  get conditionText(): string {
+    return this.#conditionText;
   }
 }
 
@@ -256,11 +265,33 @@ export class MediaList extends Array<string> {
 }
 
 export class CSSMediaRule extends CSSConditionRule {
-  readonly media: MediaList;
+  readonly #media: MediaList;
 
   constructor(conditionText: string, rules: CSSRule[] = []) {
     super(CSSRule.MEDIA_RULE, conditionText, rules);
-    this.media = new MediaList(this.conditionText);
+    this.#media = new MediaList(conditionText.trim());
+    // Edits reach the Stylo rule, and the list reads back as Stylo serializes it.
+    mediaListChangeListeners.set(this.#media, () => {
+      const native = this._styloSheet();
+      if (native) {
+        const path = this._styloPath();
+        native.setMediaText(path, this.#media.mediaText);
+        this.#media.splice(0, this.#media.length, ...parseMediaList(native.rulePrelude(path)));
+        bumpCssMutationVersion();
+      }
+    });
+  }
+
+  get media(): MediaList {
+    return this.#media;
+  }
+
+  set media(value: string) {
+    this.#media.mediaText = String(value);
+  }
+
+  override get conditionText(): string {
+    return this.#media.mediaText;
   }
 
   get cssText(): string {
@@ -426,15 +457,37 @@ export class CSSFontFaceRule extends CSSRule {
 }
 
 export class CSSKeyframeRule extends CSSRule {
-  keyText: string;
+  #keyText: string;
   readonly style: CSSStyleDeclaration;
 
   /** `native` reads the keyframe's block in its Stylo stylesheet. */
   constructor(keyText: string, native: StyloRuleBlock) {
     super(CSSRule.KEYFRAME_RULE);
-    this.keyText = keyText.trim();
+    this.#keyText = keyText.trim();
     this.style = new CSSStyleDeclaration("", null, null, native);
     this.style.parentRule = this;
+  }
+
+  get keyText(): string {
+    return this.#keyText;
+  }
+
+  set keyText(value: string) {
+    const text = String(value);
+    const native = this._styloSheet();
+    if (!native) {
+      this.#keyText = text.trim();
+      return;
+    }
+    const path = this._styloPath();
+    if (!native.setKeyText(path, text)) {
+      throw new DOMException(
+        `Failed to set the 'keyText' property on 'CSSKeyframeRule': The key '${text}' is invalid and cannot be parsed`,
+        "SyntaxError"
+      );
+    }
+    this.#keyText = native.rulePrelude(path);
+    bumpCssMutationVersion();
   }
 
   get cssText(): string {
@@ -443,23 +496,37 @@ export class CSSKeyframeRule extends CSSRule {
 }
 
 export class CSSKeyframesRule extends CSSRule {
-  name: string;
+  #name: string;
   readonly cssRules: CSSKeyframeRule[] = [];
 
   constructor(name = "", rules: CSSKeyframeRule[] = []) {
     super(CSSRule.KEYFRAMES_RULE);
-    this.name = name.trim();
+    this.#name = name.trim();
     for (const rule of rules) {
       rule.parentRule = this;
       this.cssRules.push(rule);
     }
   }
 
+  get name(): string {
+    return this.#name;
+  }
+
+  set name(value: string) {
+    const name = String(value);
+    const native = this._styloSheet();
+    if (native?.setKeyframesName(this._styloPath(), name)) {
+      bumpCssMutationVersion();
+    }
+    this.#name = name;
+  }
+
   appendRule(ruleText: string): void {
     const native = detachedRuleSheet(this);
     const path = this._styloPath();
     if (!native.appendKeyframe(path, String(ruleText))) {
-      throw new DOMException(`Failed to parse the rule '${String(ruleText)}'.`, "SyntaxError");
+      // A keyframe that doesn't parse is ignored (css-animations-1, appendRule()).
+      return;
     }
     const keyframe = buildStyloRule(this.parentStyleSheet!, this, [
       ...path,

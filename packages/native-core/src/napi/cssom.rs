@@ -57,6 +57,24 @@ impl StyloStyleSheet {
         self.inner.set_import_media(&path, &text)
     }
 
+    /// Sets the media list of the @media rule at `path`; false for another rule.
+    #[napi]
+    pub fn set_media_text(&mut self, path: Vec<u32>, text: String) -> bool {
+        self.inner.set_media_text(&path, &text)
+    }
+
+    /// Sets the name of the @keyframes rule at `path`; false for another rule.
+    #[napi]
+    pub fn set_keyframes_name(&mut self, path: Vec<u32>, name: String) -> bool {
+        self.inner.set_keyframes_name(&path, &name)
+    }
+
+    /// Sets the keyText of the keyframe at `path`; false when it doesn't parse.
+    #[napi]
+    pub fn set_key_text(&mut self, path: Vec<u32>, text: String) -> bool {
+        self.inner.set_key_text(&path, &text)
+    }
+
     /// The sheet of the @import rule at `path`, which the importing sheet cascades.
     #[napi]
     pub fn import_sheet(&self, path: Vec<u32>) -> Option<StyloStyleSheet> {
@@ -138,9 +156,15 @@ impl StyloStyleSheet {
     /// The declarations of the style rule or keyframe at `path`, shared with the sheet.
     #[napi]
     pub fn rule_style(&self, path: Vec<u32>) -> Option<StyloDeclarations> {
-        self.inner.rule_block(&path).map(|block| StyloDeclarations {
-            inner: stylo::declarations::Declarations::shared(block, self.inner.state().clone()),
-        })
+        self.inner
+            .rule_block(&path)
+            .map(|(block, style_rule)| StyloDeclarations {
+                inner: stylo::declarations::Declarations::shared(
+                    block,
+                    self.inner.state().clone(),
+                    style_rule,
+                ),
+            })
     }
 }
 

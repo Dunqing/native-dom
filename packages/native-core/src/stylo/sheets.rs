@@ -14,7 +14,7 @@ use style::selector_parser::SelectorParser;
 use style::servo_arc::Arc;
 use style::shared_lock::{Locked, SharedRwLock, SharedRwLockReadGuard, ToCssWithGuard};
 use style::stylesheets::import_rule::{ImportLayer, ImportSheet, ImportSupportsCondition};
-use style::stylesheets::keyframes_rule::Keyframe;
+use style::stylesheets::keyframes_rule::{Keyframe, KeyframeSelectors};
 use style::stylesheets::{
     AllowImportRules, CssRule, CssRuleType, CssRuleTypes, CssRules, NestedDeclarationsRule, Origin,
     RulesMutateError, Stylesheet, StylesheetContents, UrlExtraData,
@@ -240,6 +240,7 @@ struct ContentsCache {
 
 struct CachedContents {
     contents: Arc<StylesheetContents>,
+    flags: RuleFlags,
     used: u64,
 }
 
@@ -300,14 +301,15 @@ impl ContentsCache {
     }
 }
 
-fn parse_normalized(css: &str, lock: &SharedRwLock) -> Arc<StylesheetContents> {
+fn parse_normalized(css: &str, lock: &SharedRwLock) -> (Arc<StylesheetContents>, RuleFlags) {
     let contents = parse_contents(&carry_sheet(css), url_data(), lock);
     let rules = {
         let guard = lock.read();
         contents.rules.read_with(&guard).0.clone()
     };
     normalize_rule_fonts(&rules, lock);
-    contents
+    let flags = RuleFlags::of(css, &rules, &lock.read());
+    (contents, flags)
 }
 
 /// Puts the declarations of the nested-declarations rules under `rules` under the
@@ -371,11 +373,12 @@ fn has_import_rule(contents: &StylesheetContents, lock: &SharedRwLock) -> bool {
         .any(|rule| matches!(rule, CssRule::Import(_)))
 }
 
-/// Parsed, font-normalized contents for `css`, and whether they are shared.
-fn contents_for(css: &str, lock: &SharedRwLock) -> (Arc<StylesheetContents>, bool) {
+/// Parsed, font-normalized contents for `css`, their flags, and whether they are shared.
+fn contents_for(css: &str, lock: &SharedRwLock) -> (Arc<StylesheetContents>, RuleFlags, bool) {
     let parse = || parse_normalized(css, lock);
     if css.is_empty() || css.contains("@import") {
-        return (parse(), false);
+        let (contents, flags) = parse();
+        return (contents, flags, false);
     }
     let setting = usize::from(super::media::prefers_reduced_motion());
     {
@@ -384,20 +387,23 @@ fn contents_for(css: &str, lock: &SharedRwLock) -> (Arc<StylesheetContents>, boo
         let clock = cache.clock;
         if let Some(entry) = cache.entries[setting].get_mut(css) {
             entry.used = clock;
-            return (entry.contents.clone(), true);
+            return (entry.contents.clone(), entry.flags, true);
         }
     }
     // Parsed outside the cache's mutex, so other threads aren't held up.
-    let contents = {
-        let parsed = parse();
+    let (contents, flags) = {
+        let (parsed, flags) = parse();
         // `@IMPORT` or `@\69mport` gets past the text check above. An imported sheet
         // stays under this thread's lock, so its contents can't be shared.
         if has_import_rule(&parsed, lock) {
-            return (parsed, false);
+            return (parsed, flags, false);
         }
         rewrap_nested_declarations(&parsed.rules, lock);
         let guard = lock.read();
-        parsed.deep_clone(&SharedRwLock::read_only(), None, &guard)
+        (
+            parsed.deep_clone(&SharedRwLock::read_only(), None, &guard),
+            flags,
+        )
     };
     let mut cache = cache();
     cache.clock += 1;
@@ -406,15 +412,37 @@ fn contents_for(css: &str, lock: &SharedRwLock) -> (Arc<StylesheetContents>, boo
         .entry(css.into())
         .or_insert(CachedContents {
             contents,
+            flags,
             used: clock,
         });
     entry.used = clock;
     let contents = entry.contents.clone();
+    let flags = entry.flags;
     cache.added_since_evict += entry_cost(css);
     if cache.added_since_evict >= EVICT_EVERY {
         cache.evict_unused();
     }
-    (contents, true)
+    (contents, flags, true)
+}
+
+/// A media list from CSSOM text (`mediaText`), with the media features the Servo build
+/// lacks carried as `media.rs` does for sheet text.
+fn parse_media_list(text: &str) -> MediaList {
+    let carried = super::media::carry(text);
+    let url = url_data();
+    let mut context = style::parser::ParserContext::new(
+        Origin::Author,
+        &url,
+        Some(CssRuleType::Media),
+        style_traits::ParsingMode::DEFAULT,
+        QuirksMode::NoQuirks,
+        Default::default(),
+        None,
+        None,
+        Default::default(),
+    );
+    let mut input = cssparser::Parser::new(&carried);
+    MediaList::parse(&mut context, &mut input)
 }
 
 /// Gives each `@import` rule an empty sheet holding its media list. The runtime loads
@@ -458,9 +486,102 @@ impl StylesheetLoader for ImportLoader {
     }
 }
 
-/// Whether CSS text may declare a transition or animation.
+/// Whether CSS text may declare a transition or animation. Property names are ASCII
+/// case-insensitive, so `TRANSITION: …` counts too.
 pub(super) fn mentions_animation(css: &str) -> bool {
-    css.contains("transition") || css.contains("animation")
+    // Most sheets write property names in lowercase: try the fast search first.
+    css.contains("transition")
+        || css.contains("animation")
+        || contains_ignore_ascii_case(css, b"transition")
+        || contains_ignore_ascii_case(css, b"animation")
+}
+
+/// Whether `haystack` contains `needle` (lowercase ASCII) in any ASCII case.
+fn contains_ignore_ascii_case(haystack: &str, needle: &[u8]) -> bool {
+    let first = needle[0];
+    haystack
+        .as_bytes()
+        .windows(needle.len())
+        .any(|window| window[0] | 0x20 == first && window.eq_ignore_ascii_case(needle))
+}
+
+/// What the engine needs to know of a sheet's rules beyond the cascade data: whether a
+/// selector uses `:has()`, which needs broader invalidation, and whether the text may
+/// declare transitions or animations, so style changes may start some.
+#[derive(Clone, Copy, Default)]
+struct RuleFlags {
+    relative_selectors: bool,
+    may_animate: bool,
+}
+
+impl RuleFlags {
+    /// The flags of `rules`, parsed from `css`.
+    fn of(css: &str, rules: &[CssRule], guard: &SharedRwLockReadGuard) -> Self {
+        Self {
+            relative_selectors: rules_use_has(rules, guard),
+            may_animate: mentions_animation(css),
+        }
+    }
+}
+
+/// Finds a `:has()` in a selector, at any depth (`:is(:has(…))` too).
+struct HasFinder(bool);
+
+impl selectors::visitor::SelectorVisitor for HasFinder {
+    type Impl = style::selector_parser::SelectorImpl;
+
+    fn visit_simple_selector(
+        &mut self,
+        component: &selectors::parser::Component<Self::Impl>,
+    ) -> bool {
+        if matches!(component, selectors::parser::Component::Has(_)) {
+            self.0 = true;
+        }
+        !self.0
+    }
+}
+
+/// Whether a selector of `list` uses `:has()`. Taken from the parsed selectors rather
+/// than the text, which can write it in any case or with escapes (`:HAS(`, `:\68 as(`).
+fn selectors_use_has(list: &selectors::SelectorList<style::selector_parser::SelectorImpl>) -> bool {
+    let mut finder = HasFinder(false);
+    list.slice().iter().any(|selector| {
+        selector.visit(&mut finder);
+        finder.0
+    })
+}
+
+/// Whether a selector of `rules` or the rules nested in them uses `:has()`.
+fn rules_use_has(rules: &[CssRule], guard: &SharedRwLockReadGuard) -> bool {
+    rules.iter().any(|rule| {
+        let own = match rule {
+            CssRule::Style(rule) => selectors_use_has(&rule.read_with(guard).selectors),
+            CssRule::Scope(rule) => rule
+                .bounds
+                .start
+                .iter()
+                .chain(&rule.bounds.end)
+                .any(selectors_use_has),
+            _ => false,
+        };
+        own || child_rules(rule, guard)
+            .is_some_and(|children| rules_use_has(&children.read_with(guard).0, guard))
+    })
+}
+
+/// Whether `sheet` has a `@keyframes` rule, at any depth.
+pub(super) fn has_keyframes(sheet: &Stylesheet, guard: &SharedRwLockReadGuard) -> bool {
+    fn any(rules: &[CssRule], guard: &SharedRwLockReadGuard) -> bool {
+        rules.iter().any(|rule| {
+            matches!(rule, CssRule::Keyframes(_))
+                || child_rules(rule, guard)
+                    .is_some_and(|children| any(&children.read_with(guard).0, guard))
+        })
+    }
+    any(
+        &sheet.contents.read_with(guard).rules.read_with(guard).0,
+        guard,
+    )
 }
 
 /// Why a CSSOM rule edit failed, as the DOMException the runtime throws.
@@ -489,11 +610,20 @@ pub struct SheetState {
     /// Bumped by changes to the rules the segments hold (declarations, selectors, nested
     /// rules), which need the cascade data rebuilt though the segments stay the same.
     pub generation: std::cell::Cell<u64>,
-    /// Whether any text parsed into the sheet used `:has(`, which needs broader
+    /// Bumped by changes to a style rule's declarations only. The cascade data points
+    /// at the declaration blocks rather than copying them, so these need a restyle but
+    /// no rebuild.
+    pub declarations: std::cell::Cell<u64>,
+    /// Whether the sheet's contents were cloned (`CssomSheet::unshare`) since the last
+    /// bump: the engine's cascade data then points at the blocks of the shared
+    /// contents, and a declaration edit needs a rebuild.
+    stale_blocks: std::cell::Cell<bool>,
+    /// Whether a selector parsed into the sheet used `:has()`, which needs broader
     /// invalidation (sticky until the sheet is replaced).
     pub has_relative_selectors: std::cell::Cell<bool>,
-    /// Whether any text parsed into the sheet mentioned transitions or animations, so
-    /// style changes may start some (sticky until the sheet is replaced).
+    /// Whether any text parsed into the sheet mentioned transitions or animations, or a
+    /// rule's declarations were given one, so style changes may start some (sticky until
+    /// the sheet is replaced).
     pub may_animate: std::cell::Cell<bool>,
     /// The Stylo sheets the engine cascades for this sheet, in order: the sheet itself,
     /// or after rules were inserted at its end, a sheet of the rules before them followed
@@ -508,6 +638,29 @@ pub struct SheetState {
 impl SheetState {
     pub fn bump(&self) {
         self.generation.set(self.generation.get() + 1);
+        self.stale_blocks.set(false);
+    }
+
+    /// Records that a style rule's declarations changed, to `animates` (whether they
+    /// hold a transition or animation longhand).
+    pub fn note_declarations(&self, animates: bool) {
+        if animates {
+            self.may_animate.set(true);
+        }
+        if self.stale_blocks.get() {
+            self.bump();
+        } else {
+            self.declarations.set(self.declarations.get() + 1);
+        }
+    }
+
+    fn note(&self, flags: RuleFlags) {
+        if flags.relative_selectors {
+            self.has_relative_selectors.set(true);
+        }
+        if flags.may_animate {
+            self.may_animate.set(true);
+        }
     }
 }
 
@@ -538,7 +691,7 @@ pub struct CssomSheet {
 impl CssomSheet {
     pub fn new(css: &str) -> Self {
         let lock = lock();
-        let (contents, shared) = contents_for(css, &lock);
+        let (contents, flags, shared) = contents_for(css, &lock);
         let sheet = Stylesheet {
             contents: lock.wrap(contents),
             shared_lock: lock.clone(),
@@ -554,17 +707,15 @@ impl CssomSheet {
             imported: false,
             shared: std::cell::Cell::new(shared),
         };
-        sheet
-            .state
-            .has_relative_selectors
-            .set(css.contains(":has("));
-        sheet.state.may_animate.set(mentions_animation(css));
+        sheet.state.note(flags);
         sheet
     }
 
     /// Gives the sheet contents of its own before they are edited, or before a rule's
-    /// declarations are handed out to be edited. The engine needn't rebuild: the clone
-    /// cascades the same, and the edit that follows bumps the generation.
+    /// declarations are handed out to be edited. The clone cascades the same, so the
+    /// engine needn't rebuild until an edit: an edit to the rules bumps the generation
+    /// anyway, and the first declaration edit does too (`stale_blocks`), since the
+    /// engine's cascade data still points at the shared blocks.
     fn unshare(&self) {
         if !self.shared.replace(false) {
             return;
@@ -579,21 +730,11 @@ impl CssomSheet {
         };
         let mut guard = lock.write();
         *self.sheet.contents.write_with(&mut guard) = clone;
+        self.state.stale_blocks.set(true);
     }
 
     pub fn state(&self) -> &std::rc::Rc<SheetState> {
         &self.state
-    }
-
-    /// Records a change made with `text`.
-    fn note_text(&mut self, text: &str) {
-        if text.contains(":has(") {
-            self.state.has_relative_selectors.set(true);
-        }
-        if mentions_animation(text) {
-            self.state.may_animate.set(true);
-        }
-        self.state.bump();
     }
 
     fn lock(&self) -> &SharedRwLock {
@@ -666,8 +807,9 @@ impl CssomSheet {
     /// CSSOM replaceSync: the sheet keeps its identity, with new rules.
     pub fn replace(&mut self, css: &str) {
         // An imported sheet's contents are the importing sheet's, which isn't shared.
-        let (contents, shared) = if self.imported {
-            (parse_normalized(css, self.lock()), false)
+        let (contents, flags, shared) = if self.imported {
+            let (contents, flags) = parse_normalized(css, self.lock());
+            (contents, flags, false)
         } else {
             contents_for(css, self.lock())
         };
@@ -677,14 +819,14 @@ impl CssomSheet {
             *self.sheet.contents.write_with(&mut guard) = contents;
         }
         self.unsegment();
-        if self.imported {
-            // The flags are the importing sheet's too, so they only ever turn on.
-            self.note_text(css);
-        } else {
-            self.state.has_relative_selectors.set(css.contains(":has("));
-            self.state.may_animate.set(mentions_animation(css));
-            self.state.bump();
+        if !self.imported {
+            // The flags of an imported sheet are the importing sheet's too, so they only
+            // ever turn on.
+            self.state.has_relative_selectors.set(false);
+            self.state.may_animate.set(false);
         }
+        self.state.note(flags);
+        self.state.bump();
     }
 
     /// The @import rule at `path`.
@@ -745,24 +887,66 @@ impl CssomSheet {
         let Some(sheet) = self.import_stylesheet(path) else {
             return false;
         };
-        let carried = super::media::carry(text);
-        let url = url_data();
-        let mut context = style::parser::ParserContext::new(
-            Origin::Author,
-            &url,
-            Some(CssRuleType::Media),
-            style_traits::ParsingMode::DEFAULT,
-            QuirksMode::NoQuirks,
-            Default::default(),
-            None,
-            None,
-            Default::default(),
-        );
-        let media = MediaList::parse(&mut context, &mut cssparser::Parser::new(&carried));
+        let media = parse_media_list(text);
         {
             let mut guard = self.lock().write();
             *sheet.media.write_with(&mut guard) = media;
         }
+        self.state.bump();
+        true
+    }
+
+    /// Sets the media list of the @media rule at `path` (its `media.mediaText`).
+    pub fn set_media_text(&mut self, path: &[u32], text: &str) -> bool {
+        self.unshare();
+        let media = {
+            let guard = self.lock().read();
+            let Some(RuleRef::Rule(CssRule::Media(rule))) = self.resolve(path, &guard) else {
+                return false;
+            };
+            rule.media_queries.clone()
+        };
+        let list = parse_media_list(text);
+        {
+            let mut guard = self.lock().write();
+            *media.write_with(&mut guard) = list;
+        }
+        self.state.bump();
+        true
+    }
+
+    /// Sets the name of the @keyframes rule at `path`. Any string is a name, as in
+    /// Chromium.
+    pub fn set_keyframes_name(&mut self, path: &[u32], name: &str) -> bool {
+        self.unshare();
+        let guard = self.lock().read();
+        let Some(RuleRef::Rule(CssRule::Keyframes(rule))) = self.resolve(path, &guard) else {
+            return false;
+        };
+        drop(guard);
+        let mut guard = self.lock().write();
+        rule.write_with(&mut guard).name = style::values::KeyframesName::from_ident(name);
+        drop(guard);
+        self.state.bump();
+        true
+    }
+
+    /// Sets the keyText of the keyframe at `path`; false when it doesn't parse as a
+    /// keyframe selector list (nothing changes).
+    pub fn set_key_text(&mut self, path: &[u32], text: &str) -> bool {
+        let mut parser = cssparser::Parser::new(text);
+        let Ok(selector) = parser.parse_entirely(KeyframeSelectors::parse) else {
+            return false;
+        };
+        self.unshare();
+        let guard = self.lock().read();
+        let Some(RuleRef::Keyframe(keyframe)) = self.resolve(path, &guard) else {
+            return false;
+        };
+        drop(guard);
+        let mut guard = self.lock().write();
+        keyframe.write_with(&mut guard).selector = selector;
+        drop(guard);
         self.state.bump();
         true
     }
@@ -938,11 +1122,15 @@ impl CssomSheet {
         if input.expect_exhausted().is_err() {
             return false;
         }
+        self.state.note(RuleFlags {
+            relative_selectors: selectors_use_has(&selectors),
+            may_animate: false,
+        });
         {
             let mut guard = self.lock().write();
             rule.write_with(&mut guard).selectors = selectors;
         }
-        self.note_text(text);
+        self.state.bump();
         true
     }
 
@@ -979,6 +1167,11 @@ impl CssomSheet {
         };
         let (rules, rule) = rule;
         normalize_rule_fonts(std::slice::from_ref(&rule), &lock);
+        self.state.note(RuleFlags::of(
+            text,
+            std::slice::from_ref(&rule),
+            &lock.read(),
+        ));
         let appended = {
             let mut guard = lock.write();
             let list = &mut rules.write_with(&mut guard).0;
@@ -986,19 +1179,13 @@ impl CssomSheet {
             !self.imported && path.is_empty() && index as usize == list.len() - 1
         };
         if appended {
-            // The engine cascades the new rule as a sheet of its own.
+            // The engine adds the new rule's segment to its cascade data.
             self.segment_appended(rule);
-            if text.contains(":has(") {
-                self.state.has_relative_selectors.set(true);
-            }
-            if mentions_animation(text) {
-                self.state.may_animate.set(true);
-            }
         } else {
             if path.is_empty() {
                 self.unsegment();
             }
-            self.note_text(text);
+            self.state.bump();
         }
         Ok(index)
     }
@@ -1087,14 +1274,24 @@ impl CssomSheet {
         }
     }
 
-    /// The declaration block of the style rule or keyframe at `path`.
-    pub fn rule_block(&self, path: &[u32]) -> Option<Arc<Locked<PropertyDeclarationBlock>>> {
+    /// The declaration block of the style rule, page rule or keyframe at `path`, and
+    /// whether it is a style rule's: the cascade data points at a style rule's block,
+    /// so its edits need a restyle but no rebuild (`SheetState::declarations`), where
+    /// it copies a keyframe's.
+    pub fn rule_block(
+        &self,
+        path: &[u32],
+    ) -> Option<(Arc<Locked<PropertyDeclarationBlock>>, bool)> {
         self.unshare();
         let guard = self.lock().read();
         match self.resolve(path, &guard)? {
-            RuleRef::Rule(CssRule::Style(rule)) => Some(rule.read_with(&guard).block.clone()),
-            RuleRef::Rule(CssRule::Page(rule)) => Some(rule.read_with(&guard).block.clone()),
-            RuleRef::Keyframe(keyframe) => Some(keyframe.read_with(&guard).block.clone()),
+            RuleRef::Rule(CssRule::Style(rule)) => {
+                Some((rule.read_with(&guard).block.clone(), true))
+            }
+            RuleRef::Rule(CssRule::Page(rule)) => {
+                Some((rule.read_with(&guard).block.clone(), false))
+            }
+            RuleRef::Keyframe(keyframe) => Some((keyframe.read_with(&guard).block.clone(), false)),
             RuleRef::Rule(_) => None,
         }
     }
@@ -1235,9 +1432,12 @@ mod tests {
             &|s| assert!(s.append_keyframe(&[1], "50% { opacity: 0.5 }")),
             &|s| assert!(s.delete_keyframe(&[1], 0)),
             &|s| {
-                let block = s.rule_block(&[0]).unwrap();
-                let mut style =
-                    super::super::declarations::Declarations::shared(block, s.state().clone());
+                let (block, style_rule) = s.rule_block(&[0]).unwrap();
+                let mut style = super::super::declarations::Declarations::shared(
+                    block,
+                    s.state().clone(),
+                    style_rule,
+                );
                 style.set_property("color", "blue", false);
             },
         ];
@@ -1416,5 +1616,153 @@ mod tests {
             Some("2px")
         );
         assert_eq!(sheet.rule_count(&[]), 6);
+    }
+
+    #[test]
+    fn flags_come_from_selectors_and_case_insensitive_text() {
+        let flags = |css: &str| {
+            let sheet = CssomSheet::new(css);
+            (
+                sheet.state().has_relative_selectors.get(),
+                sheet.state().may_animate.get(),
+            )
+        };
+        assert_eq!(flags(".p:HAS(.c) { color: red }"), (true, false));
+        assert_eq!(flags(".p:\\68 as(.c) { color: red }"), (true, false));
+        assert_eq!(flags(":is(.x, .p:has(> .c)) { color: red }"), (true, false));
+        assert_eq!(
+            flags("@media all { .p { & .q:has(.c) { top: 0 } } }"),
+            (true, false)
+        );
+        assert_eq!(flags(".p { content: ':has(' }"), (false, false));
+        assert_eq!(flags(".p { TRANSITION: opacity 1s }"), (false, true));
+        assert_eq!(
+            flags("@KEYFRAMES k {} .p { Animation: k 1s }"),
+            (false, true)
+        );
+        assert_eq!(flags(".p { color: red }"), (false, false));
+
+        let mut sheet = CssomSheet::new(".p { color: red }");
+        assert!(sheet.set_selector_text(&[0], ".p:HAS(.c)"));
+        assert!(sheet.state().has_relative_selectors.get());
+        let mut sheet = CssomSheet::new(".p { color: red }");
+        sheet
+            .insert_rule(&[], 1, ".q:Has(.c) { TRANSITION: top 1s }")
+            .unwrap();
+        assert!(sheet.state().has_relative_selectors.get());
+        assert!(sheet.state().may_animate.get());
+        sheet.replace(".p {}");
+        assert!(!sheet.state().has_relative_selectors.get());
+        assert!(!sheet.state().may_animate.get());
+    }
+
+    #[test]
+    fn a_style_rule_declaration_edit_restyles_without_a_rebuild() {
+        let sheet = CssomSheet::new("#a { opacity: 1 } #a { color: red }");
+        let (mut store, mut engine, a) = styled("<p id=a>x</p>", &sheet);
+        let generation = sheet.state().generation.get();
+        let _ = sheet.rule_block(&[1]).unwrap();
+        assert_eq!(
+            sheet.state().generation.get(),
+            generation,
+            "handing out a rule's declarations unshares the sheet without a rebuild"
+        );
+        let edit = |path: &[u32], name: &str, value: &str, important: bool| {
+            let (block, style_rule) = sheet.rule_block(path).unwrap();
+            assert!(style_rule);
+            let mut style = super::super::declarations::Declarations::shared(
+                block,
+                sheet.state().clone(),
+                style_rule,
+            );
+            style.set_property(name, value, important);
+        };
+        edit(&[1], "color", "blue", false);
+        repush(&mut engine, &mut store);
+        assert_eq!(
+            engine.value(&store, a, "color").as_deref(),
+            Some("rgb(0, 0, 255)")
+        );
+        // The first edit followed giving the sheet contents of its own: it rebuilt once.
+        let generation = sheet.state().generation.get();
+        edit(&[1], "color", "red", false);
+        repush(&mut engine, &mut store);
+        assert_eq!(
+            engine.value(&store, a, "color").as_deref(),
+            Some("rgb(255, 0, 0)")
+        );
+        // An earlier rule's declaration that turns important wins over the later rule.
+        edit(&[0], "color", "green", true);
+        repush(&mut engine, &mut store);
+        assert_eq!(
+            engine.value(&store, a, "color").as_deref(),
+            Some("rgb(0, 128, 0)")
+        );
+        assert_eq!(sheet.state().generation.get(), generation, "no rebuild");
+        assert!(!sheet.state().may_animate.get());
+        edit(&[0], "transition", "opacity 1s", false);
+        assert!(
+            sheet.state().may_animate.get(),
+            "a transition set through rule.style can start one"
+        );
+
+        // A keyframe's declarations are copied into the cascade data: they rebuild it.
+        let keyframes = CssomSheet::new("@keyframes k { from { opacity: 0 } }");
+        let (block, style_rule) = keyframes.rule_block(&[0, 0]).unwrap();
+        assert!(!style_rule);
+        let generation = keyframes.state().generation.get();
+        super::super::declarations::Declarations::shared(block, keyframes.state().clone(), false)
+            .set_property("opacity", "0.5", false);
+        assert_ne!(keyframes.state().generation.get(), generation);
+    }
+
+    #[test]
+    fn media_text_keyframes_name_and_key_text_reach_the_cascade() {
+        let mut sheet = CssomSheet::new(
+            "@media screen { #a { color: red } } \
+             @keyframes grow { 0% { width: 100px } 100% { width: 200px } } \
+             @keyframes other { 0% { height: 100px } 100% { height: 200px } }",
+        );
+        let (mut store, mut engine, a) = styled("<p id=a>x</p>", &sheet);
+        assert_eq!(
+            engine.value(&store, a, "color").as_deref(),
+            Some("rgb(255, 0, 0)")
+        );
+        assert!(sheet.set_media_text(&[0], "print"));
+        assert_eq!(sheet.rule_prelude(&[0]), "print");
+        repush(&mut engine, &mut store);
+        assert_eq!(
+            engine.value(&store, a, "color").as_deref(),
+            Some("rgb(0, 0, 0)")
+        );
+        assert!(sheet.set_media_text(&[0], "print, (min-width:0px)"));
+        assert_eq!(sheet.rule_prelude(&[0]), "print, (min-width: 0px)");
+        repush(&mut engine, &mut store);
+        assert_eq!(
+            engine.value(&store, a, "color").as_deref(),
+            Some("rgb(255, 0, 0)")
+        );
+        assert!(!sheet.set_media_text(&[1], "print"), "not a @media rule");
+
+        assert!(sheet.set_key_text(&[1, 1], "50%"));
+        assert_eq!(sheet.rule_prelude(&[1, 1]), "50%");
+        assert!(sheet.set_key_text(&[1, 0], "from, 10%"));
+        assert_eq!(sheet.rule_prelude(&[1, 0]), "0%, 10%");
+        let before = sheet.state().generation.get();
+        assert!(!sheet.set_key_text(&[1, 0], "nope"));
+        assert!(!sheet.set_key_text(&[1, 0], "50% junk"));
+        assert_eq!(sheet.rule_prelude(&[1, 0]), "0%, 10%");
+        assert_eq!(
+            sheet.state().generation.get(),
+            before,
+            "a failed edit changes nothing"
+        );
+
+        assert!(sheet.set_keyframes_name(&[2], "renamed"));
+        assert_eq!(sheet.rule_prelude(&[2]), "renamed");
+        assert!(
+            !sheet.set_keyframes_name(&[0], "x"),
+            "not a @keyframes rule"
+        );
     }
 }

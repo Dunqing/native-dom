@@ -305,6 +305,12 @@ Limits:
   recascade the children, which keep the earlier serialization of the same
   color. Not fixed: the color is the same and only its serialization differs.
   The verify mode does not report such values.
+- `@keyframes` edits: Servo updates an element's CSS animations only when its
+  animation properties change, unless the traversal has the
+  `ForCSSRuleChanges` flag, which Gecko sets after a stylesheet change. The
+  engine sets it for the flush after any change to the sheets it cascades, so a
+  new `keyText` or `@keyframes` name reaches running animations without
+  restarting them, as in Chromium.
 
 ## Behavior that follows Chromium rather than the old TypeScript path
 

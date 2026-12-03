@@ -241,6 +241,8 @@ pub struct Declarations {
     shared: Option<Arc<Locked<PropertyDeclarationBlock>>>,
     /// The state of the sheet holding `shared`, whose generation changes count.
     sheet: Option<std::rc::Rc<super::sheets::SheetState>>,
+    /// Whether `shared` is a style rule's block, whose edits need only a restyle.
+    in_style_rule: bool,
     /// Longhands set implicitly by a shorthand that Chromium reports as `initial`.
     implicit: Vec<LonghandId>,
     /// The layers of an `animation` shorthand that left out the duration, which
@@ -324,10 +326,12 @@ impl Declarations {
         Self::default()
     }
 
-    /// The declarations of a stylesheet's rule, edited in place.
+    /// The declarations of a stylesheet's rule, edited in place. `in_style_rule` says
+    /// whether the block is a style rule's (see `CssomSheet::rule_block`).
     pub fn shared(
         block: Arc<Locked<PropertyDeclarationBlock>>,
         sheet: std::rc::Rc<super::sheets::SheetState>,
+        in_style_rule: bool,
     ) -> Self {
         let lock = super::sheets::lock();
         let copy = block.read_with(&lock.read()).clone();
@@ -335,6 +339,7 @@ impl Declarations {
             block: copy,
             shared: Some(block),
             sheet: Some(sheet),
+            in_style_rule,
             ..Self::default()
         }
     }
@@ -345,7 +350,22 @@ impl Declarations {
             *shared.write_with(&mut lock.write()) = self.block.clone();
         }
         if let Some(sheet) = &self.sheet {
-            sheet.bump();
+            if self.in_style_rule {
+                // A transition or animation given through `rule.style` can start one, as
+                // one in the sheet's text can.
+                let animates = !sheet.may_animate.get()
+                    && self.block.declarations().iter().any(|declaration| {
+                        matches!(
+                            declaration.id(),
+                            PropertyDeclarationId::Longhand(longhand)
+                                if longhand.name().starts_with("transition")
+                                    || longhand.name().starts_with("animation")
+                        )
+                    });
+                sheet.note_declarations(animates);
+            } else {
+                sheet.bump();
+            }
         }
     }
 
