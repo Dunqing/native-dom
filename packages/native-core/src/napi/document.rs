@@ -46,6 +46,10 @@ pub struct NativeDocument {
     /// CSSOM sheets queued by `stylo_queue_sheet` for the next `stylo_apply_*` call.
     #[cfg(feature = "stylo")]
     pub(super) stylo_queued_sheets: Vec<stylo::SheetHandle>,
+    /// The document timeline's time in seconds (`stylo_set_animation_time`), which a
+    /// style engine created later starts from.
+    #[cfg(feature = "stylo")]
+    pub(super) stylo_time: f64,
     #[cfg(feature = "layout")]
     pub(super) layout: Option<Box<layout::LayoutEngine>>,
     /// The values `layout_box_into` writes, shared with the runtime as one `Float64Array`
@@ -66,6 +70,8 @@ impl NativeDocument {
             stylo: None,
             #[cfg(feature = "stylo")]
             stylo_queued_sheets: Vec::new(),
+            #[cfg(feature = "stylo")]
+            stylo_time: 0.0,
             #[cfg(feature = "layout")]
             layout: None,
             #[cfg(feature = "layout")]
@@ -639,6 +645,8 @@ pub fn parse_html_document_native(env: Env, html: String) -> Result<NativeDocume
         stylo: None,
         #[cfg(feature = "stylo")]
         stylo_queued_sheets: Vec::new(),
+        #[cfg(feature = "stylo")]
+        stylo_time: 0.0,
         #[cfg(feature = "layout")]
         layout: None,
         #[cfg(feature = "layout")]

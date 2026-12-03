@@ -249,6 +249,30 @@ impl StyleEngine {
         self.sheets_dirty = true;
     }
 
+    /// Resizes the viewport: media queries and viewport units follow, and the elements,
+    /// their running animations and transitions, and the timeline stay, as in a browser
+    /// window that is resized.
+    pub fn set_viewport(&mut self, store: &DocumentStore, width: u32, height: u32) {
+        if self.viewport == (width, height) {
+            return;
+        }
+        self.viewport = (width, height);
+        let mut device = make_device(width as f32, height as f32);
+        device.set_color_scheme(self.stylist.device().color_scheme());
+        let guard = self.shared.lock.read();
+        self.stylist
+            .set_device(device, &StylesheetGuards::same(&guard));
+        self.stylist
+            .force_stylesheet_origins_dirty(style::stylesheets::OriginSet::all());
+        for styles in self.shadow.styles.values_mut() {
+            styles.stylesheets.force_dirty();
+            styles.flush(&mut self.stylist, &guard);
+        }
+        drop(guard);
+        self.restyle_subtree(store, store.document_element());
+        self.sheets_dirty = true;
+    }
+
     /// Makes the author stylesheets the first `keep` current CSSOM sheets followed by
     /// `added`. CSSOM sheets change in place: a kept sheet may have new rules.
     pub fn set_author_stylesheets(&mut self, added: Vec<SheetHandle>, keep: usize) {

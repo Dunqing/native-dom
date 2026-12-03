@@ -312,6 +312,8 @@ The engine moves CSS animations along the timeline and fires their events
   events.
 - A tick at a timeline time that hasn't moved restyles nothing, and paused or
   ended animations don't restyle their elements as time passes.
+- A viewport change keeps the engine, so animations and transitions run on, and
+  a new engine starts at the document timeline's time.
 
 - Style sharing: Servo's `TElement::has_animations` checks only the element's
   own CSS animation set, so the sharing cache could copy the styles of a sibling

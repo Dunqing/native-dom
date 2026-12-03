@@ -51,8 +51,9 @@ impl NativeDocument {
     /// transitions run on. The next computed-style read or animation tick applies it.
     #[napi]
     pub fn stylo_set_animation_time(&mut self, time: f64) {
+        self.stylo_time = self.stylo_time.max(time / 1000.0);
         if let Some(engine) = self.stylo.as_mut() {
-            engine.set_time(time / 1000.0);
+            engine.set_time(self.stylo_time);
         }
     }
 
@@ -379,20 +380,19 @@ impl NativeDocument {
 }
 
 impl NativeDocument {
+    /// The document's style engine for a `width` x `height` viewport. A new one starts
+    /// at the timeline's time, and a viewport change keeps it, with its animations.
     pub(super) fn stylo_engine(&mut self, width: u32, height: u32) -> &mut stylo::StyleEngine {
-        if self
-            .stylo
-            .as_ref()
-            .is_some_and(|e| e.viewport() != (width, height))
-        {
-            self.stylo = None;
-        }
         let store = &self.store;
-        self.stylo.get_or_insert_with(|| {
+        let time = self.stylo_time;
+        let engine = self.stylo.get_or_insert_with(|| {
             let mut engine = Box::new(stylo::StyleEngine::new(width, height));
             engine.set_page_color_scheme(store, store.page_color_scheme_dark);
+            engine.set_time(time);
             engine
-        })
+        });
+        engine.set_viewport(store, width, height);
+        engine
     }
 }
 

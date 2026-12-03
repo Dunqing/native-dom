@@ -995,4 +995,28 @@ mod tests {
         assert_eq!(doc.value("a", "width"), "100px");
         assert!(doc.events().is_empty());
     }
+
+    #[test]
+    fn a_viewport_change_keeps_animations_and_transitions() {
+        let mut doc = Doc::new(
+            "<div id=a></div><div id=t></div>",
+            "#a { animation: w 1s linear } #t { opacity: 1; transition: opacity 1s linear } \
+             #t.on { opacity: 0 } @media (max-width: 800px) { #a { height: 7px } }",
+        );
+        doc.set("t", "class", "on");
+        doc.events();
+        doc.engine.set_time(0.25);
+        let store = &doc.store;
+        doc.engine.set_viewport(store, 800, 600);
+        doc.flush();
+        assert_eq!(doc.value("a", "height"), "7px");
+        assert_eq!(doc.value("a", "width"), "25px");
+        assert_eq!(doc.value("t", "opacity"), "0.75");
+        assert!(doc.events().is_empty());
+        doc.at(1.5);
+        assert_eq!(
+            doc.events(),
+            ["animationend:w:1", "transitionend:opacity:1"]
+        );
+    }
 }
