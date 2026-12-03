@@ -1,0 +1,34 @@
+{
+  "task": "t293",
+  "attempt": 1,
+  "status": "landed",
+  "wip_branch": "wip/perf-2-t293",
+  "sha": {
+    "main": "7c3c1e5 (main 5dfc3ae..7c3c1e5: t277's 10 commits rebased, Dunqing as %an and %cn)",
+    "reviewed": "2dd6978 (wip/perf-2-t277 on main 23b0f92)"
+  },
+  "gate": "Full AGENTS.md gate plus the native-core-layout and native-core-package steps and release:packages:pack: all 17 passed on 2dd6978 and again on the rebased 7c3c1e5 (the rebase brought 4 commits, vitest browser targeting and docs). Native tests 208 with layout; runtime 527. CI disabled until release (not run).",
+  "verification": {
+    "repros": "Release+layout bindings of main 23b0f92 and 2dd6978, the audit's scripts unchanged except the checkout path: v-r4-lang, v-r3-abort, p27-root-replace-abort2, u3-reenter, sticky-root, import-thread, p03-lang-panic abort (134) on main and exit 0 on the fix; p05-deep-layout 139 -> 0; p02-stale-index (with --expose-gc) throws 'invalid node id' on main, null/0 on the fix; p06 template cycle is made on main, HierarchyRequestError on the fix. Against Chromium (audit diff.mjs, Playwright Chromium): p04-parse-depth 11/11 same, p01-cycles 18/18 same.",
+    "review_probes": "46 extra probes (scratch, not committed) against Chromium: An+B spacing (20 cases incl. 'of S', odd/even, signs) all match; nesting 255/256 match, 257+ SyntaxError (the recorded defaults.md difference); document.body/head after replacing body, html root, frameset, nested body all match; nested and parsed template cycles and shadow-host-into-own-shadow throw as Chromium; template content stays disconnected; upper-case SVG ID not an id; depth cap with comments, templates, tables and foster parenting past 512 matches Chromium.",
+    "fuzzers": "r4 fuzz.mjs (all methods, jobs 4): main 34 aborts/hangs over 9 methods, fix 3 (styloQueueSheet, linkChunk, heldChunk: recorded L6 raw-binding misuse). seq 11 VALID=1, 4000 x 400: 0 on both.",
+    "wpt": "Full manifest on 2dd6978 (release layout): 99462/106663, the fix worker's total. One 'unexpected': NodeList-static-length-getter-tampered-2.html passed its real subtest instead of the recorded '(harness)' timeout (speed-dependent, record kept, not updated).",
+    "happy_dom_upstream": "211 files, 5463 tests, 5232 pass, 231 expected-fail; report unchanged except timestamp and a timing message.",
+    "screen": "base 23b0f92 vs head 2dd6978, release layout, 3 runs: no CHANGED row (create-element, parse, style, layout, events JS bytes identical; times within spread).",
+    "timing": "element-plus (Vue), 4 rotated rounds x 2 runs + 2 own-cost runs per side, release layout bindings, one install per round: wall main mean 50.0 s vs fix 48.7 s; own-cost domCpu 12.93 s vs 13.45 s (+4%, tracks total workerCpu +1.9%; round 4 fix lower; within spread). 2477 passed / 0 failed / 134 skipped both sides."
+  },
+  "summary": "Clean review; landed t277's 10 F01 commits on main at 7c3c1e5. Each fixed bug reproduced on main and is fixed, with Chromium's answer where the audit has one; the 512 depth cap and the cycle checks match Chromium on extra edge cases. One cost the screen can't see (no template probe): once script has created any template wrapper, every element/fragment insert under a detached root makes an extra hostIncludingContains native call (~50 ns against ~260 ns per append; +~15% on a detached-insert microbenchmark). Counted on element-plus: ~19k calls in the 6 reporting workers (~40% of inserts), at most ~30 ms suite-wide, invisible in the A/B; backlogged, not blocking.",
+  "memory": "Screen retained and external bytes unchanged; no peak PSS run (no allocation change).",
+  "follow_ups": [
+    "Runtime TreeLinks: after noteTemplateContents, a host-including walk that ends at any detached root defers to native (extra call per insert into a detached tree, Vue/Lit render paths). Cheaper: record template-contents fragment ids (Set, or the mirror's LINK_HOST for host-including walks only) and defer only at those roots; add a template probe to the screen. Low.",
+    ":lang() with a non-ASCII range differs from Chromium 158: lang='日本語' matches :lang(日本語) and lang='é-x' matches :lang(é) here; Chromium answers false for both (main aborted). Low.",
+    ":nth-child(-2147483648n+1) matches the first child; Chromium matches none (same on main). Low.",
+    "From t277: escaped @\\69mport isn't loaded by runtime cssom.ts; Stylo stylesheet parsing has no selector nesting limit."
+  ],
+  "gotchas": [
+    "The audit scripts hard-code /home/user/native-dom; for a base side, copy them and sed the path (lib.mjs also reads NATIVE_DOM_ROOT, diff.mjs reads ND_RUNTIME).",
+    "p02-stale-index needs node --expose-gc; p04/p01 probe files are modules for r4 diff.mjs, not scripts.",
+    "A probe that patches RegExp.prototype breaks the Chromium side of diff.mjs for every later probe (shared page); run such probes with --only.",
+    "bench:real:raw --json writes pnpm's banner before the JSON; strip up to the first '{'."
+  ]
+}
