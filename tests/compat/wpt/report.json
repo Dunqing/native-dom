@@ -3,7 +3,7 @@
     "repository": "https://github.com/web-platform-tests/wpt",
     "commit": "9b7a0c053ee44a9dac18000b6872596e5ff024ca"
   },
-  "generatedAt": "2026-12-03T19:25:55.615Z",
+  "generatedAt": "2026-12-03T20:25:25.681Z",
   "skippedFiles": {
     "reason": "XHTML tests need an XML parser for the test page",
     "count": 51
@@ -11,14 +11,14 @@
   "environments": {
     "native-dom": {
       "dom": "native-dom",
-      "durationMs": 1467742,
+      "durationMs": 1441853,
       "totals": {
         "files": 2631,
-        "subtests": 106663,
-        "pass": 99481,
+        "subtests": 106673,
+        "pass": 99575,
         "needs-layout": 386,
         "needs-navigation": 1431,
-        "real-gap": 4573,
+        "real-gap": 4489,
         "harness-limitation": 792,
         "unexpected": 0,
         "pass-record": 0,
@@ -27,11 +27,11 @@
       "folders": {
         "css/cssom": {
           "files": 271,
-          "subtests": 2113,
-          "pass": 1687,
+          "subtests": 2123,
+          "pass": 1736,
           "needs-layout": 5,
           "needs-navigation": 19,
-          "real-gap": 395,
+          "real-gap": 356,
           "harness-limitation": 7,
           "unexpected": 0,
           "pass-record": 0,
@@ -40,10 +40,10 @@
         "css/selectors": {
           "files": 300,
           "subtests": 5900,
-          "pass": 4745,
+          "pass": 4782,
           "needs-layout": 51,
           "needs-navigation": 429,
-          "real-gap": 624,
+          "real-gap": 587,
           "harness-limitation": 51,
           "unexpected": 0,
           "pass-record": 0,
@@ -52,10 +52,10 @@
         "custom-elements": {
           "files": 204,
           "subtests": 4728,
-          "pass": 3948,
+          "pass": 3956,
           "needs-layout": 0,
           "needs-navigation": 45,
-          "real-gap": 663,
+          "real-gap": 655,
           "harness-limitation": 72,
           "unexpected": 0,
           "pass-record": 0,
@@ -1171,18 +1171,29 @@
         },
         {
           "file": "css/cssom/cssom-getPropertyValue-common-checks.html",
-          "harness": "ERROR",
-          "harnessMessage": "TypeError: style is not iterable",
-          "subtests": 1,
-          "pass": 0,
+          "harness": "OK",
+          "subtests": 11,
+          "pass": 7,
           "failureCounts": {
-            "real-gap": 1
+            "real-gap": 4
           },
           "failureSamples": [
             {
-              "name": "(harness)",
-              "status": "ERROR",
-              "message": "TypeError: style is not iterable",
+              "name": "All properties can serialize 'initial'",
+              "status": "FAIL",
+              "message": "assert_array_equals: lengths differ, expected array [] length 0, got [[\"animation\", \"initial initial initial initial initial initial initial initial\"]] length 1",
+              "classification": "real-gap"
+            },
+            {
+              "name": "All shorthands can serialize their longhands set to 'initial'",
+              "status": "FAIL",
+              "message": "assert_array_equals: lengths differ, expected array [] length 0, got [[\"animation\", \"initial initial initial initial initial initial initial initial\"]] length 1",
+              "classification": "real-gap"
+            },
+            {
+              "name": "Can't serialize shorthand when longhands are set to different css-wide keywords",
+              "status": "FAIL",
+              "message": "assert_array_equals: lengths differ, expected array [] length 0, got [[\"scroll-margin\", \"scroll-margin-top\", \"inherit initial initial\"], [\"scroll-margin\", \"scro",
               "classification": "real-gap"
             }
           ]
@@ -1295,18 +1306,7 @@
           "file": "css/cssom/cssstyledeclaration-cssfontrule.tentative.html",
           "harness": "OK",
           "subtests": 1,
-          "pass": 0,
-          "failureCounts": {
-            "real-gap": 1
-          },
-          "failureSamples": [
-            {
-              "name": "a CSSStyleDeclaration for a CSSFontRule contains a unicode-range attribute",
-              "status": "FAIL",
-              "message": "assert_true: expected true got false",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 1
         },
         {
           "file": "css/cssom/cssstyledeclaration-csstext-all-shorthand.html",
@@ -1320,7 +1320,7 @@
             {
               "name": "'all' shorthand with all longhands",
               "status": "FAIL",
-              "message": "getComputedStyle is not a function or its return value is not iterable",
+              "message": "assert_equals: expected \"all: inherit; direction: inherit; unicode-bidi: inherit;\" but got \"all: inherit; direction: inherit; unicode-bidi: inherit; scroll-marg",
               "classification": "real-gap"
             }
           ]
@@ -1387,18 +1387,7 @@
           "file": "css/cssom/CSSStyleDeclaration-iterator.html",
           "harness": "OK",
           "subtests": 1,
-          "pass": 0,
-          "failureCounts": {
-            "real-gap": 1
-          },
-          "failureSamples": [
-            {
-              "name": "CSSStyleDeclaration should expose Symbol.iterator",
-              "status": "FAIL",
-              "message": "assert_true: expected true got false",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 1
         },
         {
           "file": "css/cssom/cssstyledeclaration-mutability.html",
@@ -1498,30 +1487,7 @@
           "file": "css/cssom/cssstyledeclaration-setter-declarations.html",
           "harness": "OK",
           "subtests": 4,
-          "pass": 0,
-          "failureCounts": {
-            "real-gap": 4
-          },
-          "failureSamples": [
-            {
-              "name": "setProperty with longhand should update only the declaration being set",
-              "status": "FAIL",
-              "message": "block is not iterable",
-              "classification": "real-gap"
-            },
-            {
-              "name": "property setter should update only the declaration being set",
-              "status": "FAIL",
-              "message": "block is not iterable",
-              "classification": "real-gap"
-            },
-            {
-              "name": "setProperty with shorthand should update only the declarations being set",
-              "status": "FAIL",
-              "message": "block is not iterable",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 4
         },
         {
           "file": "css/cssom/cssstyledeclaration-setter-form-controls.html",
@@ -1894,27 +1860,15 @@
           "file": "css/cssom/font-variant-shorthand-serialization.html",
           "harness": "OK",
           "subtests": 7,
-          "pass": 0,
+          "pass": 6,
           "failureCounts": {
-            "real-gap": 7
+            "real-gap": 1
           },
           "failureSamples": [
             {
-              "name": "font-variant: normal serialization",
+              "name": "font: menu serialization",
               "status": "FAIL",
-              "message": "assert_equals: font-variant-ligatures was set expected (string) \"normal\" but got (undefined) undefined",
-              "classification": "real-gap"
-            },
-            {
-              "name": "font-variant: none serialization",
-              "status": "FAIL",
-              "message": "assert_equals: font-variant-ligatures was set expected (string) \"none\" but got (undefined) undefined",
-              "classification": "real-gap"
-            },
-            {
-              "name": "font-variant-ligatures: none serialization with non-default value for another longhand",
-              "status": "FAIL",
-              "message": "assert_equals: font-variant-ligatures was set expected (string) \"none\" but got (undefined) undefined",
+              "message": "assert_equals: font-variant-ligatures was set expected \"\" but got \"normal\"",
               "classification": "real-gap"
             }
           ]
@@ -1923,18 +1877,7 @@
           "file": "css/cssom/functional-values-comma.html",
           "harness": "OK",
           "subtests": 7,
-          "pass": 6,
-          "failureCounts": {
-            "real-gap": 1
-          },
-          "failureSamples": [
-            {
-              "name": "linear-gradient(): commas should be followed by a single space",
-              "status": "FAIL",
-              "message": "assert_equals: expected \"linear-gradient(to right, red, blue)\" but got \"\"",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 7
         },
         {
           "file": "css/cssom/getComputedStyle-animations-replaced-into-ib-split.html",
@@ -2039,30 +1982,7 @@
           "file": "css/cssom/getComputedStyle-getter-v-properties.tentative.html",
           "harness": "OK",
           "subtests": 10,
-          "pass": 3,
-          "failureCounts": {
-            "real-gap": 7
-          },
-          "failureSamples": [
-            {
-              "name": "border-top",
-              "status": "FAIL",
-              "message": "assert_true: getComputedStyle attribute expected true got false",
-              "classification": "real-gap"
-            },
-            {
-              "name": "border-right",
-              "status": "FAIL",
-              "message": "assert_true: getComputedStyle attribute expected true got false",
-              "classification": "real-gap"
-            },
-            {
-              "name": "border-bottom",
-              "status": "FAIL",
-              "message": "assert_true: getComputedStyle attribute expected true got false",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 10
         },
         {
           "file": "css/cssom/getComputedStyle-important.html",
@@ -2380,18 +2300,7 @@
           "file": "css/cssom/getComputedStyle-logical-enumeration.html",
           "harness": "OK",
           "subtests": 1,
-          "pass": 0,
-          "failureCounts": {
-            "real-gap": 1
-          },
-          "failureSamples": [
-            {
-              "name": "Logical properties in enumeration of computed style",
-              "status": "FAIL",
-              "message": "getComputedStyle is not a function or its return value is not iterable",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 1
         },
         {
           "file": "css/cssom/getComputedStyle-margins-roundtrip.html",
@@ -2429,7 +2338,7 @@
             {
               "name": "Computed style properties should be sorted lexicographically",
               "status": "FAIL",
-              "message": "getComputedStyle is not a function or its return value is not iterable",
+              "message": "assert_array_equals: expected property 0 to be \"align-content\" but got \"-webkit-text-fill-color\" (expected array [\"align-content\", \"align-items\", \"align-self\", ",
               "classification": "real-gap"
             }
           ]
@@ -2583,27 +2492,27 @@
           "file": "css/cssom/getComputedStyle-resolved-min-size-auto.html",
           "harness": "OK",
           "subtests": 16,
-          "pass": 0,
+          "pass": 12,
           "failureCounts": {
-            "real-gap": 16
+            "real-gap": 4
           },
           "failureSamples": [
             {
-              "name": "Resolved value of min-width & min-height 'auto' keyword behaves as expected on element with id=\"block-box\"",
+              "name": "Resolved value of min-width & min-height 'auto' keyword behaves as expected on element with id=\"display-none-valid-aspect-ratio\"",
               "status": "FAIL",
-              "message": "assert_equals: block-box: 'min-width:auto' should be converted to 0px in getComputedStyle (as initial value) expected (string) \"0px\" but got (undefined) undefin",
+              "message": "assert_equals: display-none-valid-aspect-ratio: 'min-width:auto' should be converted to 0px in getComputedStyle (as initial value) expected \"0px\" but got \"auto\"",
               "classification": "real-gap"
             },
             {
-              "name": "Resolved value of min-width & min-height 'auto' keyword behaves as expected on element with id=\"inline-box\"",
+              "name": "Resolved value of min-width & min-height 'auto' keyword behaves as expected on element with id=\"display-none-subtree-valid-aspect-ratio\"",
               "status": "FAIL",
-              "message": "assert_equals: inline-box: 'min-width:auto' should be converted to 0px in getComputedStyle (as initial value) expected (string) \"0px\" but got (undefined) undefi",
+              "message": "assert_equals: display-none-subtree-valid-aspect-ratio: 'min-width:auto' should be converted to 0px in getComputedStyle (as initial value) expected \"0px\" but go",
               "classification": "real-gap"
             },
             {
-              "name": "Resolved value of min-width & min-height 'auto' keyword behaves as expected on element with id=\"block-with-valid-aspect-ratio\"",
+              "name": "Resolved value of min-width & min-height 'auto' keyword behaves as expected on element with id=\"display-none-subtree-flex-item\"",
               "status": "FAIL",
-              "message": "assert_equals: block-with-valid-aspect-ratio: 'min-width:auto' should round-trip through getComputedStyle (as initial value) expected (string) \"auto\" but got (u",
+              "message": "assert_equals: display-none-subtree-flex-item: 'min-width:auto' should be converted to 0px in getComputedStyle (as initial value) expected \"0px\" but got \"auto\"",
               "classification": "real-gap"
             }
           ]
@@ -3290,24 +3199,7 @@
           "file": "css/cssom/serialize-all-longhands.html",
           "harness": "OK",
           "subtests": 2,
-          "pass": 0,
-          "failureCounts": {
-            "real-gap": 2
-          },
-          "failureSamples": [
-            {
-              "name": "Specified style",
-              "status": "FAIL",
-              "message": "style is not iterable",
-              "classification": "real-gap"
-            },
-            {
-              "name": "Computed style",
-              "status": "FAIL",
-              "message": "style is not iterable",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 2
         },
         {
           "file": "css/cssom/serialize-custom-props.html",
@@ -3413,24 +3305,7 @@
           "file": "css/cssom/setproperty-null-undefined.html",
           "harness": "OK",
           "subtests": 4,
-          "pass": 2,
-          "failureCounts": {
-            "real-gap": 2
-          },
-          "failureSamples": [
-            {
-              "name": "Verify that setting a CSS property to undefined has no effect.",
-              "status": "FAIL",
-              "message": "assert_equals: expected \"white\" but got \"\"",
-              "classification": "real-gap"
-            },
-            {
-              "name": "Verify that setting a CSS property priority to null is treated like empty string.",
-              "status": "FAIL",
-              "message": "assert_equals: expected \"red\" but got \"white\"",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 4
         },
         {
           "file": "css/cssom/shadow-dom-style-sheet.html",
@@ -3518,18 +3393,7 @@
           "file": "css/cssom/style-background-repeat.html",
           "harness": "OK",
           "subtests": 3,
-          "pass": 2,
-          "failureCounts": {
-            "real-gap": 1
-          },
-          "failureSamples": [
-            {
-              "name": "2 values",
-              "status": "FAIL",
-              "message": "assert_equals: expected \"\" but got \"repeat space\"",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 3
         },
         {
           "file": "css/cssom/style-background-shorthand-overwrite.html",
@@ -3625,27 +3489,21 @@
           "file": "css/cssom/style-set-property.html",
           "harness": "OK",
           "subtests": 21,
-          "pass": 15,
+          "pass": 19,
           "failureCounts": {
-            "real-gap": 6
+            "real-gap": 2
           },
           "failureSamples": [
             {
-              "name": "set undefined for cssRule.style.setProperty",
+              "name": "set Symbol for div.style[property]",
               "status": "FAIL",
-              "message": "assert_equals: expected \"green\" but got \"\"",
+              "message": "assert_throws_js: function \"() => {\n    div.style.opacity = Symbol(\"1\");\n  }\" did not throw",
               "classification": "real-gap"
             },
             {
-              "name": "set undefined for div.style.setProperty",
+              "name": "set toString() returning whitespace for div.style.setProperty custom property",
               "status": "FAIL",
-              "message": "assert_equals: expected \"green\" but got \"\"",
-              "classification": "real-gap"
-            },
-            {
-              "name": "set undefined for div.style[property]",
-              "status": "FAIL",
-              "message": "assert_equals: expected \"green\" but got \"\"",
+              "message": "assert_equals: expected \" \" but got \"\"",
               "classification": "real-gap"
             }
           ]
@@ -6250,30 +6108,7 @@
           "file": "css/selectors/invalidation/has-with-nesting-parent-containing-complex.html",
           "harness": "OK",
           "subtests": 37,
-          "pass": 0,
-          "failureCounts": {
-            "real-gap": 37
-          },
-          "failureSamples": [
-            {
-              "name": "#anchor1 initially white",
-              "status": "FAIL",
-              "message": "assert_equals: expected (string) \"rgb(255, 255, 255)\" but got (undefined) undefined",
-              "classification": "real-gap"
-            },
-            {
-              "name": "#anchor1 becomes rgb(0, 0, 255) after adding .ancestor to #grand_parent1",
-              "status": "FAIL",
-              "message": "assert_equals: expected (string) \"rgb(0, 0, 255)\" but got (undefined) undefined",
-              "classification": "real-gap"
-            },
-            {
-              "name": "#anchor1 becomes rgb(255, 255, 255) after removing .ancestor from #grand_parent1",
-              "status": "FAIL",
-              "message": "assert_equals: expected (string) \"rgb(255, 255, 255)\" but got (undefined) undefined",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 37
         },
         {
           "file": "css/selectors/invalidation/has-with-nesting-parent-containing-hover.html",
@@ -6287,7 +6122,7 @@
             {
               "name": "CSS Selector Invalidation: :has() with nesting parent containing :hover",
               "status": "FAIL",
-              "message": "assert_equals: #dt1 initially white expected (string) \"rgb(255, 255, 255)\" but got (undefined) undefined",
+              "message": "promise_test: Unhandled rejection with value: object \"Error: action_sequence() is not implemented by testdriver-vendor.js\"",
               "classification": "harness-limitation"
             }
           ]
@@ -9147,30 +8982,7 @@
           "file": "custom-elements/reactions/CSSStyleDeclaration.html",
           "harness": "OK",
           "subtests": 30,
-          "pass": 22,
-          "failureCounts": {
-            "real-gap": 8
-          },
-          "failureSamples": [
-            {
-              "name": "A dashed property (border-width) on CSSStyleDeclaration must enqueue an attributeChanged reaction when it adds the observed style attribute",
-              "status": "FAIL",
-              "message": "assert_equals: expected (string) \"border-width: 1px;\" but got (object) null",
-              "classification": "real-gap"
-            },
-            {
-              "name": "A dashed property (border-width) on CSSStyleDeclaration must not enqueue an attributeChanged reaction when it adds the style attribute but the style attribute is not observed",
-              "status": "FAIL",
-              "message": "assert_equals: expected (string) \"border-width: 1px;\" but got (object) null",
-              "classification": "real-gap"
-            },
-            {
-              "name": "A dashed property (border-width) on CSSStyleDeclaration must enqueue an attributeChanged reaction when it mutates the observed style attribute",
-              "status": "FAIL",
-              "message": "assert_array_equals: lengths differ, expected array [\"constructed\", \"attributeChanged\"] length 2, got [\"constructed\"] length 1",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 30
         },
         {
           "file": "custom-elements/reactions/customized-builtins/HTMLAreaElement.html",
@@ -30111,7 +29923,7 @@
             {
               "name": "UA styles of base appearance <select>.",
               "status": "FAIL",
-              "message": "assert_equals: background-color expected (string) \"rgba(0, 0, 0, 0)\" but got (undefined) undefined",
+              "message": "assert_equals: background-color expected \"rgba(0, 0, 0, 0)\" but got \"rgb(239, 239, 239)\"",
               "classification": "real-gap"
             },
             {
@@ -30123,7 +29935,7 @@
             {
               "name": "UA styles of base appearance ::picker(select)",
               "status": "FAIL",
-              "message": "assert_equals: box-sizing expected (string) \"border-box\" but got (undefined) undefined",
+              "message": "assert_equals: box-sizing expected \"border-box\" but got \"\"",
               "classification": "real-gap"
             }
           ]

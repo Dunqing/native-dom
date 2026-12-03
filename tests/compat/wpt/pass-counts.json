@@ -366,9 +366,20 @@
   },
   "css/cssom/cssom-fontfacerule.html": 1,
   "css/cssom/cssom-getPropertyValue-common-checks.html": {
-    "pass": [],
+    "pass": [
+      "All aliases can serialize target property set to 'initial'",
+      "All aliases can serialize target property set to its initial value",
+      "All properties (except 'all') can serialize their initial value (computed)",
+      "All properties (except 'all') can serialize their initial value (specified)",
+      "All shorthands (except 'all') can serialize their longhands set to their initial value",
+      "Can't serialize shorthand set to 'initial' when some longhand is missing",
+      "Can't serialize shorthand set to initial value when some longhand is missing"
+    ],
     "fail": [
-      "(harness)"
+      "All properties can serialize 'initial'",
+      "All shorthands can serialize their longhands set to 'initial'",
+      "Can't serialize shorthand when longhands are set to different css-wide keywords",
+      "Can't serialize shorthand when longhands have different priority"
     ]
   },
   "css/cssom/cssom-pagerule.html": {
@@ -439,12 +450,7 @@
     ]
   },
   "css/cssom/cssstyledeclaration-all-shorthand.html": 27,
-  "css/cssom/cssstyledeclaration-cssfontrule.tentative.html": {
-    "pass": [],
-    "fail": [
-      "a CSSStyleDeclaration for a CSSFontRule contains a unicode-range attribute"
-    ]
-  },
+  "css/cssom/cssstyledeclaration-cssfontrule.tentative.html": 1,
   "css/cssom/cssstyledeclaration-csstext-all-shorthand.html": {
     "pass": [
       "'all' shorthand alone",
@@ -479,12 +485,7 @@
       "indexed properties are enumerable"
     ]
   },
-  "css/cssom/CSSStyleDeclaration-iterator.html": {
-    "pass": [],
-    "fail": [
-      "CSSStyleDeclaration should expose Symbol.iterator"
-    ]
-  },
+  "css/cssom/CSSStyleDeclaration-iterator.html": 1,
   "css/cssom/cssstyledeclaration-mutability.html": 3,
   "css/cssom/cssstyledeclaration-mutationrecord-001.html": 1,
   "css/cssom/cssstyledeclaration-mutationrecord-002.html": 1,
@@ -507,15 +508,7 @@
   },
   "css/cssom/cssstyledeclaration-removeProperty-all.html": 2,
   "css/cssom/cssstyledeclaration-setter-attr.html": 2,
-  "css/cssom/cssstyledeclaration-setter-declarations.html": {
-    "pass": [],
-    "fail": [
-      "longhand property setter should update only the decoarations being set",
-      "property setter should update only the declaration being set",
-      "setProperty with longhand should update only the declaration being set",
-      "setProperty with shorthand should update only the declarations being set"
-    ]
-  },
+  "css/cssom/cssstyledeclaration-setter-declarations.html": 4,
   "css/cssom/cssstyledeclaration-setter-form-controls.html": 8,
   "css/cssom/cssstyledeclaration-setter-logical.html": 1,
   "css/cssom/CSSStyleRule-selectorText-setter.html": 7,
@@ -796,30 +789,19 @@
   },
   "css/cssom/font-shorthand-serialization.html": 1,
   "css/cssom/font-variant-shorthand-serialization.html": {
-    "pass": [],
-    "fail": [
+    "pass": [
       "CSS-wide keyword in one longhand",
       "CSS-wide keyword in shorthand",
       "font-variant-ligatures: none serialization with non-default value for another longhand",
       "font-variant: none serialization",
       "font-variant: normal serialization",
-      "font-variant: normal with non-default longhands",
+      "font-variant: normal with non-default longhands"
+    ],
+    "fail": [
       "font: menu serialization"
     ]
   },
-  "css/cssom/functional-values-comma.html": {
-    "pass": [
-      "clamp(): commas should be followed by a single space",
-      "min(): commas should be followed by a single space",
-      "min(): multiple spaces should be collapsed to a single space",
-      "rgb(): already spaced input should remain correctly spaced",
-      "rgb(): commas should be followed by a single space",
-      "rgba(): commas should be followed by a single space"
-    ],
-    "fail": [
-      "linear-gradient(): commas should be followed by a single space"
-    ]
-  },
+  "css/cssom/functional-values-comma.html": 7,
   "css/cssom/getComputedStyle-animations-replaced-into-ib-split.html": 1,
   "css/cssom/getComputedStyle-basic.html": 4,
   "css/cssom/getComputedStyle-calc.html": {
@@ -855,22 +837,7 @@
       "getComputedStyle cross-doc properly reflects media query changes"
     ]
   },
-  "css/cssom/getComputedStyle-getter-v-properties.tentative.html": {
-    "pass": [
-      "border",
-      "font",
-      "width"
-    ],
-    "fail": [
-      "border-bottom",
-      "border-left",
-      "border-right",
-      "border-top",
-      "font-size",
-      "margin-top",
-      "max-width"
-    ]
-  },
+  "css/cssom/getComputedStyle-getter-v-properties.tentative.html": 10,
   "css/cssom/getComputedStyle-important.html": 2,
   "css/cssom/getComputedStyle-inset-inline-containing-block-vertical.html": {
     "pass": [],
@@ -970,12 +937,7 @@
   },
   "css/cssom/getComputedStyle-line-height.html": 4,
   "css/cssom/getComputedStyle-live.html": 1,
-  "css/cssom/getComputedStyle-logical-enumeration.html": {
-    "pass": [],
-    "fail": [
-      "Logical properties in enumeration of computed style"
-    ]
-  },
+  "css/cssom/getComputedStyle-logical-enumeration.html": 1,
   "css/cssom/getComputedStyle-margins-roundtrip.html": 4,
   "css/cssom/getComputedStyle-math-function-percentage.html": 12,
   "css/cssom/getComputedStyle-mutations.html": 9,
@@ -1086,24 +1048,25 @@
   "css/cssom/getComputedStyle-resolved-colors.html": 13,
   "css/cssom/getComputedStyle-resolved-min-max-clamping.html": 1,
   "css/cssom/getComputedStyle-resolved-min-size-auto.html": {
-    "pass": [],
-    "fail": [
+    "pass": [
       "Resolved value of min-width & min-height 'auto' keyword behaves as expected on element with id=\"block-box\"",
       "Resolved value of min-width & min-height 'auto' keyword behaves as expected on element with id=\"block-with-degenerate-aspect-ratio\"",
       "Resolved value of min-width & min-height 'auto' keyword behaves as expected on element with id=\"block-with-two-part-degenerate-aspect-ratio\"",
       "Resolved value of min-width & min-height 'auto' keyword behaves as expected on element with id=\"block-with-two-part-valid-aspect-ratio\"",
       "Resolved value of min-width & min-height 'auto' keyword behaves as expected on element with id=\"block-with-valid-aspect-ratio\"",
       "Resolved value of min-width & min-height 'auto' keyword behaves as expected on element with id=\"display-none\"",
-      "Resolved value of min-width & min-height 'auto' keyword behaves as expected on element with id=\"display-none-subtree-flex-item\"",
-      "Resolved value of min-width & min-height 'auto' keyword behaves as expected on element with id=\"display-none-subtree-grid-item\"",
-      "Resolved value of min-width & min-height 'auto' keyword behaves as expected on element with id=\"display-none-subtree-valid-aspect-ratio\"",
-      "Resolved value of min-width & min-height 'auto' keyword behaves as expected on element with id=\"display-none-valid-aspect-ratio\"",
       "Resolved value of min-width & min-height 'auto' keyword behaves as expected on element with id=\"flex-item-column\"",
       "Resolved value of min-width & min-height 'auto' keyword behaves as expected on element with id=\"flex-item-row\"",
       "Resolved value of min-width & min-height 'auto' keyword behaves as expected on element with id=\"grid-item\"",
       "Resolved value of min-width & min-height 'auto' keyword behaves as expected on element with id=\"inline-box\"",
       "Resolved value of min-width & min-height 'auto' keyword behaves as expected on element with id=\"inline-with-degenerate-aspect-ratio\"",
       "Resolved value of min-width & min-height 'auto' keyword behaves as expected on element with id=\"inline-with-valid-aspect-ratio\""
+    ],
+    "fail": [
+      "Resolved value of min-width & min-height 'auto' keyword behaves as expected on element with id=\"display-none-subtree-flex-item\"",
+      "Resolved value of min-width & min-height 'auto' keyword behaves as expected on element with id=\"display-none-subtree-grid-item\"",
+      "Resolved value of min-width & min-height 'auto' keyword behaves as expected on element with id=\"display-none-subtree-valid-aspect-ratio\"",
+      "Resolved value of min-width & min-height 'auto' keyword behaves as expected on element with id=\"display-none-valid-aspect-ratio\""
     ]
   },
   "css/cssom/getComputedStyle-root-variables.html": 1,
@@ -1340,13 +1303,7 @@
   "css/cssom/selectorSerialize.html": 23,
   "css/cssom/selectorText-modification-restyle-002.html": 2,
   "css/cssom/serialization-CSSDeclaration-with-important.html": 4,
-  "css/cssom/serialize-all-longhands.html": {
-    "pass": [],
-    "fail": [
-      "Computed style",
-      "Specified style"
-    ]
-  },
+  "css/cssom/serialize-all-longhands.html": 2,
   "css/cssom/serialize-custom-props.html": 20,
   "css/cssom/serialize-media-rule.html": {
     "pass": [
@@ -2075,16 +2032,7 @@
   "css/cssom/serialize-whitespace.html": 1,
   "css/cssom/set-selector-text-attachment.html": 1,
   "css/cssom/setproperty-custom-property-override-important.html": 5,
-  "css/cssom/setproperty-null-undefined.html": {
-    "pass": [
-      "Verify that setting a CSS property priority to undefined is accepted.",
-      "Verify that setting a CSS property to null is treated like empty string."
-    ],
-    "fail": [
-      "Verify that setting a CSS property priority to null is treated like empty string.",
-      "Verify that setting a CSS property to undefined has no effect."
-    ]
-  },
+  "css/cssom/setproperty-null-undefined.html": 4,
   "css/cssom/shadow-dom-style-sheet.html": 3,
   "css/cssom/shorthand-serialization.html": 7,
   "css/cssom/shorthand-values.html": {
@@ -2138,15 +2086,7 @@
   "css/cssom/style-attr-update-across-documents.html": 1,
   "css/cssom/style-background-position-longhands.html": 3,
   "css/cssom/style-background-position.html": 7,
-  "css/cssom/style-background-repeat.html": {
-    "pass": [
-      "1 value",
-      "Sanity check"
-    ],
-    "fail": [
-      "2 values"
-    ]
-  },
+  "css/cssom/style-background-repeat.html": 3,
   "css/cssom/style-background-shorthand-overwrite.html": 4,
   "css/cssom/style-backgroundcolor-oklch.html": 1,
   "css/cssom/style-backgroundcolor-table-row.html": 1,
@@ -2178,15 +2118,15 @@
       "set null for div.style.setProperty",
       "set null for div.style[property]",
       "set toString() returning null for div.style.setProperty custom property",
-      "set true for div.style.setProperty custom property"
-    ],
-    "fail": [
-      "set Symbol for div.style[property]",
-      "set toString() returning whitespace for div.style.setProperty custom property",
+      "set true for div.style.setProperty custom property",
       "set undefined for cssRule.style.setProperty",
       "set undefined for div.style.setProperty",
       "set undefined for div.style.setProperty custom property",
       "set undefined for div.style[property]"
+    ],
+    "fail": [
+      "set Symbol for div.style[property]",
+      "set toString() returning whitespace for div.style.setProperty custom property"
     ]
   },
   "css/cssom/style-sheet-interfaces-001.html": {
@@ -4812,48 +4752,7 @@
   "css/selectors/invalidation/has-side-effect.html": 3,
   "css/selectors/invalidation/has-unstyled.html": 9,
   "css/selectors/invalidation/has-with-is-child-combinator.html": 10,
-  "css/selectors/invalidation/has-with-nesting-parent-containing-complex.html": {
-    "pass": [],
-    "fail": [
-      "#anchor1 becomes rgb(0, 0, 255) after adding .ancestor to #grand_parent1",
-      "#anchor1 becomes rgb(0, 0, 255) after adding .ancestor to #parent1",
-      "#anchor1 becomes rgb(255, 255, 255) after removing .ancestor from #grand_parent1",
-      "#anchor1 becomes rgb(255, 255, 255) after removing .ancestor from #parent1",
-      "#anchor1 initially white",
-      "#anchor2 becomes rgb(173, 216, 230) after adding .ancestor to #grand_parent2",
-      "#anchor2 becomes rgb(173, 216, 230) after adding .ancestor to #parent2",
-      "#anchor2 becomes rgb(255, 255, 255) after removing .ancestor from #grand_parent2",
-      "#anchor2 becomes rgb(255, 255, 255) after removing .ancestor from #parent2",
-      "#anchor2 initially white",
-      "#anchor3 becomes rgb(154, 205, 50) after adding .ancestor to #grand_parent3",
-      "#anchor3 becomes rgb(154, 205, 50) after adding .ancestor to #parent3",
-      "#anchor3 becomes rgb(255, 255, 0) after adding .ancestor_prev to #anchor_direct_prev3",
-      "#anchor3 becomes rgb(255, 255, 0) after adding .ancestor_prev to #anchor_indirect_prev3",
-      "#anchor3 becomes rgb(255, 255, 0) after adding .ancestor_prev to #grand_parent_direct_prev3",
-      "#anchor3 becomes rgb(255, 255, 0) after adding .ancestor_prev to #grand_parent_indirect_prev3",
-      "#anchor3 becomes rgb(255, 255, 0) after adding .ancestor_prev to #parent_direct_prev3",
-      "#anchor3 becomes rgb(255, 255, 0) after adding .ancestor_prev to #parent_indirect_prev3",
-      "#anchor3 becomes rgb(255, 255, 0) after removing .ancestor from #grand_parent3",
-      "#anchor3 becomes rgb(255, 255, 0) after removing .ancestor from #parent3",
-      "#anchor3 becomes rgb(255, 255, 255) after removing .ancestor_prev from #anchor_direct_prev3",
-      "#anchor3 becomes rgb(255, 255, 255) after removing .ancestor_prev from #anchor_indirect_prev3",
-      "#anchor3 becomes rgb(255, 255, 255) after removing .ancestor_prev from #grand_parent_direct_prev3",
-      "#anchor3 becomes rgb(255, 255, 255) after removing .ancestor_prev from #grand_parent_indirect_prev3",
-      "#anchor3 becomes rgb(255, 255, 255) after removing .ancestor_prev from #parent_direct_prev3",
-      "#anchor3 becomes rgb(255, 255, 255) after removing .ancestor_prev from #parent_indirect_prev3",
-      "#anchor3 initially white",
-      "#anchor4 becomes rgb(0, 128, 0) after adding .prev to #direct_prev4",
-      "#anchor4 becomes rgb(0, 128, 0) after adding .prev to #indirect_prev4",
-      "#anchor4 becomes rgb(255, 255, 255) after removing .prev from #direct_prev4",
-      "#anchor4 becomes rgb(255, 255, 255) after removing .prev from #indirect_prev4",
-      "#anchor4 initially white",
-      "#anchor5 becomes rgb(144, 238, 144) after adding .prev to #direct_prev5",
-      "#anchor5 becomes rgb(144, 238, 144) after adding .prev to #indirect_prev5",
-      "#anchor5 becomes rgb(255, 255, 255) after removing .prev from #direct_prev5",
-      "#anchor5 becomes rgb(255, 255, 255) after removing .prev from #indirect_prev5",
-      "#anchor5 initially white"
-    ]
-  },
+  "css/selectors/invalidation/has-with-nesting-parent-containing-complex.html": 37,
   "css/selectors/invalidation/has-with-nesting-parent-containing-hover.html": {
     "pass": [],
     "fail": [
@@ -6349,42 +6248,7 @@
   "custom-elements/reactions/AriaMixin-string-attributes.tentative.html": 8,
   "custom-elements/reactions/Attr.html": 2,
   "custom-elements/reactions/ChildNode.html": 7,
-  "custom-elements/reactions/CSSStyleDeclaration.html": {
-    "pass": [
-      "A camel case attribute (borderWidth) on CSSStyleDeclaration must enqueue an attributeChanged reaction when it adds the observed style attribute",
-      "A camel case attribute (borderWidth) on CSSStyleDeclaration must enqueue an attributeChanged reaction when it mutates the observed style attribute",
-      "A camel case attribute (borderWidth) on CSSStyleDeclaration must not enqueue an attributeChanged reaction when it adds the style attribute but the style attribute is not observed",
-      "A camel case attribute (borderWidth) on CSSStyleDeclaration must not enqueue an attributeChanged reaction when it mutates the style attribute but the style attribute is not observed",
-      "A webkit prefixed camel case attribute (webkitFilter) on CSSStyleDeclaration must enqueue an attributeChanged reaction when it adds the observed style attribute",
-      "A webkit prefixed camel case attribute (webkitFilter) on CSSStyleDeclaration must enqueue an attributeChanged reaction when it mutates the observed style attribute",
-      "A webkit prefixed camel case attribute (webkitFilter) on CSSStyleDeclaration must not enqueue an attributeChanged reaction when it adds the style attribute but the style attribute is not observed",
-      "A webkit prefixed camel case attribute (webkitFilter) on CSSStyleDeclaration must not enqueue an attributeChanged reaction when it mutates the style attribute but the style attribute is not observed",
-      "cssFloat on CSSStyleDeclaration must enqueue an attributeChanged reaction when it adds the observed style attribute",
-      "cssFloat on CSSStyleDeclaration must not enqueue an attributeChanged reaction when it adds the style attribute but the style attribute is not observed",
-      "cssText on CSSStyleDeclaration must enqueue an attributeChanged reaction when it adds the observed style attribute",
-      "cssText on CSSStyleDeclaration must enqueue an attributeChanged reaction when it mutates the observed style attribute",
-      "cssText on CSSStyleDeclaration must not enqueue an attributeChanged reaction when it adds the style attribute but the style attribute is not observed",
-      "cssText on CSSStyleDeclaration must not enqueue an attributeChanged reaction when it mutates the style attribute but the style attribute is not observed",
-      "removeProperty on CSSStyleDeclaration must enqueue an attributeChanged reaction when it removes a property from the observed style attribute",
-      "removeProperty on CSSStyleDeclaration must not enqueue an attributeChanged reaction when it removes a property from the style attribute but the style attribute is not observed",
-      "setProperty on CSSStyleDeclaration must enqueue an attributeChanged reaction when it adds the observed style attribute",
-      "setProperty on CSSStyleDeclaration must enqueue an attributeChanged reaction when it makes a property important and the style attribute is observed",
-      "setProperty on CSSStyleDeclaration must enqueue an attributeChanged reaction when it makes a property important but the style attribute is not observed",
-      "setProperty on CSSStyleDeclaration must enqueue an attributeChanged reaction when it mutates the observed style attribute",
-      "setProperty on CSSStyleDeclaration must not enqueue an attributeChanged reaction when it adds the style attribute but the style attribute is not observed",
-      "setProperty on CSSStyleDeclaration must not enqueue an attributeChanged reaction when it mutates the style attribute but the style attribute is not observed"
-    ],
-    "fail": [
-      "A dashed property (border-width) on CSSStyleDeclaration must enqueue an attributeChanged reaction when it adds the observed style attribute",
-      "A dashed property (border-width) on CSSStyleDeclaration must enqueue an attributeChanged reaction when it mutates the observed style attribute",
-      "A dashed property (border-width) on CSSStyleDeclaration must not enqueue an attributeChanged reaction when it adds the style attribute but the style attribute is not observed",
-      "A dashed property (border-width) on CSSStyleDeclaration must not enqueue an attributeChanged reaction when it mutates the style attribute but the style attribute is not observed",
-      "A webkit prefixed dashed property (-webkit-filter) on CSSStyleDeclaration must enqueue an attributeChanged reaction when it adds the observed style attribute",
-      "A webkit prefixed dashed property (-webkit-filter) on CSSStyleDeclaration must enqueue an attributeChanged reaction when it mutates the observed style attribute",
-      "A webkit prefixed dashed property (-webkit-filter) on CSSStyleDeclaration must not enqueue an attributeChanged reaction when it adds the style attribute but the style attribute is not observed",
-      "A webkit prefixed dashed property (-webkit-filter) on CSSStyleDeclaration must not enqueue an attributeChanged reaction when it mutates the style attribute but the style attribute is not observed"
-    ]
-  },
+  "custom-elements/reactions/CSSStyleDeclaration.html": 30,
   "custom-elements/reactions/customized-builtins/HTMLAreaElement.html": 16,
   "custom-elements/reactions/customized-builtins/HTMLBaseElement.html": 4,
   "custom-elements/reactions/customized-builtins/HTMLButtonElement.html": 20,
