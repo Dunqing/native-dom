@@ -1,8 +1,15 @@
 import { notifyIntersectionObservers } from "./layout/observers.js";
 import { type Location, setLocationHref } from "./platform/platform.js";
 import { VirtualConsole, VirtualConsolePrinter } from "./virtual-console.js";
+import { checkBrowserOption } from "./errors.js";
 
 export interface WindowOptions {
+  /**
+   * The browser to emulate: `"chromium"` (the default). `"firefox"` is accepted but throws
+   * until the Firefox profile exists. Fixed per process: the first window sets it, and a
+   * window asking for another throws (docs/design/browser-profiles.md).
+   */
+  browser?: "chromium" | "firefox";
   console?: typeof globalThis.console;
   height?: number;
   /** The document's markup. Without a doctype the document is in quirks mode, as in Chromium. */
@@ -56,6 +63,7 @@ export interface WindowOptions {
 export const integerTimerIdsOption = Symbol.for("@native-dom/runtime.integerTimerIds");
 
 export interface NormalizedWindowOptions {
+  browser: "chromium" | "firefox";
   console: typeof globalThis.console;
   consoleProvided: boolean;
   height: number;
@@ -107,6 +115,7 @@ export function normalizeWindowOptions(
     const width = numberOption(htmlOrOptions.width ?? viewport?.width, 1024);
     const height = numberOption(htmlOrOptions.height ?? viewport?.height, 768);
     return {
+      browser: checkBrowserOption(htmlOrOptions.browser, "Window option `browser`"),
       console: htmlOrOptions.console ?? globalThis.console,
       consoleProvided: "console" in htmlOrOptions && htmlOrOptions.console !== undefined,
       height,
@@ -125,6 +134,7 @@ export function normalizeWindowOptions(
   }
 
   return {
+    browser: "chromium",
     console: globalThis.console,
     consoleProvided: false,
     height: 768,

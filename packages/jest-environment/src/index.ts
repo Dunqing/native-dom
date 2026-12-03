@@ -1,5 +1,9 @@
 import { TestEnvironment } from "jest-environment-node";
-import { checkBooleanOption, checkOptionNames } from "@native-dom/runtime/internal";
+import {
+  checkBooleanOption,
+  checkBrowserOption,
+  checkOptionNames
+} from "@native-dom/runtime/internal";
 import { createWindowGlobals, type RegisterOptions } from "@native-dom/runtime/register";
 
 type EnvironmentConfig = ConstructorParameters<typeof TestEnvironment>[0];
@@ -42,22 +46,33 @@ export default class NativeDomEnvironment extends TestEnvironment {
   customExportConditions = ["browser"];
 
   /**
-   * `testEnvironmentOptions: { nativeDom: { layout: true } }` turns native layout on, and
-   * `nativeDom: { url, html }` set the test document's URL and markup.
+   * `testEnvironmentOptions: { nativeDom: { layout: true } }` turns native layout on,
+   * `nativeDom: { url, html }` set the test document's URL and markup, and
+   * `nativeDom: { browser }` the browser to emulate (`"chromium"`, the default).
    */
   constructor(config: EnvironmentConfig, context: EnvironmentContext) {
     super(config, context);
     const options = config.projectConfig.testEnvironmentOptions as {
-      nativeDom?: { layout?: unknown; timers?: unknown; url?: unknown; html?: unknown };
+      nativeDom?: {
+        browser?: unknown;
+        layout?: unknown;
+        timers?: unknown;
+        url?: unknown;
+        html?: unknown;
+      };
     };
     const nativeDom = options?.nativeDom;
     checkOptionNames(
       nativeDom,
       "testEnvironmentOptions.nativeDom",
-      ["layout", "url", "html"],
+      ["browser", "layout", "url", "html"],
       ["timers"]
     );
     checkBooleanOption(nativeDom?.layout, "testEnvironmentOptions.nativeDom.layout");
+    const browser = checkBrowserOption(
+      nativeDom?.browser,
+      "testEnvironmentOptions.nativeDom.browser"
+    );
     if (nativeDom?.timers !== undefined && nativeDom.timers !== "node") {
       throw new Error(
         "@native-dom/jest-environment: testEnvironmentOptions.nativeDom.timers " +
@@ -66,6 +81,7 @@ export default class NativeDomEnvironment extends TestEnvironment {
       );
     }
     this.#options = {
+      browser,
       layout: nativeDom?.layout === true,
       url: nativeDom?.url === undefined ? undefined : String(nativeDom.url),
       html: nativeDom?.html === undefined ? undefined : String(nativeDom.html)

@@ -11,6 +11,30 @@ use crate::stylo;
 
 use super::document::NativeDocument;
 
+/// Fixes the browser profile of this process (`"chromium"` or `"firefox"`) for every window
+/// and thread in it. Throws when another profile is already fixed, or for an unknown name.
+#[napi]
+pub fn set_browser_profile(browser: String) -> Result<()> {
+    let Some(profile) = crate::BrowserProfile::from_name(&browser) else {
+        return Err(napi::Error::new(
+            napi::Status::InvalidArg,
+            format!("unknown browser profile {browser:?}; expected \"chromium\" or \"firefox\""),
+        ));
+    };
+    crate::set_browser_profile(profile).map_err(|fixed| {
+        napi::Error::new(
+            napi::Status::GenericFailure,
+            format!(
+                "this process already emulates {:?}, so a window can't use {:?}: the browser \
+                 profile is fixed per process. Run the other browser in a Vitest project or \
+                 Jest run of its own.",
+                fixed.name(),
+                profile.name()
+            ),
+        )
+    })
+}
+
 /// Registers the function constraint validation uses for the `pattern` attribute on this
 /// thread: `(pattern, value)` returns 0 when `value` matches, 1 when it doesn't, and 2 when
 /// the pattern doesn't compile. native-core has no ECMAScript regular expressions, so the

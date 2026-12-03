@@ -4,6 +4,7 @@ import { fileResetKey, type FileReset } from "./file-reset.js";
 import { Window, type WindowOptions } from "@native-dom/runtime";
 import {
   checkBooleanOption,
+  checkBrowserOption,
   checkLayoutBinding,
   checkOptionNames,
   getRuntimeStats,
@@ -405,6 +406,15 @@ type NativeElement = NonNullable<NativeDocument["documentElement"]>;
 
 const DEFAULT_HTML = "<!DOCTYPE html>";
 
+/**
+ * `environmentOptions: { nativeDom: { browser } }`: the browser to emulate, `"chromium"` by
+ * default. nativeDomBrowser() sets it from the browser-mode instance it replaces.
+ */
+function browserOption(options: unknown): "chromium" | "firefox" {
+  const nativeDom = (options as { nativeDom?: { browser?: unknown } } | undefined)?.nativeDom;
+  return checkBrowserOption(nativeDom?.browser, "environmentOptions.nativeDom.browser");
+}
+
 /** `environmentOptions: { nativeDom: { url, html } }`: the test document's URL and markup. */
 function documentOptions(options: unknown): { url: string; html: string } {
   const nativeDom = (options as { nativeDom?: { url?: unknown; html?: unknown } } | undefined)
@@ -427,7 +437,7 @@ function checkRemovedOptions(options: unknown): void {
   checkOptionNames(
     nativeDom,
     "environmentOptions.nativeDom",
-    ["layout", "url", "html"],
+    ["browser", "layout", "url", "html"],
     ["timers"]
   );
   checkBooleanOption(
@@ -492,6 +502,7 @@ export const environment: Environment = {
     const document = documentOptions(options);
     const window = new Window({
       ...document,
+      browser: browserOption(options),
       layout: layoutOption(options),
       [integerTimerIdsOption]: integerTimerIds(options),
       // Uncaught errors fail the test, as under jsdom and happy-dom.

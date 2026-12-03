@@ -16,11 +16,12 @@ error naming their replacement; see
 
 `environmentOptions.nativeDom`:
 
-| Option   | Default                 | Meaning                                                                                                                                                                |
-| -------- | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `layout` | `false`                 | Lay documents out with the native layout engine (a binding built with the `layout` feature): real geometry, hit testing and scrolling. Off: jsdom-style zero geometry. |
-| `url`    | `http://localhost:3000` | The test document's URL. Assigning `location.href` later changes only the URL ([Navigation](migration.md#navigation)).                                                 |
-| `html`   | `<!DOCTYPE html>`       | The test document's markup. Without a doctype the document is in quirks mode, as in Chromium.                                                                          |
+| Option    | Default                 | Meaning                                                                                                                                                                                                        |
+| --------- | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `browser` | `"chromium"`            | The browser to emulate. `"firefox"` is accepted but throws "not supported yet" until its profile exists. Fixed per process: a second, different value throws ([Browser profiles](design/browser-profiles.md)). |
+| `layout`  | `false`                 | Lay documents out with the native layout engine (a binding built with the `layout` feature): real geometry, hit testing and scrolling. Off: jsdom-style zero geometry.                                         |
+| `url`     | `http://localhost:3000` | The test document's URL. Assigning `location.href` later changes only the URL ([Navigation](migration.md#navigation)).                                                                                         |
+| `html`    | `<!DOCTYPE html>`       | The test document's markup. Without a doctype the document is in quirks mode, as in Chromium.                                                                                                                  |
 
 `nativeDom(options)`, the Vitest plugin from `@native-dom/vitest/config`:
 
@@ -37,18 +38,21 @@ error naming their replacement; see
 ### `@native-dom/vitest/browser`
 
 `nativeDomBrowser()` takes no options. It sets `environmentOptions.nativeDom.layout` to
-`true` and keeps the project's other `nativeDom` options. It also sets
+`true` and keeps the project's other `nativeDom` options. Unless `nativeDom.browser` is
+set, it takes the browser from the browser-mode instances it replaces
+(`test.browser.instances[].browser`: `chromium`, `chrome` and `edge` are Chromium); it
+throws for instances of several profiles and for WebKit. It also sets
 `environmentOptions["@native-dom/vitest/browser"]`, an internal channel to the
 environment (integer timer ids, as Chromium returns), which isn't a user option.
 
 ### `@native-dom/jest-environment`
 
-`testEnvironmentOptions.nativeDom`: `layout`, `url` and `html`, as for
+`testEnvironmentOptions.nativeDom`: `browser`, `layout`, `url` and `html`, as for
 `@native-dom/vitest`.
 
 ### `@native-dom/runtime/register`
 
-`register(options)` and `createWindowGlobals(options)`: `layout`, `url` and `html`, as for
+`register(options)` and `createWindowGlobals(options)`: `browser`, `layout`, `url` and `html`, as for
 `@native-dom/vitest`.
 
 ### `@native-dom/runtime`: `new Window(options)`
@@ -61,6 +65,7 @@ environment (integer timer ids, as Chromium returns), which isn't a user option.
 | `url`            | `about:blank` | The document's URL.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `width`          | `1024`        | The viewport width (`innerWidth`, `outerWidth`, `screen.width`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `height`         | `768`         | The viewport height.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `browser`        | `"chromium"`  | The browser to emulate, as above.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `layout`         | `false`       | Native layout, as above.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | `uncaughtErrors` | `"console"`   | Where errors nothing handled go: `"console"` writes them to the window's console; `"host"` also reports them to Node as uncaught, so a test runner fails the test. The test environments use `"host"`.                                                                                                                                                                                                                                                                                                                                                                    |
 | `console`        | `console`     | The console the window writes to.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |

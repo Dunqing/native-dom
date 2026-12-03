@@ -186,6 +186,7 @@ import {
 } from "../platform/platform.js";
 import { NodeFilter, NodeIterator, TreeWalker } from "../traversal.js";
 import { installInterfaceTags } from "../interface-tags.js";
+import { fixProcessBrowser } from "../profile/browser.js";
 import { windowLazyHostProperties } from "../host-globals.js";
 import {
   createFetchFunction,
@@ -1010,6 +1011,7 @@ export class Window extends EventTarget {
     Object.defineProperties(this, windowViewportDescriptors);
     Object.defineProperties(this, windowLazyHostProperties);
     const options = normalizeWindowOptions(htmlOrOptions, url);
+    fixProcessBrowser(options.browser);
     this._nativeLayout = options.layout;
     this.#nodeTimers = options.timers === "node";
     if (options.uncaughtErrors === "host") {

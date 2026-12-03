@@ -33,6 +33,6 @@ pub use query::{
     compile_selector, release_selector, selector_specificity, FormControlNames,
     InsertedFormControlNames,
 };
-pub use state::set_pattern_evaluator;
+pub use state::{set_browser_profile, set_pattern_evaluator};
 #[cfg(feature = "stylo")]
 pub use style::{stylo_set_prefers_reduced_motion, stylo_supports};

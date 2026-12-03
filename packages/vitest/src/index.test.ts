@@ -904,17 +904,31 @@ describe("native-dom Vitest environment", () => {
     await expect(setupEnvironment({ nativeDom: { layuot: true } })).rejects.toThrow(
       new TypeError(
         "environmentOptions.nativeDom.layuot is not an option; did you mean " +
-          "environmentOptions.nativeDom.layout? Options: layout, url, html. " +
+          "environmentOptions.nativeDom.layout? Options: browser, layout, url, html. " +
           "https://github.com/Dunqing/native-dom/blob/main/docs/options.md#user-facing"
       )
     );
     await expect(setupEnvironment({ nativeDom: { width: 800 } })).rejects.toThrow(
-      /^environmentOptions\.nativeDom\.width is not an option\. Options: layout, url, html\./
+      /^environmentOptions\.nativeDom\.width is not an option\. Options: browser, layout, url, html\./
     );
     await expect(setupEnvironment({ nativeDom: { layout: "true" } })).rejects.toThrow(
       'environmentOptions.nativeDom.layout must be true or false, not "true"'
     );
     await expect(setupEnvironment({ nativeDom: true })).rejects.toThrow(TypeError);
+  });
+
+  it("emulates Chromium, takes browser: chromium and refuses firefox until its profile exists", async () => {
+    const { teardown } = await setupEnvironment({ nativeDom: { browser: "chromium" } });
+    await teardown();
+    await expect(setupEnvironment({ nativeDom: { browser: "firefox" } })).rejects.toThrow(
+      'environmentOptions.nativeDom.browser "firefox" is not supported yet'
+    );
+    await expect(setupEnvironment({ nativeDom: { browser: "webkit" } })).rejects.toThrow(
+      new TypeError(
+        'environmentOptions.nativeDom.browser must be "chromium" or "firefox", not "webkit". ' +
+          "https://github.com/Dunqing/native-dom/blob/main/docs/options.md#user-facing"
+      )
+    );
   });
 
   it("takes the document's URL and markup from environmentOptions.nativeDom", async () => {

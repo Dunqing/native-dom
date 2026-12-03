@@ -121,6 +121,14 @@ describe("@native-dom/jest-environment", () => {
     expect(() => createEnvironment({ nativeDom: { layout: 1 } })).toThrow(TypeError);
   });
 
+  it("takes browser: chromium and refuses firefox until its profile exists", () => {
+    expect(() => createEnvironment({ nativeDom: { browser: "chromium" } })).not.toThrow();
+    expect(() => createEnvironment({ nativeDom: { browser: "firefox" } })).toThrow(
+      'testEnvironmentOptions.nativeDom.browser "firefox" is not supported yet'
+    );
+    expect(() => createEnvironment({ nativeDom: { browser: "Chromium" } })).toThrow(TypeError);
+  });
+
   it("takes the document's URL and markup from testEnvironmentOptions.nativeDom", async () => {
     const environment = createEnvironment({
       nativeDom: { url: "https://example.test/app/", html: "<!DOCTYPE html><main>ready</main>" }

@@ -78,6 +78,26 @@ export function checkBooleanOption(value: unknown, subject: string): void {
   }
 }
 
+/**
+ * Checks the `browser` option and returns the profile it selects: `"chromium"` (the
+ * default) or `"firefox"`, which isn't implemented yet (docs/design/browser-profiles.md).
+ */
+export function checkBrowserOption(value: unknown, subject: string): "chromium" | "firefox" {
+  if (value === undefined || value === "chromium") {
+    return "chromium";
+  }
+  if (value === "firefox") {
+    throw new Error(
+      `${subject} "firefox" is not supported yet; native-dom emulates Chromium only. ` +
+        docsLink("design/browser-profiles.md", "phases")
+    );
+  }
+  throw new TypeError(
+    `${subject} must be "chromium" or "firefox", not ${describeValue(value)}. ` +
+      docsLink("options.md", "user-facing")
+  );
+}
+
 function describeValue(value: unknown): string {
   if (typeof value === "string") {
     return JSON.stringify(value);

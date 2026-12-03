@@ -192,6 +192,47 @@ function resolveDifferences(config: ResolvedViteConfig): ResolveDifferences {
   };
 }
 
+// Browser names of Vitest's providers (Playwright's, WebdriverIO's) by the profile that
+// emulates them.
+const instanceProfiles: Record<string, "chromium" | "firefox"> = {
+  chromium: "chromium",
+  chrome: "chromium",
+  edge: "chromium",
+  firefox: "firefox"
+};
+
+/**
+ * The profile of the browser-mode instances a project lists (`test.browser.instances[].browser`),
+ * or undefined when it lists none. Throws for instances of several browsers, since a process
+ * emulates one, and for a browser without a profile (WebKit, Safari).
+ */
+export function instanceBrowser(instances: unknown): "chromium" | "firefox" | undefined {
+  if (!Array.isArray(instances)) return undefined;
+  const names = unique(
+    instances
+      .map((instance) => (instance as { browser?: unknown } | null)?.browser)
+      .filter((name): name is string => typeof name === "string")
+  );
+  for (const name of names) {
+    if (!Object.hasOwn(instanceProfiles, name)) {
+      throw new TypeError(
+        `nativeDomBrowser(): native-dom has no profile for the browser-mode instance ` +
+          `${JSON.stringify(name)}; it emulates "chromium" or "firefox". Set ` +
+          "test.environmentOptions.nativeDom.browser to choose one."
+      );
+    }
+  }
+  const profiles = [...new Set(names.map((name) => instanceProfiles[name]))];
+  if (profiles.length > 1) {
+    throw new TypeError(
+      `nativeDomBrowser(): test.browser.instances name browsers of several profiles ` +
+        `(${names.join(", ")}), and a process emulates one. Use a project per browser, or set ` +
+        "test.environmentOptions.nativeDom.browser."
+    );
+  }
+  return profiles[0];
+}
+
 /**
  * Runs a Vitest browser-mode project in Node on native-dom, with layout on:
  * `vitest/browser` (`page`, `userEvent`, locators, `expect.element`,
@@ -199,7 +240,9 @@ function resolveDifferences(config: ResolvedViteConfig): ResolveDifferences {
  * DOM with Chromium's input semantics. The project's own `test.browser.commands`
  * run in Vitest's main process, as in Chromium mode. Add it to the browser project's
  * plugins; it turns `test.browser` off for that project. It throws when the
- * native-dom binding is built without the `layout` feature.
+ * native-dom binding is built without the `layout` feature. It emulates the browser the
+ * project's `test.browser.instances` name (`environmentOptions.nativeDom.browser`, which
+ * wins when set; docs/design/browser-profiles.md).
  *
  * It leaves out `nativeDom()` from `@native-dom/vitest/config`: in browser
  * mode on threads its young-generation size added about a quarter to peak
@@ -221,6 +264,14 @@ export function nativeDomBrowser(): Plugin {
       dist = resolveVitestDist(resolve(config.root ?? "."));
       // Edited in place, as nativeDom() does: Vitest resolves projects from this object.
       const test = ((config as { test?: TestOptions }).test ??= {});
+      const nativeDomOptions = test.environmentOptions?.nativeDom as
+        | { browser?: unknown }
+        | undefined;
+      // The profile of the browser this project ran in; an explicit option wins.
+      const browser =
+        nativeDomOptions?.browser === undefined
+          ? instanceBrowser(test.browser?.instances)
+          : undefined;
       // Keeps the browser options the client code reads (locators, provider options).
       test.browser = { ...test.browser, enabled: false };
       // Browser mode's default timeouts, which Vitest picks from browser.enabled: 15 s per test
@@ -234,7 +285,11 @@ export function nativeDomBrowser(): Plugin {
       }
       test.environmentOptions = {
         ...test.environmentOptions,
-        nativeDom: { ...test.environmentOptions?.nativeDom, layout: true },
+        nativeDom: {
+          ...(browser === undefined ? {} : { browser }),
+          ...test.environmentOptions?.nativeDom,
+          layout: true
+        },
         // Integer timer ids, as Chromium returns: browser-mode tests are written against a
         // browser (docs/design/defaults.md, "Timer handles"). Internal, not a user option.
         "@native-dom/vitest/browser": { integerTimerIds: true }

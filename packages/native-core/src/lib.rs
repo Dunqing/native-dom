@@ -44,15 +44,82 @@ pub use serializer::{serialize_children, serialize_node, text_content};
 
 pub use self::napi::{
     compile_selector, parse_html_document_native, release_selector, selector_specificity,
-    set_pattern_evaluator, FormControlNames, InsertedFormControlNames, NativeDocument,
-    WindowNamedObjects, WindowNamedProperties,
+    set_browser_profile as set_browser_profile_native, set_pattern_evaluator, FormControlNames,
+    InsertedFormControlNames, NativeDocument, WindowNamedObjects, WindowNamedProperties,
 };
 #[cfg(feature = "stylo")]
 pub use self::napi::{
     stylo_set_prefers_reduced_motion, stylo_supports, StyloDeclarations, StyloStyleSheet,
 };
 
+/// The browser a process emulates (docs/design/browser-profiles.md). Fixed per process: Stylo's
+/// prefs are process-global and parsed sheet contents are shared across documents, so the
+/// first window sets it and a window asking for another profile fails.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BrowserProfile {
+    Chromium,
+    Firefox,
+}
+
+impl BrowserProfile {
+    pub fn from_name(name: &str) -> Option<Self> {
+        match name {
+            "chromium" => Some(Self::Chromium),
+            "firefox" => Some(Self::Firefox),
+            _ => None,
+        }
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Chromium => "chromium",
+            Self::Firefox => "firefox",
+        }
+    }
+}
+
+static BROWSER_PROFILE: std::sync::OnceLock<BrowserProfile> = std::sync::OnceLock::new();
+
+/// Fixes the process's profile. Returns the profile already fixed when it differs.
+pub fn set_browser_profile(profile: BrowserProfile) -> Result<(), BrowserProfile> {
+    let fixed = *BROWSER_PROFILE.get_or_init(|| profile);
+    if fixed == profile {
+        Ok(())
+    } else {
+        Err(fixed)
+    }
+}
+
+/// The process's profile; Chromium, and fixed as Chromium, when no window chose one.
+/// Read it where behavior differs by profile, outside per-node and per-attribute paths
+/// (docs/design/performance.md).
+pub fn browser_profile() -> BrowserProfile {
+    *BROWSER_PROFILE.get_or_init(|| BrowserProfile::Chromium)
+}
+
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod browser_profile_tests {
+    use super::*;
+
+    // Tests share one process, whose profile is Chromium.
+    #[test]
+    fn profile_is_fixed_per_process() {
+        assert_eq!(set_browser_profile(BrowserProfile::Chromium), Ok(()));
+        assert_eq!(set_browser_profile(BrowserProfile::Chromium), Ok(()));
+        assert_eq!(browser_profile(), BrowserProfile::Chromium);
+        assert_eq!(
+            set_browser_profile(BrowserProfile::Firefox),
+            Err(BrowserProfile::Chromium)
+        );
+        assert_eq!(
+            BrowserProfile::from_name("firefox"),
+            Some(BrowserProfile::Firefox)
+        );
+        assert_eq!(BrowserProfile::from_name("webkit"), None);
+    }
+}
 #[cfg(test)]
 mod zero_alloc_tests;

@@ -136,7 +136,7 @@ import {
   XMLSerializer
 } from "./index.js";
 import { checkLayoutBinding } from "./layout/layout.js";
-import { checkBooleanOption, checkOptionNames } from "./errors.js";
+import { checkBooleanOption, checkBrowserOption, checkOptionNames } from "./errors.js";
 
 const installedGlobals = new Map<string, { exists: boolean; value: unknown }>();
 
@@ -529,6 +529,11 @@ export const nativeDomGlobalNames = [
 
 export interface RegisterOptions {
   /**
+   * The browser to emulate: `"chromium"` (the default); `"firefox"` throws until the
+   * Firefox profile exists. Fixed per process (docs/design/browser-profiles.md).
+   */
+  browser?: "chromium" | "firefox";
+  /**
    * Lay documents out with the native layout engine (a binding built with the `layout`
    * feature): real geometry, hit testing and scrolling. Off by default.
    */
@@ -555,11 +560,18 @@ export function createWindowGlobals(
   window: Window;
   globals: Map<string, unknown>;
 } {
-  checkOptionNames(options, "createWindowGlobals(options)", ["layout", "url", "html"], ["timers"]);
+  checkOptionNames(
+    options,
+    "createWindowGlobals(options)",
+    ["browser", "layout", "url", "html"],
+    ["timers"]
+  );
   checkBooleanOption(options?.layout, "createWindowGlobals(options).layout");
+  const browser = checkBrowserOption(options?.browser, "createWindowGlobals(options).browser");
   // A doctype keeps the test document in standards mode, as app pages are
   // (docs/design/defaults.md).
   const window = new Window({
+    browser,
     html: options.html ?? "<!DOCTYPE html>",
     url: options.url ?? "http://localhost:3000",
     layout: options.layout === true,
@@ -761,8 +773,9 @@ export function createWindowGlobals(
 let restoreNamedProperties: (() => void) | null = null;
 
 export function register(options: RegisterOptions = {}): Window {
-  checkOptionNames(options, "register(options)", ["layout", "url", "html"], ["timers"]);
+  checkOptionNames(options, "register(options)", ["browser", "layout", "url", "html"], ["timers"]);
   checkBooleanOption(options?.layout, "register(options).layout");
+  checkBrowserOption(options?.browser, "register(options).browser");
   const { window, globals } = createWindowGlobals(options);
   for (const [name, value] of globals) {
     if (name === "location") {

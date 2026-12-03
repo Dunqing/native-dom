@@ -6,7 +6,7 @@ import { isMainThread } from "node:worker_threads";
 import { describe, expect, it } from "vite-plus/test";
 import { createVitest, startVitest } from "vitest/node";
 import { nativeDom } from "../config.js";
-import { nativeDomBrowser } from "./index.js";
+import { instanceBrowser, nativeDomBrowser } from "./index.js";
 import { bindingHasLayout, checkBrowserLayout, checkLayoutBinding } from "./layout-check.js";
 import { resetOwnModules, type RunnerModule } from "./reuse.js";
 import {
@@ -68,6 +68,29 @@ describe("nativeDomBrowser()", () => {
     expect(configured({ environment: "native-dom" }).environment).toBe("native-dom");
     expect(configured({ environment: "@native-dom/vitest" }).environment).toBe(
       "@native-dom/vitest"
+    );
+  });
+
+  it("emulates the browser of the instances it replaces, unless the option names one", () => {
+    const instances = (...names: string[]) => names.map((browser) => ({ browser }));
+    expect(
+      configured({ browser: { instances: instances("chromium") } }).environmentOptions.nativeDom
+    ).toEqual({ browser: "chromium", layout: true });
+    expect(
+      configured({
+        browser: { instances: instances("firefox") },
+        environmentOptions: { nativeDom: { browser: "chromium" } }
+      }).environmentOptions.nativeDom
+    ).toEqual({ browser: "chromium", layout: true });
+    expect(instanceBrowser(undefined)).toBeUndefined();
+    expect(instanceBrowser([])).toBeUndefined();
+    expect(instanceBrowser(instances("chrome", "chromium"))).toBe("chromium");
+    expect(instanceBrowser(instances("firefox"))).toBe("firefox");
+    expect(() => instanceBrowser(instances("chromium", "firefox"))).toThrow(
+      /instances name browsers of several profiles \(chromium, firefox\)/
+    );
+    expect(() => instanceBrowser(instances("webkit"))).toThrow(
+      /no profile for the browser-mode instance "webkit"/
     );
   });
 
