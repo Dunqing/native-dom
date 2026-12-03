@@ -752,6 +752,11 @@ behavior.
 - An unknown or misspelled option of the Vitest and Jest environments, `nativeDom()` or
   `register()` throws a `TypeError` naming the closest one, and a non-boolean `layout`
   throws ([Options](#options)).
+- Under Jest, teardown undoes a test file's changes to the interface objects the worker's
+  files share (`HTMLElement.prototype.scrollIntoView = jest.fn()`,
+  `Object.defineProperty(HTMLElement.prototype, "offsetHeight", { value: 50 })`, a deleted
+  member); in 0.0.10 they reached the worker's later files. A suite whose setup file
+  patches the prototypes keeps working: the setup file runs again for every test file.
 - Script navigation to another URL still changes only the URL, as in 0.0.10. New:
   `location.reload()` (a no-op in 0.0.10) and `javascript:` URLs throw
   `NotSupportedError`, and a fragment-only change through `location.href`, `assign()` or

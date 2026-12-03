@@ -297,13 +297,64 @@ describe("@native-dom/jest-environment", () => {
           Object.getOwnPropertySymbols(HTMLElement.prototype).length]`
       )
     ).toEqual(before);
-    // A value that isn't a function or object made by the file stays, as the runtime's own.
-    expect(run(second, `["fileGetter" in Element.prototype, HTMLElement.extra]`)).toEqual([
+    expect(run(second, `["fileGetter" in Element.prototype, "extra" in HTMLElement]`)).toEqual([
       false,
-      1
+      false
     ]);
-    run(second, `delete HTMLElement.extra`);
     await second.teardown();
+  });
+
+  it("undoes primitive patches, deletions and overwrites of interface members", async () => {
+    const read = `{
+      const el = document.createElement("div");
+      document.body.append(el);
+      [el.offsetHeight, el.offsetWidth, el.myFlag, typeof el.scrollIntoView, typeof el.focus,
+        el.fromFile, Object.getOwnPropertyDescriptor(Element.prototype, "id").enumerable]
+    }`;
+    const first = createEnvironment();
+    await first.setup();
+    const before = run<unknown[]>(first, read);
+    run(
+      first,
+      `Object.defineProperty(HTMLElement.prototype, "offsetHeight", { configurable: true, value: 50 });
+       Object.defineProperty(HTMLElement.prototype, "offsetWidth", { configurable: true, get: () => 60 });
+       Element.prototype.myFlag = true;
+       delete Element.prototype.scrollIntoView;
+       HTMLElement.prototype.focus = undefined;
+       Node.prototype.fromFile = "A";
+       Object.defineProperty(Element.prototype, "id", { enumerable: false });`
+    );
+    expect(run(first, read)).toEqual([50, 60, true, "undefined", "undefined", "A", false]);
+    await first.teardown();
+    const second = createEnvironment();
+    await second.setup();
+    expect(run(second, read)).toEqual(before);
+    await second.teardown();
+  });
+
+  it("restores a member a file replaced with a Proxy whose traps throw", async () => {
+    const first = createEnvironment();
+    await first.setup();
+    const focus = run(first, "Element.prototype.focus");
+    run(
+      first,
+      `const throwing = new Proxy(Element.prototype.focus, {
+         get() { throw new Error("strict proxy"); },
+         getPrototypeOf() { throw new Error("strict proxy"); }
+       });
+       Element.prototype.focus = throwing;
+       const { proxy, revoke } = Proxy.revocable({}, {});
+       Element.prototype.revoked = proxy;
+       revoke();`
+    );
+    await expect(first.teardown()).resolves.toBeUndefined();
+    const second = createEnvironment();
+    await second.setup();
+    expect(run(second, `[Element.prototype.focus, "revoked" in Element.prototype]`)).toEqual([
+      focus,
+      false
+    ]);
+    await expect(second.teardown()).resolves.toBeUndefined();
   });
 
   it("puts back the interface members a file replaced with Jest mocks", async () => {

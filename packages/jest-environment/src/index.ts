@@ -113,12 +113,16 @@ export default class NativeDomEnvironment extends TestEnvironment {
  * that patches one leaves its patch to the next files, and the patch keeps the file's
  * whole context alive: Testing Library's user-event wraps `HTMLElement.prototype.focus`
  * once per file, as its marker symbol is new in each one, so each file's wrapper calls
- * the previous file's. Teardown undoes what the file did: an own property whose value,
- * getter or setter the file's context made goes back to the worker's baseline, or is
- * deleted if the baseline has none. Jest mocks count as made by the file: a `jest.fn()`
- * left on `Element.prototype` pins the file's context the same way. The baseline is taken
- * at the first setup, and a property the runtime adds later joins it when a teardown first
- * sees it, so each file pays for one scan, not a copy.
+ * the previous file's. Teardown undoes what the file did, from a baseline of descriptors
+ * taken at the worker's first setup: a property whose descriptor differs goes back to the
+ * baseline's, one the file deleted is defined again, and one the baseline doesn't have is
+ * deleted. That covers primitives too (`Object.defineProperty(HTMLElement.prototype,
+ * "offsetHeight", { value: 50 })`), and Jest mocks, which are made in the outer realm yet
+ * pin the file's context through its ModuleMocker. Only descriptors are compared, so a
+ * Proxy a file leaves on a member can't make teardown throw. Each file pays for one scan
+ * of the own keys, not a copy. The runtime adds nothing to these objects after it loads,
+ * and Jest's protection symbol on the installed constructors is left alone: Jest's
+ * globals cleanup, which runs after this, would empty an unprotected constructor.
  *
  * jest-environment-node also gives every file the worker's own `Buffer`, `ArrayBuffer` and
  * `Uint8Array`, which jsdom's environment doesn't, so a polyfill a file installs on them
@@ -137,7 +141,11 @@ function recordInterfaces(global: object, globals: ReadonlyMap<string, unknown>)
       const descriptors = Object.getOwnPropertyDescriptors(target);
       baseline.set(
         target,
-        new Map(Reflect.ownKeys(descriptors).map((key) => [key, descriptors[key as string]]))
+        new Map(
+          Reflect.ownKeys(descriptors)
+            .filter((key) => key !== jestProtectSymbol)
+            .map((key) => [key, descriptors[key as string]])
+        )
       );
     }
     interfaceBaseline = baseline;
@@ -151,48 +159,49 @@ function recordInterfaces(global: object, globals: ReadonlyMap<string, unknown>)
     interfaceBaselineShared = true;
   }
   const baseline = interfaceBaseline;
-  const contextFunction = (global as { Function: FunctionConstructor }).Function;
-  const contextObject = (global as { Object: ObjectConstructor }).Object;
-  // Most values are the runtime's own methods and accessors: one prototype read rules
-  // them out before the walk up the chain. Jest's mock functions (`jest.fn()`, the
-  // replacement `jest.spyOn` installs) are made in the outer realm, yet each holds its
-  // file's ModuleMocker and through it the file's global, so they count as the file's.
-  const madeInContext = (value: unknown) => {
-    if ((typeof value !== "function" && typeof value !== "object") || value === null) {
-      return false;
-    }
-    const proto: unknown = Object.getPrototypeOf(value);
-    if (proto === Function.prototype) {
-      return (value as { _isMockFunction?: unknown })._isMockFunction === true;
-    }
-    if (proto === Object.prototype) {
-      return false;
-    }
-    return value instanceof contextFunction || value instanceof contextObject;
-  };
   return () => {
     for (const [target, before] of baseline) {
+      let kept = 0;
       for (const key of Reflect.ownKeys(target)) {
-        const descriptor = Reflect.getOwnPropertyDescriptor(target, key)!;
-        if (
-          !madeInContext(descriptor.value) &&
-          !madeInContext(descriptor.get) &&
-          !madeInContext(descriptor.set)
-        ) {
-          if (!before.has(key)) {
-            before.set(key, descriptor);
-          }
+        if (key === jestProtectSymbol) {
           continue;
         }
         const original = before.get(key);
         if (original) {
-          Reflect.defineProperty(target, key, original);
+          kept += 1;
+          if (!sameDescriptor(Reflect.getOwnPropertyDescriptor(target, key)!, original)) {
+            // A property the file made non-configurable, or a target it froze, can't be
+            // put back; the next file sees it as a browser page would.
+            Reflect.defineProperty(target, key, original);
+          }
         } else {
           Reflect.deleteProperty(target, key);
         }
       }
+      if (kept < before.size) {
+        for (const [key, original] of before) {
+          if (!Object.hasOwn(target, key)) {
+            Reflect.defineProperty(target, key, original);
+          }
+        }
+      }
     }
   };
+}
+
+/**
+ * Whether a property is as the baseline has it. Only the descriptors are compared, never
+ * the values' own properties, so a Proxy a file left behind can't throw here.
+ */
+function sameDescriptor(current: PropertyDescriptor, original: PropertyDescriptor): boolean {
+  return (
+    Object.is(current.value, original.value) &&
+    current.get === original.get &&
+    current.set === original.set &&
+    current.writable === original.writable &&
+    current.enumerable === original.enumerable &&
+    current.configurable === original.configurable
+  );
 }
 
 /** The interface objects a file can patch: the window's classes and the worker's typed arrays. */
