@@ -360,6 +360,17 @@ fn rewrap_nested_declarations(rules: &Arc<Locked<CssRules>>, lock: &SharedRwLock
     }
 }
 
+/// Whether `contents` has an `@import` rule, which can only come first.
+fn has_import_rule(contents: &StylesheetContents, lock: &SharedRwLock) -> bool {
+    let guard = lock.read();
+    contents
+        .rules
+        .read_with(&guard)
+        .0
+        .iter()
+        .any(|rule| matches!(rule, CssRule::Import(_)))
+}
+
 /// Parsed, font-normalized contents for `css`, and whether they are shared.
 fn contents_for(css: &str, lock: &SharedRwLock) -> (Arc<StylesheetContents>, bool) {
     let parse = || parse_normalized(css, lock);
@@ -379,6 +390,11 @@ fn contents_for(css: &str, lock: &SharedRwLock) -> (Arc<StylesheetContents>, boo
     // Parsed outside the cache's mutex, so other threads aren't held up.
     let contents = {
         let parsed = parse();
+        // `@IMPORT` or `@\69mport` gets past the text check above. An imported sheet
+        // stays under this thread's lock, so its contents can't be shared.
+        if has_import_rule(&parsed, lock) {
+            return (parsed, false);
+        }
         rewrap_nested_declarations(&parsed.rules, lock);
         let guard = lock.read();
         parsed.deep_clone(&SharedRwLock::read_only(), None, &guard)
@@ -1248,6 +1264,32 @@ mod tests {
         assert!(n * entry_cost(&first) > UNUSED_TEXT_BUDGET / 2);
         assert!(count(&long_css("held")), "a held entry stays");
         drop(held);
+    }
+
+    #[test]
+    fn sheets_with_import_rules_in_any_spelling_are_not_shared() {
+        // The text check sees only `@import`; the rest are found after parsing. A shared
+        // imported sheet stayed under the first thread's lock, and reading it on another
+        // thread aborted the process.
+        for at in ["@import", "@IMPORT", "@Import", "@\\69mport"] {
+            let css = format!("{at} url(\"data:text/css,p{{}}\"); .x {{ color: red }} /* {at} */");
+            let first = CssomSheet::new(&css);
+            assert!(first.import_info(&[0]).is_some(), "{at}: an import rule");
+            assert!(
+                !Arc::ptr_eq(&contents(&first), &contents(&CssomSheet::new(&css))),
+                "{at}"
+            );
+            std::thread::spawn(move || {
+                let sheet = CssomSheet::new(&css);
+                assert!(sheet.import_info(&[0]).is_some(), "{at}");
+                let mut imported = sheet.import_sheet(&[0]).unwrap();
+                imported.replace("p { color: blue }");
+                assert_eq!(sheet.rule_css_text(&[1]), ".x { color: red; }");
+            })
+            .join()
+            .unwrap();
+            drop(first);
+        }
     }
 
     #[test]
