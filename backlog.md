@@ -188,3 +188,6 @@ Follow-ups reported by workers after the finishing rule (decisions.md 2026-12-01
 - (from t322 F22, 2026-12-03) No real-world suite runs a speedy-mode CSS-in-JS library (MUI's Emotion uses text nodes in tests); a Griffel/Stitches/JSS suite would let insertRule cost be tracked end to end.
 - (from t305 review of F13, 2026-12-03) Pre-existing (main's hand parser lowercased tags the same way): in XML documents type selectors match ignoring case: 'FOO' and 'foo' both match <Foo> and <foo> (Chromium: case-sensitive; ':not(foo)' wrongly excludes <Foo>). The indexed path compares the lowercased name through the lowercased tag index; fix by keeping the Servo path (or name, not lower_name) for non-HTML documents (low-medium).
 - (from t305 review of F13, 2026-12-03) Flake 'keeps CSS transitions running across fake timers a test installs and removes' hit once more in the layout package step (already in backlog via t190/t267).
+- (from t300 review of F08, 2026-12-03) backlog: document.open()/close() readyState as Chromium (loading, then complete).
+- (from t300 review of F08, 2026-12-03) backlog: mutation records for nodes the open()/write() parser inserts.
+- (from t300 review of F08, 2026-12-03) backlog: new Text() without a global document shouldn't follow windows the runtime makes for itself (createHTMLDocument, DOMParser, clones).
