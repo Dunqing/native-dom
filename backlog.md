@@ -148,3 +148,4 @@ Follow-ups reported by workers after the finishing rule (decisions.md 2026-12-01
 - (from t298 review of F06, 2026-12-03) Unverified, pre-existing (same on main): after el.style.color='red'; el.removeAttribute('style') on a parentless element, Chromium 158 serializes style="" and getAttribute('style') is ""; native-dom drops the attribute (null). Check whether reading el.style.cssText in the probe re-creates the attribute in Chromium before filing.
 - (from t278 F02, 2026-12-03) backlog: getElementsByTagName('foreignObject') still misses parsed SVG elements (t252 r3-X1, dropped in t258); localName is now camelCase, so a native query by the adjusted name would close it.
 - (from t278 F02, 2026-12-03) backlog: DocumentFragment.prototype.innerHTML still exists (t252 L11, non-standard).
+- (from t206, 2026-12-03; browser profiles) ua.css comment near line 1353 says Gecko gates popover behind a pref; it is stale (Firefox ships popover). Fix with phase 2.
