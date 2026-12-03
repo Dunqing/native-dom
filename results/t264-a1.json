@@ -1,0 +1,34 @@
+{
+  "task": "t264",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "0fb2b70e",
+  "main_sha": "0fb2b70e",
+  "reviewed_sha": "385c2d4 (wip/perf-2-t249, parent efd81e2); rebased on main c67ea09 as 0fb2b70e, also pushed to wip/perf-2-t264",
+  "research": "research/review/2026-12-03-t264/ on research/browser-mode-on-native-dom (dfeb2cc2): README, screen, shard data, scripts",
+  "gate": "AGENTS.md gate passed on 0fb2b70e (cargo fmt check, check, typecheck, test, build, pack:js:check, test:consumer, release:packages:pack, layout debug build + per-package tests). First attempt failed only on the fresh-checkout gotcha (jest-environment needs pnpm -w build before pnpm -w test). Fix touches only packages/jest-environment/src: no runtime/native-core change, so WPT, happy-dom upstream and native-core jobs not needed. CI disabled until release; no tag, release, npm or workflow action.",
+  "reproduced": [
+    "Both new tests (typed-array polyfill undo; first window freed) fail with main's index.ts and pass with the fix; the WeakRef GC test passed 8/8 reruns.",
+    "Screen (base main c67ea09, head 0fb2b70, baseB = base A/A, 3 runs): head jest-file-cycle nativeContexts 2 -> 1, retainedBytesPerFile 46.4k -> -42.4k, externalBytesPerFile 21.8k -> -1.38M, jsBytesPerFile 4.17M -> 4.23M (+1.4%); base vs baseB identical on every counter. Same as t249's screen."
+  ],
+  "measured": {
+    "build": "release --features layout binding md5 a53602a71c6da1df88b6fad2b7ffb161 on all sides; main/mainB = c67ea09 jest-environment dist, t249 = 0fb2b70 dist; 4-core 16 GB container; 2026-12-03",
+    "shard_1of8_runInBand_files_100_plus": {
+      "heap_MB": { "main": [605, 490], "mainB_AA": [652, 489], "t249": [605, 480] },
+      "rss_MB": { "main": [1189, 1070], "mainB_AA": [1372, 944], "t249": [1195, 967] },
+      "wall_s": { "main": [292, 233], "mainB_AA": [290, 229], "t249": [282, 235] },
+      "note": "r1 (mainB, t249, main) was the first run in a fresh real-world root and is inflated; r2 (t249, main, mainB) matches t249's 478-494 MB.",
+      "tests": "2219 passed, 48 skipped, 1 failed (known runInPlace AppsForm) in every run"
+    },
+    "verdict": "No heap, RSS or wall change outside the A/A spread; agrees with t249's claim that the fix is an isolation fix with no measurable memory win."
+  },
+  "review": "No bugs found. Teardown still only reverts values made in the file's context (or Jest mocks), so worker-realm state set by Node or Jest is untouched; deletes of non-configurable properties fail silently via Reflect. The second-setup prune drops only per-window values: createWindowGlobals sets the same names for every window, layout or not, so a multi-project worker can't prune a shared interface. Coverage is limited to Buffer, ArrayBuffer, Uint8Array and %TypedArray%, which are what jest-environment-node shares; fine.",
+  "summary": "t249's fix (385c2d4) is clean: both regression tests reproduce the bugs, the screen shows one fewer live context and the first window freed per Jest file, and shard 1/8 A/A rounds show no heap or wall change. Rebased on c67ea09 (docs only), gate passed, landed on main as 0fb2b70e.",
+  "gotchas": [
+    "A fresh container's first gate run fails at pnpm -w test for jest-environment (@native-dom/runtime/internal not found) until pnpm -w build has run once (already in AGENTS.md).",
+    "The Stop hook demands a remote branch named like the local one; name the local review branch wip/perf-2-<id> from the start.",
+    "Mattermost apps:install takes about 15 min in a fresh container; the packed native-core has no .node, copy the workspace binding in."
+  ],
+  "wip_branch": "wip/perf-2-t264 (0fb2b70e, = main)",
+  "ci": "CI disabled until release; no tag, release, npm or workflow action"
+}
