@@ -96,3 +96,4 @@ Follow-ups reported by workers after the finishing rule (decisions.md 2026-12-01
 - (from t220, optional, timed) isArrayIndex has two implementations (collections.ts regex, attribute-nodes.ts char loop); merging touches a proxy hot path, needs timing. shadowIncludingRoot in aria-element-references.ts differs from dom/node-helpers.ts's.
 - (from t239, 2026-12-02) base-ui-solid reuse focus-timing flakes (PreviewCardTrigger, PreviewCardPositioner, TooltipTrigger) on both main and change.
 - (from t203, 2026-12-02) Vuetify 'VSelect virtual list with selection should not fight the user scrolling when items include a divider' failed once in 7 dcde128 runs (0 in 14 others); watch for a flake.
+- (from t239, user decision 2026-12-03 ~00:33, not queued) Cheaper fix for reuse-mode pre-bundled deps (inline only stateful packages, or reset Solid state, or a Vitest/Vite fix via coord/vitest-1).

@@ -448,3 +448,7 @@ The user answered "Yes" to both:
 ## 2026-12-02 ~19:08 vitest-1's v25 handed to perf-2 (relayed by the vitest-1 report session)
 
 The vitest-1 report session (session_018ogydbkTN2yR5m1BJNbzqF) relayed the user's decision: "hand it to perf-2" (asked: hand vitest-1's v25 to perf-2, added to t228 or as a perf-2 task right after it, and cancel v25 on vitest-1). Added t239 after t228 (same files; t228 already running). It reports to that session when it lands (vitest-1's v22 depends on it).
+
+## 2026-12-03 ~00:33 — t239 reuse-mode cost (relayed by report session session_018ogydaLauH3f8FbUEtSPcx)
+
+Question: t239 (136cce1) makes base-ui-solid with reuseWorkers +4.2 s (+13%) against main's reuse (which fails every run), because it inlines every pre-bundled dep per file. The user: "Can we ignore it right now". t239 stands as landed and isn't treated as a regression under the no-regression rule; no task now. Backlog only (not queued): a cheaper fix.
