@@ -490,3 +490,7 @@ The user asked: "can we start a team with fable model to review/audit/improve ou
 ## 2026-12-03 ~05:57 — Fable review team at high effort (relayed by report session session_018ogydaLauH3f8FbUEtSPcx)
 
 The user: "set them with high effort". t251-t258 carry "effort": "high" and are started with create_session effort "high" and model claude-fable-5-2 (no fallback if refused: block with the exact error). t251, t254 and t256 (started at effort default minutes earlier) were interrupted, archived and restarted as attempt 2; a restart, not a failed attempt.
+
+## 2026-12-03 ~05:58 — unsafe Rust for measured hot paths (standing; relayed by report session session_018ogydaLauH3f8FbUEtSPcx)
+
+The user, for the Fable review team and the fixes after it: "additions: i don't mind to add unsafe code to make them faster". Standing decision: unsafe Rust is acceptable in native-core when it makes a measured hot path faster. Reviewers and profiling may propose unsafe fast paths (bounds-check elimination, unchecked indexing or casts, raw-pointer node access, skipping redundant validation across napi), each with the measured or estimated gain and the invariant that makes it sound. Unsafe code that lands must be sound: a `// SAFETY:` comment stating the invariant, a debug_assert of the invariant where it's cheap, and an A/B showing the gain (no gain, no unsafe). Unsound existing unsafe is still a correctness bug. Added to t251-t258's briefs and to future fix tasks from them.
