@@ -6,9 +6,12 @@ export function collectionFromElements<T extends Element>(
   document: Document,
   elements: readonly T[]
 ): HTMLCollection<T> {
+  // The list holds the elements, so their wrappers stay with it (`keep`).
   return new HTMLCollection(
     document,
-    elements.map((element) => element._nativeId)
+    elements.map((element) => element._nativeId),
+    undefined,
+    { keep: elements }
   );
 }
 

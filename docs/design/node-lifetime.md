@@ -81,7 +81,7 @@ wide form `generation * 2^32 + index`, aren't mirrored, and count as held.
 | `#selectorFocusIds`, web animation targets, control and custom states, shadow sheet owners                                               | taken from wrappers                                                                                                                                                                                 |
 | `#selectorTargetId`                                                                                                                      | native pins `:target`                                                                                                                                                                               |
 | live ranges, `NodeIterator`                                                                                                              | native: live boundaries and iterator nodes pin their subtree                                                                                                                                        |
-| static node lists (`NodeIdRange`, id arrays)                                                                                             | `pin` while the list lives                                                                                                                                                                          |
+| static node lists (`NodeIdRange`, id arrays)                                                                                             | `pin` while the list lives; the list also holds its context node's wrapper (below)                                                                                                                  |
 | lazy event paths (`lazyEventPaths`)                                                                                                      | `pin` per dispatch, when it skips wrappers                                                                                                                                                          |
 | `upgradeCustomElementsInSubtree`, `_formControlIds`, construction stack id                                                               | `pin` before user code runs, until the next microtask checkpoint                                                                                                                                    |
 | query, `closest`, `matches`, `contains`, `compareDocumentPosition` and tag name caches; live collections' `#cachedIds`; `ancestorIdSets` | gated on the mutation or tree version. A freed node was removed, which changed the version, and nodes reachable from a held node are never freed. Ids never repeat, so equality checks can't alias. |
@@ -136,6 +136,11 @@ trees for `reclaim_detached`, which frees them at the next node-creating call.
   testharness's detached results table quadratic (Range-set.html timed out).
 - **Group marks.** A wrapper the document holds weakly also has a third mark bit, so the
   sweep skips candidates whose tree is grouped without walking it.
+- **Static lists.** A static list pins its nodes but holds no wrappers, so one made on a
+  tree a sweep already grouped would let the group go while it still names the nodes, which
+  would come back as new wrappers without their expandos and listeners. The list holds the
+  node it was made from (`querySelectorAll`'s receiver, a fieldset, a table's rows), whose
+  wrapper holds the group (`NodeCollection`'s `keep`).
 - **Live lists.** A live list holds its root's wrapper (`owner`) and reads the root's
   current id and document on every read, so the tree stays while the list does and the list
   follows its root into another document. `getElementsByTagName(NS)` closed over the root's

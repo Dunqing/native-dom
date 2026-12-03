@@ -1362,7 +1362,7 @@ export class Element extends Node {
         normalizedSelector
       );
     }
-    return new NativeNodeList(this._document, result);
+    return new NativeNodeList(this._document, result, undefined, { keep: this });
   }
 
   closest(selector: string): Element | null {

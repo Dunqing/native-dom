@@ -18,6 +18,14 @@ interface NativeNodeListOptions {
   uncached?: boolean;
   /** An indexed setter, as HTMLOptionsCollection has. */
   setIndex?: (index: number, value: unknown) => void;
+  /**
+   * What a static list holds besides its pinned ids: the context node (or the wrapped nodes)
+   * it was made from. The pins keep the nodes but not their wrappers, and a detached tree's
+   * wrappers live in a group the document holds weakly once a sweep has run, so without the
+   * context's wrapper, which holds that group, the nodes would come back as new wrappers
+   * without their expandos and listeners (docs/design/node-lifetime.md).
+   */
+  keep?: object;
 }
 
 /** A node's document, which `Node` keeps protected; a document's is itself. */
@@ -40,6 +48,9 @@ export class NodeCollection<T extends Node = Node> {
   #cachedDocument: Document | null = null;
   readonly #treeOnly: boolean;
   readonly #uncached: boolean;
+  /** `keep`: never read, only held for the list's lifetime. */
+  // oxlint-disable-next-line eslint/no-unused-private-class-members
+  readonly #keep: object | null;
 
   constructor(
     document: Document,
@@ -64,6 +75,7 @@ export class NodeCollection<T extends Node = Node> {
     this.#namedItemMode = options?.namedItemMode ?? "first";
     this.#treeOnly = options?.treeOnly ?? false;
     this.#uncached = options?.uncached ?? false;
+    this.#keep = options?.keep ?? null;
     const setIndex = options?.setIndex;
     if (typeof ids === "function" && initialIds) {
       this.#cachedIds = initialIds;

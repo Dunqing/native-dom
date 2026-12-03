@@ -124,7 +124,7 @@ export class DocumentFragment extends Node {
     } catch {
       throw invalidSelectorError("querySelectorAll", "DocumentFragment", normalizedSelector);
     }
-    return new NativeNodeList(this._document, result);
+    return new NativeNodeList(this._document, result, undefined, { keep: this });
   }
 
   getElementById(id: string): Element | null {

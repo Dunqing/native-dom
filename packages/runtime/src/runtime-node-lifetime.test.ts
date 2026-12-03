@@ -645,4 +645,23 @@ describe("wrappers that outlive their node", () => {
     root.append(other.createElement("li"));
     expect(items).toHaveLength(2);
   });
+
+  it("keeps the wrappers of a static list's nodes made after a sweep", async () => {
+    const { document } = new Window("<!DOCTYPE html><body>");
+    let clicks = 0;
+    const list = await dropped(document, () => {
+      const root = document.createElement("ul");
+      root.innerHTML = "<li>1</li><li>2</li>";
+      const item = root.querySelector("li")! as Element & WithExpando;
+      item.expando = "kept";
+      item.addEventListener("click", () => clicks++);
+      // The tree's wrappers are now in a group the document holds weakly.
+      document._sweepDetachedWrappers();
+      return root.querySelectorAll("li");
+    });
+    const item = list.item(0)! as Element & WithExpando;
+    item.dispatchEvent(new document.defaultView!.Event("click"));
+    expect(item.expando).toBe("kept");
+    expect(clicks).toBe(1);
+  });
 });

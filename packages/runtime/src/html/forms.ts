@@ -103,7 +103,9 @@ export class HTMLFieldSetElement extends HTMLElement {
       this._document._querySelectorAll(
         this._id,
         "button,fieldset,input,object,output,select,textarea"
-      )
+      ),
+      undefined,
+      { keep: this }
     ) as HTMLCollection<HTMLElement>;
   }
 
