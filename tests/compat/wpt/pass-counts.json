@@ -18635,15 +18635,15 @@
       "Test that HTMLselect with no options has empty string for value and null for selectedOption",
       "Test that value and selectedOption are correctly updated",
       "Test that value and selectedOption are updated when options are removed",
+      "Test value and selectedOption when value is null",
+      "Test value and selectedOption when value is undefined",
+      "Test value and selectedOption with HTMLOptionElement element option parts",
       "Test value with non-HTMLOptionElement elements labeled as parts"
     ],
     "fail": [
       "Test that HTMLOption.selected updates select.value and select.selectedOptions",
       "Test that option parts in a slotted-in listbox are reflected in the value property",
-      "Test that slotted-in selected-value part is updated to value of select",
-      "Test value and selectedOption when value is null",
-      "Test value and selectedOption when value is undefined",
-      "Test value and selectedOption with HTMLOptionElement element option parts"
+      "Test that slotted-in selected-value part is updated to value of select"
     ]
   },
   "html/semantics/forms/the-select-element/customizable-select/select-vertical-writing-mode-navigation.optional.html": {

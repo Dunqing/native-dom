@@ -3,7 +3,7 @@
     "repository": "https://github.com/web-platform-tests/wpt",
     "commit": "9b7a0c053ee44a9dac18000b6872596e5ff024ca"
   },
-  "generatedAt": "2026-12-03T20:25:25.681Z",
+  "generatedAt": "2026-12-03T22:39:16.228Z",
   "skippedFiles": {
     "reason": "XHTML tests need an XML parser for the test page",
     "count": 51
@@ -11,14 +11,14 @@
   "environments": {
     "native-dom": {
       "dom": "native-dom",
-      "durationMs": 1441853,
+      "durationMs": 1414640,
       "totals": {
         "files": 2631,
         "subtests": 106673,
-        "pass": 99398,
+        "pass": 99401,
         "needs-layout": 386,
         "needs-navigation": 1002,
-        "real-gap": 5095,
+        "real-gap": 5092,
         "harness-limitation": 792,
         "unexpected": 0,
         "pass-record": 0,
@@ -148,10 +148,10 @@
         "html/semantics/forms": {
           "files": 522,
           "subtests": 4713,
-          "pass": 3789,
+          "pass": 3792,
           "needs-layout": 23,
           "needs-navigation": 71,
-          "real-gap": 573,
+          "real-gap": 570,
           "harness-limitation": 257,
           "unexpected": 0,
           "pass-record": 0,
@@ -30677,27 +30677,27 @@
           "file": "html/semantics/forms/the-select-element/customizable-select/select-value-selectedOption.html",
           "harness": "OK",
           "subtests": 11,
-          "pass": 5,
+          "pass": 8,
           "failureCounts": {
-            "real-gap": 6
+            "real-gap": 3
           },
           "failureSamples": [
             {
-              "name": "Test value and selectedOption with HTMLOptionElement element option parts",
+              "name": "Test that slotted-in selected-value part is updated to value of select",
               "status": "FAIL",
-              "message": "assert_equals: If there is no matching option select should be cleared expected \"\" but got \"three\"",
+              "message": "assert_equals: Custom selected value part should be set to initial value of select expected \"one\" but got \"Default custom selected-value text\"",
               "classification": "real-gap"
             },
             {
-              "name": "Test value and selectedOption when value is null",
+              "name": "Test that option parts in a slotted-in listbox are reflected in the value property",
               "status": "FAIL",
-              "message": "assert_equals: expected \"\" but got \"one\"",
+              "message": "assert_equals: Custom selected value part should be set to initial value of select expected \"one\" but got \"Default custom selected-value text\"",
               "classification": "real-gap"
             },
             {
-              "name": "Test value and selectedOption when value is undefined",
+              "name": "Test that HTMLOption.selected updates select.value and select.selectedOptions",
               "status": "FAIL",
-              "message": "assert_equals: expected \"\" but got \"one\"",
+              "message": "assert_equals: expected \"four\" but got \"one\"",
               "classification": "real-gap"
             }
           ]
@@ -31776,7 +31776,7 @@
             {
               "name": "removing a non-selected option with nothing selected asks for a reset",
               "status": "FAIL",
-              "message": "assert_equals: expected -1 but got 0",
+              "message": "assert_equals: expected 0 but got -1",
               "classification": "needs-layout"
             }
           ]
