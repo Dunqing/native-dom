@@ -1,0 +1,57 @@
+{
+  "task": "t243",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "afd19833",
+  "wip_branch": "wip/perf-2-t243",
+  "gate": "pass on afd19833: the AGENTS.md workspace gate, release:packages:pack, and the package tests on a layout binding (521/521, none skipped). The first run failed on formatting only (click.ts); fixed and rerun. The rebase onto main brought in c25d9326, and the gate ran after the rebase. CI disabled until release: not run, not re-enabled.",
+  "summary": [
+    "Cause: not the runtime editing code. @native-dom/vitest/dist/browser runs through Vite (inlineDependencies), so each test file's worker fetches the eagerly imported commands chunk from the main Vitest process, whose peak memory grows with those bytes. cec90fc added the keyboard (key tables, default actions) to that chunk: 42 -> 54.7 KB (58.3 KB on main).",
+    "Evidence: swapping packages between 4f47124 and cec90fc puts the regression in the vitest dist, where only the commands chunk differs; 4f47124's chunk padded with the same 19 KB as a comment reproduces it; with --pool=forks the main process peaks at 384-397 MB instead of 352-359 MB while workers stay the same; per-thread V8 heaps and a bare worker import are unchanged.",
+    "Fix (afd19833): the keyboard (commands/keyboard-session.ts and input/keyboard.ts) loads on a file's first keyboard action (type, tab, keyboard, a click with modifiers held); keyboard.ts takes realSetImmediate from the eagerly loaded support.ts so fake timers can't replace it. Eager chunk 58.3 -> 39.5 KB. Recorded in docs/design/performance.md, 'Browser-mode modules'."
+  ],
+  "cause": "The inlined browser-mode commands chunk is fetched by every test file through the main process; cec90fc added about 19 KB of keyboard code to it.",
+  "measurements": {
+    "method": "t191's method: Preact 05d9e9b browser mode, t155 file list (86 files), --maxWorkers=4 threads, mem-run2.mjs tree peak PSS, clean per-side installs, rotating rounds after a warmup per side. Release bindings with --features layout (17.6 MB; md5 main 136cce1 9feb3ae9..., 4f47124 2e0fa36e...; cec90fc has no native change and reuses 4f47124's). fix = main 136cce1 + this change (wip 62fa14f/2f08188, main's binding); the landed afd19833 differs only by formatting, a comment and the rebase onto c25d9326.",
+    "preact_peak_pss_MB_20_rounds": {
+      "fix": { "median": 522, "mean": 521.8 },
+      "4f47124": { "median": 522.5, "mean": 525.0 },
+      "main_136cce1": { "median": 544, "mean": 539.9 },
+      "main_136cce1_aa": { "median": 548, "mean": 548.0 }
+    },
+    "preact_wall_s_median": { "fix": 8.36, "4f47124": 8.41, "main": 8.51, "main_aa": 8.49 },
+    "keyboard_suites_order_main_fix_aa": {
+      "bootstrap": { "rounds": 6, "pss_med_MB": [511, 518.5, 515], "wall_med_s": [7.16, 7.21, 7.2] },
+      "vueuse": { "rounds": 6, "pss_med_MB": [418.5, 417.5, 418.5], "wall_med_s": [13.75, 13.73, 13.88] },
+      "vuetify": { "rounds": 12, "pss_med_MB": [1223, 1221, 1199.5], "wall_med_s": [29.0, 28.53, 28.72] },
+      "bits-ui": {
+        "rounds": "12, then 12 more with a second fix install",
+        "pss_med_MB": [1225.5, 1206.5, 1198],
+        "wall_med_s": [21.18, 20.97, 21.13],
+        "fix2_wall_med_s": 21.02,
+        "mean_fixes_minus_mains_s": -0.19,
+        "note": "the first 12 rounds showed fix +0.2 s over the A/A install; the four-side rerun showed that was install noise"
+      }
+    },
+    "node_realworld": "not run: the change is in @native-dom/vitest/dist/browser only, which the Node environments don't import; no runtime change."
+  },
+  "pass_counts": {
+    "preact": 802,
+    "bootstrap": 1364,
+    "vueuse": 719,
+    "vuetify": 576,
+    "bits-ui": 792,
+    "note": "equal on main, fix and A/A in every round"
+  },
+  "wpt_and_happy_dom": "not run: the change touches no runtime code (packages/vitest/src/browser and docs only); the brief asked for them for editing/events code. Can run on request.",
+  "data": "research/browser-mode-on-native-dom: research/browser-mode/data/2026-12-03-t243/ (README.md; base1, mw1, split, tables, size, forks, fix1, suites, bits2) and scripts/perf/t243/ (commits 6335beb, 06065e7)",
+  "gotchas": [
+    "Modules in @native-dom/vitest/dist/browser are fetched per test file through the main process, so their size costs main-process peak PSS (about 1.5 MB per KB on Preact's 86 files). Keep code that only some tests use behind a dynamic import.",
+    "A per-thread heap probe inside browser-mode workers needs node:process and node:timers: the test's process is a shim and setInterval is the window's. NODE_OPTIONS --require and --execArgv=--require didn't reach the thread workers; a setupFiles probe did.",
+    "Research commit 6335beb has committer 'Claude' (a pull --rebase fallback ran without the identity variables). Not rewritten (history rewrite not approved); later commits checked.",
+    "bits-ui setup: npx svelte-kit sync in bits-ui/tests fails ('could not determine executable to run'); pnpm exec svelte-kit sync works."
+  ],
+  "follow_ups": [
+    "Measure moving more of the browser dist out of the per-file fetch: the commands chunk is still 39.5 KB plus index and internals, fetched by every file. Externalizing modules that don't need the vitest/browser alias, or lazy-loading fill/select/upload/locate, could put main-process peak PSS below 4f47124's on every browser suite."
+  ]
+}
