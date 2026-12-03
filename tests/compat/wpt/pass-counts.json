@@ -191,12 +191,7 @@
       "CSS.supports(property, value) edge cases"
     ]
   },
-  "css/cssom/CSSConditionRule-conditionText.html": {
-    "pass": [],
-    "fail": [
-      "CSSConditionRule.conditionText"
-    ]
-  },
+  "css/cssom/CSSConditionRule-conditionText.html": 1,
   "css/cssom/CSSContainerRule.tentative.html": {
     "pass": [],
     "fail": [
@@ -257,43 +252,8 @@
       "Values of CSSRule attributes"
     ]
   },
-  "css/cssom/CSSKeyframeRule-keyText-edge-cases.html": {
-    "pass": [
-      "getter normalizes .5% from parsed stylesheet",
-      "getter normalizes 100.0% from parsed stylesheet",
-      "getter normalizes 1e1% from parsed stylesheet"
-    ],
-    "fail": [
-      "setter accepts and normalizes .5%",
-      "setter accepts and normalizes 0.0%",
-      "setter accepts and normalizes 100.0%",
-      "setter accepts and normalizes 1e1%",
-      "setter accepts and normalizes FROM",
-      "setter accepts and normalizes To",
-      "setter accepts and normalizes mixed-case From, TO",
-      "setter rejects -5%",
-      "setter rejects 150%",
-      "setter trims whitespace",
-      "setter trims whitespace in comma-separated selectors"
-    ]
-  },
-  "css/cssom/CSSKeyframeRule-keyText.html": {
-    "pass": [
-      "getter normalizes 'from' to '0%'",
-      "getter normalizes 'to' to '100%'",
-      "getter normalizes comma-separated selectors",
-      "getter preserves percentage values",
-      "setter accepts a valid percentage",
-      "setter accepts comma-separated percentages"
-    ],
-    "fail": [
-      "setter normalizes 'from' to '0%'",
-      "setter normalizes 'to' to '100%'",
-      "setter normalizes comma-separated from/to",
-      "setter throws SyntaxError for empty string",
-      "setter throws SyntaxError for invalid selector"
-    ]
-  },
+  "css/cssom/CSSKeyframeRule-keyText-edge-cases.html": 14,
+  "css/cssom/CSSKeyframeRule-keyText.html": 11,
   "css/cssom/CSSKeyframeRule.html": {
     "pass": [
       "CSSKeyframeRule: style property"
@@ -302,24 +262,8 @@
       "CSSKeyframeRule: style property has [PutForwards]"
     ]
   },
-  "css/cssom/CSSKeyframesRule-appendRule-invalid.html": {
-    "pass": [
-      "appendRule with valid single keyframe works normally"
-    ],
-    "fail": [
-      "appendRule with trailing at-rule after keyframe block is silently ignored",
-      "appendRule with trailing garbage after keyframe block is silently ignored",
-      "appendRule with two keyframe entries is silently ignored"
-    ]
-  },
-  "css/cssom/CSSKeyframesRule-appendRule-multiple.html": {
-    "pass": [
-      "appendRule with a single keyframe rule works"
-    ],
-    "fail": [
-      "appendRule with multiple keyframe rules silently does nothing"
-    ]
-  },
+  "css/cssom/CSSKeyframesRule-appendRule-invalid.html": 4,
+  "css/cssom/CSSKeyframesRule-appendRule-multiple.html": 2,
   "css/cssom/CSSKeyframesRule-deleteRule-detach.html": {
     "pass": [
       "deleteRule() does not detach rules that were not removed"
@@ -1236,21 +1180,21 @@
   "css/cssom/medialist-mutation-after-owner-gc.html": 9,
   "css/cssom/MediaList-parsing.html": {
     "pass": [
+      "A single invalid query becomes \"not all\"",
       "Initial media from stylesheet is normalized",
+      "Invalid queries in a list become \"not all\"",
       "Setting mediaText to empty string empties the list",
       "appendMedium adds a new medium",
+      "appendMedium with invalid input appends \"not all\"",
       "deleteMedium throws NotFoundError for non-existent medium",
       "deleteMedium throws NotFoundError when no \"not all\" entry exists",
+      "mediaText setter collapses internal whitespace and lowercases",
+      "mediaText setter lowercases media types",
       "mediaText setter trims and normalizes whitespace"
     ],
     "fail": [
-      "A single invalid query becomes \"not all\"",
-      "Invalid queries in a list become \"not all\"",
       "appendMedium deduplicates by normalized form",
-      "appendMedium with invalid input appends \"not all\"",
-      "deleteMedium matches by normalized form",
-      "mediaText setter collapses internal whitespace and lowercases",
-      "mediaText setter lowercases media types"
+      "deleteMedium matches by normalized form"
     ]
   },
   "css/cssom/MediaList.html": {

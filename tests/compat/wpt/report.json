@@ -15,10 +15,10 @@
       "totals": {
         "files": 2631,
         "subtests": 106673,
-        "pass": 99575,
+        "pass": 99601,
         "needs-layout": 386,
         "needs-navigation": 1431,
-        "real-gap": 4489,
+        "real-gap": 4463,
         "harness-limitation": 792,
         "unexpected": 0,
         "pass-record": 0,
@@ -28,10 +28,10 @@
         "css/cssom": {
           "files": 271,
           "subtests": 2123,
-          "pass": 1736,
+          "pass": 1762,
           "needs-layout": 5,
           "needs-navigation": 19,
-          "real-gap": 356,
+          "real-gap": 330,
           "harness-limitation": 7,
           "unexpected": 0,
           "pass-record": 0,
@@ -739,18 +739,7 @@
           "file": "css/cssom/CSSConditionRule-conditionText.html",
           "harness": "OK",
           "subtests": 1,
-          "pass": 0,
-          "failureCounts": {
-            "real-gap": 1
-          },
-          "failureSamples": [
-            {
-              "name": "CSSConditionRule.conditionText",
-              "status": "FAIL",
-              "message": "assert_equals: expected (string) \"not all\" but got (number) 1",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 1
         },
         {
           "file": "css/cssom/CSSContainerRule.tentative.html",
@@ -925,59 +914,13 @@
           "file": "css/cssom/CSSKeyframeRule-keyText-edge-cases.html",
           "harness": "OK",
           "subtests": 14,
-          "pass": 3,
-          "failureCounts": {
-            "real-gap": 11
-          },
-          "failureSamples": [
-            {
-              "name": "setter rejects 150%",
-              "status": "FAIL",
-              "message": "assert_true: expected throw or no change, got keyText=150%, threw=false expected true got false",
-              "classification": "real-gap"
-            },
-            {
-              "name": "setter rejects -5%",
-              "status": "FAIL",
-              "message": "assert_true: expected throw or no change, got keyText=-5%, threw=false expected true got false",
-              "classification": "real-gap"
-            },
-            {
-              "name": "setter accepts and normalizes .5%",
-              "status": "FAIL",
-              "message": "assert_equals: expected \"0.5%\" but got \".5%\"",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 14
         },
         {
           "file": "css/cssom/CSSKeyframeRule-keyText.html",
           "harness": "OK",
           "subtests": 11,
-          "pass": 6,
-          "failureCounts": {
-            "real-gap": 5
-          },
-          "failureSamples": [
-            {
-              "name": "setter normalizes 'from' to '0%'",
-              "status": "FAIL",
-              "message": "assert_equals: expected \"0%\" but got \"from\"",
-              "classification": "real-gap"
-            },
-            {
-              "name": "setter normalizes 'to' to '100%'",
-              "status": "FAIL",
-              "message": "assert_equals: expected \"100%\" but got \"to\"",
-              "classification": "real-gap"
-            },
-            {
-              "name": "setter normalizes comma-separated from/to",
-              "status": "FAIL",
-              "message": "assert_equals: expected \"0%, 100%\" but got \"from, to\"",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 11
         },
         {
           "file": "css/cssom/CSSKeyframeRule.html",
@@ -1000,47 +943,13 @@
           "file": "css/cssom/CSSKeyframesRule-appendRule-invalid.html",
           "harness": "OK",
           "subtests": 4,
-          "pass": 1,
-          "failureCounts": {
-            "real-gap": 3
-          },
-          "failureSamples": [
-            {
-              "name": "appendRule with trailing garbage after keyframe block is silently ignored",
-              "status": "FAIL",
-              "message": "Failed to parse the rule 'from { opacity: 0 } garbage'.",
-              "classification": "real-gap"
-            },
-            {
-              "name": "appendRule with trailing at-rule after keyframe block is silently ignored",
-              "status": "FAIL",
-              "message": "Failed to parse the rule 'from { opacity: 0 } @media all {}'.",
-              "classification": "real-gap"
-            },
-            {
-              "name": "appendRule with two keyframe entries is silently ignored",
-              "status": "FAIL",
-              "message": "Failed to parse the rule 'from { opacity: 0 } to { opacity: 1 }'.",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 4
         },
         {
           "file": "css/cssom/CSSKeyframesRule-appendRule-multiple.html",
           "harness": "OK",
           "subtests": 2,
-          "pass": 1,
-          "failureCounts": {
-            "real-gap": 1
-          },
-          "failureSamples": [
-            {
-              "name": "appendRule with multiple keyframe rules silently does nothing",
-              "status": "FAIL",
-              "message": "Failed to parse the rule 'from { opacity: 0 } to { opacity: 1 }'.",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 2
         },
         {
           "file": "css/cssom/CSSKeyframesRule-deleteRule-detach.html",
@@ -3035,27 +2944,21 @@
           "file": "css/cssom/MediaList-parsing.html",
           "harness": "OK",
           "subtests": 13,
-          "pass": 6,
+          "pass": 11,
           "failureCounts": {
-            "real-gap": 7
+            "real-gap": 2
           },
           "failureSamples": [
             {
-              "name": "mediaText setter lowercases media types",
+              "name": "appendMedium deduplicates by normalized form",
               "status": "FAIL",
-              "message": "assert_equals: expected \"screen\" but got \"SCREEN\"",
+              "message": "assert_equals: expected \"screen\" but got \"screen, screen\"",
               "classification": "real-gap"
             },
             {
-              "name": "mediaText setter collapses internal whitespace and lowercases",
+              "name": "deleteMedium matches by normalized form",
               "status": "FAIL",
-              "message": "assert_equals: expected \"not print\" but got \"NOT  PRINT\"",
-              "classification": "real-gap"
-            },
-            {
-              "name": "Invalid queries in a list become \"not all\"",
-              "status": "FAIL",
-              "message": "assert_equals: expected \"not all\" but got \"bad$\"",
+              "message": "The medium was not found.",
               "classification": "real-gap"
             }
           ]
