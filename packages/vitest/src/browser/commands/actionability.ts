@@ -123,7 +123,7 @@ function missingState(el: Element, state: ActionState): string | null {
 // Without the layout feature (this repository's gate binding) nothing has a
 // box, so the visible and hit-target checks are skipped and actions go to the
 // located element.
-const hasLayout = (doc: Document) => doc.documentElement.getBoundingClientRect().width > 0;
+export const hasLayout = (doc: Document) => doc.documentElement.getBoundingClientRect().width > 0;
 
 // Playwright scrolls the target into view before acting (DOM.scrollIntoViewIfNeeded,
 // Chromium's CenterIfNeeded on every scroll container around it: a fully visible box

@@ -114,9 +114,13 @@ export function runnerConfig(): any {
 /**
  * Fakes the runner globals @vitest/browser's client code reads, so its real
  * `page`, locator and `expect.element` code runs in native-dom's window.
- * Commands a browser provider would run go to `dispatch`.
+ * Commands a browser provider would run go to `dispatch`; `cdp` is the session `cdp()`
+ * returns.
  */
-export function installRunnerState(dispatch: (name: string, args: unknown[]) => unknown): void {
+export function installRunnerState(
+  dispatch: (name: string, args: unknown[]) => unknown,
+  cdp?: unknown
+): void {
   const w = globalThis as any;
   const win = (w.window ?? w) as any;
 
@@ -155,7 +159,8 @@ export function installRunnerState(dispatch: (name: string, args: unknown[]) => 
     },
     activeTraceTaskIds: new Set(),
     browserTraceAttempts: new Map(),
-    cdp: undefined,
+    // What `cdp()` returns.
+    cdp,
     commands: {
       triggerCommand(name: string, args: unknown[]) {
         return dispatch(name, args ?? []);

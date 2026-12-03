@@ -18,7 +18,16 @@ let modifierState: Modifiers = {};
 // mouse stays where it was across tests and documents, so resetPointer keeps it.
 let lastMove: Point | null = null;
 
+// The resets of input modules loaded on first use (touch.ts, drag.ts).
+const resets: (() => void)[] = [];
+
+/** Has resetPointer() also run `reset`. */
+export function onResetPointer(reset: () => void) {
+  resets.push(reset);
+}
+
 export function resetPointer() {
+  for (const reset of resets) reset();
   hovered = null;
   position = null;
   pressedTarget = null;
@@ -39,7 +48,7 @@ export function setModifiers(modifiers: Modifiers) {
 }
 
 /** The element and its flat-tree ancestors, innermost first. */
-function ancestors(el: Element | null): Element[] {
+export function ancestors(el: Element | null): Element[] {
   const out: Element[] = [];
   for (let n: any = el; n;) {
     if (n.nodeType === 1) out.push(n);
@@ -90,9 +99,33 @@ function inDisabledControl(target: Element): boolean {
   );
 }
 
+// While CDP's Input domain dispatches (commands/cdp.ts), events go through the runtime's
+// user-event hook, which dispatches them as trusted, as Chromium dispatches the input CDP
+// injects. The provider's own actions stay untrusted (input reaches the page's
+// focus-visible and light-dismiss logic through userInputHook() instead).
+let trustedDispatch: ((target: EventTarget, event: Event) => boolean) | null = null;
+
+/** Runs `input` with its events dispatched as trusted, where the runtime allows it. */
+export function asTrustedInput<T>(input: () => T): T {
+  const ndWindow = w.document?._associatedWindow;
+  const hook = ndWindow?.[Symbol.for("nativeDom.userEvent")];
+  const previous = trustedDispatch;
+  trustedDispatch = typeof hook === "function" ? hook.bind(ndWindow) : null;
+  try {
+    return input();
+  } finally {
+    trustedDispatch = previous;
+  }
+}
+
+/** Dispatches `event` at `target`, trusted inside asTrustedInput(). */
+export function dispatchInput(target: EventTarget, event: Event): boolean {
+  return trustedDispatch ? trustedDispatch(target, event) : target.dispatchEvent(event);
+}
+
 function fire(target: Element, type: string, eventInit: Record<string, unknown>, pointer: boolean) {
   const Ctor = pointer ? (w.PointerEvent ?? w.MouseEvent) : w.MouseEvent;
-  return target.dispatchEvent(new Ctor(type, eventInit));
+  return dispatchInput(target, new Ctor(type, eventInit));
 }
 
 /**
@@ -117,8 +150,12 @@ function lockedTarget(): Element | null {
   return el;
 }
 
-/** Moves the mouse to `point` over `target`, firing boundary events when it changes. */
-export function moveTo(target: Element, point: Point) {
+/**
+ * Moves the mouse to `point` over `target`, firing boundary events when it changes.
+ * `mouseOnly` leaves out the pointer events, for the mouse events Chromium sends after
+ * a touch tap.
+ */
+export function moveTo(target: Element, point: Point, mouseOnly = false) {
   const locked = lockedTarget();
   if (locked) {
     // Chromium: no boundary events, and the position stays where the lock froze it.
@@ -134,7 +171,7 @@ export function moveTo(target: Element, point: Point) {
     const entered = ancestors(target);
     const leaving = left.filter((e) => !entered.includes(e));
     const entering = entered.filter((e) => !left.includes(e)).reverse();
-    for (const pointer of [true, false]) {
+    for (const pointer of mouseOnly ? [false] : [true, false]) {
       const prefix = pointer ? "pointer" : "mouse";
       const make = pointer ? pointerInit : init;
       if (previous) {
@@ -162,7 +199,7 @@ export function moveTo(target: Element, point: Point) {
   }
   position = point;
   const movement = movementTo(point);
-  fire(target, "pointermove", pointerInit(point, movement), true);
+  if (!mouseOnly) fire(target, "pointermove", pointerInit(point, movement), true);
   fire(target, "mousemove", init(point, movement), false);
 }
 
@@ -189,7 +226,7 @@ export function userInputHook(): ((input: Record<string, unknown>) => unknown) |
   return typeof hook === "function" ? hook.bind(ndWindow) : undefined;
 }
 
-function focusForPress(target: Element) {
+export function focusForPress(target: Element) {
   const focus =
     ancestors(target).find((el) => !(el as any).disabled && el.matches(FOCUSABLE)) ?? null;
   const hook = userInputHook();
@@ -266,7 +303,7 @@ function lockedPress(target: Element, point: Point): { target: Element; point: P
  * the press and its release: Playwright sends it with each input event, so
  * separate clicks never count as a double click.
  */
-export function press(target: Element, point: Point, button = 0, clickCount = 1) {
+export function press(target: Element, point: Point, button = 0, clickCount = 1): boolean {
   ({ target, point } = lockedPress(target, point));
   moveIfNeeded(target, point);
   buttonsDown |= buttonBit(button);
@@ -275,7 +312,7 @@ export function press(target: Element, point: Point, button = 0, clickCount = 1)
   const allowed = fire(target, "pointerdown", pointerInit(point, { button }), true);
   // Popover and dialog light dismiss follow the user's primary pointerdown and pointerup.
   if (button === 0) userInputHook()?.({ type: "pointerdown", target });
-  if (inDisabledControl(target)) return;
+  if (inDisabledControl(target)) return false;
   const mouseAllowed = allowed ? fire(target, "mousedown", init(point, extra), false) : false;
   if (mouseAllowed && button === 0) {
     focusForPress(target);
@@ -283,6 +320,26 @@ export function press(target: Element, point: Point, button = 0, clickCount = 1)
   }
   // Chromium on Linux and macOS opens the context menu on the press.
   if (button === 2) fire(target, "contextmenu", init(point, extra), false);
+  return mouseAllowed;
+}
+
+/**
+ * When an HTML drag starts, Chromium cancels the mouse pointer: pointercancel, pointerout
+ * and pointerleave (inner to outer) on the element under the mouse, at 0,0 with no
+ * buttons, and the press ends without mouseup or click.
+ */
+export function cancelPointerForDrag() {
+  const target = hovered && hovered.isConnected ? hovered : null;
+  buttonsDown = 0;
+  pressedTarget = null;
+  hovered = null;
+  if (!target) return;
+  const at = { x: 0, y: 0 };
+  fire(target, "pointercancel", pointerInit(at, { cancelable: false }), true);
+  fire(target, "pointerout", pointerInit(at), true);
+  for (const e of ancestors(target)) {
+    fire(e, "pointerleave", pointerInit(at, { bubbles: false, cancelable: false }), true);
+  }
 }
 
 /** The nearest common flat-tree ancestor of two elements. */
@@ -310,4 +367,32 @@ export function release(target: Element, point: Point, button = 0, clickCount = 
   }
   fire(clickTarget, "click", pointerInit(point, extra), true);
   if (clickCount === 2) fire(clickTarget, "dblclick", init(point, extra), false);
+}
+
+/**
+ * The mouse events and click of a touch tap (Chromium's gesture tap), at the point the
+ * touch started: the mouse moves there (mouse boundary events and mousemove only), then
+ * mousedown, which focuses as a press does, mouseup and a `click` PointerEvent with the
+ * touch's pointer. A cancelled pointerdown leaves out the mouse events, but not the click.
+ */
+export function tap(
+  target: Element,
+  point: Point,
+  mouseEvents: boolean,
+  clickInit: Record<string, unknown>
+) {
+  if (mouseEvents && !inDisabledControl(target)) {
+    moveTo(target, point, true);
+    buttonsDown |= 1;
+    const extra = { button: 0, detail: 1 };
+    const allowed = fire(target, "mousedown", init(point, extra), false);
+    if (allowed) {
+      focusForPress(target);
+      placeCaret(target, 1);
+    }
+    buttonsDown &= ~1;
+    fire(target, "mouseup", init(point, extra), false);
+  }
+  if (inDisabledControl(target)) return;
+  fire(target, "click", init(point, { button: 0, detail: 1, ...clickInit }), true);
 }

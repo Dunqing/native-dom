@@ -83,6 +83,7 @@ import {
   PromiseRejectionEvent,
   reportException,
   reportUncaughtErrorsToHost,
+  trustedEvent,
   type WheelEventInit as RuntimeWheelEventInit
 } from "../events/event.js";
 import { MediaQueryList, MediaQueryListEvent } from "../events/media-query-list.js";
@@ -130,7 +131,12 @@ import {
   userHistory
 } from "../editing/editing.js";
 import { CommandEvent, lightDismiss, noteUserActivation, ToggleEvent } from "../top-layer.js";
-import { HAPPY_DOM_API, USER_INPUT_SYMBOL, USER_WHEEL_SYMBOL } from "../internal-symbols.js";
+import {
+  HAPPY_DOM_API,
+  USER_EVENT_SYMBOL,
+  USER_INPUT_SYMBOL,
+  USER_WHEEL_SYMBOL
+} from "../internal-symbols.js";
 import {
   createAudioConstructor,
   createImageConstructor,
@@ -1236,6 +1242,15 @@ export class Window extends EventTarget {
       scrollForWheel(target, event.deltaX, event.deltaY, event.deltaMode);
     }
     return allowed;
+  }
+
+  /**
+   * Input events from automation that stands for the browser's own input (the browser-mode
+   * package's CDP `Input` domain): dispatches `event`, which must not have been dispatched
+   * yet, at `target` as trusted, as Chromium dispatches the input CDP injects.
+   */
+  [USER_EVENT_SYMBOL](target: EventTarget, event: Event): boolean {
+    return target.dispatchEvent(trustedEvent(event));
   }
 
   /**

@@ -30,6 +30,7 @@ import { currentTestPath, runnerConfig } from "./vitest-internals.js";
 
 // The plugin's other modules and commands-public.ts import these from here.
 export { hitsElement, pointAt } from "./commands/actionability.js";
+export { cdpSession } from "./commands/cdp.js";
 export { clickAtPoint } from "./commands/click.js";
 export {
   createLocator,
@@ -150,8 +151,10 @@ const builtins: Record<string, Handler> = {
     setInputFiles(el, list);
     await providerLatency();
   },
-  __vitest_dragAndDrop() {
-    throw new NeedsBrowserError("userEvent.dragAndDrop (pointer coordinates and hit testing)");
+  async __vitest_dragAndDrop(source: any, target: any, options?: any) {
+    // Loaded on first use, with HTML drag and drop (input/drag.ts).
+    const { dragAndDrop } = await import("./commands/drag.js");
+    await dragAndDrop(source, target, options);
   },
   async __vitest_wheel(selector: any, options: any) {
     const times = options?.times ?? 1;

@@ -338,7 +338,10 @@ npm and pnpm also install `playwright`, a peer dependency of `@vitest/browser-pl
 - `setTimeout()` and `setInterval()` return integer ids, as in Chromium, not the Node `Timeout` objects of the plain environment. The window's `fetch()` then uses a timer-free undici Agent, without undici's connect, headers and body timeouts or kept-alive connections; a dispatcher your suite installs globally is used as it is.
 - CSS that a test imports is processed, as a browser loads it.
 
-Screenshots, `toMatchScreenshot()`, drag and drop and CDP need a real browser and throw `NeedsBrowserError`.
+- `userEvent.dragAndDrop()` presses at the source's action point, moves to the target's and releases there, as Playwright's `dragTo`. A press on a draggable element (`draggable="true"`, an image, a link) starts HTML drag and drop in Chromium's order: `dragstart`, the mouse pointer's `pointercancel`, `drag`, `dragenter` and `dragover`, then `drop` (when a `dragover` was cancelled) and `dragend`.
+- `cdp()` returns a session that runs `Input.dispatchMouseEvent`, `Input.dispatchTouchEvent` and `HeapProfiler.collectGarbage` in process. Mouse and touch input hit-test the point (the window's client coordinates; there is no tester iframe), dispatch trusted events in Chromium's order, and for touch follow Chromium's gestures: the touch slop, the `pointercancel` when the element's `touch-action` lets the browser pan, and a tap's mouse events and `click`. Touch events are cancelable whether or not the page's listeners are passive. `HeapProfiler.collectGarbage` runs a full garbage collection. Other methods throw `NeedsBrowserError`, and no CDP events are emitted.
+
+Screenshots and `toMatchScreenshot()` need a real browser and throw `NeedsBrowserError`. Without layout (`NATIVE_DOM_VITEST_ALLOW_NO_LAYOUT=1`), so do `userEvent.dragAndDrop()` and CDP input, which hit-test points.
 
 ### Usage
 
@@ -402,7 +405,7 @@ registerCommands({
 });
 ```
 
-`commands.clickCenter(...)` from `vitest/browser` then calls it. A command that is neither registered nor in `test.browser.commands` throws `NeedsBrowserError`. `@native-dom/vitest/browser/commands` also exports `pointAt()` (where Playwright would act on an element, and the element hit there), `hitsElement()`, `realSetTimeout` (captured before tests install fake timers) and `nativeWindowApi()` (window size and device settings).
+`commands.clickCenter(...)` from `vitest/browser` then calls it. A command that is neither registered nor in `test.browser.commands` throws `NeedsBrowserError`. `@native-dom/vitest/browser/commands` also exports `cdpSession` (the session `cdp()` returns, for commands that drive input through CDP in Chromium mode), `pointAt()` (where Playwright would act on an element, and the element hit there), `hitsElement()`, `realSetTimeout` (captured before tests install fake timers) and `nativeWindowApi()` (window size and device settings).
 
 ### Reused workers in browser mode
 

@@ -184,18 +184,18 @@ src/
                             the other built entries (commands.ts, commands-public.ts, ...)
     commands.ts             the command table and dispatcher
     commands/               locate, actionability, click, fill, keys, select, upload,
-                            support (timers, NeedsBrowserError), main (project commands
-                            run in Vitest's main process)
-    input/                  pointer.ts, keyboard.ts, caret.ts (Chromium semantics labeled;
-                            browser-profiles phase 6 adds Firefox's here)
+                            drag (dragAndDrop), cdp (the cdp() session), support (timers,
+                            NeedsBrowserError), main (project commands run in Vitest's
+                            main process)
+    input/                  pointer.ts, touch.ts, drag.ts, keyboard.ts, caret.ts (Chromium
+                            semantics labeled; browser-profiles phase 6 adds Firefox's here)
 ```
 
 The exports map and built file names stay the same. Each `vp pack` entry's path is its
 built file name, so the entries stay where they were: `testing-library-cleanup.ts` stays in
 `src/` (`config.ts` adds `dist/testing-library-cleanup.js` to `setupFiles` by path), and
 `browser/commands.ts` stays as the command table next to `commands/` instead of becoming
-`commands/index.ts`. Clipboard shortcuts are in `commands/keys.ts` and drag-and-drop is a
-`NeedsBrowserError` in the table, too small for files of their own. The split changes one
+`commands/index.ts`. Clipboard shortcuts are in `commands/keys.ts`, too small for a file of its own. The split changes one
 declaration file: the command declarations, shared by `commands.d.ts` and
 `commands-public.d.ts`, are in a `commands-<hash>.d.ts` chunk both re-export (same names
 and declarations as before).

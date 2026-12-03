@@ -110,6 +110,22 @@ turns `test.browser` off for that project (see the package README). Decisions:
   and the runtime's editing, so a project doesn't install it, and its second
   `@testing-library/dom` and aria-query (about 0.1 s of each Vuetify file's
   setup) aren't loaded.
+- `cdp()` returns an in-process session for the CDP methods tests use to drive input
+  and memory: `Input.dispatchMouseEvent` and `Input.dispatchTouchEvent` go through
+  `pointer.ts` and `touch.ts` at the element hit at the point, and
+  `HeapProfiler.collectGarbage` runs a full collection (Node's `gc()`, taken through
+  `--expose-gc` set for the moment it takes). Any other method throws
+  `NeedsBrowserError`; there is no CDP connection to forward it to. CDP input is
+  dispatched trusted, through the runtime's user-event hook, because tests send it to
+  get trusted events (base-ui-solid waits for a trusted `click`); the provider's own
+  actions stay untrusted, as before, and reach focus-visible and light dismiss through
+  the user-input hook. Touch follows Chromium's gesture handling (touch slop, the
+  browser's `pointercancel` when touch-action lets it pan, the tap's mouse events and
+  click), but every touch event is cancelable: the package can't see whether a page's
+  listeners are passive.
+- `userEvent.dragAndDrop` runs Playwright's `dragTo` (press on the source, move to the
+  target, release), with HTML drag and drop from a draggable source in Chromium's order
+  (`input/drag.ts`). The `DataTransfer` has no protected or read-only modes.
 - `isolate: false` with `@native-dom/vitest/reset` stays optional (see
   "Reused workers").
 - Only Vitest 5 is supported.

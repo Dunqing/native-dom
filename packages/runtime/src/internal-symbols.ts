@@ -12,6 +12,8 @@ export const SETTINGS_SYMBOL = Symbol.for("settings");
 export const USER_WHEEL_SYMBOL = Symbol.for("nativeDom.userWheel");
 /** Key and pointer-press input from automation such as the browser-mode shim (see Window). */
 export const USER_INPUT_SYMBOL = Symbol.for("nativeDom.userInput");
+/** Dispatches automation's input events as trusted (see Window). */
+export const USER_EVENT_SYMBOL = Symbol.for("nativeDom.userEvent");
 
 /**
  * Where a Window keeps its happy-dom-style API (settings, virtual console, viewport and

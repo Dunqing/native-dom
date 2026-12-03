@@ -2,6 +2,7 @@
 // plugin's own modules import ./commands.js directly; this file re-exports the part users call
 // from the same module, so setup files and the plugin share one command registry.
 export {
+  cdpSession,
   clickAtPoint,
   hitsElement,
   NeedsBrowserError,
