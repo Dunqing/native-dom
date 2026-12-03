@@ -85,6 +85,15 @@ export class BeforeUnloadEvent extends Event {
   override set returnValue(value: string) {
     this.#returnValue = String(value);
   }
+
+  /** returnValue's internal state, which event handler return values read and set. */
+  get _beforeUnloadReturnValue(): string {
+    return this.#returnValue;
+  }
+
+  set _beforeUnloadReturnValue(value: string) {
+    this.#returnValue = value;
+  }
 }
 
 export class HashChangeEvent extends Event {

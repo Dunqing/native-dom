@@ -1192,9 +1192,27 @@ function invokeEventHandler(target: EventTarget, event: Event, handler: Function
     if (result === true) {
       event._cancel();
     }
-  } else {
-    handler.call(target, event);
+    return;
   }
+  const result: unknown = handler.call(target, event);
+  // The HTML Standard's event handler processing algorithm: a beforeunload handler's
+  // non-null return value cancels the event and becomes its returnValue if that is
+  // empty; any other handler cancels its event by returning false.
+  if (event._internalType === "beforeunload" && isBeforeUnloadEvent(event)) {
+    if (result !== null && result !== undefined) {
+      const returnValue = `${result as string}`;
+      event._cancel();
+      if (event._beforeUnloadReturnValue === "") {
+        event._beforeUnloadReturnValue = returnValue;
+      }
+    }
+  } else if (result === false) {
+    event._cancel();
+  }
+}
+
+function isBeforeUnloadEvent(event: Event): event is Event & { _beforeUnloadReturnValue: string } {
+  return "_beforeUnloadReturnValue" in event;
 }
 
 let currentWindowEvent: Event | undefined;

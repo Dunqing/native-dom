@@ -809,3 +809,60 @@ it("runs a detached EventTarget method on the environment's window, as WebIDL do
   expect(calls).toEqual([window]);
   window.close();
 });
+
+it("cancels an event whose handler returns false, as the HTML Standard's handlers do", () => {
+  // Expected values were read from Chromium 158.
+  const window = new Window();
+  const { document } = window;
+  document.body!.innerHTML = "<form id=f><button id=b>b</button><span id=s>s</span></form>";
+  type WithHandlers = EventTarget & { onclick: unknown; onsubmit: unknown };
+  const button = document.getElementById("b") as unknown as WithHandlers;
+  const span = document.getElementById("s") as unknown as WithHandlers & Element;
+  const form = document.getElementById("f") as unknown as WithHandlers;
+  const dispatch = (target: EventTarget, type: string, cancelable = true) => {
+    const event = new window.MouseEvent(type, { bubbles: true, cancelable });
+    return [target.dispatchEvent(event), event.defaultPrevented];
+  };
+
+  button.onclick = () => false;
+  expect(dispatch(button, "click")).toEqual([false, true]);
+  // A non-cancelable event stays uncanceled, and only false itself cancels.
+  expect(dispatch(button, "click", false)).toEqual([true, false]);
+  const results = [0, "", null, undefined, "false", true].map((value) => {
+    button.onclick = () => value;
+    return dispatch(button, "click")[0];
+  });
+  expect(results).toEqual([true, true, true, true, true, true]);
+
+  span.setAttribute("onclick", "return false");
+  expect(dispatch(span, "click")).toEqual([false, true]);
+
+  form.onsubmit = () => false;
+  expect(dispatch(form, "submit")).toEqual([false, true]);
+  window.close();
+});
+
+it("takes a beforeunload handler's return value as the event's returnValue", () => {
+  // Expected values were read from Chromium 158: any non-null value cancels the event, and
+  // becomes its returnValue while that is empty. A plain Event is left alone.
+  const window = new Window();
+  const handlers = window as unknown as { onbeforeunload: (() => unknown) | null };
+  const results = ["x", "", null, undefined, false].map((value) => {
+    handlers.onbeforeunload = () => value;
+    const event = window.document.createEvent("BeforeUnloadEvent");
+    event.initEvent("beforeunload", false, true);
+    window.dispatchEvent(event);
+    return [event.defaultPrevented, (event as unknown as { returnValue: string }).returnValue];
+  });
+  expect(results).toEqual([
+    [true, "x"],
+    [true, ""],
+    [false, ""],
+    [false, ""],
+    [true, "false"]
+  ]);
+  handlers.onbeforeunload = () => "x";
+  const plain = new window.Event("beforeunload", { cancelable: true });
+  expect(window.dispatchEvent(plain)).toBe(true);
+  window.close();
+});
