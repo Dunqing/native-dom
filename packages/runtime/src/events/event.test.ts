@@ -792,3 +792,20 @@ it("computes composedPath() from the current target, not a shadowed currentTarge
 
   expect(path).toEqual(["b", "#document-fragment", "host", "BODY", "HTML", "#document", undefined]);
 });
+
+it("runs a detached EventTarget method on the environment's window, as WebIDL does", () => {
+  // Chromium 158 calls an operation whose `this` is undefined on the global object.
+  const window = new Window({ uncaughtErrors: "host" });
+  const body = window.document.body!;
+  const { addEventListener, removeEventListener, dispatchEvent } = body;
+  const calls: unknown[] = [];
+  const listener = (event: Event) => calls.push(event.currentTarget);
+  addEventListener("ping", listener);
+  removeEventListener.call(undefined, "pong", listener);
+  expect(dispatchEvent(new window.Event("ping"))).toBe(true);
+  expect(calls).toEqual([window]);
+  removeEventListener("ping", listener);
+  window.dispatchEvent(new window.Event("ping"));
+  expect(calls).toEqual([window]);
+  window.close();
+});

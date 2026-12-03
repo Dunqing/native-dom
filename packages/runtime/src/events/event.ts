@@ -837,6 +837,10 @@ export class EventTarget {
     listener: EventListenerCallback | null,
     options: EventListenerOptions = false
   ): void {
+    if (this == null) {
+      globalEventTarget("addEventListener").addEventListener(type, listener, options);
+      return;
+    }
     // Read the options without building a normalized copy: this runs for every listener.
     // As in the DOM standard, they are read even when the callback is null.
     let capture: boolean;
@@ -931,6 +935,10 @@ export class EventTarget {
     listener: EventListenerCallback | null,
     options: EventListenerOptions = false
   ): void {
+    if (this == null) {
+      globalEventTarget("removeEventListener").removeEventListener(type, listener, options);
+      return;
+    }
     const capture =
       typeof options === "object" && options !== null ? Boolean(options.capture) : Boolean(options);
     if (!listener) {
@@ -950,6 +958,9 @@ export class EventTarget {
   }
 
   dispatchEvent(event: Event): boolean {
+    if (this == null) {
+      return globalEventTarget("dispatchEvent").dispatchEvent(event);
+    }
     if (!(event instanceof Event)) {
       throw new TypeError(
         "Failed to execute 'dispatchEvent' on 'EventTarget': parameter 1 is not of type 'Event'."
@@ -1369,8 +1380,29 @@ const hostErrorWindows = new WeakSet<object>();
 // Captured at load, so a test's fake timers can't hold an uncaught error back.
 const hostSetImmediate = globalThis.setImmediate.bind(globalThis);
 
-export function reportUncaughtErrorsToHost(window: object): void {
+export function reportUncaughtErrorsToHost(window: EventTarget): void {
   hostErrorWindows.add(window);
+  hostGlobalWindow = new WeakRef(window);
+}
+
+/**
+ * The latest window created with `uncaughtErrors: "host"`: the test environment's window,
+ * whose members are the global's. Held weakly, so a closed environment's window can go.
+ */
+let hostGlobalWindow: WeakRef<EventTarget> | null = null;
+
+/**
+ * The target of an EventTarget method called with an undefined or null `this` (a detached
+ * method, such as `const { addEventListener } = document.body`): as WebIDL's operations do,
+ * the global object, here the test environment's window. Every class shares one realm, so the
+ * method can't tell which window it belongs to; outside an environment there is none.
+ */
+function globalEventTarget(method: string): EventTarget {
+  const window = hostGlobalWindow?.deref();
+  if (window === undefined) {
+    throw new TypeError(`Failed to execute '${method}' on 'EventTarget': Illegal invocation`);
+  }
+  return window;
 }
 
 // The test environments make the document's defaultView their own global, so look
