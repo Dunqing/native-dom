@@ -1,0 +1,141 @@
+{
+ "task": "t225",
+ "attempt": 1,
+ "status": "blocked",
+ "blocked_by": "permission check refused the force-with-lease push of the rebased commit to wip/perf-2-t225",
+ "wip_branch": "wip/perf-2-t225",
+ "sha": {
+  "wip": "e55fc7a (wip/perf-2-t225, one commit on main 8ac31c1; fully verified there)",
+  "rebased_local_only": "239cd4c (e55fc7a rebased onto main d93e3d1, gate passed; exists only in this session's container, not pushed)",
+  "main": null,
+  "research": "9d054c2 (research/browser-mode-on-native-dom, research/browser-mode/data/2026-12-03-t225/)"
+ },
+ "question": "Approve updating wip/perf-2-t225 from e55fc7a to the rebased commit with a force-with-lease push (git push --force-with-lease=wip/perf-2-t225:e55fc7a origin wip/perf-2-t225)? The permission check refused it as destructive, and the brief says not to work around a refused action. Alternative without any approval: leave wip/perf-2-t225 at e55fc7a and let review task t272 rebase it onto main itself (the fix flow already has the review rebase); the two rebase resolutions are listed under plan.",
+ "plan": {
+  "push": "wip/perf-2-t225: e55fc7a -> rebased commit (239cd4c in this container; a fresh session reproduces it by the steps below and must re-gate it)",
+  "rebase_steps": [
+   "git rebase origin/main (d93e3d1 when measured) with GIT_AUTHOR_*/GIT_COMMITTER_* = Dunqing",
+   "docs/design/README.md conflict: keep main's Browser profiles entry and put the new '- [Internal state](internal-state.md): the runtime reads internal state, not properties\\n  pages can shadow or replace.' entry before it",
+   "packages/runtime/src/forms.ts: main now imports Event as a value; delete this commit's 'import type { Event } from \"./events/event.js\";' line (else TS2300 duplicate identifier in pnpm -w check)",
+   "pnpm -w build before the gate (stale dist makes jest-environment tests fail on main's new checkBrowserOption)"
+  ]
+ },
+ "commits": [
+  "e55fc7a fix(runtime): read internal state, not page-overridable properties"
+ ],
+ "gate": "AGENTS.md gate (cargo fmt, check, typecheck, test, build, pack:js:check, test:consumer, layout build + package tests, release:packages:pack) passed on e55fc7a (runtime 536/536 with layout) and on the rebased 239cd4c (runtime 553/553 with layout). Runtime-only TypeScript change: no native-core, Cargo or workspace-config files, so the native-core-layout/package jobs don't apply. CI disabled until release (not run, not re-enabled).",
+ "done_conditions": {
+  "dispatch_return_and_activation": "dispatchEvent returns !event._canceled (the canceled flag); HTMLElement's activation (label, checkbox/radio, link, button) acts on that result. returnValue=false and a window onerror returning true cancel through Event._cancel(), cancelBubble=true sets the stop flag, without calling a replaced preventDefault/stopPropagation.",
+  "inert": "isInertElement reads the inert attribute (hasAttributeOf), not element.inert.",
+  "composedPath": "composedPath() uses the event's internal type and current target (t232 cause B).",
+  "t213_patches_x1_x2": "Subsumed: same two reads fixed (internal accessor instead of the cached getter); base-ui-solid +14 = t213's 13 + t232 cause B.",
+  "probes_chromium_158": "t213 ev.mjs E1-E3 and inert.mjs N3, t232 ev.mjs E1, new audit.mjs A1-A5 and attr.mjs B1: all differ on parent 8ac31c1, all match Chromium 158 (Playwright headless shell 1243) on e55fc7a and on 239cd4c.",
+  "regression_tests": "events/event.test.ts (4: canceled flag with shadowed defaultPrevented for label/checkbox/link; returnValue/cancelBubble with replaced methods; dispatch by internal type; composedPath with shadowed currentTarget), html-interaction.test.ts (inert and isContentEditable replaced on the prototype), dom/element.test.ts (no replaced attribute method called by classList, dataset, style, hidden, tabIndex, outerHTML, URL setter, dialog show/close, cloneNode). The first 5 fail on 8ac31c1."
+ },
+ "audit": {
+  "fixed": [
+   "Event reads in dispatch, _invoke, legacy-type invoke, once-listener removal, window onerror, HTMLElement.dispatchEvent, Document.dispatchEvent (load), noteInputModality, afterKeydown (isTrusted), activationTargetFor (bubbles, composed), MouseEvent offsetX/Y (target), VisualViewport (target): internal accessors _internalType/_internalTarget/_bubblesFlag/_composedFlag/_trustedFlag/_canceled instead of type/target/bubbles/composed/isTrusted/defaultPrevented",
+   "composedPath(): this.#type and this.#currentTarget instead of type/currentTarget",
+   "returnValue setter, cancelBubble setter, onerror returning true: internal cancel/stop, not the replaceable methods",
+   "inert: attribute, not element.inert (focusability)",
+   "isContentEditable: new isContentEditableElement() (html-helpers.ts) from contenteditable attributes, used by the getter, focus-visible, editing-host focusability and editing; a replaced prototype isContentEditable no longer changes them (probe A3)",
+   "hidden, disabled, tabindex, href, target, download, name, readonly, value, popover, popovertarget, command, commandfor, open, closedby, autofocus, contenteditable, slot, is, xmlns, usemap, controls, type and other attribute reads: getAttributeOf/hasAttributeOf",
+   "Internal attribute writes (classList/DOMTokenList, dataset, style, URL setters, dialog open, media helpers, SVG reflected setters, XML parser, cloneNode, window reset): setAttributeOf/removeAttributeOf; 89 call sites in 30 files plus 15 hand-converted (optional chains, SVG casts). A wrapped Element.prototype.setAttribute etc. now sees no runtime-internal calls, as in Chromium (probe B1: parent made 16 calls)"
+  ],
+  "not_fixed_listed": [
+   "Internal firing through the element's dispatchEvent method (click(), reset(), invalid, checkbox input/change): activation lives in dispatchEvent overrides; probe F2: Chromium [] vs native ['reset'] (pre-existing). Backlog.",
+   "A once listener is removed through the target's removeEventListener (MediaQueryList relies on its override to stop watching resizes).",
+   "Tree/naming property reads (parentElement, localName, namespaceURI, isConnected, id, querySelector) and form control value/checked/type reads (React's tracker keeps the original getters' values): no known page overrides; recorded in docs/design/internal-state.md 'Not covered'."
+  ],
+  "design_doc": "docs/design/internal-state.md (new, linked from docs/design/README.md)"
+ },
+ "verification": {
+  "wpt": "Full manifest on e55fc7a, release binding without layout (md5 9b936965): 99462/106663 subtests, 0 unexpected failures, no recorded subtest lost (pass count = the record; no pass-counts change needed). Not rerun on 239cd4c.",
+  "happy_dom_upstream": "e55fc7a: 5232/5463 pass, 0 unexpected (report diff only generatedAt and a timing value in an expected-fail message, reverted).",
+  "real_world": "14/14 suites on e55fc7a (root /home/user/rw): 13 pass in bench:real:extended / single runs (tanstack-react-query, tanstack-solid-query, nuxt-ui, tanstack-lit-query, tldraw-editor, tldraw-ui, element-plus, reka-ui-core, mui-material, vueuse, ariakit, mantine, tanstack-query-core); lexical passes 11792/11833 with research t245 skip-lexical.json. Without it lexical fails 8 date-dependent DateTimeComponent tests that fail identically with the parent runtime and with jsdom (backlog t217 line).",
+  "browser_mode": {
+   "method": "bench:browser --mode=native-dom, one run per side, release --features layout binding 943d1187 (TS-only change, same native code), clean bench:real:install (no @testing-library/user-event); parent 8ac31c1 from its own worktree and harness",
+   "parent_8ac31c1": {
+    "vuetify": "1403/1491",
+    "bits-ui": "1605/1620",
+    "umbraco-ui": "1074/1122",
+    "bootstrap": "1656/1664",
+    "preact": "1481/1497",
+    "vueuse": "748/766",
+    "base-ui-solid": "10107/10644 (62 failed)"
+   },
+   "head_e55fc7a": {
+    "vuetify": "1403/1491",
+    "bits-ui": "1606/1620",
+    "umbraco-ui": "1074/1122",
+    "bootstrap": "1656/1664",
+    "preact": "1481/1497",
+    "vueuse": "748/766",
+    "base-ui-solid": "10121/10644 (48 failed)"
+   },
+   "diff": "No test fails on head that passed on the parent in any project. base-ui-solid +14: Switch, Field.Item, Select Field.Label (C3a), FloatingFocusManager focus tests (C3b), Dialog 'keeps the parent open on close (outer: undefined, nested: shadow root)' (t232 B). bits-ui +1 (pin-input ArrowLeft replace) from a single run: possibly a flake."
+  },
+  "screen": "pnpm --filter @native-dom/bench screen base=8ac31c1 worktree vs head=e55fc7a, same release binding, --runs=3: no CHANGED row; events jsBytesPerOp 1266 = 1266, nsPerOp -0.6%; import-runtime jsAllocated +0.2%, retained +0.1%; browser closure identical.",
+  "timing_pss": {
+   "method": "release --features layout binding 943d1187 on all sides. Roots: rw (head H), rwH2 (head A/A H2), rwB (parent B), cp -al copies of the checkouts, each with its own bench:real:install; parent runs from its own worktree. One warmup per side, then rotating rounds of bench:real:raw --suite=<s> --dom=native-dom --runs=1 --warmup=0 wrapped by t198 mem-run2.mjs (tree peak PSS). Vitest duration from the harness line.",
+   "tanstack-react-query": {
+    "rounds": 12,
+    "duration_med_s": {
+     "H": 7.54,
+     "H2": 7.25,
+     "B": 7.06
+    },
+    "wall_med_s": {
+     "H": 8.78,
+     "H2": 8.53,
+     "B": 8.26
+    },
+    "peak_pss_med_mb": {
+     "H": 672,
+     "H2": 676,
+     "B": 675.5
+    },
+    "note": "H slower than its own A/A copy H2 in 11/12 rounds (root rw effect, median 0.24 s); the comparable fresh copies H2 vs B differ by +0.16 s median (8/12 rounds), inside that A/A gap"
+   },
+   "nuxt-ui": {
+    "rounds": 4,
+    "duration_med_s": {
+     "H": 64.44,
+     "H2": 64.77,
+     "B": 66.08
+    },
+    "wall_med_s": {
+     "H": 67.74,
+     "H2": 68.65,
+     "B": 69.58
+    },
+    "peak_pss_med_mb": {
+     "H": 1356.5,
+     "H2": 1359.5,
+     "B": 1368.5
+    }
+   },
+   "microbench": "Interleaved processes, 100 iterations x 15 samples each: classList -0.3%, dataset +0.7%, innerHTML serialization +0.2%, dispatchEvent +0.4%, click() -25% (parent spread wide), style +3.6% in 5 processes then +0.8% with overlapping ranges in 10 processes (noise).",
+   "verdict": "No wall-time or peak-PSS regression outside the A/A spread; memory unchanged (peak PSS within 1%)."
+  }
+ },
+ "summary": [
+  "dispatchEvent and click activation now use the event's canceled flag, so a click that user-event cancels (then shadows defaultPrevented) no longer toggles checkboxes, clicks label controls or follows links; focusability reads the inert attribute; composedPath() ignores a shadowed currentTarget. Probes E1-E3, N3 and t232 E1 match Chromium 158.",
+  "Audit: every other internal event-property read and every internal getAttribute/hasAttribute/setAttribute/removeAttribute call now goes through internal state (rule and exclusions in docs/design/internal-state.md); isContentEditable has an internal helper.",
+  "base-ui-solid browser mode 10107 -> 10121 (+14 = t213's 13 + t232 cause B), no drop in any of the 7 projects; WPT full 0 unexpected; happy-dom 0 unexpected; real-world 14/14; no timing or PSS regression outside the A/A spread.",
+  "Blocked only on the push: the rebased, gated commit (239cd4c on main d93e3d1) could not replace e55fc7a on wip/perf-2-t225 because the permission check refused the force-with-lease push."
+ ],
+ "memory": "Peak PSS unchanged: tanstack-react-query 672/676 vs 675.5 MB, nuxt-ui 1356.5/1359.5 vs 1368.5 MB (head/A-A vs parent); screen retained bytes +0.1%.",
+ "gotchas": [
+  "Rebasing a wip fix branch onto a newer main needs a force-push of that wip branch, which the auto-mode permission check refuses as destructive; fix tasks whose base moves need either an explicit approval for that push or to leave the rebase to the review task.",
+  "After a rebase that brings runtime commits, run pnpm -w build before the gate: jest-environment's tests import the runtime from dist (21 failures on checkBrowserOption otherwise).",
+  "lexical's DateTimeComponent now fails 8 tests in every environment (jsdom too) on 2026-12-03; bench:real:extended stops there, so run the remaining suites one at a time or pass t245's skip-lexical.json.",
+  "On the timing roots, the original root (rw, the full real-world root) ran about 3% slower than a cp -al copy of the same checkout with the same build; compare A/A copies made the same way as the parent's root."
+ ],
+ "follow_ups": [
+  "backlog: an event handler property returning false doesn't cancel the event (onclick = () => false: Chromium dispatchEvent false, native true; probe followups.mjs F1, pre-existing).",
+  "backlog: internally fired events go through the element's replaceable dispatchEvent (form.reset() seen by a replaced HTMLElement.prototype.dispatchEvent; Chromium none; probe F2, pre-existing); needs activation behavior moved out of the dispatchEvent overrides."
+ ],
+ "ci": "CI disabled until release (not run, not re-enabled)",
+ "outward_actions": "pushed wip/perf-2-t225 (e55fc7a, new branch) and research/browser-mode-on-native-dom (c1dc6b0, 9d054c2). Refused, not done: force-with-lease of wip/perf-2-t225 to the rebased commit. No main push, tags, PRs, issues, deletions or CI changes."
+}
