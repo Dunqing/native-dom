@@ -537,6 +537,30 @@ fn styles_shadow_trees_through_slots() {
 }
 
 #[test]
+fn forgets_the_shadow_sheets_of_a_freed_root() {
+    let mut store = parse_html_document("<div id=host></div>").unwrap();
+    let host = elements(&store)
+        .into_iter()
+        .find(|n| {
+            matches!(&store.node(*n).unwrap().kind, NodeKind::Element(e)
+                if e.attributes.get("id") == Some("host"))
+        })
+        .unwrap();
+    let root = store.create_document_fragment();
+    store.attach_shadow_root(host, root).unwrap();
+    let mut engine = StyleEngine::new(1024, 768);
+    engine.set_shadow_sheets(root, vec![":host { color: red }".to_owned()]);
+    engine.flush(&mut store, 0.0);
+    assert!(engine.shadow.styles.contains_key(&root));
+
+    // Another slot index stays; the root's goes.
+    engine.forget_slots(&[root.index() as u32 + 1000]);
+    assert!(engine.shadow.styles.contains_key(&root));
+    engine.forget_slots(&[root.index() as u32]);
+    assert!(!engine.shadow.styles.contains_key(&root));
+}
+
+#[test]
 fn reports_svg_pointer_events_keywords_like_chromium() {
     let mut store = parse_html_document(
         "<div id=a style='pointer-events: none'><input id=b style='pointer-events: ALL'>\

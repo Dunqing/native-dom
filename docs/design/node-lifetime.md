@@ -243,6 +243,9 @@ only what a page can still observe (the audit's reproductions, t255 and t254, F0
   last target is unobserved and the document's entry goes when its window closes, so an
   observer nobody disconnected doesn't keep a closed window (about 30 KB of JS heap and its
   store) alive.
+- **Shadow roots.** The roots whose sheets are pushed to Stylo are held weakly; a host that
+  is gone takes its root with it. Stylo drops a root's cascade data when the store frees the
+  root's slot.
 
 ## Links stored twice
 

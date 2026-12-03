@@ -153,8 +153,14 @@ const styloPushedSheets = new WeakMap<
   object,
   { version: string; viewport: string; sheets: CSSStyleSheet[] }
 >();
-// Shadow roots by document, and the stylesheet key last pushed for each.
-const styloShadowRoots = new WeakMap<object, Set<ShadowRoot>>();
+// Shadow roots by document, and the stylesheet key last pushed for each. Roots are held
+// weakly, so a shadow host that is gone doesn't stay for its document's life; `attached`
+// counts the roots ever noted, which tells the engine's inputs a root was added.
+interface DocumentShadowRoots {
+  roots: Set<WeakRef<ShadowRoot>>;
+  attached: number;
+}
+const styloShadowRoots = new WeakMap<object, DocumentShadowRoots>();
 const styloPushedShadowSheets = new WeakMap<ShadowRoot, { key: string; sheets: CSSStyleSheet[] }>();
 
 /**
@@ -179,12 +185,13 @@ export function noteShadowRootForStyle(root: ShadowRoot): void {
   if (!document) {
     return;
   }
-  let roots = styloShadowRoots.get(document);
-  if (!roots) {
-    roots = new Set();
-    styloShadowRoots.set(document, roots);
+  let shadowRoots = styloShadowRoots.get(document);
+  if (!shadowRoots) {
+    shadowRoots = { roots: new Set(), attached: 0 };
+    styloShadowRoots.set(document, shadowRoots);
   }
-  roots.add(root);
+  shadowRoots.roots.add(new WeakRef(root));
+  shadowRoots.attached++;
 }
 
 /** A Document or ShadowRoot: its adopted sheets, without the Proxy scripts see. */
@@ -198,11 +205,16 @@ function pushShadowSheets(
   treeVersion: number,
   view: MediaView | null
 ): void {
-  const roots = styloShadowRoots.get(document);
-  if (!roots) {
+  const shadowRoots = styloShadowRoots.get(document);
+  if (!shadowRoots) {
     return;
   }
-  for (const root of roots) {
+  for (const reference of shadowRoots.roots) {
+    const root = reference.deref();
+    if (root === undefined) {
+      shadowRoots.roots.delete(reference);
+      continue;
+    }
     const candidates: CSSStyleSheet[] = [];
     for (const element of root.querySelectorAll("style,link")) {
       const sheet = styleSheetForElement(element);
@@ -345,7 +357,7 @@ function sheetInputsCurrent(
     inputs.cssVersion !== cssMutationVersion() ||
     inputs.viewport !== viewport ||
     inputs.binding !== binding ||
-    inputs.shadowRoots !== (styloShadowRoots.get(document)?.size ?? 0)
+    inputs.shadowRoots !== (styloShadowRoots.get(document)?.attached ?? 0)
   ) {
     return false;
   }
@@ -562,7 +574,7 @@ export function styloBindingFor(element: Element): StyloBinding | null {
     mutationVersion: 0,
     cssVersion: 0,
     viewport,
-    shadowRoots: styloShadowRoots.get(document)?.size ?? 0
+    shadowRoots: styloShadowRoots.get(document)?.attached ?? 0
   };
   const docWithSheets = document as unknown as AdoptedSheetsOwner & {
     styleSheets: readonly CSSStyleSheet[];

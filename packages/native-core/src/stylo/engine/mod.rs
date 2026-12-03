@@ -123,6 +123,14 @@ impl StyleEngine {
                 *synced = 0;
             }
         }
+        // A freed shadow root's cascade data: the runtime pushes sheets (or none) for every
+        // root it styles, and nothing else drops them.
+        if !self.shadow.styles.is_empty() {
+            let freed: rustc_hash::FxHashSet<u32> = slots.iter().copied().collect();
+            let is_freed = |root: &NodeId| freed.contains(&(root.index() as u32));
+            self.shadow.styles.retain(|root, _| !is_freed(root));
+            self.shadow_sources.retain(|root, _| !is_freed(root));
+        }
     }
 
     pub fn new(width: u32, height: u32) -> Self {

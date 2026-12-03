@@ -373,6 +373,15 @@ describe("what outlives a window or a node", () => {
   const collected = (references: WeakRef<object>[]): boolean[] =>
     references.map((reference) => reference.deref() === undefined);
 
+  /** Collects garbage, sweeping `document`'s detached wrappers each round. */
+  async function collectDetached(document: Document): Promise<void> {
+    for (let round = 0; round < 6; round++) {
+      document._sweepDetachedWrappers();
+      gc();
+      await tick(1);
+    }
+  }
+
   async function useAndClose(
     layout: boolean,
     use: (window: Window, target: Element) => void
@@ -422,4 +431,30 @@ describe("what outlives a window or a node", () => {
       })
     ).toEqual(all);
   });
+
+  it("collects a removed shadow host after styles were read", async () => {
+    const window = new Window();
+    const { document } = window;
+    function styledHost(): { host: Element; inner: Element } {
+      const host = document.createElement("div");
+      const root = host.attachShadow({ mode: "open" });
+      root.innerHTML = "<style>i { color: red }</style><i>x</i>";
+      document.body.append(host);
+      return { host, inner: root.querySelector("i")! };
+    }
+    function removedHost(): WeakRef<object> {
+      const { host, inner } = styledHost();
+      window.getComputedStyle(inner).color;
+      host.remove();
+      return new WeakRef(host);
+    }
+    const references = [removedHost(), removedHost(), removedHost()];
+    window.getComputedStyle(document.body).color;
+    await collectDetached(document);
+    expect(collected(references)).toEqual([true, true, true]);
+    // A host attached later is still styled.
+    expect(window.getComputedStyle(styledHost().inner).color).toBe("rgb(255, 0, 0)");
+    window.close();
+  });
+
 });
