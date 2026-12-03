@@ -149,3 +149,5 @@ Follow-ups reported by workers after the finishing rule (decisions.md 2026-12-01
 - (from t278 F02, 2026-12-03) backlog: getElementsByTagName('foreignObject') still misses parsed SVG elements (t252 r3-X1, dropped in t258); localName is now camelCase, so a native query by the adjusted name would close it.
 - (from t278 F02, 2026-12-03) backlog: DocumentFragment.prototype.innerHTML still exists (t252 L11, non-standard).
 - (from t206, 2026-12-03; browser profiles) ua.css comment near line 1353 says Gecko gates popover behind a pref; it is stale (Firefox ships popover). Fix with phase 2.
+- (from t225, 2026-12-03) backlog: an event handler property returning false doesn't cancel the event (onclick = () => false: Chromium dispatchEvent false, native true; probe followups.mjs F1, pre-existing).
+- (from t225, 2026-12-03) backlog: internally fired events go through the element's replaceable dispatchEvent (form.reset() seen by a replaced HTMLElement.prototype.dispatchEvent; Chromium none; probe F2, pre-existing); needs activation behavior moved out of the dispatchEvent overrides.
