@@ -229,11 +229,12 @@ project. Through the plugin, VueUse ran at 0.25x the default's wall time and tld
 0.32x, with the default's pass counts in 3 of 3 rounds and about 1.5x its peak RSS; neither
 needs a list any more (c43bdf2, same source as fc32079, release binding 16,641,176 B). Data:
 `research/vitest/data/2026-12-02-v14/` on the research branch. The package README's
-"Recommended settings" points suites at it. Not in browser mode yet: with
+"Recommended settings" points suites at it. In browser mode it first broke suites: with
 `nativeDomBrowser()`, bits-ui failed 119–154 of 792 tests and base-ui-solid hung (v17, main
 d0bc51ae, release `--features layout` binding), because the plugin's browser modules aren't
 reset per file and its setup files run once per worker. Data:
-`research/vitest/data/2026-12-02-v17/`.
+`research/vitest/data/2026-12-02-v17/`. v20, v21 and t239 fixed that (below); since v22 the README
+recommends it in browser mode on the same terms (see "Reused workers in browser mode" below).
 
 What the reset drops under `reuseWorkers` (v21): the `<style data-vite-dev-id>` elements that
 Vite's module evaluator inserted for CSS imports, on top of the window's own state above. The
@@ -276,6 +277,43 @@ rounds 3122-3398). On bits-ui and Vuetify reuse stayed within the A/A spread (14
 14.5 s, 10.6 against 10.9 s; peak PSS 1950 against 2109 MB and 1772 against 1782 MB), and the
 default mode didn't change. Data: `research/vitest/data/2026-12-02-v24/` and
 `research/vitest/data/2026-12-02-t239/` on the research branch.
+
+### Reused workers in browser mode
+
+Recommended on the same terms as outside browser mode, opt-in (v22): the package README
+recommends `nativeDom({ reuseWorkers: true, youngGeneration: false })` next to
+`nativeDomBrowser()` for suites that pass the same tests with it as by default over six or more
+runs. Of the three measured suites only bits-ui does, so it is not the default; it also costs
+memory.
+
+Timing, on main fe25d54 (release `--features layout` binding, 17,583,920 B, `--maxWorkers=4`, a
+warmup and 4 rounds rotating Chromium, the default, an A/A copy and reuse, v17's lists of files
+that pass on both sides): reuse took 0.50x the default's wall time on base-ui-solid (56.6
+against 114.2 s), 0.82x on bits-ui (23.7 against 28.8 s) and 0.64x on Vuetify (17.8 against
+27.7 s), with the A/A copy within 0.5%. Chromium took 111.6, 46.7 and 32.2 s, so reuse ran
+1.97x, 1.97x and 1.81x faster than Chromium, against 0.98x, 1.62x and 1.16x by default. Peak PSS
+was 2.71x, 1.39x and 1.52x the default's (3403 against 1256 MB, 2164 against 1552 MB, 1809
+against 1191 MB), within or above v17's 1.2-2.4x.
+
+Pass counts. On those file lists, bits-ui (792) and Vuetify (408 of 423, its 15 pre-existing
+failures, Chromium included) matched in every run, and base-ui-solid failed 1-5 of the same 5
+focus tests (PreviewCard's positioner and trigger, Tooltip's trigger) in 17 of 25 reuse runs,
+against none of 16 default runs. The file lists hide the rest. On the whole browser projects
+(warmup and 3 rounds, default and reuse): bits-ui matched (1605-1606 of 1620 both ways, pin-input
+flakes on both sides; 0.83x wall, 1.43x peak PSS); Vuetify lost one test, `VDivider` "accepts
+custom margin", in 6 of 6 reuse runs (1400-1401 against 1400-1402 of 1491; 0.90x wall, 1.92x
+peak PSS); base-ui-solid, through `bench:browser`, failed 199-214 of 10644 against the default's
+62, a different extra set in each of 2 runs (main 3a06bf7 with this change, single runs, about
+0.78x wall). No run had base-ui-solid's `_$HY` error.
+
+Two kinds of failure, both open. Order-dependent leaks: base-ui-solid's whole-project extras
+move from file to file between runs, as v17's cause 4 did, and need bisecting with a fixed order.
+Failures that leaks don't explain: `VDivider`'s test and base-ui-solid's 5 focus tests also fail
+on a worker of their own (`isolatedFiles`) while the rest of the suite runs under reuse, still
+fail with `--maxWorkers=3`, and pass when their files run alone under reuse. `bench:browser` runs
+base-ui-solid both ways (`base-ui-solid` and `base-ui-solid-reuse`), so a change in either pass
+count shows; `benchmarks/realworld-baselines.json` records the timed numbers under
+`browserMode`. Data: `research/vitest/data/2026-12-03-v22/` on the research branch.
 
 ## happy-dom's window API
 
@@ -371,3 +409,7 @@ runs. Measured with a release binding as `AGENTS.md` describes:
 - Browser mode: native-dom with layout is at least 1.5x faster than Chromium
   on the Vuetify and bits-ui suites, timed by the interleaved method in the
   research branch's `research/browser-mode/data/*-timing/`.
+  On the files that pass on both sides, `nativeDom({ reuseWorkers: true })` meets
+  it (1.97x on bits-ui, 1.81x on Vuetify, main fe25d54), where the default reached
+  1.62x and 1.16x in the same run; Vuetify's whole project doesn't yet pass the same
+  tests with it (see "Reused workers in browser mode").

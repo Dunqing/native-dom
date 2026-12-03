@@ -103,7 +103,9 @@ are what helps, measured on native-dom's real-world suites with 4 CPUs and Node 
   that still leak in [`isolatedFiles`](#files-that-need-a-worker-of-their-own-isolatedfiles).
   VueUse ran at 0.25x the default's wall time and tldraw-editor at 0.32x, with the default's
   pass counts in every round, at about 1.5x its peak RSS (main fc32079, release binding).
-  Not yet in browser mode: see [Reused workers in browser mode](#reused-workers-in-browser-mode).
+  In browser mode, add `nativeDom({ reuseWorkers: true, youngGeneration: false })` next to
+  `nativeDomBrowser()` on the same terms: of three measured suites, only bits-ui passed the same
+  tests (see [Reused workers in browser mode](#reused-workers-in-browser-mode)).
 - **Pool:** keep Vitest's default, `forks`, outside browser mode. `threads` didn't change wall
   time, made react-query's tests about 10% slower, and breaks suites that set the time zone
   per process. In browser mode `nativeDomBrowser()` picks `threads`: wall time tied with
@@ -402,7 +404,36 @@ registerCommands({
 
 `isolate: false` with `pool: "threads"` and the per-file reset from `@native-dom/vitest/reset` works in browser mode too; it is optional. List the reset first among the project's `test.setupFiles` (see "Reused workers" above). It cut the wall time of the Vuetify and bits-ui browser-mode suites by about a third, but only Vuetify passed the same tests as with isolation: libraries that register test hooks when a module loads (`vitest-browser-svelte`'s cleanup, Testing Library adapters) do so for the first file of each worker only, and need them registered again in a setup file. Compare pass counts over a few runs before relying on it.
 
-`nativeDom({ reuseWorkers: true })` is not yet safe in browser mode. With `nativeDomBrowser()` it now evaluates the plugin's own modules, its reset and cleanup setup files, and `@testing-library/dom` and `jest-dom` again for every file, as it does the project's modules (Vitest's module reset skips any path containing `/vitest/dist/`, which includes `@native-dom/vitest/dist/`). Testing Library then loads once per file instead of once per worker. Vite's pre-bundled dependencies (`node_modules/.vite/vitest/<hash>/deps/`) are evaluated again for every file too, as Chromium loads them: Vitest leaves them to Node, which kept one instance per worker, and module state in them crossed files (base-ui-solid's unhandled `_$HY is not defined`). Over three rounds (main 8e608a0 plus this change, release `--features layout` binding) the wall time was 0.48x the default on base-ui-solid, 0.82x on bits-ui and 0.61x on Vuetify, at 1.3-2.6x the default's peak PSS. Focus/timer flakes remain in a few base-ui-solid tests (PreviewCard and Tooltip triggers).
+`nativeDom({ reuseWorkers: true })` is the recommended way to reuse workers in browser mode, on the same terms as outside it: keep it when the suite passes the same tests with it as by default over six or more runs. Add it next to `nativeDomBrowser()`, with `youngGeneration: false`, which `nativeDomBrowser()` leaves out (see above):
+
+```ts
+import { defineConfig } from "vitest/config";
+import { nativeDom } from "@native-dom/vitest/config";
+import { nativeDomBrowser } from "@native-dom/vitest/browser";
+
+export default defineConfig({
+  plugins: [nativeDomBrowser(), nativeDom({ reuseWorkers: true, youngGeneration: false })]
+});
+```
+
+With it, `nativeDomBrowser()` also evaluates the plugin's own modules, its reset and cleanup setup files, `@testing-library/dom` and `jest-dom`, and Vite's pre-bundled dependencies (`node_modules/.vite/vitest/<hash>/deps/`) again for every file, as Chromium loads them. Vitest's module reset skips any path containing `/vitest/dist/`, which includes `@native-dom/vitest/dist/`, and Vitest leaves pre-bundled dependencies to Node, which kept one instance per worker, so module state in them crossed files (base-ui-solid's unhandled `_$HY is not defined`).
+
+Of the three suites measured, only bits-ui passed the same tests with it as by default; check yours before keeping it. On main fe25d54 (release `--features layout` binding, 4 vCPUs, `--maxWorkers=4`), the files that pass both in Chromium and on native-dom, medians of 4 rounds that rotate Chromium, the default, an A/A copy of the default and reuse:
+
+| Suite (files)       | Default | Reuse         | Chromium | Peak PSS, default / reuse |
+| ------------------- | ------- | ------------- | -------- | ------------------------- |
+| base-ui-solid (324) | 114.2 s | 56.6 s, 0.50x | 111.6 s  | 1256 / 3403 MB, 2.7x      |
+| bits-ui (33)        | 28.8 s  | 23.7 s, 0.82x | 46.7 s   | 1552 / 2164 MB, 1.4x      |
+| Vuetify (51)        | 27.7 s  | 17.8 s, 0.64x | 32.2 s   | 1191 / 1809 MB, 1.5x      |
+
+The A/A copy was within 0.5% of the default. With reuse, native-dom ran these files 1.8-2.0x faster than Chromium, against 0.98-1.6x by default. On the whole browser projects:
+
+- **bits-ui** (1620 tests): the default's pass counts, apart from pin-input tests that flake either way, at 0.83x its wall time.
+- **Vuetify** (1491 tests): one test more fails under reuse (`VDivider` "accepts custom margin", in 6 of 6 runs), at 0.90x the default's wall time.
+- **base-ui-solid** (10644 tests): 137-152 more tests fail under reuse, a different set in each run, at about 0.78x the default's wall time. Within the 324 files above, the same 5 focus tests (PreviewCard's positioner and trigger, Tooltip's trigger) failed in 17 of 25 runs, against none in 16 default runs. No run had the `_$HY` error.
+
+- **Memory:** reuse costs more memory than outside browser mode: peak PSS was 1.4-2.7x the default's above (1.4x and 1.9x on bits-ui's and Vuetify's whole projects; 1.2-2.4x on main d0bc51ae). Lower `maxWorkers` if memory runs short; workers are not recycled.
+- **`isolatedFiles`** didn't help either failure above. `VDivider` and base-ui-solid's focus tests also fail on a worker of their own when the rest of the suite runs under reuse, and pass when their files run alone under reuse. Leaks from earlier files don't explain them; the cause is open.
 
 ## Internal entry point
 

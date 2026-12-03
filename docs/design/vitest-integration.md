@@ -151,6 +151,13 @@ say which of them native-dom sets, which it recommends, and which are upstream's
     rounds and about 1.5x its peak RSS; neither needs a list any more. Listing two files cost
     tldraw-editor 0.07x of the default's wall time. Data:
     `research/vitest/data/2026-12-02-v14/` on the research branch.
+  - In browser mode too (v22), next to `nativeDomBrowser()` and with `youngGeneration: false`,
+    on the same terms. On main fe25d54 (release `--features layout` binding) it took 0.50x the
+    default's wall time on base-ui-solid, 0.82x on bits-ui and 0.64x on Vuetify (files that pass
+    on both sides), 1.8-2.0x faster than Chromium, at 1.4-2.7x the default's peak PSS. Only
+    bits-ui passed the same tests on its whole project: Vuetify lost one test in every reuse run
+    and base-ui-solid 137-152, and `isolatedFiles` didn't fix Vuetify's. Numbers and data:
+    "Reused workers in browser mode" in `defaults.md`.
 - `NODE_COMPILE_CACHE`, set by the project, on Node 25 or later, or on Node 22/24 when its own
   code doesn't hit the V8 bug.
 - Keep `fsModuleCache` on (Vitest 5.1's default). Turning it off costs 5-49% (v04).
