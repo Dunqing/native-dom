@@ -1,0 +1,33 @@
+{
+  "task": "t300",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "4e4e7bf7",
+  "main_sha": "4e4e7bf7",
+  "reviewed": "wip/perf-2-t284 @ e313ae12 (t284 = F08)",
+  "landed_commits": [
+    "0c347655 fix(runtime): keep the wrapper and window of nodes new Text() makes",
+    "d4644a80 fix(runtime): keep the root of element.getElementsByTagName() lists",
+    "20988160 fix(runtime): keep the wrappers of a static list made after a sweep",
+    "54624104 fix: parse document.open() and write() into the document's own store",
+    "acb3a749 test(wpt): record the writeln() and moveBefore() passes",
+    "4e4e7bf7 test(compat): load happy-dom pages without document.open()"
+  ],
+  "gate": "pass on 4e4e7bf7 (rebased on main 587227c2; the AGENTS.md gate plus the native-core-layout/native-core-package jobs and release:packages:pack, run after each of the three rebases: on 52d4f56, 63427439 and 587227c2; all passed). CI is disabled until the release (not re-enabled).",
+  "summary": "Review clean. Every finding reproduced on main 52d4f56 and is fixed on the rebased branch: t254 ctor-identity/ctor-freed (C4), gc1/gc2 and life-repro-live-collection (L1; getElementsByTagName(NS) threw 'invalid node id', adoption gave 1 instead of 2), life-repro-static-list (L2), and t-docopen.js (L3): all 18 lines identical to t-docopen.cr.out (main differs on 10). The diff matches the done condition. Docs: node-lifetime.md records the decisions; none of D1-D12 applies. WPT full manifest at 00c9118b (on 52d4f56, release binding): 99577/106673, 1 'unexpected' = NodeList-static-length-getter-tampered-2.html '(harness)' -> real-gap subtest flip; main 52d4f56 flips identically on dom/nodes (8435 vs 8436 with the fix, the recorded moveBefore gain), so it isn't from this change; the '(harness)' record is kept as the brief says. Extra Chromium probes (open/write/close with MutationObserver, listeners, custom elements, styles, title, createHTMLDocument): the fix is closer to Chromium than main on every line. No timing: the fix claims no speed-up beyond the new Text() microbenchmark, which wasn't re-timed under the lighter-review rule.",
+  "findings": [
+    "Not a regression, already on main: readyState is 'interactive' after open() (Chromium 'loading') and after close() (Chromium 'complete').",
+    "Not a regression, already on main: no MutationObserver records for nodes the open()/write() parser inserts (Chromium records each insertion); the removal record is new and matches Chromium.",
+    "Documented limitation (node-lifetime.md): with no global document and no installed window, new Text() takes the newest open window's document, and document.implementation.createHTMLDocument() makes one, so new Text() after it belongs to that document (Chromium: the caller's document). Main made a new Window per call, so this isn't a regression; only bare new Window() use is affected (Vitest/Jest set the global document or the installed window)."
+  ],
+  "gotchas": [
+    "main moved twice while the gate ran (9 then 5 commits); each rebase needed a full gate rerun. The rebased intermediates are on new branches wip/perf-2-t300 (00c9118b), -r2 (bd506158), -r3 (4e4e7bf7, = main) since force-pushing an existing branch is refused.",
+    "A WPT worktree needs a real copy of .cache/wpt (the runner reads <root>/.cache/wpt)."
+  ],
+  "follow_ups": [
+    "backlog: document.open()/close() readyState as Chromium (loading, then complete).",
+    "backlog: mutation records for nodes the open()/write() parser inserts.",
+    "backlog: new Text() without a global document shouldn't follow windows the runtime makes for itself (createHTMLDocument, DOMParser, clones)."
+  ],
+  "wip_branch": "wip/perf-2-t300-r3"
+}
