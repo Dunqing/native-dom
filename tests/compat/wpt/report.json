@@ -15,10 +15,10 @@
       "totals": {
         "files": 2631,
         "subtests": 106673,
-        "pass": 99601,
+        "pass": 99398,
         "needs-layout": 386,
-        "needs-navigation": 1431,
-        "real-gap": 4463,
+        "needs-navigation": 1002,
+        "real-gap": 5095,
         "harness-limitation": 792,
         "unexpected": 0,
         "pass-record": 0,
@@ -28,10 +28,10 @@
         "css/cssom": {
           "files": 271,
           "subtests": 2123,
-          "pass": 1762,
+          "pass": 1763,
           "needs-layout": 5,
           "needs-navigation": 19,
-          "real-gap": 330,
+          "real-gap": 329,
           "harness-limitation": 7,
           "unexpected": 0,
           "pass-record": 0,
@@ -40,10 +40,10 @@
         "css/selectors": {
           "files": 300,
           "subtests": 5900,
-          "pass": 4782,
+          "pass": 4555,
           "needs-layout": 51,
-          "needs-navigation": 429,
-          "real-gap": 587,
+          "needs-navigation": 0,
+          "real-gap": 1243,
           "harness-limitation": 51,
           "unexpected": 0,
           "pass-record": 0,
@@ -76,10 +76,10 @@
         "dom/nodes": {
           "files": 369,
           "subtests": 10788,
-          "pass": 8435,
+          "pass": 8458,
           "needs-layout": 14,
           "needs-navigation": 597,
-          "real-gap": 1731,
+          "real-gap": 1708,
           "harness-limitation": 11,
           "unexpected": 0,
           "pass-record": 0,
@@ -606,18 +606,7 @@
           "file": "css/cssom/CSS-escape-numeric-id.html",
           "harness": "OK",
           "subtests": 2,
-          "pass": 1,
-          "failureCounts": {
-            "real-gap": 1
-          },
-          "failureSamples": [
-            {
-              "name": "ID selector matches with CSS.escape()",
-              "status": "FAIL",
-              "message": "assert_equals: ID and class matches expected null but got Element node <div id=\"000\" class=\"foo\"></div>",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 2
         },
         {
           "file": "css/cssom/CSS-namespace-object-class-string.html",
@@ -3765,18 +3754,7 @@
           "file": "css/selectors/attribute-selector-escape.html",
           "harness": "OK",
           "subtests": 1,
-          "pass": 0,
-          "failureCounts": {
-            "real-gap": 1
-          },
-          "failureSamples": [
-            {
-              "name": "Attribute selectors using CSS-escaped spaces",
-              "status": "FAIL",
-              "message": "assert_equals: expected Element node <div id=\"div\" style=\"                              \">hell... but got null",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 1
         },
         {
           "file": "css/selectors/attribute-selectors/attribute-case/cssom.html",
@@ -3789,28 +3767,28 @@
           "harness": "ERROR",
           "harnessMessage": "313 duplicate test names: \"[foo='BAR'] /* sanity check (match) */ <div foo=\"BAR\"> in undefined\", \"[foo='BAR'] /* sanity check (match) */ <div foo=\"BAR\"> with querySelector in undefined\", \"[foo='bar'] /* sanity check (match) */ <div foo=\"bar\"> in undefined\", \"[foo='bar'] /* sanity check (match) */ <d",
           "subtests": 955,
-          "pass": 526,
+          "pass": 344,
           "failureCounts": {
-            "needs-navigation": 429
+            "real-gap": 611
           },
           "failureSamples": [
             {
               "name": "@namespace x 'http://www.w3.org/XML/1998/namespace'; [x|lang='A'] /* sanity check (match) */ <div {http://www.w3.org/XML/1998/namespace}lang=\"A\"> in standards mode",
               "status": "FAIL",
               "message": "assert_equals: selector didn't match expected \"hidden\" but got \"visible\"",
-              "classification": "needs-navigation"
+              "classification": "real-gap"
             },
             {
               "name": "[*|foo='bar' i] <div foo=\"x\" {a}foo=\"x\" {b}foo=\"BAR\" {c}foo=\"x\"> in standards mode",
               "status": "FAIL",
               "message": "assert_equals: selector didn't match expected \"hidden\" but got \"visible\"",
-              "classification": "needs-navigation"
+              "classification": "real-gap"
             },
             {
               "name": "[*|foo='bar' i] <div foo=\"x\" {a}foo=\"x\" {b}foo=\"BAR\" {c}foo=\"x\"> with querySelector in standards mode",
               "status": "FAIL",
               "message": "assert_equals: selector didn't match expected Element node <div foo=\"x\" foo=\"x\" foo=\"BAR\" foo=\"x\"></div> but got null",
-              "classification": "needs-navigation"
+              "classification": "real-gap"
             }
           ]
         },
@@ -3819,27 +3797,27 @@
           "harness": "ERROR",
           "harnessMessage": "176 duplicate test names: \"[foo='BAR'] /* sanity check (valid) */ in undefined\", \"[foo='BAR'] /* sanity check (valid) */ with querySelector in undefined\", \"[baz='quux'] /* sanity check (valid) */ in undefined\", \"[baz='quux'] /* sanity check (valid) */ with querySelector in undefined\", \"[foo='bar' i]",
           "subtests": 528,
-          "pass": 334,
+          "pass": 280,
           "failureCounts": {
-            "real-gap": 194
+            "real-gap": 248
           },
           "failureSamples": [
             {
-              "name": "[foo i ='bar'] with querySelector in standards mode",
+              "name": "[baz='quux' s] with querySelector in standards mode",
               "status": "FAIL",
-              "message": "assert_throws_dom: invalid selector function \"function() {\n          global.document.querySelector(s);\n        }\" did not throw",
+              "message": "Failed to execute 'querySelector' on 'Document': '[baz='quux' s]' is not a valid selector.",
               "classification": "real-gap"
             },
             {
-              "name": "[foo= i 'bar'] with querySelector in standards mode",
+              "name": "[baz='quux' S] with querySelector in standards mode",
               "status": "FAIL",
-              "message": "assert_throws_dom: invalid selector function \"function() {\n          global.document.querySelector(s);\n        }\" did not throw",
+              "message": "Failed to execute 'querySelector' on 'Document': '[baz='quux' S]' is not a valid selector.",
               "classification": "real-gap"
             },
             {
-              "name": "[i foo='bar'] with querySelector in standards mode",
+              "name": "[baz=quux s] with querySelector in standards mode",
               "status": "FAIL",
-              "message": "assert_throws_dom: invalid selector function \"function() {\n          global.document.querySelector(s);\n        }\" did not throw",
+              "message": "Failed to execute 'querySelector' on 'Document': '[baz=quux s]' is not a valid selector.",
               "classification": "real-gap"
             }
           ]
@@ -4843,30 +4821,7 @@
           "file": "css/selectors/has-argument-with-explicit-scope.html",
           "harness": "OK",
           "subtests": 13,
-          "pass": 10,
-          "failureCounts": {
-            "real-gap": 3
-          },
-          "failureSamples": [
-            {
-              "name": ":has(:scope .c) matches expected elements on scope1",
-              "status": "FAIL",
-              "message": "assert_equals: expected \"\" but got \"d02\"",
-              "classification": "real-gap"
-            },
-            {
-              "name": ".a:has(:scope) .c matches expected elements on scope1",
-              "status": "FAIL",
-              "message": "assert_equals: expected \"d02,d03\" but got \"\"",
-              "classification": "real-gap"
-            },
-            {
-              "name": ".a:has(:scope) .c and :is(.a :scope .c) returns same elements on scope1",
-              "status": "FAIL",
-              "message": "assert_equals: expected \"d02,d03\" but got \"\"",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 13
         },
         {
           "file": "css/selectors/has-basic.html",
@@ -4901,24 +4856,7 @@
           "file": "css/selectors/has-relative-argument.html",
           "harness": "OK",
           "subtests": 35,
-          "pass": 33,
-          "failureCounts": {
-            "real-gap": 2
-          },
-          "failureSamples": [
-            {
-              "name": ".x:has(.d .e) matches expected elements",
-              "status": "FAIL",
-              "message": "assert_equals: expected \"d48,d49,d50\" but got \"d48,d49,d50,d51,d52\"",
-              "classification": "real-gap"
-            },
-            {
-              "name": ".y:has(.g .h) matches expected elements",
-              "status": "FAIL",
-              "message": "assert_equals: expected \"d63,d68,d71\" but got \"d63,d64,d65,d68,d71,d72,d73\"",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 35
         },
         {
           "file": "css/selectors/has-specificity.html",
@@ -6658,17 +6596,11 @@
           "file": "css/selectors/media/media-loading-state.sub.html",
           "harness": "OK",
           "subtests": 3,
-          "pass": 0,
+          "pass": 1,
           "failureCounts": {
-            "real-gap": 3
+            "real-gap": 2
           },
           "failureSamples": [
-            {
-              "name": "Test :pseudo-class syntax is supported without throwing a SyntaxError",
-              "status": "FAIL",
-              "message": "assert_unreached: :buffering is not supported Reached unreachable code",
-              "classification": "real-gap"
-            },
             {
               "name": "Test :stalled pseudo-class",
               "status": "FAIL",
@@ -6716,17 +6648,11 @@
           "file": "css/selectors/media/media-playback-state.html",
           "harness": "OK",
           "subtests": 5,
-          "pass": 0,
+          "pass": 1,
           "failureCounts": {
-            "real-gap": 5
+            "real-gap": 4
           },
           "failureSamples": [
-            {
-              "name": "Test :pseudo-class syntax is supported without throwing a SyntaxError",
-              "status": "FAIL",
-              "message": "assert_unreached: :seeking is not supported Reached unreachable code",
-              "classification": "real-gap"
-            },
             {
               "name": "Test that non-media elements do not match :playing, :paused, or :seeking",
               "status": "FAIL",
@@ -6737,6 +6663,12 @@
               "name": "Test :playing pseudo-class",
               "status": "FAIL",
               "message": "assert_implements: :playing is not supported undefined",
+              "classification": "real-gap"
+            },
+            {
+              "name": "Test :paused pseudo-class",
+              "status": "FAIL",
+              "message": "assert_implements: :paused is not supported undefined",
               "classification": "real-gap"
             }
           ]
@@ -6774,17 +6706,11 @@
           "file": "css/selectors/media/sound-state.html",
           "harness": "OK",
           "subtests": 5,
-          "pass": 0,
+          "pass": 1,
           "failureCounts": {
-            "real-gap": 5
+            "real-gap": 4
           },
           "failureSamples": [
-            {
-              "name": "Test :pseudo-class syntax is supported without throwing a SyntaxError",
-              "status": "FAIL",
-              "message": "assert_unreached: :muted is not supported Reached unreachable code",
-              "classification": "real-gap"
-            },
             {
               "name": "Test :muted matches .muted for content attribute default",
               "status": "FAIL",
@@ -6793,6 +6719,12 @@
             },
             {
               "name": "Test :muted matches .muted for content attribute set",
+              "status": "FAIL",
+              "message": "assert_implements: :muted is not supported undefined",
+              "classification": "real-gap"
+            },
+            {
+              "name": "Test :muted matches .muted for content attribute set, and overridden",
               "status": "FAIL",
               "message": "assert_implements: :muted is not supported undefined",
               "classification": "real-gap"
@@ -14650,18 +14582,7 @@
           "file": "dom/nodes/Element-closest.html",
           "harness": "OK",
           "subtests": 29,
-          "pass": 28,
-          "failureCounts": {
-            "real-gap": 1
-          },
-          "failureSamples": [
-            {
-              "name": "Element.closest with context node 'test4' and selector ':has(> :scope)'",
-              "status": "FAIL",
-              "message": "assert_equals: :has(> :scope) expected \"test3\" but got \"\"",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 29
         },
         {
           "file": "dom/nodes/Element-firstElementChild-namespace.html",
@@ -15008,18 +14929,7 @@
           "file": "dom/nodes/getElementsByClassName-14.htm",
           "harness": "OK",
           "subtests": 2,
-          "pass": 1,
-          "failureCounts": {
-            "real-gap": 1
-          },
-          "failureSamples": [
-            {
-              "name": "document.getElementsByClassName(): case-insensitive (quirks mode)",
-              "status": "FAIL",
-              "message": "assert_array_equals: lengths differ, expected array [Element node <html class=\"a A\"><head>\n  <title>document.getElementsByC..., Element node <body class=\"a a\">\n",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 2
         },
         {
           "file": "dom/nodes/getElementsByClassName-15.htm",
@@ -17406,27 +17316,21 @@
           "file": "dom/nodes/ParentNode-querySelector-escapes.html",
           "harness": "OK",
           "subtests": 68,
-          "pass": 48,
+          "pass": 66,
           "failureCounts": {
-            "real-gap": 20
+            "real-gap": 2
           },
           "failureSamples": [
             {
-              "name": "\"0nextIsWhiteSpace\" should match with \"#\\\\30 nextIsWhiteSpace\"",
+              "name": "\"\\ud83dsurrogateFirst\" should never match with \"#\\\\d83d surrogateFirst\"",
               "status": "FAIL",
-              "message": "assert_equals: expected Element node <span id=\"0nextIsWhiteSpace\"></span> but got null",
+              "message": "assert_equals: expected null but got Element node <span id=\"�surrogateFirst\"></span>",
               "classification": "real-gap"
             },
             {
-              "name": "\"0spaceMoreThan6Hex\" should match with \"#\\\\000030 spaceMoreThan6Hex\"",
+              "name": "\"surrogateSecond\\udd11\" should never match with \"#surrogateSecond\\\\dd11\"",
               "status": "FAIL",
-              "message": "assert_equals: expected Element node <span id=\"0spaceMoreThan6Hex\"></span> but got null",
-              "classification": "real-gap"
-            },
-            {
-              "name": "\"zero�\" should match with \"#zero\\\\0\"",
-              "status": "FAIL",
-              "message": "assert_equals: expected Element node <span id=\"zero�\"></span> but got null",
+              "message": "assert_equals: expected null but got Element node <span id=\"surrogateSecond�\"></span>",
               "classification": "real-gap"
             }
           ]
@@ -17441,41 +17345,13 @@
           "file": "dom/nodes/ParentNode-querySelector-host-pseudo-class.html",
           "harness": "OK",
           "subtests": 1,
-          "pass": 0,
-          "failureCounts": {
-            "real-gap": 1
-          },
-          "failureSamples": [
-            {
-              "name": "Using :host pseudo-class selector in shadow DOM",
-              "status": "FAIL",
-              "message": "assert_equals: querySelector with :host pseudo-class should find the element expected Element node <article></article> but got null",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 1
         },
         {
           "file": "dom/nodes/ParentNode-querySelector-hyphen-prefix.html",
           "harness": "OK",
           "subtests": 4,
-          "pass": 2,
-          "failureCounts": {
-            "real-gap": 2
-          },
-          "failureSamples": [
-            {
-              "name": "ID selector with hyphen-prefix followed by numbers",
-              "status": "FAIL",
-              "message": "assert_throws_dom: function \"() => {\n    document.querySelector(\"#-123\");\n  }\" did not throw",
-              "classification": "real-gap"
-            },
-            {
-              "name": "Class selector with hyphen-prefix followed by numbers",
-              "status": "FAIL",
-              "message": "assert_throws_dom: function \"() => {\n    document.querySelector(\".-123\");\n  }\" did not throw",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 4
         },
         {
           "file": "dom/nodes/ParentNode-querySelector-innerHTML.html",
@@ -17517,9 +17393,9 @@
           "file": "dom/nodes/ParentNode-querySelector-namespace-tagname-attribute.html",
           "harness": "OK",
           "subtests": 8,
-          "pass": 4,
+          "pass": 5,
           "failureCounts": {
-            "real-gap": 4
+            "real-gap": 3
           },
           "failureSamples": [
             {
@@ -17868,7 +17744,18 @@
           "file": "dom/nodes/querySelector-mixed-case.html",
           "harness": "OK",
           "subtests": 1,
-          "pass": 1
+          "pass": 0,
+          "failureCounts": {
+            "real-gap": 1
+          },
+          "failureSamples": [
+            {
+              "name": "Mixed HTML/SVG/MathML tree with various mixed-case attributes",
+              "status": "FAIL",
+              "message": "assert_equals: [viewbox] should only match HTML elements expected 2 but got 4",
+              "classification": "real-gap"
+            }
+          ]
         },
         {
           "file": "dom/nodes/remove-and-adopt-thcrash.html",

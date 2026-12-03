@@ -66,10 +66,6 @@
   ],
   "realGaps": [
     {
-      "file": "css/cssom/CSS-escape-numeric-id.html",
-      "reason": "1 of 2 subtests fail; first: assert_equals: ID and class matches expected null but got Element node <div id=\"000\" class=\"foo\"></div>"
-    },
-    {
       "file": "css/cssom/CSS-namespace-object-class-string.html",
       "reason": "4 of 4 subtests fail; first: assert_own_property: expected property symbol \"Symbol(Symbol.toStringTag)\" missing"
     },
@@ -506,12 +502,16 @@
       "reason": "Missing API: HTMLElement.prototype.showPopover() is undefined; Chromium has it. The tests also drive input through testdriver.js."
     },
     {
-      "file": "css/selectors/attribute-selector-escape.html",
-      "reason": "1 of 1 subtests fail; first: assert_equals: expected Element node <div id=\"div\" style=\" \">hell... but got null"
+      "file": "css/selectors/attribute-selectors/attribute-case/semantics.html",
+      "reason": "Chromium 158 does not parse the `s` attribute flag, so a selector with it throws SyntaxError; native-dom follows Chromium (docs/design/selector-engine.md). Firefox parses it."
     },
     {
       "file": "css/selectors/attribute-selectors/attribute-case/syntax.html",
       "reason": "Selector parsing: '[foo i ='bar']' and two similar forms with whitespace before '=' are accepted; Chromium throws SyntaxError. The quirks-mode and XHTML iframes are not loaded, so their subtests fail too."
+    },
+    {
+      "file": "css/selectors/attribute-selectors/attribute-case/syntax.html",
+      "reason": "Chromium 158 does not parse the `s` attribute flag, so a selector with it throws SyntaxError; native-dom follows Chromium (docs/design/selector-engine.md). Firefox parses it."
     },
     {
       "file": "css/selectors/attribute-selectors/attribute-case/value-case-sensitivity-svg.html",
@@ -584,14 +584,6 @@
     {
       "file": "css/selectors/focus-within-toplayer-001.html",
       "reason": "3 of 3 subtests fail; first: assert_false: ancestor outside top layer should not match :focus-within expected false got true"
-    },
-    {
-      "file": "css/selectors/has-argument-with-explicit-scope.html",
-      "reason": "3 of 13 subtests fail; first: assert_equals: expected \"\" but got \"d02\""
-    },
-    {
-      "file": "css/selectors/has-relative-argument.html",
-      "reason": "2 of 35 subtests fail; first: assert_equals: expected \"d48,d49,d50\" but got \"d48,d49,d50,d51,d52\""
     },
     {
       "file": "css/selectors/heading-prefixed.html",
@@ -1530,10 +1522,6 @@
       "reason": "1 of 2 subtests fail; first: Right-hand side of 'instanceof' is not an object"
     },
     {
-      "file": "dom/nodes/Element-closest.html",
-      "reason": "1 of 29 subtests fail; first: assert_equals: :has(> :scope) expected \"test3\" but got \"\""
-    },
-    {
       "file": "dom/nodes/Element-matches.html",
       "reason": "1 of 1 subtests fail; first: runner timeout"
     },
@@ -1638,14 +1626,6 @@
       "reason": "20 of 68 subtests fail; first: assert_equals: expected Element node <span id=\"0nextIsWhiteSpace\"></span> but got null"
     },
     {
-      "file": "dom/nodes/ParentNode-querySelector-host-pseudo-class.html",
-      "reason": "1 of 1 subtests fail; first: assert_equals: querySelector with :host pseudo-class should find the element expected Element node <article></article> but got null"
-    },
-    {
-      "file": "dom/nodes/ParentNode-querySelector-hyphen-prefix.html",
-      "reason": "2 of 4 subtests fail; first: assert_throws_dom: function \"() => { document.querySelector(\"#-123\"); }\" did not throw"
-    },
-    {
       "file": "dom/nodes/ParentNode-querySelector-namespace-tagname-attribute.html",
       "reason": "4 of 8 subtests fail; first: assert_equals: expected Element node <coreProperties xmlns:cp=\"http://schemas.openxmlformats.o... but got null"
     },
@@ -1692,10 +1672,6 @@
     {
       "file": "dom/nodes/getElementById-namespaced-id.html",
       "reason": "1 of 4 subtests fail; first: assert_equals: expected Element node <form id=\"owner\"></form> but got null"
-    },
-    {
-      "file": "dom/nodes/getElementsByClassName-14.htm",
-      "reason": "1 of 2 subtests fail; first: assert_array_equals: lengths differ, expected array [Element node <html class=\"a A\"><head>\n  <title>document.getElementsByC..., Element node <body class=\"a a\">\n"
     },
     {
       "file": "dom/nodes/insert-adjacent.html",
@@ -1880,6 +1856,10 @@
     {
       "file": "dom/nodes/querySelector-empty-id.html",
       "reason": "1 of 1 subtests fail; first: Cannot read properties of undefined (reading 'querySelectorAll')"
+    },
+    {
+      "file": "dom/nodes/querySelector-mixed-case.html",
+      "reason": "Expects attribute names to match case-sensitively on SVG and MathML elements in an HTML document (Firefox). Chromium 158 matches them ignoring ASCII case, as native-dom does (docs/design/selector-engine.md)."
     },
     {
       "file": "dom/nodes/remove-next-sibling-during-replace-with.html",
