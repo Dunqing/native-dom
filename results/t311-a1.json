@@ -1,0 +1,28 @@
+{
+  "task": "t311",
+  "attempt": 1,
+  "status": "landed",
+  "finding": "negative",
+  "sha": {
+    "main": null,
+    "research": "25720dff818b14180a1a2c9f394f4cea88713da5"
+  },
+  "research_dir": "research/realworld/data/2026-12-03-t311/ on research/browser-mode-on-native-dom (README.md is the report)",
+  "wip_branch": "wip/perf-2-t311 at 36f8172 (prototypes only; nothing to land or review; for cleanup)",
+  "gate": "Full AGENTS.md gate plus release:packages:pack passed on 656bd11 (globals on the Proxy target + positional restore scan), the prototype that the Mattermost shards then rejected; nothing lands, so no gate on a landing commit.",
+  "measured_on": "base main 82e14c8; prototypes 656bd11 and 36f8172 (ND_T311=v2|v3); release binding without layout md5 9b9369654d30664eb85ba57a0e37fb93 on every side; Mattermost 6ef31b4b shards 1/8 and 2/8 --runInBand, known failures skipped, harness rotating in-process Jest profiler, warm-up discarded; installs = harness install with only @native-dom/jest-environment/dist swapped; Node v22.23.5, 4 CPUs.",
+  "summary": [
+    "Globals on jest-environment-node Proxy target cut the environment cost on shards 1+2 from 3.34/3.44 s to 2.51/2.41 s, but properties defined only on the target are invisible inside the context to in, Object.hasOwn and Object.keys (Node vm query/enumerator interceptors read real properties; a define through the context global also lands on the real global). Mattermost then fails 3 tests on every run: jest.spyOn(window, \"open\"), styled-components Tag uppercase, AddBot dropdown. Rejected.",
+    "Keeping defines through the context global and only cutting Jest work (v2: drop the protected window values from propertyToValue; v3: bypass the trap recording during install) changes nothing measurable: env 1.57/1.71 and 1.57/1.69 s vs base 1.59-1.73/1.71-1.75 s per shard. Most of the saving was Node interceptor path, which is what answers in.",
+    "Restore scan: 824 targets, 7185 keys per file; a descriptor read per key is the floor. Positional key matching saves ~9% of the scan in micro and is within noise on the shards (0.25-0.30 vs 0.27-0.34 s per shard). F16 already took t271 identity fast path; t257 key-count skip would miss value-only patches (user-event focus).",
+    "No context leak in any variant: screen jest-file-cycle 1 native context, 0 detached; retained heap slope 2.2 vs 2.5 KB/file over 60 files."
+  ],
+  "followup": "Pre-existing bug on main 82e14c8 (same mechanism): in a Jest test, \"document\" in window, Object.hasOwn(window, \"location\") and Object.keys(window) are false/missing for window, document, location and top, because installWindow defines the unforgeables on the Proxy target; Chromium has them as own properties. window/document/top have no setter and could go through the context global; location setter breaks the Proxy invariant there. Suggest a small fix task with its review.",
+  "pass_counts": "Shards 1/8+2/8: base 2219+2004 passed with 1-2 flaky failures per shard; globals-on-target 2217+2003 (the 3 regressions); v2/v3 as base. Mantine not run: nothing lands.",
+  "gotchas": [
+    "Node vm with a Proxy sandbox: a property defined directly on the Proxy target is readable (getter interceptor, typeof, descriptors) but missing from in, Object.hasOwn and Object.keys inside the context; jest-mock spyOn and libraries probing with in fail. Defining through the context global also defines it on the real global, which those read.",
+    "The screen jest-file-cycle retainedBytesPerFile is negative on both sides (what the warm-up file leaves) and can flag CHANGED when the warm-up differs; check the retained-heap slope over many files instead (scripts/slope.mjs).",
+    "To A/B only the Jest environment on Mattermost, cp -a the harness install and swap node_modules/@native-dom/jest-environment/dist; point --testEnvironment at the copy (inside node_modules, so Babel skips it)."
+  ],
+  "machine_time": "about 2 h 10 min (builds/installs 25 min, suite setup 20, gate 35, 13 profiled shards 45, micro and screen 10)"
+}
