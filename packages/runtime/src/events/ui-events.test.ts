@@ -168,3 +168,13 @@ it("supports touch events", () => {
   expect(event.changedTouches).toEqual([touch]);
   expect(new window.TouchEvent("touchstart").touches).toEqual([]);
 });
+
+it("reads movementX and movementY from the init dictionary as WebIDL longs, as Chromium does", () => {
+  const window = new Window();
+  const pointer = new window.PointerEvent("pointermove", { movementX: 5, movementY: -3 });
+  expect([pointer.movementX, pointer.movementY]).toEqual([5, -3]);
+  const mouse = new window.MouseEvent("mousemove", { movementX: 1.7, movementY: -2.5 });
+  expect([mouse.movementX, mouse.movementY]).toEqual([1, -2]);
+  expect(new window.MouseEvent("mousemove", { movementX: Number.NaN }).movementX).toBe(0);
+  expect(new window.WheelEvent("wheel").movementY).toBe(0);
+});

@@ -581,3 +581,23 @@ The Firefox claims below come from knowledge of Firefox and Playwright's Juggler
 - **packages/vitest/src/browser/internal-browser.ts**: 11, perf: pretty-format "cheap inside Chromium".
 - **packages/vitest/src/browser/vitest-internals.ts**: 100, testPath as browser mode passes it.
 - **packages/vitest/src/node/environment.ts**: 394, integer timer ids (Firefox too).
+
+## Added after the inventory
+
+Mentions added since `0f87ede`, classified the same way (unverified in Firefox unless noted).
+
+- Pointer Lock (`packages/runtime/src/events/pointer-lock.ts`, `dom/document.ts`,
+  `dom/element.ts`): divergence?. The lock follows headless Chromium 158: a request needs no
+  user activation, is granted on a later task, the promise settles before `pointerlockchange`,
+  a document holding the lock moves it at once, and `unadjustedMovement: true` rejects with
+  `NotSupportedError`. Gecko asks for the document to be focused and may refuse a request
+  without user activation; whether its `requestPointerLock` returns a promise depends on the
+  version. `requestPointerLock.length` 0 is IDL (agreement).
+- `events/ui-events.ts` `movementX/Y` as WebIDL `long`s: divergence?. Pointer Lock 2.0 makes
+  them doubles; Gecko's are longs too as far as known.
+- `packages/vitest/src/browser/input/pointer.ts`: movement in whole pixels from the previous
+  move (truncated positions, none on the first move), and while locked no boundary events and
+  a frozen position: divergence? (Gecko's movement comes from its own widget events).
+- `packages/vitest/src/browser/commands/actionability.ts`: locator actions wait while the
+  pointer is locked because Playwright's Chromium hit check sees the root element:
+  divergence? (Playwright's Firefox checks the hit through Juggler).

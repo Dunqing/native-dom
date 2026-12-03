@@ -119,6 +119,7 @@ import {
   releasePointerCaptureForElement,
   setPointerCaptureForElement
 } from "../events/pointer-capture.js";
+import { requestPointerLock } from "../events/pointer-lock.js";
 import { HTMLFieldSetElement, HTMLInputElement, HTMLSlotElement } from "../index.js";
 import {
   assignedSlotFor,
@@ -1521,6 +1522,11 @@ export class Element extends Node {
 
   releasePointerCapture(pointerId: number): void {
     releasePointerCaptureForElement(this, pointerId);
+  }
+
+  // The options are optional, so the length is 0 as in Chromium.
+  requestPointerLock(...[options]: [{ unadjustedMovement?: boolean }?]): Promise<void> {
+    return requestPointerLock(this, options);
   }
 
   #insertAdjacentNode(position: string, node: Node): Node | null {

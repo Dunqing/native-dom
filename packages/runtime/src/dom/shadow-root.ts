@@ -227,7 +227,16 @@ export class ShadowRoot extends DocumentFragment {
     return null;
   }
 
-  get pointerLockElement(): null {
+  /** The pointer-lock element retargeted against this root, as activeElement is. */
+  get pointerLockElement(): Element | null {
+    let node = this.host.isConnected ? this._document._pointerLockElementRaw() : null;
+    while (node) {
+      const root = node.getRootNode();
+      if (root === this) {
+        return node;
+      }
+      node = root instanceof ShadowRoot ? root.host : null;
+    }
     return null;
   }
 

@@ -163,6 +163,10 @@ function hitTargetOf(el: Element): Element {
 /** Why the action can't happen at `point`, or null when the element receives it there. */
 function missedHit(el: Element, point: ActionPoint | null, force: boolean | undefined) {
   if (!point) return "element is outside of the viewport";
+  // Chromium: while the page holds the pointer lock, Playwright's hit check sees the root
+  // element receive its probe, so only forced actions go through (to the lock element).
+  if (!force && (el.ownerDocument as any).pointerLockElement)
+    return "html intercepts pointer events";
   if (!force && !hitsElement(hitTargetOf(el), point.target))
     return `${point.target.localName} intercepts pointer events`;
   return null;

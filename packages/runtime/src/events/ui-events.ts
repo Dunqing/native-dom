@@ -101,6 +101,8 @@ export class MouseEvent extends UIEvent {
   readonly clientY: number;
   readonly ctrlKey: boolean;
   readonly metaKey: boolean;
+  readonly movementX: number;
+  readonly movementY: number;
   readonly relatedTarget: EventTarget | null;
   readonly screenX: number;
   readonly screenY: number;
@@ -117,6 +119,9 @@ export class MouseEvent extends UIEvent {
     this.clientY = options.clientY ?? 0;
     this.ctrlKey = options.ctrlKey ?? false;
     this.metaKey = options.metaKey ?? false;
+    // WebIDL longs, as in Chromium: 1.7 is 1, NaN is 0 (Pointer Lock 2.0 makes them doubles).
+    this.movementX = (options.movementX as number) | 0;
+    this.movementY = (options.movementY as number) | 0;
     this.screenX = options.screenX ?? 0;
     this.screenY = options.screenY ?? 0;
     this.shiftKey = options.shiftKey ?? false;

@@ -56,6 +56,7 @@ import {
   UIEvent
 } from "../events/ui-events.js";
 import { defineEventHandlerAttributes, Event } from "../events/event.js";
+import { exitPointerLock, queuePointerLockEvent } from "../events/pointer-lock.js";
 import { getAttributeOf, setAttributeOf } from "../attribute-access.js";
 import {
   type Animation,
@@ -214,6 +215,7 @@ export class Document extends Node {
   /** Whether a form has a wrapper, whose named properties insertions must then keep current. */
   #hasFormWrappers = false;
   #activeElement: Element | null = null;
+  #pointerLockElement: Element | null = null;
   #selectorFocusIds: readonly NodeId[] = [];
   #selectorFocusVersion = -1;
   #selectorTargetId: NodeId | null = null;
@@ -453,6 +455,8 @@ export class Document extends Node {
 
   // An own accessor from documentLocationDescriptor.
   declare readonly location: Location | null;
+  declare onpointerlockchange: ((event: Event) => unknown) | null;
+  declare onpointerlockerror: ((event: Event) => unknown) | null;
 
   /**
    * The document base URL: the frozen base URL of the first base element with an href,
@@ -687,6 +691,15 @@ export class Document extends Node {
     }
     this._setActiveElement(null);
     return this.body;
+  }
+
+  get pointerLockElement(): Element | null {
+    const element = this._pointerLockElementRaw();
+    return element === null ? null : documentActiveElement(element);
+  }
+
+  exitPointerLock(): void {
+    exitPointerLock(this);
   }
 
   get currentScript(): HTMLScriptElement | null {
@@ -1483,6 +1496,21 @@ export class Document extends Node {
 
   _activeElementRaw(): Element | null {
     return this.#activeElement;
+  }
+
+  /** The element holding the pointer lock; removing it from the document exits the lock. */
+  _pointerLockElementRaw(): Element | null {
+    const element = this.#pointerLockElement;
+    if (element !== null && (element.ownerDocument !== this || !element.isConnected)) {
+      this.#pointerLockElement = null;
+      queuePointerLockEvent(this, "pointerlockchange");
+      return null;
+    }
+    return element;
+  }
+
+  _setPointerLockElement(element: Element | null): void {
+    this.#pointerLockElement = element;
   }
 
   _setCurrentScript(script: HTMLScriptElement | null): void {
@@ -2618,6 +2646,10 @@ export class Document extends Node {
     }
     if (treeChanged) {
       this.#treeVersion++;
+      // A removal can take the pointer-lock element out of the document.
+      if (this.#pointerLockElement !== null) {
+        this._pointerLockElementRaw();
+      }
     }
     // Cache entries are version-tagged, so hot mutation loops only need to
     // advance the version. Periodic pruning bounds stale entries; the
@@ -3186,4 +3218,8 @@ export class Document extends Node {
 
 export const HTMLDocument = Document;
 export const XMLDocument = Document;
-defineEventHandlerAttributes(Document.prototype, ["readystatechange"]);
+defineEventHandlerAttributes(Document.prototype, [
+  "pointerlockchange",
+  "pointerlockerror",
+  "readystatechange"
+]);

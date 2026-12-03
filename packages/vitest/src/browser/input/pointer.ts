@@ -5,7 +5,8 @@
 // sends pointerout, pointerleave (inner to outer), pointerover, pointerenter
 // (outer to inner), then the mouse equivalents, then pointermove and mousemove,
 // all with the new position. Presses focus the click-focusable ancestor on
-// mousedown, as Chromium does.
+// mousedown, as Chromium does. Moves carry movementX/Y, and while the page holds the
+// pointer lock, every event goes to the lock element at the position the lock froze.
 const w = globalThis as any;
 
 let hovered: Element | null = null;
@@ -13,6 +14,9 @@ let position: Point | null = null;
 let pressedTarget: Element | null = null;
 let buttonsDown = 0;
 let modifierState: Modifiers = {};
+// Where the last move went, which the next move's movementX/Y count from. Chromium's
+// mouse stays where it was across tests and documents, so resetPointer keeps it.
+let lastMove: Point | null = null;
 
 export function resetPointer() {
   hovered = null;
@@ -91,8 +95,39 @@ function fire(target: Element, type: string, eventInit: Record<string, unknown>,
   return target.dispatchEvent(new Ctor(type, eventInit));
 }
 
+/**
+ * The movement from the last move to `point`, in whole pixels as Chromium counts it
+ * (truncated positions; the first move has none).
+ */
+function movementTo(point: Point) {
+  const from = lastMove;
+  lastMove = point;
+  return from
+    ? {
+        movementX: Math.trunc(point.x) - Math.trunc(from.x),
+        movementY: Math.trunc(point.y) - Math.trunc(from.y)
+      }
+    : { movementX: 0, movementY: 0 };
+}
+
+/** The element holding the pointer lock, inside open shadow roots, or null. */
+function lockedTarget(): Element | null {
+  let el: any = w.document?.pointerLockElement ?? null;
+  while (el?.shadowRoot?.pointerLockElement) el = el.shadowRoot.pointerLockElement;
+  return el;
+}
+
 /** Moves the mouse to `point` over `target`, firing boundary events when it changes. */
 export function moveTo(target: Element, point: Point) {
+  const locked = lockedTarget();
+  if (locked) {
+    // Chromium: no boundary events, and the position stays where the lock froze it.
+    const movement = movementTo(point);
+    const at = position ?? { x: 0, y: 0 };
+    fire(locked, "pointermove", pointerInit(at, movement), true);
+    fire(locked, "mousemove", init(at, movement), false);
+    return;
+  }
   const previous = hovered && hovered.isConnected ? hovered : null;
   if (previous !== target) {
     const left = ancestors(previous);
@@ -126,13 +161,15 @@ export function moveTo(target: Element, point: Point) {
     hovered = target;
   }
   position = point;
-  fire(target, "pointermove", pointerInit(point), true);
-  fire(target, "mousemove", init(point), false);
+  const movement = movementTo(point);
+  fire(target, "pointermove", pointerInit(point, movement), true);
+  fire(target, "mousemove", init(point, movement), false);
 }
 
 // A press or release moves the mouse first only when it isn't there already:
 // Playwright's mouse.down and mouse.up send no move.
 function moveIfNeeded(target: Element, point: Point) {
+  if (lockedTarget()) return;
   if (hovered !== target || position?.x !== point.x || position?.y !== point.y) {
     moveTo(target, point);
   }
@@ -218,12 +255,19 @@ function placeCaret(target: Element, clickCount: number) {
   );
 }
 
+/** While the pointer is locked, a press or release goes to the lock element where it froze. */
+function lockedPress(target: Element, point: Point): { target: Element; point: Point } {
+  const locked = lockedTarget();
+  return locked ? { target: locked, point: position ?? { x: 0, y: 0 } } : { target, point };
+}
+
 /**
  * A press at `point` over `target`. `clickCount` is the `detail` Chromium gives
  * the press and its release: Playwright sends it with each input event, so
  * separate clicks never count as a double click.
  */
 export function press(target: Element, point: Point, button = 0, clickCount = 1) {
+  ({ target, point } = lockedPress(target, point));
   moveIfNeeded(target, point);
   buttonsDown |= buttonBit(button);
   pressedTarget = target;
@@ -248,6 +292,7 @@ function commonAncestor(a: Element, b: Element): Element | null {
 }
 
 export function release(target: Element, point: Point, button = 0, clickCount = 1) {
+  ({ target, point } = lockedPress(target, point));
   moveIfNeeded(target, point);
   buttonsDown &= ~buttonBit(button);
   fire(target, "pointerup", pointerInit(point, { button }), true);

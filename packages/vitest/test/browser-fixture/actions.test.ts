@@ -331,3 +331,64 @@ test("an element detached before the action is called fails at once, as in Chrom
   const button = document.createElement("button");
   expect(() => userEvent.click(button)).toThrow(TypeError);
 });
+
+layoutTest("moves carry movementX/Y from the previous move, in whole pixels", async () => {
+  document.body.innerHTML = `<button id=a style="margin-left:10.6px">A</button><button id=b style="margin:3px 0 0 41px">B</button>`;
+  const [a, b] = document.querySelectorAll("button");
+  await page.getByRole("button", { name: "A" }).hover();
+  const log: string[] = [];
+  for (const type of ["pointerover", "pointermove", "mousemove", "pointerdown", "click"]) {
+    document.addEventListener(type, (event) => {
+      const { movementX, movementY } = event as MouseEvent;
+      log.push(`${type} ${movementX} ${movementY}`);
+    });
+  }
+  const center = (el: Element) => {
+    const r = el.getBoundingClientRect();
+    return [Math.trunc(r.left + r.width / 2), Math.trunc(r.top + r.height / 2)];
+  };
+  const [ax, ay] = center(a!);
+  const [bx, by] = center(b!);
+  await page.getByRole("button", { name: "B" }).click();
+  const move = `${bx! - ax!} ${by! - ay!}`;
+  expect(log).toEqual([
+    "pointerover 0 0",
+    `pointermove ${move}`,
+    `mousemove ${move}`,
+    "pointerdown 0 0",
+    "click 0 0"
+  ]);
+});
+
+// As in Chromium, actions wait while the pointer is locked: the root element intercepts
+// Playwright's hit check. Forced ones go to the lock element at the position the lock froze.
+layoutTest("while the pointer is locked, only forced input goes, to the lock element", async () => {
+  document.body.innerHTML = `<button id=a>A</button><button id=b>B</button><div id=lock></div>`;
+  const lock = document.getElementById("lock")!;
+  let last: MouseEvent | undefined;
+  const track = (event: Event) => (last = event as MouseEvent);
+  document.addEventListener("pointermove", track);
+  await page.getByRole("button", { name: "A" }).hover();
+  document.removeEventListener("pointermove", track);
+  const { clientX, clientY } = last!;
+  await lock.requestPointerLock();
+  expect(document.pointerLockElement).toBe(lock);
+  const log: string[] = [];
+  for (const type of ["pointerover", "pointermove", "pointerdown", "click"]) {
+    document.addEventListener(type, (event) => {
+      const e = event as MouseEvent;
+      log.push(`${type} ${name(e.target)} ${e.clientX},${e.clientY} ${e.movementX !== 0}`);
+    });
+  }
+  await expect(page.getByRole("button", { name: "B" }).click({ timeout: 300 })).rejects.toThrow(
+    /html intercepts pointer events/
+  );
+  expect(log).toEqual([]);
+  await page.getByRole("button", { name: "B" }).click({ force: true });
+  expect(log).toEqual([
+    `pointermove lock ${clientX},${clientY} true`,
+    `pointerdown lock ${clientX},${clientY} false`,
+    `click lock ${clientX},${clientY} false`
+  ]);
+  document.exitPointerLock();
+});
