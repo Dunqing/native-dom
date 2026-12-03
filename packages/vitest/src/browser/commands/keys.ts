@@ -1,32 +1,24 @@
-import { caretControl, moveCaret, resetCaret } from "../input/caret.js";
-import { Keyboard } from "../input/keyboard.js";
-import { userInputHook } from "../input/pointer.js";
+import type { Keyboard } from "../input/keyboard.js";
 
-// Keyboard input goes through input/keyboard.ts, as Playwright sends it to Chromium. Keys
-// held by one keyboard() call stay down for the next, as in Vitest's provider, until
-// released or the test ends.
-export const keyboard = new Keyboard({
-  clipboard: clipboardShortcut,
-  moveCaret(target, key, shift) {
-    if (!caretControl(target)) return false;
-    moveCaret(target, key, shift);
-    return true;
-  },
-  otherKey() {
-    resetCaret();
-  }
-});
-export const pressedKeys = new Set<string>();
+// The keyboard (keyboard-session.ts, with input/keyboard.ts's key tables and default actions)
+// loads on a file's first keyboard action. These modules run through Vite (index.ts,
+// inlineDependencies), so every test file's worker fetches what it imports from the main
+// process, and the main process's peak memory grows with those bytes times the files: loaded
+// up front, the keyboard raised Preact's browser-mode peak PSS by 20 to 30 MB without a key
+// pressed (docs/design/performance.md, "Browser-mode modules").
+let session: typeof import("./keyboard-session.js") | undefined;
 
-// Ctrl+C, Ctrl+X and Ctrl+V copy, cut and paste through native-dom's editing, with the
-// window's own clipboard (Vitest's userEvent.copy(), cut() and paste() send these chords).
-async function clipboardShortcut(key: "c" | "x" | "v") {
-  const command = key === "c" ? "copy" : key === "x" ? "cut" : "paste";
-  await userInputHook()?.({ type: "clipboard", command });
+/** The keyboard session, loading it on first use. */
+export async function keyboardSession(): Promise<typeof import("./keyboard-session.js")> {
+  return (session ??= await import("./keyboard-session.js"));
 }
 
-/** Vitest's selectAll for {selectall}: the focused element's text. */
-export function selectActive() {
-  const element = (globalThis as any).document.activeElement;
-  if (element && typeof element.select === "function") element.select();
+/** The keyboard, if an earlier action loaded it; keys it holds down apply to clicks. */
+export function loadedKeyboard(): Keyboard | undefined {
+  return session?.keyboard;
+}
+
+/** Forgets the held keys between tests (nothing to forget before the keyboard loads). */
+export function resetKeyboard(): void {
+  session?.resetKeyboard();
 }

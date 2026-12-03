@@ -315,6 +315,21 @@ evaluation. So:
   `2026-11-29-semi-space-default/` (the plugin, including a threads-pool run)
   on the research branch.
 
+## Browser-mode modules
+
+`@native-dom/vitest/dist/browser/` runs through Vite, not Node (`inlineDependencies` in
+`browser/index.ts`: its modules import the `vitest/browser` alias). A worker runs one test
+file, so each file fetches every module its setup imports from the main process, and the
+main process's peak PSS grows with those bytes: on Preact's browser suite (86 files, 4
+workers), 19 KB more in the eagerly imported commands chunk, even as a comment, raised the
+main process's peak by about 30 MB with forks and the whole run's by 20 to 30 MB with
+threads, while each worker's own memory stayed the same (`2026-12-03-t243/` on the
+research branch). So code that only some tests reach loads on first use: the keyboard
+(`commands/keys.ts` loads `keyboard-session.ts` and `input/keyboard.ts` on the first
+keyboard action) keeps its key tables and default actions out of files that never press
+a key. Capture timers that lazy modules need in an eager module (`commands/support.ts`),
+before a test's fake timers can replace them.
+
 ## Measuring
 
 Measure an allocation change with `scripts/perf/heap-sample.cjs` on the

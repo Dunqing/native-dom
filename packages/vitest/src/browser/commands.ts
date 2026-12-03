@@ -9,12 +9,11 @@ import { readFileSync, statSync } from "node:fs";
 import { basename, resolve } from "node:path";
 import { inject } from "vitest";
 import { resetCaret } from "./input/caret.js";
-import { nextInputTask, runKeyboard } from "./input/keyboard.js";
 import { moveTo, resetPointer } from "./input/pointer.js";
 import { actionable, pointAt, retarget } from "./commands/actionability.js";
 import { clickAction } from "./commands/click.js";
 import { fill } from "./commands/fill.js";
-import { keyboard, pressedKeys, selectActive } from "./commands/keys.js";
+import { keyboardSession, resetKeyboard } from "./commands/keys.js";
 import {
   ActionTimeoutError,
   actionTimeout,
@@ -49,8 +48,7 @@ type Handler = (...args: any[]) => unknown;
 
 /** Forgets the keyboard and pointer state between tests (setup.ts). */
 export function resetUser(): void {
-  keyboard.reset();
-  pressedKeys.clear();
+  resetKeyboard();
   resetCaret();
   resetPointer();
 }
@@ -202,11 +200,13 @@ const builtins: Record<string, Handler> = {
       if (typeof el.select === "function") el.select();
       else el.ownerDocument.defaultView?.getSelection()?.selectAllChildren(el);
     };
+    const { keyboard, runKeyboard } = await keyboardSession();
     await runKeyboard(keyboard, unreleased, text, selectText, Boolean(options?.skipAutoClose));
     return { unreleased: [...unreleased] };
   },
   async __vitest_tab(options?: any) {
     // Playwright's press("Tab") or press("Shift+Tab").
+    const { keyboard, nextInputTask } = await keyboardSession();
     await nextInputTask();
     if (options?.shift) await keyboard.down("Shift");
     try {
@@ -216,6 +216,7 @@ const builtins: Record<string, Handler> = {
     }
   },
   async __vitest_keyboard(text: string) {
+    const { keyboard, pressedKeys, runKeyboard, selectActive } = await keyboardSession();
     await runKeyboard(keyboard, pressedKeys, text, selectActive, true);
     return { unreleased: [...pressedKeys] };
   },

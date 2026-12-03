@@ -5,10 +5,11 @@
 // sequential navigation) or here (activation, implicit submission). Probed against
 // Chromium 158; see docs/design/editing.md.
 
+import { realSetImmediate } from "../commands/support.js";
 import { userInputHook } from "./pointer.js";
 
-// Node's own setImmediate, taken before a test's fake timers can replace it.
-const realSetImmediate = globalThis.setImmediate.bind(globalThis);
+// realSetImmediate is Node's own, taken when the eagerly loaded support.ts loads, before a
+// test's fake timers can replace it: this module loads on a file's first keyboard action.
 /**
  * A keyboard action reaches the page as input after the page's pending microtasks and
  * the tasks queued before it, as Playwright's does (a component that selects its first

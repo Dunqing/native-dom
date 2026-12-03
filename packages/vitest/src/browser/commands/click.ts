@@ -1,13 +1,14 @@
 // Playwright's click and dblclick, and clicks at a point, through input/pointer.ts.
 import { moveTo, press, release, setModifiers } from "../input/pointer.js";
 import { actionable, deepElementFromPoint } from "./actionability.js";
-import { keyboard } from "./keys.js";
+import { keyboardSession, loadedKeyboard } from "./keys.js";
 import { NeedsBrowserError, realSetImmediate } from "./support.js";
 
 // Playwright holds an action's modifiers down (keydown, keyup) around it.
 async function withModifiers(modifiers: string[] | undefined, action: () => Promise<void>) {
   if (!modifiers?.length) return action();
   const keys = modifiers.map(modifierKey);
+  const { keyboard } = await keyboardSession();
   for (const key of keys) await keyboard.down(key);
   try {
     await action();
@@ -35,7 +36,10 @@ async function clickTarget(
   clicks: number,
   modifiers: string[] = []
 ) {
-  const held = new Set([...keyboard.pressedModifiers, ...modifiers.map(modifierKey)]);
+  const held = new Set([
+    ...(loadedKeyboard()?.pressedModifiers ?? []),
+    ...modifiers.map(modifierKey)
+  ]);
   setModifiers({
     ctrlKey: held.has("Control"),
     shiftKey: held.has("Shift"),
