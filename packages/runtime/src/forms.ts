@@ -604,6 +604,28 @@ export function isDisabledFormElement(element: HTMLElement): boolean {
   return false;
 }
 
+/**
+ * Whether click() on `element` returns without firing: the HTML Standard's "form control
+ * that is disabled". As in Chromium (Element::IsDisabledFormControl), that covers buttons,
+ * inputs, selects, textareas, options, optgroups and form-associated custom elements, but
+ * not a disabled fieldset itself, whose click() still fires.
+ */
+export function isClickDisabledFormControl(element: HTMLElement): boolean {
+  switch (element.localName) {
+    case "button":
+    case "input":
+    case "select":
+    case "textarea":
+      return isDisabledFormElement(element);
+    case "option":
+      return isDisabledOption(element);
+    case "optgroup":
+      return hasAttributeOf(element, "disabled");
+    default:
+      return isFormAssociatedCustomElement(element) && isDisabledFormElement(element);
+  }
+}
+
 function successfulFormEntries(
   form: HTMLElement,
   submitter: HTMLElement | null

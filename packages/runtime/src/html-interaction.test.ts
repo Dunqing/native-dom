@@ -1149,3 +1149,48 @@ it("decides focusability from the inert and contenteditable attributes, not the 
     Object.defineProperty(prototype, "isContentEditable", editable);
   }
 });
+
+it("fires nothing for click() on a disabled form control, as Chromium does", () => {
+  // Expected values were read from Chromium 158: click() returns at a disabled button,
+  // input, select, textarea, option or optgroup, or one in a disabled fieldset outside its
+  // first legend, but not at the disabled fieldset itself. A dispatched click still fires.
+  const window = new Window();
+  const { document } = window;
+  document.body!.innerHTML =
+    "<form id=f><button id=b disabled>b</button><input id=i disabled><select id=s disabled></select>" +
+    "<textarea id=t disabled></textarea><input id=c type=checkbox disabled>" +
+    "<input id=rd type=radio disabled><fieldset disabled><button id=fb>x</button>" +
+    "<legend><button id=lb>y</button></legend></fieldset><fieldset id=fsd disabled></fieldset>" +
+    "<option id=o disabled></option><optgroup id=og disabled><option id=oo></option></optgroup>" +
+    "<a id=an disabled href='#'>a</a><div id=d disabled>d</div>" +
+    "<button id=sb type=submit disabled></button><label id=l for=c>l</label></form>";
+  const calls: string[] = [];
+  document.getElementById("f")!.addEventListener("submit", (event) => {
+    calls.push("submit");
+    event.preventDefault();
+  });
+  for (const element of document.querySelectorAll("[id]") as Iterable<HTMLElement>) {
+    if (element.id === "f") {
+      continue;
+    }
+    for (const type of ["click", "input", "change"]) {
+      element.addEventListener(type, (event) => {
+        calls.push(`${type}@${element.id}`);
+        // Keeps the legend's button from submitting and the link from navigating.
+        if (element.id !== "l") {
+          event.preventDefault();
+        }
+      });
+    }
+    element.click();
+  }
+  const checkbox = document.getElementById("c") as HTMLInputElement;
+  expect(calls).toEqual(["click@lb", "click@fsd", "click@an", "click@d", "click@l"]);
+  expect([checkbox.checked, (document.getElementById("rd") as HTMLInputElement).checked]).toEqual([
+    false,
+    false
+  ]);
+  document.getElementById("b")!.dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
+  expect(calls.at(-1)).toBe("click@b");
+  window.close();
+});

@@ -18,6 +18,7 @@ import {
   checkValidityOf,
   hasValidityState,
   isBarredFromConstraintValidation,
+  isClickDisabledFormControl,
   isDisabledFormElement,
   isFormAssociatedElement,
   isLabelableElement,
@@ -1377,7 +1378,7 @@ export class HTMLElement extends Element {
     // HTML's click in progress flag (Chromium: nodes_dispatching_simulated_clicks
     // in EventDispatcher::DispatchSimulatedClick): a click() on an element whose
     // click() is still dispatching returns without firing.
-    if (clickInProgress.has(this)) {
+    if (clickInProgress.has(this) || isClickDisabledFormControl(this)) {
       return;
     }
     clickInProgress.add(this);
