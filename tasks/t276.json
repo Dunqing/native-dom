@@ -9,11 +9,11 @@
   ],
   "brief": "Review task under the fix-task flow (decisions.md 2026-12-03 ~14:06 and ~07:05; board.json fix_task_flow). Model claude-opus-5-5, no effort. Independent fresh session (don't read the fix worker's transcript). Read tasks/t275.json (done condition) and results/t275-a<n>.json; check the diff on its wip_branch against the done condition, reproduce the three nuxt-ui failures at main and their fix, check the style serialization order against Chromium, run the regression test and the WPT css/cssom folders it reaches, check the harness exits non-zero on an unlisted failure and zero on a clean nuxt-ui run, rerun the AGENTS.md gate, spot-check with the screen (no full-suite rounds), and look for new bugs. If clean: rebase on main (Dunqing as %an and %cn, also for the rebase), rerun the gate if the rebase brought in commits, push to main, status landed with the main SHA. Otherwise status blocked with the findings for the user. The release is paused: no tag, release, npm or workflow action. CI disabled until release; if a permission check refuses an action, report blocked.",
   "model": "claude-opus-5-5",
-  "status": "blocked",
+  "status": "cancel",
   "session": null,
   "attempts": 0,
   "wip_branch": null,
   "approval": null,
-  "blocked_by": "t275",
+  "blocked_by": null,
   "archived": false
 }

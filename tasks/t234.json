@@ -4,7 +4,10 @@
   "depends_on": [
     "t221",
     "t242",
-    "t258"
+    "t258",
+    "t299",
+    "t303",
+    "t304"
   ],
   "files": [
     "packages/runtime/src rendering (animation time, flush entry points) and layout read paths (reorganized locations)",
@@ -17,6 +20,6 @@
   "attempts": 0,
   "wip_branch": null,
   "approval": null,
-  "blocked_by": "waits on the fix-round task(s) from t258's list for the animation findings t251 H1/H2 and t255 AN (overlap); decisions.md 2026-12-03 ~13:42",
+  "blocked_by": "F37 (t258 tier 2, not queued yet); also waits on reviews of F07/F11/F12 (t299, t303, t304)",
   "archived": false
 }
