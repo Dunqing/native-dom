@@ -811,3 +811,15 @@ describe("style sheets that apply", () => {
     expect(list).toHaveLength(3);
   });
 });
+});
+
+it("serializes a computed fragment-only url() as written", () => {
+  const window = new Window({
+    html: "<!doctype html><style>#a { clip-path: url(#c); mask-image: url('#m'); background-image: url(a.png) }</style><div id=a></div>"
+  });
+  const style = window.getComputedStyle(window.document.getElementById("a")!);
+  expect(style.getPropertyValue("clip-path")).toBe('url("#c")');
+  expect(style.getPropertyValue("mask-image")).toBe('url("#m")');
+  // A relative URL stays as written (docs/design/stylo-servo-gaps.md).
+  expect(style.getPropertyValue("background-image")).toBe('url("a.png")');
+});

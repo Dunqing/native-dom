@@ -107,7 +107,20 @@ pub(super) fn serialize_property(
     if name == "font" {
         return chromium_font_shorthand(styles, css);
     }
-    patch_chromium(name, css)
+    patch_chromium(name, unresolve_fragment_urls(css))
+}
+
+/// Writes fragment-only `url()` values as they were given. The Servo build resolves a
+/// computed `url()` against the sheet's URL data, about:blank, so `url(#c)` would read
+/// `url("about:blank#c")`; Chromium and Firefox keep a fragment-only URL as written
+/// (CSS Values, "local URL"). Other relative URLs can't resolve against about:blank
+/// and stay as written already (`docs/design/stylo-servo-gaps.md`).
+fn unresolve_fragment_urls(css: String) -> String {
+    const RESOLVED: &str = "url(\"about:blank#";
+    if !css.contains(RESOLVED) {
+        return css;
+    }
+    css.replace(RESOLVED, "url(\"#")
 }
 
 /// A `<length>` in pixels divided by the effective zoom. Stylo computes lengths zoomed,

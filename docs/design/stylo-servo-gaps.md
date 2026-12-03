@@ -191,6 +191,25 @@ stylesheets. `init_prefs` (`stylo/mod.rs`) enables it: as in Chromium, it
 serializes and computes as `break-word`. Lexical compares editor `outerHTML`
 that carries it in a `style` attribute.
 
+## `url()` values
+
+Every sheet and style attribute parses with about:blank as its URL data
+(`declarations::url_data`), and the Servo build computes a `url()` by resolving
+it against that URL, keeping no copy of the text.
+
+- A fragment-only URL (`clip-path: url(#c)`) would compute as
+  `url("about:blank#c")`. `serialize_property` (`stylo/serialize.rs`) writes it
+  back as `url("#c")`, as Chromium and Firefox report a local URL, so jest-dom's
+  `toHaveStyle` finds the computed value equal to the specified one. A value
+  written as `url(about:blank#c)` comes back as `url("#c")` too.
+- Other relative URLs can't resolve against about:blank and compute as written
+  (`url("a.png")`), where Chromium resolves them against the document's base URL
+  (`url("http://localhost:3000/a.png")`). jsdom and happy-dom also keep them as
+  written. Kept (decision D5 of the 2026-12-03 audit): resolving them would make
+  the base URL part of the URL data and of the shared-contents cache key
+  (`ContentsCache` in `stylo/sheets.rs`), so documents at different URLs would
+  stop sharing parsed sheets.
+
 ## At-rules
 
 - `@container` and `@page` are parsed only by Stylo's Gecko build
