@@ -23,28 +23,16 @@ export class ValidityState {
     this.#read = typeof init === "function" ? init : () => init;
   }
 
-  get badInput(): boolean {
-    return this.#read().badInput === true;
+  get valueMissing(): boolean {
+    return this.#read().valueMissing === true;
   }
 
-  get customError(): boolean {
-    return this.#read().customError === true;
+  get typeMismatch(): boolean {
+    return this.#read().typeMismatch === true;
   }
 
   get patternMismatch(): boolean {
     return this.#read().patternMismatch === true;
-  }
-
-  get rangeOverflow(): boolean {
-    return this.#read().rangeOverflow === true;
-  }
-
-  get rangeUnderflow(): boolean {
-    return this.#read().rangeUnderflow === true;
-  }
-
-  get stepMismatch(): boolean {
-    return this.#read().stepMismatch === true;
   }
 
   get tooLong(): boolean {
@@ -55,12 +43,24 @@ export class ValidityState {
     return this.#read().tooShort === true;
   }
 
-  get typeMismatch(): boolean {
-    return this.#read().typeMismatch === true;
+  get rangeUnderflow(): boolean {
+    return this.#read().rangeUnderflow === true;
   }
 
-  get valueMissing(): boolean {
-    return this.#read().valueMissing === true;
+  get rangeOverflow(): boolean {
+    return this.#read().rangeOverflow === true;
+  }
+
+  get stepMismatch(): boolean {
+    return this.#read().stepMismatch === true;
+  }
+
+  get badInput(): boolean {
+    return this.#read().badInput === true;
+  }
+
+  get customError(): boolean {
+    return this.#read().customError === true;
   }
 
   get valid(): boolean {
@@ -77,6 +77,14 @@ export class ValidityState {
       flags.typeMismatch ||
       flags.valueMissing
     );
+  }
+}
+
+// WebIDL attributes are enumerable, in IDL order, so `for...in` over a
+// ValidityState lists the flags (Umbraco.UI's FormControlMixin copies them so).
+for (const name of [...Object.getOwnPropertyNames(ValidityState.prototype)]) {
+  if (name !== "constructor") {
+    Object.defineProperty(ValidityState.prototype, name, { enumerable: true });
   }
 }
 

@@ -2,7 +2,10 @@
 import { activeDocument } from "../character-data-utils.js";
 import { HTMLCollection, NativeNodeList } from "../collections.js";
 import { definitionForConstructor } from "../custom-element-definitions.js";
-import { currentCustomElementConstruction } from "../custom-element-lifecycle.js";
+import {
+  currentCustomElementConstruction,
+  notifyCustomElementFormReset
+} from "../custom-element-lifecycle.js";
 import { DOMException } from "../errors.js";
 import {
   attachElementInternals,
@@ -1432,6 +1435,7 @@ export class HTMLElement extends Element {
     }
     for (const element of this.elements ?? []) {
       element.#resetFormValue();
+      notifyCustomElementFormReset(element);
     }
   }
 

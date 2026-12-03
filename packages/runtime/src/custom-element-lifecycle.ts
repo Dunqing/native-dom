@@ -13,7 +13,8 @@ import {
 import type { NodeId } from "./node-id.js";
 import { customElementSubtreeMayHaveCandidates } from "./custom-element-candidates.js";
 import { reportException } from "./events/event.js";
-import { resyncUpgradedFormNamedProperties } from "./forms.js";
+import { isDisabledFormElement, resyncUpgradedFormNamedProperties } from "./forms.js";
+import { isFormAssociatedCustomElement } from "./element-internals.js";
 
 interface CustomElementConstruction {
   readonly document: Document;
@@ -436,6 +437,9 @@ function upgradeCustomElement(element: HTMLElement, requireConnected = true): vo
   notifyCustomElementExistingAttributes(upgraded);
   if (upgraded.isConnected) {
     notifyCustomElementConnected(upgraded);
+  } else {
+    // A connected upgrade checks the disabled state through its connectedCallback.
+    syncFormDisabledState(upgraded);
   }
 }
 
@@ -587,16 +591,19 @@ function notifyElementCallback(element: Element, kind: "connected" | "disconnect
     kind === "connected"
       ? (definition?.connectedCallback ?? own.connectedCallback)
       : (definition?.disconnectedCallback ?? own.disconnectedCallback);
-  if (typeof callback !== "function") {
-    return;
-  }
-  const result = callback.call(element as HTMLElement);
-  if (kind === "connected") {
-    const window = element.ownerDocument?._associatedWindow;
-    const trackAsyncTask = window?._trackAsyncTask;
-    if (typeof trackAsyncTask === "function") {
-      trackAsyncTask.call(window, result);
+  if (typeof callback === "function") {
+    const result = callback.call(element as HTMLElement);
+    if (kind === "connected") {
+      const window = element.ownerDocument?._associatedWindow;
+      const trackAsyncTask = window?._trackAsyncTask;
+      if (typeof trackAsyncTask === "function") {
+        trackAsyncTask.call(window, result);
+      }
     }
+  }
+  // Insertion into or removal from a disabled fieldset can change the disabled state.
+  if (definition?.formAssociated) {
+    syncFormDisabledState(element);
   }
 }
 
@@ -699,6 +706,9 @@ export function notifyCustomElementAttributeChanged(
   newValue: string | null,
   namespace: string | null = null
 ): void {
+  if (name === "disabled" && namespace === null) {
+    notifyDisabledAttributeChanged(element);
+  }
   const definition = customElementDefinitionFor(element);
   if (!definition?.observedAttributes.includes(name) || !isCustomElement(element, definition)) {
     return;
@@ -706,5 +716,81 @@ export function notifyCustomElementAttributeChanged(
   const callback = definition.attributeChangedCallback;
   if (typeof callback === "function") {
     callback.call(element as HTMLElement, name, oldValue, newValue, namespace);
+  }
+}
+
+/**
+ * The disabled state each form-associated custom element last reported through
+ * formDisabledCallback; absent means enabled.
+ */
+const reportedFormDisabledStates = new WeakMap<HTMLElement, boolean>();
+
+/**
+ * Runs formDisabledCallback(disabled) when a `disabled` attribute change on the
+ * element, or on a fieldset around it, changed whether it is disabled.
+ */
+function notifyDisabledAttributeChanged(element: Element): void {
+  if (element.localName.includes("-")) {
+    syncFormDisabledState(element);
+  } else if (
+    element.localName === "fieldset" &&
+    element.ownerDocument?._hasCustomElementDefinitions() &&
+    subtreeMayHaveCustomElements(element)
+  ) {
+    for (const descendant of Array.from(element.getElementsByTagName("*"))) {
+      if (descendant.localName.includes("-")) {
+        syncFormDisabledState(descendant);
+      }
+    }
+  }
+}
+
+/**
+ * Runs formDisabledCallback when a form-associated custom element's disabled state
+ * differs from the one it last reported (HTML: its own `disabled` attribute or a
+ * disabled fieldset ancestor), as Chromium does from
+ * ListedElement::DisabledStateMightBeChanged.
+ */
+function syncFormDisabledState(element: Element): void {
+  if (!(element instanceof HTMLElement) || !isFormAssociatedCustomElement(element)) {
+    return;
+  }
+  const definition = customElementDefinitionFor(element);
+  if (!definition?.formAssociated || !isCustomElement(element, definition)) {
+    return;
+  }
+  const disabled = isDisabledFormElement(element);
+  if ((reportedFormDisabledStates.get(element) ?? false) === disabled) {
+    return;
+  }
+  reportedFormDisabledStates.set(element, disabled);
+  const callback = definition.formCallbacks.formDisabledCallback;
+  if (typeof callback !== "function") {
+    return;
+  }
+  try {
+    callback.call(element, disabled);
+  } catch (error) {
+    reportException(element.ownerDocument!._associatedWindow, error);
+  }
+}
+
+/** Runs a form-associated custom element's formResetCallback, as form.reset() does. */
+export function notifyCustomElementFormReset(element: HTMLElement): void {
+  if (!isFormAssociatedCustomElement(element)) {
+    return;
+  }
+  const definition = customElementDefinitionFor(element);
+  if (!definition?.formAssociated || !isCustomElement(element, definition)) {
+    return;
+  }
+  const callback = definition.formCallbacks.formResetCallback;
+  if (typeof callback !== "function") {
+    return;
+  }
+  try {
+    callback.call(element);
+  } catch (error) {
+    reportException(element.ownerDocument!._associatedWindow, error);
   }
 }

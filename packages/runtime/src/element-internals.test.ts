@@ -316,3 +316,68 @@ it("validates form-associated custom elements as Chromium does", () => {
   expect(form.reportValidity()).toBe(false);
   expect(field.shadowRoot?.activeElement).toBeNull();
 });
+
+it("runs formDisabledCallback and formResetCallback as Chromium does", () => {
+  const window = new Window();
+  const { document } = window;
+  const calls: unknown[] = [];
+
+  class CustomField extends window.HTMLElement {
+    static formAssociated = true;
+    internals = this.attachInternals();
+    formDisabledCallback(disabled: boolean) {
+      calls.push(disabled);
+    }
+    formResetCallback() {
+      calls.push("reset");
+    }
+  }
+
+  // An upgrade of a disabled element reports it.
+  document.body.innerHTML =
+    "<form><fieldset><custom-field disabled></custom-field></fieldset></form>";
+  window.customElements.define("custom-field", CustomField);
+  const form = document.querySelector("form") as HTMLElement & { reset(): void };
+  const fieldset = document.querySelector("fieldset") as HTMLElement;
+  const field = document.querySelector("custom-field") as CustomField;
+  expect(calls).toEqual([true]);
+
+  field.removeAttribute("disabled");
+  // No change while a fieldset disables it.
+  fieldset.setAttribute("disabled", "");
+  field.setAttribute("disabled", "");
+  field.removeAttribute("disabled");
+  fieldset.removeAttribute("disabled");
+  // Insertion into and removal from a disabled fieldset.
+  field.remove();
+  fieldset.setAttribute("disabled", "");
+  fieldset.append(field);
+  document.body.append(field);
+  expect(calls).toEqual([true, false, true, false, true, false]);
+
+  form.append(field);
+  form.reset();
+  expect(calls.at(-1)).toBe("reset");
+});
+
+it("enumerates ValidityState flags in IDL order", () => {
+  const window = new Window();
+  const input = window.document.createElement("input");
+  const keys: string[] = [];
+  for (const key in input.validity) {
+    keys.push(key);
+  }
+  expect(keys).toEqual([
+    "valueMissing",
+    "typeMismatch",
+    "patternMismatch",
+    "tooLong",
+    "tooShort",
+    "rangeUnderflow",
+    "rangeOverflow",
+    "stepMismatch",
+    "badInput",
+    "customError",
+    "valid"
+  ]);
+});
