@@ -284,19 +284,22 @@ describe("runtime observers", () => {
 
     resetRuntimeStats(true);
     try {
-      // In React's order: children first, then the element's own attributes.
+      // In React's order: children first, then the element's own attributes. The label
+      // defers its attributes; the card has a child, so its attributes apply at once, where
+      // selectors run from the label see them.
       const label = window.document.createElement("span");
       label.setAttribute("class", "label");
       const card = window.document.createElement("div");
       card.appendChild(label);
       card.setAttribute("id", "card");
       card.style.color = "red";
+      expect(label.closest("#card")).toBe(card);
       main.appendChild(card);
 
       const stats = getRuntimeStats();
-      expect(stats.nativeCalls.setAttribute ?? 0).toBe(0);
+      expect(stats.nativeCalls.setAttribute).toBe(2);
       expect(stats.nativeCalls.appendChildWithAttributeAndTextInit).toBe(1);
-      expect(stats.nativeCalls.appendChildWithElementInit).toBe(1);
+      expect(stats.nativeCalls.appendChildWithElementInit ?? 0).toBe(0);
     } finally {
       resetRuntimeStats(false);
     }

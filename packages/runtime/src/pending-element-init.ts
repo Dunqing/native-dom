@@ -47,9 +47,11 @@ export function hasPendingElementInit(target: object): boolean {
 }
 
 /**
- * Whether a change to `node` can wait in its pending init: an element without a parent,
- * which no custom element reaction and no mutation observer can see. Observers of other
- * nodes don't see it, as it has no ancestors.
+ * Whether a change to `node` can wait in its pending init: an element without a parent or
+ * children, which no custom element reaction, mutation observer or selector can see.
+ * Observers of other nodes don't see it, as it has no ancestors, and a selector run from
+ * another node doesn't reach it, as it has no descendants. Inserting a child or attaching a
+ * shadow root applies the init, so an element with one has neither.
  */
 export function canDeferElementInit(
   node: Node,
@@ -61,7 +63,7 @@ export function canDeferElementInit(
     node instanceof Element &&
     document !== null &&
     !hasCustomElements &&
-    (node._pendingInit !== null || node._parentId() === null) &&
+    (node._pendingInit !== null || node._isIsolated()) &&
     !(hasObservers && mayObserveParentlessNode(node))
   );
 }

@@ -3,7 +3,7 @@
     "repository": "https://github.com/web-platform-tests/wpt",
     "commit": "9b7a0c053ee44a9dac18000b6872596e5ff024ca"
   },
-  "generatedAt": "2026-12-03T18:47:40.500Z",
+  "generatedAt": "2026-12-03T19:25:55.615Z",
   "skippedFiles": {
     "reason": "XHTML tests need an XML parser for the test page",
     "count": 51
@@ -11,17 +11,17 @@
   "environments": {
     "native-dom": {
       "dom": "native-dom",
-      "durationMs": 1385553,
+      "durationMs": 1467742,
       "totals": {
         "files": 2631,
         "subtests": 106663,
-        "pass": 99479,
+        "pass": 99481,
         "needs-layout": 386,
         "needs-navigation": 1431,
-        "real-gap": 4575,
+        "real-gap": 4573,
         "harness-limitation": 792,
-        "unexpected": 1,
-        "pass-record": 1,
+        "unexpected": 0,
+        "pass-record": 0,
         "unclassified": 0
       },
       "folders": {
@@ -81,8 +81,8 @@
           "needs-navigation": 597,
           "real-gap": 1731,
           "harness-limitation": 11,
-          "unexpected": 1,
-          "pass-record": 1,
+          "unexpected": 0,
+          "pass-record": 0,
           "unclassified": 0
         },
         "dom/ranges": {
@@ -148,10 +148,10 @@
         "html/semantics/forms": {
           "files": 522,
           "subtests": 4713,
-          "pass": 3787,
+          "pass": 3789,
           "needs-layout": 23,
           "needs-navigation": 71,
-          "real-gap": 575,
+          "real-gap": 573,
           "harness-limitation": 257,
           "unexpected": 0,
           "pass-record": 0,
@@ -17492,19 +17492,18 @@
         },
         {
           "file": "dom/nodes/NodeList-static-length-getter-tampered-2.html",
-          "harness": "OK",
+          "harness": "TIMEOUT",
+          "harnessMessage": "worker did not finish",
           "subtests": 1,
           "pass": 0,
-          "expectedPass": 0,
-          "dropped": ["(harness)"],
           "failureCounts": {
             "real-gap": 1
           },
           "failureSamples": [
             {
-              "name": "NodeList (static collection) \"length\" getter tampered",
-              "status": "FAIL",
-              "message": "target.namedItem is not a function",
+              "name": "(harness)",
+              "status": "TIMEOUT",
+              "message": "worker did not finish",
               "classification": "real-gap"
             }
           ]
@@ -29909,24 +29908,7 @@
           "file": "html/semantics/forms/the-select-element/customizable-select/option-disabled-optgroup.html",
           "harness": "OK",
           "subtests": 6,
-          "pass": 4,
-          "failureCounts": {
-            "real-gap": 2
-          },
-          "failureSamples": [
-            {
-              "name": "disabled select",
-              "status": "FAIL",
-              "message": "assert_true: expected true got false",
-              "classification": "real-gap"
-            },
-            {
-              "name": "nested options",
-              "status": "FAIL",
-              "message": "assert_true: parent option expected true got false",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 6
         },
         {
           "file": "html/semantics/forms/the-select-element/customizable-select/option-form-ancestor-select.html",

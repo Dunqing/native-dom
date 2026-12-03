@@ -274,6 +274,8 @@ export class Element extends Node {
       init
     );
     this._document._storeWrapper(root._nativeId, root);
+    // Selectors run in the shadow tree see the host's attributes (:host(.a)).
+    flushPendingElementInit(this);
     this._document._native.attachShadowRoot(this._id, root._nativeId);
     this._document._keepWithTree(this, root);
     noteShadowRootForStyle(root);
@@ -283,6 +285,10 @@ export class Element extends Node {
       value: root
     });
     return root;
+  }
+
+  override _isIsolated(): boolean {
+    return this.#shadowRoot === null && super._isIsolated();
   }
 
   focus(options?: FocusOptions & { focusVisible?: boolean }): void {
@@ -814,16 +820,17 @@ export class Element extends Node {
         setStoredAttributeNode(this, normalizedName, inferredNamespace, stringValue);
       }
     }
-    // An element without a parent defers its init; one with a pending init has none.
-    // Both reads come from the tree-link mirror, without a napi call when it answers.
-    // Observers of other nodes can't see a parentless element, so it defers with them too.
-    const parentless =
+    // An element without a parent, children or shadow root defers its init, as no selector
+    // run from another node reaches it; one with a pending init has none of them. The reads
+    // come from the tree-link mirror, without a napi call when it answers. Observers of
+    // other nodes can't see a parentless element, so it defers with them too.
+    const deferred =
       !hasCustomElements &&
-      (this._pendingInit !== null || this._parentId() === null) &&
+      (this._pendingInit !== null || this._isIsolated()) &&
       !(hasObservers && mayObserveParentlessNode(this));
-    if (parentless || (!hasObservers && !hasCustomElements)) {
-      const connected = !parentless && this.isConnected;
-      if (parentless) {
+    if (deferred || (!hasObservers && !hasCustomElements)) {
+      const connected = !deferred && this.isConnected;
+      if (deferred) {
         setPendingElementAttribute(this, normalizedName, stringValue);
         this.#syncStyleObjectFromAttribute(normalizedName, stringValue);
         // A deferred element has no parent, so it is not rendered and asking costs a napi call.
@@ -835,9 +842,11 @@ export class Element extends Node {
       flushPendingElementInit(this);
       this._document._native.setAttribute(this._id, normalizedName, stringValue);
       this.#syncStyleObjectFromAttribute(normalizedName, stringValue);
+      // An element without a parent (one with children, which doesn't defer) isn't rendered;
+      // the mirror says so without the napi call behind getRootNode().
       this._document._bumpMutationVersion(
         styleRelevantAttribute(normalizedName, this) &&
-          (connected || this._document._isRenderedForStyle(this)),
+          (connected || (this._parentId() !== null && this._document._isRenderedForStyle(this))),
         false
       );
       notifyResizeObserversForAttribute(this, normalizedName);

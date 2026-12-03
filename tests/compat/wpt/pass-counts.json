@@ -18505,18 +18505,7 @@
       "selectedness setting algorithm skips wrapped options in disabled optgroup"
     ]
   },
-  "html/semantics/forms/the-select-element/customizable-select/option-disabled-optgroup.html": {
-    "pass": [
-      "nested optgroup",
-      "nesting options and optgroups in disabled select",
-      "options should check ancestor optgroup for disabled state.",
-      "select in optgroup"
-    ],
-    "fail": [
-      "disabled select",
-      "nested options"
-    ]
-  },
+  "html/semantics/forms/the-select-element/customizable-select/option-disabled-optgroup.html": 6,
   "html/semantics/forms/the-select-element/customizable-select/option-form-ancestor-select.html": {
     "pass": [
       "option.form should be null when options are nested in invalid elements."

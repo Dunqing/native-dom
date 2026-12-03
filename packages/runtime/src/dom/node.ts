@@ -333,6 +333,21 @@ export class Node extends EventTarget {
     return id === undefined ? (this._document._native.parentNode(this._id) ?? null) : id;
   }
 
+  /**
+   * Whether this node has no parent and no children, from the tree-link mirror when it
+   * answers. Element adds that it hosts no shadow root.
+   */
+  _isIsolated(): boolean {
+    const links = this._document._links;
+    const id = this._id;
+    const parent = links.read(id, LINK_PARENT);
+    if (parent !== undefined) {
+      return parent === null && links.read(id, LINK_FIRST_CHILD) === null;
+    }
+    const native = this._document._native;
+    return native.parentNode(id) == null && native.firstChild(id) == null;
+  }
+
   get parentElement(): Element | null {
     const parent = this.parentNode;
     return parent instanceof Element ? parent : null;

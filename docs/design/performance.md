@@ -122,6 +122,12 @@ profile says otherwise.
   attribute or one as plain arguments (`appendChildWithTextInit`,
   `appendChildWithAttributeAndTextInit`), since converting an array costs napi
   calls per entry.
+- **Defer only what nothing can observe.** An element defers its attributes
+  and text only while it has no parent, no children and no shadow root, so no
+  selector run from another node reaches it (`y.closest(".a")` from a child
+  sees the class set on its parent). React and Vue set an element's
+  attributes after appending its children, so a non-leaf element applies them
+  at once.
 - **Skip type checks a lookup already implies.** `flushPendingElementInit`
   runs on every tree read; only elements get a pending init, so it reads the
   node's field without an `instanceof Element` first.
