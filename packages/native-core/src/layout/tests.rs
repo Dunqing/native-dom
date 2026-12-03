@@ -152,6 +152,52 @@ fn an_empty_span_on_a_line_without_content_has_no_height() {
 }
 
 #[test]
+fn nowrap_keeps_atomic_inlines_on_one_line() {
+    let ib = |id: &str| {
+        format!("<span id={id} style='display:inline-block; width:80px; height:20px'></span>")
+    };
+    let doc = layout(
+        &format!(
+            "<div id=c style='white-space:nowrap; width:100px'>{}{}</div>\
+             <div id=d style='width:100px'>{}{}</div>",
+            ib("a"),
+            ib("b"),
+            ib("e"),
+            ib("f")
+        ),
+        "body { margin: 0; font: 16px/20px Arial }",
+    );
+    assert_eq!(doc.rect("c").3, 25.0);
+    assert_eq!(doc.rect("b").0, 80.0);
+    assert_eq!(doc.rect("d").3, 50.0);
+    assert_eq!(doc.rect("f").0, 0.0);
+}
+
+#[test]
+fn words_break_where_overflow_wrap_word_break_and_wbr_allow() {
+    let a40 = "a".repeat(40);
+    let doc = layout(
+        &format!(
+            "<div id=any style='width:100px; overflow-wrap:anywhere'>{a40}</div>\
+             <div id=all style='width:100px; word-break:break-all'>{a40}</div>\
+             <div id=normal style='width:100px'>{a40}</div>\
+             <div id=wbr style='width:60px; white-space:nowrap'>aaaaaa<wbr id=w>bbbbbb</div>\
+             <div id=bw style='width:min-content; overflow-wrap:break-word'>{a40} bb</div>\
+             <div id=anymin style='width:min-content; overflow-wrap:anywhere'>{a40} bb</div>"
+        ),
+        "body { margin: 0; font: 16px/20px Arial }",
+    );
+    assert_eq!(doc.rect("any").3, 80.0);
+    assert_eq!(doc.rect("all").3, 80.0);
+    assert_eq!(doc.rect("normal").3, 20.0);
+    assert_eq!(doc.rect("wbr").3, 40.0);
+    assert!(doc.layout.geometry(doc.id("w")).is_none());
+    // break-word isn't a min-content opportunity; anywhere is.
+    assert!(doc.rect("bw").2 > 350.0, "{:?}", doc.rect("bw"));
+    assert!(doc.rect("anymin").2 < 10.0, "{:?}", doc.rect("anymin"));
+}
+
+#[test]
 fn grid_template_columns() {
     let doc = layout(
         "<div style='display:grid; grid-template-columns: 100px 1fr; width: 400px'>\

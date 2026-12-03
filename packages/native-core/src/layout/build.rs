@@ -320,11 +320,19 @@ impl Builder<'_> {
 
     fn inline_content(&mut self, root: u32, children: &[Child]) -> super::inline::InlineContent {
         let mut content = ContentBuilder::new();
-        self.inline_walk(root, &mut content, children);
+        let wrap = wraps(&self.box_style(root));
+        self.inline_walk(root, &mut content, children, wrap);
         content.finish()
     }
 
-    fn inline_walk(&mut self, root: u32, content: &mut ContentBuilder, children: &[Child]) {
+    /// Flattens `children` into `content`; `wrap` is whether their parent wraps lines.
+    fn inline_walk(
+        &mut self,
+        root: u32,
+        content: &mut ContentBuilder,
+        children: &[Child],
+        wrap: bool,
+    ) {
         for child in children {
             match child {
                 Child::Text(t, parent) => {
@@ -348,24 +356,34 @@ impl Builder<'_> {
                         content.push_break(br);
                         continue;
                     }
+                    if matches!(self.local_name(*e), Some(("wbr", ElementNamespace::Html))) {
+                        // A break opportunity with no box. Chromium breaks there even under
+                        // `white-space: nowrap` (`LayoutWordBreak`).
+                        content.push_break_opportunity(true);
+                        continue;
+                    }
                     if !is_out_of_flow(s) && self.is_span(*e, s) {
                         let mut b = LBox::new(Some(*e), Kind::Span, s.clone(), root);
                         b.inline_root = root;
                         let span = self.push_box(b);
                         content.push_span_start(span);
                         let kids = self.children_of(*e);
-                        self.inline_walk(root, content, &kids);
+                        self.inline_walk(root, content, &kids, wraps(s));
                         content.push_span_end(span);
                     } else {
                         let in_flow = !is_out_of_flow(s);
                         let b = self.element_box(*e, s.clone(), root);
                         self.engine.boxes[root as usize].children.push(b);
-                        content.push_atomic(b, in_flow);
+                        content.push_atomic(b, in_flow, wrap);
                     }
                 }
             }
         }
     }
+}
+
+fn wraps(style: &ComputedValues) -> bool {
+    style.get_inherited_text().text_wrap_mode == style::values::computed::text::TextWrapMode::Wrap
 }
 
 fn is_out_of_flow(style: &ComputedValues) -> bool {

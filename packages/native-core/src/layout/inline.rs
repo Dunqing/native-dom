@@ -39,16 +39,43 @@ pub(crate) enum AtomKind {
     Atomic,
 }
 
+/// Whether a line may break after an atom.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum BreakAfter {
+    No,
+    Yes,
+    /// Inside a word with `overflow-wrap: break-word`: only where a line has no other break
+    /// to take, and not a min-content opportunity.
+    IfOverflowing,
+    /// Inside a word with `overflow-wrap: anywhere`: as `IfOverflowing`, but also a
+    /// min-content opportunity.
+    Anywhere,
+}
+
+impl BreakAfter {
+    fn soft(wrap: bool) -> Self {
+        if wrap {
+            Self::Yes
+        } else {
+            Self::No
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Atom {
     pub kind: AtomKind,
     /// The advance of a word or space.
     pub width: f32,
     /// Whether a line may break after this atom.
-    pub break_after: bool,
+    pub break_after: BreakAfter,
     /// The span (for starts and ends) or the atomic inline box.
     pub target: u32,
 }
+
+// An inline formatting context keeps one atom per word (per character where words break
+// inside), so its size is the content's memory cost.
+const _: () = assert!(std::mem::size_of::<Atom>() == 12);
 
 #[derive(Default)]
 pub(crate) struct InlineContent {
@@ -73,7 +100,7 @@ impl ContentBuilder {
         }
     }
 
-    fn push(&mut self, kind: AtomKind, width: f32, break_after: bool, target: u32) {
+    fn push(&mut self, kind: AtomKind, width: f32, break_after: BreakAfter, target: u32) {
         self.content.atoms.push(Atom {
             kind,
             width,
@@ -82,7 +109,7 @@ impl ContentBuilder {
         });
     }
 
-    fn flush_word(&mut self, font: &FontMetrics, break_after: bool) {
+    fn flush_word(&mut self, font: &FontMetrics, break_after: BreakAfter) {
         if self.word.is_empty() {
             return;
         }
@@ -98,6 +125,20 @@ impl ContentBuilder {
         let inherited = style.get_inherited_text();
         let collapse = inherited.white_space_collapse;
         let wrap = inherited.text_wrap_mode == TextWrapMode::Wrap;
+        // Breaks inside words: every character is its own word, joined in one run, with the
+        // break `word-break` or `overflow-wrap` allows after it.
+        let in_word = if !wrap {
+            BreakAfter::No
+        } else {
+            use style::computed_values::overflow_wrap::T as OverflowWrap;
+            use style::computed_values::word_break::T as WordBreak;
+            match (inherited.word_break, inherited.overflow_wrap) {
+                (WordBreak::BreakAll, _) => BreakAfter::Yes,
+                (WordBreak::BreakWord, _) | (_, OverflowWrap::Anywhere) => BreakAfter::Anywhere,
+                (_, OverflowWrap::BreakWord) => BreakAfter::IfOverflowing,
+                _ => BreakAfter::No,
+            }
+        };
         let transformed;
         let text = {
             use style::values::specified::text::TextTransform;
@@ -119,24 +160,26 @@ impl ContentBuilder {
         for c in text.chars() {
             let is_space = matches!(c, ' ' | '\t' | '\n' | '\r' | '\u{c}');
             if is_space {
-                self.flush_word(&font, false);
+                self.flush_word(&font, BreakAfter::No);
                 match collapse {
                     WhiteSpaceCollapse::Collapse | WhiteSpaceCollapse::PreserveBreaks => {
                         if c == '\n' && collapse == WhiteSpaceCollapse::PreserveBreaks {
                             self.trim_trailing_space();
-                            self.push(AtomKind::Break, 0.0, false, NONE);
+                            self.push(AtomKind::Break, 0.0, BreakAfter::No, NONE);
                             self.space_pending = true;
                         } else if !self.space_pending {
-                            self.push(AtomKind::Space { collapsible: true }, space, wrap, NONE);
+                            let soft = BreakAfter::soft(wrap);
+                            self.push(AtomKind::Space { collapsible: true }, space, soft, NONE);
                             self.space_pending = true;
                         }
                     }
                     _ => {
                         if c == '\n' {
-                            self.push(AtomKind::Break, 0.0, false, NONE);
+                            self.push(AtomKind::Break, 0.0, BreakAfter::No, NONE);
                         } else if c != '\r' {
                             let width = if c == '\t' { space * 8.0 } else { space };
-                            self.push(AtomKind::Space { collapsible: false }, width, wrap, NONE);
+                            let soft = BreakAfter::soft(wrap);
+                            self.push(AtomKind::Space { collapsible: false }, width, soft, NONE);
                         }
                         self.space_pending = false;
                     }
@@ -144,17 +187,19 @@ impl ContentBuilder {
                 continue;
             }
             if breaks_around(c) && wrap {
-                self.flush_word(&font, true);
+                self.flush_word(&font, BreakAfter::Yes);
                 self.word.push(c);
-                self.flush_word(&font, true);
+                self.flush_word(&font, BreakAfter::Yes);
                 continue;
             }
             self.word.push(c);
             if c == '-' && wrap {
-                self.flush_word(&font, true);
+                self.flush_word(&font, BreakAfter::Yes);
+            } else if in_word != BreakAfter::No {
+                self.flush_word(&font, in_word);
             }
         }
-        self.flush_word(&font, false);
+        self.flush_word(&font, BreakAfter::No);
     }
 
     fn trim_trailing_space(&mut self) {
@@ -168,26 +213,32 @@ impl ContentBuilder {
     /// A forced line break; `br` is the `<br>` element's box.
     pub(crate) fn push_break(&mut self, br: u32) {
         self.trim_trailing_space();
-        self.push(AtomKind::Break, 0.0, false, br);
+        self.push(AtomKind::Break, 0.0, BreakAfter::No, br);
         self.space_pending = true;
     }
 
     pub(crate) fn push_span_start(&mut self, span: u32) {
-        self.push(AtomKind::SpanStart, 0.0, false, span);
+        self.push(AtomKind::SpanStart, 0.0, BreakAfter::No, span);
     }
 
     pub(crate) fn push_span_end(&mut self, span: u32) {
-        self.push(AtomKind::SpanEnd, 0.0, false, span);
+        self.push(AtomKind::SpanEnd, 0.0, BreakAfter::No, span);
     }
 
-    pub(crate) fn push_atomic(&mut self, b: u32, in_flow: bool) {
+    /// A break opportunity after the content so far, if `wrap`.
+    pub(crate) fn push_break_opportunity(&mut self, wrap: bool) {
+        if let (true, Some(last)) = (wrap, self.content.atoms.last_mut()) {
+            last.break_after = BreakAfter::Yes;
+        }
+    }
+
+    /// An atomic inline box; lines may break around it where its parent (`wrap`) wraps.
+    pub(crate) fn push_atomic(&mut self, b: u32, in_flow: bool, wrap: bool) {
         if in_flow {
-            if let Some(last) = self.content.atoms.last_mut() {
-                last.break_after = true;
-            }
+            self.push_break_opportunity(wrap);
             self.space_pending = false;
         }
-        self.push(AtomKind::Atomic, 0.0, in_flow, b);
+        self.push(AtomKind::Atomic, 0.0, BreakAfter::soft(in_flow && wrap), b);
     }
 
     pub(crate) fn finish(self) -> InlineContent {
@@ -231,8 +282,15 @@ struct LineRange {
     end: usize,
 }
 
-/// Greedily breaks `atoms` into lines no wider than `limit` where possible.
-fn break_lines(atoms: &[Atom], measured: &[Measured], limit: f32) -> Vec<LineRange> {
+/// Greedily breaks `atoms` into lines no wider than `limit` where possible. A line breaks
+/// inside a word (`overflow-wrap`) only when it has no other break to take; for the
+/// min-content width, only `overflow-wrap: anywhere` counts.
+fn break_lines(
+    atoms: &[Atom],
+    measured: &[Measured],
+    limit: f32,
+    min_content: bool,
+) -> Vec<LineRange> {
     let mut lines = Vec::new();
     let mut i = 0;
     let n = atoms.len();
@@ -241,6 +299,7 @@ fn break_lines(atoms: &[Atom], measured: &[Measured], limit: f32) -> Vec<LineRan
         let mut x = 0.0;
         let mut has_content = false;
         let mut last_break: Option<usize> = None;
+        let mut last_overflow_break: Option<usize> = None;
         let mut j = i;
         while j < n {
             let atom = &atoms[j];
@@ -258,7 +317,7 @@ fn break_lines(atoms: &[Atom], measured: &[Measured], limit: f32) -> Vec<LineRan
             let is_content = matches!(atom.kind, AtomKind::Word | AtomKind::Space { .. })
                 || (atom.kind == AtomKind::Atomic && !m.out_of_flow);
             if is_content && !collapsible && has_content && x + m.advance > limit + 0.01 {
-                if let Some(at) = last_break {
+                if let Some(at) = last_break.or(last_overflow_break) {
                     j = at + 1;
                     break;
                 }
@@ -267,8 +326,13 @@ fn break_lines(atoms: &[Atom], measured: &[Measured], limit: f32) -> Vec<LineRan
             if is_content && !collapsible {
                 has_content = true;
             }
-            if atom.break_after && has_content {
-                last_break = Some(j);
+            if has_content {
+                match atom.break_after {
+                    BreakAfter::Yes => last_break = Some(j),
+                    BreakAfter::Anywhere => last_overflow_break = Some(j),
+                    BreakAfter::IfOverflowing if !min_content => last_overflow_break = Some(j),
+                    _ => {}
+                }
             }
             j += 1;
         }
@@ -585,11 +649,11 @@ pub(crate) fn compute(
     }
 
     let min_content = || {
-        let lines = break_lines(&content.atoms, &measured, 0.0);
+        let lines = break_lines(&content.atoms, &measured, 0.0, true);
         max_line_width(&content.atoms, &measured, &lines)
     };
     let max_content = || {
-        let lines = break_lines(&content.atoms, &measured, f32::INFINITY);
+        let lines = break_lines(&content.atoms, &measured, f32::INFINITY, false);
         max_line_width(&content.atoms, &measured, &lines)
     };
     let pbw = container_pb.horizontal_axis_sum();
@@ -627,7 +691,7 @@ pub(crate) fn compute(
         return LayoutOutput::from_outer_size(size);
     }
 
-    let lines = break_lines(&content.atoms, &measured, width);
+    let lines = break_lines(&content.atoms, &measured, width, false);
     let root_style = pass.lbox(node).style.clone();
     let root_metrics = vmetrics(&root_style);
     let align = root_style.get_inherited_text().text_align;

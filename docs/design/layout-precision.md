@@ -23,6 +23,16 @@ results are brought to Chromium's values and what still differs.
   with it. `sub` and `sup` shift by a fifth and a third of the parent's font
   size in layout units, truncated, plus 1px. An empty span on a line without
   content is 0×0 at the line's top.
+- **Line breaking.** Lines break at spaces, after hyphens, around CJK
+  characters and around atomic inlines, the last only where the inline's parent
+  wraps (`white-space: nowrap` keeps a row of inline blocks on one line).
+  `word-break: break-all` allows a break after every character;
+  `overflow-wrap: anywhere` and `break-word` break inside a word only when the
+  line has no other break to take, and only `anywhere` lowers the min-content
+  width. Text with one of these properties keeps a layout atom per character
+  (12 bytes each) instead of per word. A `<wbr>` has no box and is a break
+  opportunity even under `nowrap`, as in Chromium (`LayoutWordBreak`). There is
+  no break after `/`, as in Chromium.
 - **Transforms in doubles.** Transform matrices compose and map points in
   `f64` (`layout/transform.rs`), as Chromium's do, and getBoundingClientRect's
   width and height are the float difference of the edges, so a rotated or scaled
