@@ -1,0 +1,24 @@
+{
+  "task": "t250",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "fe25d548",
+  "gate": "AGENTS.md gate (cargo fmt --check, check, typecheck, test, build, pack:js:check, test:consumer, debug layout napi build, ./packages/* tests) passed at 5ecb49aa on main efd81e2, and again after rebasing onto main 0fb2b70e (2 new commits) as fe25d548. Only packages/bench changed: no native-core-layout/native-core-package jobs, no release:packages:pack (bench is unpublished). CI disabled until release.",
+  "summary": [
+    "Jest suites' profiled runs preload packages/bench/src/realworld-jest-cpu-prof.cjs (t240's inproc-prof.cjs): inspector profiling of Jest workers and main process, a chunk every 20 s (NATIVE_DOM_CPU_PROF_ROTATE_MS) and on exit; Vitest suites keep --cpu-prof. Workers are marked (<pid>.jest-worker), so every chunk of a worker counts even without jest-runner frames, and a marked worker with no chunk fails the run (new unit test).",
+    "--jest-shards=N runs a Jest suite's profiled run as N consecutive --shard runs, combined (walls and failures summed).",
+    "Tests failing only under the profiler are a warning plus failedTests in the ownCost run JSON; the run counts and the next DOM runs (seen on Mattermost: 6 and 9 failures, jsdom's didn't stop native-dom). Crashes and lost profiles still stop the pass.",
+    "Validation (main efd81e2 + change, release --features layout binding md5 a53602a7, 4-core container, 1 run each): Mantine native own cost 49.8 s new vs 47.9 s old --cpu-prof harness vs 48.4 s with --jest-shards=2. Mattermost native 100.0 / 94.0 s (dom 79.8/74.4 + env 20.2/19.6), jsdom 143.9 s (132.9 + 11.0); t240 had 80.5 / 122.7 s on 136cce1. jsdom (code unchanged) is +17% with worker CPU +16%, so the level shift is the machine/run; jsdom/native ratio 1.48-1.53 vs t240's 1.52."
+  ],
+  "no_regression": "Harness-only change: native-dom runtime, binding and timed-run path unchanged (runSuite gets an empty extraArgs by default); no product timing or PSS effect possible. Timed runs on Mantine and Mattermost exit 0 with known failures as before.",
+  "not_run": "bench:real on every suite: only mantine and mattermost (the suites the change reaches; the Vitest own-cost path's code is unchanged apart from moving into runProfiledSuite). happy-dom not run on Mantine own cost (native-dom only).",
+  "machine_time": "about 2 h: build 15 min, suite installs 10 min, validation runs 55 min + 45 min, gate 2 x 15 min",
+  "gotchas": [
+    "bench:real:raw runs native-dom only unless --dom or --compare is given.",
+    "Mattermost own cost moves ~17% between this container and t240's for unchanged jsdom; compare ratios or same-run numbers only."
+  ],
+  "follow_ups": [
+    "Mattermost native-dom own cost (94-100 s here) vs jsdom (144 s) is 1.5x, below the 2x real-world target: profile domSelfCpu (45-48 s) hot frames with --keep-profiles."
+  ],
+  "wip_branch": "wip/perf-2-t250 (equals main fe25d548; delete after review)"
+}
