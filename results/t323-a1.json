@@ -1,0 +1,39 @@
+{
+ "task": "t323",
+ "attempt": 1,
+ "status": "landed",
+ "sha": "7e3f16a27bb4a34456e3dc7b27157492f5ffecad",
+ "commits": [
+  "c4bfbb53 fix(native-core): build the hit-test paint order as CSS 2.1 Appendix E does",
+  "44bf94bd fix(native-core): hit transformed and rounded boxes by their shape",
+  "7e3f16a2 perf(native-core): mark fixed subtrees when placing boxes"
+ ],
+ "rebased_on": "1a1ed2e3 (main)",
+ "wip_branch": "wip/perf-2-t323",
+ "gate": "passed at 7e3f16a2 after the final rebase (and at a5a95c5e and c2333515 before it): AGENTS.md gate incl. layout build + per-package tests, plus native-core-layout/package jobs (cargo test/clippy --features layout, release layout build, runtime build+test, native-core build, typecheck:dts, pack --dry-run) and release:packages:pack. CI disabled until release (not run).",
+ "summary": [
+  "All five findings reproduced on main ed9c77a before fixing. C1: paint order follows CSS 2.1 Appendix E: a positioned z-index:auto box paints with the z 0 layers but leaves its positioned/context descendants to the enclosing context; floats after blocks, inline content after floats (floats/atomic inlines atomic); Chromium's other stacking-context triggers (translate/rotate/scale, perspective, offset-path, masks, filter, backdrop-filter, mix-blend-mode, isolation, position fixed/sticky, layout/paint containment, size containers, will-change). C14: hit through the inverse transform, border-radius rounding, per-axis overflow clip. P1: paint order built in one pass with spans from atoms. P4/P5: fixed-subtree bit set in place_boxes (LBox stays 456 B).",
+  "t253 probes stack-zauto-parent, hit-dropdown-pattern (expr), hit-rotated, hit-border-radius, hit-overflow-clip-x match Chrome 158.0.8127.36; so do hit-will-change, hit-translate-prop, stack-isolate, stack-float-vs-block. All 196 t253 probe cases before/after (release layout binding): only those cases changed, no new diff.",
+  "Paint-order build at 16,000 rows of <div><span> (bench-hit rows, release layout, c2333515 vs ed9c77a): ~1.2 ms (first hit minus cached hit, median of 15) vs ~346 ms on main in this container (503 ms in the audit). Cached elementFromPoint at 16,000 rows 780 -> ~400-495 us. Native geometry read flat with depth (layoutBoxInto 0.1 us at depth 500).",
+  "Browser mode, 7 projects, installed packs of 39082a3 (parent) vs c2333515 (head), release layout bindings: identical pass counts and failing tests on vuetify 1403, umbraco-ui 1087, bootstrap 1656, preact 1484, vueuse 748, base-ui-solid 10107; bits-ui 1605-1607 on both sides (pin-input ArrowLeft tests and others flake on the parent too: parent failed one pin-input test in 3/3 extra runs).",
+  "Timing, rotated base/head/head-A/A installs, tree peak PSS every 200 ms: Vuetify 3 rounds wall median base 128.8 s [128.3-131.7], head 130.8 [128.3-131.2], A/A 129.3 [129.2-130.1]; peak PSS 2673 / 2655 / 2684 MB. bits-ui 7 rounds: base 37.05 s [35.4-37.8], head 37.39 [35.3-41.0], A/A 37.17 [34.8-39.1]; peak PSS 2004 / 1959 / 1991 MB. No regression outside the A/A spread. Screen (base 39082a3 vs head c2333515, layout bindings, 3 runs): no CHANGED row."
+ ],
+ "verification": {
+  "wpt": "not run: the WPT runner uses the binding without layout and the change is confined to the layout module, so WPT can't observe it",
+  "happy_dom_upstream": "not run: no runtime DOM API changed",
+  "tests": "5 new layout tests: nested positioned z-auto boxes and the dropdown pattern; 14 stacking-context triggers + isolation with z -1; floats above blocks and spans above a later block; rotated/rounded/overflow-x:clip boxes and a rotated inline-block; fixed subtrees under document scroll (hit tests and position_fixed)."
+ },
+ "decisions": "Recorded in docs/design/layout-precision.md ('Hit-testing paint order' decision and two known differences). Chromium-specific: will-change naming z-index/position/contain counts as a stacking-context trigger (labeled in hit.rs creates_context). No D1-D12 decision applies.",
+ "gotchas": [
+  "bench:browser refuses an install whose .node was swapped after install (staleness check), so a binding-only A/B needs a packed checkout per side: worktree at the parent, own CARGO_TARGET_DIR, napi build --release --features layout there, bench:real:install --native-dom=<worktree> --pack=<dir>, then bench:real:install --tarballs=<dir> before each run (~15 s).",
+  "bench:browser overwrites tmp/browser-mode/<project>-native-dom-1.log each run; copy it to compare failing tests across runs.",
+  "The t253 probes and perf scripts read NATIVE_DOM_ROOT; perf/bench-read.mjs's getBoundingClientRect depth cost is mostly the runtime's ancestorScrollOffset (the native read is already cached by generation and flat)."
+ ],
+ "follow_ups": [
+  "backlog: hit testing puts an inline formatting context root's text outside spans in the block phase, so a later block's background (negative margin) wins over it; Chromium hits the text (t253 stack-negative-margin). Needs per-root text fragment rects.",
+  "backlog: flex and grid items paint as blocks, not atomically like inline-blocks (CSS Flexbox 'paint exactly the same as inline blocks').",
+  "backlog: getBoundingClientRect still costs ~2.8 us at depth 500 from the runtime's ancestorScrollOffset (packages/runtime/src/dom/element.ts) walking ancestors in JS; P5's native part is fixed.",
+  "backlog (P4 rest): a hit test still walks the whole paint order (~400-495 us at 16,000 rows); skipping subtrees by bounds is the audit's M follow-up."
+ ],
+ "not_measured": "no full-suite real-world (jsdom-style) runs: layout is opt-in and those suites don't enable it."
+}
