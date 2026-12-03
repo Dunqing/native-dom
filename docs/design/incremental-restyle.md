@@ -40,6 +40,32 @@ the flush free would not move browser-mode wall time measurably.
   synced because it was inserted restyles itself when one of its elements'
   inheritance-affecting attributes changed, as a change logged for the element
   does.
+- **A moved element is styled as new.** An element inserted with styles from
+  somewhere else (moved, or removed and inserted again after a flush) loses its
+  styles, selector flags and CSS animations and transitions for its whole flat
+  subtree, and the traversal styles it as a fresh insertion: it inherits from and
+  matches in its new place, nothing transitions from its old style, and its CSS
+  animations start again, as in Chromium. Web Animations keep running, as in
+  Chromium. Fresh insertions have no styles, so this costs only on moves.
+- **Moves under `:has()` restyle the trees they left.** `:has()` invalidation for
+  a removal puts the removed node back at its old parent while every other node
+  keeps its new links, as Gecko sees a removal. With only the flush's end state,
+  a node moved elsewhere can then reach itself walking up (it left `s`, then `s`
+  moved into it), and Stylo's upward search never ended. When a flush's removals
+  include a node that is now under another parent, the removal pass is skipped and
+  the trees the removals came from (the document, or a shadow host's subtree)
+  restyle instead; insertions are still invalidated precisely. It applies only to
+  flushes with a move and a sheet using `:has()`.
+- **Slots are assigned before the sync.** The sync marks flat-tree ancestors
+  dirty, and the previous flush's assignment could make a slotted node that moved
+  around its host its host's ancestor, a cycle.
+- **`:empty` follows text data.** An element remembers whether it was empty at its
+  last sync (a bit of its selector flags, so `StyNode` stays 232 B); a child text changing between empty and not restyles it when Stylo
+  flagged it for `:empty`, and its later siblings when its parent was matched with
+  sibling combinators (Gecko's `RestyleForEmptyChange`), and feeds `:has()`.
+- **`:focus-within` follows moves.** The flush re-syncs the elements whose
+  `:focus-within` changed since the last flush, which covers a focused element
+  moved under new ancestors that nothing logged.
 - **Verify mode.** `NATIVE_DOM_STYLE_VERIFY=1` (always on in the Rust tests)
   re-syncs the whole document after each flush, restyles it from scratch, and
   panics where a sync finds a change the log missed or an element's computed

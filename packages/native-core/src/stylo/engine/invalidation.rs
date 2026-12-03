@@ -4,7 +4,6 @@ use crate::stylo::dom;
 use crate::stylo::dom::StyNode;
 use crate::stylo::StyleEngine;
 use crate::{DocumentStore, NodeId};
-use std::sync::atomic::Ordering;
 use style::attr::AttrValue;
 use style::dom::{TElement, TNode};
 use style::values::AtomIdent;
@@ -224,10 +223,42 @@ impl StyleEngine {
             lists.push((parent_el, old, removed, inserted));
         }
 
+        // A node removed from one list and now in another (moved) would walk up from its
+        // old place through links that may now lead back to it, and Stylo's upward
+        // search then never ends. Gecko invalidates each mutation in a tree that is
+        // consistent at that moment; with only the end state here, restyle the trees the
+        // removals came from instead (`:has()` doesn't cross shadow boundaries).
+        let moved = removed_links.iter().any(|(&id, links)| {
+            store
+                .node(id)
+                .ok()
+                .and_then(|n| n.parent)
+                .is_some_and(|parent| parent != links.parent)
+        });
+        if moved {
+            let mut scopes: Vec<NodeId> = Vec::new();
+            for links in removed_links.values() {
+                let mut top = links.parent;
+                while let Some(parent) = store.node(top).ok().and_then(|n| n.parent) {
+                    top = parent;
+                }
+                let scope = match store.shadow_host_of(top) {
+                    Some(host) => host,
+                    None => store.document_element(),
+                };
+                if !scopes.contains(&scope) {
+                    scopes.push(scope);
+                }
+            }
+            for scope in scopes {
+                self.restyle_subtree(store, scope);
+            }
+            removed_links.clear();
+        }
         // Removals, with each removed node back in its old place.
         self.shared.removed.set(&removed_links);
         for (_, _, removed, _) in &lists {
-            for &id in removed {
+            for &id in removed.iter().filter(|id| removed_links.contains_key(id)) {
                 let Some(e) = element(id) else {
                     continue;
                 };
@@ -360,8 +391,7 @@ impl StyleEngine {
                     tree_structural(e, Ts::NTH_EDGE_LAST);
                 }
             }
-            let flags =
-                Flags::from_bits_retain(parent.sty().selector_flags.load(Ordering::Relaxed));
+            let flags = parent.sty().selector_flags();
             if flags.intersects(Flags::HAS_SLOW_SELECTOR_NTH | Flags::HAS_SLOW_SELECTOR_NTH_OF) {
                 for e in new_elements {
                     tree_structural(e, Ts::NTH);

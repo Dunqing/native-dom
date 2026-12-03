@@ -79,6 +79,10 @@ pub struct StyleEngine {
     rules_changed: bool,
     /// Whether a sheet uses `:has()`, which child-list changes must then invalidate.
     sheets_have_relative_selectors: bool,
+    /// Whether a shadow root's sheets ever used `:has()` or mentioned animations, which
+    /// `set_author_stylesheets` keeps in the two flags above.
+    shadow_have_relative_selectors: bool,
+    shadow_may_animate: bool,
     /// Styled elements whose child lists changed since the last flush, with their old
     /// children, for `:has()` invalidation.
     child_lists: Vec<(NodeId, Vec<NodeId>)>,
@@ -86,6 +90,8 @@ pub struct StyleEngine {
     /// added or removed, for `:has()` invalidation.
     custom_states_changed: Vec<(NodeId, Vec<Atom>)>,
     pub(super) shadow: Box<ShadowState>,
+    /// The elements that matched `:focus-within` at the last flush.
+    focus_within: Vec<NodeId>,
     /// Elements with form states that depend on other elements.
     pub(super) stateful: rustc_hash::FxHashSet<NodeId>,
     shadow_sources: rustc_hash::FxHashMap<NodeId, Vec<String>>,
@@ -123,8 +129,17 @@ impl StyleEngine {
             && !store.style_log.changes.is_empty()
     }
 
-    /// Drops the entries of nodes the store freed, whose slots new nodes may take.
+    /// Drops the entries of nodes the store freed, whose slots new nodes may take, and
+    /// their CSS animations and transitions, which are keyed by slot.
     pub fn forget_slots(&mut self, slots: &[u32]) {
+        {
+            let mut sets = self.animations.sets.write();
+            if !sets.is_empty() {
+                let freed: rustc_hash::FxHashSet<usize> =
+                    slots.iter().map(|&slot| slot as usize + 1).collect();
+                sets.retain(|key, _| !freed.contains(&key.node.0));
+            }
+        }
         for &slot in slots {
             let index = slot as usize;
             if let Some(entry) = self.nodes.get_mut(index) {
@@ -197,10 +212,13 @@ impl StyleEngine {
             restyle_document: false,
             rules_changed: false,
             sheets_have_relative_selectors: false,
+            shadow_have_relative_selectors: false,
+            shadow_may_animate: false,
             child_lists: Vec::new(),
             custom_states_changed: Vec::new(),
             shadow: Box::default(),
             stateful: rustc_hash::FxHashSet::default(),
+            focus_within: Vec::new(),
             shadow_sources: rustc_hash::FxHashMap::default(),
             shadow_sheets_changed: Vec::new(),
             sync_changes: 0,
@@ -339,10 +357,12 @@ impl StyleEngine {
                 .force_stylesheet_origins_dirty(style::stylesheets::OriginSet::ORIGIN_AUTHOR);
         }
         drop(guard);
-        self.sheets_have_relative_selectors = wanted
-            .iter()
-            .any(|sheet| sheet.state.has_relative_selectors.get());
-        self.sheets_may_animate = wanted.iter().any(|sheet| sheet.state.may_animate.get());
+        self.sheets_have_relative_selectors = self.shadow_have_relative_selectors
+            || wanted
+                .iter()
+                .any(|sheet| sheet.state.has_relative_selectors.get());
+        self.sheets_may_animate =
+            self.shadow_may_animate || wanted.iter().any(|sheet| sheet.state.may_animate.get());
         self.author_sheets = wanted;
         self.author_sources.clear();
         self.sheets_dirty = true;
@@ -371,9 +391,11 @@ impl StyleEngine {
         for state in sheets {
             if state.has_relative_selectors.get() {
                 self.sheets_have_relative_selectors = true;
+                self.shadow_have_relative_selectors = true;
             }
             if state.may_animate.get() {
                 self.sheets_may_animate = true;
+                self.shadow_may_animate = true;
             }
             for sheet in state.segments.borrow().iter() {
                 styles
@@ -448,6 +470,10 @@ impl StyleEngine {
             self.restyle_subtree(store, root);
         }
         let focus_within = focus_within_set(store);
+        // Slots first: the sync walks flat parents (`mark_ancestors_dirty`), and last
+        // flush's assignment can make them a cycle once a slotted node moved (it can
+        // now wrap its former host).
+        let slots_moved = self.assign_slots(store);
         let mut form_changed = false;
         if full {
             self.ensure_entry(store.document_node());
@@ -476,7 +502,8 @@ impl StyleEngine {
                             self.sync_subtree(store, id, &focus_within);
                             self.restyle_subtree(store, id);
                         } else {
-                            // Children added since the last flush.
+                            // Children added since the last flush (`sync_node` dropped
+                            // the styles of those that were styled somewhere else).
                             for child in synced.added {
                                 self.sync_subtree(store, child, &focus_within);
                             }
@@ -506,6 +533,27 @@ impl StyleEngine {
         }
         changes.clear();
         self.change_scratch = changes;
+        // Focus moves log their elements, but a focused element moved to another parent
+        // (or under one that moved) changes `:focus-within` for ancestors nothing logged.
+        if !full && focus_within != self.focus_within {
+            let changed: Vec<NodeId> = focus_within
+                .iter()
+                .filter(|id| !self.focus_within.contains(id))
+                .chain(
+                    self.focus_within
+                        .iter()
+                        .filter(|id| !focus_within.contains(id)),
+                )
+                .copied()
+                .collect();
+            for id in changed {
+                if self.synced_in.get(id.index()) != Some(&self.flush_count)
+                    && is_connected(store, id)
+                {
+                    self.sync_node(store, id, &focus_within);
+                }
+            }
+        }
         // Form states depend on other elements (fieldsets, radio groups, a form's
         // controls, a select's options), so recompute them all after any change.
         if form_changed {
@@ -521,12 +569,17 @@ impl StyleEngine {
                 }
             }
         }
+        self.focus_within = focus_within;
         for root in std::mem::take(&mut self.shadow_sheets_changed) {
             if let Some(host) = store.shadow_host_of(root) {
                 self.restyle_subtree(store, host);
             }
         }
-        self.assign_slots(store);
+        for node in slots_moved {
+            if is_connected(store, node) {
+                self.restyle_subtree(store, node);
+            }
+        }
         let synced = std::time::Instant::now();
         self.stats.sync_ns += (synced - start).as_nanos() as u64;
 

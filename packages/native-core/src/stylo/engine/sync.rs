@@ -146,6 +146,7 @@ impl StyleEngine {
         } else {
             Vec::new()
         };
+        let empty = is_empty(store, node);
         // A value change keeps the names in order: update the synced copy in place
         // below instead of building a new list.
         let in_place = attrs_changed
@@ -196,6 +197,7 @@ impl StyleEngine {
         let mut dirty = false;
         let mut added;
         let mut custom_states_changed = Vec::new();
+        let mut empty_changed = false;
         if fresh {
             let mut sty = StyNode::new(local, ns);
             sty.containing_shadow = self.containing_shadow_of(store, node.parent);
@@ -208,14 +210,15 @@ impl StyleEngine {
             );
             sty.state = state;
             sty.custom_states = custom_states;
-            sty.children = children.clone();
+            sty.set_empty_at_sync(empty);
+            added = children.clone();
+            sty.children = children;
             sty.shadow_root = store.shadow_root_of(id);
             self.nodes[index] = Some(Box::new(Entry {
                 id,
                 shared: &*self.shared,
                 el: Some(Box::new(sty)),
             }));
-            added = children.clone();
             dirty = true;
         } else {
             let conservative_children = self.sheets_have_relative_selectors;
@@ -247,13 +250,16 @@ impl StyleEngine {
                 .iter()
                 .any(|n| matches!(&*n.0, "lang" | "dir" | "contenteditable"));
             if (attrs_changed || state_changed) && (sty.is_styled() || conservative_children) {
+                let named = |name: LocalName| changed.iter().any(|n| n.0 == name);
                 let snapshot = ServoElementSnapshot {
                     state: Some(sty.state),
                     attrs: attrs_changed.then(|| snapshot_attrs(&sty.attrs)),
+                    class_changed: named(local_name!("class")),
+                    id_changed: named(local_name!("id")),
+                    other_attributes_changed: changed
+                        .iter()
+                        .any(|n| n.0 != local_name!("class") && n.0 != local_name!("id")),
                     changed_attrs: changed.clone(),
-                    class_changed: attrs_changed,
-                    id_changed: attrs_changed,
-                    other_attributes_changed: attrs_changed,
                 };
                 self.snapshots
                     .insert(style::dom::OpaqueNode(index + 1), snapshot);
@@ -336,10 +342,15 @@ impl StyleEngine {
                 }
                 sty.custom_states = custom_states;
             }
+            let flags = sty.selector_flags();
+            // `:empty` flipped, through the child list or a child text's data (Gecko's
+            // `RestyleManager::RestyleForEmptyChange`): the element and, for
+            // `:empty + b`, its later siblings (below).
+            let empty_flipped = sty.empty_at_sync() != empty;
+            sty.set_empty_at_sync(empty);
+            empty_changed = empty_flipped
+                && flags.contains(selectors::matching::ElementSelectorFlags::HAS_EMPTY_SELECTOR);
             if children_changed {
-                if conservative_children && sty.is_styled() {
-                    self.child_lists.push((id, sty.children.clone()));
-                }
                 added = children
                     .iter()
                     .copied()
@@ -350,22 +361,62 @@ impl StyleEngine {
                 // emptiness, which Stylo records as selector flags on this element.
                 // `:has()` subjects the change affects are invalidated at flush time
                 // (`invalidate_relative_selectors_for_child_lists`).
-                let flags = selectors::matching::ElementSelectorFlags::from_bits_retain(
-                    sty.selector_flags.load(Ordering::Relaxed),
-                );
                 if !flags.is_empty() {
                     if let Some(mut data) = sty.element_data_mut() {
                         data.hint.insert(RestyleHint::restyle_subtree());
                     }
                 }
-                sty.children = children.clone();
+                let old = std::mem::replace(&mut sty.children, children);
+                // An unstyled parent (inside `display: none`) can still hold a
+                // `:has()` argument.
+                if conservative_children {
+                    self.child_lists.push((id, old));
+                }
                 sty.dirty_descendants.store(true, Ordering::Relaxed);
                 dirty = true;
             } else {
                 added = Vec::new();
+                if empty_flipped {
+                    // A child text's data changed between empty and not, with the same
+                    // child list.
+                    if empty_changed {
+                        if let Some(mut data) = sty.element_data_mut() {
+                            data.hint.insert(RestyleHint::restyle_subtree());
+                        }
+                        sty.dirty_descendants.store(true, Ordering::Relaxed);
+                        dirty = true;
+                    }
+                    if conservative_children {
+                        // `:has(:empty)`: the list compares equal, which leaves only the
+                        // `:empty` invalidation of the tree-structural pass.
+                        self.child_lists.push((id, sty.children.clone()));
+                    }
+                }
             }
             if shadow_attached {
                 added.extend(shadow_root);
+            }
+        }
+        if empty_changed {
+            // `:empty + b`, `:empty ~ b`: the later siblings, when the parent's children
+            // were matched with sibling combinators.
+            let later = node
+                .parent
+                .and_then(|p| self.styled_element_mut(p))
+                .is_some_and(|p| {
+                    p.selector_flags().contains(
+                        selectors::matching::ElementSelectorFlags::HAS_SLOW_SELECTOR_LATER_SIBLINGS,
+                    )
+                });
+            if later {
+                let mut sibling = node.next_sibling;
+                while let Some(s) = sibling {
+                    let Ok(next) = store.node(s) else { break };
+                    if matches!(next.kind, NodeKind::Element(_)) {
+                        self.restyle_subtree(store, s);
+                    }
+                    sibling = next.next_sibling;
+                }
             }
         }
         if !custom_states_changed.is_empty() {
@@ -383,15 +434,69 @@ impl StyleEngine {
             self.sync_changes += 1;
             self.mark_ancestors_dirty(store, id);
         }
-        for c in &children {
-            if !matches!(store.node(*c).map(|n| &n.kind), Ok(NodeKind::Element(_))) {
-                self.ensure_entry(*c);
+        for &c in &added {
+            if !matches!(store.node(c).map(|n| &n.kind), Ok(NodeKind::Element(_))) {
+                self.ensure_entry(c);
+            } else if self.has_styles(c) {
+                // A child styled somewhere else (moved here, or removed and inserted
+                // again after a flush) is styled as new, as Chromium does.
+                self.forget_styles(store, c);
             }
         }
         Some(Synced {
             added,
             affects_descendants,
         })
+    }
+
+    /// Whether `id` is an element with styles.
+    fn has_styles(&self, id: NodeId) -> bool {
+        matches!(
+            self.nodes.get(id.index()).and_then(|e| e.as_deref()),
+            Some(Entry { id: entry, el: Some(sty), .. }) if *entry == id && sty.element_data().is_some()
+        )
+    }
+
+    /// Drops the styles, selector flags and CSS animations of `root`'s flat subtree, so
+    /// the next traversal styles it as new: it then inherits from and matches in its new
+    /// place, nothing transitions from its old style and its animations start again.
+    /// Script (Web) animations keep running, as in Chromium.
+    pub(in crate::stylo) fn forget_styles(&mut self, store: &DocumentStore, root: NodeId) {
+        let animated = !self.animations.sets.read().is_empty();
+        let mut keys = rustc_hash::FxHashSet::default();
+        let mut stack = vec![root];
+        while let Some(id) = stack.pop() {
+            let Ok(node) = store.node(id) else { continue };
+            if let Some(Entry {
+                id: entry,
+                el: Some(sty),
+                ..
+            }) = self
+                .nodes
+                .get_mut(id.index())
+                .and_then(|e| e.as_deref_mut())
+            {
+                if *entry == id {
+                    *sty.data.get_mut() = None;
+                    *sty.selector_flags.get_mut() &= crate::stylo::dom::EMPTY_AT_SYNC;
+                    if std::mem::take(sty.may_have_animations.get_mut()) && animated {
+                        keys.insert(style::dom::OpaqueNode(id.index() + 1));
+                    }
+                }
+            }
+            let mut child = node.first_child;
+            while let Some(c) = child {
+                stack.push(c);
+                child = store.node(c).ok().and_then(|n| n.next_sibling);
+            }
+            stack.extend(store.shadow_root_of(id));
+        }
+        if !keys.is_empty() {
+            self.animations
+                .sets
+                .write()
+                .retain(|key, _| !keys.contains(&key.node));
+        }
     }
 
     /// The shadow root containing a node whose DOM parent is `parent`, from the
@@ -462,9 +567,10 @@ impl StyleEngine {
         self.mark_ancestors_dirty(store, id);
     }
 
-    /// Assigns each host's children to its shadow tree's slots by name, and restyles
-    /// whatever moved. Manual slot assignment is not supported.
-    pub(super) fn assign_slots(&mut self, store: &DocumentStore) {
+    /// Assigns each host's children to its shadow tree's slots by name, and returns the
+    /// nodes whose slot changed and the slots whose nodes changed, for the caller to
+    /// restyle once the sync is done. Manual slot assignment is not supported.
+    pub(super) fn assign_slots(&mut self, store: &DocumentStore) -> Vec<NodeId> {
         let mut assigned = rustc_hash::FxHashMap::default();
         let mut slots: rustc_hash::FxHashMap<NodeId, Vec<NodeId>> =
             rustc_hash::FxHashMap::default();
@@ -545,10 +651,23 @@ impl StyleEngine {
             .collect();
         self.shadow.assigned = assigned;
         self.shadow.slots = slots;
-        for node in moved.into_iter().chain(changed_slots) {
-            if is_connected(store, node) {
-                self.restyle_subtree(store, node);
-            }
-        }
+        moved.extend(changed_slots);
+        moved
     }
+}
+
+/// Whether `node` has no element children and no child text with data, which `:empty`
+/// tests (`dom.rs`).
+fn is_empty(store: &DocumentStore, node: &crate::NodeData) -> bool {
+    let mut child = node.first_child;
+    while let Some(id) = child {
+        let Ok(node) = store.node(id) else { break };
+        match &node.kind {
+            NodeKind::Element(_) => return false,
+            NodeKind::Text(text) if !text.is_empty() => return false,
+            _ => {}
+        }
+        child = node.next_sibling;
+    }
+    true
 }

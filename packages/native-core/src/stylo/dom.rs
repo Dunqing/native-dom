@@ -58,6 +58,7 @@ pub(crate) struct StyNode {
     pub(crate) dirty_descendants: AtomicBool,
     pub(crate) has_snapshot: AtomicBool,
     pub(crate) snapshot_handled: AtomicBool,
+    /// Stylo's selector flags, and `EMPTY_AT_SYNC` (`selector_flags()` masks it off).
     pub(crate) selector_flags: AtomicUsize,
     /// Whether Stylo may have started CSS animations or transitions for this element,
     /// so the animation hooks below look it up in the document's animation set.
@@ -138,11 +139,38 @@ impl StyNode {
             .map(|w| w.borrow_mut())
     }
 
+    /// The selector flags Stylo set on this element.
+    pub(crate) fn selector_flags(&self) -> ElementSelectorFlags {
+        ElementSelectorFlags::from_bits_retain(
+            self.selector_flags.load(Ordering::Relaxed) & !EMPTY_AT_SYNC,
+        )
+    }
+
+    /// Whether the element had no element children and no child text with data at its
+    /// last sync, so a child text whose data changes between empty and not restyles it
+    /// for `:empty` (`sync_node`).
+    pub(crate) fn empty_at_sync(&self) -> bool {
+        self.selector_flags.load(Ordering::Relaxed) & EMPTY_AT_SYNC != 0
+    }
+
+    pub(crate) fn set_empty_at_sync(&mut self, empty: bool) {
+        let bits = self.selector_flags.get_mut();
+        if empty {
+            *bits |= EMPTY_AT_SYNC;
+        } else {
+            *bits &= !EMPTY_AT_SYNC;
+        }
+    }
+
     pub(crate) fn is_styled(&self) -> bool {
         self.element_data()
             .is_some_and(|d| d.styles.get_primary().is_some())
     }
 }
+
+/// A bit of `StyNode::selector_flags` above Stylo's flags, which keeps whether the
+/// element was empty at its last sync without growing the node.
+pub(crate) const EMPTY_AT_SYNC: usize = 1 << (usize::BITS - 1);
 
 /// State shared by every entry, pointed to from each entry so handles stay one pointer wide
 /// (Stylo's style-sharing cache requires that).
@@ -790,6 +818,9 @@ impl<'a> TElement for SN<'a> {
         &self,
         context: &SharedStyleContext,
     ) -> Option<Arc<Locked<PropertyDeclarationBlock>>> {
+        if !self.sty().may_have_animations.load(Ordering::Relaxed) {
+            return None;
+        }
         context.animations.get_transition_declarations(
             &AnimationSetKey::new_for_non_pseudo(TNode::opaque(self)),
             context.current_time_for_animations,
@@ -912,13 +943,10 @@ impl<'a> TElement for SN<'a> {
         }
     }
     fn has_selector_flags(&self, flags: ElementSelectorFlags) -> bool {
-        ElementSelectorFlags::from_bits_retain(self.sty().selector_flags.load(Ordering::Relaxed))
-            .contains(flags)
+        self.sty().selector_flags().contains(flags)
     }
     fn relative_selector_search_direction(&self) -> ElementSelectorFlags {
-        let flags = ElementSelectorFlags::from_bits_retain(
-            self.sty().selector_flags.load(Ordering::Relaxed),
-        );
+        let flags = self.sty().selector_flags();
         // An element on an ancestor search path also reports the sibling direction.
         // Stylo 0.24's `AncestorEarlierSibling` walk gives up at the first earlier
         // sibling that is not on a sibling search path, which misses the anchor of

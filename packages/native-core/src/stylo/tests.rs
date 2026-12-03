@@ -1844,3 +1844,315 @@ fn replacing_the_document_element_restyles_the_new_tree() {
     assert_eq!(store.body(), html);
     engine.flush(&mut store, 0.0);
 }
+
+/// The element whose `id` attribute is `name`.
+fn by_id(store: &DocumentStore, name: &str) -> NodeId {
+    elements(store)
+        .into_iter()
+        .find(|n| {
+            matches!(&store.node(*n).unwrap().kind, NodeKind::Element(e)
+                if e.attributes.get("id") == Some(name))
+        })
+        .unwrap_or_else(|| panic!("no #{name}"))
+}
+
+fn value_of(engine: &StyleEngine, store: &DocumentStore, id: NodeId, property: &str) -> String {
+    engine.value(store, id, property).unwrap_or_default()
+}
+
+#[test]
+fn moved_elements_restyle_in_their_new_place() {
+    // A subtree styled under one parent inherits from and matches in the next one
+    // (Chromium 158: rgb(0, 0, 255), 700 and normal after the move).
+    let mut store = parse_html_document(
+        "<div id=p1 style='color: rgb(255, 0, 0)'><span id=c>x<i id=g>y</i></span></div>\
+         <div id=p2 class=b style='color: rgb(0, 0, 255)'></div>",
+    )
+    .unwrap();
+    let mut engine = StyleEngine::new(1024, 768);
+    engine.set_author_sheets(vec![
+        "i { font-style: italic } .b span { font-weight: 700 } .b i { font-style: normal }"
+            .to_owned(),
+    ]);
+    engine.flush(&mut store, 0.0);
+    let (p1, p2, c, g) = (
+        by_id(&store, "p1"),
+        by_id(&store, "p2"),
+        by_id(&store, "c"),
+        by_id(&store, "g"),
+    );
+    let styles = |engine: &StyleEngine, store: &DocumentStore| {
+        [
+            value_of(engine, store, c, "color"),
+            value_of(engine, store, c, "font-weight"),
+            value_of(engine, store, g, "color"),
+            value_of(engine, store, g, "font-style"),
+        ]
+    };
+    assert_eq!(
+        styles(&engine, &store),
+        ["rgb(255, 0, 0)", "400", "rgb(255, 0, 0)", "italic"]
+    );
+    store.append_child(p2, c).unwrap();
+    engine.flush(&mut store, 0.0);
+    assert_eq!(
+        styles(&engine, &store),
+        ["rgb(0, 0, 255)", "700", "rgb(0, 0, 255)", "normal"]
+    );
+    // Removed, flushed, then inserted back.
+    store.remove_child(p2, c).unwrap();
+    engine.flush(&mut store, 0.0);
+    store.append_child(p1, c).unwrap();
+    engine.flush(&mut store, 0.0);
+    assert_eq!(
+        styles(&engine, &store),
+        ["rgb(255, 0, 0)", "400", "rgb(255, 0, 0)", "italic"]
+    );
+}
+
+#[test]
+fn moved_elements_do_not_transition_from_their_old_style() {
+    // Chromium styles a moved element as a new one: nothing transitions from the old
+    // parent's inherited color, and a CSS animation starts again.
+    let mut store =
+        parse_html_document("<section id=p><div id=a>x</div></section><section id=q></section>")
+            .unwrap();
+    let mut engine = StyleEngine::new(1024, 768);
+    engine.set_author_sheets(vec![
+        "#a { transition: color 10s linear } #q { color: rgb(200, 0, 0) } \
+         @keyframes w { from { width: 0px } to { width: 100px } } \
+         .go { animation: w 10s linear }"
+            .to_owned(),
+    ]);
+    engine.flush(&mut store, 0.0);
+    let (a, q) = (by_id(&store, "a"), by_id(&store, "q"));
+    store.append_child(q, a).unwrap();
+    engine.flush(&mut store, 0.0);
+    assert_eq!(value_of(&engine, &store, a, "color"), "rgb(200, 0, 0)");
+    assert!(!engine.animating(), "no transition from the old color");
+
+    store.set_attribute(a, "class", "go").unwrap();
+    engine.flush(&mut store, 0.0);
+    engine.set_time(5.0);
+    engine.flush(&mut store, 0.0);
+    assert_eq!(value_of(&engine, &store, a, "width"), "50px");
+    let p = by_id(&store, "p");
+    store.append_child(p, a).unwrap();
+    engine.flush(&mut store, 0.0);
+    assert_eq!(
+        value_of(&engine, &store, a, "width"),
+        "0px",
+        "the animation restarts"
+    );
+}
+
+#[test]
+fn slotted_node_moved_around_its_former_host_flushes() {
+    // The slot assignment of the previous flush made the slotted node its host's
+    // ancestor in the flat tree: marking ancestors dirty never ended.
+    let mut store = parse_html_document("<div id=h><span id=x>x</span></div>").unwrap();
+    let (h, x) = (by_id(&store, "h"), by_id(&store, "x"));
+    let root = store.create_document_fragment();
+    let slot = store.create_element("slot");
+    store.append_child(root, slot).unwrap();
+    store.attach_shadow_root(h, root).unwrap();
+    let mut engine = StyleEngine::new(1024, 768);
+    engine.flush(&mut store, 0.0);
+    assert_eq!(value_of(&engine, &store, x, "display"), "inline");
+    let body = store.body();
+    store.append_child(body, x).unwrap();
+    store.append_child(x, h).unwrap();
+    engine.flush(&mut store, 0.0);
+    assert_eq!(value_of(&engine, &store, x, "display"), "inline");
+    assert_eq!(value_of(&engine, &store, h, "display"), "block");
+}
+
+#[test]
+fn has_invalidation_after_a_node_moves_below_one_it_left() {
+    // `p` leaves `s`, then `s` moves into `p`: walking up from `p`'s old place reached
+    // `p` again, and the `:has()` invalidation of the removal never ended.
+    let css = ".a:has(.b) { text-decoration-line: underline }";
+    let mut store = parse_html_document(
+        "<div id=r class=a><section id=s><p id=p class=b>x</p></section></div><div id=t></div>",
+    )
+    .unwrap();
+    let mut engine = StyleEngine::new(1024, 768);
+    engine.set_author_sheets(vec![css.to_owned()]);
+    engine.flush(&mut store, 0.0);
+    let (r, s, p, t) = (
+        by_id(&store, "r"),
+        by_id(&store, "s"),
+        by_id(&store, "p"),
+        by_id(&store, "t"),
+    );
+    assert_eq!(
+        value_of(&engine, &store, r, "text-decoration-line"),
+        "underline"
+    );
+    store.append_child(t, p).unwrap();
+    store.append_child(p, s).unwrap();
+    engine.flush(&mut store, 0.0);
+    assert_eq!(value_of(&engine, &store, r, "text-decoration-line"), "none");
+    store.set_attribute(t, "class", "a").unwrap();
+    engine.flush(&mut store, 0.0);
+    assert_eq!(
+        value_of(&engine, &store, t, "text-decoration-line"),
+        "underline"
+    );
+}
+
+#[test]
+fn empty_follows_child_text_data() {
+    // Chromium 158: `.badge:empty` and `p:empty + i` follow `text.data` between "" and
+    // not, and so does `:has(> p:empty)`.
+    let css = ".badge { display: inline-block } .badge:empty { display: none } \
+               p:empty + i { color: rgb(1, 2, 3) } \
+               div:has(> p:empty) { background-color: rgb(4, 5, 6) }";
+    let mut store = parse_html_document(
+        "<span id=badge class=badge>t</span><div id=d><p id=p>t</p><i id=i>i</i></div>",
+    )
+    .unwrap();
+    let mut engine = StyleEngine::new(1024, 768);
+    engine.set_author_sheets(vec![css.to_owned()]);
+    engine.flush(&mut store, 0.0);
+    let (badge, d, p, i) = (
+        by_id(&store, "badge"),
+        by_id(&store, "d"),
+        by_id(&store, "p"),
+        by_id(&store, "i"),
+    );
+    let badge_text = store.node(badge).unwrap().first_child.unwrap();
+    let p_text = store.node(p).unwrap().first_child.unwrap();
+    let styles = |engine: &StyleEngine, store: &DocumentStore| {
+        [
+            value_of(engine, store, badge, "display"),
+            value_of(engine, store, i, "color"),
+            value_of(engine, store, d, "background-color"),
+        ]
+    };
+    assert_eq!(
+        styles(&engine, &store),
+        ["inline-block", "rgb(0, 0, 0)", "rgba(0, 0, 0, 0)"]
+    );
+    store.set_node_value(badge_text, "").unwrap();
+    store.set_node_value(p_text, "").unwrap();
+    engine.flush(&mut store, 0.0);
+    assert_eq!(
+        styles(&engine, &store),
+        ["none", "rgb(1, 2, 3)", "rgb(4, 5, 6)"]
+    );
+    store.set_node_value(badge_text, "z").unwrap();
+    store.set_node_value(p_text, "z").unwrap();
+    engine.flush(&mut store, 0.0);
+    assert_eq!(
+        styles(&engine, &store),
+        ["inline-block", "rgb(0, 0, 0)", "rgba(0, 0, 0, 0)"]
+    );
+    // A child list change that flips `:empty` restyles the later sibling too.
+    store.remove_child(p, p_text).unwrap();
+    engine.flush(&mut store, 0.0);
+    assert_eq!(value_of(&engine, &store, i, "color"), "rgb(1, 2, 3)");
+}
+
+#[test]
+fn has_invalidation_under_display_none() {
+    // Chromium 158: `.a:has(.b)` follows a `.b` inserted below a `display: none` child.
+    let mut store = parse_html_document(
+        "<div id=r class=a><div style='display: none'><i id=k></i></div></div>",
+    )
+    .unwrap();
+    let mut engine = StyleEngine::new(1024, 768);
+    engine.set_author_sheets(vec![
+        ".a:has(.b) { text-decoration-line: underline }".to_owned()
+    ]);
+    engine.flush(&mut store, 0.0);
+    let (r, k) = (by_id(&store, "r"), by_id(&store, "k"));
+    let span = store.create_element("span");
+    store.set_attribute(span, "class", "b").unwrap();
+    store.append_child(k, span).unwrap();
+    engine.flush(&mut store, 0.0);
+    assert_eq!(
+        value_of(&engine, &store, r, "text-decoration-line"),
+        "underline"
+    );
+    store.remove_child(k, span).unwrap();
+    engine.flush(&mut store, 0.0);
+    assert_eq!(value_of(&engine, &store, r, "text-decoration-line"), "none");
+}
+
+#[test]
+fn shadow_has_survives_author_sheet_changes() {
+    // Replacing the document's sheets kept only their own `:has()` flag, so a shadow
+    // tree's `:has()` stopped following child list changes.
+    let mut store = parse_html_document("<div id=h></div>").unwrap();
+    let h = by_id(&store, "h");
+    let root = store.create_document_fragment();
+    let d = store.create_element("div");
+    let b = store.create_element("b");
+    store.append_child(d, b).unwrap();
+    store.append_child(root, d).unwrap();
+    store.attach_shadow_root(h, root).unwrap();
+    let mut engine = StyleEngine::new(1024, 768);
+    engine.set_author_sheets(vec!["p { margin: 0 }".to_owned()]);
+    engine.set_shadow_sheets(root, vec!["div:has(.x) { color: rgb(1, 2, 3) }".to_owned()]);
+    engine.flush(&mut store, 0.0);
+    engine.set_author_sheets(vec!["p { margin: 1px }".to_owned()]);
+    engine.flush(&mut store, 0.0);
+    let x = store.create_element("i");
+    store.set_attribute(x, "class", "x").unwrap();
+    store.append_child(b, x).unwrap();
+    engine.flush(&mut store, 0.0);
+    assert_eq!(value_of(&engine, &store, d, "color"), "rgb(1, 2, 3)");
+}
+
+#[test]
+fn focus_within_follows_a_moved_focused_element() {
+    // The moved subtree holds the focused element; `q` is above its new parent.
+    let mut store = parse_html_document(
+        "<div id=p><span id=w><b id=f>f</b></span></div><section id=q><div id=q2></div></section>",
+    )
+    .unwrap();
+    let mut engine = StyleEngine::new(1024, 768);
+    engine.set_author_sheets(vec![":focus-within { margin-left: 3px }".to_owned()]);
+    let (p, w, f, q) = (
+        by_id(&store, "p"),
+        by_id(&store, "w"),
+        by_id(&store, "f"),
+        by_id(&store, "q"),
+    );
+    store.set_selector_focus(vec![f]);
+    engine.flush(&mut store, 0.0);
+    assert_eq!(value_of(&engine, &store, p, "margin-left"), "3px");
+    let q2 = by_id(&store, "q2");
+    store.append_child(q2, w).unwrap();
+    engine.flush(&mut store, 0.0);
+    assert_eq!(value_of(&engine, &store, p, "margin-left"), "0px");
+    assert_eq!(value_of(&engine, &store, q, "margin-left"), "3px");
+}
+
+#[test]
+fn freed_slots_drop_their_animation_sets() {
+    let mut store = parse_html_document("<div id=a></div>").unwrap();
+    let mut engine = StyleEngine::new(1024, 768);
+    engine.set_author_sheets(vec![
+        "@keyframes w { from { width: 0px } to { width: 100px } } \
+         #a { animation: w 10s linear }"
+            .to_owned(),
+    ]);
+    engine.flush(&mut store, 0.0);
+    let a = by_id(&store, "a");
+    let key = |id: NodeId| style::dom::OpaqueNode(id.index() + 1);
+    assert!(engine
+        .animations
+        .sets
+        .read()
+        .keys()
+        .any(|k| k.node == key(a)));
+    engine.forget_slots(&[a.index() as u32]);
+    assert!(!engine
+        .animations
+        .sets
+        .read()
+        .keys()
+        .any(|k| k.node == key(a)));
+}
