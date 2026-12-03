@@ -1,0 +1,47 @@
+{
+ "task": "t282",
+ "attempt": 1,
+ "status": "landed",
+ "wip_branch": "wip/perf-2-t282",
+ "sha": {
+  "wip": "6c2ff22f (wip/perf-2-t282, 3 commits on main 8ac31c1d; not on main, review task t298 lands it)",
+  "main": null
+ },
+ "commits": [
+  "b5948aac fix(runtime): defer an element's init only while it has no parent or children (B:r4-H2; rule recorded in docs/design/performance.md 'Defer only what nothing can observe'; WPT option-disabled-optgroup.html +2 subtests recorded in pass-counts.json/report.json)",
+  "85146cda fix(runtime): remove attributes at once so a re-set attribute goes last (D:med-c17)",
+  "6c2ff22f perf(runtime): apply a multi-attribute init with setAttribute calls (B:r4-M8; numbers in docs/design/performance.md)"
+ ],
+ "gate": "Full AGENTS.md gate (cargo fmt, check, typecheck, test, build, pack:js:check, test:consumer, layout debug build + package tests, release:packages:pack since runtime is published) passed on 6c2ff22f after the final rebase onto main 8ac31c1d; also passed on 3b7c12c3, 7d910f21 and 89dc0b45 before main moved. No native-core change, so the native-core-layout/package jobs don't apply. Head pass counts: runtime 528 tests with layout binding. CI disabled until release (not run).",
+ "summary": [
+  "B:r4-H2 fixed: an element defers its attributes/text only while it has no parent, no children and no shadow root (Node._isIsolated(), two mirror reads; Element adds #shadowRoot === null; attachShadow flushes the pending init). p31-pending-ancestor.mjs (the '16 probes') 9/16 differ on main -> 0/16 vs Chromium; lead/v-r4.mjs closestAfterClass/closestAfterId now match (its third probe, depthCap, is r4-H3 = F01/t277, not this task). Also fixes textContent on a parentless element with children leaving them attached (y.parentNode stayed x).",
+  "D:med-c17 fixed: removals are no longer deferred (removeAttribute splices the name from the pending init and calls native removeAttribute), so remove-then-set puts the attribute last: t254 c1-attrs 'attribute order after remove+set while detached' (all 3 cases) and NamedNodeMap order match Chromium. An element with a removal now keeps its init on insertion (before, any pending null forced a per-attribute flush).",
+  "B:r4-M8: the multi-attribute init now sends k-1 setAttribute calls + appendChildWithAttributeAndTextInit for the last attribute and the text; appendChildWithElementInit (two Vec<String>) was 5-15% slower per element with 2-6 attributes on the raw binding (release --features layout a53602a7, 23b0f92; 3 processes x 9 interleaved rounds, medians: 2 attrs 1165-1214 vs 990-1040 ns, 3 attrs 1353-1482 vs 1288-1342, 6 attrs 2023-2144 vs 1787-2107). No tree.rs change (no gain needed one); the runtime no longer calls appendChildWithElementInit.",
+  "Extra probes (35, my own: every insertion path, innerHTML/insertAdjacentHTML, textContent, removal order, style attribute, NamedNodeMap) all match Chromium except :host(.a) from a shadow tree, which fails on main for any host (also connected, class set first): a separate selector-engine bug, backlogged.",
+  "Cost of the fix: React and Vue set a parent's attributes after appending its children, so non-leaf elements now apply attributes at once. Native calls per element (runtime stats, exact): React order (parent with 2 attrs after a child, appendChild) 10 -> 11; Vue order (insertBefore) 13 -> 12; 4-attribute leaf 4 -> 7 calls (3 setAttribute + 1 init, replacing the slower array call); the direct path skips the getRootNode() napi call for an element without a parent."
+ ],
+ "verification": {
+  "repros_on_main_23b0f92": "p31 9/16 differ; v-r4 closestAfterClass [false,false,true] vs Chromium [true,true,true], closestAfterId [false,false] vs [true,true]; t254 attribute-order case a,b vs Chromium b,a (fresh, after remove(), and after append); all 3 findings reproduced. M8 re-measured (numbers above).",
+  "repros_after": "p31 0/16 differ; v-r4 only depthCap differs (F01); attribute-order cases match; 34/35 extra probes match (the :host one is a separate bug).",
+  "regression_tests": "packages/runtime/src/pending-element-init.test.ts: 4 new tests (selectors from descendants incl. grandparent/innerHTML/insertBefore/removal; textContent over children; remove-then-set order incl. stored attributes, style attribute and NamedNodeMap; native call counts of an init after a removal). All 4 fail on main's sources. layout/observers.test.ts updated for React order (the parent's attributes apply at once and label.closest('#card') finds it).",
+  "wpt": "Full manifest on e7eb4309 (same code as 6c2ff22f; rerun after the rebase onto t277 at 89dc0b45: identical totals, 0 unexpected; release binding without layout): 99464/106663 pass, 0 unexpected failures (main's report: 99462). Gained: html/semantics/forms/the-select-element/customizable-select/option-disabled-optgroup.html 'disabled select' and 'nested options' (select.disabled set after its children), recorded in pass-counts.json (only that entry changed) and report.json from the full run.",
+  "screen": "pnpm --filter @native-dom/bench screen, sides base (23b0f92), base2 (A/A, same checkout), head (runtime of the final code before the rootNode tweak and split; same logic), release --features layout a53602a7, 3 runs: no CHANGED row. create-element jsBytesPerOp 7217 / 7217 / 7217 (exact), nsPerOp 9524 / 9194 / 8163 (within spread); every other counter within spread.",
+  "suite_timing": "tldraw-ui (React) and element-plus (Vue), whole suites (~37 s and ~55 s, short enough to serve as slices), packed installs (bench:real:install --tarballs) of base 23b0f92 (two installs, A1/A2) and head e7eb4309, same release --features layout binding a53602a7 (profile release, confirmed by the harness), 1 warmup each, 3 rotated rounds: wall median tldraw-ui A1 36.3 s, A2 38.8 s, H 36.2 s (H vs A -6.0%, A/A +7.1%); element-plus A1 54.4, A2 56.3, H 54.0 s (-3.8%, A/A +3.4%). Pass counts identical (395/0/1, 2477/0/134).",
+  "peak_pss": "2 more rotated rounds per side, tree PSS sampled every 250 ms over one run after an unsampled warmup: tldraw-ui H 1487/1595 MB vs A 1495/1534/1584/1514 (median +1.1%, inside A's range); element-plus H 1303/1302 vs A 1279/1306/1311/1292 (+0.3%, inside A's range). No peak PSS rise."
+ },
+ "not_done": [
+  "t257 finding 5 (insertBefore applies a pending init one attribute at a time): not implemented; it needs new insertBefore...Init napi calls in tree.rs plus store support. After this task Vue's non-leaf elements apply attributes directly anyway; leaf elements inserted with insertBefore still pay k setAttribute + insertBefore. Backlogged with t257's estimate (about 0.6% of DOM CPU on Vue/Svelte suites)."
+ ],
+ "backlog": [
+  "insertBefore with a pending init: add insertBeforeWithTextInit / insertBeforeWithAttributeAndTextInit mirroring the append ones (t257 finding 5); A/B before keeping (tree.rs).",
+  ":host(...) never matches in Element.matches/closest/ShadowRoot.querySelector (y.matches(':host(.a) span') false for a connected host with class a; Chromium true). Selector engine, native-core.",
+  "appendChildWithElementInit is no longer called by the runtime; remove the napi export (and the Vec<String> conversion) in a native-core cleanup, or keep it if another user appears."
+ ],
+ "gotchas": [
+  "WPT --update-pass-counts on a folder rewrites unrelated all-passing {pass,fail:[]} entries into counts; set the one gained entry with Node instead (JSON.stringify(o,null,2) round-trips the file byte-identically).",
+  "bench:real:raw --json output starts with pnpm's banner lines; parse from the first line that starts with '{'.",
+  "The real-world harness records no peak PSS; a 250 ms /proc smaps_rollup sampler over the run's session (scripts in the worker scratchpad, not committed) gave stable numbers (+/-4%).",
+  "Microbenchmarks through the runtime (createElement + attrs + append on a connected host) had a +/-19% A/A spread; the raw-binding comparison and exact native-call counts were the usable signals."
+ ],
+ "ci": "CI disabled until release (not run)."
+}
