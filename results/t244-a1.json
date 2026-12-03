@@ -1,0 +1,35 @@
+{
+ "task": "t244",
+ "attempt": 1,
+ "status": "blocked",
+ "sha": null,
+ "gate": "not run (nothing to land)",
+ "summary": "Cause found, not fixed. The env-setup rise is one scavenge (minor GC, 1.2-3 ms) that moved from test-file import into environment setup: at 134257f no worker GCs during setup and the next scavenge runs 9-17 ms after setup starts; on main (and already at 2fa7a8a) it lands 2-6 ms into setup in nearly every worker. It moved because t180 made the runtime allocate ~0.7-0.9 MB more new space while loading (environment import 4064 KB at 134257f, 4749 KB at 2fa7a8a, 4945 KB at main), and 134257f had only ~0.2 MB of headroom before the threshold. Wall time and worker CPU are unchanged; the GC cost moved into the env column. Getting the scavenge back out of setup needs about 0.9 MB less allocation before setup ends; the levers found are worth about 0.5 MB, so the fix is a design choice (below), not a local tweak.",
+ "cause": "t180 (20c3769 HTML reflection, 2fa7a8a SVG interfaces) defines its members after class creation: closures named with Object.defineProperty(fn, 'name') and added one by one to fast-mode prototypes (V8 copies the descriptor array per addition). Measured new-space cost: HTML reflection 228 KB, SVG member install 360-390 KB (constants ~120 KB, copies 45 KB, members 75 KB), ~1.3 KB per named accessor pair (naming alone ~670 B). The runtime now defines 2395 accessors, 432 data properties and 296 function names post hoc at load (134257f: 1903, 122, 2). CPU profiles: GC inside setup 0.09 ms/file (134257f) vs 4.81 ms/file (main), profiled runs.",
+ "numbers": {
+  "measured_on": "main afd1983 (clean worktree) vs 134257f vs 2fa7a8a; release bindings --features layout (main md5 b7b2a5d8..., 134257f/2fa7a8a md5 dba6f52a...); each side its own harness and install root; 4 vCPU cloud container, Node 22.23.5",
+  "env_ab1_8_rounds": "tanstack-react-query env 1011 ms main / 1035 main A/A / 871 134257f (setup 262/270/179, load 755/767/692, wall 7103/7164/7098); tanstack-solid-query env 607 / 603 / 505 (setup 148/149/102, wall 2668/2636/2698)",
+  "env_ab2_6_rounds": "react-query env main 1092 / 2fa7a8a 1079 / 134257f 941; solid 585 / 600 / 505: the rise is all at 2fa7a8a; populateGlobalMs 62 -> 138 ms at 2fa7a8a with no code change there (GC)",
+  "gc_in_setup": "28 workers each (tanstack-solid-query, 2 runs): 134257f none; main 1.79-2.11 ms per worker, the scavenge 2-6 ms into setup",
+  "allocation": "new space during environment import (young gen 256 MB, no GC): 134257f 4064 KB, 2fa7a8a 4749 KB, main 4945 KB; runtime module alone 2613 vs 3484 KB; setup ~1.4 MB on all sides",
+  "worker_cpu_profiled": "tanstack-react-query 23.4-24.5 s (134257f) vs 24.2-24.8 s (main)",
+  "peak_pss": "not measured (nothing landed)"
+ },
+ "question": "Which way should t244 go? (a) Generate the reflected-attribute and SVG member accessors at build time as object-literal accessors with literal names, copied into prototypes switched to dictionary mode, and do the same for the older post-hoc installs (event handler attributes, HTMLElement forwarders, indexed collections, ElementInternals reflection). Estimate: about 0.5 MB less startup allocation per worker (about 36% of the current per-accessor cost; stubbing all of them saves 0.88 MB, SVG not included), a larger bundle (roughly 40-60 KB of generated source), 1-2 days of work. Unverified whether that is enough to move the scavenge out of setup, since about 0.9 MB is needed. (b) Accept the env regression as GC moving between phases (wall and worker CPU unchanged), keep the analysis, and release without t244. (c) Something else you prefer.",
+ "plan_if_a": "Prototype-fill helper (dictionary mode before bulk additions, recorded in docs/design/performance.md), build-time generation of the reflection and SVG tables into literal accessors, public-API fingerprint check (fingerprint.mjs: own keys, order, descriptors, accessor names) identical before and after, then the full measurement set: env A/B vs 134257f with A/A, peak PSS, WPT full manifest, happy-dom upstream, real-world pass counts, gate.",
+ "pass_counts": "not run (nothing landed)",
+ "research": "research/browser-mode-on-native-dom 3cda621: research/browser-mode/data/2026-12-03-t244/README.md, scripts in research/browser-mode/scripts/perf/t244/",
+ "wip_branch": "wip/perf-2-t244 (3a2ae68: shares SVG member descriptors across interfaces; saves only ~31 KB, not worth landing alone)",
+ "ci": "CI disabled until release",
+ "gotchas": [
+  "Each Vitest test file runs in a fresh worker here, so env time is module load plus first-window setup per file, and GC timing decides a few ms per file: compare GC inside the setup window (gc-hook.mjs plus NATIVE_DOM_VITEST_PROFILE) before blaming setup code.",
+  "Profiled runs (--own-cost) miss the runtime code cache: --cpu-prof changes execArgv, which is in the cache key, so vm.Script costs 20-27 ms there instead of ~4.5 ms. Don't compare Script time from profiles with timed runs.",
+  "process.exit right after a large console.log to a pipe truncates output; write fingerprints to a file.",
+  "Editing the main checkout makes its realworld install stale (the harness refuses it): keep the baseline side in a clean worktree."
+ ],
+ "follow_ups": [
+  "Perf: t244 decision above (build-time generated IDL accessors vs accepting the GC shift).",
+  "Perf: environment setup loads Node's encoding and web streams modules through `globalThis.TextDecoder` in installWindowGlobals (~150 KB, 0.5 ms per file, also at 134257f).",
+  "Perf: the first window defines Symbol.toStringTag on 170 prototypes, some with 278-764 properties (~146 KB per worker)."
+ ]
+}
