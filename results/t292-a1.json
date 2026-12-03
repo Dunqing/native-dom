@@ -1,0 +1,38 @@
+{
+  "task": "t292",
+  "attempt": 1,
+  "status": "landed",
+  "wip_branch": "wip/perf-2-t292",
+  "sha": {
+    "wip": "40c5603 (wip/perf-2-t292, 3 commits on main 5dfc3ae; not on main, review task t308 lands it)",
+    "main": null
+  },
+  "commits": [
+    "2337dce fix(jest-environment): restore shared interface objects by descriptor at teardown (F:F01, T262)",
+    "8d5431c feat(jest-environment): resolve packages with the browser export condition (F:F07; D8 recorded in docs/design/defaults.md 'Jest export conditions')",
+    "40c5603 chore(jest-environment): accept any jest-environment-node 30.x (F:F12; catalog ^30.4.1, lockfile specifier only; packed package.json carries ^30.4.1)"
+  ],
+  "gate": "Passed on 40c5603 (rebased on main 5dfc3ae): full AGENTS.md gate (cargo fmt, check, typecheck, test, build, pack:js:check, test:consumer, layout debug build + per-package tests) and pnpm -w release:packages:pack. The native-core-layout and native-core-package job steps (cargo test/clippy --features layout, release layout build, runtime build+test, native-core build, typecheck:dts, pack --dry-run) passed on the previous base 967a5f1 (51929f0); the rebase onto 5dfc3ae brought only packages/vitest and docs/design/defaults.md changes, so the workspace gate and release:packages:pack were rerun, not the native-core jobs.",
+  "verification": {
+    "repros_on_main_3a06bf7": "t256 repro/jest/isolation.mjs: next file saw offsetHeight 50, myFlag true, scrollIntoView undefined, focus undefined, fromFile 'A'; t262 repro.mjs case F: file 1 and file 2 teardown THREW (strict proxy: _isMockFunction), focus left. Both reproduce.",
+    "repros_with_fix": "isolation.mjs: next file sees offsetHeight 0, offsetWidth 0, no myFlag/fromFile, scrollIntoView and focus functions; case F: both teardowns ok, focus restored. t262 cases A-D unchanged (restored/removed/original); case E 'RETAINED' on main and on the fix alike (the repro's own reference, not this change; the package test 'doesn't keep the worker's first window alive' passes).",
+    "regression_tests": "packages/jest-environment/src/index.test.ts: 'undoes primitive patches, deletions and overwrites of interface members' (F01 repro incl. a descriptor-only change), 'restores a member a file replaced with a Proxy whose traps throw' (T262 incl. a revoked proxy), 'resolves packages with the browser export condition'; the existing patch test now expects a primitive static (HTMLElement.extra = 1) to be removed. 6 tests fail against main's index.ts, 21/21 pass with the fix.",
+    "screen": "pnpm --filter @native-dom/bench screen --probes=jest-file-cycle,env-setup --runs=3, base = main 3a06bf7 jest-environment dist, head = fix, same runtime and debug binding: jest-file-cycle nativeContexts 1 / detachedContexts 0 on both, jsBytesPerFile 4.22M both, retainedBytesPerFile -52.2k vs -52.3k; env-setup unchanged (817.1k vs 817.9k jsBytesPerFile).",
+    "teardown_walk_mantine": "Restore walk timed inside teardown on Mantine shard 1/8 --runInBand, release layout binding built from c2e52bf (same runtime both sides), 2 rotated rounds, 99 files each: main median 2.92 / 2.83 ms (p90 4.18 / 4.55), fix 2.57 / 2.47 ms (p90 3.25 / 3.52). Does not rise (t257: 2.7 ms). Synthetic microbench (250 files, debug binding): main 1.54-1.80 ms, fix 1.19-1.53 ms.",
+    "pass_counts_d8": "Mantine and Mattermost shard 1/8 --runInBand, Jest run directly with the installed packages (not bench:real; known failures not skipped, excludedFiles applied), variants base = main env (node conditions), head-node = fix with customExportConditions [node, node-addons], head = fix default [browser]: every run (Mantine 15, Mattermost 15 incl. A/A) passed 1788 / failed 205 (Mantine; the 205 are its jsdom-calibrated computed-style known failures) and 2220 / 47 (Mattermost), identical failing test sets across variants. D8 condition holds: browser conditions kept.",
+    "memory": "Post-GC heap after the last file (--logHeapUsage with --expose-gc): Mattermost 510-511 MB every variant (one head run 530), Mantine 564-568 MB every variant. Peak RSS of the in-band process (rounds 2-9, round 1 discarded as first run in a fresh root): Mattermost main 1186-1245 MB (median 1193, n=7 incl. A/A), fix 1194-1268 (median 1227, n=5), fix with node conditions 1179-1240 (median 1216, n=3); Mantine main 909-1004 (median 946, n=7), fix 925-994 (median 965, n=5). The fix's medians are inside main's A/A range but higher; no mechanism found (on Mattermost the diagnostic shows the fix restores the same members main restores). Reviewer: worth a spot-check. Wall: Mattermost median 216 s fix vs 220 s main, Mantine 82 vs 87 s.",
+    "runtime_adds_nothing_after_load": "Diagnostic build logging every restore/delete/redefine on Mantine and Mattermost shard 1/8: every key is a suite patch (HTMLMediaElement play/pause/load, HTMLElement scrollIntoView, user-event focus/blur + its symbol, core-js Uint8Array toHex/toBase64/setFromHex/setFromBase64, Mattermost's performance_mock.ts PerformanceObserver.supportedEntryTypes); nothing the runtime adds, so deleting non-baseline keys is safe there.",
+    "not_run": "WPT and happy-dom upstream (no runtime or spec behavior change); full-suite bench:real rounds (shards only, per decisions.md ~09:28)."
+  },
+  "summary": "Jest teardown now compares each own property of the shared interface objects with the first setup's baseline descriptor: changed ones go back, deleted ones are redefined, new ones deleted, so primitive patches, deletions and primitive overwrites no longer reach the next file (F01), and only descriptors are read, so a throwing or revoked Proxy can't make teardown throw (T262). Jest's protection symbol on installed constructors is skipped, since Jest's globals cleanup would otherwise empty them. customExportConditions defaults to ['browser'] as jest-environment-jsdom (D8, recorded in docs/design/defaults.md; Mantine and Mattermost pass counts identical). jest-environment-node is now ^30.4.1 via the catalog. README and docs/migration.md updated. t257 finding 10: per-key count comparison alone can't detect a same-count overwrite (focus = wrapper), so the walk stays per key; it got cheaper (2.5 vs 2.9 ms per file on Mantine), no skip added.",
+  "gotchas": [
+    "pnpm install --lockfile-only (pnpm 10.28) also prunes unrelated stale snapshot entries (@vitest/browser); for a specifier-only change edit the lockfile specifier by hand and check with pnpm install --frozen-lockfile --offline.",
+    "jest-environment-node's GlobalProxy registers every global defined during setup and its clear() (super.teardown) empties any registered value without Symbol.for('$$jest-protect-from-deletion'); a teardown that deletes new keys on interface constructors must skip that symbol.",
+    "No /usr/bin/time in the container: measure a process's peak RSS with a --require preload that prints process.resourceUsage().maxRSS on exit.",
+    "Mattermost's first in-band shard run in a fresh real-world root was ~30% slower with ~100-280 MB higher heap and RSS than later runs (matches the AGENTS.md first-run note); discard it.",
+    "Jest's JSON report has no memoryUsage; parse '(N MB heap size)' from --logHeapUsage output."
+  ],
+  "follow_ups": [
+    "Spot-check Mattermost peak RSS (fix median +34 MB vs main, inside main's 59 MB A/A range) with the harness's PSS on a full shard set if the reviewer wants more than 5 samples."
+  ]
+}
