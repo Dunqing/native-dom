@@ -1,0 +1,30 @@
+{
+ "task": "t298",
+ "attempt": 1,
+ "status": "landed",
+ "reviewed": "t282 (F06), wip/perf-2-t282 @ 6c2ff22f",
+ "sha": {
+  "main": "7ec5aeb (3 commits: f0add8a, 737ef19, 7ec5aeb; on main 64ed1d2)",
+  "wip": "7ec5aeb (wip/perf-2-t298)"
+ },
+ "wip_branch": "wip/perf-2-t298",
+ "gate": "Full AGENTS.md gate (cargo fmt, check, typecheck, test, build, pack:js:check, test:consumer, layout debug build + package tests, release:packages:pack) passed on 7ec5aeb, the landed head, and earlier on 6c2ff22. A run on f4b4eaa (rebased on 301ef0f) failed only on main's unformatted packages/bench/src/realworld-output.test.ts, fixed on main by b3b3ce8. No native-core change, so the native-core-layout/package jobs don't apply. CI disabled until release (not run).",
+ "summary": [
+  "Clean review; landed. All three findings reproduce on main 8ac31c1 and match Chromium 158 with the fix, on my own runner against Playwright's Chromium 158.0.8127.36: p31-pending-ancestor (16 probes), lead/v-r4 closestAfterClass/closestAfterId, t254 c1-attrs 'attribute order after remove+set while detached', plus 22 of my own probes (toggleAttribute/removeAttributeNS/removeNamedItem/removeAttributeNode then set, cloneNode, insertBefore, classList/dataset on a parent, select.disabled, details.open, moves between parents, MutationObserver records, id index after remove+set). Across 61 probes: 30 differ from Chromium on main, 8 on the fix. All 8 are identical on main and are outside F06: namespace inference and Attr issues in c1-attrs, and style after removeAttribute('style').",
+  "Diff checked against the done condition. The invariant 'a pending init implies no parent, children or shadow root' holds: every insertion path flushes the parent's init first, attachShadow now flushes, and declarative shadow roots aren't created by the runtime. Regression tests: the 4 new tests fail on main's sources (all 4) and pass with the fix.",
+  "Timing and memory spot checks. Screen (base 301ef0f / head f4b4eaa / A/A, same release binding, 3 runs): no CHANGED row; create-element jsBytesPerOp 7217 on every side. Raw binding, k-1 setAttribute + appendChildWithAttributeAndTextInit vs appendChildWithElementInit (release, no layout, 3 processes x 9 rounds): medians 776 vs 891 ns at 2 attributes, 1140 vs 1270 at 4, 1548 vs 1628 at 6. Same direction as t282's numbers, noisy. element-plus whole suite (Vue, ~57 s), packed installs of 301ef0f vs f4b4eaa, same binding, 8 rotated rounds with 1 warmup each: wall median 57.5 s (A, range 55.7-58.7) vs 57.5 s (H, range 55.1-60.8); passed 2477/2611 on both sides; peak tree PSS median A 1310 (first fresh-root round of 1493 discarded) vs H 1318 MB (+0.6%, range 1293-1328, within install noise). No regression seen.",
+  "WPT full manifest, release binding without layout: 99464/106663 on f4b4eaa (= t282's), and 99481/106663, 0 unexpected, on the rebase onto d41253b (main's report 99479; +2 = option-disabled-optgroup.html 'disabled select'/'nested options'). report.json from that run is folded into the first commit. Main then moved only in packages/vitest (64ed1d2), so no rerun.",
+  "Design record: docs/design/performance.md gets 'Defer only what nothing can observe' and the updated init-argument note; no D1-D12 decision applies to F06 (decisions.md ~14:48), and none is contradicted."
+ ],
+ "gotchas": [
+  "Main moved three times during the review (301ef0f, d41253b, 64ed1d2). The d41253b rebase conflicted only on tests/compat/wpt/report.json: take main's copy, rerun the full manifest, and fold the new report into the commit that recorded the gain.",
+  "The rebased report shows NodeList-static-length-getter-tampered-2.html as harness TIMEOUT, which matches its '(harness)' record in pass-counts.json (0 unexpected). Main's report had it as 1 unexpected.",
+  "bench:real:install keeps one install per root, so an A/B on one machine reinstalls (--tarballs=<packed dir>) before each rotated round; each round takes about 2 min for element-plus.",
+  "Probe runners: playwright resolves only through require (CJS), not ESM import, from a directory outside the workspace."
+ ],
+ "backlog": [
+  "From t282 (unchanged): insertBefore...Init napi calls (t257 finding 5); :host(...) never matches in matches/closest/querySelector; remove the unused appendChildWithElementInit export.",
+  "Unverified, pre-existing (same on main): after el.style.color='red'; el.removeAttribute('style') on a parentless element, Chromium 158 serializes style=\"\" and getAttribute('style') is \"\"; native-dom drops the attribute (null). Check whether reading el.style.cssText in the probe re-creates the attribute in Chromium before filing."
+ ],
+ "ci": "CI disabled until release (not run)."
+}
