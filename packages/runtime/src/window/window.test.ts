@@ -253,7 +253,7 @@ it("supports basic window and document metadata", () => {
   expect(window.document.visibilityState).toBe("visible");
   expect(window.document.hidden).toBe(false);
   expect(window.document.hasFocus()).toBe(true);
-  expect(window.document.styleSheets).toEqual([]);
+  expect([...window.document.styleSheets]).toEqual([]);
   expect(window.NodeFilter.SHOW_ELEMENT).toBe(1);
   expect(new window.ResizeObserver(() => {}).disconnect()).toBeUndefined();
   expect(new window.IntersectionObserver(() => {}).takeRecords()).toEqual([]);

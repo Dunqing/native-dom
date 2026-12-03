@@ -212,6 +212,11 @@ cold, once per file, and count in full towards own cost.
 
 `close()` drops the document's native style and layout engines
 (`disposeRendering`), most of its native memory: a closed window still
+- **Make CSSOM rule objects on demand.** `sheet.cssRules` is a live
+  `CSSRuleList`, and a sheet makes a rule's object only when an index first
+  reads it. CSS-in-JS libraries in speedy mode append with
+  `insertRule(rule, sheet.cssRules.length)`; with a rule object per insert that
+  kept 565-571 B of JS heap per rule, and now 0-6 B (t255 `nd-bench4.mjs`).
 referenced kept 18.9 MB of Rust for 10,000 nodes and 400 rules, 5.5 MB after.
 As in Chromium, a document without a browsing context is not rendered, so
 styles and geometry then fall back to the unrendered answers, and its nodes

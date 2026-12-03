@@ -20,8 +20,10 @@ import {
 import { cssEscape } from "../css/css-namespace.js";
 import {
   type CSSStyleSheet,
+  createStyleSheetList,
   observeAdoptedStyleSheets,
-  replaceAdoptedStyleSheets
+  replaceAdoptedStyleSheets,
+  type StyleSheetList
 } from "../css/cssom.js";
 import type { CustomElementDefinition } from "../custom-elements.js";
 import {
@@ -243,6 +245,7 @@ export class Document extends Node {
   #treeVersion = 0;
   #styleSheetOwners: Element[] = [];
   #styleSheetOwnersVersion = -1;
+  #styleSheetList: StyleSheetList | null = null;
   #hasMetaElements = false;
   #pageColorSchemeVersion = -1;
   #eventHandlerAttributesVersion = -1;
@@ -560,8 +563,9 @@ export class Document extends Node {
     }
   }
 
-  get styleSheets(): readonly CSSStyleSheet[] {
-    return this._ownedStyleSheets();
+  /** A live list: one object per document, which reads the sheets on each access. */
+  get styleSheets(): StyleSheetList {
+    return (this.#styleSheetList ??= createStyleSheetList(() => this._ownedStyleSheets()));
   }
 
   /** Internal: `styleSheets`, which rendering reads without the page-visible getter. */

@@ -22,10 +22,10 @@ it("gives a style element a sheet only for CSS and replaces it on each update", 
   expect(style.sheet).toBeNull();
   expect(window.getComputedStyle(document.body).color).toBe("rgb(0, 0, 0)");
   style.type = "TEXT/CSS";
-  expect(document.styleSheets).toEqual([style.sheet]);
+  expect([...document.styleSheets]).toEqual([style.sheet]);
   expect(window.getComputedStyle(document.body).color).toBe("rgb(0, 128, 0)");
   style.type = " text/css ";
-  expect(document.styleSheets).toEqual([]);
+  expect([...document.styleSheets]).toEqual([]);
   style.removeAttribute("type");
 
   const sheet = style.sheet!;

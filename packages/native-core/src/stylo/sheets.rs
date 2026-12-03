@@ -961,7 +961,7 @@ impl CssomSheet {
         let supports = rule
             .supports
             .as_ref()
-            .map(|supports| supports.condition.to_css_string());
+            .map(|supports| uncarry_unsupported(supports.condition.to_css_string()));
         let applies = rule
             .supports
             .as_ref()
@@ -1248,6 +1248,22 @@ impl CssomSheet {
         self.unshare();
         let lock = self.lock().clone();
         let carried = carry_sheet(text);
+        // A style rule takes nested rules (CSSStyleRule.insertRule) without having any.
+        let without_rules = {
+            let guard = lock.read();
+            match self.resolve(path, &guard) {
+                Some(RuleRef::Rule(CssRule::Style(style)))
+                    if style.read_with(&guard).rules.is_none() =>
+                {
+                    Some(style)
+                }
+                _ => None,
+            }
+        };
+        if let Some(style) = without_rules {
+            let rules = CssRules::new(Vec::new(), &lock);
+            style.write_with(&mut lock.write()).rules = Some(rules);
+        }
         let rule = {
             let guard = lock.read();
             let (rules, containing, relative) = self
@@ -1515,6 +1531,23 @@ mod tests {
         // A top-level rule takes no leading combinator.
         assert!(!sheet.set_selector_text(&[0], "> .x"));
         assert_eq!(sheet.rule_prelude(&[1]), "(pointer-events: all)");
+    }
+
+    #[test]
+    fn a_style_rule_without_nested_rules_takes_one() {
+        let mut sheet =
+            CssomSheet::new("@import url(x.css) supports(resize: both); .a { color: red }");
+        assert_eq!(sheet.rule_count(&[1]), -1);
+        assert_eq!(sheet.insert_rule(&[1], 0, "& .n { color: blue }"), Ok(0));
+        assert_eq!(sheet.rule_count(&[1]), 1);
+        assert_eq!(
+            sheet.rule_css_text(&[1]),
+            ".a {\n  color: red;\n  & .n { color: blue; }\n}"
+        );
+        assert_eq!(
+            sheet.import_info(&[0]).unwrap().supports.as_deref(),
+            Some("resize: both")
+        );
     }
 
     #[test]

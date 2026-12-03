@@ -20,7 +20,14 @@ import {
   CSSStyleRule,
   CSSStyleSheet,
   CSSSupportsRule,
-  MediaList
+  CSSNamespaceRule,
+  CSSNestedDeclarations,
+  CSSPropertyRule,
+  CSSRuleList,
+  CSSStartingStyleRule,
+  MediaList,
+  StyleSheet,
+  StyleSheetList
 } from "../css/cssom.js";
 import {
   CSSKeywordValue,
@@ -974,6 +981,13 @@ export class Window extends EventTarget {
   readonly CSSLayerStatementRule = CSSLayerStatementRule;
   readonly CSSUnitValue = CSSUnitValue;
   readonly MediaList = MediaList;
+  readonly CSSNamespaceRule = CSSNamespaceRule;
+  readonly CSSNestedDeclarations = CSSNestedDeclarations;
+  readonly CSSPropertyRule = CSSPropertyRule;
+  readonly CSSRuleList = CSSRuleList;
+  readonly CSSStartingStyleRule = CSSStartingStyleRule;
+  readonly StyleSheet = StyleSheet;
+  readonly StyleSheetList = StyleSheetList;
   readonly StylePropertyMap = StylePropertyMap;
   readonly StylePropertyMapReadOnly = StylePropertyMapReadOnly;
   readonly CustomElementRegistry = CustomElementRegistry;
@@ -1184,6 +1198,11 @@ export class Window extends EventTarget {
     // native-core parses a pseudoElt that starts with a colon. Without one, Chromium
     // still reads the legacy pseudo-element names, unlike the CSSOM spec (see
     // chromiumPseudoEltWithoutColon).
+    if (!(element instanceof Element)) {
+      throw new TypeError(
+        "Failed to execute 'getComputedStyle' on 'Window': parameter 1 is not of type 'Element'."
+      );
+    }
     let pseudo = pseudoElement == null ? "" : String(pseudoElement);
     if (pseudo !== "" && pseudo.charCodeAt(0) !== 58 /* ":" */) {
       pseudo = chromiumPseudoEltWithoutColon(pseudo);

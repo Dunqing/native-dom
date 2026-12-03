@@ -25,7 +25,9 @@ it("supports basic CSSStyleSheet and style elements", () => {
   expect((sheet.cssRules[0] as CSSStyleRule).style.parentRule).toBe(sheet.cssRules[0]);
   expect(sheet.insertRule("main { display: block; }", 1)).toBe(1);
   sheet.deleteRule(0);
-  expect(sheet.cssRules.map((rule) => rule.cssText)).toEqual(["main { display: block; }"]);
+  expect(Array.from(sheet.cssRules).map((rule) => rule.cssText)).toEqual([
+    "main { display: block; }"
+  ]);
 
   const mediaIndex = sheet.insertRule("@media screen { p { display: none; } }");
   const mediaRule = sheet.cssRules[mediaIndex] as CSSMediaRule;
@@ -49,7 +51,7 @@ it("supports basic CSSStyleSheet and style elements", () => {
   expect((style.sheet?.cssRules[0] as CSSStyleRule).selectorText).toBe("h1");
   expect((style.sheet?.cssRules[0] as CSSStyleRule).style.color).toBe("blue");
   style.textContent = "section { visibility: hidden; }";
-  expect(style.sheet?.cssRules.map((rule) => rule.cssText)).toEqual([
+  expect(Array.from(style.sheet?.cssRules ?? []).map((rule) => rule.cssText)).toEqual([
     "section { visibility: hidden; }"
   ]);
   style.textContent = "html { background-color: blue; }";
@@ -64,7 +66,7 @@ it("supports basic CSSStyleSheet and style elements", () => {
   window.document.body.append("unrelated");
   expect(style.sheet?.cssRules[0].cssText).toBe("html { background-color: green; }");
   const appended = style.appendChild(window.document.createTextNode("p { color: red; }"));
-  expect(style.sheet?.cssRules.map((rule) => rule.cssText)).toEqual([
+  expect(Array.from(style.sheet?.cssRules ?? []).map((rule) => rule.cssText)).toEqual([
     "html { background-color: green; }",
     "p { color: red; }"
   ]);
@@ -73,7 +75,7 @@ it("supports basic CSSStyleSheet and style elements", () => {
   appended.remove();
   expect(style.sheet?.cssRules).toHaveLength(1);
   style.remove();
-  expect(window.document.styleSheets).toEqual([]);
+  expect([...window.document.styleSheets]).toEqual([]);
   expect(style.sheet).toBeNull();
 });
 
@@ -120,8 +122,8 @@ it("lists a shadow root's own sheets in shadowRoot.styleSheets", () => {
   shadow.append(style);
   shadow.adoptedStyleSheets = [new window.CSSStyleSheet()];
 
-  expect(shadow.styleSheets).toEqual([style.sheet]);
-  expect(window.document.styleSheets).toEqual([]);
+  expect([...shadow.styleSheets]).toEqual([style.sheet]);
+  expect([...window.document.styleSheets]).toEqual([]);
 });
 
 it("applies stylesheet rules with fast selector prefiltering", () => {
@@ -337,7 +339,7 @@ it("keeps supported stylesheet at-rules while ignoring invalid rules", () => {
       `)
   ).not.toThrow();
 
-  expect(sheet.cssRules.map((rule) => rule.cssText)).toEqual(
+  expect(Array.from(sheet.cssRules).map((rule) => rule.cssText)).toEqual(
     // Chromium writes keyframe selectors as percentages, and a space after a
     // @keyframes rule's brace.
     [
@@ -359,7 +361,10 @@ it("edits a stylesheet's rules before its cssRules are first read", () => {
   expect(sheet.insertRule(".c { color: green; }", 1)).toBe(1);
   sheet.deleteRule(0);
   expect(() => sheet.insertRule(".d {}", 4)).toThrow(window.DOMException);
-  expect(sheet.cssRules.map((rule) => (rule as CSSStyleRule).selectorText)).toEqual([".c", ".b"]);
+  expect(Array.from(sheet.cssRules).map((rule) => (rule as CSSStyleRule).selectorText)).toEqual([
+    ".c",
+    ".b"
+  ]);
   // An attribute that only an unread sheet's selector tests still restyles.
   const style = window.document.createElement("style");
   style.textContent = "[data-lazy] { color: rgb(0, 128, 0); }";
@@ -378,7 +383,7 @@ it("keeps style rules whose blocks have no valid declarations", () => {
   // StyleX marks its rule groups with empty rules and reads them back.
   expect(sheet.insertRule('[stylesheet-group="0"]{}')).toBe(0);
   expect(sheet.insertRule(".a { junk }", 1)).toBe(1);
-  expect(sheet.cssRules.map((rule) => rule.cssText)).toEqual([
+  expect(Array.from(sheet.cssRules).map((rule) => rule.cssText)).toEqual([
     '[stylesheet-group="0"] { }',
     ".a { }"
   ]);
@@ -388,7 +393,7 @@ it("keeps style rules whose blocks have no valid declarations", () => {
   const style = window.document.createElement("style") as HTMLStyleElement;
   style.textContent = ".empty {}\n.card { color: red; }";
   window.document.head.appendChild(style);
-  expect(style.sheet?.cssRules.map((rule) => rule.cssText)).toEqual([
+  expect(Array.from(style.sheet?.cssRules ?? []).map((rule) => rule.cssText)).toEqual([
     ".empty { }",
     ".card { color: red; }"
   ]);
@@ -400,12 +405,14 @@ describe("constructed style sheets", () => {
     const sheet = new window.CSSStyleSheet();
     sheet.replaceSync('@import url("a.css"); .a { color: red; } .b { color: blue; }');
     const [first] = sheet.cssRules;
-    expect(sheet.cssRules.map((rule) => rule.cssText)).toEqual([
+    expect(Array.from(sheet.cssRules).map((rule) => rule.cssText)).toEqual([
       ".a { color: red; }",
       ".b { color: blue; }"
     ]);
     await expect(sheet.replace(".c { color: green; }")).resolves.toBe(sheet);
-    expect(sheet.cssRules.map((rule) => rule.cssText)).toEqual([".c { color: green; }"]);
+    expect(Array.from(sheet.cssRules).map((rule) => rule.cssText)).toEqual([
+      ".c { color: green; }"
+    ]);
     expect(first.parentStyleSheet).toBeNull();
     expect(() => sheet.insertRule('@import url("a.css");')).toThrow(
       expect.objectContaining({ name: "SyntaxError" })
@@ -909,4 +916,191 @@ it("serializes a computed fragment-only url() as written", () => {
   expect(style.getPropertyValue("mask-image")).toBe('url("#m")');
   // A relative URL stays as written (docs/design/stylo-servo-gaps.md).
   expect(style.getPropertyValue("background-image")).toBe('url("a.png")');
+});
+
+describe("CSSOM rule lists and rule interfaces as in Chromium", () => {
+  it("keeps live rule and sheet lists, making rule objects only when read", () => {
+    const window = new Window({
+      html: "<style id=a>.a { color: red } .b { color: blue }</style><p>x</p>"
+    });
+    const { document } = window;
+    const sheet = (document.getElementById("a") as HTMLStyleElement).sheet!;
+    const rules = sheet.cssRules;
+    expect(rules).toBeInstanceOf(window.CSSRuleList);
+    expect(Object.prototype.toString.call(rules)).toBe("[object CSSRuleList]");
+    expect(Array.isArray(rules)).toBe(false);
+    expect(sheet.cssRules).toBe(rules);
+    expect(sheet.rules).toBe(rules);
+    expect(rules.item(1)).toBe(rules[1]);
+    expect(rules.item(5)).toBeNull();
+    expect(rules[5]).toBeUndefined();
+    expect(Object.keys(rules)).toEqual(["0", "1"]);
+    expect([...rules].map((rule) => rule.cssText)).toEqual([
+      ".a { color: red; }",
+      ".b { color: blue; }"
+    ]);
+    // Live: an insert at the end shows without a new list.
+    sheet.insertRule(".c { color: green }", rules.length);
+    expect(rules).toHaveLength(3);
+    expect((rules[2] as CSSStyleRule).selectorText).toBe(".c");
+    const b = rules[1];
+    sheet.insertRule(".z {}", 0);
+    expect(rules[2]).toBe(b);
+    expect((b as CSSStyleRule).style.color).toBe("blue");
+    (b as CSSStyleRule).style.color = "lime";
+    expect(sheet.cssRules[2]!.cssText).toBe(".b { color: lime; }");
+
+    const sheets = document.styleSheets;
+    expect(sheets).toBeInstanceOf(window.StyleSheetList);
+    expect(document.styleSheets).toBe(sheets);
+    expect(sheets.item(0)).toBe(sheet);
+    expect(sheets[0]).toBe(sheet);
+    const style = document.createElement("style");
+    style.textContent = "p { top: 0 }";
+    document.head.append(style);
+    expect(sheets).toHaveLength(2);
+    expect(sheet).toBeInstanceOf(window.StyleSheet);
+    expect(sheet.type).toBe("text/css");
+  });
+
+  it("retains no rule objects for inserts at cssRules.length", () => {
+    const window = new Window({ html: "<style id=a></style>" });
+    const sheet = (window.document.getElementById("a") as HTMLStyleElement).sheet!;
+    for (let index = 0; index < 50; index++) {
+      sheet.insertRule(`.r${index} { color: red }`, sheet.cssRules.length);
+    }
+    // Rules read before and after a replace are new objects; the list stays.
+    const list = sheet.cssRules;
+    expect(list).toHaveLength(50);
+    expect((list[49] as CSSStyleRule).selectorText).toBe(".r49");
+    (window.document.getElementById("a") as HTMLStyleElement).textContent = ".n {}";
+    const next = (window.document.getElementById("a") as HTMLStyleElement).sheet!;
+    expect(next.cssRules).toHaveLength(1);
+  });
+
+  it("converts rule indexes as WebIDL does and checks arguments", () => {
+    const window = new Window();
+    const sheet = new window.CSSStyleSheet();
+    sheet.replaceSync(".a {} .b {}");
+    expect(sheet.insertRule(".frac {}", 1.7)).toBe(1);
+    expect(sheet.insertRule(".str {}", "abc" as unknown as number)).toBe(0);
+    expect(() => sheet.insertRule(".neg {}", -1)).toThrow(
+      expect.objectContaining({ name: "IndexSizeError" })
+    );
+    expect(() => sheet.insertRule('@charset "utf-8";', 0)).toThrow(
+      expect.objectContaining({ name: "SyntaxError" })
+    );
+    expect(() => (sheet.insertRule as () => number)()).toThrow(TypeError);
+    expect(() => (sheet.deleteRule as () => void)()).toThrow(TypeError);
+    expect(() => sheet.deleteRule(-1)).toThrow(expect.objectContaining({ name: "IndexSizeError" }));
+    expect(Array.from(sheet.cssRules, (rule) => rule.cssText)).toEqual([
+      ".str { }",
+      ".a { }",
+      ".frac { }",
+      ".b { }"
+    ]);
+  });
+
+  it("inserts and deletes rules nested in a style rule", () => {
+    const window = new Window({
+      html: "<style id=a>.a { color: red }</style><div class=a><b>x</b></div>"
+    });
+    const { document } = window;
+    const sheet = (document.getElementById("a") as HTMLStyleElement).sheet!;
+    const rule = sheet.cssRules[0] as CSSStyleRule;
+    expect(rule).toBeInstanceOf(window.CSSGroupingRule);
+    expect(rule.insertRule("& b { color: blue }", 0)).toBe(0);
+    expect(rule.cssText).toBe(".a {\n  color: red;\n  & b { color: blue; }\n}");
+    expect(rule.cssRules[0]!.parentRule).toBe(rule);
+    expect(window.getComputedStyle(document.querySelector("b")!).color).toBe("rgb(0, 0, 255)");
+    rule.deleteRule(0);
+    expect(rule.cssRules).toHaveLength(0);
+    expect(window.getComputedStyle(document.querySelector("b")!).color).toBe("rgb(255, 0, 0)");
+  });
+
+  it("gives @property, @namespace, @starting-style and nested declarations their interfaces", () => {
+    const window = new Window({
+      html:
+        "<style id=a>@namespace svg url(http://www.w3.org/2000/svg);" +
+        '@property --my { syntax: "<length>"; inherits: false; initial-value: 0px; }' +
+        "@starting-style { .s { opacity: 0 } }" +
+        ".n { color: red; &:hover { color: blue } bottom: 0 }" +
+        "@keyframes k { from { top: 0 } to { top: 1px } }</style>"
+    });
+    const rules = (window.document.getElementById("a") as HTMLStyleElement).sheet!.cssRules;
+    const namespace = rules[0] as InstanceType<typeof window.CSSNamespaceRule>;
+    expect(namespace).toBeInstanceOf(window.CSSNamespaceRule);
+    expect([namespace.prefix, namespace.namespaceURI, namespace.type]).toEqual([
+      "svg",
+      "http://www.w3.org/2000/svg",
+      10
+    ]);
+    const property = rules[1] as InstanceType<typeof window.CSSPropertyRule>;
+    expect(property).toBeInstanceOf(window.CSSPropertyRule);
+    expect([property.name, property.syntax, property.inherits, property.initialValue]).toEqual([
+      "--my",
+      "<length>",
+      false,
+      "0px"
+    ]);
+    expect(rules[2]).toBeInstanceOf(window.CSSStartingStyleRule);
+    expect((rules[2] as InstanceType<typeof window.CSSStartingStyleRule>).cssRules).toHaveLength(1);
+    const nested = (rules[3] as CSSStyleRule).cssRules[1]!;
+    expect(nested).toBeInstanceOf(window.CSSNestedDeclarations);
+    expect((nested as InstanceType<typeof window.CSSNestedDeclarations>).style.bottom).toBe("0px");
+    expect((rules[4] as CSSKeyframesRule).length).toBe(2);
+  });
+
+  it("has Chromium's rule constants and illegal constructors", () => {
+    const window = new Window();
+    const { CSSRule } = window;
+    const prototype = CSSRule.prototype as unknown as Record<string, number>;
+    expect([CSSRule.CHARSET_RULE, CSSRule.MARGIN_RULE, prototype.STYLE_RULE]).toEqual([2, 9, 1]);
+    expect(Object.keys(CSSRule)).toHaveLength(13);
+    expect("SCOPE_RULE" in CSSRule).toBe(false);
+    for (const name of [
+      "CSSRule",
+      "CSSStyleRule",
+      "CSSGroupingRule",
+      "CSSKeyframesRule",
+      "CSSFontFaceRule",
+      "CSSRuleList",
+      "MediaList",
+      "StyleSheet",
+      "StyleSheetList"
+    ] as const) {
+      expect(() => new (window[name] as unknown as new () => unknown)(), name).toThrow(TypeError);
+    }
+    expect(() =>
+      window.getComputedStyle(null as unknown as InstanceType<typeof window.Element>)
+    ).toThrow(TypeError);
+  });
+
+  it("leaves out the rules of an @import whose supports() is false, exposing its sheet", () => {
+    const window = new Window({
+      html:
+        '<style id=a>@import url("data:text/css,%23c{color:rgb(255,0,0)}") supports(not (display: grid));' +
+        '@import url("data:text/css,%23d{color:rgb(255,0,0)}") supports(resize: both);</style>' +
+        "<p id=c>c</p><p id=d>d</p>"
+    });
+    const { document } = window;
+    const rules = (document.getElementById("a") as HTMLStyleElement).sheet!.cssRules;
+    const color = (id: string) => window.getComputedStyle(document.getElementById(id)!).color;
+    expect([color("c"), color("d")]).toEqual(["rgb(0, 0, 0)", "rgb(255, 0, 0)"]);
+    const inert = rules[0] as InstanceType<typeof window.CSSImportRule>;
+    expect(inert.styleSheet?.cssRules).toHaveLength(1);
+    expect((rules[1] as InstanceType<typeof window.CSSImportRule>).supportsText).toBe(
+      "resize: both"
+    );
+  });
+
+  it("answers CSS.supports for pointer-events and bare conditions as Chromium", () => {
+    const { CSS } = new Window();
+    expect(CSS.supports("pointer-events", "all")).toBe(true);
+    expect(CSS.supports("pointer-events", "none")).toBe(true);
+    expect(CSS.supports("(pointer-events: visiblePainted)")).toBe(true);
+    expect(CSS.supports("not (resize: both)")).toBe(false);
+    expect(CSS.supports(" color", "red")).toBe(false);
+    expect(CSS.supports("--x", "")).toBe(false);
+  });
 });

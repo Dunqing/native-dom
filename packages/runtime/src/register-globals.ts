@@ -28,7 +28,14 @@ import {
   CSSSupportsRule,
   CSSUnitValue,
   CSSScopeRule,
+  CSSNamespaceRule,
+  CSSNestedDeclarations,
+  CSSPropertyRule,
+  CSSRuleList,
+  CSSStartingStyleRule,
   MediaList,
+  StyleSheet,
+  StyleSheetList,
   CanvasGradient,
   CanvasPattern,
   CanvasRenderingContext2D,
@@ -435,7 +442,14 @@ export const nativeDomGlobalNames = [
   "CSSSupportsRule",
   "CSSUnitValue",
   "CSSScopeRule",
+  "CSSNamespaceRule",
+  "CSSNestedDeclarations",
+  "CSSPropertyRule",
+  "CSSRuleList",
+  "CSSStartingStyleRule",
   "MediaList",
+  "StyleSheet",
+  "StyleSheetList",
   "StylePropertyMap",
   "StylePropertyMapReadOnly",
   "ElementInternals",
@@ -674,7 +688,14 @@ export function createWindowGlobals(
   globals.set("CSSSupportsRule", CSSSupportsRule);
   globals.set("CSSUnitValue", CSSUnitValue);
   globals.set("CSSScopeRule", CSSScopeRule);
+  globals.set("CSSNamespaceRule", CSSNamespaceRule);
+  globals.set("CSSNestedDeclarations", CSSNestedDeclarations);
+  globals.set("CSSPropertyRule", CSSPropertyRule);
+  globals.set("CSSRuleList", CSSRuleList);
+  globals.set("CSSStartingStyleRule", CSSStartingStyleRule);
   globals.set("MediaList", MediaList);
+  globals.set("StyleSheet", StyleSheet);
+  globals.set("StyleSheetList", StyleSheetList);
   globals.set("StylePropertyMap", StylePropertyMap);
   globals.set("StylePropertyMapReadOnly", StylePropertyMapReadOnly);
   globals.set("ElementInternals", ElementInternals);

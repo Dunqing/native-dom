@@ -23,7 +23,14 @@ export {
   CSSStyleRule,
   CSSStyleSheet,
   CSSSupportsRule,
-  MediaList
+  CSSNamespaceRule,
+  CSSNestedDeclarations,
+  CSSPropertyRule,
+  CSSRuleList,
+  CSSStartingStyleRule,
+  MediaList,
+  StyleSheet,
+  StyleSheetList
 } from "./css/cssom.js";
 export {
   CSSKeywordValue,

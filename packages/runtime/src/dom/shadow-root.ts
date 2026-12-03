@@ -1,8 +1,10 @@
 // ShadowRoot, and the hit testing and style sheet helpers it shares with Document.
 import {
   type CSSStyleSheet,
+  createStyleSheetList,
   observeAdoptedStyleSheets,
-  replaceAdoptedStyleSheets
+  replaceAdoptedStyleSheets,
+  type StyleSheetList
 } from "../css/cssom.js";
 import { defineEventHandlerAttributes, type Event } from "../events/event.js";
 import { svgHitTest } from "../svg/geometry.js";
@@ -107,6 +109,7 @@ export class ShadowRoot extends DocumentFragment {
   #adoptedStyleSheets: CSSStyleSheet[] = [];
   #styleSheetOwners: Element[] = [];
   #styleSheetOwnersVersion = -1;
+  #styleSheetList: StyleSheetList | null = null;
   #adoptedStyleSheetList: CSSStyleSheet[] | null = null;
   readonly #clonable: boolean;
   readonly #delegatesFocus: boolean;
@@ -176,7 +179,11 @@ export class ShadowRoot extends DocumentFragment {
   }
 
   /** The sheets of the shadow tree's style and link elements, without adopted sheets. */
-  get styleSheets(): readonly CSSStyleSheet[] {
+  get styleSheets(): StyleSheetList {
+    return (this.#styleSheetList ??= createStyleSheetList(() => this.#ownedStyleSheets()));
+  }
+
+  #ownedStyleSheets(): readonly CSSStyleSheet[] {
     const version = this._document._treeVersion();
     if (version !== this.#styleSheetOwnersVersion) {
       this.#styleSheetOwners = [...this.querySelectorAll("style,link")];

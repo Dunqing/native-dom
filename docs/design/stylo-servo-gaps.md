@@ -74,8 +74,15 @@ getComputedStyle reads "". Each can be carried as above once a suite needs it.
 `shape-image-threshold`,
 `shape-margin`, `shape-outside`, `shape-rendering`, `stop-color`,
 `stop-opacity`, `text-anchor`, `text-decoration-skip-ink`, `timeline-scope`,
-`transform-box`, `vector-effect`, `view-timeline` and its longhands,
-`-webkit-line-clamp`, `-webkit-text-stroke`, `-webkit-text-stroke-color`.
+`text-wrap` (the shorthand; `text-wrap-mode` is kept), `transform-box`,
+`vector-effect`, `view-timeline` and its longhands, `-webkit-font-smoothing`,
+`-webkit-line-clamp`, `-webkit-tap-highlight-color`, `-webkit-text-stroke`,
+`-webkit-text-stroke-color`.
+
+Some values are dropped with their declaration though the property is kept:
+`background-clip: text`, the container query units (`cqw`, `cqh`, `cqi`, `cqb`,
+`cqmin`, `cqmax`) and `anchor-size()`. `CSS.supports()` answers false for all of
+these, where Chromium answers true.
 
 The legacy flexbox values `display: -webkit-box` and `-webkit-inline-box`, and
 the `-webkit-box-*` properties, are dropped too, so Tailwind's `line-clamp-*`
@@ -284,7 +291,14 @@ it against that URL, keeping no copy of the text.
   or leaves `display: none` takes its final style at once, without
   `transitionrun` or `transitionstart`.
 - `@property` is enabled (`layout.css.properties-and-values.enabled`), as in
-  Chromium.
+  Chromium. `CSS.registerProperty()` isn't implemented.
+
+## CSSOM interfaces
+
+The runtime implements the CSSOM rule, sheet and declaration interfaces, not the
+CSS Typed OM: `element.attributeStyleMap`, `element.computedStyleMap()` and
+`CSS.registerProperty()` are missing, and no API returns the typed value classes
+(`CSSStyleValue`, `CSSUnitValue`, `CSSKeywordValue`).
 
 ## Web Animations
 
