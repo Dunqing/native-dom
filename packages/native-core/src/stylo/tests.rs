@@ -591,7 +591,7 @@ fn reports_svg_pointer_events_keywords_like_chromium() {
     // `!important` on the class rule beats the id rule, as in the cascade.
     assert_eq!(get("f"), "visiblepainted");
     assert_eq!(
-        super::carry_svg_pointer_events("a{--pointer-events:all;x-pointer-events:all}"),
+        super::carry_svg_pointer_events("a{--pointer-events:all;x-pointer-events:all}", false),
         "a{--pointer-events:all;x-pointer-events:all}"
     );
 }
@@ -1957,6 +1957,14 @@ fn css_supports_follows_what_parses() {
         ("resize: both", true),
         ("display: grid; color: red", false),
         ("", false),
+        // A carried property in a bare condition that doesn't start with `(`.
+        ("not (resize: both)", false),
+        ("not (resize: sideways)", true),
+        // SVG pointer-events keywords hold, as in Chromium.
+        ("(pointer-events: all)", true),
+        ("pointer-events: visiblePainted", true),
+        ("(pointer-events: none)", true),
+        ("(pointer-events: bogus)", false),
     ] {
         assert_eq!(supports(condition, None), expected, "{condition:?}");
     }
@@ -1972,6 +1980,16 @@ fn css_supports_follows_what_parses() {
         ("line-clamp", "2", false),
         ("ruby-position", "under", false),
         ("scroll-margin-top", "4px", true),
+        ("pointer-events", "none", true),
+        ("pointer-events", "all", true),
+        ("pointer-events", "visiblePainted", true),
+        ("pointer-events", "bogus", false),
+        // Chromium takes the name as it is and supports no empty value.
+        (" color", "red", false),
+        ("color ", "red", false),
+        (" resize ", "both", false),
+        ("--x", "", false),
+        ("--x", " ", true),
     ] {
         assert_eq!(
             supports(property, Some(value)),

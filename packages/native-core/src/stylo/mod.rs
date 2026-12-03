@@ -174,10 +174,20 @@ fn namespace(ns: ElementNamespace) -> Namespace {
 /// `pointer-events` keywords (`carry_svg_pointer_events`) and the carried Gecko-only
 /// properties (`carried`). `uncarry_unsupported` reverses it for serialization.
 pub(super) fn carry_unsupported(css: &str) -> std::borrow::Cow<'_, str> {
-    match carried::carry(css) {
-        std::borrow::Cow::Borrowed(_) => carry_svg_pointer_events(css),
+    carry_unsupported_in(css, false)
+}
+
+/// `carry_unsupported` for a bare supports condition (`CSS.supports(condition)`), whose
+/// declarations are conditions wherever they start.
+pub(super) fn carry_unsupported_condition(css: &str) -> std::borrow::Cow<'_, str> {
+    carry_unsupported_in(css, true)
+}
+
+fn carry_unsupported_in(css: &str, condition: bool) -> std::borrow::Cow<'_, str> {
+    match carried::carry(css, condition) {
+        std::borrow::Cow::Borrowed(_) => carry_svg_pointer_events(css, condition),
         std::borrow::Cow::Owned(carried) => {
-            std::borrow::Cow::Owned(carry_svg_pointer_events(&carried).into_owned())
+            std::borrow::Cow::Owned(carry_svg_pointer_events(&carried, condition).into_owned())
         }
     }
 }
@@ -192,31 +202,67 @@ pub(super) fn uncarry_unsupported(css: String) -> String {
 /// `carry_svg_pointer_events`.
 pub(super) const POINTER_EVENTS_CARRIER: &str = "--_nd-pointer-events";
 
+/// Whether `value` is a CSS-wide keyword (ASCII case-insensitive).
+pub(super) fn is_css_wide_keyword(value: &str) -> bool {
+    ["inherit", "initial", "unset", "revert", "revert-layer"]
+        .iter()
+        .any(|keyword| value.eq_ignore_ascii_case(keyword))
+}
+
+/// Whether `keyword` (lowercase) is one of the SVG `pointer-events` keywords that
+/// Chromium accepts on any element and Stylo's Servo build doesn't parse.
+pub(super) fn is_svg_pointer_events_keyword(keyword: &str) -> bool {
+    matches!(
+        keyword,
+        "visiblepainted"
+            | "visiblefill"
+            | "visiblestroke"
+            | "visible"
+            | "painted"
+            | "fill"
+            | "stroke"
+            | "all"
+            | "bounding-box"
+    )
+}
+
 /// Stylo built for Servo parses only `auto` and `none` for `pointer-events`, and drops
 /// declarations of the SVG keywords (`all`, `visiblePainted`, ...) that Chromium accepts
 /// on any element. Rewrites each keyword declaration so Stylo sees `auto` for those
 /// (how Chromium hit-tests them on HTML elements) and carries the original keyword in a
 /// custom property, which cascades and inherits as `pointer-events` does and is what
-/// getComputedStyle reports.
-pub(super) fn carry_svg_pointer_events(css: &str) -> std::borrow::Cow<'_, str> {
+/// getComputedStyle reports. In a supports condition the keyword holds, as in Chromium:
+/// it becomes a condition on the carrier, which `uncarry_svg_pointer_events` turns back.
+pub(super) fn carry_svg_pointer_events(css: &str, condition: bool) -> std::borrow::Cow<'_, str> {
     const NAME: &str = "pointer-events";
-    carried::rewrite_declarations(css, &[NAME], |name, value, important, context| {
-        if !name.eq_ignore_ascii_case(NAME) || context == carried::Context::Supports {
-            return None;
-        }
-        let keyword = value.to_ascii_lowercase();
-        let stylo_value = match keyword.as_str() {
-            "auto" | "none" | "inherit" | "initial" | "unset" | "revert" | "revert-layer" => {
-                value.to_owned()
+    carried::rewrite_declarations(
+        css,
+        &[NAME],
+        condition,
+        |name, value, important, context| {
+            if !name.eq_ignore_ascii_case(NAME) {
+                return None;
             }
-            "visiblepainted" | "visiblefill" | "visiblestroke" | "visible" | "painted" | "fill"
-            | "stroke" | "all" | "bounding-box" => "auto".to_owned(),
-            _ => return None,
-        };
-        Some(format!(
-            "{NAME}: {stylo_value}{important}; {POINTER_EVENTS_CARRIER}: {keyword}{important}"
-        ))
-    })
+            let keyword = value.to_ascii_lowercase();
+            let svg = is_svg_pointer_events_keyword(&keyword);
+            if context == carried::Context::Supports {
+                // Stylo answers for `auto`, `none` and the CSS-wide keywords itself.
+                return svg.then(|| format!("{POINTER_EVENTS_CARRIER}: {value}"));
+            }
+            // The carrier is set for every keyword Stylo keeps, so a declaration of `auto`
+            // or `none` overrides an inherited SVG keyword.
+            let stylo_value = if svg {
+                "auto"
+            } else if keyword == "auto" || keyword == "none" || is_css_wide_keyword(&keyword) {
+                value
+            } else {
+                return None;
+            };
+            Some(format!(
+                "{NAME}: {stylo_value}{important}; {POINTER_EVENTS_CARRIER}: {keyword}{important}"
+            ))
+        },
+    )
 }
 
 /// The pseudo-element getComputedStyle's `pseudoElt` names, or `None` when it names none

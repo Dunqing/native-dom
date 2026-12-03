@@ -83,12 +83,7 @@ pub(super) fn serialize_property(
             &style::custom_properties::Name::from(&POINTER_EVENTS_CARRIER[2..]),
         ));
         let carried = carried.trim();
-        if !carried.is_empty()
-            && !matches!(
-                carried,
-                "inherit" | "initial" | "unset" | "revert" | "revert-layer"
-            )
-        {
+        if !carried.is_empty() && !super::is_css_wide_keyword(carried) {
             return carried.to_owned();
         }
     }

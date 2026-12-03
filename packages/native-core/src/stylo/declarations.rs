@@ -87,11 +87,7 @@ fn components(value: &str) -> Option<Vec<&str>> {
                     Ok::<(), cssparser::ParseError<()>>(())
                 });
             }
-            cssparser::Token::Ident(ref ident)
-                if ["initial", "inherit", "unset", "revert", "revert-layer"]
-                    .iter()
-                    .any(|k| ident.eq_ignore_ascii_case(k)) =>
-            {
+            cssparser::Token::Ident(ref ident) if super::is_css_wide_keyword(ident) => {
                 return None;
             }
             _ => {}
@@ -582,12 +578,7 @@ impl Declarations {
         // Stylo's value is right when it is empty (the longhands differ in priority) or
         // a CSS-wide keyword (`outline: initial`).
         let stylo = self.stylo_value(&PropertyId::NonCustom(ShorthandId::Outline.into()));
-        if stylo.is_empty()
-            || matches!(
-                &*stylo,
-                "initial" | "inherit" | "unset" | "revert" | "revert-layer"
-            )
-        {
+        if stylo.is_empty() || super::is_css_wide_keyword(&stylo) {
             return None;
         }
         let explicit: Vec<String> = LONGHANDS
@@ -796,18 +787,7 @@ impl Declarations {
             // Stylo's Servo build parses only auto and none: keep the keyword in the
             // carrier, as stylesheets do.
             let keyword = value.trim().to_ascii_lowercase();
-            let svg = matches!(
-                keyword.as_str(),
-                "visiblepainted"
-                    | "visiblefill"
-                    | "visiblestroke"
-                    | "visible"
-                    | "painted"
-                    | "fill"
-                    | "stroke"
-                    | "all"
-                    | "bounding-box"
-            );
+            let svg = super::is_svg_pointer_events_keyword(&keyword);
             let value = if svg { "auto" } else { value };
             let result = self.set_one(name, value, important);
             if result == SetResult::Invalid {
@@ -1301,14 +1281,29 @@ mod tests {
 pub fn supports(condition_or_property: &str, value: Option<&str>) -> bool {
     let url = url_data();
     with_context(&url, |context| match value {
+        // As Chromium: the name is taken as it is (case-insensitive, whitespace
+        // included), and an empty value supports nothing, a custom property's included.
+        Some(value)
+            if value.is_empty() || condition_or_property.trim() != condition_or_property =>
+        {
+            false
+        }
         // A carried declaration becomes several carriers' (see `carry`): check its
         // grammar directly.
-        Some(value) if super::carried::is_carried(condition_or_property.trim()) => {
-            super::carried::expand(condition_or_property.trim(), value).is_some()
+        Some(value) if super::carried::is_carried(condition_or_property) => {
+            super::carried::expand(condition_or_property, value).is_some()
         }
         Some(value) => {
+            // Stylo's Servo build parses only `auto` and `none` for `pointer-events`; the
+            // SVG keywords hold as in Chromium (see `carry_svg_pointer_events`).
+            let value = if condition_or_property.eq_ignore_ascii_case("pointer-events")
+                && super::is_svg_pointer_events_keyword(&value.trim().to_ascii_lowercase())
+            {
+                "auto"
+            } else {
+                value
+            };
             let css = format!("{condition_or_property}:{value}");
-            let css = super::carry_unsupported(&css);
             let mut input = Parser::new(&css);
             input
                 .parse_entirely(|input| -> Result<(), cssparser::ParseError<()>> {
@@ -1328,7 +1323,7 @@ pub fn supports(condition_or_property: &str, value: Option<&str>) -> bool {
         }
         None => {
             let mut holds = |condition: &str| {
-                let css = super::carry_unsupported(condition);
+                let css = super::carry_unsupported_condition(condition);
                 let mut input = Parser::new(&css);
                 input
                     .parse_entirely(

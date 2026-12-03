@@ -95,8 +95,14 @@ pub(super) fn uncarry_svg_pointer_events(css: String) -> String {
     if !css.contains(POINTER_EVENTS_CARRIER) {
         return css;
     }
+    // A supports condition names the carrier (see `carry_svg_pointer_events`).
+    let condition = format!("({POINTER_EVENTS_CARRIER}: ");
+    let mut out = if css.contains(&condition) {
+        css.replace(&condition, "(pointer-events: ")
+    } else {
+        css
+    };
     let marker = format!(" {POINTER_EVENTS_CARRIER}: ");
-    let mut out = css;
     while let Some(at) = out.find(&marker) {
         let value_start = at + marker.len();
         let Some(len) = out[value_start..].find(';') else {
@@ -105,10 +111,7 @@ pub(super) fn uncarry_svg_pointer_events(css: String) -> String {
         let value = out[value_start..value_start + len].to_owned();
         out.replace_range(at..value_start + len + 1, "");
         let keyword = value.trim_end_matches(" !important").to_owned();
-        if !matches!(
-            keyword.as_str(),
-            "auto" | "none" | "inherit" | "initial" | "unset" | "revert" | "revert-layer"
-        ) {
+        if super::is_svg_pointer_events_keyword(&keyword) {
             if let Some(declared) = out[..at].rfind("pointer-events: auto") {
                 let start = declared + "pointer-events: ".len();
                 out.replace_range(start..start + "auto".len(), &keyword);
