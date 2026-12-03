@@ -121,6 +121,9 @@ function distCounters(root: string): Sample {
       counters[`browser:${entry}`] = sumBytes(closure);
     }
     counters["browser:entries-closure"] = sumBytes(all);
+    // Vite reads the map a module names and keeps it, with its sourcesContent, in the
+    // transform result and the fs module cache entry the worker reads.
+    counters["browser:entries-closure-maps"] = sumBytes(sourceMaps(all));
   }
   const runtimeIndex = join(root, "packages/runtime/dist/index.js");
   if (existsSync(runtimeIndex)) {
@@ -147,6 +150,19 @@ function staticClosure(entry: string): Set<string> {
     }
   }
   return seen;
+}
+
+/** The source map files the modules in `files` name in their sourceMappingURL comment. */
+function sourceMaps(files: Iterable<string>): string[] {
+  const maps: string[] = [];
+  for (const file of files) {
+    const url = /\/\/# sourceMappingURL=([^\s]+)\s*$/.exec(readFileSync(file, "utf8"))?.[1];
+    if (url && !url.startsWith("data:")) {
+      const map = resolve(dirname(file), url);
+      if (existsSync(map)) maps.push(map);
+    }
+  }
+  return maps;
 }
 
 function sumBytes(files: Iterable<string>): number {

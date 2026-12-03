@@ -54,6 +54,19 @@ say which of them native-dom sets, which it recommends, and which are upstream's
   D8, the default "no change now"): making the global the event target would change what
   existing suites see.
 
+- `@native-dom/vitest`'s `dist/browser` is built without source maps (t350, t258 finding I10).
+  In browser mode those modules reach the worker through Vite, which reads the map a module
+  names and keeps it, with its `sourcesContent`, in the transform result and the fs module cache
+  entry the worker reads for each file: 140 KB of maps beside 64 KB of code in the static
+  closure of the browser entries (the screen's `browser:entries-closure-maps`, on main
+  84847cd). The loss: a stack frame inside this package's browser code (a command or the
+  setup file) points at the line in `dist/browser/*.js`, which is unminified, instead of at
+  `src/browser/*.ts`; frames in the suite's own code map as before. The `.d.ts` maps go too:
+  tsdown turns JavaScript maps on whenever declaration maps are, so the build passes
+  `--no-sourcemap --no-dts.sourcemap`, and those maps pointed into `src/`, which the package
+  doesn't publish. The package's Node entries keep their maps: Node loads them without Vite and
+  reads a map only under `--enable-source-maps`.
+
 - `nativeDomBrowser()` makes the client optimizer bundle `@testing-library/dom` from the ESM
   build its `module` field names (v13), a temporary workaround for a Vitest bug v10 found.
   Outside browser mode Vitest resolves with `mainFields: []` and without the `module`

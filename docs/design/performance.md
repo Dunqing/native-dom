@@ -370,7 +370,8 @@ pnpm --filter @native-dom/bench screen -- --sides=base=/path/to/base,head=$PWD -
 It reports counters, which repeat exactly or within about 1%:
 
 - `dist`: bytes a browser-mode worker fetches through Vite (the static import
-  closure of `@native-dom/vitest/browser`'s entries) and the runtime's dist.
+  closure of `@native-dom/vitest/browser`'s entries, and the source maps they name)
+  and the runtime's dist.
 - `import-runtime`: JS bytes allocated and retained by loading the runtime,
   which a worker pays when it loads the environment.
 - `env-setup`: the Vitest environment's setup and teardown, first file and per
