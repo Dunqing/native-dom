@@ -1,0 +1,36 @@
+{
+  "task": "t241",
+  "attempt": 1,
+  "status": "landed",
+  "sha": {
+    "main": "b1fd47fbd83e5d2594eb8073d229699adf46ae57",
+    "commits": [
+      "6d4e636",
+      "5728ba2",
+      "05afa99",
+      "7e92b39",
+      "b1fd47f"
+    ]
+  },
+  "wip_branch": "wip/perf-2-t241 (pre-rebase WIP), wip/perf-2-t241-r1 (rebased on 587227c), wip/perf-2-t241-r2 (= main b1fd47f); delete all three",
+  "gate": "AGENTS.md gate passed at b1fd47f (rebased on main 7e3f16a): cargo fmt --check, pnpm -w check, typecheck, test, build, pack:js:check, test:consumer, release:packages:pack (runtime and jest-environment are published), debug layout napi build and './packages/*' tests. Also passed on the earlier rebase (2799bc3 on 587227c). No native-core or workspace config change, so no native-core-layout/package jobs.",
+  "wpt": "Full manifest at 2799bc3+wpt record (main 587227c + this change, release binding): 0 unexpected failures, 99401/106673 subtests vs main's recorded 99398; +3 in customizable-select/select-value-selectedOption.html (recorded). happy-dom upstream: 0 unexpected (only timing values in expected-fail messages changed; report not committed). Not rerun after the second rebase onto 7e3f16a (native-core hit-testing, img loading, document.open, wrapper fixes): only the gate reran.",
+  "realworld": "Not a full-suite run (lower-usage instruction). On e18b853 + change (release binding, no layout): the 5 Mattermost files holding the removed known failures (post_component, post/index, use_graph_option_join, export_menu, post_list_virtualized) pass 107/107 under @native-dom/jest-environment; Directus v-date-picker.test.ts passes 68/68 under @native-dom/vitest. Removed Mattermost groups detached EventTarget (41), Screen accessors (6), DOMException realm (2), window.print (1), and Directus's select.value group (1).",
+  "measurement": "Screen (pnpm --filter @native-dom/bench screen, base e18b853 vs head d64c56b, same release binding md5 44935986): no CHANGED row; every counter identical (events jsBytesPerOp 1282 both, import-runtime retained 4.04M both). events nsPerOpMedian over 10 runs per side: base 3981-5064, head 3362-4620 (-4.4%, within spread). The hot-path change is one `this == null` check per add/remove/dispatch with no allocation change, so per the brief no timing round ran; peak PSS not measured (no allocation or retention change).",
+  "summary": [
+    "Detached EventTarget add/removeEventListener and dispatchEvent (undefined/null this) run on the test environment's window, as WebIDL/Chromium 158 use the global; the window is the latest one created with uncaughtErrors: 'host' (held by WeakRef); without one they throw 'Illegal invocation'.",
+    "@native-dom/jest-environment points Node's DOMException.prototype at the test file's Error.prototype during setup and restores it at teardown, so DOMException instanceof Error in a test.",
+    "Screen's attributes are Screen.prototype getters; window.print() is a no-op; select.value with no matching option gives value '' and selectedIndex -1.",
+    "Decision recorded in docs/design/defaults.md, 'The global of shared interfaces'. All five items are standard behavior Firefox shares, so no profile seam was needed. Items 4 and 7 stayed with t258 per the brief."
+  ],
+  "gotchas": [
+    "Main moved twice during hour-long gate runs (13 then 10 commits). `git reset --soft origin/main` after a fetch put old-tree commits on the new main (would have reverted upstream files such as pass-counts.json); caught before pushing. Rebuild commits on the old base, then rebase.",
+    "WPT --reclassify is joined to packages/bench like --report, even when absolute: pass ../../tmp/wpt-raw-report.json.",
+    "Running Directus files directly: vitest filters from the repository root (test.dir), and the out-of-tree @native-dom/vitest install needs the suite's vitest symlinked into .native-dom-install/node_modules.",
+    "The screen's events probe is bimodal (base medians 3.5k and 4.5k ns over 3 runs); 10 runs settled it."
+  ],
+  "follow_ups": [
+    "Screen.onchange (and ScreenDetailed/ScreenDetails attributes) are still own data properties; Chromium has prototype accessors. No real-world test found needing them."
+  ],
+  "outward_actions": "Pushed main 7e3f16a..b1fd47f and the three wip branches above. No PR, tag, release, npm or workflow action."
+}
