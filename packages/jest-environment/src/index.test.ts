@@ -64,6 +64,41 @@ describe("@native-dom/jest-environment", () => {
     }
   });
 
+  it("makes DOMException an Error of the test file's realm until teardown", async () => {
+    const environment = createEnvironment();
+    await environment.setup();
+    const thrown = `let caught; try { document.createElement("1"); } catch (error) { caught = error; }`;
+    expect(
+      run(
+        environment,
+        `${thrown} [new DOMException("x") instanceof Error, caught instanceof DOMException,
+          caught instanceof Error, Object.prototype.toString.call(caught)]`
+      )
+    ).toEqual([true, true, true, "[object DOMException]"]);
+    await environment.teardown();
+    expect(new DOMException("x")).toBeInstanceOf(Error);
+  });
+
+  it("runs detached EventTarget methods on the window, as in Chromium", async () => {
+    const environment = createEnvironment();
+    await environment.setup();
+    expect(
+      run(
+        environment,
+        `"use strict";
+         const calls = [];
+         const detached = document.body.addEventListener;
+         detached("ping", () => calls.push("detached"));
+         addEventListener("ping", () => calls.push("global"));
+         window.dispatchEvent(new Event("ping"));
+         const { dispatchEvent } = document.body;
+         dispatchEvent(new Event("ping"));
+         calls`
+      )
+    ).toEqual(["detached", "global", "detached", "global"]);
+    await environment.teardown();
+  });
+
   it("makes window, document, location and top unforgeable, as in Chromium", async () => {
     const environment = createEnvironment();
     await environment.setup();

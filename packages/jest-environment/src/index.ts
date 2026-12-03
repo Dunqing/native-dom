@@ -37,6 +37,7 @@ export default class NativeDomEnvironment extends TestEnvironment {
   readonly #projectConfig: EnvironmentConfig["projectConfig"];
   #window: { close(): void } | null = null;
   #restoreInterfaces: (() => void) | null = null;
+  #restoreDOMException: (() => void) | null = null;
 
   /**
    * Packages resolve with the `browser` export condition, as under jest-environment-jsdom,
@@ -103,6 +104,7 @@ export default class NativeDomEnvironment extends TestEnvironment {
       globals,
       globalProxyHandler(this)
     );
+    this.#restoreDOMException = adoptDOMException(this.global, globals.get("DOMException"));
     // The modern fake timers pick the timers they fake from the global when they are
     // created, which jest-environment-node does before the window is installed, so
     // `jest.useFakeTimers()` would leave requestAnimationFrame and requestIdleCallback
@@ -126,6 +128,8 @@ export default class NativeDomEnvironment extends TestEnvironment {
     this.#window = null;
     this.#restoreInterfaces?.();
     this.#restoreInterfaces = null;
+    this.#restoreDOMException?.();
+    this.#restoreDOMException = null;
     await super.teardown();
   }
 }
@@ -256,6 +260,31 @@ function interfaceTargets(global: object, globals: ReadonlyMap<string, unknown>)
     addClass(Object.getPrototypeOf(shared.Uint8Array));
   }
   return targets;
+}
+
+/**
+ * DOMException is the worker's own (Node's), so its prototype inherits from the worker's
+ * `Error.prototype`, and `new DOMException() instanceof Error` was false in a test file,
+ * whose `Error` is its context's. As in a browser, where DOMException.prototype inherits from
+ * the window's `Error.prototype`, the file's context gets it for the file's run, and
+ * teardown puts the worker's back, so the prototype doesn't keep the file's context alive.
+ */
+function adoptDOMException(global: object, domException: unknown): (() => void) | null {
+  const contextError = (global as { Error?: unknown }).Error;
+  if (typeof domException !== "function" || typeof contextError !== "function") {
+    return null;
+  }
+  const prototype = domException.prototype as object;
+  const original = Object.getPrototypeOf(prototype) as object | null;
+  const contextPrototype = (contextError as { prototype: object }).prototype;
+  if (original === contextPrototype || !Reflect.setPrototypeOf(prototype, contextPrototype)) {
+    return null;
+  }
+  return () => {
+    if (Object.getPrototypeOf(prototype) === contextPrototype) {
+      Reflect.setPrototypeOf(prototype, original);
+    }
+  };
 }
 
 /**

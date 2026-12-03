@@ -419,6 +419,23 @@ assigning it navigates (`[PutForwards=href]`).
 Mantine, the only Jest suite in the real-world harness, never replaces `location`; no
 real-world suite uses `register`.
 
+## The global of shared interfaces
+
+Every window shares the runtime's interface objects, where a browser makes them per
+realm, so an operation can't tell which window's global it belongs to. Two places where
+Chromium relies on the realm use the test environment's window instead:
+
+- An `EventTarget` method called with an undefined or null `this` (a detached
+  `document.body.removeEventListener`) runs on the global object, as WebIDL's operations
+  do. The global is the latest window created with `uncaughtErrors: "host"`, which every
+  test environment uses; without one, the call throws Chromium's "Illegal invocation"
+  TypeError. Mattermost's post components (41 tests) call them detached.
+- Under `@native-dom/jest-environment`, `DOMException` is Node's, whose prototype inherits
+  from the worker's `Error.prototype`, not the test file's. Setup points it at the file's
+  `Error.prototype`, as a browser's inherits from its window's, so `new DOMException()
+  instanceof Error` holds in a test; teardown puts the worker's back, so the prototype
+  doesn't keep the file's context alive. Under Vitest the tests run in the worker's realm.
+
 ## Jest export conditions
 
 `@native-dom/jest-environment` resolves packages with `customExportConditions`
