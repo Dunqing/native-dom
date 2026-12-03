@@ -16,12 +16,15 @@
 // - The worker state's current test file (currentTestPath()), the testPath a
 //   browser command's context gets.
 // - The worker state's rpc (its fetch and fetchWarmModules calls), wrapped by
-//   refreshWarmModulesAfterEntry().
+//   refreshWarmModulesAfterEntry(), and the format of the module files Vitest's
+//   fs module cache hands the worker (`tmp`: the code, "\n//# vitestSourceMap=",
+//   the map), which it reads (readCachedModule()).
 //
 // Everything else uses public exports: @vitest/browser/locators' Locator and
 // selectorEngine, and the `vitest/browser` API. They are checked against the
 // one Vitest major this package supports (AGENTS.md: only the latest), and
 // checkVitestVersions() refuses any other with an error naming the package.
+import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 
@@ -166,6 +169,85 @@ interface WorkerRpc {
   fetchWarmModules(environment: string, files: string[]): Promise<Record<string, any> | null>;
 }
 
+// What separates a cached module's code from its source map in the files Vitest's fs module
+// cache writes (splitSourceMap in Vitest).
+const SOURCE_MAP_SEPARATOR = Buffer.from("\n//# vitestSourceMap=");
+
+// The code (before the separator) or the source map (after it) of a file Vitest's fs module
+// cache wrote, decoded from the bytes into its own string; undefined when it is gone or empty.
+function readCachedPart(tmp: string, part: "code" | "sourceMap"): string | undefined {
+  let content: Buffer;
+  try {
+    content = readFileSync(tmp);
+  } catch {
+    return undefined;
+  }
+  const at = content.lastIndexOf(SOURCE_MAP_SEPARATOR);
+  if (part === "code") return content.toString("utf8", 0, at === -1 ? content.length : at);
+  return at === -1
+    ? undefined
+    : content.toString("utf8", at + SOURCE_MAP_SEPARATOR.length) || undefined;
+}
+
+/**
+ * A `cached` fetch result (a module Vitest's fs module cache answers) as the code result the
+ * module runner evaluates, whose code is read from the file each time it is asked for, and the
+ * source map the first time. Vitest's own path reads the whole file into one string and slices
+ * the code and the map out of it, and the runner keeps the result (`module.meta`) for as long
+ * as the module is evaluated, so it keeps all of the file alive: the code, its map and the map's
+ * sourcesContent, a two-byte string as soon as the module has one non-Latin-1 character. For
+ * `@vuetify/v0`'s components chunk (521 KB) that is 4.7 MB per worker. The runner reads the
+ * code once to evaluate the module (again only to evaluate it once more, for an automock), and
+ * V8 keeps the evaluated source itself. Vitest reads the map for every stack frame it maps (it
+ * checks `meta.sourceMap` before its decoded copy), so the map is kept once read. A file
+ * without a map after the code is left to Vitest.
+ */
+function readCachedModule(result: any): any {
+  if (!result?.cached || typeof result.tmp !== "string") return result;
+  const { tmp } = result;
+  let content: Buffer;
+  try {
+    content = readFileSync(tmp);
+  } catch {
+    // Vitest's own read reports it.
+    return result;
+  }
+  const at = content.lastIndexOf(SOURCE_MAP_SEPARATOR);
+  // No map after the code (a module without one, or a Vitest release that inlines it into the
+  // code): Vitest's own read keeps nothing more than the code.
+  if (at === -1 || at + SOURCE_MAP_SEPARATOR.length === content.length) return result;
+  const { cached: _cached, tmp: _tmp, ...rest } = result;
+  let sourceMap: string | undefined | null = null;
+  return Object.defineProperties(rest, {
+    code: { enumerable: true, configurable: true, get: () => readCachedPart(tmp, "code") },
+    sourceMap: {
+      enumerable: true,
+      configurable: true,
+      get: () => (sourceMap === null ? (sourceMap = readCachedPart(tmp, "sourceMap")) : sourceMap)
+    }
+  });
+}
+
+// A warm-modules snapshot whose `cached` entries are read as readCachedModule() reads them, each
+// when the runner first asks for it.
+function readWarmModules(warm: Record<string, any> | null): Record<string, any> | null {
+  if (!warm) return warm;
+  const result: Record<string, any> = {};
+  for (const [id, entry] of Object.entries(warm)) {
+    if (!entry?.cached) {
+      result[id] = entry;
+      continue;
+    }
+    let read: any;
+    Object.defineProperty(result, id, {
+      enumerable: true,
+      configurable: true,
+      get: () => (read ??= readCachedModule(entry))
+    });
+  }
+  return result;
+}
+
 // The rpcs refreshWarmModulesAfterEntry() returned. Not a marker property: Vitest's rpc is a
 // proxy that answers every property with a remote call.
 const refreshedRpcs = new WeakSet<object>();
@@ -184,6 +266,10 @@ const unwrapId = (id: string) =>
  * server fetch is replaced: the runner's mock, builtin, `cached` and first
  * snapshot checks still run before it. Remove this once Vitest requests the
  * snapshot after the test file's entry (docs/design/vitest-integration.md).
+ *
+ * The wrapper also reads the modules Vitest's fs module cache answers, from the server and
+ * from both snapshots, so that the module runner doesn't keep their source maps
+ * (readCachedModule()).
  */
 export function refreshWarmModulesAfterEntry(
   state: any = (globalThis as any).__vitest_worker__
@@ -204,16 +290,21 @@ export function refreshWarmModulesAfterEntry(
         (Object.hasOwn(warm, id) ? warm[id] : Object.hasOwn(warm, rawId) ? warm[rawId] : undefined);
       if (hit) return hit;
     }
-    const result = await rpc!.fetch(...args);
+    const result = readCachedModule(await rpc!.fetch(...args));
     if (!snapshot && importer == null && result?.file && files.has(result.file)) {
       snapshotEnvironment = environment;
-      snapshot = rpc!.fetchWarmModules(environment, [...files]).catch(() => null);
+      snapshot = rpc!.fetchWarmModules(environment, [...files]).then(readWarmModules, () => null);
     }
     return result;
   }
+  // Vitest's own first snapshot.
+  const fetchWarmModules = async (...args: Parameters<WorkerRpc["fetchWarmModules"]>) =>
+    readWarmModules(await rpc!.fetchWarmModules(...args));
   state.rpc = new Proxy(rpc, {
     get(target, key) {
-      return key === "fetch" ? fetch : (target as any)[key];
+      if (key === "fetch") return fetch;
+      if (key === "fetchWarmModules") return fetchWarmModules;
+      return (target as any)[key];
     }
   });
   refreshedRpcs.add(state.rpc);

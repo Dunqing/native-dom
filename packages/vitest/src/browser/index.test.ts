@@ -1,4 +1,5 @@
-import { cpSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { isMainThread } from "node:worker_threads";
@@ -573,6 +574,62 @@ describe("refreshWarmModulesAfterEntry()", () => {
     refreshWarmModulesAfterEntry(state);
     expect(state.rpc).toBe(wrapped);
     expect(state.rpc.other()).toBe("other");
-    expect(state.rpc.fetchWarmModules).toBe(rpc.fetchWarmModules);
+    expect(state.rpc.fetchWarmModules).not.toBe(rpc.fetchWarmModules);
+  });
+
+  // A file as Vitest's fs module cache writes it: the code, then the map after the separator.
+  function cachedModule(dir: string, name: string, file: string) {
+    const tmp = join(dir, name);
+    // "é" makes the file a two-byte string when read whole, as @vuetify/v0's chunks are.
+    writeFileSync(
+      tmp,
+      `export const e = "é";\n//# vitestSourceMap={"version":3,"mappings":"AAAA"}`
+    );
+    return { cached: true, tmp, file, id: file, url: file, invalidate: false };
+  }
+
+  it("reads cached modules as their code and the source map when it is asked for", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "nd-maps-"));
+    try {
+      const own = cachedModule(dir, "own", "/p/src/own.ts");
+      const warmDependency = cachedModule(dir, "warm-dep", "/p/node_modules/warm/index.mjs");
+      const plain = { code: "", file: "/p/src/plain.ts", id: "/p/src/plain.ts", url: "/x" };
+      // Vitest 5.1.0 writes the map into the code: left to Vitest.
+      const inline = cachedModule(dir, "inline", "/p/src/inline.ts");
+      writeFileSync(
+        inline.tmp,
+        "export {};\n//# sourceMappingURL=data:application/json;base64,e30="
+      );
+      const rpc = {
+        fetch: async (id: string, ..._rest: unknown[]): Promise<any> =>
+          id === "/p/src/own.ts" ? own : id === "/p/src/inline.ts" ? inline : plain,
+        fetchWarmModules: async (..._args: unknown[]): Promise<Record<string, any>> => ({
+          "/p/node_modules/warm/index.mjs": warmDependency,
+          "/p/src/plain.ts": plain
+        })
+      };
+      const state = { rpc, ctx: { files: [{ filepath: "/test/a.test.ts" }] } };
+      refreshWarmModulesAfterEntry(state);
+      const read = await state.rpc.fetch("/p/src/own.ts", "/test/a.test.ts", "client");
+      expect(read).not.toHaveProperty("cached");
+      expect(read).not.toHaveProperty("tmp");
+      expect(read).toMatchObject({ file: "/p/src/own.ts", id: "/p/src/own.ts", invalidate: false });
+      expect(read.code).toBe('export const e = "é";');
+      expect(read.sourceMap).toBe('{"version":3,"mappings":"AAAA"}');
+      // Read once: Vitest asks for it for every stack frame it maps.
+      rmSync(own.tmp);
+      expect(read.sourceMap).toBe('{"version":3,"mappings":"AAAA"}');
+      expect(await state.rpc.fetch("/p/src/plain.ts", "/test/a.test.ts", "client")).toBe(plain);
+      expect(await state.rpc.fetch("/p/src/inline.ts", "/test/a.test.ts", "client")).toBe(inline);
+      // Vitest's own snapshot: each entry read when the runner asks for it.
+      const warm = (await state.rpc.fetchWarmModules("client", ["/test/a.test.ts"]))!;
+      expect(Object.hasOwn(warm, "/p/node_modules/warm/index.mjs")).toBe(true);
+      expect(warm["/p/src/plain.ts"]).toBe(plain);
+      rmSync(warmDependency.tmp);
+      // Gone before it was read: left to Vitest's own read, which reports it.
+      expect(warm["/p/node_modules/warm/index.mjs"]).toBe(warmDependency);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

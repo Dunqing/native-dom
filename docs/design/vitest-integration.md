@@ -85,6 +85,27 @@ say which of them native-dom sets, which it recommends, and which are upstream's
   peak PSS stayed within the A/A spread on base-ui-solid, Preact, Vuetify, bits-ui, VueUse and
   Umbraco.UI.
 
+- The browser path's worker reads the modules Vitest's fs module cache answers itself (t265,
+  `readCachedModule()` in `vitest-internals.ts`, in the `rpc` wrapper below), when the file
+  keeps the source map after the code (`//# vitestSourceMap=`, Vitest 5.1.2): the result it
+  gives the module runner reads the code from the file each time it is asked for, and the map
+  the first time. Vitest's own path reads the whole file into one string and slices the code
+  and the map out of it, and the runner keeps the result (`module.meta`) for as long as the
+  module is evaluated, so the whole file stayed alive in every worker: the transformed code,
+  its map and the map's `sourcesContent`, a two-byte string as soon as the module has one
+  non-Latin-1 character. The runner reads the code once to evaluate the module (V8 keeps the
+  evaluated source itself); Vitest reads the map to map a stack trace, for every frame, so it
+  is kept once read, and stack traces map as before. Files without a map after the code (Vitest
+  5.1.0 inlines it into the code) are left to Vitest. When the `vue` alias made the pattern
+  above inline `@vuetify/v0` and `vue-router` (8e608a0), each Vuetify worker kept 4.7 MB for
+  v0's 521 KB components chunk alone, and Vuetify browser mode in files mode (t161 list,
+  `--maxWorkers=4`) rose 8.6% in peak PSS against 8e608a0's parent. With this, its peak PSS is
+  back at dcde128's (+0.3%; 8 rounds) and 6.1% below main 3f35001's, and wall time is 2.9%
+  below main's (2.5% above dcde128's, within the run's spread). A version that kept the map in
+  memory as its own string recovered only 4 of the 7 points (research
+  `data/2026-12-03-t265/` on the research branch). Remove it if Vitest stops retaining the
+  whole file (upstream issue: TODO, not filed yet).
+
 - The browser path's setup file asks Vitest's server for its warm-modules snapshot
   (`fetchWarmModules`, vitest#10708) again once the test file's entry has been fetched, and
   answers later dependency fetches from it (t197, wrapping the worker state's `rpc.fetch`).
