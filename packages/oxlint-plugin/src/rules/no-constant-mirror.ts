@@ -1,11 +1,25 @@
 // `native-dom/no-constant-mirror` reports assertions that restate an
 // imported constant, such as `expect(DEFAULT_TIMEOUT).toBe(5000)`.
 
-import { definitionsOf, unwrap, type Identifier, type Node, type Rule } from "../shared.ts";
+import {
+  definitionsOf,
+  isFunction,
+  unwrap,
+  type Identifier,
+  type Node,
+  type Rule
+} from "../shared.ts";
 
 const MATCHERS = new Set(["toBe", "toEqual", "toStrictEqual"]);
 /** Members that read runtime state, not a constant's value. */
 const STATE_MEMBERS = new Set(["values", "state", "current"]);
+/**
+ * Members that read a collection's contents. A collection exported as a
+ * constant can still be filled at run time, as in `emit("x")` followed by
+ * `expect(EVENTS.length).toBe(1)`, so these reads count as runtime state
+ * after a call (see `followsCall`).
+ */
+const COLLECTION_MEMBERS = new Set(["length", "size"]);
 const UPPER_CASE = /^[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*$/;
 
 const MESSAGES = {
@@ -28,8 +42,26 @@ export const noConstantMirror: Rule = {
 
   create(context) {
     const sourceCode = context.sourceCode;
+    // Start offsets of the calls visited so far that are not part of an
+    // `expect(...)` chain, in increasing order (calls are visited in source
+    // order of their start).
+    const callStarts: number[] = [];
+
+    /**
+     * Whether a call outside `expect(...)` chains starts before `node` in
+     * the body of the function that contains it.
+     */
+    const followsCall = (node: Node) => {
+      let fn = node.parent;
+      while (fn && !isFunction(fn)) fn = fn.parent;
+      if (!fn) return false;
+      const last = callStarts[callStarts.length - 1];
+      return last !== undefined && last >= (fn.body as Node).range[0] && last < node.range[0];
+    };
+
     return {
       CallExpression(node) {
+        if (!isExpectChain(node)) callStarts.push(node.range[0]);
         const callee = node.callee as Node;
         if (callee.type !== "MemberExpression" || callee.computed === true) return;
         const property = callee.property as Node;
@@ -41,8 +73,10 @@ export const noConstantMirror: Rule = {
         const subject = (expectCall.arguments as Node[])[0];
         if (!subject) return;
 
-        const root = constantRoot(unwrap(subject));
-        if (!root || !UPPER_CASE.test(root.name) || root.name.length < 2) return;
+        const read = constantRoot(unwrap(subject));
+        if (!read || !UPPER_CASE.test(read.root.name) || read.root.name.length < 2) return;
+        if (read.collection && followsCall(node)) return;
+        const root = read.root;
         const imported = definitionsOf(sourceCode, root)?.some(
           (definition) => definition.type === "ImportBinding"
         );
@@ -71,11 +105,14 @@ function isExpect(callee: Node): boolean {
 }
 
 /**
- * The root identifier of `X`, `X.a.b`, or `X["a"]`, or undefined for other
- * shapes and for chains that read `.values`, `.state`, or `.current`.
+ * The root identifier of `X`, `X.a.b`, or `X["a"]`, and whether the chain
+ * reads a collection's contents (`.length`, `.size`, or an index such as
+ * `X[0]`); undefined for other shapes and for chains that read `.values`,
+ * `.state`, or `.current`.
  */
-function constantRoot(node: Node): Identifier | undefined {
+function constantRoot(node: Node): { root: Identifier; collection: boolean } | undefined {
   let current = node;
+  let collection = false;
   while (current.type === "MemberExpression") {
     const property = current.property as Node;
     let name: unknown;
@@ -83,9 +120,22 @@ function constantRoot(node: Node): Identifier | undefined {
     else if (current.computed === true && property.type === "Literal") name = property.value;
     else return undefined;
     if (typeof name === "string" && STATE_MEMBERS.has(name)) return undefined;
+    if (typeof name === "number" || (typeof name === "string" && COLLECTION_MEMBERS.has(name))) {
+      collection = true;
+    }
     current = unwrap(current.object as Node);
   }
-  return current.type === "Identifier" ? (current as Identifier) : undefined;
+  return current.type === "Identifier" ? { root: current as Identifier, collection } : undefined;
+}
+
+/** Whether a call is `expect(...)` or a call on its chain, such as `expect(x).toBe(1)`. */
+function isExpectChain(call: Node): boolean {
+  let current = unwrap(call.callee as Node);
+  for (;;) {
+    if (current.type === "MemberExpression") current = unwrap(current.object as Node);
+    else if (current.type === "CallExpression") current = unwrap(current.callee as Node);
+    else return current.type === "Identifier" && current.name === "expect";
+  }
 }
 
 /**

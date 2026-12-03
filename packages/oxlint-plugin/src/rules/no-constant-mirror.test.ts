@@ -20,6 +20,11 @@ describe("plugin", () => {
 tester.run("no-constant-mirror", rule, {
   valid: [
     {
+      name: "collection contents read after a call are runtime state",
+      code: `${VT}import { EVENTS, emit } from "./events";
+test("a", () => { emit("x"); expect(EVENTS.length).toBe(1); expect(EVENTS[0]).toBe("x"); });`
+    },
+    {
       name: "constant compared with a computed value",
       code: `${VT}test("a", () => { expect(MAX_RETRIES).toBe(retries()); });`
     },
@@ -89,6 +94,18 @@ import API_VERSION from "./version";
 import * as LIMITS from "./limits";
 test("a", () => { expect.soft(API_VERSION).toBe("v2"); expect(LIMITS.MAX).toBe(10); });`,
       errors: [mirror, mirror]
+    },
+    {
+      name: "collection contents with no call before the assertion",
+      code: `${VT}import { COLORS } from "./colors";
+test("a", () => { expect(COLORS.length).toBe(3); });`,
+      errors: [{ ...mirror, line: 4 }]
+    },
+    {
+      name: "a call before the assertion does not excuse other members",
+      code: `${VT}import { LIMITS } from "./limits";
+test("a", () => { render(); expect(LIMITS.max).toBe(5); });`,
+      errors: [{ ...mirror, line: 4 }]
     }
   ]
 });

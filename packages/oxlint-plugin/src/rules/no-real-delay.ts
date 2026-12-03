@@ -3,6 +3,7 @@
 // fake-timer region and without a `real-delay: <reason>` comment.
 
 import {
+  commentsAbove,
   definitionsOf,
   enclosingDescribe,
   isFunction,
@@ -44,10 +45,16 @@ const MESSAGES = {
 
 interface Delay {
   node: Node;
-  /** Milliseconds, or undefined when the rule cannot compute them. */
-  ms: number | undefined;
   /** Whether fake timers make the delay instant. */
   fakeable: boolean;
+  /**
+   * The delay in milliseconds (undefined when the rule cannot compute it),
+   * or undefined when the call turns out not to be a delay. Called at the
+   * end of the file and only for delays that would otherwise be reported,
+   * since it may need scope analysis; it may return undefined for a delay
+   * shorter than `minMs` without checking the rest.
+   */
+  resolve: () => { ms: number | undefined } | undefined;
 }
 
 interface TimerSwitch {
@@ -118,8 +125,12 @@ export const noRealDelay: Rule = {
           (callee.property as Node).type === "Identifier" &&
           (callee.property as Identifier).name === "waitForTimeout"
         ) {
-          const args = node.arguments as Node[];
-          delays.push({ node, ms: args[0] ? staticNumber(args[0]) : 0, fakeable: false });
+          const ms = (node.arguments as Node[])[0];
+          delays.push({
+            node,
+            fakeable: false,
+            resolve: () => ({ ms: ms ? staticNumber(ms) : 0 })
+          });
         }
       },
 
@@ -127,36 +138,44 @@ export const noRealDelay: Rule = {
         const argument = unwrap(node.argument as Node);
         const promiseDelay = promiseTimeoutDelay(argument);
         if (promiseDelay) {
-          delays.push({ node, ms: promiseDelay.ms, fakeable: true });
+          delays.push({ node, fakeable: true, resolve: promiseDelay });
           return;
         }
         if (argument.type !== "CallExpression") return;
         const callee = unwrap(argument.callee as Node);
         const args = argument.arguments as Node[];
-        if (isTimersPromisesSetTimeout(callee)) {
-          delays.push({ node, ms: args[0] ? staticNumber(args[0]) : 0, fakeable: true });
-          return;
-        }
-        if (callee.type === "Identifier" && DELAY_FUNCTION_NAMES.includes(callee.name as string)) {
-          const definitions = definitionsOf(sourceCode, callee as Identifier);
-          const declared = definitions?.some((definition) => definition.type !== "Parameter");
-          const ms = args.length === 1 ? staticNumber(args[0]!) : undefined;
-          if (declared && ms !== undefined) delays.push({ node, ms, fakeable: true });
-        }
+        const sleepForm =
+          callee.type === "Identifier" && DELAY_FUNCTION_NAMES.includes(callee.name as string);
+        if (!sleepForm && !mayBeTimersPromisesSetTimeout(callee)) return;
+        delays.push({
+          node,
+          fakeable: true,
+          resolve: () => {
+            if (isTimersPromisesSetTimeout(callee))
+              return { ms: args[0] ? staticNumber(args[0]) : 0 };
+            if (!sleepForm) return undefined;
+            const definitions = definitionsOf(sourceCode, callee as Identifier);
+            if (!definitions?.some((definition) => definition.type !== "Parameter"))
+              return undefined;
+            const ms = args.length === 1 ? staticNumber(args[0]!) : undefined;
+            return ms === undefined ? undefined : { ms };
+          }
+        });
       },
 
       "Program:exit"() {
         const fakeAt = fakeTimerState();
         for (const delay of delays) {
-          if (delay.ms !== undefined && delay.ms < minMs) continue;
           const owner = ownerOf(delay.node);
           if (!owner) continue;
           if (delay.fakeable && fakeAt(owner, delay.node)) continue;
           if (hasReason(sourceCode, statementOf(delay.node))) continue;
+          const resolved = delay.resolve();
+          if (!resolved || (resolved.ms !== undefined && resolved.ms < minMs)) continue;
           context.report({
             messageId: "realDelay",
             node: delay.node,
-            data: { delay: delay.ms === undefined ? "an unknown time" : `${delay.ms} ms` }
+            data: { delay: resolved.ms === undefined ? "an unknown time" : `${resolved.ms} ms` }
           });
         }
       }
@@ -178,7 +197,10 @@ export const noRealDelay: Rule = {
      * inside `owner`. The last `useFakeTimers` / `useRealTimers` call
      * before it in the same test or hook decides; without one, a
      * `beforeEach` / `beforeAll` hook of the nearest enclosing describe (or
-     * the file) that switches timers does, then top-level calls.
+     * the file) that switches timers does, then top-level calls. A call in
+     * a describe body counts as top level: describe bodies all run while
+     * the file is collected, before any test, so the last such call is in
+     * force for every test in the file.
      */
     function fakeTimerState(): (owner: Node, node: Node) => boolean {
       // Per test or hook, its switches in source order; top-level ones
@@ -214,8 +236,24 @@ export const noRealDelay: Rule = {
       };
     }
 
+    /**
+     * Whether a callee has a shape that `isTimersPromisesSetTimeout` can
+     * accept, which it checks only once the imports are known.
+     */
+    function mayBeTimersPromisesSetTimeout(callee: Node): boolean {
+      if (callee.type === "Identifier") return true;
+      return (
+        callee.type === "MemberExpression" &&
+        callee.computed !== true &&
+        (callee.property as Node).type === "Identifier" &&
+        (callee.property as Identifier).name === "setTimeout" &&
+        unwrap(callee.object as Node).type === "Identifier"
+      );
+    }
+
     function isTimersPromisesSetTimeout(callee: Node): boolean {
       if (callee.type === "Identifier") {
+        if (timerFunctions.size === 0) return false;
         return (
           definitionsOf(sourceCode, callee as Identifier)?.some((definition) =>
             timerFunctions.has(definition.node)
@@ -230,6 +268,7 @@ export const noRealDelay: Rule = {
       ) {
         const object = unwrap(callee.object as Node);
         return (
+          timerModules.size > 0 &&
           object.type === "Identifier" &&
           (definitionsOf(sourceCode, object as Identifier)?.some((definition) =>
             timerModules.has(definition.node)
@@ -242,39 +281,35 @@ export const noRealDelay: Rule = {
 
     /**
      * For `new Promise((resolve) => setTimeout(resolve, ms))` and its
-     * equivalent forms, the delay; otherwise undefined. The executor must
-     * do nothing but schedule the resolve, so promises that also settle
-     * on an event, or reject on a timeout, are not delays.
+     * equivalent forms, a `Delay.resolve` for it; otherwise undefined. The
+     * executor must do nothing but schedule the resolve, so promises that
+     * also settle on an event, or reject on a timeout, are not delays.
+     * `Promise` and a bare `setTimeout` must be the globals, which the
+     * returned function checks.
      */
-    function promiseTimeoutDelay(node: Node): { ms: number | undefined } | undefined {
+    function promiseTimeoutDelay(node: Node): Delay["resolve"] | undefined {
       if (node.type !== "NewExpression") return undefined;
       const callee = node.callee as Node;
       if (callee.type !== "Identifier" || callee.name !== "Promise") return undefined;
-      if (definitionsOf(sourceCode, callee as Identifier)) return undefined;
       const executor = (node.arguments as Node[])[0];
       if (!executor || !isFunction(executor)) return undefined;
       const resolve = (executor.params as Node[])[0];
       if (resolve?.type !== "Identifier") return undefined;
 
       const call = onlyCall(executor.body as Node);
-      if (!call || !isGlobalSetTimeout(call.callee as Node)) return undefined;
+      const timer = call && unwrap(call.callee as Node);
+      if (!timer || !isSetTimeoutShape(timer)) return undefined;
       const [handler, ms] = call.arguments as Node[];
       if (!handler || !callsOnly(handler, resolve.name as string)) return undefined;
-      return { ms: ms ? staticNumber(ms) : 0 };
-    }
-
-    function isGlobalSetTimeout(callee: Node): boolean {
-      const node = unwrap(callee);
-      if (node.type === "Identifier") {
-        return node.name === "setTimeout" && !definitionsOf(sourceCode, node as Identifier);
-      }
-      const chain = memberChain(node);
-      return (
-        chain !== undefined &&
-        TIMER_GLOBALS.has(chain.root) &&
-        chain.members.length === 1 &&
-        chain.members[0] === "setTimeout"
-      );
+      return () => {
+        const delay = ms ? staticNumber(ms) : 0;
+        if (delay !== undefined && delay < minMs) return undefined;
+        if (definitionsOf(sourceCode, callee as Identifier)) return undefined;
+        if (timer.type === "Identifier" && definitionsOf(sourceCode, timer as Identifier)) {
+          return undefined;
+        }
+        return { ms: delay };
+      };
     }
 
     /**
@@ -330,8 +365,11 @@ export const noRealDelay: Rule = {
 
 /**
  * For `vi.useFakeTimers()` / `jest.useFakeTimers()`, true; for
- * `useRealTimers()`, false; otherwise undefined. A `toFake` list without
- * `setTimeout` leaves timeouts real, so it does not count.
+ * `useRealTimers()`, false; otherwise undefined. Options that leave
+ * timeouts real, or let them take real time, make it false: a `toFake`
+ * list without `setTimeout`, `setTimeout` in Vitest's `toNotFake` or
+ * Jest's `doNotFake`, Vitest's `shouldAdvanceTime: true`, and Jest's
+ * `advanceTimers` set to `true` or a number.
  */
 function fakeTimerSwitch(call: Node): boolean | undefined {
   const chain = memberChain(call.callee as Node);
@@ -342,17 +380,35 @@ function fakeTimerSwitch(call: Node): boolean | undefined {
   const config = (call.arguments as Node[])[0];
   if (config?.type !== "ObjectExpression") return true;
   for (const property of config.properties as Node[]) {
-    const key = property.key as Node | undefined;
-    const value = property.value as Node | undefined;
-    if (property.type !== "Property" || key?.type !== "Identifier" || key.name !== "toFake") {
-      continue;
+    if (property.type !== "Property" || property.computed === true) continue;
+    const key = property.key as Node;
+    const name = key.type === "Identifier" ? key.name : key.value;
+    const value = property.value as Node;
+    switch (name) {
+      case "toFake":
+        if (value.type === "ArrayExpression" && !listsSetTimeout(value)) return false;
+        break;
+      case "toNotFake":
+      case "doNotFake":
+        if (value.type === "ArrayExpression" && listsSetTimeout(value)) return false;
+        break;
+      case "shouldAdvanceTime":
+        if (value.type === "Literal" && value.value === true) return false;
+        break;
+      case "advanceTimers":
+        if (value.type === "Literal" && (value.value === true || typeof value.value === "number")) {
+          return false;
+        }
+        break;
     }
-    if (value?.type !== "ArrayExpression") return true;
-    return (value.elements as (Node | null)[]).some(
-      (element) => element?.type === "Literal" && element.value === "setTimeout"
-    );
   }
   return true;
+}
+
+function listsSetTimeout(list: Node): boolean {
+  return (list.elements as (Node | null)[]).some(
+    (element) => element?.type === "Literal" && element.value === "setTimeout"
+  );
 }
 
 function isBeforeHook(hook: Node): boolean {
@@ -397,7 +453,19 @@ function callsOnly(handler: Node, resolve: string): boolean {
 }
 
 function hasReason(sourceCode: SourceCode, statement: Node): boolean {
-  return sourceCode
-    .getCommentsBefore(statement)
-    .some((comment: Comment) => comment.type !== "Shebang" && MARKER_PATTERN.test(comment.value));
+  return commentsAbove(sourceCode, statement).some(
+    (comment: Comment) => comment.type !== "Shebang" && MARKER_PATTERN.test(comment.value)
+  );
+}
+
+/** `setTimeout`, or `window.setTimeout` and the other global objects' forms. */
+function isSetTimeoutShape(node: Node): boolean {
+  if (node.type === "Identifier") return node.name === "setTimeout";
+  const chain = memberChain(node);
+  return (
+    chain !== undefined &&
+    TIMER_GLOBALS.has(chain.root) &&
+    chain.members.length === 1 &&
+    chain.members[0] === "setTimeout"
+  );
 }

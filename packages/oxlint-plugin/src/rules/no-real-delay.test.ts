@@ -109,6 +109,20 @@ tester.run("no-real-delay", rule, {
     {
       name: "waitForTimeout below minMs",
       code: `import { test } from "@playwright/test";\ntest("a", async ({ page }) => { await page.waitForTimeout(20); });`
+    },
+    {
+      name: "block-comment reason",
+      code: `${VT}test("a", async () => {
+  /* real-delay: the server under test enforces the delay with its own clock */
+  await new Promise((r) => setTimeout(r, 1000));
+});`
+    },
+    {
+      name: "fake timers turned on in another describe's body",
+      // Describe bodies all run before any test, so the call is in force
+      // for every test in the file.
+      code: `${VT}describe("fake", () => { vi.useFakeTimers(); });
+describe("b", () => { test("a", async () => { await new Promise((r) => setTimeout(r, 500)); }); });`
     }
   ],
   invalid: [
@@ -219,6 +233,47 @@ test("a", async () => { await new Promise((r) => setTimeout(r, 500)); });`,
       name: "delay in a nested callback",
       code: `${VT}test("a", async () => { await act(async () => { await new Promise((r) => setTimeout(r, 100)); }); });`,
       errors: [delay]
+    },
+    {
+      name: "trailing comment on the previous statement is not a reason",
+      code: `${VT}test("a", async () => {
+  const a = 1; // real-delay: waits for the server to flush
+  await new Promise((r) => setTimeout(r, 500));
+});`,
+      errors: [{ ...delay, line: 4 }]
+    },
+    {
+      name: "fake-timer options that leave timeouts real",
+      code: `${VT}test("a", async () => { vi.useFakeTimers({ toNotFake: ["setTimeout"] }); await new Promise((r) => setTimeout(r, 500)); });
+test("b", async () => { jest.useFakeTimers({ doNotFake: ["setTimeout"] }); await new Promise((r) => setTimeout(r, 500)); });
+test("c", async () => { vi.useFakeTimers({ shouldAdvanceTime: true }); await new Promise((r) => setTimeout(r, 500)); });
+test("d", async () => { jest.useFakeTimers({ advanceTimers: 1 }); await new Promise((r) => setTimeout(r, 500)); });`,
+      errors: [
+        { ...delay, line: 2 },
+        { ...delay, line: 3 },
+        { ...delay, line: 4 },
+        { ...delay, line: 5 }
+      ]
+    },
+    {
+      name: "globalThis.setTimeout, also with optional chaining",
+      code: `${VT}test("a", async () => { await new Promise((r) => globalThis.setTimeout(r, 500)); });
+test("b", async () => { await new Promise((r) => globalThis?.setTimeout(r, 500)); });`,
+      errors: [
+        { ...delay, line: 2 },
+        { ...delay, line: 3 }
+      ]
+    },
+    {
+      name: "it.fails",
+      code: `${VT}it.fails("a", async () => { await new Promise((r) => setTimeout(r, 500)); });`,
+      errors: [delay]
+    },
+    {
+      name: "sleep declared after the test",
+      code: `${VT}test("a", async () => { await sleep(500); });
+function sleep(ms: number) { return new Promise((r) => setTimeout(r, ms)); }`,
+      errors: [{ ...delay, line: 2 }]
     }
   ]
 });

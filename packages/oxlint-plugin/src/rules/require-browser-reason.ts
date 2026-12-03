@@ -4,18 +4,21 @@
 // `browser-required: <reason>` comment. End-to-end files are opt-in.
 
 import {
+  commentsAbove,
+  definitionsOf,
   enclosingDescribe,
+  HelperGraph,
   isDescribeCall,
   isFunction,
   isHookCall,
   isTestCall,
   isTypePosition,
+  isValueReference,
   statementOf,
   type Comment,
   type Identifier,
   type Node,
   type Rule,
-  type Scope,
   type SourceCode
 } from "../shared.ts";
 
@@ -35,14 +38,16 @@ export interface RequireBrowserReasonOptions {
 
 /**
  * Module specifiers whose import marks a file as a component-level browser
- * test file, which the rule checks by default. Entries ending in `*` match
- * by prefix.
+ * test file, which the rule checks by default: Playwright component
+ * testing, Vitest browser mode, and its framework renderers such as
+ * `vitest-browser-react`. Entries ending in `*` match by prefix.
  */
 export const BROWSER_TEST_MODULES: readonly string[] = [
   "@playwright/experimental-ct-*",
   "vitest/browser",
   "@vitest/browser",
-  "@vitest/browser/*"
+  "@vitest/browser/*",
+  "vitest-browser-*"
 ];
 
 /** Module specifiers whose import marks an end-to-end file (`e2e: true`). */
@@ -148,25 +153,25 @@ export const requireBrowserReason: Rule = {
     const signals = new Set([...BROWSER_ONLY_SIGNALS, ...(options.additionalSignals ?? [])]);
     const sourceCode = context.sourceCode;
 
+    const modules =
+      options.e2e === true ? [...BROWSER_TEST_MODULES, ...E2E_TEST_MODULES] : BROWSER_TEST_MODULES;
+
     // Whether the file's imports make it a browser test file. A file can
     // also be one by using the `mount` fixture, which is known only after
     // the whole file has been visited, so every file is collected.
-    let importsBrowser = false;
+    let importsBrowser = options.assumeBrowser === true;
     let usesMount = false;
     const tests: Node[] = [];
     const testSet = new Set<Node>();
     // Hooks and `test.use(...)` calls; they cover the tests in their
     // enclosing describe, or the whole file at top level.
     const hookSet = new Set<Node>();
-    // Named functions (`function f() {}`, `const f = () => {}`), as their
-    // declaration nodes, which scope analysis resolves references to, and
-    // a map from each function node to its declaration.
-    const helpers = new Set<Node>();
-    const helperByFunction = new Map<Node, Node>();
-    const helperNames = new Set<string>();
+    const graph = new HelperGraph(sourceCode, ownerOf);
     // Each owner is a test call, hook call, or helper function.
     const ownersWithSignal = new Set<Node>();
-    const candidateReferences: Identifier[] = [];
+    // Identifiers named like a signal, such as `matchMedia`: signals unless
+    // the file declares the name, which is resolved at the end.
+    const signalIdentifiers: Identifier[] = [];
 
     const markSignal = (node: Node) => {
       const owner = ownerOf(node);
@@ -174,15 +179,21 @@ export const requireBrowserReason: Rule = {
     };
 
     return {
-      Program(node) {
-        const program = node as SourceCode["ast"];
-        const modules =
-          options.e2e === true
-            ? [...BROWSER_TEST_MODULES, ...E2E_TEST_MODULES]
-            : BROWSER_TEST_MODULES;
-        importsBrowser =
-          options.assumeBrowser === true ||
-          program.body.some((statement) => importsModule(statement, modules));
+      ImportDeclaration(node) {
+        if (!importsBrowser && importsModule(node, modules)) importsBrowser = true;
+      },
+
+      // `await import("vitest/browser")`.
+      ImportExpression(node) {
+        const source = node.source as Node;
+        if (
+          !importsBrowser &&
+          source.type === "Literal" &&
+          typeof source.value === "string" &&
+          matchesModule(source.value, modules)
+        ) {
+          importsBrowser = true;
+        }
       },
 
       CallExpression(node) {
@@ -197,22 +208,11 @@ export const requireBrowserReason: Rule = {
       },
 
       FunctionDeclaration(node) {
-        const id = node.id as Identifier | null;
-        if (id) {
-          helpers.add(node);
-          helperByFunction.set(node, node);
-          helperNames.add(id.name);
-        }
+        graph.declare(node);
       },
 
       VariableDeclarator(node) {
-        const id = node.id as Identifier;
-        const init = node.init as Node | null;
-        if (id.type === "Identifier" && init && isFunction(init)) {
-          helpers.add(node);
-          helperByFunction.set(init, node);
-          helperNames.add(id.name);
-        }
+        graph.declare(node);
       },
 
       Identifier(node) {
@@ -226,8 +226,8 @@ export const requireBrowserReason: Rule = {
           return;
         }
         if (isTypePosition(node)) return;
-        if (signals.has(identifier.name) && !isDeclared(identifier)) markSignal(node);
-        candidateReferences.push(identifier);
+        if (signals.has(identifier.name)) signalIdentifiers.push(identifier);
+        if (isValueReference(node)) graph.reference(identifier);
       },
 
       MemberExpression(node) {
@@ -262,50 +262,49 @@ export const requireBrowserReason: Rule = {
           }
         }
 
-        // Which helpers each owner references.
-        const references = new Map<Node, Set<Node>>();
-        for (const identifier of candidateReferences) {
-          if (!helperNames.has(identifier.name)) continue;
-          const helper = resolveHelper(identifier);
-          if (!helper) continue;
-          const owner = ownerOf(identifier);
-          if (!owner || owner === helper) continue;
-          let set = references.get(owner);
-          if (!set) references.set(owner, (set = new Set()));
-          set.add(helper);
-        }
+        if (hasFileLevelReason(program, sourceCode, reasonComments)) return;
 
-        const usesSignal = (owner: Node, seen = new Set<Node>()): boolean => {
-          if (ownersWithSignal.has(owner)) return true;
-          if (seen.has(owner)) return false;
-          seen.add(owner);
-          for (const helper of references.get(owner) ?? []) {
-            if (usesSignal(helper, seen)) return true;
+        const hasReason = (statement: Node) =>
+          commentsAbove(sourceCode, statement).some((comment) => reasonComments.has(comment));
+
+        // Tests that neither use a signal in their own body nor have a
+        // reason above them or above an enclosing describe. Only these need
+        // the checks below, which run the file's scope analysis.
+        const candidates = tests.filter((test) => {
+          if (ownersWithSignal.has(test) || hasReason(statementOf(test))) return false;
+          for (let current = test.parent; current; current = current.parent) {
+            if (
+              current.type === "CallExpression" &&
+              isDescribeCall(current) &&
+              hasReason(statementOf(current))
+            ) {
+              return false;
+            }
           }
-          return false;
-        };
+          return true;
+        });
+        if (candidates.length === 0) return;
+
+        for (const identifier of signalIdentifiers) {
+          if (definitionsOf(sourceCode, identifier) === undefined) markSignal(identifier);
+        }
+        const hasSignal = (owner: Node) => ownersWithSignal.has(owner);
+        const usesSignal = (owner: Node) => hasSignal(owner) || graph.reaches(owner, hasSignal);
 
         // Describe calls (or null for the file) whose tests a hook covers.
         const coveredScopes = new Set<Node | null>();
         for (const hook of hookSet) {
           if (usesSignal(hook)) coveredScopes.add(enclosingDescribe(hook));
         }
+        if (coveredScopes.has(null)) return;
 
-        const hasReason = (statement: Node) =>
-          sourceCode.getCommentsBefore(statement).some((comment) => reasonComments.has(comment));
-
-        if (hasFileLevelReason(program, sourceCode, reasonComments)) return;
-
-        for (const test of tests) {
-          if (usesSignal(test) || coveredScopes.has(null)) continue;
-          if (hasReason(statementOf(test))) continue;
+        for (const test of candidates) {
+          if (usesSignal(test)) continue;
           let excused = false;
           for (let current = test.parent; current; current = current.parent) {
-            if (current.type === "CallExpression" && isDescribeCall(current)) {
-              if (coveredScopes.has(current) || hasReason(statementOf(current))) {
-                excused = true;
-                break;
-              }
+            if (current.type === "CallExpression" && coveredScopes.has(current)) {
+              excused = true;
+              break;
             }
           }
           if (!excused) context.report({ messageId: "missingReason", node: test.callee as Node });
@@ -323,39 +322,30 @@ export const requireBrowserReason: Rule = {
         if (child !== current.callee && (testSet.has(current) || hookSet.has(current))) {
           return current;
         }
-        const helper = helperByFunction.get(current);
+        const helper = graph.byFunction.get(current);
         if (helper) return helper;
-      }
-      return undefined;
-    }
-
-    /** Whether a binding in the file declares this identifier's name. */
-    function isDeclared(identifier: Identifier): boolean {
-      for (let scope: Scope | null = sourceCode.getScope(identifier); scope; scope = scope.upper) {
-        const variable = scope.set.get(identifier.name);
-        if (variable && variable.defs.length > 0) return true;
-      }
-      return false;
-    }
-
-    function resolveHelper(identifier: Identifier): Node | undefined {
-      for (let scope: Scope | null = sourceCode.getScope(identifier); scope; scope = scope.upper) {
-        const variable = scope.set.get(identifier.name);
-        if (!variable) continue;
-        for (const definition of variable.defs) {
-          if (helpers.has(definition.node)) return definition.node;
-        }
-        return undefined;
       }
       return undefined;
     }
   }
 };
 
+/**
+ * Whether an import declaration imports one of `modules` for its values:
+ * `import type { Locator } from "vitest/browser"` and
+ * `import { type Locator } from "vitest/browser"` do not count.
+ */
 function importsModule(statement: Node, modules: readonly string[]): boolean {
-  if (statement.type !== "ImportDeclaration" || statement.importKind === "type") return false;
+  if (statement.importKind === "type") return false;
+  const specifiers = statement.specifiers as Node[];
+  if (specifiers.length > 0 && specifiers.every((specifier) => specifier.importKind === "type")) {
+    return false;
+  }
   const source = (statement.source as Node).value;
-  if (typeof source !== "string") return false;
+  return typeof source === "string" && matchesModule(source, modules);
+}
+
+function matchesModule(source: string, modules: readonly string[]): boolean {
   return modules.some((module) =>
     module.endsWith("*") ? source.startsWith(module.slice(0, -1)) : source === module
   );
@@ -405,7 +395,7 @@ function hasFileLevelReason(
   const first = program.body.find((statement) => statement.type !== "ImportDeclaration");
   const limit = first ? first.range[0] : Number.POSITIVE_INFINITY;
   const attached =
-    first && isTestOrDescribeStatement(first) ? sourceCode.getCommentsBefore(first) : [];
+    first && isTestOrDescribeStatement(first) ? commentsAbove(sourceCode, first) : [];
   for (const comment of reasonComments) {
     if (comment.range[1] <= limit && !attached.includes(comment)) return true;
   }

@@ -1,8 +1,8 @@
 // Shared AST types and test-structure helpers for the plugin's rules.
 
-// Minimal ESLint-shaped AST and rule types. Oxlint does not export its
-// plugin types from a public entry point, so the rules describe only what
-// they read.
+// Minimal ESLint-shaped AST and rule types. Oxlint's plugin types are in
+// `@oxlint/plugins`, which this package does not depend on, so the rules
+// describe only what they read.
 
 export interface Node {
   type: string;
@@ -36,9 +36,16 @@ export interface Scope {
 
 export interface SourceCode {
   ast: Node & { body: Node[] };
+  text: string;
   getAllComments(): Comment[];
   getText(node?: Node): string;
   getCommentsBefore(node: Node): Comment[];
+  /**
+   * The scope that contains `node`. Oxlint analyzes the scopes of the
+   * whole file on the first call, which takes about a fifth of the
+   * plugin's lint time, so the rules call it only at `Program:exit` and
+   * only for nodes that can still change a report.
+   */
   getScope(node: Node): Scope;
 }
 
@@ -66,8 +73,18 @@ export interface Rule {
   };
   create(context: RuleContext): Visitors;
 }
+
 const TEST_NAMES = new Set(["test", "it"]);
-const TEST_MODIFIERS = new Set(["only", "skip", "fixme", "fail", "concurrent", "sequential"]);
+// `fail` is Playwright's, `fails` Vitest's.
+const TEST_MODIFIERS = new Set([
+  "only",
+  "skip",
+  "fixme",
+  "fail",
+  "fails",
+  "concurrent",
+  "sequential"
+]);
 const TEST_FACTORIES = new Set(["each", "for", "skipIf", "runIf"]);
 const DESCRIBE_MODIFIERS = new Set([
   "only",
@@ -240,7 +257,11 @@ export function definitionsOf(
   return undefined;
 }
 
-/** Skips TypeScript wrappers such as `x as T`, `x!`, and `<T>x`, and parentheses. */
+/**
+ * Skips TypeScript wrappers such as `x as T`, `x!`, and `<T>x`, parentheses,
+ * and the optional-chain wrapper, so that `el?.querySelector(".a")` is the
+ * call inside it.
+ */
 export function unwrap(node: Node): Node {
   let current = node;
   while (
@@ -248,16 +269,139 @@ export function unwrap(node: Node): Node {
     current.type === "TSNonNullExpression" ||
     current.type === "TSSatisfiesExpression" ||
     current.type === "TSTypeAssertion" ||
-    current.type === "ParenthesizedExpression"
+    current.type === "ParenthesizedExpression" ||
+    current.type === "ChainExpression"
   ) {
     current = current.expression as Node;
   }
   return current;
 }
 
-/** The nearest ancestor that is not a TypeScript wrapper or parentheses. */
-export function parentOf(node: Node): Node | null | undefined {
-  let current = node.parent;
-  while (current && unwrap(current) !== current) current = current.parent;
-  return current;
+/**
+ * The comments directly above `node`: those between it and the previous
+ * token that start their own line. A trailing comment on the previous
+ * statement's line, as in `const a = 1; // real-delay: ...`, belongs to
+ * that statement.
+ */
+export function commentsAbove(sourceCode: SourceCode, node: Node): Comment[] {
+  const text = sourceCode.text;
+  return sourceCode.getCommentsBefore(node).filter((comment) => {
+    for (let index = comment.range[0] - 1; index >= 0; index--) {
+      const char = text[index];
+      if (char === "\n" || char === "\r") return true;
+      if (char !== " " && char !== "\t") return false;
+    }
+    return true;
+  });
+}
+
+/**
+ * Whether an identifier can refer to a binding at run time: not a member
+ * name (`a.name`), an object key (`{ name: 1 }`), a type, or the name a
+ * `const` declares.
+ */
+export function isValueReference(node: Node): boolean {
+  const parent = node.parent as Node;
+  if (parent.type === "MemberExpression")
+    return parent.property !== node || parent.computed === true;
+  if (parent.type === "Property" && parent.key === node) {
+    return parent.computed === true || parent.shorthand === true;
+  }
+  if (parent.type === "VariableDeclarator" && parent.id === node) return false;
+  return !isTypePosition(node);
+}
+
+/**
+ * Named functions declared in the file (`function f() {}`,
+ * `const f = () => {}`) and which of them each test, hook, or helper
+ * calls, for rules that follow a test into its helpers.
+ *
+ * The rule passes declarations to `declare` and identifiers to
+ * `reference` while visiting, and asks `references` or `reaches` at
+ * `Program:exit`, once every helper is known: a helper may be declared
+ * after the test that calls it. Names are matched and references resolved
+ * only then, and only when the rule asks, since resolving runs the file's
+ * scope analysis.
+ */
+export class HelperGraph {
+  /** Helpers as their declaration nodes, which scope analysis resolves references to. */
+  readonly helpers = new Set<Node>();
+  /** Each helper's function node, mapped to its declaration. */
+  readonly byFunction = new Map<Node, Node>();
+  private readonly names = new Set<string>();
+  private readonly identifiers: Identifier[] = [];
+  private map: Map<Node, Set<Node>> | undefined;
+  private readonly sourceCode: SourceCode;
+  private readonly ownerOf: (node: Node) => Node | undefined;
+
+  /**
+   * @param ownerOf The nearest test, hook, or helper declaration that
+   *   contains a node, as the rule defines them.
+   */
+  constructor(sourceCode: SourceCode, ownerOf: (node: Node) => Node | undefined) {
+    this.sourceCode = sourceCode;
+    this.ownerOf = ownerOf;
+  }
+
+  /** Records a `FunctionDeclaration` or `VariableDeclarator` that declares a named function. */
+  declare(node: Node): void {
+    if (node.type === "FunctionDeclaration") {
+      const id = node.id as Identifier | null;
+      if (!id) return;
+      this.add(node, node, id.name);
+    } else {
+      const id = node.id as Node;
+      const init = node.init as Node | null;
+      if (id.type === "Identifier" && init && isFunction(init))
+        this.add(node, init, id.name as string);
+    }
+  }
+
+  /** Records an identifier that may call a helper (see `isValueReference`). */
+  reference(identifier: Identifier): void {
+    this.identifiers.push(identifier);
+  }
+
+  /** The helper declaration an identifier resolves to, or undefined. */
+  resolve(identifier: Identifier): Node | undefined {
+    return definitionsOf(this.sourceCode, identifier)?.find((definition) =>
+      this.helpers.has(definition.node)
+    )?.node;
+  }
+
+  /** Which helpers each owner references, built on the first call. */
+  references(): Map<Node, Set<Node>> {
+    if (this.map) return this.map;
+    const map = new Map<Node, Set<Node>>();
+    for (const identifier of this.identifiers) {
+      if (!this.names.has(identifier.name)) continue;
+      const helper = this.resolve(identifier);
+      if (!helper) continue;
+      const owner = this.ownerOf(identifier);
+      if (!owner || owner === helper) continue;
+      let set = map.get(owner);
+      if (!set) map.set(owner, (set = new Set()));
+      set.add(helper);
+    }
+    return (this.map = map);
+  }
+
+  /**
+   * Whether `owner` references, directly or through other helpers, a
+   * helper for which `test` holds.
+   */
+  reaches(owner: Node, test: (helper: Node) => boolean, seen = new Set<Node>()): boolean {
+    if (seen.has(owner)) return false;
+    seen.add(owner);
+    for (const helper of this.references().get(owner) ?? []) {
+      if (test(helper) || this.reaches(helper, test, seen)) return true;
+    }
+    return false;
+  }
+
+  private add(declaration: Node, fn: Node, name: string): void {
+    this.helpers.add(declaration);
+    this.byFunction.set(fn, declaration);
+    this.names.add(name);
+  }
 }

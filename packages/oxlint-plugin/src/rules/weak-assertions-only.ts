@@ -4,8 +4,9 @@
 
 import {
   definitionsOf,
-  isFunction,
+  HelperGraph,
   isTestCall,
+  isValueReference,
   memberChain,
   unwrap,
   type Identifier,
@@ -46,7 +47,8 @@ const WEAK_MATCHERS = new Set([
   "not.toBeNull",
   "not.toBeUndefined",
   "not.toThrow",
-  "toBeInstanceOf"
+  "toBeInstanceOf",
+  "toBeTypeOf"
 ]);
 /** Weak matchers that only check that something exists. */
 const EXISTENCE_MATCHERS = new Set([
@@ -55,18 +57,25 @@ const EXISTENCE_MATCHERS = new Set([
   "not.toBeNull",
   "not.toBeUndefined"
 ]);
-const QUERY_PATTERN = /^(?:get|getAll|find|findAll|query|queryAll)By[A-Z]/;
-const DOM_LOOKUPS = new Set([
-  "querySelector",
+/** Existence matchers that fail on `null`, unlike `toBeDefined()` and `not.toBeUndefined()`. */
+const NULL_CHECKS = new Set(["toBeTruthy", "not.toBeNull"]);
+/** Testing Library queries that throw or reject when nothing matches. */
+const THROWING_QUERY = /^(?:get|getAll|find|findAll)By[A-Z]/;
+/** DOM lookups and Testing Library queries that return `null` when nothing matches. */
+const NULLABLE_QUERY = /^queryBy[A-Z]/;
+const NULLABLE_LOOKUPS = new Set(["querySelector", "getElementById", "closest"]);
+/** Lookups that return a list, empty but still an object, when nothing matches. */
+const LIST_QUERY = /^queryAllBy[A-Z]/;
+const LIST_LOOKUPS = new Set([
   "querySelectorAll",
-  "getElementById",
   "getElementsByClassName",
   "getElementsByTagName",
-  "getElementsByName",
-  "closest"
+  "getElementsByName"
 ]);
 const KEYED_LOOKUPS = new Set(["find", "findLast", "get"]);
 const EQUALITY_MATCHERS = new Set(["toBe", "toEqual", "toStrictEqual"]);
+/** Matchers with which `expect.any(Object)` and `expect.anything()` match almost anything. */
+const ASYMMETRIC_MATCHERS = new Set(["toEqual", "toStrictEqual"]);
 const PROMISE_MODIFIERS = new Set(["resolves", "rejects"]);
 const EXPECT_FACTORIES = new Set(["soft", "poll"]);
 const COMPARISONS = new Set(["===", "!==", "==", "!=", "<", "<=", ">", ">=", "in", "instanceof"]);
@@ -82,22 +91,39 @@ const PREDICATE_METHODS = new Set([
   "every",
   "matches",
   "isEqual",
-  "equals"
+  "equals",
+  "checkValidity",
+  "reportValidity"
 ]);
+/** Predicate names such as `hasAttribute`, `isEqualNode`, or `isValid`. */
+const PREDICATE_PREFIX = /^(?:is|has|can|should)[A-Z]/;
+
+/**
+ * What a lookup returns when nothing matches: it throws (`getBy*`), returns
+ * `null` (`querySelector`), returns an empty list (`querySelectorAll`), or
+ * an unknown empty value (`map.get(key)`).
+ */
+type LookupKind = "throws" | "nullable" | "list" | "keyed";
+
+/**
+ * One `expect(...)` chain that may be weak. `builtIn` and `callee` make
+ * it depend on the rest of the file, which is resolved at the end:
+ * `toBeInstanceOf(Map)` is weak only when `Map` is the global, and
+ * `expect(button("ok")).not.toBeNull()` is a real check when `button` does a
+ * lookup.
+ */
+interface WeakCheck {
+  matcher: string;
+  builtIn?: Identifier;
+  callee?: Identifier;
+}
 
 interface Owner {
-  weak: string[];
+  weak: WeakCheck[];
   strong: number;
   helperCall: boolean;
   /** Whether the owner itself calls a lookup such as `querySelector`. */
   lookup: boolean;
-  /**
-   * Existence checks on the result of a call to a function in the file,
-   * such as `expect(button("ok")).not.toBeNull()`, by matcher and callee.
-   * They are real checks when the function does a lookup, which is known
-   * only at the end of the file.
-   */
-  deferred: { matcher: string; callee: Identifier }[];
 }
 
 /**
@@ -174,25 +200,15 @@ export const weakAssertionsOnly: Rule = {
 
     const tests: Node[] = [];
     const testSet = new Set<Node>();
-    // Named functions in the file, as their declaration nodes (what scope
-    // analysis resolves references to), and each function node's
-    // declaration.
-    const helpers = new Set<Node>();
-    const helperByFunction = new Map<Node, Node>();
-    const helperNames = new Set<string>();
+    const graph = new HelperGraph(sourceCode, ownerOf);
     const owners = new Map<Node, Owner>();
-    const candidateReferences: Identifier[] = [];
 
     const ownerState = (node: Node): Owner | undefined => {
       const owner = ownerOf(node);
       if (!owner) return undefined;
       let state = owners.get(owner);
-      if (!state) {
-        owners.set(
-          owner,
-          (state = { weak: [], strong: 0, helperCall: false, lookup: false, deferred: [] })
-        );
-      }
+      if (!state)
+        owners.set(owner, (state = { weak: [], strong: 0, helperCall: false, lookup: false }));
       return state;
     };
 
@@ -204,15 +220,14 @@ export const weakAssertionsOnly: Rule = {
         }
         const callee = unwrap(node.callee as Node);
         if (isExpectCall(callee)) {
-          const weak = weakAssertion(node, isGlobal);
+          const weak = weakAssertion(node);
           const state = ownerState(node);
           if (!state) return;
           if (weak === undefined) state.strong++;
-          else if (weak.callee) state.deferred.push({ matcher: weak.matcher, callee: weak.callee });
-          else state.weak.push(weak.matcher);
+          else state.weak.push(weak);
           return;
         }
-        if (isElementLookup(node)) {
+        if (lookupKind(node) !== undefined) {
           const state = ownerState(node);
           if (state) state.lookup = true;
         }
@@ -228,110 +243,67 @@ export const weakAssertionsOnly: Rule = {
       },
 
       FunctionDeclaration(node) {
-        const id = node.id as Identifier | null;
-        if (id) {
-          helpers.add(node);
-          helperByFunction.set(node, node);
-          helperNames.add(id.name);
-        }
+        graph.declare(node);
       },
 
       VariableDeclarator(node) {
-        const id = node.id as Identifier;
-        const init = node.init as Node | null;
-        if (id.type === "Identifier" && init && isFunction(init)) {
-          helpers.add(node);
-          helperByFunction.set(init, node);
-          helperNames.add(id.name);
-        }
+        graph.declare(node);
       },
 
       Identifier(node) {
-        const identifier = node as Identifier;
-        if (!helperNames.has(identifier.name)) return;
-        const parent = node.parent as Node;
-        if (parent.type === "MemberExpression" && parent.property === node && !parent.computed) {
-          return;
-        }
-        candidateReferences.push(identifier);
+        if (isValueReference(node)) graph.reference(node as Identifier);
       },
 
       "Program:exit"() {
-        // Which helpers each owner references.
-        const references = new Map<Node, Set<Node>>();
-        for (const identifier of candidateReferences) {
-          const helper = definitionsOf(sourceCode, identifier)?.find((definition) =>
-            helpers.has(definition.node)
-          )?.node;
-          if (!helper) continue;
-          const owner = ownerOf(identifier);
-          if (!owner || owner === helper) continue;
-          let set = references.get(owner);
-          if (!set) references.set(owner, (set = new Set()));
-          set.add(helper);
-        }
-
-        // Whether an owner reaches a helper in the file that asserts
-        // anything: its checks are unknown here, so the test is left alone.
-        const reachesAssertingHelper = (owner: Node, seen = new Set<Node>()): boolean => {
-          if (seen.has(owner)) return false;
-          seen.add(owner);
-          for (const helper of references.get(owner) ?? []) {
-            const state = owners.get(helper);
-            if (state && (state.strong > 0 || state.weak.length > 0 || state.helperCall)) {
-              return true;
-            }
-            if (reachesAssertingHelper(helper, seen)) return true;
-          }
-          return false;
+        // Whether a helper asserts anything: its checks are unknown here,
+        // so a test that reaches one is left alone.
+        const asserts = (helper: Node) => {
+          const state = owners.get(helper);
+          return (
+            state !== undefined && (state.strong > 0 || state.weak.length > 0 || state.helperCall)
+          );
         };
-
         // Whether a helper does a lookup, directly or through other helpers.
-        const doesLookup = (helper: Node, seen = new Set<Node>()): boolean => {
-          if (seen.has(helper)) return false;
-          seen.add(helper);
-          if (owners.get(helper)?.lookup) return true;
-          for (const next of references.get(helper) ?? []) {
-            if (doesLookup(next, seen)) return true;
-          }
-          return false;
-        };
+        const looksUp = (helper: Node) => owners.get(helper)?.lookup === true;
+        const doesLookup = (helper: Node) => looksUp(helper) || graph.reaches(helper, looksUp);
 
         for (const test of tests) {
           const state = owners.get(test);
-          if (!state) continue;
-          for (const { matcher, callee } of state.deferred) {
-            const helper = definitionsOf(sourceCode, callee)?.find((definition) =>
-              helpers.has(definition.node)
-            )?.node;
-            if (helper && doesLookup(helper)) state.strong++;
-            else state.weak.push(matcher);
+          if (!state || state.weak.length === 0 || state.strong > 0 || state.helperCall) continue;
+          // The checks that need scope analysis come last, and only for
+          // tests that are still candidates.
+          const matchers: string[] = [];
+          let strong = false;
+          for (const { matcher, builtIn, callee } of state.weak) {
+            if (builtIn) {
+              if (definitionsOf(sourceCode, builtIn) !== undefined) strong = true;
+            } else if (callee) {
+              const helper = graph.resolve(callee);
+              if (helper && doesLookup(helper)) strong = true;
+            }
+            if (strong) break;
+            matchers.push(matcher);
           }
-          if (state.weak.length === 0 || state.strong > 0 || state.helperCall) continue;
+          if (strong) continue;
           // A test whose only checks are `not.toThrow()` states a contract,
           // such as a validator accepting input or a no-op staying silent.
-          if (state.weak.every((matcher) => matcher === "not.toThrow")) continue;
-          if (reachesAssertingHelper(test)) continue;
+          if (matchers.every((matcher) => matcher === "not.toThrow")) continue;
+          if (graph.reaches(test, asserts)) continue;
           context.report({
             messageId: "weakOnly",
             node: test.callee as Node,
-            data: { matchers: [...new Set(state.weak)].join(", ") }
+            data: { matchers: [...new Set(matchers)].join(", ") }
           });
         }
       }
     };
-
-    /** Whether an identifier names a global rather than a binding in the file. */
-    function isGlobal(identifier: Identifier): boolean {
-      return definitionsOf(sourceCode, identifier) === undefined;
-    }
 
     /** The nearest test call or named function that contains `node`. */
     function ownerOf(node: Node): Node | undefined {
       let child = node;
       for (let current = node.parent; current; child = current, current = current.parent) {
         if (child !== current.callee && testSet.has(current)) return current;
-        const helper = helperByFunction.get(current);
+        const helper = graph.byFunction.get(current);
         if (helper) return helper;
       }
       return undefined;
@@ -353,14 +325,11 @@ function isExpectCall(callee: Node): boolean {
 
 /**
  * For an `expect(...)` call, the weak matcher it ends in, such as
- * `not.toBeNull` or `typeof`, or undefined for any other assertion. For an
- * existence check on a call to a plain function, also that function's
- * name, so that the caller can tell whether it does a lookup.
+ * `not.toBeNull` or `typeof`, or undefined for any other assertion. A
+ * matcher whose weakness depends on a binding carries the identifier to
+ * resolve at the end of the file (see `WeakCheck`).
  */
-function weakAssertion(
-  expectCall: Node,
-  isGlobal: (identifier: Identifier) => boolean
-): { matcher: string; callee?: Identifier } | undefined {
+function weakAssertion(expectCall: Node): WeakCheck | undefined {
   const members: string[] = [];
   let current = expectCall;
   for (;;) {
@@ -385,27 +354,57 @@ function weakAssertion(
       : undefined;
   }
   const key = path.join(".");
+  const expected = (matcherCall.arguments as Node[])[0];
+  // `toEqual(expect.any(Object))` checks no more than `toBeInstanceOf(Object)`.
+  if (ASYMMETRIC_MATCHERS.has(key) && expected) {
+    return asymmetricWeakness(unwrap(expected));
+  }
   if (!WEAK_MATCHERS.has(key)) return undefined;
   // `.rejects.toBeInstanceOf(NotFoundError)` checks the error, like
   // `toThrow(NotFoundError)`.
   if (key === "toBeInstanceOf" && members.includes("rejects")) return undefined;
   if (key === "toBeInstanceOf") {
-    const argument = (matcherCall.arguments as Node[])[0];
-    const constructor = argument && unwrap(argument);
-    const builtIn =
-      constructor?.type === "Identifier" &&
-      BUILT_IN_CONSTRUCTORS.has(constructor.name as string) &&
-      isGlobal(constructor as Identifier);
-    return builtIn ? { matcher: key } : undefined;
+    const constructor = expected && unwrap(expected);
+    return constructor?.type === "Identifier" &&
+      BUILT_IN_CONSTRUCTORS.has(constructor.name as string)
+      ? { matcher: key, builtIn: constructor as Identifier }
+      : undefined;
   }
   if (key === "toBeTruthy" && subject && isRealCheck(subject)) return undefined;
   if (EXISTENCE_MATCHERS.has(key) && subject) {
-    if (isElementLookup(subject)) return undefined;
+    switch (lookupKind(subject)) {
+      case "throws":
+      case "keyed":
+        return undefined;
+      // `querySelector` returns `null`, which `toBeDefined()` accepts.
+      case "nullable":
+        return NULL_CHECKS.has(key) ? undefined : { matcher: key };
+      // An empty list is defined and truthy.
+      case "list":
+        return { matcher: key };
+    }
     const call = subject.type === "AwaitExpression" ? unwrap(subject.argument as Node) : subject;
     const callee = call.type === "CallExpression" ? unwrap(call.callee as Node) : undefined;
     if (callee?.type === "Identifier") return { matcher: key, callee: callee as Identifier };
   }
   return { matcher: key };
+}
+
+/**
+ * For the expected value of `toEqual`, the weak check that `expect.anything()`
+ * or `expect.any(<built-in>)` makes, or undefined for any other value.
+ */
+function asymmetricWeakness(expected: Node): WeakCheck | undefined {
+  if (expected.type !== "CallExpression") return undefined;
+  const chain = memberChain(unwrap(expected.callee as Node));
+  if (chain?.root !== "expect" || chain.members.length !== 1) return undefined;
+  if (chain.members[0] === "anything") return { matcher: "expect.anything" };
+  if (chain.members[0] !== "any") return undefined;
+  const argument = (expected.arguments as Node[])[0];
+  const constructor = argument && unwrap(argument);
+  return constructor?.type === "Identifier" && BUILT_IN_CONSTRUCTORS.has(constructor.name as string)
+    ? { matcher: "expect.any", builtIn: constructor as Identifier }
+    : undefined;
 }
 
 /** `typeof x`, or a comparison with it: `typeof x === "function"`. */
@@ -420,35 +419,42 @@ function isTypeofCheck(node: Node): boolean {
 }
 
 /**
- * Whether the subject looks something up by text, role, selector, key, or
- * predicate: Testing Library's `getBy*`, `findBy*`, and `queryBy*` queries
- * and their `All` forms, DOM lookups such as `querySelector`, and
- * methods such as `.find(fn)`, `.get(key)`, or `.getScorer(id)` called
- * with an argument. Asserting that such a lookup found something checks
- * that specific content exists.
+ * What kind of lookup the subject is (see `LookupKind`), or undefined when
+ * it is none: Testing Library's `getBy*`, `findBy*`, and `queryBy*` queries
+ * and their `All` forms, DOM lookups such as `querySelector`, and methods
+ * such as `.find(fn)`, `.get(key)`, or `.getScorer(id)` called with an
+ * argument. Asserting that such a lookup found something checks that
+ * specific content exists, when the matcher can fail on what the lookup
+ * returns for nothing.
  */
-function isElementLookup(node: Node): boolean {
+function lookupKind(node: Node): LookupKind | undefined {
   let value = node;
   if (value.type === "AwaitExpression") value = unwrap(value.argument as Node);
-  if (value.type !== "CallExpression") return false;
+  if (value.type !== "CallExpression") return undefined;
   const callee = unwrap(value.callee as Node);
-  if (callee.type === "Identifier") {
-    return QUERY_PATTERN.test(callee.name as string);
+  let name: unknown;
+  if (callee.type === "Identifier") name = callee.name;
+  else if (callee.type === "MemberExpression" && callee.computed !== true) {
+    name = (callee.property as Node).name;
   }
-  if (callee.type !== "MemberExpression" || callee.computed === true) return false;
-  const name = (callee.property as Node).name;
-  if (typeof name !== "string") return false;
-  if (QUERY_PATTERN.test(name) || DOM_LOOKUPS.has(name)) return true;
-  return (
-    (KEYED_LOOKUPS.has(name) || /^get[A-Z]/.test(name)) && (value.arguments as Node[]).length > 0
-  );
+  if (typeof name !== "string") return undefined;
+  if (THROWING_QUERY.test(name)) return "throws";
+  if (NULLABLE_QUERY.test(name)) return "nullable";
+  if (LIST_QUERY.test(name)) return "list";
+  if (callee.type === "Identifier") return undefined;
+  if (NULLABLE_LOOKUPS.has(name)) return "nullable";
+  if (LIST_LOOKUPS.has(name)) return "list";
+  return (KEYED_LOOKUPS.has(name) || /^get[A-Z]/.test(name)) &&
+    (value.arguments as Node[]).length > 0
+    ? "keyed"
+    : undefined;
 }
 
 /**
  * Whether a boolean subject is itself a real check, so that
  * `expect(subject).toBeTruthy()` asserts something: a comparison, a
- * bit test (`flags & MASK`), or a predicate method such as
- * `list.includes(x)`.
+ * bit test (`flags & MASK`), or a predicate such as `list.includes(x)`,
+ * `el.hasAttribute("disabled")`, or `isValid(x)`.
  */
 function isRealCheck(node: Node): boolean {
   if (node.type === "BinaryExpression") {
@@ -456,9 +462,12 @@ function isRealCheck(node: Node): boolean {
   }
   if (node.type !== "CallExpression") return false;
   const callee = unwrap(node.callee as Node);
+  if (callee.type === "Identifier") return PREDICATE_PREFIX.test(callee.name as string);
   if (callee.type !== "MemberExpression" || callee.computed === true) return false;
   const property = callee.property as Node;
-  return property.type === "Identifier" && PREDICATE_METHODS.has(property.name as string);
+  if (property.type !== "Identifier") return false;
+  const name = property.name as string;
+  return PREDICATE_METHODS.has(name) || PREDICATE_PREFIX.test(name);
 }
 
 /**

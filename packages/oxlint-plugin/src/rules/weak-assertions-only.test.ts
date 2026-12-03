@@ -132,6 +132,58 @@ tester.run("weak-assertions-only", rule, {
     {
       name: "custom matcher",
       code: `${VT}test("a", () => { expect(x).toBeTruthy(); expect(x).toMatchUser({ id: 1 }); });`
+    },
+    {
+      name: "helper declared after the test",
+      code: `${VT}test("a", () => { const u = load(); expect(u).toBeDefined(); check(u); });
+      function check(u: any) { expect(u.name).toBe("x"); }`
+    },
+    {
+      name: "arrow helper declared after the test",
+      code: `${VT}test("a", () => { const u = load(); expect(u).toBeDefined(); checkArrow(u); });
+      const checkArrow = (u: any) => { expect(u.name).toBe("x"); };`
+    },
+    {
+      name: "lookup through helpers declared after the test",
+      code: `${VT}test("a", () => { expect(button("ok")).not.toBeNull(); });
+      function button(name: string) { return find(name); }
+      function find(name: string) { return document.querySelector(\`[data-name="\${name}"]\`); }`
+    },
+    {
+      name: "null checks on lookups that return null for nothing",
+      code: `${VT}test("a", () => {
+        expect(document.querySelector(".x")).toBeTruthy();
+        expect(document.getElementById("x")).not.toBeNull();
+        expect(screen.queryByText("Saved")).not.toBeNull();
+      });`
+    },
+    {
+      name: "existence checks on queries that throw for nothing",
+      code: `${VT}test("a", async () => {
+        expect(screen.getAllByRole("row")).toBeDefined();
+        expect(await screen.findByText("Saved")).toBeDefined();
+      });`
+    },
+    {
+      name: "lookup through optional chaining",
+      code: `${VT}test("a", () => { expect(el?.querySelector(".a")).toBeTruthy(); });`
+    },
+    {
+      name: "predicates outside the fixed list",
+      code: `${VT}test("a", () => {
+        expect(el.hasAttribute("disabled")).toBeTruthy();
+        expect(a.isEqualNode(b)).toBeTruthy();
+        expect(isValid(input)).toBeTruthy();
+        expect(input.checkValidity()).toBeTruthy();
+      });`
+    },
+    {
+      name: "expect.any with a class of the file pins the implementation",
+      code: `${VT}test("a", () => { expect(pick()).toEqual(expect.any(CustomTool)); });`
+    },
+    {
+      name: "expect.poll with a value matcher",
+      code: `${VT}test("a", async () => { await expect.poll(() => count()).toBe(3); });`
     }
   ],
   invalid: [
@@ -227,6 +279,64 @@ it.only("b", () => { expect(x).toBeTruthy(); });`,
       errors: [
         { ...weak, line: 2 },
         { ...weak, line: 3 }
+      ]
+    },
+    {
+      name: "helper declared in the test but never called",
+      code: `${VT}test("a", () => {
+  const check = (r: any) => expect(r.x).toBe(1);
+  expect(x).toBeDefined();
+});`,
+      errors: [weak]
+    },
+    {
+      name: "existence checks that a lookup's empty result passes",
+      code: `${VT}test("a", () => { expect(document.querySelector(".x")).toBeDefined(); });
+test("b", () => { expect(screen.queryAllByRole("row")).toBeDefined(); });
+test("c", () => { expect(document.querySelectorAll("li")).toBeTruthy(); });
+test("d", () => { expect(screen.queryByText("x")).not.toBeUndefined(); });`,
+      errors: [
+        { ...weak, line: 2 },
+        { ...weak, line: 3 },
+        { ...weak, line: 4 },
+        { ...weak, line: 5 }
+      ]
+    },
+    {
+      name: "a lookup that cannot fail does not exempt the test",
+      code: `${VT}test("a", () => { expect(parse("x")).toBeDefined(); expect(document.querySelector(".x")).toBeDefined(); });`,
+      errors: [{ ...weak, data: { matchers: "toBeDefined" } }]
+    },
+    {
+      name: "toBeTypeOf",
+      code: `${VT}test("a", () => { expect(parse("x")).toBeTypeOf("object"); });`,
+      errors: [{ ...weak, data: { matchers: "toBeTypeOf" } }]
+    },
+    {
+      name: "expect.any with a built-in and expect.anything",
+      code: `${VT}test("a", () => { expect(parse("x")).toEqual(expect.any(Object)); });
+test("b", () => { expect(parse("x")).toStrictEqual(expect.anything()); });`,
+      errors: [
+        { ...weak, line: 2, data: { matchers: "expect.any" } },
+        { ...weak, line: 3, data: { matchers: "expect.anything" } }
+      ]
+    },
+    {
+      name: "expect.poll with an existence matcher",
+      code: `${VT}test("a", async () => { await expect.poll(() => load()).toBeTruthy(); });`,
+      errors: [weak]
+    },
+    {
+      name: "test.fails, test.for, skipIf, and runIf",
+      code: `${VT}test.fails("a", () => { expect(x).toBeDefined(); });
+test.for([1])("b %i", (n) => { expect(make(n)).toBeDefined(); });
+test.skipIf(ci)("c", () => { expect(x).toBeDefined(); });
+it.runIf(ci)("d", () => { expect(x).toBeDefined(); });`,
+      errors: [
+        { ...weak, line: 2 },
+        { ...weak, line: 3 },
+        { ...weak, line: 4 },
+        { ...weak, line: 5 }
       ]
     }
   ]

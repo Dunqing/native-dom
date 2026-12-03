@@ -27,6 +27,15 @@ describe("plugin", () => {
 tester.run("require-browser-reason", rule, {
   valid: [
     {
+      name: "a type-only specifier does not make a browser test file",
+      code: `import { type Locator } from "vitest/browser";\nimport { test, expect } from "vitest";\ntest("a", () => { expect(1).toBe(1); });`
+    },
+    {
+      name: "signal in a helper declared after the test",
+      code: `${VB}test("a", () => { expect(width()).toBe(10); });
+function width() { return document.body.getBoundingClientRect().width; }`
+    },
+    {
       name: "non-browser file is ignored",
       code: `import { test, expect } from "vitest";\ntest("adds", () => { expect(1 + 1).toBe(2); });`
     },
@@ -402,6 +411,22 @@ test("b", async ({ page }) => { await page.goto("/"); });`,
       name: "signal names in type positions do not count",
       code: `${PW}test("a", async () => { let r: ResizeObserver | undefined; expect(r).toBeUndefined(); });`,
       errors: [missing]
+    },
+    {
+      name: "a Vitest browser renderer makes a browser test file",
+      code: `import { render } from "vitest-browser-react";\nimport { test, expect } from "vitest";\ntest("a", async () => { await render(null); expect(1).toBe(1); });`,
+      errors: [{ ...missing, line: 3 }]
+    },
+    {
+      name: "a dynamic import of vitest/browser makes a browser test file",
+      code: `import { test, expect } from "vitest";\ntest("a", async () => { const { page } = await import("vitest/browser"); expect(page).toBeDefined(); });`,
+      errors: [{ ...missing, line: 2 }]
+    },
+    {
+      name: "trailing comment on the previous statement is not a reason",
+      code: `${VB}const a = 1; // browser-required: needs real focus order across frames
+test("a", () => { expect(a).toBe(1); });`,
+      errors: [{ ...missing, line: 4 }]
     }
   ]
 });
