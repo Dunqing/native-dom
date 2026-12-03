@@ -601,6 +601,31 @@ mod tests {
     }
 
     #[test]
+    fn upper_case_id_and_class_attributes_are_not_indexed() {
+        // Freeing unindexes only `id` and `class`, so indexing `ID` or `CLASS` left
+        // entries for freed nodes that made later lookups fail with InvalidNode.
+        let mut store = freeing_store();
+        let body = store.body();
+        let g = store.create_element("g");
+        store.set_attribute(g, "ID", "upp").unwrap();
+        store.set_attribute(g, "CLASS", "UPC").unwrap();
+        store.append_child(body, g).unwrap();
+        assert!(store.elements_by_id("upp").is_empty());
+        assert!(store.elements_by_class("UPC").is_empty());
+        store.remove_attribute(g, "ID").unwrap();
+        store.set_attribute(g, "ID", "again").unwrap();
+        store.clear_children(body).unwrap();
+        assert_eq!(store.reclaim_detached(), 1);
+        let root = store.document_node();
+        assert_eq!(store.element_by_id(root, "upp").unwrap(), None);
+        assert_eq!(store.element_by_id(root, "again").unwrap(), None);
+        assert!(store
+            .elements_by_class_name(root, "UPC")
+            .unwrap()
+            .is_empty());
+    }
+
+    #[test]
     fn wrapped_detached_trees_are_listed_and_freed_once_released() {
         let mut store = freeing_store();
         let body = store.body();

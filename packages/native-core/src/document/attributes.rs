@@ -9,8 +9,10 @@ impl DocumentStore {
         value: impl AsRef<str>,
     ) -> Result<(), StoreError> {
         let (name, value) = (name.as_ref(), value.as_ref());
-        let is_id = name.eq_ignore_ascii_case("id");
-        let indexed = is_id || name.eq_ignore_ascii_case("class");
+        // Exactly `id` and `class`, as indexing and freeing read them: an `ID` attribute
+        // (on an SVG element, say) isn't the element's id.
+        let is_id = name == "id";
+        let indexed = is_id || name == "class";
         let NodeKind::Element(element) = &mut self.node_mut(element_id)?.kind else {
             return Err(StoreError::InvalidNode(element_id));
         };
@@ -117,9 +119,9 @@ impl DocumentStore {
         {
             self.checked_candidates.remove(&element_id);
         }
-        if name.eq_ignore_ascii_case("id") {
+        if name == "id" {
             self.update_id_index(element_id, old_value.as_deref(), None);
-        } else if name.eq_ignore_ascii_case("class") {
+        } else if name == "class" {
             self.update_class_index(element_id, old_value.as_deref(), None);
         }
 

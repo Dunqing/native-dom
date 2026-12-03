@@ -401,8 +401,9 @@ fn class_changes_reindex_only_changed_tokens() {
     for token in ["a", "b", "c", "d"] {
         assert!(store.indexed_elements_by_class(token).is_empty(), "{token}");
     }
+    // Only `class` is the class attribute: freeing unindexes only that one.
     store.set_attribute(div, "CLASS", "e").unwrap();
-    assert_eq!(store.indexed_elements_by_class("e"), &[div]);
+    assert!(store.indexed_elements_by_class("e").is_empty());
 }
 
 /// CSS shaped like a compiled framework stylesheet: short rules, one per line,
