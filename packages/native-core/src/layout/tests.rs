@@ -253,6 +253,16 @@ fn positioned_spans_move_and_contain_absolute_boxes() {
 }
 
 #[test]
+fn colspan_takes_the_leading_digits() {
+    let doc = layout(
+        "<table style='border-spacing:0'><tr><td id=a colspan='2abc'>x</td></tr>\
+         <tr><td style='width:50px'>y</td><td style='width:70px'>z</td></tr></table>",
+        "body { margin: 0; font: 16px/20px Arial } td { padding: 1px }",
+    );
+    assert_eq!(doc.rect("a").2, 124.0);
+}
+
+#[test]
 fn grid_template_columns() {
     let doc = layout(
         "<div style='display:grid; grid-template-columns: 100px 1fr; width: 400px'>\

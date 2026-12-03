@@ -198,10 +198,10 @@ impl Builder<'_> {
         if inside == DisplayInside::TableCell {
             b.col_span = self
                 .attr(id, "colspan")
-                .and_then(|v| v.trim().parse::<u16>().ok())
+                .and_then(parse_non_negative_integer)
                 .filter(|v| *v > 0)
                 .unwrap_or(1)
-                .min(1000);
+                .min(1000) as u16;
         }
         b.line_if_empty = replaced.is_none()
             && !is_button
@@ -380,6 +380,20 @@ impl Builder<'_> {
             }
         }
     }
+}
+
+/// HTML's rules for parsing non-negative integers: leading digits after whitespace and an
+/// optional `+`, so `colspan="2abc"` is 2.
+fn parse_non_negative_integer(value: &str) -> Option<u32> {
+    let value = value.trim_start_matches(|c: char| c.is_ascii_whitespace());
+    let value = value.strip_prefix('+').unwrap_or(value);
+    let digits = value.bytes().take_while(u8::is_ascii_digit);
+    let mut parsed = None;
+    for digit in digits {
+        let n: u32 = parsed.unwrap_or(0);
+        parsed = Some(n.saturating_mul(10).saturating_add(u32::from(digit - b'0')));
+    }
+    parsed
 }
 
 fn wraps(style: &ComputedValues) -> bool {
