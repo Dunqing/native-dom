@@ -118,7 +118,11 @@ Rules:
   effect after the base modules. This removes the cycle through `index.ts`.
 - A web API's tests go next to it (`html/dialog-popover.test.ts`), replacing the
   per-kind `runtime-*.test.ts` files. Cross-cutting suites (`runtime-node-lifetime`,
-  `runtime-threads`, `runtime-compile-cache`) stay in `src/` as today.
+  `runtime-threads`, `runtime-compile-cache`) stay in `src/` as today. So do
+  `runtime-layout` (the tests that need the `layout` binding feature, skipped without it)
+  and `runtime-query` (selector caches and query result storage across element kinds).
+  Tests sit at the top level of their file (no wrapping `describe` per file), and a test
+  that exercises several modules goes next to the one whose behavior it asserts.
 - `profile/chromium.ts` holds what browser-profiles phase 1 classifies as a real
   divergence: `navigator` values, API availability lists, event details. Hot paths get an
   implementation installed once at window setup, as browser-profiles.md requires, not a

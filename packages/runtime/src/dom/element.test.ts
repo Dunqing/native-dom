@@ -1,0 +1,203 @@
+import { describe, expect, it } from "vite-plus/test";
+import { HTMLElement, Window } from "../index.js";
+
+it("supports hasAttribute, classList, and dataset", () => {
+  const window = new Window();
+  const element = window.document.createElement("div");
+
+  expect(element.hasAttribute("hidden")).toBe(false);
+  element.setAttribute("hidden", "");
+  expect(element.hasAttribute("hidden")).toBe(true);
+
+  element.className = "panel selected";
+  expect(element.classList.contains("panel")).toBe(true);
+  expect(element.classList[0]).toBe("panel");
+  expect(element.classList.item(1)).toBe("selected");
+  expect(element.classList.item("x")).toBe("panel");
+  element.classList.add("active", "panel");
+  element.classList.remove("selected");
+  expect(element.className).toBe("panel active");
+  expect(element.classList[1]).toBe("active");
+  expect(element.classList.toggle("active")).toBe(false);
+  expect(element.classList.toggle("forced", true)).toBe(true);
+  expect([...element.classList]).toEqual(["panel", "forced"]);
+  expect([...element.classList.entries()]).toEqual([
+    [0, "panel"],
+    [1, "forced"]
+  ]);
+  expect([...element.classList.keys()]).toEqual([0, 1]);
+  expect([...element.classList.values()]).toEqual(["panel", "forced"]);
+
+  element.dataset.userId = "42";
+  element.setAttribute("data-mode", "test");
+  expect(element.getAttribute("data-user-id")).toBe("42");
+  expect(element.dataset.userId).toBe("42");
+  expect(element.dataset.mode).toBe("test");
+  expect(Object.keys(element.dataset)).toEqual(["userId", "mode"]);
+  delete element.dataset.userId;
+  expect(element.hasAttribute("data-user-id")).toBe(false);
+});
+
+it("stringifies elements and shadow roots as their interface, as browsers do", () => {
+  const window = new Window();
+  const document = window.document;
+  // Expected values recorded from Chromium.
+  const expected: Array<[string, string]> = [
+    ["a", "HTMLAnchorElement"],
+    ["section", "HTMLElement"],
+    ["nav", "HTMLElement"],
+    ["b", "HTMLElement"],
+    ["span", "HTMLSpanElement"],
+    ["div", "HTMLDivElement"],
+    ["base", "HTMLBaseElement"],
+    ["embed", "HTMLEmbedElement"],
+    ["blink", "HTMLUnknownElement"],
+    ["applet", "HTMLUnknownElement"],
+    ["image", "HTMLUnknownElement"],
+    ["math", "HTMLUnknownElement"],
+    ["svg", "HTMLUnknownElement"],
+    ["foo", "HTMLUnknownElement"],
+    ["x-foo", "HTMLElement"],
+    ["big", "HTMLElement"],
+    ["center", "HTMLElement"],
+    ["tt", "HTMLElement"],
+    ["marquee", "HTMLMarqueeElement"],
+    ["font", "HTMLFontElement"],
+    ["dir", "HTMLDirectoryElement"],
+    ["frameset", "HTMLFrameSetElement"],
+    ["plaintext", "HTMLElement"],
+    ["rb", "HTMLElement"],
+    ["summary", "HTMLElement"],
+    ["template", "HTMLTemplateElement"],
+    ["h3", "HTMLHeadingElement"],
+    ["listing", "HTMLPreElement"]
+  ];
+  for (const [localName, name] of expected) {
+    const element = document.createElement(localName);
+    // Anchors stringify as their href, which is empty here.
+    expect(String(element)).toBe(localName === "a" ? "" : `[object ${name}]`);
+    expect(Object.prototype.toString.call(element)).toBe(`[object ${name}]`);
+    expect(element instanceof window.HTMLUnknownElement).toBe(name === "HTMLUnknownElement");
+  }
+  const host = document.createElement("div");
+  const shadowRoot = host.attachShadow({ mode: "open" });
+  shadowRoot.innerHTML = "<b>x</b>";
+  expect(String(shadowRoot)).toBe("[object ShadowRoot]");
+  expect(String(document.createElementNS("http://www.w3.org/2000/svg", "svg"))).toBe(
+    "[object SVGSVGElement]"
+  );
+  class FancyButton extends window.HTMLElement {}
+  window.customElements.define("fancy-button", FancyButton);
+  expect(String(document.createElement("fancy-button"))).toBe("[object HTMLElement]");
+  // Links keep their own stringifier, which returns the URL.
+  const link = document.createElement("a") as HTMLElement & { href: string };
+  link.href = "https://example.test/page";
+  expect(String(link)).toBe("https://example.test/page");
+});
+
+it("supports element collection search helpers", () => {
+  const window = new Window(
+    "<main><section class='item selected' name='panel'></section><section class='item'></section><aside class='item selected' name='panel'></aside></main>"
+  );
+  const main = window.document.querySelector("main") as HTMLElement;
+
+  expect(
+    [...window.document.getElementsByClassName("item selected")].map((node) => node.nodeName)
+  ).toEqual(["SECTION", "ASIDE"]);
+  expect([...main.getElementsByClassName("item")].map((node) => node.nodeName)).toEqual([
+    "SECTION",
+    "SECTION",
+    "ASIDE"
+  ]);
+  expect([...window.document.getElementsByName("panel")].map((node) => node.nodeName)).toEqual([
+    "SECTION",
+    "ASIDE"
+  ]);
+  expect(main.firstElementChild?.closest("main")).toBe(main);
+});
+
+describe("Element.checkVisibility", () => {
+  // Values checked against Chromium.
+  it("reports elements without a box, under content-visibility: hidden, or hidden by request", () => {
+    const window = new Window();
+    const { document } = window;
+    document.body.innerHTML =
+      `<div id=a>a</div><div style="display: none"><div id=b>b</div></div>` +
+      `<div id=c style="display: contents">c</div><div style="opacity: 0"><div id=d>d</div></div>` +
+      `<div id=e style="visibility: hidden">e</div>` +
+      `<div style="content-visibility: hidden"><div id=f>f</div></div>`;
+    const check = (id: string) => {
+      const element = document.getElementById(id)!;
+      return [
+        element.checkVisibility(),
+        element.checkVisibility({ checkOpacity: true }),
+        element.checkVisibility({ visibilityProperty: true })
+      ];
+    };
+    expect(["a", "b", "c", "d", "e", "f"].map(check)).toEqual([
+      [true, true, true],
+      [false, false, false],
+      [false, false, false],
+      [true, false, true],
+      [true, true, false],
+      [false, false, false]
+    ]);
+    expect(document.createElement("div").checkVisibility()).toBe(false);
+  });
+
+  it("walks the flat tree and follows mutations of ancestors", () => {
+    const window = new Window();
+    const { document } = window;
+    document.body.innerHTML =
+      `<div id=open><span id=a>a</span></div><div id=closed><span id=b>b</span></div>` +
+      `<div id=outer><p id=c>c</p></div>`;
+    for (const [id, mode] of [
+      ["open", "open"],
+      ["closed", "closed"]
+    ] as const) {
+      const root = document.getElementById(id)!.attachShadow({ mode });
+      root.innerHTML = `<div style="opacity: 0"><slot></slot></div>`;
+    }
+    // Like Chromium, slotted content inherits from its slot in either mode.
+    expect(document.getElementById("a")!.checkVisibility({ checkOpacity: true })).toBe(false);
+    expect(document.getElementById("b")!.checkVisibility({ checkOpacity: true })).toBe(false);
+    expect(document.getElementById("a")!.checkVisibility()).toBe(true);
+
+    const outer = document.getElementById("outer")!;
+    const c = document.getElementById("c")!;
+    expect(c.checkVisibility()).toBe(true);
+    outer.style.display = "none";
+    expect(c.checkVisibility()).toBe(false);
+    outer.style.removeProperty("display");
+    expect(c.checkVisibility()).toBe(true);
+    c.style.visibility = "collapse";
+    expect([c.checkVisibility(), c.checkVisibility({ checkVisibilityCSS: true })]).toEqual([
+      true,
+      false
+    ]);
+  });
+});
+
+it("supports adjacent insertion, outerHTML replacement, toggleAttribute, and innerText", () => {
+  const window = new Window("<section><div id='target'><span>A</span></div></section>");
+  const section = window.document.querySelector("section") as HTMLElement;
+  const target = window.document.getElementById("target") as HTMLElement;
+  const before = window.document.createElement("i");
+  const after = window.document.createElement("b");
+
+  expect(target.insertAdjacentElement("beforebegin", before)).toBe(before);
+  target.insertAdjacentText("afterbegin", "Start ");
+  target.insertAdjacentText("afterbegin", "");
+  target.insertAdjacentHTML("beforeend", "<em>B</em> End");
+  expect(target.insertAdjacentElement("afterend", after)).toBe(after);
+  expect(target.toggleAttribute("hidden")).toBe(true);
+  expect(target.toggleAttribute("hidden", false)).toBe(false);
+  target.innerText = "Plain";
+  target.outerHTML = "<article id='next'>Next</article><aside>Side</aside>";
+
+  expect(section.innerHTML).toBe(
+    '<i></i><article id="next">Next</article><aside>Side</aside><b></b>'
+  );
+  expect((window.document.getElementById("next") as HTMLElement).innerText).toBe("Next");
+  expect(() => section.insertAdjacentHTML("middle", "<p></p>")).toThrow(window.DOMException);
+});

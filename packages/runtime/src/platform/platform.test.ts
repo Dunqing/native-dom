@@ -1,0 +1,258 @@
+import { describe, expect, it } from "vite-plus/test";
+import { EventTarget, ScreenDetailed, ScreenDetails, Window } from "../index.js";
+
+it("exposes screen.orientation as a ScreenOrientation EventTarget, as Chromium does", async () => {
+  const window = new Window();
+  const orientation = window.screen.orientation;
+  expect(orientation).toBeInstanceOf(window.ScreenOrientation);
+  expect(orientation).toBeInstanceOf(EventTarget);
+  expect(() => new window.ScreenOrientation()).toThrow(TypeError);
+  expect(orientation.angle).toBe(0);
+  expect(orientation.type).toBe("landscape-primary");
+  expect(orientation.onchange).toBeNull();
+  const events: string[] = [];
+  orientation.onchange = () => events.push("handler");
+  orientation.addEventListener("change", () => events.push("listener"));
+  orientation.dispatchEvent(new window.Event("change"));
+  expect(events.sort()).toEqual(["handler", "listener"]);
+  await expect(orientation.lock("portrait")).rejects.toMatchObject({ name: "NotSupportedError" });
+  await expect(orientation.lock("sideways")).rejects.toBeInstanceOf(TypeError);
+  expect(orientation.unlock()).toBeUndefined();
+});
+
+it("supports screen details and navigator beacons", async () => {
+  const window = new Window();
+  const fetchCalls: Array<[string, RequestInit | undefined]> = [];
+  (window as unknown as { fetch: typeof window.fetch }).fetch = (
+    input: string | URL | globalThis.Request,
+    init?: RequestInit
+  ) => {
+    fetchCalls.push([String(input), init]);
+    return Promise.resolve(new Response(null));
+  };
+
+  const details = await window.getScreenDetails();
+  expect(details).toBeInstanceOf(ScreenDetails);
+  expect(details).toBeInstanceOf(EventTarget);
+  expect(details.currentScreen).toBeInstanceOf(ScreenDetailed);
+  expect(details.currentScreen.width).toBe(1024);
+  expect(details.currentScreen.devicePixelRatio).toBe(1);
+  expect(details.currentScreen.availLeft).toBe(0);
+  expect(details.screens).toEqual([details.currentScreen]);
+
+  expect(window.navigator.sendBeacon("https://example.test/beacon", "payload")).toBe(true);
+  expect(fetchCalls).toEqual([
+    [
+      "https://example.test/beacon",
+      {
+        body: "payload",
+        keepalive: true,
+        method: "POST"
+      }
+    ]
+  ]);
+});
+
+it("supports clipboard items and permission denial", async () => {
+  const window = new Window();
+  const item = new window.ClipboardItem({
+    "text/html": new window.Blob(["<b>ignored</b>"], { type: "text/html" }),
+    "text/plain": "plain"
+  });
+
+  await window.navigator.clipboard.write([item]);
+
+  expect(await window.navigator.clipboard.read()).toEqual([item]);
+  expect(await window.navigator.clipboard.readText()).toBe("plain");
+  expect(await (await item.getType("text/plain")).text()).toBe("plain");
+
+  const permission = await window.navigator.permissions.query({ name: "clipboard-read" });
+  expect(await window.navigator.permissions.query({ name: "clipboard-read" })).toBe(permission);
+  expect(() => window.navigator.permissions.query({ name: "invalid" })).toThrow(
+    "not a valid enum value of type PermissionName"
+  );
+  permission.state = "denied";
+  await expect(window.navigator.clipboard.readText()).rejects.toThrow(
+    "Failed to execute 'readText' on 'Clipboard': The request is not allowed"
+  );
+});
+
+// A documented leniency (docs/migration.md, "Assigning navigator properties"): Chromium
+// throws a TypeError for this assignment; jsdom-era stubs rely on it here.
+it("lets Object.assign replace navigator.clipboard, unlike Chromium", () => {
+  const window = new Window();
+  const stub = { read: () => Promise.resolve([]) } as unknown as Clipboard;
+
+  expect(() => Object.assign(window.navigator, { clipboard: stub })).not.toThrow();
+  expect(window.navigator.clipboard).toBe(stub);
+  const other = new Window();
+  expect(other.navigator.clipboard).toBeInstanceOf(other.Clipboard);
+});
+
+it("supports URL constructors and blob object URLs", () => {
+  const window = new Window();
+  const url = new window.URL("/items?filter=all", "https://example.test/base");
+  const params = new window.URLSearchParams("a=1&a=2");
+  const blob = new window.Blob(["hello"], { type: "text/plain" });
+  const firstObjectUrl = window.URL.createObjectURL(blob);
+  const secondObjectUrl = window.URL.createObjectURL(blob);
+  const file = new window.File(["abc"], "a.txt", {
+    lastModified: 123,
+    type: "text/plain"
+  });
+
+  expect(url.href).toBe("https://example.test/items?filter=all");
+  expect(url.origin).toBe("https://example.test");
+  expect(url.searchParams.get("filter")).toBe("all");
+  expect(params.getAll("a")).toEqual(["1", "2"]);
+  expect(blob.size).toBe(5);
+  expect(blob.type).toBe("text/plain");
+  expect(firstObjectUrl.startsWith("blob:")).toBe(true);
+  expect(secondObjectUrl.startsWith("blob:")).toBe(true);
+  expect(secondObjectUrl).not.toBe(firstObjectUrl);
+  expect(window.URL.revokeObjectURL(firstObjectUrl)).toBeUndefined();
+  expect(window.URL.revokeObjectURL(firstObjectUrl)).toBeUndefined();
+  expect(file).toBeInstanceOf(window.File);
+  expect(file).toBeInstanceOf(window.Blob);
+  expect(file.name).toBe("a.txt");
+  expect(file.type).toBe("text/plain");
+  expect(file.size).toBe(3);
+  expect(file.lastModified).toBe(123);
+});
+
+it("supports basic Fetch API globals", async () => {
+  const window = new Window();
+  const headers = new window.Headers({ "x-test": "1" });
+  const request = new window.Request("data:text/plain,hello", { headers });
+  const response = new window.Response("ok", {
+    headers: { "content-type": "text/plain" },
+    status: 201
+  });
+  const fetched = await window.fetch("data:text/plain,hello");
+
+  expect(headers.get("x-test")).toBe("1");
+  expect(request.url).toBe("data:text/plain,hello");
+  expect(request.headers.get("x-test")).toBe("1");
+  expect(response.status).toBe(201);
+  expect(response.headers.get("content-type")).toBe("text/plain");
+  await expect(response.text()).resolves.toBe("ok");
+  expect(fetched.status).toBe(200);
+  expect(fetched.ok).toBe(true);
+  expect(fetched.headers.get("content-type")).toBe("text/plain");
+  await expect(fetched.text()).resolves.toBe("hello");
+  expect(new window.AbortController().signal.aborted).toBe(false);
+  expect(window.AbortSignal.abort("reason").reason).toBe("reason");
+  expect(window.AbortSignal.timeout(1)).toBeInstanceOf(window.AbortSignal);
+});
+
+it("resolves relative window.fetch URLs against the window location", async () => {
+  const originalFetch = globalThis.fetch;
+  const calls: Array<[string, RequestInit | undefined]> = [];
+  Object.defineProperty(globalThis, "fetch", {
+    configurable: true,
+    value: (input: RequestInfo | URL, init?: RequestInit) => {
+      calls.push([String(input), init]);
+      return Promise.resolve(new Response("ok"));
+    }
+  });
+  try {
+    const window = new Window("", "https://example.test/base/page.html");
+    const init = { method: "POST" };
+
+    await window.fetch("child?x=1", init);
+
+    expect(calls).toEqual([["https://example.test/base/child?x=1", init]]);
+  } finally {
+    Object.defineProperty(globalThis, "fetch", {
+      configurable: true,
+      value: originalFetch
+    });
+  }
+});
+
+it("still uses the host transport when window.fetch is installed globally", async () => {
+  const window = new Window();
+  const originalFetch = Object.getOwnPropertyDescriptor(globalThis, "fetch")!;
+  Object.defineProperty(globalThis, "fetch", {
+    ...originalFetch,
+    value: window.fetch.bind(window)
+  });
+  try {
+    const response = await globalThis.fetch("data:text/plain,hello");
+    await expect(response.text()).resolves.toBe("hello");
+  } finally {
+    Object.defineProperty(globalThis, "fetch", originalFetch);
+  }
+});
+
+it("creates object URLs while its URL is the global URL", () => {
+  const window = new Window();
+  const hostURL = globalThis.URL;
+  // The Vitest environment installs the window's URL as the global one.
+  globalThis.URL = window.URL as unknown as typeof globalThis.URL;
+  try {
+    const url = window.URL.createObjectURL(new window.Blob(["x"]));
+    expect(url.startsWith("blob:")).toBe(true);
+    expect(() => window.URL.revokeObjectURL(url)).not.toThrow();
+  } finally {
+    globalThis.URL = hostURL;
+  }
+});
+
+it("provides in-memory web storage", () => {
+  const window = new Window();
+
+  expect(window.localStorage).toBeInstanceOf(window.Storage);
+  expect(window.localStorage.length).toBe(0);
+
+  window.localStorage.setItem("theme", "dark");
+  window.localStorage.setItem("count", "1");
+
+  expect(window.localStorage.getItem("theme")).toBe("dark");
+  expect(window.localStorage.key(1)).toBe("count");
+  expect(window.localStorage.length).toBe(2);
+  const storageProperties = window.localStorage as unknown as Record<string, string>;
+  expect(storageProperties.theme).toBe("dark");
+  expect(Object.keys(window.localStorage)).toEqual(["theme", "count"]);
+
+  storageProperties.count = "2";
+  storageProperties.mode = "compact";
+  expect(window.localStorage.getItem("count")).toBe("2");
+  expect(window.localStorage.getItem("mode")).toBe("compact");
+  expect(window.localStorage.length).toBe(3);
+  storageProperties.length = "ignored";
+  expect(window.localStorage.length).toBe(3);
+
+  window.localStorage.removeItem("theme");
+  expect(window.localStorage.getItem("theme")).toBeNull();
+  expect(storageProperties.theme).toBeUndefined();
+
+  window.localStorage.clear();
+  expect(window.localStorage.length).toBe(0);
+});
+
+describe("file inputs and DataTransfer", () => {
+  // Checked against Chromium.
+  it("assign a DataTransfer's files to a file input", () => {
+    const window = new Window();
+    const { document } = window;
+    const transfer = new window.DataTransfer();
+    transfer.items.add(new window.File(["x"], "a.txt"));
+    expect(transfer.items[0].webkitGetAsEntry()).toBe(null);
+    expect(transfer.files).toBe(transfer.files);
+    const text = document.createElement("input") as unknown as { files: unknown };
+    expect(text.files).toBe(null);
+    const input = document.createElement("input") as unknown as {
+      type: string;
+      files: unknown;
+      value: string;
+    };
+    input.type = "file";
+    input.files = transfer.files;
+    expect(input.files).toBe(transfer.files);
+    expect(input.value).toBe("C:\\fakepath\\a.txt");
+    input.files = null;
+    expect(input.files).toBe(transfer.files);
+    expect(() => (input.files = [1])).toThrow(TypeError);
+  });
+});

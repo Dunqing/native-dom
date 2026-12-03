@@ -1,0 +1,335 @@
+import { describe, expect, it } from "vite-plus/test";
+import { HTMLElement, Text, Window } from "./index.js";
+
+it("ignores nodes outside the document in selection changes, as Chromium does", () => {
+  const window = new Window();
+  const { document } = window;
+  document.body.innerHTML = "<p>in</p>";
+  const inside = document.querySelector("p")!.firstChild!;
+  const detached = document.createElement("div");
+  detached.textContent = "hello";
+  const outside = detached.firstChild!;
+  const selection = window.getSelection()!;
+
+  selection.setBaseAndExtent(outside, 5, outside, 5);
+  selection.collapse(outside, 1);
+  selection.selectAllChildren(detached);
+  const range = document.createRange();
+  range.setStart(outside, 0);
+  selection.addRange(range);
+  expect(selection.rangeCount).toBe(0);
+
+  selection.collapse(inside, 1);
+  selection.extend(outside, 2);
+  expect([selection.rangeCount, selection.focusNode, selection.focusOffset]).toEqual([
+    1,
+    inside,
+    1
+  ]);
+  expect(selection.containsNode(outside)).toBe(false);
+
+  // A connected shadow tree stays selectable.
+  const host = document.createElement("div");
+  document.body.append(host);
+  const shadowText = host.attachShadow({ mode: "open" }).appendChild(document.createTextNode("x"));
+  selection.collapse(shadowText, 1);
+  expect(selection.rangeCount).toBe(1);
+});
+
+it("queues one selectionchange per batch of document selection changes, as Chromium does", async () => {
+  const window = new Window();
+  const { document } = window;
+  document.body.innerHTML = "<p>one</p><p>two</p>";
+  const [first, second] = document.querySelectorAll("p");
+  const selection = window.getSelection()!;
+  let events = 0;
+  document.addEventListener("selectionchange", () => events++);
+  const nextTask = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+  selection.collapse(first!.firstChild, 1);
+  selection.extend(second!.firstChild!, 2);
+  expect(events).toBe(0);
+  await nextTask();
+  expect(events).toBe(1);
+
+  // The same selection again changes nothing.
+  selection.setBaseAndExtent(first!.firstChild!, 1, second!.firstChild!, 2);
+  selection.removeAllRanges();
+  selection.removeAllRanges();
+  await nextTask();
+  expect(events).toBe(2);
+  selection.removeAllRanges();
+  selection.collapse(first!.firstChild, 1);
+  selection.collapse(first!.firstChild, 1);
+  await nextTask();
+  expect(events).toBe(3);
+  selection.collapse(first!.firstChild, 1);
+  await nextTask();
+  expect(events).toBe(3);
+
+  // A changed direction is a change.
+  selection.setBaseAndExtent(first!.firstChild!, 1, second!.firstChild!, 2);
+  await nextTask();
+  selection.setBaseAndExtent(second!.firstChild!, 2, first!.firstChild!, 1);
+  await nextTask();
+  expect(events).toBe(5);
+});
+
+it("checks Selection arguments and ignores nodes outside the document, as Chromium does", () => {
+  const window = new Window();
+  const { document } = window;
+  document.body.innerHTML = "<p>one</p>";
+  const text = document.querySelector("p")!.firstChild!;
+  const detached = document.createElement("p");
+  const selection = window.getSelection()!;
+
+  expect(() => selection.collapse(text, -1)).toThrow(
+    expect.objectContaining({ name: "IndexSizeError" })
+  );
+  selection.collapse(detached, 0);
+  expect(selection.rangeCount).toBe(0);
+  const outside = document.createRange();
+  outside.setStart(detached, 0);
+  selection.addRange(outside);
+  expect(selection.rangeCount).toBe(0);
+  expect(() => selection.removeRange(null as never)).toThrow(TypeError);
+
+  selection.collapse(text, 1);
+  expect(selection.direction).toBe("none");
+  selection.extend(detached, 0);
+  expect(selection.focusOffset).toBe(1);
+  expect(() => selection.extend(text, 9)).toThrow(
+    expect.objectContaining({ name: "IndexSizeError" })
+  );
+  selection.extend(text, 0);
+  expect(selection.direction).toBe("backward");
+  expect([selection.anchorOffset, selection.focusOffset]).toEqual([1, 0]);
+  selection.selectAllChildren(detached);
+  expect(selection.anchorOffset).toBe(1);
+  expect(() => (selection.setBaseAndExtent as (...args: unknown[]) => void)(text, 0, text)).toThrow(
+    TypeError
+  );
+
+  // Moving the selection's range out of the document removes it.
+  const range = selection.getRangeAt(0);
+  range.setStart(detached, 0);
+  expect(selection.rangeCount).toBe(0);
+});
+
+it("keeps a selection across shadow boundaries for getComposedRanges, as Chromium does", () => {
+  const window = new Window();
+  const { document } = window;
+  document.body.innerHTML = "a<div></div>b";
+  const host = document.querySelector("div")!;
+  const shadowRoot = host.attachShadow({ mode: "closed" });
+  shadowRoot.innerHTML = "hello, world";
+  const shadowText = shadowRoot.firstChild!;
+  const selection = window.getSelection()!;
+
+  selection.setBaseAndExtent(shadowText, 7, document.body, 2);
+  expect(selection.direction).toBe("forward");
+  // The live range collapses, as a range's start and end in two trees do.
+  expect(selection.isCollapsed).toBe(true);
+  const [rescoped] = selection.getComposedRanges();
+  expect([rescoped!.startContainer, rescoped!.startOffset]).toEqual([document.body, 1]);
+  expect([rescoped!.endContainer, rescoped!.endOffset]).toEqual([document.body, 2]);
+  const [composed] = selection.getComposedRanges({ shadowRoots: [shadowRoot] });
+  expect([composed!.startContainer, composed!.startOffset]).toEqual([shadowText, 7]);
+  expect(() => selection.getComposedRanges({ shadowRoots: [host] } as never)).toThrow(TypeError);
+  selection.setBaseAndExtent(shadowText, 7, document.body, 1);
+  expect(selection.direction).toBe("backward");
+});
+
+it("supports basic document ranges", () => {
+  const window = new Window("<section><p>A</p><p>B</p></section>");
+  const section = window.document.querySelector("section") as HTMLElement;
+  const first = section.firstChild as HTMLElement;
+  const range = window.document.createRange();
+
+  range.selectNodeContents(section);
+
+  expect(range.startContainer).toBe(section);
+  expect(range.startOffset).toBe(0);
+  expect(range.endContainer).toBe(section);
+  expect(range.endOffset).toBe(2);
+  expect(range.collapsed).toBe(false);
+  expect(range.commonAncestorContainer).toBe(section);
+  expect(String(range)).toBe("AB");
+  expect([...range.cloneContents().childNodes].map((node) => node.nodeName)).toEqual(["P", "P"]);
+
+  const fragment = range.createContextualFragment("<em>C</em>text");
+  expect([...fragment.childNodes].map((node) => `${node.nodeName}:${node.textContent}`)).toEqual([
+    "EM:C",
+    "#text:text"
+  ]);
+
+  range.selectNode(first);
+  expect(range.startContainer).toBe(section);
+  expect(range.endOffset).toBe(1);
+  range.collapse(true);
+  expect(range.collapsed).toBe(true);
+});
+
+describe("live ranges", () => {
+  function points(range: {
+    startContainer: unknown;
+    startOffset: number;
+    endContainer: unknown;
+    endOffset: number;
+  }): unknown[] {
+    return [range.startContainer, range.startOffset, range.endContainer, range.endOffset];
+  }
+
+  it("follow insertion, removal and character data changes", () => {
+    const { document } = new Window();
+    document.body.innerHTML = "<p><b>x</b>abcdef</p>";
+    const paragraph = document.querySelector("p")!;
+    const bold = paragraph.firstChild!;
+    const text = paragraph.lastChild as Text;
+    const range = document.createRange();
+    range.setStart(bold.firstChild!, 1);
+    range.setEnd(text, 4);
+
+    paragraph.insertBefore(document.createElement("i"), bold);
+    expect(points(range)).toEqual([bold.firstChild, 1, text, 4]);
+    bold.remove();
+    expect(points(range)).toEqual([paragraph, 1, text, 4]);
+
+    text.replaceData(1, 2, "X");
+    expect(points(range)).toEqual([paragraph, 1, text, 3]);
+    text.data = "new";
+    expect(points(range)).toEqual([paragraph, 1, text, 0]);
+  });
+
+  it("collapse on replaceChild(node, node) as on a removal and reinsertion", () => {
+    const { document, MutationObserver } = new Window();
+    document.body.innerHTML = "<div><span></span><b></b><i></i></div>";
+    const div = document.querySelector("div")!;
+    const bold = div.children.item(1)!;
+    const range = document.createRange();
+    range.setStart(div, 2);
+    range.setEnd(div, 2);
+    const observer = new MutationObserver(() => {});
+    observer.observe(div, { childList: true });
+
+    expect(div.replaceChild(bold, bold)).toBe(bold);
+    expect(points(range)).toEqual([div, 1, div, 1]);
+    expect(div.children.item(1)).toBe(bold);
+    const records = observer.takeRecords();
+    expect(records.map((r) => [r.removedNodes.length, r.addedNodes.length])).toEqual([
+      [1, 0],
+      [0, 1]
+    ]);
+  });
+
+  it("disconnect and reconnect a custom element reinserted in place", () => {
+    const window = new Window("<div id=d></div>");
+    const log: string[] = [];
+    window.customElements.define(
+      "x-in-place",
+      class extends window.HTMLElement {
+        connectedCallback() {
+          log.push("c");
+        }
+        disconnectedCallback() {
+          log.push("d");
+        }
+      }
+    );
+    const { document } = window;
+    const d = document.getElementById("d")!;
+    const x = document.createElement("x-in-place");
+    d.append(x);
+    d.replaceChild(x, x);
+    d.insertBefore(x, x);
+    d.appendChild(x);
+    expect(log.join("")).toBe("cdcdcdc");
+
+    d.append("tail");
+    const calls = (run: () => void) => {
+      log.length = 0;
+      run();
+      return log.join("");
+    };
+    expect(calls(() => d.insertBefore(x, x.nextSibling))).toBe("dc");
+    expect(calls(() => d.prepend(x))).toBe("dc");
+    expect(calls(() => x.before(x))).toBe("dc");
+    expect(calls(() => x.after(x))).toBe("dc");
+    d.lastChild!.remove();
+    expect(calls(() => d.append(x))).toBe("dc");
+    // Same parent, other position: still a removal and an insertion.
+    const y = d.appendChild(document.createElement("span"));
+    expect(calls(() => d.replaceChild(x, y))).toBe("dc");
+  });
+
+  it("give addition records their siblings", () => {
+    const { document, MutationObserver } = new Window();
+    document.body.innerHTML = "<div><b></b><u></u></div>";
+    const div = document.querySelector("div")!;
+    const [b, u] = [...div.children];
+    const observer = new MutationObserver(() => {});
+    observer.observe(div, { childList: true });
+    const i = document.createElement("i");
+    div.insertBefore(i, u);
+    const s = div.appendChild(document.createElement("s"));
+    div.insertBefore(i, i);
+    const added = observer
+      .takeRecords()
+      .filter((r) => r.addedNodes.length > 0)
+      .map((r) => [r.addedNodes[0], r.previousSibling, r.nextSibling]);
+    expect(added).toEqual([
+      [i, b, u],
+      [s, u, null],
+      [i, b, u]
+    ]);
+  });
+
+  it("move into the new node on splitText and back on normalize", () => {
+    const { document } = new Window();
+    document.body.innerHTML = "<p>abcdef</p>";
+    const paragraph = document.querySelector("p")!;
+    const text = paragraph.firstChild as Text;
+    const range = document.createRange();
+    range.setStart(text, 2);
+    range.setEnd(text, 5);
+
+    const tail = text.splitText(3);
+    expect(points(range)).toEqual([text, 2, tail, 2]);
+    paragraph.normalize();
+    expect(points(range)).toEqual([text, 2, text, 5]);
+    expect(paragraph.childNodes.length).toBe(1);
+  });
+
+  it("move with their nodes into another document", () => {
+    const { document } = new Window();
+    const container = document.createElement("div");
+    const child = container.appendChild(document.createElement("span"));
+    const range = document.createRange();
+    range.selectNode(child);
+
+    const other = document.implementation.createHTMLDocument("");
+    other.body.append(container);
+    child.remove();
+    expect(points(range)).toEqual([container, 0, container, 0]);
+  });
+
+  it("surround contents and keep StaticRange points as given", () => {
+    const { document, StaticRange } = new Window();
+    document.body.innerHTML = "<p>abc</p>";
+    const text = document.querySelector("p")!.firstChild!;
+    const range = document.createRange();
+    range.setStart(text, 1);
+    range.setEnd(text, 2);
+    range.surroundContents(document.createElement("em"));
+    expect(document.body.innerHTML).toBe("<p>a<em>b</em>c</p>");
+
+    const fixed = new StaticRange({
+      startContainer: text,
+      startOffset: 5,
+      endContainer: text,
+      endOffset: 5
+    });
+    text.remove();
+    expect([fixed.startContainer, fixed.startOffset, fixed.collapsed]).toEqual([text, 5, true]);
+  });
+});

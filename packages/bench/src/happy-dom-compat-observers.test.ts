@@ -75,7 +75,7 @@ describe("happy-dom selected observer compatibility", () => {
       host.setAttribute("data-other", "ignored");
       text.data = "new";
       // Single-node operations: for several nodes at once (replaceChildren(), append(a, b))
-      // native-dom queues one record as Chromium does (runtime-observers.test.ts), while
+      // native-dom queues one record as Chromium does (runtime layout/observers.test.ts), while
       // happy-dom queues one per node.
       host.firstChild.remove();
       host.lastChild.remove();
@@ -93,7 +93,7 @@ describe("happy-dom selected observer compatibility", () => {
           addedNodes: [...record.addedNodes].map((node: any) => node.nodeName),
           removedNodes: [...record.removedNodes].map((node: any) => node.nodeName),
           // happy-dom leaves an addition record's siblings null; native-dom fills them
-          // as Chromium does (runtime-core.test.ts), so compare them for removals only.
+          // as Chromium does (runtime range.test.ts), so compare them for removals only.
           ...(record.addedNodes.length === 0 && {
             previousSibling: record.previousSibling?.nodeName ?? null,
             nextSibling: record.nextSibling?.nodeName ?? null

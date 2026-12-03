@@ -1,0 +1,1691 @@
+import { describe, expect, it } from "vite-plus/test";
+import {
+  Element,
+  Event,
+  HTMLButtonElement,
+  HTMLDataListElement,
+  HTMLElement,
+  HTMLFormElement,
+  HTMLIFrameElement,
+  HTMLInputElement,
+  HTMLOptionElement,
+  HTMLOutputElement,
+  HTMLSelectElement,
+  HTMLTableElement,
+  HTMLTextAreaElement,
+  RadioNodeList,
+  Window
+} from "../index.js";
+import { HAPPY_DOM_API } from "../internal-symbols.js";
+import { getRuntimeStats, resetRuntimeStats } from "../stats.js";
+
+it("does not dispatch form activation for same-named elements outside HTML", () => {
+  const window = new Window();
+  const { document } = window;
+  const form = document.createElement("form");
+  const label = document.createElement("label");
+  const foreignInput = document.createElementNS(null, "input");
+  foreignInput.id = "foreign";
+  foreignInput.setAttribute("required", "");
+  label.htmlFor = foreignInput.id;
+  form.append(label, foreignInput, document.createElementNS("urn:other", "button"));
+  document.body.append(form);
+  for (const element of form.children) {
+    expect(element.dispatchEvent(new window.MouseEvent("click"))).toBe(true);
+  }
+  expect(label.control).toBeNull();
+  expect(form.elements).toHaveLength(0);
+  expect(form.checkValidity()).toBe(true);
+});
+
+it("groups radios only by a non-empty name within one form owner and tree", () => {
+  const window = new Window();
+  const document = window.document;
+  const radio = (name?: string) => {
+    const input = document.createElement("input") as HTMLInputElement;
+    input.type = "radio";
+    if (name !== undefined) {
+      input.name = name;
+    }
+    return input;
+  };
+
+  // Radios without a name, or with an empty one, are in no group.
+  const unnamed = [radio(), radio(), radio("")];
+  document.body.append(...unnamed);
+  for (const input of unnamed) {
+    input.checked = true;
+  }
+  expect(unnamed.map((input) => input.checked)).toEqual([true, true, true]);
+  unnamed[1].dispatchEvent(new window.MouseEvent("click", { bubbles: true, cancelable: true }));
+  expect(unnamed.map((input) => input.checked)).toEqual([true, true, true]);
+
+  // Checking an unnamed radio does not search the document for a group.
+  const querySelectorAll = document.querySelectorAll.bind(document);
+  let documentQueries = 0;
+  document.querySelectorAll = ((selectors: string) => {
+    documentQueries++;
+    return querySelectorAll(selectors);
+  }) as typeof document.querySelectorAll;
+  unnamed[0].checked = false;
+  unnamed[0].checked = true;
+  expect(documentQueries).toBe(0);
+
+  // A named group spans one tree: a detached radio or one in a shadow root
+  // does not uncheck connected radios with the same name.
+  const connected = radio("pick");
+  document.body.append(connected);
+  connected.checked = true;
+  const detachedHost = document.createElement("div");
+  const detached = [radio("pick"), radio("pick")];
+  detachedHost.append(...detached);
+  detached[0].checked = true;
+  expect(connected.checked).toBe(true);
+  detached[1].checked = true;
+  expect(detached[0].checked).toBe(false);
+  expect(connected.checked).toBe(true);
+  const lone = radio("pick");
+  lone.checked = true;
+  expect(connected.checked).toBe(true);
+
+  const shadowHost = document.createElement("div");
+  document.body.append(shadowHost);
+  const shadowRoot = shadowHost.attachShadow({ mode: "open" });
+  const shadowed = [radio("pick"), radio("pick")];
+  shadowRoot.append(...shadowed);
+  shadowed[0].checked = true;
+  expect(connected.checked).toBe(true);
+  shadowed[1].checked = true;
+  expect(shadowed[0].checked).toBe(false);
+  expect(connected.checked).toBe(true);
+
+  const sibling = radio("pick");
+  document.body.append(sibling);
+  sibling.checked = true;
+  expect(connected.checked).toBe(false);
+  expect(shadowed[1].checked).toBe(true);
+});
+
+it("checks a required radio group within its own tree and form owner", () => {
+  const window = new Window();
+  const document = window.document;
+  const radio = (name: string, { checked = false, required = false } = {}) => {
+    const input = document.createElement("input") as HTMLInputElement;
+    input.type = "radio";
+    input.name = name;
+    input.checked = checked;
+    input.required = required;
+    return input;
+  };
+
+  // A detached radio is its own group's tree, not the document's.
+  const required = radio("g", { required: true });
+  const checked = radio("g", { checked: true });
+  document.body.append(required, checked);
+  expect(required.validity?.valueMissing).toBe(false);
+  checked.remove();
+  expect(required.validity?.valueMissing).toBe(true);
+  expect(required.matches(":invalid")).toBe(true);
+  const lone = radio("g", { required: true });
+  expect(lone.validity?.valueMissing).toBe(true);
+
+  // A disconnected subtree, and a shadow root, each hold their own group.
+  const container = document.createElement("div");
+  container.append(lone);
+  container.append(radio("g", { checked: true }));
+  expect(lone.validity?.valueMissing).toBe(false);
+  const host = document.createElement("div");
+  document.body.append(host);
+  const shadowRoot = host.attachShadow({ mode: "open" });
+  const shadowed = radio("g", { required: true });
+  shadowRoot.append(shadowed);
+  expect(shadowed.matches(":invalid")).toBe(true);
+  shadowRoot.append(radio("g", { checked: true }));
+  expect(shadowed.matches(":valid")).toBe(true);
+  expect(required.validity?.valueMissing).toBe(true);
+
+  // A form splits the group; an unnamed radio is never in a required group (Chromium).
+  const form = document.createElement("form");
+  const inForm = radio("g", { required: true });
+  form.append(inForm);
+  document.body.append(form, radio("g", { checked: true }));
+  expect(required.validity?.valueMissing).toBe(false);
+  expect(inForm.validity?.valueMissing).toBe(true);
+  const unnamed = radio("", { required: true });
+  document.body.append(unnamed);
+  expect(unnamed.validity?.valueMissing).toBe(false);
+  expect(unnamed.matches(":valid")).toBe(true);
+});
+
+it("unchecks the group's other radios when a checked radio joins it by insertion", () => {
+  const { document } = new Window();
+  const radio = (checked: boolean, name = "g") => {
+    const input = document.createElement("input") as HTMLInputElement;
+    input.type = "radio";
+    input.name = name;
+    input.checked = checked;
+    return input;
+  };
+
+  // Becoming connected joins the document's group.
+  const connected = radio(true);
+  document.body.append(connected);
+  const moving = radio(true);
+  const holder = document.createElement("div");
+  holder.append(moving);
+  expect(connected.checked).toBe(true);
+  document.body.appendChild(holder);
+  expect(connected.checked).toBe(false);
+  expect(moving.checked).toBe(true);
+
+  // A disconnected tree without a form owner keeps both checked; a form owner doesn't.
+  const container = document.createElement("div");
+  const [first, second] = [radio(true), radio(true)];
+  container.append(first, second);
+  expect([first.checked, second.checked]).toEqual([true, true]);
+  const form = document.createElement("form");
+  const owned = radio(true);
+  form.appendChild(owned);
+  form.insertBefore(radio(true), null);
+  expect(owned.checked).toBe(false);
+  // An unnamed radio is in no group.
+  const unnamed = radio(true, "");
+  form.append(unnamed, radio(true, ""));
+  expect(unnamed.checked).toBe(true);
+
+  // Of several inserted together, the last checked one in tree order stays checked.
+  const fragment = document.createDocumentFragment();
+  const [a, b] = [radio(true, "f"), radio(true, "f")];
+  fragment.append(a, b);
+  form.appendChild(fragment);
+  expect([a.checked, b.checked]).toEqual([false, true]);
+  const [c, d] = [radio(true, "f"), radio(true, "f")];
+  form.append(c, d);
+  expect([b.checked, c.checked, d.checked]).toEqual([false, false, true]);
+  form.innerHTML = '<input type="radio" name="h" checked><input type="radio" name="h" checked>';
+  expect([...form.children].map((input) => (input as HTMLInputElement).checked)).toEqual([
+    false,
+    true
+  ]);
+  form.insertAdjacentHTML("beforeend", '<input type="radio" name="h" checked>');
+  expect([...form.children].map((input) => (input as HTMLInputElement).checked)).toEqual([
+    false,
+    false,
+    true
+  ]);
+  container.innerHTML =
+    '<input type="radio" name="h" checked><input type="radio" name="h" checked>';
+  expect([...container.children].map((input) => (input as HTMLInputElement).checked)).toEqual([
+    true,
+    true
+  ]);
+});
+
+it("unchecks the group when a checked radio joins inside an element that took its init in the append", () => {
+  for (const observed of [false, true]) {
+    const window = new Window("<form id='f'><input type='radio' name='g' checked id='a'></form>");
+    const { document } = window;
+    const observer = new window.MutationObserver(() => {});
+    if (observed) {
+      observer.observe(document.body, { childList: true, subtree: true });
+    }
+    // As React builds it: the row's children first, then its own attributes.
+    const row = document.createElement("div");
+    const input = document.createElement("input") as HTMLInputElement;
+    input.setAttribute("type", "radio");
+    input.setAttribute("name", "g");
+    input.setAttribute("checked", "");
+    row.appendChild(input);
+    row.setAttribute("class", "row");
+    document.getElementById("f")!.appendChild(row);
+
+    expect([(document.getElementById("a") as HTMLInputElement).checked, input.checked]).toEqual([
+      false,
+      true
+    ]);
+    observer.disconnect();
+  }
+});
+
+it("selects only radios through RadioNodeList.value", () => {
+  const { document } = new Window();
+  const form = document.createElement("form");
+  form.innerHTML =
+    '<textarea name="choice">a</textarea><input type="radio" name="choice" value="a">';
+  const choices = form.elements!.namedItem("choice") as RadioNodeList<HTMLInputElement>;
+  const textarea = form.querySelector("textarea")!;
+  const radio = form.querySelector("input") as HTMLInputElement;
+  expect(choices.value).toBe("");
+  choices.value = "a";
+  expect(radio.checked).toBe(true);
+  expect(Object.hasOwn(textarea, "checked")).toBe(false);
+  expect(choices.value).toBe("a");
+});
+
+it("exposes form control members only on the interfaces that have them", () => {
+  const window = new Window(
+    '<label for="c">C</label><input id="c" type="checkbox">' +
+      "<select><option>a</option><option selected>b</option></select><div checked></div>"
+  );
+  const { document } = window;
+  window.customElements.define("x-plain", class extends window.HTMLElement {});
+  const controlOnly = [
+    "checkValidity",
+    "checked",
+    "form",
+    "indeterminate",
+    "labels",
+    "name",
+    "select",
+    "selectionStart",
+    "type",
+    "validity",
+    "value"
+  ];
+
+  for (const tagName of ["span", "div", "x-plain", "label", "dialog"]) {
+    const element = document.createElement(tagName);
+    expect(controlOnly.filter((name) => name in element)).toEqual(
+      tagName === "label" ? ["form"] : []
+    );
+  }
+
+  const label = document.querySelector("label") as HTMLElement;
+  expect(label.control).toBe(document.getElementById("c"));
+  expect(label.htmlFor).toBe("c");
+  expect(document.createElement("textarea").type).toBe("textarea");
+  expect(document.createElement("button").willValidate).toBe(true);
+  expect(document.createElement("fieldset").validity).toBeInstanceOf(window.ValidityState);
+  for (const [tagName, name] of [
+    ["a", "name"],
+    ["details", "name"],
+    ["embed", "name"],
+    ["img", "name"],
+    ["meta", "name"],
+    ["li", "type"],
+    ["ul", "type"],
+    ["param", "value"],
+    ["select", "autocomplete"],
+    ["script", "htmlFor"],
+    ["body", "text"]
+  ] as const) {
+    const element = document.createElement(tagName) as unknown as Record<string, string>;
+    const attribute = name === "htmlFor" ? "for" : name.toLowerCase();
+    element[name] = "x";
+    expect((element as unknown as Element).getAttribute(attribute)).toBe("x");
+    expect(element[name]).toBe("x");
+  }
+
+  expect([...document.querySelectorAll(":checked")].map((element) => element.localName)).toEqual([
+    "option"
+  ]);
+});
+
+it("supports basic form element properties", () => {
+  const window = new Window(
+    "<label for='name'>Name</label><input id='name' value='Ada'><input id='agree' checked>"
+  );
+  const name = window.document.getElementById("name") as HTMLInputElement;
+  const agree = window.document.getElementById("agree") as HTMLInputElement;
+  const button = window.document.createElement("button") as HTMLButtonElement;
+  const span = window.document.createElement("span");
+  const label = window.document.querySelector("label") as HTMLElement;
+
+  expect(name.type).toBe("text");
+  name.type = "email";
+  name.accept = "application/pdf";
+  name.name = "contact";
+  name.placeholder = "name@example.com";
+  expect(name.value).toBe("Ada");
+  name.value = "Grace";
+  name.required = true;
+  name.readOnly = true;
+  expect(name.getAttribute("type")).toBe("email");
+  expect(name.getAttribute("accept")).toBe("application/pdf");
+  expect(name.getAttribute("name")).toBe("contact");
+  expect(name.getAttribute("placeholder")).toBe("name@example.com");
+  expect(name.value).toBe("Grace");
+  expect(name.defaultValue).toBe("Ada");
+  expect(name.hasAttribute("required")).toBe(true);
+  expect(name.hasAttribute("readonly")).toBe(true);
+  expect(label.htmlFor).toBe("name");
+  expect(label.control).toBe(name);
+  expect([...(name.labels ?? [])]).toEqual([label]);
+  expect(window.document.getElementsByTagName("input").length).toBe(2);
+  expect(name).toBeInstanceOf(window.HTMLInputElement);
+  expect(button).toBeInstanceOf(window.HTMLButtonElement);
+  expect("required" in name).toBe(true);
+  expect("required" in button).toBe(false);
+  expect("disabled" in button).toBe(true);
+  expect("disabled" in span).toBe(false);
+  expect(
+    Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")?.set
+  ).toBeTypeOf("function");
+  expect(
+    Object.getOwnPropertyDescriptor(window.HTMLSelectElement.prototype, "value")?.set
+  ).toBeTypeOf("function");
+
+  expect(agree.checked).toBe(true);
+  agree.type = "checkbox";
+  expect(agree.value).toBe("on");
+  agree.value = "custom";
+  expect(agree.value).toBe("custom");
+  agree.checked = false;
+  expect(agree.checked).toBe(false);
+  expect(agree.defaultChecked).toBe(true);
+  agree.checked = true;
+  expect(agree.checked).toBe(true);
+
+  expect(button.disabled).toBe(false);
+  button.disabled = true;
+  expect(button.hasAttribute("disabled")).toBe(true);
+  button.disabled = false;
+  expect(button.hasAttribute("disabled")).toBe(false);
+});
+
+it("supports event handler attributes and common form control reflection", () => {
+  const window = new Window({ settings: { enableJavaScriptEvaluation: true } });
+  const form = window.document.createElement("form") as HTMLFormElement;
+  const input = window.document.createElement("input") as HTMLInputElement;
+
+  form.target = "_blank";
+  form.encoding = "multipart/form-data";
+  form.enctype = "multipart/form-data";
+  form.acceptCharset = "utf-8";
+  form.autocomplete = "off";
+  form.method = "post";
+  form.noValidate = true;
+  form.action = "/submit";
+
+  expect(form.target).toBe("_blank");
+  expect(form.encoding).toBe("multipart/form-data");
+  expect(form.enctype).toBe("multipart/form-data");
+  expect(form.acceptCharset).toBe("utf-8");
+  expect(form.autocomplete).toBe("off");
+  expect(form.method).toBe("post");
+  expect(form.noValidate).toBe(true);
+  expect(form.getAttribute("novalidate")).toBe("");
+  expect(form.action).toBe("");
+
+  window[HAPPY_DOM_API].setURL("https://example.test/base/");
+  expect(form.action).toBe("https://example.test/submit");
+
+  const inputHandlers = input as unknown as {
+    onchange: ((event: Event) => unknown) | null;
+    oninput: ((event: Event) => unknown) | null;
+  };
+
+  input.setAttribute("oninput", "window.seenInput = event.type");
+  expect(inputHandlers.oninput).toBeTypeOf("function");
+  input.dispatchEvent(new window.Event("input"));
+  expect((window as unknown as { seenInput: string }).seenInput).toBe("input");
+
+  inputHandlers.onchange = () => {
+    (window as unknown as { changed: boolean }).changed = true;
+  };
+  input.dispatchEvent(new window.Event("change"));
+  expect(input.getAttribute("onchange")).toBeNull();
+  expect((window as unknown as { changed: boolean }).changed).toBe(true);
+});
+
+it("exposes form control APIs on dedicated prototypes", () => {
+  const window = new Window();
+  const expectedPrototypeMembers = new Map<object, string[]>([
+    [
+      window.HTMLButtonElement.prototype,
+      [
+        "checkValidity",
+        "dispatchEvent",
+        "form",
+        "formAction",
+        "formEnctype",
+        "formMethod",
+        "formNoValidate",
+        "formTarget",
+        "labels",
+        "name",
+        "popoverTargetAction",
+        "popoverTargetElement",
+        "reportValidity",
+        "setCustomValidity",
+        "tabIndex",
+        "validationMessage",
+        "validity"
+      ]
+    ],
+    [
+      window.HTMLFieldSetElement.prototype,
+      [
+        "checkValidity",
+        "form",
+        "name",
+        "reportValidity",
+        "setCustomValidity",
+        "validationMessage",
+        "willValidate"
+      ]
+    ],
+    [
+      window.HTMLFormElement.prototype,
+      [
+        "autocomplete",
+        "checkValidity",
+        "elements",
+        "name",
+        "onformdata",
+        "onreset",
+        "onsubmit",
+        "reportValidity",
+        "requestSubmit",
+        "reset",
+        "submit"
+      ]
+    ],
+    [
+      window.HTMLInputElement.prototype,
+      [
+        "autocomplete",
+        "autofocus",
+        "checkValidity",
+        "defaultChecked",
+        "defaultValue",
+        "dispatchEvent",
+        "form",
+        "formAction",
+        "formEnctype",
+        "formMethod",
+        "formNoValidate",
+        "formTarget",
+        "indeterminate",
+        "inputMode",
+        "labels",
+        "max",
+        "maxLength",
+        "min",
+        "minLength",
+        "name",
+        "oninput",
+        "oninvalid",
+        "onselectionchange",
+        "placeholder",
+        "popoverTargetAction",
+        "popoverTargetElement",
+        "readOnly",
+        "reportValidity",
+        "select",
+        "selectionDirection",
+        "selectionEnd",
+        "selectionStart",
+        "setCustomValidity",
+        "setRangeText",
+        "setSelectionRange",
+        "stepDown",
+        "stepUp",
+        "tabIndex",
+        "validationMessage",
+        "validity",
+        "valueAsDate",
+        "valueAsNumber",
+        "willValidate"
+      ]
+    ],
+    [
+      window.HTMLObjectElement.prototype,
+      [
+        "checkValidity",
+        "form",
+        "name",
+        "reportValidity",
+        "setCustomValidity",
+        "tabIndex",
+        "validationMessage",
+        "validity",
+        "willValidate"
+      ]
+    ],
+    [window.HTMLOptionElement.prototype, ["form", "index", "selected", "text", "value"]],
+    [
+      window.HTMLOutputElement.prototype,
+      [
+        "checkValidity",
+        "form",
+        "htmlFor",
+        "labels",
+        "name",
+        "reportValidity",
+        "setCustomValidity",
+        "validationMessage",
+        "validity",
+        "willValidate"
+      ]
+    ],
+    [
+      window.HTMLSelectElement.prototype,
+      [
+        "autofocus",
+        "checkValidity",
+        "form",
+        "labels",
+        "multiple",
+        "name",
+        "onchange",
+        "oninput",
+        "options",
+        "reportValidity",
+        "selectedIndex",
+        "selectedOptions",
+        "setCustomValidity",
+        "tabIndex",
+        "type",
+        "validationMessage",
+        "validity",
+        "willValidate"
+      ]
+    ],
+    [
+      window.HTMLTextAreaElement.prototype,
+      [
+        "autocomplete",
+        "autofocus",
+        "checkValidity",
+        "defaultValue",
+        "form",
+        "inputMode",
+        "labels",
+        "maxLength",
+        "minLength",
+        "name",
+        "oninput",
+        "onselectionchange",
+        "placeholder",
+        "readOnly",
+        "reportValidity",
+        "select",
+        "selectionDirection",
+        "selectionEnd",
+        "selectionStart",
+        "setCustomValidity",
+        "setRangeText",
+        "setSelectionRange",
+        "tabIndex",
+        "textLength",
+        "validationMessage",
+        "validity",
+        "value"
+      ]
+    ]
+  ]);
+
+  for (const [prototype, names] of expectedPrototypeMembers) {
+    expect(Object.getOwnPropertyNames(prototype)).toEqual(expect.arrayContaining(names));
+  }
+});
+
+it("supports form control selection and sanitized values", () => {
+  const window = new Window();
+  const input = window.document.createElement("input") as HTMLInputElement;
+  const textarea = window.document.createElement("textarea") as HTMLTextAreaElement;
+
+  input.setAttribute("value", "VALUE");
+  // Like Chromium, the selection starts at 0 until script sets the value.
+  expect(input.selectionStart).toBe(0);
+  expect(input.selectionEnd).toBe(0);
+  input.selectionStart = 2;
+  input.selectionEnd = 20;
+  expect(input.selectionStart).toBe(2);
+  expect(input.selectionEnd).toBe(5);
+  input.value = "\nNew\rValue\n";
+  expect(input.value).toBe("NewValue");
+  expect(input.selectionStart).toBe(8);
+  expect(input.selectionDirection).toBe("none");
+  input.type = "invalid";
+  expect(input.type).toBe("text");
+  expect(input.getAttribute("type")).toBe("invalid");
+  input.type = "image";
+  input.height = 50;
+  input.width = 60;
+  expect(input.height).toBe(50);
+  expect(input.width).toBe(60);
+  expect(input.getAttribute("height")).toBe("50");
+  expect(input.getAttribute("width")).toBe("60");
+  const detachedCheckboxCloneSource = window.document.createElement("input") as HTMLInputElement;
+  detachedCheckboxCloneSource.type = "checkbox";
+  const detachedCheckboxClone = detachedCheckboxCloneSource.cloneNode() as HTMLInputElement;
+  expect(detachedCheckboxClone.type).toBe("checkbox");
+  expect(detachedCheckboxClone.value).toBe("on");
+
+  input.type = "email";
+  input.multiple = true;
+  input.value = "  a@example.test , b@example.test  ";
+  expect(input.value).toBe("a@example.test,b@example.test");
+  input.type = "color";
+  input.value = "bad";
+  expect(input.value).toBe("#000000");
+  input.type = "range";
+  input.min = "20";
+  input.max = "60";
+  input.value = "bad";
+  expect(input.value).toBe("40");
+  input.type = "number";
+  input.min = "";
+  input.max = "";
+  input.step = "";
+  input.value = "NaN";
+  expect(input.value).toBe("");
+  input.stepUp();
+  expect(input.value).toBe("1");
+  input.step = "2";
+  input.stepUp(3);
+  expect(input.value).toBe("6");
+  input.min = "1";
+  input.value = "10";
+  input.stepUp();
+  expect(input.value).toBe("11");
+  input.max = "12";
+  input.stepUp(10);
+  expect(input.value).toBe("11");
+  input.stepDown();
+  expect(input.value).toBe("9");
+  input.type = "date";
+  input.value = "2020-02-31";
+  expect(input.value).toBe("");
+  input.value = "2020-02-29";
+  expect(input.value).toBe("2020-02-29");
+  input.type = "datetime-local";
+  input.value = "2020-01-01 00:00:00.100";
+  expect(input.value).toBe("2020-01-01T00:00:00.1");
+  input.type = "month";
+  input.min = "2020-02";
+  // A value below min stays; it is a range underflow, not sanitized away.
+  input.value = "2020-01";
+  expect(input.value).toBe("2020-01");
+  expect(input.validity?.rangeUnderflow).toBe(true);
+  input.value = "2020-13";
+  expect(input.value).toBe("");
+  input.type = "time";
+  // A valid time string is kept as written, as in Chromium.
+  input.value = "00:00:09.000";
+  expect(input.value).toBe("00:00:09.000");
+  input.type = "week";
+  input.min = "";
+  input.max = "";
+  input.value = "2021-W53";
+  expect(input.value).toBe("");
+  input.value = "2020-W53";
+  expect(input.value).toBe("2020-W53");
+  input.type = "checkbox";
+  input.value = "checked-value";
+  expect(input.getAttribute("value")).toBe("checked-value");
+  let detachedInputEvents = 0;
+  input.addEventListener("input", () => {
+    detachedInputEvents++;
+  });
+  input.checked = false;
+  input.indeterminate = true;
+  input.dispatchEvent(new window.MouseEvent("click", { bubbles: true, cancelable: true }));
+  expect(input.checked).toBe(true);
+  expect(input.indeterminate).toBe(false);
+  expect(detachedInputEvents).toBe(0);
+
+  const firstRadio = window.document.createElement("input") as HTMLInputElement;
+  const secondRadio = window.document.createElement("input") as HTMLInputElement;
+  firstRadio.type = "radio";
+  secondRadio.type = "radio";
+  firstRadio.name = "choice";
+  secondRadio.name = "choice";
+  window.document.body.append(firstRadio, secondRadio);
+  firstRadio.checked = true;
+  secondRadio.checked = true;
+  expect(firstRadio.checked).toBe(false);
+  expect(secondRadio.checked).toBe(true);
+
+  const datalist = window.document.createElement("datalist");
+  datalist.id = "choices";
+  window.document.body.appendChild(datalist);
+  input.setAttribute("list", "choices");
+  expect(input.list).toBe(datalist);
+
+  textarea.textContent = "Hello";
+  expect(textarea.selectionStart).toBe(5);
+  textarea.value = "Hello world";
+  expect((textarea as HTMLTextAreaElement & { textLength: number }).textLength).toBe(11);
+  textarea.setSelectionRange(1, 4, "forward");
+  expect(textarea.selectionStart).toBe(1);
+  expect(textarea.selectionEnd).toBe(4);
+  expect(textarea.selectionDirection).toBe("forward");
+  textarea.select();
+  expect(textarea.selectionStart).toBe(0);
+  expect(textarea.selectionEnd).toBe(11);
+});
+
+it("keeps a range input valid: its value is clamped and step-snapped, as in Chromium", () => {
+  const window = new Window();
+  const { document } = window;
+  document.body.innerHTML =
+    "<form id=f><input id=a type=range min=0 max=10 value=50>" +
+    "<input id=b type=range min=0 max=10 step=3 value=4>" +
+    "<input id=c type=range min=5 max=1 value=3><input id=d type=range value=-5>" +
+    "<input id=e type=range min=0 max=10 value=abc><input id=g type=range></form>";
+  const input = (id: string) => document.getElementById(id) as HTMLInputElement;
+  expect(["a", "b", "c", "d", "e"].map((id) => input(id).value)).toEqual([
+    "10",
+    "3",
+    "5",
+    "0",
+    "5"
+  ]);
+  input("g").value = "500";
+  input("g").min = "-3";
+  for (const id of ["a", "b", "c", "d", "e", "g"]) {
+    const { validity } = input(id);
+    expect([validity?.valid, validity?.rangeOverflow, validity?.stepMismatch]).toEqual([
+      true,
+      false,
+      false
+    ]);
+  }
+  const form = document.getElementById("f") as HTMLFormElement;
+  expect(form.checkValidity()).toBe(true);
+  expect(document.querySelectorAll(":invalid, :out-of-range")).toHaveLength(0);
+  expect(document.querySelectorAll(":in-range")).toHaveLength(6);
+});
+
+it("keeps an input's value and selection across a type change between text types", () => {
+  const window = new Window();
+  const input = window.document.createElement("input") as HTMLInputElement;
+  input.type = "password";
+  input.value = "123456";
+  input.setSelectionRange(1, 4);
+  input.type = "text";
+  expect([input.value, input.selectionStart, input.selectionEnd]).toEqual(["123456", 1, 4]);
+  // A hidden input's value attribute becomes a text input's value, sanitized.
+  const hidden = window.document.createElement("input") as HTMLInputElement;
+  hidden.type = "hidden";
+  hidden.value = " a\rb ";
+  hidden.type = "text";
+  expect(hidden.value).toBe(" ab ");
+});
+
+it("fires select once per change on a later task and starts the selection at 0, as Chromium does", async () => {
+  const window = new Window('<input id="i" value="foobar">');
+  const input = window.document.getElementById("i") as HTMLInputElement;
+  expect([input.selectionStart, input.selectionEnd]).toEqual([0, 0]);
+  const events: Array<[boolean, boolean, boolean]> = [];
+  input.addEventListener("select", (event) =>
+    events.push([event.isTrusted, event.bubbles, event.cancelable])
+  );
+  const task = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+  input.select();
+  expect(events).toEqual([]);
+  await task();
+  expect(events).toEqual([[true, true, false]]);
+  // The same selection again fires nothing; two changes fire once.
+  input.select();
+  await task();
+  expect(events).toHaveLength(1);
+  input.setSelectionRange(1, 2);
+  input.selectionEnd = 3;
+  await task();
+  expect(events).toHaveLength(2);
+
+  // Selecting an empty control that was never selected fires no select,
+  // only the selectionchange of its first selection (Chromium 158).
+  const empty = window.document.createElement("input");
+  window.document.body.append(empty);
+  const emptyEvents: string[] = [];
+  empty.addEventListener("select", () => emptyEvents.push("select"));
+  empty.addEventListener("selectionchange", () => emptyEvents.push("selectionchange"));
+  empty.select();
+  await task();
+  empty.setSelectionRange(0, 0);
+  await task();
+  expect(emptyEvents).toEqual(["selectionchange"]);
+});
+
+it("fires selectionchange at text controls whose selection changes, as Chromium does", async () => {
+  const window = new Window('<input id="i" value="hello"><textarea id="t">abc</textarea>');
+  const { document } = window;
+  const input = document.getElementById("i") as HTMLInputElement;
+  const textarea = document.getElementById("t") as HTMLTextAreaElement;
+  const log: string[] = [];
+  input.addEventListener("selectionchange", (event) =>
+    log.push(`input ${event.bubbles} ${event.cancelable}`)
+  );
+  textarea.addEventListener("selectionchange", () => log.push("textarea"));
+  document.addEventListener("selectionchange", (event) =>
+    log.push(`document ${(event.target as Element).id}`)
+  );
+  const task = () => new Promise((resolve) => setTimeout(resolve, 0));
+  const step = async (change: () => void) => {
+    log.length = 0;
+    change();
+    // On a later task, not synchronously or in a microtask.
+    await Promise.resolve();
+    expect(log).toEqual([]);
+    await task();
+    return [...log];
+  };
+
+  expect(await step(() => input.setSelectionRange(1, 2))).toEqual([
+    "input true false",
+    "document i"
+  ]);
+  expect(await step(() => input.setSelectionRange(1, 2))).toEqual([]);
+  // Changes before the event fires share one event.
+  expect(
+    await step(() => {
+      input.setSelectionRange(0, 1);
+      input.selectionEnd = 3;
+    })
+  ).toEqual(["input true false", "document i"]);
+  expect(await step(() => input.select())).toHaveLength(2);
+  // A new value moves the caret to its end; the same value keeps it.
+  input.setSelectionRange(1, 1);
+  await task();
+  expect(await step(() => (input.value = "hello"))).toEqual([]);
+  expect(input.selectionStart).toBe(1);
+  expect(await step(() => (input.value = "world"))).toHaveLength(2);
+  // setRangeText() fires only when the selection ends up moved, not for
+  // the value change in between.
+  expect(await step(() => input.setRangeText("W", 0, 1))).toEqual([]);
+  expect(await step(() => input.setRangeText("ab", 0, 1, "select"))).toHaveLength(2);
+  input.value = "";
+  await task();
+  expect(await step(() => input.setRangeText("foo"))).toEqual([]);
+  expect(await step(() => textarea.setSelectionRange(1, 1))).toEqual(["textarea", "document t"]);
+  const detached = document.createElement("input");
+  detached.value = "abc";
+  let detachedEvents = 0;
+  detached.addEventListener("selectionchange", () => detachedEvents++);
+  detached.setSelectionRange(1, 2);
+  await task();
+  expect(detachedEvents).toBe(1);
+  // A control in a shadow tree fires it at its document instead, sharing
+  // the event with the document's own selection.
+  const host = document.createElement("div");
+  document.body.append(host);
+  const shadowInput = document.createElement("input");
+  shadowInput.value = "abc";
+  host.attachShadow({ mode: "open" }).append(shadowInput);
+  await task();
+  let shadowInputEvents = 0;
+  shadowInput.addEventListener("selectionchange", () => shadowInputEvents++);
+  expect(
+    await step(() => {
+      shadowInput.setSelectionRange(0, 1);
+      document.getSelection()!.collapse(textarea, 0);
+    })
+  ).toEqual(["document undefined"]);
+  expect(shadowInputEvents).toBe(0);
+});
+
+it("supports select option value and selected collections", () => {
+  const window = new Window();
+  const select = window.document.createElement("select") as HTMLSelectElement;
+  const first = window.document.createElement("option");
+  const second = window.document.createElement("option");
+  const inserted = window.document.createElement("option") as HTMLOptionElement;
+
+  first.value = "first";
+  first.text = "First";
+  second.text = "Second";
+  select.add(first);
+  select.add(second);
+
+  expect(select.length).toBe(2);
+  expect(first.selected).toBe(true);
+  expect(second.selected).toBe(false);
+  second.selected = true;
+  expect((select.options as unknown as { selectedIndex: number }).selectedIndex).toBe(1);
+  expect(select.selectedIndex).toBe(1);
+  expect(select.value).toBe("Second");
+  expect(select.selectedOptions?.item(0)).toBe(second);
+
+  select.value = "first";
+  expect(select.selectedIndex).toBe(0);
+  expect(second.selected).toBe(false);
+  select.selectedIndex = -1;
+  expect(select.value).toBe("");
+  expect(select.selectedIndex).toBe(-1);
+
+  inserted.value = "inserted";
+  (select.options as unknown as { add(element: HTMLElement, before?: number): void }).add(
+    inserted,
+    1
+  );
+  expect(select.item(1)).toBe(inserted);
+  expect(inserted.index).toBe(1);
+  (select.options as unknown as { remove(index: number): void }).remove(1);
+  expect([...select.options!]).toEqual([first, second]);
+  expect(() => select.add(inserted, window.document.createElement("option"))).toThrow(
+    window.DOMException
+  );
+
+  select.length = 4;
+  expect(select.length).toBe(4);
+  expect(select.item(3)).toBeInstanceOf(window.HTMLOptionElement);
+  select.length = 1;
+  expect([...select.options!]).toEqual([first]);
+});
+
+it("supports datalist options as a live named collection", () => {
+  const window = new Window();
+  const datalist = window.document.createElement("datalist") as HTMLDataListElement;
+  const first = window.document.createElement("option");
+  const second = window.document.createElement("option");
+  const third = window.document.createElement("option");
+
+  third.id = "third_id";
+  third.setAttribute("name", "third_name");
+  datalist.append(first, second, third);
+
+  expect(datalist.options).toBeInstanceOf(window.HTMLCollection);
+  expect(datalist.options.length).toBe(3);
+  expect(datalist.options.item(0)).toBe(first);
+  expect(datalist.options.namedItem("third_id")).toBe(third);
+  expect(datalist.options.namedItem("third_name")).toBe(third);
+  second.remove();
+  expect(datalist.options.length).toBe(2);
+  expect(datalist.options.item(1)).toBe(third);
+});
+
+it("supports form ownership, select options, and submit/reset events", () => {
+  const window = new Window(
+    '<form id="profile"><input id="name" name="name" value="Ada"><input id="agree" type="checkbox" checked><textarea id="bio">Hello</textarea><select id="role"><option value="dev">Developer</option><option selected>Manager</option></select><button type="submit">Save</button></form>'
+  );
+  const form = window.document.getElementById("profile") as HTMLFormElement;
+  const name = window.document.getElementById("name") as HTMLElement;
+  const agree = window.document.getElementById("agree") as HTMLElement;
+  const bio = window.document.getElementById("bio") as HTMLElement;
+  const role = window.document.getElementById("role") as HTMLElement;
+  const calls: string[] = [];
+
+  form.addEventListener("submit", (event) => {
+    calls.push(`${event.type}:${event.bubbles}:${event.cancelable}`);
+    // requestSubmit() without a submitter: null, as in Chromium.
+    expect((event as unknown as { submitter: unknown }).submitter).toBeNull();
+    event.preventDefault();
+  });
+  form.addEventListener("reset", (event) => {
+    calls.push(`${event.type}:${event.bubbles}:${event.cancelable}`);
+  });
+
+  expect(name.form).toBe(form);
+  expect([...(form.elements ?? [])].map((element) => element.id)).toEqual([
+    "name",
+    "agree",
+    "bio",
+    "role",
+    ""
+  ]);
+  const elements = form.elements!;
+  expect(elements.namedItem("name")).toBe(name);
+  const choiceOne = window.document.createElement("input") as HTMLInputElement;
+  const choiceTwo = window.document.createElement("input") as HTMLInputElement;
+  choiceOne.type = "radio";
+  choiceTwo.type = "radio";
+  choiceOne.name = "choice";
+  choiceTwo.name = "choice";
+  choiceOne.value = "one";
+  choiceTwo.value = "two";
+  choiceTwo.checked = true;
+  form.append(choiceOne, choiceTwo);
+  const choices = elements.namedItem("choice") as RadioNodeList<HTMLInputElement>;
+  expect(Array.isArray(choices)).toBe(true);
+  expect(choices).toBeInstanceOf(RadioNodeList);
+  expect(choices).toBeInstanceOf(window.RadioNodeList);
+  expect(Object.prototype.toString.call(choices)).toBe("[object RadioNodeList]");
+  expect(choices.value).toBe("two");
+  choices.value = "one";
+  expect(choiceOne.checked).toBe(true);
+  expect(choices.item(0)).toBe(choiceOne);
+  expect("choice" in elements).toBe(true);
+  expect(Object.getOwnPropertyDescriptor(elements, "choice")?.value).toBeInstanceOf(RadioNodeList);
+  expect(form.length).toBe(7);
+  expect(elements.length).toBe(7);
+  expect((form as unknown as Record<string, HTMLInputElement[]>).choice).toHaveLength(2);
+  choiceOne.name = "updatedChoice";
+  expect((form as unknown as Record<string, HTMLElement>).updatedChoice).toBe(choiceOne);
+  expect((form as unknown as Record<string, HTMLElement>).choice).toBe(choiceTwo);
+  choiceTwo.remove();
+  expect(form.length).toBe(6);
+  expect(elements.length).toBe(6);
+  expect((form as unknown as Record<string, unknown>).choice).toBeUndefined();
+  expect((elements.namedItem("updatedChoice") as HTMLInputElement).value).toBe("one");
+
+  expect(name.defaultValue).toBe("Ada");
+  expect(agree.defaultChecked).toBe(true);
+  expect(bio.value).toBe("Hello");
+  expect(role.value).toBe("Manager");
+  expect(role.selectedIndex).toBe(1);
+  expect(
+    [...(role.options ?? [])].map((option) => [option.value, option.text, option.selected])
+  ).toEqual([
+    ["dev", "Developer", false],
+    ["Manager", "Manager", true]
+  ]);
+
+  name.value = "Grace";
+  agree.checked = false;
+  bio.value = "Updated";
+  role.value = "dev";
+  form.requestSubmit();
+  form.reset();
+
+  expect(calls).toEqual(["submit:true:true", "reset:true:true"]);
+  expect(name.value).toBe("Ada");
+  expect(agree.checked).toBe(true);
+  expect(bio.value).toBe("Hello");
+  expect(role.value).toBe("Manager");
+
+  const detached = window.document.createElement("form") as HTMLFormElement;
+  detached.innerHTML = '<input id="detached" name="detached" required>';
+  expect([...(detached.elements ?? [])].map((element) => element.id)).toEqual(["detached"]);
+  expect(detached.reportValidity()).toBe(false);
+});
+
+it("installs parsed form named properties before elements is read", () => {
+  const window = new Window(
+    '<form><input name="field" value="value"><input type="submit" name="button1"></form>'
+  );
+  const form = window.document.querySelector("form") as HTMLFormElement;
+  const field = window.document.querySelector('input[name="field"]') as HTMLInputElement;
+  const button = window.document.querySelector('input[name="button1"]') as HTMLInputElement;
+
+  expect((form as unknown as Record<string, HTMLElement>).field).toBe(field);
+  expect((form as unknown as Record<string, HTMLElement>).button1).toBe(button);
+});
+
+it("installs parsed form named properties without wrapping unnamed controls", () => {
+  resetRuntimeStats(true);
+  let window: Window;
+  let stats: ReturnType<typeof getRuntimeStats>;
+  try {
+    window = new Window(
+      '<form><svg><input name="vector"></svg><input id="query"><button>A</button><button>B</button><button name="action">C</button></form>'
+    );
+    stats = getRuntimeStats();
+  } finally {
+    resetRuntimeStats(false);
+  }
+  const form = window.document.querySelector("form") as unknown as Record<string, unknown>;
+
+  expect(stats.wrappers.byKind.BUTTON).toBeUndefined();
+  expect(form.query).toBe(window.document.getElementById("query"));
+  expect("vector" in form).toBe(false);
+  expect(typeof form.action).toBe("string");
+
+  // Forms share one getter per name, which keeps them out of V8 dictionary mode.
+  const other = new Window('<form><input id="query"></form>');
+  const otherForm = other.document.querySelector("form") as unknown as Record<string, unknown>;
+  expect(Object.getOwnPropertyDescriptor(otherForm, "query")?.get).toBe(
+    Object.getOwnPropertyDescriptor(form, "query")?.get
+  );
+  expect(otherForm.query).toBe(other.document.getElementById("query"));
+});
+
+it("installs form named properties when a form is first wrapped", () => {
+  resetRuntimeStats(true);
+  let window: Window;
+  let stats: ReturnType<typeof getRuntimeStats>;
+  try {
+    window = new Window(
+      '<form id="profile"><input name="first"></form><form><input id="second"></form>'
+    );
+    stats = getRuntimeStats();
+  } finally {
+    resetRuntimeStats(false);
+  }
+  const { document } = window;
+  const named = (form: unknown) => form as Record<string, unknown>;
+
+  expect(stats.wrappers.byKind.FORM).toBeUndefined();
+  expect(named((window as unknown as Record<string, unknown>).profile).first).toBe(
+    document.querySelector('[name="first"]')
+  );
+  const second = document.getElementById("second") as HTMLInputElement;
+  expect(named(second.form).second).toBe(second);
+
+  // Forms outside the window's document have named properties too.
+  const parsed = new window.DOMParser().parseFromString(
+    '<form><input name="field"></form>',
+    "text/html"
+  );
+  expect(named(parsed.querySelector("form")).field).toBe(parsed.querySelector("input"));
+  const container = document.createElement("div");
+  container.innerHTML = '<form><input name="detached"></form>';
+  expect(named(container.querySelector("form")).detached).toBe(container.querySelector("input"));
+  // An SVG element named form is not an HTML form.
+  container.innerHTML = '<svg><form><input name="vector"></form></svg>';
+  expect("vector" in named(container.querySelector("form"))).toBe(false);
+
+  // Inserting HTML installs window names without wrapping the inserted forms.
+  resetRuntimeStats(true);
+  try {
+    document.body.insertAdjacentHTML(
+      "beforeend",
+      '<form id="inserted"><input name="third"></form>'
+    );
+    stats = getRuntimeStats();
+  } finally {
+    resetRuntimeStats(false);
+  }
+  expect(stats.wrappers.byKind.FORM).toBeUndefined();
+  expect(named((window as unknown as Record<string, unknown>).inserted).third).toBe(
+    document.querySelector('[name="third"]')
+  );
+});
+
+it("installs named properties for controls inserted into a wrapped form", () => {
+  const window = new Window(
+    '<form id="profile"><div id="group"></div></form><form><div id="other"></div></form>'
+  );
+  const { document } = window;
+  const form = document.getElementById("profile") as HTMLFormElement;
+  const named = form as unknown as Record<string, unknown>;
+
+  const appended = document.createElement("input");
+  appended.name = "appended";
+  form.appendChild(appended);
+  expect("appended" in form).toBe(true);
+  expect(named.appended).toBe(appended);
+
+  form.insertAdjacentHTML("beforeend", '<input name="adjacent">');
+  expect("adjacent" in form).toBe(true);
+  expect(named.adjacent).toBe(form.querySelector('[name="adjacent"]'));
+
+  const group = document.getElementById("group") as HTMLElement;
+  group.innerHTML = '<select name="nested"></select><span></span>';
+  expect("nested" in form).toBe(true);
+  expect(named.nested).toBe(form.querySelector("select"));
+
+  (group.lastChild as HTMLElement).outerHTML = '<output name="replaced"></output>';
+  expect("replaced" in form).toBe(true);
+  expect(named.replaced).toBe(form.querySelector("output"));
+
+  const fragment = document.createDocumentFragment();
+  fragment.append(document.createElement("textarea"));
+  (fragment.firstChild as HTMLElement).id = "fromFragment";
+  form.insertBefore(fragment, appended);
+  expect("fromFragment" in form).toBe(true);
+  expect(named.fromFragment).toBe(form.querySelector("textarea"));
+
+  const detached = document.createElement("form");
+  const field = document.createElement("input");
+  field.name = "field";
+  detached.appendChild(field);
+  expect("field" in detached).toBe(true);
+  expect((detached as unknown as Record<string, unknown>).field).toBe(field);
+
+  // Inserting into a form without a wrapper still leaves it unwrapped.
+  const other = document.getElementById("other") as HTMLElement;
+  resetRuntimeStats(true);
+  let stats: ReturnType<typeof getRuntimeStats>;
+  try {
+    other.innerHTML = '<input name="unwrapped">';
+    stats = getRuntimeStats();
+  } finally {
+    resetRuntimeStats(false);
+  }
+  expect(stats.wrappers.byKind.FORM).toBeUndefined();
+});
+
+it("uses native collectors for form, select, and label relationships", () => {
+  resetRuntimeStats(true);
+  try {
+    const window = new Window(
+      '<form id="profile"><label for="name">Name</label><input id="name"><select id="role"><option>Dev</option></select></form><input id="external" form="profile">'
+    );
+    resetRuntimeStats(true);
+    const form = window.document.getElementById("profile") as HTMLElement;
+    const select = window.document.getElementById("role") as HTMLElement;
+    const label = window.document.querySelector("label") as HTMLElement;
+    const input = window.document.getElementById("name") as HTMLElement;
+
+    expect([...(form.elements ?? [])].map((element) => element.id)).toEqual([
+      "name",
+      "role",
+      "external"
+    ]);
+    expect([...(select.options ?? [])].map((option) => option.text)).toEqual(["Dev"]);
+    expect(label.control).toBe(input);
+    expect([...(input.labels ?? [])]).toEqual([label]);
+
+    const stats = getRuntimeStats();
+    expect(stats.nativeCalls.formControlIds).toBe(1);
+    expect(stats.nativeCalls.optionElementIds).toBe(1);
+    expect(stats.nativeCalls.labelControlId).toBe(1);
+    expect(stats.nativeCalls.labelIdsForControl).toBe(1);
+  } finally {
+    resetRuntimeStats(false);
+  }
+});
+
+it("includes only the activated submit control in a GET form submission", () => {
+  const window = new Window(
+    '<form action="/next"><input name="action" value="first"><button name="action" value="save">Save</button><input type="submit" name="action" value=""><input name="action" value="last"></form>',
+    "https://example.test/"
+  );
+  const { document } = window;
+  const button = document.querySelector("button") as HTMLButtonElement;
+  const submitInput = document.querySelector('input[type="submit"]') as HTMLInputElement;
+  button.click();
+  expect(window.location.href).toBe(
+    "https://example.test/next?action=first&action=save&action=last"
+  );
+
+  submitInput.click();
+  expect(window.location.href).toBe("https://example.test/next?action=first&action=&action=last");
+});
+
+it("submits a form once, letting the last planned navigation of a frame win", async () => {
+  const window = new Window(
+    '<iframe name=frame></iframe><form action="/done" target=frame><input name=n value=v1><input type=submit></form>',
+    "https://example.test/page"
+  );
+  const { document } = window;
+  const form = document.querySelector("form") as HTMLFormElement;
+  const input = document.querySelector("input[name=n]") as HTMLInputElement;
+  const submitter = document.querySelector("input[type=submit]") as HTMLInputElement;
+  const iframe = document.querySelector("iframe") as HTMLIFrameElement;
+  const events: string[] = [];
+  form.addEventListener("submit", (event) => {
+    events.push(`submit:${(event as unknown as { submitter: Element }).submitter === submitter}`);
+    // Fires no submit event, and a submission during one does nothing.
+    form.submit();
+    form.requestSubmit();
+  });
+  form.addEventListener("formdata", (event) => {
+    events.push(`formdata:${(event as unknown as { formData: FormData }).formData.get("n")}`);
+  });
+  submitter.addEventListener("click", () => {
+    input.value = "v2";
+    form.submit();
+    input.value = "v3";
+  });
+  const loaded = new Promise<string>((resolve) => {
+    iframe.onload = () => resolve(iframe.contentWindow!.location.href);
+  });
+  submitter.click();
+  expect(await loaded).toBe("https://example.test/done?n=v3");
+  expect(events).toEqual(["formdata:v2", "submit:true", "formdata:v3", "formdata:v3"]);
+  expect(window.location.href).toBe("https://example.test/page");
+  expect(() => form.requestSubmit(input)).toThrow(TypeError);
+});
+
+it("allows form-control methods to be replaced on individual elements", () => {
+  const window = new Window("<form><input></form>");
+  const input = window.document.querySelector("input") as HTMLInputElement;
+  const form = window.document.querySelector("form") as HTMLFormElement;
+  const calls: string[] = [];
+
+  input.checkValidity = () => false;
+  form.requestSubmit = () => {
+    calls.push("requestSubmit");
+  };
+
+  expect(input.checkValidity()).toBe(false);
+  form.requestSubmit();
+  expect(calls).toEqual(["requestSubmit"]);
+  expect(window.document.createElement("input").checkValidity()).toBe(true);
+});
+
+it("submits every selected, enabled option of a select multiple", () => {
+  const window = new Window();
+  window.document.body.innerHTML = `
+      <form>
+        <select name="s" multiple>
+          <option selected>a</option>
+          <option value="b" selected>B</option>
+          <option value="c">c</option>
+          <option value="d" selected disabled>d</option>
+          <optgroup disabled><option value="e" selected>e</option></optgroup>
+        </select>
+      </form>`;
+  const form = window.document.querySelector("form") as HTMLElement;
+  expect(new window.FormData(form).getAll("s")).toEqual(["a", "b"]);
+  const entries: unknown[] = [];
+  form.addEventListener("formdata", (event) => {
+    entries.push(...(event as unknown as { formData: FormData }).formData.getAll("s"));
+  });
+  (form as unknown as { requestSubmit(): void }).requestSubmit();
+  expect(entries).toEqual(["a", "b"]);
+});
+
+it("supports FormData and basic constraint validation", async () => {
+  const window = new Window(
+    '<form id="profile"><input id="name" name="name" value="Ada" required><input name="skip" value="x" disabled><input name="agree" type="checkbox" checked><input name="off" type="checkbox"><textarea name="bio">Hello</textarea><select name="role"><option value="dev">Developer</option><option selected>Manager</option></select><button type="submit" name="button" value="save">Save</button></form><input id="external" form="profile" name="external" value="42">'
+  );
+  const form = window.document.getElementById("profile") as HTMLElement;
+  const name = window.document.getElementById("name") as HTMLElement;
+  const calls: string[] = [];
+
+  form.addEventListener("submit", (event) => {
+    calls.push(`${event.type}:${event instanceof window.SubmitEvent}:${event.defaultPrevented}`);
+  });
+
+  expect([...(form.elements ?? [])].map((element) => element.id || element.name)).toEqual([
+    "name",
+    "skip",
+    "agree",
+    "off",
+    "bio",
+    "role",
+    "button",
+    "external"
+  ]);
+
+  const formData = new window.FormData(form);
+  expect([...formData.entries()]).toEqual([
+    ["name", "Ada"],
+    ["agree", "on"],
+    ["bio", "Hello"],
+    ["role", "Manager"],
+    ["external", "42"]
+  ]);
+  formData.append("name", "Grace");
+  formData.set("bio", "Updated");
+  formData.delete("role");
+  expect(formData.get("name")).toBe("Ada");
+  expect(formData.getAll("name")).toEqual(["Ada", "Grace"]);
+  expect(formData.get("bio")).toBe("Updated");
+  expect(formData.has("role")).toBe(false);
+
+  const file = new window.File(["file"], "profile.txt", { type: "text/plain" });
+  const fileInput = window.document.createElement("input");
+  fileInput.type = "file";
+  fileInput.name = "avatar";
+  (fileInput as unknown as { files: Array<typeof file> }).files.push(file);
+  form.appendChild(fileInput);
+  expect(new window.FormData(form).get("avatar")).toBe(file);
+  expect(
+    new window.FormData(form, form.elements?.namedItem("button") as HTMLElement).get("button")
+  ).toBe("save");
+
+  const blobData = new window.FormData();
+  blobData.append("blob", new window.Blob(["data"]));
+  const blobFile = blobData.get("blob") as InstanceType<typeof window.File>;
+  expect(blobFile).toBeInstanceOf(window.File);
+  expect(blobFile.name).toBe("blob");
+  expect(blobFile.size).toBe(4);
+  expect(blobFile.type).toBe("");
+  expect(await blobFile.text()).toBe("data");
+  expect(() => blobData.append("bad", "value", "bad.txt")).toThrow(
+    'Failed to execute "append" on "FormData": parameter 2 is not of type "Blob".'
+  );
+
+  name.value = "";
+  expect(name.willValidate).toBe(true);
+  expect(name.validity?.valid).toBe(false);
+  expect(name.validity?.valueMissing).toBe(true);
+  expect(name.validationMessage).toBe("Please fill out this field.");
+  expect(name.checkValidity()).toBe(false);
+  expect(form.checkValidity()).toBe(false);
+  expect(form.reportValidity()).toBe(false);
+  form.requestSubmit();
+  expect(calls).toEqual([]);
+
+  name.value = "Ada";
+  name.setCustomValidity("bad");
+  expect(name.validity?.customError).toBe(true);
+  expect(name.validationMessage).toBe("bad");
+  expect(form.checkValidity()).toBe(false);
+  name.setCustomValidity("");
+  expect(form.checkValidity()).toBe(true);
+  form.requestSubmit();
+  expect(calls).toEqual(["submit:true:false"]);
+
+  const typed = window.document.createElement("form");
+  typed.innerHTML =
+    '<input id="email" type="email" required><input id="age" type="number" min="18" max="100" required><input id="username" minlength="3" maxlength="5"><input id="code" pattern="^[A-Z]{2}$">';
+  window.document.body.appendChild(typed);
+  const email = window.document.getElementById("email") as HTMLInputElement;
+  const age = window.document.getElementById("age") as HTMLInputElement;
+  const username = window.document.getElementById("username") as HTMLInputElement;
+  const code = window.document.getElementById("code") as HTMLInputElement;
+
+  email.value = undefined as unknown as string;
+  age.value = undefined as unknown as string;
+  username.value = "ab";
+  code.value = "x";
+  expect(email.validity?.typeMismatch).toBe(true);
+  expect(age.value).toBe("");
+  expect(age.validity?.valueMissing).toBe(true);
+  // Like Chromium, tooShort applies only to a user edit, which an input
+  // event stands for, not to a value set by script.
+  expect(username.validity?.tooShort).toBe(false);
+  username.dispatchEvent(new window.InputEvent("input", { bubbles: true }));
+  expect(username.validity?.tooShort).toBe(true);
+  expect(code.validity?.patternMismatch).toBe(true);
+  age.value = "101";
+  expect(age.validity?.rangeOverflow).toBe(true);
+  age.value = "17";
+  expect(age.validity?.rangeUnderflow).toBe(true);
+  email.value = "test@example.com";
+  age.value = "25";
+  username.value = "valid";
+  code.value = "AB";
+  expect(typed.reportValidity()).toBe(true);
+});
+
+describe("Option legacy factory", () => {
+  it("creates options with text, value and selectedness", () => {
+    const window = new Window();
+    const empty = new window.Option();
+    expect(empty).toBeInstanceOf(window.HTMLOptionElement);
+    expect(Object.getPrototypeOf(empty)).toBe(window.HTMLOptionElement.prototype);
+    expect(empty.hasChildNodes()).toBe(false);
+    expect(empty.hasAttribute("value")).toBe(false);
+
+    const option = new window.Option("Label", "v", true, false);
+    expect(option.textContent).toBe("Label");
+    expect(option.getAttribute("value")).toBe("v");
+    expect(option.getAttribute("selected")).toBe("");
+    expect(option.selected).toBe(false);
+    expect(new window.Option("", "").hasChildNodes()).toBe(false);
+    expect(new window.Option("a", "b", false, true).selected).toBe(true);
+    expect(() => (window.Option as unknown as () => unknown)()).toThrow(TypeError);
+  });
+});
+
+describe("stepUp and stepDown", () => {
+  const input = (attributes: Record<string, string>) => {
+    const element = new Window().document.createElement("input") as HTMLInputElement;
+    for (const [name, value] of Object.entries(attributes)) {
+      element.setAttribute(name, value);
+    }
+    return element;
+  };
+
+  it("steps from the step base and clamps to min and max", () => {
+    const number = input({ type: "number", min: "1", max: "10", step: "3", value: "2" });
+    number.stepUp();
+    expect(number.value).toBe("4");
+    number.stepUp(5);
+    expect(number.value).toBe("10");
+    // 10 is not on a step from 1; stepping down goes to the step below it.
+    number.stepDown();
+    expect(number.value).toBe("7");
+    // Below min, stepping down would raise the value, so it stays.
+    const low = input({ type: "number", min: "300", value: "200" });
+    low.stepDown();
+    expect(low.value).toBe("200");
+  });
+
+  it("steps dates, times and weeks in their own units", () => {
+    const date = input({ type: "date", value: "2024-01-31" });
+    date.stepUp();
+    expect(date.value).toBe("2024-02-01");
+    const time = input({ type: "time", value: "10:00" });
+    time.stepDown(30);
+    expect(time.value).toBe("09:30");
+    const month = input({ type: "month", value: "2024-12" });
+    month.stepUp();
+    expect(month.value).toBe("2025-01");
+    const week = input({ type: "week", value: "2024-W52" });
+    week.stepUp();
+    expect(week.value).toBe("2025-W01");
+  });
+
+  it("throws InvalidStateError for types and steps that cannot step", () => {
+    for (const element of [input({ type: "text" }), input({ type: "number", step: "any" })]) {
+      expect(() => element.stepUp()).toThrow(
+        expect.objectContaining({ name: "InvalidStateError" })
+      );
+    }
+  });
+});
+
+describe("form controls as in Chromium", () => {
+  it("validates, labels and selects as the HTML Standard does", () => {
+    const window = new Window();
+    const { document } = window;
+    document.body.innerHTML =
+      `<form id=f><input id=d type=date min=2020-01-02 value=2020-01-01>` +
+      `<fieldset disabled><input id=x required></fieldset>` +
+      `<select id=s><option>a</option><option selected>b</option><option selected>c</option></select>` +
+      `<option id=o> a \n b </option><output id=out>5</output></form>` +
+      `<svg><a id=svga></a></svg><label for=""><input id=unlabeled></label>`;
+    const date = document.getElementById("d") as HTMLInputElement;
+    expect(date.validity?.rangeUnderflow).toBe(true);
+    expect((document.getElementById("x") as HTMLInputElement).willValidate).toBe(false);
+    const select = document.getElementById("s") as HTMLSelectElement;
+    expect(select.value).toBe("b");
+    expect(select.selectedOptions).toBe(select.selectedOptions);
+    expect((document.getElementById("o") as HTMLOptionElement).text).toBe("a b");
+    expect(document.getElementById("svga")!.tagName).toBe("a");
+    const input = document.getElementById("unlabeled") as HTMLInputElement;
+    expect(input.labels).toHaveLength(0);
+    const output = document.getElementById("out") as HTMLOutputElement;
+    output.value = "6";
+    (document.getElementById("f") as HTMLFormElement).reset();
+    expect(output.value).toBe("5");
+    // Chromium's English validation messages, and none for a barred control.
+    const required = document.createElement("input") as HTMLInputElement;
+    required.required = true;
+    expect(required.validationMessage).toBe("Please fill out this field.");
+    required.disabled = true;
+    expect(required.validationMessage).toBe("");
+    const email = document.createElement("input");
+    email.type = "email";
+    email.value = "user";
+    expect(email.validationMessage).toBe(
+      "Please include an '@' in the email address. 'user' is missing an '@'."
+    );
+    expect(date.validationMessage).toBe("Value must be 2020-01-02 or later.");
+    // A clone starts with its selection at the start, so select() changes it.
+    const text = document.createElement("input");
+    text.value = "abc";
+    expect(text.selectionStart).toBe(3);
+    expect((text.cloneNode() as HTMLInputElement).selectionStart).toBe(0);
+  });
+
+  it("exposes HTMLElement's IDL attributes as Chromium 158 does", () => {
+    const { document } = new Window();
+    document.body.innerHTML =
+      '<div translate="no" spellcheck="false"><span></span></div><img><a href="x"></a><a></a>';
+    const [div, span, img, link, anchor] = [
+      ...document.body.querySelectorAll("div, span, img, a")
+    ] as HTMLElement[];
+    expect([div.translate, span.translate, img.translate]).toEqual([false, false, true]);
+    span.translate = true;
+    expect(span.getAttribute("translate")).toBe("yes");
+    expect([div.draggable, img.draggable, link.draggable, anchor.draggable]).toEqual([
+      false,
+      true,
+      true,
+      false
+    ]);
+    expect([span.spellcheck, img.spellcheck]).toEqual([false, true]);
+    div.setAttribute("dir", "RTL");
+    div.setAttribute("enterkeyhint", "x");
+    expect([div.dir, div.enterKeyHint, div.inputMode]).toEqual(["rtl", "", ""]);
+    const email = document.createElement("input");
+    email.type = "email";
+    expect([div.autocorrect, email.autocorrect, div.writingSuggestions]).toEqual([
+      true,
+      false,
+      "true"
+    ]);
+    anchor.outerText = "a\nb";
+    expect(document.body.innerHTML.endsWith('<a href="x"></a>a<br>b')).toBe(true);
+  });
+
+  it("reflects obsolete presentational attributes and their element interfaces", () => {
+    const window = new Window();
+    const { document } = window;
+    const table = document.createElement("table") as HTMLTableElement & Record<string, unknown>;
+    table.border = "1";
+    table.cellPadding = null;
+    expect([table.getAttribute("border"), table.getAttribute("cellpadding")]).toEqual(["1", ""]);
+    const col = document.createElement("col") as HTMLElement & { span: number; ch: string };
+    col.setAttribute("span", "2147483648");
+    col.setAttribute("char", ".");
+    expect([col.span, col.ch]).toEqual([1000, "."]);
+    const cell = document.createElement("td") as HTMLElement & { rowSpan: number; noWrap: boolean };
+    cell.setAttribute("rowspan", "0");
+    cell.noWrap = true;
+    expect([cell.rowSpan, cell.hasAttribute("nowrap")]).toEqual([0, true]);
+    expect(document.createElement("marquee")).toBeInstanceOf(window.HTMLMarqueeElement);
+    expect(document.createElement("frame")).toBeInstanceOf(window.HTMLFrameElement);
+    expect(
+      (document.createElement("marquee") as unknown as { scrollAmount: number }).scrollAmount
+    ).toBe(6);
+    document.body.setAttribute("bgcolor", "red");
+    expect((document as unknown as { bgColor: string }).bgColor).toBe("red");
+    expect(window.HTMLMediaElement.HAVE_ENOUGH_DATA).toBe(4);
+    expect(document.createElement("li").tabIndex).toBe(-1);
+    // Reflected attributes are enumerable, as Web IDL attributes are.
+    const keys: string[] = [];
+    for (const key in document.createElement("table")) keys.push(key);
+    expect(keys).toEqual(expect.arrayContaining(["align", "bgColor", "translate", "draggable"]));
+  });
+
+  it("gives SVG elements Chromium 158's interfaces and members", () => {
+    const window = new Window();
+    const { document } = window;
+    const svg = (name: string) => document.createElementNS("http://www.w3.org/2000/svg", name);
+    const g = svg("g");
+    expect(g).toBeInstanceOf(window.SVGGElement);
+    expect(Object.getPrototypeOf(window.SVGGElement.prototype)).toBe(
+      window.SVGGraphicsElement.prototype
+    );
+    expect(["getBBox" in g, "x" in g, "transform" in g]).toEqual([true, false, true]);
+    const rect = svg("rect");
+    expect(rect).toBeInstanceOf(window.SVGGeometryElement);
+    expect(["x" in rect, "getTotalLength" in rect, "cx" in rect]).toEqual([true, true, false]);
+    expect(svg("clipPath")).toBeInstanceOf(window.SVGClipPathElement);
+    // The parser adjusts the case of SVG names such as linearGradient.
+    document.body.innerHTML = "<svg><linearGradient></linearGradient></svg>";
+    expect(document.body.querySelector("svg")!.firstChild).toBeInstanceOf(
+      window.SVGLinearGradientElement
+    );
+    expect(svg("tspan")).toBeInstanceOf(window.SVGTextPositioningElement);
+    expect(svg("unknown").constructor).toBe(window.SVGElement);
+    expect(
+      (svg("feBlend") as unknown as { SVG_FEBLEND_MODE_SCREEN: number }).SVG_FEBLEND_MODE_SCREEN
+    ).toBe(3);
+    expect(Object.hasOwn(window.SVGElement, "SVG_FEBLEND_MODE_SCREEN")).toBe(false);
+    expect(window.SVGUnitTypes.SVG_UNIT_TYPE_OBJECTBOUNDINGBOX).toBe(2);
+    const a = svg("a") as unknown as Element & { target: { baseVal: string }; rel: string };
+    a.setAttribute("target", "_blank");
+    a.setAttribute("rel", "noopener");
+    expect([a.target.baseVal, a.rel]).toEqual(["_blank", "noopener"]);
+    const outer = svg("svg");
+    const inner = svg("svg");
+    outer.append(inner);
+    inner.append(rect);
+    const viewports = rect as unknown as {
+      nearestViewportElement: Element | null;
+      farthestViewportElement: Element | null;
+    };
+    expect([viewports.nearestViewportElement, viewports.farthestViewportElement]).toEqual([
+      inner,
+      outer
+    ]);
+    const animate = svg("animate") as unknown as Element & { getSimpleDuration(): number };
+    animate.setAttribute("dur", "500ms");
+    expect(animate.getSimpleDuration()).toBe(0.5);
+  });
+});

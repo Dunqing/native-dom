@@ -1,0 +1,702 @@
+import { expect, it } from "vite-plus/test";
+import { HTMLElement, HTMLSlotElement, Event as NativeEvent, Window } from "../index.js";
+
+const eventTargetNodeName = (event: NativeEvent): string =>
+  (event.target as unknown as { nodeName: string }).nodeName;
+
+it("allows proxied nodes to register and dispatch listeners", () => {
+  const window = new Window();
+  const element = window.document.createElement("button");
+  const proxy = new Proxy(element, {});
+  const calls: string[] = [];
+
+  proxy.addEventListener("click", () => calls.push("clicked"));
+  element.dispatchEvent(new window.Event("click"));
+
+  expect(calls).toEqual(["clicked"]);
+});
+
+it("keeps a node's own listeners and those its proxy adds later", () => {
+  const window = new Window();
+  const element = window.document.createElement("button");
+  const proxy = new Proxy(element, {});
+  const calls: string[] = [];
+
+  element.addEventListener("click", () => calls.push("own"));
+  proxy.addEventListener("click", () => calls.push("proxied"));
+  element.dispatchEvent(new window.Event("click"));
+  proxy.addEventListener("click", () => calls.push("proxied again"));
+  element.dispatchEvent(new window.Event("click"));
+
+  expect(calls).toEqual(["own", "proxied", "own", "proxied", "proxied again"]);
+});
+
+it("routes events from slotted nodes through their slot, as Chromium does", () => {
+  // Expected paths were read from Chromium.
+  const names = (path: readonly unknown[]) =>
+    path.map((node) => (node as { nodeName?: string }).nodeName ?? "Window").join(">");
+  for (const mode of ["open", "closed"] as const) {
+    const window = new Window();
+    const { document } = window;
+    const host = document.createElement("div");
+    const root = host.attachShadow({ mode });
+    root.innerHTML = "<p><slot name=a></slot><slot></slot></p>";
+    const child = document.createElement("span");
+    child.setAttribute("slot", "a");
+    const text = document.createTextNode("t");
+    host.append(child, text);
+    document.body.append(host);
+    const slot = root.querySelector("slot") as unknown as HTMLSlotElement;
+    const seen: string[] = [];
+    child.addEventListener("x", (event) => seen.push(`child ${names(event.composedPath())}`));
+    slot.addEventListener("x", (event) => seen.push(`slot ${names(event.composedPath())}`));
+    host.addEventListener("x", (event) =>
+      seen.push(
+        `host ${names(event.composedPath())} ${(event.target as unknown as { nodeName: string }).nodeName}`
+      )
+    );
+    child.dispatchEvent(new window.Event("x", { bubbles: true }));
+    const full = "SPAN>SLOT>P>#document-fragment>DIV>BODY>HTML>#document>Window";
+    // Listeners outside a closed tree do not see its nodes.
+    const outside = mode === "open" ? full : "SPAN>DIV>BODY>HTML>#document>Window";
+    expect(seen).toEqual([`child ${outside}`, `slot ${full}`, `host ${outside} SPAN`]);
+    expect(child.assignedSlot).toBe(mode === "open" ? slot : null);
+    expect(text.assignedSlot).toBe(mode === "open" ? root.querySelectorAll("slot").item(1) : null);
+    expect(slot.assignedNodes()).toEqual([child]);
+
+    // Moved out of the host, the node is no longer slotted.
+    document.body.append(child);
+    seen.length = 0;
+    child.dispatchEvent(new window.Event("x", { bubbles: true }));
+    expect(seen).toEqual(["child SPAN>BODY>HTML>#document>Window"]);
+  }
+});
+
+it("ignores duplicate listeners on long lists, also after they shrink and grow", () => {
+  const target = new Window().document.createElement("div");
+  let calls = 0;
+  const early = () => calls++;
+  target.addEventListener("x", early);
+  const others = Array.from({ length: 40 }, () => () => {});
+  for (const other of others) target.addEventListener("x", other);
+  target.addEventListener("x", early);
+  target.dispatchEvent(new NativeEvent("x"));
+  expect(calls).toBe(1);
+  for (const other of others) target.removeEventListener("x", other);
+  const late = () => calls++;
+  target.addEventListener("x", late);
+  for (const other of others) target.addEventListener("x", other);
+  target.addEventListener("x", late);
+  target.addEventListener("x", early);
+  calls = 0;
+  target.dispatchEvent(new NativeEvent("x"));
+  expect(calls).toBe(2);
+});
+
+it("supports event phases, listener options, and composed paths", () => {
+  const window = new Window();
+  const parent = window.document.createElement("section");
+  const button = window.document.createElement("button");
+  const calls: string[] = [];
+
+  window.document.body.appendChild(parent);
+  parent.appendChild(button);
+
+  parent.addEventListener(
+    "activate",
+    (event) => {
+      calls.push(`parent-capture:${event.eventPhase}:${event.currentTarget === parent}`);
+    },
+    true
+  );
+  parent.addEventListener("activate", (event) => {
+    calls.push(`parent-bubble:${event.eventPhase}:${event.currentTarget === parent}`);
+  });
+  button.addEventListener(
+    "activate",
+    (event) => {
+      calls.push(`button-capture:${event.eventPhase}:${event.currentTarget === button}`);
+    },
+    { capture: true }
+  );
+  button.addEventListener("activate", {
+    handleEvent(event) {
+      calls.push(`button-object:${event.eventPhase}:${event.currentTarget === button}`);
+    }
+  });
+  button.addEventListener(
+    "activate",
+    (event) => {
+      calls.push(`button-once:${event.eventPhase}`);
+      event.preventDefault();
+    },
+    { once: true }
+  );
+
+  let pathDuringDispatch: string[] = [];
+  button.addEventListener(
+    "activate",
+    (event) => {
+      pathDuringDispatch = event
+        .composedPath()
+        .map((target) => (target instanceof window.Node ? target.nodeName : "window"));
+    },
+    { once: true }
+  );
+
+  const event = new window.CustomEvent("activate", {
+    bubbles: true,
+    cancelable: true,
+    composed: true,
+    detail: { id: "save" }
+  });
+
+  expect(button.dispatchEvent(event)).toBe(false);
+  button.dispatchEvent(new window.CustomEvent("activate", { bubbles: true }));
+
+  expect(event.defaultPrevented).toBe(true);
+  expect(event.detail).toEqual({ id: "save" });
+  expect(event.eventPhase).toBe(window.Event.NONE);
+  expect(event.currentTarget).toBeNull();
+  expect(pathDuringDispatch).toEqual(["BUTTON", "SECTION", "BODY", "HTML", "#document", "window"]);
+  // As in the DOM standard and Chromium, the path is cleared after dispatch.
+  expect(event.composedPath()).toEqual([]);
+  expect(calls).toEqual([
+    "parent-capture:1:true",
+    "button-capture:2:true",
+    "button-object:2:true",
+    "button-once:2",
+    "parent-bubble:3:true",
+    "parent-capture:1:true",
+    "button-capture:2:true",
+    "button-object:2:true",
+    "parent-bubble:3:true"
+  ]);
+});
+
+it("runs target capture listeners at AT_TARGET and stops propagation before later listeners", () => {
+  const window = new Window();
+  const parent = window.document.createElement("section");
+  const button = window.document.createElement("button");
+  let calls: string[] = [];
+  window.document.body.appendChild(parent);
+  parent.appendChild(button);
+
+  const listen = (node: HTMLElement, name: string, capture: boolean, stop = false): void => {
+    node.addEventListener(
+      "ping",
+      (event) => {
+        calls.push(`${name}:${event.eventPhase}`);
+        if (stop) {
+          event.stopPropagation();
+        }
+      },
+      capture
+    );
+  };
+  const dispatch = (init: EventInit = { bubbles: true }): string[] => {
+    calls = [];
+    button.dispatchEvent(new window.Event("ping", init));
+    return calls;
+  };
+
+  // Capture listeners on the target run first, even when registered last.
+  listen(button, "button-bubble", false);
+  listen(button, "button-capture", true);
+  listen(parent, "parent-bubble", false);
+  expect(dispatch()).toEqual(["button-capture:2", "button-bubble:2", "parent-bubble:3"]);
+  expect(dispatch({ bubbles: false })).toEqual(["button-capture:2", "button-bubble:2"]);
+
+  // stopPropagation() lets the target's other capture listeners run, but not its
+  // non-capture listeners.
+  listen(button, "button-capture-stop", true, true);
+  listen(button, "button-capture-after", true);
+  expect(dispatch()).toEqual([
+    "button-capture:2",
+    "button-capture-stop:2",
+    "button-capture-after:2"
+  ]);
+
+  // Stopping on an ancestor skips every target listener.
+  listen(parent, "parent-capture-stop", true, true);
+  expect(dispatch()).toEqual(["parent-capture-stop:1"]);
+});
+
+it("runs shadow host listeners at AT_TARGET in both passes", () => {
+  const window = new Window();
+  const host = window.document.createElement("section");
+  const root = host.attachShadow({ mode: "open" });
+  const button = window.document.createElement("button");
+  const calls: string[] = [];
+  root.appendChild(button);
+  window.document.body.appendChild(host);
+
+  for (const [name, node] of [
+    ["body", window.document.body],
+    ["host", host],
+    ["root", root]
+  ] as const) {
+    node.addEventListener("ping", (event) => calls.push(`${name}-capture:${event.eventPhase}`), {
+      capture: true
+    });
+    node.addEventListener("ping", (event) => calls.push(`${name}-bubble:${event.eventPhase}`));
+  }
+
+  button.dispatchEvent(new window.Event("ping", { bubbles: true, composed: true }));
+  expect(calls.splice(0)).toEqual([
+    "body-capture:1",
+    "host-capture:2",
+    "root-capture:1",
+    "root-bubble:3",
+    "host-bubble:2",
+    "body-bubble:3"
+  ]);
+
+  // A non-bubbling event still reaches the host, which is its retargeted target.
+  button.dispatchEvent(new window.Event("ping", { composed: true }));
+  expect(calls).toEqual(["body-capture:1", "host-capture:2", "root-capture:1", "host-bubble:2"]);
+});
+
+it("defines event attributes and constants as in WebIDL", () => {
+  const window = new Window("<p></p>");
+  const event = new window.Event("ping", { bubbles: true, cancelable: true });
+
+  expect(Object.keys(event)).toEqual([]);
+  for (const name of ["type", "target", "currentTarget", "eventPhase", "defaultPrevented"]) {
+    expect(typeof Object.getOwnPropertyDescriptor(window.Event.prototype, name)?.get).toBe(
+      "function"
+    );
+  }
+  for (const owner of [window.Event, window.Event.prototype]) {
+    expect(Object.getOwnPropertyDescriptor(owner, "BUBBLING_PHASE")).toEqual({
+      configurable: false,
+      enumerable: true,
+      value: 3,
+      writable: false
+    });
+  }
+  expect(event.AT_TARGET).toBe(2);
+
+  const paragraph = window.document.querySelector("p")!;
+  paragraph.addEventListener("ping", (received) => {
+    expect(received.srcElement).toBe(paragraph);
+    // initEvent does nothing while the event is being dispatched.
+    received.initEvent("other", false, false);
+    received.preventDefault();
+  });
+  expect(paragraph.dispatchEvent(event)).toBe(false);
+  expect(event.type).toBe("ping");
+  expect(event.defaultPrevented).toBe(true);
+
+  event.initEvent("other", false, false);
+  expect([event.type, event.bubbles, event.defaultPrevented, event.target]).toEqual([
+    "other",
+    false,
+    false,
+    null
+  ]);
+});
+
+it("deduplicates listeners per target and capture flag", () => {
+  const window = new Window();
+  const outer = window.document.createElement("div");
+  const inner = window.document.createElement("span");
+  outer.appendChild(inner);
+  window.document.body.appendChild(outer);
+  const calls: string[] = [];
+  const listener = (event: NativeEvent) => {
+    const current = event.currentTarget as unknown as { nodeName: string };
+    calls.push(current.nodeName);
+  };
+  const handler = { handleEvent: () => calls.push("object") };
+
+  outer.addEventListener("ping", listener);
+  inner.addEventListener("ping", listener);
+  inner.addEventListener("ping", listener);
+  inner.addEventListener("ping", listener, { capture: true });
+  inner.addEventListener("ping", listener, true);
+  inner.addEventListener("ping", handler);
+  inner.addEventListener("ping", handler, { once: true });
+  inner.dispatchEvent(new window.Event("ping", { bubbles: true }));
+  expect(calls).toEqual(["SPAN", "SPAN", "object", "DIV"]);
+
+  calls.length = 0;
+  inner.removeEventListener("ping", listener);
+  inner.addEventListener("ping", listener);
+  inner.dispatchEvent(new window.Event("ping", { bubbles: true }));
+  expect(calls).toEqual(["SPAN", "object", "SPAN", "DIV"]);
+});
+
+it("removes a listener when the signal it was added with aborts", () => {
+  const window = new Window();
+  const target = window.document.body;
+  const calls: string[] = [];
+  const click = () => target.dispatchEvent(new window.MouseEvent("click"));
+
+  const aborted = new window.AbortController();
+  aborted.abort();
+  target.addEventListener("click", () => calls.push("pre-aborted"), { signal: aborted.signal });
+  const controller = new window.AbortController();
+  target.addEventListener("click", () => calls.push("signal"), { signal: controller.signal });
+  click();
+  controller.abort();
+  click();
+  expect(calls).toEqual(["signal"]);
+
+  // An abort removes only the registration made with that signal, not a later one of the
+  // same callback (Mantine's useWindowEvent re-adds a listener with a new signal).
+  calls.length = 0;
+  const first = new window.AbortController();
+  const second = new window.AbortController();
+  const listener = () => calls.push("listener");
+  target.addEventListener("click", listener, { signal: first.signal });
+  target.removeEventListener("click", listener);
+  target.addEventListener("click", listener, { signal: second.signal });
+  first.abort();
+  click();
+  second.abort();
+  click();
+  expect(calls).toEqual(["listener"]);
+
+  expect(() =>
+    target.addEventListener("click", listener, { signal: null as unknown as AbortSignal })
+  ).toThrow(TypeError);
+});
+
+it("supports legacy event state, listener snapshots, and attachEvent aliases", () => {
+  const window = new Window();
+  const target = new window.EventTarget();
+  const event = new window.Event("click", { bubbles: true, cancelable: true });
+  const eventState = event as unknown as Record<symbol, boolean>;
+  const calls: string[] = [];
+  const listenerOne = (received: NativeEvent): void => {
+    calls.push(`one:${received.cancelBubble}`);
+    target.removeEventListener("click", listenerTwo);
+    received.stopPropagation();
+  };
+  const listenerTwo = (received: NativeEvent): void => {
+    calls.push(`two:${received.cancelBubble}`);
+  };
+  const legacy = (): void => {
+    calls.push("legacy");
+  };
+
+  expect(event.cancelBubble).toBe(false);
+  event.stopImmediatePropagation();
+  expect(event.cancelBubble).toBe(true);
+  expect(eventState[Symbol.for("immediatePropagationStopped")]).toBe(true);
+  event.initEvent("click", true, true);
+  expect(event.cancelBubble).toBe(false);
+  expect(eventState[Symbol.for("propagationStopped")]).toBe(false);
+
+  target.addEventListener("click", listenerOne);
+  target.addEventListener("click", listenerTwo);
+  target.attachEvent("onclick", legacy);
+  expect(target.dispatchEvent(event)).toBe(true);
+  expect(eventState[Symbol.for("dispatching")]).toBe(false);
+  // listenerOne removed listenerTwo, so it does not run, as in the DOM standard.
+  expect(calls).toEqual(["one:false", "legacy"]);
+
+  target.detachEvent("onclick", legacy);
+  target.dispatchEvent(new window.Event("click"));
+  expect(calls).toEqual(["one:false", "legacy", "one:false"]);
+
+  (target as unknown as { onclick: () => void }).onclick = () => calls.push("property");
+  target.dispatchEvent(new window.Event("click"));
+  expect(calls).toEqual(["one:false", "legacy", "one:false", "one:false"]);
+
+  (target as unknown as Record<symbol, () => void>)[Symbol.for("destroy")]();
+  target.dispatchEvent(new window.Event("click"));
+  expect(calls).toEqual(["one:false", "legacy", "one:false", "one:false"]);
+});
+
+it("runs an event handler property in its listener slot", () => {
+  const window = new Window();
+  const button = window.document.createElement("button") as unknown as HTMLElement & {
+    onclick: (() => unknown) | null;
+  };
+  const calls: string[] = [];
+  button.addEventListener("click", () => calls.push("before"));
+  button.onclick = () => calls.push("handler");
+  button.addEventListener("click", () => calls.push("after"));
+  button.dispatchEvent(new window.Event("click"));
+  expect(calls).toEqual(["before", "handler", "after"]);
+
+  // Replacing the handler keeps its slot; clearing it gives the slot up.
+  calls.length = 0;
+  button.onclick = () => calls.push("replaced");
+  button.dispatchEvent(new window.Event("click"));
+  expect(calls).toEqual(["before", "replaced", "after"]);
+  calls.length = 0;
+  button.onclick = null;
+  button.onclick = () => calls.push("again");
+  button.dispatchEvent(new window.Event("click"));
+  expect(calls).toEqual(["before", "after", "again"]);
+
+  // Its slot is in the bubbling phase, and stopImmediatePropagation skips it.
+  calls.length = 0;
+  button.addEventListener("click", () => calls.push("capture"), true);
+  button.addEventListener("click", (event) => event.stopImmediatePropagation(), {
+    capture: false,
+    once: true
+  });
+  button.onclick = null;
+  button.onclick = () => calls.push("stopped");
+  button.dispatchEvent(new window.Event("click"));
+  expect(calls).toEqual(["capture", "before", "after"]);
+});
+
+it("builds composed paths through shadow roots only for composed events", () => {
+  const window = new Window();
+  const parent = window.document.createElement("article");
+  const host = window.document.createElement("section");
+  const root = host.attachShadow({ mode: "open" });
+  const wrapper = window.document.createElement("div");
+  const leaf = window.document.createElement("span");
+  const seen: string[][] = [];
+  const targets: string[] = [];
+
+  wrapper.appendChild(leaf);
+  root.appendChild(wrapper);
+  parent.appendChild(host);
+  window.document.body.appendChild(parent);
+
+  parent.addEventListener("click", (event) => {
+    targets.push(eventTargetNodeName(event));
+    seen.push(
+      event
+        .composedPath()
+        .map((target) => (target instanceof window.Node ? target.nodeName : "window"))
+    );
+  });
+  root.addEventListener("focus", (event) => {
+    targets.push(eventTargetNodeName(event));
+    seen.push(
+      event
+        .composedPath()
+        .map((target) => (target instanceof window.Node ? target.nodeName : "window"))
+    );
+  });
+
+  leaf.dispatchEvent(new window.Event("click", { bubbles: true, composed: true }));
+  leaf.dispatchEvent(new window.Event("focus", { bubbles: true }));
+
+  expect(seen).toEqual([
+    [
+      "SPAN",
+      "DIV",
+      "#document-fragment",
+      "SECTION",
+      "ARTICLE",
+      "BODY",
+      "HTML",
+      "#document",
+      "window"
+    ],
+    ["SPAN", "DIV", "#document-fragment"]
+  ]);
+  expect(targets).toEqual(["SECTION", "SPAN"]);
+});
+
+it("retargets composed events across nested shadow boundaries", () => {
+  const window = new Window();
+  const outerHost = window.document.createElement("section");
+  const outerRoot = outerHost.attachShadow({ mode: "open" });
+  const innerHost = window.document.createElement("article");
+  const innerRoot = innerHost.attachShadow({ mode: "open" });
+  const button = window.document.createElement("button");
+  const targets: string[] = [];
+
+  innerRoot.appendChild(button);
+  outerRoot.appendChild(innerHost);
+  window.document.body.appendChild(outerHost);
+
+  innerRoot.addEventListener("click", (event) => {
+    targets.push(`inner-root:${eventTargetNodeName(event)}`);
+  });
+  innerHost.addEventListener("click", (event) => {
+    targets.push(`inner-host:${eventTargetNodeName(event)}`);
+  });
+  outerRoot.addEventListener("click", (event) => {
+    targets.push(`outer-root:${eventTargetNodeName(event)}`);
+  });
+  outerHost.addEventListener("click", (event) => {
+    targets.push(`outer-host:${eventTargetNodeName(event)}`);
+  });
+  window.document.body.addEventListener("click", (event) => {
+    targets.push(`body:${eventTargetNodeName(event)}`);
+  });
+
+  button.dispatchEvent(new window.MouseEvent("click", { bubbles: true, composed: true }));
+
+  expect(targets).toEqual([
+    "inner-root:BUTTON",
+    "inner-host:ARTICLE",
+    "outer-root:ARTICLE",
+    "outer-host:SECTION",
+    "body:SECTION"
+  ]);
+});
+
+it("continues bubbling after a listener redefines currentTarget", () => {
+  const window = new Window("<button>Save</button>");
+  const button = window.document.querySelector("button") as HTMLElement;
+  const calls: string[] = [];
+
+  window.document.addEventListener("click", (event) => {
+    calls.push("document");
+    Object.defineProperty(event, "currentTarget", {
+      configurable: true,
+      get() {
+        return window.document;
+      }
+    });
+  });
+  window.addEventListener("click", () => calls.push("window"));
+
+  expect(() => button.click()).not.toThrow();
+  expect(calls).toEqual(["document", "window"]);
+});
+
+it("supports stopImmediatePropagation and mouse event coordinates", () => {
+  const window = new Window();
+  const button = window.document.createElement("button");
+  const calls: string[] = [];
+
+  button.addEventListener("click", (event) => {
+    calls.push(`${event.eventPhase}:${(event as typeof event & { clientX: number }).clientX}`);
+    event.stopImmediatePropagation();
+  });
+  button.addEventListener("click", () => {
+    calls.push("skipped");
+  });
+
+  const event = new window.MouseEvent("click", {
+    bubbles: true,
+    button: 1,
+    clientX: 12,
+    clientY: 34
+  });
+
+  expect(button.dispatchEvent(event)).toBe(true);
+  expect(event.button).toBe(1);
+  expect(event.clientY).toBe(34);
+  expect(calls).toEqual(["2:12"]);
+});
+
+it("evaluates attribute event handlers against the DOM window", () => {
+  const window = new Window();
+  const button = window.document.createElement("button");
+  const state = window as Window & { clicked?: boolean; skipped?: boolean };
+
+  button.setAttribute("onclick", "clicked = event.type === 'click'");
+  button.dispatchEvent(new window.Event("click"));
+  expect(state.clicked).toBe(true);
+
+  button.addEventListener("click", (event) => event.stopImmediatePropagation());
+  button.setAttribute("onclick", "skipped = true");
+  button.dispatchEvent(new window.Event("click"));
+  expect(state.skipped).toBeUndefined();
+});
+
+it("propagates to the window only from its own document", () => {
+  const window = new Window("<main></main>");
+  const document = window.document;
+  const hits: string[] = [];
+  window.addEventListener("ping", (event) =>
+    hits.push((event.target as unknown as { nodeName: string }).nodeName)
+  );
+
+  document.createElement("p").dispatchEvent(new window.Event("ping", { bubbles: true }));
+  const fragment = document.createDocumentFragment();
+  fragment.append(document.createElement("span"));
+  fragment.firstChild!.dispatchEvent(new window.Event("ping", { bubbles: true }));
+  const parsed = new window.DOMParser().parseFromString("<b></b>", "text/html");
+  parsed.querySelector("b")!.dispatchEvent(new window.Event("ping", { bubbles: true }));
+  expect(hits).toEqual([]);
+
+  document.querySelector("main")!.dispatchEvent(new window.Event("ping", { bubbles: true }));
+  expect(hits).toEqual(["MAIN"]);
+});
+
+it("reaches ancestors that were never wrapped", () => {
+  const window = new Window("<main><ul><li><button>Go</button></li></ul></main>");
+  const document = window.document;
+  const button = document.querySelector("button")!;
+  const names = (path: readonly unknown[]): string[] =>
+    path.map((target) => (target instanceof window.Node ? target.nodeName : "window"));
+  const calls: string[] = [];
+
+  button.addEventListener("click", (event) => {
+    calls.push(names(event.composedPath()).join(">"));
+    // A listener added to an ancestor during dispatch still sees the bubbling event.
+    button.parentNode!.addEventListener("click", () => calls.push("li"));
+  });
+  button.dispatchEvent(new window.Event("click", { bubbles: true }));
+  expect(calls).toEqual(["BUTTON>LI>UL>MAIN>BODY>HTML>#document>window", "li"]);
+
+  calls.length = 0;
+  document.querySelector("ul")!.addEventListener("click", (event) => {
+    calls.push(
+      `ul:${(event.currentTarget as unknown as { nodeName: string }).nodeName}:${event.eventPhase}`
+    );
+  });
+  button.dispatchEvent(new window.Event("click", { bubbles: true }));
+  // The button's listener adds a second LI listener on each dispatch.
+  expect(calls).toEqual(["BUTTON>LI>UL>MAIN>BODY>HTML>#document>window", "li", "li", "ul:UL:3"]);
+});
+
+it("keeps the original event path when a listener adopts its target", () => {
+  const source = new Window("<main><section><button>Go</button></section></main>");
+  const destination = new Window("<div></div>");
+  const button = source.document.querySelector("button")!;
+  let path: readonly unknown[] = [];
+  source.addEventListener(
+    "ping",
+    (event) => {
+      destination.document.adoptNode(button);
+      path = event.composedPath();
+    },
+    { capture: true }
+  );
+
+  button.dispatchEvent(new source.Event("ping"));
+
+  expect(button.ownerDocument).toBe(destination.document);
+  const expected = [
+    button,
+    source.document.querySelector("section"),
+    source.document.querySelector("main"),
+    source.document.body,
+    source.document.documentElement,
+    source.document,
+    source
+  ];
+  expect(path).toHaveLength(expected.length);
+  expected.forEach((target, index) => expect(path[index]).toBe(target));
+});
+
+it("finds attribute event handlers added after a dispatch saw none", () => {
+  const window = new Window("<main><button id='b'>Go</button></main>");
+  const state = window as Window & { calls?: string[] };
+  state.calls = [];
+  const button = window.document.getElementById("b")!;
+  const main = window.document.querySelector("main")!;
+
+  button.dispatchEvent(new window.Event("click", { bubbles: true }));
+  expect(state.calls).toEqual([]);
+
+  main.setAttribute("onclick", "calls.push('main')");
+  button.dispatchEvent(new window.Event("click", { bubbles: true }));
+  expect(state.calls).toEqual(["main"]);
+
+  main.removeAttribute("onclick");
+  main.innerHTML = "<span onclick=\"calls.push('span')\"></span>";
+  main.querySelector("span")!.dispatchEvent(new window.Event("click", { bubbles: true }));
+  expect(state.calls).toEqual(["main", "span"]);
+
+  const parsed = new Window("<button onclick=\"calls.push('parsed')\"></button>");
+  (parsed as Window & { calls?: string[] }).calls = state.calls;
+  parsed.document.querySelector("button")!.dispatchEvent(new parsed.Event("click"));
+  expect(state.calls).toEqual(["main", "span", "parsed"]);
+});

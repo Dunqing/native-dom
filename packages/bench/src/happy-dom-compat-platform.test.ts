@@ -332,7 +332,7 @@ describe("happy-dom selected platform compatibility", () => {
         crossOrigin: link.crossOrigin,
         referrerPolicy: link.referrerPolicy,
         // disabled is left out: it reflects the attribute as in Chromium, which happy-dom
-        // doesn't implement (runtime-platform.test.ts covers it).
+        // doesn't implement (runtime html/resource-loading.test.ts covers it).
         sheet: link.sheet
       };
 

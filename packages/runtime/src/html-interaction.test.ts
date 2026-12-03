@@ -1,0 +1,984 @@
+import { describe, expect, it } from "vite-plus/test";
+import {
+  Element,
+  Event,
+  FocusEvent,
+  HTMLButtonElement,
+  HTMLDetailsElement,
+  HTMLDialogElement,
+  HTMLElement,
+  HTMLFormElement,
+  HTMLImageElement,
+  HTMLInputElement,
+  HTMLLinkElement,
+  HTMLScriptElement,
+  SubmitEvent,
+  Window
+} from "./index.js";
+
+it("supports common reflected element affordances and activation defaults", async () => {
+  const window = new Window();
+  const div = window.document.createElement("div");
+  const input = window.document.createElement("input") as HTMLInputElement;
+  const button = window.document.createElement("button") as HTMLButtonElement;
+  const image = window.document.createElement("img") as HTMLImageElement;
+  const link = window.document.createElement("link") as HTMLLinkElement;
+  const script = window.document.createElement("script") as HTMLScriptElement;
+
+  div.setAttribute("oncopy", "window.copied = event.type");
+  (div as unknown as { oncopy: ((event: Event) => void) | null }).oncopy?.(
+    new window.Event("copy")
+  );
+  expect((window as unknown as { copied: string }).copied).toBe("copy");
+  expect(Object.prototype.toString.call(div)).toBe("[object HTMLDivElement]");
+  div.inert = true;
+  expect(div.getAttribute("inert")).toBe("");
+  expect(div.accessKey).toBe("");
+  div.accessKey = "s";
+  expect(div.getAttribute("accesskey")).toBe("s");
+  expect(div.contentEditable).toBe("inherit");
+  div.contentEditable = "PLAINTEXT-ONLY";
+  expect(div.contentEditable).toBe("plaintext-only");
+  expect(div.isContentEditable).toBe(true);
+  div.contentEditable = "inherit";
+  expect(div.isContentEditable).toBe(false);
+  expect(() => {
+    div.contentEditable = "bad";
+  }).toThrow(SyntaxError);
+  // An empty value (<div contenteditable>) is the true state.
+  div.setAttribute("contenteditable", "");
+  expect([div.contentEditable, div.isContentEditable]).toEqual(["true", true]);
+  div.innerHTML = "<span></span>";
+  expect((div.firstChild as HTMLElement).isContentEditable).toBe(true);
+  div.removeAttribute("contenteditable");
+  div.dir = "rtl";
+  expect(div.dir).toBe("rtl");
+  expect(div.tabIndex).toBe(-1);
+  expect(button.tabIndex).toBe(0);
+  div.popover = "auto";
+  expect(div.popover).toBe("auto");
+  div.popover = null;
+  expect(div.getAttribute("popover")).toBeNull();
+
+  input.size = 42;
+  expect(input.size).toBe(42);
+  expect(input.getAttribute("size")).toBe("42");
+  input.required = true;
+  input.type = "button";
+  expect(input.checkValidity()).toBe(true);
+  input.popoverTargetElement = div;
+  input.popoverTargetAction = "show";
+  expect(input.popoverTargetElement).toBe(div);
+  expect(input.popoverTargetAction).toBe("show");
+  expect(() => {
+    input.popoverTargetElement = "bad" as unknown as HTMLElement;
+  }).toThrow(TypeError);
+
+  button.type = "menu";
+  expect(button.type).toBe("menu");
+  button.type = "MeNu";
+  expect(button.type).toBe("submit");
+  const validationButton = window.document.createElement("button") as HTMLButtonElement;
+  validationButton.setCustomValidity("invalid");
+  validationButton.type = "button";
+  expect(validationButton.checkValidity()).toBe(true);
+
+  image.useMap = "test-map";
+  image.isMap = true;
+  image.loading = "invalid";
+  expect(image.useMap).toBe("test-map");
+  expect(image.isMap).toBe(true);
+  expect(image.loading).toBe("auto");
+  expect(image.x).toBe(0);
+  expect(image.y).toBe(0);
+  await expect(image.decode()).resolves.toBeUndefined();
+
+  link.rel = "stylesheet preload";
+  expect(link.relList).toBeInstanceOf(window.DOMTokenList);
+  expect(link.relList.supports("stylesheet")).toBe(true);
+  link.hreflang = "en";
+  expect(link.getAttribute("hreflang")).toBe("en");
+
+  script.blocking = "render";
+  script.fetchPriority = "high";
+  script.referrerPolicy = "invalid";
+  expect(script.blocking.value).toBe("render");
+  expect(script.fetchPriority).toBe("high");
+  expect(script.referrerPolicy).toBe("");
+
+  const label = window.document.createElement("label");
+  const checkbox = window.document.createElement("input") as HTMLInputElement;
+  const labelText = window.document.createElement("span");
+  let changeCount = 0;
+  checkbox.type = "checkbox";
+  checkbox.addEventListener("change", () => {
+    changeCount++;
+  });
+  label.append(checkbox, labelText);
+  window.document.body.appendChild(label);
+  labelText.click();
+  expect(checkbox.checked).toBe(true);
+  expect(changeCount).toBe(1);
+  expect(label.form).toBeNull();
+
+  // Activating a label focuses its control, as Chromium does.
+  const textLabel = window.document.createElement("label");
+  const textInput = window.document.createElement("input");
+  textLabel.append("Name ", textInput);
+  window.document.body.appendChild(textLabel);
+  const focusCalls: unknown[] = [];
+  textInput.focus = (...args: unknown[]) => focusCalls.push(args);
+  textLabel.click();
+  expect(window.document.activeElement).toBe(textInput);
+  expect(focusCalls).toEqual([]);
+
+  // Its click on the control carries the label click's modifier keys, as Chromium's does.
+  const controlClicks: boolean[][] = [];
+  textInput.addEventListener("click", (event) => {
+    const { ctrlKey, shiftKey, altKey, metaKey } = event as unknown as MouseEvent;
+    controlClicks.push([ctrlKey, shiftKey, altKey, metaKey]);
+  });
+  textLabel.dispatchEvent(
+    new window.MouseEvent("click", { bubbles: true, ctrlKey: true, shiftKey: true })
+  );
+  textLabel.dispatchEvent(
+    new window.MouseEvent("click", { bubbles: true, altKey: true, metaKey: true })
+  );
+  expect(controlClicks).toEqual([
+    [true, true, false, false],
+    [false, false, true, true]
+  ]);
+  textLabel.remove();
+
+  const form = window.document.createElement("form") as HTMLFormElement;
+  const submitButton = window.document.createElement("button") as HTMLButtonElement;
+  const resetButton = window.document.createElement("button") as HTMLButtonElement;
+  const resetInput = window.document.createElement("input") as HTMLInputElement;
+  let submitter: HTMLElement | null = null;
+  let resetCount = 0;
+  form.addEventListener("submit", (event) => {
+    submitter = (event as SubmitEvent).submitter;
+  });
+  form.addEventListener("reset", () => {
+    resetCount++;
+  });
+  resetInput.defaultValue = "initial";
+  resetInput.value = "changed";
+  resetButton.type = "reset";
+  form.append(submitButton, resetInput, resetButton);
+  window.document.body.appendChild(form);
+  submitButton.dispatchEvent(new window.MouseEvent("click"));
+  expect(submitter).toBe(submitButton);
+  resetButton.click();
+  expect(resetCount).toBe(1);
+  expect(resetInput.value).toBe("initial");
+
+  const details = window.document.createElement("details") as HTMLDetailsElement;
+  const summary = window.document.createElement("summary");
+  let toggleCount = 0;
+  details.addEventListener("toggle", () => {
+    toggleCount++;
+  });
+  details.appendChild(summary);
+  expect(details).toBeInstanceOf(HTMLDetailsElement);
+  expect(details.constructor).toBe(window.HTMLDetailsElement);
+  expect(Object.prototype.toString.call(details)).toBe("[object HTMLDetailsElement]");
+  expect(Object.getOwnPropertyNames(window.HTMLDetailsElement.prototype)).toContain("ontoggle");
+  expect(Object.getOwnPropertyNames(window.HTMLDetailsElement.prototype)).toContain("open");
+  expect(Object.getOwnPropertyNames(window.HTMLDetailsElement.prototype)).toContain(
+    "dispatchEvent"
+  );
+  details.ontoggle = () => {
+    toggleCount++;
+  };
+  summary.click();
+  expect(details.open).toBe(true);
+  // The toggle event is queued as a task, as in Chromium, and changes before it fires
+  // coalesce into one event.
+  expect(toggleCount).toBe(0);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(toggleCount).toBe(2);
+  details.open = false;
+  details.open = true;
+  details.open = false;
+  expect(toggleCount).toBe(2);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(toggleCount).toBe(4);
+
+  const dialog = window.document.createElement("dialog") as HTMLDialogElement;
+  let closeCount = 0;
+  dialog.addEventListener("close", () => {
+    closeCount++;
+  });
+  expect(dialog).toBeInstanceOf(HTMLDialogElement);
+  for (const name of ["close", "oncancel", "onclose", "open", "returnValue", "show", "showModal"]) {
+    expect(Object.getOwnPropertyNames(window.HTMLDialogElement.prototype)).toContain(name);
+  }
+  dialog.onclose = () => {
+    closeCount++;
+  };
+  // As Chromium, close() on a closed dialog keeps its returnValue.
+  dialog.close("closed-before-open");
+  expect(dialog.returnValue).toBe("");
+  expect(closeCount).toBe(0);
+  window.document.body.append(dialog);
+  dialog.showModal();
+  dialog.close("ok");
+  expect(dialog.open).toBe(false);
+  expect(dialog.returnValue).toBe("ok");
+  // The close event is a task.
+  expect(closeCount).toBe(0);
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(closeCount).toBe(2);
+});
+
+it("supports focus and blur state with focus events", () => {
+  const window = new Window();
+  const input = window.document.createElement("input") as HTMLInputElement;
+  const calls: string[] = [];
+
+  (input as unknown as { onchange: (event: Event) => void }).onchange = (event) => {
+    calls.push(`${event.type}:property`);
+  };
+  input.addEventListener("focus", (event) => {
+    calls.push(
+      `${event.type}:${event.bubbles}:${event.composed}:${window.document.activeElement === input}`
+    );
+  });
+  input.addEventListener("focusin", (event) => {
+    calls.push(
+      `${event.type}:${event.bubbles}:${event.composed}:${window.document.activeElement === input}`
+    );
+  });
+  input.addEventListener("blur", (event) => {
+    calls.push(
+      `${event.type}:${event.bubbles}:${event.composed}:${window.document.activeElement === input}`
+    );
+  });
+  input.addEventListener("focusout", (event) => {
+    calls.push(
+      `${event.type}:${event.bubbles}:${event.composed}:${window.document.activeElement === input}`
+    );
+  });
+
+  window.document.body.appendChild(input);
+
+  expect(window.document.activeElement).toBe(window.document.body);
+  input.focus();
+  expect(window.document.activeElement).toBe(input);
+  input.blur();
+  input.dispatchEvent(new window.Event("change", { bubbles: true }));
+  expect(window.document.activeElement).toBe(window.document.body);
+  input.disabled = true;
+  input.focus();
+  expect(window.document.activeElement).toBe(window.document.body);
+  input.disabled = false;
+  window.document.body.inert = true;
+  input.focus();
+  expect(window.document.activeElement).toBe(window.document.body);
+  window.document.body.inert = false;
+  input.focus();
+  input.remove();
+  expect(window.document.activeElement).toBe(window.document.body);
+  expect(calls).toEqual([
+    "focus:false:true:true",
+    "focusin:true:true:true",
+    "blur:false:true:false",
+    "focusout:true:true:false",
+    "change:property",
+    "focus:false:true:true",
+    "focusin:true:true:true",
+    // Chromium blurs a focused element before removing it.
+    "blur:false:true:false",
+    "focusout:true:true:false"
+  ]);
+});
+
+it("focuses only focusable areas, as browsers do", () => {
+  const window = new Window();
+  const document = window.document;
+  document.body.innerHTML = [
+    '<div id="plain">x</div>',
+    '<div id="tabbable" tabindex="-1">x</div>',
+    '<div id="bad-tabindex" tabindex="x">x</div>',
+    '<a id="anchor">a</a>',
+    '<a id="link" href="#x">a</a>',
+    '<input id="hidden" type="hidden">',
+    '<input id="text">',
+    '<button id="button">b</button>',
+    '<span id="editable" contenteditable="true"><b id="inner">e</b></span>',
+    '<details><summary id="summary">s</summary><summary id="second">t</summary></details>',
+    '<video id="video"></video>',
+    '<video id="controls" controls></video>',
+    '<svg><a id="svg-link" href="#y"><text>t</text></a><rect id="rect"></rect></svg>'
+  ].join("");
+  const results: Record<string, boolean> = {};
+  for (const id of [
+    "plain",
+    "tabbable",
+    "bad-tabindex",
+    "anchor",
+    "link",
+    "hidden",
+    "text",
+    "button",
+    "editable",
+    "inner",
+    "summary",
+    "second",
+    "video",
+    "controls",
+    "svg-link",
+    "rect"
+  ]) {
+    const element = document.getElementById(id) as HTMLElement;
+    (document.getElementById("button") as HTMLElement).focus();
+    element.focus();
+    results[id] = document.activeElement === element;
+  }
+  expect(results).toEqual({
+    plain: false,
+    tabbable: true,
+    "bad-tabindex": false,
+    anchor: false,
+    link: true,
+    hidden: false,
+    text: true,
+    button: true,
+    editable: true,
+    inner: false,
+    summary: true,
+    second: false,
+    video: false,
+    controls: true,
+    "svg-link": true,
+    rect: false
+  });
+
+  // A non-focusable element's focus() leaves the focused element alone.
+  const text = document.getElementById("text") as HTMLElement;
+  text.focus();
+  const events: string[] = [];
+  text.addEventListener("blur", () => events.push("blur"));
+  (document.getElementById("plain") as HTMLElement).focus();
+  expect(document.activeElement).toBe(text);
+  expect(events).toEqual([]);
+});
+
+it("delegates focus from shadow hosts to their first focusable area", () => {
+  const window = new Window();
+  const document = window.document;
+  const outside = document.createElement("button");
+  const host = document.createElement("div");
+  document.body.append(outside, host);
+  const shadowRoot = host.attachShadow({ mode: "closed", delegatesFocus: true });
+  expect(shadowRoot.delegatesFocus).toBe(true);
+  shadowRoot.innerHTML =
+    "<span>label</span><button disabled>off</button><div inert><input></div>" +
+    '<div id="nested-host"></div><input id="second">';
+  const nestedHost = shadowRoot.getElementById("nested-host")!;
+  const nestedRoot = nestedHost.attachShadow({ mode: "open", delegatesFocus: true });
+  nestedRoot.innerHTML = '<p>text</p><input id="deep">';
+  const deep = nestedRoot.getElementById("deep")!;
+  const second = shadowRoot.getElementById("second") as HTMLElement;
+  const events: string[] = [];
+  deep.addEventListener("focus", () => events.push("deep:focus"));
+  host.addEventListener("focusin", () => events.push("host:focusin"));
+
+  outside.focus();
+  host.focus();
+  expect(document.activeElement).toBe(host);
+  expect(shadowRoot.activeElement).toBe(nestedHost);
+  expect(nestedRoot.activeElement).toBe(deep);
+  expect(events).toEqual(["deep:focus", "host:focusin"]);
+
+  // Focus already inside the host stays where it is.
+  second.focus();
+  expect(shadowRoot.activeElement).toBe(second);
+  host.focus();
+  expect(shadowRoot.activeElement).toBe(second);
+
+  // Without a focusable area there is nothing to focus.
+  const empty = document.createElement("div");
+  document.body.append(empty);
+  empty.attachShadow({ mode: "open", delegatesFocus: true }).innerHTML = "<span>x</span>";
+  outside.focus();
+  empty.focus();
+  expect(document.activeElement).toBe(outside);
+
+  // A host without delegatesFocus is not focusable by itself.
+  const plain = document.createElement("div");
+  document.body.append(plain);
+  plain.attachShadow({ mode: "open" }).innerHTML = "<input>";
+  plain.focus();
+  expect(document.activeElement).toBe(outside);
+
+  // Clones keep the setting.
+  const clonable = document.createElement("div");
+  clonable.attachShadow({ mode: "open", delegatesFocus: true, clonable: true });
+  const clone = clonable.cloneNode(true) as HTMLElement;
+  expect(clone.shadowRoot?.delegatesFocus).toBe(true);
+});
+
+it("supports focus and blur on SVG elements with related targets", () => {
+  const window = new Window();
+  const svg = window.document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  const div = window.document.createElement("div");
+  // Neither is focusable by default; a tabindex makes both focusable areas.
+  svg.setAttribute("tabindex", "0");
+  div.setAttribute("tabindex", "-1");
+  const calls: string[] = [];
+
+  svg.addEventListener("focus", (event) => {
+    calls.push(
+      `svg:${event.type}:${event.composed}:${(event as FocusEvent).relatedTarget === null}`
+    );
+  });
+  svg.addEventListener("blur", (event) => {
+    calls.push(
+      `svg:${event.type}:${event.composed}:${(event as FocusEvent).relatedTarget === div}`
+    );
+  });
+  div.addEventListener("focus", (event) => {
+    calls.push(
+      `div:${event.type}:${event.composed}:${(event as FocusEvent).relatedTarget === svg}`
+    );
+  });
+
+  svg.focus();
+  expect(window.document.activeElement).toBe(window.document.body);
+  window.document.body.append(svg, div);
+  svg.focus();
+  expect(window.document.activeElement).toBe(svg);
+  div.focus();
+  expect(window.document.activeElement).toBe(div);
+  div.blur();
+  expect(window.document.activeElement).toBe(window.document.body);
+  expect(calls).toEqual(["svg:focus:true:true", "svg:blur:true:true", "div:focus:true:true"]);
+});
+
+it("activates the button whose content is clicked", () => {
+  const window = new Window();
+  window.document.body.innerHTML =
+    "<form><button id=submit><span id=label>Send</span></button><button type=reset id=reset><b>Reset</b></button><input name=q value=a></form>";
+  const form = window.document.querySelector("form")!;
+  const events: string[] = [];
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    events.push(`submit:${(event as unknown as { submitter: Element | null }).submitter?.id}`);
+  });
+  form.addEventListener("reset", () => events.push("reset"));
+  window.document
+    .getElementById("label")!
+    .dispatchEvent(new window.MouseEvent("click", { bubbles: true, cancelable: true }));
+  window.document
+    .querySelector("#reset b")!
+    .dispatchEvent(new window.MouseEvent("click", { bubbles: true, cancelable: true }));
+  expect(events).toEqual(["submit:submit", "reset"]);
+});
+
+it("activates only the nearest element with activation behavior", () => {
+  const window = new Window("", "https://example.test/page");
+  const { document } = window;
+  document.body.innerHTML =
+    '<a href="#link"><form><button id=submit>Go</button></form></a><details><summary><label><button type=button id=plain></button></label></summary></details>';
+  const events: string[] = [];
+  document.querySelector("form")!.addEventListener("submit", (event) => {
+    event.preventDefault();
+    events.push("submit");
+  });
+  document.querySelector("details")!.addEventListener("toggle", () => events.push("toggle"));
+  (document.getElementById("submit") as HTMLButtonElement).click();
+  (document.getElementById("plain") as HTMLButtonElement).click();
+  expect(events).toEqual(["submit"]);
+  expect(window.location.hash).toBe("");
+});
+
+it("dispatches click events with bubbling", () => {
+  const window = new Window();
+  const parent = window.document.createElement("section");
+  const button = window.document.createElement("button");
+  const calls: string[] = [];
+
+  button.addEventListener("click", (event) => {
+    calls.push(`button:${event.target === button}:${event.currentTarget === button}`);
+  });
+  parent.addEventListener("click", (event) => {
+    calls.push(`parent:${event.target === button}:${event.currentTarget === parent}`);
+  });
+
+  parent.appendChild(button);
+  window.document.body.appendChild(parent);
+  button.click();
+
+  expect(calls).toEqual(["button:true:true", "parent:true:true"]);
+});
+
+it("ignores click() on an element whose click() is in progress, as Chromium does", () => {
+  const window = new Window("<div id=outer><button>Go</button></div>");
+  const outer = window.document.getElementById("outer") as HTMLElement;
+  const button = window.document.querySelector("button") as HTMLElement;
+  const calls: string[] = [];
+
+  button.addEventListener("click", () => {
+    calls.push("button");
+    // The button's flag is set, so this click() returns; outer's isn't, so its click() fires.
+    button.click();
+    outer.click();
+  });
+  outer.addEventListener("click", (event) => {
+    calls.push(`outer:${event.target === button ? "button" : "outer"}`);
+    button.click();
+  });
+
+  button.click();
+  // Chromium 158 logs the same sequences.
+  expect(calls).toEqual(["button", "outer:outer", "outer:button"]);
+
+  calls.length = 0;
+  outer.click();
+  expect(calls).toEqual(["outer:outer", "button", "outer:button"]);
+
+  // The flag is cleared after a listener throws.
+  calls.length = 0;
+  const throwing = () => {
+    throw new Error("boom");
+  };
+  window.addEventListener("error", (event) => event.preventDefault(), { once: true });
+  button.addEventListener("click", throwing, { once: true });
+  button.click();
+  button.click();
+  expect(calls.filter((call) => call === "button")).toHaveLength(2);
+});
+
+it("dispatches plain click events without activating form controls", () => {
+  const window = new Window('<form><input type="checkbox"><button>Save</button></form>');
+  const form = window.document.querySelector("form")!;
+  const checkbox = form.querySelector("input") as HTMLInputElement;
+  const button = form.querySelector("button")!;
+  const clicked: unknown[] = [];
+  const submitters: unknown[] = [];
+
+  form.addEventListener("click", (event) => clicked.push(event.target));
+  form.addEventListener("submit", (event) => {
+    submitters.push((event as InstanceType<typeof window.SubmitEvent>).submitter);
+    event.preventDefault();
+  });
+
+  checkbox.dispatchEvent(new window.Event("click", { bubbles: true }));
+  button.dispatchEvent(new window.Event("click", { bubbles: true }));
+  expect(clicked).toEqual([checkbox, button]);
+  expect(checkbox.checked).toBe(false);
+  expect(submitters).toEqual([]);
+
+  checkbox.click();
+  button.dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
+  expect(checkbox.checked).toBe(true);
+  expect(submitters).toEqual([button]);
+});
+
+describe("removing the focused element", () => {
+  // Chromium's behavior, checked against it: the HTML Standard's focus fixup fires nothing.
+  it("blurs it first, while it is still connected", () => {
+    const window = new Window();
+    const { document } = window;
+    type Node = NonNullable<ReturnType<typeof document.getElementById>>;
+    const removals: [string, (p: Node, b: Node) => void][] = [
+      ["removeChild", (p, b) => p.removeChild(b)],
+      ["innerHTML", (p) => (p.innerHTML = "")],
+      ["textContent", (p) => (p.textContent = "")],
+      ["replaceChildren", (p) => p.replaceChildren()],
+      ["outerHTML", (p) => (p.outerHTML = "<i></i>")]
+    ];
+    for (const [, remove] of removals) {
+      document.body.innerHTML = `<div id=p><button id=b>b</button></div>`;
+      const p = document.getElementById("p")!;
+      const b = document.getElementById("b")!;
+      const log: string[] = [];
+      for (const type of ["blur", "focusout"]) {
+        b.addEventListener(type, (event) =>
+          log.push(
+            `${type} ${(event as unknown as { relatedTarget: unknown }).relatedTarget} ${document.activeElement?.tagName} ${b.isConnected}`
+          )
+        );
+      }
+      p.addEventListener("focusout", () => log.push("bubbled"));
+      b.focus();
+      remove(p, b);
+      expect(log).toEqual(["blur null BODY true", "focusout null BODY true", "bubbled"]);
+      expect(document.activeElement).toBe(document.body);
+    }
+  });
+
+  // Checked against Chromium 158: after a `disabled` change, focus fixup runs at the end
+  // of the next rendering step, after animation frame callbacks and resize observations,
+  // and fires blur and focusout.
+  it("blurs a focused control that becomes disabled, at the end of the rendering step", async () => {
+    const window = new Window();
+    const { document } = window;
+    document.body.innerHTML = `<fieldset id=f><div id=p><button id=b>b</button></div></fieldset><input id=i>`;
+    const b = document.getElementById("b") as unknown as HTMLButtonElement;
+    const log: string[] = [];
+    const active = () => document.activeElement?.id || document.activeElement?.tagName;
+    for (const type of ["blur", "focusout"]) {
+      b.addEventListener(type, () => log.push(`${type} ${active()}`));
+    }
+    document.getElementById("p")!.addEventListener("focusout", () => log.push("bubbled"));
+    const frame = () => new Promise((resolve) => window.requestAnimationFrame(resolve));
+    const task = async () => {
+      await frame();
+      await frame();
+    };
+
+    b.focus();
+    b.disabled = true;
+    log.push(`sync ${active()}`);
+    window.setTimeout(() => log.push(`timeout ${active()}`), 0);
+    window.requestAnimationFrame(() => log.push(`raf ${active()}`));
+    new window.ResizeObserver(() => log.push(`ro ${active()}`)).observe(
+      document.documentElement as never
+    );
+    await task();
+    expect(log).toEqual([
+      "sync b",
+      "timeout b",
+      "raf b",
+      "ro b",
+      "blur BODY",
+      "focusout BODY",
+      "bubbled"
+    ]);
+    expect(document.activeElement).toBe(document.body);
+
+    // Re-enabled before the rendering step: focus stays.
+    log.length = 0;
+    b.disabled = false;
+    b.focus();
+    b.disabled = true;
+    b.disabled = false;
+    await task();
+    expect(log).toEqual([]);
+    expect(document.activeElement).toBe(b);
+
+    // A fieldset that becomes disabled blurs the control in it at once, as Chromium 158.
+    document.getElementById("f")!.setAttribute("disabled", "");
+    expect(log).toEqual(["blur BODY", "focusout BODY", "bubbled"]);
+    log.length = 0;
+    await task();
+    expect(log).toEqual([]);
+
+    // Other elements keep focus: `disabled` does not apply to them.
+    const div = document.createElement("div");
+    div.tabIndex = 0;
+    document.body.append(div);
+    div.focus();
+    div.setAttribute("disabled", "");
+    await task();
+    expect(document.activeElement).toBe(div);
+  });
+});
+
+describe("focus fixup", () => {
+  // Checked against Chromium 158: like a `disabled` change, a change that leaves the
+  // focused element unfocusable moves focus to the body at the end of the next
+  // rendering step, with blur and focusout. A `hidden` attribute on the element, and a
+  // `tabindex` or `contenteditable` change that leaves it unfocusable, blur at once.
+  it("blurs a focused element that stops being focusable", async () => {
+    const window = new Window();
+    const { document } = window;
+    const frame = () => new Promise((resolve) => window.requestAnimationFrame(resolve));
+    const task = async () => {
+      await frame();
+      await frame();
+    };
+    const cases: [string, (element: HTMLElement) => void, boolean][] = [
+      ["<button id=e>b</button>", (e) => (e.style.display = "none"), false],
+      ["<div><button id=e>b</button></div>", (e) => (e.parentElement!.className = "gone"), false],
+      [
+        "<div><button id=e>b</button></div>",
+        (e) => ((e.parentElement as unknown as HTMLElement).hidden = true),
+        false
+      ],
+      ["<button id=e>b</button>", (e) => (e.style.visibility = "hidden"), false],
+      ["<input id=e>", (e) => ((e as unknown as { inert: boolean }).inert = true), false],
+      ["<input id=e>", (e) => e.setAttribute("type", "hidden"), false],
+      ["<a id=e href=#>a</a>", (e) => e.removeAttribute("href"), false],
+      ["<button id=e>b</button>", (e) => (e.hidden = true), true],
+      ["<button id=e style='display: block'>b</button>", (e) => (e.hidden = true), true],
+      ["<div id=e tabindex=0>d</div>", (e) => e.removeAttribute("tabindex"), true],
+      ["<div id=e tabindex=0>d</div>", (e) => e.setAttribute("tabindex", "x"), true],
+      ["<div id=e contenteditable>d</div>", (e) => (e.contentEditable = "false"), true],
+      ["<div id=e contenteditable>d</div>", (e) => e.removeAttribute("contenteditable"), true]
+    ];
+    for (const [html, change, sync] of cases) {
+      document.body.innerHTML = `<style>.gone { display: none }</style>${html}`;
+      const element = document.getElementById("e") as unknown as HTMLElement;
+      const log: string[] = [];
+      for (const type of ["blur", "focusout"]) {
+        element.addEventListener(type, () =>
+          log.push(`${type} ${document.activeElement?.tagName}`)
+        );
+      }
+      element.focus();
+      expect(document.activeElement, html).toBe(element);
+      change(element);
+      expect(log, html).toEqual(sync ? ["blur BODY", "focusout BODY"] : []);
+      await task();
+      expect(log, html).toEqual(["blur BODY", "focusout BODY"]);
+      expect(document.activeElement, html).toBe(document.body);
+    }
+
+    // Changes that leave it focusable keep focus.
+    document.body.innerHTML = `<button id=e tabindex=0>b</button><div id=d tabindex=0>d</div>`;
+    const div = document.getElementById("d") as unknown as HTMLElement;
+    div.focus();
+    div.tabIndex = -1;
+    div.hidden = false;
+    await task();
+    expect(document.activeElement).toBe(div);
+    div.setAttribute("hidden", "");
+    div.removeAttribute("hidden");
+    expect(document.activeElement).toBe(document.body);
+    const keep = document.getElementById("e") as unknown as HTMLElement;
+    keep.focus();
+    keep.removeAttribute("tabindex");
+    expect(document.activeElement).toBe(keep);
+    const button = keep;
+    button.focus();
+    button.style.display = "none";
+    button.style.display = "";
+    button.textContent = "c";
+    await task();
+    expect(document.activeElement).toBe(button);
+  });
+});
+
+describe(":focus-visible", () => {
+  const setup = () => {
+    const window = new Window();
+    const { document } = window;
+    document.body.innerHTML = `<button id=a>a</button><button id=b>b</button><input id=t><div id=c tabindex=0>c</div>`;
+    const get = (id: string) => document.getElementById(id) as unknown as HTMLElement;
+    const visible = (id: string) => get(id).matches(":focus-visible");
+    // The user's input as the browser-mode shim reports it.
+    const userInput = (input: object) =>
+      (window as unknown as Record<symbol, (input: object) => void>)[
+        Symbol.for("nativeDom.userInput")
+      ](input);
+    const press = (id: string | null) =>
+      userInput({ type: "press", focus: id === null ? null : get(id) });
+    const key = (key: string, init: object = {}) => userInput({ type: "keydown", key, ...init });
+    const tab = (id: string) => {
+      key("Tab");
+      get(id).focus();
+      userInput({ type: "tabFocus" });
+    };
+    return { window, get, visible, press, key, tab };
+  };
+
+  // Checked against Chromium 158 with real input: Playwright's mouse and keyboard.
+  it("follows Chromium's heuristics for the user's input", () => {
+    const { get, visible, press, key, tab } = setup();
+    const results: boolean[] = [];
+    get("a").focus();
+    results.push(visible("a"));
+    press("b");
+    results.push(visible("b"));
+    get("a").focus();
+    results.push(visible("a"));
+    get("b").focus();
+    results.push(visible("b"));
+    press("t");
+    results.push(visible("t"));
+    tab("c");
+    results.push(visible("c"));
+    get("a").focus();
+    results.push(visible("a"));
+    get("b").focus({ focusVisible: false } as FocusOptions);
+    results.push(visible("b"));
+    press("c");
+    get("a").focus({ focusVisible: true } as FocusOptions);
+    results.push(visible("a"));
+    expect(results).toEqual([true, false, false, false, true, true, true, false, true]);
+  });
+
+  it("counts a key press since the last pointer focus, as Chromium", () => {
+    const { get, visible, press, key, tab } = setup();
+    const after = (input: () => void) => {
+      press("a");
+      input();
+      get("b").focus();
+      return visible("b");
+    };
+    expect({
+      key: after(() => key("x")),
+      shift: after(() => key("Shift")),
+      capsLock: after(() => key("CapsLock")),
+      control: after(() => key("Control", { ctrlKey: true })),
+      alt: after(() => key("Alt", { altKey: true })),
+      chord: after(() => key("c", { ctrlKey: true })),
+      // A press anywhere forgets earlier keys, but pressing a non-focusable area
+      // doesn't move focus, so focus Tab moved still shows.
+      keyThenPressOutside: after(() => {
+        key("x");
+        press(null);
+      }),
+      tabThenPressOutside: after(() => {
+        tab("c");
+        press(null);
+      })
+    }).toEqual({
+      key: true,
+      shift: true,
+      capsLock: true,
+      control: false,
+      alt: false,
+      chord: false,
+      keyThenPressOutside: false,
+      tabThenPressOutside: true
+    });
+  });
+
+  // Chromium 158 ignores dispatched (untrusted) input events here, so fireEvent and
+  // user-event don't hide the focus ring of a later focus().
+  it("ignores dispatched input events, as Chromium", () => {
+    const { window, get, visible, press } = setup();
+    const after = (dispatch: () => void) => {
+      (window.document.activeElement as HTMLElement | null)?.blur();
+      dispatch();
+      get("b").focus();
+      return visible("b");
+    };
+    const fire = (event: object) => get("a").dispatchEvent(event as never);
+    expect({
+      pointerdown: after(() => fire(new window.PointerEvent("pointerdown", { bubbles: true }))),
+      mousedown: after(() => fire(new window.MouseEvent("mousedown", { bubbles: true }))),
+      pointerdownThenFocus: after(() => {
+        fire(new window.PointerEvent("pointerdown", { bubbles: true }));
+        get("a").focus();
+      }),
+      keydownAfterPress: after(() => {
+        press("a");
+        fire(new window.KeyboardEvent("keydown", { key: "x", bubbles: true }));
+      })
+    }).toEqual({
+      pointerdown: true,
+      mousedown: true,
+      pointerdownThenFocus: true,
+      keydownAfterPress: false
+    });
+  });
+});
+
+describe("focusing elements that are not rendered", () => {
+  // Checked against Chromium.
+  it("does nothing under display: none or with visibility other than visible", () => {
+    const window = new Window();
+    const { document } = window;
+    document.body.innerHTML =
+      `<button id=a style="visibility: hidden">a</button><div style="visibility: hidden"><button id=b>b</button></div>` +
+      `<div style="display: none"><button id=c>c</button></div><div tabindex=-1 id=d style="opacity: 0">d</div>` +
+      `<div style="visibility: hidden"><div id=e tabindex=-1 style="visibility: visible">e</div></div>`;
+    const focuses = (id: string) => {
+      const element = document.getElementById(id) as unknown as { focus(): void };
+      element.focus();
+      return document.activeElement === (element as unknown);
+    };
+    expect(["a", "b", "c", "d", "e"].map(focuses)).toEqual([false, false, false, true, true]);
+  });
+
+  it("follows Chromium for display: contents, content-visibility and image map areas", () => {
+    const window = new Window();
+    const { document } = window;
+    document.body.innerHTML =
+      `<div id=a tabindex=-1 style="display: contents">a</div><div style="display: contents"><button id=b>b</button></div>` +
+      `<div style="content-visibility: hidden"><button id=c>c</button></div><button id=d style="content-visibility: hidden">d</button>` +
+      `<map name=m><area id=e href="#" shape=rect coords="0,0,10,10"></map><img usemap="#m" width=20 height=20>` +
+      `<map name=n><area id=f href="#" shape=rect coords="0,0,10,10"></map>`;
+    const focuses = (id: string) => {
+      const element = document.getElementById(id) as unknown as { focus(): void };
+      element.focus();
+      return document.activeElement === (element as unknown);
+    };
+    expect(["a", "b", "c", "d", "e", "f"].map(focuses)).toEqual([
+      false,
+      true,
+      false,
+      true,
+      true,
+      false
+    ]);
+  });
+
+  it("gives which as Chromium 158: a key's keyCode, a button plus one, else 0", () => {
+    const window = new Window();
+    const w = window as unknown as Record<string, new (type: string, init?: object) => any>;
+    expect(new w.KeyboardEvent("keydown", { keyCode: 65 }).which).toBe(65);
+    // Chromium ignores the init's which.
+    expect(new w.KeyboardEvent("keydown", { which: 65 }).which).toBe(0);
+    expect(new w.MouseEvent("click", { button: 2 }).which).toBe(3);
+    expect(new w.PointerEvent("pointermove", { button: -1 }).which).toBe(0);
+    expect(new w.FocusEvent("focus").which).toBe(0);
+    expect(new w.InputEvent("input").which).toBe(0);
+    expect(Object.getOwnPropertyNames(w.UIEvent.prototype)).toContain("which");
+  });
+
+  it("runs execCommand's insertText, undo and redo on the focused text control", () => {
+    const window = new Window();
+    const document = window.document;
+    document.body.innerHTML = `<input id=a value=12345><button id=b>b</button>`;
+    const input = document.getElementById("a") as unknown as HTMLInputElement;
+    const events: string[] = [];
+    for (const type of ["beforeinput", "input"]) {
+      input.addEventListener(type, (event) => {
+        const { inputType, data } = event as unknown as { inputType: string; data: string };
+        events.push(`${type}:${inputType}:${data}:${input.value}`);
+      });
+    }
+    expect(document.queryCommandEnabled("undo")).toBe(false);
+    // Nothing editable focused.
+    expect(document.execCommand("insertText", false, "XY")).toBe(false);
+    input.focus();
+    input.setSelectionRange(1, 3);
+    expect(document.execCommand("insertText", false, "XY")).toBe(true);
+    expect([input.value, input.selectionStart]).toEqual(["1XY45", 3]);
+    expect(document.queryCommandEnabled("undo")).toBe(true);
+    expect(document.execCommand("undo")).toBe(true);
+    expect([input.value, input.selectionStart, input.selectionEnd]).toEqual(["12345", 1, 3]);
+    expect(document.execCommand("redo")).toBe(true);
+    expect(input.value).toBe("1XY45");
+    // execCommand fires input only, as in Chromium.
+    expect(events).toEqual([
+      "input:insertText:XY:1XY45",
+      "input:historyUndo:null:12345",
+      "input:historyRedo:null:1XY45"
+    ]);
+    // A value script set since makes the undo a no-op that still fires input.
+    input.value = "zz";
+    expect(document.execCommand("undo")).toBe(true);
+    expect(input.value).toBe("zz");
+  });
+
+  it("moves focus in sequential navigation order through the user-input hook", () => {
+    const window = new Window();
+    const document = window.document;
+    document.body.innerHTML =
+      `<input id=a><button id=b tabindex=2>b</button><div id=c tabindex=0>c</div>` +
+      `<div style="display:none"><input id=d></div><button id=e tabindex=1>e</button>` +
+      `<input type=radio name=r id=f><input type=radio name=r id=g checked><input id=h>`;
+    const hook = (window as unknown as Record<symbol, (input: object) => unknown>)[
+      Symbol.for("nativeDom.userInput")
+    ].bind(window);
+    const order: string[] = [];
+    for (let i = 0; i < 7; i++) {
+      hook({ type: "tab", shift: false });
+      const active = document.activeElement as unknown as { id: string; localName: string };
+      order.push(active.id || active.localName);
+    }
+    // Positive tabindex first, then tree order; one stop per radio group; past the end
+    // focus leaves the page, and the next Tab starts over.
+    expect(order).toEqual(["e", "b", "a", "c", "g", "h", "body"]);
+    hook({ type: "tab", shift: true });
+    expect((document.activeElement as unknown as { id: string }).id).toBe("h");
+  });
+});
