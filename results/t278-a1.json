@@ -1,0 +1,36 @@
+{
+ "task": "t278",
+ "attempt": 1,
+ "status": "landed",
+ "sha": null,
+ "wip_branch": "wip/perf-2-t278",
+ "wip_head": "dda3c565de09a8871fadd5120e72682f0b8f78b9",
+ "commits": [
+  "750b20ce fix(runtime): convert cloneNode, importNode and toggle flags with Boolean()",
+  "efca4e00 fix(runtime): read a parsed element's namespace from the native store",
+  "dda3c565 fix(runtime): parse markup setters in the real context element"
+ ],
+ "rebased_on": "7ec5aeba (main)",
+ "gate": "passed at dda3c565 after the rebase (and at ea0e0064 before it): AGENTS.md gate incl. layout build + per-package tests, plus native-core-layout/package jobs (cargo test/clippy --features layout, release layout build, runtime build+test, native-core build, typecheck:dts, pack --dry-run) and release:packages:pack. CI disabled until release (not run).",
+ "summary": "F02 fixed under the fix-task flow (review t294 lands it). All 7 findings reproduced on main 0f87ede first. Native fragment entry points take their context from the store (FragmentContext: namespace, adjusted SVG name, annotation-xml encoding; body for non-element/HTML html parents); insertAdjacentHTML/outerHTML/createContextualFragment/shadow root/template use the real context; another namespace's URI is passed by the runtime and recorded for parsed elements. innerHTML/outerHTML [LegacyNullToEmptyString] + ToString everywhere; insertAdjacentHTML/outerHTML throw NoModificationAllowedError per spec; insertAdjacentText validates position and inserts empty text; title innerHTML parses as RCDATA. A parsed element's namespace now comes from the store (readNodeMetadata returns [nodeType, namespaceCode]; no per-element #namespaces cache entry); parsed SVG localName/tagName get the parser's camel case. Boolean() for cloneNode/importNode/toggle/toggleAttribute. Probes: v-r2 svgInner/mathInner, p09 (all), p02-ctx all svgns-*/mmlns-*/otherns/nullns + title:raw, p2b ioh3-ioh12 + iah1, p4-frag iah*/outerHTMLCtx/contextualFragment/innerHTMLSvgCtx, p2-attr insertAdjacent*, p1b clone*, repro-top H4 now match Chromium 158; no probe newly differs.",
+ "verification": {
+  "probes": "Chromium 158.0.8127.36 differential runner from the audits; before/after outputs compared: no newly differing probe",
+  "wpt": "full manifest at ea0e0064 (release layout binding): 99462/106663 pass, 0 unexpected, identical per file to main's report (no gains, no drops)",
+  "happy_dom_upstream": "5231 pass, 232 expected-fail, 0 unexpected; one new expected failure recorded in tests/compat/happy-dom/manifest.json: 'Element insertAdjacentText() Does nothing is an emptry string is sent.' (Chromium 158 inserts an empty Text node; DOM Standard)",
+  "screen": "base 0f87ede4 vs head ea0e0064, release --features layout bindings, 5 runs: no CHANGED row (parse jsBytesPerOp 84.2k->83.8k -0.6%, import-runtime jsAllocated +0.4%, all within spread); A/A head vs head 3 runs: no CHANGED row",
+  "timing_slice": "browser mode, installed packs of 0f87ede4 (base) and ea0e0064 (head), release layout bindings, 3 rotated rounds, tree peak PSS sampled every 200 ms. bootstrap: wall base 19.67 s (19.60-19.72) vs head 19.17 s (18.92-19.25), -2.5%, ranges don't overlap; peak PSS base 954.5 MB (914.0-975.8) vs head 956.7 MB (955.1-958.9), within spread; 1656 passed both. preact: wall base 12.43 s (11.74-13.12) vs head 12.40 s (12.07-12.82); peak PSS base 693.9 MB (692.9-703.2) vs head 693.6 MB (672.5-707.8), within spread; passed 1481 -> 1482 (hydrate 'should not merge attributes with node created by the DOM' passes: it sets innerHTML to an array, which threw StringExpected). No regression in time, peak PSS or pass counts. Timing is pre-rebase (ea0e0064); the rebase brought no change to these files' logic."
+ },
+ "not_fixed_in_scope_of_other_tasks": "Remaining p02-ctx/p4-frag/v-r2 diffs belong to F27 (B:r2-L1 void-element innerHTML, B:r2-M2 noscript scripting flag, B:r2-M3 fragment quirks mode + form element pointer incl. form:form, B:r2-H5 table repair) and F55 (domParser/xmlSerializer); p4-frag parseEntities differs only in <?pi?> serialization (not in F02's findings).",
+ "decisions": "Recorded in docs/design/node-store.md ('Namespaces are a code'): the runtime reads an element's namespace from the store, keeps a URI only for other namespaces; fragment parses take the context's namespace and adjusted name. No D1-D12 decision applies.",
+ "gotchas": [
+  "bench:browser's --json is a flag that prints JSON to stdout, not --json=<file>.",
+  "Exporting GIT_AUTHOR_*/GIT_COMMITTER_* in one Bash call doesn't carry to the next; set them in the same command as each commit/rebase/amend and check %an/%cn.",
+  "The audit probe runners (research/audit/*/diff.mjs) import /home/user/native-dom/packages/runtime/dist: rebuild the runtime dist after each change before rerunning them.",
+  "createElementNS(SVG, 'foreignobject') (lowercase) is treated as foreignObject for fragment context and localName after a wrapper is lost, since the store keeps names lowercased; Chromium treats it as a different element. Accepted edge."
+ ],
+ "follow_ups": [
+  "backlog: getElementsByTagName('foreignObject') still misses parsed SVG elements (t252 r3-X1, dropped in t258); localName is now camelCase, so a native query by the adjusted name would close it.",
+  "backlog: DocumentFragment.prototype.innerHTML still exists (t252 L11, non-standard)."
+ ],
+ "finding": "fixed"
+}
