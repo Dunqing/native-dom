@@ -98,3 +98,5 @@ Follow-ups reported by workers after the finishing rule (decisions.md 2026-12-01
 - (from t203, 2026-12-02) Vuetify 'VSelect virtual list with selection should not fight the user scrolling when items include a divider' failed once in 7 dcde128 runs (0 in 14 others); watch for a flake.
 - (from t239, user decision 2026-12-03 ~00:33, not queued) Cheaper fix for reuse-mode pre-bundled deps (inline only stateful packages, or reset Solid state, or a Vitest/Vite fix via coord/vitest-1).
 - (from t191, 2026-12-03, weak leads, not A/B'd) lexical real-world peak PSS +7% vs t174; mui-material and nuxt-ui happy-dom/native own-cost ratio -7%.
+- (from t246, 2026-12-03) Element.currentCSSZoom with layout (2026-11-30 gap package D) and unzoom clientWidth/clientHeight/offset*/scroll* by effective zoom (Chromium's AdjustForAbsoluteZoom); fixes Vuetify VOverlay 'CSS zoom should stay attached to the activator' (4 tests, failing since before 134257f).
+- (from t246) getComputedStyle's used width/height/margin/padding with layout aren't unzoomed (width 20px under zoom 1.25 reports 25px; Chromium 20px); pre-existing.
