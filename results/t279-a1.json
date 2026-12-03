@@ -1,0 +1,36 @@
+{
+  "task": "t279",
+  "attempt": 1,
+  "status": "landed",
+  "wip_branch": "wip/perf-2-t279",
+  "sha": {
+    "main": null,
+    "wip": "f9b40701 (6 commits on main d93e3d11; Dunqing as %an and %cn): c80d735 fix moves/:empty/:has() sync, 207befb reject :host(:has()) (Chromium profile only), 3217352 verify mode + fuzz test, 58b8870 cancel events on moves, 4668178 WPT record, f9b4070 perf: restyle only :has() anchors a move left"
+  },
+  "gate": "Full AGENTS.md gate plus the native-core-layout and native-core-package steps and release:packages:pack: all passed on f9b40701 (cargo test with layout 222, clippy -D warnings clean, runtime 547/547 with layout, 490+57 skipped without). Earlier passes on ee0688a4 and 294c7db5 before rebases. CI disabled until release (not run).",
+  "verification": {
+    "findings": "All ten reproduced on main 7c3c1e5 before fixing (C16 only through a deeper :has() case; anim-L9 and anim-T1 by code and a test). t251 cases vs Playwright Chromium 158: 8 SAME on main, 26 SAME on the fix; C1, C2a (slotted wraps host returns), C3, C5, C15 and the move cases match. Still DIFF: ::part, unslotted/fallback, min-width auto, :lang (other findings, not F03), the display:none animation cases (anim M2), and 'removed, class changed, reinserted in one task' (same parent, see follow-ups).",
+    "fuzz": "t251 fuzz.mjs (150 steps, verify on, release+layout binding): main 7c3c1e5 nomove 17/80 fail, move 44/80 fail (22 hangs); fix nomove 0/80, move 0/80, no hangs (also on the final narrowed version). Rust fuzz_tests.rs (12 seeds x 60 steps each way, ~21 s debug) fails on main in both variants; a one-off 40 seeds x 150 steps each way passed.",
+    "tests": "9 regression tests in stylo/tests.rs (moves, transitions/animations on moves, slotted wrap hang, :has() move hang, :empty text data, :has() under display:none, shadow :has() flag, focus-within after move, freed-slot animation sets) all fail or hang on main; rejects_has_inside_host_as_chromium; verify mode now also reports elements only one restyle styled, names missed-sync elements, compares custom properties and running animations: 0 false positives across all 222 tests.",
+    "wpt": "css/selectors, css/cssom, html/interaction/focus, html/semantics/forms (1299 files) at 294c7db5, release binding without layout: 10422/13288, 0 unexpected; +3 subtests (empty-pseudo-in-has-display-none.html), recorded in pass-counts.json.",
+    "screen": "pnpm --filter @native-dom/bench screen, base 0f87ede4 vs head 97a68038 vs A/A head, release layout,alloc-counter, 3 runs: no CHANGED row; style probe rustCallsPerOp 33 = 33, jsBytes unchanged.",
+    "microbenchmark": "Move a 60-element subtree between parents + getComputedStyle, 1300-element doc, release no-layout, 3-5 interleaved processes: no :has() sheet base 0.09-0.14 ms, head 0.15-0.28 ms per move (the moved subtree is now styled as new, as Chromium; base kept stale styles); with :has() anchors base 0.26 ms, head 0.23-0.39 ms (was ~1 ms with the first whole-document fallback, replaced by f9b4070).",
+    "timing": "Fresh bench:real:install per run from each checkout (base 0f87ede4, head 8e261aae = f9b4070's code, A/A head), release --features layout, 3 rotated rounds, tree peak PSS sampled every 250 ms. nuxt-ui (full suite, 85 s): passed 3485/4498 every run; wall base 84.6/85.4/98.9, head 85.3/94.1/91.5, A/A 85.2/84.8/90.1 s; peak PSS base 1388/1374/1368, head 1366/1390/1386, A/A 1407/1409/1389 MB. Vuetify browser mode (bench:browser, 150 s): 1403/1491 every run (same 88 failures on base); wall base 154.8/143.9/141.2, head 149.7/141.5/142.1, A/A 160.6/160.7/141.1 s; peak PSS base 2842/2633/2787, head 2766/2885/2785, A/A 2818/2569/2850 MB. Base inside the A/A spread for both; no pass-count change."
+  },
+  "summary": "Moved elements (and removed-then-reinserted after a flush) are styled as new, as Chromium: their flat subtree drops styles, selector flags and CSS animation sets (with animationcancel/transitioncancel), so they inherit and match in the new place, don't transition from the old style and restart animations; Web Animations keep running. Slots are assigned before the sync (slotted-wraps-host hang). :has() removal invalidation no longer runs on a mixed old/new link tree when a node moved (the 22 fuzz hangs, plus walks leaving their scope): it restyles the flagged :has() anchors around each removal's old place instead. :empty follows text data (Gecko's RestyleForEmptyChange, later siblings included; flag in a spare selector-flags bit, StyNode stays 232 B), :has() sees child lists under display:none, shadow sheets' :has()/animation flags survive author sheet changes, :focus-within follows a moved focused element (found by the fuzzer), freed slots drop animation sets, :host(:has()) is rejected at parse under the Chromium profile. C17: one child-list clone, precise snapshot class/id/other flags, transition_rule skips non-animating elements. Verify mode gained the T1 checks and a seeded Rust fuzz test. Decisions recorded in docs/design/incremental-restyle.md and stylo-servo-gaps.md.",
+  "memory": "StyNode stays 232 B (the empty bit lives in selector_flags). Screen: no allocation change. Peak PSS within A/A on nuxt-ui and Vuetify browser mode.",
+  "follow_ups": [
+    "Removed and reinserted at the same place (or reordered in the same parent) before a flush: the engine sees an unchanged child list, so it keeps styles and running animations, and a class change in between transitions (Chromium: no transition, animations restart). Needs the store to log reinsertions (document/mutation.rs), outside F03's files.",
+    "CSS.supports('selector(:host(:has(a)))') and @supports selector() still answer from Stylo (true; Chromium false).",
+    "Verify mode still doesn't check early-return no-op flushes or Web Animations keyframes (anim-T1 remainder; documented in incremental-restyle.md).",
+    "The fuzzer moves a focused element without blurring it; Chromium's focus fixup blurs a removed focused element. Runtime behavior unverified against Chromium here.",
+    "browser-profiles-inventory.md (d93e3d11) predates the new Chromium mentions in stylo/profile/chromium.rs (rejects_selectors, may_reject_selectors, both gated on browser_profile())."
+  ],
+  "gotchas": [
+    "bench:real refuses an install whose binding was swapped (it hashes installed files): A/B by reinstalling per run with bench:real:install -- --native-dom=<worktree>, each worktree with its own napi release layout build.",
+    "After a rebase that adds runtime exports, run pnpm -w build before pnpm -w test: jest-environment/vitest tests read runtime dist (checkBrowserOption is not a function).",
+    "A Stylo debug_assert ('Not a descendant of the scope?') in next_in_preorder fires in debug Rust tests when invalidation walks an inconsistent tree; release builds silently wander instead.",
+    "A container restart killed a WPT run mid-way; rerun from scratch (the runner doesn't resume).",
+    "Main 301ef0f4 briefly failed pnpm -w check (unformatted realworld-output.test.ts); fixed on main before the final rebase."
+  ]
+}
