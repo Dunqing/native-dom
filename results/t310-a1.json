@@ -1,0 +1,35 @@
+{
+  "task": "t310",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "8ac31c1",
+  "main_sha": "8ac31c1",
+  "commits": "541b7ce perf(runtime): don't bump the tree version on a focus change (P1 + its cache test); 8ac31c1 perf(runtime): check a focus target's rendering in one native call (P2 + flat-tree tests + slot-name fix + manual-assign fallback). t309's five commits squashed into two, tree identical to cbd808a, rebased on main 82e14c8.",
+  "wip_branch": "wip/perf-2-t310",
+  "wip_branches": {
+    "wip/perf-2-t310": "cbd808a, t309's five commits as reviewed",
+    "wip/perf-2-t310-squashed": "e042a50, the two-commit squash on 5dfc3ae (before the last rebase)"
+  },
+  "gate": "passed on cbd808a (on 5dfc3ae) and again on 8ac31c1 after the rebase brought in 13 commits: cargo fmt, check, typecheck, build, test, pack:js:check, test:consumer, release:packages:pack, layout debug build + package tests (runtime 530 tests). No native-core change, so the native-core-layout/package jobs were not needed.",
+  "review": [
+    "Diff matches t309's done condition. P1: checked every _treeVersion() consumer (document/shadow-root sheet owners, textContent cache, pushShadowSheets, computedStyleFor rendered cache, tree-only collections, ranges, web animation candidates (JS animations, keyed on connectedness), mutation ancestor sets); none depends on focus, and attribute changes already skip tree bumps, so these were already correct for non-tree changes. Focus still bumps style and mutation versions, so :focus styles, querySelector(':focus') and focus fixup stay current.",
+    "P2: native StyleEngine::check_visibility with flags display|visibility does the same checks as the JS walk (display: contents/visibility != visible on the element, display: none on it or a flat-tree ancestor, content-visibility: hidden on an ancestor); native flat_parent matches JS flatParent except where noted below. Cached result keys on the style version; slot name now style-relevant, light-child slot attribute already was.",
+    "Reproduced: the slot-rename regression test fails with css-namespace.ts's slot-name condition reverted and passes with it. Probes (slot attribute moves, content-visibility: hidden, hidden attribute, focus fixup after an ancestor becomes display: none) give the same answers on the native path and the JS walk.",
+    "WPT full manifest on cbd808a (release binding 1df03209, no layout): 99462/106663, 0 unexpected, totals identical to report.json; 1418 s.",
+    "Screen base main 5dfc3ae vs head cbd808a, same release layout binding a53602a7, 3 runs: no row changed; JS and retained bytes equal.",
+    "Focus micro-probe (same binding, 3 interleaved rounds; 25-deep tree, 100 focusables, focus + tag-name list + textContent per step): main 352-369 us per focus, head 262-278 us (about -25%). Didn't re-time Mattermost shards (no real-world suites in this container); t309's -0.55 s on shards 1+2 is consistent with this."
+  ],
+  "summary": [
+    "Reviewed t309 independently: P1 and P2 match Chromium's rendered-for-focus rules and no tree-version cache goes stale on focus moves; slot-rename regression reproduced and covered.",
+    "Gate passed before and after rebase; WPT full manifest unchanged with 0 unexpected; screen shows no change; focus probe about 25% faster per focus.",
+    "Landed as two commits on main: 541b7ce, 8ac31c1."
+  ],
+  "gotchas": [
+    "Manual-mode shadow roots (slotAssignment: 'manual') without any assign() call: native-core assigns light children by name anyway, so the fallback flag (set only by assign()) doesn't trigger. Focus there now follows native-core's slot (a display:none default slot makes the child unfocusable, main's JS walk said focusable); Chromium says unfocusable in both cases (unassigned slottable), so no regression, but checkVisibility()/styles there are wrong on main too. Fits t309's follow-up 'teach native-core manual slot assignment'.",
+    "hasManualSlotAssignments is a process-global sticky flag: after any assign() in a worker, later files use the slower JS walk (performance only).",
+    "runtime tests must run with 'pnpm exec vp test run <file>' in packages/runtime; plain 'vitest run' fails to find the suite, and console.log in tests is suppressed (write to a file).",
+    "The stop hook wants the local branch name to match its pushed remote; push to wip/... under the same local name."
+  ],
+  "cleanup": "remote branches wip/perf-2-t309, wip/perf-2-t309-rebased, wip/perf-2-t310, wip/perf-2-t310-squashed (delete after landing); worktrees /home/user/nd-base and /home/user/nd-squash exist only in this container",
+  "ci": "CI disabled until release; no tag, release, npm or workflow action"
+}
