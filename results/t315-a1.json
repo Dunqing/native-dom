@@ -1,0 +1,24 @@
+{
+  "task": "t315",
+  "attempt": 1,
+  "status": "landed",
+  "sha": { "main": "699bd4b8dd40456d237cbbc1f0d7268d46b017b0" },
+  "wip_branch": "wip/perf-2-t315 at 5050fb7 (pre-squash WIP) and wip/perf-2-t315-land at 699bd4b (the landed commit); both for cleanup",
+  "gate": "Full AGENTS.md gate plus release:packages:pack passed on 5050fb7 (base 839221a) and again on 699bd4b after rebasing onto 39082a3 (6 new commits).",
+  "measured_on": "Pass counts: base main 839221a vs head 5050fb7 (same diff as 699bd4b), release binding without layout md5 44935986ad266e856d66dce5330ab674 on both sides, sides installed in turn with bench:real:install from each checkout; Node v22.23.5, 4 CPUs.",
+  "summary": [
+    "installWindow now defines window, document, location and top through the Jest context global, not jest-environment-node's Proxy target, so in, Object.hasOwn, Object.keys and getOwnPropertyDescriptor match Chromium (get on all four, set only on location, enumerable, non-configurable).",
+    "location: the GlobalProxy defineProperty trap wraps setters (Proxy invariant failure for a non-configurable accessor), so an own defineProperty = Reflect.defineProperty on the handler (env._globalProxy) is set for that one define and deleted in finally. Assignment still navigates.",
+    "New test fails on main, passes on Node 22, 24 and 26; it also checks jest.spyOn(window, 'open') and location assignment.",
+    "Screen (env-setup, jest-file-cycle): nativeContexts 1, detachedContexts 0, no counter changed; no timing needed.",
+    "Pass counts unchanged: Mantine 15351/17275 both sides; Mattermost --runInBand known failures skipped, shard 1/8 2219 passed + 1 failed both sides (AppsForm runInPlace known failure, not filtered by a direct Jest run), shard 2/8 2005 passed both sides."
+  ],
+  "followup": "Pre-existing on main, Node 26 only: the existing test 'makes window, document, location and top unforgeable, as in Chromium' fails because Node 26's vm throws on a strict-mode delete of the non-configurable location (Chromium behavior); the test expects no throw. Node 22/24 don't throw. The test should accept the throw (or expect it on 26). Not changed here.",
+  "gotchas": [
+    "Node vm (22/24) with a Proxy sandbox: defining a property through the context global with a generic descriptor ({configurable:false} alone) turns an accessor into a data property with value undefined (Node's definer converts it).",
+    "jest-environment-node's GlobalProxy is the Proxy handler itself, and traps are looked up on it per call, so an own defineProperty shadows the prototype trap.",
+    "Node 26's vm already reports target-only properties to in/hasOwn/keys; the bug shows only on 22 and 24.",
+    "A force-push of an existing wip branch is refused by the permission check; push the squashed commit to a new branch."
+  ],
+  "machine_time": "about 1 h 40 min (build 10, suite setup 15, two gates 50, A/B Mantine+shards 20, screen and Node 24/26 checks 5)"
+}
