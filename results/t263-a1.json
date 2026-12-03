@@ -1,0 +1,31 @@
+{
+ "task": "t263",
+ "attempt": 1,
+ "status": "landed",
+ "finding": "rules useful with changes",
+ "research_sha": "fd5a5659d251d989af6319eb844b8d64ad782d54",
+ "research_path": "research/browser-mode-on-native-dom: research/process/2026-12-03-t263/ (README.md report, spread.json, timeline.json, data/m1-m3, scripts/)",
+ "machine_time": "19.2 min of the 90-min budget: setup 6.7 (Preact install, 2 JS builds, 1 release --features layout binding, 3 installs), M1 3.7, M2 4.9, M3 3.9; analysis of existing data seconds",
+ "measured_on": {
+  "commits": "4f47124 vs cec90fc (same binding md5 4cc118d0..., 17426744 B, release --features layout; dists differ: browser commands chunk 42.0 vs 54.7 KB)",
+  "suite": "Preact 05d9e9b, t155 pass-in-both list (86 files, 802 tests, all pass every run), threads pool --maxWorkers=4",
+  "machine": "4 vCPU cloud container, 15 GB, Node 22.23.5"
+ },
+ "summary": {
+  "a_90min_budget": "USEFUL. 10 of 38 started tasks (t190-t248) measured >1.5 h, ~37 of ~48 estimated measurement hours (t191 12.6 h, t238 6.6+ h, t203 2.9, t197 2.7, t204 2.5, t217 2.3, t224 2.1, t240 1.9, t248 1.7, t243 1.55). Every replayed regression resolves in minutes on a slice; this study used 19 min. Change: release verification gets its own budget set up front.",
+  "b_slice": "USEFUL WITH CHANGE: name the slice per regression type. 20c3769 shows on small suites' env time (3 rounds x ~10 s runs); the Mattermost leak needs one long --runInBand shard (1/8, ~4 min; 1 round enough: native 683-944 vs jsdom 471-483 MB post-GC heap); t248's fix shows on the shard in ~30 min vs 1.9 h of full-suite rounds (full: wall -9.2%, peak PSS -11.8%, all 3 rounds).",
+  "c_low_noise_metrics": "NEEDS CHANGE. Profiled own cost is lower-noise only on small suites (CV 1.8-4.8% vs timed env 6.3-7.4%, wall 3.6-14.6%); on 13 full real-world suites it is noisier than timed wall (2.3-9.0% vs 0.3-4.5%). Post-GC heap catches leaks but native-dom's on Mattermost varies ~15% run to run, and it misses cec90fc (main-process post-GC heap flat 46 MB). 3 rounds of one install resolve ~8-17% (MDE), not 5%; a 5% change needs 5-15 rounds for most metrics. Proposal: 3 rotated rounds x 2 installs per side + A/A as a screen, metric matched to the cost, gaps inside the resolution reported as below resolution.",
+  "d_release_overlap_deps": "USEFUL, SMALL in range: 1.52 h waited after the dependency's code was on main (7 cases, 0.13-0.63 h; committer date used, push times not logged); 14.0 h on overlap-only deps in total. Outside the range t250 waits on t238 (packages/bench overlap) since 05:57 though a76c60c is on main since 03:58: >=3 h at 08:59, ~10 h expected.",
+  "e_long_suites_off_critical_path": "USEFUL EXCEPT RELEASE VERIFICATION. Long suites held other tasks ~16 h: t204 3.1 h (t190), t191 2.5 h (t203), t228 2.5 h (t239), t243 2.0 h (t244), t224 1.8 h (t238), t245 >=3.9 h (t190); t191/t204/t245 are release verification, the critical path itself.",
+  "replays": "20c3769 (env +15-21%): caught at 3 rounds on timed env (4-5/6 windows t244, 2/2 t191) and profiled own cost (8-14/14), 0 A/A false positives; wall misses it (0/6). cec90fc (Preact peak PSS +4-7%): 3 rounds of one install catch it in 0-50% of windows (A/A FP 0-17%); new M3 without probe: +6.6% (t 4.4), 2 installs x 3 rounds per side catch it 4/4. Mattermost leak (+270 MB): caught by 1 round of the shard post-GC heap.",
+  "missed_by_cheap_methods": "Post-GC heap misses cec90fc (transient main-process memory); one-install peak PSS at 3 rounds misses it too. Nothing else missed."
+ },
+ "gotchas": [
+  "A heap probe loaded via NODE_OPTIONS=--expose-gc --require hid cec90fc's Preact peak PSS regression (0.0% with probe in M2, +6.6% without in M3): run memory probes separately from PSS rounds.",
+  "Peak PSS of one build differs up to ~4-5% between clean installs (M2 install means 504-523 MB): one install per side can't resolve a 4% PSS change.",
+  "Profiled runs miss the code cache (t244), so profiled env time is inflated: compare profiled with profiled.",
+  "Timeline hours are estimates from progress.md and committed run logs; wall is session time with up to 7 workers sharing the board."
+ ],
+ "ci": "CI disabled until release; nothing landed on main",
+ "wip_branch": "none (work pushed to research/browser-mode-on-native-dom: 7679e69, fd5a565)"
+}
