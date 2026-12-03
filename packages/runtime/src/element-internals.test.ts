@@ -239,3 +239,80 @@ it("keeps form named properties live for form-associated custom elements", () =>
   expect((form as unknown as Record<string, unknown>).field).toBeUndefined();
   expect((form as unknown as Record<string, unknown>).secondary).toBeUndefined();
 });
+
+it("validates form-associated custom elements as Chromium does", () => {
+  const window = new Window();
+  const { document } = window;
+
+  class CustomField extends window.HTMLElement {
+    static formAssociated = true;
+    internals = this.attachInternals();
+  }
+
+  window.customElements.define("custom-field", CustomField);
+  document.body.innerHTML =
+    '<form><fieldset><custom-field></custom-field></fieldset><input type="submit"></form>';
+  const form = document.querySelector("form") as HTMLElement & {
+    checkValidity(): boolean;
+    reportValidity(): boolean;
+  };
+  const fieldset = document.querySelector("fieldset") as HTMLElement;
+  const field = document.querySelector("custom-field") as CustomField;
+
+  // willValidate follows the barring rules: disabled, readonly, inside a datalist.
+  expect(field.internals.willValidate).toBe(true);
+  field.setAttribute("readonly", "");
+  expect(field.internals.willValidate).toBe(false);
+  field.removeAttribute("readonly");
+  fieldset.setAttribute("disabled", "");
+  expect(field.internals.willValidate).toBe(false);
+  fieldset.removeAttribute("disabled");
+
+  // setValidity() normalizes newlines in the message.
+  field.internals.setValidity({ customError: true }, "a\rb\r\nc");
+  expect(field.internals.validationMessage).toBe("a\nb\nc");
+
+  // :valid and :invalid on the control, its form and its fieldset.
+  expect(field.matches(":invalid")).toBe(true);
+  expect(form.matches(":invalid")).toBe(true);
+  expect(fieldset.matches(":invalid")).toBe(true);
+  field.setAttribute("readonly", "");
+  expect(field.matches(":invalid, :valid")).toBe(false);
+  expect(form.matches(":valid")).toBe(true);
+  field.removeAttribute("readonly");
+  field.internals.setValidity({});
+  expect(field.matches(":valid")).toBe(true);
+  expect(form.matches(":valid")).toBe(true);
+
+  // invalid doesn't bubble; reportValidity() focuses the anchor when not canceled.
+  const anchor = document.createElement("input");
+  field.attachShadow({ mode: "open" }).append(anchor);
+  field.internals.setValidity({ valueMissing: true }, "Required", anchor);
+  const invalid: Array<[EventTarget | null, boolean]> = [];
+  field.addEventListener("invalid", (event) => invalid.push([event.target, event.bubbles]));
+  form.addEventListener("invalid", () => invalid.push([form, true]));
+  expect(form.checkValidity()).toBe(false);
+  expect(document.activeElement).toBe(document.body);
+  expect(field.internals.reportValidity()).toBe(false);
+  expect(field.shadowRoot?.activeElement).toBe(anchor);
+  anchor.blur();
+  let submitted = 0;
+  form.addEventListener("submit", (event) => {
+    submitted++;
+    event.preventDefault();
+  });
+  (document.querySelector("input[type=submit]") as HTMLElement).click();
+  expect(submitted).toBe(0);
+  expect(field.shadowRoot?.activeElement).toBe(anchor);
+  expect(invalid).toEqual([
+    [field, false],
+    [field, false],
+    [field, false]
+  ]);
+
+  // A canceled invalid event leaves focus alone.
+  anchor.blur();
+  field.addEventListener("invalid", (event) => event.preventDefault());
+  expect(form.reportValidity()).toBe(false);
+  expect(field.shadowRoot?.activeElement).toBeNull();
+});

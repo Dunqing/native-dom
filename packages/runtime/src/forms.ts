@@ -2,8 +2,10 @@ import { isNodeListIndex } from "./collections.js";
 import { getAttributeOf, hasAttributeOf } from "./attribute-access.js";
 import {
   customElementFormDataEntries,
+  customElementValidationAnchor,
   isFormAssociatedCustomElement
 } from "./element-internals.js";
+import { Event } from "./events/event.js";
 import { FormDataEvent, type MouseEvent, PointerEvent, SubmitEvent } from "./events/ui-events.js";
 import { File } from "./platform/file.js";
 import { FormData, setFormEntryList } from "./platform/form-data.js";
@@ -389,7 +391,7 @@ export function submitForm(
       const skipsValidation =
         hasAttributeOf(form, "novalidate") ||
         Boolean((submitter as HTMLButtonElement | null)?.formNoValidate);
-      if (!skipsValidation && !form.checkValidity()) {
+      if (!skipsValidation && !reportValidityOf(form)) {
         return;
       }
       const event = new SubmitEvent("submit", {
@@ -688,6 +690,60 @@ export function isBarredFromConstraintValidation(element: HTMLElement): boolean 
 }
 
 export const hasValidityState = isFormAssociatedElement;
+
+/**
+ * Checks the validity of `element`, or of each control a form owns, firing a
+ * cancelable, non-bubbling `invalid` at each invalid control (HTML "check validity"
+ * steps). Invalid controls whose event wasn't canceled go into `unhandled`.
+ */
+export function checkValidityOf(element: HTMLElement, unhandled: HTMLElement[] | null): boolean {
+  if (element.localName === "form") {
+    let valid = true;
+    for (const control of element.elements ?? []) {
+      valid = checkValidityOf(control, unhandled) && valid;
+    }
+    return valid;
+  }
+  if (!hasValidityState(element) || isBarredFromConstraintValidation(element)) {
+    return true;
+  }
+  if (sharedHTMLElementMember(element, "validity")?.valid ?? true) {
+    return true;
+  }
+  if (element.dispatchEvent(new Event("invalid", { cancelable: true }))) {
+    unhandled?.push(element);
+  }
+  return false;
+}
+
+/**
+ * reportValidity() and interactive validation (form submission): checks validity as
+ * checkValidityOf does, then focuses the validation anchor of the first unhandled
+ * invalid control that can take focus, as Chromium does before showing its bubble
+ * (ListedElement::ValidationAnchorOrHostIsFocusable): a form-associated custom
+ * element's setValidity() anchor, or the control itself.
+ */
+export function reportValidityOf(element: HTMLElement): boolean {
+  const unhandled: HTMLElement[] = [];
+  if (checkValidityOf(element, unhandled)) {
+    return true;
+  }
+  for (const control of unhandled) {
+    if (!control.isConnected) {
+      continue;
+    }
+    const anchor = customElementValidationAnchor(control) ?? control;
+    if (focusForValidation(anchor) || (anchor !== control && focusForValidation(control))) {
+      break;
+    }
+  }
+  return false;
+}
+
+function focusForValidation(element: HTMLElement): boolean {
+  element.focus();
+  return (element.getRootNode() as { activeElement?: Element | null }).activeElement === element;
+}
 
 const FORM_ASSOCIATED_LOCAL_NAMES = new Set(["fieldset", "object", "output", "select", "textarea"]);
 

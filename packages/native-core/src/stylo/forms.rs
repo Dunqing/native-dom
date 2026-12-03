@@ -390,8 +390,20 @@ fn will_validate(store: &DocumentStore, id: NodeId) -> bool {
                 .as_deref(),
             Some("reset" | "button")
         ),
+        // A form-associated custom element is barred only as any control is, and by
+        // `readonly` (HTML "barred from constraint validation").
+        local if is_form_associated_custom_element(store, id, local) => {
+            e.attributes.get("readonly").is_none()
+        }
         _ => false,
     }
+}
+
+/// Whether `id` takes part in `:valid` and `:invalid` as a control: a submittable
+/// element or a form-associated custom element.
+fn is_validated_control(store: &DocumentStore, id: NodeId, local: &str) -> bool {
+    matches!(local, "input" | "textarea" | "select" | "button")
+        || is_form_associated_custom_element(store, id, local)
 }
 
 // ValidityState flags, as `validity()` returns them.
@@ -991,7 +1003,7 @@ pub(crate) fn form_states_for(
     if !want.intersects(ElementState::VALID | ElementState::INVALID) {
         return state;
     }
-    if matches!(local, "input" | "textarea" | "select" | "button") {
+    if is_validated_control(store, id, local) {
         if will_validate(store, id) {
             state |= if is_invalid(store, id) {
                 ElementState::INVALID
@@ -1001,10 +1013,8 @@ pub(crate) fn form_states_for(
         }
     } else if matches!(local, "form" | "fieldset") {
         let invalid_control = |c: NodeId| {
-            matches!(
-                element(store, c).map(|e| e.local_name.as_str()),
-                Some("input" | "textarea" | "select" | "button")
-            ) && (local == "fieldset" || form_of(store, c) == Some(id))
+            element(store, c).is_some_and(|e| is_validated_control(store, c, &e.local_name))
+                && (local == "fieldset" || form_of(store, c) == Some(id))
                 && will_validate(store, c)
                 && is_invalid(store, c)
         };

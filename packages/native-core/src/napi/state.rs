@@ -102,7 +102,8 @@ impl NativeDocument {
 
     /// Mirrors an element's runtime-only state for selector matching and validation:
     /// a form control's current value when dirty, and `flags`: 1 `indeterminate`,
-    /// 2 a custom validity message, 4 the user edited the value, 8 a media element
+    /// 2 a custom validity message or a flag set through `ElementInternals.setValidity()`,
+    /// 4 the user edited the value, 8 a media element
     /// is playing.
     #[napi]
     pub fn set_control_state(

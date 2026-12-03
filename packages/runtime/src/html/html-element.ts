@@ -12,6 +12,7 @@ import {
 } from "../element-internals.js";
 import {
   activationTargetFor,
+  checkValidityOf,
   hasValidityState,
   isBarredFromConstraintValidation,
   isDisabledFormElement,
@@ -19,6 +20,7 @@ import {
   isLabelableElement,
   isSubmitButton,
   radioGroupElementsFor,
+  reportValidityOf,
   runActivationBehavior,
   setCheckedness,
   submitForm,
@@ -1281,28 +1283,11 @@ export class HTMLElement extends Element {
   }
 
   checkValidity(): boolean {
-    if (this.localName === "form") {
-      let valid = true;
-      for (const element of this.elements ?? []) {
-        valid = sharedHTMLElementMember(element, "checkValidity")() && valid;
-      }
-      return valid;
-    }
-    if (!hasValidityState(this)) {
-      return true;
-    }
-    if (isBarredFromConstraintValidation(this)) {
-      return true;
-    }
-    const valid = sharedHTMLElementMember(this, "validity")?.valid ?? true;
-    if (!valid) {
-      this.dispatchEvent(new Event("invalid", { bubbles: true, cancelable: true }));
-    }
-    return valid;
+    return checkValidityOf(this, null);
   }
 
   reportValidity(): boolean {
-    return sharedHTMLElementMember(this, "checkValidity")();
+    return reportValidityOf(this);
   }
 
   dispatchEvent(event: Event): boolean {

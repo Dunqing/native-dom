@@ -13,6 +13,7 @@ import { DOMException } from "./errors.js";
 import { ValidityState, type ValidityStateFlags } from "./layout/geometry.js";
 import type { NativeNodeList } from "./collections.js";
 import { HTMLElement, ShadowRoot, type Element, type Node } from "./index.js";
+import { getHTMLElementState, htmlElementState } from "./html-state.js";
 import { sharedHTMLElementMember } from "./shared-html-element-members.js";
 
 type FormDataLike = {
@@ -173,7 +174,7 @@ export class ElementInternals {
 
   get willValidate(): boolean {
     this.#assertFormAssociated("read the 'willValidate' property from");
-    return true;
+    return sharedHTMLElementMember(this.#target, "willValidate") ?? true;
   }
 
   checkValidity(): boolean {
@@ -211,7 +212,9 @@ export class ElementInternals {
     // so only its members are read (in lexicographic order) and other members
     // are ignored; anchor must be an HTMLElement.
     const normalizedFlags = convertValidityStateFlags(flags);
-    const normalizedMessage = message === undefined ? "" : String(message);
+    // Chromium normalizes CR and CRLF to LF (WPT
+    // ElementInternals-setValidity-normalize-newlines.html).
+    const normalizedMessage = message === undefined ? "" : String(message).replace(/\r\n?/g, "\n");
     // Elements in other namespaces are HTMLUnknownElement here (not plain
     // Element as in browsers), so check the namespace too.
     if (
@@ -241,6 +244,11 @@ export class ElementInternals {
     state.validityFlags = normalizedFlags;
     state.validationMessage = hasInvalidFlag ? normalizedMessage : "";
     state.validationAnchor = anchor ?? null;
+    // Mirrored into native-core for :valid and :invalid, on the target and on its
+    // form and fieldset ancestors.
+    if ((htmlElementState.get(this.#target)?.customElementInvalid ?? false) !== hasInvalidFlag) {
+      getHTMLElementState(this.#target).customElementInvalid = hasInvalidFlag;
+    }
   }
 
   _state(): ElementInternalsState {
@@ -332,6 +340,11 @@ export function customElementFormDataEntries(
 
 export function customElementValidity(element: HTMLElement): ValidityState | null {
   return elementInternalsState.get(element)?.validity ?? null;
+}
+
+/** The element setValidity() named as its validation anchor, if any. */
+export function customElementValidationAnchor(element: HTMLElement): HTMLElement | null {
+  return elementInternalsState.get(element)?.validationAnchor ?? null;
 }
 
 export function customElementValidationMessage(element: HTMLElement): string | null {

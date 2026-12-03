@@ -4,6 +4,8 @@ import type { Element, HTMLElement } from "./index.js";
 export interface HTMLElementState {
   checked?: boolean | null;
   customValidityMessage?: string;
+  /** A form-associated custom element's setValidity() set a flag. */
+  customElementInvalid?: boolean;
   files?: FileList;
   height?: number;
   indeterminate?: boolean;
@@ -40,7 +42,7 @@ export const styloDirtyControls = new Set<HTMLElement>();
 export function controlStateFlags(state: HTMLElementState | undefined): number {
   return (
     (state?.indeterminate ? 1 : 0) |
-    (state?.customValidityMessage ? 2 : 0) |
+    (state?.customValidityMessage || state?.customElementInvalid ? 2 : 0) |
     (state?.valueEditedByUser ? 4 : 0) |
     (state?.playing ? 8 : 0)
   );
