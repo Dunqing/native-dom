@@ -1,6 +1,7 @@
 import { setAttributeOf } from "./attribute-access.js";
 import { notifyCustomElementAdopted } from "./custom-element-lifecycle.js";
 import { captureLiveRanges, restoreLiveRanges } from "./range.js";
+import { adoptMutationRegistrations } from "./mutation.js";
 import { syncSelectorFormState } from "./html-state.js";
 import {
   DocumentType,
@@ -123,6 +124,7 @@ export function adoptWrapperIdentity(document: Document, source: Node, adopted: 
   // Mutation versions are scoped to a document, so a cache from the old document cannot carry over.
   source._clearEventPathCache();
   mutableSource._document._wrapperAdoptedAway(source);
+  adoptMutationRegistrations(source, mutableSource._document, document, adopted._nativeId);
   mutableSource._document = document;
   mutableSource._id = adopted._nativeId;
   document._storeWrapper(adopted._nativeId, source);

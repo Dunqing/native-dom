@@ -67,7 +67,7 @@ export class DocumentFragment extends Node {
   _setInnerHTMLWithContext(html: string, contextId: NodeId | null): void {
     const namespace =
       contextId === null ? undefined : this._document._fragmentContextNamespace(contextId);
-    if (!hasMutationObservers()) {
+    if (!hasMutationObservers(this._document)) {
       const wasConnected = this.isConnected;
       const previousChildren = wasConnected ? [...this.childNodes] : [];
       this._document._native.setInnerHtmlWithContext(this._id, html, contextId, namespace);

@@ -149,6 +149,10 @@ import { HTMLElement, ShadowRoot } from "../index.js";
 
 // Merges with the AriaReflectedProperties interface below.
 // oxlint-disable-next-line typescript/no-unsafe-declaration-merging
+// The attribute removeAttributeNS() is removing through removeAttribute(), by local name and
+// namespace, for its mutation record; null otherwise.
+let removedAttributeIdentity: { localName: string; namespace: string } | null = null;
+
 export class Element extends Node {
   #attributes: NamedNodeMap | null = null;
   #children: HTMLCollection<Element> | null = null;
@@ -319,7 +323,7 @@ export class Element extends Node {
     // The parser takes the context's namespace from the store, except another namespace's
     // URI, which only the document keeps.
     const namespace = this._document._fragmentContextNamespace(this._id);
-    const hasObservers = hasMutationObservers();
+    const hasObservers = hasMutationObservers(this._document);
     const hasCustomElements = this._document._hasCustomElementDefinitions();
     if (!hasObservers && !hasCustomElements) {
       this._document._native.setInnerHtml(this._id, html, namespace);
@@ -402,7 +406,7 @@ export class Element extends Node {
     // The replacement is parsed in the parent's context (a body element for a fragment).
     const namespace = this._document._fragmentContextNamespace(parentId);
     blurRemovedFocus(this);
-    if (!hasMutationObservers() && !this._document._hasCustomElementDefinitions()) {
+    if (!hasMutationObservers(this._document) && !this._document._hasCustomElementDefinitions()) {
       // The replacement lands between these siblings, which only matter to wrapped forms and
       // to checked radios.
       const hasFormsAbove = this._document._hasFormWrappers();
@@ -839,7 +843,7 @@ export class Element extends Node {
     const windowNameFromAttribute = normalizedName === "name" && exposesWindowName(this);
     const shouldSyncWindowName =
       (normalizedName === "id" || windowNameFromAttribute) && stringValue !== "";
-    const hasObservers = hasMutationObservers();
+    const hasObservers = hasMutationObservers(this._document);
     const hasCustomElements = this._document._hasCustomElementDefinitions();
     if (!suppressedAttributeNodeSync.has(this)) {
       const inferredNamespace = inferredAttributeNamespace(normalizedName);
@@ -981,6 +985,10 @@ export class Element extends Node {
     setStoredAttributeNode(this, normalizedName, normalizedNamespace, String(value));
     if (normalizedNamespace !== null) {
       flushPendingElementInit(this);
+      const localName = normalizedName.slice(normalizedName.indexOf(":") + 1);
+      const mutationPlan = hasMutationObservers(this._document)
+        ? planAttributeMutation(this, localName, normalizedNamespace)
+        : null;
       this._document._native.setAttribute(this._id, normalizedName, String(value));
       if (normalizedNamespace === XML_NAMESPACE && normalizedName === "xml:lang") {
         // The store keys attributes by qualified name; `:lang()` reads xml:lang only in the
@@ -994,9 +1002,18 @@ export class Element extends Node {
       if (this._document._hasCustomElementDefinitions()) {
         notifyCustomElementAttributeChanged(
           this,
-          normalizedName.slice(normalizedName.indexOf(":") + 1),
+          localName,
           previousNamespacedValue,
           String(value),
+          normalizedNamespace
+        );
+      }
+      if (mutationPlan) {
+        deliverAttributeMutation(
+          mutationPlan,
+          this,
+          localName,
+          previousNamespacedValue,
           normalizedNamespace
         );
       }
@@ -1024,9 +1041,16 @@ export class Element extends Node {
     if (stored) {
       detachStoredAttributeNode(this, normalizedNamespace, normalizedLocalName);
       suppressedAttributeNodeSync.add(this);
+      // The record names the attribute by local name and namespace, not the stored name.
+      const outerIdentity = removedAttributeIdentity;
+      removedAttributeIdentity =
+        normalizedNamespace === null
+          ? null
+          : { localName: normalizedLocalName, namespace: normalizedNamespace };
       try {
         removeAttributeOf(this, stored.name);
       } finally {
+        removedAttributeIdentity = outerIdentity;
         suppressedAttributeNodeSync.delete(this);
       }
       return;
@@ -1248,7 +1272,7 @@ export class Element extends Node {
       isFormAssociatedElement(this);
     // Observers and custom elements see the old value; otherwise only whether there was one
     // matters, which native answers without making the value a string.
-    const hasObservers = hasMutationObservers();
+    const hasObservers = hasMutationObservers(this._document);
     const hasCustomElements = this._document._hasCustomElementDefinitions();
     const oldValue =
       hasObservers || hasCustomElements ? getAttributeOf(this, normalizedName) : null;
@@ -1300,7 +1324,7 @@ export class Element extends Node {
       return;
     }
     flushPendingElementInit(this);
-    if (!hasMutationObservers()) {
+    if (!hasMutationObservers(this._document)) {
       this._document._native.removeAttribute(this._id, normalizedName);
       this.#syncStyleObjectFromAttribute(normalizedName, null);
       this._document._bumpMutationVersion(
@@ -1327,12 +1351,14 @@ export class Element extends Node {
       syncAssociatedFormNamedProperties(this);
     }
     notifyCustomElementAttributeChanged(this, normalizedName, oldValue, null);
+    const identity = removedAttributeIdentity;
     notifyMutation({
       type: "attributes",
       target: this,
       addedNodes: [],
       removedNodes: [],
-      attributeName: normalizedName,
+      attributeName: identity?.localName ?? normalizedName,
+      attributeNamespace: identity?.namespace ?? null,
       oldValue
     });
     notifySlotChanges(slotSnapshot);
@@ -1475,7 +1501,7 @@ export class Element extends Node {
           "SyntaxError"
         );
     }
-    if (hasMutationObservers() || this._document._hasCustomElementDefinitions()) {
+    if (hasMutationObservers(this._document) || this._document._hasCustomElementDefinitions()) {
       this.#insertAdjacentNode(where, fragmentFromHtml(this._document, markup, contextId));
       return;
     }

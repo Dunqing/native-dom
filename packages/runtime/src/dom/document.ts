@@ -1,6 +1,7 @@
 // Document: element creation, wrappers and their lifetime, query caches, focus and the
 // document's own state. HTMLDocument and XMLDocument are Document itself.
 import type { DocumentImages } from "../html/image-loading.js";
+import type { Registration } from "../mutation.js";
 import type {
   NativeDocument as NativeDocumentBinding,
   WindowNamedProperties
@@ -192,6 +193,13 @@ export class Document extends Node {
   _native: NativeDocumentBinding;
   /** The native tree links, read without a napi call; replaced with `_native`. */
   _links: TreeLinks;
+  /**
+   * The nodes of this document with MutationObserver registrations, by native id and held
+   * weakly, or null while there are none: the check every mutation path makes (mutation.ts).
+   */
+  _mutationObservedNodes: Map<number, WeakRef<Node>> | null = null;
+  /** Transient registered observers on this document's nodes, by native id (mutation.ts). */
+  _mutationTransients: Map<number, Registration[]> | null = null;
   /** Wrappers by slot index (`#wrapperFor`); a wrapper whose id differs is another node's. */
   #wrappers: (Node | undefined)[] = [];
   /** Wrappers of ids past the mirrored range, which have no dense slot. */

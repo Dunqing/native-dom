@@ -274,6 +274,23 @@ only what a page can still observe (the audit's reproductions, t255 and t254, F0
   last target is unobserved and the document's entry goes when its window closes, so an
   observer nobody disconnected doesn't keep a closed window (about 30 KB of JS heap and its
   store) alive.
+- **Mutation observers.** Registrations live with the node they observe, as the DOM's
+  registered observer lists do (`mutation.ts`, F09): a node keeps its observers alive, an
+  observer holds its nodes weakly, so an observer nobody disconnected goes with its node.
+  Each document lists its registered nodes weakly, null while it has none; that is the check
+  every mutation path makes, so an observer of one document (Testing Library's `waitFor`
+  observes `document`) costs another nothing, and matching never compares nodes of two
+  stores. A record is built only for an observer that wants it. A node removed from an
+  observed subtree gets a transient registration until the next delivery, held strongly as
+  Chromium holds it; with one registered node matching checks it directly, with more it walks
+  the target's ancestors, so transients piling up before a checkpoint don't slow every
+  mutation. There was a process-wide set before: observers were never collected (about 3 KB
+  each with their element), and one observer anywhere made `appendChild` 4x and
+  `textContent` 12x slower in every document. With an observer on the same document, as
+  `waitFor`'s, a microbenchmark that yields every 100 mutations is about 10% slower on
+  `appendChild`, `setAttribute` and `textContent` than on `2a50ca0` (release layout binding,
+  A/A spread 14-25%), mostly the transient registration each removal now makes; `innerHTML`
+  and peak RSS are level.
 - **Shadow roots.** The roots whose sheets are pushed to Stylo are held weakly; a host that
   is gone takes its root with it. Stylo drops a root's cascade data when the store frees the
   root's slot.

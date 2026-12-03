@@ -51,7 +51,8 @@ describe("happy-dom selected observer compatibility", () => {
 
       host.firstChild.appendChild(text);
       new window.MutationObserver((batch: any[]) => records.push(...batch)).observe(host, {
-        attributeFilter: ["DATA-STATE"],
+        // Lowercase: happy-dom lowercases the filter, Chromium and native-dom match it as given.
+        attributeFilter: ["data-state"],
         attributeOldValue: true,
         subtree: true,
         characterDataOldValue: true,

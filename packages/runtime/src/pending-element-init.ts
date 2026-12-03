@@ -56,7 +56,7 @@ export function hasPendingElementInit(target: object): boolean {
  */
 export function canDeferElementInit(
   node: Node,
-  hasObservers = hasMutationObservers(),
+  hasObservers = node.ownerDocument !== null && hasMutationObservers(node.ownerDocument),
   hasCustomElements = node.ownerDocument?._hasCustomElementDefinitions() ?? false
 ): boolean {
   const document = node.ownerDocument;

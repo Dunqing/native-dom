@@ -210,7 +210,7 @@ export class Node extends EventTarget {
    * range boundary points as replace data does.
    */
   _replaceData(nextValue: string, offset: number, count: number, added: number): void {
-    if (!hasMutationObservers()) {
+    if (!hasMutationObservers(this._document)) {
       this._document._native.replaceNodeData(this._id, nextValue, offset, count, added);
       if (isCharacterDataNodeType(this.nodeType)) {
         this._document._bumpMutationVersion();
@@ -269,7 +269,7 @@ export class Node extends EventTarget {
       blurRemovedFocusInChildren(this);
     }
     if (characterData) {
-      if (!hasMutationObservers()) {
+      if (!hasMutationObservers(this._document)) {
         this._document._native.setNodeValue(this._id, nextValue);
         this._document._bumpMutationVersion();
         return;
@@ -289,7 +289,7 @@ export class Node extends EventTarget {
       return;
     }
 
-    const hasObservers = hasMutationObservers();
+    const hasObservers = hasMutationObservers(this._document);
     if (hasObservers) {
       this.#replaceAllObserved(nextValue === "" ? null : this._document.createTextNode(nextValue));
       return;
@@ -447,7 +447,7 @@ export class Node extends EventTarget {
     child = this.#adoptForMutation(child);
     const childMayHaveCustomElementCandidates = customElementSubtreeMayHaveCandidates(child);
     const slotSnapshot = slotChangeSnapshotForHost(this, child);
-    const hasObservers = hasMutationObservers();
+    const hasObservers = hasMutationObservers(this._document);
     const hasCustomElements =
       this._document._mayRunCustomElementReactions() ||
       child._document._mayRunCustomElementReactions();
@@ -597,7 +597,7 @@ export class Node extends EventTarget {
     nodes = nodesOrStrings(nodes);
     this.#assertAllInsertable(nodes, "append");
     flushPendingElementInit(this);
-    if (!hasMutationObservers() && !this._document._hasCustomElementDefinitions()) {
+    if (!hasMutationObservers(this._document) && !this._document._hasCustomElementDefinitions()) {
       const children = this.#toMutationNodes(nodes);
       if (children && children.length > 0) {
         for (const child of children) {
@@ -621,7 +621,7 @@ export class Node extends EventTarget {
         return;
       }
     }
-    if (nodes.length > 1 && hasMutationObservers()) {
+    if (nodes.length > 1 && hasMutationObservers(this._document)) {
       // Several nodes go in through one fragment, so observers get one record for them all.
       this._appendChild(this.#convertNodesIntoNode(nodes));
       return;
@@ -634,7 +634,7 @@ export class Node extends EventTarget {
   prepend(...nodes: NodeInput[]): void {
     nodes = nodesOrStrings(nodes);
     this.#assertAllInsertable(nodes, "prepend");
-    if (nodes.length > 1 && hasMutationObservers()) {
+    if (nodes.length > 1 && hasMutationObservers(this._document)) {
       const node = this.#convertNodesIntoNode(nodes);
       this._insertBefore(node, this.firstChild);
       return;
@@ -756,7 +756,7 @@ export class Node extends EventTarget {
         );
       }
     }
-    const hasObservers = hasMutationObservers();
+    const hasObservers = hasMutationObservers(this._document);
     const hasCustomElements =
       this._document._mayRunCustomElementReactions() ||
       child._document._mayRunCustomElementReactions();
@@ -893,7 +893,7 @@ export class Node extends EventTarget {
     const slotSnapshot = slotChangeSnapshotForHost(this, child);
     const hasCustomElements = this._document._mayRunCustomElementReactions();
     const wasConnected = hasCustomElements && child.isConnected;
-    if (suppressObservers || !hasMutationObservers()) {
+    if (suppressObservers || !hasMutationObservers(this._document)) {
       this._document._native.removeChild(this._id, child._nativeId);
       this._document._bumpMutationVersion();
       if (hasCustomElements && wasConnected) {
@@ -954,7 +954,7 @@ export class Node extends EventTarget {
       return oldChild;
     }
     flushPendingElementInit(newChild);
-    if (hasMutationObservers()) {
+    if (hasMutationObservers(this._document)) {
       this.#replaceChildObserved(newChild, oldChild);
       return oldChild;
     }
@@ -1099,7 +1099,7 @@ export class Node extends EventTarget {
     this.#assertAllInsertable(nodes, "replaceChildren");
     flushPendingElementInit(this);
     blurRemovedFocusInChildren(this);
-    const hasObservers = hasMutationObservers();
+    const hasObservers = hasMutationObservers(this._document);
     const hasCustomElements = this._document._hasCustomElementDefinitions();
     if (!hasObservers && !hasCustomElements) {
       const children = this.#toMutationNodes(nodes);
@@ -1307,7 +1307,7 @@ export class Node extends EventTarget {
     if (runtimeStats.enabled) {
       recordOperation("normalize");
     }
-    if (!hasMutationObservers()) {
+    if (!hasMutationObservers(this._document)) {
       if (this._document._native.normalizeSubtree(this._id)) {
         this._document._bumpMutationVersion();
       }

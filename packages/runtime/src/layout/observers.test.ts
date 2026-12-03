@@ -392,7 +392,8 @@ describe("runtime observers", () => {
     text.data = "new";
     await Promise.resolve();
 
-    expect(records).toEqual(["attributes:data-state:", "characterData::old"]);
+    // The filter matches local names as given (Chromium): "DATA-STATE" isn't "data-state".
+    expect(records).toEqual(["characterData::old"]);
 
     const observer = new window.MutationObserver(() => {});
     expect(() => observer.observe(target, {})).toThrow(/must set at least one/);
@@ -599,15 +600,20 @@ describe("runtime observers", () => {
     expect(plain[2]).not.toBe(withOld[0]);
     expect(plain[2].target).toBe(target);
 
-    // After a move, subtree observers follow the target's new ancestors.
+    // After a move, subtree observers follow the target's new ancestors; the old ones keep a
+    // transient registration on it until their next delivery.
     aside.appendChild(target);
     plain.length = 0;
     withOld.length = 0;
     target.setAttribute("data-a", "4");
     await Promise.resolve();
-    expect(summary(withOld)).toEqual([]);
+    expect(summary(withOld)).toEqual(["attributes:data-a:3"]);
     expect(summary(elsewhere)).toEqual(["attributes:data-a:3"]);
     expect(summary(plain)).toEqual(["attributes:data-a:null"]);
+    withOld.length = 0;
+    target.setAttribute("data-a", "5");
+    await Promise.resolve();
+    expect(summary(withOld)).toEqual([]);
     for (const observer of [plainObserver, filteredObserver, elsewhereObserver, withOldObserver]) {
       observer.disconnect();
     }
