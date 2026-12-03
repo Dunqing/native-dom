@@ -1,0 +1,21 @@
+{
+  "task": "t356",
+  "attempt": 1,
+  "status": "landed",
+  "sha": {
+    "main": "cbad2366 fix(oxlint-plugin): follow helpers declared after a test, defer scope analysis (on d95e31b2)"
+  },
+  "wip_branch": "wip/perf-2-t356 (4258c189, the same change before the rebase; can't be fast-forwarded to cbad2366 without a force-push)",
+  "gate": "Full AGENTS.md gate (cargo fmt, check, typecheck, test, build, pack:js:check, test:consumer, layout build + package tests) passed on cbad2366 after rebasing onto d95e31b2. It also passed on the first rebase (26683474 on 942f10e7). Plugin tests: 187 pass (155 before). The native-core extra jobs don't apply: only packages/oxlint-plugin changed. CI disabled until release; not run.",
+  "summary": "Every finding was checked against main with the real oxlint 1.94.0 binary on dist before the fix. O01, O03, O04, O06, O07, O08, O09 and O10 reproduced, and O05's toNotFake/doNotFake/shouldAdvanceTime parts did; all are fixed, each with a regression test. Not a bug, dropped: O05's 'vi.useFakeTimers() in one describe covers the file'. Describe bodies all run during collection, before any test, and a Vitest 5.1.1 run confirmed vi.isFakeTimers() is true in a later describe's test, so the rule was right; a test now pins it and the README explains it. O02: a shared HelperGraph (shared.ts) replaces the two rules' duplicated helper code (O12); it matches helper names at Program:exit (the O01 cause), and every getScope call is deferred to Program:exit and made only for tests or delays that can still be reported. Scope analysis now runs in 7 of the 104 corpus files, down from 20 after the first deferral pass. Timing: 1,040 files (the repository's 104 test files x10), --threads=1, 7 interleaved runs per side, plugin dist builds of main (base) vs this change. Median full lint: base 2,251 ms (A/A copy 2,278), new 1,809 ms, no plugin 224 ms; plugin time -22%. Diagnostics are identical apart from 20 new ones (2 per copy): test.fails tests in packages/vitest/test/browser-fixture/clipboard.test.ts, now recognized as tests (O06, intended). O11: tests for a helper after the test, expect.poll, .for/.skipIf/.runIf/.fails, globalThis.setTimeout (also with ?.) and block-comment reasons. cli.test.ts builds the package with `vp pack` into a temp dir and loads that bundle (not src, not a possibly stale dist/), and enables no-constant-mirror. O12 docs: the stale types comment and the README:265 claim are fixed, and unused parentOf is removed. Memory: oxlint peak RSS over the corpus, 3 runs each: base 137.8-141.2 MB, new 140.5-144.3 MB. A variant without the new identifier list measured the same as new, so the gap isn't attributable to the change and is within the spread; the plugin is a private dev tool with no runtime effect. Measured on cbad2366's plugin source (dist rebuilt) vs d95e31b2's, oxlint 1.94.0, Node 22, 4-core container.",
+  "decisions": "No docs/design decision: the rule behavior is documented in packages/oxlint-plugin/README.md (lookups split by what they return for nothing; fake-timer options; collection reads after a call count as runtime state in no-constant-mirror; reasons must be on their own line).",
+  "follow_ups": [
+    "O12 package.json parts, outside this task's files: the `files` negations (!dist/**/*.test.*) never match because vp pack emits one bundle, and engines allows Node 20, which CI doesn't run.",
+    "weak-assertions-only: page.getByRole()/getByText() in Vitest browser mode and Playwright return a Locator, which is always truthy and never throws, so `expect(page.getByText('x')).toBeDefined()` can't fail, but it is treated like Testing Library's throwing getBy*. Telling them apart needs the import source of the receiver."
+  ],
+  "gotchas": [
+    "oxlint loads a TypeScript jsPlugin through Node's type stripping, which rejects TS parameter properties (constructor(private x)); the plugin source must stay erasable-only or cli-style loading of src fails with 'Failed to ...' on stdout.",
+    "The gate runs `pnpm -w test` before `pnpm -w build`, so a test that reads a package's dist/ sees the previous build; build into a temp dir inside the test instead.",
+    "Main moved 8 commits during the first gate (~9 min); the push was rejected and the gate had to be rerun."
+  ]
+}
