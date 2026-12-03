@@ -232,6 +232,18 @@ fn root_overflow_applies_to_the_viewport_not_the_root_box() {
 }
 
 #[test]
+fn a_sticky_root_element_lays_out_in_place() {
+    // The root box has no parent box: placing it used to index the boxes with NONE.
+    for root in ["html", "html, body"] {
+        let doc = layout(
+            "<div id=a style='height:10px'></div>",
+            &format!("{root} {{ position: sticky; top: 5px; left: 3px }} body {{ margin: 0 }}"),
+        );
+        assert_eq!(doc.rect("a"), (0.0, 0.0, 800.0, 10.0), "{root}");
+    }
+}
+
+#[test]
 fn relayout_skips_attribute_writes_that_neither_styles_nor_layout_read() {
     let mut doc = layout(
         "<img id=img width=20 height=10><table><tr><td id=a colspan=1>x</td><td>y</td></tr>\

@@ -557,6 +557,10 @@ impl LayoutEngine {
     ) -> Point<f32> {
         use taffy::{CoreStyle as _, MaybeResolve as _};
         let b = &self.boxes[index as usize];
+        if b.parent == NONE {
+            // The root element has no containing block box to stick within.
+            return Point::ZERO;
+        }
         // The nearest ancestor scroll container, or the viewport.
         let mut scrollport = None;
         let mut ancestor = b.parent;
