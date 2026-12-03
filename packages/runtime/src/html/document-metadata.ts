@@ -295,6 +295,7 @@ export class HTMLLinkElement extends HTMLElement {
       const sheet = createOwnedStyleSheet("", this);
       sheet.href = url;
       sheet._replaceText(text);
+      document._noteAnimationText(text);
       if (source[0] === "a") {
         // Chromium disables an alternate style sheet until script enables it.
         sheet._markAlternate();
@@ -419,10 +420,18 @@ export class HTMLStyleElement extends HTMLElement {
   /**
    * Internal: fires load in a task once the element is connected or its text is set, as
    * Chromium does after parsing a style block's sheet. Changes before the task fire one
-   * load. The sheet's @import rules don't load, so error never fires.
+   * load. The sheet's @import rules don't load, so error never fires. `text` is the text
+   * that changed, when not all of it.
    */
-  _queueLoadEvent(): void {
-    if (this.#loadQueued || !this.isConnected) {
+  _queueLoadEvent(text?: string): void {
+    if (!this.isConnected) {
+      return;
+    }
+    // The text applies to the document now (the sheet is parsed when styles are read).
+    if (!this._document._mayAnimate) {
+      this._document._noteAnimationText(text ?? this.textContent);
+    }
+    if (this.#loadQueued) {
       return;
     }
     const window = this._document.defaultView;

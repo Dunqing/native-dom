@@ -1721,7 +1721,7 @@ export class Node extends EventTarget {
     if (!(node instanceof Element) && !(node instanceof DocumentFragment)) {
       // Text inserted into a style element updates its sheet, which fires load.
       if (this instanceof HTMLStyleElement) {
-        this._queueLoadEvent();
+        this._queueLoadEvent((node as CharacterData).data ?? "");
       }
       return;
     }

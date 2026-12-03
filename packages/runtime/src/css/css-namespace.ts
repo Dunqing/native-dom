@@ -224,8 +224,38 @@ export function cssMutationVersion(): number {
   return cssMutationVersionCounter;
 }
 
-export function bumpCssMutationVersion(): void {
+/**
+ * Advances the CSS version after a CSSOM change. `source` is the changed sheet, or the
+ * adopted sheet list that changed, when known.
+ */
+export function bumpCssMutationVersion(source?: object | null): void {
   cssMutationVersionCounter++;
+  cssMutationListener?.(source);
+}
+
+// Called after each CSSOM change (rendering.ts: the change may start CSS transitions).
+let cssMutationListener: ((source: object | null | undefined) => void) | null = null;
+
+export function setCssMutationListener(
+  listener: (source: object | null | undefined) => void
+): void {
+  cssMutationListener = listener;
+}
+
+// Whether CSS text that no element owns (insertRule, a constructed sheet, a rule's
+// declarations) mentioned transitions or animations: it may apply to any document.
+let cssomAnimationText = false;
+
+/** Notes CSS text a CSSOM edit adds. */
+export function noteCssomText(text: string): void {
+  if (!cssomAnimationText && (text.includes("transition") || text.includes("animation"))) {
+    cssomAnimationText = true;
+  }
+}
+
+/** Whether some CSSOM edit added text that mentions transitions or animations. */
+export function cssomMayAnimate(): boolean {
+  return cssomAnimationText;
 }
 
 export function cssEscape(value: unknown): string {

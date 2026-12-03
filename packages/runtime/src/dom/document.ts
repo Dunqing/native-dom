@@ -90,7 +90,7 @@ import { sharedHTMLElementMember } from "../shared-html-element-members.js";
 import type { NodeId } from "../node-id.js";
 import { notifyIntersectionObservers } from "../layout/observers.js";
 import { Range, type Selection } from "../range.js";
-import { flushStyloControls, noteStyleMutation } from "../layout/rendering.js";
+import { flushStyloControls, noteMayAnimate, noteStyleMutation } from "../layout/rendering.js";
 import {
   prepareNativeDocument,
   recordNativeCall,
@@ -277,6 +277,13 @@ export class Document extends Node {
   #pageColorSchemeVersion = -1;
   #eventHandlerAttributesVersion = -1;
   #mayHaveEventHandlerAttributes = true;
+  // CSS animation frame state, which rendering.ts keeps (see noteStyleMutation there).
+  /** Internal: some CSS text this document took mentions transitions or animations. */
+  _mayAnimate = false;
+  /** Internal: a listener, handler or getAnimations() can see CSS animation frames. */
+  _animationObserved = false;
+  /** Internal: counts animation frames, whose restyles no mutation caused. */
+  _animationEpoch = 0;
   /** Element namespaces; null for elements in no namespace. */
   #namespaces = new Map<NodeId, string | null>();
   #localNames = new Map<NodeId, string>();
@@ -657,6 +664,17 @@ export class Document extends Node {
   /** The adopted sheets, read without the Proxy scripts see. */
   _adoptedSheets(): readonly CSSStyleSheet[] {
     return this.#adoptedStyleSheets;
+  }
+
+  /**
+   * Internal: `text` (a style element's or style sheet's text, an inline style) now
+   * applies to this document; once some text mentions transitions or animations, style
+   * changes may start them (noteStyleMutation).
+   */
+  _noteAnimationText(text: string): void {
+    if (!this._mayAnimate && (text.includes("transition") || text.includes("animation"))) {
+      noteMayAnimate(this);
+    }
   }
 
   get links(): HTMLCollection<Element> {

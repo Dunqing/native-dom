@@ -397,6 +397,35 @@ fires; a frame a pending object or `finish()`/`cancel()` needs is scheduled
 again on the current `setTimeout` (other frames aren't, so a test counting
 timers doesn't see an extra one).
 
+#### Animation frames
+
+Browsers restyle at every frame; native-dom runs a frame (16 ms on the global
+`setTimeout`) only where it can change what a page sees (decision D3 of the
+2026-12-03 audit, t258; t271 proposal 3):
+
+- A style-relevant change, or a CSSOM change to a sheet the document uses, gets a
+  frame when the document's CSS may animate: some style sheet text, `<style>`
+  text, inline style write or CSSOM edit it took mentions `transition` or
+  `animation` (a JavaScript flag per document, set by the text; sheets the hooks
+  miss, such as a `<style>` inserted inside a subtree, set it when a style read
+  pushes them). So transitions start at the frame after the change and fire
+  their events without a style read. When the flag is first set in a document
+  never styled, its elements are styled at once, as a browser had styled them in
+  an earlier frame, so a transition set in the task that changes the property
+  runs.
+- Frames continue while transitions or finite animations run only while
+  something can see them: an animation or transition event listener or handler
+  in the document (on its nodes or window), or `getAnimations()`. Elsewhere a
+  computed style read restyles at the current time, which is all it would see.
+  React registers listeners for these events on its root, so React documents are
+  always observed.
+- A style read that first pushes sheets that may animate, or a document that
+  becomes observed, gets a frame only if something already needs one: no timer
+  while nothing runs (`vi.getTimerCount()`).
+- A frame can end transitions and animations without a mutation, so cached
+  computed styles key on a per-document count of frames as well as the time
+  while something runs.
+
 `finish()` and `cancel()` reach Stylo. Canceling a transition ends it in Stylo
 as finished, with a `transitioncancel` event: a canceled transition would leave
 the element's previous style with the transition's current value, and the
@@ -411,6 +440,10 @@ Limits:
 - Under fake timers, a frame fires a transition's or animation's end event
   before `finished` resolves; Chromium (and native-dom on real timers) resolves
   `finished` first.
+- An `ontransitionend`-style content attribute alone doesn't make a document's
+  frames observed (its IDL property and listeners do), and a `<style>` inserted
+  inside a subtree (`innerHTML`) before any style read doesn't mark the document
+  as one whose CSS may animate until a read pushes it.
 - An animation canceled before a frame delivered its `animationstart` fires
   neither event, as in Chromium. Stylo still finds the start in the restyle
   that created it.

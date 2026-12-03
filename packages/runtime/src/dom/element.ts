@@ -982,8 +982,15 @@ export class Element extends Node {
   }
 
   #syncStyleObjectFromAttribute(name: string, value: string | null): void {
+    if (name !== "style") {
+      return;
+    }
     const cssText = value ?? "";
-    if (name === "style" && this.#style && this.#style.cssText !== cssText) {
+    // Before the mutation's style change is noted: an inline transition starts with it.
+    if (!this._document._mayAnimate) {
+      this._document._noteAnimationText(cssText);
+    }
+    if (this.#style && this.#style.cssText !== cssText) {
       this.#style._setCssTextFromAttribute(cssText);
     }
   }

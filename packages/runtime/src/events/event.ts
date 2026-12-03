@@ -807,6 +807,30 @@ const legacyEventTypes = new Map([
   ["transitionend", "webkitTransitionEnd"]
 ]);
 
+// The types whose listeners see CSS animation frames' events, legacy ones included.
+const animationEventTypes = new Set([
+  "animationstart",
+  "animationiteration",
+  "animationend",
+  "animationcancel",
+  "transitionrun",
+  "transitionstart",
+  "transitionend",
+  "transitioncancel",
+  "webkitAnimationStart",
+  "webkitAnimationIteration",
+  "webkitAnimationEnd",
+  "webkitTransitionEnd"
+]);
+
+// Told of a target's first listener or handler of one of animationEventTypes (rendering.ts
+// runs CSS animation frames only where they are observed).
+let animationListenerHook: ((target: EventTarget) => void) | null = null;
+
+export function setAnimationListenerHook(hook: (target: EventTarget) => void): void {
+  animationListenerHook = hook;
+}
+
 type EventPath = (EventTarget | null)[];
 /** A target whose event path may leave ancestors that cannot observe the event as null. */
 type EventTargetWithPath = EventTarget & {
@@ -910,6 +934,9 @@ export class EventTarget {
     if (!listeners) {
       listeners = [];
       listenerMap.set(type, listeners);
+      if (animationEventTypes.has(type)) {
+        animationListenerHook?.(this);
+      }
     }
     // On a long list, a callback never added to a long list (such as the
     // fresh closure each MediaQueryList adds to its window) cannot be a
@@ -1859,6 +1886,9 @@ function updateEventHandlerSlot(target: EventTarget, type: string, active: boole
   if (listeners === undefined) {
     listeners = [];
     listenerMap.set(type, listeners);
+    if (animationEventTypes.has(type)) {
+      animationListenerHook?.(target);
+    }
   }
   listeners.push({
     callback: eventHandlerSlotCallback,

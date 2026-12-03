@@ -1,7 +1,7 @@
 import { setAttributeOf } from "../attribute-access.js";
 import { DOMException } from "../errors.js";
 import type { Element } from "../index.js";
-import { bumpCssMutationVersion } from "./css-namespace.js";
+import { bumpCssMutationVersion, noteCssomText } from "./css-namespace.js";
 import type { CSSRule, StyloRuleBlock } from "./cssom.js";
 
 /** A Stylo declaration block: native-core's StyloDeclarations. */
@@ -344,6 +344,9 @@ export class CSSStyleDeclaration {
   }
 
   #setCssText(value: string, sync: boolean): void {
+    if (this.parentRule) {
+      noteCssomText(String(value));
+    }
     if (this.#native) {
       this.#pendingText = String(value);
       if (this.#sharesRuleBlock) {
@@ -521,6 +524,8 @@ export class CSSStyleDeclaration {
           this.#syncText(cssText);
         }
       } else if (stylo.setProperty(property, text, lowerPriority === "important") === 1) {
+        // A rule's transition or animation may apply to any document.
+        noteCssomText(property);
         this.#changed();
       }
       return;
@@ -571,7 +576,7 @@ export class CSSStyleDeclaration {
     // A rule's declarations feed computed styles, which are cached by the
     // CSS version; inline styles go through the style attribute instead.
     if (this.parentRule) {
-      bumpCssMutationVersion();
+      bumpCssMutationVersion(this.parentRule.parentStyleSheet);
     }
   }
 

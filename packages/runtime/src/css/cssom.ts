@@ -1,6 +1,10 @@
 import { DOMException } from "../errors.js";
 import type { Node } from "../index.js";
-import { bumpCssMutationVersion, recordSelectorAttributeNames } from "./css-namespace.js";
+import {
+  bumpCssMutationVersion,
+  noteCssomText,
+  recordSelectorAttributeNames
+} from "./css-namespace.js";
 import { CSSStyleDeclaration, throwStyloMutateError } from "./style-declaration.js";
 import type { NativeDeclarations } from "./style-declaration.js";
 
@@ -375,7 +379,7 @@ export class CSSGroupingRule extends CSSRule {
     this._rules[normalizedIndex]?._styloResolve();
     throwStyloMutateError(native.deleteRule(this._styloPath(), normalizedIndex), "");
     this._rules.splice(normalizedIndex, 1);
-    bumpCssMutationVersion();
+    bumpCssMutationVersion(this.parentStyleSheet);
   }
 
   insertRule(ruleText: string, index?: number): number {
@@ -389,7 +393,8 @@ export class CSSGroupingRule extends CSSRule {
     );
     const rule = buildStyloRule(this.parentStyleSheet!, this, [...path, normalizedIndex]);
     this._rules.splice(normalizedIndex, 0, rule);
-    bumpCssMutationVersion();
+    noteSheetText(this.parentStyleSheet, String(ruleText));
+    bumpCssMutationVersion(this.parentStyleSheet);
     return normalizedIndex;
   }
 }
@@ -437,7 +442,7 @@ export class CSSStyleRule extends CSSGroupingRule {
       this.#selectorText = String(value).trim();
     }
     recordSelectorAttributeNames(this.#selectorText);
-    bumpCssMutationVersion();
+    bumpCssMutationVersion(this.parentStyleSheet);
   }
 
   get cssText(): string {
@@ -519,7 +524,7 @@ export class CSSMediaRule extends CSSConditionRule {
         const path = this._styloPath();
         native.setMediaText(path, this.#media.mediaText);
         this.#media.splice(0, this.#media.length, ...parseMediaList(native.rulePrelude(path)));
-        bumpCssMutationVersion();
+        bumpCssMutationVersion(this.parentStyleSheet);
       }
     });
   }
@@ -740,7 +745,7 @@ export class CSSImportRule extends CSSRule {
       const native = this._styloSheet();
       if (native) {
         native.setImportMedia(this._styloPath(), this.#media.mediaText);
-        bumpCssMutationVersion();
+        bumpCssMutationVersion(this.parentStyleSheet);
       }
     });
   }
@@ -849,7 +854,7 @@ export class CSSKeyframeRule extends CSSRule {
       );
     }
     this.#keyText = native.rulePrelude(path);
-    bumpCssMutationVersion();
+    bumpCssMutationVersion(this.parentStyleSheet);
   }
 
   get cssText(): string {
@@ -892,7 +897,7 @@ export class CSSKeyframesRule extends CSSRule {
     const name = String(value);
     const native = this._styloSheet();
     if (native?.setKeyframesName(this._styloPath(), name)) {
-      bumpCssMutationVersion();
+      bumpCssMutationVersion(this.parentStyleSheet);
     }
     this.#name = name;
   }
@@ -909,7 +914,7 @@ export class CSSKeyframesRule extends CSSRule {
       this._rules.length
     ]) as CSSKeyframeRule;
     this._rules.push(keyframe);
-    bumpCssMutationVersion();
+    bumpCssMutationVersion(this.parentStyleSheet);
   }
 
   deleteRule(key: string): void {
@@ -919,7 +924,7 @@ export class CSSKeyframesRule extends CSSRule {
     this._rules[index]?._styloResolve();
     if (index !== -1 && native.deleteKeyframe(path, index)) {
       this._rules.splice(index, 1);
-      bumpCssMutationVersion();
+      bumpCssMutationVersion(this.parentStyleSheet);
     }
   }
 
@@ -1065,6 +1070,20 @@ function loadImport(
   return true;
 }
 
+/**
+ * Notes rule text an edit adds to `sheet`: a style or link element's sheet applies to the
+ * element's document, others (constructed or imported sheets) to any.
+ */
+function noteSheetText(sheet: CSSStyleSheet | null, text: string): void {
+  const document = (sheet?.ownerNode as { ownerDocument?: unknown } | null | undefined)
+    ?.ownerDocument as { _noteAnimationText?(text: string): void } | null | undefined;
+  if (document?._noteAnimationText) {
+    document._noteAnimationText(text);
+  } else {
+    noteCssomText(text);
+  }
+}
+
 /** A sheet for a style or link element, which replace() and replaceSync() refuse. */
 export function createOwnedStyleSheet(cssText = "", owner: Node | null = null): CSSStyleSheet {
   creatingOwnedSheet = true;
@@ -1140,7 +1159,7 @@ export class CSSStyleSheet extends StyleSheet implements RuleListSource {
     const disabled = Boolean(value);
     if (disabled !== this.#disabled) {
       this.#disabled = disabled;
-      bumpCssMutationVersion();
+      bumpCssMutationVersion(this);
     }
   }
 
@@ -1204,7 +1223,7 @@ export class CSSStyleSheet extends StyleSheet implements RuleListSource {
     const sheetTitle = title || null;
     if (sheetTitle !== this.#title) {
       this.#title = sheetTitle;
-      bumpCssMutationVersion();
+      bumpCssMutationVersion(this);
     }
   }
 
@@ -1278,7 +1297,8 @@ export class CSSStyleSheet extends StyleSheet implements RuleListSource {
     recordSelectorAttributeNames(text);
     // The rule's object is made when an index reaches it.
     this.#rules?.splice(normalizedIndex, 0, undefined);
-    bumpCssMutationVersion();
+    noteSheetText(this, text);
+    bumpCssMutationVersion(this);
     return normalizedIndex;
   }
 
@@ -1291,7 +1311,7 @@ export class CSSStyleSheet extends StyleSheet implements RuleListSource {
     if (removed) {
       detachRule(removed);
     }
-    bumpCssMutationVersion();
+    bumpCssMutationVersion(this);
   }
 
   // The legacy aliases Chromium keeps (CSSOM "Legacy CSSStyleSheet members").
@@ -1342,10 +1362,13 @@ export class CSSStyleSheet extends StyleSheet implements RuleListSource {
     // The rule objects record their selectors' attribute names, which decide what
     // attribute changes restyle; without them, the text does.
     recordSelectorAttributeNames(cssText);
+    if (this.#constructed) {
+      noteCssomText(cssText);
+    }
     // The rule list (`cssRules`) keeps its identity, as in Chromium; the rule objects
     // are made again as indexes reach them.
     this.#rules = null;
-    bumpCssMutationVersion();
+    bumpCssMutationVersion(this);
   }
 }
 
@@ -1540,7 +1563,7 @@ function setAdoptedSheet(list: CSSStyleSheet[], index: number, value: unknown): 
   }
   checkAdoptedSheet(value);
   defineAdoptedSheet(list, index, value);
-  bumpCssMutationVersion();
+  bumpCssMutationVersion(list);
   return true;
 }
 
@@ -1555,7 +1578,7 @@ function setAdoptedSheetsLength(list: CSSStyleSheet[], value: unknown): boolean 
   }
   if (length < list.length) {
     list.length = length;
-    bumpCssMutationVersion();
+    bumpCssMutationVersion(list);
   }
   return true;
 }
@@ -1600,7 +1623,7 @@ const adoptedSheetsHandler: ProxyHandler<CSSStyleSheet[]> = {
         return false;
       }
       list.length = index;
-      bumpCssMutationVersion();
+      bumpCssMutationVersion(list);
       return true;
     }
     if (key === "length") {
@@ -1646,7 +1669,7 @@ export function replaceAdoptedStyleSheets(sheets: CSSStyleSheet[], value: unknow
     defineAdoptedSheet(sheets, index, next[index] as CSSStyleSheet);
   }
   // Cached computed styles are keyed by the CSS version.
-  bumpCssMutationVersion();
+  bumpCssMutationVersion(sheets);
 }
 
 function notConstructedError(method: string): DOMException {

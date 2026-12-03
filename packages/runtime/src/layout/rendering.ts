@@ -13,8 +13,10 @@ import {
 } from "../css/cssom.js";
 import {
   cssMutationVersion,
+  cssomMayAnimate,
   enableStyloSupports,
-  enablePresentationalHintAttributes
+  enablePresentationalHintAttributes,
+  setCssMutationListener
 } from "../css/css-namespace.js";
 import { createRequire } from "node:module";
 import { happyDOMApiOf } from "../internal-symbols.js";
@@ -33,7 +35,7 @@ import {
   type ShadowRoot
 } from "../index.js";
 import { AnimationEvent, TransitionEvent } from "../events/event-types.js";
-import { trustedEvent } from "../events/event.js";
+import { setAnimationListenerHook, trustedEvent } from "../events/event.js";
 import {
   setCssAnimationHost,
   syncCssAnimations,
@@ -439,9 +441,12 @@ export function disposeDocumentRendering(document: Document): void {
   renderingDisposed.add(document);
   styloSheetInputs.delete(document);
   styloPushedSheets.delete(document);
-  // The memo is the one strong reference rendering keeps to a document.
+  // The memo is one of the two strong references rendering keeps to a document.
   if (animationTimeMemo.document === document) {
     clearAnimationTimeMemo();
+  }
+  if (frameCheckAfterRead === document) {
+    frameCheckAfterRead = null;
   }
   (document._native as unknown as { disposeRendering?(): void }).disposeRendering?.();
   // Cached boxes and styles were computed with the engines.
@@ -641,6 +646,16 @@ export function styloBindingFor(element: Element): StyloBinding | null {
     );
     styloPushedSheets.set(document, { version: sheetsKey, viewport, sheets });
     bumpRenderInputs();
+    // Text the hooks miss (a <style> inserted inside a subtree, parsed inline styles)
+    // reaches the engine here. No style change comes with it: a frame is due only if
+    // the flush after the push starts something (styloReadStartedAnimations).
+    if (!document._mayAnimate && binding.styloMayAnimate()) {
+      trackAnimationDocument(document);
+      document._mayAnimate = true;
+      if (document._animationObserved || observedAnywhere) {
+        frameCheckAfterRead = document;
+      }
+    }
   }
   pushShadowSheets(
     binding,
@@ -840,6 +855,9 @@ export function computedStyleFor(element: Element, pseudo?: string): CSSStyleDec
   const style =
     (rendered && styloComputedStyleFor(element, documentVersion, pseudoKey || undefined)) ||
     (emptyComputedStyle ??= internalDeclaration(() => new CSSStyleDeclaration()));
+  if (frameCheckAfterRead !== null && frameCheckAfterRead === document) {
+    styloReadStartedAnimations(document);
+  }
   if (cached) {
     cached.document = document;
     cached.treeVersion = treeVersion;
@@ -879,7 +897,8 @@ export function computedStyleFor(element: Element, pseudo?: string): CSSStyleDec
 /**
  * Moves the document's Stylo animation timeline to now, so a style change starts its
  * transitions now and running ones apply their current values. Returns the time while
- * animations or transitions run (which then key cached styles), else 0.
+ * animations or transitions run (which then key cached styles), else a value that
+ * changes with each animation frame (which can end them without a mutation).
  */
 function styloAnimationTime(document: Document): number {
   const binding = document._native as unknown as StyloBinding;
@@ -899,7 +918,7 @@ function styloAnimationTime(document: Document): number {
     return memo.time;
   }
   binding.styloSetAnimationTime(now);
-  const time = binding.styloAnimating() ? now : 0;
+  const time = binding.styloAnimating() ? now : -document._animationEpoch;
   if (lastAnimationTime.get(document) !== time) {
     lastAnimationTime.set(document, time);
     bumpRenderInputs();
@@ -930,13 +949,19 @@ function clearAnimationTimeMemo(): void {
 // Per document, what styloAnimationTime last returned.
 const lastAnimationTime = new WeakMap<object, number>();
 
-// The timeline time of the current task. Like a browser frame's, it stays the same
-// for reads in one task, unless the clock moved by a millisecond or more since (fake
-// timers advanced, or the task ran long).
-let taskTime: number | null = null;
+// Counts microtask checkpoints in which a timeline was read: a document's timeline time
+// stays the same for reads in one, as a browser frame's does, unless the clock moved by a
+// millisecond or more since (fake timers advanced, or the task ran long).
+let taskSerial = 0;
+let taskSerialQueued = false;
 
-// Per document, the last clock reading and the timeline time it gave (documentTime).
-const documentClocks = new WeakMap<object, { source: number; time: number }>();
+// Per document, the last clock reading and the timeline time it gave, and the time of
+// the checkpoint `serial` (documentTime). Each document has its own: windows' clocks
+// differ (fake timers installed for one).
+const documentClocks = new WeakMap<
+  object,
+  { source: number; time: number; serial: number; taskTime: number }
+>();
 
 /**
  * The document timeline's time: it follows the window's performance.now(), which fake
@@ -950,37 +975,212 @@ function documentTime(document: Document): number {
   // never goes back, so following the clock there would freeze running transitions.
   let clock = documentClocks.get(document);
   if (!clock) {
-    clock = { source, time: source };
+    clock = { source, time: source, serial: -1, taskTime: 0 };
     documentClocks.set(document, clock);
   } else {
     clock.time += Math.max(0, source - clock.source);
     clock.source = source;
   }
   const now = clock.time;
-  if (taskTime === null) {
+  if (!taskSerialQueued) {
+    taskSerialQueued = true;
     queueMicrotask(() => {
-      taskTime = null;
+      taskSerialQueued = false;
+      taskSerial++;
     });
-  } else if (now - taskTime < 1) {
-    return taskTime;
   }
-  taskTime = now;
+  if (clock.serial === taskSerial && now - clock.taskTime < 1) {
+    return clock.taskTime;
+  }
+  clock.serial = taskSerial;
+  clock.taskTime = now;
   return now;
 }
 
 // Documents with an animation frame scheduled, and the setTimeout it was scheduled with.
 const animationTicks = new WeakMap<object, typeof globalThis.setTimeout>();
 
-/**
- * Called after style-relevant mutations: when the document's styles mention CSS
- * transitions or animations, the next animation frame restyles it, so transitions and
- * animations start and fire their events even if nothing reads a computed style.
- */
-export function noteStyleMutation(document: Document): void {
-  if ((document._native as unknown as StyloBinding).styloMayAnimate()) {
+// When CSS animation frames run (docs/design/stylo-servo-gaps.md, "Animation frames").
+// A style change in a document whose CSS may animate (`_mayAnimate`, from the text of its
+// style sheets and inline styles) gets a frame, which restyles at that frame's time as a
+// browser's does, so transitions start then and fire their events without a style read.
+// Frames continue while transitions or finite animations run only where something can see
+// them (`_animationObserved`: an event listener or handler, or getAnimations()); a computed
+// style read restyles at the current time anyway.
+
+// How long after a style change its frame runs (scheduleAnimationTick's timer).
+const frameDelay = 16;
+
+// A document whose sheets a read pushed first, learning that they may animate: once the
+// read's flush ran, a frame is scheduled if it started anything that needs frames.
+let frameCheckAfterRead: Document | null = null;
+
+function styloReadStartedAnimations(document: Document): void {
+  frameCheckAfterRead = null;
+  if ((document._native as unknown as StyloBinding).styloNeedsAnimationTicks()) {
     scheduleAnimationTick(document);
   }
 }
+
+// Documents whose CSS may animate or whose frames are observed: CSSOM edits, which
+// change no document, reach them as style changes. Held weakly.
+let animationDocuments: WeakRef<Document>[] = [];
+
+// Set once a node of a document without a window got an animation or transition event
+// listener: the frames of every document are then observed.
+let observedAnywhere = false;
+
+// When animationDocuments reaches this length, collected documents are dropped from it.
+let animationDocumentsPruneAt = 64;
+
+function trackAnimationDocument(document: Document): void {
+  if (document._mayAnimate || document._animationObserved) {
+    return;
+  }
+  if (animationDocuments.length >= animationDocumentsPruneAt) {
+    animationDocuments = animationDocuments.filter((reference) => {
+      const tracked = reference.deref();
+      return tracked !== undefined && !renderingDisposed.has(tracked);
+    });
+    animationDocumentsPruneAt = Math.max(64, animationDocuments.length * 2);
+  }
+  animationDocuments.push(new WeakRef(document));
+}
+
+/** The document's CSS mentions transitions or animations (Document._noteAnimationText). */
+export function noteMayAnimate(document: Document): void {
+  trackAnimationDocument(document);
+  document._mayAnimate = true;
+  // Browsers style a document at every frame, so a change, even in the task that set
+  // the transition, has a style to transition from. A document never styled here is
+  // styled now.
+  const root = document.documentElement;
+  if (
+    root !== null &&
+    document.defaultView &&
+    !styloPushedSheets.has(document) &&
+    !renderingDisposed.has(document)
+  ) {
+    const binding = styloBindingFor(root);
+    if (binding) {
+      binding.styloSetAnimationTime(documentTime(document));
+      clearAnimationTimeMemo();
+      binding.styloComputedValue(
+        (root as unknown as { _nativeId: number })._nativeId,
+        "display",
+        document._styleVersion(),
+        undefined
+      );
+    }
+  }
+  noteStyleMutation(document);
+}
+
+/**
+ * Called after style-relevant mutations: when the document's CSS mentions transitions or
+ * animations, the next animation frame restyles it, so transitions and animations start
+ * and fire their events even if nothing reads a computed style.
+ */
+export function noteStyleMutation(document: Document): void {
+  if (document._mayAnimate || cssomMayAnimate()) {
+    scheduleAnimationTick(document);
+  }
+}
+
+/** Something can see the document's animation frames from now on. */
+function observeAnimationFrames(document: Document): void {
+  if (document._animationObserved) {
+    return;
+  }
+  trackAnimationDocument(document);
+  document._animationObserved = true;
+  // Transitions may be running without frames.
+  if (
+    (document._mayAnimate || cssomMayAnimate()) &&
+    (document._native as unknown as StyloBinding).styloNeedsAnimationTicks()
+  ) {
+    scheduleAnimationTick(document);
+  }
+}
+
+// CSSOM edits change the styles of the documents using the sheet: an element's sheet
+// applies to its document, a document's adopted sheet list to it; for constructed and
+// shadow-adopted sheets, every tracked document.
+setCssMutationListener((source) => {
+  if (animationDocuments.length === 0) {
+    return;
+  }
+  let sheet = source instanceof CSSStyleSheet ? source : null;
+  while (sheet?.parentStyleSheet) {
+    sheet = sheet.parentStyleSheet;
+  }
+  const owner = sheet?.ownerNode?.ownerDocument;
+  if (owner) {
+    if (!renderingDisposed.has(owner)) {
+      noteStyleMutation(owner);
+    }
+    return;
+  }
+  let kept = 0;
+  let found = false;
+  for (const reference of animationDocuments) {
+    const document = reference.deref();
+    if (document !== undefined && !renderingDisposed.has(document)) {
+      animationDocuments[kept++] = reference;
+      if (Array.isArray(source) && document._adoptedSheets() === source) {
+        noteStyleMutation(document);
+        found = true;
+      }
+    }
+  }
+  animationDocuments.length = kept;
+  if (found) {
+    return;
+  }
+  for (let index = 0; index < kept; index++) {
+    noteStyleMutation(animationDocuments[index].deref()!);
+  }
+});
+
+// An animation or transition event listener or handler makes its document's frames
+// observed.
+setAnimationListenerHook((target) => {
+  const candidate = target as {
+    nodeType?: unknown;
+    ownerDocument?: Document | null;
+    document?: Document | null;
+  };
+  let document: Document | null | undefined;
+  if (candidate.nodeType === 9) {
+    document = target as unknown as Document;
+  } else if (typeof candidate.nodeType === "number") {
+    document = candidate.ownerDocument ?? null;
+  } else {
+    // A window; other targets get no animation events.
+    document = candidate.document;
+    if (!document || document.nodeType !== 9) {
+      return;
+    }
+  }
+  if (document && document.defaultView) {
+    observeAnimationFrames(document);
+    return;
+  }
+  // The node may move to a rendered document later.
+  if (!observedAnywhere) {
+    observedAnywhere = true;
+    for (const reference of animationDocuments) {
+      const tracked = reference.deref();
+      if (
+        tracked !== undefined &&
+        (tracked._mayAnimate || cssomMayAnimate()) &&
+        (tracked._native as unknown as StyloBinding).styloNeedsAnimationTicks()
+      ) {
+        scheduleAnimationTick(tracked);
+      }
+    }
+  }
+});
 
 // Frames run on the global timers as they are when scheduled, so a test's fake timers
 // advance CSS animations and transitions (as they drive requestAnimationFrame in
@@ -1001,7 +1201,7 @@ function scheduleAnimationTick(document: Document, due = false): void {
       animationTicks.delete(document);
     }
     runAnimationTick(document);
-  }, 16) as unknown as { unref?(): void };
+  }, frameDelay) as unknown as { unref?(): void };
   timer?.unref?.();
 }
 
@@ -1038,6 +1238,9 @@ function runAnimationTick(document: Document): void {
   }
   const now = documentTime(document);
   binding.styloSetAnimationTime(now);
+  // The restyle can end transitions and animations without a mutation: cached computed
+  // styles key on the epoch (styloAnimationTime).
+  document._animationEpoch++;
   clearAnimationTimeMemo();
   const events = binding.styloTickAnimations();
   bumpRenderInputs();
@@ -1065,9 +1268,9 @@ function runAnimationTick(document: Document): void {
       )
     );
   }
-  // Frames continue while events are due: an infinite animation alone schedules none, so
-  // vi.runAllTimers() still ends.
-  if (binding.styloNeedsAnimationTicks()) {
+  // Frames continue while events are due and something can see them: an infinite
+  // animation alone schedules none, so vi.runAllTimers() still ends.
+  if ((document._animationObserved || observedAnywhere) && binding.styloNeedsAnimationTicks()) {
     scheduleAnimationTick(document);
   }
 }
@@ -1101,10 +1304,13 @@ setCssAnimationHost({
     return documentTime(document as Document);
   },
   mayAnimate(document) {
-    const root = (document as Document).documentElement;
-    return root !== null && (document as Document)._native !== undefined
-      ? (styloBindingFor(root)?.styloMayAnimate() ?? false)
-      : false;
+    const doc = document as Document;
+    const root = doc.documentElement;
+    // Pushing the sheets notes what their text says.
+    if (root === null || doc._native === undefined || !styloBindingFor(root)) {
+      return false;
+    }
+    return doc._mayAnimate || cssomMayAnimate();
   },
   list(document) {
     const doc = document as Document;
@@ -1120,6 +1326,8 @@ setCssAnimationHost({
     if (!binding) {
       return null;
     }
+    // The objects settle and finish with frames.
+    observeAnimationFrames(doc);
     binding.styloSetAnimationTime(documentTime(doc));
     clearAnimationTimeMemo();
     const raw = binding.styloCssAnimations();
