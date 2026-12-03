@@ -852,12 +852,15 @@ export class Range {
       );
     }
 
-    for (const node of nodesToRemove) {
-      node.parentNode?._removeChild(node);
-    }
-
+    // Chromium (Range::ProcessContents) changes both partial text nodes before removing the
+    // nodes between them, so observers get the end text's record before the removals; the
+    // DOM Standard removes first. Chromium-specific.
     if (isCharacterData(this.endContainer)) {
       replaceCharacterData(this.endContainer, 0, this.endOffset, "");
+    }
+
+    for (const node of nodesToRemove) {
+      node.parentNode?._removeChild(node);
     }
 
     setRangeBoundaries(this, newNode, newOffset, newNode, newOffset);
@@ -1083,6 +1086,10 @@ export class Range {
     const containedChildren = [...commonAncestor.childNodes].filter((node) =>
       isContained(node, this)
     );
+    // Before anything changes, as the DOM Standard has it.
+    if (containedChildren.some((child) => child.nodeType === DOCUMENT_TYPE_NODE)) {
+      throw new DOMException("Invalid document type element.", "HierarchyRequestError");
+    }
 
     if (firstPartialContainedChild && isCharacterData(firstPartialContainedChild)) {
       const clone = this.startContainer.cloneNode(false);
@@ -1110,20 +1117,24 @@ export class Range {
       clone._appendChild(extract ? subRange.extractContents() : subRange.cloneContents());
     }
 
-    for (const child of containedChildren) {
-      if (child.nodeType === DOCUMENT_TYPE_NODE) {
-        throw new DOMException("Invalid document type element.", "HierarchyRequestError");
-      }
-      fragment._appendChild(extract ? child : child.cloneNode(true));
-    }
-
+    // Chromium (Range::ProcessContents) changes the end text before moving the nodes between,
+    // so observers get its record first; the DOM Standard moves them first. The fragment's
+    // order is the same either way. Chromium-specific.
+    let lastTextClone: Node | null = null;
     if (lastPartialContainedChild && isCharacterData(lastPartialContainedChild)) {
-      const clone = this.endContainer.cloneNode(false);
-      setCharacterData(clone, getCharacterData(this.endContainer).slice(0, this.endOffset));
-      fragment._appendChild(clone);
+      lastTextClone = this.endContainer.cloneNode(false);
+      setCharacterData(lastTextClone, getCharacterData(this.endContainer).slice(0, this.endOffset));
       if (extract) {
         replaceCharacterData(this.endContainer, 0, this.endOffset, "");
       }
+    }
+
+    for (const child of containedChildren) {
+      fragment._appendChild(extract ? child : child.cloneNode(true));
+    }
+
+    if (lastTextClone) {
+      fragment._appendChild(lastTextClone);
     } else if (lastPartialContainedChild) {
       const clone = lastPartialContainedChild.cloneNode(false);
       fragment._appendChild(clone);

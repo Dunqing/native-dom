@@ -50,6 +50,11 @@ new Window({ browser: "firefox" });
 | API availability             | Chromium's globals and members (`webkit*` aliases, missing touch handlers)                  | Firefox's (`moz*` members where tests look for them, no Chromium-only APIs) |
 | Browser-mode input           | Chromium's input semantics in `packages/vitest/src/browser` (pointer, keyboard, commands)   | Firefox's, where Playwright's Firefox differs                               |
 
+Observer timing follows Chromium too, labeled in the runtime: mutation observers are
+delivered in creation order at one checkpoint; `normalize()`, `splitText()` and Range
+extraction queue their records in Chromium's order (`mutation.ts`, `node.ts`,
+`character-data.ts`, `range.ts`).
+
 Inventory of "Chromium" mentions on `4724e37`, outside tests and fixtures:
 
 | Package                | Mentions | Files | Main files                                                                                                       |

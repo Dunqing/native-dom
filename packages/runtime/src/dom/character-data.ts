@@ -8,6 +8,7 @@ import {
 import { DOMException } from "../errors.js";
 import { setSelectionToEnd } from "../html-interaction.js";
 import type { NodeId } from "../node-id.js";
+import { characterDataRecordsFirst, hasMutationObservers } from "../mutation.js";
 import { type HTMLSlotElement, HTMLTextAreaElement } from "../index.js";
 import { assignedSlotFor, replaceCharacterData, requireArguments } from "./node-helpers.js";
 import { Node } from "./node.js";
@@ -150,12 +151,21 @@ export class Text extends CharacterData {
     const data = this.data;
     const start = normalizeCharacterDataOffset(data, offset);
     const nextText = this._document.createTextNode(data.slice(start));
-    const parent = this.parentNode;
-    if (parent) {
-      parent._insertBefore(nextText, this.nextSibling);
-      this._document._native.splitTextRanges(this._id, nextText._nativeId, start);
+    const split = () => {
+      const parent = this.parentNode;
+      if (parent) {
+        parent._insertBefore(nextText, this.nextSibling);
+        this._document._native.splitTextRanges(this._id, nextText._nativeId, start);
+      }
+      replaceCharacterData(this, start, data.length - start, "");
+    };
+    // Live ranges split as the DOM Standard has it, while observers get Chromium's record
+    // order: the shortened data, then the inserted node.
+    if (hasMutationObservers(this._document)) {
+      characterDataRecordsFirst(split);
+    } else {
+      split();
     }
-    replaceCharacterData(this, start, data.length - start, "");
     return nextText;
   }
 }

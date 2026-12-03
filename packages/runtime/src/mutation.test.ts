@@ -276,3 +276,69 @@ describe("MutationObserver registrations", () => {
     ).not.toThrow();
   });
 });
+
+describe("MutationObserver record order (Chromium)", () => {
+  const observe = (window: Window, node: Node) => {
+    const observer = new window.MutationObserver(() => {});
+    observer.observe(node, {
+      childList: true,
+      characterData: true,
+      characterDataOldValue: true,
+      subtree: true
+    });
+    return observer;
+  };
+
+  it("queues splitText()'s data change before its insertion", () => {
+    const window = new Window("<p>hello</p>");
+    const p = window.document.querySelector("p")!;
+    const observer = observe(window, p);
+    const range = window.document.createRange();
+    range.setStart(p.firstChild!, 4);
+    (p.firstChild as unknown as Text).splitText(2);
+    expect(observer.takeRecords().map(describeRecord)).toEqual([
+      "characterData|#text|||hello|0|0",
+      "childList|P||||1|0"
+    ]);
+    // Live ranges still split as the DOM Standard has it.
+    expect(range.startContainer).toBe(p.lastChild);
+    expect(range.startOffset).toBe(2);
+    observer.disconnect();
+  });
+
+  it("appends each following text node in turn in normalize()", () => {
+    const window = new Window("<p>he</p>");
+    const p = window.document.querySelector("p")!;
+    p.append("llo", "", "!");
+    const observer = observe(window, p);
+    p.normalize();
+    expect(observer.takeRecords().map(describeRecord)).toEqual([
+      "characterData|#text|||he|0|0",
+      "childList|P||||0|1",
+      "childList|P||||0|1",
+      "characterData|#text|||hello|0|0",
+      "childList|P||||0|1"
+    ]);
+    expect(p.textContent).toBe("hello!");
+    expect(p.childNodes.length).toBe(1);
+    observer.disconnect();
+  });
+
+  it("changes both partial text nodes before moving the nodes between in extractContents()", () => {
+    const window = new Window("<p>ab<i>cd</i>ef</p>");
+    const p = window.document.querySelector("p")!;
+    const observer = observe(window, p);
+    const range = window.document.createRange();
+    range.setStart(p.firstChild!, 1);
+    range.setEnd(p.lastChild!, 1);
+    const fragment = range.extractContents();
+    expect(observer.takeRecords().map(describeRecord)).toEqual([
+      "characterData|#text|||ab|0|0",
+      "characterData|#text|||ef|0|0",
+      "childList|P||||0|1"
+    ]);
+    expect([...fragment.childNodes].map((node) => node.textContent)).toEqual(["b", "cd", "e"]);
+    expect(p.innerHTML).toBe("af");
+    observer.disconnect();
+  });
+});

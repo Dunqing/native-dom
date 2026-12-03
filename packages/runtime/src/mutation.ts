@@ -219,6 +219,34 @@ function deleteTransients(document: Document, id: number): void {
 let pendingObservers: MutationObserver[] = [];
 let deliveryQueued = false;
 let observersCreated = 0;
+// Records an operation holds back to queue in another order (see characterDataRecordsFirst).
+let heldRecords: { observer: MutationObserver; record: MutationRecord }[] | null = null;
+
+/**
+ * Runs `operation` and queues the records it makes with its characterData records first,
+ * as Chromium's splitText() queues the record for the shortened data before the one for
+ * the inserted node (the DOM Standard inserts first). Chromium-specific.
+ */
+export function characterDataRecordsFirst(operation: () => void): void {
+  const outer = heldRecords;
+  const held: { observer: MutationObserver; record: MutationRecord }[] = [];
+  heldRecords = held;
+  try {
+    operation();
+  } finally {
+    heldRecords = outer;
+    for (const { observer, record } of held) {
+      if (record.type === "characterData") {
+        observer._push(record);
+      }
+    }
+    for (const { observer, record } of held) {
+      if (record.type !== "characterData") {
+        observer._push(record);
+      }
+    }
+  }
+}
 
 export class MutationObserver {
   readonly #callback: MutationCallback;
@@ -344,6 +372,10 @@ export class MutationObserver {
 
   /** @internal Queues a record for this observer's next callback. */
   _push(record: MutationRecord): void {
+    if (heldRecords !== null) {
+      heldRecords.push({ observer: this, record });
+      return;
+    }
     this.#records.push(record);
     this.#activate();
   }

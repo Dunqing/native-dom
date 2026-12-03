@@ -1314,7 +1314,10 @@ export class Node extends EventTarget {
       return;
     }
 
-    // As the DOM Standard has it, so observers see its records in order.
+    // Text by text, so observers see its records in order. Chromium's order
+    // (Text::MergeNextSiblingNodesIfPossible): each following text node's data is appended
+    // and that node removed before the next, and an empty one is only removed; the DOM
+    // Standard replaces the data once, then removes them all. Chromium-specific.
     let child = this.firstChild;
     while (child) {
       if (child.nodeType !== Node.TEXT_NODE) {
@@ -1329,26 +1332,18 @@ export class Node extends EventTarget {
         child = next;
         continue;
       }
-      const merged: Node[] = [];
-      let data = "";
+      let mergedLength = length;
       let sibling = child.nextSibling;
       while (sibling?.nodeType === Node.TEXT_NODE) {
-        merged.push(sibling);
-        data += sibling.nodeValue ?? "";
-        sibling = sibling.nextSibling;
-      }
-      if (merged.length === 0) {
-        child = sibling;
-        continue;
-      }
-      replaceCharacterData(child, length, 0, data);
-      let mergedLength = length;
-      for (const node of merged) {
-        this._document._native.mergeTextRanges(child._nativeId, node._nativeId, mergedLength);
-        mergedLength += (node.nodeValue ?? "").length;
-      }
-      for (const node of merged) {
-        this._removeChild(node);
+        const data = sibling.nodeValue ?? "";
+        if (data !== "") {
+          replaceCharacterData(child, mergedLength, 0, data);
+        }
+        this._document._native.mergeTextRanges(child._nativeId, sibling._nativeId, mergedLength);
+        mergedLength += data.length;
+        const next: Node | null = sibling.nextSibling;
+        this._removeChild(sibling);
+        sibling = next;
       }
       child = sibling;
     }
