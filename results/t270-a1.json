@@ -1,0 +1,42 @@
+{
+  "task": "t270",
+  "attempt": 1,
+  "status": "blocked",
+  "main_sha": "f794627 (712ca81 rebased onto main fe25d54; runtime fix only)",
+  "reviewed": [
+    "712ca81 fix(runtime): turn line breaks into br when setting innerText",
+    "a5de0d5 docs: recommend a V8 heap cap for runners that keep one window"
+  ],
+  "landed": [
+    "f794627 = 712ca81 on fe25d54, Dunqing %an/%cn"
+  ],
+  "not_landed": "a5de0d5 (docs): its README paragraph says 'with a 512 MB cap the run ran out of memory', but that OOM was measured on main WITHOUT the fix (t268 b2, in the marker test the fix removes). With the fix the slice finishes under a 512 MB cap: 830 MB peak PSS, 86.7 s, 3898/68/38 (this review). The rest of the paragraph matches t268 (1397-1571 -> 910 MB at 1024, Electron 903 MB, wall within noise).",
+  "question": "Docs commit a5de0d5 was not landed (one false sentence). Choose: (a) land it with this sentence replacing 'with a 512 MB cap the run ran out of memory.': 'Size the cap from the suite's live heap: the same slice also finished under a 512 MB cap (830 MB), but before the fix one failing assertion built an 84 MB message and ran out of memory there.' (as a new fix task plus review per the fix-task flow, or landed directly if you say so); (b) land it without the 512 MB clause; (c) drop the docs commit.",
+  "gate": "pass on a5de0d5 (cargo fmt, check, typecheck, test, build, pack:js:check, test:consumer, layout build + layout-gated package tests, release:packages:pack); rebase brought 0fb2b70 and fe25d54 (jest-environment, bench), gate rerun on f794627: pass. First run failed at pnpm -w test only because a fresh checkout needs pnpm -w build first (AGENTS.md gotcha). No native-core/Cargo/workspace-config change. CI disabled until release; no tag, release, npm or workflow action.",
+  "reproduced": "scripts/repro.mjs on main c67ea09 vs head: span.innerText='a\\nb' -> 'a\\nb' vs 'a<br>b'; CRLF/CR/lone CRLF/'\\n\\r' -> one br per break; '' and null unchanged; text-transform has no effect (correct); outerText merge same as before; regression test in runtime-elements.test.ts passes in the gate.",
+  "wpt": "full manifest on a5de0d5 (runtime identical to 712ca81/f794627), release binding without layout md5 1df03209: 99462/106663, 0 unexpected, 1450 s; same as the record.",
+  "vscode": "VS Code 14b51783 core slice (227 files), t268 runner --dom=native --layout --css, Node 24.22.3, same release --features layout binding md5 a53602a7 both sides, one run each: head a5de0d5 1509 MB / 85.8 s / 3898-68-38; base c67ea09 2437 MB / 93.3 s / 3897-69-38; head --max-old-space-size=512 830 MB / 86.7 s / 3898-68-38. Only per-test difference: the markerHoverParticipant multiline test fail -> pass. Matches t269 (1428-1442 vs 2434/3221).",
+  "screen": "pnpm --filter @native-dom/bench screen, base c67ea09 vs head a5de0d5, same binding, --runs=3, 45 s: no row flagged; count rows within 0.2%.",
+  "research_sha": "52840a8",
+  "research_dir": "research/review/2026-12-03-t270/ on research/browser-mode-on-native-dom (README, repro/perf scripts, slice data, screen)",
+  "findings": [
+    "Blocking for a5de0d5 only: README's 512 MB OOM claim is false for the fixed build (see not_landed).",
+    "Follow-up, not blocking (pre-existing in outerText, now also innerText): br comes from public document.createElement('br'): in an XML document (createDocument(null, ...)) it gets the null namespace where the spec and Chromium create an HTML br, and a test spying on document.createElement sees the setter's calls. Fix: create the br through an internal HTML-namespace path.",
+    "Follow-up, not blocking: multi-line set costs ~15 us for 'a\\nb' and ~50 us for 5 lines vs ~2.5 us for the same DOM via innerHTML (JS-created wrapped nodes one at a time); 100k lines ~340-800 ms. No harness suite or screen probe reaches it; a native rendered-text-fragment builder would remove it if one does."
+  ],
+  "summary": [
+    "Runtime fix landed: f794627 on main (712ca81 rebased onto fe25d54, gate rerun, pass). innerText setter now makes one br per CR/LF/CRLF, matching the HTML spec and Chromium; WPT full manifest unchanged (99462, 0 unexpected); screen clean.",
+    "VS Code slice, same binding: 2437 -> 1509 MB peak PSS, 93.3 -> 85.8 s, +1 pass (the marker hover test), no other test change.",
+    "Docs commit a5de0d5 not landed: it says a 512 MB cap OOMs, but with the fix the slice finishes at 830 MB under 512 MB; the OOM was main without the fix. Needs the user's choice of wording."
+  ],
+  "machine_time": "about 1.5 h: 2 gates of ~20 min (+1 aborted), 25 min WPT, 15 min VS Code install, 4.5 min slice, 1 min screen",
+  "gotchas": [
+    "This container's VS Code install: fetch needs the full SHA 14b517830d7f7b814634fb3b104680c2a1f9f102 (a short SHA fails); pin Node 24.22.3 via '. /opt/devtools/lib.sh && pin node 24.22.3'; ripgrep postinstall 403s, seed node_modules/.pnpm/@vscode+ripgrep@1.17.1/node_modules/@vscode/ripgrep/bin/rg from /usr/bin/rg and rerun pnpm install; then node build/next/index.ts transpile.",
+    "Release --features layout builds of one commit gave the same md5 (a53602a7) as t268's build in a fresh target dir here."
+  ],
+  "follow_ups": [
+    "Docs: correct and land the heap-cap paragraph (user's choice in question).",
+    "innerText/outerText br creation through an internal HTML-namespace path (XML documents, createElement spies).",
+    "Optional: native rendered-text-fragment builder if a suite reaches multi-line innerText at volume."
+  ]
+}
