@@ -90,7 +90,9 @@ say which of them native-dom sets, which it recommends, and which are upstream's
   answers later dependency fetches from it (t197, wrapping the worker state's `rpc.fetch`).
   Vitest requests the snapshot at the first dependency fetch, which comes from the setup files,
   so it covers only their graph. base-ui-solid browser mode: fetch wait 89 → 30 ms/file, wall
-  −4.6%. Remove it once Vitest requests the snapshot after the test file's entry (upstream
+  −4.6%. The Node path has no workaround: a suite whose own setup files import local code pays
+  the cost under any environment (n8n, jsdom-style: fixing it saved 10-12% of wall time).
+  Remove it once Vitest requests the snapshot after the test file's entry (upstream
   issue: drafted, to file once native-dom is public; reproduction
   https://stackblitz.com/edit/xwadyg6h; draft, prototype and measurements in
   `research/vitest/data/2026-12-02-warm-snapshot/` on the research branch).
