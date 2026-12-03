@@ -1,0 +1,18 @@
+{
+  "id": "t268",
+  "title": "VS Code slice: where native-dom's extra ~1.5 GB peak PSS goes (research)",
+  "depends_on": [],
+  "files": [
+    "research/browser-mode-on-native-dom research/vscode/<date>-t268/ only (data, scripts, report)",
+    "wip/perf-2-t268 for prototypes (no landing)"
+  ],
+  "brief": "decisions.md 2026-12-03 ~09:54 (relayed by the report session; the user: \"yes\"). Source: the standalone VS Code exploration (session_018ogydc3NbYWJ14sKvCNA2w; branch wip/vscode-exploration @ b0fa0a6, research/vscode/RESULTS.md; VS Code 14b51783, native-dom 09aaeff): VS Code's src/**/test/browser tests run under Node on native-dom at ~98% passing; on a 227-file core slice 3.6x faster than the Electron runner (82.8 vs 298.2 s) but 2.7x the peak PSS (2437 vs 903 MB; 1.8x with the V8 heap capped at 1 GB). Research only, no landing on main. Goal: find where the extra ~1.5 GB goes on the VS Code 227-file slice. Use the exploration's scripts and setup from wip/vscode-exploration and t240's methods (results/t240-a1.json: per-file memory curves, heap snapshot retainers, live contexts). Check whether it is retention across files, whether 3f35001's mock-restore idea (t248) or a similar fix applies, and the native vs V8 split (native-core alloc_counter, RSS vs V8 heap). Use t267's screen if it has landed on main. Propose fixes with their expected memory effect (ranked, size S/M/L), no landing. Measurement budget spirit: slices, not full runs; record machine time used; state commit and build for every number (release binding with --features layout). Write data and the report to research/vscode/<date>-t268/ on research/browser-mode-on-native-dom (Dunqing as %an and %cn); proposals go in the result for backlog.md / the user. CI disabled until release. The release is paused by the user: no tag, release, npm or workflow action. Hold other outward actions; if a permission check refuses an action (e.g. installing VS Code dependencies), don't work around it: report blocked.",
+  "model": null,
+  "status": "running",
+  "session": null,
+  "attempts": 1,
+  "wip_branch": null,
+  "approval": null,
+  "blocked_by": null,
+  "archived": false
+}
