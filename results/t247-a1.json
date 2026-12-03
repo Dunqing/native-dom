@@ -1,0 +1,44 @@
+{
+ "task": "t247",
+ "attempt": 1,
+ "status": "landed",
+ "sha": "09aaeff",
+ "research_sha": "0d7b4ea2dbf90bb3030380e4f751ad01101e70c6",
+ "research_path": "research/browser-mode-on-native-dom: research/browser-mode/data/2026-12-03-t247/ (README.md, probes/, scripts/, whole/, files/)",
+ "wip_branch": "wip/perf-2-t247 (3fcf8d8, measured commit) and wip/perf-2-t247-land (09aaeff, same as main); both can be deleted",
+ "gate": "pass at 09aaeff (rebased squash of 3fcf8d8 onto a76c60c; rerun after the rebase): cargo fmt, pnpm -w check, typecheck, test, build, pack:js:check, test:consumer, layout debug build + per-package tests (runtime 523 with layout), cargo test --features layout (199), clippy -D warnings, release layout build, runtime build+test, native-core build, typecheck:dts, pack --dry-run, release:packages:pack. CI disabled until release.",
+ "summary": "Element.currentCSSZoom added (layout's effective zoom per box, float32 like Chromium: 0.8 reads 0.800000011920929; 1 without layout, for display:none/contents or without a box). client*, offset*, scrollWidth/Height now report the element's own CSS px as Chromium 158's AdjustForAbsoluteZoom::AdjustLayoutUnit(...).Round(): layout value / zoom, truncated to 1/64, rounded, without pixel snapping to the box position (Chromium 158 doesn't snap at any zoom: 184 probed cases match; the old snapSize was wrong in 41/64 flow/flex cases even at zoom 1, so this also changes some zoom-1 values for fractionally positioned boxes). scrollLeft/scrollTop keep whole zoomed px internally, setters and scrollTo/scrollBy multiply, getters return Math.fround(internal/zoom). getComputedStyle used width/height/margin/padding divide by zoom (as t246's insets). Root element keeps the viewport's and document's sizes; its offset* divide by its zoom. getBoundingClientRect/getClientRects stay zoomed. Without layout nothing changes (documented in docs/design/layout-precision.md 'Zoom'). Vuetify's 4 VOverlay 'should stay attached to the activator' zoom tests pass, plus 3 getElementBox zoom tests and base-ui-solid's SelectPopup 'browser zoom' test.",
+ "measured_on": {
+  "base": "c25d932 (parent), release --features layout, md5 520312f9cdcc5404ffeef5efd718dab5",
+  "fix": "3fcf8d8 (same runtime/native-core tree as 09aaeff; main's afd1983 and a76c60c touch only vitest keyboard, bench suites and docs), release --features layout, md5 bf2b8f598d9ebfed121d74d8194be49d; aa = second install of that build",
+  "machine": "Claude Code cloud container, 4 vCPU; Chromium 158 headless shell; t191 install-clean.sh installs"
+ },
+ "pass_counts": {
+  "method": "whole browser project, 1 round per side",
+  "vuetify": "base 1395/1491, fix 1402/1491 (+4 VOverlay CSS zoom 'stay attached to the activator' html/body x 0.8/1.25, +3 box.spec getElementBox zoom 0.6/0.8/1.25)",
+  "bits-ui": "1605/1620 both (pin-input ArrowLeft pair swapped; flaky on both sides per t246)",
+  "preact": "1481/1497 both",
+  "vueuse": "749/766 both",
+  "base-ui-solid": "base 10105/10644, fix 10107/10644 (+SelectPopup 'keeps scrolling the aligned list at browser zoom', +CheckboxIndicator flake)",
+  "umbraco-ui": "1074/1122 both",
+  "bootstrap": "1698/1707 both",
+  "wpt": "full manifest at 3fcf8d8: 99462/106663, 0 unexpected, subtests identical to the recorded report (release binding without layout, as the runner records)"
+ },
+ "timing_pss": {
+  "method": "files mode (t161/t155 lists), maxWorkers 4, warmup + 5 rotating rounds, sides base/fix/aa, tree peak PSS via t75 mem-run2.mjs",
+  "vuetify": "wall median base 29.17 s, fix 28.94 s (-0.8%), aa 28.87 s (A/A -0.2%); peak PSS 1219 / 1230 / 1222 MB (fix +0.9%, A/A -0.7%; ranges base 1175-1241, fix 1194-1242, aa 1207-1257)",
+  "bits-ui": "wall median base 19.32 s, fix 18.77 s (-2.9%), aa 18.94 s (A/A +0.9%); peak PSS 1251 / 1270 / 1247 MB (fix +1.5%, A/A -1.8%; ranges base 1195-1330, fix 1183-1284, aa 1181-1325)",
+  "verdict": "no timing or memory regression outside the spread"
+ },
+ "gotchas": [
+  "Vuetify browser mode needs vitest.package.config.ts and vuetify-commands.ts from scripts/perf/t58/configs/vuetify/ copied into vuetify/packages/vuetify/; t246's setup-bm.sh doesn't copy them, and without them every run exits 1 in about a second with an empty JSON report.",
+  "t191 setup-bm.sh's bits-ui step fails at 'npx svelte-kit sync' (npm: could not determine executable); 'pnpm exec svelte-kit sync' in tests/ and docs/ works.",
+  "Chromium 158 doesn't pixel-snap clientWidth/offsetWidth/scrollWidth/offsetLeft to the box position (probed at zoom 1 too); it rounds the layout-unit value over the zoom."
+ ],
+ "follow_ups": [
+  "Zoomed inline line boxes: under zoom 1.25 a span after a 10px block sits at top 13 here, 12.5 in Chromium 158 (offsetTop 65 vs 64); research t247 probes/q.js.",
+  "Internal scroll range under zoom at a fractional position: max scrollTop 366.4 vs Chromium's 367.2 (clampScrollRange still uses snapSize sizes); research t247 probe-*.txt st5.",
+  "ResizeObserver content/border box sizes and MouseEvent offsetX/offsetY under zoom aren't divided by the effective zoom (Chromium does); not checked against Chromium here."
+ ],
+ "ci": "CI disabled until release"
+}
