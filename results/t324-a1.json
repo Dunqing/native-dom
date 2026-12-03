@@ -1,0 +1,40 @@
+{
+  "task": "t324",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "35e36c4",
+  "main_range": "cbad236..35e36c4",
+  "commits": [
+    "11ffbd3 perf(native-core): record span fragments in linear time (P3)",
+    "fdce5fb fix(native-core): split inline leading and shift sub and sup as Chromium does (C9, C17 sub/sup and empty span)",
+    "6199338 fix(native-core): break lines as nowrap, overflow-wrap, word-break and wbr allow (C4, C11)",
+    "4ce39b1 fix(native-core): measure text in font units and round it per run (C15)",
+    "019bc46 fix(native-core): position absolute boxes against positioned spans and move relative ones (C2)",
+    "35e36c4 fix(native-core): parse colspan with HTML's rules for non-negative integers (C17 colspan)"
+  ],
+  "gate": "pass on 35e36c4 (rebased on cbad236): the AGENTS.md gate (fmt, check, typecheck, test 554+57 skipped, build, pack:js:check, test:consumer, layout build + packages tests) plus the native-core jobs (cargo test --features layout 274 + 233, clippy -D warnings, release layout build, runtime build+test 611, native-core build, typecheck:dts, pack --dry-run) and release:packages:pack. Run in full again after each rebase (b1fd47f, d95e31b, cbad236).",
+  "summary": "F24 landed in 6 commits; every finding reproduced on 7e3f16a first except 'no break after /' (Chrome 158 doesn't break there either; break-after-slash already matched, so dropped). t253 probes vs Chrome 158.0.8127.36: 101 -> 132 of 196 cases match, none broke. All done-condition probes now match: rel-span-abs-child, rel-span-offset, label-input-abs, rel-span-hit, nowrap-inline-blocks(-text), inline-block-baseline, flex-baseline, inline-flex-in-text, sub-sup, empty-inline-block-line, overflow-wrap-anywhere, word-break-all, wbr, flex-min-content, width-keywords; plus 22 extra cases (multi-line/nested/percentage/deep relative spans, break-word vs anywhere min-content, wbr under nowrap) all match except two outside the model (kerning; Chrome's monospace is DejaVu Sans Mono here). P3: 64,000 spans first layout taffy time 280 ms (pre) / 237 ms (wrapping) / 1,069 ms (nowrap) on main -> 25 / 23 / 30 ms (t253 perf/bench-spans.mjs, release layout bindings of 7e3f16a vs the branch; 4x spans ~ 4-5x time). layout-precision.md updated in the commits (half-leading, line breaking, text widths per run, positioned inlines; kerning and monospace as known differences). A regression test per fix in layout/tests.rs.",
+  "verification": {
+    "screen": "pnpm --filter @native-dom/bench screen base=b1fd47f head=80ebf1e (release layout bindings), 3 runs: no CHANGED row, allocation counts identical; layout probe nsPerOp -7% (within spread). No timing claim beyond P3's microbenchmark, so no suite timing (dispatcher: short timing only for a 20%+ change).",
+    "browser_mode_pass_counts": "one native-dom run per side, base b1fd47f vs head 80ebf1e (same tree as landed minus the rebases' unrelated commits): vuetify 1403/1491 both, umbraco-ui 1087/1122 both, bootstrap 1656/1664 both, preact 1484/1497 both, vueuse 748/766 both, base-ui-solid 10145/10644 both, failing test names identical; bits-ui 1607 base vs 1606 head: the extra failure is pin-input 'should handle ArrowLeft navigation correctly', a flake on main (isolated reruns of pin-input.browser.test.ts: base fails one of its two ArrowLeft tests in 3 of 4 runs, head in 3 of 4; it tracks the caret through selection events, not geometry). No pass-count change attributable to this task.",
+    "memory": "Atom stays 12 bytes (const assert). Text under overflow-wrap anywhere/break-word or word-break break-all keeps an atom per character instead of per word (+12 bytes per extra character); in the reached projects these are component-scoped (Vuetify VMessages; Bootstrap card, popover, tooltip, toast, code), not global. RSS probe (t253 bench-mem, 50k rows) is bimodal 65-110 MB on both sides, so it can't resolve a difference; browser-mode peak PSS not timed (no 20% change).",
+    "wpt": "not run: WPT's worker creates windows without layout (packages/bench/src/wpt/worker.ts), so native layout changes can't reach it. happy-dom upstream and jsdom-style real-world suites likewise run without layout."
+  },
+  "dropped": [
+    "C11 'no break after /': Chrome 158 doesn't break after / either (break-after-slash matched before and after).",
+    "C17 attr_px reads width=\"1em\" as 1px: in layout/replaced.rs, outside this task's files, and harmless today (the presentation attribute sets the CSS width; svg-em-attrs matches Chrome)."
+  ],
+  "follow_ups": [
+    "word-break: break-word doesn't parse: Stylo gates it behind the pref layout.css.word-break.break-word.enabled (gecko-only default). Layout already maps it to overflow-wrap: anywhere; enabling it is one set_pref! line in packages/native-core/src/stylo/profile/chromium.rs (Chromium supports the value).",
+    "Monospace model: the font model uses Courier New/Liberation Mono advances (1229/2048 em); Chromium on Linux resolves monospace through fontconfig, here and usually DejaVu Sans Mono (1233/2048 em, other ascent/descent). A 14-char 12px run is 100.83 vs Chrome 101.16. Decide which Chromium setup the model targets.",
+    "bits-ui pin-input 'ArrowLeft navigation' tests are flaky on main in browser mode (both sides fail one of them in ~3 of 4 isolated runs).",
+    "C17 attr_px em units (replaced.rs) if a case appears where CSS doesn't override the attribute."
+  ],
+  "gotchas": [
+    "After a rebase, pnpm -w test runs before pnpm -w build in the gate order, so jest-environment's test of a runtime change that came with the rebase (6d4e636) fails against the stale dist; build first (or rerun after the build step).",
+    "Force-pushing a rebased wip branch is refused by the permission check: pushed rebased work as wip/perf-2-t324-r1, -r2, -r3 instead.",
+    "bench:real:install removes the per-suite links bench:browser creates (suites/browser-<project>), so rerunning one browser test file by hand after a reinstall needs one bench:browser run of that project first.",
+    "The t253 probe harness needs packages/runtime/dist and a release --features layout binding; WPT doesn't use layout, so native layout changes need these probes, not WPT."
+  ],
+  "wip_branch": "wip/perf-2-t324 (first push, pre-rebase), wip/perf-2-t324-r1, wip/perf-2-t324-r2, wip/perf-2-t324-r3 (rebased copies; all superseded by main 35e36c4; for cleanup)"
+}
