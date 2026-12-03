@@ -1,0 +1,78 @@
+{
+ "task": "t254",
+ "attempt": 2,
+ "status": "landed",
+ "research_sha": "e84464a56a0602c13207fdcf06a92766de829488",
+ "research_dir": "research/audit/2026-12-03-t254/ on research/browser-mode-on-native-dom (REPORT.md is the report; probes/ holds the differential runner and the memory and timing scripts; reviewers/r1-r4 hold the four readers' findings.md and scripts; notes.md is the probe log)",
+ "main_sha": "09aaeff92b1318559514aafbe8211e06b234e8ac",
+ "landed_on_main": "nothing (read-only review)",
+ "measured_on": "main 09aaeff; pnpm -w build, then the release binding with --features layout (17,583,712 B, md5 a53602a71c6da1df88b6fad2b7ffb161); Node v22.23.5; Chromium 158.0.8127.36 (Playwright 1.63). Every number is a microbenchmark; the readers' numbers are on the same binding (they did not confirm the profile themselves; the lead built it).",
+ "ci": "CI disabled until release",
+ "gate": "not run (nothing to land); no WPT, happy-dom upstream or real-world run",
+ "findings_by_severity": {
+  "high": 19,
+  "medium": 37,
+  "low": 21,
+  "total": 77
+ },
+ "findings_by_kind": {
+  "high": {
+   "correctness": 13,
+   "memory": 4,
+   "speed": 2
+  },
+  "medium": {
+   "correctness": 24,
+   "memory": 4,
+   "speed": 9
+  },
+  "low": {
+   "correctness": 11,
+   "memory": 3,
+   "speed": 4,
+   "cleanup_tests": 3
+  },
+  "note": "77 entries in REPORT.md after merging; an entry often groups several differences with one cause. The readers' lists hold 120 findings before merging (r1 28, r2 29, r3 31, r4 32)."
+ },
+ "summary": [
+  "1. C1 (high, correctness, S): el.innerHTML = 5 / null / any non-string throws a napi Error (code StringExpected); same for outerHTML, insertAdjacentHTML, shadowRoot.innerHTML, template.innerHTML. Chromium stringifies (null -> ''). dom/element.ts:307-313. Verified: probes/p2b.mjs ioh5-ioh12.",
+  "2. C2 (high, correctness, S-M): insertAdjacentHTML (all four positions), the outerHTML setter and Range.createContextualFragment parse with a hard-coded 'div' context: tbody.insertAdjacentHTML('beforeend', '<tr><td>x</td></tr>') inserts the text 'x'. innerHTML is right. dom/element.ts:1396-1416, :389; range.ts:977. Verified: probes/p4-frag.mjs.",
+  "3. M1 (high, memory, S): every shadow host is kept for the document's life: layout/rendering.ts:158 holds a strong Set of every ShadowRoot (never pruned). 1,320 B of JS heap and about 880 B native per attachShadow() after forced GC. Verified: probes/heap-diff.mjs, retainers.mjs, mem-churn.mjs.",
+  "4. M2 (high, memory + speed, M): MutationObservers live in one process-wide strong Set (mutation.ts:53): never collected without disconnect() (1,055 B each with the target), every mutation visits all of them (2.45 ms per appendChild at 100k), and one observer anywhere, even in another window, puts every document on the observed paths: appendChild+remove 525 -> 2,100 ns, textContent= 287 -> 3,908 ns, innerHTML= 2,507 -> 10,347 ns. Verified: probes/mo-idle.mjs, heap-diff.mjs.",
+  "5. C3 (high, correctness, S): disconnectedCallback doesn't run for children removed by textContent, innerText, replaceChildren(), document.open() or document.title unless some MutationObserver is registered. dom/node.ts:292-309, :1113-1120. Verified: probes/p6b.mjs disc*. Same paths leak undefined dashed elements (M3: 0 of 50 collected, 1.3-2.9 KB each; reviewers/r4/ce-pending-leak.mjs).",
+  "6. C4 (high, correctness + memory, S): new Text() / new Comment() don't store their wrapper (parent.firstChild !== t; after t.remove() the node is freed while script holds it and t.data throws 'invalid node id'), and without a native-dom globalThis.document each call builds a whole Window: 543,200 ns and 47.2 KB RSS per call vs 2,062 ns and 0.55 KB for createTextNode. By reading, that is the Jest environment's case (not run under Jest). character-data-utils.ts:4-7, dom/character-data.ts:80-82.",
+  "7. L1-L3 (high, correctness, S / S-M / M): element.getElementsByTagName(NS) lists keep only the root's id and throw 'invalid node id' after GC; a static list made after a sweep loses its nodes' wrappers (expandos, listeners); document.open()/write() replace the store so old wrappers read and write whichever new node has their id. Verified: reviewers/r4/life-repro-*.mjs, t-docopen.js; reviewers/r3/gc1.mjs, gc2.mjs.",
+  "8. M4 (high, memory + speed, S and S-M): the document's #namespaces/#localNames maps gain an entry per element on common paths (createElementNS with the HTML namespace, every parsed element that gets a wrapper, every cloned element) and never lose one: +241 MB of JS heap over 4M createElementNS(HTML,'div') vs +2.8-4.9 MB for createElement; 50 -> 262 MB over 240k innerHTML replaces with elements wrapped. node-lifetime.md records these maps as 'a small leak'; this is the measured size. The reader's two prototypes bring both to about 0 and run 25-45% faster (reviewers/r3/ab.mjs).",
+  "9. C5-C6 (high, correctness, M and S): custom element reactions run mid-operation: when several nodes are inserted (fragment, append(a,b,c), replaceChildren, before/after, insertAdjacentHTML) the first node's connectedCallback runs before its siblings are in the tree; a throwing callback leaves append() with the remaining nodes not inserted (Chromium inserts all and reports to window.onerror). Verified: probes/p6b.mjs conn*, p9-verify.mjs.",
+  "10. S1-S2 (high, speed, S and M): document.importNode(node, true) is a per-node JavaScript copy, 7-8x slower than cloneNode(true) (1,121 vs 141 us for 301 nodes), keeps 260 vs 13 B of JS heap per node and skips the cloning steps (Lit's template path); connecting + removing a 451-element subtree whose root is one custom element takes 3,197 us vs 9 us (wrapper walk), and any definition adds three napi calls to every setAttribute (251 -> 497 ns).",
+  "Close behind (all high, S): C7 classList.toggle(name, count) / toggleAttribute(name, 0) treat a non-boolean force as absent, and cloneNode(1) throws a napi Error; C8 template.content.appendChild(template) is accepted and the next innerHTML or cloneNode(true) segfaults the process; C9 a MutationObserver on document gets records from every other document (Testing Library's default waitFor target)."
+ ],
+ "gotchas": [
+  "Subagents can't write report files (the Write tool refuses them): their reports come back as text and the lead saves them; extract a large one from the task's output JSONL with a script instead of retyping it.",
+  "Playwright's pre-installed Chromium is 158.0.8127.36, the target version, so a differential runner (probes/diff.mjs: one function run in native-dom and in a page at http://localhost/ through page.route) gives verified Chromium answers in seconds.",
+  "A probe must not call attachShadow on <a> or unknown elements in Chromium (NotSupportedError), and a setContent page is about:blank (base URL results differ); serve http://localhost/ with page.route.",
+  "Churn loops without a macrotask never run finalizers, so retained-per-op numbers include a slot high-water mark (61-67 B per op for plain nodes is not a leak; probes/slots.mjs). Yield with setTimeout and force GC several rounds before reading memory.",
+  "A MutationObserver callback that sets an attribute on its own target loops forever in both engines; guard it in probes.",
+  "The readers' Chromium runs on about:blank can't compare URL results; r3's c1 saved Chromium output predates its switch to http://localhost/."
+ ],
+ "follow_ups": [
+  "Fix C1 (stringify in the markup setters) with tests; S.",
+  "Fix C2 (pass the context element to insertHtmlFragment / replaceWithHtmlFragment / createContextualFragment) with table, select, textarea and title tests; S-M. Runtime change to elements: full WPT.",
+  "Fix M1 (hold shadow roots weakly in layout/rendering.ts styloShadowRoots, or derive them natively) with a node-lifetime test; S. A/B peak PSS on a web-component suite.",
+  "Fix M2 (registrations on the observed node, per-document fast-path count, record built only when wanted; add transient observers, creation-order delivery, cross-document filter C9, callback errors to window.onerror); M. A/B on suites that use Testing Library waitFor.",
+  "Fix C3 + M3 (replace-all paths notify disconnected custom elements and cancel pending upgrades; drop the pending-upgrade list in favor of a native candidate query); S + M.",
+  "Fix C4 (store the wrapper in the Text/Comment/ProcessingInstruction constructors; resolve the document from the constructor's window; never create a Window in activeDocument()); S. Check under @native-dom/jest-environment.",
+  "Fix L1 (owner for getElementsByTagName(NS) lists; S), L2 (static list keeps the context node's wrapper or group; S-M), L3 (document.open/write in the existing store; M, needs native-core).",
+  "Fix M4 (createElementNS HTML fast path; namespace kept on the wrapper; later the namespace code from native metadata); S, S-M, M. Revisits node-lifetime.md's 'small leak' note: needs the user's go and an A/B (Preact browser mode first, t243/t191's lead).",
+  "Fix C5 (a reaction queue per operation, [CEReactions]) and C6 (try/catch + reportException around callbacks); M and S. custom-elements WPT folder plus the full manifest.",
+  "Fix S1 (same-document importNode takes the cloneNode path) and S2 (iterate native candidate ids; definition kept on the wrapper); S and M. A/B on a Lit or web-component suite.",
+  "Fix C7 (Boolean(force), Boolean(deep)), C8 (template contents host in the host-including check; audit B for the native side), each S.",
+  "Medium batch, correctness (REPORT.md 'Medium'): setAttributeNS family, Attr as a Node, attachShadow host names, prepend order, blur on replace/move, documentElement.replaceWith, shadow host adoption, getRootNode composed, slotchange timing, live collections and identity, XML parser errors and XMLSerializer escapes, form-associated callbacks and ElementInternals.labels, illegal constructors, attribute order after remove+set, dataset/DOMStringMap, document.body setter and title, cookie Max-Age (audit E's file), load event bubbling to window.",
+  "Medium batch, memory and speed: shared Proxy handlers for classList/dataset/attributes/collections (about -450 B per object, S); adopted wrappers released; event path cache per document; per-id Window accessors (451 B per distinct id, M); styloMayAnimate cached (40-45 ns per mutation, S-M); cloneNode name copy and group lookup skipped (about 30-35% of a template clone, S); NamedNodeMap refill keyed per element; DOMTokenList keeps what it wrote; form.elements with definitions; native cross-store clone (M-L).",
+  "Tests: a table-driven test that runs each mutation method under the four path combinations (observers or not, custom element definitions or not) and compares callbacks, records and the tree; add WPT folders html/dom/documents/dom-tree-accessors, html/webappapis/dynamic-markup-insertion and domparsing to the selection.",
+  "For audit A/E: M1 is in layout/rendering.ts. For audit B: SVG/MathML innerHTML context and self-closing nesting (reviewers/r2 #3), a native processing-instruction kind, hostIncludingContains for template contents. For audit E: form.elements includes input type=image and has no identity; document.styleSheets and cssRules are arrays.",
+  "For t249 (Mattermost memory under Jest): check C4, M1, M2, M4 and the static window-named-property descriptor map first; the observer Set and that map are per process, so they grow across files in a reused worker.",
+  "Unsafe fast paths: none proposed from this area (the measured costs are in the runtime's JavaScript, not in Rust checks); left to t257's native profile."
+ ],
+ "wip_branch": null
+}
