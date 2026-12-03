@@ -1,0 +1,38 @@
+{
+  "task": "t266",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "1714fce",
+  "main_before": "3a06bf7",
+  "wip_branch": "wip/perf-2-t266",
+  "gate": "pass on 1714fce (full AGENTS.md gate in a fresh container: fmt, check, typecheck, test, build, pack:js:check, test:consumer, layout build + package tests 524/524, release:packages:pack). Fix was already on main 3a06bf7, so no rebase and no re-run.",
+  "review": "Clean. Vitest 5.1.x worker only reads the fs-cache file itself when the result has 'cached' (fetch) or 'tmp' (warm snapshot); the fix strips both and returns own enumerable code/sourceMap getters, so Vitest uses its result as is and the module runner keeps no sliced whole-file strings. Byte-level lastIndexOf on the ASCII separator gives the same split as Vitest's string split. withInlineSourceMap (inspector path) spreads the result, which calls the getters: correct, just no saving. VitestEvaluatedModules reads meta.sourceMap first and the getter memoizes it; vite's meta.code fallback is not reached for files with a separate map. No packages/vitest code reads module.meta. Edge only: the code getter returns undefined if the cache file is deleted between fetch and evaluation (same window Vitest's own read has).",
+  "measured": {
+    "build": "release --features layout, binding md5 bf2b8f598d9ebfed121d74d8194be49d (17.6 MB) shared by all sides (native-core identical between main 3a06bf7 and 1714fce); sides differ only in @native-dom/vitest dist (main has no readCachedModule)",
+    "screen": "pnpm --filter @native-dom/bench screen main vs fix: all runtime counters within spread (the change is in the Vitest worker, which the screen doesn't probe)",
+    "method": "t265 bm4.sh: Vuetify browser mode files mode (t161 list, 72 files, 576 tests), --maxWorkers=4, own fsModuleCachePath per side, warmup + 5 rotating rounds, tree peak PSS (t75 mem-run2); 4-vCPU container, Node 22, 2026-12-03",
+    "vuetify_files": {
+      "main 3a06bf7": "peak PSS 1215 MB mean (1267 1214 1183 1202 1211), wall 32.69 s",
+      "fix 1714fce": "1116 MB (1110 1130 1124 1108 1108), wall 32.90 s",
+      "fix A/A": "1120 MB (1066 1142 1105 1148 1140), wall 31.89 s",
+      "verdict": "PSS -8.0% vs main (fix pooled 1118; A/A 0.4%), matches t265 (fix 1121 vs main 1193, dcde128 1117). Wall -0.9% vs main, within A/A 3.1%. 576/576 every run on every side."
+    },
+    "stack_traces": "A failing spec read back from the fs cache (file with '//# vitestSourceMap=') maps to map.spec.browser.tsx:7:13 under the fix, as on main."
+  },
+  "summary": [
+    "Reviewed t265's fix (readCachedModule in packages/vitest browser rpc wrapper): no defects found; diff matches the done condition.",
+    "Reproduced: Vuetify files-mode peak PSS 1215 MB at main vs 1118 MB with the fix (-8.0%, A/A 0.4%); wall within A/A; 576/576 throughout. Stack traces still map from cached modules.",
+    "Gate passed; pushed 1714fce to main (fast-forward from 3a06bf7, Dunqing %an/%cn)."
+  ],
+  "not_rerun": "bits-ui/base-ui-solid files mode and the 7-project pass counts were not re-measured (t265 measured them on the same packages/vitest change; base-ui-solid etc. use Vitest 5.1.0, which the fix leaves to Vitest). dcde128 not rebuilt: compared with t265's numbers instead.",
+  "gotchas": [
+    "Hook in this environment flags a local branch whose name differs from its upstream as unpushed; name the local branch like the remote wip branch.",
+    "screen's jest-file-cycle probe exits 1 on a worktree with only runtime+vitest built (needs jest-environment built); harmless for a vitest-only change."
+  ],
+  "follow_ups": [
+    "backlog: delete wip/perf-2-t265 and wip/perf-2-t266 (both at 1714fce, now on main).",
+    "t265's open items stand: Vuetify files-mode wall ~2.5-3% vs dcde128 (decision), upstream Vitest issue for the retained fs-cache file (docs say TODO)."
+  ],
+  "ci": "CI disabled until release (not re-enabled)",
+  "outward_actions": "pushed main 3a06bf7..1714fce; pushed wip/perf-2-t266; no tags, PRs, issues, deletions, npm or workflow changes"
+}
