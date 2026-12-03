@@ -1,0 +1,23 @@
+{
+  "id": "t309",
+  "title": "t271 (1)+(2): focus rendering check in one native call; focus bumps style version, not tree version",
+  "depends_on": [
+    "t242"
+  ],
+  "files": [
+    "packages/runtime/src/html-interaction.ts (isRenderedForFocus) in its reorganized location",
+    "packages/runtime/src/dom/document.ts (_setActiveElement version bump only)",
+    "packages/native-core napi/style entry for StyleEngine::check_visibility (display|visibility checks)"
+  ],
+  "brief": "Fix task from t271's addendum to t258's list (decisions.md 2026-12-03 ~15:00, the user's \"go\" to option A). Read results/t271-a1.json and research/realworld/data/2026-12-03-t271/README.md (research 4d998ce on research/browser-mode-on-native-dom). Start from the prototypes on wip/perf-2-t271: ba2acb9 (P2: the focus rendering check, one computed style per flat-tree ancestor today, as one native call using checkVisibility's display|visibility checks via StyleEngine::check_visibility) and c3f7256 (P1: a focus change bumps the mutation/style version only, not the tree version, so tree-keyed caches stay valid). Check Chromium's focusability/rendered checks and that every tree-version consumer is correct when focus moves without a tree change. Done: both changes with regression tests (focus on display:none/visibility:hidden ancestors incl. shadow trees and slots; caches after focus moves), WPT html/interaction/focus, css-display and the shadow-dom folders it reaches (full manifest, since this touches runtime elements) with 0 unexpected and pass counts >= current, the AGENTS.md gate, the screen, and Mattermost shards 1/8+2/8 own cost (t271 expects -1.1 to -1.6 s of 19.6 s). Note: packages/runtime/src/dom/document.ts is also in tier-1 tasks t278 (F02), t284 (F08) and t287 (F11) in other functions; rebase on main before pushing. Model claude-opus-5-5, effort high. Review task: t310. Screen first (pnpm --filter @native-dom/bench screen) and keep timing short (slices and shards, e.g. Mattermost shards 1/8 and 2/8 with the in-process Jest profiler as t271 did; no full-suite rounds). No regressions (time, memory, pass counts); follow Chromium; Stylo only; layout opt-in; memory-first. Unsafe Rust only for a measured hot path with a SAFETY comment, debug_assert where cheap and an A/B. Fix-task flow (board.json fix_task_flow): push the gated, rebased commits to wip/perf-2-<id> and write status landed with wip_branch set and no main SHA; do not push to main; its review task lands it. Hold outward actions; the release is paused (no tag, release, npm or workflow action); CI disabled until release. Commits as Dunqing (%an and %cn, also for rebases). If a permission check refuses an action, report blocked.",
+  "model": "claude-opus-5-5",
+  "effort": "high",
+  "status": "todo",
+  "session": null,
+  "attempts": 0,
+  "wip_branch": null,
+  "approval": null,
+  "blocked_by": null,
+  "archived": false,
+  "review_task": "t310"
+}
