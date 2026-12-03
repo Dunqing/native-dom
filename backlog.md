@@ -197,3 +197,7 @@ Follow-ups reported by workers after the finishing rule (decisions.md 2026-12-01
 - (from t229 img loading, 2026-12-03) decide whether to expose image loading as a public Window/environment option
 - (from t229 img loading, 2026-12-03) lexical DateTimeComponent 6 failures (pre-existing, date-dependent) need a known-failure entry or fix
 - (from t229 img loading, 2026-12-03) tests/compat/wpt/report.json on main doesn't include this task's two record changes until the next full-run refresh (pass-counts.json does)
+- (from t323 F23, 2026-12-03) backlog: hit testing puts an inline formatting context root's text outside spans in the block phase, so a later block's background (negative margin) wins over it; Chromium hits the text (t253 stack-negative-margin). Needs per-root text fragment rects.
+- (from t323 F23, 2026-12-03) backlog: flex and grid items paint as blocks, not atomically like inline-blocks (CSS Flexbox 'paint exactly the same as inline blocks').
+- (from t323 F23, 2026-12-03) backlog: getBoundingClientRect still costs ~2.8 us at depth 500 from the runtime's ancestorScrollOffset (packages/runtime/src/dom/element.ts) walking ancestors in JS; P5's native part is fixed.
+- (from t323 F23, 2026-12-03) backlog (P4 rest): a hit test still walks the whole paint order (~400-495 us at 16,000 rows); skipping subtrees by bounds is the audit's M follow-up.
