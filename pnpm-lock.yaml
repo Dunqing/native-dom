@@ -49,7 +49,7 @@ catalogs:
       specifier: 20.9.0
       version: 20.9.0
     jest-environment-node:
-      specifier: 30.4.1
+      specifier: ^30.4.1
       version: 30.4.1
     jsdom:
       specifier: 29.1.1
