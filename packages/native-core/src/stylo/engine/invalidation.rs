@@ -223,11 +223,15 @@ impl StyleEngine {
             lists.push((parent_el, old, removed, inserted));
         }
 
-        // A node removed from one list and now in another (moved) would walk up from its
-        // old place through links that may now lead back to it, and Stylo's upward
-        // search then never ends. Gecko invalidates each mutation in a tree that is
-        // consistent at that moment; with only the end state here, restyle the trees the
-        // removals came from instead (`:has()` doesn't cross shadow boundaries).
+        // A node removed from one list and now in another (moved) walks from its old
+        // place while every other node uses its new links. Gecko invalidates each
+        // mutation in a tree that is consistent at that moment; with only the end state
+        // here, the mixed links are no tree: walks leave their scope, and can cycle
+        // (`p` left `s`, then `s` moved into `p`), so Stylo's searches never ended.
+        // With a move, restyle instead the `:has()` anchors (elements a `:has()` was
+        // evaluated on, which Stylo flags) that a search could have reached each removed
+        // node from: its old parent's inclusive ancestors, their siblings (`:has(~ a b)`)
+        // and the old parent's children (`:has(+ a)`), within the old parent's tree.
         let moved = removed_links.iter().any(|(&id, links)| {
             store
                 .node(id)
@@ -236,22 +240,44 @@ impl StyleEngine {
                 .is_some_and(|parent| parent != links.parent)
         });
         if moved {
-            let mut scopes: Vec<NodeId> = Vec::new();
-            for links in removed_links.values() {
-                let mut top = links.parent;
-                while let Some(parent) = store.node(top).ok().and_then(|n| n.parent) {
-                    top = parent;
+            let anchor = |id: NodeId| {
+                element(id).is_some_and(|e| {
+                    e.sty().selector_flags().intersects(
+                        Flags::ANCHORS_RELATIVE_SELECTOR
+                            | Flags::ANCHORS_RELATIVE_SELECTOR_NON_SUBJECT,
+                    )
+                })
+            };
+            let children = |id: NodeId| {
+                let mut out = Vec::new();
+                let mut child = store.node(id).ok().and_then(|n| n.first_child);
+                while let Some(c) = child {
+                    out.push(c);
+                    child = store.node(c).ok().and_then(|n| n.next_sibling);
                 }
-                let scope = match store.shadow_host_of(top) {
-                    Some(host) => host,
-                    None => store.document_element(),
-                };
-                if !scopes.contains(&scope) {
-                    scopes.push(scope);
+                out
+            };
+            let mut seen = rustc_hash::FxHashSet::default();
+            let mut parents = rustc_hash::FxHashSet::default();
+            let mut anchors = Vec::new();
+            for links in removed_links.values() {
+                if parents.insert(links.parent) {
+                    anchors.extend(children(links.parent).into_iter().filter(|&c| anchor(c)));
+                }
+                let mut current = Some(links.parent);
+                while let Some(id) = current.filter(|id| seen.insert(*id)) {
+                    let parent = store.node(id).ok().and_then(|n| n.parent);
+                    match parent {
+                        Some(p) => anchors.extend(children(p).into_iter().filter(|&c| anchor(c))),
+                        None => anchors.extend(Some(id).filter(|&id| anchor(id))),
+                    }
+                    current = parent.filter(|&p| element(p).is_some());
                 }
             }
-            for scope in scopes {
-                self.restyle_subtree(store, scope);
+            anchors.sort_unstable_by_key(|id| id.index());
+            anchors.dedup();
+            for id in anchors {
+                self.restyle_subtree(store, id);
             }
             removed_links.clear();
         }

@@ -48,15 +48,19 @@ the flush free would not move browser-mode wall time measurably.
   animations and transitions are canceled (with their cancel events) and its
   animations start again, as in Chromium. Web Animations keep running, as in
   Chromium. Fresh insertions have no styles, so this costs only on moves.
-- **Moves under `:has()` restyle the trees they left.** `:has()` invalidation for
-  a removal puts the removed node back at its old parent while every other node
-  keeps its new links, as Gecko sees a removal. With only the flush's end state,
-  a node moved elsewhere can then reach itself walking up (it left `s`, then `s`
-  moved into it), and Stylo's upward search never ended. When a flush's removals
-  include a node that is now under another parent, the removal pass is skipped and
-  the trees the removals came from (the document, or a shadow host's subtree)
-  restyle instead; insertions are still invalidated precisely. It applies only to
-  flushes with a move and a sheet using `:has()`.
+- **Moves under `:has()` restyle the anchors they left.** `:has()` invalidation
+  for a removal puts the removed node back at its old parent while every other
+  node keeps its new links, as Gecko sees a removal. With only the flush's end
+  state, a node moved elsewhere makes those links no tree: Stylo's walks left
+  their scope, and could cycle (it left `s`, then `s` moved into it), so a flush
+  never ended. When a flush's removals include a node now under another parent,
+  the removal pass is skipped; instead the `:has()` anchors (elements Stylo
+  flagged when it evaluated a `:has()` on them) a search could have reached the
+  removed nodes from restyle with their subtrees: the old parents' inclusive
+  ancestors, their siblings and the old parents' children. Insertions are still
+  invalidated precisely. Moving a 60-element subtree with a `:has()` sheet whose
+  anchor contains it costs 0.2-0.4 ms per move, about what it cost before, against
+  1 ms when the whole document restyled (microbenchmark, release binding).
 - **Slots are assigned before the sync.** The sync marks flat-tree ancestors
   dirty, and the previous flush's assignment could make a slotted node that moved
   around its host its host's ancestor, a cycle.
