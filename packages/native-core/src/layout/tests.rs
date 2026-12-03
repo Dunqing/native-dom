@@ -117,6 +117,41 @@ fn many_spans_on_one_line_each_get_their_fragment() {
 }
 
 #[test]
+fn half_leading_is_floored_above_the_ascent() {
+    // 16px Arial: ascent 14, descent 3; a 20px line leaves 3px of leading, 1px of it above.
+    let doc = layout(
+        "<div>aaaa <span id=s>bbbb</span></div>\
+         <div id=d>x <span style='display:inline-block; width:20px; height:30px'></span> \
+         <span id=ib style='display:inline-block; height:30px'>y</span></div>",
+        "body { margin: 0; font: 16px/20px Arial }",
+    );
+    assert_eq!(doc.rect("s").1, 1.0);
+    assert_eq!(doc.rect("s").3, 17.0);
+    assert_eq!(doc.rect("d").3, 45.0);
+    assert_eq!(doc.rect("ib").1, 35.0);
+}
+
+#[test]
+fn sub_and_sup_shift_by_the_parent_font_size() {
+    let doc = layout(
+        "<div id=d>x<sub id=a>sub</sub><sup id=b>sup</sup></div>",
+        "body { margin: 0; font: 16px/20px Arial }",
+    );
+    assert_eq!(doc.rect("d").3, 30.515625);
+    assert_eq!(doc.rect("a").1, 12.515625);
+    assert_eq!(doc.rect("b").1, 2.0);
+}
+
+#[test]
+fn an_empty_span_on_a_line_without_content_has_no_height() {
+    let doc = layout(
+        "<div style='height:20px'></div><div><span id=s></span></div>",
+        "body { margin: 0; font: 16px/20px Arial }",
+    );
+    assert_eq!(doc.rect("s"), (0.0, 20.0, 0.0, 0.0));
+}
+
+#[test]
 fn grid_template_columns() {
     let doc = layout(
         "<div style='display:grid; grid-template-columns: 100px 1fr; width: 400px'>\

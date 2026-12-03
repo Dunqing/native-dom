@@ -16,6 +16,13 @@ results are brought to Chromium's values and what still differs.
 - **Text widths round up.** A run of text measures to the next 1/64 px
   (`FontMetrics::measure`), as Chromium sizes shaped text
   (`LayoutUnit::FromFloatCeil`).
+- **Half-leading.** An inline box's leading is split as Chromium splits it
+  (`InlineBoxState::CalculateLeadingSpace`): the floor of half the leading goes
+  above the ascent and the rest below the descent, so 16px Arial (ascent 14,
+  descent 3) on a 20px line has its text at y 1, not 1.5, and baselines move
+  with it. `sub` and `sup` shift by a fifth and a third of the parent's font
+  size in layout units, truncated, plus 1px. An empty span on a line without
+  content is 0×0 at the line's top.
 - **Transforms in doubles.** Transform matrices compose and map points in
   `f64` (`layout/transform.rs`), as Chromium's do, and getBoundingClientRect's
   width and height are the float difference of the edges, so a rotated or scaled

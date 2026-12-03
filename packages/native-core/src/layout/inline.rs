@@ -340,18 +340,24 @@ struct VMetrics {
     top: f32,
     bottom: f32,
     x_height: f32,
+    font_size: f32,
 }
 
 fn vmetrics(style: &ComputedValues) -> VMetrics {
     let font = FontMetrics::from_style(style);
     let line = line_height(style, &font);
-    let half_leading = (line - font.content_height()) / 2.0;
+    // Chromium adds the floor of the half-leading above the ascent and the rest below the
+    // descent (`InlineBoxState::CalculateLeadingSpace`), so an odd leading puts the extra
+    // pixel below.
+    let half_leading = ((line - font.content_height()) / 2.0).floor();
+    let top = -(font.ascent + half_leading);
     VMetrics {
         ascent: font.ascent,
         descent: font.descent,
-        top: -(font.ascent + half_leading),
-        bottom: font.descent + half_leading,
+        top,
+        bottom: line + top,
         x_height: font.x_height,
+        font_size: font.size,
     }
 }
 
@@ -361,11 +367,13 @@ fn baseline_shift(style: &ComputedValues, parent: &VMetrics, own_font_size: f32)
     use style::values::generics::box_::GenericBaselineShift;
     let b = style.get_box();
     match &b.baseline_shift {
+        // A fifth and a third of the parent's font size in layout units, truncated, plus one
+        // pixel, as Chromium shifts them (`InlineBoxState::ComputeAlignmentBaselineShift`).
         GenericBaselineShift::Keyword(BaselineShiftKeyword::Sub) => {
-            (parent.ascent + parent.descent) / 5.0 + 1.0
+            ((parent.font_size * 64.0).round() / 5.0).trunc() / 64.0 + 1.0
         }
         GenericBaselineShift::Keyword(BaselineShiftKeyword::Super) => {
-            -((parent.ascent + parent.descent) / 3.0 + 1.0)
+            -(((parent.font_size * 64.0).round() / 3.0).trunc() / 64.0 + 1.0)
         }
         GenericBaselineShift::Length(length) => {
             let font = FontMetrics::from_style(style);
@@ -787,22 +795,32 @@ pub(crate) fn compute(
                 .map(|(depth, s)| (*s, offset, spans_on_line.get(depth).map(|e| (e.1, e.2))))
                 .collect();
             let mut next_metrics = open_spans.len();
+            // `metrics` is None for a span on a line without content (an empty span): it has
+            // no height, at the line's top, as in Chromium.
             let mut record = |span: u32,
                               start: f32,
                               end: f32,
-                              shift: f32,
-                              m: &VMetrics,
+                              metrics: Option<(f32, VMetrics)>,
                               pass: &LayoutPass<'_>| {
-                let style = pass.style(NodeId::from(span as usize));
-                let padding = style.padding().resolve_or_zero(percent_basis, resolve_calc);
-                let border = style.border().resolve_or_zero(percent_basis, resolve_calc);
+                let (top, bottom) = match metrics {
+                    Some((shift, m)) => {
+                        let style = pass.style(NodeId::from(span as usize));
+                        let padding = style.padding().resolve_or_zero(percent_basis, resolve_calc);
+                        let border = style.border().resolve_or_zero(percent_basis, resolve_calc);
+                        (
+                            baseline + shift - m.ascent - padding.top - border.top,
+                            baseline + shift + m.descent + padding.bottom + border.bottom,
+                        )
+                    }
+                    None => (y, y),
+                };
                 fragments.push((
                     span,
                     Rect {
                         left: start,
                         right: end.max(start),
-                        top: baseline + shift - m.ascent - padding.top - border.top,
-                        bottom: baseline + shift + m.descent + padding.bottom + border.bottom,
+                        top,
+                        bottom,
                     },
                 ));
             };
@@ -824,24 +842,19 @@ pub(crate) fn compute(
                             let (span, start, metrics) = starts.remove(pos);
                             let m = &measured[line.start + k];
                             let end = xs[k] + m.advance - m.margin.right;
-                            if let Some((shift, vm)) = metrics {
-                                record(span, start, end, shift, &vm, pass);
-                            } else {
-                                let vm = vmetrics(&pass.engine.boxes[span as usize].style);
-                                record(span, start, end, 0.0, &vm, pass);
-                            }
+                            record(span, start, end, metrics, pass);
                         }
                     }
                     AtomKind::Break if atom.target != NONE => {
                         let vm = vmetrics(&pass.engine.boxes[atom.target as usize].style);
-                        record(atom.target, xs[k], xs[k], 0.0, &vm, pass);
+                        record(atom.target, xs[k], xs[k], Some((0.0, vm)), pass);
                     }
                     _ => {}
                 }
             }
             for (span, start, metrics) in starts {
-                if let Some((shift, vm)) = metrics {
-                    record(span, start, line_end_x, shift, &vm, pass);
+                if metrics.is_some() {
+                    record(span, start, line_end_x, metrics, pass);
                 }
             }
             // Out-of-flow boxes: static position at the atom's place on this line.
