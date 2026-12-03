@@ -76,20 +76,20 @@ fn is_known_input_type(kind: &str) -> bool {
     .any(|candidate| kind.eq_ignore_ascii_case(candidate))
 }
 
-/// The bidi class of `c` when it is strong: right-to-left for Hebrew,
-/// Arabic and the other right-to-left scripts, left-to-right for other
-/// letters. Digits, punctuation and marks are weak or neutral.
+/// The direction of `c` when its bidi class is strong: left-to-right for
+/// class L (which includes U+200E LEFT-TO-RIGHT MARK), right-to-left for R and
+/// AL (U+200F RIGHT-TO-LEFT MARK, NKo digits, Arabic signs). Every other class
+/// (digits, punctuation, marks, isolates and embeddings) is weak or neutral.
 fn strong_direction(c: char) -> Option<Direction> {
-    let code = c as u32;
-    let right_to_left = matches!(code,
-        0x0590..=0x08FF | 0xFB1D..=0xFDFF | 0xFE70..=0xFEFF | 0x10800..=0x10FFF | 0x1E800..=0x1EFFF)
-        && c.is_alphabetic();
-    if right_to_left {
-        Some(Direction::Rtl)
-    } else if c.is_alphabetic() {
-        Some(Direction::Ltr)
-    } else {
-        None
+    use icu_properties::{props::BidiClass, CodePointMapData};
+    if c.is_ascii() {
+        // ASCII letters are L; digits, punctuation and controls are weak or neutral.
+        return c.is_ascii_alphabetic().then_some(Direction::Ltr);
+    }
+    match CodePointMapData::<BidiClass>::new().get(c) {
+        BidiClass::LeftToRight => Some(Direction::Ltr),
+        BidiClass::RightToLeft | BidiClass::ArabicLetter => Some(Direction::Rtl),
+        _ => None,
     }
 }
 

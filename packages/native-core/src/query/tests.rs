@@ -789,6 +789,39 @@ fn matches_lang_dir_and_state_as_chromium_does() {
 }
 
 #[test]
+fn dir_auto_reads_bidi_classes_as_chromium_does() {
+    // Each div is dir=auto; `rtl` lists the ones Chromium resolves right-to-left.
+    let cases = [
+        ("rlm", "\u{200f}123", true),
+        ("lrm", "\u{200e}\u{5d0}", false),
+        ("nko-digit", "\u{7c1}abc", true),
+        ("arabic-sign", "\u{608}a", true),
+        ("rial", "\u{fdfc}a", true),
+        ("syriac-mark", "\u{70f}a", true),
+        ("arabic-digits", "\u{661}\u{662} abc", false),
+        ("rlo", "\u{202e}abc", false),
+        ("rli", "\u{2067}abc", false),
+        ("ordinal", "\u{aa}\u{5d0}", false),
+        ("combining", "\u{300}\u{5d0}", true),
+        ("cypriot", "\u{10800}abc", true),
+    ];
+    let markup: String = cases
+        .iter()
+        .map(|(id, text, _)| format!("<div id={id} dir=auto>{text}</div>"))
+        .collect();
+    let store = parse_html_document(&markup).unwrap();
+    let body = store.body();
+    for (id, _, rtl) in cases {
+        let selector = format!("#{id}:dir(rtl)");
+        assert_eq!(
+            query_selector(&store, body, &selector).unwrap().is_some(),
+            rtl,
+            "{id}"
+        );
+    }
+}
+
+#[test]
 fn matches_modal_and_open() {
     let mut store = parse_html_document(
         "<dialog id=d></dialog><details id=x open></details><select id=s></select><div id=v open></div>",

@@ -976,6 +976,7 @@ dependencies = [
  "cssparser",
  "euclid",
  "html5ever",
+ "icu_properties",
  "mimalloc-safe",
  "napi",
  "napi-build",
