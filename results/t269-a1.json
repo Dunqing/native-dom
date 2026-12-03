@@ -1,0 +1,41 @@
+{
+  "task": "t269",
+  "attempt": 1,
+  "status": "landed",
+  "wip_branch": "wip/perf-2-t269-rebased",
+  "wip_commits": [
+    "712ca81 fix(runtime): turn line breaks into br when setting innerText",
+    "a5de0d5 docs: recommend a V8 heap cap for runners that keep one window"
+  ],
+  "base": "main c67ea09 (rebased from efd81e2; c67ea09 is docs-only, gate rerun after the rebase)",
+  "main_sha": null,
+  "research_sha": "40cf5fe",
+  "research_dir": "research/vscode/2026-12-03-t269/ on research/browser-mode-on-native-dom (README.md, data/s1, screen JSON, scripts)",
+  "stale_wip_branches_for_cleanup": "wip/perf-2-t269 (0687cbd: first push, has a TS error that `pnpm -w check` caught) and wip/perf-2-t269-land (a03bb5d: fixed, before the rebase); force-push to replace them was refused by the permission check, so each revision went to a new branch name. Land from wip/perf-2-t269-rebased only.",
+  "change": "HTMLElement.innerText setter: a value with CR, LF or CRLF now builds HTML's rendered text fragment (a <br> per line break, text nodes between, no empty text nodes) via replaceChildren; values without line breaks keep the textContent path. outerText already did this; both now share renderedTextFragment() in idl-reflection.ts. Regression test in runtime-elements.test.ts (LF/CRLF/CR, leading/trailing breaks, no-break and empty values, outerText merge with neighbours). Docs commit: README Runtime section recommends --max-old-space-size (1024 in the example) for runners that keep one window, with t268's numbers, and keeps the default for per-file Vitest/Jest workers and for suites whose live heap is near the cap.",
+  "gate": "pass on a5de0d5 (cargo fmt, check, typecheck, test, build, pack:js:check, test:consumer, layout build + layout-gated package tests, release:packages:pack); also passed on a03bb5d before the rebase. No native-core/Cargo/workspace-config change, so the native-core-layout/-package jobs don't apply. CI disabled until release; no tag, release, npm or workflow action.",
+  "wpt": "full manifest (2631 files) on a03bb5d (same runtime code as 712ca81), release binding without layout (md5 1df03209, the gate's pnpm -w build): 99462/106663 subtests (93.2%), 0 unexpected failures, 1479 s; same totals as the record, no pass-count drops, no --update-pass-counts needed.",
+  "vscode": {
+    "setup": "VS Code 14b51783 core slice (227 files), t268's runner with --dom=native --layout --css, Node 24.22.3, 4-core container; base main efd81e2 and head a03bb5d each in its own worktree with the same release --features layout binding (md5 22bb6067, 17.6 MB); rotating sides, nothing else running",
+    "peak_pss_MB": {"base": [2434, 3221], "head": [1430, 1428, 1442], "head_max_old_space_1024": 905},
+    "wall_s": {"base": [85.9, 87.9], "head": [78.9, 78.7, 81.6], "head_max_old_space_1024": 82.8},
+    "pass_fail_pending": {"base": "3897/69/38", "head": "3898/68/38 (all 3 runs and the capped run)"},
+    "target_test": "markerHoverParticipant 'preserves a single diagnostic with multiline text, code and related information': fail on base (both runs), pass on head (all 4 runs); the only per-test difference across the 6 runs. Single file alone: base max RSS 1364 MB, head 283 MB.",
+    "vs_t268": "matches t268's prototype (1397-1571 MB, cap 1024: 910 MB)"
+  },
+  "screen": "pnpm --filter @native-dom/bench screen, base=efd81e2 vs head=a03bb5d, same binding 22bb6067, --runs=3, run twice: every counter row (dist, import-runtime, env-setup, jest-file-cycle, per-call JS bytes) within spread with 0.0% delta; run 1 flagged one time row, create-element gcMsPerKop 0.74 -> 0.79 ms (+7.6%), which doesn't reach the setter; run 2 had it within spread (+6.9%, spread 20.1%) and no CHANGED row. 53 s + 59 s.",
+  "realworld": "not run: shallow clones of the 10 library suites and 5 app suites (default-branch HEADs, not the pins) have innerText/outerText writes only in reka-ui's getActiveElement.test.ts ('Test Button', no line break, unchanged path), mui docs (not tested), and app source (Directus v-template-input/v-field-template with no tests, Mattermost useCopyText mocked in its only test, n8n hoverTooltip/TextMessage with no line-break values in tests). No harness test reaches the changed path with a line break, so pass counts can't move.",
+  "memory_first": "peak PSS drops (-1.0 to -1.8 GB on the VS Code slice); no counter moved on the screen",
+  "machine_time": "about 1.3 h: 25 min WPT, 2 gates of about 20 min, 8 min slice runs, 2 min screen, VS Code install and side builds about 15 min",
+  "summary": [
+    "innerText setter now turns CR, LF and CRLF into <br> (HTML spec, Chromium), sharing outerText's fragment builder; docs commit recommends a V8 heap cap for runners that keep one window. Both on wip/perf-2-t269-rebased (712ca81, a5de0d5) on main c67ea09, gated.",
+    "VS Code core slice, same binding: peak PSS 2434/3221 -> 1430/1428/1442 MB, wall 86-88 -> 79-82 s, +1 passing test (the marker hover test) and no other test change; with a 1024 MB cap 905 MB.",
+    "Full WPT: 99462/106663, 0 unexpected, no drops. Screen: no counter moved. No real-world harness suite reaches the changed path."
+  ],
+  "gotchas": [
+    "Force-pushing a rewritten wip branch is refused by the permission check (as t267 saw): amend or rebase pushes need a new branch name, so decide the final history before the first push.",
+    "This container had no VS Code: clone with git init + fetch --depth 1 of the SHA; copy .nvmrc to .node-version so /opt/devtools/pick installs Node 24.22.3; node-gyp isn't on PATH (wrap npm's bundled node-gyp.js); the @vscode/ripgrep seed worked as t268 described.",
+    "HTMLElement.ownerDocument is typed Document | null: pnpm -w check (tsgo lint) fails without the non-null assertion."
+  ],
+  "follow_ups": []
+}
