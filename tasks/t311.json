@@ -16,6 +16,6 @@
   "wip_branch": "wip/perf-2-t311",
   "approval": null,
   "blocked_by": null,
-  "archived": false,
+  "archived": true,
   "review_task": "t312"
 }
