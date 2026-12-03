@@ -20,6 +20,6 @@
   "wip_branch": "wip/perf-2-t350",
   "approval": null,
   "blocked_by": null,
-  "archived": false,
+  "archived": true,
   "batch_review": "t420"
 }
