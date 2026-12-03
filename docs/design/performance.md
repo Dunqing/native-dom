@@ -202,21 +202,26 @@ cold, once per file, and count in full towards own cost.
   each test file on a new thread, so the cached copy is held under Stylo's
   read-only lock, which any thread can read and none can write. Stylo's deep
   clone keeps a nested-declarations rule's block under its old lock, so those
-  blocks are rewrapped before the clone. Contents no sheet holds stay cached up
-  to 2 MB, counting each entry's text plus 256 bytes; an eviction pass walks
-  every entry, so it runs once per 512 KB of newly cached text. Stylo builds
+  blocks are rewrapped before the clone. Contents no sheet holds are trimmed to
+  2 MB, counting each entry's text plus 256 bytes; an eviction pass walks every
+  entry, so it runs only on a miss, once per 512 KB of newly cached text. Nothing
+  runs when sheets go away, so after a window with more than 2 MB of CSS closes,
+  all of it stays cached until enough new text arrives: the bound is the largest
+  set of sheets in use at once, plus 2 MB. Kept (decision D5 of the 2026-12-03
+  audit): in a threads pool the next test file usually loads the same CSS, which
+  then costs no parse. Stylo builds
   cascade data per document, so the stylist (1.5 MB
   for Vuetify) isn't shared.
-
-## Closing a window
-
-`close()` drops the document's native style and layout engines
-(`disposeRendering`), most of its native memory: a closed window still
 - **Make CSSOM rule objects on demand.** `sheet.cssRules` is a live
   `CSSRuleList`, and a sheet makes a rule's object only when an index first
   reads it. CSS-in-JS libraries in speedy mode append with
   `insertRule(rule, sheet.cssRules.length)`; with a rule object per insert that
   kept 565-571 B of JS heap per rule, and now 0-6 B (t255 `nd-bench4.mjs`).
+
+## Closing a window
+
+`close()` drops the document's native style and layout engines
+(`disposeRendering`), most of its native memory: a closed window still
 referenced kept 18.9 MB of Rust for 10,000 nodes and 400 rules, 5.5 MB after.
 As in Chromium, a document without a browsing context is not rendered, so
 styles and geometry then fall back to the unrendered answers, and its nodes
