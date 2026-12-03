@@ -7,7 +7,7 @@ import { describe, expect, it } from "vite-plus/test";
 import { createVitest, startVitest } from "vitest/node";
 import { nativeDom } from "../config.js";
 import { nativeDomBrowser } from "./index.js";
-import { bindingHasLayout, checkLayoutBinding } from "./layout-check.js";
+import { bindingHasLayout, checkBrowserLayout, checkLayoutBinding } from "./layout-check.js";
 import { resetOwnModules, type RunnerModule } from "./reuse.js";
 import {
   checkVitestVersions,
@@ -135,6 +135,37 @@ describe("nativeDomBrowser()", () => {
       else expect(() => checkLayoutBinding()).toThrow(/--features layout/);
     } finally {
       process.env.NATIVE_DOM_VITEST_ALLOW_NO_LAYOUT = allowed;
+    }
+  });
+
+  it("loads the binding in the main process only for a thread pool", () => {
+    const allowed = process.env.NATIVE_DOM_VITEST_ALLOW_NO_LAYOUT;
+    delete process.env.NATIVE_DOM_VITEST_ALLOW_NO_LAYOUT;
+    try {
+      const loads: string[] = [];
+      const hasLayout = (pool: string) => () => (loads.push(pool), false);
+      for (const pool of ["threads", "vmThreads"]) {
+        expect(() => checkBrowserLayout(pool, hasLayout(pool))).toThrow(/--features layout/);
+      }
+      expect(() => checkBrowserLayout({ name: "native-dom-threads" }, hasLayout("reuse"))).toThrow(
+        /--features layout/
+      );
+      checkBrowserLayout("forks", hasLayout("forks"));
+      checkBrowserLayout({ name: "native-dom-forks" }, hasLayout("reuse forks"));
+      expect(loads).toEqual(["threads", "vmThreads", "reuse"]);
+    } finally {
+      process.env.NATIVE_DOM_VITEST_ALLOW_NO_LAYOUT = allowed;
+    }
+  });
+
+  it("refuses NATIVE_DOM_LAYOUT=0", () => {
+    const layout = process.env.NATIVE_DOM_LAYOUT;
+    process.env.NATIVE_DOM_LAYOUT = "0";
+    try {
+      expect(() => checkBrowserLayout("forks", () => true)).toThrow(/NATIVE_DOM_LAYOUT=0/);
+    } finally {
+      if (layout === undefined) delete process.env.NATIVE_DOM_LAYOUT;
+      else process.env.NATIVE_DOM_LAYOUT = layout;
     }
   });
 

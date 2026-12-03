@@ -32,3 +32,25 @@ export function checkLayoutBinding(hasLayout = bindingHasLayout): void {
       "napi build --platform --release --features layout)."
   );
 }
+
+// Pools whose workers are threads of Vitest's main process; reuseWorkers' pool is an object named
+// after the pool it wraps.
+const threadPools = new Set(["threads", "vmThreads", "native-dom-threads"]);
+
+/**
+ * The plugin's checks in Vitest's main process. `NATIVE_DOM_LAYOUT=0` turns layout off for every
+ * window, over the `layout` option the plugin sets, so it is refused. The binding is loaded here
+ * only for a thread pool, whose workers load it into this process anyway; under `forks` the main
+ * process would hold it (about 9 MB of PSS) for nothing, and the environment checks it in each
+ * worker instead.
+ */
+export function checkBrowserLayout(pool: unknown, hasLayout = bindingHasLayout): void {
+  if (process.env.NATIVE_DOM_LAYOUT === "0") {
+    throw new Error(
+      "@native-dom/vitest/browser: NATIVE_DOM_LAYOUT=0 turns layout off for every window, and " +
+        "browser mode needs it. Unset NATIVE_DOM_LAYOUT for browser-mode runs."
+    );
+  }
+  const name = typeof pool === "object" && pool !== null ? (pool as { name?: unknown }).name : pool;
+  if (typeof name === "string" && threadPools.has(name)) checkLayoutBinding(hasLayout);
+}

@@ -3,7 +3,7 @@ import { createRequire } from "node:module";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Plugin } from "vitest/config";
-import { checkLayoutBinding } from "./layout-check.js";
+import { checkBrowserLayout } from "./layout-check.js";
 import { fileCommands } from "./commands/files.js";
 import { MAIN_COMMANDS_KEY, serveMainCommands } from "./commands/main.js";
 import {
@@ -209,7 +209,6 @@ export function nativeDomBrowser(): Plugin {
     name: "native-dom:browser",
     enforce: "pre",
     config(config) {
-      checkLayoutBinding();
       dist = resolveVitestDist(resolve(config.root ?? "."));
       // Edited in place, as nativeDom() does: Vitest resolves projects from this object.
       const test = ((config as { test?: TestOptions }).test ??= {});
@@ -229,6 +228,7 @@ export function nativeDomBrowser(): Plugin {
       };
       // Threads: as fast as forks or faster in browser-mode suites, with less memory.
       test.pool ??= "threads";
+      checkBrowserLayout(test.pool);
       // A browser loads the CSS a test imports; layout and hit testing need it.
       test.css ??= { include: /.+/ };
       test.setupFiles = [ownModule("setup"), ...toArray(test.setupFiles)];
