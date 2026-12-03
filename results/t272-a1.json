@@ -1,0 +1,33 @@
+{
+ "task": "t272",
+ "attempt": 1,
+ "status": "landed",
+ "sha": {
+  "main": "e18b853 (t225's e55fc7a rebased onto main 52d4f56; parent 52d4f56)",
+  "wip": "wip/perf-2-t272 @ e18b853 (same commit)"
+ },
+ "wip_branch": "wip/perf-2-t272",
+ "review": [
+  "Diff checked against t225's done condition: dispatchEvent returns !event._canceled; activation, legacy types, once removal, onerror and handler lookup use internal flags; returnValue/cancelBubble setters use internal cancel/stop (_cancel() has preventDefault()'s exact steps); composedPath() uses #type/#currentTarget; isInertElement reads the inert attribute; isContentEditableElement keeps the old inheritance rules. No new bugs found.",
+  "After each rebase, no non-test runtime source calls element getAttribute/hasAttribute/setAttribute/removeAttribute or reads defaultPrevented/inert/isContentEditable internally; main's new commits since 8ac31c1 added none.",
+  "Regression tests reproduce: with main d93e3d1's runtime sources and t225's tests, all 6 new tests fail (event.test.ts 4, html-interaction.test.ts 1, element.test.ts 1); all pass with the fix."
+ ],
+ "rebase": [
+  "Onto d93e3d1 (cc37616): docs/design/README.md Internal state entry placed before Browser profiles; duplicate `import type { Event }` dropped from forms.ts (as t225-a1 plan).",
+  "Onto 39082a3 (dc8f9e4): dom/element.test.ts, kept both main's new parsed-namespace test and the fix's attribute-methods test (restored the shared closing `});`).",
+  "Onto 52d4f56 (e18b853): clean."
+ ],
+ "gate": "AGENTS.md gate (pnpm -w build first, cargo fmt, check, typecheck, test, build, pack:js:check, test:consumer, layout build + package tests, release:packages:pack) passed on cc37616 (runtime 553/553 with layout), dc8f9e4 (576/576) and e18b853 (581/581). Runtime-only TS change: native-core-layout/package jobs don't apply. CI disabled until release (not run).",
+ "wpt": "Full manifest, release binding without layout: cc37616 (main d93e3d1) 99481/106663, 0 unexpected; dc8f9e4 (main 39082a3) 99575/106673, the only 'unexpected' is the timing-bound NodeList-static-length-getter-tampered-2.html '(harness)' record (this run it passed its real subtest instead), kept per t132, no pass-counts change. Not rerun on e18b853 (52d4f56 only added Pointer Lock and jest-environment unforgeables; gate rerun).",
+ "not_rerun": "Per decisions.md ~20:30 lighter reviews: no timing/PSS (fix claims no speed-up; t225 measured none outside A/A), no browser-mode or base-ui-solid rerun (t225-a1 reports 10107 -> 10121, +14 incl. t232 cause B; not independently reproduced here), no happy-dom upstream or real-world rerun.",
+ "summary": [
+  "Reviewed t225's fix (internal event flags, inert/contenteditable attributes, internal attribute algorithms, composedPath current target): no findings.",
+  "Rebased three times as main moved (d93e3d1, 39082a3, 52d4f56), gate passed each time, full WPT 0 unexpected (bar the documented timing-bound file) on the second; landed on main as e18b853."
+ ],
+ "gotchas": [
+  "main moved twice during the review (9 then 2 commits); a rebase onto native-core changes needs the binding rebuilt before running runtime tests directly (stale binding fails 4 element.test.ts tests).",
+  "The WPT runner counts NodeList-static-length-getter-tampered-2.html's '(harness)' record as unexpected when the file finishes in time; it's the documented timing-bound file, not a regression."
+ ],
+ "follow_ups": "t225-a1's two backlog items (handler returning false doesn't cancel; internal events through the replaceable dispatchEvent) still stand.",
+ "outward_actions": "pushed main 52d4f56..e18b853; new branch wip/perf-2-t272 (cc37616 -> dc8f9e4 -> e18b853, my own branch, force-with-lease). No tags, PRs, deletions or CI changes. wip/perf-2-t225 and wip/perf-2-t272 can be deleted by the user."
+}
