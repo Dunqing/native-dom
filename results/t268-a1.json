@@ -1,0 +1,60 @@
+{
+  "task": "t268",
+  "status": "landed",
+  "measured_on": "main 3f35001; release --features layout binding md5 a53602a71c6da1df88b6fad2b7ffb161 (17.6 MB, same file as the exploration's 09aaeff build); probe binding wip/perf-2-t268 cbb22c5 (feature mem-probe, live Rust bytes over mimalloc) md5 6b3526dc; VS Code 14b51783 core slice (227 files, 3896 pass / 70 fail / 38 pending on main) with the exploration's runner (b0fa0a6) extended; Node 24.22.3; 4-core 16 GB container; 2026-12-03",
+  "main_sha": "3f35001",
+  "research_sha": "2239a27",
+  "research_dir": "research/vscode/2026-12-03-t268/ on research/browser-mode-on-native-dom (README.md is the report)",
+  "wip_branch": "wip/perf-2-t268 (cbb22c5 mem-probe, bec09b2 non-enumerable internals prototype, 87ca1ac innerText setter prototype); for cleanup",
+  "machine_time": "about 1.4 h: 50 min of slice runs (batches b1-b5, 2972 s), 20 min builds and VS Code install, 15 min probes and snapshot analysis",
+  "summary": [
+    "The extra ~1.5 GB is not retention across files and mostly not native memory. About 1 GB comes from one native-dom gap: the HTMLElement.innerText setter keeps line feeds instead of turning them into <br> (HTML spec, Chromium). VS Code's marker hover sets innerText, so one test fails, and Node's assert formats the failing deepStrictEqual's object graph (the test editor and its services): an 84 MB string, 682 MB of live heap and 444 MB of ArrayBuffers in 5 s. V8 then keeps the grown heap.",
+    "Prototype fix (87ca1ac, same binding): peak PSS 2453/2460 -> 1439/1397/1571 MB, wall 76/83 -> 69/75/78 s, the one test fail->pass, no other test changes.",
+    "The rest is V8 keeping garbage under Node's large default heap limit: with --max-old-space-size=1024 the fixed slice peaks at 910 MB (Electron 903 MB), wall within noise.",
+    "Native (Rust) heap is 100-145 MB during the run (32 MB of it the 550 product stylesheets; 40 MB the style and layout engines at the end). Post-GC V8 heap grows 87 -> 196 MB over 279 suites, mostly compiled code and strings; one realm, so t240/t248's mock-restore doesn't apply."
+  ],
+  "memory_attribution": {
+    "peak_pss_MB": {
+      "default_main": "3026, 3223 (b1); 3015 (b2); 2320, 2233, 2343, 2387 (b3); 3163 (b4); 2453, 2460 (b5); 2450 probe binding (b2): bimodal, from where V8's major GCs fall",
+      "forced_gc_after_each_file": "1859 main, 1875 probe, 1839 without layout (b1); wall 116-123 s",
+      "max_old_space_size": "1536: 1941, 1024: 1610, 768: 1508, 512: OOM after 27 s in the marker test (b2)",
+      "skip_70_failing_tests": "1463, 1466, 1444; with 1024: 869, with 512: 853 (b3)",
+      "skip_only_marker_test": "1483, 1459; with 1024: 995 (b4)",
+      "innerText_fix_prototype": "1439, 1397, 1571; with 1024: 910 (b5)",
+      "electron_reference": "903 (exploration, VS Code runner in one window)"
+    },
+    "native_vs_v8_end_of_run_forced_gc_probe_binding": {
+      "rss_MB": 916,
+      "v8_heap_used_total_MB": [196, 351],
+      "anon_mappings_le_1MB_v8_pages_MB": 468,
+      "anon_mappings_gt_1MB_mimalloc_and_v8_large_MB": 317,
+      "rust_live_MB": 143.5,
+      "rust_live_after_disposeRendering_MB": 104.1,
+      "file_backed_MB": 79,
+      "brk_heap_MB": 52,
+      "main_document_node_slots": "25764, 15607 free"
+    },
+    "native_details": [
+      "550 product stylesheets: 32 MB Rust after the first style flush, 25 MB of it stays after disposeRendering (css-probe.mjs)",
+      "Each document costs ~27 KB of Rust not reported to V8 (only 280 B per live node is); DOMPurify makes one per renderMarkdown, so each 2000-iteration fuzz test in markdownRenderer.test.js holds +58 MB until a GC and the deferred finalizers run",
+      "Nodes: ~200 B of Rust each (doc-probe.mjs)"
+    ],
+    "retention_across_files": "Post-GC heapUsed 87 -> 196 MB over 279 top-level suites (~0.4 MB per suite); heap snapshots after file 60 vs end: 149 -> 206 MB self size, +20 MB compiled code, +8 MB strings, +1.2 MB HTMLDivElement wrappers (4894). One native context throughout; no detached contexts.",
+    "top_retainers_at_end": "strings 80 MB (172k), code 48 MB, arrays 15 MB, object property arrays 10.8 MB, closures 7.9 MB; CSSStyleDeclaration 22742 (2.9 MB)"
+  },
+  "proposals": [
+    {"rank": 1, "title": "innerText (and outerText) setter: CRLF/CR/LF to <br>, as the HTML spec and Chromium do", "size": "S", "expected": "-0.9 to -1.1 GB peak PSS on the VS Code core slice (2453/2460 -> 1397-1571 MB), about -5 s wall, +1 passing test (markerHoverParticipant 'preserves a single diagnostic with multiline text, code and related information')", "prototype": "wip/perf-2-t268 87ca1ac (not optimized, no tests; outerText not done)"},
+    {"rank": 2, "title": "Recommend a heap cap (--max-old-space-size=1024) for suites that run in one long-lived window (VS Code's runner)", "size": "S (docs/integration, no native-dom code)", "expected": "a further -0.5 to -0.6 GB: 910 MB with fix 1 (995 skipping the test), Electron's 903 MB; wall within run-to-run noise"},
+    {"rank": 3, "title": "Fix the remaining gaps behind failing tests (t258's merged list)", "size": "M", "expected": "no measurable peak change on this slice (skip-all 1444-1466 vs skip-one 1459-1483 MB), but any failing assertion over a large object graph can cost ~1 GB the same way"},
+    {"rank": 4, "title": "Report a document's fixed native cost to V8 (and trim per-document eager allocations)", "size": "S (report) / M (trim)", "expected": "up to ~60 MB less transient Rust in markdown fuzz tests; little peak effect on this slice, which V8 heap sets"},
+    {"rank": 5, "title": "Non-enumerable node and document internals (readable util.inspect / assert diffs like Chromium's `HTMLDivElement {}`)", "size": "S-M (hot path: needs a cheap form, not defineProperty per wrapper)", "expected": "negative for memory: the marker test's formatted actual 84.3 -> 81.2 MB (the graph is VS Code's); an element's inspect 95 KB -> 26 chars", "prototype": "wip/perf-2-t268 bec09b2"}
+  ],
+  "new_gap_for_t258": "HTMLElement.innerText setter doesn't produce <br> for line breaks (not in the exploration's gap list); repro: span.innerText = 'a\\nb'; span.innerHTML is 'a\\nb', Chromium 'a<br>b'",
+  "gotchas": [
+    "The exploration runner's --json=X streams results to Xl; another output named X.jsonl gets overwritten.",
+    "A forced gc() doesn't free native nodes at once: FinalizationRegistry callbacks and N-API finalizers run on later tasks and freeing waits for the next node-creating call; read native memory a few turns later.",
+    "The runner's jsdom mode needed prototype-chain window members on globalThis (fixed) and then times out (65 s for dom.test.js): no jsdom comparator for this slice.",
+    "Mocha replaces err.actual with its own string; capture assert.deepStrictEqual's arguments to measure what Node's assert formatted.",
+    "VS Code install here: apt-get update before libkrb5-dev libxkbfile-dev libsecret-1-dev; @vscode/ripgrep's postinstall gets 403, so seed bin/rg and re-run pnpm install; Node 24.22.3 via /opt/devtools pin; pnpm 12.16.0; npm_config_node_gyp."
+  ]
+}
