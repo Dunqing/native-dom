@@ -1,0 +1,82 @@
+{
+  "task": "t240",
+  "status": "landed",
+  "research_sha": "b72af49",
+  "research_dir": "research/realworld/data/2026-12-03-t240/ on research/browser-mode-on-native-dom",
+  "measured_on": "main 136cce1; release --features layout binding md5 9feb3ae9598a731aefe9d57a2b7aa1e7 (17.6 MB, layout off); 4-core 16 GB container; 2026-12-03",
+  "summary": [
+    "Mattermost own cost under Jest works once worker profiles survive: native-dom 80.5 s (DOM 63.2 + environment 17.3) vs jsdom 122.7 s; but native workers spend 1723 s CPU vs 1296 s, and GC is +309 s of that.",
+    "Mattermost's extra memory is V8 heap, not native allocations: at peak each native worker holds 2.6-3.2 GB vs 1.5-2.0 GB on jsdom, all in <1 MB anonymous (V8) pages; the binding maps 4 MB.",
+    "The heap grows because per-file contexts stay alive in the worker: Jest mocks left on native-dom's shared interface prototypes pin each file's context and DOM. Restoring them cuts one worker's post-GC heap 741 -> 552 MB (jsdom 471), but the full-suite effect is mixed (peak PSS 8686/8697 -> 8646/7620 MB; jsdom 5317/5430).",
+    "Directus: no native-dom-specific cause; peak PSS native 3248/2930, happy-dom 2964/3489, jsdom 2885/2881 MB, so t224's 3066 vs 2803 MB is within run-to-run noise. Finding negative for Directus."
+  ],
+  "causes": [
+    {
+      "rank": 1,
+      "cause": "Per-file Jest contexts retained across a worker's files, so V8 heap and GC grow with worker age (GC share 8% -> 41% of busy CPU on native vs 9% -> 21% on jsdom)",
+      "memory": "post-GC heap 741 vs 471 MB (+270 MB) mean over files 100-172 of shard 1/8 under --runInBand; 11.3 vs 6.6 live native contexts; full suite peak PSS 8686/8697 vs 5317/5430 MB (+3.3 GB), ~+1 GB per worker",
+      "time": "GC CPU 558 s vs 249 s (+309 s); full-suite wall 701.8/680.9 s vs 524.7/542.7 s (+158 s)",
+      "data": "memory/mc2-*.jsonl, runs/mm-cat-*.json, full-ab/"
+    },
+    {
+      "rank": "1a",
+      "cause": "jest.fn()/jest.spyOn values left on shared interface prototypes (Mattermost: Element.prototype.scrollIntoView/scrollTo/animate = jest.fn() in 7 files; spyOn on prototypes in 20) are outer-realm functions, so the environment's restoreInterfaces (realm check) never restores them; each mock's ModuleMocker._environmentGlobal pins the file's context and its document, and the mock accumulates calls from later files",
+      "memory": "variant t240b (madeInContext also true for _isMockFunction): post-GC heap 741 -> 552 MB, RSS 1158 -> 1092 MB, contexts 11.3 -> 7.7 (shard 1/8 runInBand); full suite peak PSS -40 MB (r1) and -1077 MB (r2), top worker 3245/3028 -> 3006/2683 MB",
+      "time": "runInBand shard 1/8 wall 233 -> 207 s (jsdom 201 s); full suite 701.8/680.9 -> 700.7/650.4 s",
+      "data": "memory/mc2-t240b-s1.jsonl, retainers-native-s1of8*.txt, full-ab/"
+    },
+    {
+      "rank": "1b",
+      "cause": "Remaining gap after 1a, not yet attributed: +81 MB post-GC heap, +298 MB RSS and +1.1 contexts per worker vs jsdom; the native snapshot (before 1a, with failures pinning contexts) had 2.68M strings vs 1.05M, +120 MB dictionary property arrays and 7145 retained HTMLDivElement wrappers vs 132",
+      "memory": "552 vs 471 MB heap, 1092 vs 794 MB RSS (shard 1/8 runInBand); full suite still ~+2.2-3.0 GB peak PSS",
+      "time": "unmeasured; the jest CPU category is also +126 s (711 vs 585 s), cause not isolated",
+      "data": "memory/hist-*.json, strings-owners-s1of8.txt"
+    },
+    {
+      "rank": 3,
+      "cause": "Document wrappers kept after window close (Document.#wrappers, swept every 4096 wrappers): tested as variant t240a (replaceChildren + sweep at teardown)",
+      "memory": "no measurable effect beyond 1a: heap 549 vs 552 MB, RSS 1068 vs 1092 MB",
+      "time": "211 vs 207 s",
+      "finding": "negative"
+    },
+    {
+      "rank": 4,
+      "cause": "Directus peak PSS (3.07 vs ~2.8 GB in t224)",
+      "memory": "peak native 3248/2930, happy-dom 2964/3489, jsdom 2885/2881 MB; happy-dom's own rounds differ by 525 MB; mean PSS native 1507/1089 vs happy-dom 1153/1202 vs jsdom 1303/1288",
+      "time": "harness wall (one timed run) native 161.5/165.0 s vs happy-dom 174.2/174.1 s vs jsdom 230.6 s",
+      "finding": "negative: within noise, no native-dom-specific cause"
+    }
+  ],
+  "follow_ups": [
+    {
+      "title": "jest-environment: restore Jest mocks left on shared interface objects at teardown",
+      "change": "In recordInterfaces' madeInContext (packages/jest-environment/src/index.ts), treat a function with _isMockFunction === true as made by the file, so teardown puts the baseline back; add a test with two files where the first assigns Element.prototype.scrollIntoView = jest.fn().",
+      "reproduction": "research scripts/memcurve.sh native-dom 1/8 <out> with ENV_SUFFIX=-t240b vs unset; full suite scripts/full-ab.sh 2 main t240b jsdom (variant dist in memory/env-variants)",
+      "expected": "-189 MB post-GC heap per worker on shard 1/8; full-suite peak PSS -40 to -1077 MB (needs 3+ rotated rounds to confirm)",
+      "size": "S"
+    },
+    {
+      "title": "Attribute Mattermost's remaining per-worker heap gap after the mock fix",
+      "change": "Heap snapshot of shard 1/8 under --runInBand with the mock fix and known failures skipped (memcurve.sh with T240_SNAPSHOT), compared with jsdom-s8 using scripts/context-retainers.mjs, retainers.mjs and snapshot-histogram.mjs; find which contexts stay alive and who owns the extra strings and dictionary-mode objects (suspects: per-file installWindow defining ~800 globals through jest's global Proxy; nock's http.ClientRequest chain is common to jsdom).",
+      "reproduction": "scripts/memcurve.sh native-dom 1/8 (ENV_SUFFIX=-t240b) vs jsdom 1/8; memsum.mjs over files 100+",
+      "expected": "up to ~80 MB heap / ~300 MB RSS per worker, ~2 GB full-suite peak PSS",
+      "size": "M"
+    },
+    {
+      "title": "Harness: Jest own cost through rotating in-process profiles and --jest-shards",
+      "change": "Land the realworld.ts patch on wip/perf-2-t240 (3c5c7be; also scripts/harness-jest-own-cost.patch) with scripts/inproc-prof.cjs as the profiler preload: Node's --cpu-prof (and one Profiler.stop at exit) drops Jest worker profiles above ~100 MB, so Mattermost had no worker profile in t224.",
+      "reproduction": "NATIVE_DOM_OWN_COST_INPROC=<inproc-prof.cjs> pnpm --filter @native-dom/bench bench:real:raw -- --suite=mattermost --own-cost",
+      "size": "S-M"
+    }
+  ],
+  "gotchas": [
+    "Jest worker --cpu-prof profiles (and a single inspector Profiler.stop at exit) are lost once a profile passes ~100 MB; it grows 1-2 MB per test file because each file is a new context. Rotate in-process (scripts/inproc-prof.cjs, every 20 s).",
+    "t224's note that own cost covers Vitest workers only was wrong: analyzeOwnCost already handles Jest; the profiles were missing.",
+    "Profiled Mattermost runs fail timing-sensitive tests, and the harness then stops before the next DOM; analyze kept profiles with scripts/analyze-jest.ts and profile each DOM separately.",
+    "Per-file memory curves under --runInBand must skip the harness's known failures (scripts/known-failure-pattern.mjs): failureDetails in testResults pin the failing files' contexts.",
+    "Heap snapshots above ~512 MB exceed V8's string limit in JSON.parse; scripts/context-retainers.mjs has a byte-level parser.",
+    "Suite install copies are hard-linked into the pnpm store: make sibling package directories (jest-environment-t240b) for variants instead of editing in place.",
+    "Directus peak PSS varies by ~500 MB between runs of the same DOM; compare 3+ rotated rounds before calling a gap."
+  ],
+  "wip_branch": "wip/perf-2-t240"
+}
