@@ -381,6 +381,19 @@ export function usedStyleValue(element: Element, property: string): string | nul
   if (insetProperties.has(property)) {
     return usedInset(element, property);
   }
+  const shorthand = usedShorthands.get(property);
+  if (shorthand) {
+    return usedShorthand(element, shorthand);
+  }
+  if (property === "transform-origin" || property === "perspective-origin") {
+    return usedOrigin(element, property);
+  }
+  const logical = logicalBoxProperty(property);
+  if (logical) {
+    return hasNativeLayout(element)
+      ? usedStyleValue(element, physicalBoxProperty(element, logical))
+      : null;
+  }
   if (!usedValueProperties.has(property) || !hasNativeLayout(element)) {
     return null;
   }
@@ -440,6 +453,118 @@ export function usedStyleValue(element: Element, property: string): string | nul
   return `${cssNumber(box.zoom === 1 ? units : units / box.zoom)}px`;
 }
 
+// The shorthands whose resolved value CSSOM serializes from their longhands' resolved
+// values, which layout gives for margins, padding and insets: the longhands in the
+// shorthand's order.
+const usedShorthands = new Map<string, readonly string[]>([
+  ["margin", ["margin-top", "margin-right", "margin-bottom", "margin-left"]],
+  ["padding", ["padding-top", "padding-right", "padding-bottom", "padding-left"]],
+  ["inset", ["top", "right", "bottom", "left"]],
+  ["margin-inline", ["margin-inline-start", "margin-inline-end"]],
+  ["margin-block", ["margin-block-start", "margin-block-end"]],
+  ["padding-inline", ["padding-inline-start", "padding-inline-end"]],
+  ["padding-block", ["padding-block-start", "padding-block-end"]],
+  ["inset-inline", ["inset-inline-start", "inset-inline-end"]],
+  ["inset-block", ["inset-block-start", "inset-block-end"]]
+]);
+
+/**
+ * A margin, padding or inset shorthand's resolved value from its longhands', in the
+ * shortest form (`1px 2px` for four sides that pair up). Null when no longhand has a used
+ * value, to report the computed value.
+ */
+function usedShorthand(element: Element, longhands: readonly string[]): string | null {
+  if (!hasNativeLayout(element)) {
+    return null;
+  }
+  let used = false;
+  const values = longhands.map((longhand) => {
+    const value = usedStyleValue(element, longhand);
+    if (value === null) {
+      return computedStyleFor(element).getPropertyValue(longhand);
+    }
+    used = true;
+    return value;
+  });
+  if (!used) {
+    return null;
+  }
+  if (values.length === 2) {
+    return values[0] === values[1] ? values[0]! : values.join(" ");
+  }
+  const [top, right, bottom, left] = values;
+  if (left !== right) {
+    return values.join(" ");
+  }
+  if (bottom !== top) {
+    return `${top} ${right} ${bottom}`;
+  }
+  return right === top ? top! : `${top} ${right}`;
+}
+
+const logicalBoxSide = /^(margin|padding)-(inline|block)-(start|end)$/;
+
+/** The parts of a logical margin, padding or size property, or null for another. */
+function logicalBoxProperty(
+  property: string
+): { prefix: string; axis: "inline" | "block"; end: boolean } | null {
+  if (property === "inline-size" || property === "block-size") {
+    return { prefix: "", axis: property === "inline-size" ? "inline" : "block", end: false };
+  }
+  const match = logicalBoxSide.exec(property);
+  return match
+    ? { prefix: match[1]!, axis: match[2] as "inline" | "block", end: match[3] === "end" }
+    : null;
+}
+
+/** The physical property a logical one (`logicalBoxProperty`) maps to for `element`. */
+function physicalBoxProperty(
+  element: Element,
+  logical: { prefix: string; axis: "inline" | "block"; end: boolean }
+): string {
+  const side = logicalSide(element, logical.axis, logical.end);
+  if (logical.prefix === "") {
+    // A size: the inline axis is horizontal unless the writing mode is vertical.
+    return side < 2 ? "width" : "height";
+  }
+  return `${logical.prefix}-${physicalInsets[side]}`;
+}
+
+/**
+ * The resolved `transform-origin` or `perspective-origin` of an element with a box:
+ * Chromium resolves percentages against the border box and reports pixels, with the z
+ * offset only when it isn't zero. Null without layout, for an inline box or an SVG
+ * element, or for a value with calc(), to report the computed value.
+ */
+function usedOrigin(element: Element, property: string): string | null {
+  if (!hasNativeLayout(element) || element.namespaceURI !== "http://www.w3.org/1999/xhtml") {
+    return null;
+  }
+  const box = layoutBoxOf(element);
+  if (!box || box.inline) {
+    return null;
+  }
+  const parts = computedStyleFor(element).getPropertyValue(property).split(" ");
+  const resolve = (part: string | undefined, size: number): string | null => {
+    if (part === undefined) {
+      return null;
+    }
+    const number = Number.parseFloat(part);
+    if (part.endsWith("%") && String(number) + "%" === part) {
+      return `${cssNumber(((number / 100) * size) / box.zoom)}px`;
+    }
+    return fixedLength.test(part) ? part : null;
+  };
+  // Chromium's reference box is in 1/64 px layout units.
+  const x = resolve(parts[0], layoutUnits(box.width));
+  const y = resolve(parts[1], layoutUnits(box.height));
+  if (x === null || y === null || parts.length > 3) {
+    return null;
+  }
+  const z = parts[2];
+  return z === undefined || z === "0px" ? `${x} ${y}` : `${x} ${y} ${z}`;
+}
+
 const physicalInsets = ["left", "right", "top", "bottom"];
 const insetProperties = new Set([
   ...physicalInsets,
@@ -459,23 +584,44 @@ function insetSide(element: Element, property: string): number {
   if (physical !== -1) {
     return physical;
   }
+  switch (property) {
+    case "inset-inline-start":
+      return logicalSide(element, "inline", false);
+    case "inset-inline-end":
+      return logicalSide(element, "inline", true);
+    case "inset-block-start":
+      return logicalSide(element, "block", false);
+    default:
+      return logicalSide(element, "block", true);
+  }
+}
+
+/**
+ * The physical side (0 left, 1 right, 2 top, 3 bottom) of the start or end of the inline
+ * or block axis, through the element's writing mode and direction, as Chromium maps
+ * logical properties.
+ */
+function logicalSide(element: Element, axis: "inline" | "block", end: boolean): number {
   const style = computedStyleFor(element);
   const mode = style.getPropertyValue("writing-mode");
   const rtl = style.getPropertyValue("direction") === "rtl";
   const vertical = mode.startsWith("vertical") || mode.startsWith("sideways");
   // [inline-start, inline-end] and [block-start, block-end] as physical sides.
-  const inline = vertical ? (rtl ? [3, 2] : [2, 3]) : rtl ? [1, 0] : [0, 1];
-  const block = !vertical ? [2, 3] : mode.endsWith("-lr") ? [0, 1] : [1, 0];
-  switch (property) {
-    case "inset-inline-start":
-      return inline[0];
-    case "inset-inline-end":
-      return inline[1];
-    case "inset-block-start":
-      return block[0];
-    default:
-      return block[1];
-  }
+  const sides =
+    axis === "inline"
+      ? vertical
+        ? rtl
+          ? [3, 2]
+          : [2, 3]
+        : rtl
+          ? [1, 0]
+          : [0, 1]
+      : !vertical
+        ? [2, 3]
+        : mode.endsWith("-lr")
+          ? [0, 1]
+          : [1, 0];
+  return sides[end ? 1 : 0]!;
 }
 
 /**

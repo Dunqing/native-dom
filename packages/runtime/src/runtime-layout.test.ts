@@ -265,6 +265,46 @@ describe.skipIf(!hasLayout)("getComputedStyle", () => {
       ["padding-right", "margin-left", "width"].map((name) => style.getPropertyValue(name))
     ).toEqual(["14.4px", "3.3px", "10.2969px"]);
   });
+
+  it("resolves shorthands, logical properties and origins from used values", () => {
+    const window = page(
+      "body { margin: 8px }",
+      `<div id=c style="width: 300px; height: 40px; padding: 10px; margin: 0 auto; transform-origin: 25% 0; perspective-origin: 50% 50%"></div>` +
+        `<div id=p style="padding: 5%"></div>` +
+        `<div id=v style="writing-mode: vertical-rl; width: 50px; height: 100px; margin-block: 10%"></div>` +
+        `<div id=i style="position: relative; inset: 10px auto auto 1px; height: 20px"></div>` +
+        `<span id=s style="margin: 0 auto">x</span>`
+    );
+    const style = (id: string) => window.getComputedStyle(window.document.getElementById(id)!);
+    const read = (id: string, names: string[]) =>
+      names.map((name) => style(id).getPropertyValue(name));
+    expect(
+      read("c", [
+        "margin",
+        "margin-inline",
+        "margin-inline-start",
+        "inline-size",
+        "block-size",
+        "transform-origin",
+        "perspective-origin"
+      ])
+    ).toEqual(["0px 232px", "232px", "232px", "300px", "40px", "80px 0px", "160px 30px"]);
+    expect(read("p", ["padding", "padding-block", "padding-inline-end"])).toEqual([
+      "39.1875px",
+      "39.1875px",
+      "39.1875px"
+    ]);
+    // Vertical: the inline axis is vertical, and the block axis runs right to left.
+    expect(read("v", ["inline-size", "block-size", "margin-block", "margin-left"])).toEqual([
+      "100px",
+      "50px",
+      "78.3906px",
+      "78.3906px"
+    ]);
+    expect(read("i", ["inset", "inset-block"])).toEqual(["10px -1px -10px 1px", "10px -10px"]);
+    // An inline box keeps its computed values.
+    expect(read("s", ["margin"])).toEqual(["0px auto"]);
+  });
 });
 
 describe.skipIf(!hasLayout)("size containment", () => {
