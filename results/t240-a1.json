@@ -51,7 +51,7 @@
     {
       "title": "jest-environment: restore Jest mocks left on shared interface objects at teardown",
       "change": "In recordInterfaces' madeInContext (packages/jest-environment/src/index.ts), treat a function with _isMockFunction === true as made by the file, so teardown puts the baseline back; add a test with two files where the first assigns Element.prototype.scrollIntoView = jest.fn().",
-      "reproduction": "research scripts/memcurve.sh native-dom 1/8 <out> with ENV_SUFFIX=-t240b vs unset; full suite scripts/full-ab.sh 2 main t240b jsdom (variant dist in memory/env-variants)",
+      "reproduction": "research scripts/memcurve.sh native-dom 1/8 <out> with ENV_SUFFIX=-t240b vs unset; full suite scripts/full-ab.sh 2 main t240b jsdom (variant dist in scripts/jest-environment-t240b.index.js)",
       "expected": "-189 MB post-GC heap per worker on shard 1/8; full-suite peak PSS -40 to -1077 MB (needs 3+ rotated rounds to confirm)",
       "size": "S"
     },
