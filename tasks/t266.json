@@ -1,0 +1,19 @@
+{
+  "id": "t266",
+  "title": "Review t265's Vuetify regression fix and land it",
+  "depends_on": [
+    "t265"
+  ],
+  "files": [
+    "review of wip/perf-2-t265; on a clean review, land its commits on main"
+  ],
+  "brief": "Review task under the fix-task flow (decisions.md 2026-12-03 ~07:05; board.json fix_task_flow). Model claude-opus-5-5, no effort. Cancelled by the dispatcher if t265 ends without a code fix. Independent fresh session (don't read t265's worker transcript). Read tasks/t265.json and results/t265-a<n>.json; check the diff on its wip_branch against the done condition, reproduce the regression at the parent and its absence at the fix (Vuetify files mode, t245's method, a reduced round count is fine with an A/A), run the regression checks, rerun the AGENTS.md gate, spot-check timing and memory, and look for new bugs. If clean: rebase on main (Dunqing as %an and %cn, also for the rebase), rerun the gate if the rebase brought in commits, push to main, status landed with the main SHA. Otherwise status blocked with the findings for the user. The release is paused: no tag, release, npm or workflow action. CI disabled until release; if a permission check refuses an action, report blocked.",
+  "model": "claude-opus-5-5",
+  "status": "todo",
+  "session": null,
+  "attempts": 0,
+  "wip_branch": null,
+  "approval": null,
+  "blocked_by": null,
+  "archived": false
+}
