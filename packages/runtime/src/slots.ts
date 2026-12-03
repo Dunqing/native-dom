@@ -12,8 +12,17 @@ export function clearManualSlotAssignment(node: Node, slot: HTMLSlotElement): vo
   }
 }
 
+// Whether any slot has been assigned nodes manually in this runtime.
+let manualSlotAssignments = false;
+
 export function setManualSlotAssignment(node: Node, slot: HTMLSlotElement): void {
+  manualSlotAssignments = true;
   manuallyAssignedSlot.set(node, slot);
+}
+
+/** Whether HTMLSlotElement.assign has assigned any node, which native-core doesn't see. */
+export function hasManualSlotAssignments(): boolean {
+  return manualSlotAssignments;
 }
 
 export function manualSlotForNode(node: Node): HTMLSlotElement | undefined {

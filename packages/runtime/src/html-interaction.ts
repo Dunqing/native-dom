@@ -7,7 +7,8 @@ import { getHTMLElementState, htmlElementState } from "./html-state.js";
 import { elementShadowRootSymbol } from "./element-symbols.js";
 import { Element, HTMLElement, ShadowRoot, type Document, type Node } from "./index.js";
 import { queueDocumentSelectionChange } from "./range.js";
-import { computedStyleFor } from "./layout/rendering.js";
+import { hasManualSlotAssignments } from "./slots.js";
+import { computedStyleFor, styloCheckVisibility } from "./layout/rendering.js";
 import { flatParent, nativeScrolling, scrollIntoViewIfNeeded } from "./layout/scrolling.js";
 
 /**
@@ -486,6 +487,18 @@ function isRenderedForFocus(element: Element): boolean {
     return image !== null && isRenderedForFocus(image);
   }
   const own = computedStyleFor(element);
+  // The same checks as checkVisibility({ visibilityProperty: true }) without layout boxes
+  // (display: contents or a visibility other than visible on it, display: none on it or a
+  // flat-tree ancestor, content-visibility: hidden on an ancestor), which Stylo answers in
+  // one native call instead of a computed style per ancestor. native-core's flat tree
+  // doesn't follow manual slot assignment (HTMLSlotElement.assign), so once a page uses
+  // it, the walk below follows assignedSlot instead.
+  if (!hasManualSlotAssignments()) {
+    const visible = styloCheckVisibility(own, 1 | 4);
+    if (visible !== null) {
+      return visible;
+    }
+  }
   if (own.visibility === "hidden" || own.visibility === "collapse" || own.display === "contents") {
     return false;
   }

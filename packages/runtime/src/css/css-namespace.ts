@@ -214,7 +214,9 @@ export function isStyleRelevantAttribute(name: string, element?: object): boolea
     ((lower === "media" || lower === "title") && element !== undefined && "sheet" in element) ||
     // A link's href and rel decide which sheet it has.
     ((lower === "href" || lower === "rel") &&
-      (element as { localName?: string } | undefined)?.localName === "link")
+      (element as { localName?: string } | undefined)?.localName === "link") ||
+    // A slot's name decides which elements it slots, and so their flat-tree styles.
+    (lower === "name" && (element as { localName?: string } | undefined)?.localName === "slot")
   );
 }
 

@@ -12,6 +12,7 @@ import {
   HTMLInputElement,
   HTMLLinkElement,
   HTMLScriptElement,
+  ShadowRoot,
   SubmitEvent,
   Window
 } from "./index.js";
@@ -908,6 +909,103 @@ describe("focusing elements that are not rendered", () => {
       true,
       false
     ]);
+  });
+
+  it("checks the flat tree: shadow hosts, slots and shadow-tree ancestors", () => {
+    const window = new Window();
+    const { document } = window;
+    document.body.innerHTML =
+      `<div id=h1><button id=a>a</button></div>` +
+      `<div id=h2 style="display: none"><button id=b>b</button></div>` +
+      `<div id=h3><button id=c>c</button></div>` +
+      `<div id=h4 style="visibility: hidden"><button id=d>d</button></div>` +
+      `<div id=h5></div>`;
+    const shadow = (id: string, html: string) => {
+      const root = document.getElementById(id)!.attachShadow({ mode: "open" });
+      root.innerHTML = html;
+      return root;
+    };
+    // Slotted into a slot under display: none in the shadow tree.
+    shadow("h1", `<div style="display: none"><slot></slot></div>`);
+    // The host is display: none.
+    shadow("h2", `<slot></slot>`);
+    // The slot itself is display: none, and a shadow-tree button under display: none.
+    const third = shadow(
+      "h3",
+      `<slot style="display: none"></slot><div style="display: none"><button id=e>e</button></div>` +
+        `<div style="visibility: hidden"><button id=f>f</button></div><button id=g>g</button>`
+    );
+    // Visibility inherits through the slot.
+    shadow("h4", `<slot></slot>`);
+    // A shadow-tree button inside a slot's fallback under display: none.
+    const fifth = shadow(
+      "h5",
+      `<div style="display: none"><slot><button id=i>i</button></slot></div>`
+    );
+    const focuses = (element: { focus(): void } | null) => {
+      element!.focus();
+      const active = (element as unknown as Element).getRootNode() as unknown as {
+        activeElement: unknown;
+      };
+      return active.activeElement === (element as unknown);
+    };
+    const light = (id: string) => document.getElementById(id) as unknown as HTMLElement;
+    expect([light("a"), light("b"), light("c"), light("d")].map(focuses)).toEqual([
+      false,
+      false,
+      false,
+      false
+    ]);
+    const inShadow = (root: ShadowRoot, id: string) =>
+      root.getElementById(id) as unknown as HTMLElement;
+    expect([inShadow(third, "e"), inShadow(third, "f"), inShadow(third, "g")].map(focuses)).toEqual(
+      [false, false, true]
+    );
+    expect(focuses(inShadow(fifth, "i"))).toBe(false);
+    // Showing the ancestors makes them focusable.
+    (
+      document.getElementById("h1")!.shadowRoot!.firstChild as unknown as HTMLElement
+    ).style.display = "";
+    light("h2").style.display = "";
+    expect([light("a"), light("b")].map(focuses)).toEqual([true, true]);
+  });
+
+  it("follows slot reassignment by name and by assign()", () => {
+    const window = new Window();
+    const { document } = window;
+    const focuses = (element: HTMLElement) => {
+      element.focus();
+      const focused = document.activeElement === element;
+      element.blur();
+      return focused;
+    };
+    document.body.innerHTML = `<div id=h><button id=a slot=x>a</button></div><div id=m><button id=b>b</button></div>`;
+    const named = document.getElementById("h")!.attachShadow({ mode: "open" });
+    named.innerHTML = `<div style="display: none"><slot id=hidden name=x></slot></div><slot id=shown name=y></slot>`;
+    const a = document.getElementById("a") as unknown as HTMLElement;
+    const slot = (root: ShadowRoot, id: string) =>
+      root.getElementById(id) as unknown as HTMLElement & { assign(...nodes: unknown[]): void };
+    expect([focuses(a), a.checkVisibility()]).toEqual([false, false]);
+    // Renaming the slots moves a into the shown one and back.
+    slot(named, "hidden").setAttribute("name", "z");
+    slot(named, "shown").setAttribute("name", "x");
+    expect([focuses(a), a.checkVisibility()]).toEqual([true, true]);
+    slot(named, "shown").setAttribute("name", "y");
+    slot(named, "hidden").setAttribute("name", "x");
+    expect([focuses(a), a.checkVisibility()]).toEqual([false, false]);
+
+    const manual = document.getElementById("m")!.attachShadow({
+      mode: "open",
+      slotAssignment: "manual"
+    });
+    manual.innerHTML = `<div style="display: none"><slot id=hidden></slot></div><slot id=shown></slot>`;
+    const b = document.getElementById("b") as unknown as HTMLElement;
+    slot(manual, "hidden").assign(b);
+    expect(focuses(b)).toBe(false);
+    slot(manual, "shown").assign(b);
+    expect(focuses(b)).toBe(true);
+    slot(manual, "hidden").assign(b);
+    expect(focuses(b)).toBe(false);
   });
 
   it("keeps tree-keyed caches and follows :focus styles as focus moves", () => {
