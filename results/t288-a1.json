@@ -1,0 +1,24 @@
+{
+  "task": "t288",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "e2b99dfd",
+  "commits": [
+    "b59eac8d fix(native-core): run CSS animations as Chromium after they end and when hidden",
+    "e2b99dfd fix(native-core): keep the animation timeline across new engines and resizes"
+  ],
+  "gate": "Full AGENTS.md gate plus native-core-layout/native-core-package jobs and release:packages:pack passed on e2b99dfd (after the last rebase onto 0157d40a): cargo test 214 default / 246 with layout, runtime 609 tests with the layout binding. Full WPT manifest on the pre-rebase version (release binding without layout): 99575/106673, the only 'unexpected' is NodeList-static-length-getter-tampered-2.html passing its '(harness)' record (kept, not updated). After merging with main's CSSOM change: css/cssom + css/selectors 6318/8023, 0 unexpected. The manifest has no css-animations or css-transitions folders, so those didn't run.",
+  "summary": "Reproduced every in-scope finding on 699bd4b with the t251 probes (compare.mjs against Playwright's Chromium). Fixed in the engine: H2 (ended animations stay in their set held at their end via AnimationMarks, so fill survives restyles and updates don't restart them), H4 (NativeDocument keeps the timeline time for a new engine; a viewport change calls StyleEngine::set_viewport instead of replacing the engine), M2 (display:none element or ancestor cancels animations/transitions after the first traversal pass, new ones dropped silently), M6 (no tick work or RESTYLE_SELF when the timeline didn't move; paused/ended sets never restyle), M8 (finish() ends at the last iteration's end with its fill), L1 (elapsedTime for negative delays and cancels), L2 (an animation created paused fires animationstart once), L3 (multi-iteration gaps advance at once), and an animation leaving animation-name no longer leaves its value in the style (found by verify mode). M5 had landed on main meanwhile (66f24d3, rules_changed + ForCSSRuleChanges); my keyframes-hash version was dropped in its favor, its flag now applies to pass 0 only, and a test checks ended animations aren't restarted by it. L8: set lookups, per-flush name allocations and the direction wrapper cleaned up in my files. T2: 10 engine tests in engine/animation.rs. M4/M9 left for F57 (D4); docs/design/stylo-servo-gaps.md records the engine's animation behavior and that M9 now also applies to ended animations. Probes after the fix: c05 18->10 diffs, c06 2->0, c07 9->8, c10 10->5, c12 7->4, c13 2->0; the rest are M4, M9, H3 moves (F03), L6 gaps, M1 frame scheduling, and ms-level elapsed noise. perf1 (100 infinite animations, frozen clock, release layout binding): traversal per flush 318 us -> 6.6 us (4.4 us with none). Screen at 699bd4b vs head (alloc-counter bindings): all 58 counters within spread, Rust allocator calls identical. Timing c075445 vs 699bd4b, release layout bindings, rotating base/head/head/base, 3 runs + warmup each: tldraw-ui wall median 29.5 s vs 29.5 s (395/396 both); mui-material 54.8 s vs 55.3 s (spreads overlap, same pass count); Vuetify browser mode 114.1/119.3 s vs 119.4/116.8 s (1403/1491 both). Tree peak PSS within base's A/A spread: tldraw 1606/1587 vs 1674/1562 MB, mui 1212/1154 vs 1177/1138 MB, Vuetify 2719/2741 vs 3147/2675 MB.",
+  "gotchas": [
+    "Stylo's process_animations drops Finished animations at the element's next restyle and cancels an animation removed from animation-name after the cascade without recascading; both needed engine-side handling (held-at-end state, a second traversal pass).",
+    "Stylo's update_from_other sets is_new on every updated animation, so is_new can't tell new from updated; AnimationMarks records which animations delivered animationstart.",
+    "The jest-environment tests read the runtime from dist: after rebasing onto runtime changes, run pnpm -w build before the gate's pnpm -w test, or new upstream tests fail.",
+    "WPT manifest has no css/css-animations or css/css-transitions folders."
+  ],
+  "follow_ups": [
+    "Runtime comment in packages/runtime/src/animations/animations.ts (syncCssAnimations, 'native-core drops it once it ends') is stale now that native-core lists filling ended animations; the logic still works.",
+    "L8 parts outside this task's files: SharedStyleContext built in mod.rs/verify.rs/effects.rs/values.rs, the unused flush _version parameter, 'Spike' comments in napi/style.rs.",
+    "Elements holding an ended CSS animation (fill none included) are excluded from style sharing (has_animations); measure on an animation-heavy suite if it shows up."
+  ],
+  "wip_branch": "wip/perf-2-t288-land2 (also wip/perf-2-t288, wip/perf-2-t288-split, wip/perf-2-t288-rebased, wip/perf-2-t288-land: superseded copies, for cleanup)"
+}
