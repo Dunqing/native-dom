@@ -1,0 +1,43 @@
+{
+ "task": "t242",
+ "attempt": 1,
+ "status": "landed",
+ "sha": {"main": ["23b0f923 refactor(runtime): remove the remaining import cycles and load-order.ts"]},
+ "measured_at": "5512f3f (same commit on d96e63f, parent d96e63f). Rebased onto e424f0c9 (bench realworld split/tarball install, vitest cache fix, docs; nothing in packages/runtime); gate rerun on rebased 23b0f923.",
+ "gate": "AGENTS.md gate passed on 5512f3f and again on rebased 23b0f923: cargo fmt, check, typecheck, test, build, pack:js:check, test:consumer, layout build + package tests (runtime 524/524 with layout), release:packages:pack. CI disabled until release (not re-enabled).",
+ "done_conditions": {
+  "cycles": "value-import SCC report (excluding imports through index.ts): 0 cycles (was 4: events/ui-events+forms+platform/form-data, custom-element-lifecycle/custom-elements, layout/layout+rendering+scrolling+svg/geometry, html/canvas/html/media). None kept for performance.",
+  "how": "forms.ts installs FormData's entry-list steps (setFormEntryList) at load; constructor->definition map moved to new custom-element-definitions.ts; applyElementScroll/parseScrollArguments/normalizeScrollValue moved rendering.ts -> scrolling.ts; svg/geometry.ts installs svgClientRect in layout.ts (setSvgClientRect; called only for elements without a layout box); html/media.ts imports HTMLCanvasElement from index.ts (instanceof only, the R1 rule). Recorded in docs/design/code-structure.md.",
+  "load_order_ts": "removed",
+  "public_api": "own-property fingerprint (index/internal export keys, every exported class's statics/prototype names+descriptor kinds+parent, a Window, its document, Document.prototype, Window.prototype, window.CSS) byte-identical to parent dist (d96e63f)",
+  "lazy_init_wrappers": "0 __esm/__commonJS/init_ in every dist/*.js on both sides",
+  "side_effect_order": "module order changed (no load-order.ts); top-level side-effect statements: only events/event.ts's and platform/platform.ts's blocks moved after collections/style-declaration, and canvas's defineEventHandlerAttributes after media's; each touches only its own module's objects; plus the two new hook installs"
+ },
+ "screen": "pnpm --filter @native-dom/bench screen, base=d96e63f worktree vs head=5512f3f, both release --features layout binding md5 a53602a7, --runs=3: no CHANGED row. import-runtime jsAllocated 6.29M->6.28M (-0.2%), retained 3.91M->3.92M (+0.3%); dist and browser closure identical (runtime dist-js +0.1%); create-element/parse/style/layout/events bytes per op unchanged.",
+ "wpt": {"pass": "99462/106663 subtests", "unexpected": 0, "commit": "5512f3f", "build": "release default binding (build:native) after the gate's pnpm -w build", "note": "full manifest; same as t220; report.json diff only generatedAt/durationMs, reverted"},
+ "happy_dom_upstream": {"pass": 5232, "expected_fail": 231, "unexpected": 0, "commit": "5512f3f", "note": "same as t220; report diff only generatedAt and a timing value in an expected-fail message, reverted"},
+ "real_world": {"commit": "5512f3f", "build": "release --features layout binding a53602a7, bench:real:install (root /home/user/rw)", "passed": 14, "total": 14, "note": "each suite alone --runs=1 --warmup=0; lexical with research t245 skip-lexical.json (without it 6 DateTimeComponent tests fail, the known skip list)"},
+ "timing_pss": {
+  "method": "release --features layout binding a53602a7 on all sides. head=5512f3f installed on roots rw and rwH2 (A/A), base=d96e63f worktree installed on rwB (cp -al copies). One warmup per side, then rotating rounds; each run bench:real --suite=<s> --dom=native-dom --runs=1 --warmup=0 wrapped by t198 mem-run2.mjs (wall includes pnpm/bench:real:prepare overhead, so absolute values are above t220's).",
+  "tanstack-react-query": {"rounds": 6, "wall_med_s": {"head_rw": 30.02, "head_rwH2": 30.35, "base_rwB": 31.77}, "peak_pss_med_mb": {"head_rw": 770, "head_rwH2": 737, "base_rwB": 813.5}},
+  "nuxt-ui": {"rounds": 3, "wall_med_s": {"head_rw": 108.51, "head_rwH2": 106.46, "base_rwB": 109.44}, "peak_pss_med_mb": {"head_rw": 1349, "head_rwH2": 1329, "base_rwB": 1344}},
+  "browser_mode": "not timed: the screen shows the browser-mode closure byte-identical and runtime dist +0.1%, and no hot-path code changed; kept timing short per the brief update",
+  "verdict": "no regression in wall time or peak PSS outside the A/A spread; head not slower on either suite"
+ },
+ "summary": [
+  "Removed the four value-import cycles left after R3 with late binding (two setter hooks installed at module load), one shared-map module, one function move and one import through index.ts; load-order.ts is gone and index.ts is exports only.",
+  "No behavior or API change: dist fingerprint identical to the parent, no lazy-init wrappers, WPT/happy-dom upstream unchanged, real-world 14/14, no timing or PSS regression.",
+  "docs/design/code-structure.md records the R5 changes and the rule: a module that must not be imported by a module it imports installs its function there at load."
+ ],
+ "gotchas": [
+  "Removing load-order.ts reorders modules substantially; checked with a sourcemap-based dump of top-level statements in dist/index.script.js (column-0 lines mapped to source modules), filtering out declarations, then diffing base vs head.",
+  "lexical needs research/browser-mode/scripts/perf/t245/skip-lexical.json (--skip-tests) to pass on native-dom; without it bench:real exits 1 on 6 DateTimeComponent tests.",
+  "A Stop hook flags a local branch whose name has no remote counterpart even when its commit is pushed under another name; naming the local branch like the wip branch avoids it.",
+  "Scratch tools (not committed): SCC report, dist fingerprint, statement-order dump (/tmp/claude-0/tools in the session container)."
+ ],
+ "follow_ups": [
+  "backlog (optional): commit the SCC report and dist fingerprint as bench scripts so reorganization phases don't rewrite them each time."
+ ],
+ "wip_branch": "wip/perf-2-t242 (= 23b0f923, landed; can be deleted)",
+ "outward_actions": "pushed main (e424f0c9..23b0f923) and wip/perf-2-t242 (force-with-lease after rebase, own branch); no tags, PRs, issues, deletions or CI changes"
+}
