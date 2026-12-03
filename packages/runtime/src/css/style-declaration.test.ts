@@ -740,3 +740,15 @@ it("makes getComputedStyle's declarations read-only", () => {
   }
   expect(window.getComputedStyle(div).color).toBe("rgb(0, 0, 0)");
 });
+
+it("computes styles from the document's sheets when a test replaces document.styleSheets", () => {
+  const window = new Window();
+  const { document } = window;
+  document.head.innerHTML = "<style>body { display: flex }</style>";
+  // Element Web's theme tests replace the getter with plain objects.
+  Object.defineProperty(document, "styleSheets", {
+    configurable: true,
+    get: () => [{ href: "x", title: "light", disabled: false }]
+  });
+  expect(window.getComputedStyle(document.body).display).toBe("flex");
+});

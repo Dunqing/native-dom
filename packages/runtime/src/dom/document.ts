@@ -546,6 +546,11 @@ export class Document extends Node {
   }
 
   get styleSheets(): readonly CSSStyleSheet[] {
+    return this._ownedStyleSheets();
+  }
+
+  /** Internal: `styleSheets`, which rendering reads without the page-visible getter. */
+  _ownedStyleSheets(): readonly CSSStyleSheet[] {
     // Which elements own sheets changes only with the tree.
     const version = this._treeVersion();
     if (version !== this.#styleSheetOwnersVersion) {

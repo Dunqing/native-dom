@@ -576,11 +576,10 @@ export function styloBindingFor(element: Element): StyloBinding | null {
     viewport,
     shadowRoots: styloShadowRoots.get(document)?.attached ?? 0
   };
-  const docWithSheets = document as unknown as AdoptedSheetsOwner & {
-    styleSheets: readonly CSSStyleSheet[];
-  };
-  const owned = docWithSheets.styleSheets;
-  const adopted = docWithSheets._adoptedSheets();
+  // The sheets as the document owns them, not through `document.styleSheets`, which a
+  // test can replace.
+  const owned = document._ownedStyleSheets();
+  const adopted = (document as unknown as AdoptedSheetsOwner)._adoptedSheets();
   const mediaView = mediaViewOf(document);
   const sheets = activeSheets(owned, adopted, mediaView, document);
   const sheetsKey = `${cssMutationVersion()}:${viewport}`;
