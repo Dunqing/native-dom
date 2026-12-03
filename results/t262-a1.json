@@ -1,0 +1,37 @@
+{
+  "task": "t262",
+  "status": "blocked",
+  "reviewed_sha": "3f35001edeb5fb3c35630152bf30c155255b6868",
+  "parent": "09aaeff",
+  "finding": "one new low-severity bug (F); the fix itself does what the done condition asks",
+  "question": "t248's fix works as briefed: jest.fn()/spyOn mocks left on interface prototypes are restored at teardown, and memory drops. One new bug (low severity): madeInContext now reads value._isMockFunction on every outer-realm function on an interface object. If a test file leaves a Proxy around a runtime method (e.g. Element.prototype.focus = new Proxy(focus, {get: throws on unknown keys})), that read throws out of the restore loop. Teardown then throws and stops partway, the proxy stays on the shared prototype, and every later file's teardown in that worker throws too. At the parent, teardown succeeded and the proxy stayed (keeping its context alive). The parent already failed the same way for a throwing getPrototypeOf trap or a revoked proxy, so the fix widens an existing exposure. Repro: research/review/2026-12-03-t262/repro.mjs, case F. Proposed fix (XS): in recordInterfaces' restore loop, wrap each key's madeInContext checks in try/catch and treat a throw as made by the file (put the baseline back), which also covers revoked proxies; add a regression test with the throwing proxy. Options: (a) queue that XS fix task with its own review, (b) add F to t258's merged audit list for the later fix round, (c) accept as is.",
+  "gate": "AGENTS.md gate passed at 3f35001 in this container: cargo fmt check, check, typecheck, build, test, pack:js:check, test:consumer, layout debug build + per-package tests (jest-environment 16/16), release:packages:pack. With the parent's src/index.ts, the new test fails (1 failed, 15 passed). No native-core change, so the native-core jobs weren't needed. CI disabled until release (not re-enabled).",
+  "reproduced": {
+    "in_process": "repro.mjs and retain.mjs drive the environment class directly. The parent variant is 3f35001's dist with only the mock check reverted. jest.fn() on Element.prototype.scrollIntoView: parent leaves it, fix restores. spyOn getter HTMLElement.prototype.offsetHeight: parent leaves it, fix restores. spyOn of an inherited method on a subclass prototype: removed on both. restoreAllMocks() after teardown: original on both. 5 files each leaving jest.fn() on a different HTMLElement.prototype method: 5 of 5 contexts alive after GC at the parent, 1 of 5 at the fix (1 of 5 in the control with no mocks). Throwing-get-trap proxy: see question.",
+    "teardown_cost": "median of 60 teardowns: parent 3.3 ms, fix 2.6 ms; noise, no visible cost from the extra property read"
+  },
+  "measured": {
+    "on": "3f35001 jest-environment dist vs the same dist with the parent's madeInContext (only source difference of 3f35001); release --features layout binding md5 a53602a71c6da1df88b6fad2b7ffb161 (17.6 MB, the same build t248 used), layout off at run time; Mattermost 6ef31b4b; 4-core 16 GB container; 2026-12-03",
+    "mattermost_shard_1of8_runInBand_mean_files_100_plus": {
+      "order": "parentA, fix, parentB(A/A copy), fix, fix, parentA",
+      "heap_MB": {"parent": [773, 879, 749], "fix": [679, 552, 556]},
+      "rss_MB": {"parent": [1273, 1367, 1240], "fix": [1371, 1080, 1210]},
+      "contexts": {"parent": [9.5, 10.8, 10.9], "fix": [8.1, 8.3, 7.6]},
+      "wall_s": {"parent": [298, 335, 273], "fix": [312, 241, 249]},
+      "tests": "every run: 2219 passed, 48 skipped, 1 failed (known runInPlace AppsForm)"
+    },
+    "verdict": "Consistent with t248's claim: post-GC heap and live contexts are below the parent's A/A range in every run (t248: 809/683 -> 610/482 MB). Post-GC RSS and wall overlap at 3 rounds. Full-suite peak PSS and wall time weren't rerun (about 13 min a run), so t248's -600 MB peak PSS is unconfirmed here; nothing in the shard runs points to a peak-PSS or time regression."
+  },
+  "summary": [
+    "3f35001 matches t248's done condition. Mocks left on shared interface prototypes are restored, files' contexts are freed (5/5 -> 1/5 retained in-process), and Mattermost shard 1/8 post-GC heap drops 749-879 -> 552-679 MB with the same tests passing. Gate passes, and the new test fails without the fix.",
+    "Blocked on one low-severity new bug: a Proxy with a throwing get trap left on an interface member makes teardown throw in that file and every later file in the worker (the parent already did this for throwing getPrototypeOf traps). Proposed XS fix: try/catch per key, treating a throw as made by the file."
+  ],
+  "research": "research/review/2026-12-03-t262/ on research/browser-mode-on-native-dom (58b4e4cc, 3506d5e1, 04310bc8): notes.md, repro.mjs, retain.mjs, memcurve.sh, memory/",
+  "gotchas": [
+    "Jest Babel-transforms a --testEnvironment file outside node_modules (pirates hook), so every Mattermost file fails to run. Put each variant in a real copy under some node_modules (runtime and native-core copied too, not symlinked into the workspace, whose realpath is outside node_modules).",
+    "Each node process that loads the runtime and does 5 setup/teardown cycles plus 10 GCs takes about 70 s in this container; give in-process probes a timeout above 120 s or run them in the background."
+  ],
+  "follow_ups": [
+    {"title": "jest-environment: teardown throws on a Proxy with a throwing get trap (or revoked proxy) left on an interface member", "change": "try/catch around each key's madeInContext checks in recordInterfaces' restore loop, treating a throw as made by the file; regression test", "size": "XS"}
+  ]
+}
