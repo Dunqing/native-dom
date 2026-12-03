@@ -189,6 +189,9 @@ impl DocumentStore {
         if tokens.is_empty() {
             return Ok(Vec::new());
         }
+        if self.quirks_mode {
+            return self.elements_by_class_name_ignoring_case(root, &tokens);
+        }
 
         let candidate_token = tokens
             .iter()
@@ -218,6 +221,51 @@ impl DocumentStore {
             }
         }
         self.sort_nodes_in_tree_order(&mut result);
+        Ok(result)
+    }
+
+    /// Quirks mode matches class names ignoring ASCII case, as Chromium does there. The
+    /// class index is case-sensitive, so walk the subtree, which is in tree order.
+    fn elements_by_class_name_ignoring_case(
+        &self,
+        root: NodeId,
+        tokens: &[&str],
+    ) -> Result<Vec<NodeId>, StoreError> {
+        let mut result = Vec::new();
+        let mut current = self.node(root)?.first_child;
+        while let Some(id) = current {
+            let node = self.node(id)?;
+            if let NodeKind::Element(element) = &node.kind {
+                if element.attributes.get("class").is_some_and(|class_attr| {
+                    tokens.iter().all(|token| {
+                        class_attr
+                            .split_ascii_whitespace()
+                            .any(|class| class.eq_ignore_ascii_case(token))
+                    })
+                }) {
+                    result.push(id);
+                }
+            }
+            current = match node.first_child {
+                Some(child) => Some(child),
+                None => {
+                    let mut next = None;
+                    let mut ancestor = id;
+                    while ancestor != root {
+                        let node = self.node(ancestor)?;
+                        if let Some(sibling) = node.next_sibling {
+                            next = Some(sibling);
+                            break;
+                        }
+                        match node.parent {
+                            Some(parent) => ancestor = parent,
+                            None => break,
+                        }
+                    }
+                    next
+                }
+            };
+        }
         Ok(result)
     }
 

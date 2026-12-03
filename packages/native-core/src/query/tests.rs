@@ -1703,3 +1703,20 @@ fn host_matches_in_queries_from_a_shadow_root() {
             .is_empty()
     );
 }
+
+#[test]
+fn get_elements_by_class_name_ignores_case_in_quirks_mode() {
+    let html = "<p id=a class=Xx></p><p id=b class='XX y'></p><p id=c class=xy></p>";
+    let quirks = parse_html_document(html).unwrap();
+    let standards = parse_html_document(&format!("<!doctype html>{html}")).unwrap();
+    let count = |store: &DocumentStore, names: &str| {
+        store
+            .elements_by_class_name(store.document_node(), names)
+            .unwrap()
+            .len()
+    };
+    assert_eq!(count(&quirks, "xx"), 2);
+    assert_eq!(count(&quirks, "xx Y"), 1);
+    assert_eq!(count(&standards, "xx"), 0);
+    assert_eq!(count(&standards, "Xx"), 1);
+}
