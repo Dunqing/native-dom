@@ -395,7 +395,8 @@ export class Event {
     let path = this.#path.map(
       (entry, index) => entry ?? owner?._resolveEventPathEntry?.(this.#path, index, true) ?? null
     ) as EventTarget[];
-    if (this.#type === "load" && isWindowLike(path[path.length - 1])) {
+    // A load event's path stops at the document (see dispatchEvent).
+    if (this.#type === "load" && path.length > 1 && isWindowLike(path[path.length - 1])) {
       path.pop();
     }
     const currentTarget = this.#currentTarget;
@@ -550,6 +551,20 @@ export function requireArgument(count: number, method: string, interfaceName: st
   if (count === 0) {
     throw new TypeError(
       `Failed to execute '${method}' on '${interfaceName}': 1 argument required, but only 0 present.`
+    );
+  }
+}
+
+/** WebIDL's conversion to `EventListener?`: null, undefined, a function or an object. */
+function requireListenerObject(listener: unknown, method: string): void {
+  if (
+    listener !== null &&
+    listener !== undefined &&
+    typeof listener !== "function" &&
+    typeof listener !== "object"
+  ) {
+    throw new TypeError(
+      `Failed to execute '${method}' on 'EventTarget': parameter 2 is not of type 'Object'.`
     );
   }
 }
@@ -807,6 +822,16 @@ type EventTargetWithAttributeHandler = EventTarget & {
   window?: unknown;
 };
 
+// The names of the EventTarget interfaces a window exposes, which EventTarget's
+// Symbol.toStringTag reports. By name, as the runtime's own classes that a window doesn't
+// expose itself (the per-window DocumentFragment's base, say) are named after an interface.
+let exposedInterfaces: Set<string> | null = null;
+
+/** Notes an interface a window exposes (see interface-tags.ts). */
+export function noteExposedInterface(name: string): void {
+  (exposedInterfaces ??= new Set(["EventTarget"])).add(name);
+}
+
 export class EventTarget {
   // Set in the constructor, so every target has the same shape whether or not it has
   // listeners; adding a property to the first target that gets one changed its hidden class.
@@ -831,6 +856,23 @@ export class EventTarget {
   }
 
   get [Symbol.toStringTag](): string {
+    // WebIDL gives each interface's prototype its own tag, so a page's subclass (class
+    // Store extends EventTarget) reports the nearest interface, not its own class name.
+    // Until a window lists the interfaces, the constructor's name stands in.
+    if (exposedInterfaces !== null) {
+      for (
+        let object: object | null = this;
+        object !== null;
+        object = Object.getPrototypeOf(object)
+      ) {
+        if (Object.hasOwn(object, "constructor")) {
+          const { constructor } = object as { constructor: unknown };
+          if (typeof constructor === "function" && exposedInterfaces.has(constructor.name)) {
+            return constructor.name;
+          }
+        }
+      }
+    }
     return this.constructor.name;
   }
 
@@ -843,6 +885,7 @@ export class EventTarget {
       globalEventTarget("addEventListener").addEventListener(type, listener, options);
       return;
     }
+    requireListenerObject(listener, "addEventListener");
     // Read the options without building a normalized copy: this runs for every listener.
     // As in the DOM standard, they are read even when the callback is null.
     let capture: boolean;
@@ -941,6 +984,7 @@ export class EventTarget {
       globalEventTarget("removeEventListener").removeEventListener(type, listener, options);
       return;
     }
+    requireListenerObject(listener, "removeEventListener");
     const capture =
       typeof options === "object" && options !== null ? Boolean(options.capture) : Boolean(options);
     if (!listener) {
@@ -978,6 +1022,14 @@ export class EventTarget {
     const pathProvider = this as EventTargetWithPath;
     const path =
       typeof pathProvider._eventPath === "function" ? pathProvider._eventPath(event) : [this];
+    // The HTML Standard's Document "get the parent" is null for a load event, so one fired
+    // in a document never reaches its window: the dispatch stops short of the path's end.
+    // (The path may be a node's cached one, whose skipped entries resolve by identity, so it
+    // isn't copied.)
+    let pathEnd = path.length;
+    if (event._internalType === "load" && pathEnd > 1 && isWindowLike(path[pathEnd - 1])) {
+      pathEnd--;
+    }
     const retargeted = retargetedTargets(path);
     event._startDispatch(this, path);
     // window.event: the event being dispatched, except to listeners in a shadow tree.
@@ -992,7 +1044,7 @@ export class EventTarget {
     // listeners run even when the event does not bubble. Once propagation stops, later
     // entries are skipped, including the target's non-capture listeners. The target has
     // its own calls so that they stay monomorphic.
-    for (let index = stoppedBeforeDispatch ? 0 : path.length - 1; index >= 1; index--) {
+    for (let index = stoppedBeforeDispatch ? 0 : pathEnd - 1; index >= 1; index--) {
       const current = path[index] ?? pathProvider._resolveEventPathEntry?.(path, index, false);
       if (!current) {
         continue;
@@ -1030,7 +1082,7 @@ export class EventTarget {
       // listeners don't see a nested form's submission.
       const type = event._internalType;
       const stopsAtForm = type === "submit" || type === "reset";
-      for (let index = 1; index < path.length; index++) {
+      for (let index = 1; index < pathEnd; index++) {
         const entry = path[index];
         const target = retargeted ? retargeted[index] : this;
         // Unwrapped (null) entries are never targets.

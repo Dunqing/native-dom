@@ -941,3 +941,61 @@ it("prefixes an error event's message with Uncaught, as Chromium does", () => {
   expect(new window.ErrorEvent("error", { error: null }).error).toBeNull();
   window.close();
 });
+
+it("rejects a listener that is neither an object nor null, as WebIDL's EventListener does", () => {
+  const window = new Window();
+  const body = window.document.body!;
+  const results = [5, "s", true, 0, Symbol.iterator, null, undefined, {}].map((value) => {
+    try {
+      body.addEventListener("x", value as never);
+      body.removeEventListener("x", value as never);
+      return "ok";
+    } catch (error) {
+      return (error as Error).message;
+    }
+  });
+  const message =
+    "Failed to execute 'addEventListener' on 'EventTarget': parameter 2 is not of type 'Object'.";
+  expect(results).toEqual([message, message, message, message, message, "ok", "ok", "ok"]);
+  window.close();
+});
+
+it("doesn't take a load event fired in a document to its window", () => {
+  // The HTML Standard's Document "get the parent" is null for load, as in Chromium 158.
+  const window = new Window();
+  const { document } = window;
+  const calls: string[] = [];
+  const listener = (event: Event) => calls.push(`${event.eventPhase}`);
+  window.addEventListener("load", listener, true);
+  window.addEventListener("load", listener);
+  const image = document.createElement("img");
+  document.body!.append(image);
+  let pathLength = 0;
+  image.addEventListener("load", (event) => (pathLength = event.composedPath().length));
+  image.dispatchEvent(new window.Event("load", { bubbles: true }));
+  document.dispatchEvent(new window.Event("load", { bubbles: true }));
+  expect(calls).toEqual([]);
+  expect(pathLength).toBe(4);
+  // Fired at the window, it reaches the window's listeners.
+  window.removeEventListener("load", listener, true);
+  window.addEventListener("load", (event) => calls.push(`${event.composedPath().length}`));
+  window.dispatchEvent(new window.Event("load"));
+  expect(calls).toEqual(["2", "1"]);
+  window.close();
+});
+
+it("tags a subclass of EventTarget with the interface it extends", () => {
+  const window = new Window();
+  class Store extends window.EventTarget {}
+  class SubStore extends Store {}
+  const tag = (value: unknown) => Object.prototype.toString.call(value);
+  expect([new Store(), new SubStore(), new window.EventTarget()].map(tag)).toEqual([
+    "[object EventTarget]",
+    "[object EventTarget]",
+    "[object EventTarget]"
+  ]);
+  expect(
+    [window.document, window.document.createDocumentFragment(), window.Node.prototype].map(tag)
+  ).toEqual(["[object Document]", "[object DocumentFragment]", "[object Node]"]);
+  window.close();
+});

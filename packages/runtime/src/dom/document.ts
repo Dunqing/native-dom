@@ -1272,21 +1272,6 @@ export class Document extends Node {
     this.#openedForWriting = false;
   }
 
-  dispatchEvent(event: Event): boolean {
-    if (event._internalType !== "load") {
-      return super.dispatchEvent(event);
-    }
-    Object.defineProperty(this, "_eventPath", {
-      configurable: true,
-      value: () => [this]
-    });
-    try {
-      return super.dispatchEvent(event);
-    } finally {
-      delete (this as unknown as { _eventPath?: unknown })._eventPath;
-    }
-  }
-
   write(...markup: string[]): void {
     const html = markup.map((part) => String(part)).join("");
     if (!this.#hasWritten) {

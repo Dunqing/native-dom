@@ -1,13 +1,14 @@
 // Gives each interface a window exposes a Symbol.toStringTag naming it, as Web
 // IDL does, so Object.prototype.toString reports "[object TreeWalker]" rather
 // than "[object Object]". A prototype is tagged only when its current tag is
-// wrong, so dynamic tags, such as EventTarget's constructor name or an
+// wrong, so dynamic tags, such as EventTarget's (the nearest interface's name) or an
 // element's local name, keep working for subclasses.
 //
 // Most interfaces are module-level classes shared by every window, so the
 // first window tags them. A few are made per window (DOMParser,
 // DocumentFragment, FileReader, XMLHttpRequest, ...): the second window finds
 // which names those are, and later windows check only them.
+import { EventTarget, noteExposedInterface } from "./events/event.js";
 import { hostLazyGlobalNames } from "./host-globals.js";
 
 let firstWindowValues: Map<string, unknown> | undefined;
@@ -66,6 +67,9 @@ function tagInterface(name: string, value: unknown): void {
     !sameInterfaceName(value as { name: string }, name)
   ) {
     return;
+  }
+  if (prototype instanceof EventTarget) {
+    noteExposedInterface(name);
   }
   let current: string | undefined;
   try {
