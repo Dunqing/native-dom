@@ -17,7 +17,7 @@
   "wip_branch": "wip/perf-2-t290",
   "approval": null,
   "blocked_by": null,
-  "archived": false,
+  "archived": true,
   "fix_list_id": "F14",
   "review_task": "t306"
 }

@@ -15,6 +15,6 @@
   "wip_branch": "wip/perf-2-t306",
   "approval": null,
   "blocked_by": null,
-  "archived": false,
+  "archived": true,
   "note": "review complete with a regression finding (results/t306-a1.json); nothing landed; fix round t313 + review t314 (decisions.md ~15:43)"
 }
