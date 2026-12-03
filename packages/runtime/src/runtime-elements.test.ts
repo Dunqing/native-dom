@@ -393,6 +393,30 @@ describe("runtime elements", () => {
     );
   });
 
+  it("turns line breaks into br elements when setting innerText and outerText", () => {
+    const window = new Window();
+    const { document } = window;
+    const span = document.createElement("span");
+
+    span.innerText = "a\nb\r\nc\rd";
+    expect(span.innerHTML).toBe("a<br>b<br>c<br>d");
+    span.innerText = "\n\nx\n";
+    expect(span.innerHTML).toBe("<br><br>x<br>");
+    expect(span.childNodes.length).toBe(4);
+    span.innerText = "plain <b>";
+    expect(span.innerHTML).toBe("plain &lt;b&gt;");
+    expect(span.childNodes.length).toBe(1);
+    span.innerText = "";
+    expect(span.childNodes.length).toBe(0);
+
+    const host = document.createElement("div");
+    host.innerHTML = "x<i></i>y";
+    document.body.appendChild(host);
+    (host.querySelector("i") as HTMLElement).outerText = "1\r\n2";
+    expect(host.innerHTML).toBe("x1<br>2y");
+    expect(host.childNodes.length).toBe(3);
+  });
+
   it("supports Attr nodes and NamedNodeMap mutations", () => {
     const window = new Window();
     const element = window.document.createElement("div");

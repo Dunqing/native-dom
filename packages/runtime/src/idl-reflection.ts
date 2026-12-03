@@ -11,7 +11,7 @@ import {
 } from "./attribute-access.js";
 import { resolveUrlAgainst } from "./dom-utils.js";
 import { DOMException } from "./errors.js";
-import type { CharacterData, Element, Node } from "./index.js";
+import type { CharacterData, Document, DocumentFragment, Element, Node } from "./index.js";
 
 export type Reflection =
   | "string"
@@ -498,17 +498,7 @@ function replaceWithRenderedText(element: Element, value: string): void {
   const document = element.ownerDocument!;
   const previous = element.previousSibling;
   const next = element.nextSibling;
-  const fragment = document.createDocumentFragment();
-  // Line breaks become br elements (HTML's rendered text fragment).
-  const lines = value.split(/\r\n|\r|\n/);
-  lines.forEach((line, index) => {
-    if (index > 0) {
-      fragment.appendChild(document.createElement("br"));
-    }
-    if (line !== "") {
-      fragment.appendChild(document.createTextNode(line));
-    }
-  });
+  const fragment = renderedTextFragment(document, value);
   if (!fragment.hasChildNodes()) {
     fragment.appendChild(document.createTextNode(""));
   }
@@ -519,6 +509,24 @@ function replaceWithRenderedText(element: Element, value: string): void {
   if (previous?.nodeType === TEXT_NODE) {
     mergeWithNextText(previous);
   }
+}
+
+/**
+ * HTML's rendered text fragment: text nodes for the runs between line breaks and a br for
+ * each CRLF, CR or LF (Chromium does the same). The innerText and outerText setters use it.
+ */
+export function renderedTextFragment(document: Document, value: string): DocumentFragment {
+  const fragment = document.createDocumentFragment();
+  const lines = value.split(/\r\n|\r|\n/);
+  for (let index = 0; index < lines.length; index++) {
+    if (index > 0) {
+      fragment.appendChild(document.createElement("br"));
+    }
+    if (lines[index] !== "") {
+      fragment.appendChild(document.createTextNode(lines[index]));
+    }
+  }
+  return fragment;
 }
 
 const TEXT_NODE = 3;

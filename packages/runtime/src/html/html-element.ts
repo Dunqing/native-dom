@@ -34,7 +34,12 @@ import {
 } from "../attribute-access.js";
 import { ValidityState } from "../layout/geometry.js";
 import { AUTOCAPITALIZE_INHERITING_ELEMENTS, AUTOCAPITALIZE_STATES } from "../html-constants.js";
-import { installHTMLElementIDLAttributes, reflectedLong, toIDLLong } from "../idl-reflection.js";
+import {
+  installHTMLElementIDLAttributes,
+  reflectedLong,
+  renderedTextFragment,
+  toIDLLong
+} from "../idl-reflection.js";
 import {
   getHTMLElementState,
   htmlElementState,
@@ -262,7 +267,14 @@ export class HTMLElement extends Element {
   }
 
   set innerText(value: string) {
-    this.textContent = String(value);
+    // HTML's set the inner text steps: a value without line breaks is a single text node;
+    // otherwise each CRLF, CR or LF becomes a br (Chromium does the same).
+    const text = String(value);
+    if (text.indexOf("\n") === -1 && text.indexOf("\r") === -1) {
+      this.textContent = text;
+      return;
+    }
+    this.replaceChildren(renderedTextFragment(this.ownerDocument!, text));
   }
 
   get accessKey(): string {
