@@ -141,11 +141,7 @@ describe("compiled selector binding", () => {
   it("reports invalid selectors like the string API", () => {
     const native = parseHtmlDocumentNative(html);
     const root = native.documentNode();
-    // The string API accepts this, so compiling it must succeed too.
-    const lenient = compileSelector("a >");
-    expect(native.querySelectorCompiled(root, lenient)).toBe(native.querySelector(root, "a >"));
-    releaseSelector(lenient);
-    for (const selector of ["", "[1", "1", "a,,b", "::foo"]) {
+    for (const selector of ["", "[1", "1", "a,,b", "::foo", "a >"]) {
       let expected: unknown;
       try {
         native.querySelectorAll(root, selector);
@@ -696,7 +692,10 @@ describe("querySelectorAll result storage", () => {
     ]) {
       expect(ids(document.querySelectorAll(selector))).toEqual(["a"]);
     }
-    expect(document.querySelector("input[type=CHECKBOX s]")).toBeNull();
+    // Chromium 158 doesn't parse the `s` flag.
+    expect(() => document.querySelector("input[type=CHECKBOX s]")).toThrow(
+      "is not a valid selector"
+    );
     for (const selector of ["[data-v=1 i]", "[data-v=1 i extra]", '[data-v="1" i extra]']) {
       expect(() => document.querySelectorAll(selector)).toThrow("is not a valid selector");
     }
