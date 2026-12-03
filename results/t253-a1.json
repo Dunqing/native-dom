@@ -1,0 +1,70 @@
+{
+ "task": "t253",
+ "attempt": 1,
+ "status": "landed",
+ "research_sha": "3834cd6e123a753b9bd445a802d9216dc02faaca",
+ "research_dir": "research/audit/2026-12-03-t253/ on research/browser-mode-on-native-dom (README.md is the report; probes/ holds the Chrome comparison cases and results, perf/ the benchmarks, struct sizes and profile, fuzz/ the verify-mode fuzzer and its seed lists, experiment/ the scratch diffs)",
+ "main_sha": "09aaeff92b1318559514aafbe8211e06b234e8ac",
+ "landed_on_main": "nothing (read-only review)",
+ "measured_on": "main 09aaeff; release binding built with --features layout (17,583,712 B, md5 a53602a71c6da1df88b6fad2b7ffb161), every window with layout: true; Node v22.23.5; Chrome for Testing 158.0.8127.36 as the reference; 4 vCPU cloud container. All timings are microbenchmarks from one run, not end-to-end results; RSS numbers are ranges over 3 to 7 runs.",
+ "ci": "CI disabled until release",
+ "gate": "not run (nothing to land); no WPT, happy-dom or real-world run",
+ "findings_by_severity": {
+  "high": 8,
+  "medium": 14,
+  "low": 18,
+  "total": 40
+ },
+ "findings_by_area": {
+  "correctness (C1-C18)": {
+   "high": 5,
+   "medium": 9,
+   "low": 4
+  },
+  "memory (M1-M5)": {
+   "high": 1,
+   "medium": 2,
+   "low": 2
+  },
+  "hot-path speed (P1-P7)": {
+   "high": 2,
+   "medium": 3,
+   "low": 2
+  },
+  "simplification (S1-S10)": {
+   "high": 0,
+   "medium": 0,
+   "low": 10
+  }
+ },
+ "summary": [
+  "1. C1 (high, correctness): hit testing gives every positioned box without z-index its own paint context, so its z-indexed descendants can't rise above later siblings (hit.rs:65-100). A z-index:1000 menu inside a position:relative wrapper loses to a later position:relative; z-index:1 sibling: elementFromPoint returns the sibling, Chrome the menu item. will-change, translate/rotate/scale, isolation, filter and contain are also missing as stacking-context triggers. Fix M.",
+  "2. C2 (high, correctness): an absolutely positioned child of a positioned non-atomic inline (label or span with position:relative) is placed against a farther containing block (build.rs:351-365). A hidden input with position:absolute; inset:0 in such a label is 800x600 and takes hit tests anywhere on the page (Chrome: the label's 72x17). position:relative offsets on a span are ignored too. Fix M.",
+  "3. C3 (high, correctness): a replaced element with width/height attributes ignores its aspect ratio once CSS sets one dimension (replaced.rs:321-360; Taffy doesn't pass the style's width to the measure closure): <img width=600 height=400> under img{max-width:100%;height:auto} in a 300 px container is 300x400, Chrome 300x200; the same for canvas with style width. Fix S.",
+  "4. C4 (high, correctness): white-space:nowrap doesn't stop breaks around inline blocks (inline.rs:183-191): two 80 px inline blocks in a 100 px nowrap box take two lines (49 px tall, Chrome 25). Fix S.",
+  "5. C5 (high, robustness): html{position:sticky} aborts the process: index out of bounds at mod.rs:607, and a panic can't unwind out of the binding ('failed to initiate panic, error 5'). Fix S, tried in a scratch build.",
+  "6. P1 (high, speed): the hit-test paint order is rebuilt after every layout in quadratic time (hit.rs:54-63 scans to the end of the box list for every inline root, and every empty element is one): 1.2 ms at 1,000 rows, 20.8 ms at 4,000, 503 ms at 16,000, against 1.9, 7.6 and 41.6 ms for the layout itself. Fix S.",
+  "7. P2 (high, speed): after a one-leaf style change the box-tree rebuild is 85-93% of layout time, and font-family substring matching (text.rs:150-194, run for every element through build.rs:83-96) is 28% of the whole loop in the profile: a 5,000-element relayout takes 6.1 ms with a system font stack and 2.6 ms with sans-serif. Fix S (lazy metrics, memoized face). The rebuild decision in incremental-layout.md predates reuse; the new split is data for revisiting it (M-L).",
+  "8. M1-M3 (high/medium, memory): layout holds 0.7-1.5 KB of RSS per element after the first layout and 1.2-2.0 KB after a relayout (204 MB for 200,000 flex elements). A box is 456 B plus 76 B of side arrays; the first cached measurement reserves four entries (576 B). Growing 1, 2, 4, 8 took flex rows from 1,069-1,171 to 808 B per element in a scratch build (3 of 3 runs). Further: rare fields behind one pointer (-114 B per box, M), compact inline boxes (-470 B per span, M).",
+  "9. C7 (medium, correctness): tables. display:table with direct cells gives 0x0 cells; captions, rowspan, percentage and <col> widths, table-layout:fixed, min/max-width, height distribution and collapsed borders differ from Chrome; boxes the table pass never visits keep geometry from an earlier layout (135 of 138 failing verify-fuzz seeds; a debug binding aborts on them). Sizes S to M per item.",
+  "10. C9 (medium, precision): inline boxes sit 0.5 px lower than Chrome's when line-height minus ascent and descent is odd (Chrome floors the half-leading; inline.rs:345-356). It moves baselines too: a line with an inline block is 44.5 px tall, 45 in Chrome; about 30 of the 103 differing probes differ only by this or text rounding. Fix S.",
+  "Next: C6 text doesn't flow around floats (L); C8 a sticky table header cell never sticks (S); C10 a textarea aligns on its first line, not its bottom edge (<div><textarea> is 37.5 px tall, Chrome 41), date/time input sizes, fieldset legend; C11 overflow-wrap, word-break and <wbr> aren't implemented; C12 scrollHeight misses the last child's margin (316 vs 332), a propagated body overflow gives documentElement.scrollHeight 600 instead of 2000, and a scroll offset isn't re-clamped when a transformed descendant's overflow goes away (fix S, tried); C13 reuse doesn't compare line_if_empty (verify seeds 216 and 363; fix S, tried: both pass); P3 inline layout is quadratic in spans (64,000 spans: 0.33-1.24 s); P4/P5 a hit test visits every box and a geometry read walks to the root.",
+  "Verify-mode fuzzer: with tables 138 of 1,200 seeds fail (121 of 600 with moves), without tables 1 of 1,500 (2 of 800 with moves). With the scratch fixes (experiment/candidate-fixes.diff: compare line_if_empty, place again when the transformed overflow changes, no shift for a sticky root) every failing seed outside the table category passes (216, 272, 363, 469, 551, 679); the full ranges weren't rerun with the patch.",
+  "Unsafe fast paths (decisions.md 2026-12-03 ~05:58): none recommended in layout/. The profile shows no bounds-check or validation cost: the indexed loops would gain an estimated under 1.5% of a layout, while P1-P3 are worth 2 to 100 times. The one existing unsafe (tree.rs:19-27, resolve_calc) is sound: handles come only from the styles of live boxes, which hold the Arc."
+ ],
+ "gotchas": [
+  "A panic in the binding aborts the process, so verify-mode fuzzing needs one process per seed, and a log that keeps only the tail loses the panic message.",
+  "NAPI_RS_NATIVE_LIBRARY_PATH loads another binding without touching packages/native-core; overwriting the .node file in place while a process has it mapped can crash that process (rename a copy over it).",
+  "The research branch ignores *.log: save logs meant for the report as .txt.",
+  "RSS per element from a 50,000-row page lands on one of two levels between runs (about 300 B apart); repeat memory A/Bs at least three times a side.",
+  "Chrome maps monospace to DejaVu Sans Mono in the cloud container, so monospace widths differ from native-dom's Liberation Mono table for an environment reason.",
+  "Building a scratch worktree with a different cargo feature set recompiles Stylo (about 3 min); the layout struct sizes came from a temporary #[test] there."
+ ],
+ "follow_ups": [
+  "Fix tasks are t258's to propose. The S fixes with a reproduction and a tried or one-line patch: C3, C4, C5, C8, C9, C12d, C13, P1, P2 (lazy metrics and face memo), P3, P5, M1.",
+  "Document in docs/design/layout-precision.md 'Known differences' what layout doesn't implement (C16: vertical writing-mode, multi-column, subgrid, content-visibility, perspective and rotate x/y, text-indent, alt text boxes, closed details content) and table.rs's approximations (C7).",
+  "Add fuzz/fuzz.mjs in verify mode as a regression net once unvisited table boxes are zeroed or laid out.",
+  "For audit A (Stylo): the computed aspect-ratio of <img width height> reads 'auto' where Chrome has 'auto 200 / 100'. For audit B: no layout panic can become a JavaScript error."
+ ],
+ "wip_branch": null
+}
