@@ -203,6 +203,20 @@ it("supports basic window and document metadata", () => {
   expect(window.screen).toBeInstanceOf(EventTarget);
   expect(window.screen.orientation.type).toBe("landscape-primary");
   expect(window.screen.onchange).toBeNull();
+  // WebIDL attributes, so jest.spyOn(screen, "width", "get") can replace them.
+  const Screen = window.Screen;
+  expect(
+    ["width", "height", "availWidth", "availHeight", "colorDepth", "pixelDepth", "orientation"].map(
+      (name) => [
+        Object.hasOwn(window.screen, name),
+        typeof Object.getOwnPropertyDescriptor(Screen.prototype, name)?.get
+      ]
+    )
+  ).toEqual(Array(7).fill([false, "function"]));
+  expect([window.screen.width, window.screen.availHeight, window.screen.colorDepth]).toEqual([
+    1024, 768, 24
+  ]);
+  expect(window.print()).toBeUndefined();
   expect(window.innerWidth).toBe(1024);
   expect(window.setTimeout).toBeTypeOf("function");
   expect(window.clearTimeout).toBeTypeOf("function");

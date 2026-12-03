@@ -1637,6 +1637,9 @@ export class Window extends EventTarget {
     return null;
   }
 
+  // A page with no printer, as a headless browser's: printing returns at once.
+  print(): void {}
+
   get closed(): boolean {
     return this.#closed;
   }

@@ -891,22 +891,46 @@ export class ScreenOrientation extends EventTarget {
   unlock(): void {}
 }
 
+// The attributes are accessors on the prototype, as WebIDL attributes are, so
+// `jest.spyOn(screen, "width", "get")` finds a getter to replace.
 export class Screen extends EventTarget {
-  readonly width: number;
-  readonly height: number;
-  readonly availWidth: number;
-  readonly availHeight: number;
-  readonly colorDepth = 24;
-  readonly pixelDepth = 24;
-  readonly orientation = new ScreenOrientation(ILLEGAL_CONSTRUCTOR_SYMBOL);
+  readonly #width: number;
+  readonly #height: number;
+  readonly #orientation = new ScreenOrientation(ILLEGAL_CONSTRUCTOR_SYMBOL);
   onchange: ((event: Event) => void) | null = null;
 
   constructor(width = 1024, height = 768) {
     super();
-    this.width = width;
-    this.height = height;
-    this.availWidth = width;
-    this.availHeight = height;
+    this.#width = width;
+    this.#height = height;
+  }
+
+  get width(): number {
+    return this.#width;
+  }
+
+  get height(): number {
+    return this.#height;
+  }
+
+  get availWidth(): number {
+    return this.#width;
+  }
+
+  get availHeight(): number {
+    return this.#height;
+  }
+
+  get colorDepth(): number {
+    return 24;
+  }
+
+  get pixelDepth(): number {
+    return 24;
+  }
+
+  get orientation(): ScreenOrientation {
+    return this.#orientation;
   }
 }
 

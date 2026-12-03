@@ -948,6 +948,10 @@ it("supports select option value and selected collections", () => {
   select.selectedIndex = -1;
   expect(select.value).toBe("");
   expect(select.selectedIndex).toBe(-1);
+  select.value = "first";
+  // A value no option has deselects them all, as in Chromium 158.
+  select.value = "missing";
+  expect([select.value, select.selectedIndex, first.selected]).toEqual(["", -1, false]);
 
   inserted.value = "inserted";
   (select.options as unknown as { add(element: HTMLElement, before?: number): void }).add(

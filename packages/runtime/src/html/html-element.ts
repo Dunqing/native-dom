@@ -687,10 +687,9 @@ export class HTMLElement extends Element {
   set value(value: string) {
     if (this.localName === "select") {
       const options = [...(this.options ?? [])];
+      // A value no option has deselects every option (HTML, the select's value setter).
       const index = options.findIndex((option) => option.value === String(value));
-      if (index !== -1) {
-        this.selectedIndex = index;
-      }
+      this.selectedIndex = index;
       return;
     }
     const nextValue = value === null ? "" : String(value);
