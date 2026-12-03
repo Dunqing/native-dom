@@ -1,0 +1,18 @@
+{
+  "task": "t308",
+  "attempt": 1,
+  "status": "landed",
+  "sha": {
+    "main": "82e14c8 (t292's commits rebased on main 7c3c1e5: 2cbaec6, ba57936, 82e14c8)",
+    "wip": "82e14c8 on wip/perf-2-t308"
+  },
+  "wip_branch": "wip/perf-2-t308",
+  "gate": "Full AGENTS.md gate, the native-core-layout and native-core-package job steps, and release:packages:pack passed on 40c5603 (base 5dfc3ae) and again on 82e14c8 after the rebase onto 7c3c1e5, which brought in 10 native-core/runtime commits.",
+  "summary": "Independent review of t292 (F16): no findings. F01 (t256 isolation.mjs) and T262 case F reproduce on main 5dfc3ae and are fixed (next file sees offsetHeight 0, no myFlag/fromFile, scrollIntoView and focus restored; both teardowns ok); t262 cases A-D unchanged, E RETAINED on both sides as the fix worker reported. The 6 new or changed tests fail against main's index.ts. A user's customExportConditions still overrides the new ['browser'] default (Jest 30 reads _configuredExportConditions). Deleting non-baseline keys is safe: every runtime prototype install is module-level and nothing loads lazily. Screen (jest-file-cycle, env-setup, 3 runs, same runtime and binding): 1 live context, 0 detached, bytes unchanged, jest-file-cycle cpuMsPerFile -19.6%. Mattermost shard 1/8 --runInBand (release binding without layout from the gate, identical on both sides, warm-up discarded, rotated): 2220 passed / 47 failed on every run; post-GC heap 510 MB on every steady run; peak RSS base 1193-1208 MB (median 1202, n=4) vs head 1184-1220 MB (median 1196, n=4); wall 199-204 s on both. The two runs right after the warm-up were elevated on both sides (heap ~600 MB; one head RSS outlier of 1549 MB) and are excluded as first-run effect. Teardown in the t262 repro: 2.58 vs 2.77 ms median over 60 files.",
+  "not_run": "WPT and happy-dom upstream (no runtime or spec behavior change); Mantine timing (measured by the fix worker; the screen shows no allocation change).",
+  "gotchas": [
+    "Jest loads a --testEnvironment path outside node_modules through the project's Babel transform, so pointing it at an ESM dist fails every suite with a SyntaxError (0 tests). To A/B environments without bench:real:install, copy each side's packages under the suite's node_modules (e.g. webapp/node_modules/.nd-<side>/node_modules/@native-dom/...).",
+    "A NODE_OPTIONS --require maxRSS preload also logs every child process a suite spawns; take the largest value per run.",
+    "Mattermost in a fresh root: the first two runs after the warm-up still had ~90 MB higher post-GC heap on both sides; discard more than one run."
+  ]
+}
