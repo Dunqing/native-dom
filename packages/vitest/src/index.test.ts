@@ -769,6 +769,34 @@ describe("native-dom Vitest environment", () => {
     }
   });
 
+  it("starts the next file with the html option's markup", async () => {
+    const html =
+      '<html lang="x"><head><meta name="m" content="1"><style>.a {}</style></head>' +
+      '<body class="b"><div id="app">ready</div></body></html>';
+    const { global, teardown } = await setupEnvironment({ nativeDom: { html } });
+    const document = global.document;
+    const fileReset = (global as unknown as Record<symbol, FileReset>)[fileResetKey];
+    try {
+      const first = document.documentElement.outerHTML;
+      expect(document.doctype).toBeNull();
+      document.getElementById("app")!.textContent = "changed";
+      document.documentElement.setAttribute("data-theme", "dark");
+      const library = document.createElement("style");
+      document.head.append(library);
+
+      fileReset.end("a.test.ts");
+
+      expect(document.doctype).toBeNull();
+      // A style sheet a library inserted stays, after the initial ones.
+      library.remove();
+      expect(document.documentElement.outerHTML).toBe(first);
+      fileReset.end("b.test.ts");
+      expect(document.documentElement.outerHTML).toBe(first);
+    } finally {
+      await teardown();
+    }
+  });
+
   it("drops the file's CSS imports when the worker evaluates its modules again", async () => {
     const { global, teardown } = await setupEnvironment();
     const document = global.document;

@@ -209,7 +209,8 @@ Recommended only where it is safe. Vitest's `isolate: false` keeps a worker's mo
 environment from one test file to the next. Native-dom's part is
 `@native-dom/vitest/reset`, a setup file that resets the window's own state after each
 file: the document (keeping the `document`, `<html>`, `<head>` and `<body>` objects and the
-style sheets in `<head>`), the URL and history, storage, cookies, focus, scroll and
+style sheets in `<head>`, then putting back the `environmentOptions.nativeDom.html` markup,
+as the next file would start in a fresh worker), the URL and history, storage, cookies, focus, scroll and
 viewport, and fake timers. It reports pending timers, frames and idle callbacks
 (`NATIVE_DOM_VITEST_LEFTOVERS=1`) and leaves them, listeners, observers and globals alone
 (under `reuseWorkers` it also drops the file's CSS imports; see below):

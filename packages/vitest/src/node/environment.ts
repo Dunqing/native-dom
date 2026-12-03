@@ -400,6 +400,11 @@ function integerTimerIds(options: unknown): boolean {
   return browser?.integerTimerIds === true;
 }
 
+type NativeDocument = Window["document"];
+type NativeElement = NonNullable<NativeDocument["documentElement"]>;
+
+const DEFAULT_HTML = "<!DOCTYPE html>";
+
 /** `environmentOptions: { nativeDom: { url, html } }`: the test document's URL and markup. */
 function documentOptions(options: unknown): { url: string; html: string } {
   const nativeDom = (options as { nativeDom?: { url?: unknown; html?: unknown } } | undefined)
@@ -408,7 +413,7 @@ function documentOptions(options: unknown): { url: string; html: string } {
     url: nativeDom?.url === undefined ? "http://localhost:3000" : String(nativeDom.url),
     // A doctype keeps the test document in standards mode, as app pages are
     // (docs/design/defaults.md).
-    html: nativeDom?.html === undefined ? "<!DOCTYPE html>" : String(nativeDom.html)
+    html: nativeDom?.html === undefined ? DEFAULT_HTML : String(nativeDom.html)
   };
 }
 
@@ -482,8 +487,9 @@ export const environment: Environment = {
 
     checkRemovedOptions(options);
     const createWindowStart = mark(profile);
+    const document = documentOptions(options);
     const window = new Window({
-      ...documentOptions(options),
+      ...document,
       layout: layoutOption(options),
       [integerTimerIdsOption]: integerTimerIds(options),
       // Uncaught errors fail the test, as under jsdom and happy-dom.
@@ -508,7 +514,7 @@ export const environment: Environment = {
     captureOriginal(global, fileResetKey, globalDescriptors);
     defineProperty(global, fileResetKey, {
       configurable: true,
-      value: createFileReset(window)
+      value: createFileReset(window, document.html)
     });
     keys.add(fileResetKey);
     profileRecord(profile, "totalMs", setupStart);
@@ -561,13 +567,20 @@ function restoreGlobals(
   }
 }
 
-function createFileReset(window: Window): FileReset {
+function createFileReset(window: Window, html: string): FileReset {
+  // `resetWindow` leaves a bare document; the next file starts with the `html` option's markup,
+  // as a fresh window's first file does. The default markup is only the doctype, which it keeps.
+  let initial: NativeDocument | undefined;
   return {
     end(file, leftovers = {}, { modulesReset = false } = {}) {
       if (modulesReset) {
         removeModuleStyles(window.document);
       }
       const pending = resetWindow(window);
+      if (html !== DEFAULT_HTML) {
+        initial ??= new window.DOMParser().parseFromString(html, "text/html");
+        applyInitialMarkup(window.document, initial);
+      }
       const left: Record<string, number | boolean> = {};
       for (const key of Object.keys(pending) as (keyof WindowPendingTasks)[]) {
         if (pending[key] > 0) {
@@ -581,13 +594,48 @@ function createFileReset(window: Window): FileReset {
         process.stderr.write(`[native-dom:leftovers] ${JSON.stringify({ file, ...left })}\n`);
       }
       const document = window.document;
-      if (document.body?.firstChild || document.documentElement?.attributes.length) {
+      if (
+        html === DEFAULT_HTML &&
+        (document.body?.firstChild || document.documentElement?.attributes.length)
+      ) {
         process.stderr.write(
           `[native-dom:leftovers] ${JSON.stringify({ file, notReset: true })}\n`
         );
       }
     }
   };
+}
+
+/**
+ * Puts the `html` option's markup back into a document `resetWindow` left bare: the doctype (or
+ * none), the attributes of `<html>`, `<head>` and `<body>`, and their children. Style sheets in
+ * `<head>` that `resetWindow` kept are not added again; the initial ones stay first.
+ */
+function applyInitialMarkup(document: NativeDocument, initial: NativeDocument): void {
+  if (!initial.doctype) document.doctype?.remove();
+  const pairs: [NativeElement | null, NativeElement | null][] = [
+    [document.documentElement, initial.documentElement],
+    [document.head, initial.head],
+    [document.body, initial.body]
+  ];
+  for (const [element, from] of pairs) {
+    if (!element || !from) continue;
+    for (const name of from.getAttributeNames()) {
+      element.setAttribute(name, from.getAttribute(name) ?? "");
+    }
+  }
+  const head = document.head;
+  let kept = head?.firstChild ?? null;
+  for (const child of initial.head?.childNodes ?? []) {
+    if (kept?.isEqualNode(child)) {
+      kept = kept.nextSibling;
+    } else {
+      head?.insertBefore(document.importNode(child, true), kept);
+    }
+  }
+  document.body?.replaceChildren(
+    ...[...(initial.body?.childNodes ?? [])].map((child) => document.importNode(child, true))
+  );
 }
 
 /**
