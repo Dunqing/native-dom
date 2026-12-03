@@ -146,3 +146,29 @@ layoutTest("a button under a fixed header is scrolled out from under it", async 
   expect(log).toEqual(["b:click"]);
   expect(button.getBoundingClientRect().bottom).toBe(document.documentElement.clientHeight);
 });
+
+// Review t306: a culled inline that starts with a zero-size control or image still has its
+// text fragments, and Playwright aims at the first one with an area. Chromium 158:
+// ["t 47,16", "c 47,16"] (checked), ["label 47,16", "c 47,16"] (checked), ["a 23,16"].
+layoutTest("a label that starts with a zero-size checkbox is clicked on its text", async () => {
+  document.body.innerHTML = `<label id=t><input type=checkbox id=c style="width:0;height:0;margin:0;border:0;padding:0"> Accept zero</label>`;
+  const log = logClicks();
+  await page.getByText("Accept zero").click({ timeout: 1000 });
+  expect(log).toEqual(["click@t", "click@c"]);
+  expect((document.getElementById("c") as HTMLInputElement).checked).toBe(true);
+});
+
+layoutTest("a label that starts with a zero-size radio is clicked on its text", async () => {
+  document.body.innerHTML = `<label><input type=radio id=c style="opacity:0;width:0;height:0"> Option A</label>`;
+  const log = logClicks();
+  await page.getByText("Option A").click({ timeout: 1000 });
+  expect(log).toEqual(["click@label", "click@c"]);
+  expect((document.getElementById("c") as HTMLInputElement).checked).toBe(true);
+});
+
+layoutTest("a link that starts with a zero-size image is clicked on its text", async () => {
+  document.body.innerHTML = `<a id=t href="#x"><img style="width:0;height:0">Link</a>`;
+  const log = logClicks();
+  await page.getByRole("link").click({ timeout: 1000 });
+  expect(log).toEqual(["click@t"]);
+});
