@@ -6045,13 +6045,7 @@
       "Newline normalization - \\n in name (urlencoded)"
     ]
   },
-  "custom-elements/form-associated/ElementInternals-setValidity-normalize-newlines.html": {
-    "pass": [],
-    "fail": [
-      "setValidity() should normalize newlines with another validity flag set",
-      "setValidity() should normalize newlines with the customError flag set"
-    ]
-  },
+  "custom-elements/form-associated/ElementInternals-setValidity-normalize-newlines.html": 2,
   "custom-elements/form-associated/ElementInternals-submit-behavior-dialog.tentative.html": {
     "pass": [],
     "fail": [
@@ -6065,26 +6059,7 @@
     ]
   },
   "custom-elements/form-associated/ElementInternals-target-element-is-held-strongly.html": 1,
-  "custom-elements/form-associated/ElementInternals-validation.html": {
-    "pass": [
-      "\"anchor\" argument of setValidity()",
-      "\"anchor\" argument of setValidity(): passing self",
-      "Custom control affects validation at the owner form",
-      "checkValidity()",
-      "checkValidity() should throw NotSupportedError if the target element is not a form-associated custom element",
-      "reportValidity()",
-      "reportValidity() should throw NotSupportedError if the target element is not a form-associated custom element",
-      "validity and setValidity()",
-      "validity.customError should be false if not explicitly set via setValidity()",
-      "willValidate after upgrade (document.createElement)",
-      "willValidate should throw NotSupportedError if the target element is not a form-associated custom element"
-    ],
-    "fail": [
-      "Custom control affects :valid :invalid for FORM and FIELDSET",
-      "willValidate",
-      "willValidate after upgrade"
-    ]
-  },
+  "custom-elements/form-associated/ElementInternals-validation.html": 14,
   "custom-elements/form-associated/fieldset-elements-after-upgrade.html": {
     "pass": [],
     "fail": [
@@ -6136,37 +6111,38 @@
   "custom-elements/form-associated/form-disabled-callback.html": {
     "pass": [
       "A disabled form-associated custom element should not submit an entry for it",
-      "Disabled attribute affects focus-capability"
-    ],
-    "fail": [
-      "A disabled form-associated custom element should not provide an entry for it",
       "Adding/removing disabled content attribute",
       "Callback triggered during a clone operation, with disabled state provided by ancestor",
       "Callback triggered during a clone/append operation, with disabled state provided by ancestor",
-      "Relationship with FIELDSET",
+      "Disabled attribute affects focus-capability",
       "Toggling \"disabled\" attribute on a <fieldset> does not trigger a callback on disabled custom element descendant",
       "Toggling \"disabled\" attribute on a custom element inside disabled <fieldset> does not trigger a callback",
       "Upgrading an element with disabled content attribute"
+    ],
+    "fail": [
+      "A disabled form-associated custom element should not provide an entry for it",
+      "Relationship with FIELDSET"
     ]
   },
   "custom-elements/form-associated/form-disabled-legend.html": {
     "pass": [
+      "Custom element inside a legend other than the first one is disabled",
+      "Custom element inside the first legend of a disabled fieldset is not disabled",
+      "Legend of an inner fieldset does not shield from an outer disabled fieldset",
       "Toggling disabled on the fieldset does not affect a custom element inside its first legend"
     ],
     "fail": [
       "Changing the first legend updates the disabled state of a custom element",
-      "Custom element inside a legend other than the first one is disabled",
-      "Custom element inside the first legend of a disabled fieldset is not disabled",
-      "Legend of an inner fieldset does not shield from an outer disabled fieldset",
       "fieldset.elements includes custom elements inside the legend"
     ]
   },
   "custom-elements/form-associated/form-elements-namedItem.html": 3,
   "custom-elements/form-associated/form-reset-callback.html": {
-    "pass": [],
+    "pass": [
+      "form.reset() should trigger formResetCallback"
+    ],
     "fail": [
       "Clicking a reset button invokes formResetCallback in a microtask",
-      "form.reset() should trigger formResetCallback",
       "form.reset(): formResetCallback is called synchronously at the end of form reset, with custom element reaction timing, *after* built-in form control reset algorithms run."
     ]
   },
@@ -16362,20 +16338,7 @@
   },
   "html/semantics/forms/constraints/form-validation-checkValidity.html": 130,
   "html/semantics/forms/constraints/form-validation-reportValidity.html": 130,
-  "html/semantics/forms/constraints/form-validation-validate.html": {
-    "pass": [
-      "Check the checkValidity method of the form element when it has a fieldset child",
-      "Check the reportValidity method of the form element when it has a fieldset child",
-      "If all of the submittable elements whose form owner is the form are valid, the form.checkValidity must be true",
-      "If all of the submittable elements whose form owner is the form are valid, the form.reportValidity must be true",
-      "If there is any invalid submittable element whose form owner is the form, the form.checkValidity must be false",
-      "If there is any invalid submittable element whose form owner is the form, the form.reportValidity must be false",
-      "The invalid event must not be fired at the invalid controls"
-    ],
-    "fail": [
-      "The invalid event must be fired at the invalid controls"
-    ]
-  },
+  "html/semantics/forms/constraints/form-validation-validate.html": 8,
   "html/semantics/forms/constraints/form-validation-validity-badInput.html": 11,
   "html/semantics/forms/constraints/form-validation-validity-customError.html": 8,
   "html/semantics/forms/constraints/form-validation-validity-patternMismatch.html": 85,
@@ -16631,20 +16594,7 @@
     ]
   },
   "html/semantics/forms/form-submission-0/form-double-submit.html": 1,
-  "html/semantics/forms/form-submission-0/form-submission-algorithm.html": {
-    "pass": [
-      "If constructing entry list flag of form is true, then return",
-      "If firing submission events flag of form is true, then return",
-      "If form's firing submission events is true, then return; 'invalid' event",
-      "If form's firing submission events is true, then return; 'submit' event",
-      "firing an event named submit; clicking a submit button",
-      "firing an event named submit; clicking an image button",
-      "firing an event named submit; form.requestSubmit()",
-      "firing an event named submit; form.requestSubmit(null)",
-      "firing an event named submit; form.requestSubmit(submitter)"
-    ],
-    "fail": []
-  },
+  "html/semantics/forms/form-submission-0/form-submission-algorithm.html": 9,
   "html/semantics/forms/form-submission-0/form-submit-action.html": {
     "pass": [
       "button - fallback to form action",
@@ -16676,12 +16626,7 @@
       "(harness)"
     ]
   },
-  "html/semantics/forms/form-submission-0/historical.window.js": {
-    "pass": [],
-    "fail": [
-      "invalid event is only supported for form controls"
-    ]
-  },
+  "html/semantics/forms/form-submission-0/historical.window.js": 1,
   "html/semantics/forms/form-submission-0/implicit-submission.optional.html": {
     "pass": [],
     "fail": [
@@ -16735,14 +16680,7 @@
       "A composed SubmitEvent can target the submitter's own shadow host"
     ]
   },
-  "html/semantics/forms/form-submission-0/submit-event.html": {
-    "pass": [
-      "Clicking a submit button sets the submitter",
-      "Requesting submit with a submitter sets the submitter",
-      "Requesting submit without a submitter does not set the submitter"
-    ],
-    "fail": []
-  },
+  "html/semantics/forms/form-submission-0/submit-event.html": 3,
   "html/semantics/forms/form-submission-0/submit-file.sub.html": {
     "pass": [],
     "fail": [
@@ -21319,12 +21257,7 @@
       "selectionchange fires for single character deletion from nested contenteditable elements"
     ]
   },
-  "selection/fire-selectionchange-event-on-document-if-textcontrol-element-is-in-shadow-tree.html": {
-    "pass": [
-      "selectionchange event fired on the document in case TextControl element is in Shadow Tree"
-    ],
-    "fail": []
-  },
+  "selection/fire-selectionchange-event-on-document-if-textcontrol-element-is-in-shadow-tree.html": 1,
   "selection/fire-selectionchange-event-on-pressing-backspace.html": {
     "pass": [],
     "fail": [
