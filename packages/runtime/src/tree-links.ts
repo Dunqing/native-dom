@@ -67,6 +67,8 @@ export class TreeLinks {
   readonly #documentNodeId: number;
   readonly #chunks: (Uint32Array | undefined)[] = [];
   readonly #held: (Uint32Array | undefined)[] = [];
+  /** Whether script has held a template element (`noteTemplateContents`). */
+  #templateContents = false;
   /** How many holders pin each node, by held chunk (`pin`). */
   readonly #pinCounts: (Uint16Array | undefined)[] = [];
   /** Ids whose last pin went, for one `releasePins` call. */
@@ -348,6 +350,16 @@ export class TreeLinks {
     return this.#isInclusiveAncestor(ancestor, id, true);
   }
 
+  /**
+   * Notes that script holds a template element: its contents are a fragment whose host is
+   * the template, which the mirror doesn't record. From then on a host-including walk that
+   * ends at a detached root leaves the answer to native, which crosses into the template,
+   * so `template.content.appendChild(template)` throws instead of making a cycle.
+   */
+  noteTemplateContents(): void {
+    this.#templateContents = true;
+  }
+
   /** Whether `ancestor` is `id` or one of its ancestors; undefined when native must answer. */
   isInclusiveAncestor(ancestor: number, id: number): boolean | undefined {
     return this.#isInclusiveAncestor(ancestor, id, false);
@@ -372,6 +384,9 @@ export class TreeLinks {
       let next = chunk[base + LINK_PARENT]!;
       if (next === 0 && crossHosts) {
         next = chunk[base + LINK_HOST]!;
+        if (next === 0 && this.#templateContents && current !== this.#documentNodeId) {
+          return undefined;
+        }
       }
       if (next === 0) {
         return false;

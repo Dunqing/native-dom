@@ -5,6 +5,7 @@ import {
   Element,
   HTMLElement,
   HTMLTableElement,
+  HTMLTemplateElement,
   Text,
   Window
 } from "../index.js";
@@ -636,5 +637,52 @@ describe("DOM Standard details", () => {
     text.deleteData(1, -1);
     expect(text.data).toBe("a");
     expect(document.createProcessingInstruction("t", "d").textContent).toBe("d");
+  });
+});
+
+describe("template contents and host-including ancestors", () => {
+  // Chromium throws HierarchyRequestError: a template's contents have the template as
+  // their host. native-dom made a cycle that hung the wrapper sweep or segfaulted.
+  it("rejects inserting a template or its ancestors into its own contents", () => {
+    const { document } = new Window("<!doctype html><section><template></template></section>");
+    const section = document.querySelector("section")!;
+    const template = document.querySelector("template") as HTMLTemplateElement;
+    const inner = document.createElement("div");
+    template.content.appendChild(inner);
+    const fragment = document.createDocumentFragment();
+    fragment.appendChild(section);
+    const hierarchy = expect.objectContaining({ name: "HierarchyRequestError" });
+    for (const parent of [template.content, inner]) {
+      for (const node of [template, section, fragment]) {
+        expect(() => parent.appendChild(node)).toThrow(hierarchy);
+        expect(() => parent.insertBefore(node, null)).toThrow(hierarchy);
+        expect(() => (parent as Element).replaceChildren(node)).toThrow(hierarchy);
+      }
+    }
+    expect(() => template.content.replaceChild(template, inner)).toThrow(hierarchy);
+    const clone = template.cloneNode(true) as HTMLTemplateElement;
+    expect(() => inner.append(clone, template)).toThrow(hierarchy);
+    expect(template.parentNode).toBe(section);
+    expect(inner.parentNode).toBe(template.content);
+    expect(template.innerHTML).toBe("<div></div>");
+    // Other trees still move in and out of the contents.
+    inner.appendChild(clone);
+    expect(template.innerHTML).toBe("<div><template><div></div></template></div>");
+    document.body.appendChild(clone);
+    expect(clone.parentNode).toBe(document.body);
+  });
+
+  it("keeps parser-made template contents apart from their template", () => {
+    const { document } = new Window(
+      "<!doctype html><template id=t><p id=p><template id=u></template></p></template>"
+    );
+    const t = document.getElementById("t") as HTMLTemplateElement;
+    const p = t.content.firstChild as Element;
+    const u = p.firstChild as HTMLTemplateElement;
+    const hierarchy = expect.objectContaining({ name: "HierarchyRequestError" });
+    expect(() => u.content.appendChild(t)).toThrow(hierarchy);
+    expect(() => u.content.appendChild(p)).toThrow(hierarchy);
+    u.content.appendChild(document.createElement("i"));
+    expect(t.innerHTML).toBe('<p id="p"><template id="u"><i></i></template></p>');
   });
 });

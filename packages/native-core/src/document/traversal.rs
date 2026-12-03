@@ -407,12 +407,25 @@ impl DocumentStore {
             }
             current = match self.node(current)?.parent {
                 Some(parent) => parent,
-                None => match self.shadow_host_of(current) {
+                None => match self.host_of_root(current) {
                     Some(host) => host,
                     None => return Ok(false),
                 },
             };
         }
+    }
+
+    /// The host of a tree's root, as the DOM Standard's host-including ancestors cross it:
+    /// a shadow root's host, or the template element whose contents `root` is (the HTML
+    /// Standard sets that fragment's host to the template).
+    pub(crate) fn host_of_root(&self, root: NodeId) -> Option<NodeId> {
+        if let Some(host) = self.shadow_host_of(root) {
+            return Some(host);
+        }
+        if self.template_contents.is_empty() {
+            return None;
+        }
+        self.template_contents.get(&root).copied()
     }
 
     /// Whether the node is in an inert subtree: it or a host-including ancestor is

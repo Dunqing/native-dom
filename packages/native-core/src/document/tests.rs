@@ -1062,3 +1062,39 @@ fn finds_custom_element_candidates_in_shadow_including_subtree() {
     store.set_is_value(other, "x-button".to_owned());
     assert!(store.has_custom_element_candidate(other).unwrap());
 }
+
+#[test]
+fn insertion_rejects_host_including_ancestors_across_template_contents() {
+    // template.content.appendChild(template) made a cycle (t -> content -> t) that later
+    // walks never left: a hung wrapper sweep, or a segfault on serialization.
+    let mut store = DocumentStore::new();
+    let body = store.body();
+    let wrapper = store.create_element("section");
+    let template = store.create_element("template");
+    store.append_child(body, wrapper).unwrap();
+    store.append_child(wrapper, template).unwrap();
+    let content = store.create_document_fragment();
+    store.set_template_content(template, content).unwrap();
+    let inner = store.create_element("div");
+    store.append_child(content, inner).unwrap();
+
+    for (parent, child) in [
+        (content, template),
+        (inner, template),
+        (content, wrapper),
+        (inner, body),
+    ] {
+        assert!(store.append_child(parent, child).is_err());
+        assert!(store.insert_before(parent, child, None).is_err());
+        assert!(store.replace_child(content, child, inner).is_err());
+        assert!(store.replace_children(parent, &[child]).is_err());
+        assert!(store.host_including_contains(child, parent).unwrap());
+    }
+    assert_eq!(store.node(template).unwrap().parent, Some(wrapper));
+    assert_eq!(store.node(inner).unwrap().parent, Some(content));
+    // Unrelated trees still move in and out of the contents.
+    let other = store.create_element("p");
+    store.append_child(inner, other).unwrap();
+    store.append_child(body, other).unwrap();
+    assert!(!store.host_including_contains(template, other).unwrap());
+}

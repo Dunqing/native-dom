@@ -227,6 +227,7 @@ export class HTMLTemplateElement extends HTMLElement {
     // `new` on a customized built-in passes no arguments; the node comes from the HTMLElement constructor.
     document = this._document;
     const contentId = document._native.templateContent(this._id);
+    document._links.noteTemplateContents();
     this.#content =
       contentId == null
         ? document.createDocumentFragment()

@@ -507,6 +507,10 @@ impl DocumentStore {
         }
     }
 
+    /// Fails when `possible_ancestor` is a host-including inclusive ancestor of `node`: an
+    /// inclusive ancestor, or one of the host's through a shadow root or a template's
+    /// contents. Inserting a template into its own contents made a cycle that later
+    /// walks never left (a hung wrapper sweep, or a segfault on serialization).
     pub(super) fn ensure_not_ancestor(
         &self,
         possible_ancestor: NodeId,
@@ -517,7 +521,10 @@ impl DocumentStore {
             if id == possible_ancestor {
                 return Err(StoreError::HierarchyRequest);
             }
-            current = self.node(id)?.parent;
+            current = match self.node(id)?.parent {
+                Some(parent) => Some(parent),
+                None => self.host_of_root(id),
+            };
         }
         Ok(())
     }
