@@ -1,0 +1,31 @@
+{
+  "task": "t208",
+  "attempt": 1,
+  "status": "landed",
+  "sha": { "main": ["ed9c77a feat(runtime): give the Firefox profile Firefox's navigator values"] },
+  "gate": "AGENTS.md gate plus release:packages:pack and pnpm -w fmt, all 12 steps passed on ed9c77a (rebased on 839221a) and before that on f5951fb (on d93e3d1). The first run on f5951fb failed pnpm -w test only because build hadn't run in the fresh checkout (known gotcha); with build first, every step passed. CI disabled until release (not re-enabled).",
+  "summary": [
+    "Each profile exports a NavigatorProfile (runtime/src/profile/navigator.ts): chromiumNavigator in profile/chromium.ts, firefoxNavigator in the new profile/firefox.ts. After fixProcessBrowser, the window installs the profile once (installNavigatorProfile in platform/platform.ts, with the profile map in profile/browser.ts). The profile's own members go on Navigator.prototype there, and shared members read the installed profile without a branch per call. The Chromium profile's values are unchanged.",
+    "Firefox values were probed in Playwright's pinned Firefox 157.0 (rev 1555; downloaded to the session's scratch space, not refused) on Linux in a secure context: UA 'Mozilla/5.0 (X11; Linux x86_64; rv:157.0) Gecko/20100101 Firefox/157.0', appVersion '5.0 (X11)', platform and oscpu 'Linux x86_64', vendor '', productSub '20100101', buildID '20181001000000', globalPrivacyControl false, taintEnabled() false, no userAgentData. Windows and macOS use Gecko's frozen OS strings (not probed). The OS follows the host, like the Chromium profile, or the OS a settings.navigator.userAgent names.",
+    "Tests: profile/firefox.test.ts (the Firefox navigator in a process of its own, since new Window() still refuses 'firefox' until phase 7) and a Chromium test in profile/browser.test.ts (appVersion, no Firefox-only members, no userAgentData). Decision recorded in docs/design/browser-profiles.md 'Phase 3 decisions: navigator'.",
+    "WPT full manifest on f5951fb (release binding): 99481/106663 subtests, 0 unexpected; report.json identical to main's except generatedAt. The manifest has no navigator-specific folder (html/webappapis/system-state-and-capabilities isn't in it), so the full run covers every folder that reads navigator.",
+    "Screen (base d93e3d1 vs head f5951fb, release --features layout bindings, 3 runs): 0 CHANGED rows. Runtime dist-js went from 1,301,994 to 1,304,691 bytes (+2.7 KB); every allocation counter was within spread.",
+    "Timing/PSS on f5951fb vs d93e3d1, release stylo+layout bindings confirmed by the harness, 5 rotating rounds per side, native-dom only, peak tree PSS sampled every 0.3 s. tanstack-react-query: median wall 8592 vs 8675 ms (+1%, within the 8499-9364 ms spread of the steady runs), peak PSS 732 vs 727 MB. vueuse: 23896 vs 22846 ms, PSS 649 vs 650 MB. Pass counts identical in every run (447/447; 925 passed, 6 skipped, 1 todo). No regression."
+  ],
+  "gaps": [
+    "Members both browsers have but native-dom implements in neither profile (mediaDevices, serviceWorker, getGamepads, userActivation, mediaCapabilities, ...) stay absent in both; Firefox's mozGetUserMedia isn't added.",
+    "Windows/macOS Firefox values come from Gecko's frozen strings, not a probe."
+  ],
+  "gotchas": [
+    "Playwright 1.64.1's Firefox download (PLAYWRIGHT_BROWSERS_PATH=<scratch> node <playwright-core>/cli.js install firefox) works through the proxy. The repo's playwright-core 1.64.1 wants chromium-1248, but /opt/pw-browsers has 1243; probe Chromium with /opt/node-tools' playwright-core.",
+    "The real-world suite is named tanstack-react-query (checkout tanstack-query); --suite=tanstack-query is unknown.",
+    "bench:real:install from two checkouts into one NATIVE_DOM_REALWORLD_ROOT overwrites the first. For an A/B, copy the root (cp -a, about 4 GB) and give each side its own NATIVE_DOM_REALWORLD_ROOT.",
+    "The harness reports no PSS; a small sampler over /proc/<pid>/smaps_rollup of the process tree did it (script in the session's scratch space; not committed).",
+    "Force-pushing the rebased wip branch was refused by the permission check; the rebased commit went to wip/perf-2-t208-land instead."
+  ],
+  "follow_ups": [
+    "Chromium profile: Chrome reports navigator.doNotTrack null and languages ['en-US'] (Playwright Chromium probe), while native-dom reports 'unspecified' and ['en-US','en']; Chrome also exposes userAgentData. Check whether to align (task for backlog).",
+    "Phase 7 removes the 'firefox' refusal; then add a Window-level Firefox navigator test."
+  ],
+  "wip_branch": "wip/perf-2-t208 (f5951fb, pre-rebase), wip/perf-2-t208-land (ed9c77a); both can be deleted."
+}
