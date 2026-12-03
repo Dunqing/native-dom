@@ -1,0 +1,19 @@
+{
+  "id": "t267",
+  "title": "Fast measurement screen: counters + hot-path microbenchmarks, validated on this week's regressions",
+  "depends_on": [],
+  "files": [
+    "packages/bench/src/screen/ (new) and one registration point (package.json script or bench CLI entry); not realworld.ts",
+    "docs/design/performance.md (a short screen section)",
+    "research/browser-mode-on-native-dom research/process/<date>-t267/ for validation data"
+  ],
+  "brief": "decisions.md 2026-12-03 ~09:28 (relayed by the report session): the user said even 90 min is too slow; to the offer \"I can queue a task to build the count-based screen and a few hot-path microbenchmarks, and check against this week's regressions that they catch what the long runs caught.\" the user said \"yes\". Rules (a)-(e) from t263 stay undecided. Read results/t263-a1.json and its report (research fd5a565, research/process/2026-12-03-t263/) first: it has the spread data and the replay method. Goal: a measurement screen that takes minutes, not hours, so tasks stop spending hours timing. 1. A count-based screen: deterministic or near-deterministic counters per suite slice, measured on one run. Runtime side: V8 heap statistics (bytes allocated, GC count and time, heap after a forced GC at fixed points, live contexts). Native side: native-core's existing alloc_counter (allocation count and bytes). Plus Node's CPU/process counters where they're stable. Report each counter's run-to-run variation so the threshold is known. 2. Hot-path microbenchmarks (seconds each, many iterations) for the paths the regressions and audits touch: element creation and IDL reflection setup (20c3769), environment setup, innerHTML/parse, style flush/getComputedStyle, layout geometry, event dispatch, keyboard/commands chunk loading (cec90fc). 3. Validate against this week's known changes, each at its before/after commits: cec90fc (Preact PSS +7%), afd1983 (its fix), 20c3769 (env setup +20%), t240's Mattermost leak and t248's fix 3f35001, and the Vuetify files-mode +4.2% wall / +7.7% PSS in dcde128..136cce1 (t265 is bisecting it: coordinate through its pushed data on research/browser-mode-on-native-dom and the board, don't duplicate its runs, reuse its data). For each: does the screen catch it, in how many minutes, vs. the hours actually spent (t263 has those hours)? Report anything it misses. 4. Land the tooling on main if the validation shows it's useful (gate as AGENTS.md, plus a short docs/design/performance.md section on when the screen is enough and when to fall back to timing). Otherwise land nothing and report a negative finding (research SHA, \"finding\": \"negative\"). File area: a new directory packages/bench/src/screen/ plus one registration point (a package.json script or the bench CLI entry), so it doesn't overlap t238/t250's realworld.ts edits; if it must touch realworld.ts, stop and report (it would then depend on t250). Reading native-core's alloc_counter is fine; changing native-core is out of scope unless a counter must be exposed (then a minimal change, reported). Budget: keep the validation runs themselves short; the point is to show the screen is fast. Record machine time used. Measurement rules (release binding with --features layout, state commit and build for every number). Commits on main and research need Dunqing as %an and %cn. CI disabled until release. The release is paused by the user: no tag, release, npm or workflow action. Hold other outward actions; if a permission check refuses an action, report blocked.",
+  "model": null,
+  "status": "running",
+  "session": null,
+  "attempts": 1,
+  "wip_branch": null,
+  "approval": null,
+  "blocked_by": null,
+  "archived": false
+}
