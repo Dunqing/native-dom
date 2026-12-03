@@ -811,6 +811,11 @@
     },
     {
       "file": "packages/happy-dom/test/query-selector/QuerySelector.test.ts",
+      "test": "QuerySelector querySelectorAll() Returns all elements with an attribute value starting with the specified word using \"[class|=\"class1\"]\".",
+      "reason": "[attr|=value] compares the whole attribute value, per Selectors 4 and Chromium, so class=\"class1 class2\" doesn't match [class|=class1]; happy-dom tests each class token."
+    },
+    {
+      "file": "packages/happy-dom/test/query-selector/QuerySelector.test.ts",
       "test": "QuerySelector querySelectorAll() Returns all elements with class name \"before:after\".",
       "reason": "Invalid selectors throw a DOMException named SyntaxError, per the DOM Standard and Chromium; happy-dom expects a DOMException named Error or a JavaScript SyntaxError."
     },
