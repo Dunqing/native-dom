@@ -61,6 +61,15 @@ function prebundledDependencies(cacheDir: string): RegExp {
 // files, the environment and the client modules from it.
 const ownDir = fileURLToPath(new URL("..", import.meta.url)).replace(/[\\/]$/, "");
 
+// `test.environment` values that name this package's environment: Vitest resolves "native-dom" to
+// vitest-environment-native-dom, which re-exports it.
+const nativeDomEnvironments = new Set([
+  "native-dom",
+  "@native-dom/vitest",
+  "vitest-environment-native-dom",
+  ownModule("../index")
+]);
+
 // The setup files `nativeDom({ reuseWorkers: true })` adds, by path or specifier.
 const reuseResetFiles = new Set([ownModule("../reset"), "@native-dom/vitest/reset"]);
 
@@ -218,7 +227,11 @@ export function nativeDomBrowser(): Plugin {
       // and 30 s per hook, where Node tests get 5 s and 10 s.
       test.testTimeout ??= 15_000;
       test.hookTimeout ??= 30_000;
-      test.environment ??= ownModule("../index");
+      // Chromium mode ignores `environment`, so a browser project often inherits the root's
+      // (jsdom, happy-dom, node): only native-dom's environment is kept.
+      if (!nativeDomEnvironments.has(test.environment ?? "")) {
+        test.environment = ownModule("../index");
+      }
       test.environmentOptions = {
         ...test.environmentOptions,
         nativeDom: { ...test.environmentOptions?.nativeDom, layout: true },

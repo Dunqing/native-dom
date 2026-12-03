@@ -61,6 +61,16 @@ describe("nativeDomBrowser()", () => {
     expect(test.deps.optimizer.client).toEqual({ enabled: true });
   });
 
+  it("replaces an inherited environment that isn't native-dom's", () => {
+    for (const environment of ["jsdom", "happy-dom", "node"]) {
+      expect(configured({ environment }).environment).toBe(source("../index.ts"));
+    }
+    expect(configured({ environment: "native-dom" }).environment).toBe("native-dom");
+    expect(configured({ environment: "@native-dom/vitest" }).environment).toBe(
+      "@native-dom/vitest"
+    );
+  });
+
   it("puts its setup file first and keeps the project's settings", () => {
     const test = configured({
       setupFiles: "./setup.ts",
