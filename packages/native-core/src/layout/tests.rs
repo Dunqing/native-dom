@@ -100,6 +100,23 @@ fn inline_span_fragments() {
 }
 
 #[test]
+fn many_spans_on_one_line_each_get_their_fragment() {
+    // Recorded in time linear in the spans (a per-span search made it quadratic).
+    let spans: String = (0..2000)
+        .map(|i| format!("<span id=s{i}>ab</span>"))
+        .collect();
+    let doc = layout(
+        &format!("<div style='white-space:nowrap; font: 16px Arial'>{spans}</div>"),
+        "body { margin: 0 }",
+    );
+    let (x0, _, w0, _) = doc.rect("s0");
+    let (x, _, w, _) = doc.rect("s1999");
+    assert_eq!(x0, 0.0);
+    assert_eq!(w, w0);
+    assert!((x - 1999.0 * w0).abs() < 0.5, "{x}");
+}
+
+#[test]
 fn grid_template_columns() {
     let doc = layout(
         "<div style='display:grid; grid-template-columns: 100px 1fr; width: 400px'>\

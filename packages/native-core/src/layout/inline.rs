@@ -778,7 +778,15 @@ pub(crate) fn compute(
             // Span fragments: from the span's start (or the line start) to its end (or
             // the line end).
             let line_end_x = offset + line_w;
-            let mut starts: Vec<(u32, f32)> = open_spans.iter().map(|s| (*s, offset)).collect();
+            // Each span open on this line, with where its fragment starts and, on a line with
+            // content, its baseline shift and metrics (`spans_on_line` holds them in the same
+            // order: the spans open at the line start, then each span starting on it).
+            let mut starts: Vec<(u32, f32, Option<(f32, VMetrics)>)> = open_spans
+                .iter()
+                .enumerate()
+                .map(|(depth, s)| (*s, offset, spans_on_line.get(depth).map(|e| (e.1, e.2))))
+                .collect();
+            let mut next_metrics = open_spans.len();
             let mut record = |span: u32,
                               start: f32,
                               end: f32,
@@ -798,24 +806,25 @@ pub(crate) fn compute(
                     },
                 ));
             };
-            let metrics_of = |span: u32| {
-                spans_on_line
-                    .iter()
-                    .find(|(s, _, _)| *s == span)
-                    .map(|(_, shift, m)| (*shift, *m))
-            };
             for (k, atom) in slice.iter().enumerate() {
                 match atom.kind {
                     AtomKind::SpanStart => {
                         let margin = measured[line.start + k].margin.left;
-                        starts.push((atom.target, xs[k] + margin));
+                        let metrics = if line_has_content {
+                            let (_, shift, m) = spans_on_line[next_metrics];
+                            next_metrics += 1;
+                            Some((shift, m))
+                        } else {
+                            None
+                        };
+                        starts.push((atom.target, xs[k] + margin, metrics));
                     }
                     AtomKind::SpanEnd => {
-                        if let Some(pos) = starts.iter().rposition(|(s, _)| *s == atom.target) {
-                            let (span, start) = starts.remove(pos);
+                        if let Some(pos) = starts.iter().rposition(|(s, _, _)| *s == atom.target) {
+                            let (span, start, metrics) = starts.remove(pos);
                             let m = &measured[line.start + k];
                             let end = xs[k] + m.advance - m.margin.right;
-                            if let Some((shift, vm)) = metrics_of(span) {
+                            if let Some((shift, vm)) = metrics {
                                 record(span, start, end, shift, &vm, pass);
                             } else {
                                 let vm = vmetrics(&pass.engine.boxes[span as usize].style);
@@ -830,8 +839,8 @@ pub(crate) fn compute(
                     _ => {}
                 }
             }
-            for (span, start) in starts {
-                if let Some((shift, vm)) = metrics_of(span) {
+            for (span, start, metrics) in starts {
+                if let Some((shift, vm)) = metrics {
                     record(span, start, line_end_x, shift, &vm, pass);
                 }
             }
@@ -942,35 +951,38 @@ pub(crate) fn compute(
                 oof_candidates.append(&mut output_candidates);
             }
         }
-        // Replace the fragments of the spans laid out this pass, relative to the root's
-        // border box.
-        let mut cleared: Vec<u32> = Vec::new();
-        for (span, rect) in fragments {
-            let b = pass.lbox_mut(NodeId::from(span as usize));
-            if !cleared.contains(&span) {
-                b.fragments.clear();
-                cleared.push(span);
+        // Replace the fragments of the spans (and `<br>` boxes) laid out this pass, relative
+        // to the root's border box.
+        for atom in &content.atoms {
+            if atom.target != NONE && matches!(atom.kind, AtomKind::SpanStart | AtomKind::Break) {
+                pass.lbox_mut(NodeId::from(atom.target as usize))
+                    .fragments
+                    .clear();
             }
-            b.fragments.push(Rect {
-                left: rect.left + container_pb.left,
-                right: rect.right + container_pb.left,
-                top: rect.top + container_pb.top,
-                bottom: rect.bottom + container_pb.top,
-            });
+        }
+        for (span, rect) in fragments {
+            pass.lbox_mut(NodeId::from(span as usize))
+                .fragments
+                .push(Rect {
+                    left: rect.left + container_pb.left,
+                    right: rect.right + container_pb.left,
+                    top: rect.top + container_pb.top,
+                    bottom: rect.bottom + container_pb.top,
+                });
         }
         // Spans with no fragment this pass (all on empty lines) keep one empty fragment at
         // the start of the content box.
         for atom in &content.atoms {
-            if atom.kind == AtomKind::SpanStart && !cleared.contains(&atom.target) {
+            if atom.kind == AtomKind::SpanStart {
                 let b = pass.lbox_mut(NodeId::from(atom.target as usize));
-                b.fragments.clear();
-                b.fragments.push(Rect {
-                    left: container_pb.left,
-                    right: container_pb.left,
-                    top: container_pb.top,
-                    bottom: container_pb.top,
-                });
-                cleared.push(atom.target);
+                if b.fragments.is_empty() {
+                    b.fragments.push(Rect {
+                        left: container_pb.left,
+                        right: container_pb.left,
+                        top: container_pb.top,
+                        bottom: container_pb.top,
+                    });
+                }
             }
         }
     }
