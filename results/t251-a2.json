@@ -1,0 +1,77 @@
+{
+  "task": "t251",
+  "attempt": 2,
+  "status": "landed",
+  "research_sha": "7521c5a279475c3c587150acd9d3ee363c955443",
+  "research_dir": "research/audit/2026-12-03-t251/ on research/browser-mode-on-native-dom (README.md is the report; cssom/, forms-ua/ and animations/ hold the three parallel reviews with their cases)",
+  "main_sha": "09aaeff92b1318559514aafbe8211e06b234e8ac",
+  "landed_on_main": "nothing (read-only review)",
+  "measured_on": "main 09aaeff; release binding built with --features layout (17,583,712 B, md5 a53602a71c6da1df88b6fad2b7ffb161), layout off unless a case says otherwise; Node v22.23.5; Chrome for Testing 158.0.8127.36 as the reference; 4 vCPU cloud container. All timings are microbenchmarks from one run, not end-to-end results.",
+  "ci": "CI disabled until release",
+  "gate": "not run (nothing to land); no WPT, happy-dom or real-world run",
+  "findings_by_severity": {
+    "high": 11,
+    "medium": 35,
+    "low": 36,
+    "total": 82
+  },
+  "findings_by_area": {
+    "engine core (README.md, C1-C18 and X1)": {
+      "high": 4,
+      "medium": 7,
+      "low": 6
+    },
+    "CSSOM, carried properties, sheets, media (cssom/findings.md)": {
+      "high": 2,
+      "medium": 7,
+      "low": 14
+    },
+    "forms, hints, UA sheet (forms-ua/findings.md)": {
+      "high": 2,
+      "medium": 10,
+      "low": 7
+    },
+    "animations, effects, verify mode, test gaps (animations/findings.md)": {
+      "high": 3,
+      "medium": 11,
+      "low": 9
+    }
+  },
+  "summary": [
+    "1. C1 (high, correctness): a styled element moved to another parent, or removed and inserted again after a flush, keeps its old computed style (inherited values and matched rules); verify mode panics on it. engine/sync.rs:343-352. Fix S (restyle_subtree on added children that have data), tried in a scratch build: matches Chromium.",
+    "2. C2 (high, correctness): the style flush can loop forever after a move. (a) flat_parent walks the previous flush's slot assignment; a slotted element moved to wrap its former host makes a cycle (cases/hang-slotted-wraps-host.mjs). Fix S-M, tried. (b) With (a) fixed, 8 of 80 fuzz seeds with moves still hang in Stylo's :has() removal invalidation (old links mixed with the new tree); not minimized, fix M.",
+    "3. animations H1, H2 (high, correctness): getComputedStyle keeps the start value after a transition or animation ended when no read happened while it ran (runtime cache key, rendering.ts:853-867); animation-fill-mode forwards is lost at the element's next restyle. Fixes S and M.",
+    "4. C3 (high, correctness): :empty is not re-evaluated when a child text's data changes between empty and not (Svelte/Vue/Solid set text.data = ''), so .badge:empty{display:none} goes stale; also :empty + x and :has(:empty). Fix S, tried.",
+    "5. forms-ua H1 (high, speed): any change to any form control re-syncs every stateful element, and options and radios recompute their select or group each time: 25 ms per flush with a 1000-option select, 200 ms with 800 radios, against 0.02 ms for the same change on a div. Fix M.",
+    "6. C4 (high for shadow-DOM suites, speed): set_shadow_stylesheets has no unchanged exit and the runtime calls it for every shadow root after every tree mutation, so each mutation plus style read restyles every shadow host's subtree and invalidates layout reuse: 2.0 ms per iteration with 200 hosts against 0.12 ms for the same markup without shadow roots; assign_slots also walks every shadow tree per flush. Fixes S and S-M.",
+    "7. animations H4 (high, correctness): animations present at an engine's first flush run from timeline 0 (a 500 ms animation ends 250 ms in), and a viewport resize drops the engine, restarting animations and losing transitions. Fixes S and M.",
+    "8. cssom 1 (high, correctness): computed url(#id) values (clip-path, fill, stroke, mask-image) serialize as url(\"about:blank#id\"); Chromium gives url(\"#id\"). Fix S.",
+    "9. cssom 2 (high, speed and memory): appending rules with insertRule copies the whole rule list each time (38 ms for 2000 rules, 9.9 s for 32,000) and each appended rule costs about 630 B for its own Stylo sheet. Fix S.",
+    "10. forms-ua H2, M4 (high, memory and speed): a presentational-hint block per element defeats Stylo's pointer-compared style sharing (+0.9 to 2.1 KB per element with width/height or SVG presentation attributes), and hints are rebuilt and treated as changed on every attribute sync (a class change on a 1000-cell table with cellpadding: 1.3 ms against 10 us). Fixes M and S.",
+    "Next: a sheet with @IMPORT in another case enters the process-wide contents cache and aborts the process from a second thread (cssom 3); :has() isn't invalidated for insertions inside display:none subtrees (C5, fix S tried); stylesheet :target never follows the fragment (forms-ua M1); ::part() never matches and isn't a documented gap (C7); getComputedStyle(el, '::before') and reads inside display:none re-resolve the style each time, 5-8x and 4x a normal read (C6).",
+    "Candidate fixes for C1, C2a, C3 and C5 were tried only in a scratch worktree (experiment/candidate-fixes.diff, not gated, on no branch): the verify-mode fuzzer then passes 80 of 80 seeds without moves (63 of 80 on main); with moves 18 of 80 still fail."
+  ],
+  "gotchas": [
+    "Subagents can't write report files (the Write tool refuses them); their reports come back as text and the lead saves them.",
+    "A probe that only reads styles again hits the runtime's computed-style cache: change something style-relevant between reads to measure the native path. Attributes no selector mentions (data-*, title) cause no flush; use class.",
+    "A panic inside a napi call aborts the process ('failed to initiate panic'), so a verify-mode failure ends the run; a hang shows only as a timeout (gdb -p gives the native stack).",
+    "NAPI_RS_NATIVE_LIBRARY_PATH=<file.node> loads another binding without touching packages/native-core, so a scratch build with its own CARGO_TARGET_DIR can be compared with the workspace one.",
+    "RSS growth across the first style flush understates style memory, because the flush reuses memory the parser freed.",
+    "The pre-installed Playwright Chromium is Chrome for Testing 158.0.8127.36, the version the board targets."
+  ],
+  "follow_ups": [
+    "Fix C1 (moved subtree keeps old style) with a move test; S.",
+    "Fix C2 (flush hangs after moves): slot assignment before the sync (S-M) and a conservative path for moves in :has() removal invalidation (M); minimize the remaining invalidate_upwards hang first.",
+    "Fix C3 (:empty after text data changes) and C5 (:has() with unstyled parents); S each.",
+    "Add a seeded randomized verify-mode test (fuzz/fuzz.mjs as the model) to the Rust or runtime tests; S-M.",
+    "Shadow DOM cost: unchanged exit in set_shadow_stylesheets, dirty-flagged slot assignment, and the runtime's per-root sheet collection (C4, X1); add a shadow-DOM suite to the real-world harness to measure it end to end.",
+    "Form-state recompute (forms-ua H1, M3, M7, L5) and hint blocks (forms-ua H2, M4).",
+    "Animation correctness set: animations H1, H2, H4, M1, M2, M5 (each with a reproduction); decide M1, which adds a timer.",
+    "CSSOM set: cssom 1 (about:blank URLs), 2 (insertRule), 3 (@IMPORT in the contents cache), 4 (media rewrite outside preludes), 5 (CSS.supports pointer-events), 6-9.",
+    "Pseudo-element and hidden-subtree reads (C6): measure on a getByRole-heavy suite before and after.",
+    "Decide ::part() support or record it in stylo-servo-gaps.md (C7), and record the other undocumented gaps: media features (C9), zero-duration animations, @starting-style, text-wrap-style, filter url(), :user-valid (animations M4, L6; cssom 23; forms-ua M8).",
+    "Memory: the style table's attribute copy (C8, about 200-300 B per element with a few attributes); L.",
+    "Runtime per-read costs for audit E and the profiling task: 0.45 us per <style> element and a querySelectorAll over the document after each tree mutation (X1)."
+  ],
+  "wip_branch": null
+}
