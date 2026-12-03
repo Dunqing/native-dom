@@ -1,0 +1,21 @@
+{
+  "id": "t315",
+  "title": "Jest window own properties: window, document, location, top visible to in, hasOwn and keys",
+  "depends_on": [
+    "t206"
+  ],
+  "files": [
+    "packages/jest-environment/src/index.ts (installWindow: how the unforgeables window/document/location/top are defined) and its tests"
+  ],
+  "brief": "Fix task (decisions.md 2026-12-03 ~19:54, the user's \"Yes\" to queuing it). Pre-existing bug found by t311 (results/t311-a1.json 'followup' and 'gotchas'; research 25720df, research/realworld/data/2026-12-03-t311/README.md): on main 82e14c8, inside a Jest test, \"document\" in window, Object.hasOwn(window, \"location\") and Object.keys(window) miss window, document, location and top, because installWindow defines these unforgeables on jest-environment-node's Proxy target; Node vm's query/enumerator interceptors read real properties of the context global, so target-only properties are invisible to in/hasOwn/keys. Chromium has them as own properties of window. t311's notes: window/document/top have no setter and could be defined through the context global; location's setter breaks the Proxy invariant there, so it needs another way (find one that keeps location assignable per HTML and keeps the F16/t292 teardown restore and the t248/t249/F16 no-leak tests passing). Done: a regression test that fails on main shows in/Object.hasOwn/Object.keys/getOwnPropertyDescriptor for the four names match Chromium inside a Jest test; window.location assignment and jest.spyOn(window, ...) still work; no context leak (screen jest-file-cycle nativeContexts per file unchanged); Mattermost shards 1/8+2/8 and Mantine pass counts unchanged; AGENTS.md gate. Starts after t206 (shares packages/jest-environment/src). Model claude-opus-5-5, effort high. Review task: t316. Screen first (pnpm --filter @native-dom/bench screen) and keep timing short (shards, no full-suite rounds); this is a correctness fix, time it only if the screen flags a change. No regressions (time, memory, pass counts); follow Chromium; memory-first. Fix-task flow (board.json fix_task_flow): push the gated, rebased commits to wip/perf-2-<id> and write status landed with wip_branch set and no main SHA; do not push to main; its review task lands it. Hold outward actions; the release is paused (no tag, release, npm or workflow action); CI disabled until release. Commits as Dunqing (%an and %cn, also for rebases). If a permission check refuses an action, report blocked.",
+  "model": "claude-opus-5-5",
+  "effort": "high",
+  "review_task": "t316",
+  "approval": null,
+  "blocked_by": null,
+  "archived": false,
+  "session": null,
+  "attempts": 0,
+  "wip_branch": null,
+  "status": "todo"
+}
