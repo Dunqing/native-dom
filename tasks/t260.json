@@ -16,6 +16,6 @@
   "wip_branch": null,
   "approval": null,
   "blocked_by": null,
-  "archived": false,
+  "archived": true,
   "cancel_reason": "cancelled 2026-12-03 ~07:05 (decisions.md ~07:05, the user: \"i prefer fix all bugs later\"): audit findings are fixed later from t258's merged list."
 }
