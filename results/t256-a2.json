@@ -1,0 +1,64 @@
+{
+ "task": "t256",
+ "attempt": 2,
+ "status": "landed",
+ "research_sha": "c7011e66efb89d9f299e7d46e656b31f50c7175f",
+ "research_dir": "research/audit/2026-12-03-t256/ on research/browser-mode-on-native-dom (README.md is the report; repro/ holds the probes and outputs)",
+ "main_sha": "09aaeff92b1318559514aafbe8211e06b234e8ac",
+ "landed_on_main": "nothing (read-only review, no code changes)",
+ "measured_on": "main 09aaeff; pnpm -w build, then release binding with --features layout (17,583,712 B); Node 22.23.5, Vitest 5.1.1, Playwright 1.64.1, Chromium 158.0.8127.36 (the container's, through Playwright), 4 cores; 2026-12-03. No suite timing or PSS run: the measured items are microbenchmarks or single-process measurements and are labeled so.",
+ "ci": "CI disabled until release; nothing checked on CI",
+ "gate": "not run (nothing to land)",
+ "findings_by_severity": {
+  "high": 5,
+  "medium": 28,
+  "low": 31,
+  "total": 64
+ },
+ "findings_by_area": {
+  "F integration packages and public API": 18,
+  "I browser-mode input layer": 15,
+  "O oxlint plugin": 12,
+  "D docs claims": 19
+ },
+ "summary": [
+  "1. I01 (high, verified on native-dom and Chromium 158): browser-mode click/hover aims at the bounding-rect centre (packages/vitest/src/browser/commands/actionability.ts:201-211), so a target whose text wraps onto two lines times out ('div intercepts pointer events'); Playwright uses the first content quad. Also a label wrapping a checkbox gets two clicks instead of one. Fix S-M: first fragment rect, clamped to the viewport; no time or memory effect.",
+  "2. I02 (high, verified both sides): only the root viewport is scrolled (actionability.ts:130-137); a target clipped by a nested overflow container times out, Chromium scrolls the container (scrollTop 375). Fix S-M, checked only after the first hit test misses.",
+  "3. F01 (high, verified): the Jest environment's teardown (packages/jest-environment/src/index.ts:151-183) leaves primitive-valued patches (Object.defineProperty(HTMLElement.prototype, 'offsetHeight', {value: 50})), new primitive properties, deleted members and primitive overwrites on the shared interface prototypes; the next file in the worker sees them. The 2026-12-02 audit reported the primitive case from the code (item 8); still open, reproduced and extended. Fix S-M: restore by comparing with the baseline; do it with t248.",
+  "4. F05 (high, verified): nativeDomBrowser() doesn't add its dist or the Vitest browser dists to server.fs.allow, so an install outside Vite's workspace root (pnpm global virtual store, linked or harness installs) fails every file with 'Cannot find module /@fs/.../dist/browser/setup.js'; every research browser config sets fs.allow ['/'] by hand. 2026-12-02 audit item 1 (must fix before release); still open at 09aaeff. Fix S.",
+  "5. D01 (high, docs): packages/vitest/README.md:286-302, docs/migration.md:525 and defaults.md:207 recommend the client dependency optimizer for environment 'native-dom'; v04's data and vitest-integration.md say not to (solid-query: Solid loaded twice, 20+ failures, 13 GB RSS). 2026-12-02 audit item 2; still open. Fix S: scope it to browser mode.",
+  "6. F02 (medium, verified; Chromium 158 checked): window.scrollY = 100 throws under the Vitest environment (scrollX/scrollY/pageXOffset/pageYOffset/visualViewport have no [Replaceable] setter, runtime window.ts:1485-1497); Chromium and Vitest's jsdom accept it. A throwing assignment also leaves the override half-applied (after 'globalThis.document = undefined' throws, document reads undefined). Fix S.",
+  "7. F03 + F04 (medium, verified): nativeDomBrowser() turns browser.enabled off, so Vitest resolves testTimeout 5000 and hookTimeout 10000 instead of browser mode's 15000 and 30000; and actions time out after a 5 s default (vitest-internals.ts:132) where Vitest's Chromium mode uses the test's remaining time. Fix S and S-M. Also F06: Vitest's built-in commands.readFile/writeFile/removeFile are refused as 'needs a real browser'; F07: the Jest environment resolves packages with Node export conditions, jest-environment-jsdom uses 'browser'.",
+  "8. I03, I04, I06, I07 (medium, compared with Chromium 158): no 'stable' check, so actions run mid-transition; press and release don't hit-test again, so document pointerup/mouseup never fire when the pressed element unmounts; pointerdown has pressure 0 (Chromium 0.5) and mouse events keep fractional coordinates; a press on a button collapses the page's selection. Fixes S to M; I03 needs a decision (about one frame per pointer action while something animates).",
+  "9. F16 + I10 (medium, speed and memory, microbenchmarks): until undici loads, each read of the global Event, EventTarget or File costs 18.9 µs (11 ns after), because Vitest's prepareStackTrace hook makes the caller check's .stack cost 23 µs; a call-site check measured 1.3 µs (17x). Source maps are 65% of the bytes a worker reads for dist/browser per file (161 KB of 249 KB); dropping them and the comments would cut the eager modules from about 188 KB to about 60 KB per file. Suite effect of both unmeasured (t243's method for I10).",
+  "10. D05 + D06 (medium, README numbers): 'Peak memory is lower than happy-dom's in 9 of 12 suites' counts differences inside the A/A spread and changes at the release commit 3ed8b2a (t191); clearly lower on 6 suites (-12% to -28%), higher on reka-ui-core (+18%), within about ±5% on 5. The own-cost ratios (1.6-5.2x, 2.0-12.9x at 134257f) are 1.53-4.58x and 2.00-11.23x at 3ed8b2a. D07: the young-generation cost is 90-130 MB per worker, not 'up to about 100'. Every table cell does match its 134257f source."
+ ],
+ "earlier_audit": "research/audit/2026-12-02/REPORT.md (main bdd7af5) covered the Vitest/Jest integration and produced no board task. At 09aaeff its items 1-8, 10, 12-14, 19-20, 23 and the nits are still open (4 reproduced here: fs.allow, Jest primitives, --pool with reuseWorkers, isolatedFiles './' patterns). The report has the status table.",
+ "gotchas": [
+  "The container has Chromium 158.0.8127.36 at /opt/pw-browsers; require('playwright') launches it with no options, so Chromium comparisons need no install or approval.",
+  "A scratch project that links @native-dom/vitest from the repo needs server.fs.allow ['/'] for browser mode (finding F05) and its own node_modules directory of links (vitest, @vitest/browser, @vitest/browser-playwright).",
+  "Vitest hides console.log in a piped run; use --disableConsoleIntercept.",
+  "Vitest installs Error.prepareStackTrace in workers: reading .stack costs about 13x plain Node.",
+  "Under Vitest, jsdom also throws for globalThis.document = undefined and happy-dom for window.scrollY = 100; compare with Chromium, not with one of them.",
+  "cat -n over several files numbers lines continuously; check file:line citations with grep -n.",
+  "Release-commit numbers for the README's browser tables are only in results/t191-a1.json, not in a baseline JSON.",
+  "research/audit/2026-12-02/REPORT.md overlaps this scope; read it before auditing the integration packages again.",
+  "Three sub-reviewers ran inside this session (input layer, oxlint, docs); their top items and everything in the top 10 were re-run by the lead, the rest are as they reported with probes under repro/."
+ ],
+ "follow_ups": [
+  "Browser-mode action targeting: I01, I02, I05, then I04, I07, I06 (actionability.ts, click.ts, pointer.ts); S-M each; fixture cases from repro/input-layer/ with the Chromium logs.",
+  "Jest environment: restore interface objects by baseline (F01, together with t248) and default customExportConditions to ['browser'] (F07; compare Mantine and Mattermost pass counts).",
+  "Browser plugin configuration in one task: server.fs.allow (F05), default timeouts (F03), action timeout from the test deadline (F04), readFile/writeFile/removeFile (F06), commands.then (F13), __vitest_fileInfo root (F15), inherited test.environment (2026-12-02 item 12).",
+  "[Replaceable] setters for scrollX/scrollY/pageXOffset/pageYOffset/visualViewport and non-throwing accessor setters in the Vitest environment (F02).",
+  "Docs corrections, docs-only gate: D01-D04, D07-D09, D11-D19; D05, D06 and D10 with t201's README rerun.",
+  "Measure dist/browser without source maps and comments with t243's method (I10).",
+  "Undici guard by call sites (F16) and memoized Testing Library cleanup scan (F17): S each; measure the suite effect.",
+  "Keyboard default actions (I08) and fill()/clear() (I09): M, in the editing area.",
+  "The 2026-12-02 audit's open items 4-7: CLI --pool with reuseWorkers, removed variables set to 0, isolatedFiles patterns, nativeDom.html under reuse.",
+  "oxlint plugin: O01 (helpers declared after the test), O03-O05, then O02 (deferred scope analysis, about 22% of lint time, M).",
+  "Public surface: move non-DOM runtime exports to ./internal, skip '_' names on the Vitest global, stripInternal for the declarations (F10); jest-environment-node as a range or peer (F12).",
+  "Decisions needed: I03 (stable check, costs a frame per pointer action while something animates); F08 (register() loads undici: 14 ms and 4 MB per process, against unregister() restoring Node's lazy globals); F09 (unregister() closing the window); F11 (window as event target under Jest).",
+  "For audit D (runtime): Window lacks locationbar, menubar, personalbar, scrollbars, statusbar, toolbar, length, external, origin and DOMImplementation as a member; DOMRect's x/y/width/height are own data properties (Chromium: prototype getters); a default Window's console is a VirtualConsole that prints nothing and uncaughtErrors 'console' reaches no console (D02); quirks-mode style attribute values compute but element.style.cssText is empty; history.pushState to another origin doesn't throw (the last two seen by the docs sub-review, not re-run)."
+ ],
+ "wip_branch": null
+}
