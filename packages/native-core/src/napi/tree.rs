@@ -147,7 +147,7 @@ impl NativeDocument {
     pub fn create_html_fragment(
         &mut self,
         env: Env,
-        html: String,
+        #[napi(ts_arg_type = "string")] html: StrArg,
         context_id: Option<i64>,
         context_namespace: Option<String>,
     ) -> Result<i64> {
@@ -428,7 +428,7 @@ impl NativeDocument {
         &mut self,
         env: Env,
         node_id: i64,
-        html: String,
+        #[napi(ts_arg_type = "string")] html: StrArg,
         context_namespace: Option<String>,
     ) -> Result<()> {
         self.reclaim_detached(&env);
@@ -447,7 +447,7 @@ impl NativeDocument {
         &mut self,
         env: Env,
         node_id: i64,
-        html: String,
+        #[napi(ts_arg_type = "string")] html: StrArg,
         context_id: Option<i64>,
         context_namespace: Option<String>,
     ) -> Result<()> {
@@ -489,7 +489,7 @@ impl NativeDocument {
         env: Env,
         parent_id: i64,
         reference_id: Option<i64>,
-        html: String,
+        #[napi(ts_arg_type = "string")] html: StrArg,
         context_namespace: Option<String>,
     ) -> Result<bool> {
         self.reclaim_detached(&env);
@@ -514,7 +514,7 @@ impl NativeDocument {
         &mut self,
         env: Env,
         node_id: i64,
-        html: String,
+        #[napi(ts_arg_type = "string")] html: StrArg,
         context_namespace: Option<String>,
     ) -> Result<bool> {
         self.reclaim_detached(&env);

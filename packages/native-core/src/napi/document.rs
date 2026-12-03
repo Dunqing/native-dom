@@ -536,7 +536,7 @@ impl NativeDocument {
     #[napi]
     pub fn window_named_objects(
         &self,
-        name: String,
+        #[napi(ts_arg_type = "string")] name: StrArg,
         include_name_attributes: bool,
     ) -> Result<WindowNamedObjects> {
         let objects = self

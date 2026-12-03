@@ -191,8 +191,50 @@ impl FromNapiValue for StrArg {
             return Ok(arg);
         }
         // SAFETY: `value` was just read as a string.
-        arg.heap = Some(unsafe { String::from_napi_value(env, value) }?);
+        arg.heap = Some(unsafe { read_long_string(env, value) }?);
         Ok(arg)
+    }
+}
+
+/// Reads a string too long for [`StrArg`]'s buffer with one copy. `String`'s conversion
+/// asks for the UTF-8 length (a pass over the string), zeroes a buffer of that size and
+/// copies; the UTF-16 length is known without a pass, and each UTF-16 unit takes at most
+/// three UTF-8 bytes, so a buffer of that bound takes the whole string in one call.
+///
+/// # Safety
+///
+/// `env` and `value` must be the arguments of the current N-API call, `value` a string.
+unsafe fn read_long_string(env: sys::napi_env, value: sys::napi_value) -> Result<String> {
+    let mut units = 0;
+    // SAFETY: a null buffer asks only for the length, in UTF-16 units.
+    let status =
+        unsafe { sys::napi_get_value_string_utf16(env, value, ptr::null_mut(), 0, &mut units) };
+    if status != sys::Status::napi_ok {
+        return Err(invalid_arg_error("expected a string"));
+    }
+    // Room for the terminating NUL N-API writes.
+    let capacity = units * 3 + 1;
+    let mut bytes = Vec::<u8>::with_capacity(capacity);
+    let mut written = 0;
+    // SAFETY: the buffer has `capacity` bytes of spare room, which N-API writes into.
+    let status = unsafe {
+        sys::napi_get_value_string_utf8(
+            env,
+            value,
+            bytes.as_mut_ptr().cast(),
+            capacity,
+            &mut written,
+        )
+    };
+    if status != sys::Status::napi_ok {
+        return Err(invalid_arg_error("expected a string"));
+    }
+    debug_assert!(written < capacity);
+    // SAFETY: N-API wrote `written` bytes of UTF-8 (lone surrogates as U+FFFD, three bytes
+    // for one unit, within the bound) before the NUL.
+    unsafe {
+        bytes.set_len(written);
+        Ok(String::from_utf8_unchecked(bytes))
     }
 }
 
