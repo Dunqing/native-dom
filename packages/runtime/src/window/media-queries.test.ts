@@ -144,3 +144,102 @@ it("reports media query changes only relative to the last viewport change", () =
   expect(handledChanges).toEqual([false, true]);
   expect(lateChanges).toEqual([false, true, false]);
 });
+
+it("evaluates matchMedia with Stylo, agreeing with Chromium and the window's sheets", () => {
+  const window = new Window({ width: 1280, height: 720 });
+  const { document } = window;
+  // Chromium 158 on a 1280x720 desktop viewport (t255's matchMedia probes, t251's C9).
+  const queries: [string, boolean][] = [
+    ["", true],
+    ["tv", false],
+    ["(min-width: 100px) or (max-width: 50px)", true],
+    ["(not (max-width: 50px))", true],
+    ["(min-width: 0)", true],
+    ["(min-width: 20cm)", true],
+    ["(min-width: calc(100px + 1em))", true],
+    ["(aspect-ratio > 1/1)", true],
+    ["(min-resolution: 1dppx)", true],
+    ["(-webkit-min-device-pixel-ratio: 1)", true],
+    ["(min-device-width: 100px)", true],
+    ["(any-hover: hover)", true],
+    ["(color)", true],
+    ["(min-color: 8)", true],
+    ["(color-gamut: p3)", false],
+    ["(forced-colors: none)", true],
+    ["not (forced-colors: active)", true],
+    ["(prefers-contrast: no-preference)", true],
+    ["(prefers-reduced-motion) or (hover: hover)", true],
+    ["(scripting: enabled)", true],
+    ["(update: fast)", true],
+    ["(display-mode: browser)", true],
+    ["(dynamic-range: standard)", true],
+    ["(overflow-block: scroll)", true],
+    ["(grid: 0)", true],
+    ["(device-posture: continuous)", true],
+    ["(inverted-colors: none)", false],
+    ["not (min-width: 100px)", false]
+  ];
+  const element = document.createElement("div");
+  document.body.append(element);
+  for (const [query, matches] of queries) {
+    const style = document.createElement("style");
+    style.textContent = `@media ${query} { div { color: rgb(1, 2, 3) } }`;
+    document.head.append(style);
+    const sheet = window.getComputedStyle(element).color === "rgb(1, 2, 3)";
+    style.remove();
+    expect([query, window.matchMedia(query).matches, sheet]).toEqual([query, matches, matches]);
+  }
+  // `em` is the initial font size, not the root's.
+  document.documentElement.style.fontSize = "32px";
+  expect(window.matchMedia("(min-width: 80em)").matches).toBe(true);
+  expect(window.matchMedia("(min-width: 81em)").matches).toBe(false);
+});
+
+it("serializes MediaQueryList.media as Chromium does", () => {
+  const window = new Window();
+  const media = (query: string) => window.matchMedia(query).media;
+  expect(media("(MIN-WIDTH:100PX)")).toBe("(min-width: 100px)");
+  expect(media("(aspect-ratio: 16/9)")).toBe("(aspect-ratio: 16 / 9)");
+  expect(media("screen and")).toBe("not all");
+  expect(media(", screen")).toBe("not all, screen");
+  expect(media("(FORCED-COLORS:None) and (min-color:08)")).toBe(
+    "(forced-colors: none) and (min-color: 8)"
+  );
+});
+
+it("applies the device's color scheme and forced colors to matchMedia and sheets", () => {
+  const window = new Window({
+    settings: { device: { prefersColorScheme: "dark", forcedColors: "active" } }
+  });
+  const { document } = window;
+  document.body.innerHTML =
+    "<style>@media (prefers-color-scheme: dark) { p { color: rgb(1, 2, 3) } }" +
+    "@media (forced-colors) { p { background-color: rgb(4, 5, 6) } }</style><p>x</p>";
+  const style = window.getComputedStyle(document.querySelector("p")!);
+  expect([style.color, style.backgroundColor]).toEqual(["rgb(1, 2, 3)", "rgb(4, 5, 6)"]);
+  expect(window.matchMedia("(prefers-color-scheme: dark)").matches).toBe(true);
+  expect(window.matchMedia("(forced-colors: active)").matches).toBe(true);
+  const plain = new Window();
+  expect(plain.matchMedia("(prefers-color-scheme: dark)").matches).toBe(false);
+});
+
+it("rewrites media features only inside media query lists", () => {
+  // t251 cssom case 4.
+  const window = new Window();
+  const { document } = window;
+  document.body.innerHTML =
+    "<style>:root { --q: (prefers-color-scheme: dark) } " +
+    '#a::before { content: "(prefers-reduced-motion: reduce)" } ' +
+    '[data-x="(prefers-color-scheme: light)"] { color: rgb(255, 0, 0) }</style>' +
+    '<div id=a data-x="(prefers-color-scheme: light)">x</div>';
+  const a = document.getElementById("a")!;
+  expect(window.getComputedStyle(document.documentElement).getPropertyValue("--q")).toBe(
+    "(prefers-color-scheme: dark)"
+  );
+  expect(window.getComputedStyle(a, "::before").content).toBe('"(prefers-reduced-motion: reduce)"');
+  expect(window.getComputedStyle(a).color).toBe("rgb(255, 0, 0)");
+  const { sheet } = document.querySelector("style") as unknown as {
+    sheet: { cssRules: { cssText: string }[] };
+  };
+  expect(sheet.cssRules[2].cssText).toContain('[data-x="(prefers-color-scheme: light)"]');
+});

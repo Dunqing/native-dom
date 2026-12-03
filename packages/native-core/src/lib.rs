@@ -50,7 +50,8 @@ pub use self::napi::{
 };
 #[cfg(feature = "stylo")]
 pub use self::napi::{
-    stylo_set_prefers_reduced_motion, stylo_supports, StyloDeclarations, StyloStyleSheet,
+    stylo_media_matches, stylo_media_text, stylo_set_media_settings, stylo_supports,
+    StyloDeclarations, StyloStyleSheet,
 };
 
 /// The browser a process emulates (docs/design/browser-profiles.md). Fixed per process: Stylo's

@@ -227,10 +227,11 @@ fn parse_contents(
 /// utilities that flush them between tests write the same rules again (MUI's suite
 /// parsed each text about five times per test file).
 ///
-/// Parsing rewrites `prefers-reduced-motion` queries as the parsing thread's setting
-/// says (`media.rs`), so there is one map per setting: `entries[reduce as usize]`.
+/// Parsing rewrites the media features that follow the device settings as the parsing
+/// thread's settings say (`media.rs`), so there is one map per combination of them:
+/// `entries[media_settings()]`.
 struct ContentsCache {
-    entries: [rustc_hash::FxHashMap<Box<str>, CachedContents>; 2],
+    entries: [rustc_hash::FxHashMap<Box<str>, CachedContents>; super::media::SETTINGS],
     /// Advanced on every lookup, to evict the entries no sheet has used for longest.
     clock: u64,
     /// The cost (`entry_cost`) of the entries added since the last eviction pass. A pass
@@ -257,10 +258,8 @@ fn entry_cost(text: &str) -> usize {
 }
 
 static CONTENTS: std::sync::Mutex<ContentsCache> = std::sync::Mutex::new(ContentsCache {
-    entries: [
-        rustc_hash::FxHashMap::with_hasher(rustc_hash::FxBuildHasher),
-        rustc_hash::FxHashMap::with_hasher(rustc_hash::FxBuildHasher),
-    ],
+    entries: [const { rustc_hash::FxHashMap::with_hasher(rustc_hash::FxBuildHasher) };
+        super::media::SETTINGS],
     clock: 0,
     added_since_evict: 0,
 });
@@ -417,7 +416,7 @@ fn contents_for(css: &str, lock: &SharedRwLock) -> (Arc<StylesheetContents>, Rul
         let (contents, flags) = parse();
         return (contents, flags, false);
     }
-    let setting = usize::from(super::media::prefers_reduced_motion());
+    let setting = usize::from(super::media::media_settings());
     {
         let mut cache = cache();
         cache.clock += 1;
@@ -465,21 +464,7 @@ fn contents_for(css: &str, lock: &SharedRwLock) -> (Arc<StylesheetContents>, Rul
 /// A media list from CSSOM text (`mediaText`), with the media features the Servo build
 /// lacks carried as `media.rs` does for sheet text.
 fn parse_media_list(text: &str) -> MediaList {
-    let carried = super::media::carry(text);
-    let url = url_data();
-    let mut context = style::parser::ParserContext::new(
-        Origin::Author,
-        &url,
-        Some(CssRuleType::Media),
-        style_traits::ParsingMode::DEFAULT,
-        QuirksMode::NoQuirks,
-        Default::default(),
-        None,
-        None,
-        Default::default(),
-    );
-    let mut input = cssparser::Parser::new(&carried);
-    MediaList::parse(&mut context, &mut input)
+    super::media::parse_media_list(text, super::media::media_settings())
 }
 
 /// Gives each `@import` rule an empty sheet holding its media list. The runtime loads

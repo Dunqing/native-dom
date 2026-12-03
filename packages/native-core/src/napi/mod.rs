@@ -35,4 +35,4 @@ pub use query::{
 };
 pub use state::{set_browser_profile, set_pattern_evaluator};
 #[cfg(feature = "stylo")]
-pub use style::{stylo_set_prefers_reduced_motion, stylo_supports};
+pub use style::{stylo_media_matches, stylo_media_text, stylo_set_media_settings, stylo_supports};

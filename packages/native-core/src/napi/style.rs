@@ -396,9 +396,38 @@ impl NativeDocument {
     }
 }
 
-/// Sets the device's `prefers-reduced-motion` setting (true for `reduce`) for the
-/// stylesheets parsed after it on this thread.
+/// Sets the device settings the media features Stylo's Servo build lacks follow, for
+/// the stylesheets parsed after it on this thread: a sum of 1 for
+/// `prefers-reduced-motion: reduce`, 2 for `prefers-color-scheme: dark` and 4 for
+/// `forced-colors: active`.
 #[napi]
-pub fn stylo_set_prefers_reduced_motion(reduce: bool) {
-    stylo::set_prefers_reduced_motion(reduce);
+pub fn stylo_set_media_settings(settings: u32) {
+    stylo::set_media_settings(settings as u8);
+}
+
+/// A media query list as Chromium serializes it (`MediaQueryList.media`).
+#[napi]
+pub fn stylo_media_text(text: String) -> String {
+    stylo::media_text(&text)
+}
+
+/// Whether a media query list matches a window's device: its viewport, its media type
+/// (`print`, else `screen`) and its settings (as for `styloSetMediaSettings`).
+#[napi]
+pub fn stylo_media_matches(
+    text: String,
+    width: u32,
+    height: u32,
+    print: bool,
+    settings: u32,
+) -> bool {
+    stylo::media_matches(
+        &text,
+        stylo::MediaDevice {
+            width,
+            height,
+            print,
+            settings: settings as u8,
+        },
+    )
 }

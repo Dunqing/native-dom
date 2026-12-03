@@ -26,6 +26,7 @@ export interface WindowOptions {
       mediaType?: string;
       prefersColorScheme?: string;
       prefersReducedMotion?: string;
+      forcedColors?: string;
     };
     navigator?: {
       userAgent?: string;

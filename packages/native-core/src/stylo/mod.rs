@@ -33,7 +33,11 @@ pub use css_animations::{CssAnimationControl, CssAnimationState};
 
 pub use effects::ActiveEffect;
 pub use engine::StyleEngine;
-pub use media::{page_color_scheme_is_dark, set_prefers_reduced_motion};
+#[cfg(test)]
+pub use media::set_prefers_reduced_motion;
+pub use media::{
+    media_matches, media_text, page_color_scheme_is_dark, set_media_settings, MediaDevice,
+};
 
 use crate::{DocumentStore, ElementNamespace, NodeId};
 use device::NoPainters;

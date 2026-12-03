@@ -101,17 +101,41 @@ getComputedStyle and CSSOM report (`carry_svg_pointer_events` in
 `CSS.supports("pointer-events", v)` is false for every value and
 `@supports (pointer-events: all)` is false, where Chromium says true.
 
-## `prefers-reduced-motion`
+## Media features
 
-Stylo's Servo build has no `prefers-reduced-motion` media feature and turns a
-query that uses it into `not all`. Before Stylo parses a stylesheet, each
-`(prefers-reduced-motion)`, `(prefers-reduced-motion: reduce)` and
-`(prefers-reduced-motion: no-preference)` is rewritten to a
-`-moz-device-pixel-ratio` query that always or never matches, as the window's
-`settings.device.prefersReducedMotion` says (`stylo/media.rs`). CSSOM serializes
-the original feature. The setting is read when a sheet is parsed, so changing it
-later affects only the sheets parsed afterward. `matchMedia` reads the setting
-live, as before.
+Stylo's Servo build lacks most of the media features Chromium has and turns a
+query that names one into `not all`. Inside media query lists (the preludes of
+`@media`, `@import` and `@custom-media`, CSSOM `mediaText`, and `matchMedia`),
+each of these features is rewritten before Stylo parses it, to a
+`-moz-device-pixel-ratio` query that always or never matches, as the feature does
+here (`stylo/media.rs`). Its value indexes the original text, so CSSOM and
+`MediaQueryList.media` serialize the feature as Chromium does. Text outside those
+lists (custom property values, strings, selectors) is never rewritten.
+
+- `prefers-reduced-motion`, `prefers-color-scheme` and `forced-colors` follow the
+  window's `settings.device` (`prefersReducedMotion`, `prefersColorScheme`,
+  `forcedColors`). A sheet reads them when it is parsed, so changing them later
+  affects only the sheets parsed afterward.
+- The others have the values of Chromium 158 on a desktop screen (labeled
+  Chromium in `FEATURES`, for a Firefox profile): `prefers-contrast` and
+  `prefers-reduced-transparency` `no-preference`, `display-mode: browser`,
+  `scripting: enabled`, `update: fast`, `color: 8`, `color-index: 0`,
+  `monochrome: 0`, `grid: 0`, `color-gamut: srgb`, `dynamic-range: standard`,
+  `overflow-block` and `overflow-inline` `scroll`, `device-posture: continuous`,
+  and one horizontal and vertical viewport segment. Features Chromium lacks too
+  (`inverted-colors`, `prefers-reduced-data`) stay unknown.
+
+`matchMedia` evaluates through the same Stylo media list, against the device the
+window's sheets are styled for (its viewport, device pixel ratio 1), with the
+window's `settings.device.mediaType`, so it and the window's sheets agree. A
+`MediaQueryList` evaluates again only when the viewport or the device settings
+change.
+
+Limits: the window's sheets always use the `screen` media type, so under
+`mediaType: "print"` only `matchMedia` and `<style media>`/`<link media>` see
+`print`. Stylo compares lengths as floats where Chromium rounds to its 1/64 px
+layout unit, so `(min-width: 1280.01px)` doesn't match a 1280 px viewport, and it
+serializes `(min-width: 0)` as `(min-width: 0px)`.
 
 ## Page color scheme (`<meta name=color-scheme>`)
 
@@ -127,10 +151,10 @@ meta elements on each mutation once a `<meta>` has been connected
 (`Document#syncPageColorScheme`). A meta set through `innerHTML` before any
 `<meta>` has been connected is missed, the same limit as content-language.
 
-To keep `@media (prefers-color-scheme)` off the Device, stylesheets rewrite it
-like `prefers-reduced-motion` below. It always matches the light preference, as
-it did when the Device was always light. Sheets don't follow
-`settings.device.prefersColorScheme`; `matchMedia` does.
+To keep `@media (prefers-color-scheme)` off the Device, media query lists rewrite
+it like the other media features above, following
+`settings.device.prefersColorScheme`. The page's color scheme follows only the
+meta elements: a dark preference doesn't make a `light dark` page dark yet.
 
 Limits:
 

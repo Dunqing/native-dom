@@ -113,21 +113,65 @@ export interface StyloBinding {
   enableStyloSupports(styloSupports);
 }
 
-let styloReducedMotion = false;
-
-/** Tells Stylo the window's `prefers-reduced-motion` setting, which Stylo's Servo build
- *  lacks: native-core rewrites the feature when it parses a stylesheet, so the setting
- *  applies to the stylesheets parsed after it changes. */
-export function syncStyloReducedMotion(view: unknown): void {
+/**
+ * A window's device as its media queries see it, beyond the viewport: the device settings
+ * that the media features Stylo's Servo build lacks follow (1 for
+ * `prefers-reduced-motion: reduce`, 2 for `prefers-color-scheme: dark`, 4 for
+ * `forced-colors: active`, as native-core takes them), plus 8 for the `print` media type.
+ */
+export function mediaDeviceOf(view: unknown): number {
   const device = happyDOMApiOf(view)?.settings?.device as
-    | { prefersReducedMotion?: unknown }
+    | {
+        prefersReducedMotion?: unknown;
+        prefersColorScheme?: unknown;
+        forcedColors?: unknown;
+        mediaType?: unknown;
+      }
     | undefined;
-  const reduce = String(device?.prefersReducedMotion ?? "").toLowerCase() === "reduce";
-  if (reduce !== styloReducedMotion) {
-    styloReducedMotion = reduce;
-    (
-      nativeCore as unknown as { styloSetPrefersReducedMotion(reduce: boolean): void }
-    ).styloSetPrefersReducedMotion(reduce);
+  if (!device) {
+    return 0;
+  }
+  // Read on every style flush: only a value of the expected length is lowercased.
+  const is = (value: unknown, expected: string) =>
+    value === expected ||
+    (typeof value === "string" &&
+      value.length === expected.length &&
+      value.toLowerCase() === expected);
+  return (
+    (is(device.prefersReducedMotion, "reduce") ? 1 : 0) |
+    (is(device.prefersColorScheme, "dark") ? 2 : 0) |
+    (is(device.forcedColors, "active") ? 4 : 0) |
+    (is(device.mediaType, "print") ? 8 : 0)
+  );
+}
+
+/** Whether the media query list `text` matches a window with this viewport and device
+ *  (`mediaDeviceOf`), as Stylo evaluates it for the window's sheets. */
+export function styloMediaMatches(
+  text: string,
+  width: number,
+  height: number,
+  device: number
+): boolean {
+  return nativeCore.styloMediaMatches(text, width, height, (device & 8) !== 0, device & 7);
+}
+
+/** A media query list's text as Chromium serializes it. */
+export function styloMediaText(text: string): string {
+  return nativeCore.styloMediaText(text);
+}
+
+let styloMediaSettings = 0;
+
+/** Tells native-core the window's device settings (`mediaDeviceOf`), which the media
+ *  features Stylo's Servo build lacks follow: native-core rewrites those features when
+ *  it parses a stylesheet, so the settings apply to the stylesheets parsed after they
+ *  change. */
+export function syncStyloMediaSettings(view: unknown): void {
+  const settings = mediaDeviceOf(view) & 7;
+  if (settings !== styloMediaSettings) {
+    styloMediaSettings = settings;
+    nativeCore.styloSetMediaSettings(settings);
   }
 }
 
@@ -539,7 +583,7 @@ export function styloBindingFor(element: Element): StyloBinding | null {
     _viewportWidth?: number;
     _viewportHeight?: number;
   } | null;
-  syncStyloReducedMotion(view);
+  syncStyloMediaSettings(view);
   const width = view?._viewportWidth ?? 1024;
   const height = view?._viewportHeight ?? 768;
   const viewport = `${Math.round(width)}x${Math.round(height)}`;

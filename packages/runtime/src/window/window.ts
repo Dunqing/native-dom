@@ -164,7 +164,10 @@ import {
   computedStyleFor,
   disposeDocumentRendering,
   runAnimationFrameSteps,
-  syncStyloReducedMotion
+  syncStyloMediaSettings,
+  mediaDeviceOf,
+  styloMediaMatches,
+  styloMediaText
 } from "../layout/rendering.js";
 import {
   Clipboard,
@@ -418,7 +421,6 @@ import {
   timerId
 } from "./host-timers.js";
 import { evaluateScriptSymbol, isThenable, nodeStream } from "../dom/node-helpers.js";
-import { evaluateMediaQuery, normalizeMediaQuery } from "./media-queries.js";
 import {
   chromiumPseudoEltWithoutColon,
   createDocumentFragmentConstructor,
@@ -1064,7 +1066,7 @@ export class Window extends EventTarget {
       () => this.#closeWindow(true),
       () => this.#waitUntilComplete()
     );
-    syncStyloReducedMotion(this);
+    syncStyloMediaSettings(this);
     this.console = options.consoleProvided
       ? options.console
       : createVirtualConsole(this[HAPPY_DOM_API].virtualConsolePrinter);
@@ -1498,8 +1500,30 @@ export class Window extends EventTarget {
   }
 
   matchMedia(query: string): MediaQueryList {
-    const media = normalizeMediaQuery(String(query));
-    return new MediaQueryList(media, () => evaluateMediaQuery(media, this), this);
+    const text = String(query);
+    // Evaluated again only when the viewport or the device settings change.
+    let width = -1;
+    let height = -1;
+    let device = -1;
+    let matches = false;
+    return new MediaQueryList(
+      styloMediaText(text),
+      () => {
+        const current = mediaDeviceOf(this);
+        if (
+          width !== this._viewportWidth ||
+          height !== this._viewportHeight ||
+          device !== current
+        ) {
+          width = this._viewportWidth;
+          height = this._viewportHeight;
+          device = current;
+          matches = styloMediaMatches(text, width, height, device);
+        }
+        return matches;
+      },
+      this
+    );
   }
 
   /**
@@ -1508,7 +1532,7 @@ export class Window extends EventTarget {
    * commonly stub: as in Chromium, a stub doesn't change which sheets apply.
    */
   _mediaMatches(query: string): boolean {
-    return evaluateMediaQuery(normalizeMediaQuery(query), this);
+    return styloMediaMatches(query, this._viewportWidth, this._viewportHeight, mediaDeviceOf(this));
   }
 
   get scrollX(): number {

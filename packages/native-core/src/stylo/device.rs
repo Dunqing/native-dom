@@ -54,13 +54,19 @@ impl RegisteredSpeculativePainters for NoPainters {
 }
 
 pub(super) fn make_device(width: f32, height: f32) -> Device {
+    make_device_for(width, height, MediaType::screen())
+}
+
+/// The device `make_device` makes, for another media type (matchMedia under a `print`
+/// device setting).
+pub(super) fn make_device_for(width: f32, height: f32, media_type: MediaType) -> Device {
     let size = euclid::Size2D::new(width, height);
     Device::new(
         ComputedValues::initial_values_with_font_override(Font::initial_values()),
         Box::new(FixedFontMetrics),
         "Submit Query".into(),
         MediaData {
-            media_type: MediaType::screen(),
+            media_type,
             viewport_size: size,
             device_size: euclid::Size2D::new(width, height),
             device_pixel_ratio: euclid::Scale::new(1.0),
