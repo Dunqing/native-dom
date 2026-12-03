@@ -5,6 +5,10 @@ use html5ever::tree_builder::{ElementFlags, NodeOrText, QuirksMode, TreeSink};
 use html5ever::{ns, Attribute, LocalName, Namespace, QualName};
 use std::cell::{Cell, Ref, RefCell, RefMut};
 
+/// Chromium's kMaximumHTMLParserDOMTreeDepth: the open elements past which the parser
+/// attaches new elements to their parent's parent.
+const MAX_PARSER_TREE_DEPTH: u32 = 512;
+
 pub(super) struct ParseOutput {
     pub(super) store: DocumentStore,
     pub(super) error: Option<StoreError>,
@@ -20,7 +24,9 @@ pub(super) struct HtmlSink {
     /// Elements this parse created in freed slots (below `first_new_index`), by slot index,
     /// with their order among them.
     reused: RefCell<rustc_hash::FxHashMap<u32, usize>>,
-    element_names: RefCell<Vec<Option<QualName>>>,
+    /// Each element's name and its depth in the parser's stack of open elements
+    /// (`append_node`), by slot.
+    element_names: RefCell<Vec<Option<(QualName, u32)>>>,
     template_contents: RefCell<Vec<Option<NodeId>>>,
     mathml_annotation_xml_integration_points: RefCell<Vec<bool>>,
     ignored_nodes: RefCell<Vec<bool>>,
@@ -117,7 +123,7 @@ impl HtmlSink {
         let slot = self.new_node_slot(node);
         let mut names = self.element_names.borrow_mut();
         grow_options_to_slot(&mut names, slot);
-        names[slot] = Some(name);
+        names[slot] = Some((name, 0));
     }
 
     fn set_template_contents(&self, node: NodeId, contents: NodeId) {
@@ -226,11 +232,53 @@ impl HtmlSink {
         self.record_result(result);
     }
 
+    /// The depth of the stack of open elements while `node` is the current node: 0 for
+    /// the parse's root, which isn't on the stack, and 1 for the html element (a fragment
+    /// parse's own html element included). A template's contents take the template's.
+    fn stack_depth(&self, node: NodeId) -> u32 {
+        if node == self.document {
+            return 0;
+        }
+        let depth = self.slot(node).and_then(|slot| {
+            let names = self.element_names.borrow();
+            names
+                .get(slot)
+                .and_then(Option::as_ref)
+                .map(|(_, depth)| *depth)
+        });
+        match depth {
+            Some(depth) => depth,
+            None => {
+                let template = self.store().host_of_root(node);
+                template.map_or(0, |template| self.stack_depth(template))
+            }
+        }
+    }
+
     fn append_node(&self, parent: NodeId, child: NodeId) {
         if self.is_ignored(parent) || self.is_ignored(child) {
             return;
         }
-        let result = self.store_mut().append_child(parent, child);
+        // Chromium (HTMLConstructionSite::AttachLater): past kMaximumHTMLParserDOMTreeDepth
+        // open elements, an element or comment goes to its parent's parent instead, so
+        // markup alone can't build a tree deep enough to overflow the native stack. The
+        // stack still grows, so everything after it lands on that level too.
+        let depth = self.stack_depth(parent);
+        let mut target = parent;
+        if depth > MAX_PARSER_TREE_DEPTH {
+            let store = self.store();
+            // The parent of a template's contents is the template's parent.
+            let element = store.host_of_root(parent).unwrap_or(parent);
+            if let Ok(Some(grandparent)) = store.node(element).map(|node| node.parent) {
+                target = grandparent;
+            }
+        }
+        if let Some(slot) = self.slot(child) {
+            if let Some(Some((_, child_depth))) = self.element_names.borrow_mut().get_mut(slot) {
+                *child_depth = depth + 1;
+            }
+        }
+        let result = self.store_mut().append_child(target, child);
         self.record_result(result);
     }
 
@@ -251,6 +299,13 @@ impl HtmlSink {
         let Some(parent) = parent else {
             return;
         };
+        // A foster-parented element is still pushed onto the stack of open elements.
+        if let Some(slot) = self.slot(child) {
+            let depth = self.stack_depth(parent) + 1;
+            if let Some(Some((_, child_depth))) = self.element_names.borrow_mut().get_mut(slot) {
+                *child_depth = depth;
+            }
+        }
         let result = self.store_mut().insert_before(parent, child, Some(sibling));
         self.record_result(result);
     }
@@ -330,6 +385,7 @@ impl TreeSink for HtmlSink {
         Ref::map(self.element_names.borrow(), |names| {
             slot.and_then(|slot| names.get(slot))
                 .and_then(Option::as_ref)
+                .map(|(name, _)| name)
                 .expect("html5ever requested a name for a non-element node")
         })
     }

@@ -240,3 +240,92 @@ fn preserves_document_type_nodes() {
         Some(store.document_element())
     );
 }
+
+/// The length of the chain of first element children below `root`.
+fn first_child_depth(store: &crate::DocumentStore, root: crate::NodeId) -> usize {
+    let (mut depth, mut current) = (0, root);
+    loop {
+        let mut child = store.node(current).unwrap().first_child;
+        while let Some(id) = child {
+            if matches!(store.node(id).unwrap().kind, crate::NodeKind::Element(_)) {
+                break;
+            }
+            child = store.node(id).unwrap().next_sibling;
+        }
+        match child {
+            Some(id) => (depth, current) = (depth + 1, id),
+            None => return depth,
+        }
+    }
+}
+
+#[test]
+fn caps_parsed_depth_at_chromiums_512_open_elements() {
+    // Chromium's HTMLConstructionSite attaches elements past 512 open ones to their
+    // parent's parent; without a cap, markup alone overflowed the native stack.
+    let mut store = parse_html_document("<!doctype html><body><main></main>").unwrap();
+    let main = query_selector(&store, store.body(), "main")
+        .unwrap()
+        .unwrap();
+    // Chromium 158's [depth, count] for each markup, parsed into a <div> (fragment).
+    for (markup, depth, count) in [
+        ("<div>".repeat(600), 512, 600),
+        ("<div>".repeat(2000), 512, 2000),
+        ("<b>".repeat(1000), 512, 1000),
+        ("<ul><li>".repeat(600), 512, 1200),
+        ("<table><tr><td>".repeat(200), 512, 800),
+        (format!("<svg>{}", "<g>".repeat(1000)), 512, 1001),
+    ] {
+        let div = store.create_element("div");
+        store.append_child(main, div).unwrap();
+        insert_html_fragment(&mut store, div, None, &markup, "div").unwrap();
+        assert_eq!(first_child_depth(&store, div), depth, "{}", &markup[..10]);
+        let all = crate::query_selector_all(&store, div, "*").unwrap().len();
+        assert_eq!(all, count, "{}", &markup[..10]);
+        store.remove_child(main, div).unwrap();
+    }
+
+    // Text goes to the current node: the last of the flattened siblings.
+    let div = store.create_element("div");
+    insert_html_fragment(&mut store, div, None, &("<div>".repeat(1000) + "x"), "div").unwrap();
+    let mut deepest = div;
+    for _ in 0..511 {
+        deepest = store.node(deepest).unwrap().first_child.unwrap();
+    }
+    let mut children = 0;
+    let mut child = store.node(deepest).unwrap().first_child;
+    while let Some(id) = child {
+        children += 1;
+        child = store.node(id).unwrap().next_sibling;
+    }
+    assert_eq!(children, 489);
+    let last = store.node(deepest).unwrap().last_child.unwrap();
+    assert_eq!(text_content(&store, last).unwrap(), "x");
+
+    // A document counts html and body: 511 below the body, as in Chromium.
+    let store = parse_html_document(&"<div>".repeat(1000)).unwrap();
+    assert_eq!(first_child_depth(&store, store.body()), 511);
+
+    // Template contents count from the template's depth.
+    let mut store = parse_html_document("").unwrap();
+    let template = store.create_element("template");
+    store.append_child(store.body(), template).unwrap();
+    let content = store.create_document_fragment();
+    store.set_template_content(template, content).unwrap();
+    // As template.innerHTML parses: into the contents, with a template context.
+    insert_html_fragment(&mut store, content, None, &"<div>".repeat(1000), "template").unwrap();
+    assert_eq!(first_child_depth(&store, content), 512);
+    let store = parse_html_document(&format!(
+        "{}<template>{}",
+        "<div>".repeat(500),
+        "<div>".repeat(100)
+    ))
+    .unwrap();
+    let template = crate::query_selector(&store, store.document_node(), "template")
+        .unwrap()
+        .unwrap();
+    let content = store.template_content(template).unwrap().unwrap();
+    // The template is the 503rd open element (html, body, 500 divs, template), so its
+    // contents nest 10 deep before the rest flatten, as in Chromium 158.
+    assert_eq!(first_child_depth(&store, content), 10);
+}

@@ -366,7 +366,10 @@ a limit turns what would overflow the native stack (and kill the worker) into a 
 result. A selector that nests functional pseudo-classes (`:not(`, `:is(`, `:has(` ...)
 more than 256 deep is a `SyntaxError` (`MAX_SELECTOR_NESTING` in `query/parser.rs`).
 Chromium has no such limit (it answers at 10,000 levels), so this differs from it only on
-generated inputs.
+generated inputs. The HTML parser follows Chromium's `kMaximumHTMLParserDOMTreeDepth`:
+past 512 open elements it attaches an element or comment to its parent's parent
+(`MAX_PARSER_TREE_DEPTH` in `parser/sink.rs`, labeled Chromium), so markup alone builds no
+deeper tree. Trees script builds node by node have no limit.
 
 ## Window named properties
 
