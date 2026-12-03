@@ -1,0 +1,51 @@
+{
+  "task": "t309",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "cbd808a8",
+  "wip_branch": "wip/perf-2-t309-rebased",
+  "wip_branches": {
+    "wip/perf-2-t309-rebased": "cbd808a8, the five commits rebased on main 5dfc3ae, gated: land this one",
+    "wip/perf-2-t309": "fc79dc8, the same five commits on 23b0f92 (same runtime diff), gated; superseded"
+  },
+  "main_sha": null,
+  "branch_note": "Rewriting wip/perf-2-t309 with --force-with-lease was refused by the session's permission check (once, when squashing the prototype commits; not retried). So the branch history stays as pushed (prototypes, tests, fix, format), and the rebase on the new main went to a new branch, wip/perf-2-t309-rebased, without force. t310 may squash into two commits when landing; a clean two-commit layout was 628115d + 32a93dc in this container only.",
+  "gate": "passed on cbd808a (rebased on main 5dfc3ae) and on fc79dc8 (on 23b0f92): cargo fmt, check, typecheck, test, build, pack:js:check, test:consumer, release:packages:pack, layout debug build + package tests (runtime 61 files 527 tests). native-core untouched, so the native-core-layout/package jobs were not needed.",
+  "changes": [
+    "P1 (c3f7256 prototype): _setActiveElement bumps the mutation and style versions only, not the tree version. Checked every _treeVersion() consumer (styleSheets owners in document and shadow root, textContent cache, pushShadowSheets, computedStyleFor rendered cache, tree-only collections (tag names, children, scripts), live ranges, web animation candidates, mutation ancestor sets): none depends on focus.",
+    "P2 (ba2acb9 prototype): isRenderedForFocus answers with StyleEngine::check_visibility (flags display|visibility) in one native call, cached on the computed style; same checks as the JS walk (display: contents or visibility on the element, display: none on it or a flat-tree ancestor, content-visibility: hidden on an ancestor), and native flat_parent matches the JS flatParent.",
+    "Bug in P2 found and fixed (ca117d0): the cached result lives as long as the style version, and a slot's name change didn't bump it, so a button moved from a display:none slot to a visible one by renaming slots stayed unfocusable. A slot's name is now a style-relevant attribute (css-namespace.ts); that also fixes stale checkVisibility() and computed styles of slotted elements after a rename on main.",
+    "native-core's flat tree doesn't follow manual slot assignment (HTMLSlotElement.assign): once a page assigns manually (a module flag in slots.ts), isRenderedForFocus uses the JS walk as on main.",
+    "Files outside the task's list: css-namespace.ts (one condition) and slots.ts (the flag), both needed for P2's correctness; no native change."
+  ],
+  "tests": "html-interaction.test.ts: flat tree (display:none host, display:none slot, slotted into a slot under display:none, visibility:hidden inherited through a slot, shadow-tree buttons under display:none/visibility:hidden, slot fallback under display:none, showing ancestors again); slot reassignment by name and by assign(); tree-keyed caches (getElementsByTagName, styleSheets, textContent, live range) and :focus styles/querySelector(':focus') across focus moves and a later tree change. The rename case fails with the prototypes alone.",
+  "wpt": "full manifest on fc79dc8 (release binding 1df03209, no layout): 99462/106663 subtests (93.2%), 0 unexpected, totals identical to the recorded report.json; 1465 s",
+  "happy_dom_upstream": "unchanged (only a performance.now value in a failure message differs)",
+  "screen": "base main 23b0f92 vs head fc79dc8, same release layout binding a53602a7, 3 runs: no CHANGED row; dist and retained/JS bytes equal. The screen has no focus probe, so it can't see this change.",
+  "timing": {
+    "measured_on": "base: main 23b0f92 runtime dist in a copy of the head install; head: fc79dc8 installed with bench:real:install; same binding a53602a71c6da1df88b6fad2b7ffb161 (release, --features layout). Mattermost 6ef31b4b shards 1/8 and 2/8, --runInBand, known failures skipped, t271's scripts (shard-prof.sh + rank-mm.mjs, harness rotating in-process Jest profiler), 2 rounds, sides alternating (round 2 order reversed). Node v22, 4 CPU.",
+    "own_cost_s": "shards 1+2, mean of 2 rounds: base 23.17 s, head 22.62 s (-0.55 s, -2.4%); per round: r1 23.43 -> 22.00, r2 22.90 -> 23.26 (total is within run noise)",
+    "touched_categories_s": "focus/selection/forms 2.49 -> 2.26 (-0.23), rendering frame incl. focus fixup 2.15 -> 1.71 (-0.44); head lower in all 4 pairs for both; other categories within +-0.06",
+    "vs_expectation": "t271 expected -1.1 to -1.6 s of 19.6 s; measured about -0.55 s total (-0.67 s in the two touched categories) of 23.2 s on current main.",
+    "memory": "screen retained bytes and JS bytes per op unchanged; P2 allocates fewer ancestor StyloComputedStyle objects"
+  },
+  "pass_counts": "Mattermost: profiled shard runs each had 1-2 waitFor timeouts that vary run to run on both sides (UserPropertyDotMenu, EditChannelHeaderModal, AttributeDetails); both files pass 45/45 three times in isolation on both sides, and unprofiled shard 1/8 is 2219 passed on both with the same single failure (AppsFormComponent, also on base).",
+  "summary": [
+    "Focus rendering check in one native call (StyleEngine::check_visibility) and focus changes no longer bump the tree version; rebased on main 5dfc3ae as cbd808a on wip/perf-2-t309-rebased, gate passed.",
+    "Fixed a stale-cache bug the prototype had: renaming slots left a moved element unfocusable; a slot's name is now style-relevant (also fixes stale checkVisibility()), and manual slot assignment keeps the JS walk because native-core doesn't see it.",
+    "WPT full manifest 0 unexpected, totals unchanged; Mattermost shards 1+2 own cost -0.55 s (-2.4%, focus and focus-fixup categories -0.67 s, consistent in all pairs), less than t271's estimate."
+  ],
+  "gotchas": [
+    "The task tool's force-push of a wip branch can be refused by the permission check; push fast-forward commits, or the rebase to a new wip branch, and let the review squash.",
+    "Cached checkVisibility/computed styles key on the style version: anything that changes the flat tree must bump it (slot name now does; HTMLSlotElement.assign is JS-only and native-core doesn't see it at all, so checkVisibility() and styles of manually slotted nodes are still wrong on main: follow-up).",
+    "Pre-existing Chromium gap, not fixed here: an unassigned slottable (child of a shadow host with no matching slot) has no box in Chromium, so it isn't focusable and checkVisibility() is false; native-dom says true for both (native flat_parent and JS flatParent both return the host).",
+    "Profiled Mattermost shards flake 1-2 waitFor tests per run on both sides; confirm pass counts with an unprofiled shard.",
+    "The installed runtime dist has no code-cache-hazards.json; drop it when copying a built dist into an install copy."
+  ],
+  "follow_ups": [
+    "Teach native-core manual slot assignment, then drop the hasManualSlotAssignments fallback.",
+    "Unassigned slottables and slot fallback content when the slot has assigned nodes: not rendered (focus, checkVisibility)."
+  ],
+  "cleanup": "remote branches wip/perf-2-t309 and wip/perf-2-t309-rebased (delete after review); /home/user/t309 (scripts and profiles) and /tmp/native-dom-realworld/.ndi-base exist only in this container",
+  "ci": "CI disabled until release; no tag, release, npm or workflow action"
+}
