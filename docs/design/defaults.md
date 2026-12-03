@@ -61,6 +61,16 @@ turns `test.browser` off for that project (see the package README). Decisions:
   pointer boundary-event order, clicks at the element hit at the action point,
   and clipboard paste through `ControlOrMeta+V`. Actions wait for Playwright's
   actionability checks and fail when the action times out, as in Chromium.
+- Pointer actions aim where Playwright does in Chromium: the middle of the first
+  content box clipped to the viewport (a wrapped link's first line; a `<label>`
+  around a checkbox at the checkbox), with the hit checked against the enclosing
+  button or link, and retries scroll with Playwright's alignments (none, `end`,
+  `center`, `start`). The viewport is scrolled up front as Chromium's
+  `scrollIntoViewIfNeeded` does (a partly visible box to the nearer edge, a hidden
+  one centered); scroll containers inside it only after a hit test misses, so the
+  common action walks no ancestors. A target that a nested scroller clips but whose
+  middle is still visible is clicked without scrolling that scroller, where Chromium
+  would scroll it.
 - Timers return integer ids, as in Chromium (an internal mode, not a user option), not the Node
   `Timeout` objects of the other test environments ([Timer handles](#timer-handles)):
   browser-mode tests are written against a browser, and bits-ui's pin-input test counts

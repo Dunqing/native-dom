@@ -125,15 +125,47 @@ function missingState(el: Element, state: ActionState): string | null {
 // located element.
 const hasLayout = (doc: Document) => doc.documentElement.getBoundingClientRect().width > 0;
 
-// Playwright scrolls the target into view before acting (DOM.scrollIntoViewIfNeeded):
-// Chromium leaves a fully visible element alone and centers any other.
-function scrollIntoViewIfNeeded(el: Element) {
+// Playwright scrolls the target into view before acting (DOM.scrollIntoViewIfNeeded,
+// Chromium's CenterIfNeeded on every scroll container around it: a fully visible box
+// stays, a partly visible one comes in at the nearer edge, a hidden one is centered).
+// Only the viewport is checked up front; scroll containers between the element and the
+// viewport are scrolled after a hit test misses, so the common path doesn't walk them.
+function viewportClips(el: Element): boolean {
   const r = el.getBoundingClientRect();
   const root = el.ownerDocument.documentElement;
-  if (r.top >= 0 && r.left >= 0 && r.bottom <= root.clientHeight && r.right <= root.clientWidth) {
-    return;
-  }
-  el.scrollIntoView({ block: "center", inline: "center" });
+  return r.top < 0 || r.left < 0 || r.bottom > root.clientHeight || r.right > root.clientWidth;
+}
+
+function revealIfNeeded(el: Element) {
+  if (typeof (el as any).scrollIntoViewIfNeeded === "function")
+    (el as any).scrollIntoViewIfNeeded();
+  else el.scrollIntoView({ block: "center", inline: "center" });
+}
+
+// The scroll alignments Playwright cycles through when a pointer action retries
+// (_retryPointerAction): retry n scrolls with forceScrollOptions[n % 4], where undefined
+// is the CenterIfNeeded scroll above.
+const forceScrollOptions: (ScrollIntoViewOptions | undefined)[] = [
+  undefined,
+  { block: "end", inline: "end" },
+  { block: "center", inline: "center" },
+  { block: "start", inline: "start" }
+];
+
+// Playwright checks the hit against the element retargeted to the enclosing button or
+// link (retarget(node, "button-link")), so a click on a link's cover or a button's icon
+// is received by the link or button.
+function hitTargetOf(el: Element): Element {
+  if (el.matches("input, textarea, select") || (el as any).isContentEditable) return el;
+  return el.closest("button, [role=button], a, [role=link]") ?? el;
+}
+
+/** Why the action can't happen at `point`, or null when the element receives it there. */
+function missedHit(el: Element, point: ActionPoint | null, force: boolean | undefined) {
+  if (!point) return "element is outside of the viewport";
+  if (!force && !hitsElement(hitTargetOf(el), point.target))
+    return `${point.target.localName} intercepts pointer events`;
+  return null;
 }
 
 /**
@@ -149,10 +181,13 @@ export async function actionable(
   states: ActionState[],
   options: ActionOptions | undefined,
   hit = false
-): Promise<{ element: Element; point: ReturnType<typeof pointAt> }> {
+): Promise<{ element: Element; point: ActionPoint | null }> {
   const timeout = actionTimeout(options);
   const deadline = realNow() + timeout;
   const delays = [0, 20, 100, 100, 500];
+  // Pointer-action retries (a point outside the viewport or an intercepted hit), which
+  // pick the scroll alignment as Playwright's do; waiting for a state doesn't count.
+  let pointerRetry = 0;
   for (let attempt = 0; ; attempt++) {
     const element = await waitForSelector(selector, Math.max(0, deadline - realNow()), {
       action,
@@ -167,13 +202,25 @@ export async function actionable(
         if (reason) break;
       }
     }
-    let point: ReturnType<typeof pointAt> = null;
+    let point: ActionPoint | null = null;
     if (!reason && hit && layout) {
-      scrollIntoViewIfNeeded(element);
+      const forced = forceScrollOptions[pointerRetry % forceScrollOptions.length];
+      let revealed = false;
+      if (forced) element.scrollIntoView(forced);
+      else if (viewportClips(element)) {
+        revealIfNeeded(element);
+        revealed = true;
+      }
       point = pointAt(element, options?.position);
-      if (!point) reason = "element is not visible";
-      else if (!options?.force && !hitsElement(element, point.target))
-        reason = `${point.target.localName} intercepts pointer events`;
+      reason = missedHit(element, point, options?.force);
+      if (reason && !forced && !revealed) {
+        // A scroll container may clip the element: scroll it, as Chromium's
+        // scrollIntoViewIfNeeded does, and look again.
+        revealIfNeeded(element);
+        point = pointAt(element, options?.position);
+        reason = missedHit(element, point, options?.force);
+      }
+      if (reason) pointerRetry++;
     }
     if (!reason) return { element, point };
     if (realNow() >= deadline) throw new ActionTimeoutError(action, timeout, reason);
@@ -181,8 +228,6 @@ export async function actionable(
   }
 }
 
-// Act at the element's center (or `position` from its top-left), as Playwright
-// does, on the element hit there, with clientX/clientY set.
 /** The topmost element at a point through open shadow roots, as Playwright hits it. */
 export function deepElementFromPoint(doc: any, x: number, y: number): Element | null {
   let hit: Element | null = doc.elementFromPoint?.(x, y) ?? null;
@@ -194,20 +239,90 @@ export function deepElementFromPoint(doc: any, x: number, y: number): Element | 
   return hit;
 }
 
+export interface ActionPoint {
+  target: Element;
+  coords: { clientX: number; clientY: number; x: number; y: number };
+}
+
 /**
- * Where Playwright would act on `el`: its center, or `position` from its
- * top-left, and the element hit there. null for an element without a box.
+ * Where Playwright would act on `el`, and the element hit there: the middle of its
+ * first content box (_clickablePoint: the first of its quads clipped to the viewport
+ * that keeps an area of at least 1 px², so a link that wraps is clicked on its first
+ * line), or `position` from its top-left. null when no box is in the viewport.
  */
-export function pointAt(el: Element, position?: { x: number; y: number }) {
+export function pointAt(el: Element, position?: { x: number; y: number }): ActionPoint | null {
   const doc = el.ownerDocument as any;
-  const r = el.getBoundingClientRect();
-  if (!r.width && !r.height) return null;
-  // Playwright measures `position` from the padding box's top-left corner.
-  const clientX = position ? r.left + el.clientLeft + position.x : r.left + r.width / 2;
-  const clientY = position ? r.top + el.clientTop + position.y : r.top + r.height / 2;
+  let clientX: number;
+  let clientY: number;
+  if (position) {
+    // Playwright measures `position` from the padding box's top-left corner.
+    const r = el.getBoundingClientRect();
+    if (!r.width && !r.height) return null;
+    clientX = r.left + el.clientLeft + position.x;
+    clientY = r.top + el.clientTop + position.y;
+  } else {
+    const box = firstContentBox(el);
+    if (!box) return null;
+    clientX = (box.left + box.right) / 2;
+    clientY = (box.top + box.bottom) / 2;
+  }
   const hit = deepElementFromPoint(doc, clientX, clientY);
   if (!hit) return null;
   return { target: hit, coords: { clientX, clientY, x: clientX, y: clientY } };
+}
+
+const atomicInline = /^inline-(block|flex|grid|table)$/;
+
+// DOM.getContentQuads: an inline box's quads are per fragment, and an inline without a
+// box of its own (no border, padding or background, as for a <label> around a checkbox)
+// starts with its first child's: Chromium clicks the checkbox there, not the text.
+function contentRects(el: Element): ArrayLike<DOMRect> {
+  const rects = el.getClientRects();
+  const first = el.firstElementChild;
+  if (!first || rects.length === 0) return rects;
+  for (let n = el.firstChild; n && n !== first; n = n.nextSibling) {
+    if (n.nodeType === 3 && /\S/.test(n.nodeValue!)) return rects;
+  }
+  const style = getComputedStyle(el);
+  if (style.display !== "inline" || !culled(style)) return rects;
+  const childStyle = getComputedStyle(first);
+  if (
+    !atomicInline.test(childStyle.display) &&
+    !(replaced(first) && childStyle.display === "inline")
+  )
+    return rects;
+  const childRects = first.getClientRects();
+  return childRects.length ? childRects : rects;
+}
+
+const replaced = (el: Element) =>
+  /^(input|button|select|textarea|img|video|canvas|iframe|object|embed|svg|meter|progress)$/.test(
+    el.localName
+  );
+
+const culled = (style: CSSStyleDeclaration) =>
+  style.backgroundColor === "rgba(0, 0, 0, 0)" &&
+  style.backgroundImage === "none" &&
+  !parseFloat(style.paddingLeft) &&
+  !parseFloat(style.paddingTop) &&
+  !parseFloat(style.borderLeftWidth) &&
+  !parseFloat(style.borderTopWidth);
+
+/** The first of `el`'s content boxes clipped to the viewport with an area of 1 px² or more. */
+function firstContentBox(el: Element) {
+  const root = el.ownerDocument.documentElement;
+  const width = root.clientWidth;
+  const height = root.clientHeight;
+  const rects = contentRects(el);
+  for (let i = 0; i < rects.length; i++) {
+    const r = rects[i];
+    const left = Math.min(Math.max(r.left, 0), width);
+    const right = Math.min(Math.max(r.right, 0), width);
+    const top = Math.min(Math.max(r.top, 0), height);
+    const bottom = Math.min(Math.max(r.bottom, 0), height);
+    if ((right - left) * (bottom - top) > 0.99) return { left, right, top, bottom };
+  }
+  return null;
 }
 
 /** Whether `hit` is `el` or inside it, in the flat tree (slots, open shadow roots). */
