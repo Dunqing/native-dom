@@ -29,6 +29,25 @@ interface WorkerState {
   evaluatedModules?: { idToModuleMap?: Map<string, ModuleNode> };
 }
 
+/** The adapter entry modules in `modules`, with the variable that turns each one's cleanup off. */
+function adapterModules(modules: ReadonlyMap<string, ModuleNode>): [ModuleNode, string][] {
+  const found: [ModuleNode, string][] = [];
+  for (const [id, node] of modules) {
+    // Match the id first: a `vi.mock` module's exports throw on a name the mock doesn't define.
+    const adapter = adapters.find(([path]) => path.test(id));
+    if (adapter && !pureEntry.test(id)) found.push([node, adapter[1]]);
+  }
+  return found;
+}
+
+// The module graph of a reused worker holds every module its files loaded, thousands on a
+// large suite, and it only grows: Vitest invalidates a module in place rather than removing
+// it. So the adapter entries are looked up again only when the graph's size changed, and
+// their exports are read at each call, since an invalidated module gets new ones.
+let scanned: ReadonlyMap<string, ModuleNode> | undefined;
+let scannedSize = -1;
+let scannedAdapters: [ModuleNode, string][] = [];
+
 /** The `cleanup` functions of the adapter entry modules in `modules` that have been evaluated. */
 export function loadedCleanups(
   modules: ReadonlyMap<string, ModuleNode> | undefined,
@@ -36,10 +55,13 @@ export function loadedCleanups(
 ): Set<() => unknown> {
   const cleanups = new Set<() => unknown>();
   if (!modules) return cleanups;
-  for (const [id, node] of modules) {
-    // Match the id first: a `vi.mock` module's exports throw on a name the mock doesn't define.
-    const adapter = adapters.find(([path]) => path.test(id));
-    if (!adapter || env[adapter[1]] || pureEntry.test(id)) continue;
+  if (modules !== scanned || modules.size !== scannedSize) {
+    scanned = modules;
+    scannedSize = modules.size;
+    scannedAdapters = adapterModules(modules);
+  }
+  for (const [node, skip] of scannedAdapters) {
+    if (env[skip]) continue;
     let cleanup: unknown;
     try {
       cleanup = node.exports?.cleanup;

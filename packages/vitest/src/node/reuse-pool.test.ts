@@ -260,4 +260,32 @@ describe("loadedCleanups", () => {
     ]);
     expect(loadedCleanups(pure, {}).size).toBe(0);
   });
+
+  test("scans the module graph again only when it grew", () => {
+    const entries = vi.fn();
+    class CountingMap<K, V> extends Map<K, V> {
+      override [Symbol.iterator]() {
+        entries();
+        return super[Symbol.iterator]();
+      }
+    }
+    const node: { exports?: { cleanup?: unknown } } = { exports: { cleanup } };
+    const graph = new CountingMap<string, { exports?: { cleanup?: unknown } }>([
+      ["/p/node_modules/@testing-library/react/dist/index.js", node],
+      ["/p/src/a.test.ts", {}]
+    ]);
+    expect(loadedCleanups(graph, {})).toEqual(new Set([cleanup]));
+    expect(loadedCleanups(graph, {})).toEqual(new Set([cleanup]));
+    expect(entries).toHaveBeenCalledTimes(1);
+    // Invalidated in place, then evaluated again with new exports.
+    const reloaded = () => {};
+    node.exports = { cleanup: reloaded };
+    expect(loadedCleanups(graph, {})).toEqual(new Set([reloaded]));
+    expect(entries).toHaveBeenCalledTimes(1);
+    graph.set("/p/node_modules/@testing-library/vue/dist/index.js", {
+      exports: { cleanup: vueCleanup }
+    });
+    expect(loadedCleanups(graph, {})).toEqual(new Set([reloaded, vueCleanup]));
+    expect(entries).toHaveBeenCalledTimes(2);
+  });
 });
