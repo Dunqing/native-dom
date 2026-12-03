@@ -11598,12 +11598,7 @@
       "moveBefore() between different size containers invalidates target"
     ]
   },
-  "dom/nodes/moveBefore/mutation-observer-moved-subtree.window.js": {
-    "pass": [],
-    "fail": [
-      "A subtree moved out of an observed subtree by moveBefore() is observed until mutation observers are notified"
-    ]
-  },
+  "dom/nodes/moveBefore/mutation-observer-moved-subtree.window.js": 1,
   "dom/nodes/moveBefore/mutation-observer.html": 2,
   "dom/nodes/moveBefore/Node-moveBefore.html": {
     "pass": [
@@ -11724,62 +11719,9 @@
     ]
   },
   "dom/nodes/moveBefore/throws-exception.html": 1,
-  "dom/nodes/MutationObserver-attributes.html": {
-    "pass": [
-      "attributeFilter alone Element.id/Element.className: multiple filter update mutation",
-      "attributeOldValue alone Element.id: update mutation",
-      "attributes Element.attributes.value: same id mutation",
-      "attributes Element.attributes.value: update mutation",
-      "attributes Element.classList.add: invalid character/no mutation",
-      "attributes Element.classList.add: multiple tokens addition mutation",
-      "attributes Element.classList.add: same value mutation",
-      "attributes Element.classList.add: single token addition mutation",
-      "attributes Element.classList.add: syntax err/no mutation",
-      "attributes Element.classList.remove: missing token removal mutation",
-      "attributes Element.classList.remove: multiple tokens removal mutation",
-      "attributes Element.classList.remove: single token removal mutation",
-      "attributes Element.classList.toggle: forced existing token addition no mutation",
-      "attributes Element.classList.toggle: forced missing token removal no mutation",
-      "attributes Element.classList.toggle: forced token addition mutation",
-      "attributes Element.classList.toggle: forced token removal mutation",
-      "attributes Element.classList.toggle: token addition mutation",
-      "attributes Element.classList.toggle: token removal mutation",
-      "attributes Element.className: empty string update mutation",
-      "attributes Element.className: new value mutation",
-      "attributes Element.className: same multiple values mutation",
-      "attributes Element.className: same value mutation",
-      "attributes Element.id: empty string update mutation",
-      "attributes Element.id: same value mutation",
-      "attributes Element.id: update mutation",
-      "attributes Element.id: update, no oldValue, mutation",
-      "attributes Element.removeAttribute: removal mutation",
-      "attributes Element.removeAttribute: removal no mutation",
-      "attributes Element.removeAttributeNS: prefixed attribute removal no mutation",
-      "attributes Element.removeAttributeNS: removal no mutation",
-      "attributes Element.setAttribute: classname mutation",
-      "attributes Element.setAttribute: id mutation",
-      "attributes Element.setAttribute: same class mutation",
-      "attributes Element.unknown: IDL attribute no mutation",
-      "attributes HTMLInputElement.type: type update mutation",
-      "attributes/attributeFilter Element.id/Element.className: multiple filter update mutation",
-      "attributes/attributeFilter Element.id/Element.className: update mutation",
-      "childList HTMLInputElement.removeAttribute: type removal mutation",
-      "childList false: no childList mutation"
-    ],
-    "fail": [
-      "attributes Element.removeAttributeNS: removal mutation"
-    ]
-  },
+  "dom/nodes/MutationObserver-attributes.html": 42,
   "dom/nodes/MutationObserver-callback-arguments.html": 1,
-  "dom/nodes/MutationObserver-callback-order.window.js": {
-    "pass": [
-      "The mutation observer microtask is only queued once a record is queued for an observer"
-    ],
-    "fail": [
-      "Mutation observers are notified in the order they were created",
-      "Mutation observers are notified in the order they were created, also when one observes a removed subtree"
-    ]
-  },
+  "dom/nodes/MutationObserver-callback-order.window.js": 3,
   "dom/nodes/MutationObserver-callback-tricky.html": 2,
   "dom/nodes/MutationObserver-characterData.html": 23,
   "dom/nodes/MutationObserver-childList.html": 40,
@@ -11801,37 +11743,29 @@
     ]
   },
   "dom/nodes/MutationObserver-inner-outer.html": 3,
-  "dom/nodes/MutationObserver-overlapping-registrations.html": {
-    "pass": [
-      "Observers registered on separate targets do not share registrations"
-    ],
-    "fail": [
-      "An observer matching through multiple registrations receives one record with the requested old value",
-      "Distinct observers matching the same mutation receive records using their own options"
-    ]
-  },
+  "dom/nodes/MutationObserver-overlapping-registrations.html": 3,
   "dom/nodes/MutationObserver-sanity.html": 16,
   "dom/nodes/MutationObserver-takeRecords.html": 3,
   "dom/nodes/MutationObserver-textContent.html": 4,
   "dom/nodes/MutationObserver-transient-registered-observers.window.js": {
     "pass": [
+      "A removed subtree is no longer observed after mutation observers are notified",
       "A removed subtree is no longer observed after mutation observers are notified, even if no record was queued",
       "A removed subtree is no longer observed after mutation observers are notified, even if the callback was not invoked",
-      "disconnect() stops observing a removed subtree",
-      "disconnect() stops observing a subtree removed from a removed subtree",
-      "observe() on a node in a removed subtree keeps observing it after mutation observers are notified"
-    ],
-    "fail": [
-      "A removed subtree is no longer observed after mutation observers are notified",
       "A subtree removed from a removed subtree is no longer observed after mutation observers are notified",
       "Attribute mutations in a removed subtree are observed until mutation observers are notified",
       "Mutations in a removed subtree are observed until mutation observers are notified",
       "Mutations in a subtree removed by replaceChildren() are observed until mutation observers are notified",
       "Removing a node from an observed subtree queues the mutation observer microtask",
       "disconnect() does not affect another observer observing a removed subtree",
+      "disconnect() stops observing a removed subtree",
+      "disconnect() stops observing a subtree removed from a removed subtree",
+      "observe() on a node in a removed subtree keeps observing it after mutation observers are notified",
       "observe() stops observing a removed subtree through the target, but not through other targets",
-      "observe() stops observing subtrees removed from a removed subtree",
       "takeRecords() does not stop observing a removed subtree"
+    ],
+    "fail": [
+      "observe() stops observing subtrees removed from a removed subtree"
     ]
   },
   "dom/nodes/name-validation.html": {
