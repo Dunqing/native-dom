@@ -1,0 +1,43 @@
+{
+  "task": "t277",
+  "attempt": 1,
+  "status": "landed",
+  "wip_branch": "wip/perf-2-t277",
+  "sha": {
+    "wip": "2dd6978 (wip/perf-2-t277, 10 commits on main 23b0f92; not on main, review task t293 lands it)",
+    "main": null
+  },
+  "commits": [
+    "ea0c169 fix(native-core): don't abort :lang() on a non-ASCII language (B:r4-H1)",
+    "8c8071e fix(native-core): reject spaced An+B and stop nth-child overflow aborts (B:r3-C2)",
+    "4dbc0c4 fix(native-core): index only exact id and class attributes (B:R1-03)",
+    "a9a5bfe fix(native-core): don't abort layout on a sticky root element (C:C5)",
+    "2ba271c fix(native-core): keep sheets with @IMPORT out of the shared contents cache (A:cssom-3, two-thread test)",
+    "f4c72b2 fix(native-core): limit selector nesting to 256 levels (B:r3-C8; decision in docs/design/defaults.md 'Nesting limits')",
+    "fb6bae6 fix(native-core): refresh root pointers when the document's children change (B:R1-01)",
+    "e43b01b fix: reject inserting a template into its own contents (D:C8 + B:R1-02: native ensure_not_ancestor/host_including_contains cross template contents; runtime mirror walk defers to native)",
+    "bf65fb1 fix(runtime): don't run page script from the pattern evaluator (B:U1)",
+    "2dd6978 fix(native-core): cap parsed tree depth at 512 open elements, as Chromium (B:r4-H3; labeled Chromium, recorded in docs/design/defaults.md)"
+  ],
+  "gate": "Full AGENTS.md gate plus the native-core-layout and native-core-package job steps and release:packages:pack: all 17 steps passed on 2dd6978 (after rebasing onto main 23b0f92; also passed on 8c8504f before that rebase). Native tests 208 passed with layout; runtime 527 passed. CI disabled until release (not run).",
+  "verification": {
+    "repros_on_main_3a06bf7": "All 10 findings reproduced before fixing: lang abort 134, nth abort 134, root-replace abort 134, U1 query/style abort 134, stale index throws 'invalid node id', template cycle 139/hang, 5000 nested :not( 139, @IMPORT two-thread abort 134, sticky root abort 134, 3000-deep parse + layout 139.",
+    "repros_after": "Each exits 0 with Chromium 158's answer or error type (checked against a local Chromium 158.0.8127.36 where the audit had no record): lang false; nth SyntaxError; root replace [flex, rgb(1, 2, 3), 20px, block] = Chromium; U1 all modes entered 0 with {matches:true, color:rgb(255,0,0), q:1}; stale index null/0; template appendChild HierarchyRequestError (p06 exits 1 only because it doesn't catch it); nesting SyntaxError; @IMPORT worker rgb(255,0,0); sticky root offsetHeight 10, rect (0,0,800,10) = Chromium; depth probes 11/11 = Chromium (div600 [512,600], domParser1000 [511,1000], div1000Text ['',489], template1000 [512], ...), layout reads after 3000-deep markup answer (1008).",
+    "fuzzers": "t252 r4 fuzzers on the fixed build (release+layout, 8c8504f tree): per-method fuzz.mjs 36 aborts/hangs -> 3 aborts, all L6 raw-binding misuse already recorded (linkChunk(-1)/heldChunk(-1) allocation failure, styloQueueSheet(StyloDeclarations) type confusion); runtime-valid seq 11 (30,000 x 400): 0 aborts, 4 'hangs' that are the 60 s child limit and finish alone; raw seq 3 (20,000): 125 aborts (was 127), the rest are L6 stale-id panics in stylo/dom.rs after raw misuse, out of F01's scope.",
+    "wpt": "Full manifest (runtime change to elements): 99462/106663 subtests, 0 unexpected failures, every file's pass count unchanged (report.json differed only in generatedAt). Run on 8c8504f (main 1714fce + these commits); the later rebase onto 23b0f92 brought only main's own commits.",
+    "happy_dom_upstream": "files 211, tests 5463, pass 5232, expected-fail 231, exit 0; report unchanged except a timestamp and a timeStamp message.",
+    "screen": "pnpm --filter @native-dom/bench screen, base 3a06bf7 vs head (a18ce7e tree) with release layout,alloc-counter bindings, A/A side, 3 runs: no CHANGED row; Rust allocator calls per op identical (parse 1849, create-element 25.01, style 33, layout 1357), JS bytes within spread. No timing run, per the brief (no hot-path change the screen can't see; the depth cap's depths ride in the sink's existing name table)."
+  },
+  "summary": "All 10 F01 findings reproduced on main and are fixed, one commit each with a regression test (Rust tests for 8, runtime tests for the template cycle and the pattern evaluator). Choices: U1 is fixed by having the evaluator call builtins captured at module load (and the captured exec through the vm context's own Reflect), not by moving evaluation out of the native call; this removes page-script re-entry at no measured cost. R1-01 refreshes the store's root/head/body pointers when the document's or html element's children change, and head/body are now the html element's first head/body children (HTML Standard) instead of the first in the subtree. C8: native insertion checks cross template contents to the template; the runtime's mirror walk asks native only for detached roots once script has held a template element. r3-C8 is a 256-level SyntaxError (Chromium has no limit; recorded in docs/design/defaults.md).",
+  "memory": "No peak PSS change expected or seen by the screen (retained and external bytes unchanged); no real-world run.",
+  "gotchas": [
+    "The audit's p04 depth probes and rawdiff run with `with (window)`: DOMParser isn't a bare global in a plain node script.",
+    "`<p>`.repeat(n) can't test parser depth: a p start tag closes the open p.",
+    "The gate's last step (release:packages:pack) leaves a debug binding without layout, so layout repros print 0 afterwards; rebuild with --features layout before checking them.",
+    "zero_alloc_tests::class_changes_reindex_only_changed_tokens asserted the old CLASS-is-indexed behavior; updated in the R1-03 commit."
+  ],
+  "follow_ups": [
+    "Runtime cssom.ts loads @import rules only when /@import/i matches the text, so an escaped @\\69mport isn't loaded (no crash; native no longer shares it). Low.",
+    "Stylesheet text with thousands of nested :is( goes through Stylo's own selector parser, which the 256-level limit doesn't cover (p03 styleNest not checked)."
+  ]
+}
