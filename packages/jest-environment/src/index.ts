@@ -101,7 +101,7 @@ export default class NativeDomEnvironment extends TestEnvironment {
       this.global as unknown as Record<string, unknown>,
       window,
       globals,
-      proxyTarget(this)
+      globalProxyHandler(this)
     );
     // The modern fake timers pick the timers they fake from the global when they are
     // created, which jest-environment-node does before the window is installed, so
@@ -259,22 +259,22 @@ function interfaceTargets(global: object, globals: ReadonlyMap<string, unknown>)
 }
 
 /**
- * jest-environment-node's context global is backed by a Proxy whose defineProperty trap
- * wraps every setter, so a non-configurable accessor with a setter defined through it
- * breaks the Proxy invariant (the target's setter differs from the one asked for). The
- * unforgeable members go on the Proxy's target, which the global reads through.
+ * jest-environment-node backs the context global with a Proxy whose handler, its
+ * GlobalProxy, wraps every setter defined through it, so a non-configurable accessor with
+ * a setter breaks the Proxy invariant (the target's setter differs from the one asked
+ * for). The handler is returned so location can be defined around that trap.
  */
-function proxyTarget(environment: object): object | undefined {
-  const target = (environment as unknown as { _globalProxy?: { global?: unknown } })._globalProxy
-    ?.global;
-  return typeof target === "object" && target !== null ? target : undefined;
+function globalProxyHandler(environment: object): object | undefined {
+  const handler = (environment as unknown as { _globalProxy?: { defineProperty?: unknown } })
+    ._globalProxy;
+  return typeof handler?.defineProperty === "function" ? handler : undefined;
 }
 
 function installWindow(
   global: Record<string, unknown>,
   window: object,
   globals: ReadonlyMap<string, unknown>,
-  unforgeableTarget: object = global
+  proxyHandler?: object
 ): void {
   const target = window as Record<string, unknown>;
   const installed = new Set<string>();
@@ -282,11 +282,15 @@ function installWindow(
   // Redefining or deleting these throws in strict code, assigning window, document or
   // top does nothing, and assigning location navigates ([PutForwards=href]). Jest makes
   // a new global for each test file, so nothing has to undo them at teardown.
+  //
+  // They are defined through the context global, not on the Proxy's target: Node's vm
+  // answers in, Object.hasOwn and Object.keys from the context global's own properties,
+  // which a define on the target alone never reaches.
   const document = target.document as object;
   protect(document);
   protect(target.location);
   const unforgeable = (name: string, get: () => unknown, set?: (value: unknown) => void) =>
-    Object.defineProperty(unforgeableTarget, name, {
+    Object.defineProperty(global, name, {
       configurable: false,
       enumerable: true,
       get,
@@ -295,13 +299,27 @@ function installWindow(
   unforgeable("window", () => global);
   unforgeable("top", () => global);
   unforgeable("document", () => target.document);
-  unforgeable(
-    "location",
-    () => target.location,
-    (value: unknown) => {
-      (target.location as { href: string }).href = value as string;
+  // The GlobalProxy's defineProperty trap would wrap location's setter (see
+  // globalProxyHandler), so an own property shadowing it passes the descriptor through
+  // unchanged while location is defined. Jest's wrapper only records the value a setter
+  // leaves on the global for teardown, and location's is the protected Location.
+  const handler = proxyHandler as { defineProperty?: unknown } | undefined;
+  if (handler) {
+    handler.defineProperty = Reflect.defineProperty;
+  }
+  try {
+    unforgeable(
+      "location",
+      () => target.location,
+      (value: unknown) => {
+        (target.location as { href: string }).href = value as string;
+      }
+    );
+  } finally {
+    if (handler) {
+      delete handler.defineProperty;
     }
-  );
+  }
 
   for (const [name, value] of globals) {
     if (skippedNames.has(name)) {

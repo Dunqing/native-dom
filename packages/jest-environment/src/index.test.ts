@@ -83,6 +83,44 @@ describe("@native-dom/jest-environment", () => {
     }
   });
 
+  it("makes window, document, location and top own properties of the window", async () => {
+    const environment = createEnvironment();
+    await environment.setup();
+    try {
+      // As in Chromium: in, Object.hasOwn and Object.keys see them, and only location
+      // has a setter. Node's vm answers these from the context global itself.
+      expect(
+        run(
+          environment,
+          `const keys = Object.keys(window);
+           ["window", "document", "location", "top"].map((name) => {
+             const { get, set, ...rest } = Object.getOwnPropertyDescriptor(window, name);
+             return [name in window, Object.hasOwn(window, name), keys.includes(name),
+               typeof get, typeof set, rest];
+           })`
+        )
+      ).toEqual(
+        ["window", "document", "location", "top"].map((name) => [
+          true,
+          true,
+          true,
+          "function",
+          name === "location" ? "function" : "undefined",
+          { enumerable: true, configurable: false }
+        ])
+      );
+      const mocker = environment.moduleMocker!;
+      const global = run<{ open(): unknown }>(environment, "window");
+      mocker.spyOn(global, "open").mockReturnValue(null);
+      expect(run(environment, `[window.open("/next"), open.mock.calls.length]`)).toEqual([null, 1]);
+      expect(
+        run(environment, `location = "/next"; [location.pathname, window.location === location]`)
+      ).toEqual(["/next", true]);
+    } finally {
+      await environment.teardown();
+    }
+  });
+
   it("returns Node's Timeout objects from the timers", async () => {
     const environment = createEnvironment();
     await environment.setup();
