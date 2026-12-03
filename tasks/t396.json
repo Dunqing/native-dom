@@ -9,11 +9,11 @@
   ],
   "brief": "Review task under the fix-task flow (decisions.md 2026-12-03 ~20:25 and ~07:05; board.json fix_task_flow) for t352 = t258's F52 (Table layout: zero unvisited boxes, anonymous boxes, captions, rowspan, widths, fixed layout, collapse). Model claude-opus-5-5, no effort. Independent fresh session (don't read the fix worker's transcript). Read tasks/t352.json (scope, done condition, verification) and results/t352-a<n>.json; check the diff on its wip_branch against the done condition, reproduce each fixed bug at main and with the fix, run the regression tests and the verification the fix task names (WPT folders it reaches; the full manifest for runtime changes to elements, events or custom elements), rerun the AGENTS.md gate, spot-check timing and memory with the screen and slices (no full-suite rounds), check any docs/design decision it records against decisions.md ~14:48 (D1-D12 defaults accepted), and look for new bugs. If clean: rebase on main (Dunqing as %an and %cn, also for the rebase), rerun the gate if the rebase brought in commits, push to main, status landed with the main SHA. Otherwise status blocked with the findings; a fix round is a new fix task with its own review (fix questions go to the report session under the user's standing delegation, decisions.md ~20:15). The release is paused: no tag, release, npm or workflow action. CI disabled until release; if a permission check refuses an action, report blocked.",
   "model": "claude-opus-5-5",
-  "status": "todo",
+  "status": "cancel",
   "session": null,
   "attempts": 0,
   "wip_branch": null,
   "approval": null,
   "blocked_by": null,
-  "archived": false
+  "archived": true
 }

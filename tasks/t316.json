@@ -11,9 +11,9 @@
   "model": "claude-opus-5-5",
   "approval": null,
   "blocked_by": null,
-  "archived": false,
+  "archived": true,
   "session": null,
   "attempts": 0,
   "wip_branch": null,
-  "status": "todo"
+  "status": "cancel"
 }

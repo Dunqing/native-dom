@@ -688,3 +688,21 @@
 - 2026-12-03 20:29 dispatcher 18 check (own 20:27Z check): no new results; all 10 running workers active within the last 25 min (t229 browser-mode runs on its rebased commit; t279, t289 on gate/A-B; others on background runs). Archived t291 worker ($25.3; 'unpushed_work' is a local branch, its series is on main via t307). New check trig_01FUQvt5qdPLm8Fanu54b5t1 at 21:43Z. Archive t298/t206/t278 workers after ~20:40Z; dispatcher 17 after t229/t279/t289 report. Running t208, t225, t227, t229, t279, t280, t284, t287, t289, t294 (10/10); ready, held: t315 (no slot), t207 (stylo with t279), t285 (element.ts/node.ts with t284); blocked t190, t245 (release paused), t234/t274 (F37 not queued).
 - 2026-12-03 20:33 dispatcher 18: recorded the user's standing delegation for fix questions (decisions.md ~20:15, relayed 20:32). No board change.
 - 2026-12-03 20:40 dispatcher 18: report session relayed the user's "Agree" to tiers 2-3 (decisions.md ~20:25). Added F17-F60 as t317-t360 (fixes, Opus high) and t361-t404 (reviews; t404 only if F60 changes main), appended to queue_order after tier 1. t234 unblocked (depends on t381 now) and t274 todo. Running unchanged (10/10).
+- 2026-12-03 20:47 dispatcher 18: applied the user's "A" (decisions.md ~20:30): fix tasks now land on main; 51 per-task reviews cancelled; batch reviews added:
+  - t405 = t281(F05) t241(t241) t285(F09) [runtime DOM, events and custom elements]
+  - t406 = t286(F10) t328(F28) t332(F32) [runtime DOM, events and custom elements]
+  - t407 = t333(F33) t334(F34) t338(F38) [runtime DOM, events and custom elements]
+  - t408 = t344(F44) t345(F45) t346(F46) [runtime DOM, events and custom elements]
+  - t409 = t317(F17) t330(F30) t331(F31) [runtime layout, forms, animations and window]
+  - t410 = t335(F35) t337(F37) t234(t234) [runtime layout, forms, animations and window]
+  - t411 = t347(F47) t351(F51) t355(F55) t359(F59) [runtime layout, forms, animations and window]
+  - t412 = t288(F12) t318(F18) t320(F20) [native-core Stylo]
+  - t413 = t321(F21) t322(F22) t340(F40) [native-core Stylo]
+  - t414 = t341(F41) t342(F42) t343(F43) t349(F49) [native-core Stylo]
+  - t415 = t323(F23) t324(F24) t325(F25) [native-core layout]
+  - t416 = t336(F36) t352(F52) [native-core layout]
+  - t417 = t319(F19) t326(F26) t327(F27) [native-core document, parser and selectors]
+  - t418 = t329(F29) t348(F48) t353(F53) [native-core document, parser and selectors]
+  - t419 = t354(F54) t358(F58) [native-core document, parser and selectors]
+  - t420 = t339(F39) t350(F50) t356(F56) t315(t315) [test integrations and tooling]
+  - t421 = t357(F57) t360(F60) [docs and known-failures data]  Kept per-task reviews for fixes started before: t272 (t225), t295 (t279), t296 (t280), t300 (t284), t303 (t287), t305 (t289); t294 running. Running unchanged (10/10).

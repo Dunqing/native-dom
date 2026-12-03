@@ -9,11 +9,11 @@
   ],
   "brief": "Review task under the fix-task flow (decisions.md 2026-12-03 ~13:42 and ~07:05; board.json fix_task_flow). Model claude-opus-5-5, no effort. Independent fresh session (don't read the fix worker's transcript). Read tasks/t234.json (done condition) and results/t234-a<n>.json; check the diff on its wip_branch against the done condition, reproduce each fixed bug at main and its fix, run the regression tests and the WPT folders it reaches (full manifest for runtime changes to elements or events), rerun the AGENTS.md gate, spot-check timing and memory with the screen and slices (no full-suite rounds), and look for new bugs. Time the style-read hot path on slices with an A/A. If clean: rebase on main (Dunqing as %an and %cn, also for the rebase), rerun the gate if the rebase brought in commits, push to main, status landed with the main SHA. Otherwise status blocked with the findings for the user. The release is paused: no tag, release, npm or workflow action. CI disabled until release; if a permission check refuses an action, report blocked.",
   "model": "claude-opus-5-5",
-  "status": "todo",
+  "status": "cancel",
   "session": null,
   "attempts": 0,
   "wip_branch": null,
   "approval": null,
   "blocked_by": null,
-  "archived": false
+  "archived": true
 }
