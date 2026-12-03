@@ -2,8 +2,17 @@
 // process: the first window sets it, here and in the binding (whose Stylo prefs and shared
 // sheet contents are process-wide), and a window asking for another profile throws.
 import { createRequire } from "node:module";
+import { chromiumNavigator } from "./chromium.js";
+import { firefoxNavigator } from "./firefox.js";
+import type { NavigatorProfile } from "./navigator.js";
 
 export type BrowserName = "chromium" | "firefox";
+
+/** Each profile's navigator values, which a window installs with installNavigatorProfile. */
+export const navigatorProfiles: Readonly<Record<BrowserName, NavigatorProfile>> = {
+  chromium: chromiumNavigator,
+  firefox: firefoxNavigator
+};
 
 let processBrowser: BrowserName | undefined;
 

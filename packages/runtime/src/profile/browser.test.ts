@@ -33,3 +33,21 @@ it("fixes the profile per process, in the runtime and in the binding", () => {
   expect(() => nativeCore.setBrowserProfile("chromium")).not.toThrow();
   expect(() => nativeCore.setBrowserProfile("webkit")).toThrow("unknown browser profile");
 });
+
+it("gives the Chromium profile Chrome's navigator, without Firefox's members", () => {
+  const custom = new Window({ settings: { navigator: { userAgent: "Custom" } } });
+  expect(custom.navigator.appVersion).toBe("Custom");
+  custom.close();
+  const window = new Window();
+  expect(window.navigator.appVersion).toBe(window.navigator.userAgent.slice("Mozilla/".length));
+  for (const name of [
+    "buildID",
+    "globalPrivacyControl",
+    "oscpu",
+    "taintEnabled",
+    "userAgentData"
+  ]) {
+    expect(name in window.navigator).toBe(false);
+  }
+  window.close();
+});

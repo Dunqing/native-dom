@@ -92,6 +92,28 @@ Native-core counts leave out 12 mentions in `#[cfg(test)]` modules, and runtime 
   `chromiumEditingCommands`, `chromiumPseudoEltWithoutColon` and
   `chromiumValidationMessage`, which phase 3 moves to `runtime/src/profile/`.
 
+### Phase 3 decisions: navigator
+
+- Each profile exports a `NavigatorProfile` (`runtime/src/profile/navigator.ts`):
+  `chromiumNavigator` in `profile/chromium.ts`, `firefoxNavigator` in
+  `profile/firefox.ts`. The window installs the process's profile once
+  (`installNavigatorProfile` in `platform/platform.ts`, after `fixProcessBrowser`): the
+  profile's own members go on `Navigator.prototype` there, and the shared members read
+  the installed profile's values without a branch per call.
+- Firefox values match Playwright's pinned Firefox 157.0, probed on Linux in a secure
+  context: user agent `Mozilla/5.0 (X11; Linux x86_64; rv:157.0) Gecko/20100101
+  Firefox/157.0`, `appVersion` `"5.0 (X11)"`, `platform` and `oscpu` `"Linux x86_64"`,
+  `vendor` `""`, `productSub` `"20100101"`, `buildID` `"20181001000000"`,
+  `globalPrivacyControl` `false`, `taintEnabled()` `false`, and no `userAgentData`.
+  Windows and macOS use Gecko's frozen OS strings (`Windows NT 10.0; Win64; x64`,
+  `Intel Mac OS X 10.15`), not probed. The OS follows the host, as the Chromium
+  profile's does, or the OS a `settings.navigator.userAgent` names.
+- Gaps: members both browsers have that native-dom implements for neither
+  (`mediaDevices`, `serviceWorker`, `getGamepads` and others) stay absent in both
+  profiles; Firefox's `mozGetUserMedia` isn't added. `"firefox"` still throws in
+  `new Window()` until phase 7, so the Firefox navigator is tested on its own
+  (`profile/firefox.test.ts`, a process of its own).
+
 ## Selecting the profile at runtime
 
 One binary carries both profiles. The profile is fixed per process: the first window a

@@ -1,5 +1,6 @@
 // Values and behavior that differ by browser, for the Chromium profile
-// (docs/design/browser-profiles.md). A Firefox profile adds firefox.ts beside it.
+// (docs/design/browser-profiles.md). firefox.ts holds the Firefox profile's.
+import { hostOS, userAgentOS, type NavigatorProfile } from "./navigator.js";
 
 // Chromium: the reduced user agent and navigator.platform Chrome reports on the host's
 // OS (Chrome 158, the version Playwright's Chromium was at when this was set). The OS
@@ -7,10 +8,6 @@
 // Mac), and there is no engine-specific token, so user-agent checks for jsdom or
 // happy-dom don't match and sniffers see Chrome.
 const chromiumMajorVersion = 158;
-
-function hostOS(): string | undefined {
-  return (globalThis as { process?: { platform?: string } }).process?.platform;
-}
 
 function chromiumUserAgentOS(os = hostOS()): string {
   switch (os) {
@@ -23,23 +20,17 @@ function chromiumUserAgentOS(os = hostOS()): string {
   }
 }
 
-export const defaultUserAgent = `Mozilla/5.0 (${chromiumUserAgentOS()}) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${chromiumMajorVersion}.0.0.0 Safari/537.36`;
+const chromiumPlatforms = { darwin: "MacIntel", linux: "Linux x86_64", win32: "Win32" };
 
-// Chromium's navigator.platform for the OS the user agent names, or for the host OS
-// when it names none of Chrome's desktop ones.
-export function navigatorPlatform(userAgent: string): string {
-  if (userAgent.includes("Windows")) {
-    return "Win32";
-  }
-  if (userAgent.includes("Macintosh")) {
-    return "MacIntel";
-  }
-  if (userAgent.includes("Linux")) {
-    return "Linux x86_64";
-  }
-  return navigatorPlatform(chromiumUserAgentOS());
-}
-
-// Chromium's navigator.productSub and navigator.vendor (Firefox: "20100101" and "").
-export const navigatorProductSub = "20030107";
-export const navigatorVendor = "Google Inc.";
+// Chromium's navigator: appVersion is the user agent without "Mozilla/", platform the
+// OS the user agent names (or the host's), vendor "Google Inc." and productSub
+// "20030107". Chromium-only members (userAgentData and the rest) aren't implemented.
+export const chromiumNavigator: NavigatorProfile = {
+  userAgent: `Mozilla/5.0 (${chromiumUserAgentOS()}) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${chromiumMajorVersion}.0.0.0 Safari/537.36`,
+  appVersion: (userAgent) =>
+    userAgent.startsWith("Mozilla/") ? userAgent.slice("Mozilla/".length) : userAgent,
+  platform: (userAgent) => chromiumPlatforms[userAgentOS(userAgent)],
+  productSub: "20030107",
+  vendor: "Google Inc.",
+  members: {}
+};

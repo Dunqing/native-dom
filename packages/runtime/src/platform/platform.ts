@@ -4,12 +4,8 @@ import { HashChangeEvent } from "../events/event-types.js";
 import { Blob, File as NativeDOMFile } from "./file.js";
 import { DOMException, navigationError } from "../errors.js";
 import { ILLEGAL_CONSTRUCTOR_SYMBOL } from "../internal-symbols.js";
-import {
-  defaultUserAgent,
-  navigatorPlatform,
-  navigatorProductSub,
-  navigatorVendor
-} from "../profile/chromium.js";
+import { chromiumNavigator } from "../profile/chromium.js";
+import type { NavigatorProfile } from "../profile/navigator.js";
 
 type PlatformFile = NativeDOMFile | InstanceType<typeof globalThis.File>;
 type LocationEventTarget = EventTarget & {
@@ -475,8 +471,21 @@ export class Clipboard {
   }
 }
 
-function navigatorAppVersion(userAgent: string): string {
-  return userAgent.startsWith("Mozilla/") ? userAgent.slice("Mozilla/".length) : userAgent;
+// The process's navigator profile (docs/design/browser-profiles.md): Chromium's until a
+// window installs another. The profile is fixed per process (profile/browser.ts), so it is
+// installed once, and Navigator's members read it without a branch per call.
+let navigatorProfile: NavigatorProfile = chromiumNavigator;
+
+/** Installs the profile's navigator values and its own Navigator.prototype members. */
+export function installNavigatorProfile(profile: NavigatorProfile): void {
+  if (profile === navigatorProfile) {
+    return;
+  }
+  for (const name of Object.keys(navigatorProfile.members)) {
+    delete (Navigator.prototype as unknown as Record<string, unknown>)[name];
+  }
+  Object.defineProperties(Navigator.prototype, profile.members);
+  navigatorProfile = profile;
 }
 
 export class MimeType {
@@ -631,8 +640,8 @@ export class Navigator {
   readonly platform: string;
   readonly plugins = new PluginArray();
   readonly product = "Gecko";
-  readonly productSub = navigatorProductSub;
-  readonly vendor = navigatorVendor;
+  readonly productSub = navigatorProfile.productSub;
+  readonly vendor = navigatorProfile.vendor;
   readonly vendorSub = "";
   readonly webdriver = true;
   readonly #sendBeacon: (url: string, data?: BodyInit | null) => boolean;
@@ -640,9 +649,9 @@ export class Navigator {
   constructor(
     init: { userAgent?: string; sendBeacon?: (url: string, data?: BodyInit | null) => boolean } = {}
   ) {
-    this.userAgent = init.userAgent ?? defaultUserAgent;
-    this.appVersion = navigatorAppVersion(this.userAgent);
-    this.platform = navigatorPlatform(this.userAgent);
+    this.userAgent = init.userAgent ?? navigatorProfile.userAgent;
+    this.appVersion = navigatorProfile.appVersion(this.userAgent);
+    this.platform = navigatorProfile.platform(this.userAgent);
     this.permissions = new Permissions();
     this.clipboard = new Clipboard(this.permissions);
     navigatorClipboards.set(this, this.clipboard);
@@ -684,7 +693,7 @@ Object.defineProperties(Navigator.prototype, {
   appVersion: {
     configurable: true,
     get(this: Navigator): string {
-      return navigatorOwnValue(this, "appVersion", navigatorAppVersion(this.userAgent));
+      return navigatorOwnValue(this, "appVersion", navigatorProfile.appVersion(this.userAgent));
     }
   },
   clipboard: {
@@ -768,7 +777,7 @@ Object.defineProperties(Navigator.prototype, {
   platform: {
     configurable: true,
     get(this: Navigator): string {
-      return navigatorOwnValue(this, "platform", navigatorPlatform(this.userAgent));
+      return navigatorOwnValue(this, "platform", navigatorProfile.platform(this.userAgent));
     }
   },
   plugins: {
@@ -786,7 +795,7 @@ Object.defineProperties(Navigator.prototype, {
   productSub: {
     configurable: true,
     get(this: Navigator): string {
-      return navigatorOwnValue(this, "productSub", navigatorProductSub);
+      return navigatorOwnValue(this, "productSub", navigatorProfile.productSub);
     }
   },
   toString: {
@@ -798,13 +807,13 @@ Object.defineProperties(Navigator.prototype, {
   userAgent: {
     configurable: true,
     get(this: Navigator): string {
-      return navigatorOwnValue(this, "userAgent", defaultUserAgent);
+      return navigatorOwnValue(this, "userAgent", navigatorProfile.userAgent);
     }
   },
   vendor: {
     configurable: true,
     get(this: Navigator): string {
-      return navigatorOwnValue(this, "vendor", navigatorVendor);
+      return navigatorOwnValue(this, "vendor", navigatorProfile.vendor);
     }
   },
   vendorSub: {
