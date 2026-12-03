@@ -202,3 +202,6 @@ Follow-ups reported by workers after the finishing rule (decisions.md 2026-12-01
 - (from t323 F23, 2026-12-03) backlog: getBoundingClientRect still costs ~2.8 us at depth 500 from the runtime's ancestorScrollOffset (packages/runtime/src/dom/element.ts) walking ancestors in JS; P5's native part is fixed.
 - (from t323 F23, 2026-12-03) backlog (P4 rest): a hit test still walks the whole paint order (~400-495 us at 16,000 rows); skipping subtrees by bounds is the audit's M follow-up.
 - (from t241, 2026-12-03) Screen.onchange (and ScreenDetailed/ScreenDetails attributes) are still own data properties; Chromium has prototype accessors.
+- (from t354 F54, 2026-12-03) langMetaDynamic (part of B:r4-L2 text, runtime, outside F54's scope list): changing an inserted <meta http-equiv=content-language>'s content later isn't applied (Chromium reprocesses the pragma on content change). Small runtime fix in html/document-metadata.ts.
+- (from t354 F54, 2026-12-03) B:r4-L2 cost note: :dir() under a dir=auto ancestor rescans that ancestor's text per match (querySelectorAll(':dir(rtl)') over 3,000 descendants ~100 ms); Chromium caches. Not addressed.
+- (from t354 F54, 2026-12-03) Stylo's match_element_lang still walks only lang (not xml:lang) for getComputedStyle; the query path now follows namespaces. Align if a real suite needs it.
