@@ -1394,9 +1394,7 @@ class ShimBrowserFrame {
   }
 
   set content(value: string) {
-    this.window.document.open();
-    this.window.document.write(String(value));
-    this.window.document.close();
+    shimLoadDocumentHtml(this.window.document, String(value));
   }
 
   waitForNavigation(): Promise<void> {
@@ -2274,9 +2272,7 @@ async function shimLoadNativeIframeWindow(
   try {
     if (iframe.srcdoc) {
       childWindow.location.href = "about:srcdoc";
-      childWindow.document.open();
-      childWindow.document.write(iframe.srcdoc);
-      childWindow.document.close();
+      shimLoadDocumentHtml(childWindow.document, iframe.srcdoc);
       shimMaybeRunDocumentWrittenScripts(childWindow.document);
       iframe.dispatchEvent(new Runtime.Event("load"));
       return;
@@ -2302,9 +2298,7 @@ async function shimLoadNativeIframeWindow(
       }
       const text = typeof response?.text === "function" ? await response.text() : "";
       childWindow.location.href = src;
-      childWindow.document.open();
-      childWindow.document.write(String(text));
-      childWindow.document.close();
+      shimLoadDocumentHtml(childWindow.document, String(text));
       shimMaybeRunDocumentWrittenScripts(childWindow.document);
       shimHideHappyDOM(childWindow);
     }
@@ -2619,6 +2613,15 @@ Object.defineProperty(Runtime.Window.prototype, "postMessage", {
   }
 });
 
+/**
+ * Loads html into a document as a navigation does here: the window and its listeners stay,
+ * as Chromium reuses the initial about:blank window. document.open() would erase the
+ * window's listeners (a test's load listener, added before the page arrives).
+ */
+function shimLoadDocumentHtml(document: Runtime.Document, html: string): void {
+  (document as unknown as { _replaceWithHtml: (html: string) => void })._replaceWithHtml(html);
+}
+
 function shimFetchIntoWindow(
   window: Runtime.Window,
   url: string,
@@ -2631,9 +2634,7 @@ function shimFetchIntoWindow(
         window.location.href = String(response.url);
       }
       const text = typeof response?.text === "function" ? await response.text() : "";
-      window.document.open();
-      window.document.write(String(text));
-      window.document.close();
+      shimLoadDocumentHtml(window.document, String(text));
       if (options.hideHappyDOM) {
         shimHideHappyDOM(window);
       }
