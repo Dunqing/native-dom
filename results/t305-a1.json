@@ -1,0 +1,33 @@
+{
+ "task": "t305",
+ "attempt": 1,
+ "status": "landed",
+ "sha": {
+  "main": "587227c",
+  "commits": [
+   "902ea54 fix(native-core): parse every selector with Servo's parser",
+   "66de42a fix(native-core): match class names ignoring case in quirks mode",
+   "eac6979 test(runtime): expect a trailing combinator and the s flag to throw",
+   "49fa1b6 test(wpt): record the selector engine's pass counts",
+   "587227c test(happy-dom): expect [class|=x] to compare the whole value"
+  ],
+  "reviewed": "wip/perf-2-t289-r1 @ 3125d8f (t289's 5 commits), rebased on main 6342743; Dunqing as %an and %cn"
+ },
+ "gate": "Full AGENTS.md gate plus the native-core-layout and native-core-package steps and release:packages:pack: passed on the rebase onto 839221a (one failure of the known flake 'keeps CSS transitions running across fake timers a test installs and removes' (backlog t190/t267); passed 6/6 alone and 2/2 in the package step rerun), then passed clean on the rebase onto 84847cd and again on the final rebase onto 6342743 (no flake). CI disabled until release; not run.",
+ "summary": "Clean review of t289 (F13, D2 = K1): Servo's parser is the only selector parser, and its parse is translated into the indexed chains. Reproduced against Playwright's Chromium 158.0.8127.36 with a probe of 29 shapes on the release binding: CSS-escaped ids, :is():is() as an AND, 'a >' and the s flag throwing, [class|=x] on the whole value, SVG <a> :link/:any-link, clipPath name case in HTML, :-webkit-any(), &, and quirks getElementsByClassName/.class all match Chromium. Full WPT manifest on the rebased branch: 99,372/106,673, 0 unexpected; the per-file changes against main are the same 16 selector files t289 reported (the s-flag drops in attribute-case semantics/syntax were checked by name: every lost subtest uses the s flag, including the \\73, \\53 and \\s escaped forms). happy-dom upstream: 0 unexpected, pass 5230 (-1, the intended [class|=x]). No timing: the fix claims no speed-up.",
+ "verification": {
+  "wpt": "Full manifest (release binding, no layout) on the rebase onto 839221a: 99,372/106,673, 0 unexpected. Main later moved twice; report.json was merged by replacing the 16 changed file entries and adjusting folder/total counts by their deltas (a self-test reproduced the full run's report exactly), then css/selectors, dom/nodes and css/cssom were rerun on the combined tree (940 files, 0 unexpected, 0 per-file differences from the merged report).",
+  "happy_dom": "0 unexpected; HTMLFormElement checkValidity()/reportValidity() expected-fail message changed from 'expected 9' to 'expected +0': the fix gives 0 bubble / 9 capture invalid events on the form, the same as Chromium 158; main's report predated the 20:10 runtime commits.",
+  "new_bugs": "None found in the change."
+ },
+ "follow_ups": [
+  "Pre-existing (main's hand parser lowercased tags the same way): in XML documents type selectors match ignoring case: 'FOO' and 'foo' both match <Foo> and <foo> (Chromium: case-sensitive; ':not(foo)' wrongly excludes <Foo>). The indexed path compares the lowercased name through the lowercased tag index; fix by keeping the Servo path (or name, not lower_name) for non-HTML documents (low-medium).",
+  "Flake 'keeps CSS transitions running across fake timers a test installs and removes' hit once more in the layout package step (already in backlog via t190/t267)."
+ ],
+ "gotchas": [
+  "Main moved three times during the review, and each time tests/compat/wpt/report.json conflicted. Instead of rerunning the full manifest, take main's report, swap in the entries for the files the change altered, adjust folder and total counts by the per-file deltas, then rerun only the affected folders as a check (script: merge-report.cjs, kept in this session's scratch).",
+  "The force-push of a rebased wip branch is refused, so each rebase went to a new branch: wip/perf-2-t305, -r1, -r2, -r3 (all can be deleted).",
+  "Running vitest directly in packages/runtime fails with 'failed to find the current suite'; use 'pnpm exec vp test run <file>'."
+ ],
+ "wip_branch": "wip/perf-2-t305-r3"
+}
