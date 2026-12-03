@@ -1169,3 +1169,24 @@ fn quirks_mode_matches_classes_and_ids_case_insensitively() {
     assert!(matches_selector(&quirks, p, "#BAR.FOO").unwrap());
     assert!(!matches_selector(&standards, p, "#BAR").unwrap());
 }
+
+#[test]
+fn matches_lang_with_a_non_ascii_language() {
+    // `range.len()` falls inside a multi-byte character of the language: no match, no panic.
+    let store = parse_html_document(
+        "<div lang='日本語'><p id=p></p></div><div lang='é-x'><p id=q></p></div>",
+    )
+    .unwrap();
+    let body = store.body();
+    let p = query_selector(&store, body, "#p").unwrap().unwrap();
+    let q = query_selector(&store, body, "#q").unwrap().unwrap();
+    for range in ["en", "e", "日本", "日"] {
+        assert!(
+            !matches_selector(&store, p, &format!(":lang({range})")).unwrap(),
+            "{range}"
+        );
+    }
+    assert!(matches_selector(&store, p, ":lang(日本語)").unwrap());
+    assert!(matches_selector(&store, q, ":lang(é)").unwrap());
+    assert!(!matches_selector(&store, q, ":lang(e)").unwrap());
+}

@@ -172,10 +172,14 @@ impl DocumentStore {
         let Some(language) = self.element_language(id) else {
             return false;
         };
-        if language.is_empty() || range.is_empty() || language.len() < range.len() {
+        if language.is_empty() || range.is_empty() {
             return false;
         }
-        let (prefix, rest) = language.split_at(range.len());
+        // A non-ASCII language may not have a character boundary at `range.len()`.
+        let (Some(prefix), Some(rest)) = (language.get(..range.len()), language.get(range.len()..))
+        else {
+            return false;
+        };
         prefix.eq_ignore_ascii_case(range) && (rest.is_empty() || rest.starts_with('-'))
     }
 
