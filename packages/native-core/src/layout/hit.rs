@@ -1,7 +1,10 @@
 //! Hit testing (`elementFromPoint`, `elementsFromPoint`): boxes in reverse painting
-//! order, as CSS 2.1 Appendix E orders them within stacking contexts, clipped by their
-//! overflow-clipping ancestors and the `clip-path` of their ancestors and themselves,
+//! order, as CSS 2.1 Appendix E orders them within stacking contexts, each hit inside
+//! its border box (through its transform, with its `border-radius`), clipped by its
+//! overflow-clipping ancestors and the `clip-path` of its ancestors and itself,
 //! skipping boxes with `visibility` other than `visible` or `pointer-events: none`.
+//! The text of an inline formatting context root that isn't in a span is hit with the
+//! root's block box, in the block phase rather than the inline one.
 
 use style::computed_values::pointer_events::T as PointerEvents;
 use style::computed_values::visibility::T as Visibility;
@@ -10,7 +13,8 @@ use style::values::generics::position::GenericZIndex;
 use stylo_taffy::CopyStyleGetters as _;
 use taffy::{Point, Rect};
 
-use super::{clip_path, Kind, LayoutEngine, NONE};
+use super::clip_path::{self, inside_rect as contains};
+use super::{Kind, LayoutEngine, NONE};
 use crate::NodeId;
 
 fn is_positioned(style: &ComputedValues) -> bool {
@@ -410,19 +414,33 @@ impl LayoutEngine {
             return false;
         }
         if b.kind == Kind::Span {
-            let Some(node) = b.node else { return false };
-            return self
-                .fragments(node)
-                .is_some_and(|rects| rects.iter().any(|r| contains(r, p)));
+            // Fragments are in the root's space, before its transform.
+            let root = b.inline_root as usize;
+            let Some(inverse) = self.transforms[root].invert() else {
+                return false;
+            };
+            let local = inverse.apply(p);
+            let origin = self.origins[root];
+            let local = Point {
+                x: local.x - origin.x,
+                y: local.y - origin.y,
+            };
+            return b.node.is_some() && b.fragments.iter().any(|r| contains(r, local));
         }
+        // The point in the box's own space, before its transform: a transformed box is
+        // hit inside its quad, not its bounding box.
+        let Some(inverse) = self.transforms[index as usize].invert() else {
+            return false;
+        };
+        let local = inverse.apply(p);
         let origin = self.origins[index as usize];
-        let rect = self.transforms[index as usize].bounds(Rect {
+        let rect = Rect {
             left: origin.x,
             top: origin.y,
             right: origin.x + b.layout.size.width,
             bottom: origin.y + b.layout.size.height,
-        });
-        contains(&rect, p)
+        };
+        contains(&rect, local) && clip_path::inside_border_radius(&b.style, &rect, local)
     }
 
     /// The elements whose boxes are under the client point `(x, y)`, topmost first
@@ -460,8 +478,4 @@ impl LayoutEngine {
         }
         out
     }
-}
-
-fn contains(r: &Rect<f32>, p: Point<f32>) -> bool {
-    p.x >= r.left && p.x < r.right && p.y >= r.top && p.y < r.bottom
 }

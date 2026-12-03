@@ -86,7 +86,7 @@ fn reference_box(geometry: ShapeGeometryBox, layout: &Layout, b: Rect<f32>) -> R
     }
 }
 
-fn inside_rect(r: &Rect<f32>, p: Point<f32>) -> bool {
+pub(super) fn inside_rect(r: &Rect<f32>, p: Point<f32>) -> bool {
     p.x >= r.left && p.x < r.right && p.y >= r.top && p.y < r.bottom
 }
 
@@ -191,6 +191,30 @@ fn shape_contains(shape: &BasicShape, w: f32, h: f32, p: Point<f32>) -> bool {
         }
         BasicShape::PathOrShape(GenericPathOrShapeFunction::Shape(_)) => true,
     }
+}
+
+/// Whether `p`, already inside the border box `rect` of a box with `style`, is inside it
+/// once its corners are rounded by its `border-radius`.
+pub(super) fn inside_border_radius(
+    style: &ComputedValues,
+    rect: &Rect<f32>,
+    p: Point<f32>,
+) -> bool {
+    let border = style.get_border();
+    let (w, h) = (rect.right - rect.left, rect.bottom - rect.top);
+    let corner = |c: &GenericBorderCornerRadius<NonNegativeLengthPercentage>| {
+        (px(&c.0.width.0, w), px(&c.0.height.0, h))
+    };
+    inside_rounded(
+        rect,
+        [
+            corner(&border.border_top_left_radius),
+            corner(&border.border_top_right_radius),
+            corner(&border.border_bottom_right_radius),
+            corner(&border.border_bottom_left_radius),
+        ],
+        p,
+    )
 }
 
 /// Whether `p`, already inside `rect`, is inside it once its corners are rounded with

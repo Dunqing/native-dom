@@ -768,6 +768,35 @@ fn floats_paint_above_blocks_and_inline_content_above_floats() {
     assert_eq!(top(300.0, 110.0), doc.id("cover"));
 }
 
+/// A transformed box is hit inside its quad, a rounded one inside its rounded border,
+/// and `overflow-x: clip` with `overflow-y: visible` clips the x axis only (t253 probes
+/// hit-rotated, hit-border-radius, hit-overflow-clip-x).
+#[test]
+fn hit_testing_follows_rotated_rounded_and_one_axis_clipped_boxes() {
+    let doc = layout(
+        "<div id=r style='position:absolute; left:100px; top:100px; width:100px; height:100px; transform:rotate(45deg)'></div>\
+         <div id=round style='position:absolute; left:300px; top:0; width:100px; height:100px; border-radius:50%'></div>\
+         <div id=c style='position:absolute; left:500px; top:0; width:50px; height:50px; overflow-x:clip'>\
+           <div id=k style='width:100px; height:100px'></div></div>\
+         <div id=line style='position:absolute; left:0; top:300px'><span id=s style='display:inline-block; rotate:90deg; width:100px; height:10px'></span></div>",
+        "body { margin: 0; height: 600px }",
+    );
+    let body = doc.store.body();
+    let top = |x, y| doc.layout.hit_test(x, y, (0.0, 0.0), false, |_| false)[0];
+    // Inside the rotated square's bounding box but outside the square.
+    assert_eq!(top(85.0, 85.0), body);
+    assert_eq!(top(150.0, 150.0), doc.id("r"));
+    assert_eq!(top(150.0, 85.0), doc.id("r"));
+    assert_eq!(top(303.0, 3.0), body);
+    assert_eq!(top(350.0, 50.0), doc.id("round"));
+    assert_eq!(top(398.0, 50.0), doc.id("round"));
+    assert_eq!(top(525.0, 75.0), doc.id("k"));
+    assert_eq!(top(575.0, 25.0), body);
+    // The rotated inline-block is hit along its rotated quad, above its line.
+    assert_eq!(top(50.0, 260.0), doc.id("s"));
+    assert_eq!(top(5.0, 300.0), doc.id("line"));
+}
+
 /// getComputedStyle's insets are in the element's own CSS px (Chromium's
 /// `ZoomAdjustedPixelValue`): a fixed length reports what was specified, and percentages
 /// truncate to layout units in zoomed px before unzooming. Values from Chromium 158.

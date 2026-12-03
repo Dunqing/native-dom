@@ -506,12 +506,17 @@ impl LayoutEngine {
                     bottom: rect.bottom - b.layout.border.bottom,
                 };
                 let visible = transform.bounds(padding_box);
-                child_clip = Rect {
-                    left: clip.left.max(visible.left),
-                    top: clip.top.max(visible.top),
-                    right: clip.right.min(visible.right),
-                    bottom: clip.bottom.min(visible.bottom),
-                };
+                // `overflow: clip` on one axis with `visible` on the other clips that axis
+                // only (any other value makes both axes clip).
+                use style::computed_values::overflow_x::T as Overflow;
+                if b.style.clone_overflow_x() != Overflow::Visible {
+                    child_clip.left = clip.left.max(visible.left);
+                    child_clip.right = clip.right.min(visible.right);
+                }
+                if b.style.clone_overflow_y() != Overflow::Visible {
+                    child_clip.top = clip.top.max(visible.top);
+                    child_clip.bottom = clip.bottom.min(visible.bottom);
+                }
                 if let Some(&(sx, sy)) = b.node.and_then(|n| self.scroll.get(&n)) {
                     // Offsets stay within the scrollable overflow as it changes (Chromium
                     // clamps them after layout).

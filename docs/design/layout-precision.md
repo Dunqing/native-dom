@@ -66,7 +66,10 @@ results are brought to Chromium's values and what still differs.
   with the z-index 0 layers but leaves its positioned descendants and stacking
   contexts to the enclosing context; floats and atomic inlines paint atomically
   the same way. Stacking contexts follow Chromium's triggers, including
-  `will-change: z-index|position|contain` (labeled in `creates_context`).
+  `will-change: z-index|position|contain` (labeled in `creates_context`). A box
+  is hit inside its border box mapped through its inverse transform and rounded
+  by its `border-radius`; `overflow: clip` on one axis with `visible` on the
+  other clips that axis only.
 
 ## Known differences
 
