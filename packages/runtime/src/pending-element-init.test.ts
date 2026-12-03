@@ -132,8 +132,8 @@ it("keeps a deferred element's init on its insertion after a removal", () => {
 
     const stats = getRuntimeStats();
     expect(stats.nativeCalls.removeAttribute).toBe(1);
-    expect(stats.nativeCalls.appendChildWithElementInit).toBe(1);
-    expect(stats.nativeCalls.setAttribute ?? 0).toBe(0);
+    expect(stats.nativeCalls.setAttribute).toBe(1);
+    expect(stats.nativeCalls.appendChildWithAttributeAndTextInit).toBe(1);
     expect(stats.nativeCalls.appendChild ?? 0).toBe(0);
     expect(element.outerHTML).toBe('<div b="2" c="3"></div>');
   } finally {

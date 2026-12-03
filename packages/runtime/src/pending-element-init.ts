@@ -121,24 +121,22 @@ export function appendPendingElementInit(parent: Node, child: Node): boolean {
   }
   const native = document._native;
   const { attributeNames, attributeValues } = init;
-  // Converting a JavaScript array to a Vec costs napi calls per entry, so the common
-  // shapes, no attribute or one, pass their strings as arguments.
-  if (attributeNames.length === 0) {
+  // Converting a JavaScript array to a Vec costs napi calls per entry, more than the
+  // setAttribute calls it saves (t282: 5-15% slower per element with 2 to 6 attributes), so
+  // the insertion takes the last attribute and the text as arguments, after a setAttribute
+  // call for each other attribute.
+  const last = attributeNames.length - 1;
+  if (last === -1) {
     native.appendChildWithTextInit(parent._nativeId, child._nativeId, textContent);
-  } else if (attributeNames.length === 1) {
+  } else {
+    for (let index = 0; index < last; index++) {
+      native.setAttribute(child._nativeId, attributeNames[index], attributeValues[index]);
+    }
     native.appendChildWithAttributeAndTextInit(
       parent._nativeId,
       child._nativeId,
-      attributeNames[0],
-      attributeValues[0],
-      textContent
-    );
-  } else {
-    native.appendChildWithElementInit(
-      parent._nativeId,
-      child._nativeId,
-      attributeNames,
-      attributeValues,
+      attributeNames[last],
+      attributeValues[last],
       textContent
     );
   }

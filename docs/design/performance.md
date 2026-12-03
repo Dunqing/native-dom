@@ -118,10 +118,12 @@ profile says otherwise.
   attributes and text are a field on the node (`_pendingInit`), not a `WeakMap`
   entry, and applied inits are reused. A `createElement` + `setAttribute` +
   `appendChild` loop retains 287 instead of 344 bytes per element, and builds a
-  row 25-30% faster. The insertion that applies a pending init passes no
-  attribute or one as plain arguments (`appendChildWithTextInit`,
-  `appendChildWithAttributeAndTextInit`), since converting an array costs napi
-  calls per entry.
+  row 25-30% faster. The insertion that applies a pending init passes its last
+  attribute and its text as plain arguments (`appendChildWithTextInit`,
+  `appendChildWithAttributeAndTextInit`), after a `setAttribute` call for each
+  other attribute: converting the arrays costs napi calls per entry, and
+  `appendChildWithElementInit` was 5-15% slower per element with 2 to 6
+  attributes (raw binding, release `--features layout`, `23b0f92`).
 - **Defer only what nothing can observe.** An element defers its attributes
   and text only while it has no parent, no children and no shadow root, so no
   selector run from another node reaches it (`y.closest(".a")` from a child
