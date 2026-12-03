@@ -7,6 +7,7 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync
 } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
@@ -24,6 +25,9 @@ const absentPackages = ["@testing-library/user-event", "@testing-library/dom"];
 mkdirSync(tempRoot, { recursive: true });
 
 const fixtureRoot = mkdtempSync(join(tempRoot, "native-dom-consumer-smoke."));
+// The browser-mode project: its own Vite workspace root, with its packages installed outside it
+// (node_modules links to the fixture's), as pnpm's global virtual store installs them.
+const browserRoot = join(fixtureRoot, "browser-app");
 const packDirectory = join(fixtureRoot, "packs");
 mkdirSync(packDirectory, { recursive: true });
 
@@ -83,7 +87,7 @@ try {
   installLocalNativeBinding(nativeBindingPath);
   run("node", ["without-testing-library.mjs"], fixtureRoot, { ...consumerEnv(), NODE_PATH: "" });
   // The packed binding is the default build, without layout.
-  run("npm", ["run", "test:browser"], fixtureRoot, {
+  run("npm", ["run", "test:browser"], browserRoot, {
     ...consumerEnv(),
     NATIVE_DOM_VITEST_ALLOW_NO_LAYOUT: "1"
   });
@@ -121,7 +125,6 @@ function writeFixture(): void {
         type: "module",
         scripts: {
           test: "vitest run",
-          "test:browser": "vitest run --config vitest.browser.config.mjs",
           "test:jest": "jest --config jest.config.cjs --runInBand"
         },
         devDependencies: {
@@ -219,8 +222,25 @@ for (const name of ${JSON.stringify(absentPackages)}) {
 `
   );
 
+  mkdirSync(browserRoot);
   writeFileSync(
-    join(fixtureRoot, "vitest.browser.config.mjs"),
+    join(browserRoot, "package.json"),
+    `${JSON.stringify(
+      {
+        private: true,
+        type: "module",
+        scripts: { "test:browser": "vitest run --config vitest.browser.config.mjs" }
+      },
+      null,
+      2
+    )}\n`
+  );
+  // Makes the project Vite's workspace root, which server.fs.allow starts from, instead of
+  // native-dom's checkout above it.
+  writeFileSync(join(browserRoot, "pnpm-workspace.yaml"), "packages: []\n");
+  symlinkSync(join(fixtureRoot, "node_modules"), join(browserRoot, "node_modules"), "dir");
+  writeFileSync(
+    join(browserRoot, "vitest.browser.config.mjs"),
     `import { defineConfig } from "vitest/config";
 import { playwright } from "@vitest/browser-playwright";
 import { nativeDomBrowser } from "@native-dom/vitest/browser";
@@ -236,7 +256,7 @@ export default defineConfig({
   );
 
   writeFileSync(
-    join(fixtureRoot, "browser.test.ts"),
+    join(browserRoot, "browser.test.ts"),
     `import { expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 

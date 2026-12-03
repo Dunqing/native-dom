@@ -56,6 +56,10 @@ function prebundledDependencies(cacheDir: string): RegExp {
   return new RegExp(`${dir.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/deps(_[^/]+)?/`);
 }
 
+// This package's own directory: dist when built, src in this repo's tests. Vite serves the setup
+// files, the environment and the client modules from it.
+const ownDir = fileURLToPath(new URL("..", import.meta.url)).replace(/[\\/]$/, "");
+
 // The setup files `nativeDom({ reuseWorkers: true })` adds, by path or specifier.
 const reuseResetFiles = new Set([ownModule("../reset"), "@native-dom/vitest/reset"]);
 
@@ -300,6 +304,15 @@ export function nativeDomBrowser(): Plugin {
     },
     configResolved(config) {
       root = config.root;
+      // Vite serves files outside `server.fs.allow` to no one, the module runner included. This
+      // package's setup file, environment and client modules, and Vitest's browser client files
+      // this plugin resolves, sit wherever they are installed: pnpm's global virtual store, or an
+      // install shared above the workspace. Appended to the resolved list, so Vite's default (the
+      // workspace root) or the project's own list still applies.
+      const allow = config.server.fs.allow;
+      for (const dir of [ownDir, dist?.browser, dist?.playwright]) {
+        if (dir && !allow.includes(dir)) allow.push(dir);
+      }
       // The resolved config Vitest reads its test options from, after every plugin's config hook
       // (nativeDom() adds its setup files there).
       const test = (config as unknown as { test?: TestOptions }).test;

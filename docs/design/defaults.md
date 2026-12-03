@@ -76,6 +76,10 @@ turns `test.browser` off for that project (see the package README). Decisions:
   browser-mode tests are written against a browser, and bits-ui's pin-input test counts
   only `typeof id === "number"` handles as cleared. The window's `fetch()` then uses a
   timer-free undici Agent, so browser mode has no fetch timeouts.
+- The plugin adds its own files and Vitest's browser client files to `server.fs.allow`, as
+  `nativeDom()` adds its setup files: Vite serves them through the module runner, and an
+  install outside the workspace root (pnpm's global virtual store) failed every file.
+  The consumer test installs the browser project's packages outside its workspace root.
 - `pool: "threads"` unless the project sets a pool: as fast as forks or faster
   with less memory and the same pass counts.
 - No young-generation flags (`nativeDom()` from `@native-dom/vitest/config`):

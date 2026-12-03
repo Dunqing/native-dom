@@ -164,9 +164,9 @@ export function nativeDom(options: NativeDomPluginOptions = {}): Plugin {
     // Vite serves files outside `server.fs.allow` to no one, the module runner included, and
     // the setup files sit wherever the package really is: in pnpm's global virtual store, or
     // a harness's install outside the project. Appended to the resolved list, so Vite's
-    // default (the workspace root) or the user's own list still applies.
+    // default (the workspace root) or the user's own list still applies. Also without
+    // `reuseWorkers`, for a project that lists `@native-dom/vitest/reset` itself.
     configResolved(config) {
-      if (!reuse) return;
       const allow = config.server.fs.allow;
       if (!allow.includes(setupDir)) allow.push(setupDir);
     },

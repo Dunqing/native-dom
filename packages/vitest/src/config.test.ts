@@ -159,7 +159,7 @@ describe("nativeDom({ reuseWorkers: true })", () => {
     );
     const off = { server: { fs: { allow: ["/workspace"] } } };
     (nativeDom().configResolved as (config: object) => void)(off);
-    expect(off.server.fs.allow).toEqual(["/workspace"]);
+    expect(off.server.fs.allow).toEqual(resolved.server.fs.allow);
   });
 
   test("refuses the vm pools", async () => {

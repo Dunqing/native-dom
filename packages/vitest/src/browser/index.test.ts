@@ -98,6 +98,21 @@ describe("nativeDomBrowser()", () => {
     expect(key).toContain(resolveVitestDist(fixture).browser);
   });
 
+  it("allows Vite to serve its files and Vitest's client files from wherever they are", () => {
+    const plugin = nativeDomBrowser();
+    (plugin.config as (config: unknown) => void)({ root: fixture, test: {} });
+    const resolved = { root: fixture, server: { fs: { allow: ["/workspace"] } } };
+    (plugin.configResolved as (config: unknown) => void)(resolved);
+    (plugin.configResolved as (config: unknown) => void)(resolved);
+    const dist = resolveVitestDist(fixture);
+    expect(resolved.server.fs.allow).toEqual([
+      "/workspace",
+      fileURLToPath(new URL("..", import.meta.url)).replace(/\/$/, ""),
+      dist.browser,
+      dist.playwright
+    ]);
+  });
+
   it("refuses a binding without layout", () => {
     const allowed = process.env.NATIVE_DOM_VITEST_ALLOW_NO_LAYOUT;
     delete process.env.NATIVE_DOM_VITEST_ALLOW_NO_LAYOUT;
@@ -211,7 +226,10 @@ describe("nativeDomBrowser()", () => {
       (plugin.configEnvironment as (name: string, config: any) => void)("client", {
         optimizeDeps
       });
-      (plugin.configResolved as (config: unknown) => void)({ root: optimizerFixture });
+      (plugin.configResolved as (config: unknown) => void)({
+        root: optimizerFixture,
+        server: { fs: { allow: [] } }
+      });
       return optimizeDeps.rolldownOptions.plugins as any[];
     };
     const [kept, added, ...rest] = plugins({});
@@ -372,6 +390,7 @@ describe("nativeDomBrowser() with reused workers", () => {
     const config = {
       root: fixture,
       cacheDir: "/p/node_modules/.vite",
+      server: { fs: { allow: [] } },
       test: { environment: "native-dom", ...test }
     };
     for (const plugin of plugins) await plugin.config(config, { command: "serve", mode: "test" });

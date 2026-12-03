@@ -366,6 +366,7 @@ With `test.projects`, put the plugin in the browser project's own `plugins`: Vit
 The plugin sets:
 
 - `test.environment`: this package's environment, with `environmentOptions.nativeDom.layout: true` (layout stays on even if the project sets it off).
+- `server.fs.allow`: adds this package's files and Vitest's browser client files, which Vite then serves from wherever they are installed (pnpm's global virtual store, an install above the workspace).
 - `test.pool`: `"threads"`, unless the project sets one. In browser-mode suites it was as fast as `forks` or faster, with less memory and the same pass counts.
 - `test.css`: `{ include: /.+/ }`, unless the project sets it.
 - A setup file of its own, before the project's.
