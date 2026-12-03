@@ -129,6 +129,7 @@ let setStyleAttribute: (declaration: CSSStyleDeclaration, property: string, valu
 // accessors on the prototype (see the end of this file).
 // oxlint-disable-next-line typescript/no-unsafe-declaration-merging
 export interface CSSStyleDeclaration {
+  [Symbol.iterator](): ArrayIterator<string>;
   display: string;
   flexDirection: string;
   backgroundColor: string;
@@ -795,6 +796,14 @@ function defineStyleAttributes(prototype: Record<string, unknown>): void {
     }
   }
 }
+
+// Declarations iterate their property names, as interfaces with an indexed getter do.
+Object.defineProperty(CSSStyleDeclaration.prototype, Symbol.iterator, {
+  configurable: true,
+  enumerable: false,
+  writable: true,
+  value: Array.prototype.values
+});
 
 /**
  * A property name passed to getPropertyValue, setProperty and the like: a custom

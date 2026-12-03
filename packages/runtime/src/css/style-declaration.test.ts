@@ -862,6 +862,23 @@ it("takes CSS property names in its methods, ASCII case-insensitively, as Chromi
   ]).toEqual(["background-color", "", "background-color", "color", "color"]);
 });
 
+it("iterates a declaration's property names", () => {
+  const window = new Window();
+  const { document } = window;
+  document.head.innerHTML = "<style>#a { margin: 1px }</style>";
+  document.body.innerHTML = "<div id=a style='color: blue; margin-top: 3px'></div>";
+  const element = document.getElementById("a")!;
+  expect(window.CSSStyleDeclaration.prototype[Symbol.iterator]).toBe(Array.prototype.values);
+  expect([...element.style]).toEqual(["color", "margin-top"]);
+  const computed = window.getComputedStyle(element);
+  const names = [...computed];
+  expect(names.length).toBe(computed.length);
+  expect(names).toContain("margin-top");
+  const rule = (document.styleSheets[0]!.cssRules[0] as unknown as { style: CSSStyleDeclaration })
+    .style;
+  expect([...rule]).toEqual(["margin-top", "margin-right", "margin-bottom", "margin-left"]);
+});
+
 it("computes styles from the document's sheets when a test replaces document.styleSheets", () => {
   const window = new Window();
   const { document } = window;
