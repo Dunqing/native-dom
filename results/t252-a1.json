@@ -1,0 +1,84 @@
+{
+ "task": "t252",
+ "attempt": 1,
+ "status": "landed",
+ "research_sha": "9f29881c9121c1b654b0c0f277a4a6ed3cf4bf39",
+ "research_dir": "research/audit/2026-12-03-t252/ on research/browser-mode-on-native-dom (REPORT.md is the report; lead/ holds the unsafe probes, the call-cost benchmark and the reruns of the top findings; r1-r4 hold the four readers' findings.md, probes and outputs; files over 200 KB and *.log were left out)",
+ "main_sha": "09aaeff92b1318559514aafbe8211e06b234e8ac",
+ "landed_on_main": "nothing (read-only review)",
+ "measured_on": "main 09aaeff; pnpm -w build, then the release binding with --features layout (17,583,712 B, md5 a53602a71c6da1df88b6fad2b7ffb161, the binding audits A and D measured); Node v22.23.5; Chromium 158.0.8127.36 (Playwright) as the reference. Every number is a microbenchmark on a 4-vCPU container taken while the other readers' probes ran (load 2.5-4.5): read them as +-30%; the speed findings rest on ratios of 4x or more.",
+ "ci": "CI disabled until release",
+ "gate": "not run (nothing to land); no WPT, happy-dom upstream or real-world run",
+ "findings_by_severity": {
+  "high": 16,
+  "medium": 41,
+  "low": 38,
+  "total": 95
+ },
+ "findings_by_reader": {
+  "r1 store and mutation": {
+   "high": 2,
+   "medium": 11,
+   "low": 12
+  },
+  "r2 parser and serializer": {
+   "high": 6,
+   "medium": 12,
+   "low": 12
+  },
+  "r3 selector queries": {
+   "high": 5,
+   "medium": 13,
+   "low": 8
+  },
+  "r4 traversal, ranges, iterators, napi surface": {
+   "high": 3,
+   "medium": 8,
+   "low": 9
+  },
+  "lead, unsafe": {
+   "high": 0,
+   "medium": 1,
+   "low": 5
+  },
+  "note": "107 entries before merging what two or three readers found (95 distinct). About 58 correctness, 26 speed, 11 memory, 7 cleanup, 5 tests. Six are runtime or Stylo findings met on the way that audits A, D and E don't have (r4 H2, r2 H2, r2 L11, r3 M1, r3 X1, r4 'seen in passing')."
+ },
+ "summary": [
+  "1. Four ways page script aborts the process (high, correctness, S each; a Rust panic in a napi call ends the worker): R1-01 document.replaceChild(newHtml, document.documentElement) leaves the store's root/head/body pointers stale (document/attributes.rs:256; mutation.rs never refreshes them): empty computed styles, zero geometry, then a panic at stylo/engine/mod.rs:483 on the next innerHTML + style read; r4 H1 :lang() with a non-ASCII lang (<html lang='日本語'>) slices inside a character at document/language.rs:178; r3 C2 li:nth-child(- n-2147483647) overflows at query.rs:159; lead U1 (item in the unsafe line below). Verified: r1/p27-root-replace-abort2.mjs, lead/v-r4-lang.mjs, lead/v-r3-abort.mjs (exit 134 each).",
+  "2. The hand-written selector parser and matcher (query/parser.rs, tried before Servo's selectors crate) disagree with Chromium and with the Servo engine (r3 C1, C3-C7, C11; high, S per bug or M for one parser, K1): querySelector('#' + CSS.escape('1num')) is null (any id or class starting with a digit); :is(.a,.b):is(.c,.d) is OR-ed into one list; *.x matches nothing; [data-x=\"a*=b\"] is split inside the string; many invalid selectors don't throw. With :not(:hover) appended (Servo route) all nine shapes agree with Chromium. About 560 lines of the hand parser are unreachable or run only for selectors Servo rejected. Verified: lead/v-r3.mjs, r3/probes/p19-servo-route.mjs.",
+  "3. r2 H1 (high, correctness, S-M): innerHTML on an SVG or MathML element parses in an HTML context (napi/tree.rs:411-422, parser.rs:118-140 drop the context's namespace): svg.innerHTML = '<path d=\"a\"/><path d=\"b\"/>' gives one path holding the other; Chromium two siblings. The native cause audit D left for B. With r2 H2 (runtime): a parsed element's namespace is inferred from its parent and is wrong at integration points. Verified: lead/v-r2.mjs.",
+  "4. r4 H2 (high, correctness, runtime, S; not in audit D): attributes set on a parentless element that already has children are invisible to selectors run from its descendants: x.appendChild(y); x.className = 'a'; y.closest('.a') is null and y.matches('.a span') false (runtime/src/pending-element-init.ts:55-68 defers the attribute). Fix: defer only while the element is childless. Verified: lead/v-r4.mjs.",
+  "5. No nesting cap and recursive walks, so deep trees segfault (r2 M1, r4 H3, r4 M7, R1-16, r3 C8; high for parsed markup): Chromium flattens parsed markup at 512 open elements, native-dom nests without limit; body.innerHTML = '<div>'.repeat(3000) then getBoundingClientRect() with layout on is a SIGSEGV (layout survives about 2,650 levels, 1,300-1,460 in a worker); the serializer, textContent, cloneNode, normalize and the selector parser recurse too (20,000-95,000 levels). Fix: cap the parser at 512 (S), make the walks loops (M). Verified: lead/v-r4.mjs, lead/v-r4-layout.mjs (exit 139).",
+  "6. r2 H5 (high, correctness, S): a post-parse 'table repair' pass (parser.rs:175-252) moves a <table> out of a <p> (wrong in quirks mode, i.e. any document without a doctype) and out of a <caption>; three tests in parser/tests.rs:84-120 assert the wrong trees; 11 of 14 differences in a 4,000-document fuzz against Chromium. Fix: delete the pass and pass the document's quirks mode to fragment parses (M3). Near it: <noscript> parsed with the wrong scripting flag (M2), the parser's form owner dropped (M4), declarative shadow roots never attached on a document parse (M6); no html/syntax, domparsing or declarative shadow DOM WPT folder is in the manifest (H6). Verified: lead/v-r2.mjs.",
+  "7. Insertion cost grows with depth (r2 H3, r4 M1, R1-13; high, speed, S): append_child walks the parent's ancestors (document/mutation.rs:5-8, :510-523) even for a childless node, three walks at about 3 ns per ancestor: parsing 364 ns per node at depth 4, 1,088 at depth 130; 32,000 nested <span> take 2.7 s against 15 ms flat; appendChild+removeChild of a leaf 546 ns at depth 1, 987 ns at depth 32. Fix: skip the walks when the child has no children (about 560 ns at depth 32, estimate; nested parse becomes linear). Verified: lead/v-r2-deep.mjs.",
+  "8. Query speed cliffs (r3 S1-S4, R1-09, r4 M2; high, speed, S each): querySelector on an index path visits every candidate before returning the first (query.rs:310-342: querySelector('div') 86 us at 7.5k elements vs 0.2 us for a walk that stops) and is quadratic in the Servo engine (span:first-child 27.5 ms at 2,500 rows, 269 ms at 10,000); descendant combinators backtrack exponentially when the leftmost compound matches nothing ('section div div div div div span' on 25 nested divs with 500 spans: 1.47 s; Servo engine 0.7 ms); index candidates are sorted with an O(sibling distance) comparator (after a script reorders 5,000 rows querySelectorAll('tr') 97 ms vs 0.4 ms); indexed lookups walk to the root per candidate.",
+  "9. Quadratic work on class writes, index lists and fragment parses (R1-08, R1-10, R1-12, R1-25 = r2 H4; medium-high, speed, S each): setAttribute('class') with 31 Tailwind classes 14.3 us vs 0.3 us for the same string in title (attributes.rs:303-351; split once and diff: about 0.5 us, estimate); removing a class scans that class's whole list (15 us per element at 80,000); free_nodes searches each long index list once per freed node (20,000 old nodes of 200,000: 4.8 s in one reclaim); every fragment parse walks all of <head> (document/attributes.rs:256-267): with 1,000 <style> elements in head (Emotion/MUI shape) div.innerHTML = '' goes from 1.4 to 9.3 us.",
+  "10. Memory never given back (R1-04, R1-05, R1-07, r2 M10, r3 M1; medium): with a :has() rule and a style engine, churn under one parent is never freed (299,646 of 300,000 text nodes kept; 2,232 without :has(); napi/lifetime.rs:24-32); the external-memory report counts 280 B per slot and no string bytes (churning <pre> with 20 KB of text: +380 MB RSS, 4 MB reported); no table shrinks (an emptied 800k-node store stays at +248 MB and reports 0); the parse cache, bounded at 1 MB of input, holds about 22 MB of stores per thread; runtime: Document.#windowNamedPropertyDescriptors keeps about 260 B of JS heap per distinct element id for the life of the process (51.5 MB after 200,000 ids).",
+  "Unsafe (lead; every unsafe in the crate read): U1 (medium, soundness, S) JavaScript runs inside a native call: stylo/validity.rs:483-493 calls the runtime's pattern evaluator during selector matching and the style flush while the document and the selector registry are borrowed (napi is pinned before its borrow tracking); a patched RegExp.prototype.exec that touches the DOM aborts ('RefCell already borrowed') or mutates the node Vec under the matcher's references (use-after-free read). Verified: lead/u3-reenter.mjs; r4's fuzzer found it too. U2: six unsafe impl Send/Sync (LinkChunk, StyNode, Entry) aren't needed; the crate and tests compile without them (lead/no-send-sync.diff). U3: StyNode::element_data_mut makes &mut from &self before the borrow check (by reading). U4 (raw binding only): linkChunk(-1) aborts on a 34 GB allocation, and styloQueueSheet(new StyloDeclarations()) is a type confusion (napi 3.10.5 has no type tags; the pin is recorded as a speed decision only). NodeIdBuffer, the link mirror, the geometry buffer and the Stylo Shared pointers (audit A's note for B) are sound by review and probe.",
+  "Unsafe fast paths (decisions.md 2026-12-03 ~05:58): none recommended. A raw call costs 40 ns with no argument, 49 ns with one id, 87-137 ns with strings, nearly all N-API, and every slow path found is repeated work worth 10-1000x; all four readers concluded the same. Three candidates with invariants and estimates (unchecked node() on store-internal links, 1-2 ns per hop; MaybeUninit StrArg buffers, 3-5 ns per call; Latin-1 creation for ASCII results) are in REPORT.md for t257 to A/B only if its profile shows the accessor.",
+  "Close behind: live NodeIterators are visited on every removal and freed node (1,000 alive: append+remove 511 -> 5,841 ns; r4 M3, R1-14) and a range on a parent makes removing its children from the end quadratic (10,000 children 204 ms vs 3 ms; r4 M4); ID/CLASS in any case are indexed as id/class and once such a node is freed getElementById throws 'invalid node id' for the document's life (R1-03); audit D's template-content cycle (C8) also hangs the wrapper sweep (R1-02; native fix at document/traversal.rs:397-416); form.elements and FormData include controls with form='' and of nested forms (r4 M5)."
+ ],
+ "gotchas": [
+  "A hostile probe on the raw binding (linkChunk(-1), a template cycle) allocates until the kernel's OOM killer acts, and the container's processes share one memory limit, so it can kill another reader's process: run such probes under ulimit -v or prlimit.",
+  "The exponential selector backtracking shows only when the leftmost compound matches nothing ('section ...' on a page without <section>); with a matching ancestor the same selector takes 0.4 ms.",
+  "cargo check in a scratch worktree with its own CARGO_TARGET_DIR answers 'does it compile without this impl' in a few seconds after the first build, without touching the workspace binding.",
+  "Readers (subagents) can save findings and probes with Bash heredocs; only the Write tool refuses them.",
+  "rsync isn't installed in the container; *.log is gitignored on the research branch, so save probe output as .out or .txt.",
+  "Four readers plus the lead on 4 vCPUs put the load at 2.5-4.5: timings from that time are good to about +-30%; rerun any number a fix task will be judged against on an idle machine.",
+  "pnpm -w build followed by the release layout build reproduced the earlier audits' binding byte for byte (md5 a53602a7...), so numbers across audits A, B and D are from one binding."
+ ],
+ "follow_ups": [
+  "Abort fixes, S each, with a regression test: refresh the store's root/head/body pointers on script mutations of the document's children (R1-01); compare bytes in element_matches_lang (r4 H1); reject or checked-arithmetic the an+b parse (r3 C2); stop JavaScript running inside native calls for the pattern attribute (U1). WPT for the folders each reaches.",
+  "Selector engine: fix C1, C3-C7, C11 individually (S each) or replace the hand parser by fast chains built from Servo's parsed selector (K1, M); add the differential test between the two engines (T1) first. Then S1 (stop at the first match), S2 (three-way result to cut backtracking), S3/R1-09 (tree-order sort), S4. Timed: A/B on the suites with heavy querySelector use.",
+  "Parser: context namespace for foreign innerHTML (r2 H1) and the runtime's namespace inference (H2); delete the table repair pass and its three tests, pass quirks mode and the form owner to fragment parses (H5, M3, M4); scripting flag for <noscript> (M2); 512 depth cap (M1/r4 H3); declarative shadow roots on document parse (M6). Add html/syntax, domparsing and declarative shadow DOM WPT folders to the manifest (H6); full WPT before landing.",
+  "Runtime: r4 H2 (defer attributes only while the element is childless), r3 M1 (per-id leak in #windowNamedPropertyDescriptors), r2 L11 and r4's 'seen in passing' items; route to audit D's merge list in t258.",
+  "Depth and index costs, S each, timed against the parent with peak PSS: skip ancestor walks for childless children (r2 H3/r4 M1/R1-13); search children, not descendants, for head/body and only when the target is the document or its root (R1-25/r2 H4); split class values once (R1-08); class and id index removal without a list scan (R1-12, r3 S6, R1-10).",
+  "Memory: free churn under one parent when :has() rules exist (R1-04); count string bytes in the external-memory report (R1-05); shrink tables and scratch after large frees (R1-07); bound the parse cache by what it holds (r2 M10); first attribute's ThinVec capacity (R1-06). Each needs peak PSS on the real-world suites against the parent.",
+  "Live objects: index NodeIterators and ranges by subtree or skip the scan when none can be affected (r4 M3, M4, R1-14).",
+  "Recursive walks to loops (r4 M7, R1-16, r2 L9, r3 C8); M.",
+  "Unsafe cleanup: delete the six Send/Sync impls (U2), shared deref in element_data_mut (U3), chunk index and class-argument checks on the raw binding (U4), record in Cargo.toml's napi pin comment that it also removes type tags and borrow tracking, debug_assert in StrArg (U5), one-pass long string arguments (U6).",
+  "ID/CLASS index case (R1-03), template-content cycle in ensure_not_ancestor/detached_root_of (R1-02, with audit D's C8), form ownership (r4 M5), outerHTML/multi-node replace order (r4 M6/R1-18).",
+  "Dead exports and code: layoutStats, styloStats, setNodeIteratorPointer, setElementNamespace, appendTextChild, elementsById, the string-selector calls and NativeDocument::selector_cache, selectorSpecificity and query/specificity.rs, the sink's create_pi/ignored-node code (r4 L8, r3 K1, r2 L7, R1-23)."
+ ],
+ "wip_branch": null
+}
