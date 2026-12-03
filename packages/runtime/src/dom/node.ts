@@ -1135,10 +1135,12 @@ export class Node extends EventTarget {
     this.#append(nodes);
   }
 
-  cloneNode(deep = false): Node {
+  cloneNode(subtree = false): Node {
+    // IDL boolean: cloneNode(1) and cloneNode("") convert, as in browsers.
+    const deep = Boolean(subtree);
     flushPendingElementInit(this);
     const cloneId = this._document._native.cloneNode(this._id, deep);
-    this._document._copyClonedElementNames(this._id, cloneId, Boolean(deep));
+    this._document._copyClonedElementNames(this._id, cloneId, deep);
     const document = this._document;
     // The copy's custom elements are created un-upgraded, then upgraded by
     // clone's upgrade reactions before cloneNode() returns.

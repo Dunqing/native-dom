@@ -138,9 +138,11 @@ export class DOMTokenList {
     self.#update(self.#tokens().filter((token) => !removals.has(token)));
   }
 
-  toggle(token: string, force?: boolean): boolean {
+  toggle(token: string, forced?: boolean): boolean {
     const self = DOMTokenList.#target(this);
     const validated = validatedToken(token);
+    // IDL optional boolean: any value but undefined converts (toggle("a", 0) removes).
+    const force = forced === undefined ? undefined : Boolean(forced);
     const tokens = self.#tokens();
     if (tokens.includes(validated)) {
       if (force === true) {

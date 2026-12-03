@@ -1108,7 +1108,8 @@ export class Document extends Node {
     return new NodeIterator(root, whatToShow, filter);
   }
 
-  importNode<T extends Node>(node: T, deep = false): T {
+  importNode<T extends Node>(node: T, subtree = false): T {
+    const deep = Boolean(subtree);
     if (node instanceof Attr) {
       // An Attr is cloned with its namespace, prefix and value, as the DOM standard has it.
       return new Attr(node.name, node.namespaceURI, node.value, this) as unknown as T;

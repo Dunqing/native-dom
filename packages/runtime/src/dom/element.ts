@@ -1296,8 +1296,10 @@ export class Element extends Node {
     notifySlotChanges(slotSnapshot);
   }
 
-  toggleAttribute(name: string, force?: boolean): boolean {
+  toggleAttribute(name: string, forced?: boolean): boolean {
     validateAttributeName(name, "toggleAttribute", "Element");
+    // IDL optional boolean: any value but undefined converts (toggleAttribute("a", 0) removes).
+    const force = forced === undefined ? undefined : Boolean(forced);
     if (force === true) {
       setAttributeOf(this, name, "");
       return true;

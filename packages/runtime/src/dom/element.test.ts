@@ -201,3 +201,25 @@ it("supports adjacent insertion, outerHTML replacement, toggleAttribute, and inn
   expect((window.document.getElementById("next") as HTMLElement).innerText).toBe("Next");
   expect(() => section.insertAdjacentHTML("middle", "<p></p>")).toThrow(window.DOMException);
 });
+
+it("converts classList.toggle, toggleAttribute and cloneNode flags with Boolean(), as in Chromium", () => {
+  const document = new Window().document;
+  const element = document.createElement("div");
+  expect(element.classList.toggle("a", 1 as unknown as boolean)).toBe(true);
+  expect(element.className).toBe("a");
+  expect(element.classList.toggle("a", 0 as unknown as boolean)).toBe(false);
+  expect(element.className).toBe("");
+  expect(element.classList.toggle("b", null as unknown as boolean)).toBe(false);
+  expect(element.className).toBe("");
+  expect(element.toggleAttribute("h", "yes" as unknown as boolean)).toBe(true);
+  expect(element.toggleAttribute("h", "" as unknown as boolean)).toBe(false);
+  expect(element.hasAttribute("h")).toBe(false);
+
+  element.innerHTML = "<p>x</p><p>y</p>";
+  expect(element.cloneNode(1 as unknown as boolean).childNodes.length).toBe(2);
+  expect(element.cloneNode({} as unknown as boolean).childNodes.length).toBe(2);
+  expect(element.cloneNode("" as unknown as boolean).childNodes.length).toBe(0);
+  expect(element.cloneNode(null as unknown as boolean).childNodes.length).toBe(0);
+  expect(document.createTextNode("x").cloneNode(1 as unknown as boolean).textContent).toBe("x");
+  expect(document.importNode(element, 1 as unknown as boolean).childNodes.length).toBe(2);
+});
