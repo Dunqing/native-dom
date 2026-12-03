@@ -1,0 +1,45 @@
+{
+  "task": "t249",
+  "status": "landed",
+  "wip_branch": "wip/perf-2-t249",
+  "wip_sha": "385c2d4",
+  "sha": null,
+  "parent": "efd81e2",
+  "research": "research/realworld/data/2026-12-03-t249/ on research/browser-mode-on-native-dom (b3daa85 snapshots, memory curves and scripts; 61373a6d screen, shard rounds r4-r5, partial full-suite A/B, README)",
+  "gate": "AGENTS.md gate passed on 385c2d4 (cargo fmt check, check, typecheck, test, build, pack:js:check, test:consumer, release:packages:pack, layout debug build + per-package tests: jest-environment 18/18). No runtime or native-core change, so WPT, happy-dom upstream and the native-core jobs were not needed. The fix is on the wip branch only, not main. CI disabled until release (not re-enabled).",
+  "summary": [
+    "Attribution (shard 1/8 --runInBand, end-of-run heap snapshots, known failures skipped): both DOMs pin about 5 file contexts through nock's OverriddenClientRequest.super_ chain on Node's shared http module; jsdom pins 1 more via jest-environment-jsdom's performance getter. Native pinned 2 more: (a) jest-environment-node hands files the worker's own Buffer/ArrayBuffer/Uint8Array, so core-js's Uint8Array.prototype.setFromBase64 (etc.) polyfill pinned the installing file; (b) the module-level interfaceBaseline kept the first window's per-window constructors (Audio, Image, DOMParser, ...), its document and, through a test-set document.execCommand, the first file's context.",
+    "Fix (packages/jest-environment/src/index.ts, 385c2d4 on wip/perf-2-t249): the baseline also covers the worker's Buffer, ArrayBuffer, Uint8Array and %TypedArray%, so teardown undoes file-installed polyfills; the second setup drops baseline targets not in its own globals, releasing the first window. Two tests, both fail without the fix.",
+    "Remaining gap after t248 is within noise: shard 1/8 post-GC heap (files 100+) main 478-489 MB, t249 481-492, A/A mainB 489-494, jsdom 462-470. t240's +81 MB gap is gone; the rest is the shared nock chain and snapshot-timing-dependent differences (dictionary property arrays, strings, bound window methods).",
+    "The fix removes 2 constant pins per worker but has no measurable effect on peak PSS, heap or wall: its value is isolation, not a memory win."
+  ],
+  "measured_on": "main efd81e2 (jest-environment dist identical to 3f35001's; earlier rounds on 3f35001) vs 385c2d4's jest-environment dist; release --features layout binding md5 a53602a71c6da1df88b6fad2b7ffb161 on all sides; 4-core 16 GB container; 2026-12-03",
+  "memory": {
+    "screen": "pnpm --filter @native-dom/bench screen, base efd81e2 vs head, 5 runs; A/A base vs base had 0 CHANGED rows. CHANGED: jest-file-cycle nativeContexts 2 -> 1, retainedBytesPerFile 46.4k -> -42.7k, externalBytesPerFile 21.8k -> -1.38M (first window freed), jsBytesPerFile 4.17M -> 4.24M (+1.6%, transient: teardown now walks the typed-array constructors' descriptors). All other probes within spread.",
+    "shard_1of8_runInBand_files_100_plus": {
+      "heap_MB": { "main": [545, 478, 486, 489, 488], "t249": [678, 481, 485, 492, 487], "mainB_AA": [494, 489], "jsdom": [470, 462, 466] },
+      "rss_MB": { "main": [1047, 852, 978, 934, 973], "t249": [1256, 992, 911, 934, 980], "mainB_AA": [1342, 954] },
+      "wall_s": { "main": [252, 246, 249, 192, 210], "t249": [309, 248, 247, 204, 207], "mainB_AA": [206, 206] },
+      "note": "t249 r1 was the heap-snapshot run (slower, biased). r4-r5 rotated mainB,t249,main and t249,main,mainB.",
+      "tests": "2219 passed, 48 skipped, 1 failed (known runInPlace AppsForm) in every run; jsdom 2220 passed, 48 skipped"
+    },
+    "full_suite_partial": {
+      "note": "Stopped after 2 complete rounds (+ r3 main) by the dispatcher's change of method; kept as data.",
+      "peak_pss_MB": { "main": [7944, 7515, 6837], "t249": [7705, 7474], "mainB_AA": [8266, 7726] },
+      "wall_s": { "main": [780.6, 709.7, 657.7], "t249": [775.0, 728.5], "mainB_AA": [779.0, 722.2] },
+      "tests": "18482 passed, 122 skipped, 1 failed (known) in every run"
+    }
+  },
+  "gotchas": [
+    "jest-environment-node gives every file the worker realm's Buffer, ArrayBuffer and Uint8Array (jsdom's environment doesn't), so any polyfill on them is worker-global and pins the installing file.",
+    "A WeakRef-based GC test can fail deterministically when a V8 job holds a C++ handle to the context (snapshot shows a 'Handle scope' root, no JS path); also deref() keeps the target alive until the job ends (weak_refs_keep_during_job). Collect again over several setImmediate tasks before asserting.",
+    "The container restarted mid full-suite A/B and lost the background task; full-ab.sh resumes per completed run.",
+    "Run-to-run spread of shard 1/8 post-GC heap is up to ~70 MB (snapshot runs inflate it); use an A/A side."
+  ],
+  "follow_ups": [
+    { "title": "nock's OverriddenClientRequest.super_ chain pins ~5 contexts per Mattermost worker (both DOMs)", "change": "Optional: research whether the environment can reset Node's http ClientRequest prototype chain at teardown; not native-dom specific", "size": "S" },
+    { "title": "installWindow binds window methods per file (+~79k bound arguments in end-of-run snapshot vs jsdom)", "change": "Study whether bound methods can be shared or created lazily; measure with the screen's env-setup probe", "size": "S" },
+    { "title": "Land t249 from wip/perf-2-t249 (385c2d4)", "change": "Review task per fix_task_flow", "size": "XS" }
+  ],
+  "finding": "attribution complete; small isolation fix on wip; remaining gap within noise"
+}
