@@ -394,9 +394,21 @@ impl DocumentStore {
     /// every side table entry for them.
     fn free_nodes(&mut self, nodes: &[NodeId]) {
         let mut keys = std::mem::take(&mut self.reclaim_keys);
+        let mut handlers = self.event_handler_attributes;
         for &id in nodes {
             if let Ok(node) = self.node(id) {
                 if let NodeKind::Element(element) = &node.kind {
+                    // The counter is only a hint, but one freed inline handler left it on for
+                    // the document's life.
+                    if handlers != 0 {
+                        handlers = handlers.saturating_sub(
+                            element
+                                .attributes
+                                .keys()
+                                .filter(|name| super::is_event_handler_attribute(name))
+                                .count(),
+                        );
+                    }
                     // Short keys are inline: no allocation for most tags, ids and classes.
                     keys.push((0, CompactString::from(&*element.local_name), id));
                     if let Some(value) = element.attributes.get("id") {
@@ -427,6 +439,7 @@ impl DocumentStore {
                 self.free_slots.push(index as u32);
             }
         }
+        self.event_handler_attributes = handlers;
         keys.sort_unstable();
         keys.dedup();
         let mut start = 0;
@@ -584,6 +597,25 @@ mod tests {
         store.append_child(card, span).unwrap();
         store.append_child(parent, card).unwrap();
         card
+    }
+
+    #[test]
+    fn freeing_the_last_inline_handler_turns_the_handler_hint_off() {
+        let mut store = freeing_store();
+        let body = store.body();
+        let button = store.create_element("button");
+        store.set_attribute(button, "onclick", "a()").unwrap();
+        store.set_attribute(button, "onfocus", "b()").unwrap();
+        let kept = store.create_element("div");
+        store.set_attribute(kept, "onclick", "c()").unwrap();
+        store.append_child(body, button).unwrap();
+        store.append_child(body, kept).unwrap();
+        store.remove_child(body, button).unwrap();
+        store.reclaim_detached();
+        assert!(store.may_have_event_handler_attributes());
+        store.remove_child(body, kept).unwrap();
+        store.reclaim_detached();
+        assert!(!store.may_have_event_handler_attributes());
     }
 
     #[test]
