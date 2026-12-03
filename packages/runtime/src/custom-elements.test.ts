@@ -115,7 +115,7 @@ it("reports custom element constructor errors and leaves inert trees un-upgraded
   window.customElements.define("x-good", Good);
   // Each failed upgrade is reported; define() returns and the rest upgrade.
   window.customElements.define("x-bad", Bad);
-  expect(errors).toEqual(["bad 1", "bad 2"]);
+  expect(errors).toEqual(["Uncaught Error: bad 1", "Uncaught Error: bad 2"]);
   expect(constructed).toEqual(["g"]);
   // A failed element is not constructed again.
   window.customElements.define("x-other", class extends window.HTMLElement {});

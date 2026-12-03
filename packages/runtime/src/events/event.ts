@@ -511,7 +511,9 @@ export class ErrorEvent extends Event {
     this.filename = options.filename ?? "";
     this.lineno = options.lineno ?? 0;
     this.colno = options.colno ?? 0;
-    this.error = options.error ?? null;
+    // Chromium's ErrorEventInit has no default for error, so it is undefined unless given
+    // (the HTML Standard says null).
+    this.error = options.error;
   }
 }
 
@@ -1403,6 +1405,24 @@ export function reportUncaughtErrorsToHost(window: EventTarget): void {
   hostGlobalWindow = new WeakRef(window);
 }
 
+// character-data-utils.ts's activeWindow, set as it loads (an import here would be a cycle).
+let activeWindow: (() => Window | null) | undefined;
+
+export function setActiveWindowResolver(resolver: () => Window | null): void {
+  activeWindow = resolver;
+}
+
+/**
+ * The window that stands for the global of the realm the runtime's callbacks run in, which
+ * browsers report an exception from a target with no window of its own to (a plain
+ * EventTarget, a node of a document without a browsing context). Every window shares one
+ * realm here: see activeWindow.
+ */
+function realmWindow(): Window | null {
+  const window = activeWindow?.() ?? hostGlobalWindow?.deref();
+  return window !== undefined && !(window as Window).closed ? (window as Window) : null;
+}
+
 /**
  * The latest window created with `uncaughtErrors: "host"`: the test environment's window,
  * whose members are the global's. Held weakly, so a closed environment's window can go.
@@ -1440,16 +1460,19 @@ export function reportException(target: EventTarget, error: unknown): void {
 }
 
 function reportListenerError(target: EventTarget, error: unknown): void {
-  const window = windowForEventTarget(target);
+  const window = windowForEventTarget(target) ?? realmWindow();
   if (!window) {
-    throw error;
+    // No window to report to: the host sees it as uncaught, as Node's own EventTarget
+    // reports a throwing listener, and the dispatch goes on.
+    throwToHost(error);
+    return;
   }
   happyDOMApiOf(window)?.virtualConsolePrinter._write(error);
   // An error thrown while an error is being reported (by onerror, say) is not reported again.
   if (reportingError) {
     return;
   }
-  const message = error instanceof Error ? error.message : String(error);
+  const message = uncaughtErrorMessage(error);
   // The event is cancelable: a page handler that calls preventDefault() marks the
   // error handled, and Chromium then logs nothing.
   const errorEvent = new ErrorEvent("error", { cancelable: true, error, message });
@@ -1463,6 +1486,25 @@ function reportListenerError(target: EventTarget, error: unknown): void {
   if (!handled && reportsToHost(window)) {
     throwToHost(error);
   }
+}
+
+/**
+ * The message of the error event that reports `error`: as in Chromium, which takes V8's
+ * message for an uncaught exception, "Uncaught " and then the error's name and message, or
+ * the thrown value as a string ("Uncaught str", "Uncaught null").
+ */
+function uncaughtErrorMessage(error: unknown): string {
+  let text: string;
+  try {
+    text =
+      Object.prototype.toString.call(error) === "[object Error]"
+        ? Error.prototype.toString.call(error)
+        : String(error);
+  } catch {
+    // A value String() can't convert, such as an object with no prototype.
+    text = Object.prototype.toString.call(error);
+  }
+  return `Uncaught ${text}`;
 }
 
 // The promises listener and timer callbacks returned, by the target they ran for.

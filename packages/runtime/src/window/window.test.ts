@@ -749,7 +749,7 @@ it("reports a listener's exception as an error and its rejection as an unhandled
     InstanceType<typeof window.PromiseRejectionEvent>
   ];
   expect(error).toBeInstanceOf(window.ErrorEvent);
-  expect(error.message).toBe("sync");
+  expect(error.message).toBe("Uncaught Error: sync");
   expect(error.cancelable).toBe(true);
   expect(rejection).toBeInstanceOf(window.PromiseRejectionEvent);
   expect((rejection.reason as Error).message).toBe("async");
@@ -781,7 +781,11 @@ it("reports timer exceptions as errors and their rejections as unhandledrejectio
   });
   await new Promise((resolve) => setTimeout(resolve, 10));
 
-  expect(events).toEqual(["error microtask", "error timer", "unhandledrejection async timer"]);
+  expect(events).toEqual([
+    "error Uncaught Error: microtask",
+    "error Uncaught Error: timer",
+    "unhandledrejection async timer"
+  ]);
 });
 
 it("reports uncaught errors to the host only with uncaughtErrors: host", async () => {
@@ -881,7 +885,7 @@ it("calls window.onerror with the error's fields and cancels on true", () => {
     throw thrown;
   });
   button.dispatchEvent(new window.Event("click"));
-  expect(calls).toEqual([["sync", "", 0, 0, thrown]]);
+  expect(calls).toEqual([["Uncaught Error: sync", "", 0, 0, thrown]]);
 
   // Other targets' onerror handlers still get the event.
   const seen: unknown[] = [];
@@ -912,7 +916,10 @@ it("reports timer and microtask callback errors to window error events", async (
     "microtask",
     "timer"
   ]);
-  expect(events.map((event) => event.message).sort()).toEqual(["microtask", "timer"]);
+  expect(events.map((event) => event.message).sort()).toEqual([
+    "Uncaught Error: microtask",
+    "Uncaught Error: timer"
+  ]);
   expect(window[HAPPY_DOM_API].virtualConsolePrinter.readAsString()).toContain("Error: timer");
 });
 
@@ -961,4 +968,25 @@ it("validates window.postMessage target origin and payload serialization", () =>
   } catch (error) {
     expect((error as Error).name).toBe("InvalidStateError");
   }
+});
+
+it("reports an error with reportError() as an uncaught exception", async () => {
+  // Expected values were read from Chromium 158.
+  const reported = await captureHostErrors(async () => {
+    const window = new Window({ uncaughtErrors: "host" });
+    const events: unknown[] = [];
+    const error = new Error("re");
+    window.addEventListener("error", (event) => {
+      const { message, error: value, cancelable } = event as InstanceType<typeof window.ErrorEvent>;
+      events.push(message, value, cancelable);
+    });
+    window.reportError(error);
+    expect(events).toEqual(["Uncaught Error: re", error, true]);
+    expect(() => (window.reportError as () => void)()).toThrow(
+      "Failed to execute 'reportError' on 'Window': 1 argument required, but only 0 present."
+    );
+    window.close();
+  });
+  // Nothing canceled it, so the host sees it.
+  expect(reported).toEqual(["uncaughtException re"]);
 });

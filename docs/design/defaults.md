@@ -442,7 +442,7 @@ real-world suite uses `register`.
 ## The global of shared interfaces
 
 Every window shares the runtime's interface objects, where a browser makes them per
-realm, so an operation can't tell which window's global it belongs to. Two places where
+realm, so an operation can't tell which window's global it belongs to. Three places where
 Chromium relies on the realm use the test environment's window instead:
 
 - An `EventTarget` method called with an undefined or null `this` (a detached
@@ -455,6 +455,17 @@ Chromium relies on the realm use the test environment's window instead:
   `Error.prototype`, as a browser's inherits from its window's, so `new DOMException()
   instanceof Error` holds in a test; teardown puts the worker's back, so the prototype
   doesn't keep the file's context alive. Under Vitest the tests run in the worker's realm.
+- An exception thrown by a listener of a target with no window of its own (a plain or
+  subclassed `EventTarget`, a node of a document without a browsing context) is reported,
+  as Chromium reports it at the listener's global: an `error` event at the global
+  `document`'s window, else the window whose globals a test environment installed, else the
+  newest open window with a browsing context. With none, Node sees it as uncaught, as with
+  Node's own `EventTarget`. Either way the dispatch goes on to the next listener.
+
+`window.reportError()` exists, but the test environments don't install it as a global:
+Vitest's jsdom environment doesn't either, and React's default error reporting checks for
+a global `reportError` before falling back to an `error` event and `console.error`, so
+installing it would change which errors fail a test.
 
 ## Jest export conditions
 

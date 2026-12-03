@@ -83,6 +83,7 @@ import {
   PromiseRejectionEvent,
   reportException,
   reportUncaughtErrorsToHost,
+  requireArgument,
   trustedEvent,
   type WheelEventInit as RuntimeWheelEventInit
 } from "../events/event.js";
@@ -1188,6 +1189,12 @@ export class Window extends EventTarget {
       pseudo = chromiumPseudoEltWithoutColon(pseudo);
     }
     return new CSSStyleDeclaration("", null, element, false, pseudo);
+  }
+
+  /** Reports `error` as an uncaught exception would be: an error event at the window. */
+  reportError(error: unknown): void {
+    requireArgument(arguments.length, "reportError", "Window");
+    reportException(this, error);
   }
 
   queueMicrotask(callback: VoidFunction): void {

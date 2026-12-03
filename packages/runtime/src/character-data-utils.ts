@@ -1,4 +1,5 @@
 import { DOMException } from "./errors.js";
+import { setActiveWindowResolver } from "./events/event.js";
 import { Document, Window, type Node } from "./index.js";
 
 /** Windows in creation order, held weakly: `activeDocument` falls back to the newest open one. */
@@ -39,19 +40,48 @@ export function activeDocument(): Document {
   if (candidate instanceof Document) {
     return candidate;
   }
+  // Registers itself, so later calls reuse it.
+  return (openWindow() ?? new Window()).document;
+}
+
+/**
+ * The window a runtime callback's exception with no window of its own is reported to: the
+ * global document's, the installed one, or the newest open window with a browsing context
+ * (not one the runtime made for a document without one). Null when there is none.
+ */
+export function activeWindow(): Window | null {
+  const candidate = (globalThis as { document?: unknown }).document;
+  if (candidate instanceof Document && candidate.defaultView) {
+    return candidate.defaultView;
+  }
   const installed = installedWindow?.deref();
   if (installed !== undefined && !installed.closed) {
-    return installed.document;
+    return installed;
+  }
+  for (let index = windows.length - 1; index >= 0; index--) {
+    const window = windows[index]!.deref();
+    if (window !== undefined && !window.closed && window.document.defaultView === window) {
+      return window;
+    }
+  }
+  return null;
+}
+
+setActiveWindowResolver(activeWindow);
+
+function openWindow(): Window | null {
+  const installed = installedWindow?.deref();
+  if (installed !== undefined && !installed.closed) {
+    return installed;
   }
   while (windows.length > 0) {
     const window = windows[windows.length - 1]!.deref();
     if (window !== undefined && !window.closed) {
-      return window.document;
+      return window;
     }
     windows.pop();
   }
-  // Registers itself, so later calls reuse it.
-  return new Window().document;
+  return null;
 }
 
 // XML 1.0's NameStartChar and NameChar productions.

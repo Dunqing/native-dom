@@ -866,3 +866,78 @@ it("takes a beforeunload handler's return value as the event's returnValue", () 
   expect(window.dispatchEvent(plain)).toBe(true);
   window.close();
 });
+
+it("reports a throwing listener of a target without a window and goes on dispatching", () => {
+  // Chromium 158 reports it at the listener's global, runs the later listeners, and leaves
+  // the event ready to dispatch again.
+  const window = new Window();
+  const messages: string[] = [];
+  window.addEventListener("error", (event) => {
+    messages.push((event as unknown as InstanceType<typeof window.ErrorEvent>).message);
+    event.preventDefault();
+  });
+  class Store extends window.EventTarget {}
+  const calls: string[] = [];
+  for (const target of [new window.EventTarget(), new Store()]) {
+    target.addEventListener("x", () => {
+      calls.push("a");
+      throw new TypeError("boom");
+    });
+    target.addEventListener("x", () => calls.push("b"));
+    const event = new window.Event("x");
+    expect(target.dispatchEvent(event)).toBe(true);
+    expect(event.eventPhase).toBe(0);
+    expect(() => target.dispatchEvent(event)).not.toThrow();
+  }
+  // So is one of a node in a document without a browsing context.
+  const detached = window.document.implementation.createHTMLDocument("").createElement("div");
+  detached.addEventListener("x", () => {
+    throw "detached";
+  });
+  detached.addEventListener("x", () => calls.push("c"));
+  detached.dispatchEvent(new window.Event("x"));
+
+  expect(calls).toEqual(["a", "b", "a", "b", "a", "b", "a", "b", "c"]);
+  expect(messages).toEqual([
+    "Uncaught TypeError: boom",
+    "Uncaught TypeError: boom",
+    "Uncaught TypeError: boom",
+    "Uncaught TypeError: boom",
+    "Uncaught detached"
+  ]);
+  window.close();
+});
+
+it("prefixes an error event's message with Uncaught, as Chromium does", () => {
+  // Expected values were read from Chromium 158.
+  const window = new Window();
+  const reported: unknown[] = [];
+  window.addEventListener("error", (event) => {
+    const { message, error } = event as unknown as InstanceType<typeof window.ErrorEvent>;
+    reported.push(message, error);
+    event.preventDefault();
+  });
+  const custom = new Error("x");
+  custom.name = "Custom";
+  const values = [new TypeError("boom"), "str", null, { a: 1 }, Object.create(null), custom];
+  const div = window.document.createElement("div");
+  for (const value of values) {
+    div.addEventListener("x", () => {
+      throw value;
+    });
+  }
+  div.dispatchEvent(new window.Event("x"));
+  expect(reported.filter((_, index) => index % 2 === 0)).toEqual([
+    "Uncaught TypeError: boom",
+    "Uncaught str",
+    "Uncaught null",
+    "Uncaught [object Object]",
+    "Uncaught [object Object]",
+    "Uncaught Custom: x"
+  ]);
+  expect(reported.filter((_, index) => index % 2 === 1)).toEqual(values);
+  // Chromium's ErrorEventInit has no default error.
+  expect(new window.ErrorEvent("error").error).toBeUndefined();
+  expect(new window.ErrorEvent("error", { error: null }).error).toBeNull();
+  window.close();
+});
