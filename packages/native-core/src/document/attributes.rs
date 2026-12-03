@@ -343,7 +343,9 @@ impl DocumentStore {
             push_index_entry(id_index, id_attr, id);
         }
         if let Some(class_attr) = element.attributes.get("class") {
-            push_class_index_entries(class_index, class_attr, id);
+            for name in class_attr.split_ascii_whitespace() {
+                push_class_index_entry(class_index, name, id);
+            }
         }
     }
 
@@ -360,29 +362,220 @@ impl DocumentStore {
     }
 
     fn update_class_index(&mut self, id: NodeId, old_value: Option<&str>, new_value: Option<&str>) {
+        let (old_value, new_value) = (old_value.unwrap_or(""), new_value.unwrap_or(""));
         if old_value == new_value {
             return;
         }
-        // A class change usually adds or removes a token or two: touch only those, so the
-        // tokens both values share keep their index entries, allocations and positions.
-        let (old_value, new_value) = (old_value.unwrap_or(""), new_value.unwrap_or(""));
-        for_each_class(old_value, |name| {
-            if !has_class(new_value, name) {
-                remove_index_entry(&mut self.class_index, name, id);
+        let index = &mut self.class_index;
+        // A first value or a removal touches every token; a repeated token finds its entry
+        // already pushed, or already removed.
+        if old_value.is_empty() {
+            for name in new_value.split_ascii_whitespace() {
+                push_class_index_entry(index, name, id);
+            }
+            return;
+        }
+        if new_value.is_empty() {
+            for name in old_value.split_ascii_whitespace() {
+                remove_index_entry(index, name, id);
+            }
+            return;
+        }
+        // Otherwise touch only the tokens that changed, so the tokens both values share keep
+        // their index entries, allocations and positions.
+        let mut tokens = std::mem::take(&mut self.class_tokens);
+        diff_class_tokens(&mut tokens, old_value, new_value, |name, added| {
+            if added {
+                push_index_entry(index, name, id);
+            } else {
+                remove_index_entry(index, name, id);
             }
         });
-        for_each_class(new_value, |name| {
-            if !has_class(old_value, name) {
-                push_index_entry(&mut self.class_index, name, id);
-            }
-        });
+        self.class_tokens = tokens;
     }
 }
 
+/// Changed tokens past which [`diff_class_tokens`] sorts instead of looking each one up.
+const FEW_CHANGED_CLASSES: usize = 4;
+
+/// Whether `name`, a class token, is one of `class_attr`'s tokens.
 fn has_class(class_attr: &str, name: &str) -> bool {
-    class_attr
-        .split_ascii_whitespace()
-        .any(|token| token == name)
+    let bytes = class_attr.as_bytes();
+    let step = name.chars().next().map_or(1, char::len_utf8);
+    let mut from = 0;
+    while let Some(found) = class_attr[from..].find(name) {
+        let start = from + found;
+        let end = start + name.len();
+        if (start == 0 || bytes[start - 1].is_ascii_whitespace())
+            && (end == bytes.len() || bytes[end].is_ascii_whitespace())
+        {
+            return true;
+        }
+        from = start + step;
+    }
+    false
+}
+
+/// The length of the longest common prefix of `left` and `right` that ends where a token
+/// ends in both, so the tokens in it are the same in both, in order.
+fn common_token_prefix(left: &[u8], right: &[u8]) -> usize {
+    let len = left.len().min(right.len());
+    let mut same = 0;
+    while same + 8 <= len {
+        let difference = u64::from_le_bytes(left[same..same + 8].try_into().unwrap())
+            ^ u64::from_le_bytes(right[same..same + 8].try_into().unwrap());
+        if difference != 0 {
+            same += difference.trailing_zeros() as usize / 8;
+            break;
+        }
+        same += 8;
+    }
+    while same < len && left[same] == right[same] {
+        same += 1;
+    }
+    let ends_token = |value: &[u8]| same == value.len() || value[same].is_ascii_whitespace();
+    if ends_token(left) && ends_token(right) {
+        return same;
+    }
+    // Back off to the whitespace after the last token both share whole.
+    left[..same]
+        .iter()
+        .rposition(u8::is_ascii_whitespace)
+        .map_or(0, |space| space + 1)
+}
+
+/// The same as [`common_token_prefix`], from the end.
+fn common_token_suffix(left: &[u8], right: &[u8]) -> usize {
+    let len = left.len().min(right.len());
+    let mut same = 0;
+    while same < len && left[left.len() - 1 - same] == right[right.len() - 1 - same] {
+        same += 1;
+    }
+    let starts_token =
+        |value: &[u8]| same == value.len() || value[value.len() - 1 - same].is_ascii_whitespace();
+    if starts_token(left) && starts_token(right) {
+        return same;
+    }
+    left[left.len() - same..]
+        .iter()
+        .position(u8::is_ascii_whitespace)
+        .map_or(0, |space| same - space)
+}
+
+/// A class token: its byte range in the old or the new value, which one, and a hash of
+/// its text to sort by.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct ClassToken {
+    hash: u64,
+    start: u32,
+    end: u32,
+    in_new: bool,
+}
+
+/// Calls `visit(name, true)` for each distinct token of `new_value` that `old_value`
+/// lacks, and `visit(name, false)` for each distinct token of `old_value` that
+/// `new_value` lacks. `tokens` is scratch space, kept between calls so the usual update
+/// allocates nothing.
+fn diff_class_tokens(
+    tokens: &mut Vec<ClassToken>,
+    old_value: &str,
+    new_value: &str,
+    mut visit: impl FnMut(&str, bool),
+) {
+    use std::hash::Hasher;
+    // The usual change adds or removes a token or two and keeps the rest in order: skip
+    // the tokens both values start and end with, and when few are left, look each one up
+    // in the other value.
+    let prefix = common_token_prefix(old_value.as_bytes(), new_value.as_bytes());
+    let suffix = common_token_suffix(
+        &old_value.as_bytes()[prefix..],
+        &new_value.as_bytes()[prefix..],
+    );
+    let old_rest = &old_value[prefix..old_value.len() - suffix];
+    let new_rest = &new_value[prefix..new_value.len() - suffix];
+    let changed = old_rest.split_ascii_whitespace();
+    if changed
+        .chain(new_rest.split_ascii_whitespace())
+        .nth(FEW_CHANGED_CLASSES)
+        .is_none()
+    {
+        for (rest, other, added) in [(old_rest, new_value, false), (new_rest, old_value, true)] {
+            for name in rest.split_ascii_whitespace() {
+                let start = name.as_ptr() as usize - rest.as_ptr() as usize;
+                // A token the other value has, or a repeat of an earlier one, is no change.
+                // An earlier copy outside `rest` is in the shared part, so in `other`.
+                if !has_class(other, name) && !has_class(&rest[..start], name) {
+                    visit(name, added);
+                }
+            }
+        }
+        return;
+    }
+
+    // Many changed tokens: split each value once and sort the tokens by hash, which costs
+    // O(n log n) integer comparisons rather than a string comparison per pair of tokens.
+    tokens.clear();
+    for (value, in_new) in [(old_value, false), (new_value, true)] {
+        let base = value.as_ptr() as usize;
+        tokens.extend(value.split_ascii_whitespace().map(|token| {
+            let start = token.as_ptr() as usize - base;
+            let mut hasher = rustc_hash::FxHasher::default();
+            hasher.write(token.as_bytes());
+            ClassToken {
+                hash: hasher.finish(),
+                start: start as u32,
+                end: (start + token.len()) as u32,
+                in_new,
+            }
+        }));
+    }
+    let text = |token: &ClassToken| {
+        let value = if token.in_new { new_value } else { old_value };
+        &value[token.start as usize..token.end as usize]
+    };
+    tokens.sort_unstable_by_key(|token| token.hash);
+    let mut start = 0;
+    while start < tokens.len() {
+        let hash = tokens[start].hash;
+        let mut end = start + 1;
+        while end < tokens.len() && tokens[end].hash == hash {
+            end += 1;
+        }
+        // Tokens with one hash: almost always copies of one name, but compare the text.
+        let run = &tokens[start..end];
+        for (index, token) in run.iter().enumerate() {
+            let name = text(token);
+            if run[..index].iter().any(|earlier| text(earlier) == name) {
+                continue;
+            }
+            let (mut in_old, mut in_new) = (false, false);
+            for other in &run[index..] {
+                if text(other) == name {
+                    if other.in_new {
+                        in_new = true;
+                    } else {
+                        in_old = true;
+                    }
+                }
+            }
+            if in_old != in_new {
+                visit(name, in_new);
+            }
+        }
+        start = end;
+    }
+    tokens.clear();
+}
+
+/// Pushes `id` under a class token, once: a token repeated in one value finds `id` last.
+fn push_class_index_entry(index: &mut NodeIndex, key: &str, id: NodeId) {
+    if let Some(nodes) = index.get_mut(key) {
+        if nodes.last() != Some(&id) {
+            nodes.push(id);
+        }
+    } else {
+        index.insert(key.to_owned(), vec![id]);
+    }
 }
 
 fn push_index_entry(index: &mut NodeIndex, key: &str, id: NodeId) {
@@ -394,29 +587,29 @@ fn push_index_entry(index: &mut NodeIndex, key: &str, id: NodeId) {
     }
 }
 
-fn push_class_index_entries(index: &mut NodeIndex, class_attr: &str, id: NodeId) {
-    for_each_class(class_attr, |name| push_index_entry(index, name, id));
-}
-
-fn for_each_class(class_attr: &str, mut visit: impl FnMut(&str)) {
-    // Visit each distinct token once. Comparing with the earlier tokens is quadratic, as
-    // a list of the tokens seen would be, but allocates nothing.
-    for name in class_attr.split_ascii_whitespace() {
-        let start = name.as_ptr() as usize - class_attr.as_ptr() as usize;
-        if !has_class(&class_attr[..start], name) {
-            visit(name);
-        }
-    }
-}
-
 fn remove_index_entry(index: &mut NodeIndex, key: &str, id: NodeId) {
-    let should_remove = if let Some(nodes) = index.get_mut(key) {
-        nodes.retain(|node_id| *node_id != id);
-        nodes.is_empty()
-    } else {
-        false
+    let Some(nodes) = index.get_mut(key) else {
+        return;
     };
-    if should_remove {
+    // A list holds each node once. Search from both ends, since a changed node is usually
+    // either recent (near the end) or among the first of a list being cleared in order,
+    // then close the gap with one move of the entries after it.
+    let (mut front, mut back) = (0, nodes.len());
+    let position = loop {
+        if front >= back {
+            return;
+        }
+        back -= 1;
+        if nodes[back] == id {
+            break back;
+        }
+        if nodes[front] == id {
+            break front;
+        }
+        front += 1;
+    };
+    nodes.remove(position);
+    if nodes.is_empty() {
         index.remove(key);
     }
 }

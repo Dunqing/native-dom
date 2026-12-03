@@ -208,6 +208,9 @@ pub struct DocumentStore {
     wrapped_detached: Vec<NodeId>,
     reclaim_scratch: Vec<NodeId>,
     reclaim_keys: Vec<(u8, CompactString, NodeId)>,
+    /// Scratch for class index updates: each token of the old and new values, as its
+    /// range in its value and whether it is in the new one (`update_class_index`).
+    class_tokens: Vec<attributes::ClassToken>,
     /// Whether the runtime marks the nodes it holds, so removed ones can be freed. A
     /// clone starts without the runtime's marks, so it starts off.
     node_freeing: FreeingSwitch,
@@ -342,6 +345,7 @@ impl DocumentStore {
             wrapped_detached: Vec::new(),
             reclaim_scratch: Vec::new(),
             reclaim_keys: Vec::new(),
+            class_tokens: Vec::new(),
             node_freeing: FreeingSwitch(false),
         };
 
@@ -411,6 +415,7 @@ impl DocumentStore {
             wrapped_detached: Vec::new(),
             reclaim_scratch: Vec::new(),
             reclaim_keys: Vec::new(),
+            class_tokens: Vec::new(),
             node_freeing: FreeingSwitch(false),
         };
         let document = store.insert_node(NodeKind::Document);

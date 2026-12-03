@@ -442,18 +442,7 @@ impl DocumentStore {
                 _ => &mut self.class_index,
             };
             if let Some(ids) = index.get_mut(key.as_str()) {
-                let freed = end - start;
-                if freed * 8 >= ids.len() {
-                    let nodes = &self.nodes;
-                    ids.retain(|id| super::node_in(nodes, *id).is_some());
-                } else {
-                    // Few of a long list: removed nodes are usually recent, near its end.
-                    for (_, _, id) in &keys[start..end] {
-                        if let Some(position) = ids.iter().rposition(|entry| entry == id) {
-                            ids.remove(position);
-                        }
-                    }
-                }
+                remove_freed_entries(ids, end - start, &self.nodes);
                 if ids.is_empty() {
                     index.remove(key.as_str());
                 }
@@ -504,6 +493,29 @@ impl DocumentStore {
     pub fn slot_counts(&self) -> (usize, usize) {
         (self.nodes.len(), self.free_slots.len())
     }
+}
+
+/// Removes the `freed` entries of `ids` whose nodes were just freed, keeping the others in
+/// order. Freed nodes are usually recent, near the end of the list, so one pass back from
+/// the end packs the kept entries toward the end until it has met every freed one, and
+/// one move closes the gap: freeing old nodes costs one pass over the list, not one per
+/// node.
+fn remove_freed_entries(ids: &mut Vec<NodeId>, freed: usize, nodes: &[super::NodeSlot]) {
+    let len = ids.len();
+    // Kept entries go to `ids[kept..len]`, below which `ids[read..kept]` is free.
+    let (mut read, mut kept, mut found) = (len, len, 0);
+    while read > 0 && found < freed {
+        read -= 1;
+        let id = ids[read];
+        if super::node_in(nodes, id).is_some() {
+            kept -= 1;
+            ids[kept] = id;
+        } else {
+            found += 1;
+        }
+    }
+    ids.copy_within(kept..len, read);
+    ids.truncate(read + (len - kept));
 }
 
 #[cfg(test)]
@@ -572,6 +584,42 @@ mod tests {
         store.append_child(card, span).unwrap();
         store.append_child(parent, card).unwrap();
         card
+    }
+
+    #[test]
+    fn freeing_old_or_recent_nodes_keeps_the_other_index_entries_in_order() {
+        // Freed entries at the front, the middle and the end of long index lists: each
+        // list keeps its live entries, in order, whatever the share freed.
+        for (before, freed, after) in [(0, 30, 300), (300, 30, 0), (150, 30, 150), (5, 300, 5)] {
+            let mut store = freeing_store();
+            let body = store.body();
+            let mut live = Vec::new();
+            let mut add = |store: &mut DocumentStore, parent: NodeId, keep: bool| {
+                let element = store.create_element("div");
+                store.set_attribute(element, "class", "c d").unwrap();
+                store.append_child(parent, element).unwrap();
+                if keep {
+                    live.push(element);
+                }
+            };
+            for _ in 0..before {
+                add(&mut store, body, true);
+            }
+            let holder = store.create_element("section");
+            store.append_child(body, holder).unwrap();
+            for _ in 0..freed {
+                add(&mut store, holder, false);
+            }
+            for _ in 0..after {
+                add(&mut store, body, true);
+            }
+            store.remove_child(body, holder).unwrap();
+            assert_eq!(store.reclaim_detached(), freed + 1);
+            assert_eq!(store.elements_by_class("c"), live);
+            assert_eq!(store.elements_by_class("d"), live);
+            assert_eq!(store.elements_by_tag_name("div"), live);
+            assert!(store.elements_by_tag_name("section").is_empty());
+        }
     }
 
     #[test]

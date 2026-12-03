@@ -1135,3 +1135,131 @@ fn insertion_of_a_childless_node_still_rejects_itself_and_its_shadow_tree() {
     store.append_child(parent, text).unwrap();
 }
 
+/// Checks the class index against `value` for `element`: each distinct token lists it
+/// once, and other tokens of `tokens` not at all.
+fn assert_class_index(store: &DocumentStore, element: super::NodeId, value: &str, tokens: &str) {
+    for token in tokens.split_ascii_whitespace() {
+        let listed = store
+            .elements_by_class(token)
+            .iter()
+            .filter(|&&id| id == element)
+            .count();
+        let expected = usize::from(value.split_ascii_whitespace().any(|name| name == token));
+        assert_eq!(listed, expected, "{token:?} after class={value:?}");
+    }
+}
+
+#[test]
+fn class_writes_update_only_the_changed_tokens() {
+    let mut store = DocumentStore::new();
+    let body = store.body();
+    let element = store.create_element("div");
+    let other = store.create_element("div");
+    store.append_child(body, element).unwrap();
+    store.append_child(body, other).unwrap();
+    store.set_attribute(other, "class", "a b ab é").unwrap();
+
+    let values = [
+        "a b c",
+        "a b c d",
+        "a b",
+        "b a",
+        "a\tb\nb a",
+        "ab a",
+        "ab",
+        "ab b ab",
+        "x a y b z ab é",
+        "é a",
+        "   ",
+        "a",
+        "aa a",
+        "a aa a",
+        "c d e f g h",
+        "h g f e d c",
+        "a b c d e f g h i",
+        "",
+        "a b",
+    ];
+    let all = "a b c d e f g h i x y z ab aa é";
+    for value in values {
+        store.set_attribute(element, "class", value).unwrap();
+        assert_class_index(&store, element, value, all);
+        // The other element keeps its entries, before `element` in each shared list.
+        assert_class_index(&store, other, "a b ab é", all);
+        for token in ["a", "b", "ab", "é"] {
+            assert_eq!(store.elements_by_class(token)[0], other);
+        }
+    }
+    store.remove_attribute(element, "class").unwrap();
+    assert_class_index(&store, element, "", all);
+}
+
+#[test]
+fn class_writes_keep_the_unchanged_entries_in_place() {
+    let mut store = DocumentStore::new();
+    let body = store.body();
+    let elements: Vec<_> = (0..4)
+        .map(|_| {
+            let element = store.create_element("li");
+            store.set_attribute(element, "class", "row item").unwrap();
+            store.append_child(body, element).unwrap();
+            element
+        })
+        .collect();
+    store
+        .set_attribute(elements[1], "class", "row item active")
+        .unwrap();
+    store
+        .set_attribute(elements[1], "class", "row item")
+        .unwrap();
+    assert_eq!(store.elements_by_class("row"), elements);
+    assert_eq!(store.elements_by_class("item"), elements);
+    // Removing a token from the first and the last element finds each from its end.
+    store.set_attribute(elements[0], "class", "item").unwrap();
+    store.set_attribute(elements[3], "class", "item").unwrap();
+    assert_eq!(store.elements_by_class("row"), &elements[1..3]);
+    assert_eq!(store.elements_by_class("item"), elements);
+}
+
+#[test]
+fn class_writes_match_the_tokens_for_random_values() {
+    // Values from a few tokens that share prefixes, with mixed whitespace and repeats, so
+    // both the lookup and the sorting paths meet shared prefixes and suffixes.
+    let tokens = ["a", "ab", "b", "ba", "c", "é", "aé"];
+    let spaces = [" ", "  ", "\t", "\n", " \x0c"];
+    let mut seed = 0x2545_f491_u32;
+    let mut next = |limit: usize| {
+        seed ^= seed << 13;
+        seed ^= seed >> 17;
+        seed ^= seed << 5;
+        seed as usize % limit
+    };
+    let mut store = DocumentStore::new();
+    let element = store.create_element("div");
+    store.append_child(store.body(), element).unwrap();
+    let all = tokens.join(" ");
+    let mut value = String::new();
+    for _ in 0..3000 {
+        let mut next_value = String::new();
+        if next(2) == 0 && !value.is_empty() {
+            // An edit of the current value: keep a prefix and a suffix of it.
+            let cut = next(value.len() + 1);
+            let keep_end = cut + next(value.len() - cut + 1);
+            if value.is_char_boundary(cut) && value.is_char_boundary(keep_end) {
+                next_value.push_str(&value[..cut]);
+                next_value.push_str(spaces[next(spaces.len())]);
+                next_value.push_str(tokens[next(tokens.len())]);
+                next_value.push_str(spaces[next(spaces.len())]);
+                next_value.push_str(&value[keep_end..]);
+            }
+        } else {
+            for _ in 0..next(10) {
+                next_value.push_str(tokens[next(tokens.len())]);
+                next_value.push_str(spaces[next(spaces.len())]);
+            }
+        }
+        store.set_attribute(element, "class", &next_value).unwrap();
+        assert_class_index(&store, element, &next_value, &all);
+        value = next_value;
+    }
+}
