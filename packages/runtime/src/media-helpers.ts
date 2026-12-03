@@ -1,3 +1,4 @@
+import { setAttributeOf } from "./attribute-access.js";
 import { Event } from "./events/event.js";
 import { assertIllegalConstructor, ILLEGAL_CONSTRUCTOR_SYMBOL } from "./internal-symbols.js";
 import { HTMLAudioElement, HTMLImageElement, HTMLOptionElement, type Document } from "./index.js";
@@ -36,9 +37,9 @@ export function createAudioConstructor(document: Document): new (src?: string) =
       );
     }
     const element = document.createElement("audio") as HTMLAudioElement;
-    element.setAttribute("preload", "auto");
+    setAttributeOf(element, "preload", "auto");
     if (source[0] !== undefined) {
-      element.setAttribute("src", String(source[0]));
+      setAttributeOf(element, "src", String(source[0]));
     }
     return element;
   }
@@ -69,10 +70,10 @@ export function createOptionConstructor(
       option._appendChild(document.createTextNode(String(text)));
     }
     if (value !== undefined) {
-      option.setAttribute("value", String(value));
+      setAttributeOf(option, "value", String(value));
     }
     if (defaultSelected) {
-      option.setAttribute("selected", "");
+      setAttributeOf(option, "selected", "");
     }
     // Selectedness starts from the selected attribute; set it only when the
     // two disagree, as setting it marks the option dirty here.

@@ -1,4 +1,5 @@
 // The XML parser behind DOMParser and XMLHttpRequest's XML documents.
+import { setAttributeOf } from "../attribute-access.js";
 import { HTMLTemplateElement } from "../index.js";
 import {
   processingInstructionDataSymbol,
@@ -118,7 +119,7 @@ export function parseXmlIntoDocument(document: Document, markup: string): Elemen
           }
           element.setAttributeNS(namespace, attribute.name, value);
         } else {
-          element.setAttribute(attribute.name, value);
+          setAttributeOf(element, attribute.name, value);
         }
       }
       appendNode(element);

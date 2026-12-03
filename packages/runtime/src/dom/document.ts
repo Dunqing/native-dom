@@ -469,7 +469,8 @@ export class Document extends Node {
       return this.#baseUrl;
     }
     let baseUrl = url;
-    const href = this.querySelector("base[href]")?.getAttribute("href");
+    const base = this.querySelector("base[href]");
+    const href = base ? getAttributeOf(base, "href") : undefined;
     if (href != null) {
       const frozen = resolveUrlAgainst(href, url);
       if (URL.canParse(frozen) && !/^(?:data|javascript):/i.test(frozen)) {
@@ -483,7 +484,8 @@ export class Document extends Node {
   }
 
   get characterSet(): string {
-    const label = this.head?.querySelector("meta[charset]")?.getAttribute("charset");
+    const meta = this.head?.querySelector("meta[charset]");
+    const label = meta ? getAttributeOf(meta, "charset") : undefined;
     // The Encoding Standard's labels for UTF-8 all name "UTF-8".
     return label == null ||
       /^\s*(utf-?8|unicode-1-1-utf-8|unicode11utf8|unicode20utf8|x-unicode20utf8)\s*$/i.test(label)
@@ -1264,7 +1266,7 @@ export class Document extends Node {
   close(): void {}
 
   dispatchEvent(event: Event): boolean {
-    if (event.type !== "load") {
+    if (event._internalType !== "load") {
       return super.dispatchEvent(event);
     }
     Object.defineProperty(this, "_eventPath", {

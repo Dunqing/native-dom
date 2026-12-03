@@ -10,6 +10,12 @@
  * (`elementStates`, a WeakMap entry freed with the element) and nothing for a document
  * until its user input reaches an open dialog or popover (`documentStates`).
  */
+import {
+  getAttributeOf,
+  hasAttributeOf,
+  removeAttributeOf,
+  setAttributeOf
+} from "./attribute-access.js";
 import { isShadowIncludingInclusiveAncestor } from "./dom-utils.js";
 import { DOMException } from "./errors.js";
 import { Event, trustedEvent } from "./events/event.js";
@@ -172,7 +178,7 @@ export function popoverState(element: Element): "auto" | "manual" | "hint" | nul
   if (element.namespaceURI !== HTML_NAMESPACE) {
     return null;
   }
-  const value = element.getAttribute("popover");
+  const value = getAttributeOf(element, "popover");
   if (value === null) {
     return null;
   }
@@ -489,7 +495,9 @@ function popoverFocusingSteps(element: Element): void {
     dialogFocusingSteps(element);
     return;
   }
-  const control = element.hasAttribute("autofocus") ? element : popoverAutofocusDelegate(element);
+  const control = hasAttributeOf(element, "autofocus")
+    ? element
+    : popoverAutofocusDelegate(element);
   if (control) {
     focusElement(control);
   }
@@ -635,7 +643,7 @@ export function popoverTargetElementOf(
   if (explicit) {
     return explicit;
   }
-  const id = button.getAttribute("popovertarget");
+  const id = getAttributeOf(button, "popovertarget");
   if (!id) {
     return null;
   }
@@ -702,7 +710,7 @@ const BUILT_IN_COMMANDS = new Set([
 
 /** A button's command attribute as its IDL attribute reflects it. */
 export function buttonCommand(button: Element): string {
-  const value = button.getAttribute("command");
+  const value = getAttributeOf(button, "command");
   if (value === null) {
     return "";
   }
@@ -721,7 +729,7 @@ export function commandForElementOf(
   if (explicit) {
     return explicit;
   }
-  const id = button.getAttribute("commandfor");
+  const id = getAttributeOf(button, "commandfor");
   if (!id) {
     return null;
   }
@@ -781,7 +789,7 @@ export function runButtonCommand(button: HTMLElement): boolean {
       }
       break;
     case "show-modal":
-      if (!target.hasAttribute("open") && !isPopoverShowing(target)) {
+      if (!hasAttributeOf(target, "open") && !isPopoverShowing(target)) {
         showDialog(target, true);
       }
       break;
@@ -801,7 +809,7 @@ export function showDialog(dialog: Element, modal: boolean): void {
   const method = modal ? "showModal" : "show";
   const native = nativeOf(dialog);
   const id = nativeId(dialog);
-  if (dialog.hasAttribute("open")) {
+  if (hasAttributeOf(dialog, "open")) {
     if (native.isDialogModal(id) === modal) {
       return;
     }
@@ -837,7 +845,7 @@ export function showDialog(dialog: Element, modal: boolean): void {
   if (!fireToggleEvent(dialog, "beforetoggle", "closed", "open", true, null)) {
     return;
   }
-  if (dialog.hasAttribute("open")) {
+  if (hasAttributeOf(dialog, "open")) {
     return;
   }
   if (modal && (!dialog.isConnected || native.isPopoverOpen(id))) {
@@ -845,7 +853,7 @@ export function showDialog(dialog: Element, modal: boolean): void {
   }
   const document = dialog.ownerDocument!;
   activeDocuments.add(document);
-  dialog.setAttribute("open", "");
+  setAttributeOf(dialog, "open", "");
   const state = elementState(dialog);
   state.cancelAtActivation = -1;
   state.previouslyFocused = document._activeElementRaw();
@@ -877,18 +885,18 @@ function dialogFocusingSteps(dialog: Element): void {
 
 /** close(result): `result` is null for none, which keeps returnValue. */
 export function closeDialog(dialog: Element, result: string | null): void {
-  if (!dialog.hasAttribute("open")) {
+  if (!hasAttributeOf(dialog, "open")) {
     return;
   }
   const native = nativeOf(dialog);
   const id = nativeId(dialog);
   fireToggleEvent(dialog, "beforetoggle", "open", "closed", false, null);
-  if (!dialog.hasAttribute("open")) {
+  if (!hasAttributeOf(dialog, "open")) {
     return;
   }
   const document = dialog.ownerDocument!;
   const wasModal = native.isDialogModal(id);
-  dialog.removeAttribute("open");
+  removeAttributeOf(dialog, "open");
   if (wasModal) {
     native.setDialogModal(id, false);
     document._bumpMutationVersion(true, false);
@@ -925,7 +933,7 @@ export function closeDialog(dialog: Element, result: string | null): void {
  * anti-abuse rule: the second Escape closes the dialog).
  */
 export function requestCloseDialog(dialog: Element, result: string | null, byUser: boolean): void {
-  if (!dialog.hasAttribute("open")) {
+  if (!hasAttributeOf(dialog, "open")) {
     return;
   }
   const state = elementState(dialog);
@@ -941,11 +949,11 @@ export function requestCloseDialog(dialog: Element, result: string | null, byUse
 
 /** The dialog's closedBy: its closedby attribute, else "closerequest" when modal. */
 export function dialogClosedBy(dialog: Element): "any" | "closerequest" | "none" {
-  const value = dialog.getAttribute("closedby")?.toLowerCase();
+  const value = getAttributeOf(dialog, "closedby")?.toLowerCase();
   if (value === "any" || value === "closerequest" || value === "none") {
     return value;
   }
-  return dialog.hasAttribute("open") && isModalDialog(dialog) ? "closerequest" : "none";
+  return hasAttributeOf(dialog, "open") && isModalDialog(dialog) ? "closerequest" : "none";
 }
 
 // The user's input ---------------------------------------------------------------------
@@ -973,7 +981,7 @@ export function afterKeydown(document: Document, event: Event, notCanceled: bool
     return;
   }
   const state = documentStates.get(document);
-  const byUser = event.isTrusted || state?.userEscape === true;
+  const byUser = event._trustedFlag || state?.userEscape === true;
   if (state) {
     state.userEscape = false;
   }
@@ -1037,7 +1045,7 @@ function topmostClickedPopover(document: Document, node: Element): Element | nul
 
 function enclosingOpenDialog(node: Element): Element | null {
   for (let current: Element | null = node; current; current = flatParentElement(current)) {
-    if (current.localName === "dialog" && current.hasAttribute("open")) {
+    if (current.localName === "dialog" && hasAttributeOf(current, "open")) {
       return current;
     }
   }

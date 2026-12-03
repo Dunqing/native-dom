@@ -790,7 +790,7 @@ export class Element extends Node {
       return;
     }
     if (name?.length === 7 && this instanceof HTMLElement && asciiLowercase(name) === "popover") {
-      const oldValue = this.getAttribute("popover");
+      const oldValue = getAttributeOf(this, "popover");
       this.#setAttribute(name, value);
       popoverAttributeChanged(this, oldValue);
       return;
@@ -1211,7 +1211,7 @@ export class Element extends Node {
       return;
     }
     if (name?.length === 7 && this instanceof HTMLElement && asciiLowercase(name) === "popover") {
-      const oldValue = this.getAttribute("popover");
+      const oldValue = getAttributeOf(this, "popover");
       this.#removeAttribute(name);
       popoverAttributeChanged(this, oldValue);
       return;

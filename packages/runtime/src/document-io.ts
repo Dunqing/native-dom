@@ -1,3 +1,4 @@
+import { getAttributeOf } from "./attribute-access.js";
 import { Document, DocumentType, Element, Window, type Node } from "./index.js";
 
 const HTML_NAMESPACE = "http://www.w3.org/1999/xhtml";
@@ -167,7 +168,7 @@ function serializeXmlElement(
 ): string {
   const namespace = element.namespaceURI;
   const prefix = element.prefix;
-  const declaredDefaultNamespace = element.getAttribute("xmlns");
+  const declaredDefaultNamespace = getAttributeOf(element, "xmlns");
   const localName = serializedXmlTagName(element);
   const tagName = prefix === null ? localName : `${prefix}:${localName}`;
   const defaultNamespace =

@@ -1,3 +1,4 @@
+import { getAttributeOf, setAttributeOf } from "../attribute-access.js";
 import { assertIllegalConstructor, ILLEGAL_CONSTRUCTOR_SYMBOL } from "../internal-symbols.js";
 import { isObjectPrototypeMethod } from "../collections.js";
 
@@ -57,8 +58,8 @@ export function cached<T>(host: object, key: string, create: () => T): T {
 
 export function access(host: AttributeHost, attribute: string): AttributeAccess {
   return {
-    getAttribute: () => host.getAttribute(attribute),
-    setAttribute: (value) => host.setAttribute(attribute, value)
+    getAttribute: () => getAttributeOf(host, attribute),
+    setAttribute: (value) => setAttributeOf(host, attribute, value)
   };
 }
 

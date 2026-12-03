@@ -1,3 +1,9 @@
+import {
+  getAttributeOf,
+  hasAttributeOf,
+  removeAttributeOf,
+  setAttributeOf
+} from "./attribute-access.js";
 import { DOMException } from "./errors.js";
 import type { Element } from "./index.js";
 
@@ -103,11 +109,11 @@ export class DOMTokenList {
   }
 
   get value(): string {
-    return this.#element.getAttribute(this.#attributeName) ?? "";
+    return getAttributeOf(this.#element, this.#attributeName) ?? "";
   }
 
   set value(value: string) {
-    this.#element.setAttribute(this.#attributeName, value);
+    setAttributeOf(this.#element, this.#attributeName, value);
   }
 
   item(index: number | string): string | null {
@@ -229,7 +235,7 @@ export class DOMTokenList {
 
   // The tokens are shared until the attribute value changes: callers must not modify them.
   #tokens(): string[] {
-    const value = this.#element.getAttribute(this.#attributeName) ?? "";
+    const value = getAttributeOf(this.#element, this.#attributeName) ?? "";
     if (value !== this.#parsedValue) {
       this.#parsedValue = value;
       const trimmed = value.trim();
@@ -241,10 +247,10 @@ export class DOMTokenList {
   // The DOM Standard's update steps: an element without the attribute keeps
   // none while the set is empty.
   #update(tokens: string[]): void {
-    if (tokens.length === 0 && !this.#element.hasAttribute(this.#attributeName)) {
+    if (tokens.length === 0 && !hasAttributeOf(this.#element, this.#attributeName)) {
       return;
     }
-    this.#element.setAttribute(this.#attributeName, tokens.join(" "));
+    setAttributeOf(this.#element, this.#attributeName, tokens.join(" "));
   }
 }
 
@@ -281,14 +287,14 @@ export function createDataset(element: Element): DOMStringMap {
       if (typeof property !== "string") {
         return false;
       }
-      element.removeAttribute(datasetPropertyToAttribute(property));
+      removeAttributeOf(element, datasetPropertyToAttribute(property));
       return true;
     },
     get(_target, property): string | undefined {
       if (typeof property !== "string") {
         return undefined;
       }
-      const value = element.getAttribute(datasetPropertyToAttribute(property));
+      const value = getAttributeOf(element, datasetPropertyToAttribute(property));
       return value ?? undefined;
     },
     getOwnPropertyDescriptor(_target, property): PropertyDescriptor | undefined {
@@ -304,7 +310,8 @@ export function createDataset(element: Element): DOMStringMap {
     },
     has(_target, property): boolean {
       return (
-        typeof property === "string" && element.hasAttribute(datasetPropertyToAttribute(property))
+        typeof property === "string" &&
+        hasAttributeOf(element, datasetPropertyToAttribute(property))
       );
     },
     ownKeys(): string[] {
@@ -317,7 +324,7 @@ export function createDataset(element: Element): DOMStringMap {
       if (typeof property !== "string") {
         return false;
       }
-      element.setAttribute(datasetPropertyToAttribute(property), String(value));
+      setAttributeOf(element, datasetPropertyToAttribute(property), String(value));
       return true;
     }
   });

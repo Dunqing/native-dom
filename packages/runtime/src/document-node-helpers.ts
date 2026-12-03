@@ -1,3 +1,4 @@
+import { setAttributeOf } from "./attribute-access.js";
 import { notifyCustomElementAdopted } from "./custom-element-lifecycle.js";
 import { captureLiveRanges, restoreLiveRanges } from "./range.js";
 import { syncSelectorFormState } from "./html-state.js";
@@ -43,7 +44,7 @@ function importNodeTree(document: Document, node: Node, deep: boolean): Node {
       );
       for (const attribute of element.attributes) {
         if (attribute.namespaceURI === null) {
-          clone.setAttribute(attribute.name, attribute.value ?? "");
+          setAttributeOf(clone, attribute.name, attribute.value ?? "");
         } else {
           clone.setAttributeNS(attribute.namespaceURI, attribute.name, attribute.value ?? "");
         }

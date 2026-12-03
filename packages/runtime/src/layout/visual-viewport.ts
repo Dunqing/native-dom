@@ -35,7 +35,7 @@ export class VisualViewport extends EventTarget {
       window.addEventListener(type, (event) => {
         // Only the window's and its document's own events concern the
         // viewport, not ones that bubble up from elements.
-        const target = event.target as { defaultView?: unknown } | null;
+        const target = event._internalTarget as { defaultView?: unknown } | null;
         if (target === window || target?.defaultView === window) {
           this.dispatchEvent(new Event(type));
         }

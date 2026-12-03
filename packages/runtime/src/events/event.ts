@@ -299,7 +299,7 @@ export class Event {
 
   set returnValue(value: boolean) {
     if (!value) {
-      this.preventDefault();
+      this._cancel();
     }
   }
 
@@ -309,7 +309,8 @@ export class Event {
 
   set cancelBubble(value: boolean) {
     if (value) {
-      this.stopPropagation();
+      this.#stopped = true;
+      this.#syncHappyDomStateSymbols();
     }
   }
 
@@ -351,15 +352,53 @@ export class Event {
     }
   }
 
+  // The runtime's own reads and writes of an event's state use the members below, not
+  // the IDL attributes and methods, which a page can shadow on the event or replace on
+  // the prototype (user-event cancels an event and then shadows `defaultPrevented` and
+  // `preventDefault`; Solid's delegation shadows `currentTarget`). Browsers read their
+  // internal state; see docs/design/internal-state.md.
+
+  /** The canceled flag. */
+  get _canceled(): boolean {
+    return this.#defaultPrevented;
+  }
+
+  /** preventDefault()'s steps, without calling a replaced `preventDefault`. */
+  _cancel(): void {
+    if (this.#cancelable && !this.#passiveListener) {
+      this.#defaultPrevented = true;
+    }
+  }
+
+  get _internalType(): string {
+    return this.#type;
+  }
+
+  get _internalTarget(): EventTarget | null {
+    return this.#target;
+  }
+
+  get _bubblesFlag(): boolean {
+    return this.#bubbles;
+  }
+
+  get _composedFlag(): boolean {
+    return this.#composed;
+  }
+
+  get _trustedFlag(): boolean {
+    return this.#trusted;
+  }
+
   composedPath(): EventTarget[] {
     const owner = this.#pathOwner;
     let path = this.#path.map(
       (entry, index) => entry ?? owner?._resolveEventPathEntry?.(this.#path, index, true) ?? null
     ) as EventTarget[];
-    if (this.type === "load" && isWindowLike(path[path.length - 1])) {
+    if (this.#type === "load" && isWindowLike(path[path.length - 1])) {
       path.pop();
     }
-    const currentTarget = this.currentTarget;
+    const currentTarget = this.#currentTarget;
     if (currentTarget && path.some(isClosedShadowRoot)) {
       path = visibleComposedPath(path, currentTarget);
     }
@@ -971,12 +1010,13 @@ export class EventTarget {
       }
     }
 
-    const bubbles = event.bubbles;
+    const bubbles = event._bubblesFlag;
     if (!event._propagationStopped && (bubbles || retargeted)) {
       // As in Chromium (HTMLFormElement::HandleLocalEvents), a submit or reset event
       // that bubbles to a form other than its target stops there, so an outer form's
       // listeners don't see a nested form's submission.
-      const stopsAtForm = event.type === "submit" || event.type === "reset";
+      const type = event._internalType;
+      const stopsAtForm = type === "submit" || type === "reset";
       for (let index = 1; index < path.length; index++) {
         const entry = path[index];
         const target = retargeted ? retargeted[index] : this;
@@ -1008,11 +1048,11 @@ export class EventTarget {
     currentWindowEvent = previousWindowEvent;
     event._setTarget(this);
     event._finishDispatch();
-    return !event.defaultPrevented;
+    return !event._canceled;
   }
 
   _invoke(event: Event, capture: boolean): void {
-    const listeners = eventListenersFor(this, false)?.get(event.type);
+    const listeners = eventListenersFor(this, false)?.get(event._internalType);
     // A handler set through its property runs from its slot among the listeners, as in
     // Chromium; one that only a content attribute set runs after them.
     let ranHandlerSlot = false;
@@ -1055,7 +1095,9 @@ export class EventTarget {
       !event._immediatePropagationStopped &&
       this.constructor !== EventTarget
     ) {
-      const handler = (this as Record<string, unknown>)[eventHandlerPropertyName(event.type)];
+      const handler = (this as Record<string, unknown>)[
+        eventHandlerPropertyName(event._internalType)
+      ];
       if (typeof handler === "function") {
         ranAttributeHandler = true;
         try {
@@ -1068,7 +1110,7 @@ export class EventTarget {
     if (
       (listeners === undefined || listeners.length === 0) &&
       !ranAttributeHandler &&
-      event.isTrusted
+      event._trustedFlag
     ) {
       invokeLegacyType(this, event, capture);
     }
@@ -1092,7 +1134,7 @@ export class EventTarget {
  * has none of its own type, which an attribute-only handler counts as in the capture phase.
  */
 function invokeLegacyType(target: EventTarget, event: Event, capture: boolean): void {
-  const type = event.type;
+  const type = event._internalType;
   const legacyType = legacyEventTypes.get(type);
   if (legacyType === undefined) {
     return;
@@ -1127,7 +1169,7 @@ function runEventHandler(target: EventTarget, event: Event, name: string): void 
 function invokeEventHandler(target: EventTarget, event: Event, handler: Function): void {
   // A window's onerror is an OnErrorEventHandler: it gets the error's
   // fields as arguments, and returning true cancels the event.
-  if (event instanceof ErrorEvent && event.type === "error" && isWindowTarget(target)) {
+  if (event instanceof ErrorEvent && event._internalType === "error" && isWindowTarget(target)) {
     const result: unknown = handler.call(
       target,
       event.message,
@@ -1137,7 +1179,7 @@ function invokeEventHandler(target: EventTarget, event: Event, handler: Function
       event.error
     );
     if (result === true) {
-      event.preventDefault();
+      event._cancel();
     }
   } else {
     handler.call(target, event);
@@ -1550,7 +1592,7 @@ function adoptForeignEventListeners(
 
 function runListener(target: EventTarget, event: Event, record: ListenerRecord): void {
   if (record.once) {
-    target.removeEventListener(event.type, record.callback, record.capture);
+    target.removeEventListener(event._internalType, record.callback, record.capture);
   }
   event._setPassiveListener(record.passive);
   try {

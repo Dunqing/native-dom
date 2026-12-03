@@ -210,7 +210,7 @@ interface GeometryElement {
 }
 
 function mouseEventTargetElement(event: MouseEvent): GeometryElement | null {
-  const target = event.target as unknown as Partial<GeometryElement> | null;
+  const target = event._internalTarget as unknown as Partial<GeometryElement> | null;
   return target && typeof target.getBoundingClientRect === "function"
     ? (target as GeometryElement)
     : null;

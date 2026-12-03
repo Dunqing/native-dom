@@ -1,3 +1,4 @@
+import { getAttributeOf } from "./attribute-access.js";
 import { isShadowIncludingInclusiveAncestor } from "./dom-utils.js";
 import {
   ariaElementReferencePropertyNames,
@@ -324,7 +325,7 @@ export function attachElementInternals(element: HTMLElement): ElementInternals {
 export function customElementFormDataEntries(
   element: HTMLElement
 ): Array<[string, FormDataEntryValue]> {
-  const name = element.getAttribute("name");
+  const name = getAttributeOf(element, "name");
   if (!isFormAssociatedCustomElement(element) || !name) {
     return [];
   }

@@ -1,4 +1,5 @@
 // HTML serialization that includes serializable shadow roots.
+import { getAttributeOf } from "../attribute-access.js";
 import { elementShadowRootSymbol } from "../element-symbols.js";
 import { HTML_NAMESPACE } from "./node-helpers.js";
 import type { Node } from "./node.js";
@@ -54,7 +55,7 @@ function serializeNodeHTMLWithShadowRoots(
   }
   const attributes = node
     .getAttributeNames()
-    .map((name) => ` ${name}="${escapeHTMLAttribute(node.getAttribute(name) ?? "")}"`)
+    .map((name) => ` ${name}="${escapeHTMLAttribute(getAttributeOf(node, name) ?? "")}"`)
     .join("");
   const shadowRoot = serializableShadowRootFor(node, options);
   const shadowHTML = shadowRoot ? serializeShadowRootTemplate(shadowRoot, options) : "";

@@ -5,6 +5,7 @@
 // getComputedTextLength, client rects of SVG elements, and hit testing inside an <svg>.
 // Values follow Chromium: client rects use the fill bounding box (no stroke), and getCTM runs
 // to the nearest viewport element, including that viewport's own x/y and viewBox mapping.
+import { getAttributeOf } from "../attribute-access.js";
 import { computedStyleFor } from "../layout/rendering.js";
 import {
   layoutBoxOf,
@@ -60,7 +61,7 @@ function localName(element: Element): string {
 }
 
 function attr(element: Element, name: string): string | null {
-  return element.getAttribute(name);
+  return getAttributeOf(element, name);
 }
 
 function numbers(text: string): number[] {

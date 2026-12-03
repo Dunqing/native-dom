@@ -5,6 +5,7 @@
 // Ctrl+V). Measured against Chromium 158; see docs/design/editing.md. The history is created on a document's first edit and holds
 // its elements weakly, so a page that never edits keeps no editing state.
 
+import { getAttributeOf } from "../attribute-access.js";
 import { ClipboardEvent, InputEvent } from "../events/ui-events.js";
 import { trustedEvent } from "../events/event.js";
 import {
@@ -13,6 +14,7 @@ import {
   notePendingChange,
   pendingChangeValue
 } from "../html-interaction.js";
+import { isContentEditableElement } from "../html-helpers.js";
 import { sanitizeInputValue } from "../input-values.js";
 import { DataTransfer } from "../platform/platform.js";
 import type {
@@ -137,7 +139,7 @@ function editingHostOf(node: Node | null): HTMLElement | null {
   let element: Node | null = node && node.nodeType === 1 ? node : (node?.parentNode ?? null);
   let host: HTMLElement | null = null;
   while (element && element.nodeType === 1) {
-    if (!(element as HTMLElement).isContentEditable) {
+    if (!isContentEditableElement(element as HTMLElement)) {
       break;
     }
     host = element as HTMLElement;
@@ -239,7 +241,8 @@ export function userEdit(
   // Enter in a plaintext-only editing host breaks the line.
   if (
     inputType === "insertParagraph" &&
-    target.host?.getAttribute("contenteditable")?.toLowerCase() === "plaintext-only"
+    (target.host ? getAttributeOf(target.host, "contenteditable") : null)?.toLowerCase() ===
+      "plaintext-only"
   ) {
     inputType = "insertLineBreak";
   }
@@ -710,7 +713,8 @@ function editEditable(
   }
   if (inputType === "insertFromPaste") {
     caret(node, offset);
-    const plaintextOnly = host.getAttribute("contenteditable")?.toLowerCase() === "plaintext-only";
+    const plaintextOnly =
+      getAttributeOf(host, "contenteditable")?.toLowerCase() === "plaintext-only";
     const text = (plaintextOnly ? data : paste?.text)?.replace(/\r\n?/g, "\n") ?? "";
     if (plaintextOnly) {
       return editEditable(host, "insertText", text) ?? (hadSelection ? text : undefined);
@@ -767,7 +771,7 @@ function editEditable(
     case "insertLineBreak": {
       if (
         inputType === "insertLineBreak" &&
-        host.getAttribute("contenteditable")?.toLowerCase() === "plaintext-only"
+        getAttributeOf(host, "contenteditable")?.toLowerCase() === "plaintext-only"
       ) {
         editEditable(host, "insertText", "\n");
         return null;
@@ -1138,7 +1142,7 @@ export function userClipboard(
     }
     if (
       target.control ||
-      target.host.getAttribute("contenteditable")?.toLowerCase() === "plaintext-only"
+      getAttributeOf(target.host, "contenteditable")?.toLowerCase() === "plaintext-only"
     ) {
       userEdit(document, "insertFromPaste", text);
     } else {

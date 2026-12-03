@@ -149,7 +149,7 @@ function elementByIdInTree(element: Element, id: string): Element | null {
     return root as unknown as Element;
   }
   for (const candidate of root.querySelectorAll?.("[id]") ?? []) {
-    if (candidate.getAttribute("id") === id) {
+    if (getAttributeOf(candidate, "id") === id) {
       return candidate;
     }
   }

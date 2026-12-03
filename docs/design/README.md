@@ -12,6 +12,8 @@ Behavior and API:
   leaves to Vitest or Node.
 - [Editing, keyboard input and focus navigation](editing.md).
 - [Dialogs and popovers](dialog-popover.md).
+- [Internal state](internal-state.md): the runtime reads internal state, not properties
+  pages can shadow or replace.
 - [Browser profiles](browser-profiles.md): the `browser: "chromium" | "firefox"` option
   (Chromium only so far), its phases, and keeping Chromium-specific behavior labeled;
   [its inventory](browser-profiles-inventory.md) classifies every Chromium mention.

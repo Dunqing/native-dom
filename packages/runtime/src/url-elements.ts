@@ -1,7 +1,8 @@
+import { getAttributeOf, setAttributeOf } from "./attribute-access.js";
 import type { Element } from "./index.js";
 
 export function elementHrefUrl(element: Element): globalThis.URL | null {
-  const href = element.getAttribute("href");
+  const href = getAttributeOf(element, "href");
   if (!href) {
     return null;
   }
@@ -21,5 +22,5 @@ export function mutateElementHrefUrl(
     return;
   }
   mutator(url);
-  element.setAttribute("href", url.href);
+  setAttributeOf(element, "href", url.href);
 }

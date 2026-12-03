@@ -172,12 +172,12 @@ export function activateDetailsForClick(target: HTMLElement): void {
  * click's activation target, an `a` or `area` element.
  */
 export function activateHyperlinkForClick(target: HTMLElement): void {
-  if (!target.hasAttribute("href")) {
+  if (!hasAttributeOf(target, "href")) {
     return;
   }
-  const browsingContext = (target.getAttribute("target") ?? "").trim().toLowerCase();
+  const browsingContext = (getAttributeOf(target, "target") ?? "").trim().toLowerCase();
   if (
-    target.hasAttribute("download") ||
+    hasAttributeOf(target, "download") ||
     !["", "_self", "_top", "_parent"].includes(browsingContext)
   ) {
     return;
@@ -189,7 +189,7 @@ export function activateHyperlinkForClick(target: HTMLElement): void {
   }
   let url: URL;
   try {
-    url = new URL(target.getAttribute("href") ?? "", document.baseURI);
+    url = new URL(getAttributeOf(target, "href") ?? "", document.baseURI);
   } catch {
     return;
   }
@@ -232,12 +232,12 @@ export function activationTargetFor(target: HTMLElement, event: Event): HTMLElem
   if (hasActivationBehavior(target)) {
     return target;
   }
-  if (!event.bubbles) {
+  if (!event._bubblesFlag) {
     return null;
   }
   // The event path's parents: a slotted node's slot, and a shadow root's host unless
   // the event isn't composed and the shadow root is the target's own root.
-  const ownRoot = event.composed ? null : target.getRootNode();
+  const ownRoot = event._composedFlag ? null : target.getRootNode();
   let node: Element = target;
   for (;;) {
     const slot = (node as HTMLElement).assignedSlot;
@@ -539,13 +539,14 @@ function submissionTargetName(form: HTMLElement, submitter: HTMLElement | null):
   if (hasAttributeOf(form, "target")) {
     return getAttributeOf(form, "target") ?? "";
   }
-  return form.ownerDocument?.querySelector("base[target]")?.getAttribute("target") ?? "";
+  const base = form.ownerDocument?.querySelector("base[target]");
+  return (base ? getAttributeOf(base, "target") : null) ?? "";
 }
 
 /** The first connected `iframe` of `document` named `name`, the frame a target names. */
 function namedFrame(document: Document, name: string): HTMLElement | null {
   for (const frame of document.querySelectorAll("iframe")) {
-    if (frame.getAttribute("name") === name) {
+    if (getAttributeOf(frame, "name") === name) {
       return frame as HTMLElement;
     }
   }
@@ -635,7 +636,7 @@ function successfulFormEntries(
 
 function isSuccessfulFormControl(control: HTMLElement, submitter: HTMLElement | null): boolean {
   if (isFormAssociatedCustomElement(control)) {
-    return Boolean(control.getAttribute("name")) && !isDisabledFormElement(control);
+    return Boolean(getAttributeOf(control, "name")) && !isDisabledFormElement(control);
   }
   if (!control.name || isDisabledFormElement(control)) {
     return false;
@@ -668,7 +669,7 @@ export function isBarredFromConstraintValidation(element: HTMLElement): boolean 
   // have neither `readOnly` nor `type`.
   const { localName } = element;
   if (
-    element.hasAttribute("readonly") &&
+    hasAttributeOf(element, "readonly") &&
     (localName === "input" || localName === "textarea" || isFormAssociatedCustomElement(element))
   ) {
     return true;
@@ -894,7 +895,7 @@ function wrappedControlNames(document: Document, ids: readonly NodeId[]): string
   for (const id of ids) {
     const control = document._wrap(id);
     if (control instanceof HTMLElement) {
-      names.push(control.getAttribute("name") ?? "", control.id);
+      names.push(getAttributeOf(control, "name") ?? "", control.id);
     }
   }
   return names;
@@ -926,7 +927,7 @@ export function formDataEntriesFor(element: HTMLElement): Array<[string, string 
     if ((type === "checkbox" || type === "radio") && !element.checked) {
       return [];
     }
-    if ((type === "checkbox" || type === "radio") && !element.hasAttribute("value")) {
+    if ((type === "checkbox" || type === "radio") && !hasAttributeOf(element, "value")) {
       return [[element.name, "on"]];
     }
   }

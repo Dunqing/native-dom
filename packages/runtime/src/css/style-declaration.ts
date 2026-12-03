@@ -1,3 +1,4 @@
+import { setAttributeOf } from "../attribute-access.js";
 import { DOMException } from "../errors.js";
 import type { Element } from "../index.js";
 import { bumpCssMutationVersion } from "./css-namespace.js";
@@ -579,7 +580,9 @@ export class CSSStyleDeclaration {
    * leaves `style=""`, as in Chromium.
    */
   #sync(): void {
-    this.#element?.setAttribute("style", this.cssText);
+    if (this.#element) {
+      setAttributeOf(this.#element, "style", this.cssText);
+    }
   }
 
   /** #sync with the declarations' new text, already serialized, which cssText then reads. */
@@ -591,7 +594,9 @@ export class CSSStyleDeclaration {
     }
     this.#nativeReadVersion = this.#version;
     this.#nativeReads.set("", cssText);
-    this.#element?.setAttribute("style", cssText);
+    if (this.#element) {
+      setAttributeOf(this.#element, "style", cssText);
+    }
   }
 }
 

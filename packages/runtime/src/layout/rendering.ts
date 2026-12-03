@@ -1,3 +1,4 @@
+import { hasAttributeOf } from "../attribute-access.js";
 import {
   CSSStyleDeclaration,
   type NativeDeclarations,
@@ -728,7 +729,7 @@ export function styloCheckVisibility(style: CSSStyleDeclaration, flags: number):
 }
 
 export function elementDisplay(element: Element): string {
-  if (element.hasAttribute("hidden")) {
+  if (hasAttributeOf(element, "hidden")) {
     return "none";
   }
   return computedStyleFor(element).display;

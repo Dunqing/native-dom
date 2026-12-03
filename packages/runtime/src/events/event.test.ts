@@ -700,3 +700,95 @@ it("finds attribute event handlers added after a dispatch saw none", () => {
   parsed.document.querySelector("button")!.dispatchEvent(new parsed.Event("click"));
   expect(state.calls).toEqual(["main", "span", "parsed"]);
 });
+
+// user-event cancels an event, then shadows `defaultPrevented` and `preventDefault` on it
+// before dispatching; Chromium 158 still sees it canceled.
+function canceledWithShadowedFlag(window: Window): NativeEvent {
+  const event = new window.MouseEvent("click", { bubbles: true, cancelable: true });
+  event.preventDefault();
+  Object.defineProperty(event, "defaultPrevented", { get: () => false });
+  return event as unknown as NativeEvent;
+}
+
+it("returns and acts on the canceled flag, not a shadowed defaultPrevented", async () => {
+  const window = new Window({ url: "http://localhost/" });
+  const { document } = window;
+  document.body.innerHTML =
+    '<label id=l><span>x</span><input id=i type=checkbox></label><a id=a href="#jump">a</a>' +
+    "<input type=checkbox id=c>";
+  const byId = (id: string) => document.getElementById(id) as unknown as HTMLElement;
+  const checked = (id: string) => (byId(id) as unknown as { checked: boolean }).checked;
+
+  expect([byId("l").dispatchEvent(canceledWithShadowedFlag(window)), checked("i")]).toEqual([
+    false,
+    false
+  ]);
+  expect([byId("c").dispatchEvent(canceledWithShadowedFlag(window)), checked("c")]).toEqual([
+    false,
+    false
+  ]);
+  expect(byId("a").dispatchEvent(canceledWithShadowedFlag(window))).toBe(false);
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(window.location.hash).toBe("");
+  window.close();
+});
+
+it("cancels and stops through returnValue and cancelBubble without the replaced methods", () => {
+  const window = new Window();
+  const element = window.document.createElement("div");
+  window.document.body.append(element);
+  const calls: string[] = [];
+  element.addEventListener("click", (event) => {
+    Object.defineProperty(event, "preventDefault", { value: () => calls.push("preventDefault") });
+    Object.defineProperty(event, "stopPropagation", {
+      value: () => calls.push("stopPropagation")
+    });
+    event.returnValue = false;
+    event.cancelBubble = true;
+  });
+  window.document.body.addEventListener("click", () => calls.push("body"));
+
+  const result = element.dispatchEvent(
+    new window.Event("click", { bubbles: true, cancelable: true })
+  );
+
+  expect([result, calls]).toEqual([false, []]);
+});
+
+it("dispatches by the event's type, not a shadowed type property", () => {
+  const window = new Window();
+  const element = window.document.createElement("div");
+  const calls: string[] = [];
+  element.addEventListener("click", () => calls.push("click"));
+  element.addEventListener("other", () => calls.push("other"));
+  const event = new window.Event("click");
+  Object.defineProperty(event, "type", { value: "other" });
+
+  element.dispatchEvent(event);
+
+  expect(calls).toEqual(["click"]);
+});
+
+it("computes composedPath() from the current target, not a shadowed currentTarget", () => {
+  // Solid's event delegation shadows currentTarget; expected path read from Chromium 158.
+  const window = new Window();
+  const { document } = window;
+  document.body.innerHTML = "<div id=outside></div><div id=host></div>";
+  const shadowRoot = document.getElementById("host")!.attachShadow({ mode: "closed" });
+  const button = shadowRoot.appendChild(document.createElement("button"));
+  button.id = "b";
+  let path: unknown[] = [];
+  shadowRoot.addEventListener("click", (event) => {
+    Object.defineProperty(event, "currentTarget", {
+      configurable: true,
+      value: document.getElementById("outside")
+    });
+    path = event
+      .composedPath()
+      .map((node) => (node as { id?: string }).id || (node as { nodeName?: string }).nodeName);
+  });
+
+  button.click();
+
+  expect(path).toEqual(["b", "#document-fragment", "host", "BODY", "HTML", "#document", undefined]);
+});

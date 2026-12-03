@@ -7,6 +7,7 @@
 // edge of the hard line or the scope. With no layout there is no wrapping,
 // so a line ends only at a hard break; "line", "paragraph" and "sentence"
 // moves, which need positions on a laid-out line, do nothing.
+import { getAttributeOf } from "../attribute-access.js";
 import { isTextNode } from "../character-data-utils.js";
 import type { Document, Element, Node } from "../index.js";
 
@@ -240,7 +241,7 @@ class TextModel {
     // Inside an editing host the caret steps over a non-editable element.
     if (
       ATOMIC_ELEMENTS.has(name) ||
-      (this.editable && element.getAttribute("contenteditable")?.toLowerCase() === "false")
+      (this.editable && getAttributeOf(element, "contenteditable")?.toLowerCase() === "false")
     ) {
       this.#push(UNIT_ATOMIC, node, 0, "￼");
       this.#atLineStart = false;
@@ -319,7 +320,7 @@ function editingScope(document: Document, node: Node): [Element, boolean] | null
   let element: Element | null =
     node.nodeType === ELEMENT_NODE ? (node as Element) : node.parentElement;
   for (; element; element = element.parentElement) {
-    const value = element.getAttribute("contenteditable");
+    const value = getAttributeOf(element, "contenteditable");
     if (value === null) {
       continue;
     }

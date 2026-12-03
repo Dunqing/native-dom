@@ -1,5 +1,6 @@
 // Helpers shared by the DOM core classes: name validation, pre-insertion checks, namespace
 // lookups, mutation records and the constants they use.
+import { getAttributeOf } from "../attribute-access.js";
 import { createRequire } from "node:module";
 import { Attr } from "../attribute-nodes.js";
 import {
@@ -262,7 +263,7 @@ export function assignedSlotFor(node: Node, openOnly: boolean): HTMLSlotElement 
     const slot = manualSlotForNode(node);
     return slot && slot.getRootNode() === root ? slot : null;
   }
-  const name = node instanceof Element ? (node.getAttribute("slot") ?? "") : "";
+  const name = node instanceof Element ? (getAttributeOf(node, "slot") ?? "") : "";
   for (const slot of root.querySelectorAll("slot")) {
     if ((slot as HTMLSlotElement).name === name) {
       return slot as HTMLSlotElement;

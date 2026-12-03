@@ -1,4 +1,6 @@
+import { getAttributeOf, hasAttributeOf } from "./attribute-access.js";
 import { isShadowIncludingInclusiveAncestor } from "./dom-utils.js";
+import { isContentEditableElement } from "./html-helpers.js";
 import { Event, trustedEvent } from "./events/event.js";
 import { FocusEvent } from "./events/ui-events.js";
 import { HAPPY_DOM_API } from "./internal-symbols.js";
@@ -43,19 +45,20 @@ export function noteUserKeyboardInput(
  * user-input hook instead.
  */
 export function noteInputModality(target: Element, event: Event): void {
-  if (!event.isTrusted) {
+  if (!event._trustedFlag) {
     return;
   }
   const document = target.ownerDocument;
   if (!document) {
     return;
   }
-  if (event.type === "keydown") {
+  const type = event._internalType;
+  if (type === "keydown") {
     noteUserKeyboardInput(
       document,
       event as unknown as Parameters<typeof noteUserKeyboardInput>[1]
     );
-  } else if (event.type === "mousedown") {
+  } else if (type === "mousedown") {
     document._noteUserInput("pointerPress");
   }
 }
@@ -113,10 +116,10 @@ function focusVisibleFor(
   if (requested !== undefined) {
     return requested;
   }
-  const html = element as unknown as { isContentEditable?: boolean; type?: string };
+  const html = element as unknown as { type?: string };
   if (
     element.localName === "textarea" ||
-    html.isContentEditable ||
+    isContentEditableElement(element) ||
     (element.localName === "input" &&
       TEXT_ENTRY_INPUT_TYPES.has((html.type ?? "text").toLowerCase()))
   ) {
@@ -190,7 +193,7 @@ const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
  * editing hosts). Disabled and inert elements are excluded by the caller.
  */
 export function isFocusableArea(element: Element): boolean {
-  const tabIndex = element.getAttribute("tabindex");
+  const tabIndex = getAttributeOf(element, "tabindex");
   if (tabIndex !== null && /^\s*[+-]?\d+/.test(tabIndex)) {
     return true;
   }
@@ -198,7 +201,7 @@ export function isFocusableArea(element: Element): boolean {
   if (namespace === SVG_NAMESPACE) {
     return (
       element.localName === "a" &&
-      (element.hasAttribute("href") || element.hasAttributeNS(XLINK_NAMESPACE, "href"))
+      (hasAttributeOf(element, "href") || element.hasAttributeNS(XLINK_NAMESPACE, "href"))
     );
   }
   if (namespace !== HTML_NAMESPACE) {
@@ -207,7 +210,7 @@ export function isFocusableArea(element: Element): boolean {
   switch (element.localName) {
     case "a":
     case "area":
-      return element.hasAttribute("href");
+      return hasAttributeOf(element, "href");
     case "button":
     case "select":
     case "textarea":
@@ -218,10 +221,10 @@ export function isFocusableArea(element: Element): boolean {
     case "dialog":
       return true;
     case "input":
-      return (element.getAttribute("type") ?? "").trim().toLowerCase() !== "hidden";
+      return (getAttributeOf(element, "type") ?? "").trim().toLowerCase() !== "hidden";
     case "audio":
     case "video":
-      return element.hasAttribute("controls");
+      return hasAttributeOf(element, "controls");
     case "summary": {
       const details = element.parentElement;
       return (
@@ -247,11 +250,11 @@ function firstSummaryChild(details: Element): Element | null {
 }
 
 function isEditingHost(element: HTMLElement): boolean {
-  if (!element.isContentEditable) {
+  if (!isContentEditableElement(element)) {
     return false;
   }
   const parent = element.parentElement;
-  return !(parent instanceof HTMLElement && parent.isContentEditable);
+  return !(parent instanceof HTMLElement && isContentEditableElement(parent));
 }
 
 function delegatingShadowRoot(host: Element): ShadowRoot | null {
@@ -340,7 +343,7 @@ export function dialogFocusDelegate(dialog: Element): Element | null {
 export function popoverAutofocusDelegate(popover: Element): Element | null {
   return firstInFlatSubtree(
     popover,
-    (element) => element.hasAttribute("autofocus") && canFocus(element)
+    (element) => hasAttributeOf(element, "autofocus") && canFocus(element)
   );
 }
 
@@ -517,13 +520,13 @@ function isRenderedForFocus(element: Element): boolean {
 /** The first img element in `area`'s tree whose usemap names the area's map. */
 function imageUsingMap(area: Element): Element | null {
   const map = area.closest("map");
-  const name = map?.getAttribute("name") || map?.id;
+  const name = (map && getAttributeOf(map, "name")) || map?.id;
   if (!map || !name) {
     return null;
   }
   const root = map.getRootNode() as unknown as { querySelectorAll?(s: string): Iterable<Element> };
   for (const image of root.querySelectorAll?.("img[usemap]") ?? []) {
-    if (image.getAttribute("usemap") === `#${name}`) {
+    if (getAttributeOf(image, "usemap") === `#${name}`) {
       return image;
     }
   }
@@ -662,7 +665,9 @@ function isInertElement(element: Element): boolean {
   }
   let current: Element | null = element;
   while (current) {
-    if (current instanceof HTMLElement && current.inert) {
+    // The attribute, not the `inert` property, which a page can replace (Base UI's
+    // FloatingFocusManager tests set HTMLElement.prototype.inert).
+    if (current instanceof HTMLElement && hasAttributeOf(current, "inert")) {
       return true;
     }
     current = current.parentElement;
@@ -891,7 +896,7 @@ function precedesPoint(element: Element, point: StartingPoint): boolean {
 
 /** An element's tabindex, or its default (0 for a focusable area); null when it has none. */
 function sequentialTabIndex(element: Element): number | null {
-  const attribute = element.getAttribute("tabindex");
+  const attribute = getAttributeOf(element, "tabindex");
   if (attribute !== null && /^\s*[+-]?\d+/.test(attribute)) {
     return Number.parseInt(attribute, 10);
   }

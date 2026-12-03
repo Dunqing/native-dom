@@ -1,3 +1,4 @@
+import { getAttributeOf } from "./attribute-access.js";
 import { Element, HTMLElement, HTMLInputElement, type Document, type Node } from "./index.js";
 import type { NodeId } from "./node-id.js";
 import { NodeIdRange } from "./query-results.js";
@@ -196,7 +197,7 @@ export class NodeCollection<T extends Node = Node> {
       const item = self.item(index);
       if (
         item instanceof Element &&
-        (item.id === name || (isHTMLNamespaced(item) && item.getAttribute("name") === name))
+        (item.id === name || (isHTMLNamespaced(item) && getAttributeOf(item, "name") === name))
       ) {
         matches.push(item);
       }
@@ -280,7 +281,7 @@ export class NodeCollection<T extends Node = Node> {
       if (id && !Reflect.has(this, id) && !isNodeListIndex(id, this.length)) {
         keys.add(id);
       }
-      const name = isHTMLNamespaced(item) ? item.getAttribute("name") : null;
+      const name = isHTMLNamespaced(item) ? getAttributeOf(item, "name") : null;
       if (name && !Reflect.has(this, name) && !isNodeListIndex(name, this.length)) {
         keys.add(name);
       }

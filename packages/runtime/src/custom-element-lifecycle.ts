@@ -1,3 +1,4 @@
+import { getAttributeOf } from "./attribute-access.js";
 import { DOMException } from "./errors.js";
 import { definitionForConstructor } from "./custom-element-definitions.js";
 import type { CustomElementConstructor, CustomElementDefinition } from "./custom-elements.js";
@@ -244,7 +245,7 @@ function customElementDefinitionFor(element: Element): CustomElementDefinition |
 function customElementDefinitionNameFor(element: Element): string | null {
   const isValue =
     (element as unknown as Record<symbol, unknown>)[elementIsValueSymbol] ??
-    element.getAttribute("is");
+    getAttributeOf(element, "is");
   if (isValue !== null && isValue !== undefined) {
     const name = String(isValue).toLowerCase();
     return name.includes("-") ? name : null;

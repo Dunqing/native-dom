@@ -1,0 +1,46 @@
+# Internal state, not page-overridable properties
+
+The runtime's own algorithms (dispatch, activation behavior, focus, editing, forms,
+dialogs, serialization, cloning) read and change state through internal accessors, never
+through the IDL attributes and methods a page or test can shadow or replace. Browsers
+work on their internal state, so in Chromium 158 an override only changes what script
+that reads the property sees.
+
+Pages do override them. user-event cancels an event and then shadows `defaultPrevented`
+and `preventDefault` on it, so activation behavior that read `defaultPrevented` ran twice
+(t213, 6 base-ui-solid tests). Base UI's FloatingFocusManager tests set
+`HTMLElement.prototype.inert`, which made every element unfocusable (7 tests). Solid's
+event delegation shadows `currentTarget`, which `composedPath()` read (t232, 1 test).
+Spies and wrappers on `Element.prototype.setAttribute` saw the runtime's own class,
+style and dialog writes.
+
+## The accessors
+
+- Events: `Event` keeps its state in private fields and exposes it to the runtime as
+  `_canceled`, `_internalType`, `_internalTarget`, `_bubblesFlag`, `_composedFlag` and
+  `_trustedFlag`, beside the older `_propagationStopped` and `_dispatching`. `_cancel()`
+  is `preventDefault()`'s steps, for `returnValue = false` and a window `onerror` that
+  returns true. `cancelBubble = true` sets the stop flag directly.
+- Attributes: `getAttributeOf`, `hasAttributeOf`, `setAttributeOf` and
+  `removeAttributeOf` (`attribute-access.ts`) call the implementations `Element.prototype`
+  defined, captured once it exists.
+- Derived element state has an internal function where the runtime needs it:
+  `isContentEditableElement` (`html-helpers.ts`) for `isContentEditable`; `inert`,
+  `hidden` and `disabled` checks read the attributes.
+
+The underscore accessors are reachable from script, but no page has a reason to override
+them; they cost the same as the getters they replace (one monomorphic prototype getter).
+
+## Not covered
+
+- Internal firing goes through the element's `dispatchEvent` method (`click()`,
+  `reset()`, `checkValidity()`'s invalid event, a checkbox's input and change events),
+  because element classes implement activation behavior in `dispatchEvent` overrides; a
+  page that replaces `dispatchEvent` sees those events. Label activation already calls
+  `HTMLElement.prototype.dispatchEvent` directly.
+- A `once` listener is removed through the target's `removeEventListener`, so that
+  `MediaQueryList` can stop watching resizes.
+- Reads of tree and naming properties (`parentElement`, `localName`, `namespaceURI`,
+  `isConnected`, `id`) and of form control properties whose page overrides keep the
+  value (React's value tracker wraps `value` and `checked` but returns the original
+  getter's value).

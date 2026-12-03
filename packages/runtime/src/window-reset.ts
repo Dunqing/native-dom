@@ -1,6 +1,7 @@
 // Puts a window's own state back as a test file starts with it, so one window can serve
 // several test files in a reused worker (Vitest's `isolate: false`). See
 // docs/design/defaults.md, "Reused workers".
+import { getAttributeOf, removeAttributeOf } from "./attribute-access.js";
 import type { Document, Element, Window } from "./index.js";
 import { happyDOMApiOf } from "./internal-symbols.js";
 import { setLocationHref } from "./platform/platform.js";
@@ -135,7 +136,7 @@ function resetDocumentTree(document: Document): void {
 
 function clearAttributes(element: Element): void {
   for (const name of element.getAttributeNames()) {
-    element.removeAttribute(name);
+    removeAttributeOf(element, name);
   }
 }
 
@@ -147,6 +148,6 @@ function isStyleSheetOwner(node: Element): boolean {
     return true;
   }
   return (
-    node.localName === "link" && /(^|\s)stylesheet(\s|$)/i.test(node.getAttribute("rel") ?? "")
+    node.localName === "link" && /(^|\s)stylesheet(\s|$)/i.test(getAttributeOf(node, "rel") ?? "")
   );
 }

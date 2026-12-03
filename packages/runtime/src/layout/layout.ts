@@ -3,6 +3,7 @@
 // stubs in rendering.ts. Layout is opt-in per window (the `layout` Window option, which
 // the test environments set from `environmentOptions.nativeDom.layout`);
 // NATIVE_DOM_LAYOUT=1 or 0 turns it on or off for every window.
+import { getAttributeOf } from "../attribute-access.js";
 import {
   bumpRenderInputs,
   computedStyleFor,
@@ -591,8 +592,7 @@ function nearestViewport(element: Element): Element | null {
  * layout its width and height attributes when both are absolute. Null when unknown.
  */
 function svgViewBox(svg: Element): [number, number] | null {
-  const viewBox = svg
-    .getAttribute("viewBox")
+  const viewBox = getAttributeOf(svg, "viewBox")
     ?.trim()
     .split(/[\s,]+/)
     .map(Number);
@@ -611,7 +611,7 @@ function svgViewBox(svg: Element): [number, number] | null {
   }
   const reference = outer ? svgViewBox(outer) : null;
   const length = (name: string, axis: 0 | 1) => {
-    const value = (svg.getAttribute(name) ?? "100%").trim();
+    const value = (getAttributeOf(svg, name) ?? "100%").trim();
     if (value.endsWith("%")) {
       return reference ? (reference[axis] * Number(value.slice(0, -1))) / 100 : NaN;
     }
@@ -840,7 +840,7 @@ function isTextField(element: Element): boolean {
   return (
     element.localName === "input" &&
     element.namespaceURI === "http://www.w3.org/1999/xhtml" &&
-    !nonTextInputTypes.has((element.getAttribute("type") ?? "text").toLowerCase())
+    !nonTextInputTypes.has((getAttributeOf(element, "type") ?? "text").toLowerCase())
   );
 }
 

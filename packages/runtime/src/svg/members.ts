@@ -1,3 +1,4 @@
+import { getAttributeOf, setAttributeOf } from "../attribute-access.js";
 import { DOMMatrix } from "../layout/dom-matrix.js";
 import { hasNativeLayout } from "../layout/layout.js";
 import * as svgGeometry from "./geometry.js";
@@ -703,8 +704,8 @@ function defineSVGMembers(prototype: object): void {
         ? animatedNumber(host, "y")
         : animatedLength(host, "y")
   );
-  defineGetter(prototype, "crossOrigin", (host) => host.getAttribute("crossorigin"));
-  defineGetter(prototype, "decoding", (host) => host.getAttribute("decoding") ?? "sync");
+  defineGetter(prototype, "crossOrigin", (host) => getAttributeOf(host, "crossorigin"));
+  defineGetter(prototype, "decoding", (host) => getAttributeOf(host, "decoding") ?? "sync");
   defineGetter(prototype, "preserveAlpha", (host) => animatedBoolean(host, "preserveAlpha"));
   defineGetter(prototype, "orientAngle", (host) =>
     cached(
@@ -821,7 +822,7 @@ function defineSVGAdditions(prototype: object): void {
       return farthest;
     },
     targetElement(host) {
-      const href = host.getAttribute("href") ?? host.getAttribute("xlink:href");
+      const href = getAttributeOf(host, "href") ?? getAttributeOf(host, "xlink:href");
       if (href !== null) {
         return href.startsWith("#")
           ? ((
@@ -846,7 +847,7 @@ function defineSVGAdditions(prototype: object): void {
       if (set !== undefined) {
         return set;
       }
-      const value = (this as unknown as AttributeHost).getAttribute("zoomAndPan");
+      const value = getAttributeOf(this, "zoomAndPan");
       return value === null || value === "magnify" ? 2 : value === "disable" ? 1 : 0;
     },
     set(value: number) {
@@ -864,7 +865,7 @@ function defineSVGAdditions(prototype: object): void {
       return 0;
     },
     getSimpleDuration() {
-      const duration = clockValueSeconds((this as unknown as AttributeHost).getAttribute("dur"));
+      const duration = clockValueSeconds(getAttributeOf(this, "dur"));
       if (duration === null) {
         throw new DOMException(
           "Failed to execute 'getSimpleDuration' on 'SVGAnimationElement': No simple duration defined.",
@@ -889,7 +890,7 @@ function defineSVGAdditions(prototype: object): void {
           "Failed to execute 'setOrientToAngle' on 'SVGMarkerElement': parameter 1 is not of type 'SVGAngle'."
         );
       }
-      (this as unknown as AttributeHost).setAttribute("orient", angle.valueAsString);
+      setAttributeOf(this, "orient", angle.valueAsString);
     }
   });
 }
@@ -957,10 +958,11 @@ function animatedString(
  */
 function hrefAccess(host: AttributeHost): AttributeAccess {
   return {
-    getAttribute: () => host.getAttribute("href") ?? host.getAttribute("xlink:href"),
+    getAttribute: () => getAttributeOf(host, "href") ?? getAttributeOf(host, "xlink:href"),
     setAttribute: (value) =>
-      host.setAttribute(
-        host.getAttribute("href") === null && host.getAttribute("xlink:href") !== null
+      setAttributeOf(
+        host,
+        getAttributeOf(host, "href") === null && getAttributeOf(host, "xlink:href") !== null
           ? "xlink:href"
           : "href",
         value
@@ -1080,14 +1082,14 @@ function defineSVGElementProperties(prototype: object): void {
       // An SVG a is focusable by default, as in Chromium; a missing or
       // invalid tabindex gives that default.
       const host = this as unknown as AttributeHost & { localName: string };
-      const parsed = /^[\t\n\f\r ]*([-+]?\d+)/.exec(host.getAttribute("tabindex") ?? "");
+      const parsed = /^[\t\n\f\r ]*([-+]?\d+)/.exec(getAttributeOf(host, "tabindex") ?? "");
       return parsed ? Number(parsed[1]) : host.localName === "a" ? 0 : -1;
     },
     set(value: number) {
       if (Number(value) === -1) {
         (this as unknown as AttributeHost).removeAttribute?.("tabindex");
       } else {
-        (this as unknown as AttributeHost).setAttribute("tabindex", String(Number(value)));
+        setAttributeOf(this, "tabindex", String(Number(value)));
       }
     }
   });
@@ -1120,7 +1122,7 @@ function svgEventHandler(host: AttributeHost, event: string): ((event: unknown) 
   if (stored) {
     return stored;
   }
-  const source = host.getAttribute(`on${event}`);
+  const source = getAttributeOf(host, `on${event}`);
   if (source === null) {
     return null;
   }
@@ -1150,17 +1152,11 @@ function defineSVGMethods(prototype: object): void {
     },
     setCurrentTime(_time: number) {},
     setOrientToAuto() {
-      (this as unknown as AttributeHost).setAttribute("orient", "auto");
+      setAttributeOf(this, "orient", "auto");
     },
     setStdDeviation(x: number, y: number) {
-      (this as unknown as AttributeHost).setAttribute(
-        "stdDeviationX",
-        formatNumber(numberValue(x))
-      );
-      (this as unknown as AttributeHost).setAttribute(
-        "stdDeviationY",
-        formatNumber(numberValue(y))
-      );
+      setAttributeOf(this, "stdDeviationX", formatNumber(numberValue(x)));
+      setAttributeOf(this, "stdDeviationY", formatNumber(numberValue(y)));
     },
     getNumberOfChars() {
       return 0;
@@ -1298,17 +1294,17 @@ function defineSVGMethods(prototype: object): void {
     configurable: true,
     enumerable: true,
     get() {
-      return (this as unknown as AttributeHost).getAttribute("crossorigin");
+      return getAttributeOf(this, "crossorigin");
     },
     set(value: string | null) {
-      (this as unknown as AttributeHost).setAttribute("crossorigin", String(value));
+      setAttributeOf(this, "crossorigin", String(value));
     }
   });
   Object.defineProperty(prototype, "decoding", {
     configurable: true,
     enumerable: true,
     get() {
-      const value = (this as unknown as AttributeHost).getAttribute("decoding");
+      const value = getAttributeOf(this, "decoding");
       return value === "sync" || value === "async" || value === "auto"
         ? value
         : value
@@ -1316,7 +1312,7 @@ function defineSVGMethods(prototype: object): void {
           : "sync";
     },
     set(value: string) {
-      (this as unknown as AttributeHost).setAttribute("decoding", String(value));
+      setAttributeOf(this, "decoding", String(value));
     }
   });
 }

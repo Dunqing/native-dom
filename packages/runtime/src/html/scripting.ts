@@ -86,7 +86,7 @@ export class HTMLSlotElement extends HTMLElement {
     }
     return Array.from(host.childNodes).filter((node) =>
       node instanceof Element
-        ? (node.getAttribute("slot") ?? "") === name
+        ? (getAttributeOf(node, "slot") ?? "") === name
         : node instanceof Text && name === ""
     );
   }

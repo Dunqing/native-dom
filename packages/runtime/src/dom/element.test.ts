@@ -250,3 +250,42 @@ it("gives parsed elements the parser's namespace and SVG name case, as in Chromi
     "p:xhtml:HTMLParagraphElement"
   ]);
 });
+
+it("doesn't call replaced attribute methods from the runtime's own attribute changes", () => {
+  // As in Chromium 158: classList, dataset, style, reflected properties, URL setters,
+  // dialogs, serialization and cloning use the DOM's attribute algorithms directly.
+  const window = new Window({ url: "http://localhost/" });
+  const { document } = window;
+  document.body.innerHTML = '<div id=d></div><dialog id=g></dialog><a id=a href="/x">a</a>';
+  const prototype = window.Element.prototype as unknown as Record<string, Function>;
+  const names = ["getAttribute", "hasAttribute", "setAttribute", "removeAttribute"];
+  const saved = names.map((name) => prototype[name]);
+  const calls: string[] = [];
+  names.forEach((name, index) => {
+    prototype[name] = function (this: unknown, ...args: unknown[]) {
+      calls.push(`${name}:${String(args[0])}`);
+      return saved[index].apply(this, args);
+    };
+  });
+  try {
+    const div = document.getElementById("d") as unknown as HTMLElement;
+    div.classList.add("x");
+    div.classList.toggle("y");
+    div.dataset.foo = "1";
+    delete div.dataset.foo;
+    div.style.color = "red";
+    div.hidden = true;
+    div.tabIndex = 2;
+    expect(div.outerHTML).toContain('class="x y"');
+    (document.getElementById("a") as unknown as { pathname: string }).pathname = "/y";
+    const dialog = document.getElementById("g") as unknown as { show(): void; close(): void };
+    dialog.show();
+    dialog.close();
+    div.cloneNode(true);
+  } finally {
+    names.forEach((name, index) => {
+      prototype[name] = saved[index];
+    });
+  }
+  expect(calls).toEqual([]);
+});

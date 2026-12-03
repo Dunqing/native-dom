@@ -37,6 +37,7 @@ import {
   removeAttributeOf,
   setAttributeOf
 } from "../attribute-access.js";
+import { isContentEditableElement } from "../html-helpers.js";
 import { ValidityState } from "../layout/geometry.js";
 import { AUTOCAPITALIZE_INHERITING_ELEMENTS, AUTOCAPITALIZE_STATES } from "../html-constants.js";
 import {
@@ -310,15 +311,7 @@ export class HTMLElement extends Element {
   }
 
   get isContentEditable(): boolean {
-    const value = this.contentEditable;
-    if (value === "true" || value === "plaintext-only") {
-      return true;
-    }
-    if (value === "false") {
-      return false;
-    }
-    const parent = this.parentElement;
-    return parent instanceof HTMLElement ? parent.isContentEditable : false;
+    return isContentEditableElement(this);
   }
 
   get autocapitalize(): string {
@@ -1295,10 +1288,11 @@ export class HTMLElement extends Element {
 
   dispatchEvent(event: Event): boolean {
     noteInputModality(this, event);
-    if (event.type !== "click" || !(event instanceof MouseEvent)) {
-      if (event.type === "input" && (this.localName === "input" || this.localName === "textarea")) {
+    const eventType = event._internalType;
+    if (eventType !== "click" || !(event instanceof MouseEvent)) {
+      if (eventType === "input" && (this.localName === "input" || this.localName === "textarea")) {
         getHTMLElementState(this).valueEditedByUser = true;
-      } else if (event.type === "keydown") {
+      } else if (eventType === "keydown") {
         const notCanceled = super.dispatchEvent(event);
         afterKeydown(this._document, event, notCanceled);
         return notCanceled;
@@ -1325,7 +1319,7 @@ export class HTMLElement extends Element {
           // A button's commandfor element takes the place of its popover target.
           const commanded =
             target.localName === "button" &&
-            (target.hasAttribute("commandfor") ||
+            (hasAttributeOf(target, "commandfor") ||
               htmlElementState.get(target)?.commandForElement) &&
             !(
               (target as HTMLButtonElement).form && (target as HTMLButtonElement).type === "submit"
@@ -1333,7 +1327,7 @@ export class HTMLElement extends Element {
             runButtonCommand(target);
           if (
             !commanded &&
-            (target.hasAttribute("popovertarget") ||
+            (hasAttributeOf(target, "popovertarget") ||
               htmlElementState.get(target)?.popoverTargetElement)
           ) {
             runPopoverTargetActivation(target, this);

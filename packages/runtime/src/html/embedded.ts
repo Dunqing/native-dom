@@ -331,7 +331,7 @@ export class HTMLIFrameElement extends HTMLElement {
       }
     };
     const src = getAttributeOf(this, "src");
-    if (!this.hasAttribute("srcdoc") && (src === null || src === "" || src === "about:blank")) {
+    if (!hasAttributeOf(this, "srcdoc") && (src === null || src === "" || src === "about:blank")) {
       fireLoad();
       return;
     }

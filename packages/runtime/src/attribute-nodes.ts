@@ -1,3 +1,4 @@
+import { getAttributeOf } from "./attribute-access.js";
 import { DOMException } from "./errors.js";
 import type { Document, Element } from "./index.js";
 
@@ -472,7 +473,7 @@ export function recordParsedAttributeNamespaces(element: Element): void {
     if (attributeNamespace === undefined || storedAttributeNodeByName(element, name)) {
       continue;
     }
-    const value = element.getAttribute(name);
+    const value = getAttributeOf(element, name);
     if (value !== null) {
       setStoredAttributeNode(element, name, attributeNamespace, value);
     }

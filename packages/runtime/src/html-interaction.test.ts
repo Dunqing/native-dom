@@ -1121,3 +1121,31 @@ describe("focusing elements that are not rendered", () => {
     expect((document.activeElement as unknown as { id: string }).id).toBe("h");
   });
 });
+
+// Chromium 158 reads the attributes, not the properties, which tests replace (Base UI's
+// FloatingFocusManager tests set HTMLElement.prototype.inert; jsdom-era setups define
+// isContentEditable).
+it("decides focusability from the inert and contenteditable attributes, not the properties", () => {
+  const window = new Window();
+  const { document } = window;
+  document.body.innerHTML = "<button id=b>b</button><div id=e contenteditable>e</div>";
+  const prototype = window.HTMLElement.prototype;
+  const inert = Object.getOwnPropertyDescriptor(prototype, "inert")!;
+  const editable = Object.getOwnPropertyDescriptor(prototype, "isContentEditable")!;
+  Object.defineProperty(prototype, "inert", { configurable: true, writable: true, value: true });
+  Object.defineProperty(prototype, "isContentEditable", {
+    configurable: true,
+    writable: true,
+    value: false
+  });
+  try {
+    const focused = (id: string) => {
+      (document.getElementById(id) as unknown as HTMLElement).focus();
+      return (document.activeElement as unknown as { id: string }).id;
+    };
+    expect([focused("b"), focused("e")]).toEqual(["b", "e"]);
+  } finally {
+    Object.defineProperty(prototype, "inert", inert);
+    Object.defineProperty(prototype, "isContentEditable", editable);
+  }
+});
