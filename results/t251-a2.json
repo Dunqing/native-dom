@@ -2,7 +2,7 @@
   "task": "t251",
   "attempt": 2,
   "status": "landed",
-  "research_sha": "7521c5a279475c3c587150acd9d3ee363c955443",
+  "research_sha": "6c533bf5c5f7f70465bade446dcfd2430720d731",
   "research_dir": "research/audit/2026-12-03-t251/ on research/browser-mode-on-native-dom (README.md is the report; cssom/, forms-ua/ and animations/ hold the three parallel reviews with their cases)",
   "main_sha": "09aaeff92b1318559514aafbe8211e06b234e8ac",
   "landed_on_main": "nothing (read-only review)",
@@ -49,7 +49,8 @@
     "9. cssom 2 (high, speed and memory): appending rules with insertRule copies the whole rule list each time (38 ms for 2000 rules, 9.9 s for 32,000) and each appended rule costs about 630 B for its own Stylo sheet. Fix S.",
     "10. forms-ua H2, M4 (high, memory and speed): a presentational-hint block per element defeats Stylo's pointer-compared style sharing (+0.9 to 2.1 KB per element with width/height or SVG presentation attributes), and hints are rebuilt and treated as changed on every attribute sync (a class change on a 1000-cell table with cellpadding: 1.3 ms against 10 us). Fixes M and S.",
     "Next: a sheet with @IMPORT in another case enters the process-wide contents cache and aborts the process from a second thread (cssom 3); :has() isn't invalidated for insertions inside display:none subtrees (C5, fix S tried); stylesheet :target never follows the fragment (forms-ua M1); ::part() never matches and isn't a documented gap (C7); getComputedStyle(el, '::before') and reads inside display:none re-resolve the style each time, 5-8x and 4x a normal read (C6).",
-    "Candidate fixes for C1, C2a, C3 and C5 were tried only in a scratch worktree (experiment/candidate-fixes.diff, not gated, on no branch): the verify-mode fuzzer then passes 80 of 80 seeds without moves (63 of 80 on main); with moves 18 of 80 still fail."
+    "Candidate fixes for C1, C2a, C3 and C5 were tried only in a scratch worktree (experiment/candidate-fixes.diff, not gated, on no branch): the verify-mode fuzzer then passes 80 of 80 seeds without moves (63 of 80 on main); with moves 18 of 80 still fail.",
+    "Unsafe fast paths (brief update, decisions.md 2026-12-03 ~05:58): none recommended in stylo/ now. No cost found comes from bounds checks or validation; the safe fixes above are worth 10 to 1000 times, and a checked-access saving in the traversal is an estimated 2-4% of a flush that is 1-2% of suite CPU. Four candidates with invariants and estimates (unmeasured) are in the README section \"Unsafe fast paths\", plus a note for audit B on the Shared raw pointers."
   ],
   "gotchas": [
     "Subagents can't write report files (the Write tool refuses them); their reports come back as text and the lead saves them.",
