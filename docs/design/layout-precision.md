@@ -58,6 +58,15 @@ results are brought to Chromium's values and what still differs.
   `scroll-padding`, with percentages of the scrollport, as snapping already did.
 - **Text fields scroll.** A single-line text input's `scrollLeft` is settable
   within its value's overflow, as Chromium's is through its inner editor.
+- **Hit-testing paint order.** `elementFromPoint` walks boxes in reverse CSS 2.1
+  Appendix E order (`layout/hit.rs`), built in one pass on the first hit test
+  after a layout: per stacking context, the box, negative z-index layers, in-flow
+  blocks, floats, inline content (spans and atomic inlines), then z-index 0 and
+  `auto` layers and positive ones. A positioned box with `z-index: auto` paints
+  with the z-index 0 layers but leaves its positioned descendants and stacking
+  contexts to the enclosing context; floats and atomic inlines paint atomically
+  the same way. Stacking contexts follow Chromium's triggers, including
+  `will-change: z-index|position|contain` (labeled in `creates_context`).
 
 ## Known differences
 
@@ -76,3 +85,7 @@ results are brought to Chromium's values and what still differs.
   values, but treats `shape()` and `url()` references to an SVG `<clipPath>` as
   `none` (Chromium clips to them), and a lone geometry box ignores
   `border-radius`.
+- In hit testing, the text of an inline formatting context root that isn't in a
+  span belongs to the root's block box, so a later block's background overlapping
+  it (a negative margin) is hit instead, where Chromium hits the text's element.
+  Flex and grid items paint as blocks, not atomically as the specs say.

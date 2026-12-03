@@ -667,6 +667,107 @@ fn clip_path_creates_a_stacking_context() {
     assert_eq!(top, vec![doc.id("over")]);
 }
 
+/// CSS 2.1 Appendix E: a positioned box with `z-index: auto` paints as if it created a
+/// stacking context, but its positioned descendants stay in the enclosing one. Results
+/// match Chromium 158 (t253 probes stack-zauto-parent and hit-dropdown-pattern).
+#[test]
+fn positioned_boxes_without_z_index_leave_their_layers_to_the_enclosing_context() {
+    let doc = layout(
+        "<div style='position:relative'><div style='position:relative'>\
+           <div id=a style='position:absolute; z-index:10; left:0; top:0; width:100px; height:100px'></div>\
+         </div></div>\
+         <div id=b style='position:absolute; z-index:5; left:0; top:0; width:100px; height:100px'></div>",
+        "body { margin: 0 }",
+    );
+    let top = |x, y| doc.layout.hit_test(x, y, (0.0, 0.0), false, |_| false)[0];
+    assert_eq!(top(50.0, 50.0), doc.id("a"));
+    let doc = layout(
+        "<div style='position:relative; height:30px'>\
+           <button id=trigger>Open</button>\
+           <ul id=menu style='position:absolute; z-index:1000; top:30px; left:0; width:200px; height:200px; margin:0; padding:0; list-style:none'>\
+             <li id=item style='height:30px'>Item</li></ul></div>\
+         <div style='position:relative; z-index:1; height:300px'><button id=other>Other</button></div>",
+        "body { margin: 0 }",
+    );
+    let top = |x, y| doc.layout.hit_test(x, y, (0.0, 0.0), false, |_| false)[0];
+    assert_eq!(top(20.0, 40.0), doc.id("item"));
+    assert_eq!(top(20.0, 10.0), doc.id("trigger"));
+    // Two positioned siblings with `z-index: auto` paint in tree order, each with its
+    // in-flow content: the later one's child is above the earlier one.
+    let doc = layout(
+        "<div id=p1 style='position:relative; width:100px; height:100px'><div id=c1 style='height:100px'></div></div>\
+         <div id=p2 style='position:relative; width:100px; height:100px; margin-top:-50px'><div id=c2 style='height:100px'></div></div>",
+        "body { margin: 0 }",
+    );
+    let top = |x, y| doc.layout.hit_test(x, y, (0.0, 0.0), false, |_| false)[0];
+    assert_eq!(top(50.0, 25.0), doc.id("c1"));
+    assert_eq!(top(50.0, 75.0), doc.id("c2"));
+}
+
+/// The stacking-context triggers besides `z-index`, `opacity`, `transform` and
+/// `clip-path`: inside each, #inner (z-index 10) stays below #over (z-index 5).
+#[test]
+fn stacking_context_triggers_contain_their_layers() {
+    for trigger in [
+        "will-change:transform",
+        "will-change:opacity",
+        "translate:0px",
+        "rotate:0deg",
+        "scale:1",
+        "isolation:isolate",
+        "filter:blur(0)",
+        "backdrop-filter:blur(0)",
+        "mix-blend-mode:multiply",
+        "contain:paint",
+        "contain:layout",
+        "perspective:100px",
+        "position:fixed; inset:0",
+        "position:sticky",
+    ] {
+        let doc = layout(
+            &format!(
+                "<div style='{trigger}'>\
+                   <div id=inner style='position:absolute; z-index:10; left:0; top:0; width:100px; height:100px'></div></div>\
+                 <div id=over style='position:absolute; z-index:5; left:0; top:0; width:100px; height:100px'></div>"
+            ),
+            "body { margin: 0 }",
+        );
+        let top = doc
+            .layout
+            .hit_test(50.0, 50.0, (0.0, 0.0), false, |_| false);
+        assert_eq!(top, vec![doc.id("over")], "{trigger}");
+    }
+    // A negative z-index child of an isolated box paints above the box's background.
+    let doc = layout(
+        "<div id=card style='isolation:isolate; width:100px; height:100px'>\
+           <div id=bg style='position:absolute; z-index:-1; left:0; top:0; width:100px; height:100px'></div></div>",
+        "body { margin: 0 }",
+    );
+    let top = doc
+        .layout
+        .hit_test(50.0, 50.0, (0.0, 0.0), false, |_| false);
+    assert_eq!(top, vec![doc.id("bg")]);
+}
+
+/// Floats paint above in-flow blocks, and inline content above both, whatever the tree
+/// order (CSS 2.1 Appendix E, steps 4, 5 and 7).
+#[test]
+fn floats_paint_above_blocks_and_inline_content_above_floats() {
+    let doc = layout(
+        "<div id=f style='float:left; width:100px; height:100px'></div>\
+         <div id=blk style='width:200px; height:100px'></div>\
+         <div id=a style='height:40px'><span id=s>text</span></div>\
+         <div id=cover style='height:40px; margin-top:-40px'></div>",
+        "body { margin: 0; font: 16px/20px Arial }",
+    );
+    let top = |x, y| doc.layout.hit_test(x, y, (0.0, 0.0), false, |_| false)[0];
+    assert_eq!(top(50.0, 50.0), doc.id("f"));
+    assert_eq!(top(150.0, 50.0), doc.id("blk"));
+    // A later block's background doesn't cover an earlier block's span.
+    assert_eq!(top(5.0, 110.0), doc.id("s"));
+    assert_eq!(top(300.0, 110.0), doc.id("cover"));
+}
+
 /// getComputedStyle's insets are in the element's own CSS px (Chromium's
 /// `ZoomAdjustedPixelValue`): a fixed length reports what was specified, and percentages
 /// truncate to layout units in zoomed px before unzooming. Values from Chromium 158.

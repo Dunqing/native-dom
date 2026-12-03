@@ -20,24 +20,87 @@ fn is_positioned(style: &ComputedValues) -> bool {
     )
 }
 
-/// The z-index of a box painted as a layer, or `None` when it paints in normal flow.
-fn layer(style: &ComputedValues, parent_is_flex_or_grid: bool) -> Option<i32> {
-    let z = match style.get_position().z_index {
-        GenericZIndex::Integer(z) => Some(z),
-        GenericZIndex::Auto => None,
-    };
-    // A `clip-path` other than `none` creates a stacking context (CSS Masking 1 §3.1).
-    let creates_context = style.get_effects().opacity < 1.0
-        || !style.get_box().transform.0.is_empty()
+/// Whether a box with `style` establishes a stacking context whatever its `z-index`,
+/// as Chromium decides (`ComputedStyle::IsStackingContextWithoutContainment` and
+/// containment): `opacity`, transforms and `perspective`, `clip-path` (CSS Masking 1
+/// §3.1), masks, filters, `mix-blend-mode`, `isolation`, `position: fixed|sticky`,
+/// layout or paint containment, and `will-change` naming one of those properties.
+fn creates_context(style: &ComputedValues) -> bool {
+    use style::computed_values::isolation::T as Isolation;
+    use style::computed_values::mix_blend_mode::T as MixBlendMode;
+    use style::computed_values::position::T as Position;
+    use style::values::computed::{Contain, ContainerType};
+    use style::values::specified::box_::WillChangeBits;
+    let b = style.get_box();
+    let effects = style.get_effects();
+    // Chromium (`HasPropertyThatCreatesStackingContext`) counts `will-change` naming any
+    // of these, `z-index`, `position` and `contain` included, whatever the box's position.
+    let will_change = WillChangeBits::STACKING_CONTEXT_UNCONDITIONAL
+        | WillChangeBits::TRANSFORM
+        | WillChangeBits::OPACITY
+        | WillChangeBits::PERSPECTIVE
+        | WillChangeBits::Z_INDEX
+        | WillChangeBits::CONTAIN
+        | WillChangeBits::VIEW_TRANSITION_NAME;
+    effects.opacity < 1.0
+        || b.has_transform_or_perspective()
+        || !matches!(
+            b.offset_path,
+            style::values::computed::motion::OffsetPath::None
+        )
         || !matches!(
             style.get_svg().clip_path,
             style::values::computed::basic_shape::ClipPath::None
         )
-        || (z.is_some() && (is_positioned(style) || parent_is_flex_or_grid));
-    if creates_context || is_positioned(style) {
-        Some(z.unwrap_or(0))
+        || style
+            .get_svg()
+            .mask_image
+            .0
+            .iter()
+            .any(|image| !matches!(image, style::values::computed::image::Image::None))
+        || !effects.filter.0.is_empty()
+        || !effects.backdrop_filter.0.is_empty()
+        || effects.mix_blend_mode != MixBlendMode::Normal
+        || b.isolation == Isolation::Isolate
+        || matches!(b.position, Position::Fixed | Position::Sticky)
+        || b.contain.intersects(Contain::LAYOUT | Contain::PAINT)
+        || b.container_type
+            .intersects(ContainerType::SIZE | ContainerType::INLINE_SIZE)
+        || b.will_change.bits.intersects(will_change)
+}
+
+/// How a box paints in its parent's stacking context (CSS 2.1 Appendix E).
+#[derive(Clone, Copy)]
+enum Paint {
+    /// A stacking context, with its `z-index` (0 for `auto`).
+    Context(i32),
+    /// A positioned box with `z-index: auto` that creates no stacking context: painted
+    /// with the z-index 0 layers as if it created one, but its positioned descendants
+    /// and the stacking contexts among its descendants belong to the enclosing context.
+    Positioned,
+    /// A float: painted after the in-flow blocks, as if it created a stacking context
+    /// in the same sense as a positioned box with `z-index: auto`.
+    Float,
+    /// In-flow content: a block, or an atomic inline in an inline formatting context
+    /// (painted with the inline content, atomically, like a float).
+    Flow,
+}
+
+fn paint_of(style: &ComputedValues, parent_is_flex_or_grid: bool) -> Paint {
+    let positioned = is_positioned(style);
+    let z = match style.get_position().z_index {
+        // `z-index` applies to positioned boxes and to flex and grid items.
+        GenericZIndex::Integer(z) if positioned || parent_is_flex_or_grid => Some(z),
+        _ => None,
+    };
+    if z.is_some() || creates_context(style) {
+        Paint::Context(z.unwrap_or(0))
+    } else if positioned {
+        Paint::Positioned
+    } else if style.get_box().float != style::computed_values::float::T::None {
+        Paint::Float
     } else {
-        None
+        Paint::Flow
     }
 }
 
@@ -49,61 +112,170 @@ pub(super) struct PaintOrder {
     clip_owner: Vec<u32>,
 }
 
-impl LayoutEngine {
-    /// Spans of the inline formatting context rooted at `root`, in tree order.
-    fn spans_of(&self, root: u32, out: &mut Vec<u32>) {
-        if self.boxes[root as usize].inline.is_none() {
-            return;
-        }
-        for (index, b) in self.boxes.iter().enumerate().skip(root as usize + 1) {
-            if b.kind == Kind::Span && b.inline_root == root {
-                out.push(index as u32);
-            }
-        }
-    }
+/// A layer of a stacking context: a child context, or a positioned box with
+/// `z-index: auto` whose painting order is `PaintBuild::positioned[start..end]`.
+struct Layer {
+    z: i32,
+    /// Tree order, which breaks ties between equal z-indices.
+    seq: u32,
+    context: u32,
+    start: u32,
+    end: u32,
+}
 
-    fn paint_context(&self, root: u32, out: &mut Vec<u32>) {
+/// The content of a box painted atomically (a stacking context, a positioned box, a
+/// float or an atomic inline), by phase: the box itself, then its in-flow block
+/// descendants, its floats and its inline content (spans and atomic inlines), each in
+/// tree order. Layers found inside go to the enclosing context.
+#[derive(Default)]
+struct Phases {
+    blocks: Vec<u32>,
+    floats: Vec<u32>,
+    inlines: Vec<u32>,
+}
+
+impl Phases {
+    fn emit(self, root: u32, out: &mut Vec<u32>) {
         out.push(root);
-        self.spans_of(root, out);
-        let mut normal = Vec::new();
-        let mut layered: Vec<(i32, usize, u32)> = Vec::new();
-        self.collect_flow(root, &mut normal, &mut layered);
-        layered.sort_by_key(|(z, seq, _)| (*z, *seq));
-        for &(z, _, b) in &layered {
-            if z < 0 {
-                self.paint_context(b, out);
-            }
-        }
-        out.extend(normal);
-        for &(z, _, b) in &layered {
-            if z >= 0 {
-                self.paint_context(b, out);
-            }
-        }
+        out.extend(self.blocks);
+        out.extend(self.floats);
+        out.extend(self.inlines);
+    }
+}
+
+/// Builds the painting order in one pass over the box tree: each box is visited once,
+/// and an inline formatting context's spans come from its atoms.
+struct PaintBuild<'a> {
+    engine: &'a LayoutEngine,
+    /// The painting order of every positioned box with `z-index: auto`, each a range.
+    positioned: Vec<u32>,
+}
+
+impl PaintBuild<'_> {
+    fn context(&mut self, root: u32, out: &mut Vec<u32>) {
+        let mut layers = Vec::new();
+        let mut phases = Phases::default();
+        self.walk(root, &mut phases, &mut layers);
+        layers.sort_by_key(|l| (l.z, l.seq));
+        out.push(root);
+        let split = layers.partition_point(|l| l.z < 0);
+        self.layers(&layers[..split], out);
+        out.extend(phases.blocks);
+        out.extend(phases.floats);
+        out.extend(phases.inlines);
+        self.layers(&layers[split..], out);
     }
 
-    fn collect_flow(&self, b: u32, normal: &mut Vec<u32>, layered: &mut Vec<(i32, usize, u32)>) {
-        use style::values::specified::box_::DisplayInside;
-        let display = self.boxes[b as usize].style.clone_display().inside();
-        let flex_or_grid = matches!(display, DisplayInside::Flex | DisplayInside::Grid);
-        for &child in &self.boxes[b as usize].children {
-            let style = &self.boxes[child as usize].style;
-            if let Some(z) = layer(style, flex_or_grid) {
-                let seq = layered.len();
-                layered.push((z, seq, child));
+    fn layers(&mut self, layers: &[Layer], out: &mut Vec<u32>) {
+        for layer in layers {
+            if layer.context != NONE {
+                self.context(layer.context, out);
             } else {
-                normal.push(child);
-                self.spans_of(child, normal);
-                self.collect_flow(child, normal, layered);
+                out.extend_from_slice(&self.positioned[layer.start as usize..layer.end as usize]);
             }
         }
     }
 
+    /// Collects the descendants of `b`, a box in `phases`'s atomic unit.
+    fn walk(&mut self, b: u32, phases: &mut Phases, layers: &mut Vec<Layer>) {
+        use super::inline::AtomKind;
+        use style::values::specified::box_::DisplayInside;
+        let engine = self.engine;
+        let lbox = &engine.boxes[b as usize];
+        if let Some(inline) = &lbox.inline {
+            // An inline formatting context root: its children are its atomic inlines,
+            // and its atoms hold its spans, `<br>`s and those children in tree order.
+            debug_assert_eq!(
+                inline
+                    .atoms
+                    .iter()
+                    .filter(|a| a.kind == AtomKind::Atomic)
+                    .count(),
+                lbox.children.len()
+            );
+            for atom in &inline.atoms {
+                match atom.kind {
+                    AtomKind::SpanStart => phases.inlines.push(atom.target),
+                    AtomKind::Break if atom.target != NONE => phases.inlines.push(atom.target),
+                    AtomKind::Atomic => self.child(atom.target, false, true, phases, layers),
+                    _ => {}
+                }
+            }
+        } else {
+            let display = lbox.style.clone_display().inside();
+            let flex_or_grid = matches!(display, DisplayInside::Flex | DisplayInside::Grid);
+            for &child in &lbox.children {
+                self.child(child, flex_or_grid, false, phases, layers);
+            }
+        }
+    }
+
+    /// The phases of `b`, painted atomically.
+    fn atomic(&mut self, b: u32, layers: &mut Vec<Layer>) -> Phases {
+        let mut own = Phases::default();
+        self.walk(b, &mut own, layers);
+        own
+    }
+
+    fn child(
+        &mut self,
+        child: u32,
+        parent_is_flex_or_grid: bool,
+        inline: bool,
+        phases: &mut Phases,
+        layers: &mut Vec<Layer>,
+    ) {
+        let style = &self.engine.boxes[child as usize].style;
+        match paint_of(style, parent_is_flex_or_grid) {
+            Paint::Context(z) => layers.push(Layer {
+                z,
+                seq: layers.len() as u32,
+                context: child,
+                start: 0,
+                end: 0,
+            }),
+            Paint::Positioned => {
+                // Pushed before its descendants' layers, which follow it in tree order.
+                let at = layers.len();
+                layers.push(Layer {
+                    z: 0,
+                    seq: at as u32,
+                    context: NONE,
+                    start: 0,
+                    end: 0,
+                });
+                let own = self.atomic(child, layers);
+                let start = self.positioned.len() as u32;
+                own.emit(child, &mut self.positioned);
+                layers[at].start = start;
+                layers[at].end = self.positioned.len() as u32;
+            }
+            Paint::Float => {
+                let own = self.atomic(child, layers);
+                own.emit(child, &mut phases.floats);
+            }
+            Paint::Flow if inline => {
+                let own = self.atomic(child, layers);
+                own.emit(child, &mut phases.inlines);
+            }
+            Paint::Flow => {
+                phases.blocks.push(child);
+                self.walk(child, phases, layers);
+            }
+        }
+    }
+}
+
+impl LayoutEngine {
     fn painting_order(&self) -> std::cell::Ref<'_, PaintOrder> {
         if self.paint_order.borrow().is_none() {
             let mut order = Vec::with_capacity(self.boxes.len());
             if !self.boxes.is_empty() {
-                self.paint_context(0, &mut order);
+                PaintBuild {
+                    engine: self,
+                    positioned: Vec::new(),
+                }
+                .context(0, &mut order);
             }
             let clip_owner = self.clip_owners();
             self.paint_order
