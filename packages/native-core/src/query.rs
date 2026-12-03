@@ -601,7 +601,22 @@ fn matches_selector_chain(
     chain: &SelectorChain,
     scope: Option<NodeId>,
 ) -> bool {
-    matches_selector_chain_at(store, id, chain, chain.len() - 1, scope)
+    matches_selector_chain_at(store, id, chain, chain.len() - 1, scope) == ChainMatch::Matched
+}
+
+/// The outcome of matching a chain from one of its steps, as in Servo's `selectors`
+/// (and WebKit's `SelectorChecker`): a failure says how far right the caller has to
+/// go before another element could help, so that `section div div span` with no
+/// `<section>` doesn't retry every ancestor of every `div` on the way up.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum ChainMatch {
+    Matched,
+    /// No element at this position matches the rest; an earlier sibling might.
+    RestartFromLaterSibling,
+    /// No sibling helps; retry from the closest descendant combinator to the right.
+    RestartFromDescendant,
+    /// No ancestor helps either: the chain can't match this element.
+    NotMatchedGlobally,
 }
 
 fn matches_selector_chain_at(
@@ -610,48 +625,43 @@ fn matches_selector_chain_at(
     chain: &SelectorChain,
     index: usize,
     scope: Option<NodeId>,
-) -> bool {
+) -> ChainMatch {
     let step = &chain[index];
     if !matches_simple_selector(store, id, &step.selector, scope) {
-        return false;
+        return ChainMatch::RestartFromLaterSibling;
     }
     let Some(combinator) = step.combinator else {
-        return true;
+        return ChainMatch::Matched;
     };
     if index == 0 {
-        return false;
+        return ChainMatch::NotMatchedGlobally;
     }
-
-    match combinator {
-        Combinator::Descendant => {
-            let mut current = store.node(id).ok().and_then(|node| node.parent);
-            while let Some(parent) = current {
-                if matches_selector_chain_at(store, parent, chain, index - 1, scope) {
-                    return true;
-                }
-                current = store.node(parent).ok().and_then(|node| node.parent);
-            }
-            false
+    let next = |id: NodeId| match combinator {
+        Combinator::Descendant | Combinator::Child => {
+            store.node(id).ok().and_then(|node| node.parent)
         }
-        Combinator::Child => store
-            .node(id)
-            .ok()
-            .and_then(|node| node.parent)
-            .is_some_and(|parent| {
-                matches_selector_chain_at(store, parent, chain, index - 1, scope)
-            }),
-        Combinator::AdjacentSibling => previous_element_sibling(store, id).is_some_and(|sibling| {
-            matches_selector_chain_at(store, sibling, chain, index - 1, scope)
-        }),
-        Combinator::GeneralSibling => {
-            let mut current = previous_element_sibling(store, id);
-            while let Some(sibling) = current {
-                if matches_selector_chain_at(store, sibling, chain, index - 1, scope) {
-                    return true;
-                }
-                current = previous_element_sibling(store, sibling);
-            }
-            false
+        Combinator::AdjacentSibling | Combinator::GeneralSibling => {
+            previous_element_sibling(store, id)
+        }
+    };
+    let mut current = next(id);
+    while let Some(candidate) = current {
+        let result = matches_selector_chain_at(store, candidate, chain, index - 1, scope);
+        match (result, combinator) {
+            (ChainMatch::Matched | ChainMatch::NotMatchedGlobally, _)
+            | (_, Combinator::AdjacentSibling) => return result,
+            (_, Combinator::Child) => return ChainMatch::RestartFromDescendant,
+            (ChainMatch::RestartFromDescendant, Combinator::GeneralSibling) => return result,
+            // A descendant combinator tries the next ancestor; a subsequent-sibling
+            // combinator whose left side failed only here tries the next sibling.
+            _ => {}
+        }
+        current = next(candidate);
+    }
+    match combinator {
+        Combinator::Descendant | Combinator::Child => ChainMatch::NotMatchedGlobally,
+        Combinator::AdjacentSibling | Combinator::GeneralSibling => {
+            ChainMatch::RestartFromDescendant
         }
     }
 }

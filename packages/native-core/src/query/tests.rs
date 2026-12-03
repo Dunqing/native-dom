@@ -1819,3 +1819,38 @@ fn get_elements_by_class_name_ignores_case_in_quirks_mode() {
     assert_eq!(count(&standards, "xx"), 0);
     assert_eq!(count(&standards, "Xx"), 1);
 }
+
+#[test]
+fn combinators_do_not_backtrack_through_every_ancestor() {
+    // Without the three-way match result, each `div` step retries every ancestor of
+    // every `div` below it: C(40, 8) paths per span, which doesn't finish.
+    let html = format!(
+        "<!doctype html><body>{}{}{}",
+        "<div>".repeat(40),
+        "<span>x</span>".repeat(20),
+        "</div>".repeat(40)
+    );
+    let store = parse_html_document(&html).unwrap();
+    let root = store.document_node();
+    let deep = "div div div div div div div div span";
+    assert!(query_selector_all(&store, root, &format!("section {deep}"))
+        .unwrap()
+        .is_empty());
+    assert!(
+        query_selector_all(&store, root, &format!("section ~ div {deep}"))
+            .unwrap()
+            .is_empty()
+    );
+    assert_eq!(
+        query_selector_all(&store, root, &format!("body {deep}"))
+            .unwrap()
+            .len(),
+        20
+    );
+    assert_eq!(
+        query_selector_all(&store, root, &format!("body > {deep}"))
+            .unwrap()
+            .len(),
+        20
+    );
+}
