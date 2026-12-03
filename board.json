@@ -6,7 +6,7 @@
   "main_at_start": "75111f1",
   "run_limit": 10,
   "dispatcher": "session_018ogydYCNjbHRSpnhDwfc2p",
-  "pending_check": "trig_01KydrZAt4wW4bpoimz58KT7",
+  "pending_check": "trig_01PSSDv8epvJYDQdQ4k2pvSP",
   "report_session": "session_018ogydYBi3uMmPJiYSNxcnw",
   "standing_approvals": [
     "Verified pushes to main and to the research/browser-mode-on-native-dom branch need no approval (global guide, Confirmations; native-dom AGENTS.md: push directly to main after the gate). Nothing else is pre-approved: no PRs, no remote branch deletion, no force-push of main."
@@ -272,6 +272,5 @@
     "t360",
     "t421"
   ],
-  "fix_task_flow": "decisions.md 2026-12-03 ~20:30 (the user's \"A\"), replacing the ~07:05 per-task review rule from the next fix: fix tasks (claude-opus-5-5, effort high) land on main themselves after the AGENTS.md gate (normal landing, Dunqing %an/%cn), not to wip. One batch review (claude-opus-5-5, no effort) per ~3 related landed fixes, depends_on those fixes: checks the combined diff against each done condition, reproduces the fixed bugs, runs the gate once on main, looks for new bugs; no timing unless a fix claims a speed-up. Findings go to the report session as fix questions (standing delegation ~20:15) and become fix tasks. Fixes started before ~20:30 (t225, t279, t280, t284, t287, t289) still land to wip and keep their per-task reviews (t272, t295, t296, t300, t303, t305), which land them as before; running reviews (t294) finish as they are.",
-  "pending_check_predecessor": "trig_01LbJDZnC9VgNHm3ERRESZKM (dispatcher 18, 22:59Z; delete refused by the permission check, so it fires into dispatcher 18, which forwards it)"
+  "fix_task_flow": "decisions.md 2026-12-03 ~20:30 (the user's \"A\"), replacing the ~07:05 per-task review rule from the next fix: fix tasks (claude-opus-5-5, effort high) land on main themselves after the AGENTS.md gate (normal landing, Dunqing %an/%cn), not to wip. One batch review (claude-opus-5-5, no effort) per ~3 related landed fixes, depends_on those fixes: checks the combined diff against each done condition, reproduces the fixed bugs, runs the gate once on main, looks for new bugs; no timing unless a fix claims a speed-up. Findings go to the report session as fix questions (standing delegation ~20:15) and become fix tasks. Fixes started before ~20:30 (t225, t279, t280, t284, t287, t289) still land to wip and keep their per-task reviews (t272, t295, t296, t300, t303, t305), which land them as before; running reviews (t294) finish as they are."
 }
