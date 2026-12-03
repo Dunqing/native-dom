@@ -57,6 +57,9 @@ fn layout_units(layout: &Layout) -> Layout {
 
 pub(crate) struct LayoutPass<'a> {
     pub engine: &'a mut LayoutEngine,
+    /// The out-of-flow boxes the positioned spans of the inline formatting context just laid
+    /// out claimed; they are hoisted to that context's root, which owns their geometry.
+    pub span_hoisted: Vec<NodeId>,
 }
 
 pub(crate) type BoxStyle<'a> = TaffyStyloStyle<&'a ComputedValues>;
@@ -86,7 +89,11 @@ impl LayoutPass<'_> {
     ) -> LayoutOutput {
         let mut output = self.dispatch(node, inputs, block_ctx);
         if inputs.run_mode == RunMode::PerformLayout {
+            let span_hoisted = std::mem::take(&mut self.span_hoisted);
             compute_oof_layout(self, node, &mut output);
+            if !span_hoisted.is_empty() {
+                self.add_hoisted_children(node, &span_hoisted);
+            }
         }
         output
     }

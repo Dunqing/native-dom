@@ -211,6 +211,48 @@ fn text_advances_in_font_units_round_per_run() {
 }
 
 #[test]
+fn positioned_spans_move_and_contain_absolute_boxes() {
+    let mut doc = layout(
+        "<div style='padding:50px'><div>aaaa <span id=s style='position:relative'>bbbb\
+           <span id=abs style='position:absolute; top:100%; left:0; width:10px; height:10px'></span>\
+         </span></div></div>\
+         <div>aaaa <span id=r style='position:relative; top:10px; left:5px'>bbbb \
+           <span id=ib style='display:inline-block; width:10px; height:10px'></span></span></div>\
+         <div style='padding:30px'><label id=l style='position:relative'>\
+           <input id=i type=checkbox style='position:absolute; inset:0; margin:0; width:100%; height:100%'>\
+           <span>Check me</span></label></div>",
+        "body { margin: 0; font: 16px/20px Arial }",
+    );
+    let (sx, sy, _, sh) = doc.rect("s");
+    assert_eq!(doc.rect("abs"), (sx, sy + sh, 10.0, 10.0));
+    let (rx, ry, _, _) = doc.rect("r");
+    assert_eq!((rx, ry), (40.046875 + 5.0, 120.0 + 1.0 + 10.0));
+    let (ibx, _, _, _) = doc.rect("ib");
+    // After "bbbb ", one run: 5125/2048 em at 16px, rounded up to 40.046875.
+    assert_eq!(ibx, 45.046875 + 40.046875);
+    let label = doc.rect("l");
+    assert_eq!(doc.rect("i"), label);
+    let top = |doc: &Doc, x, y| doc.layout.hit_test(x, y, (0.0, 0.0), false, |_| false);
+    assert!(!top(&doc, 600.0, 500.0).contains(&doc.id("i")));
+    assert_eq!(top(&doc, label.0 + 1.0, label.1 + 1.0), vec![doc.id("i")]);
+
+    // The boxes follow the span when it moves.
+    let s = doc.id("s");
+    doc.store
+        .set_attribute(
+            s,
+            "style".to_owned(),
+            "position:relative; left:7px".to_owned(),
+        )
+        .unwrap();
+    doc.styles.flush(&mut doc.store, 2.0);
+    doc.layout.update(&doc.store, &doc.styles, 2.0, (800, 600));
+    let (sx2, sy2, _, sh2) = doc.rect("s");
+    assert_eq!(sx2, sx + 7.0);
+    assert_eq!(doc.rect("abs"), (sx2, sy2 + sh2, 10.0, 10.0));
+}
+
+#[test]
 fn grid_template_columns() {
     let doc = layout(
         "<div style='display:grid; grid-template-columns: 100px 1fr; width: 400px'>\

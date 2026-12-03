@@ -301,7 +301,10 @@ impl LayoutEngine {
         let built = std::time::Instant::now();
         self.stats.build_ns += (built - start).as_nanos() as u64;
         if !self.boxes.is_empty() {
-            let mut pass = tree::LayoutPass { engine: self };
+            let mut pass = tree::LayoutPass {
+                engine: self,
+                span_hoisted: Vec::new(),
+            };
             taffy::compute_root_layout(
                 &mut pass,
                 taffy::NodeId::from(0usize),

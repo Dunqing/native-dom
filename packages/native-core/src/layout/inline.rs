@@ -17,9 +17,9 @@ use style::values::specified::box_::AlignmentBaseline;
 use stylo_taffy::CopyStyleGetters as _;
 use taffy::{
     AvailableSpace, AxisStaticEdge, AxisStaticPosition, BlockContext, BoxSizing,
-    CollapsibleMarginSet, CoreStyle as _, LayoutInput, LayoutOutput, LayoutPartialTree as _,
-    MaybeMath as _, MaybeResolve as _, NodeId, OofCandidate, OofCandidates, OofPositioningArea,
-    Point, Rect, RequestedAxis, ResolveOrZero as _, RunMode, Size, SizingMode,
+    CollapsibleMarginSet, ContainingBlockClaims, CoreStyle as _, LayoutInput, LayoutOutput,
+    LayoutPartialTree as _, MaybeMath as _, MaybeResolve as _, NodeId, OofCandidate, OofCandidates,
+    OofPositioningArea, Point, Rect, RequestedAxis, ResolveOrZero as _, RunMode, Size, SizingMode,
 };
 
 use super::text::{breaks_around, ceil_unit, line_height, FontMetrics};
@@ -285,6 +285,50 @@ struct Measured {
     baseline: Option<f32>,
     margin: Rect<f32>,
     out_of_flow: bool,
+}
+
+/// A span open on a line while its fragments are recorded.
+struct OpenSpan {
+    span: u32,
+    /// Where its fragment on this line starts.
+    start: f32,
+    /// On a line with content, its baseline shift and metrics.
+    metrics: Option<(f32, VMetrics)>,
+    /// The `position: relative` offsets of the span and the spans around it.
+    offset: Point<f32>,
+    /// The nearest positioned span around (or at) it, or `NONE`: the containing block of the
+    /// absolutely positioned boxes inside it.
+    containing_span: u32,
+}
+
+impl OpenSpan {
+    fn new(
+        pass: &LayoutPass<'_>,
+        span: u32,
+        start: f32,
+        metrics: Option<(f32, VMetrics)>,
+        parent: Option<&OpenSpan>,
+        basis: Size<Option<f32>>,
+    ) -> Self {
+        let style = pass.style(NodeId::from(span as usize));
+        let positioned = matches!(
+            style.position(),
+            taffy::Position::Relative | taffy::Position::Sticky
+        );
+        let own = relative_offset(&style, basis);
+        let (offset, containing_span) =
+            parent.map_or((Point::ZERO, NONE), |p| (p.offset, p.containing_span));
+        Self {
+            span,
+            start,
+            metrics,
+            offset: Point {
+                x: offset.x + own.x,
+                y: offset.y + own.y,
+            },
+            containing_span: if positioned { span } else { containing_span },
+        }
+    }
 }
 
 /// The inline position along a line: the advances of the boxes and finished runs of text,
@@ -746,7 +790,16 @@ pub(crate) fn compute(
     let mut open_spans: Vec<u32> = Vec::new();
     // Fragments recorded this pass, by span.
     let mut fragments: Vec<(u32, Rect<f32>)> = Vec::new();
-    let mut atomic_positions: Vec<(u32, Point<f32>, Measured)> = Vec::new();
+    // In-flow atomic inlines: the box, its margin box position, its measurements and the
+    // span that is the containing block of absolutely positioned boxes inside it.
+    let mut atomic_positions: Vec<(u32, Point<f32>, Measured, u32)> = Vec::new();
+    // Absolutely positioned boxes whose containing block is a span, with that span.
+    let mut span_claims: Vec<(u32, OofCandidate)> = Vec::new();
+    // Percentages of a relatively positioned span resolve against the content box.
+    let relative_basis = Size {
+        width: Some(width),
+        height: available.height.into_option(),
+    };
 
     for line in &lines {
         let line_w = line_width(&content.atoms, &measured, *line);
@@ -873,40 +926,27 @@ pub(crate) fn compute(
         }
 
         if perform {
-            for (k, rel_top, alignment) in &atomics_on_line {
-                let m = measured[line.start + k];
-                let margin_top = match alignment {
-                    LineAlign::Top => y,
-                    LineAlign::Bottom => y + height - m.height,
-                    LineAlign::Baseline => baseline + rel_top,
-                };
-                atomic_positions.push((
-                    slice[*k].target,
-                    Point {
-                        x: xs[*k] + m.margin.left,
-                        y: margin_top + m.margin.top,
-                    },
-                    m,
-                ));
-            }
-            // Span fragments: from the span's start (or the line start) to its end (or
-            // the line end).
+            // Span fragments: from the span's start (or the line start) to its end (or the
+            // line end), moved by the relative offsets of the span and the spans around it.
             let line_end_x = offset + line_w;
-            // Each span open on this line, with where its fragment starts and, on a line with
-            // content, its baseline shift and metrics (`spans_on_line` holds them in the same
-            // order: the spans open at the line start, then each span starting on it).
-            let mut starts: Vec<(u32, f32, Option<(f32, VMetrics)>)> = open_spans
-                .iter()
-                .enumerate()
-                .map(|(depth, s)| (*s, offset, spans_on_line.get(depth).map(|e| (e.1, e.2))))
-                .collect();
+            // `spans_on_line` holds the metrics of the spans open at the line start, then of
+            // each span starting on it, in the order they are pushed here.
+            let mut starts: Vec<OpenSpan> = Vec::with_capacity(open_spans.len());
+            for (depth, span) in open_spans.iter().enumerate() {
+                let metrics = spans_on_line.get(depth).map(|e| (e.1, e.2));
+                let open =
+                    OpenSpan::new(pass, *span, offset, metrics, starts.last(), relative_basis);
+                starts.push(open);
+            }
             let mut next_metrics = open_spans.len();
+            let mut next_atomic = 0;
             // `metrics` is None for a span on a line without content (an empty span): it has
             // no height, at the line's top, as in Chromium.
             let mut record = |span: u32,
                               start: f32,
                               end: f32,
                               metrics: Option<(f32, VMetrics)>,
+                              offset: Point<f32>,
                               pass: &LayoutPass<'_>| {
                 let (top, bottom) = match metrics {
                     Some((shift, m)) => {
@@ -923,10 +963,10 @@ pub(crate) fn compute(
                 fragments.push((
                     span,
                     Rect {
-                        left: start,
-                        right: end.max(start),
-                        top,
-                        bottom,
+                        left: start + offset.x,
+                        right: end.max(start) + offset.x,
+                        top: top + offset.y,
+                        bottom: bottom + offset.y,
                     },
                 ));
             };
@@ -941,54 +981,100 @@ pub(crate) fn compute(
                         } else {
                             None
                         };
-                        starts.push((atom.target, xs[k] + margin, metrics));
+                        let open = OpenSpan::new(
+                            pass,
+                            atom.target,
+                            xs[k] + margin,
+                            metrics,
+                            starts.last(),
+                            relative_basis,
+                        );
+                        starts.push(open);
                     }
                     AtomKind::SpanEnd => {
-                        if let Some(pos) = starts.iter().rposition(|(s, _, _)| *s == atom.target) {
-                            let (span, start, metrics) = starts.remove(pos);
+                        if let Some(pos) = starts.iter().rposition(|s| s.span == atom.target) {
+                            let open = starts.remove(pos);
                             let m = &measured[line.start + k];
                             let end = xs[k] + m.advance - m.margin.right;
-                            record(span, start, end, metrics, pass);
+                            record(open.span, open.start, end, open.metrics, open.offset, pass);
                         }
                     }
                     AtomKind::Break if atom.target != NONE => {
                         let vm = vmetrics(&pass.engine.boxes[atom.target as usize].style);
-                        record(atom.target, xs[k], xs[k], Some((0.0, vm)), pass);
+                        let offset = starts.last().map_or(Point::ZERO, |s| s.offset);
+                        record(atom.target, xs[k], xs[k], Some((0.0, vm)), offset, pass);
+                    }
+                    AtomKind::Atomic => {
+                        let (offset, containing_span) = starts
+                            .last()
+                            .map_or((Point::ZERO, NONE), |s| (s.offset, s.containing_span));
+                        let m = measured[line.start + k];
+                        if !m.out_of_flow {
+                            let (_, rel_top, alignment) = atomics_on_line[next_atomic];
+                            next_atomic += 1;
+                            let margin_top = match alignment {
+                                LineAlign::Top => y,
+                                LineAlign::Bottom => y + height - m.height,
+                                LineAlign::Baseline => baseline + rel_top,
+                            };
+                            atomic_positions.push((
+                                atom.target,
+                                Point {
+                                    x: xs[k] + m.margin.left + offset.x,
+                                    y: margin_top + m.margin.top + offset.y,
+                                },
+                                m,
+                                containing_span,
+                            ));
+                            continue;
+                        }
+                        // An out-of-flow box: its static position is the atom's place on
+                        // this line.
+                        let child = NodeId::from(atom.target as usize);
+                        let is_inline = pass.engine.boxes[atom.target as usize]
+                            .style
+                            .get_box()
+                            .original_display
+                            .outside()
+                            == style::values::specified::box_::DisplayOutside::Inline;
+                        let static_x =
+                            if is_inline { xs[k] } else { 0.0 } + container_pb.left + offset.x;
+                        let static_y = if is_inline || !line_has_content {
+                            y
+                        } else {
+                            y + height
+                        } + container_pb.top
+                            + offset.y;
+                        let candidate = OofCandidate {
+                            node: child,
+                            order,
+                            position: pass.style(child).position(),
+                            static_position: Point {
+                                x: AxisStaticPosition::from_edge(static_x, AxisStaticEdge::Start),
+                                y: AxisStaticPosition::from_edge(static_y, AxisStaticEdge::Start),
+                            },
+                        };
+                        order += 1;
+                        claim(
+                            &mut span_claims,
+                            &mut oof_candidates,
+                            containing_span,
+                            candidate,
+                        );
                     }
                     _ => {}
                 }
             }
-            for (span, start, metrics) in starts {
-                if metrics.is_some() {
-                    record(span, start, line_end_x, metrics, pass);
-                }
-            }
-            // Out-of-flow boxes: static position at the atom's place on this line.
-            for (k, atom) in slice.iter().enumerate() {
-                if atom.kind == AtomKind::Atomic && measured[line.start + k].out_of_flow {
-                    let child = NodeId::from(atom.target as usize);
-                    let is_inline = pass.engine.boxes[atom.target as usize]
-                        .style
-                        .get_box()
-                        .original_display
-                        .outside()
-                        == style::values::specified::box_::DisplayOutside::Inline;
-                    let static_x = if is_inline { xs[k] } else { 0.0 } + container_pb.left;
-                    let static_y = if is_inline || !line_has_content {
-                        y
-                    } else {
-                        y + height
-                    } + container_pb.top;
-                    oof_candidates.push(OofCandidate {
-                        node: child,
-                        order,
-                        position: pass.style(child).position(),
-                        static_position: Point {
-                            x: AxisStaticPosition::from_edge(static_x, AxisStaticEdge::Start),
-                            y: AxisStaticPosition::from_edge(static_y, AxisStaticEdge::Start),
-                        },
-                    });
-                    order += 1;
+            for open in starts {
+                if open.metrics.is_some() {
+                    record(
+                        open.span,
+                        open.start,
+                        line_end_x,
+                        open.metrics,
+                        open.offset,
+                        pass,
+                    );
                 }
             }
         }
@@ -1038,8 +1124,10 @@ pub(crate) fn compute(
     }
     .maybe_max(pb_sum.map(Some));
 
+    // The scrollable overflow of the boxes positioned against spans.
+    let mut span_overflow: Option<Rect<f32>> = None;
     if perform {
-        for (child, location, _m) in atomic_positions {
+        for (child, location, _m, containing_span) in atomic_positions {
             let child_id = NodeId::from(child as usize);
             let style = pass.style(child_id);
             let box_inputs = atomic_inputs(style.size().width, _m.margin, child_inputs);
@@ -1067,7 +1155,18 @@ pub(crate) fn compute(
             b.layout.margin = _m.margin;
             if !output_candidates.is_empty() {
                 output_candidates.translate(location);
-                oof_candidates.append(&mut output_candidates);
+                if containing_span == NONE {
+                    oof_candidates.append(&mut output_candidates);
+                } else {
+                    for candidate in output_candidates.as_slice() {
+                        claim(
+                            &mut span_claims,
+                            &mut oof_candidates,
+                            containing_span,
+                            *candidate,
+                        );
+                    }
+                }
             }
         }
         // Replace the fragments of the spans (and `<br>` boxes) laid out this pass, relative
@@ -1104,6 +1203,55 @@ pub(crate) fn compute(
                 }
             }
         }
+        // Absolutely positioned boxes whose containing block is a span: the rectangle from
+        // the padding box of its first fragment's start to that of its last fragment's end
+        // (CSS 2.1 §10.1). This root owns their geometry.
+        while let Some(&(span, _)) = span_claims.first() {
+            let candidates: Vec<OofCandidate> = span_claims
+                .iter()
+                .filter(|(s, _)| *s == span)
+                .map(|(_, c)| *c)
+                .collect();
+            span_claims.retain(|(s, _)| *s != span);
+            let b = pass.lbox(NodeId::from(span as usize));
+            let (first, last) = (b.fragments[0], b.fragments[b.fragments.len() - 1]);
+            let span_border = pass
+                .style(NodeId::from(span as usize))
+                .border()
+                .resolve_or_zero(percent_basis, resolve_calc);
+            let left = first.left + span_border.left;
+            let top = first.top + span_border.top;
+            let right = (last.right - span_border.right).max(left);
+            let bottom = (last.bottom - span_border.bottom).max(top);
+            let area = OofPositioningArea {
+                size: Size {
+                    width: right - left,
+                    height: bottom - top,
+                },
+                offset: Point { x: left, y: top },
+            };
+            let mut result = taffy::compute_oof_layout_for_area(
+                pass,
+                node,
+                &candidates,
+                area,
+                direction,
+                ContainingBlockClaims {
+                    absolute: true,
+                    fixed: false,
+                },
+            );
+            pass.span_hoisted.extend(result.hoisted);
+            oof_candidates.append(&mut result.unclaimed);
+            let r = result.scrollable_overflow_rect;
+            let r = Rect {
+                left: r.left + left - border.left,
+                right: r.right + left - border.left,
+                top: r.top + top - border.top,
+                bottom: r.bottom + top - border.top,
+            };
+            span_overflow = Some(span_overflow.map_or(r, |o| o.union(r)));
+        }
     }
     pass.lbox_mut(node).inline = Some(content);
 
@@ -1111,11 +1259,14 @@ pub(crate) fn compute(
     LayoutOutput {
         size: final_size,
         scrollable_overflow_rect: taffy::ScrollableOverflow::new(
-            Rect {
-                left: 0.0,
-                right: content_width.max(width) + padding.horizontal_axis_sum(),
-                top: 0.0,
-                bottom: measured_size.height + padding.vertical_axis_sum(),
+            {
+                let content = Rect {
+                    left: 0.0,
+                    right: content_width.max(width) + padding.horizontal_axis_sum(),
+                    top: 0.0,
+                    bottom: measured_size.height + padding.vertical_axis_sum(),
+                };
+                span_overflow.map_or(content, |o| content.union(o))
             },
             Point { x: false, y: false },
         ),
@@ -1142,6 +1293,21 @@ pub(crate) fn compute(
 
 fn has_atoms_with_height(_has_atoms: bool, height: f32) -> bool {
     height > 0.0
+}
+
+/// Hands `candidate` to `containing_span` when that span is its containing block (it is
+/// absolutely positioned), else lets it bubble up.
+fn claim(
+    span_claims: &mut Vec<(u32, OofCandidate)>,
+    bubbling: &mut OofCandidates,
+    containing_span: u32,
+    candidate: OofCandidate,
+) {
+    if containing_span != NONE && candidate.position == taffy::Position::Absolute {
+        span_claims.push((containing_span, candidate));
+    } else {
+        bubbling.push(candidate);
+    }
 }
 
 /// The offset of a `position: relative` box.

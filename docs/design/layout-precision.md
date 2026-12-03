@@ -37,6 +37,14 @@ results are brought to Chromium's values and what still differs.
   (12 bytes each) instead of per word. A `<wbr>` has no box and is a break
   opportunity even under `nowrap`, as in Chromium (`LayoutWordBreak`). There is
   no break after `/`, as in Chromium.
+- **Positioned inlines.** A `position: relative` span moves its fragments and
+  everything laid out inside it (nested spans, atomic inlines, static
+  positions), with percentages of the inline formatting context's content box.
+  A relatively positioned or sticky span is the containing block of the
+  absolutely positioned boxes inside it (CSS 2.1 §10.1): they are laid out,
+  after the lines, against the rectangle from the padding box of the span's
+  first fragment's start to that of its last fragment's end, and the context's
+  root owns their geometry (it hoists them; `LayoutPass::span_hoisted`).
 - **Transforms in doubles.** Transform matrices compose and map points in
   `f64` (`layout/transform.rs`), as Chromium's do, and getBoundingClientRect's
   width and height are the float difference of the edges, so a rotated or scaled
