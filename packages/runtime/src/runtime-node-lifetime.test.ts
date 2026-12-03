@@ -603,4 +603,46 @@ describe("wrappers that outlive their node", () => {
     other.close();
     expect(new window.Text("z").ownerDocument).toBe(window.document);
   });
+
+  async function dropped<T>(document: Document, make: () => T): Promise<T> {
+    const value = make();
+    for (let round = 0; round < 6; round++) {
+      document._sweepDetachedWrappers();
+      gc();
+      await new Promise((resolve) => setTimeout(resolve, 1));
+    }
+    // A node-creating call frees what nothing holds.
+    document.createElement("i");
+    return value;
+  }
+
+  it("keeps the root of getElementsByTagName() and getElementsByTagNameNS() lists", async () => {
+    const { document } = new Window("<!DOCTYPE html><body>");
+    for (const make of [
+      (root: Element) => root.getElementsByTagName("li"),
+      (root: Element) => root.getElementsByTagName("LI"),
+      (root: Element) => root.getElementsByTagNameNS("*", "li")
+    ]) {
+      const items = await dropped(document, () => {
+        const root = document.createElement("ul") as Element & WithExpando;
+        root.innerHTML = "<li>1</li><li>2</li>";
+        root.expando = "root";
+        return make(root);
+      });
+      document.body.append(document.createElement("p"));
+      expect(items).toHaveLength(2);
+      expect((items.item(0)!.parentNode as WithExpando).expando).toBe("root");
+    }
+  });
+
+  it("follows the root of a getElementsByTagName() list into another document", () => {
+    const { document } = new Window("<!DOCTYPE html><body>");
+    const root = document.createElement("div");
+    root.innerHTML = "<li></li>";
+    const items = root.getElementsByTagName("li");
+    const other = document.implementation.createHTMLDocument("");
+    other.body.append(root);
+    root.append(other.createElement("li"));
+    expect(items).toHaveLength(2);
+  });
 });

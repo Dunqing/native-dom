@@ -1379,12 +1379,26 @@ export class Element extends Node {
 
   getElementsByTagName(qualifiedName: string): HTMLCollection<Element> {
     flushPendingElementInit(this);
-    return this._document._elementsByQualifiedName(this._id, String(qualifiedName));
+    const name = String(qualifiedName);
+    // Live: the list holds this element, so the tree stays while the list does, and reads
+    // its current id and document, so it follows the element when it is adopted.
+    return new HTMLCollection(
+      this._document,
+      () => this._document._elementsByQualifiedNameIds(this._id, name),
+      undefined,
+      { namedItemMode: "first", treeOnly: true, owner: this }
+    );
   }
 
   getElementsByTagNameNS(namespace: string | null, localName: string): HTMLCollection<Element> {
     flushPendingElementInit(this);
-    return this._document._elementsByNamespace(this._id, namespace, String(localName));
+    const name = String(localName);
+    return new HTMLCollection(
+      this._document,
+      () => this._document._elementsByNamespaceIds(this._id, namespace, name),
+      undefined,
+      { namedItemMode: "first", treeOnly: true, owner: this }
+    );
   }
 
   getElementsByClassName(classNames: string): HTMLCollection<Element> {

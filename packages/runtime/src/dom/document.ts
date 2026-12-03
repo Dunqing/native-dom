@@ -2672,40 +2672,46 @@ export class Document extends Node {
    * compare each element's qualified name.
    */
   _elementsByQualifiedName(rootId: NodeId, qualifiedName: string): HTMLCollection<Element> {
+    return new HTMLCollection(
+      this,
+      () => this._elementsByQualifiedNameIds(rootId, qualifiedName),
+      undefined,
+      { namedItemMode: "first", treeOnly: true }
+    );
+  }
+
+  /**
+   * The ids behind `_elementsByQualifiedName`. An element's list reads them from its
+   * owner's current id and document on every read, so it keeps its root alive and
+   * follows it when it is adopted.
+   */
+  _elementsByQualifiedNameIds(rootId: NodeId, qualifiedName: string): readonly NodeId[] {
     const html = this.contentType === "text/html";
     if (qualifiedName === "*" || (html && /^[a-z][a-z0-9-]*$/.test(qualifiedName))) {
+      // Collections for the same name share their ids until the tree changes.
       const key = `${rootId}\u0000${qualifiedName}`;
-      return new HTMLCollection(
-        this,
-        () => {
-          // Collections for the same name share their ids until the tree changes.
-          const cached = this.#tagNameCache.get(key);
-          if (cached?.version === this.#treeVersion) {
-            return cached.ids;
-          }
-          let ids = this._querySelectorAll(rootId, qualifiedName);
-          // The selector matches a prefixed element by its local name alone, and
-          // any element in lowercase, where an element outside HTML must match
-          // its local name exactly.
-          if (qualifiedName !== "*" && (this.#prefixes.size > 0 || this.#localNames.size > 0)) {
-            ids = ids.filter(
-              (id) =>
-                !this.#prefixes.has(id) &&
-                (this.#localNames.get(id) ?? qualifiedName) === qualifiedName
-            );
-          }
-          if (this.#tagNameCache.size > 256) {
-            this.#tagNameCache.clear();
-          }
-          this.#tagNameCache.set(key, { version: this.#treeVersion, ids });
-          return ids;
-        },
-        undefined,
-        { namedItemMode: "first", treeOnly: true }
-      );
+      const cached = this.#tagNameCache.get(key);
+      if (cached?.version === this.#treeVersion) {
+        return cached.ids;
+      }
+      let ids = this._querySelectorAll(rootId, qualifiedName);
+      // The selector matches a prefixed element by its local name alone, and
+      // any element in lowercase, where an element outside HTML must match
+      // its local name exactly.
+      if (qualifiedName !== "*" && (this.#prefixes.size > 0 || this.#localNames.size > 0)) {
+        ids = ids.filter(
+          (id) =>
+            !this.#prefixes.has(id) && (this.#localNames.get(id) ?? qualifiedName) === qualifiedName
+        );
+      }
+      if (this.#tagNameCache.size > 256) {
+        this.#tagNameCache.clear();
+      }
+      this.#tagNameCache.set(key, { version: this.#treeVersion, ids });
+      return ids;
     }
     const lowercase = asciiLowercase(qualifiedName);
-    return this.#elementsMatching(rootId, (id, namespace, localName) => {
+    return this.#elementIdsMatching(rootId, (id, namespace, localName) => {
       const prefix = this.#prefixes.get(id);
       const name = prefix === undefined ? localName : `${prefix}:${localName}`;
       return name === (html && namespace === HTML_NAMESPACE ? lowercase : qualifiedName);
@@ -2718,9 +2724,23 @@ export class Document extends Node {
     namespace: string | null,
     localName: string
   ): HTMLCollection<Element> {
+    return new HTMLCollection(
+      this,
+      () => this._elementsByNamespaceIds(rootId, namespace, localName),
+      undefined,
+      { namedItemMode: "first", treeOnly: true }
+    );
+  }
+
+  /** The ids behind `_elementsByNamespace`, read as `_elementsByQualifiedNameIds` are. */
+  _elementsByNamespaceIds(
+    rootId: NodeId,
+    namespace: string | null,
+    localName: string
+  ): readonly NodeId[] {
     const wanted =
       namespace === null || namespace === undefined || namespace === "" ? null : String(namespace);
-    return this.#elementsMatching(
+    return this.#elementIdsMatching(
       rootId,
       (_id, elementNamespace, elementLocalName) =>
         (wanted === "*" || elementNamespace === wanted) &&
@@ -2728,23 +2748,17 @@ export class Document extends Node {
     );
   }
 
-  #elementsMatching(
+  #elementIdsMatching(
     rootId: NodeId,
     matches: (id: NodeId, namespace: string | null, localName: string) => boolean
-  ): HTMLCollection<Element> {
-    return new HTMLCollection(
-      this,
-      () =>
-        this._native
-          .documentOrderIdsByFilter(rootId, 1)
-          .filter(
-            (id) =>
-              id !== rootId &&
-              matches(id, this._namespaceFor(id), this._localNameFor(id, this._native.nodeName(id)))
-          ),
-      undefined,
-      { namedItemMode: "first", treeOnly: true }
-    );
+  ): readonly NodeId[] {
+    return this._native
+      .documentOrderIdsByFilter(rootId, 1)
+      .filter(
+        (id) =>
+          id !== rootId &&
+          matches(id, this._namespaceFor(id), this._localNameFor(id, this._native.nodeName(id)))
+      );
   }
 
   _namespaceFor(id: NodeId): string | null {

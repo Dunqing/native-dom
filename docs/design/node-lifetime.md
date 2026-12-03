@@ -136,6 +136,10 @@ trees for `reclaim_detached`, which frees them at the next node-creating call.
   testharness's detached results table quadratic (Range-set.html timed out).
 - **Group marks.** A wrapper the document holds weakly also has a third mark bit, so the
   sweep skips candidates whose tree is grouped without walking it.
+- **Live lists.** A live list holds its root's wrapper (`owner`) and reads the root's
+  current id and document on every read, so the tree stays while the list does and the list
+  follows its root into another document. `getElementsByTagName(NS)` closed over the root's
+  id alone, and threw `invalid node id` once the tree's wrappers were collected.
 - **Stores.** Replacing the document's store (`_replaceWithHtml`) starts a new registry
   and ignores the old one's groups.
 
