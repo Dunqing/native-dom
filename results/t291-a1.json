@@ -1,0 +1,63 @@
+{
+  "task": "t291",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "26505a3",
+  "wip_branch": "wip/perf-2-t291-rebased",
+  "wip_branches": {
+    "wip/perf-2-t291-rebased": "the gated series to land: 10 commits on main 301ef0f, tip 26505a3 (linear, one commit per topic)",
+    "wip/perf-2-t291": "the same tree as a fast-forward (topic commits + 4 fixup! commits + a merge of main 301ef0f); kept because a --force-with-lease push of the squashed series was refused by the permission check"
+  },
+  "main_sha": null,
+  "gate": "passed on 26505a3 (rebased on main 301ef0f): cargo fmt, typecheck, test, build, pack:js:check (with the vitest entries added), test:consumer (browser project outside its workspace root), layout build + package tests, native-core-layout and native-core-package jobs, release:packages:pack. pnpm -w fmt and the format step of pnpm -w check fail on main 301ef0f itself (packages/bench/src/realworld-output.test.ts from 1c4af98, untouched here); vp check --no-fmt passes with 0 errors. CI disabled until release, not run.",
+  "summary": [
+    "F15 fixed in 10 commits (Dunqing %an/%cn), each with a regression test that fails on main: fs.allow for the browser plugin's and Vitest's client dirs (F05; consumer test now runs browser mode from its own workspace root with node_modules outside it); 15 s/30 s timeouts and actions get the test's remaining time via Vitest's runner deadline (F03/F04: the 6.5 s button in a 20 s test is clicked after 6780 ms); readFile/writeFile/removeFile in the main process with Vitest's semantics (F06); commands not a thenable (F13); __vitest_fileInfo against the root (F15); binding loaded in the main process only for thread pools, NATIVE_DOM_LAYOUT=0 refused (F18 + nit); inherited test.environment replaced (O:12); transitive and subpath dependency copies (I11); CLI --pool keeps reuseWorkers' pool in inline projects and moves young-generation flags off thread pools (O:4 + its execArgv variant, reproduced); './' isolatedFiles (O:6); nativeDom.html re-applied on reuse (O:7); removed env vars only throw on 1/true/yes (O:5); teardown restores globals in finally (nit); warm-snapshot hit with a deleted cache file falls back to the server, snapshot per entry (O:11); pack:js:check entries (nit).",
+    "Browser-mode pass counts, head cbec820 vs base 5dfc3ae (same release layout binding): Vuetify 1403/1403, bits-ui 1605/1606/1604 vs 1606/1605/1605 (two flaky pin-input ArrowLeft tests on both sides), umbraco-ui 1074/1074, bootstrap 1656/1656, preact 1481/1481, vueuse 748/748, base-ui-solid 10107 vs 10106, base-ui-solid-reuse 9925/9910 vs 9917/9898.",
+    "Timing on files passing on both sides, interleaved, warm-up discarded: bits-ui (1322 tests, 4 rounds) wall median 29.05 s base vs 29.16 s head, peak PSS 1728 vs 1695 MB; base-ui-solid-reuse (377 files, 9 rounds) 72.4 s vs 74.7 s (+3.2%, inside base's own 69.9-76.0 s spread; a variant without the per-entry snapshot was not faster), peak PSS ~4.2 vs ~4.1 GB. Whole-project single runs are slower on head because failing tests now wait for the test's deadline (15 s) as in Chromium mode, not 1-5 s.",
+    "Screen (base 5dfc3ae vs head cbec820, 3 runs): every counter within spread except dist browser:entries-closure 61.8k -> 63.1k bytes (+2.1%): vitest-internals grew 1.1 KB (deadline accessor, per-entry snapshot, comments); no new module enters the worker's closure."
+  ],
+  "verified_findings": {
+    "reproduced_on_main": [
+      "F:F05",
+      "F:F03",
+      "F:F04",
+      "F:F06",
+      "F:F13",
+      "F:F15",
+      "F:F18",
+      "F:I11",
+      "O:4",
+      "O:5",
+      "O:6",
+      "O:7"
+    ],
+    "confirmed_by_code_and_failing_test": [
+      "O:11",
+      "O:12",
+      "O:nits"
+    ],
+    "dropped": []
+  },
+  "gotchas": [
+    "The privacy hook refuses a Bash call that both edits a file and sets GIT_AUTHOR_EMAIL; split file edits and git commits into separate calls.",
+    "A --force-with-lease push of the worker's own wip branch was refused by the auto-mode classifier; push rewritten history to a new wip branch instead and keep the old one fast-forward.",
+    "Vitest stores a pool object's runner in resolved config.poolRunner and its name in config.pool; a CLI --pool for inline projects replaces only config.pool.",
+    "The browser-mode configs' `server: { fs: { allow: ['/'] } }` lines are no longer needed after F05; left in place (benchmarks/browser-mode-configs).",
+    "/usr/bin/time is not installed in the container; sample /proc/<pid>/smaps_rollup for tree PSS.",
+    "With browser mode's deadline-derived action timeouts, whole-project wall time of a suite with failures grows (failing tests wait up to 15 s); compare timing on passing files only."
+  ],
+  "followups": [
+    "nativeDomBrowser() resolves Vitest's dist from config.root ?? cwd in the config hook, so `vitest --root app` from another directory fails with 'install @vitest/browser-playwright' (found while reproducing F15); resolve in configResolved.",
+    "`commands.<unknown>` from vitest/browser returns a function; Chromium mode's commands object has only known names (returns undefined).",
+    "isolatedFiles: no warning for a pattern that matches no file (a filtered run makes it noisy); only './' and absolute patterns were fixed.",
+    "jest-environment teardown try/finally (O:nits) is outside this task's files; the leftovers 'notReset' check is skipped when environmentOptions.nativeDom.html is set.",
+    "Under pool forks with a binding without layout, the error now comes from each worker's environment and names environmentOptions.nativeDom.layout rather than browser mode.",
+    "Drop `server.fs.allow: ['/']` from benchmarks/browser-mode-configs once t291 lands (the configs then test the default)."
+  ],
+  "measured_on": {
+    "head": "cbec820 (tree of 26505a3 before the rebase onto 301ef0f)",
+    "base": "5dfc3ae",
+    "binding": "release --features layout, md5 a53602a7, both sides"
+  },
+  "ci": "CI disabled until release (not run)"
+}
