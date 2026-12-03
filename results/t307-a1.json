@@ -1,0 +1,36 @@
+{
+  "task": "t307",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "64ed1d2e",
+  "main_sha": "64ed1d2e",
+  "landed_series": "t291's 10 commits (wip/perf-2-t291-rebased @ 26505a3), rebased twice onto newer main (0f87ede, then d41253b) as Dunqing %an/%cn; pushed as a fast-forward d41253b..64ed1d2e",
+  "wip_branch": "wip/perf-2-t307-r2",
+  "wip_branches": {
+    "wip/perf-2-t307": "a1837514, the series rebased on 0f87ede (superseded)",
+    "wip/perf-2-t307-r2": "64ed1d2e, the series rebased on d41253b, now on main"
+  },
+  "gate": "passed on 64ed1d2e (on main d41253b): cargo fmt, pnpm -w check (format step clean now that b3b3ce8 is on main), typecheck, test, build, pack:js:check, test:consumer, layout build + package tests, release:packages:pack, and the native-core-layout and native-core-package jobs (package.json touched). Passed the same way on 26505a3 and a1837514, except that pnpm -w check failed on 26505a3, only in packages/bench/src/realworld-output.test.ts (main's file). CI disabled until release, not run.",
+  "summary": [
+    "Review clean; landed. The diff matches the done condition and Vitest 5.1.1's own code: file commands copy @vitest/browser's readFile/writeFile/removeFile (root, server.fs check, api.allowWrite, utf-8); runner._deadline has no class field in Vitest's TestRunner, so the prototype accessor sees withTimeout's writes; the main-commands socket connects lazily, so serving it for every browser project costs one idle socket.",
+    "Reproduced at main 301ef0f with t256's probe (repro/browser/probe.test.js): 5000/10000 timeouts and actionTimeout 5000, file commands refused, Promise.resolve(commands) never settles plus an unhandled 'then' error, the click on a button enabled at 6.5 s rejected after 5004 ms. With 26505a3: 15000/30000, file commands work, commands not thenable, clicked after 6793 ms. All 20 of t291's new or changed regression tests fail on main's sources and pass on the series. test:consumer fails without the fs.allow lines ('/@fs/.../node_modules/@native-dom/vitest/dist/browser/setup.js' not found) and passes with them, so it covers F05.",
+    "Screen (base main 301ef0f vs head 26505a3, 3 runs, same release layout binding md5 943d1187): browser:entries-closure 61.8k -> 63.1k bytes (+2.1%, as t291 reported); every other counter within spread.",
+    "Timing/memory slice: preact browser mode, 4 interleaved rounds per side, release layout binding: wall median 12.6 s on base vs 12.7 s on head (12.2-13.3 s vs 12.4-13.2 s); tree peak PSS median 706 MB vs 710 MB (head 679-728 MB covers every base run); 1481/1497 on every run on both sides. No full-suite rounds; the other six projects' pass counts are t291's.",
+    "WPT not run: the series changes only packages/vitest, bench's consumer smoke, docs and package.json; the WPT runner doesn't load them."
+  ],
+  "findings": [
+    "Low, not a regression: DependencyCopiesPattern's transitive check caches a package as false while a dependency cycle is being checked. With a -> {b, c}, b -> a, c -> aliased, testing a's file first gives b false; testing b first gives true. Main never follows dependencies, so it misses this case every time. Follow-up below."
+  ],
+  "gotchas": [
+    "Confirmed: on plain main 301ef0f, `pnpm -w fmt` fails with 'packages/bench/src/realworld-output.test.ts (0ms) ... Format issues found in above 1 files.' Only that file. b3b3ce8 (style(bench): format realworld-output.test.ts) fixed it on main before landing.",
+    "Main moved twice during the review (301ef0f -> 0f87ede -> d41253b); each rebase got a full gate rerun.",
+    "pstree -p lists threads, so summing /proc/<id>/smaps_rollup over its ids counts each process once per thread (14 GB instead of 700 MB for preact); use pstree -pT.",
+    "To run an audit probe against @native-dom/vitest from the checkout, put the probe dir inside packages/vitest (it resolves vitest/browser and @native-dom/vitest/browser by self-reference) and give the config a provider (playwright()); `startVitest` overrides without a config file failed with 'reading provider'.",
+    "The rewritten wip branch was pushed under a new name (wip/perf-2-t307-r2) rather than force-pushed."
+  ],
+  "followups": [
+    "dependency-copies: make the transitive check order-independent in dependency cycles (compute strongly connected components, or don't cache a package's result while one of its dependencies is still being checked).",
+    "t291's own follow-ups stand (vitest --root from another directory, commands.<unknown> returning a function, isolatedFiles no-match warning, jest-environment teardown try/finally, the forks-pool error wording, dropping server.fs.allow ['/'] from benchmarks/browser-mode-configs now that t291 is on main)."
+  ],
+  "ci": "CI disabled until release (not run)"
+}
