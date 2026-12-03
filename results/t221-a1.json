@@ -1,0 +1,23 @@
+{
+  "task": "t221",
+  "attempt": 1,
+  "status": "landed",
+  "sha": { "main": ["d96e63f test(runtime): move runtime tests next to their modules"] },
+  "parent": "aeccfbc",
+  "gate": "AGENTS.md gate passed on d96e63f (main had not moved, no rebase): cargo fmt, check, typecheck, test, build, pack:js:check, test:consumer, layout build + package tests (runtime 524/524 with layout), release:packages:pack. Only packages/runtime/src tests, two bench comments and docs/design/code-structure.md changed, so the native-core jobs were not needed. CI disabled until release (not re-enabled).",
+  "done_conditions": {
+    "split": "runtime-elements, runtime-platform, runtime-events and runtime-core split into 52 test files next to their modules (dom/, css/, html/, events/, layout/, platform/, window/, svg/, mathml/, editing/, animations/ and src/ files such as custom-elements.test.ts, range.test.ts, query-results.test.ts). Also renamed runtime-observers -> layout/observers.test.ts, runtime-top-layer -> top-layer.test.ts, runtime-tree-links -> tree-links.test.ts. Kept in src/: runtime-node-lifetime, runtime-threads, runtime-compile-cache (cross-cutting, per the plan), runtime-layout (layout-feature suite) and runtime-query (selector caches); recorded in docs/design/code-structure.md.",
+    "test_count": "before (aeccfbc, default binding): 13 files, 524 tests (468 passed, 56 layout-gated skipped). After (d96e63f, same binding): 61 files, 524 tests (468 passed, 56 skipped); the sorted list of test titles with status is identical. With the layout binding: 524/524 passed.",
+    "no_behavior_change": "tests moved as text (TypeScript-API splitter, imports pruned with organizeImports, then vp fmt); the per-file wrapping describe was dropped, nested describes kept. Built runtime dist byte-identical to the parent (md5 of every dist/*.js), so no timing or PSS check: no runtime code changed."
+  },
+  "summary": [
+    "Runtime tests now sit next to the module whose behavior they assert, replacing the per-kind runtime-*.test.ts files (decisions.md 2026-12-02 ~13:41 item 3).",
+    "Moves only: same 524 tests, identical titles and results; dist unchanged; public API, exports and built entry names untouched.",
+    "Bench comments that named the old files point at the new ones."
+  ],
+  "gotchas": [
+    "Test full names changed: the outer describe titles ('runtime elements', 'runtime platform', 'runtime events', 'runtime core') are gone, so a known-failures list or filter keyed by those names would need updating (none in the repo referenced them)."
+  ],
+  "follow_ups": [],
+  "wip_branch": "wip/perf-2-t221 (= d96e63f; can be deleted)"
+}
