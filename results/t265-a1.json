@@ -1,0 +1,55 @@
+{
+  "task": "t265",
+  "attempt": 1,
+  "status": "landed",
+  "sha": null,
+  "wip_branch": "wip/perf-2-t265",
+  "wip_sha": "1714fce",
+  "culprit": "8e608a0 fix(vitest): load one copy of a package that a dependency imports",
+  "research_sha": "cb804b0",
+  "research_branch": "research/browser-mode-on-native-dom",
+  "data": "research/browser-mode/data/2026-12-03-t265 (README.md has the tables), scripts research/browser-mode/scripts/perf/t265",
+  "gate": "pass on 1714fce (AGENTS.md gate incl. layout tests and release:packages:pack; also passed on a3a6175 before the rebase)",
+  "fix": "packages/vitest/src/browser/vitest-internals.ts readCachedModule() in the worker rpc wrapper (refreshWarmModulesAfterEntry): for a fs-cache result whose file keeps the source map after the code (Vitest 5.1.2 format), returns a result whose code getter reads the code from the file on each access and whose sourceMap getter reads the map once; both warm-module snapshots read the same way; files without a separate map (Vitest 5.1.0) are left to Vitest. Unit tests in browser/index.test.ts; decision recorded in docs/design/vitest-integration.md. Scope: 3 files in packages/vitest and docs; 8e608a0's own files unchanged.",
+  "measured": {
+    "builds": "each commit in its own worktree and CARGO_TARGET_DIR, release --features layout; binding md5 dcde128 6353fb1d044e101108dbc9b3c8997c64, 4d8aa15/8e608a0 (8e7f5ad native) b0dd354f19f9c3aba2c2bc1d3354c54d, e704924/136cce1 (1831e72 native) a4c0664b331ec6eaad933b1d85cccb8b, main 3f35001 and the fix 5d4ea0038f26c618ebef180be1d90824 (native-core identical); no overflow-check strings. JS-only commits reuse the binding of a commit with identical native-core sources.",
+    "fix_measured_on": "v5 = a3a6175 (fix on c67ea09; packages/vitest identical to 3f35001 plus the fix), compared with main 3f35001. Rebased to 1714fce on 3a06bf7 (main moved: runtime/jest-environment/bench/docs, nothing in packages/vitest); not re-timed after the rebase.",
+    "machine": "one 4-vCPU cloud container, 15 GB, Node 22, 2026-12-03",
+    "method": "t245 files mode: t161 Vuetify list (576 tests), t155 bits-ui (792) / base-ui-solid (4823), --maxWorkers=4, own fsModuleCachePath per side, warmup + rotating rounds, tree peak PSS (t75 mem-run2)"
+  },
+  "bisect": {
+    "vuetify_files_6_rounds_pss_mb_wall_s": {"dcde128": "1131 / 27.72", "dcde128 A/A": "1135 / 27.43", "4d8aa15": "1093 / 26.88", "8e608a0": "1180 / 28.78", "e704924": "1221 / 28.44", "136cce1": "1206 / 29.11"},
+    "first_bad": "8e608a0 vs 4d8aa15: PSS +8.0% (t=5.7), wall +7.1% (t=2.6); interleaved 10 rounds: PSS +8.6% (t=5.1), wall +3.0% (t=1.7). 31b2d3f between them is bench-only. Agrees with t245's bisect.",
+    "bits_ui_base_ui_solid_at_culprit": "3 rounds: 8e608a0 vs 4d8aa15 bits-ui PSS +2.6% (n.s.), base-ui-solid PSS +1.5%, wall +2.7% (n.s.); neither project inlines v0-sized packages."
+  },
+  "cause": "Vuetify aliases vue to vue.esm-bundler.js, so 8e608a0 inlines @vuetify/v0 and vue-router (one Vue copy, intended). The cost is per worker, not in the main process (forks pool: main unchanged, median worker peak 95 -> 110 MB; post-GC worker heap +8.3 MB, large-object space +6.8 MB): Vitest 5.1.2's worker reads each fs-cache file (code, then '//# vitestSourceMap=' and the map with sourcesContent) into one string and slices code and map out of it; the module runner keeps the slices in module.meta, so the whole file stays alive, as a two-byte string when the module has one non-Latin-1 character (v0's 521 KB components chunk: 2.34 M chars, 4.7 MB per worker).",
+  "table": [
+    {"suite": "Vuetify files, fix v5 (8 rounds; fix two installs pooled)", "passed": "576/576 every run", "peak_pss_mb": {"fix": 1121, "main": 1193, "dcde128": 1117}, "wall_s": {"fix": 28.80, "main": 29.66, "dcde128": 28.08}, "verdict": "PSS back at dcde128 (+0.3%), -6.1% vs main (t=-5.2); wall -2.9% vs main (t=-1.8), +2.5% vs dcde128 (t=1.3)"},
+    {"suite": "Vuetify files, fix v3 (12 rounds, same mechanism without map memo)", "peak_pss_mb": {"fix": 1111, "main": 1189, "dcde128 pooled (A/A 1.9%)": 1115}, "wall_s": {"fix": 28.39, "main": 28.47, "dcde128": 27.53}, "verdict": "PSS -0.4% vs dcde128; wall +3.1% vs dcde128 (t=2.6), equal to main"},
+    {"suite": "bits-ui files, fix v5 (16 rounds)", "passed": "792/792 every run", "peak_pss_mb": {"fix": 1207, "main": 1209, "dcde128": 1202}, "wall_s": {"fix": 21.43, "main": 21.15, "dcde128": 21.31}, "verdict": "within A/A (wall +1.4% t=0.8, fix A/A 2.5%)"},
+    {"suite": "base-ui-solid files, fix v3 (3 rounds; v5 leaves its Vitest 5.1.0 results to Vitest)", "passed": "4823/4823 every run", "peak_pss_mb": {"fix": 1367, "main": 1409, "dcde128": 1419}, "wall_s": {"fix": 93.57, "main": 94.39, "dcde128": 93.64}, "verdict": "no regression"},
+    {"suite": "7 browser projects whole, fix v3 vs main (one run each) + Vuetify whole v5", "passed": "base-ui-solid 10107/10107, Vuetify 1402/1402 (v5 1402), bits-ui 1604/1606, Preact 1481/1481, VueUse 749/749, Umbraco.UI 1074/1074, Bootstrap 1698/1698 (fix/main)", "verdict": "no drop: bits-ui's 2 are the pin-input ArrowLeft tests, flaky on both sides (rerun 3x: fix 1, 2, 0 failures; main 1, 1, 1)"}
+  ],
+  "wall_open": "Vuetify wall in files mode stays ~2.5-3% above dcde128 with the fix (t=1.3 in the final 8 rounds, t=2.6 in v3's 12), while it is 1.3-2.9% below main. t245's bisect spreads the wall change over several commits (8e608a0 +0.6% over its parent there; +3.0% to +7.1% here). The remaining part is plausibly the module runner evaluating the inlined packages per file, the price of one Vue copy. Not fixed here; see follow-ups.",
+  "summary": [
+    "Culprit 8e608a0 (agrees with t245): Vuetify's vue alias makes it inline @vuetify/v0 and vue-router; the memory is per worker, because Vitest 5.1.2 keeps each fs-cache file (code + map + sourcesContent, two-byte) alive through sliced strings.",
+    "Fix 1714fce on wip/perf-2-t265: the worker rpc wrapper reads such modules' code from the file on demand and their map once; stack traces still map (checked on a real Vuetify failure).",
+    "Vuetify files mode: peak PSS back at dcde128 (+0.3%), 6.1% below main; wall 2.9% below main but still ~2.5% above dcde128 (n.s. in the final run, t=2.6 in an earlier 12-round run): open.",
+    "bits-ui and base-ui-solid unchanged or better; no pass-count drop on the 7 browser projects; gate passes."
+  ],
+  "gotchas": [
+    "Vitest versions differ across the browser projects: Vuetify 5.1.2 (fs-cache file = code + '//# vitestSourceMap=' + map), the other six 5.1.0/5.0.0 (map inlined into the code). A worker-side change to cached results behaves differently per version; check which format a project's cache has.",
+    "Vitest's VitestEvaluatedModules reads meta.sourceMap before its cached decoded map (mod.map ??=), so a lazy sourceMap getter must memoize or it re-reads for every stack frame.",
+    "A heap snapshot truncates strings to 1 KB; to see what a large string is, read the fs-cache file (self_size gives the two-byte doubling away).",
+    "--pool=forks splits the tree's peak PSS per process with mem-run2 and is the quickest way to tell main-process from per-worker cost in browser mode (threads pool is one process).",
+    "Don't run probes with an instrumented install against a side's fsModuleCachePath: module ids differ by install path and the cache grows (mine doubled bits-ui-files-i-fix4)."
+  ],
+  "follow_ups": [
+    "Perf (decision): Vuetify files-mode wall ~+2.5-3% vs dcde128 remains after the fix (fix is 1.3-2.9% below main). If the user wants it gone: bisect wall at 12+ rounds or with CPU own cost (lower noise), and if it is 8e608a0's per-file evaluation of the inlined packages, the option without inlining is a Node resolve hook (module.registerHooks) that resolves the aliased/deduped specifiers for externalized dependencies as Vite would (larger design change, ~1-2 days).",
+    "Upstream: Vitest 5.1.2 worker keeps the whole fs-cache file alive through sliced code/sourceMap strings (splitSourceMap); file an issue so readCachedModule() can be removed (docs/design/vitest-integration.md says TODO).",
+    "t245's result attributes 8e608a0's memory to the main process (t243 mechanism); the forks-pool data here show it is per worker. Correct that note if it is reused.",
+    "backlog (t265): delete wip/perf-2-t265 after t266 lands it."
+  ],
+  "ci": "CI disabled until release (not re-enabled)",
+  "outward_actions": "pushed wip/perf-2-t265 (force-with-lease, own branch) and research/browser-mode-on-native-dom; no main push, tags, PRs, issues, deletions, npm or workflow changes"
+}
