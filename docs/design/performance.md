@@ -127,7 +127,9 @@ profile says otherwise.
   selector run from another node reaches it (`y.closest(".a")` from a child
   sees the class set on its parent). React and Vue set an element's
   attributes after appending its children, so a non-leaf element applies them
-  at once.
+  at once. Removals aren't deferred: an attribute removed and set again goes
+  last, as the DOM Standard and Chromium order it, which an entry kept in
+  place in the pending init can't express.
 - **Skip type checks a lookup already implies.** `flushPendingElementInit`
   runs on every tree read; only elements get a pending init, so it reads the
   node's field without an `instanceof Element` first.

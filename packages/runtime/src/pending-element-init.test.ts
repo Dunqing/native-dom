@@ -80,3 +80,63 @@ it("replaces an element's children when textContent is set on it without a paren
   expect(parent.outerHTML).toBe("<div>t</div>");
 });
 
+it("puts an attribute removed and set again on a parentless element last", () => {
+  const { document } = new Window();
+  const fresh = document.createElement("div");
+  const map = fresh.attributes;
+  fresh.setAttribute("a", "1");
+  fresh.setAttribute("b", "2");
+  fresh.removeAttribute("a");
+  fresh.setAttribute("a", "3");
+  expect(fresh.getAttributeNames()).toEqual(["b", "a"]);
+  expect(fresh.outerHTML).toBe('<div b="2" a="3"></div>');
+  expect([map[0].name, map[1].name]).toEqual(["b", "a"]);
+  document.body.appendChild(fresh);
+  expect(fresh.outerHTML).toBe('<div b="2" a="3"></div>');
+
+  // The attributes are in the store already: removed, then deferred again.
+  const stored = document.createElement("div");
+  stored.setAttribute("a", "1");
+  stored.setAttribute("b", "2");
+  document.body.appendChild(stored);
+  stored.remove();
+  stored.setAttribute("c", "3");
+  stored.removeAttribute("a");
+  stored.setAttribute("a", "4");
+  stored.removeAttribute("c");
+  expect(stored.getAttributeNames()).toEqual(["b", "a"]);
+  document.body.appendChild(stored);
+  expect(stored.outerHTML).toBe('<div b="2" a="4"></div>');
+
+  const styled = document.createElement("div");
+  styled.style.color = "red";
+  styled.title = "t";
+  styled.removeAttribute("style");
+  styled.style.color = "blue";
+  expect(styled.outerHTML).toBe('<div title="t" style="color: blue;"></div>');
+});
+
+it("keeps a deferred element's init on its insertion after a removal", () => {
+  resetRuntimeStats(true);
+  try {
+    const { document } = new Window();
+    const parent = document.createElement("div");
+    document.body.appendChild(parent);
+    resetRuntimeStats(true);
+    const element = document.createElement("div");
+    element.setAttribute("a", "1");
+    element.setAttribute("b", "2");
+    element.removeAttribute("a");
+    element.setAttribute("c", "3");
+    parent.appendChild(element);
+
+    const stats = getRuntimeStats();
+    expect(stats.nativeCalls.removeAttribute).toBe(1);
+    expect(stats.nativeCalls.appendChildWithElementInit).toBe(1);
+    expect(stats.nativeCalls.setAttribute ?? 0).toBe(0);
+    expect(stats.nativeCalls.appendChild ?? 0).toBe(0);
+    expect(element.outerHTML).toBe('<div b="2" c="3"></div>');
+  } finally {
+    resetRuntimeStats(false);
+  }
+});

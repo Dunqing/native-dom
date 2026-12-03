@@ -111,6 +111,7 @@ import {
   canDeferElementInit,
   flushPendingElementInit,
   pendingElementAttribute,
+  removePendingElementAttribute,
   setPendingElementAttribute
 } from "../pending-element-init.js";
 import {
@@ -1069,17 +1070,11 @@ export class Element extends Node {
   }
 
   getAttributeNames(): string[] {
-    const names = this._document._native.attributeNames(this._id);
+    const nextNames = this._document._native.attributeNames(this._id);
     const pendingInit = this._pendingInit;
-    let nextNames = names;
     if (pendingInit) {
-      const { attributeNames, attributeValues } = pendingInit;
-      if (attributeValues.includes(null)) {
-        nextNames = names.filter((name) => attributeValues[attributeNames.indexOf(name)] !== null);
-      }
-      for (let index = 0; index < attributeNames.length; index++) {
-        const name = attributeNames[index];
-        if (attributeValues[index] !== null && !nextNames.includes(name)) {
+      for (const name of pendingInit.attributeNames) {
+        if (!nextNames.includes(name)) {
           nextNames.push(name);
         }
       }
@@ -1233,7 +1228,10 @@ export class Element extends Node {
     const deferred = canDeferElementInit(this, hasObservers, hasCustomElements);
     if (deferred || (!hasObservers && !hasCustomElements)) {
       if (deferred) {
-        setPendingElementAttribute(this, normalizedName, null);
+        // Removals aren't deferred: a removed attribute set again goes last (Chromium and
+        // the DOM Standard), which a pending entry kept in place can't express.
+        removePendingElementAttribute(this, normalizedName);
+        this._document._native.removeAttribute(this._id, normalizedName);
         this.#syncStyleObjectFromAttribute(normalizedName, null);
         // Not rendered: a deferred element has no parent.
         this._document._bumpMutationVersion(false, false);

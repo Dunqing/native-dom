@@ -2,10 +2,11 @@ import { Element, Node } from "./index.js";
 import { hasMutationObservers, mayObserveParentlessNode } from "./mutation.js";
 
 export interface PendingElementInit {
-  // Parallel arrays rather than a Map: most elements get a few attributes before insertion,
-  // and the arrays go to the native call as they are. A null value is a pending removal.
+  // Parallel arrays rather than a Map: most elements get a few attributes before insertion.
+  // Removals aren't deferred: a removed attribute set again goes last, as in Chromium, which
+  // an entry kept in place can't express.
   attributeNames: string[];
-  attributeValues: (string | null)[];
+  attributeValues: string[];
   hasTextContent: boolean;
   textContent: string;
 }
@@ -74,11 +75,7 @@ export function setPendingElementTextContent(element: Element, value: string): v
   init.textContent = value;
 }
 
-export function setPendingElementAttribute(
-  element: Element,
-  name: string,
-  value: string | null
-): void {
+export function setPendingElementAttribute(element: Element, name: string, value: string): void {
   const init = pendingElementInitFor(element);
   const index = init.attributeNames.indexOf(name);
   if (index === -1) {
@@ -89,7 +86,20 @@ export function setPendingElementAttribute(
   }
 }
 
-export function pendingElementAttribute(element: Element, name: string): string | null | undefined {
+/** Drops `name` from `element`'s pending init; the caller removes it from the store too. */
+export function removePendingElementAttribute(element: Element, name: string): void {
+  const init = element._pendingInit;
+  if (init === null) {
+    return;
+  }
+  const index = init.attributeNames.indexOf(name);
+  if (index !== -1) {
+    init.attributeNames.splice(index, 1);
+    init.attributeValues.splice(index, 1);
+  }
+}
+
+export function pendingElementAttribute(element: Element, name: string): string | undefined {
   const init = element._pendingInit;
   if (init === null) {
     return undefined;
@@ -100,7 +110,7 @@ export function pendingElementAttribute(element: Element, name: string): string 
 
 export function appendPendingElementInit(parent: Node, child: Node): boolean {
   const init = child._pendingInit;
-  if (init === null || init.attributeValues.includes(null)) {
+  if (init === null) {
     return false;
   }
 
@@ -120,7 +130,7 @@ export function appendPendingElementInit(parent: Node, child: Node): boolean {
       parent._nativeId,
       child._nativeId,
       attributeNames[0],
-      attributeValues[0] as string,
+      attributeValues[0],
       textContent
     );
   } else {
@@ -128,7 +138,7 @@ export function appendPendingElementInit(parent: Node, child: Node): boolean {
       parent._nativeId,
       child._nativeId,
       attributeNames,
-      attributeValues as string[],
+      attributeValues,
       textContent
     );
   }
@@ -149,13 +159,7 @@ export function flushPendingElementInit(node: Node): void {
 
   const { attributeNames, attributeValues } = init;
   for (let index = 0; index < attributeNames.length; index++) {
-    const name = attributeNames[index];
-    const value = attributeValues[index];
-    if (value === null) {
-      document._native.removeAttribute(node._nativeId, name);
-    } else {
-      document._native.setAttribute(node._nativeId, name, value);
-    }
+    document._native.setAttribute(node._nativeId, attributeNames[index], attributeValues[index]);
   }
   if (init.hasTextContent) {
     document._native.setTextContent(node._nativeId, init.textContent);
