@@ -7,7 +7,9 @@
     "t213",
     "t221",
     "t217",
-    "t242"
+    "t242",
+    "t260",
+    "t259"
   ],
   "files": [
     "packages/runtime/src animation/Web Animations code and tests",

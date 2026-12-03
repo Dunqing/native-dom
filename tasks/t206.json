@@ -6,7 +6,8 @@
     "t217",
     "t221",
     "t222",
-    "t242"
+    "t242",
+    "t260"
   ],
   "files": [
     "packages/runtime/src window options (window-options.ts and option plumbing)",

@@ -6,7 +6,9 @@
     "t221",
     "t242",
     "t225",
-    "t233"
+    "t233",
+    "t260",
+    "t259"
   ],
   "files": [
     "packages/runtime/src events (EventTarget methods), window (screen, print), forms (select.value), DOMException (reorganized locations)",

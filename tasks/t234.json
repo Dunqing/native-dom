@@ -6,7 +6,9 @@
     "t232",
     "t217",
     "t221",
-    "t242"
+    "t242",
+    "t260",
+    "t259"
   ],
   "files": [
     "packages/runtime/src rendering (animation time, flush entry points) and layout read paths (reorganized locations)",

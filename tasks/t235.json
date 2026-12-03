@@ -5,7 +5,8 @@
     "t190",
     "t232",
     "t221",
-    "t242"
+    "t242",
+    "t260"
   ],
   "files": [
     "packages/runtime/src observers (ResizeObserver steps)"

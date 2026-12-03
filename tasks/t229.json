@@ -5,7 +5,8 @@
     "t190",
     "t213",
     "t221",
-    "t242"
+    "t242",
+    "t260"
   ],
   "files": [
     "packages/runtime/src image/media code (new image module in the reorganized layout), document IO for fetching"

@@ -4,7 +4,8 @@
   "depends_on": [
     "t190",
     "t221",
-    "t242"
+    "t242",
+    "t260"
   ],
   "files": [
     "packages/runtime/src ElementInternals, form-associated custom elements and constraint validation code and tests",
