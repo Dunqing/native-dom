@@ -1,0 +1,25 @@
+{
+  "task": "t294",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "839221a0662f52685abf8805e9446093619206e5",
+  "reviewed": "t278 (F02), wip/perf-2-t278 @ dda3c565, rebased onto main d93e3d11 as 4beb3d4a, c6c5bfa2, 839221a0 (Dunqing as %an and %cn); main d93e3d11..839221a0",
+  "gate": "passed at 839221a0: AGENTS.md gate (fmt, check, typecheck, test, build, pack:js:check, test:consumer, layout build + per-package tests) plus the native-core-layout/package jobs (cargo test/clippy --features layout, release layout build, runtime build+test, native-core build, typecheck:dts, pack --dry-run) and release:packages:pack. The rebase brought in 2e521c2 and d93e3d1, so the gate ran after it. CI disabled until release (not run).",
+  "summary": "Clean review. The diff meets the done condition, and every finding (D:C1, D:C2, D:C7, D:med-c21, B:r2-H1, B:r2-H2, B:r2-L12) reproduces at main d93e3d11 and matches Chromium 158.0.8127.36 at the fix: p2b ioh3/ioh5-12/iah1, p4-frag iah*/outerHTMLCtx/contextualFragment/innerHTMLSvgCtx, p2-attr insertAdjacent*/innerOuterHTML, p1b clone*, repro-top H1-H4, v-r2 svgInner/mathInner, p02-ctx svgns-*/mmlns-*/otherns/nullns/title:raw, p09-svgctx, p05-more math_integration_ns/svg_clone_names/title_inner. No probe newly differs. The remaining diffs are F27 (void/noscript/form contexts, quirks tables) or unrelated findings. 25 extra edge probes (foreignObject, annotation-xml encoding, other and null namespace contexts, fragment parents, the document element, Range contexts, RCDATA, SVG name case, clones) match Chromium except the two low edges in follow_ups. The node-store.md decision is consistent with decisions.md ~14:48 (no D1-D12 applies).",
+  "verification": {
+    "wpt": "full manifest at 839221a0 (release layout binding): 99481/106663 pass, 0 unexpected; report.json identical per file to main d93e3d11's committed report (timestamps only)",
+    "happy_dom_upstream": "0 unexpected. Only expected-failure messages differ from the committed report. HTMLFormElement checkValidity/reportValidity now says 'expected +0 to be 7' (was 9); main d93e3d11 gives the same +0 when run in this container, so the change isn't F02's (Chromium also fires 0 bubbling invalid events at the form)",
+    "screen": "base main d93e3d11 vs head 839221a0, release --features layout bindings, 5 runs: no CHANGED row (parse jsBytesPerOp 84.2k -> 83.8k, -0.6%); A/A head vs head, 3 runs: no CHANGED row",
+    "slice": "No real-world suites in this container, so no suite slice. Instead an interleaved microbenchmark, 3 rotated rounds (innerHTML of a 20-item list plus SVG, and insertAdjacentHTML/outerHTML plus namespaceURI reads, 3000 ops each), main d93e3d11 vs head 839221a0 dist, release layout bindings. Time ranges overlap (innerHTML 77-111 vs 84-109 us; insert 267-317 vs 263-288 us), so no change is measurable. Retained heap after GC is 358.4-358.6 MB vs 329.1-329.2 MB (-29 MB) and RSS 771-776 MB vs 738-744 MB, lower in every round: wrapping no longer adds a #namespaces entry per parsed element. The fix worker's browser-mode slice (bootstrap, preact) is not repeated."
+  },
+  "gotchas": [
+    "The t254 probes use 2026-12-03-t254/probes/diff.mjs (no diff.mjs at the t254 root). reviewers/r2/harness.mjs hardcodes /home/user/native-dom's dist and ignores ND_RUNTIME; the diff.mjs runners honor it.",
+    "The committed happy-dom upstream report records 9 invalid events for HTMLFormElement checkValidity/reportValidity; a run in this container gives +0 at both main and the fix. The manifest's reason text (9 events) may be stale."
+  ],
+  "follow_ups": [
+    "backlog (low, new with F02): createElementNS(SVG, 'clippath').cloneNode().localName is 'clipPath' (Chromium: 'clippath'). The clone has no wrapper namespace, so _localNameFor applies the SVG adjusted-name table. The same class as t278's accepted foreignobject edge.",
+    "backlog (low): el.innerHTML = Symbol() sets 'Symbol(s)' instead of throwing TypeError (markupFromNullable uses String(), not ToString). Main threw a napi StringExpected error.",
+    "t278's follow-ups stand: getElementsByTagName('foreignObject') for parsed SVG; DocumentFragment.prototype.innerHTML non-standard."
+  ],
+  "wip_branch": "wip/perf-2-t294"
+}
