@@ -131,3 +131,9 @@ Follow-ups reported by workers after the finishing rule (decisions.md 2026-12-01
 - (from t282 F06, 2026-12-03) insertBefore with a pending init: add insertBeforeWithTextInit / insertBeforeWithAttributeAndTextInit mirroring the append ones (t257 finding 5); A/B before keeping (tree.rs).
 - (from t282 F06, 2026-12-03) :host(...) never matches in Element.matches/closest/ShadowRoot.querySelector (y.matches(':host(.a) span') false for a connected host with class a; Chromium true). Selector engine, native-core.
 - (from t282 F06, 2026-12-03) appendChildWithElementInit is no longer called by the runtime; remove the napi export (and the Vec<String> conversion) in a native-core cleanup, or keep it if another user appears.
+- (from t291 F15, 2026-12-03) nativeDomBrowser() resolves Vitest's dist from config.root ?? cwd in the config hook, so `vitest --root app` from another directory fails with 'install @vitest/browser-playwright' (found while reproducing F15); resolve in configResolved.
+- (from t291 F15, 2026-12-03) `commands.<unknown>` from vitest/browser returns a function; Chromium mode's commands object has only known names (returns undefined).
+- (from t291 F15, 2026-12-03) isolatedFiles: no warning for a pattern that matches no file (a filtered run makes it noisy); only './' and absolute patterns were fixed.
+- (from t291 F15, 2026-12-03) jest-environment teardown try/finally (O:nits) is outside this task's files; the leftovers 'notReset' check is skipped when environmentOptions.nativeDom.html is set.
+- (from t291 F15, 2026-12-03) Under pool forks with a binding without layout, the error now comes from each worker's environment and names environmentOptions.nativeDom.layout rather than browser mode.
+- (from t291 F15, 2026-12-03) Drop `server.fs.allow: ['/']` from benchmarks/browser-mode-configs once t291 lands (the configs then test the default).
