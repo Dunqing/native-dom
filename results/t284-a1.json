@@ -1,0 +1,39 @@
+{
+  "task": "t284",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "e313ae12",
+  "main_base": "ed9c77a8",
+  "main_sha": null,
+  "wip_branch": "wip/perf-2-t284",
+  "commits": [
+    "6e5f0b38 fix(runtime): keep the wrapper and window of nodes new Text() makes (C4)",
+    "0d72cf36 fix(runtime): keep the root of element.getElementsByTagName() lists (L1)",
+    "327e9aa1 fix(runtime): keep the wrappers of a static list made after a sweep (L2)",
+    "b80df972 fix: parse document.open() and write() into the document's own store (L3; native parseHtmlDocumentInto + napi, store epoch removed, node-lifetime.md)",
+    "251080ad test(wpt): record the writeln() and moveBefore() passes",
+    "e313ae12 test(compat): load happy-dom pages without document.open()"
+  ],
+  "gate": "pass on e313ae12 (rebased on main ed9c77a8; rerun after each of two rebases): cargo fmt --check, check, typecheck, test, build, pack:js:check, test:consumer, debug layout build + package tests; native-core jobs (cargo test --features layout 210+, clippy -D warnings, release layout build + runtime build/test, default build, typecheck:dts, pack --dry-run); release:packages:pack. CI is disabled until the release (not re-enabled).",
+  "summary": "All four findings reproduced on main 64ed1d2 and now match Chromium 158 (t254 ctor-identity/ctor-freed, gc1, gc2, life-repro-live-collection, life-repro-static-list, t-docopen.js all 18 lines identical to t-docopen.cr.out; rerun on e313ae12). C4: new Text()/Comment()/ProcessingInstruction() store their wrapper; the document is the global document, else the window createWindowGlobals installed (Jest's vm context), else the newest open window; a Window is made only when none is open. L1: element getElementsByTagName(NS) lists hold their element (owner) and read its current id/document. L2: static lists hold their context node (keep option: querySelectorAll receivers, fieldset.elements, table rows/cells/tBodies). L3: document.open()/first write() erase listeners of the document, its connected nodes and window (Chromium/spec), remove children via replaceChildren(), and parse into the same store (new native parse_html_document_into); open() leaves the document empty until write()/close(); writeln() added. Decision recorded in docs/design/node-lifetime.md (constructor document resolution, static/live list holding, one store per document). Regression tests: 8 in runtime-node-lifetime.test.ts, 1 in jest-environment index.test.ts (the C4 case under @native-dom/jest-environment), 1 Rust parser test; runtime-query.test.ts's document.write form-state test updated to Chromium's result (old detached option re-selected: Chromium gives true).",
+  "wpt": "Full manifest at 058c5b0f (on main 64ed1d2): 99481/106663, 0 unexpected, 2 gains recorded (custom-elements/parser writeln, dom/nodes moveBefore with CharacterData). Full manifest at 06a592a1 and e313ae12 (on d93e3d11 / ed9c77a8): 99483/106663, 1 'unexpected' = dom/nodes/NodeList-static-length-getter-tampered-2.html whose harness finished in time and reported its subtest (real-gap 'target.namedItem is not a function') instead of the recorded '(harness)' timeout; per the brief its '(harness)' record is kept, not updated (a timeout=long loop, timing-dependent; it matched the record at 058c5b0f).",
+  "happy_dom_upstream": "e313ae12: 5231 pass / 232 expected-fail / 0 unexpected, matching main's record (839221a0). The shim emulated navigations (window.open page, iframe loads, page.content) with document.open()/write(); open() now erases the window's listeners, which made 3 window.open tests time out (a load listener added before the page arrived), so the shim now parses into the document directly (e313ae12).",
+  "screen": "pnpm --filter @native-dom/bench screen, base 64ed1d2 vs head 8421c2b8 (same runtime and native code as e313ae12 before the rebases), release --features layout bindings, own target dir per side, --runs=3: no CHANGED row (dist, import-runtime, env-setup, jest-file-cycle retained/external bytes, create-element, parse, style, layout, events all within spread); A/A head vs head: no CHANGED row.",
+  "timing": "Microbenchmark at 8421c2b8 vs 64ed1d2, release layout bindings, 4 interleaved rounds per side, 200k ops: element.querySelectorAll('li') on 20 items 1443-2093 vs 1889-1973 ns (noise), ul.getElementsByTagName('li').length 1641-2104 vs 1636-1898 ns (noise), new window.Text()+append+remove 550-592 us vs 1.95-2.35 us (no global document; was a Window per call). mem-newtext.mjs (working tree before commit, release binding without layout): new Text 2151 ns/op, 575 B RSS/op vs createTextNode 2473 ns, 573 B. A kept static list retains 758 vs 750 B (+8 B, the keep field); each querySelectorAll call allocates one short-lived options object. No real-world suite timed: the screen saw no counter change and the touched hot paths are within noise. Peak PSS not measured beyond the screen (no retained or external counter moved).",
+  "gotchas": [
+    "After a rebase that brings runtime changes, run pnpm -w build before the gate: jest-environment's tests import @native-dom/runtime/internal from dist and fail with 'checkBrowserOption is not a function' on a stale dist.",
+    "The happy-dom upstream shim (scripts/happy-dom-upstream-compat.mjs) is TypeScript inside a template literal: backticks in its comments end the literal (SyntaxError).",
+    "NodeList-static-length-getter-tampered-2.html flips between its '(harness)' timeout record and a reported real-gap subtest depending on speed; the run then reports '1 unexpected'.",
+    "WPT report.json conflicts on rebase: take main's and rerun; pass-counts.json merged cleanly.",
+    "The napi build leaves .napi-rs-* temporary files while it runs, which trips the session's uncommitted-files stop hook; they aren't work to commit.",
+    "The runtime's --reclassify path is joined to packages/bench, like --report: use ../../tmp/wpt-raw-report.json."
+  ],
+  "follow_ups": [
+    "document.write() calls after the first are parsed as separate fragments appended to body (p8 write2: '<p id=w2>a' + 'b</p>' gives <p>a</p>b<p></p>, Chromium <p id=\"w2\">ab</p>); needs an incremental (script-inserted) parser. Not in F08's done condition.",
+    "XMLDocument open()/write()/close() don't throw InvalidStateError (t254 L3 text); not done.",
+    "With a global document set, new w2.Text() for another window still gets the global document (interface objects are shared by every window; per-window classes would break prototype identity). Without one, the newest open window wins, including windows the runtime makes for itself (clones, DOMParser, frames). Documented in node-lifetime.md.",
+    "A static list's nodes moved after the list was made into another detached tree that a sweep groups can still lose their wrappers (pins hold nodes, not groups); the list keeps only its context node's group.",
+    "NodeList proxy: a NodeList whose prototype was replaced throws 'target.namedItem is not a function' for unknown properties (tampered-2's real-gap), pre-existing.",
+    "Base worktree /home/user/nd-base and target dir /home/user/nd-base-target were left in this container (local only)."
+  ]
+}
