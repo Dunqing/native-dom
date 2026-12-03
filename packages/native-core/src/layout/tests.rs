@@ -797,6 +797,35 @@ fn hit_testing_follows_rotated_rounded_and_one_axis_clipped_boxes() {
     assert_eq!(top(5.0, 300.0), doc.id("line"));
 }
 
+/// Boxes in a fixed subtree, nested ones and spans included, stay put when the document
+/// scrolls, for hit tests and geometry.
+#[test]
+fn fixed_subtrees_ignore_the_document_scroll() {
+    let doc = layout(
+        "<div id=fixed style='position:fixed; left:0; top:0; width:100px; height:100px'>\
+           <div id=inner style='height:50px'><span id=s>x</span></div></div>\
+         <div id=flow style='height:2000px'><div id=deep style='height:20px'></div></div>",
+        "body { margin: 0; font: 16px/20px Arial }",
+    );
+    let top = |x, y| doc.layout.hit_test(x, y, (0.0, 500.0), false, |_| false)[0];
+    assert_eq!(top(2.0, 5.0), doc.id("s"));
+    assert_eq!(top(90.0, 40.0), doc.id("inner"));
+    assert_eq!(top(200.0, 10.0), doc.id("flow"));
+    for (id, fixed) in [
+        ("fixed", true),
+        ("inner", true),
+        ("s", true),
+        ("flow", false),
+        ("deep", false),
+    ] {
+        assert_eq!(
+            doc.layout.geometry(doc.id(id)).unwrap().position_fixed,
+            fixed,
+            "{id}"
+        );
+    }
+}
+
 /// getComputedStyle's insets are in the element's own CSS px (Chromium's
 /// `ZoomAdjustedPixelValue`): a fixed length reports what was specified, and percentages
 /// truncate to layout units in zoomed px before unzooming. Values from Chromium 158.

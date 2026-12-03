@@ -83,6 +83,10 @@ pub(crate) struct LBox {
     /// An editing host (Chromium's `LayoutBlock::HasLineIfEmpty`): with no lines of its
     /// own it is still one line tall, so the caret has somewhere to go.
     pub line_if_empty: bool,
+    /// Whether the box is in a `position: fixed` subtree (itself or a box it is
+    /// positioned in is fixed), so it stays put when the document scrolls. Set when boxes
+    /// are placed; spans read their inline formatting context root's.
+    pub fixed: bool,
 }
 
 impl LBox {
@@ -113,6 +117,7 @@ impl LBox {
             control_text: None,
             control_placeholder: None,
             line_if_empty: false,
+            fixed: false,
         }
     }
 }
@@ -466,8 +471,14 @@ impl LayoutEngine {
                     .is_some_and(|b| self.boxes[b as usize].parent == 0)
             })
             .and_then(|body| self.box_of(body));
-        let mut stack = vec![(0u32, Point::ZERO, Affine::IDENTITY, UNCLIPPED)];
-        while let Some((index, parent_origin, parent_transform, clip)) = stack.pop() {
+        let mut stack = vec![(0u32, Point::ZERO, Affine::IDENTITY, UNCLIPPED, false)];
+        while let Some((index, parent_origin, parent_transform, clip, parent_fixed)) = stack.pop() {
+            let b = &mut self.boxes[index as usize];
+            let fixed = parent_fixed
+                || (b.out_of_flow
+                    && stylo_taffy::CopyStyleGetters::clone_position(&*b.style)
+                        == style::computed_values::position::T::Fixed);
+            b.fixed = fixed;
             let b = &self.boxes[index as usize];
             let mut origin = Point {
                 x: parent_origin.x + b.layout.location.x,
@@ -530,11 +541,11 @@ impl LayoutEngine {
             // them (the root claims every box no nearer containing block claimed).
             for &child in b.children.iter().rev() {
                 if !self.boxes[child as usize].out_of_flow {
-                    stack.push((child, origin, child_transform, child_clip));
+                    stack.push((child, origin, child_transform, child_clip, fixed));
                 }
             }
             for &hoisted in b.hoisted.iter().rev() {
-                stack.push((hoisted, origin, child_transform, child_clip));
+                stack.push((hoisted, origin, child_transform, child_clip, fixed));
             }
         }
         overflow
@@ -932,24 +943,14 @@ impl LayoutEngine {
         )
     }
 
-    fn in_fixed_subtree(&self, mut index: u32) -> bool {
-        while index != NONE {
-            let b = &self.boxes[index as usize];
-            if b.out_of_flow
-                && stylo_taffy::CopyStyleGetters::clone_position(&*b.style)
-                    == style::computed_values::position::T::Fixed
-            {
-                return true;
-            }
-            index = if b.out_of_flow && b.containing_block != NONE {
-                b.containing_block
-            } else if b.kind == Kind::Span {
-                b.inline_root
-            } else {
-                b.parent
-            };
+    /// Whether box `index` is in a `position: fixed` subtree ([`LBox::fixed`]).
+    fn in_fixed_subtree(&self, index: u32) -> bool {
+        let b = &self.boxes[index as usize];
+        if b.kind == Kind::Span {
+            self.boxes[b.inline_root as usize].fixed
+        } else {
+            b.fixed
         }
-        false
     }
 }
 

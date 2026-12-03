@@ -69,7 +69,9 @@ results are brought to Chromium's values and what still differs.
   `will-change: z-index|position|contain` (labeled in `creates_context`). A box
   is hit inside its border box mapped through its inverse transform and rounded
   by its `border-radius`; `overflow: clip` on one axis with `visible` on the
-  other clips that axis only.
+  other clips that axis only. Whether a box is in a `position: fixed` subtree is
+  a bit set when boxes are placed, so hit tests and geometry reads don't walk
+  ancestors.
 
 ## Known differences
 

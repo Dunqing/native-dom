@@ -355,14 +355,16 @@ impl LayoutEngine {
             };
             let local = inverse.apply(p);
             let border_box = if b.kind == Kind::Span {
-                match b.node.and_then(|node| self.fragments(node)) {
-                    Some(rects) if !rects.is_empty() => rects.iter().fold(rects[0], |u, r| Rect {
-                        left: u.left.min(r.left),
-                        top: u.top.min(r.top),
-                        right: u.right.max(r.right),
-                        bottom: u.bottom.max(r.bottom),
-                    }),
-                    _ => return false,
+                // The span's fragments, in its root's untransformed space.
+                let origin = self.origins[b.inline_root as usize];
+                match super::union(&b.fragments) {
+                    Some(r) => Rect {
+                        left: r.left + origin.x,
+                        top: r.top + origin.y,
+                        right: r.right + origin.x,
+                        bottom: r.bottom + origin.y,
+                    },
+                    None => return false,
                 }
             } else {
                 let origin = self.origins[owner as usize];
