@@ -5,7 +5,6 @@
     "t202",
     "t204",
     "t243",
-    "t244",
     "t245",
     "t246"
   ],
@@ -20,7 +19,7 @@
   "attempts": 2,
   "wip_branch": null,
   "approval": null,
-  "blocked_by": "waiting on t243, t244, t246 (decisions.md 2026-12-03 ~01:57) (fix both regressions before the release, decisions.md 2026-12-03 ~01:51) and t245 (verify the new release commit); then a new attempt re-tags at the then-current main locally and blocks with the new exact plan. The dcde128 plan (results/t190-a2.json) is superseded; its local tags in session_018ogydZDGKxXEMfWdoYXqye are obsolete (keep that worker unarchived until the new attempt).",
+  "blocked_by": "waiting on t245 (verify the new release commit); then a new attempt re-tags at t245's verified commit locally and blocks with the new exact plan. t243, t246 landed; t244 closed by the user's decision 2026-12-03 ~05:04 (accept the GC shift). The dcde128 plan (results/t190-a2.json) is superseded; keep worker session_018ogydZDGKxXEMfWdoYXqye unarchived until the new attempt.",
   "archived": false,
   "prev_sessions": [
     "session_018ogydZdEyPFy11ic42qo8s"

@@ -474,3 +474,7 @@ The report session asked: "Should the release also wait for t246? I recommend ye
 ## 2026-12-03 ~03:06 — t246 follow-ups as one task (the user, in t246's worker session; relayed by that worker)
 
 t246's worker (session_018ogydZ9XrgbhWQb5A9CuNe) asked the user whether to queue its two follow-ups ((1) currentCSSZoom and zoom-adjusted client/offset/scroll geometry for the remaining Vuetify VOverlay zoom tests; (2) unzoomed getComputedStyle used width/height/margin/padding). The user: "queue 1 and 2 as one task". The worker said it recommends a dispatcher task and that it is not a release dependency (the 4 tests failed at 134257f too); the user didn't say otherwise. Added t247 (not a release dependency); t242 runs after it (shared layout/ files).
+
+## 2026-12-03 ~05:04 — t244: accept the env-setup GC shift (relayed by report session session_018ogydaLauH3f8FbUEtSPcx)
+
+t244 (results/t244-a1.json) found the env-setup rise is one minor GC moving from test-file import into environment setup (t180 allocates ~0.7-0.9 MB more at load); wall time (7098 vs 7103 ms) and worker CPU are unchanged. The report session recommended (b): accept it, release without a t244 fix, and keep (a) (build-time literal accessors and dictionary-mode prototypes, ~0.5 MB less startup allocation, +40-60 KB bundle, 1-2 days) in backlog.md as later memory work. The user: "follow your recommendations". t244 closed as landed with finding negative; t245 and t190 no longer depend on it; t245 starts.
