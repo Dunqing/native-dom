@@ -1,0 +1,21 @@
+{
+  "id": "t275",
+  "title": "Fix nuxt-ui's 3 unlisted failures (style attribute order) and make the harness fail on unlisted failures",
+  "depends_on": [
+    "t223"
+  ],
+  "files": [
+    "the runtime/native-core code that serializes the style attribute (wherever it lives on main)",
+    "a runtime regression test next to it",
+    "packages/bench (harness exit status for failures not in a suite's known failures)"
+  ],
+  "brief": "Fix task under the fix-task flow (board.json fix_task_flow; decisions.md 2026-12-03 ~14:06, the user: \"yes\" to the report session's recommendation; an exception to \"fix all bugs later\"). Finding from t257 (results/t257-a1.json): on main 3f35001 three nuxt-ui tests fail and are not in nuxt-ui's known failures: Drawer, Modal and Slideover 'renders with description correctly' (style attribute order: pointer-events vs --snap-point-height); the harness still reports exit 0 for those runs. 1) Find when the three tests started failing: bisect between the last commit where nuxt-ui ran clean and main, running the harness on nuxt-ui only. Fix the cause following Chromium's style attribute serialization order (declaration order as Chromium keeps it for set/setProperty/cssText, custom properties included), and add a runtime regression test. 2) Fix the harness so a run exits non-zero on any failure not listed in the suite's known failures (work in t223's split layout of realworld.ts). Then run every real-world suite once at current main (pass counts only, no timing rounds) and report any other unlisted failures in the result's summary; don't fix them here (they go to the report session). Done: the 3 tests pass, the regression test passes, the harness fails on an unlisted failure (show it with a deliberate one) and passes on nuxt-ui, gate passes. Screen first (pnpm --filter @native-dom/bench screen) to confirm serialization order isn't a hot-path change; short timing only if the screen moves. Push the gated, rebased commits to wip/perf-2-t275 and write status landed with wip_branch set and no main SHA; do not push to main; review task t276 lands it. The release is paused: no tag, release, npm or workflow action. CI disabled until release; if a permission check refuses an action, report blocked.",
+  "model": null,
+  "status": "todo",
+  "session": null,
+  "attempts": 0,
+  "wip_branch": null,
+  "approval": null,
+  "blocked_by": null,
+  "archived": false
+}
