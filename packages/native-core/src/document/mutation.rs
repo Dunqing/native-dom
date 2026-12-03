@@ -329,6 +329,9 @@ impl DocumentStore {
         if self.is_cdata_section(source) {
             self.cdata_sections.insert(clone);
         }
+        if self.namespaced_xml_lang.contains(&source) {
+            self.namespaced_xml_lang.insert(clone);
+        }
         if let NodeKind::Element(element) = &self.node(clone)?.kind {
             // A clone is created with the source's is value, so it starts
             // undefined unless that name or its own is defined.

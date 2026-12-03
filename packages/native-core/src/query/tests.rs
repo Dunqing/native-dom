@@ -822,6 +822,72 @@ fn dir_auto_reads_bidi_classes_as_chromium_does() {
 }
 
 #[test]
+fn lang_and_dir_come_from_html_attributes_as_chromium_does() {
+    let mut store = parse_html_document(
+        "<div id=rtl dir=rtl><svg><g id=g dir=ltr></g></svg></div>\
+         <div lang=en><p id=p xml:lang=ru></p><svg><text id=text xml:lang=ru></text>\
+         <g id=svg-lang lang=nl></g></svg><math><mi id=mi lang=nl></mi></math></div>\
+         <div id=host></div>",
+    )
+    .unwrap();
+    let body = store.body();
+    let ids = |store: &DocumentStore, selector: &str| -> Vec<String> {
+        query_selector_all(store, body, selector)
+            .unwrap()
+            .into_iter()
+            .map(|id| store.get_attribute(id, "id").unwrap().unwrap_or_default())
+            .collect()
+    };
+    // `dir` on an SVG element means nothing: it inherits rtl.
+    assert_eq!(ids(&store, "g:dir(rtl)"), ["g"]);
+    // xml:lang counts in the XML namespace only: the parser puts it there on foreign
+    // elements, not on HTML ones. `lang` counts on HTML and SVG elements only.
+    assert_eq!(ids(&store, ":lang(ru)"), ["text"]);
+    assert_eq!(ids(&store, ":lang(nl)"), ["svg-lang"]);
+    assert_eq!(ids(&store, "#mi:lang(en)"), ["mi"]);
+    let p = query_selector(&store, body, "#p").unwrap().unwrap();
+    store.set_xml_lang_namespaced(p);
+    store.set_attribute(p, "lang", "it").unwrap();
+    assert_eq!(ids(&store, ":lang(ru)"), ["p", "text"]);
+    // A clone keeps the namespace; removing the attribute forgets it.
+    let clone = store.clone_node(p, false).unwrap();
+    assert!(store.element_matches_lang(clone, "ru"));
+    store.remove_attribute(p, "xml:lang").unwrap();
+    store.set_attribute(p, "xml:lang", "ru").unwrap();
+    assert_eq!(ids(&store, ":lang(ru)"), ["text"]);
+    assert_eq!(ids(&store, ":lang(it)"), ["p"]);
+
+    // <slot dir=auto> reads its assigned nodes, not its fallback content.
+    let host = query_selector(&store, body, "#host").unwrap().unwrap();
+    let root = store.create_document_fragment();
+    let slot = store.create_element("slot");
+    store.set_attribute(slot, "dir", "auto").unwrap();
+    let fallback = store.create_text("abc");
+    store.append_child(slot, fallback).unwrap();
+    store.append_child(root, slot).unwrap();
+    store.attach_shadow_root(host, root).unwrap();
+    assert!(!store.element_is_rtl(slot));
+    let text = store.create_text("\u{5d0}");
+    store.append_child(host, text).unwrap();
+    assert!(store.element_is_rtl(slot));
+    // A named slot gets only the children slotted to it by name.
+    store.set_attribute(slot, "name", "x").unwrap();
+    assert!(!store.element_is_rtl(slot));
+    let named = store.create_element("span");
+    store.set_attribute(named, "slot", "x").unwrap();
+    let hebrew = store.create_text("\u{5d0}");
+    store.append_child(named, hebrew).unwrap();
+    store.append_child(host, named).unwrap();
+    assert!(store.element_is_rtl(slot));
+    // Only the first slot with a name is assigned nodes.
+    let first = store.create_element("slot");
+    store.set_attribute(first, "name", "x").unwrap();
+    store.insert_before(root, first, Some(slot)).unwrap();
+    assert!(!store.element_is_rtl(slot));
+    assert!(!store.element_is_rtl(first));
+}
+
+#[test]
 fn matches_modal_and_open() {
     let mut store = parse_html_document(
         "<dialog id=d></dialog><details id=x open></details><select id=s></select><div id=v open></div>",

@@ -27,6 +27,16 @@ decision.
   `CompactString`s, inline up to 24 bytes. Setting a value or data copies into
   the existing buffer. napi arguments that become such strings are `StrArg`s,
   read into a stack buffer, so a short string crosses without a heap copy.
+- **Attributes are keyed by qualified name.** The store keeps no attribute
+  namespace; the runtime keeps Attr records for the namespaced ones. Where the
+  store must know one, it infers it: `xml:lang` is in the XML namespace in an
+  XML document and on SVG and MathML elements (the HTML parser's foreign
+  attribute adjustment), and on an HTML element of an HTML document only when
+  `setAttributeNS` set it, which the runtime records in a side set
+  (`setXmlLangNamespaced`) that removing the attribute clears. `:lang()` reads
+  it from there. Rare cases stay approximate: a script `setAttribute("xml:lang")`
+  on an SVG element counts as namespaced, and when both an unnamespaced and a
+  namespaced `xml:lang` exist the store holds the unnamespaced value.
 - **Attribute lists are one pointer.** A `ThinVec`: nothing allocated without
   attributes, one block holding the length and entries otherwise.
 - **Rare data is boxed.** Doctype data is boxed so it does not size every

@@ -153,6 +153,10 @@ pub struct DocumentStore {
     /// Text nodes that are CDATA sections. They are text in every algorithm
     /// but report node type 4 and the name `#cdata-section`.
     pub(crate) cdata_sections: FxHashSet<NodeId>,
+    /// HTML elements of an HTML document whose `xml:lang` attribute is in the
+    /// XML namespace (`setAttributeNS`), which `:lang()` reads; see
+    /// `xml_lang_is_namespaced`. Empty unless a script sets one.
+    pub(crate) namespaced_xml_lang: FxHashSet<NodeId>,
     pub(crate) is_html_document: bool,
     /// Whether the document is in quirks mode, as the HTML parser decides from
     /// its doctype; `document.compatMode` reports it. Limited quirks counts as
@@ -315,6 +319,7 @@ impl DocumentStore {
             constructed_custom_elements: FxHashSet::default(),
             is_values: FxHashMap::default(),
             cdata_sections: FxHashSet::default(),
+            namespaced_xml_lang: FxHashSet::default(),
             is_html_document: true,
             quirks_mode: false,
             content_language: None,
@@ -383,6 +388,7 @@ impl DocumentStore {
             constructed_custom_elements: FxHashSet::default(),
             is_values: FxHashMap::default(),
             cdata_sections: FxHashSet::default(),
+            namespaced_xml_lang: FxHashSet::default(),
             is_html_document: true,
             quirks_mode: false,
             content_language: None,

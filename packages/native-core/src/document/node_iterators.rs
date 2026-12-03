@@ -148,7 +148,7 @@ impl DocumentStore {
         Ok(())
     }
 
-    fn following_within(&self, node: NodeId, root: NodeId) -> Option<NodeId> {
+    pub(super) fn following_within(&self, node: NodeId, root: NodeId) -> Option<NodeId> {
         let data = self.node(node).ok()?;
         if let Some(child) = data.first_child {
             return Some(child);

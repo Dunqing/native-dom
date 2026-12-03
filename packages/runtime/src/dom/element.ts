@@ -132,6 +132,7 @@ import {
   runAttributeChangeSteps,
   selectorReceiverName,
   validateAttributeName,
+  XML_NAMESPACE,
   XMLNS_NAMESPACE
 } from "./node-helpers.js";
 import { applyInputTypeChange, canonicalInputType } from "../html/form-controls.js";
@@ -981,6 +982,11 @@ export class Element extends Node {
     if (normalizedNamespace !== null) {
       flushPendingElementInit(this);
       this._document._native.setAttribute(this._id, normalizedName, String(value));
+      if (normalizedNamespace === XML_NAMESPACE && normalizedName === "xml:lang") {
+        // The store keys attributes by qualified name; `:lang()` reads xml:lang only in the
+        // XML namespace, which it can't tell on an HTML element of an HTML document.
+        this._document._native.setXmlLangNamespaced(this._id);
+      }
       if (shouldPreserveNullNamespaceAttribute && previousNullNamespaceValue !== null) {
         this._document._native.setAttribute(this._id, normalizedName, previousNullNamespaceValue);
       }

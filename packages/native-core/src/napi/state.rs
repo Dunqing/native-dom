@@ -280,6 +280,14 @@ impl NativeDocument {
         Ok(())
     }
 
+    /// Records that the element's `xml:lang` attribute was set in the XML
+    /// namespace (`setAttributeNS`), so `:lang()` reads it in an HTML document.
+    #[napi]
+    pub fn set_xml_lang_namespaced(&mut self, node_id: i64) -> Result<()> {
+        self.store.set_xml_lang_namespaced(decode_node_id(node_id)?);
+        Ok(())
+    }
+
     /// Records that a custom element constructor ran for the element, so
     /// `:defined` matches it. Returns whether that changed.
     #[napi]

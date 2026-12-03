@@ -18,7 +18,12 @@ enum DirAttribute {
     Auto,
 }
 
+/// The element's `dir` attribute. It is an HTML attribute: on an SVG or MathML
+/// element it means nothing, and the element inherits its directionality.
 fn dir_attribute(element: &ElementData) -> Option<DirAttribute> {
+    if element.namespace != ElementNamespace::Html {
+        return None;
+    }
     let value = element.attributes.get("dir")?;
     if value.eq_ignore_ascii_case("ltr") {
         Some(DirAttribute::Ltr)
@@ -93,6 +98,15 @@ fn strong_direction(c: char) -> Option<Direction> {
     }
 }
 
+/// Elements whose text `dir=auto` doesn't read: `bdi`, `script`, `style`,
+/// `textarea` and elements with a valid `dir`.
+fn skipped_for_auto_direction(element: &ElementData) -> bool {
+    dir_attribute(element).is_some()
+        || ["bdi", "script", "style", "textarea"]
+            .iter()
+            .any(|name| is_html(element, name))
+}
+
 fn first_strong_direction(text: &str) -> Option<Direction> {
     text.chars().find_map(strong_direction)
 }
@@ -135,10 +149,10 @@ impl DocumentStore {
         }
     }
 
-    /// The element's language: the `lang` attribute of it or its nearest
-    /// ancestor that has one (in XML documents `xml:lang` first), else, for an
-    /// element in the document, the language a `<meta http-equiv=content-language>`
-    /// set. `None` when there is neither.
+    /// The element's language: the `xml:lang` attribute in the XML namespace,
+    /// else the `lang` attribute of an HTML or SVG element, of it or its nearest
+    /// ancestor that has one, else, for an element in the document, the language
+    /// a `<meta http-equiv=content-language>` set. `None` when there is neither.
     pub(crate) fn element_language(&self, id: NodeId) -> Option<&str> {
         let mut current = Some(id);
         let mut last = id;
@@ -149,13 +163,18 @@ impl DocumentStore {
                 ..
             }) = self.node(element_id)
             {
-                if !self.is_html_document {
+                if self.xml_lang_is_namespaced(element_id, element) {
                     if let Some(value) = element.attributes.get("xml:lang") {
                         return Some(value);
                     }
                 }
-                if let Some(value) = element.attributes.get("lang") {
-                    return Some(value);
+                if matches!(
+                    element.namespace,
+                    ElementNamespace::Html | ElementNamespace::Svg
+                ) {
+                    if let Some(value) = element.attributes.get("lang") {
+                        return Some(value);
+                    }
                 }
             }
             current = self.inheritance_parent(element_id);
@@ -163,6 +182,23 @@ impl DocumentStore {
         let language = self.content_language.as_deref()?;
         let in_document = self.node(last).ok()?.parent == Some(self.document_node());
         in_document.then_some(language)
+    }
+
+    /// Whether the element's `xml:lang` attribute, if it has one, is in the XML
+    /// namespace. The store keys attributes by qualified name, so this is
+    /// inferred: an XML parser and the HTML parser's foreign-attribute
+    /// adjustment (SVG and MathML) put it there; on an HTML element of an HTML
+    /// document only `setAttributeNS` does, which the runtime records.
+    fn xml_lang_is_namespaced(&self, id: NodeId, element: &ElementData) -> bool {
+        !self.is_html_document
+            || element.namespace != ElementNamespace::Html
+            || (!self.namespaced_xml_lang.is_empty() && self.namespaced_xml_lang.contains(&id))
+    }
+
+    /// Records that the element's `xml:lang` attribute was set in the XML
+    /// namespace (`setAttributeNS`). Removing the attribute forgets it.
+    pub(crate) fn set_xml_lang_namespaced(&mut self, id: NodeId) {
+        self.namespaced_xml_lang.insert(id);
     }
 
     /// Whether `:lang(range)` matches: the element's language equals `range`
@@ -245,8 +281,71 @@ impl DocumentStore {
             };
             return direction.unwrap_or(Direction::Ltr);
         }
+        if is_html(element, "slot") {
+            if let Some(assigned) = self.slot_assigned_nodes(id, element) {
+                return assigned
+                    .into_iter()
+                    .find_map(|child| self.assigned_node_direction(child))
+                    .unwrap_or(Direction::Ltr);
+            }
+        }
         self.descendant_text_direction(id, true)
             .unwrap_or(Direction::Ltr)
+    }
+
+    /// A node assigned to a `dir=auto` slot: a text node's first strong
+    /// character, or an element's text as `dir=auto` reads it, unless the
+    /// element is itself one the text walk skips.
+    fn assigned_node_direction(&self, id: NodeId) -> Option<Direction> {
+        match &self.node(id).ok()?.kind {
+            NodeKind::Text(text) => first_strong_direction(text),
+            NodeKind::Element(element) if !skipped_for_auto_direction(element) => {
+                self.descendant_text_direction(id, true)
+            }
+            _ => None,
+        }
+    }
+
+    /// The nodes assigned to a slot in a shadow tree, by name: the host's
+    /// children whose `slot` attribute (text: none) equals the slot's name,
+    /// when the slot is the first in the shadow tree with that name. `None`
+    /// when the slot isn't in a shadow tree or nothing is assigned to it.
+    /// Manual slot assignment is not supported, as in the style engine.
+    fn slot_assigned_nodes(&self, slot: NodeId, element: &ElementData) -> Option<Vec<NodeId>> {
+        let mut root = slot;
+        while let Some(parent) = self.node(root).ok()?.parent {
+            root = parent;
+        }
+        let host = self.shadow_host_of(root)?;
+        let name = element.attributes.get("name").unwrap_or("");
+        let slot_name = |id: NodeId| match &self.node(id).ok()?.kind {
+            NodeKind::Element(element) if is_html(element, "slot") => {
+                Some(element.attributes.get("name").unwrap_or(""))
+            }
+            _ => None,
+        };
+        let first = std::iter::successors(self.following_within(root, root), |&id| {
+            self.following_within(id, root)
+        })
+        .find(|&id| slot_name(id) == Some(name))?;
+        if first != slot {
+            return None;
+        }
+        let mut assigned = Vec::new();
+        let mut child = self.node(host).ok()?.first_child;
+        while let Some(id) = child {
+            let node = self.node(id).ok()?;
+            let slottable_name = match &node.kind {
+                NodeKind::Text(_) => Some(""),
+                NodeKind::Element(element) => Some(element.attributes.get("slot").unwrap_or("")),
+                _ => None,
+            };
+            if slottable_name == Some(name) {
+                assigned.push(id);
+            }
+            child = node.next_sibling;
+        }
+        (!assigned.is_empty()).then_some(assigned)
     }
 
     fn descendant_text_direction(&self, root: NodeId, skip_elements: bool) -> Option<Direction> {
@@ -262,11 +361,7 @@ impl DocumentStore {
                         }
                     }
                     NodeKind::Element(element) => {
-                        let skipped = skip_elements
-                            && (dir_attribute(element).is_some()
-                                || ["bdi", "script", "style", "textarea"]
-                                    .iter()
-                                    .any(|name| is_html(element, name)));
+                        let skipped = skip_elements && skipped_for_auto_direction(element);
                         if !skipped && node.first_child.is_some() {
                             stack.push(node.next_sibling);
                             child = node.first_child;

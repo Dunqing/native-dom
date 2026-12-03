@@ -479,6 +479,7 @@ impl DocumentStore {
         self.constructed_custom_elements.remove(&id);
         self.is_values.remove(&id);
         self.cdata_sections.remove(&id);
+        self.namespaced_xml_lang.remove(&id);
         self.children_stamps.remove(&id);
     }
 

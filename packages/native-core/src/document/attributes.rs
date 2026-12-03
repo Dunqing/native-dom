@@ -113,6 +113,9 @@ impl DocumentStore {
         if old_value.is_some() && is_event_handler_attribute(name) {
             self.event_handler_attributes -= 1;
         }
+        if !self.namespaced_xml_lang.is_empty() && name == "xml:lang" {
+            self.namespaced_xml_lang.remove(&element_id);
+        }
         if old_value.is_some()
             && name == "checked"
             && self.selector_form_state(element_id).checked != Some(true)

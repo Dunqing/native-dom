@@ -330,3 +330,22 @@ it("preserves non-html attribute casing", () => {
   expect(div.getAttribute("data-state")).toBe("ready");
   expect(div.outerHTML).toBe('<div data-state="ready"></div>');
 });
+
+it("lets :lang() read xml:lang only in the XML namespace, as Chromium does", () => {
+  const XML = "http://www.w3.org/XML/1998/namespace";
+  const window = new Window();
+  const { document } = window;
+  document.body.innerHTML = '<div lang="en"><p xml:lang="ru"></p></div>';
+  const p = document.querySelector("p")!;
+  // A parsed xml:lang on an HTML element has no namespace and no effect.
+  expect([p.matches(":lang(ru)"), p.matches(":lang(en)")]).toEqual([false, true]);
+  p.removeAttribute("xml:lang");
+  p.setAttributeNS(XML, "xml:lang", "ru");
+  p.setAttribute("lang", "it");
+  // In the XML namespace it wins over lang, on the element and its clones.
+  expect([p.matches(":lang(ru)"), p.matches(":lang(it)")]).toEqual([true, false]);
+  expect((p.cloneNode() as Element).matches(":lang(ru)")).toBe(true);
+  p.removeAttributeNS(XML, "lang");
+  expect([p.matches(":lang(ru)"), p.matches(":lang(it)")]).toEqual([false, true]);
+  window.close();
+});
