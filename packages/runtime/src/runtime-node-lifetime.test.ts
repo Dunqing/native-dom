@@ -564,3 +564,43 @@ describe("what outlives a window or a node", () => {
 });
 
 type FillMode = "none" | "forwards";
+
+// Wrappers that outlive their node (t254's C4 and L1-L3, F08): each case matches Chromium.
+describe("wrappers that outlive their node", () => {
+  type WithExpando = { expando?: unknown };
+
+  it("keeps the wrapper new Text(), new Comment() and new ProcessingInstruction() make", () => {
+    const window = new Window("<!DOCTYPE html><body>");
+    const { document } = window;
+    const host = document.body.appendChild(document.createElement("div"));
+    const text = new window.Text("x") as InstanceType<typeof window.Text> & WithExpando;
+    const comment = new window.Comment("y");
+    const instruction = new window.ProcessingInstruction("t", "z");
+    text.expando = 1;
+    host.append(text, comment, instruction);
+    expect(host.firstChild).toBe(text);
+    expect((host.firstChild as WithExpando).expando).toBe(1);
+    expect(text.nextSibling).toBe(comment);
+    expect(comment.nextSibling).toBe(instruction);
+    // Removed and held only by script: the store keeps them, as createTextNode()'s.
+    text.remove();
+    comment.remove();
+    instruction.remove();
+    host.innerHTML = "<b>1</b><i>2</i>";
+    expect([text.data, comment.data, instruction.data]).toEqual(["x", "y", "z"]);
+    host.append(text);
+    expect(host.lastChild).toBe(text);
+  });
+
+  it("gives new Text() the window's document without building a window", () => {
+    const window = new Window("<!DOCTYPE html><body>");
+    const text = new window.Text("x");
+    expect(text.ownerDocument).toBe(window.document);
+    expect(new window.Comment("y").ownerDocument).toBe(window.document);
+    expect(new window.ProcessingInstruction("t", "").ownerDocument).toBe(window.document);
+    // A closed window's constructors fall back to the newest open window.
+    const other = new Window("<!DOCTYPE html><body>");
+    other.close();
+    expect(new window.Text("z").ownerDocument).toBe(window.document);
+  });
+});

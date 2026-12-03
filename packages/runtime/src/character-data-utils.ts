@@ -1,9 +1,57 @@
 import { DOMException } from "./errors.js";
 import { Document, Window, type Node } from "./index.js";
 
+/** Windows in creation order, held weakly: `activeDocument` falls back to the newest open one. */
+let windows: WeakRef<Window>[] = [];
+/** The window whose globals a test environment installed last (`createWindowGlobals`). */
+let installedWindow: WeakRef<Window> | null = null;
+
+/** Records a new window for `activeDocument` (the Window constructor calls it). */
+export function noteWindowCreated(window: Window): void {
+  // Drop closed and collected windows now and then, so windows made and dropped in a long
+  // run (by tests, or internally by clones, parsers and frames) don't pile up.
+  if (windows.length >= 64) {
+    windows = windows.filter((entry) => {
+      const listed = entry.deref();
+      return listed !== undefined && !listed.closed;
+    });
+  }
+  windows.push(new WeakRef(window));
+}
+
+/** Records the window whose globals a test environment installs. */
+export function noteWindowInstalled(window: Window): void {
+  installedWindow = new WeakRef(window);
+}
+
+/**
+ * The document of the window a constructor such as `new Text()` belongs to. The interface
+ * objects are shared by every window, so it is the global `document` when it is one of
+ * ours, else the window whose globals a test environment installed (Jest loads the runtime
+ * outside the test's context, where `globalThis.document` is unset), else the newest open
+ * window, as code that makes a window and then uses its constructors expects. A window the
+ * runtime makes for itself (a cloned document's, DOMParser's, a frame's) counts too, so a
+ * node made after one belongs to that window's document until it is inserted elsewhere,
+ * which adopts it. A new window is made only when no window is open.
+ */
 export function activeDocument(): Document {
   const candidate = (globalThis as { document?: unknown }).document;
-  return candidate instanceof Document ? candidate : new Window().document;
+  if (candidate instanceof Document) {
+    return candidate;
+  }
+  const installed = installedWindow?.deref();
+  if (installed !== undefined && !installed.closed) {
+    return installed.document;
+  }
+  while (windows.length > 0) {
+    const window = windows[windows.length - 1]!.deref();
+    if (window !== undefined && !window.closed) {
+      return window.document;
+    }
+    windows.pop();
+  }
+  // Registers itself, so later calls reuse it.
+  return new Window().document;
 }
 
 // XML 1.0's NameStartChar and NameChar productions.

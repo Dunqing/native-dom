@@ -31,6 +31,7 @@ import {
 import { CSSStyleDeclaration, enableComputedDeclarations } from "../css/style-declaration.js";
 import { CustomElementRegistry } from "../custom-elements.js";
 import { setWindowInternals } from "../window-reset.js";
+import { noteWindowCreated } from "../character-data-utils.js";
 import { createDOMParserConstructor, type DOMParser, XMLSerializer } from "../document-io.js";
 import { DOMException } from "../errors.js";
 import { CustomStateSet, ElementInternals } from "../element-internals.js";
@@ -1039,6 +1040,7 @@ export class Window extends EventTarget {
     this.history = new History(this.location, this);
     this.fetch = createFetchFunction(this.location, options.timers);
     this.#document = new Document(this, options.html);
+    noteWindowCreated(this);
     this.customElements._setDocument(this.document);
     this.#selection = new Selection(this.document);
     this.#initialState = { url: this.location.href, width: options.width, height: options.height };

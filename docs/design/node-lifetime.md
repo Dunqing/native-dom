@@ -147,6 +147,23 @@ created and dropped element 285 B and now 37 B, but 0.7 µs slower (1.96 to 2.70
 its group registration and its freeing, which base skipped). Peak memory in browser
 mode fell 20% on bits-ui (1583 to 1271 MB) and stayed level on Vuetify.
 
+## Nodes made by constructors
+
+`new Text()`, `new Comment()` and `new ProcessingInstruction()` store their wrapper, as
+`createTextNode()` does: the tree hands back the same object, and the node, marked as held,
+isn't freed while script holds it. The interface objects are shared by every window, so the
+constructor can't name its window. The document is the global `document` when it is a
+native-dom one, else the window whose globals a test environment installed
+(`createWindowGlobals`; Jest runs tests in a vm context, so the runtime's
+`globalThis.document` is unset there), else the newest open window; a new window is made
+only when none is open. Making one per call cost 543 µs and 47 KB of RSS (t254, at
+09aaeff); `new Text()` now costs what `createTextNode()` does, about 2 µs and 0.57 KB of
+RSS per create, append and remove. With several windows open and no global `document`,
+the newest one wins, including a window the runtime made for itself (a cloned document's,
+DOMParser's, a frame's); inserting the node elsewhere adopts it. Chromium gives each window
+its own constructors; per-window classes would break `Text.prototype` identity across
+windows.
+
 ## Counted pins
 
 A pin counts its holders: `TreeLinks` keeps a `Uint16Array` of counts

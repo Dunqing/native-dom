@@ -136,6 +136,7 @@ import {
   XMLSerializer
 } from "./index.js";
 import { checkLayoutBinding } from "./layout/layout.js";
+import { noteWindowInstalled } from "./character-data-utils.js";
 import { checkBooleanOption, checkBrowserOption, checkOptionNames } from "./errors.js";
 
 const installedGlobals = new Map<string, { exists: boolean; value: unknown }>();
@@ -581,6 +582,7 @@ export function createWindowGlobals(
     uncaughtErrors: "host"
   });
   checkLayoutBinding(window, layoutSetting.subject, layoutSetting.option);
+  noteWindowInstalled(window);
   const globals = new Map<string, unknown>();
   globals.set("window", window);
   globals.set("GLOBAL", window.GLOBAL);

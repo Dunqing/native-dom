@@ -79,7 +79,11 @@ export class Text extends CharacterData {
     }
     const document = activeDocument();
     const data = documentOrData === undefined ? "" : String(documentOrData);
-    super(document, document._native.createTextNode(data), "#text");
+    const nodeId = document._native.createTextNode(data);
+    super(document, nodeId, "#text");
+    // The node's wrapper from here on, as createTextNode()'s is: the tree hands back this
+    // object, and the store keeps the node while script holds it.
+    document._storeWrapper(nodeId, this);
   }
 
   get data(): string {
@@ -170,7 +174,9 @@ export class Comment extends CharacterData {
     }
     const document = activeDocument();
     const data = documentOrData === undefined ? "" : String(documentOrData);
-    super(document, document._native.createComment(data), "#comment");
+    const nodeId = document._native.createComment(data);
+    super(document, nodeId, "#comment");
+    document._storeWrapper(nodeId, this);
   }
 
   get data(): string {
@@ -253,7 +259,9 @@ export class ProcessingInstruction extends CharacterData {
         "InvalidCharacterError"
       );
     }
-    super(document, document._native.createComment(data), target);
+    const nodeId = document._native.createComment(data);
+    super(document, nodeId, target);
+    document._storeWrapper(nodeId, this);
   }
 
   get nodeType(): number {

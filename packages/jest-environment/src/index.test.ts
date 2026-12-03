@@ -44,6 +44,26 @@ describe("@native-dom/jest-environment", () => {
     await environment.teardown();
   });
 
+  it("gives new Text() and new Comment() the environment's document and keeps them", async () => {
+    // The runtime runs outside the test's vm context, where globalThis.document is unset.
+    const environment = createEnvironment();
+    await environment.setup();
+    try {
+      expect(
+        run(
+          environment,
+          `const text = new Text("x");
+           const comment = new Comment("y");
+           document.body.append(text, comment);
+           [text.ownerDocument === document, comment.ownerDocument === document,
+            document.body.firstChild === text, document.body.lastChild === comment]`
+        )
+      ).toEqual([true, true, true, true]);
+    } finally {
+      await environment.teardown();
+    }
+  });
+
   it("makes window, document, location and top unforgeable, as in Chromium", async () => {
     const environment = createEnvironment();
     await environment.setup();
