@@ -79,13 +79,15 @@ impl FontMetrics {
         self.ascent + self.descent + self.line_gap
     }
 
+    /// The advance of `c`, from its width in font units (2048 per em), as Chromium scales
+    /// unhinted advances.
     pub(crate) fn advance(&self, c: char) -> f32 {
-        let em = match self.face {
+        let units = match self.face {
             Face::Mono => {
                 if is_wide(c) {
-                    1000
+                    2048
                 } else {
-                    600
+                    1229
                 }
             }
             face => {
@@ -100,28 +102,26 @@ impl FontMetrics {
                     table[(code - 0x20) as usize]
                 } else if c == '\u{a0}' {
                     if face == Face::Serif {
-                        250
+                        512
                     } else {
-                        278
+                        569
                     }
                 } else if is_wide(c) {
-                    1000
+                    2048
                 } else if is_zero_width(c) {
                     0
                 } else if face == Face::Serif {
-                    500
+                    1024
                 } else {
-                    556
+                    1139
                 }
             }
         };
-        em as f32 * self.size / 1000.0
+        units as f32 * self.size / 2048.0
     }
 
-    /// The advance of `text`, with letter spacing after every character, in Chromium's
-    /// 1/64 px layout units, rounded up as Chromium sizes shaped text
-    /// (`LayoutUnit::FromFloatCeil`), allowing for float error.
-    pub(crate) fn measure(&self, text: &str) -> f32 {
+    /// The advance of `text`, with letter spacing after every character, unrounded.
+    pub(crate) fn advance_of(&self, text: &str) -> f32 {
         let mut width = 0.0;
         for c in text.chars() {
             width += self.advance(c) + self.letter_spacing;
@@ -129,8 +129,20 @@ impl FontMetrics {
                 width += self.word_spacing;
             }
         }
-        (width * 64.0 - 0.01).ceil() / 64.0
+        width
     }
+
+    /// The advance of `text` in Chromium's 1/64 px layout units, rounded up as Chromium
+    /// sizes a run of shaped text.
+    pub(crate) fn measure(&self, text: &str) -> f32 {
+        ceil_unit(self.advance_of(text))
+    }
+}
+
+/// Rounds a run of text's advance up to Chromium's layout unit, 1/64 px
+/// (`LayoutUnit::FromFloatCeil`), allowing for float error.
+pub(crate) fn ceil_unit(width: f32) -> f32 {
+    (width * 64.0 - 0.01).ceil() / 64.0
 }
 
 /// Snaps to Chromium's layout unit, 1/64 px.

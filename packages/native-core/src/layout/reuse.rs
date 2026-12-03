@@ -186,6 +186,7 @@ fn same_atoms(a: &InlineContent, z: &InlineContent, matched: &[u32], clean: &[bo
             x.kind == y.kind
                 && x.width.to_bits() == y.width.to_bits()
                 && x.break_after == y.break_after
+                && x.joins == y.joins
                 && (x.target == NONE && y.target == NONE
                     || x.target != NONE
                         && clean[x.target as usize]

@@ -198,6 +198,19 @@ fn words_break_where_overflow_wrap_word_break_and_wbr_allow() {
 }
 
 #[test]
+fn text_advances_in_font_units_round_per_run() {
+    let doc = layout(
+        "<div><span id=a>aaaaaaaaaaaaaaaaaaaa</span></div>\
+         <div id=m style='width:max-content'>aaa bbb cccc</div>",
+        "body { margin: 0; font: 16px/20px Arial }",
+    );
+    // 'a' is 1139/2048 em: twenty of them are 177.96875px, not 20 x 556/1000 em.
+    assert_eq!(doc.rect("a").2, 177.96875);
+    // One run of text rounds up to 1/64px once, not once per word.
+    assert_eq!(doc.rect("m").2, 94.28125);
+}
+
+#[test]
 fn grid_template_columns() {
     let doc = layout(
         "<div style='display:grid; grid-template-columns: 100px 1fr; width: 400px'>\

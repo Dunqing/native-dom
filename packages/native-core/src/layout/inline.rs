@@ -22,7 +22,7 @@ use taffy::{
     Point, Rect, RequestedAxis, ResolveOrZero as _, RunMode, Size, SizingMode,
 };
 
-use super::text::{breaks_around, line_height, snap, FontMetrics};
+use super::text::{breaks_around, ceil_unit, line_height, FontMetrics};
 use super::tree::{resolve_calc, LayoutPass};
 use super::{Kind, NONE};
 
@@ -65,8 +65,11 @@ impl BreakAfter {
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Atom {
     pub kind: AtomKind,
-    /// The advance of a word or space.
+    /// The advance of a word or space, unrounded.
     pub width: f32,
+    /// Whether a word or space continues the previous atom's run of text (one text node),
+    /// whose advance on a line is rounded as a whole, as Chromium sizes an inline item.
+    pub joins: bool,
     /// Whether a line may break after this atom.
     pub break_after: BreakAfter,
     /// The span (for starts and ends) or the atomic inline box.
@@ -88,6 +91,8 @@ pub(crate) struct ContentBuilder {
     /// Whether the last atom emitted ends in a collapsible space, or the content is at the
     /// start of the formatting context, so that further collapsible spaces collapse.
     space_pending: bool,
+    /// Whether the text pushed so far continues the current run of text.
+    in_run: bool,
     word: String,
 }
 
@@ -96,14 +101,19 @@ impl ContentBuilder {
         Self {
             content: InlineContent::default(),
             space_pending: true,
+            in_run: false,
             word: String::new(),
         }
     }
 
     fn push(&mut self, kind: AtomKind, width: f32, break_after: BreakAfter, target: u32) {
+        let text = matches!(kind, AtomKind::Word | AtomKind::Space { .. });
+        let joins = text && self.in_run;
+        self.in_run |= text;
         self.content.atoms.push(Atom {
             kind,
             width,
+            joins,
             break_after,
             target,
         });
@@ -113,7 +123,7 @@ impl ContentBuilder {
         if self.word.is_empty() {
             return;
         }
-        let width = font.measure(&self.word);
+        let width = font.advance_of(&self.word);
         self.word.clear();
         self.push(AtomKind::Word, width, break_after, NONE);
         self.space_pending = false;
@@ -122,6 +132,7 @@ impl ContentBuilder {
     /// Appends text whose parent element has `style`.
     pub(crate) fn push_text(&mut self, text: &str, style: &ComputedValues) {
         let font = FontMetrics::from_style(style);
+        self.in_run = false;
         let inherited = style.get_inherited_text();
         let collapse = inherited.white_space_collapse;
         let wrap = inherited.text_wrap_mode == TextWrapMode::Wrap;
@@ -156,7 +167,7 @@ impl ContentBuilder {
                 text
             }
         };
-        let space = snap(font.advance(' ') + font.letter_spacing + font.word_spacing);
+        let space = font.advance(' ') + font.letter_spacing + font.word_spacing;
         for c in text.chars() {
             let is_space = matches!(c, ' ' | '\t' | '\n' | '\r' | '\u{c}');
             if is_space {
@@ -276,6 +287,32 @@ struct Measured {
     out_of_flow: bool,
 }
 
+/// The inline position along a line: the advances of the boxes and finished runs of text,
+/// and the unrounded advance of the current run, which is rounded up as a whole.
+#[derive(Clone, Copy, Default)]
+struct Pen {
+    x: f32,
+    run: f32,
+}
+
+impl Pen {
+    fn position(&self) -> f32 {
+        self.x + ceil_unit(self.run)
+    }
+
+    fn advance(&mut self, atom: &Atom, advance: f32) {
+        if !atom.joins {
+            self.x = self.position();
+            self.run = 0.0;
+        }
+        if matches!(atom.kind, AtomKind::Word | AtomKind::Space { .. }) {
+            self.run += advance;
+        } else {
+            self.x += advance;
+        }
+    }
+}
+
 #[derive(Clone, Copy)]
 struct LineRange {
     start: usize,
@@ -296,7 +333,7 @@ fn break_lines(
     let n = atoms.len();
     while i < n {
         let start = i;
-        let mut x = 0.0;
+        let mut pen = Pen::default();
         let mut has_content = false;
         let mut last_break: Option<usize> = None;
         let mut last_overflow_break: Option<usize> = None;
@@ -316,13 +353,15 @@ fn break_lines(
             }
             let is_content = matches!(atom.kind, AtomKind::Word | AtomKind::Space { .. })
                 || (atom.kind == AtomKind::Atomic && !m.out_of_flow);
-            if is_content && !collapsible && has_content && x + m.advance > limit + 0.01 {
+            let mut next = pen;
+            next.advance(atom, m.advance);
+            if is_content && !collapsible && has_content && next.position() > limit + 0.01 {
                 if let Some(at) = last_break.or(last_overflow_break) {
                     j = at + 1;
                     break;
                 }
             }
-            x += m.advance;
+            pen = next;
             if is_content && !collapsible {
                 has_content = true;
             }
@@ -353,7 +392,7 @@ fn max_line_width(atoms: &[Atom], measured: &[Measured], lines: &[LineRange]) ->
 /// The width of `line` with leading and trailing collapsible spaces removed.
 fn line_width(atoms: &[Atom], measured: &[Measured], line: LineRange) -> f32 {
     let slice = &atoms[line.start..line.end];
-    let mut width = 0.0;
+    let mut pen = Pen::default();
     let mut has_content = false;
     for (k, atom) in slice.iter().enumerate() {
         if hangs(slice, k, has_content) {
@@ -362,9 +401,9 @@ fn line_width(atoms: &[Atom], measured: &[Measured], line: LineRange) -> f32 {
         if counts_as_content(atom, &measured[line.start + k]) {
             has_content = true;
         }
-        width += measured[line.start + k].advance;
+        pen.advance(atom, measured[line.start + k].advance);
     }
-    width
+    pen.position()
 }
 
 /// Whether the atom at `k` is a collapsible space that vanishes: at the start of the line
@@ -722,18 +761,21 @@ pub(crate) fn compute(
         content_width = content_width.max(line_w);
 
         // Horizontal positions.
-        let mut x = offset;
+        let mut pen = Pen {
+            x: offset,
+            run: 0.0,
+        };
         let mut has_content = false;
         let mut xs = vec![0.0f32; slice.len()];
         for (k, atom) in slice.iter().enumerate() {
-            xs[k] = x;
+            xs[k] = pen.position();
             if hangs(slice, k, has_content) {
                 continue;
             }
             if counts_as_content(atom, &measured[line.start + k]) {
                 has_content = true;
             }
-            x += measured[line.start + k].advance;
+            pen.advance(atom, measured[line.start + k].advance);
         }
         let line_has_content = has_content
             || slice.iter().any(|a| a.kind == AtomKind::Break)

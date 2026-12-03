@@ -13,9 +13,13 @@ results are brought to Chromium's values and what still differs.
   `LayoutUnit(float)` truncates. `33.3333%` of 1000 px is 333.328125, `1.3em` at
   13 px is 16.890625, and an edge that should be at 320 is not at 320.0012.
   `calc()` lengths were already truncated where Taffy resolves them.
-- **Text widths round up.** A run of text measures to the next 1/64 px
-  (`FontMetrics::measure`), as Chromium sizes shaped text
-  (`LayoutUnit::FromFloatCeil`).
+- **Text widths round up per run.** Advances are the fonts' widths in font
+  units (2048 per em, `layout/font_tables.rs`), scaled unhinted as Chromium
+  scales them, so twenty `a` at 16px Arial are 177.96875. The part of one text
+  node on one line is a run, rounded up to the next 1/64 px as a whole (`Pen` in
+  `layout/inline.rs`), as Chromium sizes an inline item's shaped text
+  (`LayoutUnit::FromFloatCeil`); words are not rounded one by one. Kerning and
+  ligatures are not modelled.
 - **Half-leading.** An inline box's leading is split as Chromium splits it
   (`InlineBoxState::CalculateLeadingSpace`): the floor of half the leading goes
   above the ascent and the rest below the descent, so 16px Arial (ascent 14,
@@ -97,6 +101,10 @@ results are brought to Chromium's values and what still differs.
   1000 px are 333.328125 each, where Chromium gives the middle one 333.34375,
   and a `flex: 1` item after two `33.333%` siblings ends at 319.984375 instead
   of 320. Matching it needs Taffy to work in layout units.
+- Text has no kerning (Chromium kerns by default: `Hello World` in bold 13px
+  Arial is 0.23px narrower there). `monospace` has Courier New's metrics
+  (1229/2048 em advances); Chromium on Linux resolves it through fontconfig,
+  usually to DejaVu Sans Mono (1233/2048 em).
 - `::before` and `::after` generate no layout boxes, so their resolved `width`
   and `height` stay `auto`.
 - `:dir()` rules are dropped by Stylo's Servo build (see
