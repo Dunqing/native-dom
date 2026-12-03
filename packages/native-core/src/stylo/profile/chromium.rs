@@ -347,3 +347,52 @@ pub(in crate::stylo) fn chromium_longhand_rank(
         _ => None,
     }
 }
+
+/// Whether `text` may hold a selector Chromium rejects (`rejects_selectors`), a cheap
+/// test before walking parsed rules.
+pub(in crate::stylo) fn may_reject_selectors(text: &str) -> bool {
+    if crate::browser_profile() != crate::BrowserProfile::Chromium {
+        return false;
+    }
+    let lower = text.to_ascii_lowercase();
+    lower.contains(":host(") && lower.contains(":has(")
+}
+
+/// Whether Chromium 158 rejects `selectors` at parse time where Stylo accepts them:
+/// `:has()` inside `:host()` (`CSS.supports("selector(:host(:has(a)))")` is false and
+/// the rule is dropped). Stylo matches such a selector on a full restyle and never
+/// invalidates it, so its result depended on what else changed. Firefox, whose engine
+/// Stylo is, accepts it: only the Chromium profile rejects it.
+pub(in crate::stylo) fn rejects_selectors(
+    selectors: &selectors::SelectorList<style::selector_parser::SelectorImpl>,
+) -> bool {
+    if crate::browser_profile() != crate::BrowserProfile::Chromium {
+        return false;
+    }
+    use selectors::parser::Component;
+    type Selector = selectors::parser::Selector<style::selector_parser::SelectorImpl>;
+    fn has_has(selector: &Selector) -> bool {
+        selector
+            .iter_raw_match_order()
+            .any(|component| match component {
+                Component::Has(_) => true,
+                Component::Is(list) | Component::Where(list) | Component::Negation(list) => {
+                    list.slice().iter().any(has_has)
+                }
+                Component::Host(Some(inner)) => has_has(inner),
+                _ => false,
+            })
+    }
+    fn host_has(selector: &Selector) -> bool {
+        selector
+            .iter_raw_match_order()
+            .any(|component| match component {
+                Component::Host(Some(inner)) => has_has(inner),
+                Component::Is(list) | Component::Where(list) | Component::Negation(list) => {
+                    list.slice().iter().any(host_has)
+                }
+                _ => false,
+            })
+    }
+    selectors.slice().iter().any(host_has)
+}

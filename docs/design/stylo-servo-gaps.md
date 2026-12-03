@@ -127,6 +127,12 @@ Limits:
 
 - `:host-context()` is not parsed by the `selectors` crate, so rules that use it
   are dropped. It is unsupported until there is a Rust implementation.
+- `:has()` inside `:host()` (`:host(:has(.c))`) parses in Stylo, which matched it
+  on a full restyle and never invalidated it. Chromium 158 rejects it, so the
+  Chromium profile drops such rules when a sheet parses and rejects them in
+  `insertRule()` and `selectorText` (`profile/chromium.rs`, `rejects_selectors`).
+  `CSS.supports("selector(:host(:has(a)))")` and `@supports selector()` still
+  answer from Stylo (true).
 - `:dir()` is Gecko-only in Stylo's cascade, so stylesheet rules that use it are
   dropped. querySelector() and matches() support it (the native selector path).
 - Vendor pseudo-elements such as `::-webkit-scrollbar` do not parse, so their

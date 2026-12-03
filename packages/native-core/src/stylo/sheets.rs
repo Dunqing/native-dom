@@ -23,7 +23,7 @@ use style::stylesheets::{ImportRule, StylesheetLoader};
 use style::values::CssUrl;
 use style_traits::{CssStringWriter, ToCss};
 
-use super::profile::chromium::normalize_font_families;
+use super::profile::chromium::{may_reject_selectors, normalize_font_families, rejects_selectors};
 use super::{carry_unsupported, uncarry_unsupported, url_data, POINTER_EVENTS_CARRIER};
 
 thread_local! {
@@ -303,6 +303,9 @@ impl ContentsCache {
 
 fn parse_normalized(css: &str, lock: &SharedRwLock) -> (Arc<StylesheetContents>, RuleFlags) {
     let contents = parse_contents(&carry_sheet(css), url_data(), lock);
+    if may_reject_selectors(css) {
+        drop_rejected_style_rules(&contents.rules, lock);
+    }
     let rules = {
         let guard = lock.read();
         contents.rules.read_with(&guard).0.clone()
@@ -310,6 +313,40 @@ fn parse_normalized(css: &str, lock: &SharedRwLock) -> (Arc<StylesheetContents>,
     normalize_rule_fonts(&rules, lock);
     let flags = RuleFlags::of(css, &rules, &lock.read());
     (contents, flags)
+}
+
+/// Drops the style rules under `rules` whose selectors Chromium rejects at parse time
+/// (`profile::chromium::rejects_selectors`), as an invalid selector drops its rule.
+fn drop_rejected_style_rules(rules: &Arc<Locked<CssRules>>, lock: &SharedRwLock) {
+    let (children, rejected) = {
+        let guard = lock.read();
+        let list = &rules.read_with(&guard).0;
+        let rejected: Vec<usize> = list
+            .iter()
+            .enumerate()
+            .filter(|(_, rule)| {
+                matches!(rule, CssRule::Style(style) if rejects_selectors(&style.read_with(&guard).selectors))
+            })
+            .map(|(index, _)| index)
+            .collect();
+        let children: Vec<_> = list
+            .iter()
+            .enumerate()
+            .filter(|(index, _)| !rejected.contains(index))
+            .filter_map(|(_, rule)| child_rules(rule, &guard))
+            .collect();
+        (children, rejected)
+    };
+    if !rejected.is_empty() {
+        let mut guard = lock.write();
+        let list = &mut rules.write_with(&mut guard).0;
+        for index in rejected.into_iter().rev() {
+            list.remove(index);
+        }
+    }
+    for child in &children {
+        drop_rejected_style_rules(child, lock);
+    }
 }
 
 /// Puts the declarations of the nested-declarations rules under `rules` under the
@@ -1119,7 +1156,7 @@ impl CssomSheet {
         ) else {
             return false;
         };
-        if input.expect_exhausted().is_err() {
+        if input.expect_exhausted().is_err() || rejects_selectors(&selectors) {
             return false;
         }
         self.state.note(RuleFlags {
@@ -1163,8 +1200,20 @@ impl CssomSheet {
                     AllowImportRules::Yes,
                 )
                 .map_err(MutateError::from)?;
+            if may_reject_selectors(text) {
+                let rejected = |rule: &CssRule| matches!(rule, CssRule::Style(style) if rejects_selectors(&style.read_with(&guard).selectors));
+                if rejected(&rule) {
+                    return Err(MutateError::Syntax);
+                }
+            }
             (rules, rule)
         };
+        if may_reject_selectors(text) {
+            let children = child_rules(&rule.1, &lock.read());
+            if let Some(children) = children {
+                drop_rejected_style_rules(&children, &lock);
+            }
+        }
         let (rules, rule) = rule;
         normalize_rule_fonts(std::slice::from_ref(&rule), &lock);
         self.state.note(RuleFlags::of(

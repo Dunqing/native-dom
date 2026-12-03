@@ -2156,3 +2156,38 @@ fn freed_slots_drop_their_animation_sets() {
         .keys()
         .any(|k| k.node == key(a)));
 }
+
+#[test]
+fn rejects_has_inside_host_as_chromium() {
+    // Chromium 158 drops a rule with `:has()` inside `:host()`; Stylo matched it on a
+    // full restyle and never invalidated it.
+    let mut sheet = super::sheets::CssomSheet::new(
+        ":host(:has(.c)) b { font-size: 9px } b { font-size: 20px } \
+         @media all { :host(:is(:has(.c))) { color: red } i { color: blue } }",
+    );
+    assert_eq!(sheet.rule_count(&[]), 2);
+    assert_eq!(sheet.rule_count(&[1]), 1);
+    assert!(sheet
+        .insert_rule(&[], 0, ":host(:has(.c)) { color: red }")
+        .is_err());
+    assert!(!sheet.set_selector_text(&[0], ":host(:has(.c)) b"));
+    assert!(sheet.set_selector_text(&[0], ":host:has(.c) b"));
+    assert_eq!(
+        sheet.insert_rule(&[], 0, ":host(.c) { color: red }").ok(),
+        Some(0)
+    );
+
+    let mut store = parse_html_document("<div id=h><span class=c>x</span></div>").unwrap();
+    let h = by_id(&store, "h");
+    let root = store.create_document_fragment();
+    let b = store.create_element("b");
+    store.append_child(root, b).unwrap();
+    store.attach_shadow_root(h, root).unwrap();
+    let mut engine = StyleEngine::new(1024, 768);
+    engine.set_shadow_sheets(
+        root,
+        vec![":host(:has(.c)) b { font-size: 9px } b { font-size: 20px }".to_owned()],
+    );
+    engine.flush(&mut store, 0.0);
+    assert_eq!(value_of(&engine, &store, b, "font-size"), "20px");
+}
