@@ -432,6 +432,56 @@ describe("what outlives a window or a node", () => {
     ).toEqual(all);
   });
 
+  it("collects a closed window whose animation is still running", async () => {
+    expect(
+      await closedWindowsCollected(false, (_window, target) => {
+        target.animate({ opacity: [0, 1] }, 4000);
+      })
+    ).toEqual([true, true, true]);
+  });
+
+  it("keeps the process alive for an animation only while script waits for it", async () => {
+    const timers = (): number =>
+      process.getActiveResourcesInfo().filter((type) => type === "Timeout").length;
+    const window = new Window();
+    const target = window.document.createElement("div");
+    window.document.body.append(target);
+    const animation = target.animate({ opacity: [0, 1] }, 4000);
+    await animation.ready;
+    expect(animation.playState).toBe("running");
+    // The finish timer counts once script listens for `finish`, and goes at close.
+    const unwatched = timers();
+    animation.addEventListener("finish", () => {});
+    const watched = timers();
+    window.close();
+    expect([watched - unwatched, timers() - unwatched]).toEqual([1, 0]);
+  });
+
+  it("collects a removed animated element, and keeps its fill while it lives", async () => {
+    const window = new Window();
+    const { document } = window;
+    async function animateAndRemove(fill: FillMode): Promise<WeakRef<Element>> {
+      const element = document.createElement("div");
+      document.body.append(element);
+      await element.animate({ opacity: [0, 0.5] }, { duration: 1, fill }).finished;
+      element.remove();
+      return new WeakRef(element);
+    }
+    const references = [await animateAndRemove("none"), await animateAndRemove("forwards")];
+    // A removed element that keeps its animation shows the fill once reinserted.
+    const kept = document.createElement("div");
+    document.body.append(kept);
+    await kept.animate({ opacity: [0, 0.5] }, { duration: 1, fill: "forwards" }).finished;
+    kept.remove();
+    window.getComputedStyle(document.body).opacity;
+    await collectDetached(document);
+    expect(collected(references)).toEqual([true, true]);
+    document.body.append(kept);
+    expect(window.getComputedStyle(kept).opacity).toBe("0.5");
+    expect(document.getAnimations()).toHaveLength(1);
+    window.close();
+  });
+
   it("collects a removed shadow host after styles were read", async () => {
     const window = new Window();
     const { document } = window;
@@ -458,3 +508,5 @@ describe("what outlives a window or a node", () => {
   });
 
 });
+
+type FillMode = "none" | "forwards";

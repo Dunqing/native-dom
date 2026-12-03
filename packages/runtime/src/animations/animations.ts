@@ -1,5 +1,6 @@
 import { DOMException } from "../errors.js";
 import { Event, EventTarget } from "../events/event.js";
+import type { EventListenerCallback, EventListenerOptions } from "../events/event.js";
 
 // A minimal Web Animations API. Animations keep time on their document's
 // timeline and settle their `ready` and `finished` promises and fire
@@ -7,10 +8,14 @@ import { Event, EventTarget } from "../events/event.js";
 // style: before each style or layout read, `webAnimationEffects` gives
 // native-core each effect's progress, and Stylo interpolates the keyframes
 // (native-core's `stylo/effects.rs`). Like animation frames, finishing uses
-// the host's timers, so fake timers do not hold it back.
+// the host's timers, so fake timers do not hold it back. The finish timer keeps the Node
+// process alive only while script waits for the end (it read `finished` or listens for
+// `finish`), as Chromium keeps such an animation alive: like CSS animation frames
+// (rendering.ts), an animation nobody waits for keeps no process alive.
 
 const hostSetTimeout = globalThis.setTimeout.bind(globalThis);
 const hostClearTimeout = globalThis.clearTimeout.bind(globalThis);
+type HostTimer = ReturnType<typeof hostSetTimeout> & { ref?(): void; unref?(): void };
 
 type AnimationPlayState = "idle" | "running" | "paused" | "finished";
 type FillMode = "none" | "forwards" | "backwards" | "both" | "auto";
@@ -384,8 +389,12 @@ function deferred(): Deferred {
  * keyframe effects among them that can apply to the document's elements.
  */
 interface TrackedAnimations {
-  /** In creation order while `ordered`. */
-  set: Set<Animation>;
+  /**
+   * In creation order while `ordered`. Held weakly: an animation's target holds it
+   * (`animationsByTarget`), so the animations of an element that is gone go with it, as
+   * nothing can list or apply them any more.
+   */
+  set: Set<WeakRef<Animation>>;
   ordered: boolean;
   /** The highest `_sequence` added since the set was last ordered. */
   last: number;
@@ -399,6 +408,8 @@ interface TrackedAnimations {
 }
 
 const trackedAnimations = new WeakMap<object, TrackedAnimations>();
+/** The tracked animations of each target, which keeps them alive while the target is. */
+const animationsByTarget = new WeakMap<object, Set<Animation>>();
 /** Advances when a tracked set, an animation's effect or an effect's target changes. */
 let trackedVersion = 0;
 let effectIds = 0;
@@ -417,10 +428,14 @@ export class Animation extends EventTarget {
   #pendingTask: "play" | "pause" | null = null;
   #ready = deferred();
   #finished = deferred();
-  #finishTimer: ReturnType<typeof hostSetTimeout> | null = null;
+  #finishTimer: HostTimer | null = null;
+  /** Whether script waits for the end: it read `finished` or listened for `finish`. */
+  #waited = false;
   #replaceState: "active" | "removed" | "persisted" = "active";
-  /** The document whose tracked set holds this animation, if any. */
+  /** The document whose tracked set holds this animation, if any, and the target holding it. */
   #trackedIn: object | null = null;
+  #trackedTarget: object | null = null;
+  #trackedRef: WeakRef<Animation> | null = null;
   /** @internal Creation order, which is the composite order of script animations. */
   readonly _sequence = ++animationSequence;
 
@@ -540,7 +555,26 @@ export class Animation extends EventTarget {
   }
 
   get finished(): Promise<Animation> {
+    this.#wait();
     return this.#finished.promise;
+  }
+
+  addEventListener(
+    type: string,
+    listener: EventListenerCallback | null,
+    options?: EventListenerOptions
+  ): void {
+    if (type === "finish") {
+      this.#wait();
+    }
+    super.addEventListener(type, listener, options);
+  }
+
+  #wait(): void {
+    if (!this.#waited) {
+      this.#waited = true;
+      this.#finishTimer?.ref?.();
+    }
   }
 
   play(): void {
@@ -739,13 +773,17 @@ export class Animation extends EventTarget {
         ? (this.#endTime() - currentTime) / this.#playbackRate
         : currentTime / -this.#playbackRate;
     if (Number.isFinite(remaining)) {
-      this.#finishTimer = hostSetTimeout(
+      const timer: HostTimer = hostSetTimeout(
         () => {
           this.#finishTimer = null;
           this._timingChanged();
         },
         Math.max(0, Math.ceil(remaining))
       );
+      if (!this.#waited && this.onfinish === null) {
+        timer.unref?.();
+      }
+      this.#finishTimer = timer;
     }
   }
 
@@ -809,6 +847,11 @@ export class Animation extends EventTarget {
   }
 
   #reachEnd(): void {
+    if (!isRelevant(this)) {
+      // Finished without fill: it no longer applies or lists until a play or a timing
+      // change, which tracks it again.
+      this.#untrack();
+    }
     if (this.#finished.settled) {
       return;
     }
@@ -848,8 +891,15 @@ export class Animation extends EventTarget {
     if (this._cssOwned) {
       return;
     }
-    const document = documentOf(this._target);
+    const target = this._target;
+    const document = documentOf(target);
     if (this.#trackedIn === document) {
+      if (document !== null && this.#trackedTarget !== target) {
+        // The same document's set, held by the new target.
+        releaseAnimation(this.#trackedTarget as object, this);
+        holdAnimation(target as object, this);
+        this.#trackedTarget = target;
+      }
       return;
     }
     this.#untrack();
@@ -873,9 +923,22 @@ export class Animation extends EventTarget {
     } else {
       tracked.last = this._sequence;
     }
-    tracked.set.add(this);
+    this.#trackedRef ??= new WeakRef(this);
+    tracked.set.add(this.#trackedRef);
+    holdAnimation(target as object, this);
     this.#trackedIn = document;
+    this.#trackedTarget = target;
     trackedVersion++;
+  }
+
+  /** @internal The weak reference the tracked set holds, once tracked. */
+  get _trackedRef(): WeakRef<Animation> | null {
+    return this.#trackedRef;
+  }
+
+  /** @internal Stops this animation's finish timer as its window closes. */
+  _stopTimers(): void {
+    this.#clearFinishTimer();
   }
 
   /** @internal Removes this animation from its document's set. */
@@ -886,8 +949,10 @@ export class Animation extends EventTarget {
   #untrack(): void {
     const document = this.#trackedIn;
     if (document) {
-      trackedAnimations.get(document)?.set.delete(this);
+      trackedAnimations.get(document)?.set.delete(this.#trackedRef as WeakRef<Animation>);
+      releaseAnimation(this.#trackedTarget as object, this);
       this.#trackedIn = null;
+      this.#trackedTarget = null;
       trackedVersion++;
     }
   }
@@ -903,6 +968,36 @@ export class Animation extends EventTarget {
     if (tracked) {
       this.#track();
     }
+  }
+}
+
+function holdAnimation(target: object, animation: Animation): void {
+  let held = animationsByTarget.get(target);
+  if (held === undefined) {
+    held = new Set();
+    animationsByTarget.set(target, held);
+  }
+  held.add(animation);
+}
+
+function releaseAnimation(target: object, animation: Animation): void {
+  const held = animationsByTarget.get(target);
+  if (held?.delete(animation) && held.size === 0) {
+    animationsByTarget.delete(target);
+  }
+}
+
+/**
+ * Stops the finish timers of `document`'s script animations as its window closes, so a
+ * pending timer doesn't keep the closed window alive until it fires.
+ */
+export function releaseDocumentAnimations(document: object): void {
+  const tracked = trackedAnimations.get(document);
+  if (!tracked) {
+    return;
+  }
+  for (const animation of liveAnimations(tracked)) {
+    animation._stopTimers();
   }
 }
 
@@ -965,7 +1060,7 @@ export function animationsOf(
   if (!tracked) {
     return result;
   }
-  for (const animation of orderedSet(tracked)) {
+  for (const animation of liveAnimations(tracked)) {
     const target = animation._target;
     if (!target || !target.isConnected) {
       continue;
@@ -1009,7 +1104,7 @@ export function webAnimationEffects(document: { _treeVersion(): number }): WebAn
     tracked.version !== trackedVersion
   ) {
     candidates = [];
-    for (const animation of orderedSet(tracked)) {
+    for (const animation of liveAnimations(tracked)) {
       const effect = animation.effect;
       if (
         !(effect instanceof KeyframeEffect) ||
@@ -1054,15 +1149,27 @@ export function webAnimationEffects(document: { _treeVersion(): number }): WebAn
   return result;
 }
 
-/** The tracked set in creation order, which is the composite order of script animations. */
-function orderedSet(tracked: TrackedAnimations): Set<Animation> {
-  if (!tracked.ordered) {
-    const sorted = [...tracked.set].sort((a, b) => a._sequence - b._sequence);
-    tracked.set = new Set(sorted);
-    tracked.ordered = true;
-    tracked.last = sorted.length > 0 ? sorted[sorted.length - 1]._sequence : 0;
+/**
+ * The tracked animations still alive in creation order, which is the composite order of
+ * script animations. References to collected animations are dropped.
+ */
+function liveAnimations(tracked: TrackedAnimations): Animation[] {
+  const live: Animation[] = [];
+  for (const reference of tracked.set) {
+    const animation = reference.deref();
+    if (animation === undefined) {
+      tracked.set.delete(reference);
+    } else {
+      live.push(animation);
+    }
   }
-  return tracked.set;
+  if (!tracked.ordered) {
+    live.sort((a, b) => a._sequence - b._sequence);
+    tracked.set = new Set(live.map((animation) => animation._trackedRef as WeakRef<Animation>));
+    tracked.ordered = true;
+    tracked.last = live.length > 0 ? live[live.length - 1]._sequence : 0;
+  }
+  return live;
 }
 
 /** A keyframe's property name as CSS writes it: `marginTop` is `margin-top`. */

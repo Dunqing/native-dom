@@ -100,7 +100,8 @@ import {
   CSSAnimation,
   CSSTransition,
   DocumentTimeline,
-  KeyframeEffect
+  KeyframeEffect,
+  releaseDocumentAnimations
 } from "../animations/animations.js";
 import {
   DOMPoint,
@@ -1763,8 +1764,9 @@ export class Window extends EventTarget {
   #closeWindow(disposeRendering: boolean): void {
     this.#closed = true;
     disconnectMutationObserversForDocument(this.document);
-    // Observers nobody disconnected must not keep the closed window alive.
+    // Observers and animations nobody stopped must not keep the closed window alive.
     releaseLayoutObservers(this.document);
+    releaseDocumentAnimations(this.document);
     if (disposeRendering) {
       disposeDocumentRendering(this.document);
     }

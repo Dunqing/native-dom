@@ -246,6 +246,12 @@ only what a page can still observe (the audit's reproductions, t255 and t254, F0
 - **Shadow roots.** The roots whose sheets are pushed to Stylo are held weakly; a host that
   is gone takes its root with it. Stylo drops a root's cascade data when the store frees the
   root's slot.
+- **Script animations.** A document's set of animations holds them weakly and each target
+  holds its own, so a removed element that is gone takes its animations with it, while one
+  that is reinserted still has its fill. An animation that finishes without fill leaves the
+  set at once. The finish timer keeps the Node process alive only while script waits for the
+  end (it read `finished`, listens for `finish` or set `onfinish`), as Chromium keeps such an
+  animation alive; closing the window clears it.
 
 ## Links stored twice
 
