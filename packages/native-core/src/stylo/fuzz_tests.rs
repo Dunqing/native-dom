@@ -21,6 +21,7 @@ const CSS: &str = "
     div:has(> .c) { outline-width: 7px; outline-style: solid } .a:has(.b) { text-decoration-line: underline }
     p:has(+ span) { font-style: italic } div:has(~ .c:empty) { visibility: hidden }
     section:has(p:empty) { column-count: 2 } div:has(:focus) { tab-size: 3 }
+    .a:has(> .b) + .c { margin-bottom: 9px } div:has(> .x) ~ p span { padding-right: 9px }
     :focus { outline-offset: 1px } :focus-within { scroll-margin-top: 1px }
     .h { display: none } .h2 { display: contents }
     .x::before { content: 'x'; color: blue } .a.x::after { content: 'y' }
@@ -36,7 +37,8 @@ const SHADOW_CSS: &str =
     ":host { display: block; color: rgb(9, 9, 9) } :host(.a) { font-style: italic } \
     ::slotted(.b) { text-transform: uppercase } ::slotted(span) { white-space: pre } \
     .c { font-size: 20px } slot[name=n]::slotted(*) { font-variant: small-caps } \
-    div:has(slot) i { font-size: 8px } b:empty { width: 3px }";
+    div:has(slot) i { font-size: 8px } b:empty { width: 3px } \
+    div:has(> .b) ~ slot { line-height: 3 }";
 
 const TAGS: [&str; 7] = ["div", "span", "p", "section", "li", "b", "i"];
 const CLASSES: [&str; 6] = ["a", "b", "c", "x", "h", "h2"];

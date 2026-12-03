@@ -228,18 +228,25 @@ impl StyleEngine {
         // mutation in a tree that is consistent at that moment; with only the end state
         // here, the mixed links are no tree: walks leave their scope, and can cycle
         // (`p` left `s`, then `s` moved into `p`), so Stylo's searches never ended.
-        // With a move, restyle instead the `:has()` anchors (elements a `:has()` was
-        // evaluated on, which Stylo flags) that a search could have reached each removed
-        // node from: its old parent's inclusive ancestors, their siblings (`:has(~ a b)`)
-        // and the old parent's children (`:has(+ a)`), within the old parent's tree.
-        let moved = removed_links.iter().any(|(&id, links)| {
-            store
-                .node(id)
-                .ok()
-                .and_then(|n| n.parent)
-                .is_some_and(|parent| parent != links.parent)
-        });
-        if moved {
+        // Moves restyle instead the `:has()` anchors (elements a `:has()` was evaluated
+        // on, which Stylo flags) that a search could have reached each moved node from:
+        // its old parent's inclusive ancestors, their siblings (`:has(~ a b)`) and the
+        // old parent's children (`:has(+ a)`), within the old parent's tree. The other
+        // removals keep their own invalidation: they walk their old links, and the moved
+        // nodes their new ones, so no parent chain cycles (a removal under a moved or
+        // detached parent isn't recorded, its list being unstyled).
+        let moved: rustc_hash::FxHashSet<NodeId> = removed_links
+            .iter()
+            .filter(|&(&id, links)| {
+                store
+                    .node(id)
+                    .ok()
+                    .and_then(|n| n.parent)
+                    .is_some_and(|parent| parent != links.parent)
+            })
+            .map(|(&id, _)| id)
+            .collect();
+        if !moved.is_empty() {
             let anchor = |id: NodeId| {
                 element(id).is_some_and(|e| {
                     e.sty().selector_flags().intersects(
@@ -260,7 +267,7 @@ impl StyleEngine {
             let mut seen = rustc_hash::FxHashSet::default();
             let mut parents = rustc_hash::FxHashSet::default();
             let mut anchors = Vec::new();
-            for links in removed_links.values() {
+            for links in moved.iter().map(|id| &removed_links[id]) {
                 if parents.insert(links.parent) {
                     anchors.extend(children(links.parent).into_iter().filter(|&c| anchor(c)));
                 }
@@ -276,10 +283,42 @@ impl StyleEngine {
             }
             anchors.sort_unstable_by_key(|id| id.index());
             anchors.dedup();
+            // An anchor outside the rule's subject (`.a:has(.b) + .c`) also styles its
+            // later siblings' subtrees, and any anchor under a parent that counts
+            // children `of` a selector (`:nth-last-child(1 of .a:has(.b))`) all of its
+            // siblings'. Without an element parent the count goes unflagged: all of them.
+            let mut walked = rustc_hash::FxHashSet::default();
             for id in anchors {
                 self.restyle_subtree(store, id);
+                let parent = store.node(id).ok().and_then(|n| n.parent);
+                let nth_of = parent.is_some_and(|p| {
+                    element(p).is_none_or(|p| {
+                        p.sty()
+                            .selector_flags()
+                            .contains(Flags::HAS_SLOW_SELECTOR_NTH_OF)
+                    })
+                });
+                let mut sibling = if nth_of {
+                    parent
+                        .and_then(|p| store.node(p).ok())
+                        .and_then(|n| n.first_child)
+                } else if element(id).is_some_and(|e| {
+                    e.sty()
+                        .selector_flags()
+                        .contains(Flags::ANCHORS_RELATIVE_SELECTOR_NON_SUBJECT)
+                }) {
+                    store.node(id).ok().and_then(|n| n.next_sibling)
+                } else {
+                    None
+                };
+                while let Some(s) = sibling.filter(|&s| walked.insert(s)) {
+                    if s != id && element(s).is_some() {
+                        self.restyle_subtree(store, s);
+                    }
+                    sibling = store.node(s).ok().and_then(|n| n.next_sibling);
+                }
             }
-            removed_links.clear();
+            removed_links.retain(|id, _| !moved.contains(id));
         }
         // Removals, with each removed node back in its old place.
         self.shared.removed.set(&removed_links);

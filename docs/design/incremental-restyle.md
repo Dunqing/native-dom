@@ -53,12 +53,15 @@ the flush free would not move browser-mode wall time measurably.
   node keeps its new links, as Gecko sees a removal. With only the flush's end
   state, a node moved elsewhere makes those links no tree: Stylo's walks left
   their scope, and could cycle (it left `s`, then `s` moved into it), so a flush
-  never ended. When a flush's removals include a node now under another parent,
-  the removal pass is skipped; instead the `:has()` anchors (elements Stylo
-  flagged when it evaluated a `:has()` on them) a search could have reached the
-  removed nodes from restyle with their subtrees: the old parents' inclusive
-  ancestors, their siblings and the old parents' children. Insertions are still
-  invalidated precisely. Moving a 60-element subtree with a `:has()` sheet whose
+  never ended. So a removed node now under another parent skips the removal
+  pass; instead the `:has()` anchors (elements Stylo flagged when it evaluated a
+  `:has()` on them) a search could have reached it from restyle with their
+  subtrees: its old parent's inclusive ancestors, their siblings and the old
+  parent's children. An anchor outside its rule's subject (`.a:has(.b) + .c`)
+  also restyles its later siblings' subtrees, and one under a parent flagged for
+  `:nth-child(of)` all its siblings'. The other removals in the flush keep the
+  removal pass: only they use old links, so the walks stay finite. Insertions are
+  still invalidated precisely. Moving a 60-element subtree with a `:has()` sheet whose
   anchor contains it costs 0.2-0.4 ms per move, about what it cost before, against
   1 ms when the whole document restyled (microbenchmark, release binding).
 - **Slots are assigned before the sync.** The sync marks flat-tree ancestors

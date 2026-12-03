@@ -2239,3 +2239,112 @@ fn rejects_has_inside_host_as_chromium() {
     engine.flush(&mut store, 0.0);
     assert_eq!(value_of(&engine, &store, b, "font-size"), "20px");
 }
+
+/// A move in the flush must still invalidate the siblings of the `:has()` anchors it
+/// leaves (`.a:has(.b) + .c`, `.x:has(.b) ~ .y .z`), and a plain removal in the same
+/// flush keeps its own invalidation (review t295 of f9b4070).
+#[test]
+fn has_sibling_rules_follow_a_move_out_of_the_anchor() {
+    const CSS: &str = ".a:has(.b) + .c { color: rgb(255, 0, 0) }
+        .x:has(.b) ~ .y .z { color: rgb(0, 128, 0) }";
+    let html = "<div class=a id=a><span class=b id=b></span></div><p class=c></p>\
+        <div id=o></div><div class=x><span class=b id=b2></span></div>\
+        <div class=y><i class=z></i></div><div id=u><em id=em></em></div><div id=v></div>";
+    let by_id = |store: &DocumentStore, id: &str| {
+        store
+            .element_by_id(store.document_node(), id)
+            .unwrap()
+            .unwrap()
+    };
+    // A move out of the anchors.
+    let mut store = parse_html_document(html).unwrap();
+    let mut engine = StyleEngine::new(1024, 768);
+    engine.set_author_sheets(vec![CSS.to_owned()]);
+    assert_matches_fresh_with(&mut store, &mut engine, CSS, "initial");
+    let (o, b, b2) = (by_id(&store, "o"), by_id(&store, "b"), by_id(&store, "b2"));
+    store.append_child(o, b).unwrap();
+    store.append_child(o, b2).unwrap();
+    assert_matches_fresh_with(&mut store, &mut engine, CSS, "moved out of the anchors");
+    // A removal next to an unrelated move.
+    let mut store = parse_html_document(html).unwrap();
+    let mut engine = StyleEngine::new(1024, 768);
+    engine.set_author_sheets(vec![CSS.to_owned()]);
+    assert_matches_fresh_with(&mut store, &mut engine, CSS, "initial");
+    let (a, b, v, em) = (
+        by_id(&store, "a"),
+        by_id(&store, "b"),
+        by_id(&store, "v"),
+        by_id(&store, "em"),
+    );
+    store.remove_child(a, b).unwrap();
+    store.append_child(v, em).unwrap();
+    assert_matches_fresh_with(&mut store, &mut engine, CSS, "removal with a move");
+}
+
+/// A `:has()` inside `:nth-last-child(of)` styles the anchor's earlier siblings, and
+/// removals next to a move (under it, beside it, around it) keep their invalidation
+/// and end.
+#[test]
+fn has_rules_follow_moves_through_nth_of_and_moved_parents() {
+    const CSS: &str = ".y:nth-last-child(2 of .a:has(.b), .y) { color: rgb(255, 0, 0) }
+        .p:has(.q) + .r { color: rgb(0, 0, 255) }";
+    let html = "<div><i class=y></i><div class=a><span class=b id=b></span></div></div>\
+        <div id=o></div><div class=p id=p><div id=m><span class=q id=q></span></div></div>\
+        <p class=r></p><div id=n></div>";
+    let by_id = |store: &DocumentStore, id: &str| {
+        store
+            .element_by_id(store.document_node(), id)
+            .unwrap()
+            .unwrap()
+    };
+    let mut store = parse_html_document(html).unwrap();
+    let mut engine = StyleEngine::new(1024, 768);
+    engine.set_author_sheets(vec![CSS.to_owned()]);
+    assert_matches_fresh_with(&mut store, &mut engine, CSS, "initial");
+    let (o, b) = (by_id(&store, "o"), by_id(&store, "b"));
+    store.append_child(o, b).unwrap();
+    assert_matches_fresh_with(
+        &mut store,
+        &mut engine,
+        CSS,
+        "moved out of an nth-of anchor",
+    );
+    // `.q` is removed from `#m`, and `#m` itself moves out of the anchor `.p`.
+    let (m, q, n) = (by_id(&store, "m"), by_id(&store, "q"), by_id(&store, "n"));
+    store.remove_child(m, q).unwrap();
+    store.append_child(n, m).unwrap();
+    assert_matches_fresh_with(&mut store, &mut engine, CSS, "removal under a moved parent");
+    // `#k` moves into its old next sibling `#r`, whose list is reordered: `#r`'s old
+    // links lead to `#k`, whose new links lead back to `#r`.
+    let html =
+        "<div class=p id=p2><i id=k class=q></i><b id=r></b><u id=x></u></div><p class=r></p>";
+    let mut store = parse_html_document(html).unwrap();
+    let mut engine = StyleEngine::new(1024, 768);
+    engine.set_author_sheets(vec![CSS.to_owned()]);
+    assert_matches_fresh_with(&mut store, &mut engine, CSS, "initial");
+    let (p, k, r, x) = (
+        by_id(&store, "p2"),
+        by_id(&store, "k"),
+        by_id(&store, "r"),
+        by_id(&store, "x"),
+    );
+    store.append_child(r, k).unwrap();
+    store.insert_before(p, x, Some(r)).unwrap();
+    assert_matches_fresh_with(
+        &mut store,
+        &mut engine,
+        CSS,
+        "moved into a reordered sibling",
+    );
+    // `#r` is removed from `#m`, and `#m`'s parent then moves into the detached `#r`.
+    let html = "<div class=p id=p3><div id=a><div id=m><span class=q id=r><b class=q></b></span></div></div></div>\
+        <p class=r></p>";
+    let mut store = parse_html_document(html).unwrap();
+    let mut engine = StyleEngine::new(1024, 768);
+    engine.set_author_sheets(vec![CSS.to_owned()]);
+    assert_matches_fresh_with(&mut store, &mut engine, CSS, "initial");
+    let (a, m, r) = (by_id(&store, "a"), by_id(&store, "m"), by_id(&store, "r"));
+    store.remove_child(m, r).unwrap();
+    store.append_child(r, a).unwrap();
+    assert_matches_fresh_with(&mut store, &mut engine, CSS, "moved into a removed child");
+}
