@@ -301,6 +301,32 @@ describe("@native-dom/jest-environment", () => {
     run(second, `delete HTMLElement.extra`);
     await second.teardown();
   });
+
+  it("puts back the interface members a file replaced with Jest mocks", async () => {
+    const first = createEnvironment();
+    await first.setup();
+    const before = run<unknown[]>(
+      first,
+      `[Element.prototype.scrollIntoView, Element.prototype.scrollTo, "animate" in Element.prototype]`
+    );
+    // The mocker jest.fn() and jest.spyOn use, made in the outer realm.
+    const mocker = first.moduleMocker!;
+    const prototype = run<Record<string, unknown>>(first, "Element.prototype");
+    prototype.scrollIntoView = mocker.fn();
+    mocker.spyOn(prototype as { scrollTo(): void }, "scrollTo");
+    prototype.notInBaseline = mocker.fn();
+    await first.teardown();
+    const second = createEnvironment();
+    await second.setup();
+    expect(
+      run<unknown[]>(
+        second,
+        `[Element.prototype.scrollIntoView, Element.prototype.scrollTo, "animate" in Element.prototype]`
+      )
+    ).toEqual(before);
+    expect(run(second, `"notInBaseline" in Element.prototype`)).toBe(false);
+    await second.teardown();
+  });
 });
 
 /**

@@ -115,9 +115,10 @@ export default class NativeDomEnvironment extends TestEnvironment {
  * once per file, as its marker symbol is new in each one, so each file's wrapper calls
  * the previous file's. Teardown undoes what the file did: an own property whose value,
  * getter or setter the file's context made goes back to the worker's baseline, or is
- * deleted if the baseline has none. The baseline is taken at the first setup, and a
- * property the runtime adds later joins it when a teardown first sees it, so each file
- * pays for one scan, not a copy.
+ * deleted if the baseline has none. Jest mocks count as made by the file: a `jest.fn()`
+ * left on `Element.prototype` pins the file's context the same way. The baseline is taken
+ * at the first setup, and a property the runtime adds later joins it when a teardown first
+ * sees it, so each file pays for one scan, not a copy.
  */
 let interfaceBaseline: Map<object, Map<PropertyKey, PropertyDescriptor>> | null = null;
 
@@ -147,13 +148,18 @@ function recordInterfaces(global: object, globals: ReadonlyMap<string, unknown>)
   const contextFunction = (global as { Function: FunctionConstructor }).Function;
   const contextObject = (global as { Object: ObjectConstructor }).Object;
   // Most values are the runtime's own methods and accessors: one prototype read rules
-  // them out before the walk up the chain.
+  // them out before the walk up the chain. Jest's mock functions (`jest.fn()`, the
+  // replacement `jest.spyOn` installs) are made in the outer realm, yet each holds its
+  // file's ModuleMocker and through it the file's global, so they count as the file's.
   const madeInContext = (value: unknown) => {
     if ((typeof value !== "function" && typeof value !== "object") || value === null) {
       return false;
     }
     const proto: unknown = Object.getPrototypeOf(value);
-    if (proto === Function.prototype || proto === Object.prototype) {
+    if (proto === Function.prototype) {
+      return (value as { _isMockFunction?: unknown })._isMockFunction === true;
+    }
+    if (proto === Object.prototype) {
       return false;
     }
     return value instanceof contextFunction || value instanceof contextObject;
