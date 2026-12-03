@@ -15,6 +15,6 @@
   "wip_branch": null,
   "approval": null,
   "blocked_by": null,
-  "archived": false,
+  "archived": true,
   "closed_note": "runtime fix f794627 landed by the review; docs commit landed by the report session as 1d417761 with the corrected 512 MB sentence (the user's \"a\", decisions.md ~13:34)"
 }
