@@ -1,0 +1,42 @@
+{
+ "task": "t206",
+ "attempt": 1,
+ "status": "landed",
+ "sha": {
+  "main": [
+   "2e521c2 feat: add the browser option, fixed per process",
+   "d93e3d1 docs(design): classify every Chromium mention for the Firefox profile"
+  ]
+ },
+ "wip_branch": "wip/perf-2-t206 (drafts on 0f87ede), wip/perf-2-t206-land (pre-rebase landing commits 3ee4991, 3bbaaae); both can be deleted.",
+ "gate": "AGENTS.md gate plus the native-core-layout and native-core-package commands, release:packages:pack and pnpm -w fmt: all 18 steps passed on d93e3d1 (rebased on 7ec5aeb), and before that on the 64ed1d2 rebase. On that first rebase, pnpm -w test failed in the fresh worktree only because build had not run yet (the known fresh-checkout gotcha); the rerun passed. CI disabled until release (not re-enabled).",
+ "summary": [
+  "browser: \"chromium\" | \"firefox\" is accepted and checked by new Window(), register()/createWindowGlobals(), @native-dom/vitest (and vitest-environment, which re-exports it) and jest-environment. The default is chromium; firefox throws \"not supported yet\"; any other value is a TypeError (checkBrowserOption in runtime errors.ts).",
+  "The profile is fixed per process: runtime/src/profile/browser.ts (fixProcessBrowser, called once per Window) plus the native OnceLock in native-core lib.rs (set_browser_profile/browser_profile, N-API setBrowserProfile). A second, different value throws in either; nothing branches on it yet, so no per-call cost.",
+  "nativeDomBrowser() infers the profile from test.browser.instances[].browser (chromium/chrome/edge -> chromium, firefox -> firefox). An explicit environmentOptions.nativeDom.browser wins; instances of several profiles, and WebKit/Safari, throw.",
+  "Classification in docs/design/browser-profiles-inventory.md, summarized in browser-profiles.md. native-core: 232 mentions (88 D, 52 D?, 80 A, 12 in cfg(test)). runtime: 284 (62 D, 103 D?, 106 A, 13 the option itself). vitest+jest: 54 (13 D, 11 D?, 30 A). vitest-environment: 0.",
+  "Decision (recorded in browser-profiles.md): the Chromium Declarations methods (chromium_outline, chromium_text_emphasis, chromium_animation(_durations)) and carried.rs's widths stay in place; phase 2 moves them when it keys them on the profile. The runtime's chromiumEditingCommands, chromiumPseudoEltWithoutColon and chromiumValidationMessage move to runtime/src/profile/ in phase 3.",
+  "Tests: native unit test (profile_is_fixed_per_process); runtime src/profile/browser.test.ts (default, firefox refusal, unknown value, JS and native per-process fix); vitest environment, nativeDomBrowser() inference and jest-environment option tests."
+ ],
+ "divergences_by_area": {
+  "native_core": "UA form-control rules in ua.css (13.3333px Arial, rgb(118,118,118) borders, focus ring, select/option/color sizes, html Times New Roman); serialization patches (patch_chromium, most of declarations.rs: font-family quoting, -webkit- alignment keywords, border order, animation/outline/text-emphasis shorthands); resolved values (user-select inherited, text-stroke widths); init_prefs; 1/64 px layout units (tree.rs, text.rs, replaced.rs); 15px scrollbar, control intrinsic sizes, Submit label",
+  "runtime": "navigator (profile/chromium.ts, platform.ts); execCommand/queryCommandSupported table and number-field filter; layout units, smooth-scroll timing, snap proximity, wheel line size, SVG rects without stroke; API availability (scrollIntoViewIfNeeded, desktop TouchEvent, Chromium SVG members); validation messages; CSSOM pseudoElt without colon, @keyframes cssText; blur on removal. 103 D? (top layer, :focus-visible heuristics, undo grouping, Selection.modify, which/offsetX) need Playwright-Firefox probes",
+  "vitest": "browser name hardcoded as chromium in browser/context.ts (server.browser) and vitest-internals.ts (browserConfig.name); fill.ts multi-line/contenteditable; keyboard.ts key default actions (Enter on link); D?: actionability scroll/label click point, pointer event order, word/triple-click selection, caret moves, upload MIME table"
+ },
+ "measurement": {
+  "screen": "pnpm --filter @native-dom/bench screen, --runs=3, base=0f87ede vs head (0f87ede + this change, wip 6873c5b), release --features layout bindings on both (setBrowserProfile present only on head): 0 CHANGED rows; env-setup jsBytesPerFile 826.3k vs 827.1k (+0.1%, within spread), import-runtime retainedBytes 3.93M both, dist runtime +0.1%.",
+  "timing": "bench:real:raw, tanstack-react-query + tldraw-editor, 3 rounds rotating side order, 2 runs + 1 warmup each, release layout bindings. Median wall over 6 runs: tanstack-react-query base 9.29 s vs head 8.86 s; tldraw-editor base 12.62 s vs head 12.49 s. Both sides spread about 15% (base 8.8-11.5 s and 11.9-14.3 s). Pass counts identical (447, 1185).",
+  "peak_pss": "Process-tree peak PSS (smaps_rollup sampled every 100 ms), 3 rotating rounds, 1 run each: tanstack-react-query base 709/721/728 MB vs head 705/733/704 (median 721 vs 705); tldraw-editor base 723/718/723 vs head 722/709/673 (median 723 vs 709). Within run-to-run spread; no increase.",
+  "measured_on": "base 0f87ede, head = the same change on 0f87ede (the landed commits are rebased onto 7ec5aeb; the commits the rebases brought in do not touch the option path). WPT and happy-dom upstream not run: no spec-defined DOM or CSS behavior changed (option plumbing only, Chromium output unchanged)."
+ },
+ "gotchas": [
+  "In a fresh worktree the gate order runs pnpm -w test before pnpm -w build, so jest-environment cannot resolve @native-dom/runtime/internal; run pnpm -w build first (already in AGENTS.md).",
+  "Main has no peak-PSS tool (it is on the research branch); I used a smaps_rollup process-tree sampler around bench:real:raw.",
+  "Classification subagents measured line numbers on the wip commit; the inventory says line numbers drift and should be found by text."
+ ],
+ "follow_ups": [
+  "ua.css comment near line 1353 says Gecko gates popover behind a pref; it is stale (Firefox ships popover). Fix with phase 2.",
+  "Phase 6: browser/context.ts and vitest-internals.ts hardcode the browser name chromium; report firefox under the Firefox profile.",
+  "Phases 2-3: probe the D? entries (52 native-core, 103 runtime, 11 vitest) in Playwright Firefox before adding branches."
+ ]
+}
