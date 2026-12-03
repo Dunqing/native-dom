@@ -1,0 +1,32 @@
+{
+  "task": "t314",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "5dfc3ae",
+  "main_sha": "5dfc3ae",
+  "commits": [
+    "2a102bd fix(vitest): aim browser-mode pointer actions where Playwright does (t290)",
+    "6ba918a test(vitest): add failing cases for labels and links that start with a zero-size child (t306)",
+    "5dfc3ae fix(vitest): fall through to a culled inline's text after a zero-size first child (t313)"
+  ],
+  "reviewed": "wip/perf-2-t313 7ea9d86 (base main 23b0f92); rebased as Dunqing (%an/%cn) on main 967a5f1 (one docs-only commit) and landed unsquashed",
+  "wip_branch": "wip/perf-2-t314",
+  "gate": "pass on 7ea9d86 and again on the rebased 5dfc3ae: cargo fmt --check, check, typecheck, test, build, pack:js:check, test:consumer, debug layout build + package tests (runtime 524/524), release:packages:pack. No native-core, Cargo or workspace-config changes, so the native-core jobs were not run. CI is disabled until the release (not re-enabled).",
+  "summary": "Clean review, landed. Chromium 158.0.8127.36 (container Playwright) matches all 13 targeting fixture expectations. Per-case browser-fixture states (startVitest probe, debug layout binding): at main, t290's 10 cases fail and t306's 3 pass; at t290 alone, t306's 3 fail ('element is outside of the viewport'); with the fix, all 13 pass, and the other 152 cases have the same state on all three sides (the same 7 harness-only commands failures). Both done conditions are met. Extra probes against Chromium (13 cases: padded link, svg icon, display:none and zero inline-block first children, visibility:hidden img, block label, wrapped label with a 0x0 checkbox, a 0x0 checkbox in a scroller, below-the-fold link, button icon, role=button cover, permanent overlay): no regression vs main; the fix improves 3 of them (svg-icon link, role=button cover, zero-checkbox label in a scroller).",
+  "browser_mode_pass_counts": {
+    "method": "bench:browser --mode=native-dom, one run, release layout binding, head 7ea9d86",
+    "head_7ea9d86": {"vuetify": "1403/1491", "bits-ui": "1606/1620", "umbraco-ui": "1074/1122", "bootstrap": "1656/1664", "preact": "1481/1497", "vueuse": "748/766", "base-ui-solid": "10107/10644"},
+    "note": "Identical to t313's head (fa31595) and none below t290's base at 1714fce."
+  },
+  "screen": "base main 23b0f92 vs head 7ea9d86, --runs=3, same release layout binding (md5 a53602a7) on both sides: every runtime counter within spread; dist browser entries closure 58.6k -> 61.8k (+5.4%, t290's added code), runtime dist unchanged.",
+  "memory": "Preact browser-mode tree peak PSS (6 runs per side over 3 alternating installs, base main 23b0f92 vs head 7ea9d86, same release layout binding): base 697-709 MB (median 702), head 684-735 MB (median 711); wall 14.0-14.9 s vs 13.6-14.8 s; pass counts identical. The 9 MB median gap is inside head's run-to-run spread and the install-to-install variance AGENTS.md records; the screen saw no allocation change. Not a regression signal.",
+  "gotchas": [
+    "Landed unsquashed as the brief allows: 6ba918a (t306's test commit) fails three targeting cases on its own until 5dfc3ae.",
+    "bench:browser has no PSS output; I sampled the session tree's smaps_rollup Pss every 250 ms around the bench:browser command (it includes the tsx harness on both sides)."
+  ],
+  "follow_ups": [
+    "Pre-existing, the same on main: a culled inline label that starts with a 0x0 checkbox followed by a 20x20 img; Chromium clicks the img (getContentQuads lists every leading child's quads), native-dom clicks the label text. contentRects only looks at the first child. Low priority.",
+    "Pre-existing, t290's follow-up confirmed: page.getByText with a substring of an element's text finds nothing on native-dom; Playwright in Chromium matches substrings.",
+    "Below-the-fold link centered at scrollY 1061 vs Chromium 1069: the same on main; likely line-height or font metrics, not the targeting code."
+  ]
+}
