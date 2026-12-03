@@ -128,9 +128,9 @@ Cloud sessions (dated facts, 2026-12-03):
 - codeload.github.com tarballs return 403 through the proxy, so lockfiles that pull git
   tarballs (n8n, Element Web) can't install as is: clone the repository at the lockfile's
   pin and point the harness copy at it with a `file:` spec.
-- Set up the browser-mode projects with the research branch's
-  `research/browser-mode/scripts/perf/t245/setup-bm.sh`. Older copies (t174, t191, t247)
-  call `npx svelte-kit sync`, which fails for bits-ui.
+- Set up the browser-mode projects with `bench:real:setup` and run them with
+  `bench:browser` (see `packages/bench/README.md`), not the research branch's
+  `setup-bm.sh` copies.
 - `pnpm -w fmt` only checks, Markdown and TypeScript alike; fix with `pnpm -w fmt:fix`.
 
 Builds and bindings:
@@ -171,16 +171,17 @@ Real-world harness and timing:
 
 - Don't run a full real-world or browser-mode suite while the gate runs: the CPU
   contention makes timing-sensitive tests flake. Run them one after the other.
-- A fresh container has no real-world suites: clone them as `packages/bench/README.md`
-  says and run `bench:real` once. It skips a missing suite ("skip <suite>: missing") and
-  still exits 0, so check the log.
+- A fresh container has no real-world suites: set them up with `bench:real:setup` and run
+  `bench:real` once. It skips a missing suite ("skip <suite>: missing") and still exits 0,
+  so check the log.
 - `bench:real` stops at the first failing suite, so when several may fail, run them one at
-  a time. Its JSON has no pass counts.
+  a time.
 - `bench:real:install` wipes the per-suite install copies
   (`.native-dom-install/suites/<suite>`).
-- `bench:real` refuses an install that differs from the workspace build, so the parent
-  side of an A/B needs its own git worktree (built packages, copied binding) and installs
-  from it.
+- `bench:real` refuses an install that differs from the checkout it was installed from,
+  so the parent side of an A/B needs its own git worktree (built packages, copied
+  binding). Install it with `bench:real:install -- --native-dom=<worktree>`, or pack it
+  once with `--pack=<dir>` and install with `--tarballs=<dir>`.
 - Each side of an A/B runs its own commit's harness, and since `ac2e89b` a run without
   happy-dom also runs the tests only happy-dom's known failures skip. Compare the test
   counts (the "N known failures" line) before bisecting the runtime.

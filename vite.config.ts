@@ -6,6 +6,7 @@ const ignoredPaths = [
   "benchmarks/history/**",
   // Copied into external repositories, whose modules they import.
   "benchmarks/realworld-configs/**",
+  "benchmarks/browser-mode-configs/**",
   "coverage/**",
   "packages/native-core/npm/**",
   "target/**",
