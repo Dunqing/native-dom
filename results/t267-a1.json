@@ -1,0 +1,77 @@
+{
+  "task": "t267",
+  "attempt": 1,
+  "status": "landed",
+  "finding": "positive",
+  "main_sha": "23ede984eab594940c1fc3ebfa029cdb1e875ef7",
+  "research_sha": "a72e2cb4",
+  "research_path": "research/browser-mode-on-native-dom: research/process/2026-12-03-t267/ (README.md, data/, scripts/)",
+  "gate": "pass on 23ede98 (= main 3f35001 + this commit; main didn't move, no rebase): cargo fmt, check, typecheck, test, build, pack:js:check, test:consumer, layout build all rc=0; the final layout-gated package tests failed once (runtime-elements 'keeps CSS transitions running across fake timers a test installs and removes', AbortError) and passed 3/3 reruns (849 tests each). Change touches only packages/bench and docs, so the native-core/published-package extra jobs don't apply.",
+  "tool": "pnpm --filter @native-dom/bench screen -- --sides=base=<checkout>,head=<checkout>[@alloc-counter.node] --runs=3 --json=<file>; probes: dist (browser-mode worker closure bytes, runtime dist), import-runtime, env-setup, jest-file-cycle, create-element, parse, style, layout, events; docs/design/performance.md 'Measurement screen'",
+  "validation": [
+    {
+      "change": "20c3769 + 2fa7a8a (env setup +20%)",
+      "caught": true,
+      "evidence": "import-runtime JS allocated 5.10/5.52/6.06 MB (134257f/20c3769/2fa7a8a) +18.8%, retained +10.2%, spread 0.4%; env-setup per file only +1.1%",
+      "screen_minutes": 0.9,
+      "build_minutes": 3.2,
+      "long_run_hours": "part of t191's 12.6 h (own-cost pass + bisect), plus t244 replay",
+      "commits_builds": "134257f/20c3769/2fa7a8a, release --features layout binding md5 36b3e232"
+    },
+    {
+      "change": "cec90fc (Preact peak PSS +4-7%)",
+      "caught": true,
+      "evidence": "browser entries closure 56.2 -> 68.8 KB (+12.7 KB, +22.5%), exact; maps to PSS through afd1983's padding experiment",
+      "screen_minutes": 0.6,
+      "build_minutes": 1.0,
+      "long_run_hours": "t191 A/B + Preact bisects, t243 1.55 h, t263 19 min",
+      "commits_builds": "4f47124 vs cec90fc, binding bc782f70"
+    },
+    {
+      "change": "afd1983 (its fix)",
+      "caught": true,
+      "evidence": "browser entries closure 74.5 -> 55.7 KB (-25.2%)",
+      "screen_minutes": 0.6,
+      "build_minutes": 1.0,
+      "long_run_hours": "t243 20 rounds",
+      "commits_builds": "c25d932 vs afd1983, binding 30f90282"
+    },
+    {
+      "change": "3f35001 (t240 Mattermost Jest leak fix, t248)",
+      "caught": true,
+      "evidence": "per Jest file: live contexts 8 -> 2, external retained 8.44 MB -> 22 KB, retained heap 453 -> 49 KB; probe needs a different mocked member per file (same member each file doesn't leak pre-fix either)",
+      "screen_minutes": 0.6,
+      "build_minutes": 0.8,
+      "long_run_hours": "t240 1.9 h + t248 1.7 h",
+      "commits_builds": "09aaeff (22bb6067) vs 3f35001 (a53602a7)"
+    },
+    {
+      "change": "dcde128..136cce1 Vuetify files mode +4.2% wall / +7.7% PSS",
+      "caught": false,
+      "evidence": "largest move import-runtime JS allocated +2.1%, dist +0.7%; t265 (research 76d173e) puts most on 8e608a0 (inlines dependency files through Vite, main-process transform/serving, no probe covers it), rest between 8e608a0 and e704924",
+      "screen_minutes": 0.6,
+      "build_minutes": 1.7,
+      "long_run_hours": "t245 10 rounds + t265 bisect (6 rounds x 6 sides)",
+      "commits_builds": "dcde128 (b981d4b5) vs 136cce1 (fedd53c5)"
+    },
+    {
+      "change": "A/A main 3f35001",
+      "caught": "no false flag",
+      "evidence": "0 CHANGED rows; counters spread 0.0-1.4%; alloc-counter A/A Rust allocator calls 0.0% on every probe",
+      "screen_minutes": 0.6
+    }
+  ],
+  "spread": "exact: dist bytes, Rust allocator calls, contexts; 0.4-1.4%: JS bytes allocated; microbench JS bytes/call 0.0-0.4% (fixed call counts); times 15-130% between processes (bimodal, JIT), so the screen resolves only large time changes",
+  "machine_time": "about 22 min for validation (5.2 lost to a Jest globals-cleanup hang, 7.7 building 10 sides with 5 bindings, 3.8 validation runs, 2.0 microbench redesign, 3.3 alloc-counter binding + A/A) plus 7.4 min gate and 1 min reruns",
+  "summary": "Landed the screen (23ede98). It flags 4 of 5 known changes (20c3769/2fa7a8a, cec90fc, afd1983, 3f35001) in 35-53 s per comparison plus ~12 s per side build when native-core is unchanged, with no flag in an A/A; it misses the Vuetify files-mode regression, whose main cause (8e608a0, per t265) is Vite inlining in the main process, which no probe covers. Signal comes from counters (exact or <=1.4%); probe times are too noisy (15-130%) to resolve under ~20%. Next probe worth adding: modules/bytes Vite serves for a small browser-mode fixture.",
+  "gotchas": [
+    "Jest's globals cleanup walks a typed array on a test file's global index by index: an 8 MB Float64Array on the global made jest-environment teardown spin >5 min (upstream Jest behavior).",
+    "vm contexts and their external memory are freed only after macrotask turns between GCs; back-to-back gc() calls leave every file's context alive even on fixed builds.",
+    "A leak probe that mocks the same prototype member in every file doesn't show the pre-3f35001 leak: each file's mock replaces the last.",
+    "Force-pushing a rewritten wip branch was refused by the permission check; the squashed landing commit went to wip/perf-2-t267-land instead.",
+    "runtime-elements 'keeps CSS transitions running across fake timers...' failed once in the layout test step right after the layout build, passed 3/3 reruns: flaky.",
+    "The Stop hook wants a remote branch with the local branch's exact name."
+  ],
+  "wip_branch": "wip/perf-2-t267 (3dca68b+), wip/perf-2-t267-land (23ede98, = main)",
+  "ci": "CI disabled until release; no tag, release, npm or workflow action"
+}
