@@ -1,0 +1,31 @@
+{
+  "task": "t313",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "7ea9d86",
+  "main_base": "23b0f92",
+  "main_sha": null,
+  "wip_branch": "wip/perf-2-t313",
+  "commits": [
+    "09f121e fix(vitest): aim browser-mode pointer actions where Playwright does (t290's b9462fc, rebased)",
+    "7773b44 test(vitest): add failing cases for labels and links that start with a zero-size child (t306's d7c9ce4, rebased)",
+    "7ea9d86 fix(vitest): fall through to a culled inline's text after a zero-size first child"
+  ],
+  "gate": "pass on 7ea9d86 (rebased on main 23b0f92, which moved from 1714fce during the task; the gate also passed before the rebase on fa31595): cargo fmt --check, check, typecheck, test, build, pack:js:check, test:consumer, debug layout build + package tests (runtime 524/524, vitest incl. the browser fixture), release:packages:pack. No native-core, Cargo or workspace-config changes, so the native-core jobs were not run.",
+  "summary": "contentRects() in packages/vitest/src/browser/commands/actionability.ts now returns the culled inline's first atomic/replaced child's rects followed by the inline's own rects (DOM.getContentQuads order) instead of the child's alone, so a zero-size first child (0x0 checkbox, opacity:0 0x0 radio, 0x0 img) falls through to the text in firstContentBox's area filter. Browser fixture, per-case states (probe run of startVitest on test/browser-fixture, debug layout binding, pre-rebase): the three t306 cases fail at d7c9ce4 ('element is outside of the viewport') and pass at the fix; all 13 targeting cases pass; every other case is unchanged (165 cases, only those three differ; the same 7 harness-only commands.test.ts failures on both sides, as the probe registers no custom commands).",
+  "browser_mode_pass_counts": {
+    "method": "bench:browser --mode=native-dom, one run per side, the same release layout binding on both sides (built at fa31595; only TypeScript differs), base = worktree at b9462fc (t290's fix), head = fa31595 (pre-rebase; the rebase brought only main's own commits)",
+    "base_b9462fc": {"vuetify": "1403/1491", "bits-ui": "1606/1620", "umbraco-ui": "1074/1122", "bootstrap": "1656/1664", "preact": "1481/1497", "vueuse": "748/766", "base-ui-solid": "10107/10644"},
+    "head_fa31595": {"vuetify": "1403/1491", "bits-ui": "1606/1620", "umbraco-ui": "1074/1122", "bootstrap": "1656/1664", "preact": "1481/1497", "vueuse": "748/766", "base-ui-solid": "10107/10644"},
+    "failing_names": "identical on every project (FAIL lines diffed)"
+  },
+  "screen": "pnpm --filter @native-dom/bench screen, base b9462fc vs head fa31595, --runs=3: every counter within spread; dist browser entries closure +0.1% (61.8k both). jest-file-cycle skipped on base only (the base worktree built just runtime and vitest). No timing run: the change only adds an array copy on the culled-inline-with-atomic-first-child path and the screen saw nothing.",
+  "gotchas": [
+    "The permission check refused squashing t306's test commit into the fix (git reset --soft + force push). History therefore keeps it as its own commit: 7773b44 fails three cases on its own until 7ea9d86. t314 may squash them when landing if it wants every commit green.",
+    "A --force-with-lease push of the rebased wip branch was allowed; the refusal was for the squash.",
+    "To see per-case browser-fixture states, a temporary test file that runs startVitest on test/browser-fixture and writes task states to a file works (t306's gotcha); keep it out of the tree before the gate, since pnpm -w test picks it up."
+  ],
+  "follow_ups": [
+    "docs/design/defaults.md (t290's Browser mode entry) could mention that a zero-size first child falls through to the text; outside this task's files, not changed."
+  ]
+}
