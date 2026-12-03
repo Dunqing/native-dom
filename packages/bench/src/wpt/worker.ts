@@ -67,6 +67,26 @@ function reportError(error: unknown): void {
   view.dispatchEvent(event);
 }
 
+// WPT's server, for the static images tests load (img elements fetch through the window's
+// fetch): http://web-platform.test:8000/<path> reads <path> from the checkout. Other
+// requests go to the host's fetch as before, so XHR and fetch tests are unchanged.
+const wptOrigin = "http://web-platform.test:8000/";
+const imageExtension = /\.(png|jpe?g|gif|webp|svg|bmp|ico|avif)$/i;
+const hostFetch = globalThis.fetch;
+globalThis.fetch = (resource: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+  const href = resource instanceof Request ? resource.url : String(resource);
+  const path = href.startsWith(wptOrigin) ? new URL(href).pathname.slice(1) : "";
+  if (path && imageExtension.test(path)) {
+    const file = join(input.wptRoot, decodeURIComponent(path));
+    return Promise.resolve(
+      existsSync(file)
+        ? new Response(readFileSync(file), { status: 200 })
+        : new Response(null, { status: 404 })
+    );
+  }
+  return hostFetch(resource, init);
+};
+
 const isScriptTest = /\.(any|window)\.js$/.test(input.file);
 const testPath = join(input.wptRoot, input.file);
 const url = `http://web-platform.test:8000/${input.file.replace(/\.(any|window)\.js$/, ".$1.html")}`;
@@ -129,6 +149,24 @@ for (const script of scripts) {
 document.dispatchEvent(
   new (window as unknown as { Event: typeof Event }).Event("DOMContentLoaded", { bubbles: true })
 );
+// Images delay the load event, as in browsers. happy-dom never completes an image, and
+// jsdom loads none here, so only native-dom waits.
+// Without pending images the load event follows at once, as before.
+const pendingImages =
+  input.dom === "native-dom"
+    ? [...document.images].filter((image) => !(image as HTMLImageElement).complete)
+    : [];
+if (pendingImages.length > 0) {
+  await Promise.all(
+    pendingImages.map(
+      (image) =>
+        new Promise((resolve) => {
+          image.addEventListener("load", resolve, { once: true });
+          image.addEventListener("error", resolve, { once: true });
+        })
+    )
+  );
+}
 window.dispatchEvent(new (window as unknown as { Event: typeof Event }).Event("load"));
 
 function hookHarness(): void {
@@ -208,5 +246,10 @@ async function createWindow(html: string, href: string): Promise<Window> {
     return new JSDOM(html, { url: href, pretendToBeVisual: true }).window as unknown as Window;
   }
   const { Window: NativeWindow } = await import("@native-dom/runtime");
-  return new NativeWindow(html, href) as unknown as Window;
+  // Images load as in browser mode (the runtime's internal imageLoading switch).
+  return new NativeWindow({
+    html,
+    url: href,
+    [Symbol.for("@native-dom/runtime.imageLoading")]: true
+  } as never) as unknown as Window;
 }

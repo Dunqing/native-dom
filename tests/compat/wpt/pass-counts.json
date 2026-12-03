@@ -15191,7 +15191,7 @@
   "html/interaction/focus/the-autofocus-attribute/autofocus-area.html": {
     "pass": [],
     "fail": [
-      "(harness)"
+      "autofocus works on area element"
     ]
   },
   "html/interaction/focus/the-autofocus-attribute/autofocus-dialog.html": {
@@ -19316,12 +19316,7 @@
       "(harness)"
     ]
   },
-  "intersection-observer/img-lazy-loading-not-blocked-by-img-outside-viewport.html": {
-    "pass": [],
-    "fail": [
-      "(harness)"
-    ]
-  },
+  "intersection-observer/img-lazy-loading-not-blocked-by-img-outside-viewport.html": 1,
   "intersection-observer/initial-observation-with-threshold.html": {
     "pass": [
       "First observation with a threshold."

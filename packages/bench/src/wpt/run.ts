@@ -694,6 +694,8 @@ function ensureCheckout(): void {
     "/common/",
     "/css/support/",
     "/html/resources/",
+    // WPT's shared images, which image tests load (the worker serves them).
+    "/images/",
     "/dom/*.js",
     ...manifest.folders.map((folder) => `/${folder}/`)
   );

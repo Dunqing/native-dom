@@ -1,0 +1,290 @@
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { createServer, type Server } from "node:http";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+import { afterAll, beforeAll, expect, it } from "vite-plus/test";
+import { type HTMLImageElement, type HTMLTemplateElement, Window } from "../index.js";
+import { imageLoadingOption, type WindowOptions } from "../window-options.js";
+import { imageSize, needMoreBytes } from "./image-size.js";
+
+// A window that loads images, as browser mode creates.
+function loadingWindow(options: WindowOptions = {}): Window {
+  return new Window({ ...options, [imageLoadingOption]: true } as WindowOptions);
+}
+
+// 1x1 PNG
+const png1 =
+  "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=";
+
+function pngBytes(width: number, height: number): Uint8Array {
+  const bytes = new Uint8Array(33);
+  bytes.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52]);
+  new DataView(bytes.buffer).setUint32(16, width);
+  new DataView(bytes.buffer).setUint32(20, height);
+  return bytes;
+}
+
+function events(image: HTMLImageElement): Promise<string> {
+  return new Promise((resolve) => {
+    image.addEventListener("load", () => resolve("load"));
+    image.addEventListener("error", () => resolve("error"));
+  });
+}
+
+let server: Server;
+let origin = "";
+let requests = 0;
+
+beforeAll(async () => {
+  server = createServer((request, response) => {
+    requests++;
+    const path = request.url?.split("?")[0];
+    if (path === "/wide.png") {
+      response.writeHead(200, { "content-type": "image/png" });
+      // A large body: the read stops after the header.
+      response.write(pngBytes(40, 30));
+      response.end(Buffer.alloc(1 << 20));
+      return;
+    }
+    if (path === "/missing.png") {
+      response.writeHead(404, { "content-type": "image/png" });
+      response.end(pngBytes(1, 1));
+      return;
+    }
+    response.writeHead(200, { "content-type": "text/plain" });
+    response.end("not an image");
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const address = server.address() as { port: number };
+  origin = `http://127.0.0.1:${address.port}`;
+});
+
+afterAll(() => {
+  server.close();
+});
+
+it("completes an img without a source and fires nothing (Chromium)", async () => {
+  const window = loadingWindow();
+  window.document.body.innerHTML = "<img>";
+  const image = window.document.querySelector("img") as HTMLImageElement;
+  expect([image.complete, image.naturalWidth, image.currentSrc]).toEqual([true, 0, ""]);
+  await expect(image.decode()).rejects.toMatchObject({ name: "EncodingError" });
+  window.close();
+});
+
+it("loads a data: URL in a task, as Chromium does", async () => {
+  const window = loadingWindow();
+  const image = window.document.createElement("img") as HTMLImageElement;
+  const log: unknown[] = [image.complete];
+  const event = events(image);
+  image.src = png1;
+  log.push(image.complete, image.naturalWidth);
+  expect(log).toEqual([true, false, 0]);
+  expect(await event).toBe("load");
+  expect([image.complete, image.naturalWidth, image.naturalHeight, image.currentSrc]).toEqual([
+    true,
+    1,
+    1,
+    png1
+  ]);
+  // Without width and height attributes, width and height are the natural size.
+  expect([image.width, image.height]).toEqual([1, 1]);
+  window.close();
+});
+
+it("resolves decode() of new Image() with the natural size", async () => {
+  const window = loadingWindow();
+  const image = new window.Image();
+  image.src = png1;
+  await image.decode();
+  expect(image.naturalWidth).toBe(1);
+  window.close();
+});
+
+it("makes a loaded URL available at once to later images", async () => {
+  const window = loadingWindow();
+  const first = new window.Image();
+  first.src = png1;
+  expect(await events(first)).toBe("load");
+  const second = new window.Image();
+  second.src = png1;
+  // The list of available images: complete before the load event, which still follows.
+  expect([second.complete, second.naturalWidth]).toEqual([true, 1]);
+  expect(await events(second)).toBe("load");
+  window.close();
+});
+
+it("fires error for an empty src, an unreachable host and an undecodable body", async () => {
+  const window = loadingWindow();
+  const empty = new window.Image();
+  const emptyEvent = events(empty);
+  empty.src = "";
+  expect(await emptyEvent).toBe("error");
+  expect(empty.complete).toBe(true);
+
+  const unreachable = new window.Image();
+  const unreachableEvent = events(unreachable);
+  unreachable.src = "http://127.0.0.1:9/x.png";
+  expect(await unreachableEvent).toBe("error");
+  expect([unreachable.complete, unreachable.naturalWidth]).toEqual([true, 0]);
+
+  const text = new window.Image();
+  const textEvent = events(text);
+  text.src = `${origin}/text`;
+  const decoded = text.decode();
+  expect(await textEvent).toBe("error");
+  await expect(decoded).rejects.toMatchObject({ name: "EncodingError" });
+  window.close();
+});
+
+it("loads http images through the window's fetch, reading only the header", async () => {
+  const window = loadingWindow({ url: `${origin}/page.html` });
+  const image = new window.Image();
+  const event = events(image);
+  image.src = "/wide.png";
+  expect(await event).toBe("load");
+  expect([image.naturalWidth, image.naturalHeight, image.currentSrc]).toEqual([
+    40,
+    30,
+    `${origin}/wide.png`
+  ]);
+
+  // An HTTP error status is an error, whatever the body (Chromium).
+  const missing = new window.Image();
+  const missingEvent = events(missing);
+  missing.src = "/missing.png";
+  expect(await missingEvent).toBe("error");
+  window.close();
+});
+
+it("loads only the last of several source changes in one script", async () => {
+  const window = loadingWindow({ url: `${origin}/page.html` });
+  const before = requests;
+  const image = new window.Image();
+  const event = events(image);
+  image.src = "/text";
+  image.srcset = "/wide.png 2x";
+  image.src = "/wide.png?1x";
+  expect(await event).toBe("load");
+  expect(requests - before).toBe(1);
+  // devicePixelRatio 1: the 1x src wins over the 2x candidate.
+  expect(image.currentSrc).toBe(`${origin}/wide.png?1x`);
+  window.close();
+});
+
+it("divides the natural size by the selected srcset density", async () => {
+  const window = loadingWindow({ url: `${origin}/page.html` });
+  const image = new window.Image();
+  const event = events(image);
+  image.srcset = "/wide.png 2x";
+  expect(await event).toBe("load");
+  expect([image.naturalWidth, image.naturalHeight]).toEqual([20, 15]);
+  window.close();
+});
+
+it("loads images the parser creates, and none in documents without a browsing context", async () => {
+  const window = loadingWindow();
+  const container = window.document.createElement("div");
+  const loaded = new Promise<string>((resolve) => {
+    container.addEventListener("load", () => resolve("load"), true);
+  });
+  container.innerHTML = `<img src="${png1}">`;
+  expect(await loaded).toBe("load");
+
+  const template = window.document.createElement("template") as HTMLTemplateElement;
+  template.innerHTML = `<img src="${png1}">`;
+  const inert = template.content.querySelector("img") as HTMLImageElement;
+  expect([inert.complete, inert.currentSrc]).toEqual([false, ""]);
+  window.close();
+});
+
+it("loads images that insertAdjacentHTML and outerHTML parse", async () => {
+  const window = loadingWindow();
+  const container = window.document.createElement("div");
+  window.document.body.append(container);
+  const events: string[] = [];
+  container.addEventListener("load", () => events.push("load"), true);
+  container.insertAdjacentHTML("beforeend", `<img src="${png1}">`);
+  const span = window.document.createElement("span");
+  container.append(span);
+  span.outerHTML = `<img src="${png1}">`;
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(events).toEqual(["load", "load"]);
+  window.close();
+});
+
+it("loads file: images into file: documents only", async () => {
+  const directory = mkdtempSync(join(tmpdir(), "native-dom-img-"));
+  const path = join(directory, "a.png");
+  writeFileSync(path, pngBytes(7, 9));
+  const fileWindow = loadingWindow({ url: pathToFileURL(join(directory, "page.html")).href });
+  const image = new fileWindow.Image();
+  const event = events(image);
+  image.src = "a.png";
+  expect(await event).toBe("load");
+  expect([image.naturalWidth, image.naturalHeight]).toEqual([7, 9]);
+  fileWindow.close();
+
+  const httpWindow = loadingWindow({ url: `${origin}/page.html` });
+  const blocked = new httpWindow.Image();
+  const blockedEvent = events(blocked);
+  blocked.src = pathToFileURL(path).href;
+  expect(await blockedEvent).toBe("error");
+  httpWindow.close();
+});
+
+it("fires no events after the window closes", async () => {
+  const window = loadingWindow();
+  const image = new window.Image();
+  let fired = false;
+  image.addEventListener("load", () => {
+    fired = true;
+  });
+  image.src = png1;
+  window.close();
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(fired).toBe(false);
+});
+
+it("loads nothing without the switch, as jsdom and happy-dom", async () => {
+  const window = new Window();
+  const image = new window.Image();
+  let fired = false;
+  image.addEventListener("error", () => {
+    fired = true;
+  });
+  image.src = "";
+  image.src = png1;
+  expect([image.complete, image.naturalWidth, image.currentSrc]).toEqual([false, 0, png1]);
+  await image.decode();
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  expect(fired).toBe(false);
+  window.close();
+});
+
+it("reads natural sizes from image headers", () => {
+  const bytes = (values: number[]) => Uint8Array.from(values);
+  // GIF89a 3x5
+  expect(imageSize(bytes([0x47, 0x49, 0x46, 0x38, 0x39, 0x61, 3, 0, 5, 0, 0, 0]), true)).toEqual({
+    width: 3,
+    height: 5
+  });
+  // JPEG: SOI, an APP0 segment, then SOF0 with 8x6 (height first).
+  const jpeg = bytes([
+    0xff, 0xd8, 0xff, 0xe0, 0, 4, 0, 0, 0xff, 0xc0, 0, 11, 8, 0, 6, 0, 8, 1, 1, 0x11, 0
+  ]);
+  expect(imageSize(jpeg, true)).toEqual({ width: 8, height: 6 });
+  expect(imageSize(jpeg.subarray(0, 12), false)).toBe(needMoreBytes);
+  // WebP VP8X: 24-bit sizes minus one.
+  const webp = new Uint8Array(30);
+  webp.set([0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x45, 0x42, 0x50, 0x56, 0x50, 0x38, 0x58]);
+  webp.set([99, 0, 0, 49, 0, 0], 24);
+  expect(imageSize(webp, true)).toEqual({ width: 100, height: 50 });
+  const svg = new TextEncoder().encode(
+    '<?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg" width="2in" viewBox="0 0 4 2">'
+  );
+  expect(imageSize(svg, true)).toEqual({ width: 192, height: 96 });
+  expect(imageSize(new TextEncoder().encode("hello world, not an image"), true)).toBeNull();
+  expect(imageSize(pngBytes(1, 1).subarray(0, 20), true)).toBeNull();
+});

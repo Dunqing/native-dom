@@ -1,6 +1,7 @@
 // Puts a window's own state back as a test file starts with it, so one window can serve
 // several test files in a reused worker (Vitest's `isolate: false`). See
 // docs/design/defaults.md, "Reused workers".
+import { abortImageLoads } from "./html/image-loading.js";
 import { getAttributeOf, removeAttributeOf } from "./attribute-access.js";
 import type { Document, Element, Window } from "./index.js";
 import { happyDOMApiOf } from "./internal-symbols.js";
@@ -57,6 +58,8 @@ export function resetWindow(window: Window): WindowPendingTasks {
   // without restoring them), and a throwing setter here skipped the rest of the reset.
   document.documentElement?._setScrollOffset(0, 0);
   resetDocumentTree(document);
+  // The removed images' loads and the list of available images belong to the last file.
+  abortImageLoads(document);
   document._clearCookies();
 
   const initial = internals.initialState(window);

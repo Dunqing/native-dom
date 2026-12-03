@@ -556,7 +556,19 @@ export function childListRecord(
   };
 }
 
-export function notifyResizeObserversForAttribute(element: Element, name: string): void {
+/** Steps that follow every attribute change: image requests and resize observers. */
+export function runAttributeChangeSteps(element: Element, name: string): void {
+  // An img's relevant mutations restart its image request (html/image-loading.ts).
+  if (
+    name === "src" ||
+    name === "srcset" ||
+    name === "sizes" ||
+    name === "crossorigin" ||
+    name === "referrerpolicy" ||
+    name === "loading"
+  ) {
+    (element as { _imageSourceChanged?: (name: string) => void })._imageSourceChanged?.(name);
+  }
   if (
     name === "style" ||
     name === "hidden" ||

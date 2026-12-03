@@ -62,6 +62,14 @@ export interface WindowOptions {
  */
 export const integerTimerIdsOption = Symbol.for("@native-dom/runtime.integerTimerIds");
 
+/**
+ * The internal switch that loads img elements' sources (html/image-loading.ts), as
+ * Chromium does. Off by default, as in jsdom and happy-dom, whose users' tests expect
+ * images not to load: @native-dom/vitest selects it for its browser mode
+ * (docs/design/image-loading.md).
+ */
+export const imageLoadingOption = Symbol.for("@native-dom/runtime.imageLoading");
+
 export interface NormalizedWindowOptions {
   browser: "chromium" | "firefox";
   console: typeof globalThis.console;
@@ -72,6 +80,7 @@ export interface NormalizedWindowOptions {
   navigatorUserAgent?: string;
   settings?: WindowOptions["settings"];
   timers: "window" | "node";
+  images: boolean;
   uncaughtErrors: "console" | "host";
   url: string;
   width: number;
@@ -127,6 +136,7 @@ export function normalizeWindowOptions(
         (htmlOrOptions as Record<symbol, unknown>)[integerTimerIdsOption] === true
           ? "window"
           : "node",
+      images: (htmlOrOptions as Record<symbol, unknown>)[imageLoadingOption] === true,
       uncaughtErrors: htmlOrOptions.uncaughtErrors === "host" ? "host" : "console",
       url: htmlOrOptions.url ?? url,
       width
@@ -142,6 +152,7 @@ export function normalizeWindowOptions(
     layout: false,
     settings: undefined,
     timers: "node",
+    images: false,
     uncaughtErrors: "console",
     url,
     width: 1024

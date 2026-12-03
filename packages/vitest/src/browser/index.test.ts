@@ -54,7 +54,7 @@ describe("nativeDomBrowser()", () => {
     expect(test.hookTimeout).toBe(30_000);
     expect(test.environmentOptions).toEqual({
       nativeDom: { layout: true },
-      "@native-dom/vitest/browser": { integerTimerIds: true }
+      "@native-dom/vitest/browser": { integerTimerIds: true, images: true }
     });
     expect(test.pool).toBe("threads");
     expect(test.css).toEqual({ include: /.+/ });
@@ -114,7 +114,7 @@ describe("nativeDomBrowser()", () => {
     expect(test.css).toBe(false);
     expect(test.environmentOptions).toEqual({
       nativeDom: { url: "http://localhost/", layout: true },
-      "@native-dom/vitest/browser": { integerTimerIds: true }
+      "@native-dom/vitest/browser": { integerTimerIds: true, images: true }
     });
     expect(test.server.deps.inline).toContain("my-lib");
     expect(test.server.deps.inline.length).toBeGreaterThan(1);

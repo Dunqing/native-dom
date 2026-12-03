@@ -20,6 +20,7 @@ import {
 
 // The runtime's internal Window option for integer timer ids (its window-options.ts).
 const integerTimerIdsOption = Symbol.for("@native-dom/runtime.integerTimerIds");
+const imageLoadingOption = Symbol.for("@native-dom/runtime.imageLoading");
 
 const hostCompatKeys = [
   "AbortController",
@@ -401,6 +402,14 @@ function integerTimerIds(options: unknown): boolean {
   return browser?.integerTimerIds === true;
 }
 
+/** Images load only in browser mode, which sets this internal option (image-loading.md). */
+function imageLoading(options: unknown): boolean {
+  const browser = (options as Record<string, { images?: unknown } | undefined> | undefined)?.[
+    "@native-dom/vitest/browser"
+  ];
+  return browser?.images === true;
+}
+
 type NativeDocument = Window["document"];
 type NativeElement = NonNullable<NativeDocument["documentElement"]>;
 
@@ -505,6 +514,7 @@ export const environment: Environment = {
       browser: browserOption(options),
       layout: layoutOption(options),
       [integerTimerIdsOption]: integerTimerIds(options),
+      [imageLoadingOption]: imageLoading(options),
       // Uncaught errors fail the test, as under jsdom and happy-dom.
       uncaughtErrors: "host"
     } as WindowOptions);

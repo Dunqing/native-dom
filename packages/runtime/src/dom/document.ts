@@ -1,5 +1,6 @@
 // Document: element creation, wrappers and their lifetime, query caches, focus and the
 // document's own state. HTMLDocument and XMLDocument are Document itself.
+import type { DocumentImages } from "../html/image-loading.js";
 import type {
   NativeDocument as NativeDocumentBinding,
   WindowNamedProperties
@@ -2244,6 +2245,8 @@ export class Document extends Node {
    * upgraded.
    */
   _withoutBrowsingContext = false;
+  /** Its images' available sizes and loads in flight (image-loading.ts), made on first load. */
+  _images: DocumentImages | null = null;
 
   /** Above zero while nodes are copied, when custom elements are not constructed. */
   _customElementConstructionSuppressed = 0;

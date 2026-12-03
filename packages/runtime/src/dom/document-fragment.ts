@@ -1,4 +1,5 @@
 // DocumentFragment.
+import { loadParsedImages } from "../html/image-loading.js";
 import { activeDocument } from "../character-data-utils.js";
 import { type HTMLCollection, NativeNodeList } from "../collections.js";
 import type { NodeIdRange } from "../query-results.js";
@@ -83,6 +84,7 @@ export class DocumentFragment extends Node {
           notifyCustomElementConnected(child);
         }
       }
+      loadParsedImages(this, html);
       return;
     }
     while (this.firstChild) {
@@ -95,6 +97,7 @@ export class DocumentFragment extends Node {
       this._document._recordParsedOtherNamespaces(fragment._id, namespace);
     }
     this._appendChild(fragment);
+    loadParsedImages(this, html);
   }
 
   querySelector(selector: string): Element | null {

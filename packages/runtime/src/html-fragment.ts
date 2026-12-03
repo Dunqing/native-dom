@@ -1,6 +1,7 @@
 import type { Document, DocumentFragment } from "./index.js";
 import type { NodeId } from "./node-id.js";
 import { markCustomElementCandidateSubtree } from "./custom-element-candidates.js";
+import { loadParsedImages } from "./html/image-loading.js";
 
 /**
  * An innerHTML or outerHTML value: a `[LegacyNullToEmptyString] DOMString`, so null is the
@@ -28,5 +29,6 @@ export function fragmentFromHtml(
     document._recordParsedOtherNamespaces(fragment._nativeId, namespace);
   }
   markCustomElementCandidateSubtree(fragment);
+  loadParsedImages(fragment, html);
   return fragment;
 }

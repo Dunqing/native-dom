@@ -129,7 +129,7 @@ import {
   lookupNamespacePrefix,
   lookupNamespaceURIFor,
   normalizeSelectorForMethod,
-  notifyResizeObserversForAttribute,
+  runAttributeChangeSteps,
   selectorReceiverName,
   validateAttributeName,
   XMLNS_NAMESPACE
@@ -141,6 +141,7 @@ import type { Window } from "../window/window.js";
 import { Node } from "./node.js";
 import type { Document } from "./document.js";
 import { styleRelevantAttribute } from "../html/resource-loading.js";
+import { loadParsedImages } from "../html/image-loading.js";
 import { liveElementChildren } from "../html/script-running.js";
 import type { ShadowRootInit } from "./shadow-root.js";
 import { HTMLElement, ShadowRoot } from "../index.js";
@@ -330,6 +331,7 @@ export class Element extends Node {
       }
       this._document._addFormNamedPropertiesForInsertion(this._id, [this._id]);
       this._document._uncheckRadiosForInsertion(this._id, null, null);
+      loadParsedImages(this, html);
       return;
     }
 
@@ -344,6 +346,7 @@ export class Element extends Node {
     }
     this._document._addFormNamedPropertiesForInsertion(this._id, [this._id]);
     this._document._uncheckRadiosForInsertion(this._id, null, null);
+    loadParsedImages(this, html);
     const addedNodes = [...this.childNodes];
     if (hasCustomElements && this.isConnected) {
       for (const removedNode of removedNodes) {
@@ -430,6 +433,7 @@ export class Element extends Node {
         if (mayUncheckRadios) {
           this._document._uncheckRadiosForInsertedRange(parentId, previousSiblingId, nextSiblingId);
         }
+        loadParsedImages(parent, html);
       }
       return;
     }
@@ -857,7 +861,7 @@ export class Element extends Node {
         this.#syncStyleObjectFromAttribute(normalizedName, stringValue);
         // A deferred element has no parent, so it is not rendered and asking costs a napi call.
         this._document._bumpMutationVersion(false, false);
-        notifyResizeObserversForAttribute(this, normalizedName);
+        runAttributeChangeSteps(this, normalizedName);
         notifySlotChanges(slotSnapshot);
         return;
       }
@@ -871,7 +875,7 @@ export class Element extends Node {
           (connected || (this._parentId() !== null && this._document._isRenderedForStyle(this))),
         false
       );
-      notifyResizeObserversForAttribute(this, normalizedName);
+      runAttributeChangeSteps(this, normalizedName);
       if (shouldSyncWindowName && (connected || this.isConnected)) {
         this._document._installWindowNamedProperty(stringValue, windowNameFromAttribute);
       }
@@ -897,7 +901,7 @@ export class Element extends Node {
       styleRelevantAttribute(normalizedName, this) && this._document._isRenderedForStyle(this),
       false
     );
-    notifyResizeObserversForAttribute(this, normalizedName);
+    runAttributeChangeSteps(this, normalizedName);
     if (shouldSyncWindowName && this.isConnected) {
       this._document._installWindowNamedProperty(stringValue, windowNameFromAttribute);
     }
@@ -1256,7 +1260,7 @@ export class Element extends Node {
         this.#syncStyleObjectFromAttribute(normalizedName, null);
         // Not rendered: a deferred element has no parent.
         this._document._bumpMutationVersion(false, false);
-        notifyResizeObserversForAttribute(this, normalizedName);
+        runAttributeChangeSteps(this, normalizedName);
         if (shouldSyncFormNames) {
           syncAssociatedFormNamedProperties(this);
         }
@@ -1270,7 +1274,7 @@ export class Element extends Node {
         styleRelevantAttribute(normalizedName, this) && this._document._isRenderedForStyle(this),
         false
       );
-      notifyResizeObserversForAttribute(this, normalizedName);
+      runAttributeChangeSteps(this, normalizedName);
       if (shouldSyncFormNames) {
         syncAssociatedFormNamedProperties(this);
       }
@@ -1286,7 +1290,7 @@ export class Element extends Node {
         styleRelevantAttribute(normalizedName, this) && this._document._isRenderedForStyle(this),
         false
       );
-      notifyResizeObserversForAttribute(this, normalizedName);
+      runAttributeChangeSteps(this, normalizedName);
       if (shouldSyncFormNames) {
         syncAssociatedFormNamedProperties(this);
       }
@@ -1301,7 +1305,7 @@ export class Element extends Node {
       styleRelevantAttribute(normalizedName, this) && this._document._isRenderedForStyle(this),
       false
     );
-    notifyResizeObserversForAttribute(this, normalizedName);
+    runAttributeChangeSteps(this, normalizedName);
     if (shouldSyncFormNames) {
       syncAssociatedFormNamedProperties(this);
     }
@@ -1501,6 +1505,7 @@ export class Element extends Node {
       referenceId
     );
     this._document._uncheckRadiosForInsertedRange(contextId, previousSiblingId, referenceId);
+    loadParsedImages(installRoot, markup);
   }
 
   insertAdjacentText(position: string, data: string): void {

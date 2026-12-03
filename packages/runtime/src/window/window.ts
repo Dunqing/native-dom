@@ -1,4 +1,5 @@
 // Window.
+import { abortImageLoads, loadParsedImages } from "../html/image-loading.js";
 import { Attr, NamedNodeMap } from "../attribute-nodes.js";
 import { DOMTokenList } from "../attributes.js";
 import { HTMLCollection, NativeNodeList, RadioNodeList } from "../collections.js";
@@ -471,6 +472,8 @@ export class Window extends EventTarget {
   readonly #timeouts = new Map<number, TimerHandle>();
   readonly #intervals = new Map<number, TimerHandle>();
   readonly #nodeTimers: boolean;
+  /** Whether img elements load their sources (window-options.ts, imageLoadingOption). */
+  readonly _loadsImages: boolean;
   readonly #asyncTasks = new Set<Promise<unknown>>();
   #waitUntilCompletePromise: Promise<void> | null = null;
   #closed = false;
@@ -1017,6 +1020,7 @@ export class Window extends EventTarget {
     installNavigatorProfile(navigatorProfiles[options.browser]);
     this._nativeLayout = options.layout;
     this.#nodeTimers = options.timers === "node";
+    this._loadsImages = options.images;
     if (options.uncaughtErrors === "host") {
       reportUncaughtErrorsToHost(this);
     }
@@ -1080,6 +1084,8 @@ export class Window extends EventTarget {
         style._queueLoadEvent();
       }
     }
+    // Images in the initial markup load as the parser creates them.
+    loadParsedImages(document, options.html ?? "");
     notifyWindowCreated();
   }
 
@@ -1773,6 +1779,7 @@ export class Window extends EventTarget {
     // Observers and animations nobody stopped must not keep the closed window alive.
     releaseLayoutObservers(this.document);
     releaseDocumentAnimations(this.document);
+    abortImageLoads(this.document);
     if (disposeRendering) {
       disposeDocumentRendering(this.document);
     }

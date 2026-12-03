@@ -221,6 +221,23 @@ describe("native-dom Vitest environment", () => {
     }
   );
 
+  it.each([
+    [{}, false],
+    [{ "@native-dom/vitest/browser": { integerTimerIds: true, images: true } }, true]
+  ])("loads images only in browser mode (%j)", async (options, loads) => {
+    // Browser mode loads images as Chromium does; the Node environment, as jsdom and
+    // happy-dom, loads none (docs/design/image-loading.md).
+    const result = environment.setup(globalThis, options) as {
+      teardown(global: object): void | Promise<void>;
+    };
+    try {
+      const image = document.createElement("img");
+      expect(image.complete).toBe(loads);
+    } finally {
+      await result.teardown(globalThis);
+    }
+  });
+
   it.each([{}, { "@native-dom/vitest/browser": { integerTimerIds: true } }])(
     "runs requests through undici installed from npm on Node's timers (%j)",
     async (options) => {

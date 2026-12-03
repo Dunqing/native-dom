@@ -290,9 +290,10 @@ export function nativeDomBrowser(): Plugin {
           ...test.environmentOptions?.nativeDom,
           layout: true
         },
-        // Integer timer ids, as Chromium returns: browser-mode tests are written against a
-        // browser (docs/design/defaults.md, "Timer handles"). Internal, not a user option.
-        "@native-dom/vitest/browser": { integerTimerIds: true }
+        // Integer timer ids, as Chromium returns, and images that load: browser-mode tests
+        // are written against a browser (docs/design/defaults.md, "Timer handles";
+        // docs/design/image-loading.md). Internal, not user options.
+        "@native-dom/vitest/browser": { integerTimerIds: true, images: true }
       };
       // Threads: as fast as forks or faster in browser-mode suites, with less memory.
       test.pool ??= "threads";

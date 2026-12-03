@@ -86,7 +86,7 @@ export function readLinkedStylesheet(
   return null;
 }
 
-function percentDecode(text: string): Buffer {
+export function percentDecode(text: string): Buffer {
   const encoded = Buffer.from(text, "utf8");
   const bytes: number[] = [];
   for (let index = 0; index < encoded.length; index++) {

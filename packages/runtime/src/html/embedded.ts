@@ -16,6 +16,15 @@ import { toggleBooleanAttribute } from "../html-helpers.js";
 import { HAPPY_DOM_API } from "../internal-symbols.js";
 import { hasNativeLayout, layoutBoxOf } from "../layout/layout.js";
 import { HTMLAnchorElement } from "./text-level.js";
+import {
+  decodeImage,
+  imageComplete,
+  imageCurrentSrc,
+  imageSourceChanged,
+  naturalImageHeight,
+  naturalImageWidth,
+  type ImageRequest
+} from "./image-loading.js";
 
 export class HTMLPictureElement extends HTMLElement {}
 
@@ -359,7 +368,7 @@ export class HTMLImageElement extends HTMLElement {
   }
 
   get currentSrc(): string {
-    return this.src;
+    return imageCurrentSrc(this);
   }
 
   get srcset(): string {
@@ -394,8 +403,10 @@ export class HTMLImageElement extends HTMLElement {
     toggleBooleanAttribute(this, "isMap", value);
   }
 
+  // Without a rendered box: the attribute, else the natural size (Chromium).
   get width(): number {
-    return parseNonNegativeInteger(getAttributeOf(this, "width"), 0);
+    const value = getAttributeOf(this, "width");
+    return value === null ? naturalImageWidth(this) : parseNonNegativeInteger(value, 0);
   }
 
   set width(value: number) {
@@ -403,7 +414,8 @@ export class HTMLImageElement extends HTMLElement {
   }
 
   get height(): number {
-    return parseNonNegativeInteger(getAttributeOf(this, "height"), 0);
+    const value = getAttributeOf(this, "height");
+    return value === null ? naturalImageHeight(this) : parseNonNegativeInteger(value, 0);
   }
 
   set height(value: number) {
@@ -411,15 +423,15 @@ export class HTMLImageElement extends HTMLElement {
   }
 
   get naturalWidth(): number {
-    return 0;
+    return naturalImageWidth(this);
   }
 
   get naturalHeight(): number {
-    return 0;
+    return naturalImageHeight(this);
   }
 
   get complete(): boolean {
-    return false;
+    return imageComplete(this);
   }
 
   get loading(): string {
@@ -468,9 +480,17 @@ export class HTMLImageElement extends HTMLElement {
   }
 
   decode(): Promise<void> {
-    return Promise.resolve();
+    return decodeImage(this);
+  }
+
+  _imageSourceChanged(name: string): void {
+    imageSourceChanged(this, name);
   }
 }
+
+// The element's image request, made when it first loads (html/image-loading.ts).
+(HTMLImageElement.prototype as unknown as { _imageRequest: ImageRequest | null })._imageRequest =
+  null;
 
 defineHTMLElementForwarders(HTMLImageElement.prototype, ["name"]);
 
