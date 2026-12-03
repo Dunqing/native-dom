@@ -1050,6 +1050,47 @@ describe.skipIf(!hasLayout)("layout precision", () => {
     ).toEqual(["30px", "260px", "260px"]);
   });
 
+  it("reports insets in the element's own CSS px under zoom", () => {
+    const zoomed = (zoom: string, html: string) => {
+      const window = page("", html);
+      window.document.body.style.setProperty("zoom", zoom);
+      return window;
+    };
+    // A fixed length reports what was specified, at any zoom and without layout units.
+    let window = zoomed("1", `<div id=t style="position: fixed; left: 10.3px; top: 7.77px"></div>`);
+    expect(insets(window).filter((_, i) => i % 2 === 0)).toEqual(["10.3px", "7.77px"]);
+    window = zoomed("1.25", `<div id=t style="position: fixed; left: 10.3px; top: 7.77px"></div>`);
+    expect(insets(window).filter((_, i) => i % 2 === 0)).toEqual(["10.3px", "7.77px"]);
+    // Percentages and auto truncate to layout units in zoomed px, then unzoom.
+    const cb = `position: relative; width: 1001px; height: 333px`;
+    window = zoomed(
+      "1.25",
+      `<div style="${cb}"><div id=t style="position: absolute; left: 33.3%; width: 20px; height: 20px"></div></div>`
+    );
+    expect(insets(window)).toEqual(["333.325px", "647.675px", "0px", "313px"]);
+    window = zoomed(
+      "0.8",
+      `<div style="${cb}"><div id=t style="position: absolute; left: 33.3%; top: 12.5%; width: 50px; height: 10px"></div></div>`
+    );
+    expect(insets(window)).toEqual(["333.32px", "617.676px", "41.6211px", "281.367px"]);
+    window = zoomed(
+      "0.8",
+      `<div style="position: relative; width: 999px; height: 200px"><div id=t style="position: absolute; left: calc(10% + 3.3px); bottom: 5px; width: 20px; height: 20px"></div></div>`
+    );
+    expect(insets(window)).toEqual(["103.184px", "875.801px", "175px", "5px"]);
+    // A relative box's auto side negates the opposite one in floats.
+    window = zoomed(
+      "1.25",
+      `<div style="width: 301px"><div id=t style="position: relative; right: 13%; height: 20px"></div></div>`
+    );
+    expect(insets(window)).toEqual(["-39.13px", "39.125px", "0px", "0px"]);
+    window = zoomed(
+      "1.25",
+      `<div style="width: 300px"><div id=t style="position: relative; left: 10.3px; height: 20px"></div></div>`
+    );
+    expect(insets(window)).toEqual(["10.3px", "-10.3px", "0px", "0px"]);
+  });
+
   it("keeps geometry in 1/64 px layout units", () => {
     const window = page(
       "",

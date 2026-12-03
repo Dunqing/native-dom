@@ -654,3 +654,37 @@ fn clip_path_creates_a_stacking_context() {
         .hit_test(50.0, 50.0, (0.0, 0.0), false, |_| false);
     assert_eq!(top, vec![doc.id("over")]);
 }
+
+/// getComputedStyle's insets are in the element's own CSS px (Chromium's
+/// `ZoomAdjustedPixelValue`): a fixed length reports what was specified, and percentages
+/// truncate to layout units in zoomed px before unzooming. Values from Chromium 158.
+#[test]
+fn insets_unzoom_and_keep_fixed_lengths() {
+    let doc = layout(
+        "<div id=f style='position:fixed; left:10.3px; top:7.77px; width:20px; height:20px'></div>\
+         <div style='zoom:1.25'>\
+           <div id=zf style='position:fixed; left:10.3px; top:7.77px; width:20px; height:20px'></div>\
+           <div style='position:relative; width:1001px; height:333px'>\
+             <div id=zp style='position:absolute; left:33.3%; width:20px; height:20px'></div></div>\
+           <div style='width:301px'><div id=zr style='position:relative; right:13%; height:20px'></div></div>\
+         </div>",
+        "",
+    );
+    let insets = |id: &str| doc.layout.insets(doc.id(id)).unwrap();
+    let near = |a: f32, b: f32| (a - b).abs() < 1e-4;
+    for id in ["f", "zf"] {
+        let [left, _, top, _] = insets(id);
+        assert!(near(left, 10.3) && near(top, 7.77), "{id}: {left} {top}");
+    }
+    let [left, right, top, bottom] = insets("zp");
+    assert_eq!((left, top), (333.325, 0.0));
+    assert!(
+        (right - 647.675).abs() < 1e-3 && (bottom - 313.0).abs() < 1e-3,
+        "{right} {bottom}"
+    );
+    let [left, right, ..] = insets("zr");
+    assert!(
+        (left + 39.13).abs() < 1e-4 && right == 39.125,
+        "{left} {right}"
+    );
+}

@@ -27,7 +27,11 @@ results are brought to Chromium's values and what still differs.
   for sticky boxes) and keeps its value even when over-constrained; an `auto`
   inset reports the laid-out position for absolutely positioned boxes, minus the
   opposite inset for relative ones, and stays `auto` for sticky ones. Static
-  boxes and boxes without layout report the computed value.
+  boxes and boxes without layout report the computed value. Percentages and
+  `auto` truncate to layout units; a fixed length reports its specified value.
+  Values are in the element's own CSS px, divided by its effective `zoom`
+  (`ZoomAdjustedPixelValue`), so Vuetify's overlays place themselves correctly
+  under a zoomed `html` or `body`.
 - **Transformed overflow.** A scroll container's scrollable overflow includes
   the transformed border boxes of descendants with a transform (CSS Overflow 3
   §2.2), which Taffy leaves out. The extents are kept per scroll container only

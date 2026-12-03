@@ -488,8 +488,9 @@ function usedInset(element: Element, property: string): string | null {
   if (!values || values.length === 0) {
     return null;
   }
+  // The binding already truncated to layout units what Chromium truncates, and unzoomed.
   const value = values[insetSide(element, property)];
-  return Number.isNaN(value) ? "auto" : `${chromiumLength(value)}px`;
+  return Number.isNaN(value) ? "auto" : `${cssNumber(value)}px`;
 }
 
 /**
@@ -617,12 +618,16 @@ function svgViewBox(svg: Element): [number, number] | null {
  * (allowing for float error), with at most six significant digits, ties to even.
  */
 function chromiumLength(value: number): string {
-  const units = Math.trunc(value * 64 + Math.sign(value) * 1e-3) / 64;
-  if (units === 0) {
+  return cssNumber(Math.trunc(value * 64 + Math.sign(value) * 1e-3) / 64);
+}
+
+/** A number as Chromium serializes a CSS value: at most six significant digits, ties to even. */
+function cssNumber(value: number): string {
+  if (value === 0) {
     return "0";
   }
-  const scale = 10 ** (5 - Math.floor(Math.log10(Math.abs(units))));
-  const scaled = units * scale;
+  const scale = 10 ** (5 - Math.floor(Math.log10(Math.abs(value))));
+  const scaled = value * scale;
   const rounded = Math.abs(scaled % 1) === 0.5 ? 2 * Math.round(scaled / 2) : Math.round(scaled);
   return String(rounded / scale);
 }

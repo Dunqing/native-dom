@@ -752,6 +752,8 @@ impl LayoutEngine {
     /// `auto` one reports where layout put the box: its margin edge's offset from the
     /// containing block's padding box when absolutely positioned, minus the opposite
     /// inset (or 0) when relatively positioned. A sticky box's `auto` stays `auto` (NaN).
+    /// Like Chromium's `ZoomAdjustedPixelValue`, the values are in the box's own CSS px,
+    /// divided by its effective `zoom`; a fixed length reports exactly what was specified.
     /// None for a static box or one without a principal box (the computed value applies).
     pub fn insets(&self, id: NodeId) -> Option<[f32; 4]> {
         use style::computed_values::position::T as Position;
@@ -763,12 +765,19 @@ impl LayoutEngine {
             return None;
         }
         let inset = stylo_taffy::convert::inset_rect(&b.style);
-        // Chromium resolves lengths to its 1/64 px layout units, truncating.
+        // Chromium resolves percentages and calc() to its 1/64 px layout units, truncating
+        // (`ValueForLength`); a fixed length keeps its float value.
         let units = |px: f32| (px * 64.0).trunc() / 64.0;
+        let exact = |value: taffy::LengthPercentageAuto, basis: f32| {
+            value.maybe_resolve(Some(basis), tree::resolve_calc)
+        };
         let resolve = |value: taffy::LengthPercentageAuto, basis: f32| {
-            value
-                .maybe_resolve(Some(basis), tree::resolve_calc)
-                .map(units)
+            let px = exact(value, basis);
+            if value.into_raw().tag() == taffy::CompactLength::LENGTH_TAG {
+                px
+            } else {
+                px.map(units)
+            }
         };
         let (width, height) = self.key.map_or((0, 0), |k| k.viewport);
         let viewport = (width as f32, height as f32);
@@ -844,18 +853,26 @@ impl LayoutEngine {
                         h - p.padding.top - p.padding.bottom,
                     )
                 };
-                let pair = |start: Option<f32>, end: Option<f32>| match (start, end) {
-                    (None, None) => (0.0, 0.0),
-                    (Some(s), None) => (s, -s),
-                    (None, Some(e)) => (-e, e),
-                    (Some(s), Some(e)) => (s, e),
+                // An `auto` side reports the negated opposite one, which Chromium resolves
+                // in floats (`FloatValueForLength`), without truncating to layout units.
+                let pair = |start: taffy::LengthPercentageAuto,
+                            end: taffy::LengthPercentageAuto,
+                            basis: f32| {
+                    match (resolve(start, basis), resolve(end, basis)) {
+                        (None, None) => (0.0, 0.0),
+                        (Some(s), None) => (s, -exact(start, basis).unwrap_or(s)),
+                        (None, Some(e)) => (-exact(end, basis).unwrap_or(e), e),
+                        (Some(s), Some(e)) => (s, e),
+                    }
                 };
-                let (left, right) = pair(resolve(inset.left, cb_w), resolve(inset.right, cb_w));
-                let (top, bottom) = pair(resolve(inset.top, cb_h), resolve(inset.bottom, cb_h));
+                let (left, right) = pair(inset.left, inset.right, cb_w);
+                let (top, bottom) = pair(inset.top, inset.bottom, cb_h);
                 [left, right, top, bottom]
             }
         };
-        Some([left, right, top, bottom])
+        // Layout runs in zoomed px; getComputedStyle reports the element's own CSS px.
+        let zoom = b.style.effective_zoom.value();
+        Some([left, right, top, bottom].map(|v| v / zoom))
     }
 
     /// The border boxes of the fragments of `id` (one per line for a span), relative to the
