@@ -1223,3 +1223,38 @@ fn rejects_spaced_an_plus_b_and_matches_extreme_offsets() {
         );
     }
 }
+
+#[test]
+fn rejects_selectors_nested_past_the_limit() {
+    let store = parse_html_document("<ul><li id=a></li><li id=b></li></ul>").unwrap();
+    let body = store.body();
+    let nested = |open: &str, n: usize| format!("{}li{}", open.repeat(n), ")".repeat(n));
+    // Thousands of levels overflowed the native stack (SIGSEGV); now a SyntaxError.
+    for open in [":not(", ":is(", ":where(", ":has("] {
+        assert!(
+            query_selector_all(&store, body, &nested(open, 5000)).is_err(),
+            "{open}"
+        );
+        assert!(
+            query_selector_all(&store, body, &nested(open, 257)).is_err(),
+            "{open}"
+        );
+    }
+    assert_eq!(
+        query_selector_all(&store, body, &nested(":is(", 64))
+            .unwrap()
+            .len(),
+        2
+    );
+    assert_eq!(
+        query_selector_all(&store, body, &nested(":not(", 64))
+            .unwrap()
+            .len(),
+        2
+    );
+    // Parentheses in strings and escapes don't count.
+    let quoted = format!("li:not([title='{}'])", "(".repeat(300));
+    assert_eq!(query_selector_all(&store, body, &quoted).unwrap().len(), 2);
+    let escaped = format!("li:not(.{})", "\\(".repeat(300));
+    assert_eq!(query_selector_all(&store, body, &escaped).unwrap().len(), 2);
+}

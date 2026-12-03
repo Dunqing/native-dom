@@ -359,6 +359,15 @@ made the default: the leftover report of reused workers, which printed a line fo
 timeout), at no measurable cost. Every
 option and variable: [`docs/options.md`](../options.md).
 
+## Nesting limits
+
+Page script and markup can nest without bound, and the native code recurses per level, so
+a limit turns what would overflow the native stack (and kill the worker) into a defined
+result. A selector that nests functional pseudo-classes (`:not(`, `:is(`, `:has(` ...)
+more than 256 deep is a `SyntaxError` (`MAX_SELECTOR_NESTING` in `query/parser.rs`).
+Chromium has no such limit (it answers at 10,000 levels), so this differs from it only on
+generated inputs.
+
 ## Window named properties
 
 A test environment's global (Vitest's, Jest's, `register`'s) is not the window,

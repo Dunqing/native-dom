@@ -1,6 +1,15 @@
 use super::*;
 
+/// The deepest nesting of functional pseudo-classes (`:not(:is(...))`) a selector may
+/// have. Both parsers, the matchers and the parsed tree's drop recurse once per level,
+/// so thousands of levels overflow the native stack (a worker's sooner). Chromium has no
+/// limit; past this one the selector is a SyntaxError, which only generated inputs reach.
+const MAX_SELECTOR_NESTING: usize = 256;
+
 pub fn parse_selector_list(selector: &str) -> Result<ParsedSelector, SelectorError> {
+    if selector_nesting_exceeds(selector, MAX_SELECTOR_NESTING) {
+        return Err(SelectorError::Unsupported(selector.to_owned()));
+    }
     // The legacy representation can't carry attribute flags or name case.
     if selector.contains('[') && servo::requires_servo_attributes(selector) {
         return servo::Selector::parse(selector)
@@ -24,6 +33,34 @@ pub fn parse_selector_list(selector: &str) -> Result<ParsedSelector, SelectorErr
             .map(|parsed| ParsedSelector(SelectorEngine::Servo(parsed)))
             .ok_or(error),
     }
+}
+
+/// Whether `selector` opens more than `limit` parentheses inside each other, outside
+/// strings and escapes.
+fn selector_nesting_exceeds(selector: &str, limit: usize) -> bool {
+    let bytes = selector.as_bytes();
+    if bytes.iter().filter(|&&byte| byte == b'(').count() <= limit {
+        return false;
+    }
+    let (mut depth, mut index, mut quote) = (0usize, 0, None);
+    while index < bytes.len() {
+        match (bytes[index], quote) {
+            (b'\\', _) => index += 1,
+            (byte, Some(open)) if byte == open => quote = None,
+            (_, Some(_)) => {}
+            (byte @ (b'"' | b'\''), None) => quote = Some(byte),
+            (b'(', None) => {
+                depth += 1;
+                if depth > limit {
+                    return true;
+                }
+            }
+            (b')', None) => depth = depth.saturating_sub(1),
+            _ => {}
+        }
+        index += 1;
+    }
+    false
 }
 
 fn prefers_servo(selector: &str) -> bool {
