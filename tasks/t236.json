@@ -5,8 +5,7 @@
     "t190",
     "t232",
     "t221",
-    "t242",
-    "t260"
+    "t242"
   ],
   "files": [
     "packages/runtime/src scrolling and its style-change hook"

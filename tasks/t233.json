@@ -8,9 +8,7 @@
     "t221",
     "t225",
     "t234",
-    "t242",
-    "t260",
-    "t259"
+    "t242"
   ],
   "files": [
     "packages/runtime/src css (CSSStyleDeclaration names), frame loop (rAF), visibility/focusability checks, html-fragment, forms, html-interaction (reorganized locations)",

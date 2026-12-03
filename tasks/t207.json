@@ -5,8 +5,7 @@
     "t206",
     "t204",
     "t217",
-    "t223",
-    "t259"
+    "t223"
   ],
   "files": [
     "packages/native-core/src/stylo (incl. a new Firefox UA sheet file)",

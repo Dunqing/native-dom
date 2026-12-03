@@ -5,8 +5,7 @@
     "t190",
     "t213",
     "t221",
-    "t242",
-    "t260"
+    "t242"
   ],
   "files": [
     "packages/runtime/src events dispatch result, HTMLElement.dispatchEvent, html-interaction isInertElement (in their reorganized locations)",

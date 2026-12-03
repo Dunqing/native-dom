@@ -4,8 +4,7 @@
   "depends_on": [
     "t206",
     "t221",
-    "t242",
-    "t260"
+    "t242"
   ],
   "files": [
     "packages/runtime/src navigator implementation and its tests",

@@ -7,8 +7,7 @@
     "t221",
     "t222",
     "t225",
-    "t242",
-    "t260"
+    "t242"
   ],
   "files": [
     "packages/runtime/src event classes and event init (MouseEvent/PointerEvent), Pointer Lock on Element/Document",

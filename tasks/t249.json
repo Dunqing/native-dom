@@ -2,8 +2,7 @@
   "id": "t249",
   "title": "Attribute Mattermost's remaining per-worker heap gap after the mock fix",
   "depends_on": [
-    "t248",
-    "t261"
+    "t248"
   ],
   "files": [
     "research/browser-mode-on-native-dom research/realworld/data/<date>-t249/ (research first)",

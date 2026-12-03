@@ -16,9 +16,7 @@
     "targets": "docs/design/defaults.md 'Performance targets': browser mode >= 1.5x Chromium; real-world own cost >= 2x lower than happy-dom"
   },
   "queue_order": [
-    "t260",
-    "t259",
-    "t261",
+    "t262",
     "t240",
     "t243",
     "t244",
@@ -165,5 +163,6 @@
     "t180",
     "t181",
     "t186"
-  ]
+  ],
+  "fix_task_flow": "decisions.md 2026-12-03 ~07:05: every fix task gets its own review task (model claude-opus-5-5, no effort unless the user names one), depends_on the fix task. Fix task brief adds: push the gated, rebased commits to wip/perf-2-<id> and write status landed with wip_branch set and no main SHA; do not push to main. Review task brief: independent fresh session (don't read the fix worker's transcript); check the diff against the fix task's done condition, reproduce each fixed bug and run the regression tests, rerun the gate, spot-check the timing and memory claims, look for new bugs. If clean: rebase on main, rerun the gate if the rebase brought in commits, land on main (Dunqing %an/%cn), status landed with the main SHA. Otherwise status blocked with the findings for the user; a fix round is a new fix task with its own review. Tasks running at the rule's start (t238, t245, t248) keep their flow; t248 gets review t262 of what it landed."
 }

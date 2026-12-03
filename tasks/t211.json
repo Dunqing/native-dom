@@ -6,8 +6,7 @@
     "t209",
     "t213",
     "t221",
-    "t242",
-    "t260"
+    "t242"
   ],
   "files": [
     "packages/runtime/src editing, clipboard, selection, keyboard and pointer state code and tests",
