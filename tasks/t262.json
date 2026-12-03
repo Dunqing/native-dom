@@ -16,6 +16,6 @@
   "wip_branch": null,
   "approval": null,
   "blocked_by": null,
-  "archived": false,
+  "archived": true,
   "closed_note": "closed as landed by the report session's choice (b) under the user's \"i prefer fix all bugs later\" (decisions.md ~07:05 and ~10:04): review clean on 3f35001's done condition; one low follow-up deferred to t258"
 }
