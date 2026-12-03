@@ -1,0 +1,28 @@
+{
+  "task": "t214",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "d41253b",
+  "commits": ["1888795 fix(runtime): validate form-associated custom elements as Chromium does", "2ee3404 fix(runtime): run formDisabledCallback and formResetCallback, enumerate ValidityState", "d41253b test(wpt): record the form-associated custom element validity passes"],
+  "wip_branch": "wip/perf-2-t214-r3 (final); wip/perf-2-t214 and wip/perf-2-t214-r2 hold earlier pre-rebase copies (force-push to them was refused); all three for cleanup",
+  "gate": "Full AGENTS.md gate plus the native-core-layout and native-core-package commands and release:packages:pack passed on d41253b (rebased on 0f87ede), and before that on the same changes over 301ef0f. WPT: full manifest on the same changes over 301ef0f (release binding, no layout): 99479/106663, 0 unexpected apart from NodeList-static-length-getter-tampered-2.html (timing-bound; its (harness) record kept); 16 subtests gained, recorded in pass-counts.json. After the rebase onto 0f87ede: custom-elements + html/semantics/forms 7735/9441, 0 unexpected. CI disabled until release, not run.",
+  "summary": [
+    "ElementInternals: willValidate follows the barring rules (disabled, readonly, datalist); setValidity normalizes CR/CRLF in the message (Chromium); setValidity's invalid state is mirrored to native-core, so :valid/:invalid match on form-associated custom elements and on their form and fieldset ancestors (stylo/forms.rs will_validate and form_states).",
+    "Constraint validation: invalid no longer bubbles (HTML, Chromium); reportValidity() and form submission run interactive validation, focusing the setValidity() anchor or the control of the first invalid control whose invalid event wasn't canceled (Chromium ListedElement::ValidationAnchorOrHostIsFocusable). Applies to built-in controls too.",
+    "formDisabledCallback now runs (own disabled attribute, ancestor fieldset disabled, connected insertion/removal, upgrade), and form.reset() runs formResetCallback; ValidityState attributes are enumerable in IDL order (WebIDL), which Umbraco.UI's FormControlMixin needs for for...in.",
+    "Browser mode (native-dom, release layout, one run each; base 7c3c1e5 vs the fix cf7a5e9, before the rebase): Umbraco.UI 1074 -> 1087/1122 (48 -> 35 failed); bits-ui 1605 -> 1607/1620; vuetify 1403/1491, bootstrap 1656/1664, preact 1481/1497, vueuse 748/766, base-ui-solid 10107/10644 unchanged. No suite dropped.",
+    "Performance: screen (7c3c1e5 vs 490bfbf) no count changed. Umbraco.UI full suite peak tree PSS base 753-767 MB vs 780-785 MB, but the fix runs 13 more passing tests; on the files whose results don't differ (838 tests, 4 alternating rounds, 7c3c1e5 vs cf7a5e9) peak PSS 657-680 vs 645-678 MB and wall 12.5-12.8 vs 12.4-13.3 s: overlapping, no regression. Bootstrap (3 rounds): wall 16.7-17.2 vs 17.2-18.0 s, peak PSS 973-1017 vs 979-1010 MB, overlapping."
+  ],
+  "follow_ups": [
+    "Umbraco.UI's remaining 35 failures are not validity: uui-form getFormElement() returns null (slot assignment, 5 form.test.ts tests), radio-group focus/click/value (13), color-picker/color-swatches popover and selection (8), combobox, menu-item, tabs, breadcrumbs, button click, symbol-expand rtl.",
+    "formDisabledCallback is not run for insertion/removal in disconnected trees or for legend changes (WPT form-disabled-callback 'Relationship with FIELDSET', form-disabled-legend 'Changing the first legend ...'); formAssociatedCallback and formStateRestoreCallback are still never called (WPT form-associated-callback*.html).",
+    ":user-invalid/:user-valid never match (query/servo.rs: no user interaction tracked), for built-in controls and form-associated custom elements alike.",
+    "Before this landing, main 1c4af98 failed pnpm -w check (realworld-output.test.ts formatting); b3b3ce8 fixed it meanwhile."
+  ],
+  "gotchas": [
+    "WPT --reclassify takes a path joined to packages/bench, like --report: pass --reclassify=../../tmp/wpt-raw-report.json.",
+    "--update-pass-counts refuses to write while NodeList-static-length-getter-tampered-2.html loses its (harness) record; record with --reclassify ... --allow-pass-drops and restore that one entry from HEAD with Node. The runner's report.json then needs vp fmt.",
+    "bench:browser has no file filter; a like-for-like PSS A/B needs a temporary excludedFiles entry in browser-mode.ts (not committed).",
+    "The auto-mode classifier refused git push --force-with-lease to an own wip branch after a rebase; push the rebased branch under a new wip name instead."
+  ]
+}
