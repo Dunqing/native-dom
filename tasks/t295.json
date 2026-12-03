@@ -15,6 +15,6 @@
   "wip_branch": null,
   "approval": null,
   "blocked_by": null,
-  "archived": false,
+  "archived": true,
   "note": "closed as reviewed (finding: regression in f9b4070); nothing landed; fix round t422 (decisions.md ~21:13)"
 }

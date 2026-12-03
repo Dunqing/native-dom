@@ -18,7 +18,7 @@
   "wip_branch": "wip/perf-2-t279",
   "approval": null,
   "blocked_by": null,
-  "archived": false,
+  "archived": true,
   "fix_list_id": "F03",
   "review_task": "t295"
 }
