@@ -1,0 +1,42 @@
+{
+  "task": "t283",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "c43bc586",
+  "main_base": "5dfc3aeb",
+  "main_sha": null,
+  "wip_branch": "wip/perf-2-t283-gated",
+  "gate": "pass on c43bc586 (rebased on main 5dfc3aeb; the first gate pass was on a5dfdc9b over main 967a5f13, rerun after the rebase brought in 3 packages/vitest commits): cargo fmt --check, check, typecheck, test, build, pack:js:check, test:consumer, debug layout build + package tests, release:packages:pack, and the native-core jobs (cargo test --features layout incl. the new stylo test, clippy -D warnings, release layout build + runtime build/test 531/531, native-core build, typecheck:dts, pack --dry-run). WPT full manifest on a5dfdc9b (release binding): 99462/106663 subtests, 0 unexpected failures, report.json identical to main's except timestamp/duration. CI is disabled until the release (not re-enabled).",
+  "summary": "Five commits, one per topic, each with a node-lifetime test in packages/runtime/src/runtime-node-lifetime.test.ts (all 7 fail on main, pass here) and a bullet in docs/design/node-lifetime.md 'Runtime tables that outlive a node or a window': (1) ResizeObserver/IntersectionObserver layout sets kept per target document, left when the last target is unobserved, dropped at window.close() (E:LY02: 0/30 -> 30/30 closed windows collected for RO never disconnected, RO observe+unobserve, IO never disconnected); (2) shadow roots held weakly for Stylo sheet pushes, with an attach counter for the engine inputs, and native Stylo drops a freed root's cascade data in forget_slots (D:M1: heap-diff shadowOnly 1320 -> 226 B/op, 0 retained ShadowRoot/HTMLDivElement); (3) script animations: document set holds WeakRefs, each target holds its animations (a reinserted element keeps its fill), finished-without-fill untracks at once, finish timer unref'd unless script waits (finished read, finish listener, onfinish; Chromium-style pending activity) and cleared at window.close() (E:AN01, E:AN08: 4 s animation exits after 8-12 ms instead of 4016 ms; await finished / onfinish still complete); (4) { signal } abort listener removed with its listener and holding the record weakly, registration in a lazily made side table so plain listeners keep their size (E:EV09: retained per add+remove with a long-lived signal 945 -> 674 B/op, same as a plain listener; plain addEventListener 441 B/element as main); (5) form named-property getters cached weakly and pruned by a FinalizationRegistry (E:FM26).",
+  "repro_numbers": {
+    "build": "release --features layout bindings; base = main 23b0f923, head = a5dfdc9b (same runtime code as the landed SHA); t255/t254 repro scripts from research 026f0ee, Node v22.23.5",
+    "E:LY02 mem-window-leak.mjs layout=true": "windows collected main 0/30 (RO never disconnected, RO observe+unobserve, IO) -> 30/30 all cases; heap +34/+24/+27 KB per window -> +8/+1/+2",
+    "D:M1 heap-diff.mjs shadowOnly 30000": "1320.3 -> 226.2 B/op; retained HTMLDivElement and ShadowRoot 1.0/op -> 0",
+    "E:AN01 churn (heap-diff with detached-wrapper sweeps, 3000 cycles, wrapped control)": "control 568 B/op, finish without fill 627, fill forwards 744; on main nd-leak2: animate-remove 1688 vs control 546 B/cycle -> 775 vs 541 (nd-leak2 does not sweep detached wrappers, so its animate-forwards row still shows the unswept wrapper and its animation: 1940 B)",
+    "E:AN08 nd-exit.mjs animate": "process exits after 4016 ms -> 8-12 ms",
+    "E:EV09 heap-diff add+remove with a long-lived signal": "945.2 -> 673.7 B/op (plain add+remove 673.1)",
+    "E:FM26 mem1.mjs unique names": "338 -> 226 B per unique name measured right after close (FinalizationRegistry prunes after collection; the test checks the cache stays under 10 entries after 100 gone names)"
+  },
+  "screen": "pnpm --filter @native-dom/bench screen, base main 23b0f923 vs head a5dfdc9b, release layout bindings, --runs=3: no CHANGED row (dist, import-runtime, env-setup, jest-file-cycle, create-element, parse, style, layout, events all within spread). The screen's probes don't exercise observers, animations, shadow roots or signals, so the brief's expected jest-file-cycle/retained-bytes flag did not appear; the leaks show on the targeted repros above.",
+  "realworld_ab": {
+    "method": "packed installs of base 23b0f923 and head a5dfdc9b (release --features layout, profile checked), rotated rounds, each install measured by a process-tree PSS sampler (smaps_rollup, 250 ms); first run in the fresh real-world root (base r1) discarded per AGENTS.md",
+    "mattermost shard 1/8 --runInBand (Jest, --expose-gc --logHeapUsage, mean post-GC heap files 100-172)": "base 660/659/661 MB, head 651/658/658/659 MB",
+    "mattermost shard peak PSS": "base 1195/1203/1215 MB (mean 1204), head 1222/1236/1187/1222 (mean 1217, +1.1%, ranges overlap: within spread)",
+    "mattermost shard wall": "base 198.1/195.9/202.7 s, head 192.3/198.8/194.4/198.3 s",
+    "mattermost pass counts": "2220 passed, 47 failed (known failures not skipped), 1 skipped on every run; identical failing sets",
+    "umbraco-ui browser mode (Lit, web components)": "peak PSS base 734/774/771/759/751 MB, head 725/743/752/740/771/755; wall base 20.1/19.8/20.0/19.5/19.4 s, head 22.4/21.6/19.7/19.6/19.6/19.3 s (the two slow head runs were the first rounds; 4 more rotated rounds each side: base 19.4-20.0, head 19.3-19.7); 1074/1122 passed on every run",
+    "base-ui-solid-reuse (reuseWorkers, the isolate:false-style run)": "peak PSS base 6186 MB (r1 6414 discarded), head 6249/5918; pass counts vary run to run as documented (9923-9999 passed)",
+    "verdict": "no peak PSS, post-GC heap or wall regression outside the spread; no pass-count drop. These suites' workers keep few observers, animations or shadow hosts alive per file, so the per-window and per-host savings don't move their totals."
+  },
+  "gotchas": [
+    "git push --force-with-lease to rewrite this task's own wip/perf-2-t283 (WIP commits -> topic commits, same tree) was refused by the permission check, so no force push was used after that. Branches: wip/perf-2-t283 @ 412c09d0 (3 unsplit WIP commits on main 23b0f923), wip/perf-2-t283-split @ a5dfdc9b (the topic commits on main 967a5f13, first gate pass), wip/perf-2-t283-gated @ c43bc586 (the same 5 commits rebased on main 5dfc3aeb, gated again). Land from wip/perf-2-t283-gated; all three can be deleted after landing (the user deletes remote branches).",
+    "Removed elements that have a wrapper are freed only after the document's detached-wrapper sweep (docs/design/node-lifetime.md), so WeakRef/heap probes of node lifetime need document._sweepDetachedWrappers() between GCs; t255's nd-leak2.mjs doesn't sweep and over-reports retention for every wrapped mode, the control included.",
+    "In async vitest tests, objects created in a loop body survive GC through the suspended frame; create them in helper functions that return WeakRefs.",
+    "Unref'ing the finish timer unconditionally makes `await animation.finished` in a bare Node script exit with 'unsettled top-level await'; it stays referenced while script waits.",
+    "heapUsed-based per-element probes (mem-listeners.mjs) mis-attribute: after the fix its 'add+remove with signal' row read 499 B/element while a heap-snapshot class diff shows nothing retained beyond a plain listener. Use the class diff for small leaks."
+  ],
+  "follow_ups": [
+    "t255 E:FM26's other parts (#formOwnerCache fields on every HTML wrapper; Tab start holding nodes strongly) were out of this task's scope; still open.",
+    "Animation.onfinish set after the finish timer started doesn't re-reference the timer (onfinish is a plain field); finished/addEventListener do. Low impact."
+  ]
+}
