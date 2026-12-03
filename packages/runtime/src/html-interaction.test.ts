@@ -910,6 +910,47 @@ describe("focusing elements that are not rendered", () => {
     ]);
   });
 
+  it("keeps tree-keyed caches and follows :focus styles as focus moves", () => {
+    const window = new Window();
+    const { document } = window;
+    document.head.innerHTML = `<style>button:focus { color: rgb(1, 2, 3) }</style>`;
+    document.body.innerHTML = `<p>text</p><button id=a>a</button><button id=b>b</button>`;
+    const a = document.getElementById("a") as unknown as HTMLButtonElement;
+    const b = document.getElementById("b") as unknown as HTMLButtonElement;
+    const buttons = document.getElementsByTagName("button");
+    const sheets = document.styleSheets;
+    const range = document.createRange();
+    range.selectNodeContents(document.body);
+    expect(buttons.length).toBe(2);
+    expect(document.body.textContent).toBe("textab");
+    const color = (element: unknown) =>
+      window.getComputedStyle(element as unknown as Element).color;
+    expect(color(a)).toBe("rgb(0, 0, 0)");
+    for (const [target, other] of [
+      [a, b],
+      [b, a]
+    ] as const) {
+      target.focus();
+      expect(document.activeElement).toBe(target);
+      expect(document.querySelector(":focus")).toBe(target);
+      expect(color(target)).toBe("rgb(1, 2, 3)");
+      expect(color(other)).toBe("rgb(0, 0, 0)");
+      expect(document.styleSheets.length).toBe(sheets.length);
+      expect(buttons.length).toBe(2);
+      expect(document.body.textContent).toBe("textab");
+      expect(range.endOffset).toBe(3);
+    }
+    // A tree change after the focus moves still reaches the caches.
+    b.remove();
+    expect(buttons.length).toBe(1);
+    expect(document.body.textContent).toBe("texta");
+    expect(range.endOffset).toBe(2);
+    expect(document.activeElement).toBe(document.body);
+    a.focus();
+    a.blur();
+    expect(color(a)).toBe("rgb(0, 0, 0)");
+  });
+
   it("gives which as Chromium 158: a key's keyCode, a button plus one, else 0", () => {
     const window = new Window();
     const w = window as unknown as Record<string, new (type: string, init?: object) => any>;

@@ -1325,7 +1325,9 @@ export class Document extends Node {
       this._native.setSelectorFocus([]);
       this.#selectorFocusIds = [];
     }
-    this._bumpMutationVersion();
+    // Focus changes styles (:focus, :focus-within) but not the tree, so tree-keyed caches
+    // (style sheet owners, rendered-ness, tag name lists, ranges) stay valid.
+    this._bumpMutationVersion(true, false);
   }
 
   /**
