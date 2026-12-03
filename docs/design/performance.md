@@ -338,6 +338,56 @@ collected objects, which `node --heap-prof` drops. Time with interleaved runs
 of a release binding, as `AGENTS.md` describes, and report a microbenchmark as
 one, not as an end-to-end result.
 
+### Measurement screen
+
+`pnpm --filter @native-dom/bench screen` answers in about a minute whether a
+change moved a cost, before any suite is timed. Each side is a built checkout
+(a worktree with `pnpm -w build` or the package builds and a binding); each
+probe runs in its own `node --expose-gc` process, rotating sides:
+
+```sh
+pnpm --filter @native-dom/bench screen -- --sides=base=/path/to/base,head=$PWD --runs=3 --json=/tmp/screen.json
+```
+
+It reports counters, which repeat exactly or within about 1%:
+
+- `dist`: bytes a browser-mode worker fetches through Vite (the static import
+  closure of `@native-dom/vitest/browser`'s entries) and the runtime's dist.
+- `import-runtime`: JS bytes allocated and retained by loading the runtime,
+  which a worker pays when it loads the environment.
+- `env-setup`: the Vitest environment's setup and teardown, first file and per
+  file after it.
+- `jest-file-cycle`: Jest files that leave mocks on shared interface members;
+  a file kept alive shows as live contexts and retained bytes per file.
+- `create-element`, `parse`, `style`, `layout`, `events`: JS bytes per call
+  over a fixed call count. JS bytes allocated are heap growth plus what every GC
+  freed, so they don't depend on when GCs run.
+
+With `--sides=label=path@binding.node`, a binding built with
+`--features layout,alloc-counter` adds Rust allocator calls per probe, which
+are exact. Times (`cpuMs`, `nsPerOp`, ...) are printed too, but they vary 15-130%
+between processes (JIT decisions make them bimodal), so the screen resolves only
+large time changes. A row is CHANGED when the sides' ranges don't overlap and the
+change exceeds twice the larger side's spread, and at least 1%.
+
+On the changes timed this week, measured on release `--features layout`
+bindings with 3 runs per side and an A/A without a CHANGED row:
+
+| Change            | What the screen shows                                                    | Long-run finding                  |
+| ----------------- | ------------------------------------------------------------------------ | --------------------------------- |
+| 20c3769 + 2fa7a8a | `import-runtime` JS allocated +8.2% then +9.8% (+18.8%), retained +10.2% | env setup +20%                    |
+| cec90fc           | browser closure +12.7 KB (+22.5%)                                        | Preact peak PSS +4-7%             |
+| afd1983           | browser closure -18.8 KB (-25.2%)                                        | Preact peak PSS back              |
+| 3f35001           | per Jest file: live contexts 8 to 2, 8.4 MB to 22 KB external retained   | Mattermost peak PSS -12%          |
+| dcde128..136cce1  | nothing above +2.1%                                                      | Vuetify files mode +7.7% peak PSS |
+
+The screen is enough to tell whether a change touched a cost it counts and how
+much, and to bisect one: a side takes about 12 s to build when native-core is
+unchanged. It doesn't replace timing when a task claims a time or memory
+change, when the cost lies in what Vite transforms or serves in the main process
+(the Vuetify case), or when the effect is a time change under 20%: then time the
+slice t263 names for the regression type, then the suite.
+
 ### Native profiling
 
 A binding built with the `native-profiler` cargo feature samples its whole
