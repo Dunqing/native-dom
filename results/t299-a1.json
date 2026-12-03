@@ -1,0 +1,21 @@
+{
+  "task": "t299",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "0f87ede4",
+  "main_sha": "0f87ede4",
+  "reviewed": "wip/perf-2-t283-gated @ c43bc586 (5 commits), rebased onto main 301ef0f4 as 83e7ff12..0f87ede4, below a separate b3b3ce8d style(bench) commit",
+  "wip_branch": "wip/perf-2-t299-land",
+  "gate": "pass on 0f87ede4 (rebased on main 301ef0f4): cargo fmt --check, check, typecheck, test, build, pack:js:check, test:consumer, debug layout build + package tests, release:packages:pack, and the native-core jobs (cargo test --features layout, clippy -D warnings, release layout build + runtime build/test, native-core build, typecheck:dts, pack --dry-run). Also passed on d796998c (over 7c3c1e5) and 9b359f8e (over 8ac31c1). WPT full manifest on 9b359f8e (release binding): 99462/106663 subtests, 0 unexpected failures; report.json identical to main's except generatedAt/durationMs. CI is disabled until the release (not re-enabled).",
+  "summary": "Clean review of t283 (F07); landed. Every finding reproduces on main and is fixed (release --features layout bindings; base main 7c3c1e5, head d796998c, same runtime code as landed). E:LY02 mem-window-leak.mjs: closed windows collected 0/30 -> 30/30 for an RO never disconnected, RO observe+unobserve, and an IO. E:AN08 nd-exit.mjs animate: process exit 4114 -> 117 ms. D:M1 heap-diff shadowOnly 30000: 1320 -> 226 B/op, 0 retained HTMLDivElement/ShadowRoot. E:EV09 heap-diff add+remove with a long-lived signal: 396 -> 92 B/op (plain add+remove 92). E:AN01 animate(20 ms)+remove, after the animations end: 1645 -> 101 B/op (control 96). E:FM26 unique form names: 411 -> 208 B/op. Screen, base 8ac31c1d vs head 9b359f8e, release layout bindings, --runs=3: no CHANGED row, so no full-suite rounds were run; the fix worker's real-world A/B (Mattermost 1/8, umbraco-ui, base-ui reuse) found no regression. Diff checks found no new bugs: observers keep RO-before-IO order and stay registered for targets in other documents; shadow roots are noted once per attachShadow, so the attached counter only changes on a new root; native forget_slots drops only the freed slots' shadow data; the signal registration is removed on every removal path (removeEventListener, once via runListener; handler slots take no signal); untracking without fill matches getAnimations' relevance rule.",
+  "gotchas": [
+    "Main 1c4af98a left packages/bench/src/realworld-output.test.ts unformatted, so pnpm -w check failed on main itself. Landed a separate commit b3b3ce8d 'style(bench): format realworld-output.test.ts' (vp fmt output only) below t283's commits to pass the gate. It is outside t299's files.",
+    "Force-pushing a rewritten wip branch is refused, so each rebase went to a new branch: wip/perf-2-t299 (d796998c), wip/perf-2-t299-rebased (9b359f8e), wip/perf-2-t299-landing (9b9307bc, gate failed on main's formatting), wip/perf-2-t299-land (0f87ede4, landed). All can be deleted along with t283's three wip branches (the user deletes remote branches).",
+    "The t254/t255 probes need document._sweepDetachedWrappers() between GCs, or every wrapped mode over-reports; the copies in this session's scratchpad (repro/heap-diff.mjs with signal, animation and form-name modes added) do that."
+  ],
+  "follow_ups": [
+    "Nit: styloShadowRoots keeps a WeakRef (about 55 B) for each shadow root that is gone until the document's next style push prunes the set: 50k gone roots kept about 2.7 MB until one getComputedStyle released it. It only matters for a page that creates many shadow roots and never reads style.",
+    "Transient: an animation still running when its target is removed stays alive with the target until its finish timer fires (the timer closure holds it): about 2.36 KB/op with head vs 2.10 KB/op with main for a 100 s animation. Once the timer fires, head releases it (101 B/op vs main's 1645). Chromium can collect such an animation when nothing waits for it.",
+    "From t283: Animation.onfinish set after the finish timer started doesn't re-ref the timer; EventTarget.prototype.addEventListener.call(animation, 'finish', ...) bypasses the override, likewise."
+  ]
+}
