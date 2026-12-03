@@ -232,6 +232,18 @@ slots count as live; they keep an 80-byte record.
   bits-ui's browser-mode peak, 1624 to 1283 MB. Their workers keep few nodes, so the
   estimate rarely reaches V8's limit.
 
+## Runtime tables that outlive a node or a window
+
+Module-level tables outlive every window, so what they hold strongly stays for the process,
+and a Jest or `isolate: false` worker runs many files in one process. Each of these holds
+only what a page can still observe (the audit's reproductions, t255 and t254, F07):
+
+- **Layout observers.** The `ResizeObserver`s and `IntersectionObserver`s that layout
+  re-checks after mutations are kept by their targets' document. An observer leaves when its
+  last target is unobserved and the document's entry goes when its window closes, so an
+  observer nobody disconnected doesn't keep a closed window (about 30 KB of JS heap and its
+  store) alive.
+
 ## Links stored twice
 
 Links stay stored twice, in the node record and in the mirror. Storing them once was

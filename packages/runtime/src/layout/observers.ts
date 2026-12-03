@@ -71,9 +71,14 @@ export class ResizeObserver {
     }
     observers.add(this);
     if (layoutBoxOf(target) !== undefined) {
-      layoutResizeObservers.add(this);
+      addLayoutObserver(this, target);
     }
     this._notifyTargetMayHaveResized(target);
+  }
+
+  /** @internal The targets, for re-registering this observer by document. */
+  _layoutTargets(): Iterable<Element> {
+    return this.#observed.keys();
   }
 
   /**
@@ -112,6 +117,9 @@ export class ResizeObserver {
     this.#dirty.delete(target);
     const observers = resizeObserversByTarget.get(target);
     observers?.delete(this);
+    if (this.#observed.size === 0) {
+      removeLayoutObserver(this);
+    }
     for (let index = this.#records.length - 1; index >= 0; index--) {
       if (this.#records[index].target === target) {
         this.#records.splice(index, 1);
@@ -126,7 +134,7 @@ export class ResizeObserver {
     this.#observed.clear();
     this.#dirty.clear();
     this.#records.length = 0;
-    layoutResizeObservers.delete(this);
+    removeLayoutObserver(this);
   }
 
   takeRecords(): ResizeObserverEntry[] {
@@ -412,33 +420,81 @@ export class IntersectionObserverEntry {
   }
 }
 
-// Observers whose targets have native layout. Boxes move and resize after any
-// mutation or scroll, so their targets are marked for a check after those, once per
-// microtask checkpoint; the check itself runs at the rendering step.
-const layoutIntersectionObservers = new Set<IntersectionObserver>();
-const layoutResizeObservers = new Set<ResizeObserver>();
+// Observers whose targets have native layout, by the document of those targets. Boxes move
+// and resize after any mutation or scroll, so their targets are marked for a check after
+// those, once per microtask checkpoint; the check itself runs at the rendering step. An
+// observer leaves when its last target goes and its document's entry goes when the window
+// closes, so an observer nobody disconnected doesn't keep a closed window alive.
+type LayoutObserver = ResizeObserver | IntersectionObserver;
+const layoutObservers = new Map<object, Set<LayoutObserver>>();
 let layoutCheckScheduled = false;
 // Captured before tests can install fake timers, which would hold back the fallback step.
 const realSetTimeout = globalThis.setTimeout;
 
 /** Schedules a re-check of the layout-backed observers. */
 export function notifyIntersectionObservers(): void {
-  if (
-    (layoutIntersectionObservers.size === 0 && layoutResizeObservers.size === 0) ||
-    layoutCheckScheduled
-  ) {
+  if (layoutObservers.size === 0 || layoutCheckScheduled) {
     return;
   }
   layoutCheckScheduled = true;
   queueMicrotask(() => {
     layoutCheckScheduled = false;
-    for (const observer of layoutResizeObservers) {
-      observer._checkAllTargets();
+    // An observer with targets in two documents is marked twice, which changes nothing.
+    for (const observers of layoutObservers.values()) {
+      for (const observer of observers) {
+        if (observer instanceof ResizeObserver) {
+          observer._checkAllTargets();
+        }
+      }
     }
-    for (const observer of layoutIntersectionObservers) {
-      observer._checkIntersections();
+    for (const observers of layoutObservers.values()) {
+      for (const observer of observers) {
+        if (observer instanceof IntersectionObserver) {
+          observer._checkIntersections();
+        }
+      }
     }
   });
+}
+
+function addLayoutObserver(observer: LayoutObserver, target: Element): void {
+  const document = target.ownerDocument;
+  if (!document) {
+    return;
+  }
+  let set = layoutObservers.get(document);
+  if (set === undefined) {
+    set = new Set();
+    layoutObservers.set(document, set);
+  }
+  set.add(observer);
+}
+
+function removeLayoutObserver(observer: LayoutObserver): void {
+  for (const [document, set] of layoutObservers) {
+    if (set.delete(observer) && set.size === 0) {
+      layoutObservers.delete(document);
+    }
+  }
+}
+
+/**
+ * Forgets the layout-backed observers of `document`'s targets as its window closes. One
+ * that still observes a laid-out target in another document stays registered there.
+ */
+export function releaseLayoutObservers(document: object): void {
+  const set = layoutObservers.get(document);
+  if (set === undefined) {
+    return;
+  }
+  layoutObservers.delete(document);
+  for (const observer of set) {
+    for (const target of observer._layoutTargets()) {
+      if (target.ownerDocument !== document && layoutBoxOf(target) !== undefined) {
+        addLayoutObserver(observer, target);
+      }
+    }
+  }
 }
 
 type ObservationStepObserver = ResizeObserver | IntersectionObserver;
@@ -572,7 +628,7 @@ export class IntersectionObserver {
     this.#state.delete(target);
     this.#pending.delete(target);
     if (this.#observed.size === 0) {
-      layoutIntersectionObservers.delete(this);
+      removeLayoutObserver(this);
     }
     for (let index = this.#records.length - 1; index >= 0; index--) {
       if (this.#records[index].target === target) {
@@ -586,7 +642,12 @@ export class IntersectionObserver {
     this.#state.clear();
     this.#pending.clear();
     this.#records.length = 0;
-    layoutIntersectionObservers.delete(this);
+    removeLayoutObserver(this);
+  }
+
+  /** @internal The targets, for re-registering this observer by document. */
+  _layoutTargets(): Iterable<Element> {
+    return this.#observed;
   }
 
   /** Marks every target for a check at the next rendering step (native layout). */
@@ -618,7 +679,7 @@ export class IntersectionObserver {
         }
         let entry = layoutIntersectionEntry(target, this.root, this.rootMargin);
         if (entry) {
-          layoutIntersectionObservers.add(this);
+          addLayoutObserver(this, target);
         } else if (!this.#state.has(target)) {
           // Without native layout only the first entry is reported.
           entry = createIntersectionObserverEntry(target, this.root);

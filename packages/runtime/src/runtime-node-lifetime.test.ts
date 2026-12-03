@@ -1,3 +1,4 @@
+import { createRequire } from "node:module";
 import { setFlagsFromString } from "node:v8";
 import { runInNewContext } from "node:vm";
 import { describe, expect, it } from "vite-plus/test";
@@ -357,5 +358,68 @@ describe("node lifetime", () => {
         "item 3"
       ]);
     });
+  });
+});
+
+// Objects a window or a node outlives: none of them may keep a closed window, a removed
+// node or a dropped listener alive (t255's leak findings, F07). Objects are made in helper
+// functions, so no test frame keeps the last one.
+describe("what outlives a window or a node", () => {
+  const { NativeDocument } = createRequire(import.meta.url)("@native-dom/native-core") as {
+    NativeDocument: { prototype: Record<string, unknown> };
+  };
+  const hasLayout = typeof NativeDocument.prototype.layoutBox === "function";
+  const tick = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+  const collected = (references: WeakRef<object>[]): boolean[] =>
+    references.map((reference) => reference.deref() === undefined);
+
+  async function useAndClose(
+    layout: boolean,
+    use: (window: Window, target: Element) => void
+  ): Promise<WeakRef<Window>> {
+    const window = new Window({
+      html: "<!DOCTYPE html><body><div style='width:10px;height:10px'></div></body>",
+      layout,
+      width: 800,
+      height: 600
+    });
+    use(window, window.document.body.firstElementChild!);
+    // Let the observation step run.
+    await tick(25);
+    window.close();
+    return new WeakRef(window);
+  }
+
+  async function closedWindowsCollected(
+    layout: boolean,
+    use: (window: Window, target: Element) => void
+  ): Promise<boolean[]> {
+    const references: WeakRef<Window>[] = [];
+    for (let i = 0; i < 3; i++) {
+      references.push(await useAndClose(layout, use));
+    }
+    await collect();
+    return collected(references);
+  }
+
+  it.skipIf(!hasLayout)("collects closed windows with observers nobody disconnected", async () => {
+    const all = [true, true, true];
+    expect(
+      await closedWindowsCollected(true, (window, target) =>
+        new window.ResizeObserver(() => {}).observe(target)
+      )
+    ).toEqual(all);
+    expect(
+      await closedWindowsCollected(true, (window, target) =>
+        new window.IntersectionObserver(() => {}).observe(target)
+      )
+    ).toEqual(all);
+    expect(
+      await closedWindowsCollected(true, (window, target) => {
+        const observer = new window.ResizeObserver(() => {});
+        observer.observe(target);
+        setTimeout(() => observer.unobserve(target), 10);
+      })
+    ).toEqual(all);
   });
 });

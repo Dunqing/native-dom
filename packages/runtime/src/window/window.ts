@@ -145,6 +145,7 @@ import {
   IntersectionObserverEntry,
   ResizeObserver,
   ResizeObserverEntry,
+  releaseLayoutObservers,
   ResizeObserverSize,
   runWindowObservationSteps
 } from "../layout/observers.js";
@@ -1762,6 +1763,8 @@ export class Window extends EventTarget {
   #closeWindow(disposeRendering: boolean): void {
     this.#closed = true;
     disconnectMutationObserversForDocument(this.document);
+    // Observers nobody disconnected must not keep the closed window alive.
+    releaseLayoutObservers(this.document);
     if (disposeRendering) {
       disposeDocumentRendering(this.document);
     }
