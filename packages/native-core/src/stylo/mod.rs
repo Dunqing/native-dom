@@ -42,7 +42,7 @@ use serialize::{property_names, serialize_property};
 use state::focus_within_set;
 use style::selector_parser::PseudoElement;
 use style::servo_arc::Arc;
-use style::stylesheets::{Stylesheet, UrlExtraData};
+use style::stylesheets::Stylesheet;
 use traversal::RecalcStyle;
 
 struct Synced {
@@ -72,9 +72,8 @@ fn is_connected(store: &DocumentStore, id: NodeId) -> bool {
 
 const UA_CSS: &str = include_str!("ua.css");
 
-pub(super) fn url_data() -> UrlExtraData {
-    UrlExtraData(Arc::new(url::Url::parse("about:blank").unwrap()))
-}
+/// The URL data every sheet and declaration block parses with, made once per thread.
+use declarations::url_data;
 
 /// The document's quirks mode for selector matching and CSS parsing. The store records
 /// only full quirks mode; limited quirks mode changes neither.

@@ -497,10 +497,11 @@ pub struct SheetState {
     pub may_animate: std::cell::Cell<bool>,
     /// The Stylo sheets the engine cascades for this sheet, in order: the sheet itself,
     /// or after rules were inserted at its end, a sheet of the rules before them followed
-    /// by one sheet per inserted rule. Stylo adds an appended sheet to its cascade data
+    /// by sheets of the inserted rules. Stylo adds an appended sheet to its cascade data
     /// incrementally but rebuilds everything when a sheet changes, so CSS-in-JS
-    /// libraries that insert rule after rule stay linear. Any other change to the rule
-    /// list goes back to the sheet itself.
+    /// libraries that insert rule after rule stay linear. Rules appended while no engine
+    /// holds the last sheet join it, so a run of inserts between two style reads costs
+    /// one sheet. Any other change to the rule list goes back to the sheet itself.
     pub segments: std::cell::RefCell<Vec<Arc<Stylesheet>>>,
 }
 
@@ -612,6 +613,10 @@ impl CssomSheet {
 
     /// A Stylo sheet of `rules` (shared with this sheet) for the engine.
     fn segment(&self, rules: Vec<CssRule>) -> Arc<Stylesheet> {
+        thread_local! {
+            // Segments have no media list of their own, so they share an empty one.
+            static NO_MEDIA: Arc<Locked<MediaList>> = Arc::new(lock().wrap(MediaList::empty()));
+        }
         let lock = self.lock();
         let mut contents = parse_contents("", url_data(), lock);
         {
@@ -624,33 +629,34 @@ impl CssomSheet {
         Arc::new(Stylesheet {
             contents: lock.wrap(contents),
             shared_lock: lock.clone(),
-            media: Arc::new(lock.wrap(MediaList::empty())),
+            media: NO_MEDIA.with(Clone::clone),
             disabled: Default::default(),
         })
     }
 
     /// Records that `rule` was inserted at the end of the sheet's rule list.
     fn segment_appended(&self, rule: CssRule) {
-        let before = {
-            let guard = self.lock().read();
-            let list = self.top_rules(&guard);
-            let rules = &list.read_with(&guard).0;
-            rules[..rules.len() - 1].to_vec()
-        };
-        let whole = {
-            let segments = self.state.segments.borrow();
-            segments.len() == 1 && Arc::ptr_eq(&segments[0], &self.sheet)
-        };
-        let mut added = Vec::new();
-        if whole {
-            added.push(self.segment(before));
-        }
-        added.push(self.segment(vec![rule]));
         let mut segments = self.state.segments.borrow_mut();
-        if whole {
-            segments.clear();
+        if segments.len() == 1 && Arc::ptr_eq(&segments[0], &self.sheet) {
+            let before = {
+                let guard = self.lock().read();
+                let list = self.top_rules(&guard);
+                let rules = &list.read_with(&guard).0;
+                rules[..rules.len() - 1].to_vec()
+            };
+            *segments = vec![self.segment(before), self.segment(vec![rule])];
+            return;
         }
-        segments.extend(added);
+        // No engine has taken the last segment while only this list holds it: the rule
+        // joins it, and an engine adds the whole segment when it next takes the list.
+        if let Some(last) = segments.last_mut().filter(|last| last.is_unique()) {
+            let lock = self.lock();
+            let mut guard = lock.write();
+            let rules = last.contents.write_with(&mut guard).rules.clone();
+            rules.write_with(&mut guard).0.push(rule);
+            return;
+        }
+        segments.push(self.segment(vec![rule]));
     }
 
     fn top_rules(&self, guard: &SharedRwLockReadGuard) -> Arc<Locked<CssRules>> {
@@ -1158,8 +1164,8 @@ mod tests {
         appended.insert_rule(&[], 2, ".c { color: green }").unwrap();
         assert_eq!(
             segments(&appended),
-            3,
-            "the rules before, then one per appended rule"
+            2,
+            "the rules before, then the appended rules, which no engine has taken"
         );
         assert_eq!(appended.rule_count(&[]), 3);
         appended.insert_rule(&[], 0, ".z {}").unwrap();
@@ -1334,5 +1340,81 @@ mod tests {
             assert_eq!(after, before, "{i}");
         }
         assert_eq!(held.rule_prelude(&[0]), ".threads");
+    }
+
+    /// A document of `html` styled by `sheet`, and its first element with id `a`.
+    fn styled(
+        html: &str,
+        sheet: &CssomSheet,
+    ) -> (
+        crate::DocumentStore,
+        super::super::StyleEngine,
+        crate::NodeId,
+    ) {
+        let mut store = crate::parse_html_document(html).unwrap();
+        let a = store.elements_by_id("a")[0];
+        let mut engine = super::super::StyleEngine::new(1024, 768);
+        engine.set_author_stylesheets(vec![super::super::sheet_handle(sheet)], 0);
+        engine.flush(&mut store, 0.0);
+        (store, engine, a)
+    }
+
+    /// Gives the engine the sheet again after an edit, as the runtime does, and flushes.
+    fn repush(engine: &mut super::super::StyleEngine, store: &mut crate::DocumentStore) {
+        engine.set_author_stylesheets(Vec::new(), 1);
+        engine.flush(store, 0.0);
+    }
+
+    #[test]
+    fn appended_rules_join_the_last_segment_until_an_engine_takes_it() {
+        let segments = |sheet: &CssomSheet| sheet.state().segments.borrow().len();
+        let mut sheet = CssomSheet::new(".a { color: red }");
+        let (mut store, mut engine, a) = styled("<p id=a class='a b c d'>x</p>", &sheet);
+        for (index, rule) in [".b { color: blue }", ".c { margin-top: 1px }"]
+            .into_iter()
+            .enumerate()
+        {
+            sheet.insert_rule(&[], index as u32 + 1, rule).unwrap();
+        }
+        assert_eq!(
+            segments(&sheet),
+            2,
+            "the rules before, then both appended rules"
+        );
+        repush(&mut engine, &mut store);
+        assert_eq!(
+            engine.value(&store, a, "color").as_deref(),
+            Some("rgb(0, 0, 255)")
+        );
+        assert_eq!(
+            engine.value(&store, a, "margin-top").as_deref(),
+            Some("1px")
+        );
+        // The engine holds the last segment now, so the next rule starts another.
+        sheet.insert_rule(&[], 3, ".d { color: green }").unwrap();
+        assert_eq!(segments(&sheet), 3);
+        repush(&mut engine, &mut store);
+        assert_eq!(
+            engine.value(&store, a, "color").as_deref(),
+            Some("rgb(0, 128, 0)")
+        );
+        sheet.insert_rule(&[], 4, ".a { margin-top: 2px }").unwrap();
+        assert_eq!(segments(&sheet), 4);
+        sheet.insert_rule(&[], 5, ".a { color: black }").unwrap();
+        assert_eq!(
+            segments(&sheet),
+            4,
+            "joins the segment the engine hasn't taken"
+        );
+        repush(&mut engine, &mut store);
+        assert_eq!(
+            engine.value(&store, a, "color").as_deref(),
+            Some("rgb(0, 0, 0)")
+        );
+        assert_eq!(
+            engine.value(&store, a, "margin-top").as_deref(),
+            Some("2px")
+        );
+        assert_eq!(sheet.rule_count(&[]), 6);
     }
 }
