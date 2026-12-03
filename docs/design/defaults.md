@@ -407,6 +407,17 @@ assigning it navigates (`[PutForwards=href]`).
 Mantine, the only Jest suite in the real-world harness, never replaces `location`; no
 real-world suite uses `register`.
 
+## Jest export conditions
+
+`@native-dom/jest-environment` resolves packages with `customExportConditions`
+`["browser"]`, as jest-environment-jsdom does, not jest-environment-node's `["node",
+"node-addons"]`, which it extends. A suite moving from jsdom then loads the builds it
+loaded before (a package's `browser` build where it has one), and native-dom stands in
+for a browser, as its user agent does. `testEnvironmentOptions.customExportConditions`
+replaces the default. Taken as t258's decision D8 on the condition that Mantine and
+Mattermost pass the same tests: on shard 1/8 run in band, both conditions pass the same
+tests (Mantine 1788, Mattermost 2220) with the same failures.
+
 ## Performance targets
 
 The real-world target is 4x, set after the turbo-dom comparison (research branch,

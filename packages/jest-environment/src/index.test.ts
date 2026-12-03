@@ -106,6 +106,13 @@ describe("@native-dom/jest-environment", () => {
     );
   });
 
+  it("resolves packages with the browser export condition, as jest-environment-jsdom", () => {
+    expect(createEnvironment().exportConditions()).toEqual(["browser"]);
+    expect(
+      createEnvironment({ customExportConditions: ["node", "custom"] }).exportConditions()
+    ).toEqual(["node", "custom"]);
+  });
+
   it("fails with a TypeError for an unknown or misspelled option", () => {
     expect(() => createEnvironment({ nativeDom: { Layout: true } })).toThrow(
       "testEnvironmentOptions.nativeDom.Layout is not an option; did you mean " +

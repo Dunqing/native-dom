@@ -35,6 +35,13 @@ export default class NativeDomEnvironment extends TestEnvironment {
   #restoreInterfaces: (() => void) | null = null;
 
   /**
+   * Packages resolve with the `browser` export condition, as under jest-environment-jsdom,
+   * so a suite moving from jsdom loads the same builds. `testEnvironmentOptions:
+   * { customExportConditions }` replaces it.
+   */
+  customExportConditions = ["browser"];
+
+  /**
    * `testEnvironmentOptions: { nativeDom: { layout: true } }` turns native layout on, and
    * `nativeDom: { url, html }` set the test document's URL and markup.
    */

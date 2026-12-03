@@ -752,6 +752,10 @@ behavior.
 - An unknown or misspelled option of the Vitest and Jest environments, `nativeDom()` or
   `register()` throws a `TypeError` naming the closest one, and a non-boolean `layout`
   throws ([Options](#options)).
+- `@native-dom/jest-environment` resolves packages with the `browser` export condition,
+  as jest-environment-jsdom does, so a suite moving from jsdom loads the same builds of its
+  dependencies. 0.0.10 used jest-environment-node's `node` and `node-addons`; set
+  `testEnvironmentOptions.customExportConditions: ["node", "node-addons"]` to keep them.
 - Under Jest, teardown undoes a test file's changes to the interface objects the worker's
   files share (`HTMLElement.prototype.scrollIntoView = jest.fn()`,
   `Object.defineProperty(HTMLElement.prototype, "offsetHeight", { value: 50 })`, a deleted
