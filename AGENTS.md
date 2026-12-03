@@ -233,6 +233,9 @@ Vitest and Jest:
   reproduction of a cross-file bug needs `--maxWorkers=1`.
 - Under `reuseWorkers`, Vite's pre-bundled deps are Vitest externals, so Node's ESM
   cache keeps one instance per worker and `resetModules` doesn't re-evaluate them.
+- A subset of a suite's files (such as v17's browser-mode file lists) can hide
+  `reuseWorkers` regressions; check whole projects with `bench:browser`.
+- Vitest's JSON reporter alone drops unhandled errors; add `--reporter=default`.
 - A fixture that imports `.css` needs a `declare module "*.css"` file for `pnpm -w check`
   (TS2882).
 - Lists of files to keep isolated under `isolate: false` depend on file order; confirm one
