@@ -191,3 +191,9 @@ Follow-ups reported by workers after the finishing rule (decisions.md 2026-12-01
 - (from t300 review of F08, 2026-12-03) backlog: document.open()/close() readyState as Chromium (loading, then complete).
 - (from t300 review of F08, 2026-12-03) backlog: mutation records for nodes the open()/write() parser inserts.
 - (from t300 review of F08, 2026-12-03) backlog: new Text() without a global document shouldn't follow windows the runtime makes for itself (createHTMLDocument, DOMParser, clones).
+- (from t229 img loading, 2026-12-03) picture/source selection for img (5 WPT decode-picture subtests)
+- (from t229 img loading, 2026-12-03) images in cloneNode/importNode subtrees start only when read (Solid templates with static src): consider a cheap trigger
+- (from t229 img loading, 2026-12-03) lazy images: viewport test with layout on (3 WPT lazy tests)
+- (from t229 img loading, 2026-12-03) decide whether to expose image loading as a public Window/environment option
+- (from t229 img loading, 2026-12-03) lexical DateTimeComponent 6 failures (pre-existing, date-dependent) need a known-failure entry or fix
+- (from t229 img loading, 2026-12-03) tests/compat/wpt/report.json on main doesn't include this task's two record changes until the next full-run refresh (pass-counts.json does)
