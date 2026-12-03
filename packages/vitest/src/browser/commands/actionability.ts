@@ -275,7 +275,9 @@ const atomicInline = /^inline-(block|flex|grid|table)$/;
 
 // DOM.getContentQuads: an inline box's quads are per fragment, and an inline without a
 // box of its own (no border, padding or background, as for a <label> around a checkbox)
-// starts with its first child's: Chromium clicks the checkbox there, not the text.
+// starts with its first child's: Chromium clicks the checkbox there, not the text. The
+// inline's own fragments follow, so a zero-size first child (a hidden 0x0 checkbox, an
+// empty image) falls through to the text.
 function contentRects(el: Element): ArrayLike<DOMRect> {
   const rects = el.getClientRects();
   const first = el.firstElementChild;
@@ -292,7 +294,7 @@ function contentRects(el: Element): ArrayLike<DOMRect> {
   )
     return rects;
   const childRects = first.getClientRects();
-  return childRects.length ? childRects : rects;
+  return childRects.length ? [...Array.from(childRects), ...Array.from(rects)] : rects;
 }
 
 const replaced = (el: Element) =>
