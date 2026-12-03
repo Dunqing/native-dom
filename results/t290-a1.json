@@ -1,0 +1,44 @@
+{
+  "task": "t290",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "b9462fc1",
+  "main_base": "1714fce",
+  "main_sha": null,
+  "wip_branch": "wip/perf-2-t290",
+  "gate": "pass on b9462fc1 (based on main 1714fce, which has not moved, so no rebase or rerun): cargo fmt --check, check, typecheck, test, build, pack:js:check, test:consumer, debug layout build + package tests (runtime 524/524, vitest browser project incl. the new targeting fixture), release:packages:pack. No native-core, Cargo or workspace-config changes, so the native-core jobs were not run. CI is disabled until the release (not re-enabled).",
+  "summary": "One commit (fix(vitest)): pointer actions aim at the middle of the first content box clipped to the viewport (getClientRects()[0]; a culled inline that starts with an atomic inline uses that child, as DOM.getContentQuads does), check the hit against closest(button,[role=button],a,[role=link]), retry misses with Playwright scroll alignments (none, end, center, start), scroll the viewport as Chromium scrollIntoViewIfNeeded (nearest edge when partly visible) and scroll containers only after a hit test misses. Findings F:I01, F:I02, F:I05 reproduced on main 1714fce (all ten fixture cases fail there) and pass at b9462fc1: packages/vitest/test/browser-fixture/targeting.test.ts, ported from t256 input-layer probes with Chromium 158 results (two-line span/link/label, label around a checkbox gets one click, inline-block first child, ninth item of a 100 px scroller for click and hover, partly visible element to the nearer edge, covered link, button under a fixed header). Decision recorded in docs/design/defaults.md (Browser mode).",
+  "browser_mode_pass_counts": {
+    "method": "bench:browser --mode=native-dom, one run per side, release layout binding (same binary both sides; only TypeScript differs), base = worktree at main 1714fce, head = b9462fc1",
+    "base_1714fce": {
+      "vuetify": "1402/1491",
+      "bits-ui": "1604/1620",
+      "umbraco-ui": "1074/1122",
+      "bootstrap": "1656/1664",
+      "preact": "1481/1497",
+      "vueuse": "748/766",
+      "base-ui-solid": "10106/10644"
+    },
+    "head_b9462fc1": {
+      "vuetify": "1403/1491",
+      "bits-ui": "1606/1620",
+      "umbraco-ui": "1074/1122",
+      "bootstrap": "1656/1664",
+      "preact": "1481/1497",
+      "vueuse": "748/766",
+      "base-ui-solid": "10106/10644"
+    },
+    "newly_failing": "none in any project (failing test names diffed)",
+    "newly_passing": "vuetify VDataTableVirtual > should survive expanded rows being added and removed; bits-ui pin-input ArrowLeft navigation (2 tests). Single run each: may be flake, not claimed as fixes."
+  },
+  "screen": "pnpm --filter @native-dom/bench screen, base 1714fce vs head b9462fc1, --runs=3: every runtime counter (import-runtime, env-setup, jest-file-cycle, create-element, parse, style, layout, events) within spread. dist: browser-mode entries closure 58.6k -> 61.8k bytes (+3.2 KB, +5.4%; the added code and comments), runtime dist unchanged (1.29 MB). No timing run, per the brief (the new work runs only after a hit miss or with forced scroll on retries). Peak PSS not measured beyond the screen; no allocation counter moved.",
+  "gotchas": [
+    "pnpm -w build rebuilds packages/native-core without layout: when preparing an A/B worktree for browser mode, copy the layout binding in after building the JS packages, not before.",
+    "Chromium DOM.getContentQuads differs from native-dom getClientRects for a culled inline: native-dom returns one line rect for <label><input type=checkbox> text</label> and omits an inline-block first child from <a>; the action point handles it in actionability.ts rather than changing getClientRects.",
+    "Unverified, not investigated: page.getByText(\"aaaa bbbb\") (a substring of an element text) matched nothing on native-dom in the fixture; Playwright text matching is substring by default. Worth checking against Chromium."
+  ],
+  "follow_ups": [
+    "Check page.getByText substring matching against Chromium (see gotchas); a fix task if it differs.",
+    "Remaining point difference: an inline containing a block child (Chromium aims at its first text fragment; native-dom getClientRects returns one union rect, so the click lands on the block child inside it). No timeout either way."
+  ]
+}
