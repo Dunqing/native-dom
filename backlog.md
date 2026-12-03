@@ -201,3 +201,4 @@ Follow-ups reported by workers after the finishing rule (decisions.md 2026-12-01
 - (from t323 F23, 2026-12-03) backlog: flex and grid items paint as blocks, not atomically like inline-blocks (CSS Flexbox 'paint exactly the same as inline blocks').
 - (from t323 F23, 2026-12-03) backlog: getBoundingClientRect still costs ~2.8 us at depth 500 from the runtime's ancestorScrollOffset (packages/runtime/src/dom/element.ts) walking ancestors in JS; P5's native part is fixed.
 - (from t323 F23, 2026-12-03) backlog (P4 rest): a hit test still walks the whole paint order (~400-495 us at 16,000 rows); skipping subtrees by bounds is the audit's M follow-up.
+- (from t241, 2026-12-03) Screen.onchange (and ScreenDetailed/ScreenDetails attributes) are still own data properties; Chromium has prototype accessors.
