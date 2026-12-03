@@ -1,0 +1,20 @@
+{
+  "task": "t275",
+  "attempt": 1,
+  "status": "blocked",
+  "sha": null,
+  "wip_branch": null,
+  "measured_on": "main 3a06bf7; release binding without layout ('release, stylo, 3a06bf77c2', 16.0 MB) from pnpm -w build; Chromium from the container's Playwright",
+  "gate": "not run (no code change)",
+  "summary": [
+    "Both premises of t275 are false at main 3a06bf7; no change was made.",
+    "1. The three nuxt-ui tests (Drawer, Modal, Slideover 'renders with description correctly') ARE listed: the last group of benchmarks/realworld-known-failures/nuxt-ui.json (bindingFeatures stylo, runInPlace true), present since 454a282 (2026-11-29) and at 3f35001. Its reason: an empty inline style write on an element without a style attribute adds nothing, as in Chromium, so reka-ui's DismissableLayer appends pointer-events after --snap-point-height; the snapshots were recorded under happy-dom.",
+    "2. native-dom already follows Chromium. Same write sequences in Chromium (Playwright) and native-dom give identical output: style.pointerEvents='' -> no style attribute in both; then setProperty('--snap-point-height','0'), pointerEvents='auto' -> '--snap-point-height: 0; pointer-events: auto;' in both (the snapshot's order is happy-dom's); overwriting an existing pointer-events keeps its slot in both; removing then setting appends in both. No bisect: nothing regressed.",
+    "3. The harness already fails on unlisted failures (realworld-runner.ts checkRun/onlyAcceptedFailures). nuxt-ui on native-dom at 3a06bf7: 'accepted known failures: ...the three tests', exit=0, passed 3485/4498, harness exit 0. With that group removed from nuxt-ui.json (temporary, reverted): '3 failing tests: ...', harness exit 1. t257's 'exitCode 0' is the run's exitCode after checkRun accepts runInPlace failures (it rewrites result.exitCode to 0), so the JSON shows 0 for an accepted run.",
+    "Not done: the sweep of every real-world suite at main for other unlisted failures. Its motivation (a harness that misses them) doesn't hold, since any run already exits 1 on one. Question for the user: still run the sweep (several machine-hours, pass counts only) as its own task, or drop t275 and t276? Optional small follow-up if wanted: record accepted runInPlace failures in the JSON report separately from exitCode so a reader can't mistake them for unlisted ones."
+  ],
+  "gotchas": [
+    "Check a suite's known-failures file for runInPlace entries before calling a failure unlisted: the harness prints 'accepted known failures: ...' and records exitCode 0 for them.",
+    "Editing benchmarks/realworld-known-failures/*.json in the checkout takes effect on the next bench:real:raw run without reinstalling."
+  ]
+}
