@@ -45,6 +45,7 @@ the flush free would not move browser-mode wall time measurably.
   styles, selector flags and CSS animations and transitions for its whole flat
   subtree, and the traversal styles it as a fresh insertion: it inherits from and
   matches in its new place, nothing transitions from its old style, and its CSS
+  animations and transitions are canceled (with their cancel events) and its
   animations start again, as in Chromium. Web Animations keep running, as in
   Chromium. Fresh insertions have no styles, so this costs only on moves.
 - **Moves under `:has()` restyle the trees they left.** `:has()` invalidation for

@@ -463,10 +463,12 @@ impl StyleEngine {
     /// Drops the styles, selector flags and CSS animations of `root`'s flat subtree, so
     /// the next traversal styles it as new: it then inherits from and matches in its new
     /// place, nothing transitions from its old style and its animations start again.
-    /// Script (Web) animations keep running, as in Chromium.
+    /// The dropped CSS animations and transitions fire their cancel events, as
+    /// Chromium's do when the element leaves the document; script (Web) animations keep
+    /// running.
     pub(in crate::stylo) fn forget_styles(&mut self, store: &DocumentStore, root: NodeId) {
         let animated = !self.animations.sets.read().is_empty();
-        let mut keys = rustc_hash::FxHashSet::default();
+        let mut keys = rustc_hash::FxHashMap::default();
         let mut stack = vec![root];
         while let Some(id) = stack.pop() {
             let Ok(node) = store.node(id) else { continue };
@@ -483,7 +485,7 @@ impl StyleEngine {
                     *sty.data.get_mut() = None;
                     *sty.selector_flags.get_mut() &= crate::stylo::dom::EMPTY_AT_SYNC;
                     if std::mem::take(sty.may_have_animations.get_mut()) && animated {
-                        keys.insert(style::dom::OpaqueNode(id.index() + 1));
+                        keys.insert(style::dom::OpaqueNode(id.index() + 1), id);
                     }
                 }
             }
@@ -494,12 +496,71 @@ impl StyleEngine {
             }
             stack.extend(store.shadow_root_of(id));
         }
-        if !keys.is_empty() {
-            self.animations
-                .sets
-                .write()
-                .retain(|key, _| !keys.contains(&key.node));
+        if keys.is_empty() {
+            return;
         }
+        use crate::stylo::{AnimationEvent, AnimationEventKind};
+        use style::animation::AnimationState;
+        let now = self.now;
+        let pending = &mut self.animation_events;
+        let marks = &mut self.marks;
+        let mut events = Vec::new();
+        self.animations.sets.write().retain(|key, set| {
+            let Some(&target) = keys.get(&key.node) else {
+                return true;
+            };
+            // The set's animations start again as new ones; an ended one, held at its
+            // end, leaves silently.
+            let ended = marks.forget(key);
+            let mut event = |kind, name: String, elapsed: f64| {
+                events.push(AnimationEvent {
+                    kind,
+                    target,
+                    name,
+                    elapsed,
+                    pseudo: key.pseudo_element,
+                })
+            };
+            let live = |state: &AnimationState| {
+                !matches!(state, AnimationState::Finished | AnimationState::Canceled)
+            };
+            for transition in set.transitions.iter().filter(|t| live(&t.state)) {
+                let name = transition
+                    .property_animation
+                    .property_id()
+                    .name()
+                    .into_owned();
+                let elapsed = (now - transition.start_time)
+                    .clamp(0.0, transition.property_animation.duration);
+                event(AnimationEventKind::TransitionCancel, name, elapsed);
+            }
+            for animation in set.animations.iter().filter(|a| live(&a.state)) {
+                if ended.contains(&animation.name) {
+                    continue;
+                }
+                // Canceled before a frame delivered its start: Chromium fires neither.
+                let queued = pending.iter().position(|e| {
+                    e.kind == AnimationEventKind::AnimationStart
+                        && e.target == target
+                        && e.pseudo == key.pseudo_element
+                        && *e.name == *animation.name
+                });
+                if let Some(index) = queued {
+                    pending.remove(index);
+                    continue;
+                }
+                if animation.state == AnimationState::Pending {
+                    continue;
+                }
+                event(
+                    AnimationEventKind::AnimationCancel,
+                    animation.name.to_string(),
+                    0.0,
+                );
+            }
+            false
+        });
+        self.animation_events.extend(events);
     }
 
     /// The shadow root containing a node whose DOM parent is `parent`, from the

@@ -1910,6 +1910,41 @@ fn moved_elements_restyle_in_their_new_place() {
     );
 }
 
+/// A moved element's ended animation, held at its end, leaves without
+/// `animationcancel` (from its after phase) and starts again in the new place.
+#[test]
+fn moved_elements_restart_ended_animations_silently() {
+    let mut store = parse_html_document(
+        "<section id=p><div id=a class=go>x</div></section><section id=q></section>",
+    )
+    .unwrap();
+    let mut engine = StyleEngine::new(1024, 768);
+    engine.set_author_sheets(vec![
+        "@keyframes w { from { width: 0px } to { width: 100px } } \
+         .go { animation: w 1s linear forwards }"
+            .to_owned(),
+    ]);
+    engine.flush(&mut store, 0.0);
+    engine.set_time(2.0);
+    engine.flush(&mut store, 0.0);
+    let (a, q) = (by_id(&store, "a"), by_id(&store, "q"));
+    assert_eq!(value_of(&engine, &store, a, "width"), "100px");
+    engine.take_animation_events();
+    store.append_child(q, a).unwrap();
+    engine.flush(&mut store, 0.0);
+    assert_eq!(
+        value_of(&engine, &store, a, "width"),
+        "0px",
+        "it starts again"
+    );
+    let events: Vec<(&str, String)> = engine
+        .take_animation_events()
+        .into_iter()
+        .map(|e| (e.kind.event_type(), e.name))
+        .collect();
+    assert_eq!(events, [("animationstart", "w".to_owned())]);
+}
+
 #[test]
 fn moved_elements_do_not_transition_from_their_old_style() {
     // Chromium styles a moved element as a new one: nothing transitions from the old
@@ -1936,6 +1971,7 @@ fn moved_elements_do_not_transition_from_their_old_style() {
     engine.set_time(5.0);
     engine.flush(&mut store, 0.0);
     assert_eq!(value_of(&engine, &store, a, "width"), "50px");
+    engine.take_animation_events();
     let p = by_id(&store, "p");
     store.append_child(p, a).unwrap();
     engine.flush(&mut store, 0.0);
@@ -1943,6 +1979,18 @@ fn moved_elements_do_not_transition_from_their_old_style() {
         value_of(&engine, &store, a, "width"),
         "0px",
         "the animation restarts"
+    );
+    let events: Vec<(&str, String)> = engine
+        .take_animation_events()
+        .into_iter()
+        .map(|e| (e.kind.event_type(), e.name))
+        .collect();
+    assert_eq!(
+        events,
+        [
+            ("animationcancel", "w".to_owned()),
+            ("animationstart", "w".to_owned())
+        ]
     );
 }
 

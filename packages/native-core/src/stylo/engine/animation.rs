@@ -59,6 +59,17 @@ impl AnimationMarks {
         }
     }
 
+    /// Drops the set's marks, returning the names of its ended animations.
+    pub(in crate::stylo) fn forget(&mut self, key: &AnimationSetKey) -> Vec<Atom> {
+        self.0
+            .remove(key)
+            .into_iter()
+            .flatten()
+            .filter(|mark| mark.ended.is_some())
+            .map(|mark| mark.name)
+            .collect()
+    }
+
     fn end(&mut self, key: &AnimationSetKey, name: &Atom, started_at: f64) {
         let marks = self.0.entry(key.clone()).or_default();
         match marks.iter_mut().find(|mark| mark.name == *name) {
