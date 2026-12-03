@@ -828,6 +828,11 @@ impl<'a> TElement for SN<'a> {
             }
         };
         let Some(own) = own else { return false };
+        // An empty language or range matches nothing, as in `element_matches_lang`: Chromium
+        // doesn't match `lang=""` (it rejects `:lang("")` as a parse error).
+        if own.is_empty() || value.is_empty() {
+            return false;
+        }
         let (own, wanted) = (own.to_ascii_lowercase(), value.to_ascii_lowercase());
         own == wanted
             || (own.starts_with(&wanted) && own.as_bytes().get(wanted.len()) == Some(&b'-'))

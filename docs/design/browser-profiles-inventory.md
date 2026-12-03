@@ -160,6 +160,7 @@ Rule used for the serialization patches: Firefox's CSSOM output _is_ Stylo's (Ge
 - `query/servo.rs:223`: D?. unknown `::-webkit-*` pseudo-elements parse and never match. The Compat spec has this and Firefox implements it, so this likely agrees (unverified).
 - `query/servo.rs:246`: D?. state pseudo-classes after `::-webkit-scrollbar` parts. Firefox has no `::-webkit-scrollbar` (unverified whether `:hover` after it parses).
 - `query/servo.rs:83`, `document/language.rs:3`: D?. `:lang()` takes a single identifier. Selectors 4 allows strings and lists, and Gecko's Stylo may accept them (unverified).
+- `document/language.rs:207`, `stylo/dom.rs:833`: an empty language matches no `:lang()` (Chromium rejects `:lang("")`, so Stylo's string form never matches `lang=""`). Selectors 4 lets `:lang("")` match an empty language; Firefox is unverified.
 - `document/node_iterators.rs:182`: D?. only removals inside an iterator's root move its pointers. That narrows the DOM spec's pre-removing steps; Firefox follows the spec (unverified).
 - `document.rs:163`: D?. content-language comes from the first `<meta http-equiv>` inserted. By the HTML spec each insertion sets it; Firefox is unverified.
 - `napi/state.rs:191`: D?. removing a dialog's `open` attribute doesn't clear "is modal". Firefox and current HTML spec behavior are unverified.

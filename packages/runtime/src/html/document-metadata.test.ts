@@ -72,6 +72,17 @@ it("resolves URLs against the first base element and the content-language pragma
   expect((document.createElement("link") as HTMLLinkElement).fetchPriority).toBe("auto");
 });
 
+it('doesn\'t style an empty lang with :lang(""), as Chromium does', () => {
+  const window = new Window();
+  const { document } = window;
+  document.head.innerHTML = '<style>:lang(""){--empty:1} :lang(fr){--fr:1}</style>';
+  document.body.innerHTML = '<p lang="">x</p><p lang="fr">y</p>';
+  const [empty, fr] = document.querySelectorAll("p");
+  expect(window.getComputedStyle(empty).getPropertyValue("--empty")).toBe("");
+  expect(window.getComputedStyle(fr).getPropertyValue("--fr")).toBe("1");
+  window.close();
+});
+
 it("takes the page color scheme from the first valid meta color-scheme", () => {
   const window = new Window();
   const { document } = window;
