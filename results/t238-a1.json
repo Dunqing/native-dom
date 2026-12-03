@@ -1,0 +1,225 @@
+{
+ "task": "t238",
+ "attempt": 1,
+ "status": "landed",
+ "sha": {
+  "main": "efd81e2d30ded3d345b91720c8d547876bf05439",
+  "main_commits": {
+   "harness": "a76c60c (feat(bench): add n8n and Element Web as application suites)",
+   "baseline": "efd81e2 (chore(bench): add an Element Web baseline)"
+  },
+  "research": "02fa898e"
+ },
+ "gate": "AGENTS.md gate passed twice, each on a 10-step run (frozen-lockfile install, cargo fmt --check, pnpm -w check, typecheck, test, build, pack:js:check, test:consumer, debug layout napi build, ./packages/* tests): at a76c60c (on main afd1983) and at efd81e2 (on main 23ede98). Nothing under native-core or the workspace config changed, so the native-core-layout and native-core-package jobs were not run; bench is unpublished, so release:packages:pack was not run. bench:real:guard passes on the merged Element Web reports (--suite=element-web).",
+ "summary": [
+  "Two apps-tier suites: n8n (packages/frontend/editor-ui, Vue 3, Vitest 5, 1654 files/27,945 tests, jsdom upstream, all three DOMs) and element-web (apps/web unit tests, React 19, Vitest 5, 813 files/8475 tests, its own happy-dom 21, all three DOMs). Each app and dependency is cloned at a pinned commit; nothing is vendored; the README rows list the licenses.",
+  "Not blocked: codeload.github.com tarballs return 403, but git clone from github.com works, so the install script clones the git-hosted deps (wa-sqlite; matrix-js-sdk, element-call eslint plugin) at the lockfile pins and points the dependencies at those clones with file: in the harness copy only.",
+  "Every DOM exits 0 on both suites with the known failures applied. Element Web own cost (3 rounds): native-dom 75.8 s, happy-dom 230.9 s (3.0x), jsdom 447.3 s (5.9x), well outside the A/A spread of 74-100 s. Wall: native-dom 540 s against 602 s and 606 s, but at 3 rounds the gap to happy-dom is within the noise. n8n is reported with pass counts only, untimed, per the dispatcher.",
+  "Gaps are few: 3 tests (getComputedStyle with a mocked styleSheets getter: 2; Window operations not own properties of the global: 1). Most native-dom failures are Chromium behavior that the test expectations do not follow (Element 93, n8n 173), mostly window.location being non-configurable. 41 tests are unclassified."
+ ],
+ "numbers": {
+  "build": "main a76c60c, release napi build --features layout (stylo+layout, layout off), md5 b7b2a5d87bb2a36aa2730a4bf4af9a94, 4-core 16 GB container, 2026-12-03. 3 rotated rounds per DOM, each 1 timed and 1 profiled run, plus an A/A native-dom round on a second install copy; 1 peak-PSS round (t75 mem-run2). These are 3-round numbers.",
+  "element_web": {
+   "native-dom": {
+    "wall_median_s": 539.8,
+    "walls_s": [
+     539.8,
+     518,
+     565.6
+    ],
+    "own_cost_median_s": 75.8,
+    "own_costs_s": [
+     75.8,
+     74,
+     100.3
+    ],
+    "peak_pss_mb": 1814,
+    "mean_pss_mb": 873
+   },
+   "native-dom#aa": {
+    "wall_median_s": 540.7,
+    "walls_s": [
+     540.7,
+     528.9,
+     579.3
+    ],
+    "own_cost_median_s": 82.7,
+    "own_costs_s": [
+     90.4,
+     76.7,
+     82.7
+    ],
+    "peak_pss_mb": 1674,
+    "mean_pss_mb": 875
+   },
+   "happy-dom": {
+    "wall_median_s": 602,
+    "walls_s": [
+     554.6,
+     602,
+     609.6
+    ],
+    "own_cost_median_s": 230.9,
+    "own_costs_s": [
+     208.7,
+     230.9,
+     239
+    ],
+    "peak_pss_mb": 1840,
+    "mean_pss_mb": 810
+   },
+   "jsdom": {
+    "wall_median_s": 606,
+    "walls_s": [
+     606,
+     601.8,
+     671.1
+    ],
+    "own_cost_median_s": 447.3,
+    "own_costs_s": [
+     447.3,
+     437.7,
+     505.1
+    ],
+    "peak_pss_mb": 2130,
+    "mean_pss_mb": 949
+   },
+   "notes": "Own-cost ratios: happy-dom/native 3.0x, jsdom/native 5.9x. The wall gap to happy-dom is within the 3-round spread (happy-dom's 554.6 s run falls inside native-dom's range). Peak PSS: native vs happy-dom differs by 26 MB, inside the A/A difference of 140 MB; jsdom is 316 MB higher. Mean PSS is 63 MB (8%) above happy-dom with the A/A pair 2 MB apart, from one round only."
+  },
+  "pass_counts": {
+   "build": "main 31b2d3f plus the WIP harness, release --features layout binding md5 c6d6f87beb10ff2fcff217c35a8d5f51, one run each, before known failures",
+   "element_web": {
+    "native-dom": {
+     "passed": 8343,
+     "failed": 132,
+     "total": 8475,
+     "wall_s": 546
+    },
+    "happy-dom": {
+     "passed": 8450,
+     "failed": 2,
+     "total": 8475,
+     "wall_s": 574
+    },
+    "jsdom": {
+     "passed": 8006,
+     "failed": 368,
+     "total": 8448,
+     "wall_s": 675,
+     "note": "EditWysiwygComposer.test.tsx excluded"
+    }
+   },
+   "n8n": {
+    "jsdom upstream config": {
+     "passed": 28054,
+     "failed": 0,
+     "total": 28054,
+     "wall_s": 2206
+    },
+    "native-dom": {
+     "passed": 27755,
+     "failed": 190,
+     "total": 27945,
+     "wall_s": 1795
+    },
+    "happy-dom 20.9": {
+     "passed": 27616,
+     "failed": 329,
+     "total": 27945,
+     "wall_s": 2066
+    }
+   },
+   "validated_with_known_failures": "all DOMs exit 0. n8n: native-dom 1871 s, happy-dom 2040 s, jsdom 1956 s. Element Web: 494 s, 524 s, 604 s."
+  }
+ },
+ "ranked_gaps": [
+  {
+   "gap": "getComputedStyle reads document.styleSheets through its public getter, so a test that mocks the getter makes it throw (sheet._isAlternate is not a function); Chromium 158 returns the computed value",
+   "tests": 2,
+   "suite": "element-web",
+   "repro": "Object.defineProperty(document, \"styleSheets\", { get: () => [{}] }); getComputedStyle(document.body).display  // Chromium: \"block\"",
+   "probe": "probes/element-probe.js"
+  },
+  {
+   "gap": "Window operations (setTimeout, getComputedStyle, matchMedia, requestIdleCallback, ...) are Window.prototype members, not own configurable properties of the global object ([Global]); delete window.requestIdleCallback leaves it callable",
+   "tests": 1,
+   "suite": "n8n",
+   "repro": "Object.getOwnPropertyDescriptor(window, \"requestIdleCallback\")  // Chromium: own, configurable; delete removes it",
+   "probe": "probes/window-own-probe.js"
+  },
+  {
+   "gap": "new CanvasRenderingContext2D() constructs; Chromium throws TypeError Illegal constructor",
+   "tests": 0,
+   "probe": "probes/canvas-ctor-probe.js"
+  },
+  {
+   "gap": "under register mode navigator has 24 own properties; in Chromium every Navigator attribute is a prototype accessor (0 own)",
+   "tests": 0,
+   "probe": "probes/navigator-spread-probe.js"
+  }
+ ],
+ "classification": {
+  "element_web": {
+   "native_dom_tests": 133,
+   "chromium_behavior_expectations_follow_happy_dom": 93,
+   "detail_chromium": {
+    "location": 81,
+    "css_serialization": 7,
+    "accessible_name_inline": 3,
+    "user_agent": 1,
+    "navigator_spread_run_in_place": 1
+   },
+   "calibrated_to_happy_dom_environment": 15,
+   "detail_calibrated": {
+    "resize_observer_window_size": 10,
+    "per_file_happy_dom_options": 3,
+    "vitest_canvas_mock": 2
+   },
+   "native_dom_gaps": 2,
+   "needs_layout": 4,
+   "node22_no_error_event_all_doms": 2,
+   "unclassified": 17,
+   "jsdom_only_failures": 318,
+   "excluded_files": {
+    "jsdom: EditWysiwygComposer.test.tsx": "update-depth loop exits the worker",
+    "all: 2 files that pin jsdom": "docblock"
+   }
+  },
+  "n8n": {
+   "native_dom_tests": 198,
+   "chromium_behavior_expectations_follow_jsdom": 173,
+   "detail_chromium": {
+    "location": 150,
+    "location_run_in_place": 8,
+    "accessible_name_jsdom_empty_display": 19,
+    "cssom_var_and_inert": 4
+   },
+   "native_dom_gaps": 1,
+   "unclassified": 24,
+   "happy_dom_only_failures": 257,
+   "excluded_files": {
+    "all: Canvas.test.ts": "pins jsdom in a docblock",
+    "happy-dom: ExpressionOutput.test.ts, ParameterInput.test.ts": "happy-dom 20.9 MutationObserver reads private fields on this and throws through a Vue proxy (unhandled error)"
+   }
+  }
+ },
+ "gotchas": [
+  "codeload.github.com tarballs return 403 through the cloud proxy, even after add_repo with read access (that gives anonymous git reads only). git clone from github.com works: clone at the lockfile pin and use a file: spec in the harness copy.",
+  "A @vitest-environment docblock overrides --environment, and per-file @vitest-environment-options reach only happy-dom. Element Web needs its docblocks rewritten to a marker plus a wrapper config that splits the files into two projects.",
+  "Known-failure titles must keep trailing whitespace: two n8n titles end in a space, and a trimmed name never matches the skip pattern.",
+  "Unhandled errors fail a run even when the tests they come from are skipped, so happy-dom 20.9 MutationObserver errors through Vue proxies need per-DOM excludedFiles.",
+  "Skipping tests can expose order-dependent failures (location redefined in a beforeEach): those go in runInPlace groups.",
+  "One n8n run takes about 30 minutes per DOM; Element Web about 9 minutes.",
+  "An idle cloud session gets its container reclaimed, which kills setsid/nohup jobs. Keep a tracked background task (an until-loop waiter, re-armed at the 2 h limit) for as long as a detached job runs. The measure script resumes from finished runs."
+ ],
+ "follow_ups": [
+  "Make Window operations own configurable properties of the global object, as WebIDL [Global] requires (1 n8n test).",
+  "getComputedStyle should not go through the public document.styleSheets getter (2 Element tests).",
+  "Throw Illegal constructor from new CanvasRenderingContext2D() (0 tests).",
+  "Under register mode, move navigator own properties to Navigator.prototype accessors (0 tests; the navigator-spread test runs in place).",
+  "Reduce the 41 unclassified tests (Element 17, including a dialog focus lock on Cancel vs Close: 12; n8n 24, including SigninView focusInitially: 9), and check each against Chromium 158.",
+  "Time n8n (own cost and PSS, about 6 h per round) and add its baseline."
+ ],
+ "wip_branch": "wip/perf-2-t238 (WIP history) and wip/perf-2-t238-land (now equals main efd81e2); delete both after review",
+ "data": "research/browser-mode-on-native-dom: research/browser-mode/data/2026-12-03-t238"
+}
