@@ -4582,15 +4582,15 @@
       ":not(:empty) - Hidden after clearing text from #child2",
       ":not(:empty) - Hidden after removing all children from #child2",
       ":not(:empty) - Initially hidden because #child2 is :empty",
+      ":not(:empty) - Visible after inserting element into #child2",
+      ":not(:empty) - Visible after inserting text into #child2",
+      ":not(:empty) - Visible again after inserting text into #child2",
       "Hidden after inserting empty element into #child",
       "Hidden again after clearing text from #child",
       "Hidden again after removing all children from #child",
       "Initially hidden because #child is :empty"
     ],
     "fail": [
-      ":not(:empty) - Visible after inserting element into #child2",
-      ":not(:empty) - Visible after inserting text into #child2",
-      ":not(:empty) - Visible again after inserting text into #child2",
       "Visible after inserting non-empty element into #child",
       "Visible after inserting text into #child",
       "Visible after inserting text into empty #child",
