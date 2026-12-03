@@ -1,0 +1,29 @@
+{
+  "task": "t350",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "6342743919d00ba7373d8b498bbc8ca3d7b6aaa3",
+  "commits": [
+    "6c998437 perf(vitest): read undici's caller and the global document without lookups",
+    "3429df7a perf(vitest): look up Testing Library adapters only when the module graph grew",
+    "91f5b24c docs(design): record why window isn't a window listener's event target",
+    "63427439 perf(vitest): build dist/browser without source maps"
+  ],
+  "wip_branch": "wip/perf-2-t350",
+  "gate": "passed on 63427439 (parent main 84847cd9, no rebase needed): cargo fmt, check, typecheck, test, build, pack:js:check, test:consumer, layout debug build + package tests (155/587/23/104/74 passed), release:packages:pack",
+  "summary": [
+    "F16 (reproduced): undici guard reads the caller from V8 call sites (Error.captureStackTrace above the accessor, structured prepareStackTrace) instead of formatting a stack. Repro event-read-cost under Vitest, release binding without layout, 84847cd vs head: read Event before undici loads 18.0 us -> 1.4-2.0 us (3 runs; noisy container); new Event 19.9 -> 1.8-2.3 us. Regression test: index.test.ts checks an installed Error.prepareStackTrace isn't called (fails on base). The existing BroadcastChannel test still proves undici gets Node's Event.",
+    "t257 finding 7 (taken): the global `document` returns the value captured at setup (the window's document is non-configurable and fixed); still assignable and deletable. Microbenchmark: 30-36 ns -> ~9 ns per read once the shared accessor turned megamorphic (base: whichever key is read second gets slow).",
+    "F17: Testing Library cleanup re-matches the module graph only when its size or identity changed; Vitest/Vite invalidate nodes in place (no single-entry delete), exports read per call. Regression test in reuse-pool.test.ts (fails on base).",
+    "I10: dist/browser built with --no-sourcemap --no-dts.sourcemap (tsdown forces JS maps while declarationMap is on). Screen (new counter browser:entries-closure-maps): 139.7 KB -> 0; browser:entries-closure 64.6k -> 64.4k; env-setup and import-runtime within spread. Loss stated in docs/design/vitest-integration.md: frames inside @native-dom/vitest browser code point at unminified dist/browser/*.js; suites' own frames map as before; Node entries keep maps.",
+    "F11 (reproduced: target/currentTarget/this === window all false): D8 default 'no change now', recorded in docs/design/vitest-integration.md.",
+    "t257 finding 9 dropped, measured: SHA-1 of the 874 KB code cache is 0.54 ms warm (crc32 0.15 ms); cold, both ~1.2 ms because loading zlib costs about what it saves. Not the ~2 ms/file the audit estimated."
+  ],
+  "not_run": "Preact browser-mode peak PSS (t243 method) and VueUse environment timing were not run: the dispatcher's usage note (screen first, slices only for 20%+ changes, no full-suite rounds) and no suites set up in this container. The screen shows only byte and allocation reductions (no allocation increase), so no PSS rise is expected; t420 can spot-check if it wants.",
+  "gotchas": [
+    "vp pack: --no-sourcemap alone still emits .js.map when tsconfig has declarationMap (tsdown's dts plugin turns output maps on); add --no-dts.sourcemap. --sourcemap=false is parsed as a string.",
+    "The screen's dist counters summed only .js; maps Vite reads were invisible until browser:entries-closure-maps."
+  ],
+  "follow_ups": [],
+  "questions": []
+}
