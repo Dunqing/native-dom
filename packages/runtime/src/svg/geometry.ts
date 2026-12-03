@@ -6,7 +6,12 @@
 // Values follow Chromium: client rects use the fill bounding box (no stroke), and getCTM runs
 // to the nearest viewport element, including that viewport's own x/y and viewBox mapping.
 import { computedStyleFor } from "../layout/rendering.js";
-import { layoutBoxOf, layoutClientRect, layoutTextMetrics } from "../layout/layout.js";
+import {
+  layoutBoxOf,
+  layoutClientRect,
+  layoutTextMetrics,
+  setSvgClientRect
+} from "../layout/layout.js";
 import type { Element } from "../index.js";
 
 /** A 2D affine matrix [a, b, c, d, e, f], mapping (x, y) to (ax + cy + e, bx + dy + f). */
@@ -833,6 +838,8 @@ export function svgClientRect(element: Element): Bounds | null {
   // The box is in the element's own user space, which its screen CTM maps to client space.
   return transformBounds(m, own);
 }
+
+setSvgClientRect(svgClientRect);
 
 // Point tests.
 

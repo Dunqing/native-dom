@@ -6,7 +6,7 @@ import {
 } from "./element-internals.js";
 import { FormDataEvent, type MouseEvent, PointerEvent, SubmitEvent } from "./events/ui-events.js";
 import { File } from "./platform/file.js";
-import { FormData } from "./platform/form-data.js";
+import { FormData, setFormEntryList } from "./platform/form-data.js";
 import { setSelectorFormState } from "./html-state.js";
 import { setLocationHref, URL } from "./platform/platform.js";
 import {
@@ -482,12 +482,12 @@ function constructEntryList(
 }
 
 /** Whether `form` is building an entry list, during which `new FormData(form)` throws. */
-export function isConstructingEntryList(form: HTMLElement): boolean {
+function isConstructingEntryList(form: HTMLElement): boolean {
   return formSubmissionStates.get(form)?.constructingEntryList ?? false;
 }
 
 /** Fires `formdata` at `form` with the FormData being built, under the constructing flag. */
-export function fireFormDataEvent(form: HTMLElement, formData: FormData): void {
+function fireFormDataEvent(form: HTMLElement, formData: FormData): void {
   const state = formSubmissionState(form);
   state.constructingEntryList = true;
   try {
@@ -496,6 +496,12 @@ export function fireFormDataEvent(form: HTMLElement, formData: FormData): void {
     state.constructingEntryList = false;
   }
 }
+
+setFormEntryList({
+  entriesFor: formDataEntriesFor,
+  isConstructing: isConstructingEntryList,
+  fireFormDataEvent
+});
 
 function submissionUrl(
   form: HTMLElement,

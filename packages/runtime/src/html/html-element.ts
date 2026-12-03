@@ -1,7 +1,7 @@
 // HTMLElement and the members its subclasses share.
 import { activeDocument } from "../character-data-utils.js";
 import { HTMLCollection, NativeNodeList } from "../collections.js";
-import { definitionForConstructor } from "../custom-elements.js";
+import { definitionForConstructor } from "../custom-element-definitions.js";
 import { currentCustomElementConstruction } from "../custom-element-lifecycle.js";
 import { DOMException } from "../errors.js";
 import {

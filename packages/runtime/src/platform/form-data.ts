@@ -1,9 +1,23 @@
 import { DOMException } from "../errors.js";
-import { fireFormDataEvent, formDataEntriesFor, isConstructingEntryList } from "../forms.js";
 import { Blob, File } from "./file.js";
 import { HTMLElement } from "../index.js";
 
 export type FormDataEntryValue = File | string;
+
+/** What `new FormData(form)` needs from forms.ts to build a form's entry list. */
+interface FormEntryList {
+  entriesFor(element: HTMLElement): Array<[string, FormDataEntryValue]>;
+  isConstructing(form: HTMLElement): boolean;
+  fireFormDataEvent(form: HTMLElement, formData: FormData): void;
+}
+
+// forms.ts imports FormData, so it installs these when it loads instead of being imported.
+let formEntryList: FormEntryList | undefined;
+
+/** Installs forms.ts's entry list steps (see FormEntryList). */
+export function setFormEntryList(steps: FormEntryList): void {
+  formEntryList = steps;
+}
 
 export class FormData {
   readonly #entries: Array<[string, FormDataEntryValue]> = [];
@@ -15,14 +29,15 @@ export class FormData {
     if (!(form instanceof HTMLElement) || form.localName !== "form") {
       throw new TypeError("FormData constructor argument must be a form element");
     }
-    if (isConstructingEntryList(form)) {
+    const entryList = formEntryList!;
+    if (entryList.isConstructing(form)) {
       throw new DOMException(
         "Failed to construct 'FormData': The form is already constructing an entry list.",
         "InvalidStateError"
       );
     }
     for (const element of form.elements ?? []) {
-      for (const entry of formDataEntriesFor(element)) {
+      for (const entry of entryList.entriesFor(element)) {
         this.#entries.push(entry);
       }
     }
@@ -31,7 +46,7 @@ export class FormData {
       this.#entries.push(submitterEntry);
     }
     // As in browsers, building a form's entry list fires formdata with it.
-    fireFormDataEvent(form, this);
+    entryList.fireFormDataEvent(form, this);
   }
 
   append(name: string, value: Blob | FormDataEntryValue, filename?: string): void {

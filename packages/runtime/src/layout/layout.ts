@@ -12,7 +12,6 @@ import {
   type StyloBinding
 } from "./rendering.js";
 import { styloDirtyControls } from "../html-state.js";
-import { svgClientRect } from "../svg/geometry.js";
 import type { Element } from "../index.js";
 
 interface LayoutBinding extends StyloBinding {
@@ -986,6 +985,17 @@ export function layoutOffset(element: Element, axis: "x" | "y"): number {
   const origin =
     axis === "x" ? parentBox.x + parentBox.borderLeft : parentBox.y + parentBox.borderTop;
   return cssomPx(box[axis] - origin, box);
+}
+
+// Client rects of elements inside an <svg> come from svg/geometry.ts, which imports this
+// module, so it installs its function here when it loads instead of being imported.
+let svgClientRect: (
+  element: Element
+) => { minX: number; minY: number; maxX: number; maxY: number } | null = () => null;
+
+/** Installs SVG geometry's client rect function (see svg/geometry.ts). */
+export function setSvgClientRect(clientRect: typeof svgClientRect): void {
+  svgClientRect = clientRect;
 }
 
 /**

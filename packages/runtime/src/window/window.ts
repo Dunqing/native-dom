@@ -86,6 +86,7 @@ import {
 import { MediaQueryList, MediaQueryListEvent } from "../events/media-query-list.js";
 import { VisualViewport } from "../layout/visual-viewport.js";
 import {
+  applyElementScroll,
   hasPendingScrollWork,
   nativeScrolling,
   runScrollSteps,
@@ -150,7 +151,6 @@ import {
 import { usedStyleValue } from "../layout/layout.js";
 import { Range, Selection, StaticRange } from "../range.js";
 import {
-  applyElementScroll,
   computedStyleFor,
   disposeDocumentRendering,
   runAnimationFrameSteps,

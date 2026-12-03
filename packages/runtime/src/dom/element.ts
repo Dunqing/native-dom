@@ -41,9 +41,11 @@ import { ariaPropertyNames } from "../element-internals.js";
 import { isFormAssociatedElement, syncAssociatedFormNamedProperties } from "../forms.js";
 import { svgClientRect } from "../svg/geometry.js";
 import {
+  applyElementScroll,
   flatParent,
   isScrollAnimating,
   nativeScrolling,
+  normalizeScrollValue,
   noteScrolled,
   scrollElement,
   scrollIntoView,
@@ -94,10 +96,8 @@ import {
   pushScrollOffset
 } from "../layout/layout.js";
 import {
-  applyElementScroll,
   computedStyleFor,
   elementDisplay,
-  normalizeScrollValue,
   noteShadowRootForStyle,
   styloCheckVisibility
 } from "../layout/rendering.js";

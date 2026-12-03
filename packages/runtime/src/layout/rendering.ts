@@ -17,7 +17,6 @@ import {
 } from "../css/css-namespace.js";
 import { createRequire } from "node:module";
 import { happyDOMApiOf } from "../internal-symbols.js";
-import { nativeScrolling, scrollDestination, scrollElement, scrollZoom } from "./scrolling.js";
 import {
   controlStateFlags,
   enableStyloControlTracking,
@@ -726,81 +725,6 @@ interface CachedComputedStyle {
 // updated in place.
 const computedStyleCache = new WeakMap<Element, CachedComputedStyle>();
 const pseudoComputedStyleCache = new WeakMap<Element, Map<string, CachedComputedStyle>>();
-
-export function normalizeScrollValue(value: unknown): number {
-  const number = Number(value);
-  return Number.isFinite(number) ? number : 0;
-}
-
-export function applyElementScroll(
-  element: Element,
-  functionName: "scroll" | "scrollBy" | "scrollTo",
-  first: number | ScrollToOptions | undefined,
-  second: number | undefined,
-  relative: boolean,
-  receiverName = "Element"
-): void {
-  const options = parseScrollArguments(functionName, first, second, receiverName);
-  if (nativeScrolling(element)) {
-    // Layout keeps offsets in zoomed px (see Element#scrollLeft).
-    const base = scrollDestination(element);
-    const zoom = scrollZoom(element);
-    const left =
-      options.left === undefined
-        ? undefined
-        : normalizeScrollValue(options.left) * zoom + (relative ? base[0] : 0);
-    const top =
-      options.top === undefined
-        ? undefined
-        : normalizeScrollValue(options.top) * zoom + (relative ? base[1] : 0);
-    scrollElement(element, left, top, options.behavior, relative ? "direction" : "end");
-    return;
-  }
-  const commit = () => {
-    if (options.left !== undefined) {
-      element.scrollLeft = relative
-        ? element.scrollLeft + normalizeScrollValue(options.left)
-        : normalizeScrollValue(options.left);
-    }
-    if (options.top !== undefined) {
-      element.scrollTop = relative
-        ? element.scrollTop + normalizeScrollValue(options.top)
-        : normalizeScrollValue(options.top);
-    }
-  };
-  if (options.behavior === "smooth") {
-    globalThis.setTimeout(commit, 0);
-    return;
-  }
-  commit();
-}
-
-function parseScrollArguments(
-  functionName: "scroll" | "scrollBy" | "scrollTo",
-  first: number | ScrollToOptions | undefined,
-  second: number | undefined,
-  receiverName: string
-): { behavior?: ScrollBehavior; left?: number; top?: number } {
-  if (first === undefined) {
-    return {};
-  }
-  if (typeof first === "object" && first !== null) {
-    return {
-      behavior: first.behavior,
-      left: first.left,
-      top: first.top
-    };
-  }
-  if (second === undefined) {
-    throw new TypeError(
-      `Failed to execute '${functionName}' on '${receiverName}': The provided value is not of type 'ScrollToOptions'.`
-    );
-  }
-  return {
-    left: first,
-    top: second
-  };
-}
 
 /**
  * checkVisibility()'s style checks in one native call (flags as StyloBinding's

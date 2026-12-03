@@ -3,7 +3,6 @@
 // they extend from its module, and every other DOM class from this file, using it only
 // inside functions, so a base class always loads before its subclasses
 // (docs/design/code-structure.md, "Migration").
-import "./load-order.js";
 export { Attr, NamedNodeMap } from "./attribute-nodes.js";
 export { type DOMStringMap, DOMTokenList } from "./attributes.js";
 export { HTMLCollection, NativeNodeList, RadioNodeList } from "./collections.js";

@@ -233,15 +233,12 @@ their helpers), `window/` (`Window` and its helpers) and `html/html-element.ts` 
 form-control, style sheet and script helpers beside it). The rule from R1 stays: a module
 imports a class it extends, and any helper it uses, from that class's module; it imports
 every other DOM class from `index.ts`, and uses it only inside functions. Without the
-imports through `index.ts`, the runtime's import graph has no cycle through the DOM core
-(the cycles left are R3's modules, listed below), so every base
-class loads before its subclasses. Removing the imports through `index.ts` as well would
-mean late binding in every module that names an element class, which is not a move, so
-`index.ts` stays the one place that cycles go through. `index.ts` keeps only the exports:
-it first loads `load-order.ts`, which loads the modules `core.ts` depended on in the order
-`core.ts` loaded them (`platform.ts` extends `events.ts`'s `EventTarget` at load time, and
-only that order loads `events.ts` first), then the DOM core, then the element modules.
-Statements that run at load time and touch classes from several element modules run in
+imports through `index.ts`, the runtime's import graph has no cycle (R5 removed the last
+ones, below), so every base class loads before its subclasses. Removing the imports through
+`index.ts` as well would mean late binding in every module that names an element class,
+which is not a move, so `index.ts` stays the one place that cycles go through. `index.ts`
+keeps only the exports: the modules its first exports name load first, each after the
+modules it imports, then the DOM core, then the element modules. Statements that run at load time and touch classes from several element modules run in
 `html/legacy-reflection.ts`, which `index.ts` loads last, in the order `index.ts` ran them,
 so each prototype keeps the order of its properties.
 
@@ -280,6 +277,27 @@ a `Window` and its `document` is unchanged. Cycles left after R3: `events/ui-eve
 with `forms.ts` and `platform/form-data.ts`; `custom-element-lifecycle.ts` with
 `custom-elements.ts`; `layout/layout.ts`, `layout/rendering.ts`, `layout/scrolling.ts`
 and `svg/geometry.ts`; `html/canvas.ts` with `html/media.ts`.
+
+R5 removed them, so `load-order.ts`, which loaded the modules in the order `core.ts` had
+(only that order worked while they were in cycles), is gone:
+
+- `FormData` no longer imports `forms.ts`: `forms.ts` installs the entry-list steps
+  `new FormData(form)` needs (`setFormEntryList`) when it loads.
+- The map from custom element constructors to definitions is in
+  `custom-element-definitions.ts`, which `custom-elements.ts` writes and
+  `custom-element-lifecycle.ts` and `HTMLElement` read.
+- `applyElementScroll` and its argument parsing moved from `layout/rendering.ts` to
+  `layout/scrolling.ts`, and `svg/geometry.ts` installs `svgClientRect` in
+  `layout/layout.ts` (`setSvgClientRect`), which calls it only for elements without a
+  layout box.
+- `html/media.ts` imports `HTMLCanvasElement` from `index.ts`, as the rule above says (it
+  only checks `instanceof`).
+
+A module that must not be imported by a module it imports installs its function in it at
+load (a setter next to the variable), rather than importing it back. Without
+`load-order.ts` the modules load in a different order; only statements that touch their
+own module's objects moved relative to each other, and the own-property order of every
+exported class, a `Window` and its `document` is unchanged.
 
 | Phase                                              | Estimate                                                                 | Done when                                                                                                                                                                                                                                                       | Files                                  |
 | -------------------------------------------------- | ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |

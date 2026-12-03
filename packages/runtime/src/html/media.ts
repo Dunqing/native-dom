@@ -46,7 +46,7 @@ import {
   symbolString
 } from "../media-helpers.js";
 import { RemotePlayback, type TimeRanges } from "../media-primitives.js";
-import { HTMLCanvasElement } from "./canvas.js";
+import { HTMLCanvasElement } from "../index.js";
 
 export class HTMLMediaElement extends HTMLElement {
   static readonly NETWORK_EMPTY = 0;

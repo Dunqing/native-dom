@@ -1,9 +1,6 @@
 import { DOMException } from "./errors.js";
-import {
-  definitionForConstructor,
-  type CustomElementConstructor,
-  type CustomElementDefinition
-} from "./custom-elements.js";
+import { definitionForConstructor } from "./custom-element-definitions.js";
+import type { CustomElementConstructor, CustomElementDefinition } from "./custom-elements.js";
 import { elementShadowRootSymbol } from "./element-symbols.js";
 import {
   DocumentFragment,
