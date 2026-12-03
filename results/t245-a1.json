@@ -5,7 +5,7 @@
   "partial": true,
   "blocked_reason": "release paused by the user (dispatcher 16 relayed: \"stop release right now\"); stopped ~09:11 UTC. Separately, the data so far show a Vuetify browser-mode regression vs dcde128 (files mode: wall +4.2%, peak PSS +7.7%), which would block the release candidate under the no-regression rule.",
   "sha": null,
-  "research_sha": "59468c5",
+  "research_sha": "b5a507c",
   "research_branch": "research/browser-mode-on-native-dom",
   "data": "research/browser-mode/data/2026-12-03-t245 (README.md has the tables), scripts research/browser-mode/scripts/perf/t245",
   "wip_branch": "wip/perf-2-t245",
@@ -25,14 +25,132 @@
     "own_cost_cpu": "not run (queued after Vuetify files; stopped)"
   },
   "table": [
-    {"suite": "base-ui-solid", "passed": "new 10106-10107, aa 10107, old 10080-10084 /10644", "wall_s_mean": {"new": 222.0, "aa": 221.1, "old": 237.1, "pooled_vs_old": "-6.6% (t=-3.6)"}, "peak_pss_mb_mean": {"new": 2034, "aa": 2174, "old": 2045, "pooled_vs_old": "+2.9% (t=0.98), A/A 6.9%"}, "verdict": "no regression; faster"},
-    {"suite": "Vuetify (whole)", "passed": "new 1402, aa 1402, old 1392-1393 /1491", "wall_s_mean": {"new": 122.0, "aa": 121.6, "old": 119.3, "pooled_vs_old": "+2.1% (t=1.4), run SD ~3%"}, "peak_pss_mb_mean": {"new": 2709, "aa": 2676, "old": 2704}, "verdict": "inconclusive in whole mode; files mode below"},
-    {"suite": "Vuetify (files mode, t161 list, 576 tests, --maxWorkers=4)", "passed": "576/576 on every side", "wall_s_mean": {"new": 30.18, "aa": 30.23, "old": 28.99, "pooled_vs_old": "+4.2% (t=3.7), A/A 0.2%"}, "peak_pss_mb_mean": {"new": 1206, "aa": 1204, "old": 1118, "pooled_vs_old": "+7.7% / +87 MB (t=7.9), A/A 0.2%"}, "rounds": 10, "verdict": "REGRESSION outside the A/A spread. t243 measured this configuration at main 136cce1 at a 1223 MB median, so the rise is in dcde128..136cce1 (before t243/t246/t247). Not bisected."},
-    {"suite": "bits-ui", "passed": "new 1604-1606, aa 1604-1606, old 1599-1601 /1620", "wall_s_mean": {"new": 31.6, "aa": 32.1, "old": 31.4}, "peak_pss_mb_mean": {"new": 1892, "aa": 1880, "old": 1872}, "verdict": "within A/A"},
-    {"suite": "Preact (whole)", "passed": "new 1481, aa 1481, old 1473 /1497", "wall_s_mean": {"new": 12.41, "aa": 11.93, "old": 12.01}, "peak_pss_mb_mean": {"new": 579, "aa": 583, "old": 584}, "verdict": "within A/A (wall A/A 4%)"},
-    {"suite": "VueUse", "passed": "749/766 all sides", "wall_s_mean": {"new": 18.14, "aa": 18.74, "old": 18.49}, "peak_pss_mb_mean": {"new": 539, "aa": 548, "old": 602}, "verdict": "within A/A"},
-    {"suite": "Umbraco.UI", "passed": "1074/1122 all sides", "wall_s_mean": {"new": 18.72, "aa": 17.82, "old": 18.78}, "peak_pss_mb_mean": {"new": 561, "aa": 557, "old": 559}, "verdict": "within A/A"},
-    {"suite": "Bootstrap", "passed": "1698/1707 all sides", "wall_s_mean": {"new": 13.67, "aa": 13.89, "old": 13.83}, "peak_pss_mb_mean": {"new": 498, "aa": 503, "old": 498}, "verdict": "within A/A"}
+    {
+      "suite": "base-ui-solid",
+      "passed": "new 10106-10107, aa 10107, old 10080-10084 /10644",
+      "wall_s_mean": {
+        "new": 222.0,
+        "aa": 221.1,
+        "old": 237.1,
+        "pooled_vs_old": "-6.6% (t=-3.6)"
+      },
+      "peak_pss_mb_mean": {
+        "new": 2034,
+        "aa": 2174,
+        "old": 2045,
+        "pooled_vs_old": "+2.9% (t=0.98), A/A 6.9%"
+      },
+      "verdict": "no regression; faster"
+    },
+    {
+      "suite": "Vuetify (whole)",
+      "passed": "new 1402, aa 1402, old 1392-1393 /1491",
+      "wall_s_mean": {
+        "new": 122.0,
+        "aa": 121.6,
+        "old": 119.3,
+        "pooled_vs_old": "+2.1% (t=1.4), run SD ~3%"
+      },
+      "peak_pss_mb_mean": {
+        "new": 2709,
+        "aa": 2676,
+        "old": 2704
+      },
+      "verdict": "inconclusive in whole mode; files mode below"
+    },
+    {
+      "suite": "Vuetify (files mode, t161 list, 576 tests, --maxWorkers=4)",
+      "passed": "576/576 on every side",
+      "wall_s_mean": {
+        "new": 30.18,
+        "aa": 30.23,
+        "old": 28.99,
+        "pooled_vs_old": "+4.2% (t=3.7), A/A 0.2%"
+      },
+      "peak_pss_mb_mean": {
+        "new": 1206,
+        "aa": 1204,
+        "old": 1118,
+        "pooled_vs_old": "+7.7% / +87 MB (t=7.9), A/A 0.2%"
+      },
+      "rounds": 10,
+      "verdict": "REGRESSION outside the A/A spread. t243 measured this configuration at main 136cce1 at a 1223 MB median, so the rise is in dcde128..136cce1 (before t243/t246/t247). Not bisected."
+    },
+    {
+      "suite": "bits-ui",
+      "passed": "new 1604-1606, aa 1604-1606, old 1599-1601 /1620",
+      "wall_s_mean": {
+        "new": 31.6,
+        "aa": 32.1,
+        "old": 31.4
+      },
+      "peak_pss_mb_mean": {
+        "new": 1892,
+        "aa": 1880,
+        "old": 1872
+      },
+      "verdict": "within A/A"
+    },
+    {
+      "suite": "Preact (whole)",
+      "passed": "new 1481, aa 1481, old 1473 /1497",
+      "wall_s_mean": {
+        "new": 12.41,
+        "aa": 11.93,
+        "old": 12.01
+      },
+      "peak_pss_mb_mean": {
+        "new": 579,
+        "aa": 583,
+        "old": 584
+      },
+      "verdict": "within A/A (wall A/A 4%)"
+    },
+    {
+      "suite": "VueUse",
+      "passed": "749/766 all sides",
+      "wall_s_mean": {
+        "new": 18.14,
+        "aa": 18.74,
+        "old": 18.49
+      },
+      "peak_pss_mb_mean": {
+        "new": 539,
+        "aa": 548,
+        "old": 602
+      },
+      "verdict": "within A/A"
+    },
+    {
+      "suite": "Umbraco.UI",
+      "passed": "1074/1122 all sides",
+      "wall_s_mean": {
+        "new": 18.72,
+        "aa": 17.82,
+        "old": 18.78
+      },
+      "peak_pss_mb_mean": {
+        "new": 561,
+        "aa": 557,
+        "old": 559
+      },
+      "verdict": "within A/A"
+    },
+    {
+      "suite": "Bootstrap",
+      "passed": "1698/1707 all sides",
+      "wall_s_mean": {
+        "new": 13.67,
+        "aa": 13.89,
+        "old": 13.83
+      },
+      "peak_pss_mb_mean": {
+        "new": 498,
+        "aa": 503,
+        "old": 498
+      },
+      "verdict": "within A/A"
+    }
   ],
   "browser_mode_failures": "Per test: no test that passes in every dcde128 run fails in every 09aaeff run, on any of the 7 projects (new and A/A installs). Gains: base-ui-solid 22 (CheckboxGroup Field.Label ids, Menubar triggers, SelectPopup browser zoom), Vuetify 9, Preact 8 (signals, useSyncExternalStore, useId hydration), bits-ui 5 (docs search). Flaky on 09aaeff as before: bits-ui pin-input ArrowLeft (also A/A), base-ui-solid CheckboxIndicator animation 1/7.",
   "preact_peak_pss": "Files mode (t243 method, t155 list, 12 rounds): mean 09aaeff 524 MB (A/A 532), dcde128 550, 134257f 518. t243's target holds: within the A/A spread of 134257f (+1.2%, A/A 1.5%). Wall 8.36 / 8.23 / 8.44 / 8.13 s.",
@@ -44,18 +162,35 @@
     "09aaeff: no pass-count or per-test drop on the 7 browser-mode projects or the 14 Node suites; +44 browser-mode tests pass, including every t246/t247 zoom test.",
     "t243's Preact target confirmed: 524 MB vs 518 MB at 134257f (A/A 1.5%), 26 MB below dcde128.",
     "Regression found: Vuetify browser mode in files mode is +4.2% wall and +7.7% peak PSS (+87 MB) vs dcde128 (A/A 0.2%); t243's data place it before t243, in dcde128..136cce1. Whole-project mode is too noisy to see it.",
-    "Env setup equals dcde128 (+21% vs 134257f, accepted); tanstack-react-query wall +4.7% vs 134257f (t=2.4) but +1.8% (n.s.) vs dcde128. CI disabled until release (not re-enabled)."
+    "Env setup equals dcde128 (+21% vs 134257f, accepted); tanstack-react-query wall +4.7% vs 134257f (t=2.4) but +1.8% (n.s.) vs dcde128. CI disabled until release (not re-enabled).",
+    "Bisect (user request): the Vuetify peak PSS rise (+75-95 MB) is 8e608a0, which inlines @vuetify/v0 and vue-router because Vuetify aliases vue; the ~3% wall rise is spread over dcde128..09aaeff with no single commit."
   ],
   "gotchas": [
     "Whole-project Vuetify runs have ~3% run-to-run wall SD and ~4% PSS SD, so a 4-8% regression hides there; files mode (t161 list, --maxWorkers=4) has 0.2% A/A and showed it in 10 rounds. Use files mode for Vuetify A/Bs.",
-    "Monitor regexes over bm.sh output: labels are 'whole r3 vuetify old', so 'r3 .* vuetify' never matches."
+    "Monitor regexes over bm.sh output: labels are 'whole r3 vuetify old', so 'r3 .* vuetify' never matches.",
+    "A force-push of wip/perf-2-t245 happened by mistake while pushing the bisect (git push -f after a rebase onto the research branch); it now equals research b5a507c, and no data was lost (the earlier commits are on the research branch)."
   ],
   "follow_ups": [
-    "Perf (regression, blocks the release candidate): Vuetify browser-mode peak PSS +87 MB (+7.7%) and wall +4.2% vs dcde128 in files mode. Bisect dcde128..136cce1 (t243 measured 1223 MB at 136cce1), candidates 136cce1 (t239 per-file pre-bundled deps), 8e608a0 (one copy of a package), the e704924/3e1328f runtime reorganization; check bits-ui/base-ui-solid in files mode too.",
+    "Perf (regression, blocks the release candidate): 8e608a0 raises Vuetify browser-mode peak PSS by ~75-95 MB (+7-8%) by inlining @vuetify/v0 and vue-router (Vuetify aliases vue). Options to evaluate: map only the differing bare import (e.g. a Node resolve hook from module.register redirecting 'vue' for externalized packages) instead of inlining whole packages; or pre-bundle the inlined packages so they're one module; keep 8e608a0's Preact/bits-ui/base-ui-solid gains. Check base-ui-solid, bits-ui and Preact peak PSS in files mode against 4d8aa15 too.",
     "Perf: tanstack-react-query wall +4.7% vs 134257f (t=2.4, 8 rounds) though only +1.8% vs dcde128; measure own cost (CPU) with t245 ownab.sh to see whether it is more than the accepted GC shift.",
     "To finish t245 when the release resumes: Vuetify files rounds 11-12 are optional; run ownab.sh; then re-verify on the commit that fixes the Vuetify regression.",
     "backlog (t245): delete wip/perf-2-t245 (copy of the research data)."
   ],
   "ci": "CI disabled until release (not re-enabled)",
-  "outward_actions": "pushed research/browser-mode-on-native-dom (59468c5) and wip/perf-2-t245; no tags, PRs, issues, deletions, force-pushes, npm or workflow changes"
+  "outward_actions": "pushed research/browser-mode-on-native-dom (59468c5, b5a507c) and wip/perf-2-t245; one force-push of wip/perf-2-t245 (my own wip branch, by mistake, see gotchas); no tags, PRs, issues, deletions, npm or workflow changes",
+  "bisect": {
+    "requested_by": "the user, in this worker session, after the stop (\"bisect the Vuetify regression between dcde128 and 136cce1\")",
+    "method": "Vuetify files mode (t161 list, 576 tests, --maxWorkers=4); each candidate built in its own worktree/target dir (release, --features layout), installed for Vuetify only, warmup + 3 rotating rounds vs the dcde128 install; scripts/perf/t245/bisect-*.sh",
+    "steps_peak_pss_mb": {
+      "136cce1": "1207 vs dcde128 1084 (bad)",
+      "8e7f5ad": "1071 vs 1092 (good)",
+      "8e608a0": "1209 vs 1115 (bad)",
+      "4d8aa15": "1088 vs 1069 (good)",
+      "31b2d3f": "bench harness only"
+    },
+    "first_bad": "8e608a0 fix(vitest): load one copy of a package that a dependency imports",
+    "confirmation": "same run, 4 rounds: 8e608a0 1191 MB vs parent 4d8aa15 1116 MB (+75 MB); wall 30.03 vs 29.85 s",
+    "cause": "Vuetify aliases vue to vue/dist/vue.esm-bundler.js, so 8e608a0's DependencyCopiesPattern inlines @vuetify/v0 (5.7 MB dist) and vue-router (the two deps importing vue); inlined modules are fetched and evaluated per test file through Vitest's main process, raising its peak PSS (the t243 mechanism). Vuetify gains no test from it. Logged with an instrumented copy of the 8e608a0 install (bisect/inlined.log).",
+    "wall": "Not one commit. Direct 6 rounds: dcde128 30.53 s, 136cce1 31.06 (+1.7%, t=1.3), 09aaeff 31.53 (+3.3%, t=2.6); 136cce1, c25d932, afd1983, 09aaeff all within 1 s of each other; 8e608a0 +0.6% over its parent."
+  }
 }
