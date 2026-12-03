@@ -1,5 +1,5 @@
 // The worker pool behind `nativeDom({ reuseWorkers: true })`. See the README, "Reused workers".
-import { matchesGlob, relative, sep } from "node:path";
+import { isAbsolute, matchesGlob, relative, sep } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import type {
   PoolOptions,
@@ -40,14 +40,18 @@ interface Environment {
   options: unknown;
 }
 
+const slashes = (path: string) => path.split(sep).join("/");
+
 /**
  * Whether `file` matches one of `patterns`: globs relative to the project's root, as Vitest's
- * `include` is, or absolute paths.
+ * `include` is (a leading `./` too, which matchesGlob never matches), or absolute paths.
  */
 export function isListedFile(file: string, root: string, patterns: readonly string[]): boolean {
-  const path = relative(root, file).split(sep).join("/");
+  const path = slashes(relative(root, file));
   return patterns.some((pattern) =>
-    pattern.startsWith("/") ? matchesGlob(file, pattern) : matchesGlob(path, pattern)
+    isAbsolute(pattern)
+      ? matchesGlob(slashes(file), slashes(pattern))
+      : matchesGlob(path, pattern.replace(/^(\.\/)+/, ""))
   );
 }
 

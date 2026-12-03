@@ -51,6 +51,22 @@ describe("nativeDom plugin", () => {
     expect(apply({ pool: "vmForks" }).execArgv).toEqual(youngGenerationFlags);
   });
 
+  test("moves the flags off a project that --pool makes a thread pool", async () => {
+    // Resolved project config, after Vitest applied --pool=threads to a project the config hook
+    // gave the flags as a forks project.
+    const config = {
+      pool: "threads",
+      execArgv: ["--inspect", ...youngGenerationFlags],
+      setupFiles: []
+    };
+    const hook = nativeDom().configureVitest as (context: object) => Promise<void>;
+    await hook({ project: { config } });
+    expect(config.execArgv).toEqual(["--inspect"]);
+    const forks = { pool: "forks", execArgv: [...youngGenerationFlags], setupFiles: [] };
+    await hook({ project: { config: forks } });
+    expect(forks.execArgv).toEqual(youngGenerationFlags);
+  });
+
   test("keeps the user's own values", () => {
     expect(apply({ execArgv: ["--max-semi-space-size=16"] }).execArgv).toEqual([
       "--max-semi-space-size=16",

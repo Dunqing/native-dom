@@ -15,8 +15,11 @@ const vitestBin = join(
   "vitest.mjs"
 );
 
-/** Runs the fixture's four files in a child Vitest and returns `file:worker` for each one. */
-function runFixture(pool: "threads" | "forks", isolated: string[] = []): string[] {
+/**
+ * Runs the fixture's four files in a child Vitest and returns `file:worker` for each one. `cli`
+ * puts them in an inline project and passes the pool as `--pool`.
+ */
+function runFixture(pool: "threads" | "forks", isolated: string[] = [], cli = false): string[] {
   const dir = mkdtempSync(join(tmpdir(), "native-dom-reuse-"));
   const out = join(dir, "workers.txt");
   const env: NodeJS.ProcessEnv = {};
@@ -24,10 +27,11 @@ function runFixture(pool: "threads" | "forks", isolated: string[] = []): string[
     if (!key.startsWith("VITEST")) env[key] = value;
   }
   try {
-    const result = spawnSync(process.execPath, [vitestBin, "run", "--root", fixture], {
+    const args = [vitestBin, "run", "--root", fixture, ...(cli ? [`--pool=${pool}`] : [])];
+    const result = spawnSync(process.execPath, args, {
       env: {
         ...env,
-        NATIVE_DOM_FIXTURE_POOL: pool,
+        ...(cli ? { NATIVE_DOM_FIXTURE_INLINE: "1" } : { NATIVE_DOM_FIXTURE_POOL: pool }),
         NATIVE_DOM_FIXTURE_OUT: out,
         NATIVE_DOM_FIXTURE_ISOLATED: isolated.join(",")
       },
@@ -49,8 +53,14 @@ describe.each(["threads", "forks"] as const)("reuseWorkers with %s", (pool) => {
     expect(new Set(workers).size).toBeLessThan(workers.length);
   });
 
+  test("an inline project keeps the module reset under --pool", () => {
+    const workers = runFixture(pool, [], true).map((line) => line.slice(line.indexOf(":") + 1));
+    expect(workers).toHaveLength(4);
+    expect(new Set(workers).size).toBeLessThan(workers.length);
+  });
+
   test("isolatedFiles run on workers no other file uses", () => {
-    const lines = runFixture(pool, ["b.check.js", "**/d.check.js"]);
+    const lines = runFixture(pool, ["./b.check.js", "**/d.check.js"]);
     const workerOf = new Map(lines.map((line) => line.split(/:(.*)/s) as [string, string]));
     expect([...workerOf.keys()].sort()).toEqual(["a", "b", "c", "d"]);
     // The unlisted files a and c may share a worker or not, depending on the queue order.
@@ -200,6 +210,8 @@ describe("reusePool's isolatedFiles", () => {
     expect(isListedFile("/p/src/a.test.ts", "/p", ["src/a.test.ts"])).toBe(true);
     expect(isListedFile("/p/src/deep/a.test.ts", "/p", ["src/**/a.test.ts"])).toBe(true);
     expect(isListedFile("/p/src/a.test.ts", "/p", ["/p/src/*.test.ts"])).toBe(true);
+    expect(isListedFile("/p/src/a.test.ts", "/p", ["./src/a.test.ts"])).toBe(true);
+    expect(isListedFile("/p/src/a.test.ts", "/p", ["./src/*.test.ts"])).toBe(true);
     expect(isListedFile("/p/src/a.test.ts", "/p", ["a.test.ts"])).toBe(false);
     expect(isListedFile("/p/src/b.test.ts", "/p", ["src/a.test.ts"])).toBe(false);
   });

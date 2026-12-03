@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import { setFlagsFromString } from "node:v8";
 import type { Plugin } from "vitest/config";
 import { type ReuseBase, reusePool, reusePoolNames, type VitestNode } from "./node/reuse-pool.js";
-import { missingYoungGenerationFlags } from "./node/young-generation.js";
+import { missingYoungGenerationFlags, youngGenerationFlags } from "./node/young-generation.js";
 
 export interface NativeDomPluginOptions {
   /** Size the workers' young generation (32 MB to 64 MB semi-spaces). Default `true`. */
@@ -74,6 +74,9 @@ function poolName(pool: PoolOption | undefined): string | undefined {
   for (const [base, name] of Object.entries(reusePoolNames)) if (pool.name === name) return base;
   return pool.name;
 }
+
+const isReusePool = (name: string) =>
+  Object.values(reusePoolNames).includes(name as (typeof reusePoolNames)[ReuseBase]);
 
 const isThreadPool = (pool: PoolOption | undefined) => {
   const name = poolName(pool);
@@ -170,6 +173,39 @@ export function nativeDom(options: NativeDomPluginOptions = {}): Plugin {
       const allow = config.server.fs.allow;
       if (!allow.includes(setupDir)) allow.push(setupDir);
     },
+    // Vitest applies a CLI --pool to inline projects after their config is resolved: the pool's
+    // name replaces the reuse pool's, and Vitest's own pool then runs the project with
+    // `isolate: false` and without the per-file module reset, so module state crossed files.
+    // Wrap the pool the flag names again. (The root project gets the flag before `config`.)
+    //
+    // A CLI --pool that turns a project the config hook gave process flags (`forks`) into a
+    // thread pool would also keep them in `execArgv`, which Node refuses for worker threads:
+    // they move to the main process, whose flags threads start with.
+    async configureVitest({ project }) {
+      const test = project.config as unknown as {
+        browser?: { enabled?: boolean };
+        execArgv: string[];
+        isolate?: boolean;
+        pool: string;
+        poolRunner?: { name: string };
+        setupFiles: string[];
+      };
+      if (youngGeneration && isThreadPool(test.pool)) moveFlagsToProcess(test);
+      if (!reuse) return;
+      if (test.browser?.enabled || !test.setupFiles.includes(resetFile)) return;
+      if (isReusePool(test.pool) && test.poolRunner?.name === test.pool) return;
+      if (test.pool !== "threads" && test.pool !== "forks") {
+        throw new Error(
+          `nativeDom({ reuseWorkers: true }) supports the "threads" and "forks" pools, not ` +
+            `"${test.pool}" (set with --pool?).`
+        );
+      }
+      const vitestNode: VitestNode = await import("vitest/node");
+      const pool = reusePool(test.pool, vitestNode, isolatedFiles);
+      test.pool = pool.name;
+      test.poolRunner = pool;
+      test.isolate = false;
+    },
     async config(config) {
       // Edited in place: Vitest resolves projects from this object.
       const root = ((config as { test?: TestOptions }).test ??= {});
@@ -193,6 +229,14 @@ export function nativeDom(options: NativeDomPluginOptions = {}): Plugin {
       }
     }
   };
+}
+
+/** Moves the young-generation flags out of a thread pool's `execArgv` into the process's. */
+function moveFlagsToProcess(test: { execArgv: string[] }): void {
+  const ours = new Set(youngGenerationFlags);
+  if (!test.execArgv.some((flag) => ours.has(flag))) return;
+  test.execArgv = test.execArgv.filter((flag) => !ours.has(flag));
+  for (const flag of missingYoungGenerationFlags(process.execArgv)) setFlagsFromString(flag);
 }
 
 /** The young-generation half of {@link nativeDom}'s config hook. */
