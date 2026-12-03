@@ -19,7 +19,7 @@
   "attempts": 2,
   "wip_branch": null,
   "approval": null,
-  "blocked_by": "waiting on t245 (verify the new release commit); then a new attempt re-tags at t245's verified commit locally and blocks with the new exact plan. t243, t246 landed; t244 closed by the user's decision 2026-12-03 ~05:04 (accept the GC shift). The dcde128 plan (results/t190-a2.json) is superseded; keep worker session_018ogydZDGKxXEMfWdoYXqye unarchived until the new attempt.",
+  "blocked_by": "release paused by the user (decisions.md 2026-12-03 ~09:10): no tag, release, npm or workflow action of any kind until the user lifts it. Then: waits on t245, re-tags locally at t245's verified commit and blocks with the new exact plan. Keep worker session_018ogydZDGKxXEMfWdoYXqye unarchived. Previous: waiting on t245 (verify the new release commit); then a new attempt re-tags at t245's verified commit locally and blocks with the new exact plan. t243, t246 landed; t244 closed by the user's decision 2026-12-03 ~05:04 (accept the GC shift). The dcde128 plan (results/t190-a2.json) is superseded; keep worker session_018ogydZDGKxXEMfWdoYXqye unarchived until the new attempt.",
   "archived": false,
   "prev_sessions": [
     "session_018ogydZdEyPFy11ic42qo8s"
