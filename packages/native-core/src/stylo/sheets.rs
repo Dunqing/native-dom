@@ -1123,12 +1123,27 @@ impl CssomSheet {
     /// Sets a style rule's selectorText; false when it doesn't parse (nothing changes).
     pub fn set_selector_text(&mut self, path: &[u32], text: &str) -> bool {
         self.unshare();
-        let (rule, contents) = {
+        let (rule, contents, relative) = {
             let guard = self.lock().read();
             let Some(RuleRef::Rule(CssRule::Style(rule))) = self.resolve(path, &guard) else {
                 return false;
             };
-            (rule, self.sheet.contents.read_with(&guard).clone())
+            // As Stylo parses the rule: relative to the closest style or @scope rule
+            // around it, which adds the implicit `&` (or `:scope`).
+            let relative = path
+                .split_last()
+                .and_then(|(_, parent)| self.list_at(parent, &guard))
+                .and_then(|(.., relative)| relative);
+            (
+                rule,
+                self.sheet.contents.read_with(&guard).clone(),
+                relative,
+            )
+        };
+        let relative = match relative {
+            Some(CssRuleType::Style) => selectors::parser::ParseRelative::ForNesting,
+            Some(CssRuleType::Scope) => selectors::parser::ParseRelative::ForScope,
+            _ => selectors::parser::ParseRelative::No,
         };
         let parser = SelectorParser {
             stylesheet_origin: Origin::Author,
@@ -1137,11 +1152,7 @@ impl CssomSheet {
             for_supports_rule: false,
         };
         let mut input = cssparser::Parser::new(text);
-        let Ok(selectors) = selectors::SelectorList::parse(
-            &parser,
-            &mut input,
-            selectors::parser::ParseRelative::No,
-        ) else {
+        let Ok(selectors) = selectors::SelectorList::parse(&parser, &mut input, relative) else {
             return false;
         };
         if input.expect_exhausted().is_err() || rejects_selectors(&selectors) {
@@ -1415,6 +1426,24 @@ mod tests {
             sheet.rule_css_text(&[0]),
             ".z { pointer-events: visiblepainted; }"
         );
+    }
+
+    #[test]
+    fn nested_selector_text_parses_relative_to_its_parent() {
+        let mut sheet = CssomSheet::new(
+            ".a { .b { color: red } @media all { .m {} } } @supports (pointer-events: all) {}",
+        );
+        assert_eq!(sheet.rule_prelude(&[0, 0]), "& .b");
+        assert!(sheet.set_selector_text(&[0, 0], ".c"));
+        assert_eq!(sheet.rule_prelude(&[0, 0]), "& .c");
+        assert!(sheet.set_selector_text(&[0, 0], "> .c"));
+        assert_eq!(sheet.rule_prelude(&[0, 0]), "& > .c");
+        // Under a nested group rule too.
+        assert!(sheet.set_selector_text(&[0, 1, 0], ".n"));
+        assert_eq!(sheet.rule_prelude(&[0, 1, 0]), "& .n");
+        // A top-level rule takes no leading combinator.
+        assert!(!sheet.set_selector_text(&[0], "> .x"));
+        assert_eq!(sheet.rule_prelude(&[1]), "(pointer-events: all)");
     }
 
     fn contents(sheet: &CssomSheet) -> Arc<StylesheetContents> {
