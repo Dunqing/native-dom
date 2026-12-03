@@ -444,8 +444,10 @@ function checkRemovedOptions(options: unknown): void {
   if (typeof process === "undefined") {
     return;
   }
+  // Only the values that turned the old switches on (0.0.10 read them as /^(1|true|yes)$/i), so a
+  // CI config that sets them to 0 or leaves them empty keeps working.
   for (const [name, replacement] of removedEnvironmentVariables) {
-    if (process.env[name] !== undefined) {
+    if (/^(1|true|yes)$/i.test(process.env[name] ?? "")) {
       throw new Error(`@native-dom/vitest: ${name} was removed; ${replacement}`);
     }
   }
@@ -527,16 +529,20 @@ export const environment: Environment = {
       teardown(global) {
         const teardownProfile = startProfile();
         const teardownStart = mark(teardownProfile);
-        // Vitest runs this only as the worker stops, so dropping native state now would
-        // cost time and free nothing the exit doesn't.
-        window._closeBeforeExit();
-        if (runtimeStatsEnabled) {
-          emitRuntimeStats();
-          setRuntimeStatsEnabled(false);
+        try {
+          // Vitest runs this only as the worker stops, so dropping native state now would
+          // cost time and free nothing the exit doesn't.
+          window._closeBeforeExit();
+          if (runtimeStatsEnabled) {
+            emitRuntimeStats();
+            setRuntimeStatsEnabled(false);
+          }
+        } finally {
+          // The globals go back even when closing the window throws.
+          restoreGlobals(global, keys, globalDescriptors);
+          releaseUnforgeableLocation(global);
+          restoreNamedProperties();
         }
-        restoreGlobals(global, keys, globalDescriptors);
-        releaseUnforgeableLocation(global);
-        restoreNamedProperties();
         profileRecord(teardownProfile, "totalMs", teardownStart);
         emitProfile("teardown", teardownProfile, {
           globalKeys: keys.size

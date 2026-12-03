@@ -1,6 +1,7 @@
 import type { AddressInfo } from "node:net";
 import { describe, expect, it, vi } from "vite-plus/test";
 import { hostLazyGlobalNames } from "@native-dom/runtime/internal";
+import { Window } from "@native-dom/runtime";
 import { register, unregister } from "@native-dom/runtime/register";
 import { environment } from "./index.js";
 import { fileResetKey, type FileReset } from "./node/file-reset.js";
@@ -874,10 +875,29 @@ describe("native-dom Vitest environment", () => {
       process.env[name] = "1";
       try {
         await expect(setupEnvironment()).rejects.toThrow(`${name} was removed; remove`);
+        // Values that left the old switch off still work.
+        for (const off of ["0", "", "false"]) {
+          process.env[name] = off;
+          await (await setupEnvironment()).teardown();
+        }
       } finally {
         delete process.env[name];
       }
     }
+  });
+
+  it("restores the globals when closing the window throws", async () => {
+    const { global, teardown } = await setupEnvironment();
+    expect(Object.hasOwn(global, "document")).toBe(true);
+    const close = vi.spyOn(Window.prototype, "_closeBeforeExit").mockImplementation(() => {
+      throw new Error("close failed");
+    });
+    try {
+      await expect(teardown()).rejects.toThrow("close failed");
+    } finally {
+      close.mockRestore();
+    }
+    expect(Object.hasOwn(global, "document")).toBe(false);
   });
 
   it("fails with a TypeError for an unknown or misspelled option and a non-boolean layout", async () => {
