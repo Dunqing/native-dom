@@ -183,3 +183,6 @@ Follow-ups reported by workers after the finishing rule (decisions.md 2026-12-01
 - (from t284 F08, 2026-12-03) A static list's nodes moved after the list was made into another detached tree that a sweep groups can still lose their wrappers (pins hold nodes, not groups); the list keeps only its context node's group.
 - (from t284 F08, 2026-12-03) NodeList proxy: a NodeList whose prototype was replaced throws 'target.namedItem is not a function' for unknown properties (tampered-2's real-gap), pre-existing.
 - (from t284 F08, 2026-12-03) Base worktree /home/user/nd-base and target dir /home/user/nd-base-target were left in this container (local only).
+- (from t322 F22, 2026-12-03) filter: url(#f) and marker-start: url(#k) don't parse in Stylo's Servo build (t251 cssom case 1 still differs on those two; finding 23, not in stylo-servo-gaps.md).
+- (from t322 F22, 2026-12-03) E:CS13's 'first rule.style read is O(index)' (_styloPath uses indexOf) is not changed here; it belongs with F40's live rule lists.
+- (from t322 F22, 2026-12-03) No real-world suite runs a speedy-mode CSS-in-JS library (MUI's Emotion uses text nodes in tests); a Griffel/Stitches/JSS suite would let insertRule cost be tracked end to end.
