@@ -119,30 +119,36 @@ export default class NativeDomEnvironment extends TestEnvironment {
  * left on `Element.prototype` pins the file's context the same way. The baseline is taken
  * at the first setup, and a property the runtime adds later joins it when a teardown first
  * sees it, so each file pays for one scan, not a copy.
+ *
+ * jest-environment-node also gives every file the worker's own `Buffer`, `ArrayBuffer` and
+ * `Uint8Array`, which jsdom's environment doesn't, so a polyfill a file installs on them
+ * (core-js's `Uint8Array.prototype.setFromBase64`) would pin that file's context too: they
+ * join the baseline. A few constructors are made per window (`Audio`, `Image`,
+ * `DOMParser`, …) and close over its document; the second setup drops what isn't in its
+ * own globals, so the baseline doesn't keep the first window and its file alive.
  */
 let interfaceBaseline: Map<object, Map<PropertyKey, PropertyDescriptor>> | null = null;
+let interfaceBaselineShared = false;
 
 function recordInterfaces(global: object, globals: ReadonlyMap<string, unknown>): () => void {
   if (!interfaceBaseline) {
     const baseline = new Map<object, Map<PropertyKey, PropertyDescriptor>>();
-    const record = (target: unknown) => {
-      if ((typeof target === "function" || typeof target === "object") && target !== null) {
-        if (!baseline.has(target)) {
-          const descriptors = Object.getOwnPropertyDescriptors(target);
-          baseline.set(
-            target,
-            new Map(Reflect.ownKeys(descriptors).map((key) => [key, descriptors[key as string]]))
-          );
-        }
-      }
-    };
-    for (const [name, value] of globals) {
-      if (typeof value === "function" && isClassLike(name)) {
-        record(value);
-        record((value as { prototype?: unknown }).prototype);
-      }
+    for (const target of interfaceTargets(global, globals)) {
+      const descriptors = Object.getOwnPropertyDescriptors(target);
+      baseline.set(
+        target,
+        new Map(Reflect.ownKeys(descriptors).map((key) => [key, descriptors[key as string]]))
+      );
     }
     interfaceBaseline = baseline;
+  } else if (!interfaceBaselineShared) {
+    const shared = interfaceTargets(global, globals);
+    for (const target of interfaceBaseline.keys()) {
+      if (!shared.has(target)) {
+        interfaceBaseline.delete(target);
+      }
+    }
+    interfaceBaselineShared = true;
   }
   const baseline = interfaceBaseline;
   const contextFunction = (global as { Function: FunctionConstructor }).Function;
@@ -187,6 +193,37 @@ function recordInterfaces(global: object, globals: ReadonlyMap<string, unknown>)
       }
     }
   };
+}
+
+/** The interface objects a file can patch: the window's classes and the worker's typed arrays. */
+function interfaceTargets(global: object, globals: ReadonlyMap<string, unknown>): Set<object> {
+  const targets = new Set<object>();
+  const add = (target: unknown) => {
+    if ((typeof target === "function" || typeof target === "object") && target !== null) {
+      targets.add(target);
+    }
+  };
+  const addClass = (value: unknown) => {
+    add(value);
+    add((value as { prototype?: unknown }).prototype);
+  };
+  for (const [name, value] of globals) {
+    if (typeof value === "function" && isClassLike(name)) {
+      addClass(value);
+    }
+  }
+  const shared = global as { Buffer?: unknown; ArrayBuffer?: unknown; Uint8Array?: unknown };
+  for (const value of [shared.Buffer, shared.ArrayBuffer, shared.Uint8Array]) {
+    // Only the worker's own: a file's would be released with its context anyway.
+    if (value instanceof Function) {
+      addClass(value);
+    }
+  }
+  if (typeof shared.Uint8Array === "function" && targets.has(shared.Uint8Array)) {
+    // %TypedArray%, where polyfills of the methods every typed array shares go.
+    addClass(Object.getPrototypeOf(shared.Uint8Array));
+  }
+  return targets;
 }
 
 /**

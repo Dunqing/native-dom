@@ -1,10 +1,14 @@
-import { runInContext } from "node:vm";
-import { describe, expect, it } from "vite-plus/test";
+import { setFlagsFromString } from "node:v8";
+import { runInContext, runInNewContext } from "node:vm";
+import { describe, expect, it, vi } from "vite-plus/test";
 import NativeDomEnvironment from "./index.js";
 
 type EnvironmentConfig = ConstructorParameters<typeof NativeDomEnvironment>[0];
 
-function createEnvironment(testEnvironmentOptions: object = {}): NativeDomEnvironment {
+function createEnvironment(
+  testEnvironmentOptions: object = {},
+  Environment: typeof NativeDomEnvironment = NativeDomEnvironment
+): NativeDomEnvironment {
   const config = {
     globalConfig: {},
     projectConfig: {
@@ -14,7 +18,7 @@ function createEnvironment(testEnvironmentOptions: object = {}): NativeDomEnviro
       injectGlobals: true
     }
   } as unknown as EnvironmentConfig;
-  return new NativeDomEnvironment(config, {
+  return new Environment(config, {
     console,
     docblockPragmas: {},
     testPath: "test.js"
@@ -327,7 +331,61 @@ describe("@native-dom/jest-environment", () => {
     expect(run(second, `"notInBaseline" in Element.prototype`)).toBe(false);
     await second.teardown();
   });
+
+  it("undoes a file's polyfills on the worker's typed arrays", async () => {
+    // jest-environment-node gives every file the worker's own Uint8Array and Buffer.
+    const first = createEnvironment();
+    await first.setup();
+    expect(run(first, "Uint8Array")).toBe(Uint8Array);
+    run(
+      first,
+      `Uint8Array.prototype.fileToHex = function () {};
+       Object.getPrototypeOf(Uint8Array.prototype).fileAt = function () {};
+       Buffer.prototype.fileWrite = function () {};
+       ArrayBuffer.fileIsView = function () {};`
+    );
+    await first.teardown();
+    const second = createEnvironment();
+    await second.setup();
+    expect(
+      run(
+        second,
+        `["fileToHex" in Uint8Array.prototype, "fileAt" in Uint8Array.prototype,
+          "fileWrite" in Buffer.prototype, "fileIsView" in ArrayBuffer]`
+      )
+    ).toEqual([false, false, false, false]);
+    await second.teardown();
+  });
+
+  it("doesn't keep the worker's first window alive", async () => {
+    // The baseline belongs to the module: take a fresh one, so this file is the first.
+    vi.resetModules();
+    const { default: FreshEnvironment } = await import("./index.js");
+    const create = () => createEnvironment({}, FreshEnvironment);
+    let first: NativeDomEnvironment | null = create();
+    await first.setup();
+    const document = new WeakRef(run<object>(first, "document"));
+    await first.teardown();
+    first = null;
+    for (let i = 0; i < 2; i++) {
+      const next = create();
+      await next.setup();
+      await next.teardown();
+    }
+    // A collection can miss it while a V8 job still holds a handle to the first file's
+    // context (seen as a "Handle scope" root): collect again in later tasks.
+    for (let round = 0; round < 20 && document.deref(); round++) {
+      await new Promise((resolve) => setImmediate(resolve));
+      collectGarbage();
+    }
+    expect(document.deref()).toBeUndefined();
+  });
 });
+
+function collectGarbage(): void {
+  setFlagsFromString("--expose-gc");
+  (runInNewContext("gc") as () => void)();
+}
 
 /**
  * Runs `body` with the process's uncaught exception and unhandled rejection listeners
