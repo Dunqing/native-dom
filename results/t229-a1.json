@@ -1,0 +1,60 @@
+{
+  "task": "t229",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "1a1ed2e (main, parent 4e4e7bf)",
+  "wip_branch": "wip/perf-2-t229",
+  "gate": "AGENTS.md gate (incl. release:packages:pack) passed on 1a1ed2e's tree after the last rebase; earlier rebases each passed it too",
+  "summary": [
+    "img/new Image() load in browser mode as Chromium 158: data: in process, http(s)/blob: through the window's fetch, file: into file: documents; load/error in a task on host timers; complete, naturalWidth/Height, currentSrc, decode() (EncodingError on broken/no source); srcset per the HTML Standard parser with DPR selection; crossorigin/referrerpolicy restart only on a state change; loading=lazy waits while detached or not rendered; a per-document list of available images (<=512 URLs, <=8 KB each) makes a repeated URL complete at once (Base UI's cached-image path). Images in the initial markup and in innerHTML/outerHTML/insertAdjacentHTML/fragments start after the parse.",
+    "Memory-first: only the header is read (PNG/GIF/JPEG/WebP/BMP/ICO/AVIF/SVG), a fetch/file read stops once it arrives; no pixel buffers; per-element state only once it loads (prototype default null), freed with the element; window close and reused-worker reset abort loads.",
+    "Decision (docs/design/image-loading.md): loading is on only in browser mode, through an internal runtime option (imageLoadingOption) that @native-dom/vitest/browser sets, like integer timer ids. The Node environments keep the jsdom-like behavior (nothing loads): with loading on everywhere, Mantine's Avatar test failed on React's act() warning from an image error event. Whether to expose the switch as a user option is open.",
+    "Probes img.mjs I1-I4 match Chromium (I1 [true,0,''], I2 [[true,false,0],['load'],true,1,1], I3 ['ok',1], I4 [['error'],true]). base-ui-solid browser mode +9 (Avatar 0 failures)."
+  ],
+  "measured_on": {
+    "binding": "release --features layout, same md5 on both sides of each A/B (native code unchanged by this task)",
+    "machine": "4 vCPU cloud container, Node 22",
+    "ci": "CI disabled until release; not run"
+  },
+  "browser_mode": {
+    "note": "bench:browser native-dom mode, clean bench:real:install without @testing-library/user-event, parent vs head on the same machine and binding. Last full 7-project A/B on base d41253b; base-ui-solid alone re-checked on e18b853 (10145 pass, 24 fail, Avatar 0) and earlier bases.",
+    "base-ui-solid": "10107 -> 10116 passed (62 -> 53 failed); Avatar 9 fixed, 0 new failures",
+    "vuetify": "1403/1491 -> 1403/1491 (brief baseline 1393)",
+    "bits-ui": "1606 -> 1607 (pin-input ArrowLeft, not image-related; likely flake)",
+    "umbraco-ui": "1087 -> 1087",
+    "bootstrap": "1656 -> 1656",
+    "preact": "1481 -> 1481",
+    "vueuse": "748 -> 748"
+  },
+  "wpt": {
+    "full_manifest": "0 unexpected on the e18b853-based commit (99576/106673); earlier bases also 0 unexpected",
+    "records": "intersection-observer/img-lazy-loading-not-blocked-by-img-outside-viewport.html: (harness) fail -> 1 passing subtest; html/interaction/focus/the-autofocus-attribute/autofocus-area.html: (harness) fail -> its subtest runs and fails (named --allow-pass-drops, no passing subtest lost)",
+    "the-img-element": "not in the manifest; run with a local manifest entry on 23b0f92 base: 375/866 (parent) -> 622/890; 256 gained, 9 lost that passed only because nothing loaded: 5 picture decode (picture unsupported), 1 needs WPT's Python server, 3 lazy-loading tests that need viewport geometry",
+    "runner": "WPT worker sets the imageLoading option, serves WPT's static images from the checkout through fetch, checks out /images/, and delays the window load event only while images are pending"
+  },
+  "happy_dom_upstream": "0 unexpected; totals identical to main's report (5232 pass, 231 expected-fail) since the Node default is unchanged",
+  "realworld": {
+    "suites": "14 (default + extended) on the 23b0f92-based build with loading off in Node: 13 pass with their known failures; mantine passes after the browser-mode-only switch (it failed with loading on everywhere: Avatar act() warning)",
+    "lexical": "6 DateTimeComponent tests fail on the parent install too (pre-existing, date-dependent: 'expected a day to pick'); not this change"
+  },
+  "performance": {
+    "screen": "vs d41253b with A/A, 5 runs: runtime dist +1.8% (~24 KB), import-runtime JS allocated +0.5%, retained +0.3%, external +30 KB; import CPU 49/52/53 ms base/head/aa (within A/A); create-element, parse, style, layout, events, env-setup, jest-file-cycle within spread",
+    "timing_pss": "base d41253b vs head vs A/A (installs from packed tarballs, rotating, 4 rounds after a warmup, --maxWorkers=4, peak PSS of the process tree). base-ui-solid Avatar files (images): wall 22.9/4.5/23.0 s (base fails 9 tests, 3 by 5 s timeouts), peak PSS 849/822/831 MB, within A/A. base-ui-solid slice without Avatar (checkbox, switch, toggle, tabs, accordion, slider): wall 16.36/16.62/16.68 s, PSS 1179/1174/1170 MB. Preact (no images; 6 rounds after moving the switch check before the <img scan): wall 12.31/12.44/12.25 s, PSS 639/623/622 MB.",
+    "node_envs": "no behavior change (loading off; one property read and a few string compares per src-like attribute write)"
+  },
+  "gotchas": [
+    "Main moved 4 times during verification; the last two gate runs needed a rebase-gate-push script that pushes only if main didn't move (landed on the second try).",
+    "After a rebase, pnpm -w test reads jest-environment's runtime dist: run pnpm -w build first or jest-environment tests fail on new runtime exports (checkBrowserOption).",
+    "A merge silently moved a hook call into the wrong branch of insertAdjacentHTML (TS2448 caught it); a regression test now covers insertAdjacentHTML/outerHTML loading.",
+    "The WPT runner's await before the load event shifted timing for ~22 unrelated files; wait only when images are pending.",
+    "Test environments install a different global as document.defaultView: runtime internals must go through document._associatedWindow."
+  ],
+  "follow_ups": [
+    "picture/source selection for img (5 WPT decode-picture subtests)",
+    "images in cloneNode/importNode subtrees start only when read (Solid templates with static src): consider a cheap trigger",
+    "lazy images: viewport test with layout on (3 WPT lazy tests)",
+    "decide whether to expose image loading as a public Window/environment option",
+    "lexical DateTimeComponent 6 failures (pre-existing, date-dependent) need a known-failure entry or fix",
+    "tests/compat/wpt/report.json on main doesn't include this task's two record changes until the next full-run refresh (pass-counts.json does)"
+  ]
+}
