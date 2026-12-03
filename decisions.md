@@ -470,3 +470,7 @@ The report session told the user t191's findings (from its transcript, no result
 ## 2026-12-03 ~01:57 — release waits for t246 (relayed by report session session_018ogydaLauH3f8FbUEtSPcx)
 
 The report session asked: "Should the release also wait for t246? I recommend yes." The user: "yes". t245 (release-commit verification) and t190 depend on t246 as well as t243 and t244. t246 (native-core layout geometry/zoom) and t244 (runtime IDL reflection, SVG interfaces, wrapper-factory) don't share files; t246's brief keeps it off t244's files.
+
+## 2026-12-03 ~03:06 — t246 follow-ups as one task (the user, in t246's worker session; relayed by that worker)
+
+t246's worker (session_018ogydZ9XrgbhWQb5A9CuNe) asked the user whether to queue its two follow-ups ((1) currentCSSZoom and zoom-adjusted client/offset/scroll geometry for the remaining Vuetify VOverlay zoom tests; (2) unzoomed getComputedStyle used width/height/margin/padding). The user: "queue 1 and 2 as one task". The worker said it recommends a dispatcher task and that it is not a release dependency (the 4 tests failed at 134257f too); the user didn't say otherwise. Added t247 (not a release dependency); t242 runs after it (shared layout/ files).

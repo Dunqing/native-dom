@@ -3,7 +3,8 @@
   "title": "Reorganization R5: remove the remaining runtime import cycles (late binding), drop load-order.ts",
   "depends_on": [
     "t190",
-    "t221"
+    "t221",
+    "t247"
   ],
   "files": [
     "packages/runtime/src cycle members: events/ui-events, forms, platform/form-data; custom-element-lifecycle, custom-elements; layout/layout, layout/rendering, layout/scrolling, svg/geometry; html/canvas, html/media; load-order.ts"
