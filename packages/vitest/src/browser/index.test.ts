@@ -582,13 +582,18 @@ describe("nativeDomBrowser() with reused workers", () => {
 describe("refreshWarmModulesAfterEntry()", () => {
   function fakeState() {
     const calls: string[] = [];
+    // A cached module without a source map, which Vitest reads itself.
+    const tmp = join(mkdtempSync(join(tmpdir(), "nd-warm-")), "a");
+    writeFileSync(tmp, "export {};");
     const warm = {
-      "/src/a.ts": {
+      "/src/a.ts": { cached: true, tmp, file: "/src/a.ts", id: "/src/a.ts", url: "/src/a.ts" },
+      // Its cache file was deleted since the snapshot.
+      "/src/gone.ts": {
         cached: true,
-        tmp: "/tmp/a",
-        file: "/src/a.ts",
-        id: "/src/a.ts",
-        url: "/src/a.ts"
+        tmp: `${tmp}-gone`,
+        file: "/src/gone.ts",
+        id: "/src/gone.ts",
+        url: "/src/gone.ts"
       },
       "\0virtual": { externalize: "x", type: "module" }
     };
@@ -622,8 +627,10 @@ describe("refreshWarmModulesAfterEntry()", () => {
     expect(await state.rpc.fetch("/@id/__x00__virtual", "/test/a.test.ts", "client")).toBe(
       warm["\0virtual"]
     );
-    // Not in the snapshot, the entry itself, another environment: the server answers.
+    // Not in the snapshot, its cache file gone, the entry itself, another environment: the
+    // server answers.
     await state.rpc.fetch("/src/b.ts", "/test/a.test.ts", "client");
+    await state.rpc.fetch("/src/gone.ts", "/test/a.test.ts", "client");
     await state.rpc.fetch("/src/a.ts", undefined, "client");
     await state.rpc.fetch("/src/a.ts", "/test/a.test.ts", "ssr");
     expect(calls).toEqual([
@@ -632,8 +639,21 @@ describe("refreshWarmModulesAfterEntry()", () => {
       "fetch /test/a.test.ts -",
       "warm client /test/a.test.ts",
       "fetch /src/b.ts /test/a.test.ts",
+      "fetch /src/gone.ts /test/a.test.ts",
       "fetch /src/a.ts -",
       "fetch /src/a.ts /test/a.test.ts"
+    ]);
+  });
+
+  it("takes a new snapshot for each test file a reused worker runs", async () => {
+    const { calls, state } = fakeState();
+    await state.rpc.fetch("/test/a.test.ts", undefined, "client");
+    await state.rpc.fetch("/test/a.test.ts", undefined, "client");
+    state.ctx = { files: [{ filepath: "/test/b.test.ts" }] };
+    await state.rpc.fetch("/test/b.test.ts", undefined, "client");
+    expect(calls.filter((call) => call.startsWith("warm"))).toEqual([
+      "warm client /test/a.test.ts",
+      "warm client /test/b.test.ts"
     ]);
   });
 

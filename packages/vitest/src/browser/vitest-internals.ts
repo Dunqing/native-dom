@@ -27,7 +27,7 @@
 // selectorEngine, and the `vitest/browser` API. They are checked against the
 // one Vitest major this package supports (AGENTS.md: only the latest), and
 // checkVitestVersions() refuses any other with an error naming the package.
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 
@@ -311,9 +311,12 @@ export function refreshWarmModulesAfterEntry(
 ): void {
   const rpc: WorkerRpc | undefined = state?.rpc;
   if (!rpc || refreshedRpcs.has(rpc)) return;
-  const files = new Set<string>((state.ctx?.files ?? []).map((file: any) => file.filepath));
+  // The run's test files, read when an entry is fetched: a reused worker runs several.
+  const files = () => (state.ctx?.files ?? []).map((file: any) => file.filepath as string);
   let snapshot: Promise<Record<string, any> | null> | undefined;
   let snapshotEnvironment: string | undefined;
+  // The test file the snapshot was taken for. A reused worker's next file takes its own.
+  let snapshotEntry: string | undefined;
   async function fetch(...args: FetchArgs) {
     const [id, importer, environment] = args;
     if (snapshot && importer != null && environment === snapshotEnvironment) {
@@ -323,12 +326,20 @@ export function refreshWarmModulesAfterEntry(
       const hit =
         warm &&
         (Object.hasOwn(warm, id) ? warm[id] : Object.hasOwn(warm, rawId) ? warm[rawId] : undefined);
-      if (hit) return hit;
+      // A `cached` hit whose file is gone goes to the server, as Vitest's own snapshot path
+      // falls back: Vitest reads the file of a `cached` fetch result without a fallback.
+      if (hit && !(hit.cached && typeof hit.tmp === "string" && !existsSync(hit.tmp))) {
+        return hit;
+      }
     }
     const result = readCachedModule(await rpc!.fetch(...args));
-    if (!snapshot && importer == null && result?.file && files.has(result.file)) {
-      snapshotEnvironment = environment;
-      snapshot = rpc!.fetchWarmModules(environment, [...files]).then(readWarmModules, () => null);
+    if (importer == null && result?.file && result.file !== snapshotEntry) {
+      const entries = files();
+      if (entries.includes(result.file)) {
+        snapshotEntry = result.file;
+        snapshotEnvironment = environment;
+        snapshot = rpc!.fetchWarmModules(environment, entries).then(readWarmModules, () => null);
+      }
     }
     return result;
   }
