@@ -228,10 +228,8 @@ export class Element extends Node {
       const prefix = this.prefix;
       name = prefix === null ? this.localName : `${prefix}:${this.localName}`;
     }
-    if (document._hasRecordedNamespace(this._id)) {
-      this.#tagName = name;
-      this.#tagNameDocument = document;
-    }
+    this.#tagName = name;
+    this.#tagNameDocument = document;
     return name;
   }
 
@@ -1527,12 +1525,8 @@ export class Element extends Node {
     if (lowercase === null) {
       lowercase =
         this._document.contentType === "text/html" && this.namespaceURI === HTML_NAMESPACE;
-      // An element's namespace is fixed once it is recorded; until then it may still be
-      // inferred from a future parent, so the answer is not kept.
-      if (
-        this._document._hasRecordedNamespace(this._id) &&
-        !Object.hasOwn(this, elementNamespaceURISymbol)
-      ) {
+      // An element's namespace is fixed when it is created (the native store records it).
+      if (!Object.hasOwn(this, elementNamespaceURISymbol)) {
         this.#lowercasesAttributeNames = lowercase;
       }
     }

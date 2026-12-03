@@ -12,7 +12,7 @@ import {
 } from "./index.js";
 
 describe("wrapper metadata binding", () => {
-  it("agrees with scalar reads for all node kinds and observes parent changes", () => {
+  it("agrees with scalar reads for all node kinds", () => {
     const native = parseHtmlDocumentNative("<!doctype html><main>text</main>");
     const root = native.documentNode();
     const element = native.querySelector(root, "main")!;
@@ -21,7 +21,7 @@ describe("wrapper metadata binding", () => {
     const out = new Float64Array(3).fill(-42);
     const check = (id: number) => {
       expect(native.readNodeMetadata(id, out)).toBe(native.nodeName(id));
-      expect([...out]).toEqual([native.nodeType(id), native.parentNode(id) ?? -1, -42]);
+      expect([...out]).toEqual([native.nodeType(id), native.elementNamespaceCode(id), -42]);
     };
     for (const id of [
       root,

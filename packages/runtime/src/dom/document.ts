@@ -114,9 +114,9 @@ import {
   invalidSelectorError,
   isValidElementLocalName,
   LOWERCASE_ASCII_NAME,
-  MATHML_ANNOTATION_XML_HTML_ENCODINGS,
   MATHML_NAMESPACE,
   NATIVE_NAMESPACE_URIS,
+  SVG_ADJUSTED_TAG_NAMES,
   NO_NODE,
   normalizeSelectorForMethod,
   ownDocument,
@@ -2717,7 +2717,7 @@ export class Document extends Node {
     if (recorded !== undefined) {
       return recorded;
     }
-    return this.#inferNamespaceFor(id, this._native.nodeName(id));
+    return this.#storeNamespace(this._native.elementNamespaceCode(id));
   }
 
   /** The namespace an element created by createElement keeps on its wrapper. */
@@ -2726,12 +2726,20 @@ export class Document extends Node {
     return wrapper instanceof Element ? wrapper._recordedNamespace : undefined;
   }
 
-  _hasRecordedNamespace(id: NodeId): boolean {
-    return this.#namespaces.has(id) || this.#wrapperNamespace(id) !== undefined;
-  }
-
   _localNameFor(id: NodeId, nodeName: string): string {
-    return this.#localNames.get(id) ?? nodeName.toLowerCase();
+    const recorded = this.#localNames.get(id);
+    if (recorded !== undefined) {
+      return recorded;
+    }
+    const localName = nodeName.toLowerCase();
+    // The store keeps names in lowercase; a parsed SVG element (or a clone of one) has the
+    // parser's camel case (clipPath). One createElementNS made keeps its names on the wrapper.
+    const adjusted = SVG_ADJUSTED_TAG_NAMES.get(localName);
+    return adjusted !== undefined &&
+      this.#wrapperNamespace(id) === undefined &&
+      this._namespaceFor(id) === SVG_NAMESPACE
+      ? adjusted
+      : localName;
   }
 
   /** The local name createElementNS recorded for `id`, if any (parsed elements have none). */
@@ -2773,57 +2781,14 @@ export class Document extends Node {
     }
   }
 
-  #inferNamespaceFor(id: NodeId, nodeName: string, knownParent?: NodeId | null): string {
-    const localName = nodeName.toLowerCase();
-    if (localName === "svg") {
-      this.#namespaces.set(id, SVG_NAMESPACE);
-      return SVG_NAMESPACE;
-    }
-    if (localName === "math") {
-      this.#namespaces.set(id, MATHML_NAMESPACE);
-      return MATHML_NAMESPACE;
-    }
-    const parentId = knownParent === undefined ? this._native.parentNode(id) : knownParent;
-    if (parentId != null) {
-      const parentNamespace = this._namespaceFor(parentId);
-      // Children of <foreignObject> are HTML; foreignObject itself is SVG.
-      if (
-        parentNamespace === SVG_NAMESPACE &&
-        (localName === "foreignobject" ||
-          this._native.nodeName(parentId).toLowerCase() !== "foreignobject")
-      ) {
-        this.#namespaces.set(id, SVG_NAMESPACE);
-        return SVG_NAMESPACE;
-      }
-      if (parentNamespace === MATHML_NAMESPACE) {
-        if (this.#isMathMLAnnotationXmlHtmlIntegrationPoint(parentId)) {
-          this.#namespaces.set(id, HTML_NAMESPACE);
-          return HTML_NAMESPACE;
-        }
-        this.#namespaces.set(id, MATHML_NAMESPACE);
-        return MATHML_NAMESPACE;
-      }
-    }
-    if (parentId != null) {
-      this.#namespaces.set(id, HTML_NAMESPACE);
-    } else if (this.#contentType === "text/html") {
-      // A parentless element has nothing to infer from, so read the namespace its creator
-      // gave it (the parser or a clone of it) and keep it, as an element's namespace is fixed.
-      const namespace = NATIVE_NAMESPACE_URIS[this._native.elementNamespaceCode(id)];
-      if (namespace !== undefined) {
-        this.#namespaces.set(id, namespace);
-        return namespace;
-      }
-    }
-    return HTML_NAMESPACE;
-  }
-
-  #isMathMLAnnotationXmlHtmlIntegrationPoint(id: NodeId): boolean {
-    if (this._native.nodeName(id).toLowerCase() !== "annotation-xml") {
-      return false;
-    }
-    const encoding = this._native.getAttribute(id, "encoding")?.trim().toLowerCase();
-    return encoding !== undefined && MATHML_ANNOTATION_XML_HTML_ENCODINGS.has(encoding);
+  /**
+   * The namespace of an element the document keeps no URI for, from the native store's code
+   * (`elementNamespaceCode`): the parser, cloneNode and createElement record it there. The
+   * store keeps no URI for another namespace; createElementNS and a fragment parse in such a
+   * context (`_recordParsedOtherNamespaces`) keep it in #namespaces, so code 3 here is none.
+   */
+  #storeNamespace(code: number): string | null {
+    return NATIVE_NAMESPACE_URIS[code] ?? (code === 3 ? null : HTML_NAMESPACE);
   }
 
   #cacheHtmlDocumentNamespaces(): void {
@@ -3129,7 +3094,6 @@ export class Document extends Node {
 
     const nodeName = this._native.readNodeMetadata(id, wrapMetadata);
     const nodeType = wrapMetadata[0];
-    const parentId = wrapMetadata[1] < 0 ? null : wrapMetadata[1];
     const wrapper =
       nodeType === Node.TEXT_NODE
         ? new Text(this, id, nodeName)
@@ -3144,10 +3108,10 @@ export class Document extends Node {
                 : this.#createElementWrapper(
                     id,
                     nodeName,
-                    // Same as `_namespaceFor(id)`, reusing the name and parent read above.
+                    // Same as `_namespaceFor(id)`, reusing the namespace code read above.
                     this.#namespaces.has(id)
                       ? (this.#namespaces.get(id) ?? null)
-                      : this.#inferNamespaceFor(id, nodeName, parentId)
+                      : this.#storeNamespace(wrapMetadata[1])
                   );
     this.#rememberFound(id, wrapper);
     if (runtimeStats.enabled) {

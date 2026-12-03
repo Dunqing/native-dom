@@ -24,6 +24,7 @@ it("switches MathML annotation-xml HTML integration points back to HTML", () => 
   expect(htmlChild?.namespaceURI).toBe("http://www.w3.org/1999/xhtml");
   expect(htmlDescendant).toBeInstanceOf(window.HTMLElement);
   expect(htmlDescendant?.namespaceURI).toBe("http://www.w3.org/1999/xhtml");
-  expect(mathDescendant).toBeInstanceOf(window.MathMLElement);
-  expect(mathDescendant?.namespaceURI).toBe("http://www.w3.org/1998/Math/MathML");
+  // mi is a MathML text integration point too: its HTML children are HTML (Chromium).
+  expect(mathDescendant).toBeInstanceOf(window.HTMLElement);
+  expect(mathDescendant?.namespaceURI).toBe("http://www.w3.org/1999/xhtml");
 });

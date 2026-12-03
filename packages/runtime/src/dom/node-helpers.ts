@@ -285,6 +285,52 @@ export const MATHML_NAMESPACE = "http://www.w3.org/1998/Math/MathML";
 export const XML_NAMESPACE = "http://www.w3.org/XML/1998/namespace";
 export const XMLNS_NAMESPACE = "http://www.w3.org/2000/xmlns/";
 // `elementNamespaceCode` results 0 to 2; other codes have no entry.
+/**
+ * The SVG element names the HTML parser adjusts to camel case ("adjust SVG tag names"), by
+ * their lowercase form, which is how the native store keeps them.
+ */
+export const SVG_ADJUSTED_TAG_NAMES: ReadonlyMap<string, string> = new Map(
+  [
+    "altGlyph",
+    "altGlyphDef",
+    "altGlyphItem",
+    "animateColor",
+    "animateMotion",
+    "animateTransform",
+    "clipPath",
+    "feBlend",
+    "feColorMatrix",
+    "feComponentTransfer",
+    "feComposite",
+    "feConvolveMatrix",
+    "feDiffuseLighting",
+    "feDisplacementMap",
+    "feDistantLight",
+    "feDropShadow",
+    "feFlood",
+    "feFuncA",
+    "feFuncB",
+    "feFuncG",
+    "feFuncR",
+    "feGaussianBlur",
+    "feImage",
+    "feMerge",
+    "feMergeNode",
+    "feMorphology",
+    "feOffset",
+    "fePointLight",
+    "feSpecularLighting",
+    "feSpotLight",
+    "feTile",
+    "feTurbulence",
+    "foreignObject",
+    "glyphRef",
+    "linearGradient",
+    "radialGradient",
+    "textPath"
+  ].map((name) => [name.toLowerCase(), name])
+);
+
 export const NATIVE_NAMESPACE_URIS: readonly (string | undefined)[] = [
   HTML_NAMESPACE,
   SVG_NAMESPACE,
@@ -292,7 +338,6 @@ export const NATIVE_NAMESPACE_URIS: readonly (string | undefined)[] = [
 ];
 const elementIsValueSymbol = Symbol.for("isValue");
 export const processingInstructionDataSymbol = Symbol.for("nativeDom.processingInstructionData");
-export const MATHML_ANNOTATION_XML_HTML_ENCODINGS = new Set(["application/xhtml+xml", "text/html"]);
 
 /** Splits a qualified name into its prefix (null when unprefixed) and local name. */
 /**

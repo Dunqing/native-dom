@@ -38,10 +38,7 @@ impl NativeDocument {
     pub fn element_namespace_code(&self, element_id: i64) -> Result<u32> {
         Ok(
             match self.store.element_namespace(decode_node_id(element_id)?) {
-                Ok(ElementNamespace::Html) => 0,
-                Ok(ElementNamespace::Svg) => 1,
-                Ok(ElementNamespace::MathMl) => 2,
-                Ok(ElementNamespace::Other) => 3,
+                Ok(namespace) => namespace.code(),
                 Err(_) => 4,
             },
         )

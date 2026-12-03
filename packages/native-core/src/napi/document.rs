@@ -117,8 +117,8 @@ impl NativeDocument {
         Ok(StrRet::new(name, uppercase))
     }
 
-    /// Returns the node name and writes `[nodeType, parentId]` into `out`.
-    /// A parent id of -1 denotes a node without a parent.
+    /// Returns the node name and writes `[nodeType, namespaceCode]` into `out`, with
+    /// `elementNamespaceCode`'s codes (4 for a node that isn't an element).
     #[napi(ts_return_type = "string")]
     pub fn read_node_metadata(
         &self,
@@ -127,10 +127,13 @@ impl NativeDocument {
     ) -> Result<StrRet> {
         let id = decode_node_id(node_id)?;
         let node = self.store.node(id).map_err(to_napi_error)?;
-        let parent = node.parent.map_or(-1.0, |p| encode_node_id(p) as f64);
+        let namespace = match &node.kind {
+            NodeKind::Element(element) => element.namespace.code(),
+            _ => 4,
+        };
         let slots = out.slots(0, 2)?;
         slots[0] = f64::from(self.store.node_type(id).map_err(to_napi_error)?);
-        slots[1] = parent;
+        slots[1] = f64::from(namespace);
         let (name, uppercase) = self.store.node_name_parts(id).map_err(to_napi_error)?;
         Ok(StrRet::new(name, uppercase))
     }

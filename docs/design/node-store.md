@@ -13,6 +13,14 @@ decision.
   are static atoms and allocate nothing; other names (`data-v-*`, custom
   elements) are dynamic atoms shared by every element that uses them. Stylo
   matches on the same atoms, so its sync clones them instead of interning.
+- **Namespaces are a code.** An element records HTML, SVG, MathML or another
+  namespace (`ElementNamespace`), set by the parser, `createElementNS` and
+  clones. The runtime reads it from the store (`readNodeMetadata` when it wraps
+  a node) rather than inferring it from the parent, which is wrong at HTML
+  integration points; it keeps a URI only for another namespace, which the
+  store doesn't. SVG names the parser camel-cases (`clipPath`) are stored in
+  lowercase and restored from the HTML Standard's table by the serializer and
+  the runtime's `localName`.
 - **Short strings are inline.** Attribute values and text and comment data are
   `CompactString`s, inline up to 24 bytes. Setting a value or data copies into
   the existing buffer. napi arguments that become such strings are `StrArg`s,

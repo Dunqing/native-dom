@@ -217,6 +217,16 @@ impl ElementNamespace {
     pub const SVG_URI: &'static str = "http://www.w3.org/2000/svg";
     pub const MATHML_URI: &'static str = "http://www.w3.org/1998/Math/MathML";
 
+    /// The code the runtime reads: 0 HTML, 1 SVG, 2 MathML, 3 another namespace or none.
+    pub(crate) fn code(self) -> u32 {
+        match self {
+            Self::Html => 0,
+            Self::Svg => 1,
+            Self::MathMl => 2,
+            Self::Other => 3,
+        }
+    }
+
     pub fn from_uri(uri: Option<&str>) -> Self {
         match uri {
             Some(Self::HTML_URI) => Self::Html,

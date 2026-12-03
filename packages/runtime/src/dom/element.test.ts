@@ -223,3 +223,30 @@ it("converts classList.toggle, toggleAttribute and cloneNode flags with Boolean(
   expect(document.createTextNode("x").cloneNode(1 as unknown as boolean).textContent).toBe("x");
   expect(document.importNode(element, 1 as unknown as boolean).childNodes.length).toBe(2);
 });
+
+it("gives parsed elements the parser's namespace and SVG name case, as in Chromium", () => {
+  const window = new Window();
+  const document = new window.DOMParser().parseFromString(
+    "<svg><title><b>t</b></title><desc><i>d</i></desc><foreignObject><p>f</p></foreignObject></svg>" +
+      "<math><mi><b>q</b></mi><annotation-xml encoding='text/html'><p>z</p></annotation-xml></math>",
+    "text/html"
+  );
+  expect(
+    [...document.body.querySelectorAll("*")].map(
+      (e) => `${e.localName}:${e.namespaceURI!.split("/").pop()}:${e.constructor.name}`
+    )
+  ).toEqual([
+    "svg:svg:SVGSVGElement",
+    "title:svg:SVGTitleElement",
+    "b:xhtml:HTMLElement",
+    "desc:svg:SVGDescElement",
+    "i:xhtml:HTMLElement",
+    "foreignObject:svg:SVGForeignObjectElement",
+    "p:xhtml:HTMLParagraphElement",
+    "math:MathML:MathMLElement",
+    "mi:MathML:MathMLElement",
+    "b:xhtml:HTMLElement",
+    "annotation-xml:MathML:MathMLElement",
+    "p:xhtml:HTMLParagraphElement"
+  ]);
+});
