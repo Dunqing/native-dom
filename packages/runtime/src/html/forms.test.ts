@@ -1689,3 +1689,59 @@ describe("form controls as in Chromium", () => {
     expect(animate.getSimpleDuration()).toBe(0.5);
   });
 });
+
+it("evaluates pattern without running the page's RegExp or Map patches", () => {
+  // The evaluator runs inside native style and selector calls; a patched exec that
+  // queried or styled the document there re-entered it and aborted the process.
+  const window = new Window(
+    '<!doctype html><style>input:invalid{color:rgb(255,0,0)}</style><input id=i pattern="a+|(b+)*c" value="x">'
+  );
+  const { document } = window;
+  const input = document.getElementById("i") as HTMLInputElement;
+  const patched = [
+    [RegExp.prototype, "exec"],
+    [RegExp.prototype, "test"],
+    [Map.prototype, "get"],
+    [Map.prototype, "set"]
+  ] as const;
+  const originals = patched.map(([target, name]) => target[name as keyof typeof target]);
+  let calls = 0;
+  patched.forEach(([target, name], index) => {
+    const original = originals[index] as (this: unknown, ...args: unknown[]) => unknown;
+    Object.defineProperty(target, name, {
+      configurable: true,
+      writable: true,
+      value(this: unknown, ...args: unknown[]) {
+        // Only for the pattern: the rest of the runtime may use these builtins.
+        const forPattern =
+          this instanceof RegExp ? this.source.includes("b+") : String(args[0]).includes("b+");
+        if (forPattern) {
+          calls++;
+          document.querySelectorAll("input:invalid");
+          window.getComputedStyle(input).color;
+          throw new Error("page patch");
+        }
+        return Reflect.apply(original, this, args);
+      }
+    });
+  });
+  try {
+    expect(input.matches(":invalid")).toBe(true);
+    expect(window.getComputedStyle(input).color).toBe("rgb(255, 0, 0)");
+    input.value = "aa";
+    expect(document.querySelectorAll(":invalid").length).toBe(0);
+    input.value = "bbc";
+    expect(input.validity?.patternMismatch).toBe(false);
+    input.value = "bbd";
+    expect(document.querySelectorAll(":invalid").length).toBe(1);
+  } finally {
+    patched.forEach(([target, name], index) => {
+      Object.defineProperty(target, name, {
+        configurable: true,
+        writable: true,
+        value: originals[index]
+      });
+    });
+  }
+  expect(calls).toBe(0);
+});

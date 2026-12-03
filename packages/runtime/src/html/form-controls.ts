@@ -337,6 +337,37 @@ function emailTypeMismatchMessage(element: HTMLElement, value: string): string {
 /** Compiled `pattern` attributes by source, `null` for one that doesn't compile. */
 const compiledPatterns = new Map<string, RegExp | null>();
 
+// The evaluator runs inside a native call (a style flush, a selector match), where page
+// script must not run: it could re-enter the document while native-core holds it, which
+// aborted the process. So it uses the builtins as they were when this module loaded, not
+// the page's patched RegExp.prototype.exec or Map.prototype.get. Chromium matches
+// patterns in C++, where page patches don't reach either.
+const uncurryThis = Function.prototype.bind.bind(Function.prototype.call) as <
+  T,
+  A extends unknown[],
+  R
+>(
+  method: (this: T, ...args: A) => R
+) => (self: T, ...args: A) => R;
+const OriginalRegExp = RegExp;
+const originalExec = RegExp.prototype.exec;
+const regExpExec = uncurryThis(originalExec);
+const mapGet = uncurryThis(Map.prototype.get) as (
+  map: Map<string, RegExp | null>,
+  key: string
+) => RegExp | null | undefined;
+const mapSet = uncurryThis(Map.prototype.set) as (
+  map: Map<string, RegExp | null>,
+  key: string,
+  value: RegExp | null
+) => unknown;
+const mapClear = uncurryThis(Map.prototype.clear) as (map: Map<string, RegExp | null>) => void;
+const mapSize = uncurryThis(
+  Object.getOwnPropertyDescriptor(Map.prototype, "size")!.get as (
+    this: Map<unknown, unknown>
+  ) => number
+);
+
 /**
  * native-core's evaluator for the `pattern` attribute (`setPatternEvaluator`): 0 when
  * `value` matches `pattern`, 1 when it doesn't, 2 when the pattern doesn't compile and
@@ -344,25 +375,25 @@ const compiledPatterns = new Map<string, RegExp | null>();
  * value. native-core caches each answer, so this runs once per pattern and value.
  */
 function evaluatePattern(pattern: string, value: string): number {
-  let regExp = compiledPatterns.get(pattern);
+  let regExp = mapGet(compiledPatterns, pattern);
   if (regExp === undefined) {
     try {
       // The pattern must compile by itself, so it can't close the wrapping group.
-      new RegExp(pattern, "v");
-      regExp = new RegExp(`^(?:${pattern})$`, "v");
+      new OriginalRegExp(pattern, "v");
+      regExp = new OriginalRegExp(`^(?:${pattern})$`, "v");
     } catch {
       regExp = null;
     }
-    if (compiledPatterns.size >= 256) {
-      compiledPatterns.clear();
+    if (mapSize(compiledPatterns) >= 256) {
+      mapClear(compiledPatterns);
     }
-    compiledPatterns.set(pattern, regExp);
+    mapSet(compiledPatterns, pattern, regExp);
   }
   if (regExp === null) {
     return 2;
   }
-  if (!QUANTIFIED_GROUP.test(pattern)) {
-    return regExp.test(value) ? 0 : 1;
+  if (regExpExec(QUANTIFIED_GROUP, pattern) === null) {
+    return regExpExec(regExp, value) !== null ? 0 : 1;
   }
   // A quantified group can backtrack exponentially ((\d+)*$). Chromium runs patterns
   // with a backtrack limit and treats reaching it as a mismatch; V8's RegExp has no limit
@@ -371,7 +402,7 @@ function evaluatePattern(pattern: string, value: string): number {
   test.context.regExp = regExp;
   test.context.value = value;
   try {
-    return test.script.runInContext(test.context, { timeout: PATTERN_TIME_LIMIT_MS }) ? 0 : 1;
+    return test.run(test.context, { timeout: PATTERN_TIME_LIMIT_MS }) ? 0 : 1;
   } catch {
     return 1;
   } finally {
@@ -386,9 +417,12 @@ let patternTest: ReturnType<typeof createPatternTest> | undefined;
 
 function createPatternTest() {
   const vm = require("node:vm") as typeof import("node:vm");
-  const context = { regExp: null as RegExp | null, value: "" };
+  // The script calls the exec captured above through the context's own Reflect, which
+  // page script can't reach.
+  const context = { regExp: null as RegExp | null, value: "", exec: originalExec };
   vm.createContext(context);
-  return { context, script: new vm.Script("regExp.test(value)") };
+  const script = new vm.Script("Reflect.apply(exec, regExp, [value]) !== null");
+  return { context, run: script.runInContext.bind(script) };
 }
 
 /** The HTML Standard's valid email address. */
