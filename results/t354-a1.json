@@ -1,0 +1,35 @@
+{
+ "task": "t354",
+ "attempt": 1,
+ "status": "landed",
+ "sha": "0157d40a",
+ "main_shas": [
+  "58ad8ae0",
+  "8159c1b7",
+  "0157d40a"
+ ],
+ "wip_branch": "wip/perf-2-t354-r3 (gated pre-rebase f98e4ddc; earlier wip/perf-2-t354, wip/perf-2-t354-r2 superseded)",
+ "gate": "pass on 0157d40a: full AGENTS.md gate + native-core-layout/native-core-package jobs + release:packages:pack (17 steps). Earlier runs failed on my own lint/type nits (fixed) and once on a stale runtime dist after rebasing onto t241's jest-environment test (pnpm -w test runs before pnpm -w build; passes after build).",
+ "summary": [
+  "F54 fixed and landed on main (3 commits): :lang(\"\") no longer matches lang=\"\" in Stylo (A:C14); dir=auto reads Unicode bidi classes via icu_properties (already in the tree through url) so RLM/LRM, NKo digits and AL signs resolve as Chromium (B:r4-L1); xml:lang counts only in the XML namespace and wins over lang (inferred for XML docs and SVG/MathML; runtime records setAttributeNS on HTML elements in HTML docs via new napi setXmlLangNamespaced side set), lang only on HTML/SVG, dir only on HTML elements, <slot dir=auto> reads its assigned nodes (B:r4-L2).",
+  "Verification: all three findings reproduced on main 63427439 first. After the fix, t252 r4 p30-lang-dir.mjs: 46/47 probes match Chromium 158 (only langMetaDynamic differs, see follow-ups); t251 C14 ':lang details' case SAME; 8 extra probes (MathML lang, SVG xml:lang, clone/remove of namespaced xml:lang, named/first slot, bdi/whitespace assigned nodes, :lang(\"\") CSS) all SAME.",
+  "WPT full manifest on f98e4ddc (release binding): 99398/106673 subtests, only unexpected = NodeList-static-length-getter-tampered-2.html '(harness)' record (known; not updated). html/dom/elements/global-attributes is not in the manifest.",
+  "Screen (base 587227c2 vs head f98e4ddc, release, 3 runs): every counter within spread, alloc/retention counters identical; release .node +6.7 KB (bidi table). No timing run: the screen shows no change and nothing claims a speed-up. Peak PSS not measured beyond the screen's retained bytes (unchanged).",
+  "Decisions recorded: docs/design/node-store.md (attributes keyed by qualified name; how the store infers the xml:lang namespace, and the approximate edge cases); browser-profiles-inventory.md (empty language matches no :lang(), Chromium)."
+ ],
+ "gotchas": [
+  "The gate runs pnpm -w test before pnpm -w build, so after a rebase that brings in runtime changes, jest-environment/vitest tests read a stale runtime dist and can fail (seen with t241's 'runs detached EventTarget methods' test). Run pnpm -w build first after such a rebase.",
+  "Slot assignment lives only in the Stylo engine (stylo/engine/sync.rs); the query path (language.rs) recomputes a slot's assigned nodes by name for dir=auto. Manual slot assignment is unsupported in both.",
+  "wip branches can't be force-pushed: each rebase got a new wip branch name (-r2, -r3)."
+ ],
+ "follow_ups": [
+  "langMetaDynamic (part of B:r4-L2 text, runtime, outside F54's scope list): changing an inserted <meta http-equiv=content-language>'s content later isn't applied (Chromium reprocesses the pragma on content change). Small runtime fix in html/document-metadata.ts.",
+  "B:r4-L2 cost note: :dir() under a dir=auto ancestor rescans that ancestor's text per match (querySelectorAll(':dir(rtl)') over 3,000 descendants ~100 ms); Chromium caches. Not addressed.",
+  "Stylo's match_element_lang still walks only lang (not xml:lang) for getComputedStyle; the query path now follows namespaces. Align if a real suite needs it."
+ ],
+ "branches_to_delete": [
+  "wip/perf-2-t354",
+  "wip/perf-2-t354-r2",
+  "wip/perf-2-t354-r3"
+ ]
+}
