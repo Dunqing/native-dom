@@ -1,7 +1,8 @@
 # Browser profiles
 
-Status: design, not implemented. native-dom follows Chromium today; this is the plan for a
-`browser` option that also emulates Firefox. WebKit comes later and isn't designed here.
+Status: phase 1 implemented (the `browser` option, fixed per process; `"firefox"` throws
+"not supported yet"). native-dom follows Chromium today; this is the plan for a `browser`
+option that also emulates Firefox. WebKit comes later and isn't designed here.
 
 ## API
 
@@ -59,8 +60,37 @@ Inventory of "Chromium" mentions on `4724e37`, outside tests and fixtures:
 | `vitest-environment`   |        0 |     0 |                                                                                                                  |
 
 A mention isn't always a divergence: many say "as the DOM standard and Chromium do".
-Phase 1 turns the mentions into a list of real differences; only those get a Firefox
-branch.
+Phase 1 classified every mention ([inventory](browser-profiles-inventory.md)); only
+divergences get a Firefox branch, and the uncertain ones ("divergence?") are probed in
+Playwright's Firefox first:
+
+| Package                  | Mentions | Divergence | Divergence? | Agreement | Main divergence areas                                                                                                                           |
+| ------------------------ | -------: | ---------: | ----------: | --------: | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/native-core`   |      232 |         88 |          52 |        80 | UA form-control rules, serialization patches (`declarations.rs`, `patch_chromium`), resolved values, prefs, 1/64 px layout units, control sizes |
+| `packages/runtime`       |      284 |         62 |         103 |       106 | `navigator`, editing commands, scroll and layout geometry, API availability (touch, `scrollIntoViewIfNeeded`), validation messages, CSSOM       |
+| Vitest and Jest packages |       54 |         13 |          11 |        30 | browser-mode input (`fill`, keyboard defaults, pointer order), the reported browser name (`context.ts`, `vitest-internals.ts`)                  |
+
+Native-core counts leave out 12 mentions in `#[cfg(test)]` modules, and runtime counts
+13 for the `browser` option itself.
+
+### Phase 1 decisions
+
+- The option is checked by `checkBrowserOption` (runtime `errors.ts`) in every
+  integration; the runtime `Window` fixes the profile at construction
+  (`runtime/src/profile/browser.ts`), and the binding keeps its own record
+  (`set_browser_profile`, a `OnceLock` in `native-core/src/lib.rs`), so two copies of
+  the runtime in one process agree. Native code reads `browser_profile()`, which fixes
+  Chromium when no window chose. Cost: one check and one N-API call per process, none
+  per call.
+- `nativeDomBrowser()` maps `chromium`, `chrome` and `edge` instances to Chromium and
+  `firefox` to Firefox; instances of several profiles, and WebKit or Safari, throw.
+- Chromium resolved values that are `Declarations` methods (`chromium_outline`,
+  `chromium_text_emphasis`, `chromium_animation(_durations)`) and `carried.rs`'s Chromium
+  158 widths stay where they are: moving them to `stylo/profile/chromium.rs` needs field
+  visibility changes and a release-build timing check, and only phase 2, which keys them
+  on the profile, gains from it. The same goes for the runtime's
+  `chromiumEditingCommands`, `chromiumPseudoEltWithoutColon` and
+  `chromiumValidationMessage`, which phase 3 moves to `runtime/src/profile/`.
 
 ## Selecting the profile at runtime
 

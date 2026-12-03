@@ -12,8 +12,9 @@ Behavior and API:
   leaves to Vitest or Node.
 - [Editing, keyboard input and focus navigation](editing.md).
 - [Dialogs and popovers](dialog-popover.md).
-- [Browser profiles](browser-profiles.md): the planned `browser: "chromium" | "firefox"`
-  option, and keeping Chromium-specific behavior labeled until then.
+- [Browser profiles](browser-profiles.md): the `browser: "chromium" | "firefox"` option
+  (Chromium only so far), its phases, and keeping Chromium-specific behavior labeled;
+  [its inventory](browser-profiles-inventory.md) classifies every Chromium mention.
 - [Code structure](code-structure.md): the planned reorganization of the runtime,
   native-core and Vitest sources so profiles and web APIs each have one place.
 
