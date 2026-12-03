@@ -1,0 +1,18 @@
+{
+  "task": "t296",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "39082a3e",
+  "main_sha": "39082a3e",
+  "reviewed": "wip/perf-2-t280 @ 393b7e90 (5 commits on main d93e3d11), rebased twice as main moved (839221a, then ed9c77a); Dunqing %an/%cn on every commit",
+  "gate": "pass three times: on 393b7e90, then after each rebase, last on 39082a3 (rebased on ed9c77a): cargo fmt --check, check, typecheck, test, build, pack:js:check, test:consumer, debug layout build + package tests, release:packages:pack. No native-core, Cargo or workspace-config change, so the native-core jobs did not apply. CI stays disabled until the release.",
+  "summary": "Clean review. The diff matches t280's scope and done condition. A probe of 27 cases (dashed and Webkit* names, Moz/ms/O absent, setProperty/removeProperty case handling and no camelCase, null/undefined/blank/empty values, custom blank values, iteration of inline, rule and computed styles, item() conversion, missing-argument TypeErrors, null priority, computed dashed reads, and getComputedStyle with a mocked document.styleSheets) reproduces every bug on main d93e3d1 and shows Chromium behavior with the fix. No internal runtime caller passes a camelCase name to getPropertyValue/setProperty. WPT css/cssom (release binding, no layout): 1736/2123 subtests pass, 0 unexpected. Screen (base main d93e3d1 vs 393b7e90, same release --features layout binding, 3 runs): style jsBytesPerOp 2665 -> 2617 (-1.8%), layout and create-element unchanged, jest-file-cycle jsBytesPerFile +3.0% (transient, as t280 reported), import-runtime jsAllocatedBytes +9.8% (transient). Discrepancy with t280's claim: import-runtime retainedBytes 4.03M -> 4.12M (+2.4%, ~90 KB per process, 0.0% spread), where t280 reported it equal. That is a fixed per-worker cost of the ~800 added prototype accessors, not per object, and far below the suites' peak-PSS noise, so it didn't block landing. No timing: the fix claims no end-to-end speed-up (lighter-review rule, decisions.md ~20:30).",
+  "gotchas": [
+    "Main moved twice during the review (839221a, ed9c77a); each rebase meant another gate run (~20 min each). Gate the push on the gate's exit status in one background command: a 'gate; push' chain without && pushes even when the gate fails.",
+    "The fix doesn't change native code, so one binding serves both sides of a main-vs-fix probe: copy the .node file plus index.js/index.d.ts into a main worktree and build only the JS packages (pnpm --filter './packages/*' --filter '!@native-dom/native-core' --filter '!@native-dom/bench' -r build), which skips a second cargo build."
+  ],
+  "follow_ups": [
+    "import-runtime retainedBytes +~90 KB per process since 39082a3 (style accessors): t280 reported it unchanged; recheck with the screen if per-worker retained memory becomes a target."
+  ],
+  "wip_branch": "wip/perf-2-t296"
+}
