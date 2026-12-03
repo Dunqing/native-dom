@@ -1820,6 +1820,157 @@ fn get_elements_by_class_name_ignores_case_in_quirks_mode() {
     assert_eq!(count(&standards, "Xx"), 1);
 }
 
+/// A document whose index lists are out of tree order: rows re-appended in a shuffled
+/// order, rows inserted in front, and detached elements with the same names.
+fn reordered_store() -> (DocumentStore, crate::NodeId) {
+    use crate::NodeId;
+    // The filler makes the subtree large enough for chains and lists to use the index.
+    let mut store = parse_html_document(&format!(
+        "<!doctype html><body><main id=app><ul id=u class=list></ul><ol id=o></ol>{}</main></body>",
+        "<p></p>".repeat(1500)
+    ))
+    .unwrap();
+    let list = query_selector(&store, store.document_node(), "#u")
+        .unwrap()
+        .unwrap();
+    let other = query_selector(&store, store.document_node(), "#o")
+        .unwrap()
+        .unwrap();
+    let mut rows: Vec<NodeId> = Vec::new();
+    for index in 0..60 {
+        let row = store.create_element("li");
+        let class = match index % 4 {
+            0 => "row hit",
+            1 => "row",
+            2 => "row odd",
+            _ => "row hit odd",
+        };
+        store.set_attribute(row, "class", class).unwrap();
+        let cell = store.create_element("span");
+        store.set_attribute(cell, "class", "cell").unwrap();
+        store.append_child(row, cell).unwrap();
+        store.append_child(list, row).unwrap();
+        rows.push(row);
+    }
+    // Re-append in a deterministic shuffle, as a table sort does.
+    let mut rng = XorShift(0x2545_f491_4f6c_dd1d);
+    for index in (1..rows.len()).rev() {
+        rows.swap(index, rng.below(index + 1));
+    }
+    for &row in &rows {
+        store.append_child(list, row).unwrap();
+    }
+    for index in 0..10 {
+        let row = store.create_element("li");
+        store
+            .set_attribute(row, "class", if index % 2 == 0 { "row hit" } else { "row" })
+            .unwrap();
+        let first = store.node(other).unwrap().first_child;
+        store.insert_before(other, row, first).unwrap();
+    }
+    for _ in 0..5 {
+        let detached = store.create_element("li");
+        store.set_attribute(detached, "class", "row hit").unwrap();
+    }
+    let app = query_selector(&store, store.document_node(), "#app")
+        .unwrap()
+        .unwrap();
+    (store, app)
+}
+
+fn walk_reference(
+    store: &DocumentStore,
+    root: crate::NodeId,
+    selector: &str,
+) -> Vec<crate::NodeId> {
+    store
+        .document_order(root)
+        .unwrap()
+        .into_iter()
+        .filter(|&id| id != root)
+        .filter(|&id| matches!(store.node(id).unwrap().kind, crate::NodeKind::Element(_)))
+        .filter(|&id| matches_selector(store, id, selector).unwrap())
+        .collect()
+}
+
+#[test]
+fn indexed_queries_return_tree_order_after_a_script_reorders_rows() {
+    use super::{parse_selector_list, query_selector_all_into};
+    let (store, app) = reordered_store();
+    for root in [store.document_node(), app] {
+        for selector in [
+            "li",
+            ".row",
+            "li.hit",
+            ".hit.odd",
+            "ul .row",
+            "#u > .row.odd",
+            "main .hit .cell",
+            ".row + .hit",
+            ".odd ~ .hit",
+            ".hit, .odd",
+            "li.odd, ul .hit, .cell",
+            "ol .row, ul .row",
+            ".nope, .hit",
+            // Servo's matcher, with index candidates.
+            ".row:first-child",
+            "li:nth-child(odd).hit",
+        ] {
+            let expected = walk_reference(&store, root, selector);
+            assert_eq!(
+                query_selector_all(&store, root, selector).unwrap(),
+                expected,
+                "querySelectorAll({selector:?})"
+            );
+            assert_eq!(
+                query_selector(&store, root, selector).unwrap(),
+                expected.first().copied(),
+                "querySelector({selector:?})"
+            );
+            let parsed = parse_selector_list(selector).unwrap();
+            let mut out = vec![crate::NodeId::from_js_number(0); expected.len()];
+            assert_eq!(
+                query_selector_all_into(&store, root, &parsed, &mut out).unwrap(),
+                expected.len(),
+                "querySelectorAllInto({selector:?}) count"
+            );
+            assert_eq!(out, expected, "querySelectorAllInto({selector:?})");
+        }
+        assert_eq!(
+            store.elements_by_class_name(root, "hit row").unwrap(),
+            walk_reference(&store, root, ".hit.row")
+        );
+    }
+}
+
+#[test]
+fn indexed_queries_skip_candidates_outside_the_root() {
+    // Candidates are siblings, cousins, detached, or inside another subtree; the
+    // descendant check remembers ancestors it found inside the root, which must not
+    // admit nodes outside it.
+    let (mut store, _) = reordered_store();
+    let list = query_selector(&store, store.document_node(), "#u")
+        .unwrap()
+        .unwrap();
+    let rows = query_selector_all(&store, list, "li").unwrap();
+    let root = rows[7];
+    let inner = store.create_element("li");
+    store.set_attribute(inner, "class", "row hit").unwrap();
+    let cell = query_selector(&store, root, ".cell").unwrap().unwrap();
+    store.append_child(cell, inner).unwrap();
+    for selector in [".row", ".hit", "li", ".cell .row", ".row, .cell"] {
+        assert_eq!(
+            query_selector_all(&store, root, selector).unwrap(),
+            walk_reference(&store, root, selector),
+            "{selector:?}"
+        );
+    }
+    assert_eq!(
+        query_selector_all(&store, root, ".row").unwrap(),
+        vec![inner]
+    );
+}
+
 #[test]
 fn combinators_do_not_backtrack_through_every_ancestor() {
     // Without the three-way match result, each `div` step retries every ancestor of

@@ -1,6 +1,14 @@
 use super::*;
 use std::cmp::Ordering;
 
+/// How a list of nodes is ordered relative to tree order.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum TreeOrder {
+    Ascending,
+    Descending,
+    Mixed,
+}
+
 /// The `id`s, the window-exposed `name`s and the forms of a subtree, which
 /// `window_named_properties` returns.
 pub type NamedSubtree = (Vec<String>, Vec<String>, Vec<NodeId>);
@@ -60,14 +68,111 @@ impl DocumentStore {
         Ok(nodes)
     }
 
-    /// Sorts nodes of one tree into tree order in place, without allocating.
-    pub(crate) fn sort_nodes_in_tree_order(&self, nodes: &mut [NodeId]) {
-        // `sort_unstable_by` is in place, and finishes in one pass over input that
-        // is already sorted, which is the usual case for index candidates.
-        nodes.sort_unstable_by(|left, right| {
+    /// Sorts nodes of one tree into tree order in place and drops duplicates.
+    pub(crate) fn sort_nodes_in_tree_order(&self, nodes: &mut Vec<NodeId>) {
+        let Some(&first) = nodes.first() else {
+            return;
+        };
+        let root = self.root_node(first).unwrap_or(first);
+        self.sort_descendants_in_tree_order(root, nodes);
+    }
+
+    /// Sorts nodes of the tree under `root` (inclusive) into tree order in place and
+    /// drops duplicates.
+    ///
+    /// Index candidates usually arrive in tree order, which one pass over neighbours
+    /// confirms: comparing two siblings walks the siblings between them, and for
+    /// ascending neighbours those walks cover the tree about once. A comparison sort
+    /// of a list a script reordered (rows re-appended in a sorted order) would walk
+    /// those distances for every comparison, quadratic in the list's length, so past
+    /// the first descending pair one walk of the tree puts the nodes in order.
+    pub(crate) fn sort_descendants_in_tree_order(&self, root: NodeId, nodes: &mut Vec<NodeId>) {
+        match self.tree_order_of(nodes.iter().copied()) {
+            TreeOrder::Ascending => return,
+            TreeOrder::Descending => {
+                nodes.reverse();
+                return;
+            }
+            TreeOrder::Mixed => {}
+        }
+        if nodes.len() <= 4 {
+            // A few comparisons cost less than a walk of the tree.
+            nodes.sort_unstable_by(|left, right| {
+                self.compare_tree_order(*left, *right)
+                    .unwrap_or(Ordering::Equal)
+            });
+            nodes.dedup();
+            return;
+        }
+        let mut members = nodes.clone();
+        members.sort_unstable();
+        members.dedup();
+        nodes.clear();
+        let mut current = Some(root);
+        while let Some(id) = current {
+            if members.binary_search(&id).is_ok() {
+                nodes.push(id);
+                if nodes.len() == members.len() {
+                    return;
+                }
+            }
+            current = self.next_in_tree_order(root, id).ok().flatten();
+        }
+        // Some nodes are outside `root`'s tree: keep the comparison order for them.
+        *nodes = members;
+        nodes.sort_by(|left, right| {
             self.compare_tree_order(*left, *right)
                 .unwrap_or(Ordering::Equal)
         });
+    }
+
+    /// Whether `nodes` strictly ascend or descend in tree order. It stops at the first
+    /// pair that breaks the direction, so a list in order costs about one walk of the
+    /// siblings it spans.
+    pub(crate) fn tree_order_of(&self, mut nodes: impl Iterator<Item = NodeId>) -> TreeOrder {
+        let Some(mut previous) = nodes.next() else {
+            return TreeOrder::Ascending;
+        };
+        let mut direction = None;
+        for id in nodes {
+            let order = self.compare_tree_order(previous, id);
+            let next = match order {
+                Ok(Ordering::Less) => TreeOrder::Ascending,
+                Ok(Ordering::Greater) => TreeOrder::Descending,
+                _ => return TreeOrder::Mixed,
+            };
+            if direction.is_some_and(|direction| direction != next) {
+                return TreeOrder::Mixed;
+            }
+            direction = Some(next);
+            previous = id;
+        }
+        direction.unwrap_or(TreeOrder::Ascending)
+    }
+
+    /// The node after `id` in tree order within `root`'s subtree.
+    pub(crate) fn next_in_tree_order(
+        &self,
+        root: NodeId,
+        id: NodeId,
+    ) -> Result<Option<NodeId>, StoreError> {
+        if let Some(child) = self.node(id)?.first_child {
+            return Ok(Some(child));
+        }
+        let mut current = id;
+        loop {
+            if current == root {
+                return Ok(None);
+            }
+            let node = self.node(current)?;
+            if let Some(next) = node.next_sibling {
+                return Ok(Some(next));
+            }
+            match node.parent {
+                Some(parent) => current = parent,
+                None => return Ok(None),
+            }
+        }
     }
 
     /// Orders two nodes of the same tree by tree order without allocating: an
@@ -81,9 +186,27 @@ impl DocumentStore {
         if left == right {
             return Ok(Ordering::Equal);
         }
-        let left_parent = self.node(left)?.parent;
-        if left_parent == self.node(right)?.parent {
-            return self.compare_sibling_order(left, right);
+        // Climb both in lockstep first: nodes at the same depth (cousins among query
+        // matches, usually) meet at sibling ancestors without measuring either depth.
+        // Nodes at different depths never share a parent here, and fall through once
+        // one side reaches its root.
+        let (mut left_ancestor, mut right_ancestor) = (left, right);
+        loop {
+            let left_parent = self.node(left_ancestor)?.parent;
+            let right_parent = self.node(right_ancestor)?.parent;
+            if left_parent == right_parent {
+                if left_parent.is_some() {
+                    return self.compare_sibling_order(left_ancestor, right_ancestor);
+                }
+                break;
+            }
+            match (left_parent, right_parent) {
+                (Some(left_parent), Some(right_parent)) => {
+                    left_ancestor = left_parent;
+                    right_ancestor = right_parent;
+                }
+                _ => break,
+            }
         }
 
         let left_depth = self.depth(left)?;

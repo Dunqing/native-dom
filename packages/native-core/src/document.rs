@@ -16,6 +16,7 @@ mod mutation;
 mod node_iterators;
 mod ranges;
 mod traversal;
+pub(crate) use traversal::TreeOrder;
 
 pub use node_iterators::{IteratorPointer, NodeIterators};
 pub use ranges::{BoundaryPoint, LiveRanges};

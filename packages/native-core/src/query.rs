@@ -1,3 +1,4 @@
+use crate::document::TreeOrder;
 use crate::{DocumentStore, ElementData, ElementNamespace, NodeId, NodeKind, StoreError};
 use selectors::attr::{AttrSelectorOperator, CaseSensitivity};
 use std::{cmp::Ordering, fmt};
@@ -233,64 +234,247 @@ pub fn query_selector_first(
     parsed: &ParsedSelector,
 ) -> Result<Option<NodeId>, SelectorError> {
     store.node(root)?;
-    let chains = match parsed.engine(store) {
-        Engine::Indexed(chains) => chains,
-        Engine::Servo(selector) => {
-            let mut found = None;
-            visit_servo_matches(store, root, selector, &mut |id, ordered| {
-                if found
-                    .is_none_or(|first| store.compare_tree_order(id, first) == Ok(Ordering::Less))
-                {
-                    found = Some(id);
-                }
-                !ordered
-            })?;
-            return Ok(found);
+    match parsed.engine(store) {
+        Engine::Indexed(chains) => {
+            let candidates = chain_candidates(store, chains);
+            first_match(store, root, candidates, &mut |id, list| {
+                matches_chains_from(store, id, chains, list, root)
+            })
         }
-    };
-    if let Some((candidates, selector)) =
-        indexed_single_step(store, chains).filter(|(candidates, _)| {
-            !subtree_smaller_than(store, root, candidates.len()).unwrap_or(false)
-        })
-    {
-        // Index order is insertion order, so keep the earliest match in tree order.
-        // While the candidates seen so far ascend in tree order, a later one can
-        // never precede the current match; comparing neighbours keeps that check
-        // cheap, where comparing each candidate with the match would cost the
-        // distance between them.
-        let mut first = None;
-        let mut previous = None;
-        let mut ascending = true;
-        for id in candidates.iter().copied() {
-            if ascending {
-                if let Some(previous) = previous {
-                    ascending = store.compare_tree_order(previous, id) == Ok(Ordering::Less);
-                }
-                previous = Some(id);
-            }
-            if !store.is_descendant_of(id, root)?
-                || !matches_simple_selector(store, id, selector, Some(root))
-            {
-                continue;
-            }
-            if first.is_none_or(|current| {
-                !ascending && store.compare_tree_order(id, current) == Ok(Ordering::Less)
-            }) {
-                first = Some(id);
-            }
-        }
-        return Ok(first);
+        Engine::Servo(selector) => selector.with_matcher(store, root, |matches| {
+            let candidates = selector.candidates(store).map(Candidates::One);
+            first_match(store, root, candidates, &mut |id, _| matches(id))
+        }),
+    }
+}
+
+/// Index lists that hold every element a selector list can match: for each selector,
+/// the shortest of the id, class and type lists its rightmost compound names. The
+/// lists are in insertion order, not tree order, and hold detached elements too.
+#[derive(Clone, Copy)]
+enum Candidates<'a> {
+    One(&'a [NodeId]),
+    /// The list for the rightmost compound of a chain with combinators.
+    Rightmost(&'a [NodeId]),
+    /// One list per chain, in the list's order, looked up again on each use so that
+    /// a query allocates nothing.
+    Chains(&'a DocumentStore, &'a [SelectorChain]),
+}
+
+impl<'a> Candidates<'a> {
+    fn lists(self) -> impl Iterator<Item = &'a [NodeId]> {
+        let (one, chains) = match self {
+            Self::One(list) | Self::Rightmost(list) => (Some(list), None),
+            Self::Chains(store, chains) => (
+                None,
+                Some(
+                    chains
+                        .iter()
+                        .map(move |chain| rightmost_candidates(store, chain).unwrap_or_default()),
+                ),
+            ),
+        };
+        one.into_iter().chain(chains.into_iter().flatten())
     }
 
-    let mut found = None;
-    visit_descendants(store, root, &mut |id| {
-        if matches_selector_chains(store, id, chains, Some(root)) {
-            found = Some(id);
-            return false;
+    fn len(self) -> usize {
+        self.lists().map(<[NodeId]>::len).sum()
+    }
+
+    /// How many nodes the subtree needs before the index is worth using. A single
+    /// compound's list costs little more than a walk; a chain's or a list's adds a
+    /// walk whenever its matches come out of tree order, so it has to be selective.
+    fn walk_limit(self) -> usize {
+        match self {
+            Self::One(list) => list.len(),
+            Self::Rightmost(_) | Self::Chains(..) => self.len().saturating_mul(8),
         }
-        true
-    })?;
-    Ok(found)
+    }
+}
+
+/// A match test for the query functions. `list` is None for a node found by walking
+/// the tree, which must match any selector of the list; for an index candidate it is
+/// the position of the list it came from, and the candidate must match that selector
+/// and none before it, so a node that two selectors match is reported once.
+/// Generic rather than `dyn`, so a walk inlines the test for each node.
+trait QueryMatch: FnMut(NodeId, Option<usize>) -> bool {}
+impl<F: FnMut(NodeId, Option<usize>) -> bool> QueryMatch for F {}
+
+/// The first descendant of `root` in tree order that `matches`.
+fn first_match(
+    store: &DocumentStore,
+    root: NodeId,
+    candidates: Option<Candidates<'_>>,
+    matches: &mut impl QueryMatch,
+) -> Result<Option<NodeId>, SelectorError> {
+    let mut walk = Walk::new(store, root)?;
+    let Some(candidates) = candidates else {
+        return walk.first(store, usize::MAX, matches);
+    };
+    if candidates.len() == 0 {
+        return Ok(None);
+    }
+    // To know which candidate comes first in tree order, the index has to visit all
+    // of them, while a walk usually meets a match within a few nodes. The walk tries
+    // an eighth of what the index costs first, so a selector that matches nothing
+    // pays little for it.
+    let limit = candidates.walk_limit();
+    let tried = limit.min(32 + limit / 8);
+    if let Some(found) = walk.first(store, tried, matches)? {
+        return Ok(Some(found));
+    }
+    if walk.is_done() {
+        return Ok(None);
+    }
+    // A subtree smaller than the index (a fragment a script is building, often)
+    // costs less to walk to the end.
+    let mut ahead = walk;
+    if !index_can_pay_off(store, limit) || !ahead.skip(store, limit - tried)? {
+        return walk.first(store, usize::MAX, matches);
+    }
+    let mut inside = DescendantFilter::new(root);
+    let (mut first, mut last) = (None, None);
+    let mut direction = None;
+    'lists: for (list_index, list) in candidates.lists().enumerate() {
+        for &id in list {
+            if !inside.contains(store, id)? || !matches(id, Some(list_index)) {
+                continue;
+            }
+            // Insertion order is usually tree order, or its reverse when rows are
+            // inserted in front of each other. Comparing consecutive matches confirms
+            // either at about the cost of one walk over the siblings they span, where
+            // comparing each with the earliest so far would cost the distance between
+            // them every time.
+            if let Some(last) = last {
+                let next = match store.compare_tree_order(last, id) {
+                    Ok(Ordering::Less) => TreeOrder::Ascending,
+                    Ok(Ordering::Greater) => TreeOrder::Descending,
+                    _ => TreeOrder::Mixed,
+                };
+                if next == TreeOrder::Mixed || direction.is_some_and(|direction| direction != next)
+                {
+                    direction = Some(TreeOrder::Mixed);
+                    break 'lists;
+                }
+                direction = Some(next);
+            } else {
+                first = Some(id);
+            }
+            last = Some(id);
+        }
+    }
+    match direction {
+        None | Some(TreeOrder::Ascending) => Ok(first),
+        Some(TreeOrder::Descending) => Ok(last),
+        // A script reordered the matches, or a selector list joined several lists.
+        Some(TreeOrder::Mixed) => walk.first(store, usize::MAX, matches),
+    }
+}
+
+/// A walk over the descendants of `root` in tree order that can stop and resume.
+#[derive(Clone, Copy)]
+struct Walk {
+    root: NodeId,
+    next: Option<NodeId>,
+}
+
+impl Walk {
+    fn new(store: &DocumentStore, root: NodeId) -> Result<Self, SelectorError> {
+        Ok(Self {
+            root,
+            next: store.node(root)?.first_child,
+        })
+    }
+
+    fn is_done(&self) -> bool {
+        self.next.is_none()
+    }
+
+    fn advance(&mut self, store: &DocumentStore) -> Result<Option<NodeId>, SelectorError> {
+        let Some(id) = self.next else {
+            return Ok(None);
+        };
+        self.next = match store.node(id)?.first_child {
+            Some(child) => Some(child),
+            None => next_outside_subtree(store, self.root, id)?,
+        };
+        Ok(Some(id))
+    }
+
+    /// The first of the next `limit` nodes that matches.
+    fn first(
+        &mut self,
+        store: &DocumentStore,
+        limit: usize,
+        matches: &mut impl QueryMatch,
+    ) -> Result<Option<NodeId>, SelectorError> {
+        for _ in 0..limit {
+            match self.advance(store)? {
+                Some(id) if matches(id, None) => return Ok(Some(id)),
+                Some(_) => {}
+                None => break,
+            }
+        }
+        Ok(None)
+    }
+
+    /// Skips `count` nodes; false when the subtree ends first.
+    fn skip(&mut self, store: &DocumentStore, count: usize) -> Result<bool, SelectorError> {
+        for _ in 0..count {
+            if self.advance(store)?.is_none() {
+                return Ok(false);
+            }
+        }
+        Ok(true)
+    }
+}
+
+/// Whether any subtree can have `limit` nodes: the store's live slots bound every
+/// subtree, so a smaller store skips the walk that counts the subtree.
+fn index_can_pay_off(store: &DocumentStore, limit: usize) -> bool {
+    store.live_slot_count() > limit
+}
+
+/// Answers whether nodes are descendants of `root`, remembering a few ancestors that
+/// earlier answers found inside it, so a candidate that shares a parent or grandparent
+/// with an earlier one stops there instead of walking to the root: index candidates
+/// are often siblings, and deep trees made each check cost their depth.
+struct DescendantFilter {
+    root: NodeId,
+    inside: [Option<NodeId>; 4],
+}
+
+impl DescendantFilter {
+    fn new(root: NodeId) -> Self {
+        Self {
+            root,
+            inside: [None; 4],
+        }
+    }
+
+    fn contains(&mut self, store: &DocumentStore, id: NodeId) -> Result<bool, SelectorError> {
+        let mut walked = [None; 4];
+        let mut steps = 0;
+        let mut current = store.node(id)?.parent;
+        while let Some(ancestor) = current {
+            if ancestor == self.root || self.inside.contains(&Some(ancestor)) {
+                // Keep the nearest ancestors walked, then the older entries.
+                if steps > 0 {
+                    let kept = steps.min(walked.len());
+                    let mut inside = walked;
+                    inside[kept..].copy_from_slice(&self.inside[..walked.len() - kept]);
+                    self.inside = inside;
+                }
+                return Ok(true);
+            }
+            if let Some(slot) = walked.get_mut(steps) {
+                *slot = Some(ancestor);
+            }
+            steps += 1;
+            current = store.node(ancestor)?.parent;
+        }
+        Ok(false)
+    }
 }
 
 pub fn matches_selector(
@@ -371,8 +555,8 @@ pub(crate) fn query_selector_all_with_parsed(
     parsed: &ParsedSelector,
 ) -> Result<Vec<NodeId>, SelectorError> {
     let mut result = Vec::new();
-    if !for_each_match(store, root, parsed, &mut |id| result.push(id))? {
-        store.sort_nodes_in_tree_order(&mut result);
+    if !for_each_match(store, root, parsed, true, &mut |id| result.push(id))? {
+        store.sort_descendants_in_tree_order(root, &mut result);
     }
     Ok(result)
 }
@@ -389,21 +573,42 @@ pub fn query_selector_all_into<T: NodeIdSlot>(
     parsed: &ParsedSelector,
     out: &mut [T],
 ) -> Result<usize, SelectorError> {
+    let (count, in_tree_order) = fill_matches(store, root, parsed, true, out)?;
+    if !in_tree_order && count <= out.len() {
+        match store.tree_order_of(out[..count].iter().map(|slot| slot.to_node_id())) {
+            TreeOrder::Ascending => return Ok(count),
+            // Rows inserted in front of each other (insertBefore the first child).
+            TreeOrder::Descending => {
+                out[..count].reverse();
+                return Ok(count);
+            }
+            TreeOrder::Mixed => {}
+        }
+        // A script moved candidates out of insertion order, or a selector list joined
+        // several index lists. Sorting would compare siblings at the cost of their
+        // distance for every comparison, so walk the tree instead, which writes the
+        // same matches in tree order.
+        let (walked, _) = fill_matches(store, root, parsed, false, out)?;
+        debug_assert_eq!(walked, count, "index candidates are reported once");
+    }
+    Ok(count)
+}
+
+fn fill_matches<T: NodeIdSlot>(
+    store: &DocumentStore,
+    root: NodeId,
+    parsed: &ParsedSelector,
+    use_index: bool,
+    out: &mut [T],
+) -> Result<(usize, bool), SelectorError> {
     let mut count = 0;
-    let in_tree_order = for_each_match(store, root, parsed, &mut |id| {
+    let in_tree_order = for_each_match(store, root, parsed, use_index, &mut |id| {
         if let Some(slot) = out.get_mut(count) {
             *slot = T::from_node_id(id);
         }
         count += 1;
     })?;
-    if !in_tree_order && count <= out.len() {
-        out[..count].sort_unstable_by(|left, right| {
-            store
-                .compare_tree_order(left.to_node_id(), right.to_node_id())
-                .unwrap_or(Ordering::Equal)
-        });
-    }
-    Ok(count)
+    Ok((count, in_tree_order))
 }
 
 /// Calls `emit` once for each matching descendant of `root`. Returns whether the
@@ -412,36 +617,54 @@ fn for_each_match(
     store: &DocumentStore,
     root: NodeId,
     parsed: &ParsedSelector,
+    use_index: bool,
     emit: &mut impl FnMut(NodeId),
 ) -> Result<bool, SelectorError> {
     store.node(root)?;
-    let chains = match parsed.engine(store) {
-        Engine::Indexed(chains) => chains,
-        Engine::Servo(selector) => {
-            return visit_servo_matches(store, root, selector, &mut |id, _| {
-                emit(id);
-                true
-            });
+    match parsed.engine(store) {
+        Engine::Indexed(chains) => {
+            let candidates = chain_candidates(store, chains).filter(|_| use_index);
+            visit_matches(store, root, candidates, emit, &mut |id, list| {
+                matches_chains_from(store, id, chains, list, root)
+            })
         }
-    };
-    if let Some((candidates, selector)) =
-        indexed_single_step(store, chains).filter(|(candidates, _)| {
-            !subtree_smaller_than(store, root, candidates.len()).unwrap_or(false)
-        })
-    {
-        for id in candidates.iter().copied() {
-            if store.is_descendant_of(id, root)?
-                && matches_simple_selector(store, id, selector, Some(root))
-            {
-                emit(id);
-            }
-        }
-        return Ok(false);
+        Engine::Servo(selector) => selector.with_matcher(store, root, |matches| {
+            let candidates = selector
+                .candidates(store)
+                .map(Candidates::One)
+                .filter(|_| use_index);
+            visit_matches(store, root, candidates, emit, &mut |id, _| matches(id))
+        }),
     }
+}
 
+/// Calls `emit` for each descendant of `root` that `matches`, from the candidates
+/// when the subtree has at least `walk_limit` nodes. Returns whether the matches
+/// arrived in tree order.
+fn visit_matches(
+    store: &DocumentStore,
+    root: NodeId,
+    candidates: Option<Candidates<'_>>,
+    emit: &mut impl FnMut(NodeId),
+    matches: &mut impl QueryMatch,
+) -> Result<bool, SelectorError> {
+    if let Some(candidates) = candidates {
+        let limit = candidates.walk_limit();
+        if index_can_pay_off(store, limit) && !subtree_smaller_than(store, root, limit)? {
+            let mut inside = DescendantFilter::new(root);
+            for (list_index, list) in candidates.lists().enumerate() {
+                for &id in list {
+                    if inside.contains(store, id)? && matches(id, Some(list_index)) {
+                        emit(id);
+                    }
+                }
+            }
+            return Ok(false);
+        }
+    }
     // The walk visits each node once, so a selector list needs no deduplication.
     visit_descendants(store, root, &mut |id| {
-        if matches_selector_chains(store, id, chains, Some(root)) {
+        if matches(id, None) {
             emit(id);
         }
         true
@@ -449,41 +672,46 @@ fn for_each_match(
     Ok(true)
 }
 
-fn visit_servo_matches(
-    store: &DocumentStore,
-    root: NodeId,
-    selector: &servo::Selector,
-    visit: &mut impl FnMut(NodeId, bool) -> bool,
-) -> Result<bool, SelectorError> {
-    selector.with_matcher(store, root, |matches| {
-        if let Some(candidates) = selector.candidates(store).filter(|candidates| {
-            !subtree_smaller_than(store, root, candidates.len()).unwrap_or(false)
-        }) {
-            for &id in candidates {
-                if store.is_descendant_of(id, root)? && matches(id) && !visit(id, false) {
-                    break;
-                }
-            }
-            Ok(false)
-        } else {
-            visit_descendants(store, root, &mut |id| !matches(id) || visit(id, true))?;
-            Ok(true)
-        }
-    })
+/// The index lists for a selector list, when every selector's rightmost compound
+/// names an id, a class or a type.
+fn chain_candidates<'a>(
+    store: &'a DocumentStore,
+    chains: &'a [SelectorChain],
+) -> Option<Candidates<'a>> {
+    match chains {
+        [chain] if chain.len() == 1 => rightmost_candidates(store, chain).map(Candidates::One),
+        [chain] => rightmost_candidates(store, chain).map(Candidates::Rightmost),
+        _ => chains
+            .iter()
+            .all(|chain| rightmost_candidates(store, chain).is_some())
+            .then_some(Candidates::Chains(store, chains)),
+    }
 }
 
-/// The index candidates for a selector made of one simple selector.
-fn indexed_single_step<'store, 'selector>(
-    store: &'store DocumentStore,
-    chains: &'selector [SelectorChain],
-) -> Option<(&'store [NodeId], &'selector SimpleSelector)> {
-    let [chain] = chains else {
-        return None;
-    };
-    let [step] = chain.as_slice() else {
-        return None;
-    };
-    indexed_candidate_slice(store, &step.selector).map(|candidates| (candidates, &step.selector))
+fn rightmost_candidates<'a>(
+    store: &'a DocumentStore,
+    chain: &SelectorChain,
+) -> Option<&'a [NodeId]> {
+    chain
+        .last()
+        .and_then(|step| indexed_candidate_slice(store, &step.selector))
+}
+
+/// Whether `id` matches the chains as [`QueryMatch`] defines it.
+fn matches_chains_from(
+    store: &DocumentStore,
+    id: NodeId,
+    chains: &[SelectorChain],
+    list: Option<usize>,
+    root: NodeId,
+) -> bool {
+    match list {
+        None => matches_selector_chains(store, id, chains, Some(root)),
+        Some(index) => {
+            matches_selector_chain(store, id, &chains[index], Some(root))
+                && !matches_selector_chains(store, id, &chains[..index], Some(root))
+        }
+    }
 }
 
 fn matches_selector_chains(
@@ -506,7 +734,10 @@ fn indexed_candidate_slice<'a>(
         SimpleSelector::Id(id) => Some(store.indexed_elements_by_id(id)),
         SimpleSelector::Class(class_name) => Some(store.indexed_elements_by_class(class_name)),
         SimpleSelector::Tag(tag) => Some(store.indexed_elements_by_tag_name(tag)),
-        SimpleSelector::TagClass { tag, .. } => Some(store.indexed_elements_by_tag_name(tag)),
+        SimpleSelector::TagClass { tag, class_name } => Some(shorter(
+            store.indexed_elements_by_tag_name(tag),
+            store.indexed_elements_by_class(class_name),
+        )),
         SimpleSelector::Compound(selector) => indexed_compound_candidate_slice(store, selector),
         SimpleSelector::TagAttrExists { tag, .. }
         | SimpleSelector::TagAttrEquals { tag, .. }
@@ -519,20 +750,32 @@ fn indexed_candidate_slice<'a>(
     }
 }
 
+/// The shortest of the id, class and type lists a compound names.
 fn indexed_compound_candidate_slice<'a>(
     store: &'a DocumentStore,
     selector: &CompoundSelector,
 ) -> Option<&'a [NodeId]> {
-    if let Some(id) = &selector.id {
-        return Some(store.indexed_elements_by_id(id));
-    }
-    if let Some(tag) = &selector.tag {
-        return Some(store.indexed_elements_by_tag_name(tag));
-    }
-    selector
+    let id = selector
+        .id
+        .as_deref()
+        .map(|id| store.indexed_elements_by_id(id));
+    let tag = selector
+        .tag
+        .as_deref()
+        .map(|tag| store.indexed_elements_by_tag_name(tag));
+    let classes = selector
         .classes
-        .first()
-        .map(|class_name| store.indexed_elements_by_class(class_name))
+        .iter()
+        .map(|class_name| store.indexed_elements_by_class(class_name));
+    id.into_iter().chain(tag).chain(classes).reduce(shorter)
+}
+
+fn shorter<'a>(left: &'a [NodeId], right: &'a [NodeId]) -> &'a [NodeId] {
+    if right.len() < left.len() {
+        right
+    } else {
+        left
+    }
 }
 
 /// Visits the descendants of `root` in tree order until `visitor` returns false.
