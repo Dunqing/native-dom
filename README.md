@@ -205,6 +205,17 @@ try {
 }
 ```
 
+A runner that keeps one window for the whole run, such as a Mocha runner in one window the
+way VS Code's browser tests run, leaves garbage under Node's large default heap limit until
+the end. Cap the V8 heap there, for example with `node --max-old-space-size=1024`. On a
+227-file slice of VS Code's browser tests (VS Code `14b51783`, main `3f35001` with the
+innerText line-break fix, release `--features layout` binding), peak PSS fell from
+1397–1571 MB to 910 MB, against 903 MB for VS Code's Electron runner, with wall time within
+run-to-run noise. Size the cap from the suite's live heap: the same slice also finished
+under a 512 MB cap (830 MB), but before the fix one failing assertion built an 84 MB
+message and ran out of memory there. Keep the default limit for Vitest and Jest workers,
+which create a window per test file, and for suites whose live heap is close to the cap.
+
 ### Options and errors
 
 Every option and environment variable is in [`docs/options.md`](docs/options.md). An
