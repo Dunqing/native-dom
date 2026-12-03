@@ -664,4 +664,57 @@ describe("wrappers that outlive their node", () => {
     expect(item.expando).toBe("kept");
     expect(clicks).toBe(1);
   });
+
+  it("parses document.open() and write() into the same store", () => {
+    const window = new Window(
+      "<!DOCTYPE html><body><div id=old class=k><b>x</b></div><p id=second></p>"
+    );
+    const { document } = window;
+    const old = document.getElementById("old")! as Element & WithExpando;
+    old.expando = "kept";
+    const b = old.firstChild!;
+    const body = document.body;
+    const list = document.querySelectorAll("#old, #old b, #second");
+    let fired = 0;
+    old.addEventListener("x", () => fired++);
+    document.open();
+    expect(document.documentElement).toBeNull();
+    document.write("<section id=new><i>n</i><i>m</i></section><p>1</p>");
+    document.close();
+    expect(document.body.innerHTML).toBe('<section id="new"><i>n</i><i>m</i></section><p>1</p>');
+    // The old nodes are the old tree, detached, not nodes of the new document.
+    expect(old.outerHTML).toBe('<div id="old" class="k"><b>x</b></div>');
+    expect([old.expando, old.firstChild === b, old.parentNode === body]).toEqual([
+      "kept",
+      true,
+      true
+    ]);
+    expect([old.isConnected, document.contains(old)]).toEqual([false, false]);
+    expect([list.length, list.item(0) === old, list.item(1) === b, list.item(2)!.id]).toEqual([
+      3,
+      true,
+      true,
+      "second"
+    ]);
+    // open() erased the listeners of the document's nodes.
+    old.dispatchEvent(new window.Event("x"));
+    expect(fired).toBe(0);
+    document.body.append(old);
+    expect(document.getElementById("old")).toBe(old);
+    expect(document.getElementById("new")!.outerHTML).toBe(
+      '<section id="new"><i>n</i><i>m</i></section>'
+    );
+  });
+
+  it("gives an opened document nothing was written to its elements at close()", () => {
+    const { document } = new Window("<!DOCTYPE html><body><p>x");
+    document.open();
+    expect(document.childNodes).toHaveLength(0);
+    document.close();
+    expect(document.documentElement!.outerHTML).toBe("<html><head></head><body></body></html>");
+    document.open();
+    document.writeln("z");
+    document.close();
+    expect(document.body.innerHTML).toBe("z\n");
+  });
 });

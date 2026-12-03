@@ -32,7 +32,8 @@ pub use node::{
 };
 pub use parser::{
     create_html_fragment, insert_html_fragment, parse_html_document, parse_html_document_cached,
-    parse_html_fragment, replace_with_html_fragment, set_html_fragment, FragmentContext,
+    parse_html_document_into, parse_html_fragment, replace_with_html_fragment, set_html_fragment,
+    FragmentContext,
 };
 pub use query::{
     closest, closest_with_parsed, matches_selector, matches_selector_with_parsed,

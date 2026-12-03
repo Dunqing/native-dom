@@ -145,8 +145,13 @@ trees for `reclaim_detached`, which frees them at the next node-creating call.
   current id and document on every read, so the tree stays while the list does and the list
   follows its root into another document. `getElementsByTagName(NS)` closed over the root's
   id alone, and threw `invalid node id` once the tree's wrappers were collected.
-- **Stores.** Replacing the document's store (`_replaceWithHtml`) starts a new registry
-  and ignores the old one's groups.
+- **One store per document.** `document.open()` and the first `write()` erase the
+  listeners of the document, its connected nodes and its window, remove its children as
+  script would, and parse into the same store (`parseHtmlDocumentInto`), as Chromium keeps
+  the document. The old nodes keep their ids and wrappers, detached; replacing the store
+  made each old wrapper name whatever node of the new document took its id. An opened
+  document stays empty until `write()` or `close()`, which gives it `html`, `head` and
+  `body`.
 
 Measured on the churn probe (`research/browser-mode/scripts/perf/t73/churn.mjs` on the
 research branch, release binding, Node 22, base 05adf0b, 4 interleaved rounds): a

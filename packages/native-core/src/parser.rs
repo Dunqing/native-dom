@@ -17,6 +17,28 @@ pub fn parse_html_document(html: &str) -> Result<DocumentStore, StoreError> {
     finish_parse_output(output)
 }
 
+/// Parses `html` as a whole document into `store`'s own document node, after removing the
+/// node's children, as `document.open()` followed by `document.write()` does. The removed
+/// nodes stay in the store as detached trees, so the runtime's wrappers of them keep naming
+/// them, and the parsed nodes take fresh or freed ids, never one of theirs.
+pub fn parse_html_document_into(store: &mut DocumentStore, html: &str) -> Result<(), StoreError> {
+    let document = store.document_node();
+    store.clear_children(document)?;
+    // The parser decides the mode from the new markup's doctype.
+    store.quirks_mode = false;
+    let target = std::mem::replace(store, DocumentStore::new_empty_document());
+    let output =
+        html5ever::parse_document(HtmlSink::new(target, document), Default::default()).one(html);
+    let mut target = output.store;
+    let result = match output.error {
+        Some(error) => Err(error),
+        None => normalize_malformed_table_content(&mut target, document),
+    };
+    target.refresh_document_pointers();
+    *store = target;
+    result
+}
+
 pub fn parse_html_fragment(
     html: &str,
     context: impl Into<FragmentContext>,

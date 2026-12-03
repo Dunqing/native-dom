@@ -10,8 +10,8 @@ use crate::napi_helpers::{
 };
 use crate::node::{ElementNamespace, NodeId, NodeKind};
 use crate::parser::{
-    create_html_fragment, insert_html_fragment, replace_with_html_fragment, set_html_fragment,
-    FragmentContext,
+    create_html_fragment, insert_html_fragment, parse_html_document_into,
+    replace_with_html_fragment, set_html_fragment, FragmentContext,
 };
 use crate::serializer::{serialize_children, serialize_node, text_content};
 #[cfg(feature = "stylo")]
@@ -468,6 +468,14 @@ impl NativeDocument {
             None => FragmentContext::html("div"),
         };
         set_html_fragment(&mut self.store, node_id, &html, context).map_err(to_napi_error)
+    }
+
+    /// `document.open()` and `write()`: empties the document and parses `html` into this
+    /// store, so the old nodes keep their ids (and the runtime its wrappers of them).
+    #[napi]
+    pub fn parse_html_document_into(&mut self, env: Env, html: String) -> Result<()> {
+        self.reclaim_detached(&env);
+        parse_html_document_into(&mut self.store, &html).map_err(to_napi_error)
     }
 
     /// Inserts `html` into `parent_id` before `reference_id`, parsed in the context of

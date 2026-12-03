@@ -562,7 +562,7 @@ describe("querySelectorAll result storage", () => {
     expect(ids(snapshot)).toEqual(["a", "b"]);
   });
 
-  it("does not project form state from wrappers invalidated by document.write", () => {
+  it("keeps the form state of nodes document.write() detached out of the new document", () => {
     const { document } = new Window(
       '<input id="old" type="checkbox"><select><option id="old-option">x</option></select>'
     );
@@ -573,12 +573,14 @@ describe("querySelectorAll result storage", () => {
       '<input id="new" type="checkbox"><select><option id="new-option">x</option></select>'
     );
 
+    // The old nodes stay, detached: the old select selects its only option again, as in
+    // Chromium.
     old.checked = true;
     detached.checked = true;
     option.selected = false;
     expect(old.checked).toBe(true);
     expect(detached.checked).toBe(true);
-    expect(option.selected).toBe(false);
+    expect(option.selected).toBe(true);
     expect(ids(document.querySelectorAll(":checked"))).toEqual(["new-option"]);
     const current = document.querySelector("#new") as HTMLInputElement;
     current.checked = true;

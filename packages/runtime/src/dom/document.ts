@@ -210,8 +210,6 @@ export class Document extends Node {
   #singleGroup: WrapperGroup | null = null;
   /** Ids of collected groups, released to native-core in one call per batch. */
   #releasedIds: number[] = [];
-  /** Advances when the native store is replaced, so releases for the old one are ignored. */
-  #storeEpoch = 0;
   /** Whether a form has a wrapper, whose named properties insertions must then keep current. */
   #hasFormWrappers = false;
   #activeElement: Element | null = null;
@@ -293,6 +291,8 @@ export class Document extends Node {
   readonly #windowNameAttributeNames = new Set<string>();
   static readonly #windowNamedPropertyDescriptors = new Map<string, PropertyDescriptor>();
   #hasWritten = false;
+  /** Between `open()` (or the first `write()`) and `close()`. */
+  #openedForWriting = false;
   #currentScript: HTMLScriptElement | null = null;
   #readyState: "interactive" | "complete" = "interactive";
   #contentType = "text/html";
@@ -1257,13 +1257,19 @@ export class Document extends Node {
   }
 
   open(): Document {
-    this._replaceWithHtml("");
+    this.#openForWriting();
     this.#hasWritten = false;
-    this.#readyState = "interactive";
     return this;
   }
 
-  close(): void {}
+  close(): void {
+    // An opened document nothing was written to gets the empty document's elements once its
+    // parser ends, as in Chromium.
+    if (this.#openedForWriting && !this.#hasWritten) {
+      this._replaceWithHtml("");
+    }
+    this.#openedForWriting = false;
+  }
 
   dispatchEvent(event: Event): boolean {
     if (event._internalType !== "load") {
@@ -1283,12 +1289,49 @@ export class Document extends Node {
   write(...markup: string[]): void {
     const html = markup.map((part) => String(part)).join("");
     if (!this.#hasWritten) {
+      // The first write opens the document, unless open() did.
+      if (!this.#openedForWriting) {
+        this.#openForWriting();
+      }
       this._replaceWithHtml(html);
       this.#hasWritten = true;
       return;
     }
 
     this.body._appendChild(fragmentFromHtml(this, html));
+  }
+
+  writeln(...markup: string[]): void {
+    this.write(...markup, "\n");
+  }
+
+  /**
+   * The start of `document.open()`: erases the event listeners and handlers of the document,
+   * its connected nodes and its window, then removes its children, as script removing them
+   * would (mutation records, ranges). The removed nodes keep their wrappers and ids.
+   */
+  #openForWriting(): void {
+    const destroy = Symbol.for("destroy");
+    type Erasable = { [destroy]?: () => void };
+    for (const node of this.#wrappers) {
+      // Connected nodes' wrappers are always held strongly.
+      if (node !== undefined && node.isConnected) {
+        (node as unknown as Erasable)[destroy]?.();
+      }
+    }
+    this.#wideWrappers?.forEach((node) => {
+      if (node.isConnected) {
+        (node as unknown as Erasable)[destroy]?.();
+      }
+    });
+    (this as unknown as Erasable)[destroy]?.();
+    const window = this.defaultView as unknown as Erasable | null;
+    if (window !== null && window !== undefined) {
+      window[destroy]?.();
+    }
+    this.replaceChildren();
+    this.#openedForWriting = true;
+    this.#readyState = "interactive";
   }
 
   cloneNode(deep = false): Document {
@@ -1519,30 +1562,24 @@ export class Document extends Node {
     this.#currentScript = script;
   }
 
+  /**
+   * Parses `html` as the whole document into this document's own store, as the parser
+   * `document.open()` starts does: the document's old nodes stay in the store, detached, so
+   * wrappers of them keep naming them, and the parsed nodes take other ids.
+   */
   _replaceWithHtml(html: string): void {
     if (runtimeStats.enabled) {
-      recordNativeCall("parseHtmlDocumentNative");
+      recordNativeCall("parseHtmlDocumentInto");
     }
-    this._native = prepareNativeDocument(parseHtmlDocumentNative(html));
-    this.#contentType = "text/html";
-    this.#storeEpoch++;
-    this.#groupRegistry = null;
-    this.#singleGroup = null;
-    this.#releasedIds = [];
-    this.#resetWrappers();
+    this._native.parseHtmlDocumentInto(html);
     this.#activeElement = null;
     this.#selectorFocusIds = [];
     this.#selectorTargetId = null;
     this.#selectorTargetVersion = -1;
-    this.#documentNodeId = this._native.documentNode();
-    this._links = new TreeLinks(this._native, this.#documentNodeId);
     this.#documentElementId = this._native.documentElement();
     this.#headId = this._native.head();
     this.#bodyId = this._native.body();
-    this.#namespaces.clear();
     this.#cacheHtmlDocumentNamespaces();
-    this.#localNames.clear();
-    this.#prefixes.clear();
     this.#tagNameCache.clear();
     this.#readyState = "interactive";
     this.#mutationVersion++;
@@ -1557,7 +1594,6 @@ export class Document extends Node {
     this.#lastQueryOneRootId = null;
     this.#lastClassNameRootId = null;
     this.#lastClosestId = null;
-    (this as unknown as { _id: NodeId })._id = this.#documentNodeId;
     this.#resetWindowNamedProperties();
     this._installWindowNamedPropertiesForSubtree(this);
   }
@@ -1942,7 +1978,7 @@ export class Document extends Node {
         this.#joinGroup(group, groupIds[position]!, nodes[position]!);
       }
     } else {
-      group = new WrapperGroup(this, nodes, groupIds, this.#storeEpoch);
+      group = new WrapperGroup(this, nodes, groupIds);
       for (let position = 0; position < nodes.length; position++) {
         this.#holdWeakly(groupIds[position]!, nodes[position]!, group, position);
       }
@@ -1956,15 +1992,7 @@ export class Document extends Node {
   }
 
   #registry(): FinalizationRegistry<number[] | number> {
-    if (this.#groupRegistry === null) {
-      // A replaced store gets a new registry; the old one's groups are ignored.
-      const epoch = this.#storeEpoch;
-      this.#groupRegistry = new FinalizationRegistry((ids) => {
-        if (epoch === this.#storeEpoch) {
-          this.#releaseGroup(ids);
-        }
-      });
-    }
+    this.#groupRegistry ??= new FinalizationRegistry((ids) => this.#releaseGroup(ids));
     return this.#groupRegistry;
   }
 
@@ -1975,13 +2003,7 @@ export class Document extends Node {
   /** Holds `node`, the only wrapper in its detached tree, weakly without a group object. */
   #holdAlone(id: NodeId, node: Node): void {
     const index = (id & NODE_ID_INDEX_MASK) - 1;
-    node._lifetimeGroup = this.#singleGroup ??= new WrapperGroup(
-      this,
-      [],
-      [],
-      this.#storeEpoch,
-      true
-    );
+    node._lifetimeGroup = this.#singleGroup ??= new WrapperGroup(this, [], [], true);
     this.#wrappers[index] = undefined;
     const groups = this.#weakGroups;
     while (groups.length < index) {
@@ -2002,7 +2024,7 @@ export class Document extends Node {
     }
     this.#groupRegistry?.unregister(node);
     const id = node._nativeId;
-    const own = new WrapperGroup(this, [node], [id], this.#storeEpoch);
+    const own = new WrapperGroup(this, [node], [id]);
     this.#weakCount--;
     this.#holdWeakly(id, node, own, 0);
     this.#registerGroup(own);
@@ -2120,7 +2142,7 @@ export class Document extends Node {
         node._lifetimeGroup = null;
         const id = node._nativeId;
         const index = (id & NODE_ID_INDEX_MASK) - 1;
-        if (group.epoch === this.#storeEpoch && this.#weakWrapperFor(id, index) === node) {
+        if (this.#weakWrapperFor(id, index) === node) {
           this.#weakGroups[index] = undefined;
           this.#weakCount--;
           this.#wrappers[index] = node;
@@ -2137,7 +2159,6 @@ export class Document extends Node {
       }
       current.dissolved = true;
       this.#groupRegistry?.unregister(current);
-      const currentStore = current.epoch === this.#storeEpoch;
       const ids = current.ids;
       const nodes = current.nodes as Node[];
       for (let position = 0; position < nodes.length; position++) {
@@ -2148,7 +2169,7 @@ export class Document extends Node {
         node._lifetimeGroup = null;
         const id = ids[position]!;
         const index = (id & NODE_ID_INDEX_MASK) - 1;
-        if (currentStore && this.#weakWrapperFor(id, index) === node) {
+        if (this.#weakWrapperFor(id, index) === node) {
           this.#weakGroups[index] = undefined;
           this.#weakCount--;
           this.#wrappers[index] = node;

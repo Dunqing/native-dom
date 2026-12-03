@@ -1,6 +1,6 @@
 use super::{
-    create_html_fragment, insert_html_fragment, parse_html_document, parse_html_fragment,
-    replace_with_html_fragment, set_html_fragment, FragmentContext,
+    create_html_fragment, insert_html_fragment, parse_html_document, parse_html_document_into,
+    parse_html_fragment, replace_with_html_fragment, set_html_fragment, FragmentContext,
 };
 use crate::node::ElementNamespace;
 use crate::{query_selector, serialize_children, serialize_node, text_content};
@@ -16,6 +16,29 @@ fn parses_implicit_html_head_and_body() {
         serialize_children(&store, store.body()).unwrap(),
         "<p>Hello</p>"
     );
+}
+
+#[test]
+fn parses_a_document_into_its_own_store_and_keeps_the_old_nodes() {
+    let mut store = parse_html_document("<!DOCTYPE html><body><div id=old><b>x</b></div>").unwrap();
+    let old = store.elements_by_id("old")[0];
+    let old_html = store.document_element();
+
+    parse_html_document_into(&mut store, "<section id=new><i>n</i></section>").unwrap();
+
+    // The old nodes keep their ids and contents, detached; the new ones take other ids.
+    assert_eq!(
+        serialize_node(&store, old).unwrap(),
+        "<div id=\"old\"><b>x</b></div>"
+    );
+    assert!(store.node(old_html).unwrap().parent.is_none());
+    assert_ne!(store.document_element(), old_html);
+    assert_eq!(
+        serialize_children(&store, store.body()).unwrap(),
+        "<section id=\"new\"><i>n</i></section>"
+    );
+    // No doctype: the parser puts the document in quirks mode.
+    assert!(store.quirks_mode);
 }
 
 #[test]

@@ -31,8 +31,6 @@ export class WrapperGroup {
    * wrappers are gone.
    */
   readonly ids: number[];
-  /** The document's store when the group was made; a replaced store ignores the group. */
-  readonly epoch: number;
   /** How the document refers to the group, from the slot of each of its nodes. */
   readonly ref: WeakRef<WrapperGroup>;
   /** Groups joined with this one. */
@@ -44,18 +42,11 @@ export class WrapperGroup {
    */
   readonly single: boolean;
 
-  constructor(
-    document: WrapperGroupOwner,
-    nodes: object[],
-    ids: number[],
-    epoch: number,
-    single = false
-  ) {
+  constructor(document: WrapperGroupOwner, nodes: object[], ids: number[], single = false) {
     this.document = document;
     this.single = single;
     this.nodes = nodes;
     this.ids = ids;
-    this.epoch = epoch;
     this.ref = new WeakRef(this);
   }
 
