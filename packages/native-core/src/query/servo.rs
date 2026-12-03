@@ -3,21 +3,26 @@ use crate::{DocumentStore, NodeId, NodeKind};
 use cssparser::{match_ignore_ascii_case, serialize_identifier, Parser as CssParser, ToCss};
 use precomputed_hash::PrecomputedHash;
 use rustc_hash::FxHashMap;
-use selectors::attr::{AttrSelectorOperation, CaseSensitivity, NamespaceConstraint};
+use selectors::attr::{
+    AttrSelectorOperation, CaseSensitivity, NamespaceConstraint, ParsedAttrSelectorOperation,
+    ParsedCaseSensitivity,
+};
 use selectors::bloom::BloomFilter;
 use selectors::context::{
     MatchingContext, MatchingForInvalidation, MatchingMode, NeedsSelectorFlags, QuirksMode,
     SelectorCaches,
 };
 use selectors::matching::{matches_selector_list, ElementSelectorFlags};
-use selectors::parser::{Component, ParseRelative, SelectorParseError, SelectorParseErrorKind};
+use selectors::parser::{
+    Component, ParseRelative, RelativeSelector, SelectorParseError, SelectorParseErrorKind,
+};
 use selectors::{Element, OpaqueElement, SelectorImpl, SelectorList};
 use std::borrow::Borrow;
 use std::fmt;
 use std::hash::{BuildHasher, Hasher};
 
 #[derive(Clone, Debug, Default, Eq, Hash, PartialEq)]
-pub(super) struct Atom(String);
+pub(super) struct Atom(pub(super) String);
 impl ToCss for Atom {
     fn to_css<W: fmt::Write>(&self, dest: &mut W) -> fmt::Result {
         serialize_identifier(&self.0, dest)
@@ -42,7 +47,7 @@ impl PrecomputedHash for Atom {
 }
 
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
-pub(super) struct AttrValue(String);
+pub(super) struct AttrValue(pub(super) String);
 impl ToCss for AttrValue {
     fn to_css<W: fmt::Write>(&self, dest: &mut W) -> fmt::Result {
         cssparser::serialize_string(&self.0, dest)
@@ -60,7 +65,7 @@ impl<'a> From<&'a str> for AttrValue {
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
-enum PseudoClass {
+pub(super) enum PseudoClass {
     Checked,
     Focus,
     FocusVisible,
@@ -100,12 +105,32 @@ enum PseudoClass {
     /// `:playing`, `:paused`: an audio or video element, as the runtime plays it.
     Playing,
     Paused,
+    /// A pseudo-class Chromium parses for a state native-dom doesn't model, such as
+    /// `:muted` or `:picture-in-picture`. It never matches.
+    Unmodeled(&'static str),
 }
+
+/// Chromium: pseudo-classes for media, WebVTT, window and XR states native-dom doesn't
+/// model. They parse, so a selector that uses one doesn't throw, and never match.
+const UNMODELED_PSEUDO_CLASSES: &[&str] = &[
+    "muted",
+    "seeking",
+    "buffering",
+    "stalled",
+    "volume-locked",
+    "picture-in-picture",
+    "past",
+    "future",
+    "current",
+    "window-inactive",
+    "active-view-transition",
+    "xr-overlay",
+];
 
 /// The pseudo-classes for form and editing states, computed by `stylo::forms` for
 /// stylesheets and selector APIs alike.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-enum FormPseudo {
+pub(super) enum FormPseudo {
     Required,
     Optional,
     ReadOnly,
@@ -189,6 +214,9 @@ impl ToCss for PseudoClass {
             Self::Fullscreen => ":fullscreen",
             Self::Playing => ":playing",
             Self::Paused => ":paused",
+            Self::Unmodeled(name) => {
+                return dest.write_char(':').and_then(|()| dest.write_str(name));
+            }
         })
     }
 }
@@ -214,7 +242,7 @@ impl selectors::parser::NonTSPseudoClass for PseudoClass {
 /// pseudo-elements are not elements, but each must parse so that a valid
 /// selector does not throw.
 #[derive(Clone, Debug, Eq, PartialEq)]
-enum PseudoElement {
+pub(super) enum PseudoElement {
     Before,
     After,
     Marker,
@@ -292,7 +320,7 @@ const VIEW_TRANSITION_PSEUDO_ELEMENTS: &[&str] = &[
 ];
 
 #[derive(Clone, Debug, Eq, PartialEq)]
-struct Impl;
+pub(super) struct Impl;
 impl SelectorImpl for Impl {
     type ExtraMatchingData<'a> = FxHashMap<NodeId, Option<NodeId>>;
     type AttrValue = AttrValue;
@@ -328,6 +356,14 @@ impl<'i> selectors::Parser<'i> for DomParser {
     fn parse_host(&self) -> bool {
         true
     }
+    /// Chromium: outside a nested rule `&` parses and matches as `:scope`.
+    fn parse_parent_selector(&self) -> bool {
+        true
+    }
+    /// Chromium: `:-webkit-any()` is its old name for `:is()`.
+    fn is_is_alias(&self, name: &str) -> bool {
+        name.eq_ignore_ascii_case("-webkit-any")
+    }
     fn parse_non_ts_pseudo_class(&self, name: &str) -> Result<PseudoClass, SelectorParseError> {
         match_ignore_ascii_case! { name,
             "checked" => return Ok(PseudoClass::Checked),
@@ -338,6 +374,8 @@ impl<'i> selectors::Parser<'i> for DomParser {
             "enabled" => return Ok(PseudoClass::Enabled),
             "link" => return Ok(PseudoClass::Link),
             "any-link" => return Ok(PseudoClass::AnyLink),
+            // Chromium's prefixed alias.
+            "-webkit-any-link" => return Ok(PseudoClass::AnyLink),
             "focus-within" => return Ok(PseudoClass::FocusWithin),
             "hover" => return Ok(PseudoClass::Hover),
             "active" => return Ok(PseudoClass::Active),
@@ -360,6 +398,12 @@ impl<'i> selectors::Parser<'i> for DomParser {
             .find(|(n, _)| n.eq_ignore_ascii_case(name))
         {
             return Ok(PseudoClass::Form(*form));
+        }
+        if let Some(name) = UNMODELED_PSEUDO_CLASSES
+            .iter()
+            .find(|known| known.eq_ignore_ascii_case(name))
+        {
+            return Ok(PseudoClass::Unmodeled(name));
         }
         Err(SelectorParseError::custom(
             SelectorParseErrorKind::UnsupportedPseudoClassOrElement,
@@ -426,6 +470,32 @@ impl<'i> selectors::Parser<'i> for DomParser {
             arguments.expect_exhausted()?;
             return Ok(PseudoElement::Functional(known, ident));
         }
+        // ::cue(selector) styles WebVTT cues; ::scroll-button(*) takes `*` or a
+        // direction. Neither matches an element, so keep the argument as written.
+        if name.eq_ignore_ascii_case("cue") || name.eq_ignore_ascii_case("scroll-button") {
+            let start = arguments.position();
+            if name.eq_ignore_ascii_case("cue") {
+                arguments.next()?;
+                while arguments.next().is_ok() {}
+            } else {
+                if arguments
+                    .try_parse(|input| input.expect_delim('*'))
+                    .is_err()
+                {
+                    arguments.expect_ident()?;
+                }
+                arguments.expect_exhausted()?;
+            }
+            let known = if name.eq_ignore_ascii_case("cue") {
+                "cue"
+            } else {
+                "scroll-button"
+            };
+            return Ok(PseudoElement::Functional(
+                known,
+                arguments.slice_from(start).trim().to_owned(),
+            ));
+        }
         let known = VIEW_TRANSITION_PSEUDO_ELEMENTS
             .iter()
             .find(|known| known.eq_ignore_ascii_case(name))
@@ -446,93 +516,6 @@ impl<'i> selectors::Parser<'i> for DomParser {
             arguments.slice_from(start).trim().to_owned(),
         ))
     }
-}
-
-/// The indexed parser loses attribute-name case and explicit matching flags.
-/// Detect either without mistaking quoted strings or comments for syntax.
-pub(super) fn requires_servo_attributes(source: &str) -> bool {
-    use cssparser::Token;
-
-    fn scan(input: &mut CssParser<'_>, depth: u8) -> bool {
-        // Deeply nested selectors belong on the full parser's path anyway.
-        if depth == 32 {
-            return true;
-        }
-        while let Ok(token) = input.next() {
-            let found = match token {
-                Token::SquareBracketBlock => input.parse_nested_block(|input| {
-                    let mut has_operator = false;
-                    let mut has_value = false;
-                    let mut needs_servo = false;
-                    while let Ok(token) = input.next() {
-                        if has_value {
-                            needs_servo |= matches!(token, Token::Ident(flag) if flag.eq_ignore_ascii_case("i") || flag.eq_ignore_ascii_case("s"));
-                        } else if has_operator {
-                            // Even an invalid value (such as a number) can precede a flag.
-                            // Send it to the full parser and preserve its syntax error.
-                            has_value = true;
-                        } else {
-                            needs_servo |= matches!(token, Token::Ident(name) if name.bytes().any(|byte| byte.is_ascii_uppercase()));
-                            has_operator = matches!(token, Token::Delim('=') | Token::IncludeMatch | Token::DashMatch | Token::PrefixMatch | Token::SuffixMatch | Token::SubstringMatch);
-                        }
-                    }
-                    Ok::<_, cssparser::ParseError<()>>(needs_servo)
-                }),
-                Token::Function(_) | Token::ParenthesisBlock => input.parse_nested_block(|input| {
-                    let found = scan(input, depth + 1);
-                    // Consume the rest of this block if the scan short-circuited.
-                    while input.next().is_ok() {}
-                    Ok::<_, cssparser::ParseError<()>>(found)
-                }),
-                _ => continue,
-            };
-            if found == Ok(true) {
-                return true;
-            }
-        }
-        false
-    }
-
-    scan(&mut CssParser::new(source), 0)
-}
-
-/// Whether `source` uses `:has()` anywhere, which may not nest inside another `:has()`.
-pub(super) fn contains_has(source: &str) -> bool {
-    use cssparser::Token;
-
-    fn scan(input: &mut CssParser<'_>, depth: u8) -> bool {
-        if depth == 32 {
-            return true;
-        }
-        let mut after_colon = false;
-        while let Ok(token) = input.next_including_whitespace() {
-            let colon = matches!(token, Token::Colon);
-            let block = match token {
-                Token::Function(name) if after_colon && name.eq_ignore_ascii_case("has") => {
-                    return true;
-                }
-                Token::Function(_) | Token::ParenthesisBlock => Some(false),
-                Token::SquareBracketBlock => Some(true),
-                _ => None,
-            };
-            after_colon = colon;
-            let Some(attribute) = block else {
-                continue;
-            };
-            let found = input.parse_nested_block(|input| {
-                // Attribute values are strings or identifiers, never selectors.
-                let found = !attribute && scan(input, depth + 1);
-                while input.next().is_ok() {}
-                Ok::<_, cssparser::ParseError<()>>(found)
-            });
-            if found == Ok(true) {
-                return true;
-            }
-        }
-        false
-    }
-
-    scan(&mut CssParser::new(source), 0)
 }
 
 // CSS parsing closes open blocks at EOF; the DOM query API must reject them.
@@ -568,22 +551,76 @@ fn blocks_are_closed(source: &str) -> bool {
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
-pub(super) struct Selector(SelectorList<Impl>);
+pub(super) struct Selector {
+    list: SelectorList<Impl>,
+    /// Whether the list uses `:host`, which needs the shadow host of the query's tree.
+    host: bool,
+}
+
+/// What [`Selector::parse`] looks for in a parsed list, nested lists included.
+#[derive(Default)]
+struct Scan {
+    host: bool,
+    explicit_case_sensitive: bool,
+}
+impl selectors::visitor::SelectorVisitor for Scan {
+    type Impl = Impl;
+    fn visit_simple_selector(&mut self, component: &Component<Impl>) -> bool {
+        match component {
+            Component::Host(_) => self.host = true,
+            Component::AttributeInNoNamespace {
+                case_sensitivity: ParsedCaseSensitivity::ExplicitCaseSensitive,
+                ..
+            } => self.explicit_case_sensitive = true,
+            Component::AttributeOther(attribute) => {
+                self.explicit_case_sensitive |= matches!(
+                    attribute.operation,
+                    ParsedAttrSelectorOperation::WithValue {
+                        case_sensitivity: ParsedCaseSensitivity::ExplicitCaseSensitive,
+                        ..
+                    }
+                );
+            }
+            _ => {}
+        }
+        true
+    }
+    fn visit_relative_selector_list(&mut self, list: &[RelativeSelector<Impl>]) -> bool {
+        list.iter().all(|relative| relative.selector.visit(self))
+    }
+}
 
 impl Selector {
+    /// Parses `source` as a DOM selector list, as Chromium does, or None for a syntax
+    /// error.
     pub(super) fn parse(source: &str) -> Option<Self> {
         if !blocks_are_closed(source) {
             return None;
         }
-        SelectorList::parse(&DomParser, &mut CssParser::new(source), ParseRelative::No)
-            .ok()
-            .map(Self)
+        let list =
+            SelectorList::parse(&DomParser, &mut CssParser::new(source), ParseRelative::No).ok()?;
+        let mut scan = Scan::default();
+        for selector in list.slice() {
+            selector.visit(&mut scan);
+        }
+        // Chromium 158 doesn't parse the `s` attribute flag (Firefox does).
+        if scan.explicit_case_sensitive {
+            return None;
+        }
+        Some(Self {
+            list,
+            host: scan.host,
+        })
+    }
+
+    pub(super) fn list(&self) -> &SelectorList<Impl> {
+        &self.list
     }
 
     // Each key in the rightmost compound is necessary for a match. For a list,
     // no single key is guaranteed, so walk in tree order instead.
     pub(super) fn candidates<'a>(&self, store: &'a DocumentStore) -> Option<&'a [NodeId]> {
-        let [selector] = self.0.slice() else {
+        let [selector] = self.list.slice() else {
             return None;
         };
         // The id and class indexes are case-sensitive; quirks mode matches both
@@ -631,9 +668,15 @@ impl Selector {
         context.scope_element = store.node(scope).ok().and_then(|node| {
             (!matches!(node.kind, NodeKind::Document)).then(|| OpaqueElement::new(node))
         });
+        // `:host` matches the shadow host of the tree the query runs in.
+        if self.host {
+            context.current_host = containing_shadow_host(store, scope)
+                .and_then(|host| store.node(host).ok())
+                .map(OpaqueElement::new);
+        }
         run(&mut |id| {
             El::element_at(store, Some(id))
-                .is_some_and(|el| matches_selector_list(&self.0, el, &mut context))
+                .is_some_and(|el| matches_selector_list(&self.list, el, &mut context))
         })
     }
 }
@@ -661,6 +704,10 @@ impl<'a> El<'a> {
     }
     fn attr(&self, name: &str) -> Option<&'a str> {
         self.data().attributes.get(name)
+    }
+    /// The attribute an attribute selector names, by Chromium's rule for names.
+    fn selector_attr(&self, name: &str) -> Option<&'a str> {
+        super::selector_attribute(self.store, self.data(), name)
     }
     fn sibling_element(&self, next: bool) -> Option<Self> {
         let mut current = self.store.node(self.id).ok()?;
@@ -746,6 +793,15 @@ impl<'a> El<'a> {
     }
 }
 
+/// The shadow host of the shadow tree that holds `id`, if any.
+fn containing_shadow_host(store: &DocumentStore, id: NodeId) -> Option<NodeId> {
+    let mut current = id;
+    while let Some(parent) = store.node(current).ok()?.parent {
+        current = parent;
+    }
+    store.shadow_host_of(current)
+}
+
 fn namespace_uri(namespace: ElementNamespace) -> &'static str {
     match namespace {
         ElementNamespace::Html => ElementNamespace::HTML_URI,
@@ -764,10 +820,14 @@ impl<'a> Element for El<'a> {
         Self::element_at(self.store, self.store.node(self.id).ok()?.parent)
     }
     fn parent_node_is_shadow_root(&self) -> bool {
-        false
+        self.store
+            .node(self.id)
+            .ok()
+            .and_then(|node| node.parent)
+            .is_some_and(|parent| self.store.shadow_host_of(parent).is_some())
     }
     fn containing_shadow_host(&self) -> Option<Self> {
-        None
+        Self::element_at(self.store, containing_shadow_host(self.store, self.id))
     }
     fn is_pseudo_element(&self) -> bool {
         false
@@ -794,7 +854,15 @@ impl<'a> Element for El<'a> {
     }
     fn has_local_name(&self, local_name: &str) -> bool {
         if self.store.is_html_document {
-            crate::serializer::serialized_tag_name(self.data()) == local_name
+            let data = self.data();
+            let name = crate::serializer::serialized_tag_name(data);
+            // Chromium (MatchesTagName): ignoring ASCII case for an element outside
+            // the HTML namespace, as `clippath` matches <clipPath>.
+            if data.namespace == ElementNamespace::Html {
+                name == local_name
+            } else {
+                name.eq_ignore_ascii_case(local_name)
+            }
         } else {
             // The store indexes lowercased names. Preserve the indexed matcher's
             // case-insensitive XML type-selector behavior until it stores original names.
@@ -819,7 +887,7 @@ impl<'a> Element for El<'a> {
                 return false;
             }
         }
-        self.attr(&local_name.0)
+        self.selector_attr(&local_name.0)
             .is_some_and(|value| operation.eval_str(value))
     }
     fn match_non_ts_pseudo_class(
@@ -872,7 +940,8 @@ impl<'a> Element for El<'a> {
             | PseudoClass::UserValid
             | PseudoClass::Autofill
             | PseudoClass::WebkitAutofill
-            | PseudoClass::Fullscreen => false,
+            | PseudoClass::Fullscreen
+            | PseudoClass::Unmodeled(_) => false,
             PseudoClass::Playing | PseudoClass::Paused => {
                 data.namespace == ElementNamespace::Html
                     && matches!(data.local_name.as_str(), "audio" | "video")
@@ -889,7 +958,18 @@ impl<'a> Element for El<'a> {
     }
     fn apply_selector_flags(&self, _flags: ElementSelectorFlags) {}
     fn is_link(&self) -> bool {
-        (self.is_html("a") || self.is_html("area")) && self.attr("href").is_some()
+        let data = self.data();
+        match data.namespace {
+            ElementNamespace::Html => {
+                matches!(data.local_name.as_str(), "a" | "area") && self.attr("href").is_some()
+            }
+            // Chromium matches an SVG <a> with `href` or `xlink:href` as a link.
+            ElementNamespace::Svg => {
+                *data.local_name == *"a"
+                    && (self.attr("href").is_some() || self.attr("xlink:href").is_some())
+            }
+            _ => false,
+        }
     }
     fn is_html_slot_element(&self) -> bool {
         self.is_html("slot")

@@ -1258,3 +1258,448 @@ fn rejects_selectors_nested_past_the_limit() {
     let escaped = format!("li:not(.{})", "\\(".repeat(300));
     assert_eq!(query_selector_all(&store, body, &escaped).unwrap().len(), 2);
 }
+
+/// The parsed selector's engine, and the same selector on Servo's matcher.
+fn both_engines(selector: &str) -> Option<(super::ParsedSelector, super::ParsedSelector)> {
+    let parsed = super::parse_selector_list(selector).ok()?;
+    let servo = super::ParsedSelector(super::SelectorEngine::Servo(
+        super::servo::Selector::parse(selector)
+            .expect("Servo parses what parse_selector_list does"),
+    ));
+    Some((parsed, servo))
+}
+
+fn is_indexed(parsed: &super::ParsedSelector) -> bool {
+    matches!(parsed.0, super::SelectorEngine::Indexed(..))
+}
+
+/// Asserts that the indexed chains and Servo's matcher agree on `selector` for every
+/// query API, from the document, an element and a subtree. Returns whether the selector
+/// was translated to the indexed chains.
+fn assert_engines_agree(store: &DocumentStore, selector: &str) -> bool {
+    use super::{
+        closest_with_parsed, matches_selector_with_parsed, query_selector_all_with_parsed,
+        query_selector_first,
+    };
+    let Some((parsed, servo)) = both_engines(selector) else {
+        return false;
+    };
+    if !is_indexed(&parsed) {
+        return false;
+    }
+    let document = store.document_node();
+    let elements = query_selector_all(store, document, "*").unwrap();
+    for root in std::iter::once(document).chain(elements.iter().copied().step_by(5)) {
+        let all = query_selector_all_with_parsed(store, root, &parsed).unwrap();
+        assert_eq!(
+            all,
+            query_selector_all_with_parsed(store, root, &servo).unwrap(),
+            "querySelectorAll({selector:?}) from {root:?}"
+        );
+        assert_eq!(
+            query_selector_first(store, root, &parsed).unwrap(),
+            all.first().copied(),
+            "querySelector({selector:?}) from {root:?}"
+        );
+    }
+    for &element in &elements {
+        assert_eq!(
+            matches_selector_with_parsed(store, element, &parsed),
+            matches_selector_with_parsed(store, element, &servo),
+            "matches({selector:?}) on {element:?}"
+        );
+        assert_eq!(
+            closest_with_parsed(store, element, &parsed).unwrap(),
+            closest_with_parsed(store, element, &servo).unwrap(),
+            "closest({selector:?}) on {element:?}"
+        );
+    }
+    true
+}
+
+const DIFFERENTIAL_HTML: &str = r#"<!doctype html><html><body>
+<main id=main class="a c">
+  <section id=s class=a><span id=s1 class="c x-y"><i id=s2 class=a></i></span><b id=s3 class="b d"></b></section>
+  <div id=1num class="2xl:flex x"><p id=p1 class="a b" data-x="a*=b" title="a.b#c:d"></p><p id=p2 class=c data-x=" lead" lang=en-US></p><p id=p3 data-x=""></p></div>
+  <ul id=u><li id=l1 class=sel>1</li><li id=l2>2</li><li id=l3 class="sel b">3</li></ul>
+  <form id=f><fieldset id=fs disabled><input id=i1><button id=b1></button></fieldset><input id=i2 type=CHECKBOX disabled><select id=sel1><option id=o1 selected>x</option></select></form>
+  <svg id=svg viewBox="0 0 1 1"><clipPath id=cp><rect id=r></rect></clipPath><a id=sa href=#x></a><foreignObject id=fo><div id=fd class=a></div></foreignObject></svg>
+  <a id=l href=#y class="x y">link</a><a id=nl class=x>no link</a>
+</main>
+<aside id=as class="x y"><div id=d1 class=a><div id=d2 class=c><span id=d3 class="a c"></span></div></div></aside>
+</body></html>"#;
+
+/// A tiny deterministic generator, so the test needs no dependency.
+struct XorShift(u64);
+impl XorShift {
+    fn next(&mut self) -> u64 {
+        self.0 ^= self.0 << 13;
+        self.0 ^= self.0 >> 7;
+        self.0 ^= self.0 << 17;
+        self.0
+    }
+    fn below(&mut self, bound: usize) -> usize {
+        (self.next() % bound as u64) as usize
+    }
+    fn pick<'a>(&mut self, items: &[&'a str]) -> &'a str {
+        items[self.below(items.len())]
+    }
+}
+
+fn generate_compound(rng: &mut XorShift, depth: usize) -> String {
+    const TAGS: &[&str] = &[
+        "", "", "*", "div", "p", "span", "li", "section", "DIV", "svg", "clippath", "a", "input",
+        "*|p",
+    ];
+    const PARTS: &[&str] = &[
+        ".a",
+        ".b",
+        ".c",
+        ".x",
+        ".sel",
+        ".x-y",
+        "#s1",
+        "#main",
+        "#\\31 num",
+        ".\\32 xl\\:flex",
+        "#\\31\tnum",
+        "[id]",
+        "[ id ]",
+        "[data-x]",
+        "[data-x=\"a*=b\"]",
+        "[data-x^=a]",
+        "[data-x$=\"=b\"]",
+        "[data-x*=\"*=\"]",
+        "[data-x~=lead]",
+        "[data-x=\"\"]",
+        "[class|=x]",
+        "[class~=a]",
+        "[lang|=en]",
+        "[type=checkbox]",
+        "[title=\"a.b#c:d\"]",
+        "[viewbox]",
+        "[href]",
+        ":root",
+        ":scope",
+        ":disabled",
+    ];
+    let mut out = TAGS[rng.below(TAGS.len())].to_owned();
+    for _ in 0..rng.below(3) {
+        match rng.below(if depth < 2 { 8 } else { 6 }) {
+            0..=5 => out.push_str(rng.pick(PARTS)),
+            6 => {
+                let name = rng.pick(&[":not(", ":is(", ":where("]);
+                out.push_str(name);
+                for index in 0..=rng.below(2) {
+                    if index > 0 {
+                        out.push_str(", ");
+                    }
+                    let inner = generate_compound(rng, depth + 1);
+                    out.push_str(if inner.is_empty() { "*" } else { &inner });
+                }
+                out.push(')');
+            }
+            _ => {
+                out.push_str(":has(");
+                out.push_str(rng.pick(&["", "> ", "+ ", "~ "]));
+                let inner = generate_compound(rng, depth + 1);
+                out.push_str(if inner.is_empty() { "*" } else { &inner });
+                out.push(')');
+            }
+        }
+    }
+    out
+}
+
+fn generate_selector(rng: &mut XorShift) -> String {
+    let mut out = String::new();
+    for index in 0..=rng.below(2) {
+        if index > 0 {
+            out.push_str(", ");
+        }
+        for step in 0..=rng.below(4) {
+            if step > 0 {
+                out.push_str(rng.pick(&[" ", " > ", " + ", " ~ ", ">", "/**/"]));
+            }
+            let compound = generate_compound(rng, 0);
+            out.push_str(if compound.is_empty() { "*" } else { &compound });
+        }
+    }
+    out
+}
+
+#[test]
+fn indexed_chains_agree_with_servo_on_generated_selectors() {
+    let store = parse_html_document(DIFFERENTIAL_HTML).unwrap();
+    let mut rng = XorShift(0x9e37_79b9_7f4a_7c15);
+    let (mut indexed, mut total) = (0, 0);
+    for _ in 0..2_000 {
+        let selector = generate_selector(&mut rng);
+        total += 1;
+        indexed += usize::from(assert_engines_agree(&store, &selector));
+    }
+    // The comparison only means something for selectors the hand matcher takes.
+    assert!(
+        indexed * 2 > total,
+        "{indexed} of {total} selectors indexed"
+    );
+}
+
+#[test]
+fn indexed_chains_agree_with_servo_on_audited_shapes() {
+    let store = parse_html_document(DIFFERENTIAL_HTML).unwrap();
+    let quirks = parse_html_document(&DIFFERENTIAL_HTML["<!doctype html>".len()..]).unwrap();
+    for selector in [
+        "#\\31 num",
+        "div#\\31 num",
+        "#\\31 num > p",
+        ".\\32 xl\\:flex",
+        "#\\000031 num",
+        "*.x",
+        "div *.x",
+        "*.x:not(.y)",
+        "*|div.x",
+        "div/**/.x",
+        ":is(.a, .b):is(.c, .d)",
+        ":is(.a):where(.c)",
+        "section:has(.c)",
+        "main:has(+ aside)",
+        "section:has(~ div)",
+        "[data-x=\"a*=b\"]",
+        "p[data-x=\"a*=b\"]",
+        "[data-x=\" lead\"]",
+        "[ id ]",
+        "[class|=x]",
+        "[class|=x-y]",
+        "clippath",
+        "foreignobject > div",
+        "[viewbox]",
+        "svg [href]",
+        ":disabled",
+        "input:disabled",
+        ":root > body",
+        ":scope > body",
+        ":not(:scope)",
+        ".a .c",
+        ".a > .c ~ .a",
+        "li + li",
+        "ul > li.sel ~ li",
+    ] {
+        for store in [&store, &quirks] {
+            assert!(
+                assert_engines_agree(store, selector),
+                "{selector:?} should be indexed"
+            );
+        }
+    }
+}
+
+#[test]
+fn css_escaped_ids_and_classes_that_start_with_a_digit_match() {
+    let store = parse_html_document(DIFFERENTIAL_HTML).unwrap();
+    let document = store.document_node();
+    let id = |selector: &str| {
+        query_selector(&store, document, selector)
+            .unwrap()
+            .map(|node| store.get_attribute(node, "id").unwrap().unwrap().to_owned())
+    };
+    // CSS.escape("1num") and CSS.escape("2xl:flex"): the space ends the escape.
+    assert_eq!(id("#\\31 num").as_deref(), Some("1num"));
+    assert_eq!(id(".\\32 xl\\:flex").as_deref(), Some("1num"));
+    assert_eq!(id("#\\31\tnum > p").as_deref(), Some("p1"));
+}
+
+#[test]
+fn several_is_pseudo_classes_in_one_compound_all_apply() {
+    let store = parse_html_document(
+        "<!doctype html><p id=ac class='a c'></p><p id=a class=a></p><p id=c class=c></p><p id=bd class='b d'></p>",
+    )
+    .unwrap();
+    let ids = |selector: &str| ids(&store, selector);
+    assert_eq!(ids(":is(.a, .b):is(.c, .d)"), ["ac", "bd"]);
+    assert_eq!(ids(":is(.a):where(.c)"), ["ac"]);
+    assert_eq!(ids("p:is(.a):not(.c)"), ["a"]);
+}
+
+fn ids(store: &DocumentStore, selector: &str) -> Vec<String> {
+    query_selector_all(store, store.document_node(), selector)
+        .unwrap()
+        .into_iter()
+        .map(|node| {
+            store
+                .get_attribute(node, "id")
+                .unwrap()
+                .unwrap_or_default()
+                .to_owned()
+        })
+        .collect()
+}
+
+#[test]
+fn universal_and_namespaced_types_before_a_class_match() {
+    let store =
+        parse_html_document("<!doctype html><div id=a class=x><p id=b class=x></p></div>").unwrap();
+    assert_eq!(ids(&store, "*.x"), ["a", "b"]);
+    assert_eq!(ids(&store, "div *.x"), ["b"]);
+    assert_eq!(ids(&store, "*|div.x"), ["a"]);
+    assert_eq!(ids(&store, "div/**/.x"), ["a"]);
+}
+
+#[test]
+fn has_matches_relative_selectors_below_the_anchor() {
+    let store = parse_html_document(
+        "<!doctype html><section id=s class=a><span id=s1 class=c><i id=s2 class=a></i></span></section><div id=d><span id=ds></span></div>",
+    )
+    .unwrap();
+    // `.a .a` must be two descendants of the anchor, not the anchor and a descendant.
+    assert!(ids(&store, "section:has(.a .a)").is_empty());
+    assert!(ids(&store, "section:has(body .a)").is_empty());
+    assert_eq!(ids(&store, "section:not(:has(.a .a))"), ["s"]);
+    assert_eq!(ids(&store, "section:has(.c .a)"), ["s"]);
+    assert_eq!(ids(&store, "section:has(> .c > .a)"), ["s"]);
+    // :scope in :has() is the query's scoping root, the document's root element here.
+    assert!(ids(&store, "div:has(:scope > span)").is_empty());
+    let div = query_selector(&store, store.document_node(), "#ds")
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        closest(&store, div, "div:has(:scope)").unwrap(),
+        query_selector(&store, store.document_node(), "#d").unwrap()
+    );
+}
+
+#[test]
+fn attribute_values_may_contain_operators_and_names_are_trimmed() {
+    let store = parse_html_document(
+        r#"<!doctype html><p id=v1 data-x="a^=b"></p><p id=v3 data-x="a*=b"></p><p id=v8 data-x="q=1&r*=2"></p><p id=a class="x y"></p><p id=b class="x-y"></p>"#,
+    )
+    .unwrap();
+    assert_eq!(ids(&store, r#"[data-x="a^=b"]"#), ["v1"]);
+    assert_eq!(ids(&store, r#"[data-x="a*=b"]"#), ["v3"]);
+    assert_eq!(ids(&store, r#"p[data-x="q=1&r*=2"]"#), ["v8"]);
+    assert_eq!(ids(&store, "[ id ]").len(), 5);
+    // |= compares the whole value, not each class.
+    assert_eq!(ids(&store, "[class|=x]"), ["b"]);
+}
+
+#[test]
+fn rejects_invalid_selectors_as_chromium_does() {
+    let store = parse_html_document("<!doctype html><p id=a></p>").unwrap();
+    for selector in [
+        "-",
+        "-1a",
+        ".-",
+        "#-",
+        ".-1c",
+        "[id=1num]",
+        "[foo=bar baz]",
+        "[id=a=b]",
+        "[id a]",
+        "[id.a]",
+        "[id#a]",
+        "[id!]",
+        "div >",
+        "div + ",
+        "div ~",
+        ":nth-child(2n 1)",
+        ":nth-child(1n2)",
+        ":has(>)",
+        ":has(> )",
+        ":has(::before)",
+        "d!v.x",
+        "1a.b",
+        "[id=A s]",
+        "[type='text' s]",
+    ] {
+        assert!(
+            matches!(
+                query_selector_all(&store, store.document_node(), selector),
+                Err(SelectorError::Unsupported(_))
+            ),
+            "{selector:?} should be a syntax error"
+        );
+    }
+}
+
+#[test]
+fn parses_chromium_only_selectors() {
+    let store = parse_html_document(
+        "<!doctype html><div id=a><a id=l href=#x></a><span id=s></span></div><svg><a id=sa href=#y></a></svg>",
+    )
+    .unwrap();
+    assert_eq!(ids(&store, ":-webkit-any(div, span)"), ["a", "s"]);
+    assert_eq!(ids(&store, ":-webkit-any-link"), ["l", "sa"]);
+    assert_eq!(ids(&store, "&"), [""]);
+    assert!(ids(&store, "div &").is_empty());
+    let div = query_selector(&store, store.document_node(), "#a")
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        query_selector_all(&store, div, "& > span").unwrap(),
+        query_selector_all(&store, div, ":scope > span").unwrap()
+    );
+    for selector in [
+        ":muted",
+        ":seeking",
+        ":picture-in-picture",
+        ":past",
+        ":window-inactive",
+        ":xr-overlay",
+        "::cue(b)",
+        "::scroll-button(*)",
+    ] {
+        assert!(ids(&store, selector).is_empty(), "{selector:?}");
+    }
+}
+
+#[test]
+fn svg_links_and_names_match_as_chromium_does_in_html_documents() {
+    let store = parse_html_document(
+        r##"<!doctype html><a id=l href=#x></a><svg id=s viewBox="0 0 1 1"><a id=sa href=#y></a><clipPath id=c1></clipPath><clipPath id=cp></clipPath><foreignObject id=fo></foreignObject></svg>"##,
+    )
+    .unwrap();
+    assert_eq!(ids(&store, ":link"), ["l", "sa"]);
+    assert!(ids(&store, "a:not(:link)").is_empty());
+    assert_eq!(ids(&store, "[viewbox]"), ["s"]);
+    assert_eq!(ids(&store, "svg[VIEWBOX]"), ["s"]);
+    assert_eq!(ids(&store, "clippath:nth-child(3)"), ["cp"]);
+    assert!(ids(&store, ":not(clippath)#cp").is_empty());
+    let fo = query_selector(&store, store.document_node(), "#fo")
+        .unwrap()
+        .unwrap();
+    assert_eq!(
+        closest(&store, fo, "foreignobject:last-child").unwrap(),
+        Some(fo)
+    );
+}
+
+#[test]
+fn host_matches_in_queries_from_a_shadow_root() {
+    let mut store = parse_html_document("<!doctype html><div id=host></div>").unwrap();
+    let host = query_selector(&store, store.document_node(), "#host")
+        .unwrap()
+        .unwrap();
+    let root = store.create_document_fragment();
+    let div = store.create_element("div");
+    let span = store.create_element("span");
+    store.append_child(root, div).unwrap();
+    store.append_child(div, span).unwrap();
+    store.attach_shadow_root(host, root).unwrap();
+    assert_eq!(
+        query_selector_all(&store, root, ":host > div").unwrap(),
+        [div]
+    );
+    assert_eq!(
+        query_selector_all(&store, root, ":host(#host) span").unwrap(),
+        [span]
+    );
+    assert!(query_selector_all(&store, root, ":host(.nope) span")
+        .unwrap()
+        .is_empty());
+    assert!(matches_selector(&store, div, ":host > div").unwrap());
+    assert!(
+        query_selector_all(&store, store.document_node(), ":host div")
+            .unwrap()
+            .is_empty()
+    );
+}

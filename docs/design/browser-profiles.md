@@ -43,6 +43,7 @@ new Window({ browser: "firefox" });
 | Inheritance exceptions       | `user-select` inherits (`inherited_user_select`)                                            | Doesn't inherit                                                             |
 | Fonts                        | Chromium's default standard font and its metrics approximation                              | Firefox's default font names and sizes                                      |
 | Layout                       | Chromium form-control intrinsic sizes (`layout/replaced.rs`, `stylo/forms.rs`)              | Firefox's intrinsic sizes                                                   |
+| Selectors                    | `&`, `:-webkit-any()`, unmodeled media pseudo-classes, no `s` flag (`selector-engine.md`)   | Firefox's selector names and the `s` flag                                   |
 | DOM and runtime behavior     | Serialization, `queryCommandSupported()`, [Replaceable] `innerWidth`, legacy pseudo names   | Firefox's equivalents                                                       |
 | `navigator`                  | Chrome's `userAgent`, `platform`, `vendor: "Google Inc."`, `productSub` (`platform.ts`)     | Firefox's (`vendor: ""`, `productSub: "20100101"`, a `Gecko/` user agent)   |
 | Events                       | Chromium's details: `which`, `offsetX`, no `ontouch*` on desktop, coalesced events          | Firefox's                                                                   |

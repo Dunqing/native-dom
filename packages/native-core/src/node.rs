@@ -171,10 +171,6 @@ impl AttributeList {
             .map(|index| &mut self.entries[index].value)
     }
 
-    pub(crate) fn contains_key(&self, name: impl AsRef<str>) -> bool {
-        self.position(name.as_ref()).is_some()
-    }
-
     pub(crate) fn remove(&mut self, name: impl AsRef<str>) -> Option<CompactString> {
         let index = self.position(name.as_ref())?;
         Some(self.entries.remove(index).value)

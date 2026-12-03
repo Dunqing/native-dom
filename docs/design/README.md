@@ -28,6 +28,8 @@ Engine:
 - [Incremental restyle](incremental-restyle.md), [incremental layout](incremental-layout.md)
   and [layout precision](layout-precision.md).
 - [Native node record](node-store.md) and [node lifetime](node-lifetime.md).
+- [Selector engine](selector-engine.md): one parser (Servo's), the indexed chains
+  translated from it, and the Chromium-only selector behavior.
 
 Tooling:
 

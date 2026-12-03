@@ -73,7 +73,7 @@ enum SimpleSelector {
     },
 }
 
-#[derive(Clone, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
 struct CompoundSelector {
     tag: Option<String>,
     id: Option<String>,
@@ -81,7 +81,8 @@ struct CompoundSelector {
     attributes: Vec<AttributeSelector>,
     pseudos: Vec<PseudoClassSelector>,
     not_selectors: Vec<SimpleSelector>,
-    any_selectors: Vec<SimpleSelector>,
+    /// One group per `:is()` or `:where()`: each group must have a match.
+    any_groups: Vec<Vec<SimpleSelector>>,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -98,86 +99,24 @@ enum AttributeSelector {
 #[derive(Clone, Debug, Eq, PartialEq)]
 struct AttrName {
     local: String,
+    /// The HTML attributes whose values match ignoring ASCII case on HTML elements.
     html_ascii_insensitive: bool,
-}
-
-impl AttrName {
-    fn new(local: String) -> Self {
-        let html_ascii_insensitive = is_ascii_case_insensitive_html_attribute(&local);
-        Self {
-            local,
-            html_ascii_insensitive,
-        }
-    }
 }
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 enum PseudoClassSelector {
     Disabled,
-    FirstChild,
-    FirstOfType,
-    Has(ParsedSelector),
-    HasRelative {
-        combinator: Combinator,
-        selector: Box<SimpleSelector>,
-    },
-    LastChild,
-    LastOfType,
-    NthChild(NthChildSelector),
-    NthLastChild(NthChildSelector),
-    NthLastOfType(NthChildPattern),
-    NthOfType(NthChildPattern),
-    OnlyChild,
-    OnlyOfType,
+    /// `:has()` of relative selectors made of one combinator and one compound.
+    Has(Box<[RelativeStep]>),
     Root,
     Scope,
 }
 
+/// A relative selector in `:has()`, such as `> .a`.
 #[derive(Clone, Debug, Eq, PartialEq)]
-struct NthChildPattern {
-    step: i32,
-    offset: i32,
-}
-
-#[derive(Clone, Debug, Eq, PartialEq)]
-struct NthChildSelector {
-    pattern: NthChildPattern,
-    of_selector: Option<Box<SimpleSelector>>,
-}
-
-impl NthChildPattern {
-    fn matches(&self, position: usize) -> bool {
-        // In i64, `position - offset` can't overflow and `i32::MIN % -1` can't trap.
-        let position = position as i64;
-        let (step, offset) = (i64::from(self.step), i64::from(self.offset));
-        if step == 0 {
-            return position == offset;
-        }
-
-        let delta = position - offset;
-        if step > 0 {
-            delta >= 0 && delta % step == 0
-        } else {
-            delta <= 0 && delta % step == 0
-        }
-    }
-}
-
-#[derive(Clone, Debug, Default, Eq, PartialEq)]
-struct SelectorSuffixes {
-    attributes: Vec<AttributeSelector>,
-    not_selectors: Vec<SimpleSelector>,
-    pseudos: Vec<PseudoClassSelector>,
-    any_selectors: Vec<SimpleSelector>,
-}
-
-impl SelectorSuffixes {
-    fn is_empty(&self) -> bool {
-        self.attributes.is_empty()
-            && self.not_selectors.is_empty()
-            && self.pseudos.is_empty()
-            && self.any_selectors.is_empty()
-    }
+struct RelativeStep {
+    combinator: Combinator,
+    selector: SimpleSelector,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -770,7 +709,7 @@ fn matches_simple_selector(
                         .any(|class| class == class_name)
                 })
         }
-        SimpleSelector::AttrExists(name) => element.attributes.contains_key(name),
+        SimpleSelector::AttrExists(name) => selector_attribute(store, element, name).is_some(),
         SimpleSelector::AttrEquals { name, value } => match_equal(store, element, name, value),
         SimpleSelector::AttrIncludes { name, value } => match_includes(store, element, name, value),
         SimpleSelector::Compound(selector) => {
@@ -801,14 +740,14 @@ fn matches_simple_selector(
                     .not_selectors
                     .iter()
                     .all(|selector| !matches_simple_selector(store, id, selector, scope))
-                && (selector.any_selectors.is_empty()
-                    || selector
-                        .any_selectors
+                && selector.any_groups.iter().all(|group| {
+                    group
                         .iter()
-                        .any(|selector| matches_simple_selector(store, id, selector, scope)))
+                        .any(|selector| matches_simple_selector(store, id, selector, scope))
+                })
         }
         SimpleSelector::TagAttrExists { tag, name } => {
-            element.local_name == *tag && element.attributes.contains_key(name)
+            element.local_name == *tag && selector_attribute(store, element, name).is_some()
         }
         SimpleSelector::TagAttrEquals { tag, name, value } => {
             element.local_name == *tag && match_equal(store, element, name, value)
@@ -827,40 +766,9 @@ fn matches_pseudo_class_selector(
 ) -> bool {
     match selector {
         PseudoClassSelector::Disabled => element_matches_disabled(store, id),
-        PseudoClassSelector::FirstChild => element_sibling_position(store, id) == Some(1),
-        PseudoClassSelector::FirstOfType => element_type_position(store, id) == Some(1),
-        PseudoClassSelector::Has(parsed) => query_selector_first(store, id, parsed)
-            .ok()
-            .flatten()
-            .is_some(),
-        PseudoClassSelector::HasRelative {
-            combinator,
-            selector,
-        } => matches_relative_has_selector(store, id, *combinator, selector, scope),
-        PseudoClassSelector::LastChild => is_last_element_child(store, id),
-        PseudoClassSelector::LastOfType => is_last_element_of_type(store, id),
-        PseudoClassSelector::NthChild(selector) => {
-            element_sibling_position_matching(store, id, selector.of_selector.as_deref(), scope)
-                .is_some_and(|position| selector.pattern.matches(position))
-        }
-        PseudoClassSelector::NthLastChild(selector) => element_sibling_reverse_position_matching(
-            store,
-            id,
-            selector.of_selector.as_deref(),
-            scope,
-        )
-        .is_some_and(|position| selector.pattern.matches(position)),
-        PseudoClassSelector::NthLastOfType(pattern) => element_type_reverse_position(store, id)
-            .is_some_and(|position| pattern.matches(position)),
-        PseudoClassSelector::NthOfType(pattern) => {
-            element_type_position(store, id).is_some_and(|position| pattern.matches(position))
-        }
-        PseudoClassSelector::OnlyChild => {
-            element_sibling_position(store, id) == Some(1) && is_last_element_child(store, id)
-        }
-        PseudoClassSelector::OnlyOfType => {
-            element_type_position(store, id) == Some(1) && is_last_element_of_type(store, id)
-        }
+        PseudoClassSelector::Has(relatives) => relatives
+            .iter()
+            .any(|relative| matches_relative_step(store, id, relative, scope)),
         PseudoClassSelector::Root => store
             .node(id)
             .is_ok_and(|node| node.parent == Some(store.document_node())),
@@ -876,14 +784,16 @@ fn matches_query_scope(store: &DocumentStore, id: NodeId, scope: Option<NodeId>)
     })
 }
 
-fn matches_relative_has_selector(
+/// Whether an element related to the `:has()` anchor `id` by the step's combinator
+/// matches its compound.
+fn matches_relative_step(
     store: &DocumentStore,
     id: NodeId,
-    combinator: Combinator,
-    selector: &SimpleSelector,
+    relative: &RelativeStep,
     scope: Option<NodeId>,
 ) -> bool {
-    match combinator {
+    let selector = &relative.selector;
+    match relative.combinator {
         Combinator::AdjacentSibling => next_element_sibling(store, id)
             .is_some_and(|sibling| matches_simple_selector(store, sibling, selector, scope)),
         Combinator::GeneralSibling => {
@@ -896,7 +806,24 @@ fn matches_relative_has_selector(
             }
             false
         }
-        Combinator::Child | Combinator::Descendant => false,
+        Combinator::Child => {
+            let mut current = store.node(id).ok().and_then(|node| node.first_child);
+            while let Some(child) = current {
+                if matches_simple_selector(store, child, selector, scope) {
+                    return true;
+                }
+                current = store.node(child).ok().and_then(|node| node.next_sibling);
+            }
+            false
+        }
+        Combinator::Descendant => {
+            let mut found = false;
+            let _ = visit_descendants(store, id, &mut |descendant| {
+                found = matches_simple_selector(store, descendant, selector, scope);
+                !found
+            });
+            found
+        }
     }
 }
 
@@ -950,146 +877,31 @@ pub(crate) fn element_matches_enabled(store: &DocumentStore, id: NodeId) -> bool
     is_disableable_control(store, id, element) && !element_matches_disabled(store, id)
 }
 
-fn element_sibling_position(store: &DocumentStore, id: NodeId) -> Option<usize> {
-    element_sibling_position_matching(store, id, None, None)
-}
-
-fn element_sibling_position_matching(
+/// The value of the attribute an attribute selector names. Chromium
+/// (`AnyAttributeMatches`) compares names ignoring ASCII case on an element outside the
+/// HTML namespace in an HTML document, as `[viewbox]` matches an SVG `viewBox`.
+#[inline]
+fn selector_attribute<'a>(
     store: &DocumentStore,
-    id: NodeId,
-    selector: Option<&SimpleSelector>,
-    scope: Option<NodeId>,
-) -> Option<usize> {
-    let parent = store.node(id).ok()?.parent?;
-    let mut current = store.node(parent).ok()?.first_child;
-    let mut position = 0;
-    while let Some(current_id) = current {
-        let node = store.node(current_id).ok()?;
-        if matches!(node.kind, NodeKind::Element(_))
-            && selector
-                .is_none_or(|selector| matches_simple_selector(store, current_id, selector, scope))
-        {
-            position += 1;
-            if current_id == id {
-                return Some(position);
-            }
+    element: &'a ElementData,
+    name: &str,
+) -> Option<&'a str> {
+    match element.attributes.get(name) {
+        Some(value) => Some(value),
+        None if store.is_html_document && element.namespace != ElementNamespace::Html => {
+            attribute_ignoring_case(element, name)
         }
-        current = node.next_sibling;
+        None => None,
     }
-    None
 }
 
-fn element_sibling_reverse_position_matching(
-    store: &DocumentStore,
-    id: NodeId,
-    selector: Option<&SimpleSelector>,
-    scope: Option<NodeId>,
-) -> Option<usize> {
-    let parent = store.node(id).ok()?.parent?;
-    let mut current = store.node(parent).ok()?.last_child;
-    let mut position = 0;
-    while let Some(current_id) = current {
-        let node = store.node(current_id).ok()?;
-        if matches!(node.kind, NodeKind::Element(_))
-            && selector
-                .is_none_or(|selector| matches_simple_selector(store, current_id, selector, scope))
-        {
-            position += 1;
-            if current_id == id {
-                return Some(position);
-            }
-        }
-        current = node.previous_sibling;
-    }
-    None
-}
-
-fn element_type_position(store: &DocumentStore, id: NodeId) -> Option<usize> {
-    let tag_name = element_local_name(store, id)?;
-    let parent = store.node(id).ok()?.parent?;
-    let mut current = store.node(parent).ok()?.first_child;
-    let mut position = 0;
-    while let Some(current_id) = current {
-        let node = store.node(current_id).ok()?;
-        if let NodeKind::Element(element) = &node.kind {
-            if *element.local_name == *tag_name {
-                position += 1;
-                if current_id == id {
-                    return Some(position);
-                }
-            }
-        }
-        current = node.next_sibling;
-    }
-    None
-}
-
-fn element_type_reverse_position(store: &DocumentStore, id: NodeId) -> Option<usize> {
-    let tag_name = element_local_name(store, id)?;
-    let parent = store.node(id).ok()?.parent?;
-    let mut current = store.node(parent).ok()?.last_child;
-    let mut position = 0;
-    while let Some(current_id) = current {
-        let node = store.node(current_id).ok()?;
-        if let NodeKind::Element(element) = &node.kind {
-            if *element.local_name == *tag_name {
-                position += 1;
-                if current_id == id {
-                    return Some(position);
-                }
-            }
-        }
-        current = node.previous_sibling;
-    }
-    None
-}
-
-fn is_last_element_child(store: &DocumentStore, id: NodeId) -> bool {
-    let Some(parent) = store.node(id).ok().and_then(|node| node.parent) else {
-        return false;
-    };
-    let mut current = store.node(parent).ok().and_then(|node| node.first_child);
-    let mut last_element = None;
-    while let Some(current_id) = current {
-        let Ok(node) = store.node(current_id) else {
-            return false;
-        };
-        if matches!(node.kind, NodeKind::Element(_)) {
-            last_element = Some(current_id);
-        }
-        current = node.next_sibling;
-    }
-    last_element == Some(id)
-}
-
-fn is_last_element_of_type(store: &DocumentStore, id: NodeId) -> bool {
-    let Some(tag_name) = element_local_name(store, id) else {
-        return false;
-    };
-    let Some(parent) = store.node(id).ok().and_then(|node| node.parent) else {
-        return false;
-    };
-    let mut current = store.node(parent).ok().and_then(|node| node.first_child);
-    let mut last_element = None;
-    while let Some(current_id) = current {
-        let Ok(node) = store.node(current_id) else {
-            return false;
-        };
-        if let NodeKind::Element(element) = &node.kind {
-            if *element.local_name == *tag_name {
-                last_element = Some(current_id);
-            }
-        }
-        current = node.next_sibling;
-    }
-    last_element == Some(id)
-}
-
-fn element_local_name(store: &DocumentStore, id: NodeId) -> Option<&str> {
-    match &store.node(id).ok()?.kind {
-        NodeKind::Element(element) => Some(&element.local_name),
-        _ => None,
-    }
+#[cold]
+#[inline(never)]
+fn attribute_ignoring_case<'a>(element: &'a ElementData, name: &str) -> Option<&'a str> {
+    element
+        .attributes
+        .iter()
+        .find_map(|(attribute, value)| attribute.eq_ignore_ascii_case(name).then_some(value))
 }
 
 fn matches_attribute_selector(
@@ -1098,19 +910,7 @@ fn matches_attribute_selector(
     selector: &AttributeSelector,
 ) -> bool {
     match selector {
-        AttributeSelector::Exists(name) => element.attributes.contains_key(name),
-        AttributeSelector::DashMatch { name, value } if name.local == "class" => {
-            !value.is_empty()
-                && element.attributes.get(&name.local).is_some_and(|actual| {
-                    actual.split_ascii_whitespace().any(|token| {
-                        AttrSelectorOperator::DashMatch.eval_str(
-                            token,
-                            value,
-                            CaseSensitivity::CaseSensitive,
-                        )
-                    })
-                })
-        }
+        AttributeSelector::Exists(name) => selector_attribute(store, element, name).is_some(),
         AttributeSelector::Equals { name, value } => match_equal(store, element, name, value),
         AttributeSelector::Includes { name, value } => match_includes(store, element, name, value),
         AttributeSelector::Prefix { name, value } => match_prefix(store, element, name, value),
@@ -1131,7 +931,7 @@ fn match_equal(
     name: &AttrName,
     expected: &str,
 ) -> bool {
-    element.attributes.get(&name.local).is_some_and(|actual| {
+    selector_attribute(store, element, &name.local).is_some_and(|actual| {
         (actual == expected)
             || (name.html_ascii_insensitive
                 && matches_attr_insensitive(
@@ -1151,7 +951,7 @@ fn match_includes(
     name: &AttrName,
     expected: &str,
 ) -> bool {
-    element.attributes.get(&name.local).is_some_and(|actual| {
+    selector_attribute(store, element, &name.local).is_some_and(|actual| {
         (!expected.is_empty()
             && actual
                 .split(selectors::attr::SELECTOR_WHITESPACE)
@@ -1174,7 +974,7 @@ fn match_prefix(
     name: &AttrName,
     expected: &str,
 ) -> bool {
-    element.attributes.get(&name.local).is_some_and(|actual| {
+    selector_attribute(store, element, &name.local).is_some_and(|actual| {
         (!expected.is_empty() && actual.starts_with(expected))
             || (name.html_ascii_insensitive
                 && matches_attr_insensitive(
@@ -1194,7 +994,7 @@ fn match_suffix(
     name: &AttrName,
     expected: &str,
 ) -> bool {
-    element.attributes.get(&name.local).is_some_and(|actual| {
+    selector_attribute(store, element, &name.local).is_some_and(|actual| {
         (!expected.is_empty() && actual.ends_with(expected))
             || (name.html_ascii_insensitive
                 && matches_attr_insensitive(
@@ -1214,7 +1014,7 @@ fn match_substring(
     name: &AttrName,
     expected: &str,
 ) -> bool {
-    element.attributes.get(&name.local).is_some_and(|actual| {
+    selector_attribute(store, element, &name.local).is_some_and(|actual| {
         (!expected.is_empty() && actual.contains(expected))
             || (name.html_ascii_insensitive
                 && matches_attr_insensitive(
@@ -1234,7 +1034,7 @@ fn match_dash(
     name: &AttrName,
     expected: &str,
 ) -> bool {
-    element.attributes.get(&name.local).is_some_and(|actual| {
+    selector_attribute(store, element, &name.local).is_some_and(|actual| {
         (actual == expected
             || actual
                 .strip_prefix(expected)
@@ -1262,59 +1062,6 @@ fn matches_attr_insensitive(
     store.is_html_document
         && element.namespace == ElementNamespace::Html
         && operator.eval_str(actual, expected, CaseSensitivity::AsciiCaseInsensitive)
-}
-
-// https://html.spec.whatwg.org/multipage/#selectors — the same list used by Servo.
-fn is_ascii_case_insensitive_html_attribute(name: &str) -> bool {
-    matches!(
-        name,
-        "accept"
-            | "accept-charset"
-            | "align"
-            | "alink"
-            | "axis"
-            | "bgcolor"
-            | "charset"
-            | "checked"
-            | "clear"
-            | "codetype"
-            | "color"
-            | "compact"
-            | "declare"
-            | "defer"
-            | "dir"
-            | "direction"
-            | "disabled"
-            | "enctype"
-            | "face"
-            | "frame"
-            | "hreflang"
-            | "http-equiv"
-            | "lang"
-            | "language"
-            | "link"
-            | "media"
-            | "method"
-            | "multiple"
-            | "nohref"
-            | "noresize"
-            | "noshade"
-            | "nowrap"
-            | "readonly"
-            | "rel"
-            | "rev"
-            | "rules"
-            | "scope"
-            | "scrolling"
-            | "selected"
-            | "shape"
-            | "target"
-            | "text"
-            | "type"
-            | "valign"
-            | "valuetype"
-            | "vlink"
-    )
 }
 
 #[cfg(test)]
