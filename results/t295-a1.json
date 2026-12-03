@@ -1,0 +1,19 @@
+{
+  "task": "t295",
+  "attempt": 1,
+  "status": "blocked",
+  "sha": {
+    "main": null,
+    "reviewed": "wip/perf-2-t279 @ f9b40701 (6 commits on main d93e3d11; main unchanged, no rebase needed)",
+    "wip": "wip/perf-2-t295 @ e950ea8 (f9b4070 + one failing regression test; Dunqing as %an and %cn)"
+  },
+  "gate": "Full AGENTS.md gate plus native-core-layout/native-core-package steps and release:packages:pack passed on f9b40701 (cargo test with layout 222, clippy clean, runtime 547/547 with layout, 490+57 skipped without, consumer smoke passed). CI disabled until release (not run).",
+  "finding": "Regression vs main in f9b4070 (perf: restyle only the :has() anchors a move left). When any node in the flush moved, invalidate_relative_selectors_for_child_lists calls restyle_subtree on the flagged :has() anchors and clears removed_links. restyle_subtree covers only the anchor's subtree, so rules whose :has() anchor is a non-subject compound reached through a sibling combinator keep stale styles: '.a:has(.b) + .c' and '.x:has(.b) ~ .y .z' after .b moves out of the anchor. And because removed_links.clear() drops every removal's invalidation once one node moved, a plain removal of .b plus an unrelated move in the same flush also leaves .c stale. Reproduced with the runtime (release layout binding, getComputedStyle vs a fresh document): 3 of 6 cases FAIL on f9b4070; all 6 OK on main d93e3d1 and on 4668178 (the first five commits, with the earlier whole-document fallback). Rust test has_sibling_rules_follow_a_move_out_of_the_anchor on wip/perf-2-t295 e950ea8 fails on f9b4070 (verify mode panics) and passes at 4668178.",
+  "proposal": "Fix round (fix task + its review, per fix_task_flow; a fix question under the standing ~20:15 delegation): keep f9b4070's anchor approach but, for anchors flagged ANCHORS_RELATIVE_SELECTOR_NON_SUBJECT, also restyle their later siblings' subtrees (or the anchor's parent subtree), and keep the normal Stylo invalidation for removals that are not moves instead of clearing all of removed_links; make e950ea8's test pass and add sibling-combinator :has() rules to the fuzzers' CSS. Re-measure t279's move microbenchmark after it. Alternative: land 4668178 (first five commits) without f9b4070, but t279 measured its whole-document fallback at ~1 ms per move with :has() anchors vs 0.26 ms on base, which the no-regression rule would likely block.",
+  "summary": "Gate green on f9b40701, but f9b4070 regresses :has() sibling-combinator invalidation when a flush contains a move (stale styles; main and 4668178 are correct). Not landed. Failing regression test pushed to wip/perf-2-t295 e950ea8. Not run because the finding blocks landing: WPT, the t251 fuzzer and case reruns, the screen/slice check of f9b4070's speed-up, and individual reproduction of the other nine fixed findings on main (the gate's 9 new regression tests and verify mode passed on the fix).",
+  "gotchas": [
+    "To A/B a native change without a second runtime build, build the other commit with cargo build --release --features layout -p native_dom_native_core into its own CARGO_TARGET_DIR and copy libnative_dom_native_core.so over packages/native-core/native_dom_native_core.linux-x64-gnu.node (runtime dist unchanged when only native-core differs); restore the original afterwards.",
+    "verify mode (cargo test --features layout) catches the stale-sibling case through assert_matches_fresh_with: it panics in verify.rs before the test's own comparison."
+  ],
+  "wip_branch": "wip/perf-2-t295"
+}
