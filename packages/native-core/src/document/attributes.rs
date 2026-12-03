@@ -255,16 +255,22 @@ impl DocumentStore {
         nodes.map(Vec::as_slice).unwrap_or(&[])
     }
 
+    /// Points the store at the document's html element and that element's first head
+    /// and body children, as the HTML Standard finds `document.head` and `.body`. The
+    /// parser calls it after each parse, and a change to the document's or the html
+    /// element's children calls it (`note_children_changed`): the stale pointers left by
+    /// `document.replaceChild(html, document.documentElement)` restyled the old root and
+    /// then aborted on the new one. The children walk stays short, so it costs little.
     pub(crate) fn refresh_document_pointers(&mut self) {
         self.document_element = self
             .first_child_by_tag(self.document_node, "html")
             .unwrap_or(self.document_node);
 
         self.head = self
-            .first_descendant_by_tag(self.document_element, "head")
+            .first_child_by_tag(self.document_element, "head")
             .unwrap_or(self.document_element);
         self.body = self
-            .first_descendant_by_tag(self.document_element, "body")
+            .first_child_by_tag(self.document_element, "body")
             .unwrap_or(self.document_element);
     }
 

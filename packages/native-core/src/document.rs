@@ -629,6 +629,9 @@ impl DocumentStore {
 
     /// Records that `parent`'s child list, or the data of one of its child texts, changed.
     pub(crate) fn note_children_changed(&mut self, parent: NodeId) {
+        if parent == self.document_node || parent == self.document_element {
+            self.refresh_document_pointers();
+        }
         self.layout_version += 1;
         #[cfg(feature = "stylo")]
         self.note_style_children(parent);
@@ -1172,20 +1175,6 @@ impl DocumentStore {
             node: Some(NodeData::new(kind)),
         });
         id
-    }
-
-    fn first_descendant_by_tag(&self, root: NodeId, tag_name: &str) -> Option<NodeId> {
-        let mut child = self.node(root).ok()?.first_child;
-        while let Some(child_id) = child {
-            if self.is_element_named(child_id, tag_name) {
-                return Some(child_id);
-            }
-            if let Some(found) = self.first_descendant_by_tag(child_id, tag_name) {
-                return Some(found);
-            }
-            child = self.node(child_id).ok()?.next_sibling;
-        }
-        None
     }
 
     fn first_child_by_tag(&self, root: NodeId, tag_name: &str) -> Option<NodeId> {

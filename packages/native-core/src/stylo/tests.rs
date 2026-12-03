@@ -1753,3 +1753,70 @@ fn css_supports_follows_what_parses() {
         );
     }
 }
+
+#[test]
+fn replacing_the_document_element_restyles_the_new_tree() {
+    // document.replaceChild(newHtml, document.documentElement) left the store's root, head
+    // and body pointers on the old tree: styles came back empty, and the next parse
+    // refreshed the root to one the style engine had never synced, which aborted.
+    let mut store = parse_html_document("<!DOCTYPE html><p>old</p>").unwrap();
+    let mut engine = StyleEngine::new(800, 600);
+    engine.set_author_sheets(vec![
+        "div.box { display: flex; color: rgb(1, 2, 3) } :root { font-size: 20px }".to_owned(),
+    ]);
+    engine.flush(&mut store, 0.0);
+    let old = store.document_element();
+    let (html, head, body, div) = (
+        store.create_element("html"),
+        store.create_element("head"),
+        store.create_element("body"),
+        store.create_element("div"),
+    );
+    store.set_attribute(div, "class", "box").unwrap();
+    store.append_child(body, div).unwrap();
+    store.append_child(html, head).unwrap();
+    store.append_child(html, body).unwrap();
+    store
+        .replace_child(store.document_node(), html, old)
+        .unwrap();
+    assert_eq!(
+        (store.document_element(), store.head(), store.body()),
+        (html, head, body)
+    );
+    engine.flush(&mut store, 0.0);
+    let value = |engine: &StyleEngine, store: &DocumentStore, id, property| {
+        engine.value(store, id, property)
+    };
+    assert_eq!(
+        value(&engine, &store, div, "display").as_deref(),
+        Some("flex")
+    );
+    assert_eq!(
+        value(&engine, &store, div, "color").as_deref(),
+        Some("rgb(1, 2, 3)")
+    );
+    assert_eq!(
+        value(&engine, &store, html, "font-size").as_deref(),
+        Some("20px")
+    );
+
+    let span = store.create_element("span");
+    crate::parser::insert_html_fragment(&mut store, span, None, "<i>x</i>", "span").unwrap();
+    let i = store.create_element("i");
+    store.append_child(body, i).unwrap();
+    engine.flush(&mut store, 0.0);
+    assert_eq!(
+        value(&engine, &store, div, "display").as_deref(),
+        Some("flex")
+    );
+
+    // Without an html element the pointers fall back to the document, and come back.
+    store.remove_child(store.document_node(), html).unwrap();
+    assert_eq!(store.body(), store.document_node());
+    engine.flush(&mut store, 0.0);
+    store.append_child(store.document_node(), html).unwrap();
+    assert_eq!(store.body(), body);
+    store.remove_child(html, body).unwrap();
+    assert_eq!(store.body(), html);
+    engine.flush(&mut store, 0.0);
+}
