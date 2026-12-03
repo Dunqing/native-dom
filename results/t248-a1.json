@@ -1,0 +1,42 @@
+{
+  "task": "t248",
+  "status": "landed",
+  "sha": "3f35001edeb5fb3c35630152bf30c155255b6868",
+  "parent": "09aaeff",
+  "gate": "AGENTS.md gate passed on 3f35001 (cargo fmt check, check, typecheck, test, build, pack:js:check, test:consumer, layout debug build + per-package tests) plus release:packages:pack; jest-environment 16/16 tests, the new test fails without the fix. No native-core changes, so the native-core-layout/package jobs were not needed. CI disabled until release (not re-enabled).",
+  "summary": [
+    "In recordInterfaces' madeInContext (packages/jest-environment/src/index.ts), an outer-realm function with _isMockFunction === true now counts as made by the file, so teardown restores jest.fn()/jest.spyOn values left on shared interface objects (t240's rank-1a cause). The extra property read happens only for outer-realm functions.",
+    "Test: a first file sets Element.prototype.scrollIntoView = moduleMocker.fn(), spies on scrollTo and adds a mocked member; a second file sees the originals and no added member.",
+    "Mattermost: post-GC heap per worker on shard 1/8 (--runInBand, known failures skipped) 809/683 -> 610/482 MB; full-suite peak PSS 8007-9188 MB (main + A/A) -> 7408-7896 MB, below the A/A range in every round; wall 762-842 s -> 726-740 s. No pass-count change on Mattermost or Mantine."
+  ],
+  "measured_on": "parent 09aaeff vs 3f35001's jest-environment dist (same runtime, same binding); release --features layout binding md5 a53602a71c6da1df88b6fad2b7ffb161 (17.6 MB, layout off at run time); variants as sibling copies of @native-dom/jest-environment in /tmp/native-dom-realworld/t248-env; 4-core 16 GB container; 2026-12-03",
+  "memory": {
+    "shard_1of8_runInBand_mean_over_files_100_plus": {
+      "order": "main, t248, t248, main",
+      "main": {"heap_MB": [809, 683], "rss_MB": [1477, 1180], "contexts": [10.2, 9.9], "wall_s": [299, 249]},
+      "t248": {"heap_MB": [610, 482], "rss_MB": [1248, 1123], "contexts": [7.3, 7.5], "wall_s": [275, 216]},
+      "tests": "2219 passed, 48 skipped, 1 failed (known runInPlace AppsForm) in all four"
+    },
+    "full_suite_default_workers_3_rotated_rounds": {
+      "peak_pss_MB": {"main": [8429, 8192, 9037], "mainB_AA": [9188, 8725, 8007], "t248": [7896, 7432, 7408]},
+      "mean_pss_MB": {"main": [6419, 6270, 6695], "mainB_AA": [7194, 6622, 6188], "t248": [5834, 5634, 5684]},
+      "wall_s": {"main": [822.6, 762.4, 832.3], "mainB_AA": [842.1, 803.0, 789.9], "t248": [740.2, 736.0, 726.7]},
+      "rounds_order": ["r1 mainB,t248,main", "r2 t248,main,mainB", "r3 main,mainB,t248"]
+    }
+  },
+  "pass_counts": {
+    "mattermost_full_ab": "every run of main, mainB and t248: 18482 passed, 122 skipped, 1 failed (known runInPlace AppsForm 'should not re-apply a user value to a field that became an action button')",
+    "mattermost_harness_t248": "bench:real --suite=mattermost (release binding without layout from bench:real:prepare): 18481 passed, 2 failed: the runInPlace AppsForm test and 'Actions.Posts > resetCreatePostRequest', which passed alone on both main and t248 and in all 9 full-suite runs afterwards (flake)",
+    "mantine_harness_t248": "bench:real --suite=mantine: 5 runs exit 0, 19 known failures skipped, wall med 114.39 s (release binding without layout)"
+  },
+  "research": "research/realworld/data/2026-12-03-t248/ on research/browser-mode-on-native-dom (c01c556 memory curves, 74055b1 full A/B); scripts adapted from t240 (memcurve.sh, full-ab.sh with sibling env copies)",
+  "gotchas": [
+    "bench:real runs bench:real:prepare, which rebuilds the binding as release without layout, reinstalls, and recreates .native-dom-install/suites (other suites' copies disappear): for layout-binding A/B variants keep a separate env copy (here /tmp/native-dom-realworld/t248-env with cp -rL of the install and a jest-environment-node symlink) and copy the layout binding into it after the harness run.",
+    "A Mattermost harness run can exceed a 30-minute background limit when followed by another suite; give each suite its own background command with a 2 h timeout.",
+    "Mattermost 'Actions.Posts > resetCreatePostRequest' failed once in a harness run (t248) and never in 9 full-suite runs or alone; treat as flaky before blaming a change."
+  ],
+  "follow_ups": [
+    {"title": "Mattermost: Actions.Posts > resetCreatePostRequest flaked once on native-dom", "change": "Classify (order or timing); add to mattermost.json's flaky group if it recurs", "size": "XS"}
+  ],
+  "wip_branch": "wip/perf-2-t248 (WIP commits), wip/perf-2-t248-land (the squashed commit as landed); both for cleanup"
+}
