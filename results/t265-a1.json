@@ -6,7 +6,7 @@
   "wip_branch": "wip/perf-2-t265",
   "wip_sha": "1714fce",
   "culprit": "8e608a0 fix(vitest): load one copy of a package that a dependency imports",
-  "research_sha": "cb804b0",
+  "research_sha": "24ad505",
   "research_branch": "research/browser-mode-on-native-dom",
   "data": "research/browser-mode/data/2026-12-03-t265 (README.md has the tables), scripts research/browser-mode/scripts/perf/t265",
   "gate": "pass on 1714fce (AGENTS.md gate incl. layout tests and release:packages:pack; also passed on a3a6175 before the rebase)",
