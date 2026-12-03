@@ -882,10 +882,12 @@ function populateWindowGlobals(
       global,
       key,
       typeof value === "function"
-        ? boundFunctionAccessor(win, key, (value as () => unknown).bind(window))
+        ? capturedValueAccessor(win, key, (value as () => unknown).bind(window))
         : undiciLoadTimeGlobals.has(key) && !isUndiciLoaded()
           ? undiciGuardedAccessor(win, key, global[key])
-          : windowValueAccessor(win, key)
+          : unforgeableValueKeys.has(key)
+            ? capturedValueAccessor(win, key, value)
+            : windowValueAccessor(win, key)
     );
   }
 
@@ -985,12 +987,31 @@ function isUndiciLoaded(): boolean {
   return undiciLoaded;
 }
 
-function calledFromUndici(): boolean {
+const structuredStack = (_error: Error, sites: NodeJS.CallSite[]) => sites;
+
+// Whether undici read the global: the frame above `accessor`, the getter that asks. Reads the
+// caller's file name from V8's call sites rather than formatting a stack, which took about
+// 19 us per read of Event and ran any Error.prepareStackTrace installed for source maps; the
+// call site takes 1-2 us.
+function calledFromUndici(accessor: () => unknown): boolean {
   const limit = Error.stackTraceLimit;
-  Error.stackTraceLimit = 3;
-  const stack = new Error().stack ?? "";
-  Error.stackTraceLimit = limit;
-  return stack.includes("node:internal/deps/undici/");
+  const prepare = Error.prepareStackTrace;
+  const holder: { stack?: unknown } = {};
+  try {
+    Error.stackTraceLimit = 1;
+    Error.prepareStackTrace = structuredStack;
+    Error.captureStackTrace(holder, accessor);
+    // V8 formats the stack when it is first read, with the hook installed at that time.
+    const sites = holder.stack;
+    return (
+      Array.isArray(sites) &&
+      sites.length > 0 &&
+      (sites[0] as NodeJS.CallSite).getFileName()?.startsWith("node:internal/deps/undici/") === true
+    );
+  } finally {
+    Error.prepareStackTrace = prepare;
+    Error.stackTraceLimit = limit;
+  }
 }
 
 function undiciGuardedAccessor(
@@ -1000,16 +1021,17 @@ function undiciGuardedAccessor(
 ): PropertyDescriptor {
   let overridden = false;
   let override: unknown;
+  const get = (): unknown => {
+    if (overridden) {
+      return override;
+    }
+    if (!isUndiciLoaded() && calledFromUndici(get)) {
+      return host;
+    }
+    return win[key];
+  };
   return {
-    get: () => {
-      if (overridden) {
-        return override;
-      }
-      if (!isUndiciLoaded() && calledFromUndici()) {
-        return host;
-      }
-      return win[key];
-    },
+    get,
     set(value: unknown) {
       overridden = true;
       override = value;
@@ -1019,12 +1041,15 @@ function undiciGuardedAccessor(
   };
 }
 
-function boundFunctionAccessor(
+// For a value read once at setup: a window method bound to the window, or an unforgeable
+// attribute, whose value can't change, read without a lookup on the dictionary-mode window.
+// A value written to the global replaces it, as in windowValueAccessor.
+function capturedValueAccessor(
   win: Record<string, unknown>,
   key: string,
-  bound: unknown
+  captured: unknown
 ): PropertyDescriptor {
-  let current = bound;
+  let current = captured;
   return {
     get: () => current,
     set(value: unknown) {
@@ -1039,6 +1064,10 @@ function boundFunctionAccessor(
 const undiciGlobalOrigin = Symbol.for("undici.globalOrigin.1");
 
 const windowSelfKeys = ["window", "self", "top", "parent"];
+// The window's [LegacyUnforgeable] attributes that populateGlobal installs as captured
+// values (window and location have their own): non-configurable getters whose value is
+// fixed when the window is made.
+const unforgeableValueKeys = new Set(["document"]);
 
 let vitestWindowKeyList: ReadonlySet<string> | undefined;
 

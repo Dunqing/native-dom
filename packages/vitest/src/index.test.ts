@@ -25,6 +25,25 @@ describe("native-dom Vitest environment", () => {
     const result = environment.setup(globalThis, {}) as { teardown(global: object): void };
     try {
       expect(loaded()).toEqual([]);
+      // Until undici loads, reading Event asks who reads it. The guard looks at V8's call
+      // sites rather than formatting a stack, which runs Error.prepareStackTrace (Vitest
+      // installs one for source maps) and took about 19 us per read.
+      const prepare = vi.fn(() => "");
+      const savedPrepare = Error.prepareStackTrace;
+      Error.prepareStackTrace = prepare;
+      let read: unknown;
+      try {
+        read = Event;
+      } finally {
+        Error.prepareStackTrace = savedPrepare;
+      }
+      expect(prepare).not.toHaveBeenCalled();
+      expect(Error.prepareStackTrace).toBe(savedPrepare);
+      expect(read).toBe(
+        (document as unknown as { _associatedWindow: Record<string, unknown> })._associatedWindow
+          .Event
+      );
+      expect(loaded()).toEqual([]);
       // undici loads now, after setup replaced Event: Node dispatches undici's
       // MessageEvent with its own EventTarget, so that event must extend Node's Event.
       const sender = new BroadcastChannel("native-dom-lazy-globals");
