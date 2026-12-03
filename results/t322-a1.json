@@ -1,0 +1,31 @@
+{
+  "task": "t322",
+  "attempt": 1,
+  "status": "landed",
+  "sha": { "main": "84847cd9", "commits": ["e207df53", "781907a3", "66f24d3a", "84847cd9"] },
+  "wip_branch": "wip/perf-2-t322 (ea5f006, pre-rebase), wip/perf-2-t322-2 (WIP), wip/perf-2-t322-3 (first split), wip/perf-2-t322-4 (84847cd, the landed commits); all four for cleanup. New branches because a force-push of an existing wip branch is refused.",
+  "gate": "Full AGENTS.md gate plus the native-core-layout and native-core-package jobs and release:packages:pack passed on 84847cd (rebased onto e18b853; main didn't move before the push). An earlier run on the pre-rebase tree failed pnpm -w check on a test typing (fixed in e207df5).",
+  "measured_on": "Release --features layout bindings, head d4d32d5/84847cd tree vs parent 39082a3 (separate worktree and target dir; head binding has setKeyText, parent not), Node v22, 4 CPUs. Microbenchmarks: main ed9c77a vs wip ea5f006, single runs.",
+  "summary": [
+    "e207df5: computed fragment-only url() serializes as written (url(\"#c\"), not url(\"about:blank#c\")) in serialize.rs for every profile (Firefox does the same). D5 recorded in stylo-servo-gaps.md: other relative url() stay as written (base URL would join the ContentsCache key).",
+    "781907a: insertRule at the end copies the rules before only on the first append, and a rule joins the last segment while no engine holds it (Arc::is_unique); shared empty MediaList, cached about:blank URL data. Native insertRule x32000 9577 ms -> 85 ms (linear, ~2.7 us/rule); appended rule costs ~110 B more than a rule in one sheet (was ~637 B: 1463 vs 826 B/rule -> 937 vs 828).",
+    "66f24d3: CSSMediaRule.media (mediaText/appendMedium/deleteMedium, conditionText), CSSKeyframesRule.name and CSSKeyframeRule.keyText set the Stylo rule (new set_media_text/set_keyframes_name/set_key_text); invalid keyText throws SyntaxError, appendRule ignores an invalid keyframe. The flush after a sheet change sets Stylo's ForCSSRuleChanges traversal flag (appends: only when they hold @keyframes), so running animations follow keyframes edits without restarting.",
+    "66f24d3: :has() flag from parsed selectors (any case, escapes), may_animate text test ASCII case-insensitive, flags cached with shared contents; rule.style edits with a transition/animation longhand set may_animate. A style rule's declaration edit bumps a new SheetState.declarations counter: the engine restyles the document without rebuilding the cascade data (keyframe/@page blocks and the first edit after unsharing still rebuild). rule.style edit+read at 5000 rules 24.4 ms -> 18 us (nd-bench3).",
+    "Repros on head: t251 cssom cases 1 (except filter/marker-start, see followup), 2, 7, 9 and research/vscode/repro/media-text-mutation.mjs match Chromium 158 (VS Code: ['none','all']).",
+    "WPT full manifest on head: 99601/106673 pass, 0 unexpected, +26 css/cssom subtests (keyText setter, appendRule-invalid/multiple, conditionText, MediaList-parsing); recorded in 84847cd (report.json merged from the full run's totals).",
+    "Screen (base 39082a3 vs head, 3 runs): no CHANGED row. Speedy-mode CSS-in-JS shape (no Griffel/Stitches/JSS suite exists in the harness; synthetic Griffel/JSS-shaped script, 40 files x 150 components, insertRule at end + getComputedStyle each): head 703-829 ms, peak RSS 161-164 MB; parent 1106-1428 ms, 178-180 MB; A/A parent 1097-1281 ms, 178-179 MB (5 rotating runs). No regression; peak RSS -16 MB."
+  ],
+  "followup": [
+    "filter: url(#f) and marker-start: url(#k) don't parse in Stylo's Servo build (t251 cssom case 1 still differs on those two; finding 23, not in stylo-servo-gaps.md).",
+    "E:CS13's 'first rule.style read is O(index)' (_styloPath uses indexOf) is not changed here; it belongs with F40's live rule lists.",
+    "No real-world suite runs a speedy-mode CSS-in-JS library (MUI's Emotion uses text nodes in tests); a Griffel/Stitches/JSS suite would let insertRule cost be tracked end to end."
+  ],
+  "gotchas": [
+    "CssomSheet::unshare swaps in cloned contents; the engine's cascade data keeps pointing at the shared blocks, so any path that skips a rebuild after an unshare must check for it (SheetState.stale_blocks).",
+    "Stylo's Servo animation code updates running CSS animations from changed @keyframes only with TraversalFlags::ForCSSRuleChanges; the engine passed empty flags.",
+    "A WPT run with --folders=... --update-pass-counts rewrites report.json with only those folders; merge its files/folder/totals into the full report instead of committing it.",
+    "The runtime's CSSStyleDeclaration type lacks many camelCase properties (maskImage, backgroundImage): tests use getPropertyValue, or pnpm -w check fails with TS2339.",
+    "Force-pushing an existing wip branch is refused by the permission check; push rebased work to a new branch."
+  ],
+  "machine_time": "about 2 h 30 min (builds 35, repros and microbenchmarks 10, screen and A/B 10, full WPT 25 + cssom 1, two gates 60)"
+}
