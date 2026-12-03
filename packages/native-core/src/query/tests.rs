@@ -1190,3 +1190,36 @@ fn matches_lang_with_a_non_ascii_language() {
     assert!(matches_selector(&store, q, ":lang(é)").unwrap());
     assert!(!matches_selector(&store, q, ":lang(e)").unwrap());
 }
+
+#[test]
+fn rejects_spaced_an_plus_b_and_matches_extreme_offsets() {
+    let store = parse_html_document("<ul><li id=a></li><li id=b></li></ul>").unwrap();
+    let body = store.body();
+    // As in Chromium, no whitespace inside `An` or between a lone B's sign and digits.
+    for invalid in [
+        "li:nth-child(- n-2147483647)",
+        "li:nth-child(- n-2147483647 of li)",
+        "li:nth-child(+ 2147483647n-2147483647)",
+        "li:nth-child(2 n)",
+        "li:nth-child(- 1)",
+        "li:nth-of-type(- n+1)",
+    ] {
+        assert!(query_selector(&store, body, invalid).is_err(), "{invalid}");
+    }
+    // `position - offset` and `i32::MIN % -1` must not overflow.
+    for (selector, count) in [
+        ("li:nth-child(-n-2147483647)", 0),
+        ("li:nth-child(-n-2147483648)", 0),
+        ("li:nth-child(-n+2147483647)", 2),
+        ("li:nth-child(2147483647n-2147483647)", 0),
+        ("li:nth-child(-2147483648n+1)", 1),
+        ("li:nth-child(n - 1)", 2),
+        ("li:nth-child( -n+ 1 )", 1),
+    ] {
+        assert_eq!(
+            query_selector_all(&store, body, selector).unwrap().len(),
+            count,
+            "{selector}"
+        );
+    }
+}

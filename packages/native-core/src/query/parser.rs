@@ -512,6 +512,9 @@ fn parse_nth_child_pattern(
     value: &str,
     full_selector: &str,
 ) -> Result<NthChildPattern, SelectorError> {
+    if !is_an_plus_b_spacing_valid(value) {
+        return Err(SelectorError::Unsupported(full_selector.to_string()));
+    }
     let value = value
         .chars()
         .filter(|character| !character.is_ascii_whitespace())
@@ -548,6 +551,18 @@ fn parse_nth_child_pattern(
         .parse()
         .map_err(|_| SelectorError::Unsupported(full_selector.to_string()))?;
     Ok(NthChildPattern { step: 0, offset })
+}
+
+/// Whether the whitespace in an `An+B` value is where CSS Syntax allows it: not
+/// inside `An` (`- n`, `2 n`) and not between the sign and the digits of a lone
+/// `B` (`- 5`). Whitespace around the sign between `An` and `B` is allowed.
+fn is_an_plus_b_spacing_valid(value: &str) -> bool {
+    let value = value.trim_matches(|character: char| character.is_ascii_whitespace());
+    let a_part = match value.find(['n', 'N']) {
+        Some(n_index) => &value[..n_index],
+        None => value,
+    };
+    !a_part.contains(|character: char| character.is_ascii_whitespace())
 }
 
 fn apply_selector_suffixes(selector: SimpleSelector, suffixes: SelectorSuffixes) -> SimpleSelector {

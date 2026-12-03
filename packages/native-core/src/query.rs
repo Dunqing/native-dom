@@ -147,16 +147,18 @@ struct NthChildSelector {
 
 impl NthChildPattern {
     fn matches(&self, position: usize) -> bool {
-        let position = position as i32;
-        if self.step == 0 {
-            return position == self.offset;
+        // In i64, `position - offset` can't overflow and `i32::MIN % -1` can't trap.
+        let position = position as i64;
+        let (step, offset) = (i64::from(self.step), i64::from(self.offset));
+        if step == 0 {
+            return position == offset;
         }
 
-        let delta = position - self.offset;
-        if self.step > 0 {
-            delta >= 0 && delta % self.step == 0
+        let delta = position - offset;
+        if step > 0 {
+            delta >= 0 && delta % step == 0
         } else {
-            delta <= 0 && delta % self.step == 0
+            delta <= 0 && delta % step == 0
         }
     }
 }
