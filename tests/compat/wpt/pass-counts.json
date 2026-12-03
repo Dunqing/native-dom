@@ -6078,12 +6078,12 @@
       "HTML parser must use the registry of the content document inside an iframe",
       "HTML parser must use the registry of window.document in a document created by DOMParser",
       "HTML parser must use the registry of window.document in a document created by document.implementation.createXHTMLDocument()",
-      "document.write() must not instantiate a custom element without a defined insertion point"
+      "document.write() must not instantiate a custom element without a defined insertion point",
+      "document.writeln() must not instantiate a custom element without a defined insertion point"
     ],
     "fail": [
       "HTML parser must use the registry of window.document in a document created by XMLHttpRequest",
-      "HTML parser must use the registry of window.document in a document created by new Document",
-      "document.writeln() must not instantiate a custom element without a defined insertion point"
+      "HTML parser must use the registry of window.document in a document created by new Document"
     ]
   },
   "custom-elements/parser/serializing-html-fragments-customized-builtins.html": {
@@ -11652,6 +11652,7 @@
       "Moving a node from disconnected->connected throws a HIERARCHY_REQUEST_ERR",
       "No custom element callbacks are run during disconnected moveBefore()",
       "moveBefore on a paragraph's Text node child",
+      "moveBefore with an Element or CharacterData succeeds",
       "moveBefore with reference child whose parent is NOT the destination parent (context node) throws a NotFoundError.",
       "moveBefore() CharacterData into a Document",
       "moveBefore() into a Document throws a HierarchyRequestError",
@@ -11663,7 +11664,6 @@
       "moveBefore() with node being an inclusive ancestor of parent throws a HierarchyRequestError"
     ],
     "fail": [
-      "moveBefore with an Element or CharacterData succeeds",
       "moveBefore() method does not exist on non-ParentNode Nodes"
     ]
   },
