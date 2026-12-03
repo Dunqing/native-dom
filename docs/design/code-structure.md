@@ -215,7 +215,10 @@ PSS against the parent commit on two real-world suites, with an A/A control, fol
 module left in a cycle can be wrapped in a lazy initializer, which adds a check on every
 access. Each runtime phase therefore also compares `dist/index.js` with the parent's
 for new init wrappers, and checks that `Window` setup registers globals in the same
-order (WPT and happy-dom upstream catch a change there).
+order (WPT and happy-dom upstream catch a change there). In native-core, moving small hot
+helpers out of the module that calls them can cost a few percent under the release
+profile (16 codegen units, thin-local LTO): element-plus lost about 3% in N2 until the
+helpers got `#[inline]` (t217).
 
 Load order. An element module extends `HTMLElement`, `SVGElement` or `Element` when it
 loads, so those classes must exist before it does. If `index.ts` kept them and imported the

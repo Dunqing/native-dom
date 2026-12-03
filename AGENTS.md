@@ -101,6 +101,11 @@ and confirm it: size is a weak check (about 15 MB release,
 25 MB debug), and the bench harness checks the build profile itself (see
 `packages/bench/README.md`).
 
+Screen a change before timing it: `pnpm --filter @native-dom/bench screen` compares
+allocation and retention counters across two checkouts in under a minute (see "Measurement
+screen" in `docs/design/performance.md`). Time a change only when the screen can't see it:
+time changes under about 20% with no allocation change.
+
 Reuse one Cargo target dir within a container: a release rebuild after a one-commit
 native change takes about 29 s, against about 140 s cold (measured on `c22bae0`). sccache isn't worth it here
 (about 10% faster, cache local to the container).
@@ -111,6 +116,22 @@ Design decisions live in `docs/design/`. Record a new one there in the commit th
 it, so briefs and handoffs can point to it instead of restating it.
 
 ## Gotchas
+
+Cloud sessions (dated facts, 2026-12-03):
+
+- Git there is configured as `Claude <noreply@anthropic.com>`. Commit with Dunqing as
+  author and committer (`GIT_AUTHOR_*` and `GIT_COMMITTER_*`), research and board branch
+  commits included, and check `%an`/`%cn` before pushing.
+- Background commands stop after 30 minutes unless given a longer timeout, and at 2 hours
+  at most. Write measurement scripts that skip finished runs, and detach chains longer
+  than 2 hours (`setsid nohup`).
+- codeload.github.com tarballs return 403 through the proxy, so lockfiles that pull git
+  tarballs (n8n, Element Web) can't install as is: clone the repository at the lockfile's
+  pin and point the harness copy at it with a `file:` spec.
+- Set up the browser-mode projects with the research branch's
+  `research/browser-mode/scripts/perf/t245/setup-bm.sh`. Older copies (t174, t191, t247)
+  call `npx svelte-kit sync`, which fails for bits-ui.
+- `pnpm -w fmt` only checks, Markdown and TypeScript alike; fix with `pnpm -w fmt:fix`.
 
 Builds and bindings:
 
@@ -125,7 +146,9 @@ Builds and bindings:
 - Two worktrees sharing one `CARGO_TARGET_DIR` can get a stale binding: when a worktree's
   files are older than the last build, cargo treats the crate as fresh ("Finished in
   0.10s") and copies the other side's binary. Use a target dir per side, or touch the
-  sources, and check each side's binding (md5 and a symbol the change adds).
+  sources, and check each side's binding (md5 and a symbol the change adds). Release
+  builds of one commit aren't byte-identical across target dirs, so compare two commits
+  by commit and profile, not by md5.
 - A fresh worktree needs `index.js`/`index.d.ts` from a napi build in
   `packages/native-core` before `bench:real:install`.
 - Rebasing a worktree while a run uses it kills the run (`uv_cwd` ENOENT).
@@ -162,7 +185,9 @@ Real-world harness and timing:
   happy-dom also runs the tests only happy-dom's known failures skip. Compare the test
   counts (the "N known failures" line) before bisecting the runtime.
 - Two installs of one build can differ by tens of MB of peak PSS (38 MB on VueUse): add a
-  second A/A install before calling a memory gap of that size real.
+  second A/A install before calling a memory gap of that size real. Runs of one install
+  vary too: Vuetify browser mode by about 350 MB, Bootstrap by about 90 MB, Directus by
+  about 500 MB. The first run in a fresh real-world root is about 30% higher; discard it.
 - When timing a commit from before the Stylo-only switch (`411344f`), strip the
   `bindingFeatures: ["stylo"]` tag from known failures on that side. Its binding has no
   `stylo` feature, so those entries aren't skipped and the two sides run different tests.
@@ -186,7 +211,10 @@ Vitest and Jest:
 - `NODE_OPTIONS=--cpu-prof` doesn't reach forked workers; pass it with `--execArgv`. To
   see whether semi-space flags took effect, count scavenges, not new-space size. Vitest's
   error for V8 flags in a threads pool's `execArgv` says "bug in Vitest"; the real cause
-  is under "Caused by".
+  is under "Caused by". Jest worker profiles over about 100 MB are lost: rotate them in
+  process (`research/realworld/data/2026-12-03-t240/scripts/inproc-prof.cjs` on the
+  research branch). Heap snapshots over about 512 MB exceed V8's string limit in
+  `JSON.parse`.
 - Vitest 5 prints its Duration phases as percentages; for seconds use
   `packages/bench/src/realworld-phase-reporter.ts`.
 - `--pool` on the command line overrides `nativeDomBrowser()`'s pool default.
