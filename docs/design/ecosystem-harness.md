@@ -1,8 +1,8 @@
 # Ecosystem harness: moving the real-world suites out
 
 Status (2026-12-03): design A chosen; the new repository is `monitor-native-dom`, public.
-Phase 1 is in native-dom except the split of `realworld.ts`; phase 2 waits for the
-release. The inventory below was measured on `c67ea09` (main, 2026-12-03). Sources for
+Phase 1 is in native-dom except the split of `realworld.ts`; phase 2 has started (see
+Decisions). The inventory below was measured on `c67ea09` (main, 2026-12-03). Sources for
 other projects are shallow clones of the public repositories made on that day:
 monitor-oxc `6788dbb`, oxc `a029d8b`, oxc-ecosystem-ci `5ee95b5`, vite-ecosystem-ci
 `a576e80`, vite `c126c33`, rolldown `cabdc77`.
@@ -186,7 +186,7 @@ to C.
 5. Not yet: split `realworld.ts` (B1 in `code-structure.md`). Board tasks still edit it,
    so it waits for a gap between runs.
 
-**Phase 2, after the release, when native-dom is public.**
+**Phase 2.**
 
 1. Create the repository and copy the history of the harness paths over with
    `git filter-repo`.
@@ -220,17 +220,22 @@ today. The screen stays in native-dom, which is where it compares two checkouts.
    Nothing in the harness vendors suite code, but the app suites' setup patches and configs
    (AGPL, FSL and Sustainable Use licensed projects) are public with it.
 
-Still open, for phase 2:
+3. **Phase 2 starts now, cut-over later** (2026-12-03): the harness is seeded into
+   `monitor-native-dom` with its history and a manual workflow, while native-dom keeps its
+   copy; harness commits made in native-dom until the cut-over are re-synced. The cut-over
+   deletes the harness from native-dom.
+4. **Scope: everything** the harness runs moves: library suites, apps and browser-mode
+   projects. native-dom keeps the gate, WPT, the happy-dom upstream comparison, the screen
+   and microbenchmarks.
+5. **Triggers:** manual dispatch, and every push to native-dom's `main`. The push trigger
+   waits for native-dom's CI to be turned back on and for a credential.
 
-1. **Runner budget:** nightly only, or also on every push to `main`. One full run is
-   about 30-40 min wall with a matrix (longest suite about 12 min plus install, after a
-   shared native build), and about 2-3 runner-hours in total.
-2. **Credential:**
+Still open:
+
+1. **Credential** for the push trigger and the commit status:
    - A GitHub App installed on both repositories, with Actions write on the harness and
      commit statuses write on native-dom (monitor-oxc and Vite both use an App).
    - Or a fine-grained token with the same scopes as a secret.
-   - Not needed until native-dom triggers runs; the harness's own schedule needs none.
-3. **Trigger events:** push to `main`, nightly, manual. There are no pull requests yet,
-   so no comment command.
-4. **Scope:** whether the library suites move too, or only the apps and browser-mode
-   projects.
+2. **Runner budget:** one full run is about 30-40 min wall with a matrix (longest suite
+   about 12 min plus install, after a shared native build), and about 2-3 runner-hours in
+   total, per push to `main`.
