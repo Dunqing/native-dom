@@ -792,25 +792,33 @@ export function addFormNamedProperties({ forms, names }: FormNamedPropertiesInse
   }
 }
 
-const formNamedPropertyDescriptors = new Map<string, PropertyDescriptor>();
-
-/**
- * One getter per name, shared by every form: defining an accessor with a different getter than
- * other objects of the same hidden class makes V8 switch the form to dictionary mode.
- */
-function formNamedPropertyDescriptor(name: string): PropertyDescriptor {
-  let descriptor = formNamedPropertyDescriptors.get(name);
-  if (!descriptor) {
-    descriptor = {
-      configurable: true,
-      enumerable: false,
-      get(this: HTMLElement): HTMLElement | HTMLElement[] | undefined {
-        return this.elements?.namedItem(name) ?? undefined;
-      }
-    };
-    formNamedPropertyDescriptors.set(name, descriptor);
+// One getter per name, shared by every form: defining an accessor with a different getter than
+// other objects of the same hidden class makes V8 switch the form to dictionary mode. Forms
+// that have the property hold its getter; the cache holds it weakly and forgets the name once
+// it is collected, so names of controls long gone don't stay for the process's life.
+type FormNamedGetter = (this: HTMLElement) => HTMLElement | HTMLElement[] | undefined;
+const formNamedGetters = new Map<string, WeakRef<FormNamedGetter>>();
+const formNamedGetterCollected = new FinalizationRegistry<string>((name) => {
+  if (formNamedGetters.get(name)?.deref() === undefined) {
+    formNamedGetters.delete(name);
   }
-  return descriptor;
+});
+
+function formNamedPropertyDescriptor(name: string): PropertyDescriptor {
+  let get = formNamedGetters.get(name)?.deref();
+  if (get === undefined) {
+    get = function (this: HTMLElement): HTMLElement | HTMLElement[] | undefined {
+      return this.elements?.namedItem(name) ?? undefined;
+    };
+    formNamedGetters.set(name, new WeakRef(get));
+    formNamedGetterCollected.register(get, name);
+  }
+  return { configurable: true, enumerable: false, get };
+}
+
+/** @internal The number of names the getter cache holds, for tests. */
+export function formNamedGetterCount(): number {
+  return formNamedGetters.size;
 }
 
 /** Whether `descriptor` is the accessor `syncFormNamedProperties` installs for `key`. */
@@ -821,7 +829,7 @@ export function isFormNamedPropertyDescriptor(
   return (
     typeof key === "string" &&
     descriptor.get !== undefined &&
-    descriptor.get === formNamedPropertyDescriptors.get(key)?.get
+    descriptor.get === formNamedGetters.get(key)?.deref()
   );
 }
 

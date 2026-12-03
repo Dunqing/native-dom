@@ -256,6 +256,8 @@ only what a page can still observe (the audit's reproductions, t255 and t254, F0
   listener (`removeEventListener`, a `once` listener's run) and holds the registration
   weakly, so a long-lived signal keeps neither a removed listener nor a target that is gone.
   Its record lives in a side table, so listeners without a signal pay nothing.
+- **Form named properties.** The getter each control name gets, shared by every form, is
+  cached weakly and forgotten once no form has the property.
 
 ## Links stored twice
 

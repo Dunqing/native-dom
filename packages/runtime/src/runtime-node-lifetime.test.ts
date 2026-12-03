@@ -2,6 +2,7 @@ import { createRequire } from "node:module";
 import { setFlagsFromString } from "node:v8";
 import { runInNewContext } from "node:vm";
 import { describe, expect, it } from "vite-plus/test";
+import { formNamedGetterCount } from "./forms.js";
 import { Window } from "./index.js";
 import type { Document, Element, Node } from "./index.js";
 
@@ -539,6 +540,27 @@ describe("what outlives a window or a node", () => {
     window.close();
   });
 
+  it("doesn't keep the named-property getters of controls that are gone", async () => {
+    const before = formNamedGetterCount();
+    function churnNames(): void {
+      const window = new Window({ html: "<form id=f></form>" });
+      const { document } = window;
+      const form = document.getElementById("f") as unknown as Element & { elements: unknown };
+      form.elements;
+      for (let i = 0; i < 100; i++) {
+        const input = document.createElement("input");
+        input.setAttribute("name", `gone-${i}`);
+        form.append(input);
+        form.elements;
+        input.remove();
+        form.elements;
+      }
+      window.close();
+    }
+    churnNames();
+    await collect();
+    expect(formNamedGetterCount() - before).toBeLessThan(10);
+  });
 });
 
 type FillMode = "none" | "forwards";
