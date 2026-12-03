@@ -100,7 +100,7 @@ export class DependencyCopiesPattern extends RegExp {
   #nodeConditions = new Set<string>();
   // Directory to its package root (the nearest package.json with a name), or null.
   #roots = new Map<string, string | null>();
-  // Package root to whether it gets inlined.
+  // Package root to whether it gets inlined (false while its dependencies are being checked).
   #inlined = new Map<string, boolean>();
   // `${from}\0${name}` to the dependency's real package directory, or null.
   #located = new Map<string, string | null>();
@@ -133,8 +133,17 @@ export class DependencyCopiesPattern extends RegExp {
     if (!this.#isModule(file)) return false;
     const root = this.#packageRoot(dirname(file));
     if (!root) return false;
+    return this.#reachesOtherCopy(root, differences);
+  }
+
+  // Whether the package at `root`, or a package it depends on directly or through others, imports
+  // a package that resolves to another file in Vite: Node loads a dependency's own imports
+  // itself, so a package left to Node brings its whole dependency tree with it.
+  #reachesOtherCopy(root: string, differences: ResolveDifferences): boolean {
     let inlined = this.#inlined.get(root);
     if (inlined === undefined) {
+      // A cycle back to this package adds nothing.
+      this.#inlined.set(root, false);
       inlined = this.#importsOtherCopy(root, differences);
       this.#inlined.set(root, inlined);
     }
@@ -185,14 +194,19 @@ export class DependencyCopiesPattern extends RegExp {
     for (const name of names) {
       if (this.#resolvesElsewhere(name, root, differences)) return true;
     }
+    for (const name of names) {
+      const dir = this.#locate(name, root);
+      if (dir && this.#reachesOtherCopy(dir, differences)) return true;
+    }
     return false;
   }
 
   #resolvesElsewhere(name: string, from: string, differences: ResolveDifferences): boolean {
-    // Vite's alias plugin matches a string `find` as the whole id or a path prefix.
+    // Vite's alias plugin matches a string `find` as the whole id or a path prefix. An alias of
+    // one of the package's subpaths (`name/sub`) counts as aliasing the package.
     const aliased = differences.alias.some(({ find }) =>
       typeof find === "string"
-        ? name === find || name.startsWith(`${find}/`)
+        ? name === find || name.startsWith(`${find}/`) || find.startsWith(`${name}/`)
         : ((find.lastIndex = 0), find.test(name))
     );
     if (aliased || differences.prebundled.includes(name)) return true;

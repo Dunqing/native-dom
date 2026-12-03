@@ -71,8 +71,19 @@ describe("DependencyCopiesPattern", () => {
     expect(pattern({ alias: [{ find: "aliased" }] }).test(file("uses-aliased"))).toBe(true);
     expect(pattern({ alias: [{ find: "alias" }] }).test(file("uses-aliased"))).toBe(false);
     expect(pattern({ prebundled: ["prebundled"] }).test(file("uses-prebundled"))).toBe(true);
+    // An alias of one of the package's subpaths.
+    expect(pattern({ alias: [{ find: "aliased/sub.js" }] }).test(file("uses-aliased-sub"))).toBe(
+      true
+    );
     // Deduped to the root's copy, which is the one Node finds here too.
     expect(pattern({ dedupe: ["plain"] }).test(file("uses-plain"))).toBe(false);
+  });
+
+  it("inlines a package that reaches another copy through its dependencies", () => {
+    const aliased = pattern({ alias: [{ find: "aliased" }] });
+    expect(aliased.test(file("through-uses-aliased"))).toBe(true);
+    expect(aliased.test(file("uses-plain"))).toBe(false);
+    expect(pattern().test(file("through-uses-aliased"))).toBe(false);
   });
 
   it("compares mainFields with main for a package without exports", () => {
@@ -141,6 +152,7 @@ describe("nativeDomBrowser() and dependencies left to Node", () => {
         optimizeDeps: { include: ["prebundled"] },
         resolve: {
           alias: {
+            "aliased/sub.js": join(fixture, "src/aliased-sub.js"),
             aliased: join(fixture, "src/aliased.js"),
             "@native-dom/runtime/internal": source("../../../runtime/src/internal.ts"),
             "@native-dom/runtime": source("../../../runtime/src/index.ts")
@@ -155,6 +167,6 @@ describe("nativeDomBrowser() and dependencies left to Node", () => {
       .filter((task) => task.result?.state === "fail")
       .map((task) => `${task.name}: ${task.result?.errors?.map((e) => e.message).join("; ")}`);
     expect(failures).toEqual([]);
-    expect(tasks.filter((task) => task.result?.state === "pass")).toHaveLength(4);
+    expect(tasks.filter((task) => task.result?.state === "pass")).toHaveLength(6);
   });
 });

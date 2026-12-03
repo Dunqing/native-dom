@@ -1,0 +1,9 @@
+{
+  "name": "through-uses-aliased",
+  "version": "0.0.0",
+  "type": "module",
+  "main": "index.js",
+  "peerDependencies": {
+    "uses-aliased": "*"
+  }
+}
