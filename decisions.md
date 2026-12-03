@@ -452,3 +452,13 @@ The vitest-1 report session (session_018ogydbkTN2yR5m1BJNbzqF) relayed the user'
 ## 2026-12-03 ~00:33 — t239 reuse-mode cost (relayed by report session session_018ogydaLauH3f8FbUEtSPcx)
 
 Question: t239 (136cce1) makes base-ui-solid with reuseWorkers +4.2 s (+13%) against main's reuse (which fails every run), because it inlines every pre-bundled dep per file. The user: "Can we ignore it right now". t239 stands as landed and isn't treated as a regression under the no-regression rule; no task now. Backlog only (not queued): a cheaper fix.
+
+## 2026-12-03 ~00:33b — open questions (a)-(e), (g) (relayed by report session session_018ogydaLauH3f8FbUEtSPcx)
+
+The report session asked: "(a)-(e) and (g) are still open; yes accepts my recommendations for all of them". The user: "yes". Applied:
+(a) Mattermost (+15% wall, +60% peak PSS vs jsdom) and Directus PSS (3.07 GB vs ~2.8 GB): new priority task t240: extend the own-cost analysis to Jest workers, then profile memory and time on Mattermost, and include Directus. First in queue_order.
+(b) t224 gaps: one batch task t241 with items 1, 2, 4, 5, 6, 7, 8. Item 3 (CSSStyleDeclaration dashed and indexed names) added to t233 (todo).
+(c) The deferred items (canvas getImageData raster, nodes without own enumerable fields, :hover, @starting-style on showModal, RTL inline layout) and t210/t212 stay dropped.
+(d) R2: accept Document as one class for now; split cold parts via accessors only if a feature needs it.
+(e) New task t242: remove the remaining import cycles (events/forms/platform, custom elements, layout/rendering/scrolling, media, canvas) with late binding so load-order.ts can go. Time it. Any hot-path cycle whose removal costs time stays and is documented. As a reorganization phase it runs after t221 and before the runtime feature tasks (dispatcher's ordering, per the 2026-12-02 reorganization rule).
+(g) Leave the five research commits 55eceec..dff162b with committer "Claude"; no force-push.
