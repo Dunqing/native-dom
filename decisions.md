@@ -478,3 +478,7 @@ t246's worker (session_018ogydZ9XrgbhWQb5A9CuNe) asked the user whether to queue
 ## 2026-12-03 ~05:04 — t244: accept the env-setup GC shift (relayed by report session session_018ogydaLauH3f8FbUEtSPcx)
 
 t244 (results/t244-a1.json) found the env-setup rise is one minor GC moving from test-file import into environment setup (t180 allocates ~0.7-0.9 MB more at load); wall time (7098 vs 7103 ms) and worker CPU are unchanged. The report session recommended (b): accept it, release without a t244 fix, and keep (a) (build-time literal accessors and dictionary-mode prototypes, ~0.5 MB less startup allocation, +40-60 KB bundle, 1-2 days) in backlog.md as later memory work. The user: "follow your recommendations". t244 closed as landed with finding negative; t245 and t190 no longer depend on it; t245 starts.
+
+## 2026-12-03 ~05:54 — queue t240's three proposed tasks (relayed by report session session_018ogydaLauH3f8FbUEtSPcx)
+
+The report session asked whether to queue t240's proposals: (1) jest-environment restores Jest mocks left on shared interfaces at teardown (two-file test, 3+ rotated rounds on Mattermost); (2) attribute the remaining per-worker heap/RSS gap, after (1); (3) harness: Jest own cost via rotating in-process profiles and --jest-shards. The user: "yes". Queued as t248 (1, first after t245), t249 (2, after t248), t250 (3, after t238, which also changes packages/bench). None blocks the release.
