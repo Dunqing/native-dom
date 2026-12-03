@@ -698,6 +698,82 @@ describe("runtime observers", () => {
     observer.disconnect();
   });
 
+  it("calls ResizeObservers back in creation order with a checkpoint after each (Chromium)", async () => {
+    const window = new Window();
+    const element = window.document.createElement("div");
+    element.style.width = "100px";
+    element.style.height = "10px";
+    window.document.body.appendChild(element);
+    const log: string[] = [];
+    const first = new window.ResizeObserver(() => {
+      log.push("first");
+      queueMicrotask(() => queueMicrotask(() => log.push("microtask")));
+    });
+    const second = new window.ResizeObserver(() => log.push(`second after ${log.join(",")}`));
+    // The second is scheduled first; creation order still decides.
+    second.observe(element);
+    first.observe(element);
+    await frame(window);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(log).toEqual(["first", "microtask", "second after first,microtask"]);
+    first.disconnect();
+    second.disconnect();
+  });
+
+  it("broadcasts deeper changes in the same step and reports a loop for shallower ones", async () => {
+    const window = new Window();
+    const document = window.document;
+    const parent = document.createElement("div");
+    const child = document.createElement("div");
+    parent.style.width = "100px";
+    child.style.width = "50px";
+    parent.appendChild(child);
+    document.body.appendChild(parent);
+    // No layout here: sizes follow the style width.
+    stubBorderBox(parent, () => [parseFloat(parent.style.width), 10]);
+    stubBorderBox(child, () => [parseFloat(child.style.width), 10]);
+    const log: string[] = [];
+    const errors: string[] = [];
+    window.addEventListener("error", (event) => {
+      errors.push((event as unknown as { message: string }).message);
+      event.preventDefault();
+    });
+    let step = 0;
+    let resizeParent = false;
+    const observer = new window.ResizeObserver((entries) => {
+      for (const entry of entries) {
+        const name = entry.target === parent ? "parent" : "child";
+        log.push(
+          `${step}:${name}:${entry.contentRect.width}${errors.length > 0 ? " after the error" : ""}`
+        );
+        if (name === "parent" && child.style.width === "50px") {
+          // Deeper than the parent: observed again in this step.
+          child.style.width = "60px";
+        } else if (name === "child" && resizeParent) {
+          resizeParent = false;
+          // Not deeper than the child: skipped until the next step, with a loop error.
+          parent.style.width = "200px";
+        }
+      }
+    });
+    observer.observe(parent);
+    observer.observe(child);
+    await frame(window);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(log).toEqual(["0:parent:100", "0:child:50", "0:child:60"]);
+    expect(errors).toEqual([]);
+
+    // The step that skips the parent ends with the error; a later one reports the parent.
+    step = 1;
+    resizeParent = true;
+    child.style.width = "70px";
+    await frame(window);
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(log.slice(3)).toEqual(["1:child:70", "1:parent:200 after the error"]);
+    expect(errors).toEqual(["ResizeObserver loop completed with undelivered notifications."]);
+    observer.disconnect();
+  });
+
   it("sizes ResizeObserver entries without calling a mocked getComputedStyle", async () => {
     const window = new Window();
     const element = window.document.createElement("div");

@@ -7,6 +7,7 @@ import {
   layoutClientSize,
   layoutGenerationOf
 } from "./layout.js";
+import { ErrorEvent } from "../events/event.js";
 import type { Document, Element } from "../index.js";
 
 export type IntersectionObserverCallback = (
@@ -39,6 +40,7 @@ type ResizeBoxSnapshot = {
 };
 
 const resizeObserversByTarget = new WeakMap<Element, Set<ResizeObserver>>();
+let resizeObserversCreated = 0;
 const validResizeObserverBoxes = new Set(["border-box", "content-box", "device-pixel-content-box"]);
 
 export class ResizeObserver {
@@ -47,6 +49,10 @@ export class ResizeObserver {
   // Targets whose size may have changed since the last rendering step.
   readonly #dirty = new Set<Element>();
   readonly #records: ResizeObserverEntry[] = [];
+  // The targets the last gather found active, deeper than its depth.
+  readonly #active: Element[] = [];
+  /** @internal Creation order, the order a rendering step broadcasts in. */
+  readonly _order = ++resizeObserversCreated;
 
   constructor(callback: ResizeObserverCallback) {
     if (typeof callback !== "function") {
@@ -151,38 +157,93 @@ export class ResizeObserver {
   }
 
   /**
-   * The rendering step's gather and broadcast (Resize Observer, section 3.4): reads the size of
-   * each target that may have changed, then calls back with the ones that did.
+   * Gathers active observations at `depth` (Resize Observer, section 3.4.4): the targets whose
+   * size changed since the last report. Those deeper than `depth` become active; the others
+   * stay marked, skipped until a later rendering step. Returns ACTIVE and SKIPPED bits.
    */
-  _runObservationStep(invoke: (callback: () => void) => void): void {
-    if (this.#dirty.size > 0) {
-      for (const target of this.#dirty) {
-        const observed = this.#observed.get(target);
-        if (!observed) {
-          continue;
-        }
-        const current = resizeBoxFor(target);
-        if (
-          observed.snapshot !== null &&
-          !resizeBoxChanged(observed.snapshot, current, observed.box)
-        ) {
-          continue;
-        }
-        observed.snapshot = current;
-        for (let index = this.#records.length - 1; index >= 0; index--) {
-          if (this.#records[index].target === target) {
-            this.#records.splice(index, 1);
-          }
-        }
-        this.#records.push(new ResizeObserverEntry(target, current));
+  _gather(depth: number): number {
+    this.#active.length = 0;
+    let found = 0;
+    for (const target of this.#dirty) {
+      const observed = this.#observed.get(target);
+      if (
+        !observed ||
+        (observed.snapshot !== null &&
+          !resizeBoxChanged(observed.snapshot, resizeBoxFor(target), observed.box))
+      ) {
+        this.#dirty.delete(target);
+        continue;
       }
-      this.#dirty.clear();
+      if (shadowIncludingDepth(target) > depth) {
+        this.#dirty.delete(target);
+        this.#active.push(target);
+        found |= ACTIVE;
+      } else {
+        found |= SKIPPED;
+      }
     }
-    if (this.#records.length === 0) {
+    return found;
+  }
+
+  /** @internal Whether the last gather found active targets. */
+  _hasActive(): boolean {
+    return this.#active.length > 0;
+  }
+
+  /**
+   * Broadcasts the active observations (Resize Observer, section 3.4.5): reports each active
+   * target's size and calls back once. Returns the shallowest reported target's depth.
+   */
+  _broadcast(invoke: (callback: () => void) => void): number {
+    let shallowest = Infinity;
+    for (const target of this.#active) {
+      const observed = this.#observed.get(target);
+      // Unobserved by an earlier callback of this rendering step.
+      if (!observed) {
+        continue;
+      }
+      const current = resizeBoxFor(target);
+      observed.snapshot = current;
+      for (let index = this.#records.length - 1; index >= 0; index--) {
+        if (this.#records[index].target === target) {
+          this.#records.splice(index, 1);
+        }
+      }
+      this.#records.push(new ResizeObserverEntry(target, current));
+      shallowest = Math.min(shallowest, shadowIncludingDepth(target));
+    }
+    this.#active.length = 0;
+    if (this.#records.length > 0) {
+      const records = this.#records.splice(0);
+      invoke(() => this.#callback(records, this));
+    }
+    return shallowest;
+  }
+
+  /** @internal Asks for another rendering step for the targets a loop skipped. */
+  _scheduleSkipped(): void {
+    for (const target of this.#dirty) {
+      scheduleObservationStep(this, target);
       return;
     }
-    const records = this.#records.splice(0);
-    invoke(() => this.#callback(records, this));
+  }
+}
+
+const ACTIVE = 1;
+const SKIPPED = 2;
+
+/** The number of shadow-including ancestors of `node`. */
+function shadowIncludingDepth(node: Element): number {
+  let depth = 0;
+  let current: { parentNode: unknown; nodeType: number; host?: unknown } = node;
+  for (;;) {
+    const parent = (current.parentNode ??
+      (current.nodeType === 11 && current.host ? current.host : null)) as typeof current | null;
+    if (parent === null) {
+      return depth;
+    }
+    depth++;
+    current = parent;
   }
 }
 
@@ -534,7 +595,7 @@ function scheduleObservationStep(observer: ObservationStepObserver, target: Elem
     windowlessStepScheduled = true;
     realSetTimeout(() => {
       windowlessStepScheduled = false;
-      runObservationSteps(windowlessObservationStep, invokeObserverCallback);
+      runObservationSteps(null, windowlessObservationStep, invokeObserverCallback);
     }, 0);
   }
 }
@@ -566,26 +627,153 @@ export function runWindowObservationSteps(
 ): void {
   const pending = pendingObservationSteps.get(window);
   if (pending !== undefined && pending.size > 0) {
-    runObservationSteps(pending, invoke);
+    runObservationSteps(window, pending, invoke);
   }
 }
 
+// Captured at load, so a test's fake timers can't hold a rendering step back.
+const hostNextTick =
+  typeof process === "object" && typeof process?.nextTick === "function"
+    ? process.nextTick.bind(process)
+    : null;
+
+/**
+ * Runs `next` after a microtask checkpoint: once the microtasks queued so far, and those they
+ * queue, have run, as browsers run one after each observer callback. Node runs its tick queue
+ * only once the microtask queue is empty, so a tick queued from a microtask waits for all of
+ * it, and still runs before any other task.
+ */
+function afterMicrotaskCheckpoint(next: () => void): void {
+  queueMicrotask(hostNextTick === null ? next : () => hostNextTick(next));
+}
+
 function runObservationSteps(
+  window: object | null,
   pending: Set<ObservationStepObserver>,
   invoke: (callback: () => void) => void
 ): void {
-  const observers = [...pending];
-  pending.clear();
-  for (const observer of observers) {
+  const resizeObservers: ResizeObserver[] = [];
+  const intersectionObservers: IntersectionObserver[] = [];
+  for (const observer of pending) {
     if (observer instanceof ResizeObserver) {
-      observer._runObservationStep(invoke);
+      resizeObservers.push(observer);
+    } else {
+      intersectionObservers.push(observer);
     }
   }
-  for (const observer of observers) {
-    if (observer instanceof IntersectionObserver) {
+  pending.clear();
+  runResizeObservations(window, resizeObservers, invoke, () => {
+    for (const observer of intersectionObservers) {
       observer._runObservationStep(invoke);
     }
+  });
+}
+
+/**
+ * The rendering step's resize observations (HTML "update the rendering", Resize Observer
+ * section 3.4): gather at depth 0, then broadcast and gather deeper until nothing is active,
+ * calling observers back in creation order with a microtask checkpoint after each callback
+ * (Chromium 158, which the spec leaves to the callback invocation). Changes a loop skipped
+ * are reported in a later step, after a "loop completed with undelivered notifications"
+ * error event. Callbacks after the first run in ticks, so `done` runs once the loop ends.
+ */
+function runResizeObservations(
+  window: object | null,
+  observers: ResizeObserver[],
+  invoke: (callback: () => void) => void,
+  done: () => void
+): void {
+  observers.sort((a, b) => a._order - b._order);
+  let depth = 0;
+  let skipped = false;
+  let shallowest = Infinity;
+  const gather = (): boolean => {
+    // Observers a callback gave work to join this step, in creation order.
+    const joined =
+      window === null ? windowlessObservationStep : pendingObservationSteps.get(window);
+    for (const observer of joined ?? []) {
+      if (observer instanceof ResizeObserver) {
+        joined!.delete(observer);
+        if (!observers.includes(observer)) {
+          let index = observers.length;
+          while (index > 0 && observers[index - 1]._order > observer._order) {
+            index--;
+          }
+          observers.splice(index, 0, observer);
+        }
+      }
+    }
+    let active = false;
+    skipped = false;
+    for (const observer of observers) {
+      const found = observer._gather(depth);
+      active ||= (found & ACTIVE) !== 0;
+      skipped ||= (found & SKIPPED) !== 0;
+    }
+    return active;
+  };
+  const finish = (): void => {
+    if (skipped) {
+      for (const observer of observers) {
+        observer._scheduleSkipped();
+      }
+      reportResizeLoopError(window, observers);
+    }
+    done();
+  };
+  const broadcastFrom = (start: number): void => {
+    for (let index = start; index < observers.length; index++) {
+      const observer = observers[index];
+      if (!observer._hasActive()) {
+        continue;
+      }
+      shallowest = Math.min(shallowest, observer._broadcast(invoke));
+      afterMicrotaskCheckpoint(() => broadcastFrom(index + 1));
+      return;
+    }
+    depth = shallowest;
+    shallowest = Infinity;
+    if (gather()) {
+      broadcastFrom(0);
+    } else {
+      finish();
+    }
+  };
+  if (observers.length > 0 && gather()) {
+    broadcastFrom(0);
+  } else {
+    finish();
   }
+}
+
+/**
+ * Fires the error event Chromium fires at the window when a rendering step skipped resize
+ * observations; nothing reports it beyond the event.
+ */
+function reportResizeLoopError(window: object | null, observers: ResizeObserver[]): void {
+  type ErrorTarget = { dispatchEvent?: (event: Event) => boolean };
+  let target: ErrorTarget | null | undefined =
+    window === null
+      ? null
+      : ((window as { document?: { defaultView?: ErrorTarget | null } }).document?.defaultView ??
+        (window as ErrorTarget));
+  if (target == null) {
+    for (const observer of observers) {
+      for (const element of observer._layoutTargets()) {
+        target = (element.ownerDocument?.defaultView as ErrorTarget | null | undefined) ?? null;
+        break;
+      }
+      if (target != null) {
+        break;
+      }
+    }
+  }
+  target?.dispatchEvent?.(
+    new ErrorEvent("error", {
+      cancelable: true,
+      message: "ResizeObserver loop completed with undelivered notifications."
+    })
+  );
 }
 
 export class IntersectionObserver {

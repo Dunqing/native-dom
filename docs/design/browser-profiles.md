@@ -53,7 +53,8 @@ new Window({ browser: "firefox" });
 Observer timing follows Chromium too, labeled in the runtime: mutation observers are
 delivered in creation order at one checkpoint; `normalize()`, `splitText()` and Range
 extraction queue their records in Chromium's order (`mutation.ts`, `node.ts`,
-`character-data.ts`, `range.ts`).
+`character-data.ts`, `range.ts`); resize observers are called back in creation order with a
+microtask checkpoint after each (`layout/observers.ts`).
 
 Inventory of "Chromium" mentions on `4724e37`, outside tests and fixtures:
 
