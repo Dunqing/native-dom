@@ -21,8 +21,6 @@ use style::properties::{
     Importance, LonghandId, PropertyDeclaration, PropertyDeclarationBlock, PropertyDeclarationId,
     PropertyId, ShorthandId, SourcePropertyDeclaration,
 };
-use style::servo_arc::Arc;
-use style::shared_lock::Locked;
 use style::stylesheets::{CssRuleType, Origin, UrlExtraData};
 use style_traits::{CssStringWriter, ParseError, ParsingMode, StyleParseErrorKind};
 
@@ -234,7 +232,7 @@ pub struct Declarations {
     /// For a style rule's or keyframe's declarations, the block the stylesheet holds:
     /// `block` is a copy of it, written back after every change. These blocks carry SVG
     /// pointer-events keywords (see `carry_svg_pointer_events`), which reads hide.
-    shared: Option<Arc<Locked<PropertyDeclarationBlock>>>,
+    shared: Option<std::rc::Rc<super::sheets::BlockSlot>>,
     /// The state of the sheet holding `shared`, whose generation changes count.
     sheet: Option<std::rc::Rc<super::sheets::SheetState>>,
     /// Whether `shared` is a style rule's block, whose edits need only a restyle.
@@ -325,12 +323,12 @@ impl Declarations {
     /// The declarations of a stylesheet's rule, edited in place. `in_style_rule` says
     /// whether the block is a style rule's (see `CssomSheet::rule_block`).
     pub fn shared(
-        block: Arc<Locked<PropertyDeclarationBlock>>,
+        block: std::rc::Rc<super::sheets::BlockSlot>,
         sheet: std::rc::Rc<super::sheets::SheetState>,
         in_style_rule: bool,
     ) -> Self {
         let lock = super::sheets::lock();
-        let copy = block.read_with(&lock.read()).clone();
+        let copy = block.borrow().read_with(&lock.read()).clone();
         Self {
             block: copy,
             shared: Some(block),
@@ -342,8 +340,13 @@ impl Declarations {
 
     fn write_back(&self) {
         if let Some(shared) = &self.shared {
+            // The sheet's contents may still be shared with other sheets: clone them
+            // first, which points `shared` at the clone's block.
+            if let Some(sheet) = &self.sheet {
+                sheet.unshare();
+            }
             let lock = super::sheets::lock();
-            *shared.write_with(&mut lock.write()) = self.block.clone();
+            *shared.borrow().write_with(&mut lock.write()) = self.block.clone();
         }
         if let Some(sheet) = &self.sheet {
             if self.in_style_rule {

@@ -650,6 +650,12 @@ pub struct SheetState {
     /// rule's declarations were given one, so style changes may start some (sticky until
     /// the sheet is replaced).
     pub may_animate: std::cell::Cell<bool>,
+    /// The sheet, while its contents are still shared with other sheets of the same text
+    /// and must be cloned before an edit (`ContentsCache`, `unshare`).
+    shared_contents: std::cell::RefCell<Option<Arc<Stylesheet>>>,
+    /// The blocks `CssomSheet::rule_block` handed out while the contents were shared:
+    /// `unshare` points each one still held at its clone.
+    handed_out: std::cell::RefCell<Vec<std::rc::Weak<BlockSlot>>>,
     /// The Stylo sheets the engine cascades for this sheet, in order: the sheet itself,
     /// or after rules were inserted at its end, a sheet of the rules before them followed
     /// by sheets of the inserted rules. Stylo adds an appended sheet to its cascade data
@@ -660,7 +666,80 @@ pub struct SheetState {
     pub segments: std::cell::RefCell<Vec<Arc<Stylesheet>>>,
 }
 
+/// A rule's declaration block as `CssomSheet::rule_block` hands it out: until the
+/// sheet's contents stop being shared, the block of the shared contents, which
+/// `SheetState::unshare` replaces with its clone.
+pub type BlockSlot = std::cell::RefCell<Arc<Locked<PropertyDeclarationBlock>>>;
+
+/// The declaration blocks under `rules` that `CssomSheet::rule_block` hands out, in
+/// order, nested rules and keyframes included.
+fn collect_blocks(
+    rules: &Arc<Locked<CssRules>>,
+    guard: &SharedRwLockReadGuard,
+    out: &mut Vec<Arc<Locked<PropertyDeclarationBlock>>>,
+) {
+    for rule in rules.read_with(guard).0.iter() {
+        match rule {
+            CssRule::Style(r) => out.push(r.read_with(guard).block.clone()),
+            CssRule::Page(r) => out.push(r.read_with(guard).block.clone()),
+            CssRule::Keyframes(r) => out.extend(
+                r.read_with(guard)
+                    .keyframes
+                    .iter()
+                    .map(|keyframe| keyframe.read_with(guard).block.clone()),
+            ),
+            _ => {}
+        }
+        if let Some(children) = child_rules(rule, guard) {
+            collect_blocks(&children, guard, out);
+        }
+    }
+}
+
 impl SheetState {
+    /// Gives the sheet contents of its own before they are edited (see
+    /// `CssomSheet::rule_block`). The clone cascades the same, so the engine needn't
+    /// rebuild until an edit: an edit to the rules bumps the generation anyway, and the
+    /// first declaration edit does too (`stale_blocks`), since the engine's cascade data
+    /// still points at the shared blocks.
+    pub fn unshare(&self) {
+        let Some(sheet) = self.shared_contents.take() else {
+            return;
+        };
+        let lock = &sheet.shared_lock;
+        let guard = lock.read();
+        let shared = sheet.contents.read_with(&guard).clone();
+        let clone = shared.deep_clone(lock, None, &guard);
+        let held: Vec<_> = self
+            .handed_out
+            .take()
+            .iter()
+            .filter_map(std::rc::Weak::upgrade)
+            .collect();
+        if !held.is_empty() {
+            // The clone has the shared contents' structure: match blocks by position.
+            let mut blocks = Vec::new();
+            collect_blocks(&shared.rules, &guard, &mut blocks);
+            let at: std::collections::HashMap<_, _> = blocks
+                .iter()
+                .enumerate()
+                .map(|(index, block)| (&**block as *const Locked<_>, index))
+                .collect();
+            let mut clones = Vec::with_capacity(blocks.len());
+            collect_blocks(&clone.rules, &guard, &mut clones);
+            debug_assert_eq!(blocks.len(), clones.len());
+            for slot in held {
+                let index = at.get(&(&**slot.borrow() as *const Locked<_>)).copied();
+                if let Some(block) = index.and_then(|index| clones.get(index)) {
+                    *slot.borrow_mut() = block.clone();
+                }
+            }
+        }
+        drop(guard);
+        *sheet.contents.write_with(&mut lock.write()) = clone;
+        self.stale_blocks.set(true);
+    }
+
     pub fn bump(&self) {
         self.generation.set(self.generation.get() + 1);
         self.stale_blocks.set(false);
@@ -708,9 +787,6 @@ pub struct CssomSheet {
     /// An @import rule's sheet: it shares the state of the sheet the engine cascades,
     /// which reaches its rules through the import, so it has no segments of its own.
     imported: bool,
-    /// Whether the contents are still shared with other sheets of the same text, and
-    /// must be cloned before an edit (`ContentsCache`).
-    shared: std::cell::Cell<bool>,
 }
 
 impl CssomSheet {
@@ -726,36 +802,24 @@ impl CssomSheet {
         let sheet = Arc::new(sheet);
         let state = SheetState::default();
         state.segments.replace(vec![sheet.clone()]);
+        if shared {
+            state.shared_contents.replace(Some(sheet.clone()));
+        }
         let sheet = Self {
             sheet,
             state: std::rc::Rc::new(state),
             imported: false,
-            shared: std::cell::Cell::new(shared),
         };
         sheet.state.note(flags);
         sheet
     }
 
-    /// Gives the sheet contents of its own before they are edited, or before a rule's
-    /// declarations are handed out to be edited. The clone cascades the same, so the
-    /// engine needn't rebuild until an edit: an edit to the rules bumps the generation
-    /// anyway, and the first declaration edit does too (`stale_blocks`), since the
-    /// engine's cascade data still points at the shared blocks.
+    /// Gives the sheet contents of its own before they are edited (`SheetState::unshare`).
     fn unshare(&self) {
-        if !self.shared.replace(false) {
-            return;
+        // An imported sheet's contents are the importing sheet's, which isn't shared.
+        if !self.imported {
+            self.state.unshare();
         }
-        let lock = self.lock();
-        let clone = {
-            let guard = lock.read();
-            self.sheet
-                .contents
-                .read_with(&guard)
-                .deep_clone(lock, None, &guard)
-        };
-        let mut guard = lock.write();
-        *self.sheet.contents.write_with(&mut guard) = clone;
-        self.state.stale_blocks.set(true);
     }
 
     pub fn state(&self) -> &std::rc::Rc<SheetState> {
@@ -838,7 +902,12 @@ impl CssomSheet {
         } else {
             contents_for(css, self.lock())
         };
-        self.shared.set(shared);
+        if !self.imported {
+            self.state
+                .shared_contents
+                .replace(shared.then(|| self.sheet.clone()));
+            self.state.handed_out.take();
+        }
         {
             let mut guard = self.lock().write();
             *self.sheet.contents.write_with(&mut guard) = contents;
@@ -983,7 +1052,6 @@ impl CssomSheet {
             sheet,
             state: self.state.clone(),
             imported: true,
-            shared: std::cell::Cell::new(false),
         })
     }
 
@@ -1325,23 +1393,26 @@ impl CssomSheet {
     /// The declaration block of the style rule, page rule or keyframe at `path`, and
     /// whether it is a style rule's: the cascade data points at a style rule's block,
     /// so its edits need a restyle but no rebuild (`SheetState::declarations`), where
-    /// it copies a keyframe's.
-    pub fn rule_block(
-        &self,
-        path: &[u32],
-    ) -> Option<(Arc<Locked<PropertyDeclarationBlock>>, bool)> {
-        self.unshare();
+    /// it copies a keyframe's. The contents stay shared until a write through it
+    /// (`Declarations::write_back`), so reading `rule.style` copies nothing.
+    pub fn rule_block(&self, path: &[u32]) -> Option<(std::rc::Rc<BlockSlot>, bool)> {
         let guard = self.lock().read();
-        match self.resolve(path, &guard)? {
-            RuleRef::Rule(CssRule::Style(rule)) => {
-                Some((rule.read_with(&guard).block.clone(), true))
+        let (block, style_rule) = match self.resolve(path, &guard)? {
+            RuleRef::Rule(CssRule::Style(rule)) => (rule.read_with(&guard).block.clone(), true),
+            RuleRef::Rule(CssRule::Page(rule)) => (rule.read_with(&guard).block.clone(), false),
+            RuleRef::Keyframe(keyframe) => (keyframe.read_with(&guard).block.clone(), false),
+            RuleRef::Rule(_) => return None,
+        };
+        let slot = std::rc::Rc::new(std::cell::RefCell::new(block));
+        if !self.imported && self.state.shared_contents.borrow().is_some() {
+            let mut handed_out = self.state.handed_out.borrow_mut();
+            // Drop the entries of blocks no longer held before the list grows.
+            if handed_out.len() == handed_out.capacity() {
+                handed_out.retain(|held| held.strong_count() > 0);
             }
-            RuleRef::Rule(CssRule::Page(rule)) => {
-                Some((rule.read_with(&guard).block.clone(), false))
-            }
-            RuleRef::Keyframe(keyframe) => Some((keyframe.read_with(&guard).block.clone(), false)),
-            RuleRef::Rule(_) => None,
+            handed_out.push(std::rc::Rc::downgrade(&slot));
         }
+        Some((slot, style_rule))
     }
 }
 
@@ -1444,6 +1515,42 @@ mod tests {
         // A top-level rule takes no leading combinator.
         assert!(!sheet.set_selector_text(&[0], "> .x"));
         assert_eq!(sheet.rule_prelude(&[1]), "(pointer-events: all)");
+    }
+
+    #[test]
+    fn reading_a_rule_block_keeps_the_contents_shared() {
+        use super::super::declarations::Declarations;
+        let css = long_css("read");
+        let a = CssomSheet::new(&css);
+        let mut b = CssomSheet::new(&css);
+        let (block, style_rule) = b.rule_block(&[0]).unwrap();
+        let mut style = Declarations::shared(block, b.state().clone(), style_rule);
+        assert_eq!(style.property_value("color"), "red");
+        let (keyframe, _) = b.rule_block(&[1, 0]).unwrap();
+        let mut keyframe = Declarations::shared(keyframe, b.state().clone(), false);
+        assert!(
+            Arc::ptr_eq(&contents(&a), &contents(&b)),
+            "reading declarations copies nothing"
+        );
+        // Another edit unshares; the blocks handed out follow the clone.
+        b.insert_rule(&[], 0, ".first {}").unwrap();
+        assert!(!Arc::ptr_eq(&contents(&a), &contents(&b)));
+        style.set_property("color", "blue", false);
+        keyframe.set_property("opacity", "0.5", false);
+        assert!(b.rule_css_text(&[1]).contains("color: blue"));
+        assert!(b.rule_css_text(&[2]).contains("opacity: 0.5"));
+        assert!(a.rule_css_text(&[0]).contains("color: red"));
+        assert!(a.rule_css_text(&[1]).contains("opacity: 0;"));
+
+        // A write unshares by itself.
+        let c = CssomSheet::new(&css);
+        let (block, style_rule) = c.rule_block(&[0]).unwrap();
+        let mut style = Declarations::shared(block, c.state().clone(), style_rule);
+        assert!(Arc::ptr_eq(&contents(&a), &contents(&c)));
+        style.set_property("color", "green", false);
+        assert!(!Arc::ptr_eq(&contents(&a), &contents(&c)));
+        assert!(c.rule_css_text(&[0]).contains("color: green"));
+        assert!(a.rule_css_text(&[0]).contains("color: red"));
     }
 
     fn contents(sheet: &CssomSheet) -> Arc<StylesheetContents> {

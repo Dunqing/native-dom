@@ -189,7 +189,9 @@ cold, once per file, and count in full towards own cost.
   text share one parsed `StylesheetContents`, as Chromium shares a
   StyleSheetContents (`stylo/sheets.rs`, `ContentsCache`): each sheet keeps its
   own Stylo sheet, media list and CSSOM state, and clones the contents onto its
-  own lock before its first edit or before handing out a rule's declarations.
+  own lock before its first edit, a write through `rule.style` included. Reading
+  `rule.style` copies nothing: the blocks handed out are recorded, and the clone
+  points each one still held at its copy.
   The text is the whole key, because the URL data, origin, quirks mode and
   prefs are the same for every sheet; sheets with `@import` rules aren't
   shared. Short sheets are shared too, as Chromium caches a document's inline
