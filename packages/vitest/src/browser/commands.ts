@@ -227,12 +227,13 @@ const builtins: Record<string, Handler> = {
   __vitest_screenshotMatcher() {
     throw new NeedsBrowserError("toMatchScreenshot()");
   },
-  __vitest_fileInfo(path: string, encoding: BufferEncoding) {
-    const full = resolve(path);
+  // Against the project's root, as Vitest's own (its preview provider's upload calls it).
+  __vitest_fileInfo(path: string, encoding?: BufferEncoding) {
+    const full = resolve(runnerConfig()?.root ?? process.cwd(), path);
     return {
-      content: readFileSync(full, encoding),
+      content: readFileSync(full, encoding || "base64"),
       basename: basename(full),
-      mime: "application/octet-stream"
+      mime: mimeTypeOf(full)
     };
   },
   __vitest_markTrace() {},

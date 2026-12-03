@@ -15,6 +15,9 @@
 //   internal-browser.ts stand-in.
 // - The worker state's current test file (currentTestPath()), the testPath a
 //   browser command's context gets.
+// - The deadline Vitest's runner keeps on itself while a test or hook runs (`_deadline`,
+//   set by its withTimeout), which @vitest/browser's client reads from its runner to give an
+//   action the test's remaining time; followRunnerDeadline() hands it the worker's runner's.
 // - The worker state's rpc (its fetch and fetchWarmModules calls), wrapped by
 //   refreshWarmModulesAfterEntry(), and the format of the module files Vitest's
 //   fs module cache hands the worker (`tmp`: the code, "\n//# vitestSourceMap=",
@@ -132,7 +135,9 @@ export function installRunnerState(dispatch: (name: string, args: unknown[]) => 
     },
     // No trace viewer: no snapshots are taken.
     traceView: { mode: "off", ...workerConfig.browser?.traceView },
-    providerOptions: { actionTimeout: 5000, ...workerConfig.browser?.providerOptions }
+    // No actionTimeout unless the project sets one: an action then gets the test's remaining
+    // time, as in Chromium mode (followRunnerDeadline()).
+    providerOptions: { ...workerConfig.browser?.providerOptions }
   };
   if (w.__vitest_worker__?.config) {
     w.__vitest_worker__.config.browser = browserConfig;
@@ -143,7 +148,11 @@ export function installRunnerState(dispatch: (name: string, args: unknown[]) => 
     sessionId: "native-dom",
     iframeId: "native-dom",
     config: { ...workerConfig, browser: browserConfig },
-    runner: {},
+    runner: {
+      get _deadline() {
+        return deadlineRunner?.[DEADLINE];
+      }
+    },
     activeTraceTaskIds: new Set(),
     browserTraceAttempts: new Map(),
     cdp: undefined,
@@ -155,6 +164,32 @@ export function installRunnerState(dispatch: (name: string, args: unknown[]) => 
   };
   win.__vitest_browser_runner__ = state;
   w.__vitest_browser_runner__ = state;
+}
+
+// Where followRunnerDeadline()'s accessor keeps a runner's deadline, and the runner that set
+// one last: a worker runs one test or hook at a time.
+const DEADLINE = Symbol.for("@native-dom/vitest/browser:deadline");
+let deadlineRunner: { [DEADLINE]?: unknown } | undefined;
+
+/**
+ * Makes the fake runner state's `_deadline` the one Vitest's test runner sets on itself for the
+ * test or hook running (withTimeout in Vitest's runner), which the worker doesn't expose: an
+ * accessor on the runner class's prototype records it. @vitest/browser's client gives an action
+ * without a timeout of its own (and no providerOptions.actionTimeout) the deadline's remaining
+ * time, as in Chromium mode. A runner of another class (`test.runner`) keeps no deadline here,
+ * and actions fall back to the provider's timeout (commands/locate.ts).
+ */
+export function followRunnerDeadline(Runner: { prototype: object }): void {
+  Object.defineProperty(Runner.prototype, "_deadline", {
+    configurable: true,
+    get(this: { [DEADLINE]?: unknown }) {
+      return this[DEADLINE];
+    },
+    set(this: { [DEADLINE]?: unknown }, deadline: unknown) {
+      this[DEADLINE] = deadline;
+      deadlineRunner = this;
+    }
+  });
 }
 
 type FetchArgs = [

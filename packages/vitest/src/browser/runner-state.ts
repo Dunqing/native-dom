@@ -1,7 +1,9 @@
 // Installs the fake browser-mode runner state (vitest-internals.ts) before
 // @vitest/browser's client code loads. Commands a browser provider would run
 // (clicks, typing, screenshots) go to the in-process dispatcher in commands.ts.
+import { TestRunner } from "vitest";
 import { dispatchCommand } from "./commands.js";
-import { installRunnerState } from "./vitest-internals.js";
+import { followRunnerDeadline, installRunnerState } from "./vitest-internals.js";
 
 installRunnerState(dispatchCommand);
+followRunnerDeadline(TestRunner);

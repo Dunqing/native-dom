@@ -49,6 +49,9 @@ describe("nativeDomBrowser()", () => {
       browser: { enabled: true, locators: { testIdAttribute: "data-test" } }
     });
     expect(test.browser).toEqual({ enabled: false, locators: { testIdAttribute: "data-test" } });
+    // Browser mode's timeouts, which Vitest would pick from browser.enabled.
+    expect(test.testTimeout).toBe(15_000);
+    expect(test.hookTimeout).toBe(30_000);
     expect(test.environmentOptions).toEqual({
       nativeDom: { layout: true },
       "@native-dom/vitest/browser": { integerTimerIds: true }
@@ -62,6 +65,8 @@ describe("nativeDomBrowser()", () => {
     const test = configured({
       setupFiles: "./setup.ts",
       pool: "forks",
+      testTimeout: 1000,
+      hookTimeout: 2000,
       css: false,
       environmentOptions: { nativeDom: { url: "http://localhost/" } },
       server: { deps: { inline: ["my-lib"] } },
@@ -71,6 +76,8 @@ describe("nativeDomBrowser()", () => {
     expect(test.setupFiles[0]).toMatch(/setup\.(ts|js)$/);
     expect(test.setupFiles[1]).toBe("./setup.ts");
     expect(test.pool).toBe("forks");
+    expect(test.testTimeout).toBe(1000);
+    expect(test.hookTimeout).toBe(2000);
     expect(test.css).toBe(false);
     expect(test.environmentOptions).toEqual({
       nativeDom: { url: "http://localhost/", layout: true },
@@ -81,15 +88,17 @@ describe("nativeDomBrowser()", () => {
     expect(test.deps.optimizer.client).toEqual({ enabled: false, include: ["dep"] });
   });
 
-  it("adds the install it runs from to the fsModuleCache key", () => {
+  it("adds the install it runs from to the fsModuleCache key", async () => {
     const plugin = nativeDomBrowser();
     (plugin.config as (config: unknown) => void)({ root: fixture, test: {} });
     const generators: (() => unknown)[] = [];
+    const closers: (() => Promise<void>)[] = [];
     (plugin.configureVitest as (context: unknown) => void)({
       defineCacheKeyGenerator: (generator: () => unknown) => generators.push(generator),
-      project: { config: {} },
-      vitest: {}
+      project: { config: {}, provide() {} },
+      vitest: { onClose: (close: () => Promise<void>) => closers.push(close) }
     });
+    await Promise.all(closers.map((close) => close()));
     expect(generators).toHaveLength(1);
     const key = generators[0]!();
     const manifest = source("../../package.json");

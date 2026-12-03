@@ -24,7 +24,8 @@ export const commands: Record<string, (...args: any[]) => Promise<unknown>> = ne
   {},
   {
     get(_target, name) {
-      if (typeof name !== "string") return undefined;
+      // Not a thenable: `await commands` and Promise.resolve(commands) get the object itself.
+      if (typeof name !== "string" || name === "then") return undefined;
       return (...args: unknown[]) => Promise.resolve().then(() => dispatchCommand(name, args));
     }
   }

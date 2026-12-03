@@ -76,6 +76,11 @@ turns `test.browser` off for that project (see the package README). Decisions:
   browser-mode tests are written against a browser, and bits-ui's pin-input test counts
   only `typeof id === "number"` handles as cleared. The window's `fetch()` then uses a
   timer-free undici Agent, so browser mode has no fetch timeouts.
+- Vitest's browser-mode defaults, which it picks from `browser.enabled` (turned off for
+  the project): 15 s per test and 30 s per hook unless the project sets them, and an
+  action without a timeout of its own (and no `providerOptions.actionTimeout`) gets what
+  is left of the test's, read from the deadline Vitest's runner sets, not a 5 s provider
+  default. A click on a button enabled after 6.5 s in a 20 s test passes, as in Chromium.
 - The plugin adds its own files and Vitest's browser client files to `server.fs.allow`, as
   `nativeDom()` adds its setup files: Vite serves them through the module runner, and an
   install outside the workspace root (pnpm's global virtual store) failed every file.
@@ -114,7 +119,9 @@ turns `test.browser` off for that project (see the package README). Decisions:
   started a Vite SSR server in each worker that used it; in the main process
   its suite took 5% less wall time. Commands that act on the page need
   in-process versions registered with `registerCommands()`, which take
-  precedence.
+  precedence. Vitest's built-in `readFile`, `writeFile` and `removeFile` run
+  there too, with Vitest's semantics (the project's root, the `server.fs` check,
+  `api.allowWrite`).
 
 Through the package with the release layout binding, 95.2% of Vuetify's
 Chromium-passing browser tests pass (1390 of 1460, on Vitest 5.1.2, main `eda6740`), and

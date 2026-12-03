@@ -4,6 +4,7 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Plugin } from "vitest/config";
 import { checkLayoutBinding } from "./layout-check.js";
+import { fileCommands } from "./commands/files.js";
 import { MAIN_COMMANDS_KEY, serveMainCommands } from "./commands/main.js";
 import {
   DependencyCopiesPattern,
@@ -75,9 +76,11 @@ interface TestOptions {
   deps?: { optimizer?: Record<string, OptimizerOptions | undefined> };
   environment?: string;
   environmentOptions?: Record<string, unknown> & { nativeDom?: Record<string, unknown> };
+  hookTimeout?: number;
   pool?: string;
   server?: { deps?: { inline?: true | (string | RegExp)[] } };
   setupFiles?: string | string[];
+  testTimeout?: number;
 }
 
 // An optimizeDeps.include entry ("pkg", "pkg/sub" or "parent > pkg") naming a
@@ -212,6 +215,10 @@ export function nativeDomBrowser(): Plugin {
       const test = ((config as { test?: TestOptions }).test ??= {});
       // Keeps the browser options the client code reads (locators, provider options).
       test.browser = { ...test.browser, enabled: false };
+      // Browser mode's default timeouts, which Vitest picks from browser.enabled: 15 s per test
+      // and 30 s per hook, where Node tests get 5 s and 10 s.
+      test.testTimeout ??= 15_000;
+      test.hookTimeout ??= 30_000;
       test.environment ??= ownModule("../index");
       test.environmentOptions = {
         ...test.environmentOptions,
@@ -236,20 +243,24 @@ export function nativeDomBrowser(): Plugin {
         enabled: optimizer.client?.enabled ?? true
       };
     },
-    // The project's own browser commands run here, in Vitest's main process, as in
-    // Chromium mode (commands/main.ts); commands registered in process with
-    // registerCommands() take precedence. Also adds this install to the fsModuleCache key.
+    // The project's own browser commands, and Vitest's file commands, run here, in Vitest's
+    // main process, as in Chromium mode (commands/main.ts); commands registered in process
+    // with registerCommands() take precedence. Also adds this install to the fsModuleCache key.
     configureVitest({ defineCacheKeyGenerator, project, vitest }) {
       // Different install copies (or Vitest copies) sharing one fsModuleCache directory get
       // different keys (installIdentity above).
       const cacheKey = `native-dom:browser:${installIdentity()}:${dist?.browser}:${dist?.playwright}`;
       defineCacheKeyGenerator(() => cacheKey);
-      const commands = Object.fromEntries(
-        Object.entries(project.config.browser?.commands ?? {}).filter(
-          ([name]) => !name.startsWith("__vitest")
+      // Vitest's own file commands, then the project's, which replace them by name as in
+      // Chromium mode.
+      const commands = {
+        ...fileCommands,
+        ...Object.fromEntries(
+          Object.entries(project.config.browser?.commands ?? {}).filter(
+            ([name]) => !name.startsWith("__vitest")
+          )
         )
-      );
-      if (!Object.keys(commands).length) return;
+      };
       const served = serveMainCommands(project, commands as any);
       (project.provide as (key: string, value: unknown) => void)(MAIN_COMMANDS_KEY, served.info);
       vitest.onClose(served.close);
