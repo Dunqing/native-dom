@@ -1,0 +1,32 @@
+{
+  "task": "t227",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "52d4f56c",
+  "parent": "699bd4b8",
+  "commits": ["52d4f56c feat(runtime): add movementX/movementY and the Pointer Lock API (Dunqing/Dunqing)"],
+  "gate": "AGENTS.md gate passed on 52d4f56c after the final rebase (fmt, check, typecheck, test, build, pack:js:check, test:consumer, layout build + package tests, release:packages:pack); native-core jobs not needed (no native-core or workspace config change). CI disabled until release; not run.",
+  "summary": [
+    "MouseEvent/PointerEvent movementX/Y from init dicts as WebIDL longs (Chromium 158: 1.7 -> 1, NaN -> 0); M1 probe matches Chromium.",
+    "Pointer Lock as headless Chromium 158 (probed): Element.requestPointerLock (length 0, promise; no user activation; granted on a later task, promise settles before pointerlockchange; a locked document moves the lock at once; unadjustedMovement:true -> NotSupportedError; bad options -> TypeError; disconnected -> WrongDocumentError + pointerlockerror), Document.pointerLockElement/exitPointerLock/onpointerlockchange/onpointerlockerror (exit cancels a pending request), ShadowRoot.pointerLockElement retargeted like activeElement, removing the lock element exits (checked on tree mutations only while locked). State: one private field on Document plus a WeakMap of request counters (events/pointer-lock.ts).",
+    "@native-dom/vitest/browser: pointermove/mousemove carry movementX/Y = trunc(pos) - trunc(previous move) (0 on the first move; kept across tests as Chromium's mouse is). While locked: locator actions wait and time out with 'html intercepts pointer events' as Playwright's do in Chromium (probed); forced input / raw moves go to the lock element at the frozen position, without boundary events (for t231's cdp()).",
+    "Browser mode (release+layout binding, clean bench:real:install, parent 7ec5aeb vs change 67123df; rechecked base-ui-solid/bits-ui on cbee1d0b): base-ui-solid 10107 -> 10122 pass (62 -> 47 failed, +15, none of NumberField scrub/Toast swipe/useListNavigation/Select scroll arrow fail); Vuetify 1403/1491 both; Umbraco.UI 1087/1122 both; Bootstrap 1656/1664 both; Preact 1481/1497 both; VueUse 748/766 both; bits-ui 1605-1607 on both sides (pre-existing pin-input ArrowLeft flake: parent 1607,1606x4; change 1605,1607,1606,1606,1607,1607).",
+    "WPT full manifest (release binding, 67123df before rebase): 99481/106663, 0 unexpected apart from the timing-bound NodeList-static-length-getter-tampered-2.html '(harness)' record (kept, not updated). The manifest has no pointerevents/ or pointerlock/ folders, so those couldn't be run.",
+    "Screen (base 7ec5aeb vs head 67123df): events jsBytesPerOp 1266 -> 1282 (+16 B per mouse/pointer event, the two fields); browser entries closure +2.2% (~1.4 KB, pointer.ts); everything else within spread.",
+    "Timing + tree peak PSS, rotating P C C P P C (+ P C C P for bits-ui), release+layout: bits-ui wall median P 35.9 s (34.4-37.5) vs C 36.7 s (33.7-39.2), peak PSS P 2086 MB (1903-2171) vs C 2014 MB (1913-2157); base-ui-solid wall P 185.2 s (185.0-193.7) vs C 191.6 s (187.6-198.7, runs 15 more tests), peak PSS P 2000 MB (1943-2111) vs C 1990 MB (1868-2054). Within spread; no PSS rise.",
+    "docs/design/browser-profiles-inventory.md: 'Added after the inventory' classifies the new Chromium mentions (Pointer Lock, movement, locked actionability) for the Firefox profile."
+  ],
+  "gotchas": [
+    "After rebasing onto main commits that add runtime exports, run pnpm -w build before the gate: jest-environment tests import from the runtime's dist and fail with 'checkBrowserOption is not a function' on a stale dist.",
+    "Headless Chromium + Playwright: while the page holds the pointer lock every locator action times out ('<html> intercepts pointer events'); only raw mouse input moves the locked pointer, and headless reports warp artifacts (e.g. +300/-300 movement pairs) that native-dom doesn't copy.",
+    "bits-ui's pin-input ArrowLeft tests flake on main (1605-1607 pass): compare bits-ui counts over several runs per side.",
+    "Removing the lock element right after the grant gives two pointerlockchange events in Chromium (grant's queued event + exit's); native-dom matches because both are queued tasks.",
+    "WPT manifest lacks pointerevents/ and pointerlock/ folders; adding them would be a separate task."
+  ],
+  "follow_ups": [
+    "Add WPT pointerlock/ (and pointerevents/ movement tests) to the manifest and record pass counts.",
+    "Firefox profile: Pointer Lock activation/focus rules and promise return (unverified), see the inventory's 'Added after the inventory'."
+  ],
+  "wip_branch": "wip/perf-2-t227 (pre-squash WIP), wip/perf-2-t227-landing (= 52d4f56c); both for cleanup",
+  "data": "probes and timing logs in the worker's scratchpad only (not pushed): Chromium probes chrome*.cjs, nd.mjs; numbers above"
+}
