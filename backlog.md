@@ -265,3 +265,7 @@ Follow-ups reported by workers after the finishing rule (decisions.md 2026-12-01
 - (from t287 F11, 2026-12-04) t255 anim2 transitionNewElement differs from Chromium on main e8c6298 with or without this change (it matched on d41253b): an element appended before requestAnimationFrame gets styled by the frame step before the callback, so a change in the callback transitions; Chromium doesn't.
 - (from t287 F11, 2026-12-04) A <style> inserted inside a subtree (innerHTML) before any style read marks its document as animating only when a read pushes it; an ontransitionend-style content attribute alone doesn't make frames observed (documented limits).
 - (from t287 F11, 2026-12-04) Layout geometry reads flush styles without moving the animation time first (styles at the engine's last time); pre-existing, noticed while tracing.
+- (from t330 F30, 2026-12-04) FM16 autofocus: flush autofocus candidates at the rendering step, once per document (window.ts rendering step + an insertion trigger).
+- (from t330 F30, 2026-12-04) FM24: focus() on a keyboard-focusable scroll container (layout).
+- (from t330 F30, 2026-12-04) FM25: CSS named/functional colors in color inputs; decide whether script-dispatched input events stop counting as user edits once vitest fill()/userEvent dispatch trusted events (t339 area).
+- (from t330 F30, 2026-12-04) Form named getter should include <img name> elements (f1-form formElementsAndNamed, extra probe formElementsImage).
