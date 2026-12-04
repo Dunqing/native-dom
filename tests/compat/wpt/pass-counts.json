@@ -8126,9 +8126,9 @@
       "relatedTarget should not leak at target."
     ]
   },
-  "dom/events/webkit-animation-end-event.html": 4,
-  "dom/events/webkit-animation-iteration-event.html": 4,
-  "dom/events/webkit-animation-start-event.html": 4,
+  "dom/events/webkit-animation-end-event.html": 13,
+  "dom/events/webkit-animation-iteration-event.html": 13,
+  "dom/events/webkit-animation-start-event.html": 13,
   "dom/events/webkit-transition-end-event.html": 13,
   "dom/events/window-composed-path.html": 1,
   "dom/events/window-event-restored-after-throwing-onerror.html": 1,
@@ -11354,25 +11354,15 @@
   "dom/nodes/moveBefore/continue-css-transition-left-pseudo.html": {
     "pass": [],
     "fail": [
-      "(harness)"
+      "Node.moveBefore should preserve CSS transition state on pseudo-elements (left)"
     ]
   },
-  "dom/nodes/moveBefore/continue-css-transition-left.html": {
-    "pass": [],
-    "fail": [
-      "(harness)"
-    ]
-  },
-  "dom/nodes/moveBefore/continue-css-transition-transform-pseudo.html": {
-    "pass": [],
-    "fail": [
-      "(harness)"
-    ]
-  },
+  "dom/nodes/moveBefore/continue-css-transition-left.html": 1,
+  "dom/nodes/moveBefore/continue-css-transition-transform-pseudo.html": 1,
   "dom/nodes/moveBefore/continue-css-transition-transform.html": {
     "pass": [],
     "fail": [
-      "(harness)"
+      "Node.moveBefore should preserve CSS transition state (transform)"
     ]
   },
   "dom/nodes/moveBefore/css-animation-commit-styles.html": {
@@ -11390,15 +11380,10 @@
   "dom/nodes/moveBefore/css-transition-cross-shadow.html": {
     "pass": [],
     "fail": [
-      "(harness)"
+      "Moving an element with a transition across shadow boundaries preserves the transition"
     ]
   },
-  "dom/nodes/moveBefore/css-transition-to-disconnected-document.html": {
-    "pass": [],
-    "fail": [
-      "(harness)"
-    ]
-  },
+  "dom/nodes/moveBefore/css-transition-to-disconnected-document.html": 1,
   "dom/nodes/moveBefore/css-transition-trigger.html": {
     "pass": [],
     "fail": [
