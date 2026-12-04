@@ -6,7 +6,7 @@
 // Chromium 158; see docs/design/editing.md.
 
 import { realSetImmediate } from "../commands/support.js";
-import { userInputHook } from "./pointer.js";
+import { controlOrMeta, userInputHook } from "./pointer.js";
 
 // realSetImmediate is Node's own, taken when the eagerly loaded support.ts loads, before a
 // test's fake timers can replace it: this module loads on a file's first keyboard action.
@@ -291,7 +291,7 @@ export class Keyboard {
   }
 
   #description(name: string): KeyDescription {
-    const key = name === "ControlOrMeta" ? "Control" : name;
+    const key = name === "ControlOrMeta" ? controlOrMeta() : name;
     let description = (layout ??= buildLayout()).get(key);
     if (!description) throw new Error(`Unknown key: "${key}"`);
     if (this.pressedModifiers.has("Shift") && description.shifted) {
@@ -618,8 +618,11 @@ export async function runKeyboard(
       pressed.add(key);
     }
   }
-  if (!skipRelease) {
-    for (const key of pressed) if (isLayoutKey(key)) await keyboard.up(key);
-    pressed.clear();
-  }
+  if (!skipRelease) await releaseKeys(keyboard, pressed);
+}
+
+/** Releases held keys, as Vitest's Playwright provider does (keyup for layout keys). */
+export async function releaseKeys(keyboard: Keyboard, keys: Iterable<string>): Promise<void> {
+  for (const key of keys) if (isLayoutKey(key)) await keyboard.up(key);
+  if (keys instanceof Set) keys.clear();
 }

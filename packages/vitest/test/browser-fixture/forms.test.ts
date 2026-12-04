@@ -102,6 +102,23 @@ layoutTest("select-missing, disabled option, disabled or hidden select: timeout"
   }
 });
 
+layoutTest("select-label-whitespace and an aria-disabled option", async () => {
+  // Playwright matches labels with white space normalized.
+  setUp(
+    '<select id=s><option value=a>A</option><option value=b label="Foo  Bar">x</option></select>'
+  );
+  await userEvent.selectOptions(page.getByRole("combobox"), " Foo Bar");
+  expect([log, selected("s")]).toEqual([events("s", "b"), "b"]);
+  // An option that isn't enabled as Playwright reads it (aria-disabled) is waited for.
+  setUp(
+    '<select id=s><option value=a>A</option><option value=b aria-disabled="true">B</option></select>'
+  );
+  await expect(
+    userEvent.selectOptions(page.getByRole("combobox"), "b", { timeout: 300 })
+  ).rejects.toThrow(/option being selected is not enabled/);
+  expect([log, selected("s")]).toEqual([[], "a"]);
+});
+
 layoutTest("select-not-select", async () => {
   setUp("<input id=s>");
   await expect(userEvent.selectOptions(page.getByRole("textbox"), "a")).rejects.toThrow(

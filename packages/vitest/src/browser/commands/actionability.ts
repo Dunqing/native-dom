@@ -110,6 +110,14 @@ function isDisabled(el: Element): boolean {
   return false;
 }
 
+// The roles whose aria-readonly Playwright reads (kAriaReadonlyRoles); other elements, a
+// contenteditable without a role among them, are editable whatever their aria-readonly.
+const ariaReadonlyRoles = new Set(
+  "checkbox combobox grid gridcell listbox radiogroup slider spinbutton textbox columnheader rowheader searchbox switch treegrid".split(
+    " "
+  )
+);
+
 /** Why `el` fails `state` (other than visible), or null when it passes. */
 function missingState(el: Element, state: Exclude<ActionState, "visible">): string | null {
   const target = retarget(el);
@@ -117,11 +125,13 @@ function missingState(el: Element, state: Exclude<ActionState, "visible">): stri
   if (state === "editable") {
     const readonly = /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)
       ? target.hasAttribute("readonly")
-      : target.getAttribute("aria-readonly") === "true";
+      : ariaReadonlyRoles.has(roleOf(target)) && target.getAttribute("aria-readonly") === "true";
     if (readonly) return "element is not editable";
   }
   return null;
 }
+
+export { isDisabled };
 
 // Playwright scrolls the target into view before acting (DOM.scrollIntoViewIfNeeded,
 // Chromium's CenterIfNeeded on every scroll container around it: a fully visible box

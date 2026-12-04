@@ -1,19 +1,30 @@
 // Playwright's click and dblclick, and clicks at a point, through input/pointer.ts.
-import { moveTo, press, release, setModifiers } from "../input/pointer.js";
+import { controlOrMeta, moveTo, press, release, setModifiers } from "../input/pointer.js";
 import { actionable, deepElementFromPoint } from "./actionability.js";
 import { keyboardSession, loadedKeyboard } from "./keys.js";
 import { NeedsBrowserError, realSetImmediate } from "./support.js";
 
-// Playwright holds an action's modifiers down (keydown, keyup) around it.
+// Playwright's keyboard.ensureModifiers around an action with `modifiers`: holds exactly
+// those modifier keys down (keydown for each not held, keyup for each held but not
+// listed), then restores the keys held before.
+const MODIFIER_KEYS = ["Alt", "Control", "Meta", "Shift"];
 async function withModifiers(modifiers: string[] | undefined, action: () => Promise<void>) {
-  if (!modifiers?.length) return action();
-  const keys = modifiers.map(modifierKey);
+  if (!modifiers) return action();
+  const wanted = modifiers.map(modifierKey);
   const { keyboard } = await keyboardSession();
-  for (const key of keys) await keyboard.down(key);
+  const ensure = async (keys: string[]) => {
+    for (const key of MODIFIER_KEYS) {
+      const down = keyboard.pressedModifiers.has(key);
+      if (keys.includes(key) && !down) await keyboard.down(key);
+      else if (!keys.includes(key) && down) await keyboard.up(key);
+    }
+  };
+  const restore = [...keyboard.pressedModifiers];
+  await ensure(wanted);
   try {
     await action();
   } finally {
-    for (const key of keys.reverse()) await keyboard.up(key);
+    await ensure(restore);
   }
 }
 
@@ -27,24 +38,20 @@ export async function clickAtPoint(x: number, y: number): Promise<void> {
 
 // Playwright's click sends the move, the press and the release as separate
 // input events, so the page runs a task's worth of work (Vue's watchers, for
-// one) between them. The modifiers are the ones held by the action's
-// `modifiers` and by earlier keyboard() calls.
+// one) between them. The modifiers are the keys the keyboard holds (with the action's
+// `modifiers` held around it, withModifiers()).
 async function clickTarget(
   target: Element,
   point: { x: number; y: number },
   button: number,
-  clicks: number,
-  modifiers: string[] = []
+  clicks: number
 ) {
-  const held = new Set([
-    ...(loadedKeyboard()?.pressedModifiers ?? []),
-    ...modifiers.map(modifierKey)
-  ]);
+  const held = loadedKeyboard()?.pressedModifiers;
   setModifiers({
-    ctrlKey: held.has("Control"),
-    shiftKey: held.has("Shift"),
-    altKey: held.has("Alt"),
-    metaKey: held.has("Meta")
+    ctrlKey: held?.has("Control"),
+    shiftKey: held?.has("Shift"),
+    altKey: held?.has("Alt"),
+    metaKey: held?.has("Meta")
   });
   try {
     // Playwright moves the mouse to the point once, then presses and releases there.
@@ -60,7 +67,7 @@ async function clickTarget(
   }
 }
 
-const modifierKey = (m: string) => (m === "ControlOrMeta" ? "Control" : m);
+const modifierKey = (m: string) => (m === "ControlOrMeta" ? controlOrMeta() : m);
 
 // Playwright's click, dblclick and click({ clickCount }): wait until the element
 // is visible, enabled and receives events at the action point, then press and
@@ -77,7 +84,5 @@ export async function clickAction(action: string, selector: any, options: any, c
   const target = point ? point.target : element;
   const at = point ? { x: point.coords.clientX, y: point.coords.clientY } : { x: 0, y: 0 };
   // Playwright holds the modifiers down (keydown, keyup) around the click.
-  await withModifiers(options?.modifiers, () =>
-    clickTarget(target, at, button, clicks, options?.modifiers)
-  );
+  await withModifiers(options?.modifiers, () => clickTarget(target, at, button, clicks));
 }

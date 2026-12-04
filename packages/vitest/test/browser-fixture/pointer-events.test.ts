@@ -382,3 +382,53 @@ layoutTest("pointer capture sends the pointer's events to its target, as Chromiu
     "mouseup@o"
   ]);
 });
+
+layoutTest("aria-readonly blocks fill only on roles that read it", async () => {
+  document.body.innerHTML = `<div id=ce contenteditable aria-readonly="true">a</div><div id=tb role=textbox contenteditable aria-readonly="true">a</div>`;
+  await userEvent.fill(document.getElementById("ce")!, "x");
+  expect(document.getElementById("ce")!.textContent).toBe("x");
+  await expect(
+    userEvent.fill(document.getElementById("tb")!, "x", { timeout: 300 } as any)
+  ).rejects.toThrow(/element is not editable/);
+});
+
+layoutTest("a click's modifiers are exactly the ones it lists, around the keys held", async () => {
+  document.body.innerHTML = `<button id=b>B</button>`;
+  const log: string[] = [];
+  const signal = AbortSignal.timeout(5000);
+  for (const type of ["keydown", "keyup", "click"]) {
+    document.addEventListener(
+      type,
+      (e: any) =>
+        log.push(
+          `${e.type}:${e.key ?? ""}${e.shiftKey ? "+shift" : ""}${e.ctrlKey ? "+ctrl" : ""}${e.metaKey ? "+meta" : ""}`
+        ),
+      { capture: true, signal }
+    );
+  }
+  const b = document.getElementById("b")!;
+  await userEvent.keyboard("{Shift>}");
+  await userEvent.click(b, { modifiers: ["Control"] } as any);
+  await userEvent.click(b, { modifiers: ["Shift"] } as any);
+  await userEvent.click(b);
+  await userEvent.keyboard("{/Shift}");
+  // Playwright's page.keyboard.down("Shift") and page.click() in Chromium.
+  expect(log).toEqual([
+    "keydown:Shift+shift",
+    "keydown:Control+shift+ctrl",
+    "keyup:Shift+ctrl",
+    "click:+ctrl",
+    "keyup:Control",
+    "keydown:Shift+shift",
+    "click:+shift",
+    "click:+shift",
+    "keyup:Shift"
+  ]);
+  // ControlOrMeta is Meta on macOS, Control elsewhere.
+  log.length = 0;
+  await userEvent.click(b, { modifiers: ["ControlOrMeta"] } as any);
+  const mac = navigator.platform.startsWith("Mac");
+  expect(log.filter((entry) => entry.startsWith("click"))).toEqual([
+    mac ? "click:+meta" : "click:+ctrl"
+  ]);
+});

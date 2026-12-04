@@ -119,13 +119,13 @@ const builtins: Record<string, Handler> = {
       if (select.localName !== "select") throw new Error("Element is not a <select> element");
       const wanted = values.map((v) => (typeof v === "string" ? v : resolveSelector(v.element)));
       const chosen = optionsToSelect(select as HTMLSelectElement, wanted);
-      if (chosen) {
+      if (typeof chosen !== "string") {
         selectOptions(select as HTMLSelectElement, chosen);
         await providerLatency();
         return;
       }
       if (realNow() >= deadline) {
-        throw new ActionTimeoutError("selectOption", timeout, "did not find some options");
+        throw new ActionTimeoutError("selectOption", timeout, chosen);
       }
       await sleep(Math.min([0, 20, 100, 100][attempt] ?? 500, Math.max(0, deadline - realNow())));
     }
@@ -218,12 +218,20 @@ const builtins: Record<string, Handler> = {
       if (options?.shift) await keyboard.up("Shift");
     }
   },
-  async __vitest_keyboard(text: string) {
-    const { keyboard, pressedKeys, runKeyboard, selectActive } = await keyboardSession();
-    await runKeyboard(keyboard, pressedKeys, text, selectActive, true);
-    return { unreleased: [...pressedKeys] };
+  // The keys held across calls are the client's (state.unreleased, which type() with
+  // skipAutoClose also holds), as Vitest's Playwright provider keeps them.
+  async __vitest_keyboard(text: string, state?: { unreleased?: string[] }) {
+    const { keyboard, runKeyboard, selectActive } = await keyboardSession();
+    const pressed = new Set<string>(state?.unreleased ?? []);
+    await runKeyboard(keyboard, pressed, text, selectActive, true);
+    return { unreleased: [...pressed] };
   },
-  __vitest_cleanup() {},
+  // userEvent.cleanup(): releases the keys the client holds.
+  async __vitest_cleanup(state?: { unreleased?: string[] }) {
+    if (!state?.unreleased?.length) return;
+    const { keyboard, releaseKeys } = await keyboardSession();
+    await releaseKeys(keyboard, state.unreleased);
+  },
   __vitest_screenshot() {
     throw new NeedsBrowserError("page.screenshot()");
   },

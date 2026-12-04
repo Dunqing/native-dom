@@ -325,3 +325,49 @@ test(":focus-visible follows the provider's input, not dispatched events", async
   results.push(b.matches(":focus-visible"));
   expect(results).toEqual([false, false, false, true, true]);
 });
+
+test("held keys are the client's: type() and keyboard() release each other's", async () => {
+  const log: string[] = [];
+  const signal = AbortSignal.timeout(5000);
+  const key = (e: any) => log.push(`${e.type}:${e.key}${e.shiftKey ? "+shift" : ""}`);
+  document.addEventListener("keydown", key, { capture: true, signal });
+  document.addEventListener("keyup", key, { capture: true, signal });
+  // Recorded with Vitest's Playwright provider in Chromium 158.
+  document.body.innerHTML = `<input id=t>`;
+  await userEvent.type(document.querySelector("input")!, "{Shift>}a", { skipAutoClose: true });
+  await userEvent.keyboard("{/Shift}b");
+  expect([log.splice(0), document.querySelector("input")!.value]).toEqual([
+    [
+      "keydown:Shift+shift",
+      "keydown:a+shift",
+      "keyup:a+shift",
+      "keyup:Shift",
+      "keydown:b",
+      "keyup:b"
+    ],
+    "ab"
+  ]);
+  document.body.innerHTML = `<input id=t>`;
+  await userEvent.keyboard("{Shift>}");
+  await userEvent.type(document.querySelector("input")!, "a{/Shift}", { skipAutoClose: true });
+  await userEvent.keyboard("{Shift>}b{/Shift}c");
+  expect([log.splice(0), document.querySelector("input")!.value]).toEqual([
+    [
+      "keydown:Shift+shift",
+      "keydown:a+shift",
+      "keyup:a+shift",
+      "keyup:Shift",
+      "keydown:Shift+shift",
+      "keydown:b+shift",
+      "keyup:b+shift",
+      "keyup:Shift",
+      "keydown:c",
+      "keyup:c"
+    ],
+    "abc"
+  ]);
+  // userEvent.cleanup() releases what the client holds.
+  await userEvent.keyboard("{Shift>}");
+  await userEvent.cleanup();
+  expect(log.splice(0)).toEqual(["keydown:Shift+shift", "keyup:Shift"]);
+});
