@@ -1434,6 +1434,83 @@ fn computes_form_states() {
     assert_eq!(v(&engine, &store, a, "margin-right"), "3px");
 }
 
+fn find_by_id(store: &DocumentStore, name: &str) -> NodeId {
+    elements(store)
+        .into_iter()
+        .find(|n| {
+            matches!(&store.node(*n).unwrap().kind, NodeKind::Element(e)
+                if e.attributes.get("id") == Some(name))
+        })
+        .unwrap()
+}
+
+/// A change that can't change form states (a class, style, data-* or aria-* attribute)
+/// leaves the other controls' form states alone, and the states a flush recomputes with
+/// its shared lookups match a fresh engine's.
+#[test]
+fn recomputes_form_states_only_for_form_changes() {
+    let css = "option:checked { color: red } input:indeterminate { margin-left: 1px } \
+               input:invalid { width: 2px } :default { height: 3px } \
+               form:invalid, fieldset:invalid, select:invalid { padding-left: 4px } \
+               button:default { outline-width: 5px; outline-style: solid }";
+    let mut store = parse_html_document(
+        "<form id=f><fieldset id=fs><select id=s required><option id=o1 value=''>p</option>\
+         <option id=o2>a</option><option id=o3>b</option></select>\
+         <input type=radio name=g id=r1 required><input type=radio name=g id=r2>\
+         <input type=radio name=h id=h1 checked><input type=radio name=h id=h2>\
+         <button id=b1>1</button><button id=b2>2</button></fieldset></form>\
+         <input type=radio name=g id=r3><button id=b form=f>x</button>",
+    )
+    .unwrap();
+    let mut engine = StyleEngine::new(1024, 768);
+    engine.set_author_sheets(vec![css.to_owned()]);
+    assert_matches_fresh_with(&mut store, &mut engine, css, "initial");
+    let id = |store: &DocumentStore, n: &str| find_by_id(store, n);
+    let (b, o3, r2) = (id(&store, "b"), id(&store, "o3"), id(&store, "r2"));
+
+    let sweeps = engine.form_sweeps();
+    for (name, value) in [
+        ("class", "x"),
+        ("style", "color: blue"),
+        ("data-state", "on"),
+    ] {
+        store.set_attribute(b, name, value).unwrap();
+        engine.flush(&mut store, 0.0);
+        assert_eq!(
+            engine.form_sweeps(),
+            sweeps,
+            "{name} recomputed the form states"
+        );
+    }
+    assert_matches_fresh_with(&mut store, &mut engine, css, "presentational attributes");
+
+    store.set_attribute(b, "title", "t").unwrap();
+    engine.flush(&mut store, 0.0);
+    assert_eq!(
+        engine.form_sweeps(),
+        sweeps + 1,
+        "other attributes recompute form states"
+    );
+
+    store.set_attribute(o3, "selected", "").unwrap();
+    assert_matches_fresh_with(&mut store, &mut engine, css, "option selected");
+    store
+        .set_selector_form_state(
+            r2,
+            crate::document::SelectorFormState {
+                checked: Some(true),
+                ..Default::default()
+            },
+        )
+        .unwrap();
+    assert_matches_fresh_with(&mut store, &mut engine, css, "radio checked");
+    let b1 = id(&store, "b1");
+    store.set_attribute(b1, "type", "button").unwrap();
+    assert_matches_fresh_with(&mut store, &mut engine, css, "default button");
+    store.remove_attribute(id(&store, "f"), "id").unwrap();
+    assert_matches_fresh_with(&mut store, &mut engine, css, "form id");
+}
+
 /// Toggling a select's `disabled` restyles its options and optgroups, which match
 /// `:disabled` with it, as in Chromium.
 #[test]

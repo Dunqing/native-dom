@@ -94,6 +94,10 @@ pub struct StyleEngine {
     focus_within: Vec<NodeId>,
     /// Elements with form states that depend on other elements.
     pub(super) stateful: rustc_hash::FxHashSet<NodeId>,
+    /// The lookups form states share, valid for one flush's sync (see `FormCache`).
+    pub(super) form_cache: forms::FormCache,
+    /// How many flushes recomputed every form state, which tests check.
+    form_sweeps: u64,
     shadow_sources: rustc_hash::FxHashMap<NodeId, Vec<String>>,
     /// Shadow roots whose stylesheets changed since the last flush.
     shadow_sheets_changed: Vec<NodeId>,
@@ -122,6 +126,12 @@ pub struct EngineStats {
 }
 
 impl StyleEngine {
+    /// How many flushes recomputed every form state.
+    #[cfg(test)]
+    pub(in crate::stylo) fn form_sweeps(&self) -> u64 {
+        self.form_sweeps
+    }
+
     /// Whether the next flush needs the entries of removed nodes: `:has()` invalidation
     /// compares a changed child list with the old children it synced. A full restyle
     /// (the style log overflowed) doesn't.
@@ -220,6 +230,8 @@ impl StyleEngine {
             custom_states_changed: Vec::new(),
             shadow: Box::default(),
             stateful: rustc_hash::FxHashSet::default(),
+            form_cache: forms::FormCache::default(),
+            form_sweeps: 0,
             focus_within: Vec::new(),
             shadow_sources: rustc_hash::FxHashMap::default(),
             shadow_sheets_changed: Vec::new(),
@@ -477,16 +489,22 @@ impl StyleEngine {
         // flush's assignment can make them a cycle once a slotted node moved (it can
         // now wrap its former host).
         let slots_moved = self.assign_slots(store);
+        // The lookups shared by form states are made afresh for this flush's store.
+        self.form_cache = forms::FormCache::default();
         let mut form_changed = false;
         if full {
             self.ensure_entry(store.document_node());
             self.sync_subtree(store, root, &focus_within);
         } else {
-            form_changed = changes.iter().any(|change| {
-                let (StyleChange::Attributes(id)
-                | StyleChange::State(id)
-                | StyleChange::Children(id)) = *change;
-                self.stateful.contains(&id) || forms::in_form_context(store, id)
+            form_changed = changes.iter().any(|change| match *change {
+                // A class, style, data-* or aria-* attribute changes no form state.
+                StyleChange::Attributes(id) => {
+                    self.form_attributes_changed(store, id)
+                        && (self.stateful.contains(&id) || forms::in_form_context(store, id))
+                }
+                StyleChange::State(id) | StyleChange::Children(id) => {
+                    self.stateful.contains(&id) || forms::in_form_context(store, id)
+                }
             });
             for change in changes.drain(..) {
                 let (StyleChange::Attributes(id)
@@ -558,8 +576,10 @@ impl StyleEngine {
             }
         }
         // Form states depend on other elements (fieldsets, radio groups, a form's
-        // controls, a select's options), so recompute them all after any change.
+        // controls, a select's options), so recompute them all after any change that can
+        // change them; `form_cache` makes each shared lookup once.
         if form_changed {
+            self.form_sweeps += 1;
             let stateful: Vec<NodeId> = self.stateful.iter().copied().collect();
             for id in stateful {
                 if self.synced_in.get(id.index()) == Some(&self.flush_count) {
@@ -572,6 +592,7 @@ impl StyleEngine {
                 }
             }
         }
+        self.form_cache = forms::FormCache::default();
         self.focus_within = focus_within;
         for root in std::mem::take(&mut self.shadow_sheets_changed) {
             if let Some(host) = store.shadow_host_of(root) {
@@ -658,6 +679,7 @@ impl StyleEngine {
         self.stats.traverse_ns += synced.elapsed().as_nanos() as u64;
         if verify::enabled() {
             self.verify_full(store, root);
+            self.form_cache = forms::FormCache::default();
         }
     }
 }

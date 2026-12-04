@@ -77,6 +77,18 @@ the flush free would not move browser-mode wall time measurably.
 - **`:focus-within` follows moves.** The flush re-syncs the elements whose
   `:focus-within` changed since the last flush, which covers a focused element
   moved under new ancestors that nothing logged.
+- **Form states are recomputed only after changes that can move them.** A form
+  state can depend on other elements (a radio group, a select's options, a form's
+  controls and default button, a disabled fieldset), so after a change at a
+  control or inside a form, select, optgroup, fieldset or datalist the flush
+  recomputes every element that has such a state. A change only to `class`,
+  `style`, `data-*` or `aria-*` attributes, which no form state reads, doesn't.
+  The lookups those states share (a select's selected option, a tree's radio
+  groups, a form's default button, a tree's `form` attribute owners) are made once
+  per flush instead of once per element, which made the recompute quadratic: a flush
+  after a class change on a button cost 28.5 ms next to a 1000-option select and
+  218 ms with 800 radios, and costs 0.02-0.04 ms now (t318, microbenchmark,
+  release binding).
 - **Verify mode.** `NATIVE_DOM_STYLE_VERIFY=1` (always on in the Rust tests)
   re-syncs the whole document after each flush, restyles it from scratch, and
   panics where a sync finds a change the log missed or an element's computed

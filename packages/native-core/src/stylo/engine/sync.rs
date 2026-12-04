@@ -177,7 +177,15 @@ impl StyleEngine {
         {
             self.inline_may_animate = true;
         }
-        let state = element_state(store, id, &local, &ns, &element.attributes, focus_within);
+        let state = element_state(
+            store,
+            id,
+            &local,
+            &ns,
+            &element.attributes,
+            focus_within,
+            &self.form_cache,
+        );
         if ns == ns!(html)
             && (forms::has_dependent_state(&local)
                 || forms::is_form_associated_custom_element(store, id, &local))
@@ -450,6 +458,44 @@ impl StyleEngine {
             added,
             affects_descendants,
         })
+    }
+
+    /// Whether `id`'s attributes changed since its last sync in a way that can change
+    /// form states: in anything but `class`, `style`, `data-*` and `aria-*`. True when
+    /// `id` has no synced copy to compare with.
+    pub(super) fn form_attributes_changed(&self, store: &DocumentStore, id: NodeId) -> bool {
+        let Ok(node) = store.node(id) else {
+            return false;
+        };
+        let NodeKind::Element(element) = &node.kind else {
+            return false;
+        };
+        let Some(sty) = self
+            .nodes
+            .get(id.index())
+            .and_then(|e| e.as_deref())
+            .filter(|e| e.id == id)
+            .and_then(|e| e.el.as_deref())
+            .filter(|sty| sty.local == element.local_name)
+        else {
+            return true;
+        };
+        let relevant = |name: &str| {
+            !matches!(name, "class" | "style")
+                && !name.starts_with("data-")
+                && !name.starts_with("aria-")
+        };
+        element.attributes.iter().any(|(name, value)| {
+            relevant(name)
+                && sty
+                    .attrs
+                    .iter()
+                    .find(|(n, _)| &**n == name)
+                    .is_none_or(|(_, v)| v != value)
+        }) || sty
+            .attrs
+            .iter()
+            .any(|(name, _)| relevant(name) && element.attributes.get(name).is_none())
     }
 
     /// Whether `id` is an element with styles.

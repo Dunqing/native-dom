@@ -140,6 +140,7 @@ pub(super) fn element_state(
     ns: &Namespace,
     attrs: &crate::node::AttributeList,
     focus_within: &[NodeId],
+    form_cache: &forms::FormCache,
 ) -> ElementState {
     let mut state = ElementState::empty();
     if store.element_is_defined(id) {
@@ -159,7 +160,7 @@ pub(super) fn element_state(
     if focus_within.contains(&id) {
         state |= ElementState::FOCUS_WITHIN;
     }
-    state |= forms::form_states(store, id, local);
+    state |= forms::form_states(store, id, local, form_cache);
     if matches!(&**local, "a" | "area") && attr("href").is_some() {
         state |= ElementState::UNVISITED;
     }

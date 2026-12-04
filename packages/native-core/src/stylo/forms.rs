@@ -3,6 +3,9 @@
 //! computed from attributes, the tree and the runtime's mirrored control state, after
 //! the HTML spec and Chromium.
 
+use std::{cell::RefCell, rc::Rc};
+
+use rustc_hash::FxHashMap;
 use stylo_dom::ElementState;
 
 use super::validity;
@@ -70,17 +73,64 @@ fn in_sibling_range(
     false
 }
 
-/// Elements below `root` in tree order (not entering shadow trees).
+/// Nodes below `root` in tree order (not entering shadow trees), following the tree links
+/// without allocating.
 fn descendants(store: &DocumentStore, root: NodeId) -> impl Iterator<Item = NodeId> + '_ {
-    let mut stack: Vec<NodeId> = children(store, root).collect();
-    stack.reverse();
+    let mut next = store.node(root).ok().and_then(|n| n.first_child);
     std::iter::from_fn(move || {
-        let id = stack.pop()?;
-        let mut kids: Vec<NodeId> = children(store, id).collect();
-        kids.reverse();
-        stack.extend(kids);
-        Some(id)
+        let current = next?;
+        next = following_below(store, current, root);
+        Some(current)
     })
+}
+
+/// The node after `id` in tree order that is still below `root`: its first child, else
+/// the next sibling of it or of its nearest ancestor below `root` that has one.
+fn following_below(store: &DocumentStore, id: NodeId, root: NodeId) -> Option<NodeId> {
+    let node = store.node(id).ok()?;
+    if let Some(child) = node.first_child {
+        return Some(child);
+    }
+    let mut current = id;
+    let mut node = node;
+    loop {
+        if current == root {
+            return None;
+        }
+        if let Some(sibling) = node.next_sibling {
+            return Some(sibling);
+        }
+        current = node.parent?;
+        if current == root {
+            return None;
+        }
+        node = store.node(current).ok()?;
+    }
+}
+
+/// Lookups that the form states of many elements share, made once per style flush (the
+/// store does not change while a flush syncs) instead of once per element: without them a
+/// flush that recomputes every form state scans a select's options for each option and
+/// the whole tree for each radio. A default cache computes each lookup afresh.
+#[derive(Default)]
+pub(crate) struct FormCache {
+    /// A select's selected option (`selected_option`).
+    selected: RefCell<FxHashMap<NodeId, Option<NodeId>>>,
+    /// Per tree root, its radio groups by name, then by form owner.
+    radio_groups: RefCell<FxHashMap<NodeId, RadioGroups>>,
+    /// A form's default button (`is_default_button`).
+    default_buttons: RefCell<FxHashMap<NodeId, Option<NodeId>>>,
+    /// Per tree root, the elements in it with a `form` attribute.
+    form_attributes: RefCell<FxHashMap<NodeId, Rc<[NodeId]>>>,
+}
+
+type RadioGroups = FxHashMap<Box<str>, Vec<(Option<NodeId>, RadioGroupState)>>;
+
+/// Whether any radio of a group is checked, and whether any is required.
+#[derive(Clone, Copy, Default)]
+struct RadioGroupState {
+    checked: bool,
+    required: bool,
 }
 
 fn input_type(store: &DocumentStore, id: NodeId) -> &'static str {
@@ -270,13 +320,6 @@ fn is_checked(store: &DocumentStore, id: NodeId) -> bool {
         .unwrap_or_else(|| attr(store, id, "checked").is_some())
 }
 
-/// Whether any radio in `id`'s group is checked.
-fn radio_group_checked(store: &DocumentStore, id: NodeId) -> bool {
-    radio_group(store, id)
-        .into_iter()
-        .any(|r| is_checked(store, r))
-}
-
 fn control_value(store: &DocumentStore, id: NodeId) -> String {
     if let Some(value) = store.control_state(id).and_then(|s| s.value.clone()) {
         return value;
@@ -313,6 +356,20 @@ fn select_display_size(store: &DocumentStore, select: NodeId) -> u32 {
         } else {
             1
         })
+}
+
+/// `selected_option`, once per select and cache.
+fn selected_option_cached(
+    store: &DocumentStore,
+    select: NodeId,
+    cache: &FormCache,
+) -> Option<NodeId> {
+    if let Some(selected) = cache.selected.borrow().get(&select) {
+        return *selected;
+    }
+    let selected = selected_option(store, select);
+    cache.selected.borrow_mut().insert(select, selected);
+    selected
 }
 
 /// The option a single-selection select shows as selected, following explicit
@@ -384,12 +441,7 @@ fn will_validate(store: &DocumentStore, id: NodeId) -> bool {
         }
         "textarea" => e.attributes.get("readonly").is_none(),
         "select" => true,
-        "button" => !matches!(
-            attr(store, id, "type")
-                .map(str::to_ascii_lowercase)
-                .as_deref(),
-            Some("reset" | "button")
-        ),
+        "button" => !is_reset_or_plain_button(store, id),
         // A form-associated custom element is barred only as any control is, and by
         // `readonly` (HTML "barred from constraint validation").
         local if is_form_associated_custom_element(store, id, local) => {
@@ -454,6 +506,53 @@ fn input_value(store: &DocumentStore, id: NodeId, kind: &str) -> String {
         control_value(store, id),
         attr(store, id, "multiple").is_some(),
     )
+}
+
+/// Whether any radio in `id`'s group is checked and whether any is required, indexing the
+/// groups of `id`'s whole tree in `cache` on the first lookup there.
+fn radio_group_state(store: &DocumentStore, id: NodeId, cache: &FormCache) -> RadioGroupState {
+    let Some(name) = attr(store, id, "name").filter(|n| !n.is_empty()) else {
+        return RadioGroupState {
+            checked: is_checked(store, id),
+            required: attr(store, id, "required").is_some(),
+        };
+    };
+    let root = tree_root(store, id);
+    let owner = form_owner(store, id, root);
+    let lookup = |groups: &RadioGroups| {
+        groups
+            .get(name)
+            .and_then(|g| g.iter().find(|(o, _)| *o == owner))
+            .map(|(_, state)| *state)
+    };
+    if let Some(groups) = cache.radio_groups.borrow().get(&root) {
+        // `id` is a named radio of this tree, so its group was indexed.
+        return lookup(groups).unwrap_or_default();
+    }
+    let mut groups = RadioGroups::default();
+    for other in std::iter::once(root).chain(descendants(store, root)) {
+        let Some(name) = attr(store, other, "name").filter(|n| !n.is_empty()) else {
+            continue;
+        };
+        if !(is(store, other, "input") && input_type(store, other) == "radio") {
+            continue;
+        }
+        let owner = form_owner(store, other, root);
+        let by_owner = groups.entry(name.into()).or_default();
+        let index = match by_owner.iter().position(|(o, _)| *o == owner) {
+            Some(index) => index,
+            None => {
+                by_owner.push((owner, RadioGroupState::default()));
+                by_owner.len() - 1
+            }
+        };
+        let state = &mut by_owner[index].1;
+        state.checked |= is_checked(store, other);
+        state.required |= attr(store, other, "required").is_some();
+    }
+    let state = lookup(&groups).unwrap_or_default();
+    cache.radio_groups.borrow_mut().insert(root, groups);
+    state
 }
 
 /// The radios in `id`'s group (https://html.spec.whatwg.org/#radio-button-group): same
@@ -675,6 +774,11 @@ fn is_text_field(kind: &str) -> bool {
 /// runtime's `validity`. `patternMismatch` comes from the runtime's evaluator (see
 /// `validity::pattern_mismatch`).
 pub(crate) fn validity(store: &DocumentStore, id: NodeId) -> u32 {
+    validity_cached(store, id, &FormCache::default())
+}
+
+/// `validity`, sharing the lookups in `cache`.
+fn validity_cached(store: &DocumentStore, id: NodeId, cache: &FormCache) -> u32 {
     let mut flags = 0;
     if store.control_state(id).is_some_and(|s| s.custom_error) {
         flags |= CUSTOM_ERROR;
@@ -684,7 +788,9 @@ pub(crate) fn validity(store: &DocumentStore, id: NodeId) -> u32 {
     };
     let required = e.attributes.get("required").is_some();
     match e.local_name.as_str() {
-        "select" if required && select_value_missing(store, id) => flags |= VALUE_MISSING,
+        "select" if required && select_value_missing(store, id, cache) => {
+            flags |= VALUE_MISSING;
+        }
         "textarea" => {
             let value = control_value(store, id);
             if text_value_missing(store, id, &value) {
@@ -700,9 +806,8 @@ pub(crate) fn validity(store: &DocumentStore, id: NodeId) -> u32 {
                 // Any required radio in the group makes the group need a checked one. As
                 // in Chromium, a radio without a name is never in a required group.
                 "radio" if attr(store, id, "name").is_some_and(|n| !n.is_empty()) => {
-                    let group = radio_group(store, id);
-                    group.iter().any(|r| attr(store, *r, "required").is_some())
-                        && !group.iter().any(|r| is_checked(store, *r))
+                    let group = radio_group_state(store, id, cache);
+                    group.required && !group.checked
                 }
                 "file" => required && value.is_empty(),
                 _ if is_text_like(kind) => text_value_missing(store, id, &value),
@@ -760,7 +865,7 @@ pub(crate) fn validity(store: &DocumentStore, id: NodeId) -> u32 {
 /// A required select is missing its value when no option is selected, or the only
 /// selected one is its placeholder label option: the select's first option child, with an
 /// empty value, in a single-row select.
-fn select_value_missing(store: &DocumentStore, id: NodeId) -> bool {
+fn select_value_missing(store: &DocumentStore, id: NodeId, cache: &FormCache) -> bool {
     if attr(store, id, "multiple").is_some() {
         return !select_options(store, id).into_iter().any(|o| {
             store
@@ -769,40 +874,47 @@ fn select_value_missing(store: &DocumentStore, id: NodeId) -> bool {
                 .unwrap_or_else(|| attr(store, o, "selected").is_some())
         });
     }
-    match selected_option(store, id) {
+    match selected_option_cached(store, id, cache) {
         None => true,
         Some(o) => {
             parent(store, o) == Some(id)
-                && select_options(store, id).first() == Some(&o)
+                && descendants(store, id).find(|c| is(store, *c, "option")) == Some(o)
                 && option_value(store, o).is_empty()
                 && select_display_size(store, id) == 1
         }
     }
 }
 
-fn is_invalid(store: &DocumentStore, id: NodeId) -> bool {
-    validity(store, id) != 0
+fn is_invalid(store: &DocumentStore, id: NodeId, cache: &FormCache) -> bool {
+    validity_cached(store, id, cache) != 0
+}
+
+/// Whether a `<button>`'s type is reset or button, which makes it no submit button.
+fn is_reset_or_plain_button(store: &DocumentStore, id: NodeId) -> bool {
+    attr(store, id, "type")
+        .is_some_and(|t| t.eq_ignore_ascii_case("reset") || t.eq_ignore_ascii_case("button"))
+}
+
+fn is_submit_button(store: &DocumentStore, id: NodeId) -> bool {
+    (is(store, id, "button") && !is_reset_or_plain_button(store, id))
+        || (is(store, id, "input") && matches!(input_type(store, id), "submit" | "image"))
 }
 
 /// Whether `id` is the default button of its form: its first submit button.
-fn is_default_button(store: &DocumentStore, id: NodeId) -> bool {
-    let is_submit = |b: NodeId| {
-        (is(store, b, "button")
-            && !matches!(
-                attr(store, b, "type")
-                    .map(str::to_ascii_lowercase)
-                    .as_deref(),
-                Some("reset" | "button")
-            ))
-            || (is(store, b, "input") && matches!(input_type(store, b), "submit" | "image"))
-    };
-    if !is_submit(id) {
+fn is_default_button(store: &DocumentStore, id: NodeId, cache: &FormCache) -> bool {
+    if !is_submit_button(store, id) {
         return false;
     }
     let Some(form) = form_of(store, id) else {
         return false;
     };
-    descendants(store, form).find(|b| is_submit(*b) && form_of(store, *b) == Some(form)) == Some(id)
+    if let Some(default) = cache.default_buttons.borrow().get(&form) {
+        return *default == Some(id);
+    }
+    let default = descendants(store, form)
+        .find(|b| is_submit_button(store, *b) && form_of(store, *b) == Some(form));
+    cache.default_buttons.borrow_mut().insert(form, default);
+    default == Some(id)
 }
 
 /// Whether `id` is editable through `contenteditable` on itself or an ancestor.
@@ -810,37 +922,42 @@ pub(crate) fn is_content_editable(store: &DocumentStore, id: NodeId) -> bool {
     let mut current = Some(id);
     while let Some(c) = current {
         if let Some(value) = attr(store, c, "contenteditable") {
-            return match value.to_ascii_lowercase().as_str() {
-                "" | "true" | "plaintext-only" => true,
-                "false" => false,
-                _ => {
-                    current = parent(store, c);
-                    continue;
-                }
-            };
+            if is_editable_keyword(value) {
+                return true;
+            }
+            if value.eq_ignore_ascii_case("false") {
+                return false;
+            }
         }
         current = parent(store, c);
     }
     false
 }
 
+/// Whether a `contenteditable` value makes an element editable.
+fn is_editable_keyword(value: &str) -> bool {
+    value.is_empty()
+        || value.eq_ignore_ascii_case("true")
+        || value.eq_ignore_ascii_case("plaintext-only")
+}
+
 /// Whether `id` is an editing host: an HTML element whose `contenteditable` makes it
 /// editable while its parent is not.
 pub(crate) fn is_editing_host(store: &DocumentStore, id: NodeId) -> bool {
-    let editable_attr = matches!(
-        attr(store, id, "contenteditable")
-            .map(str::to_ascii_lowercase)
-            .as_deref(),
-        Some("" | "true" | "plaintext-only")
-    );
+    let editable_attr = attr(store, id, "contenteditable").is_some_and(is_editable_keyword);
     editable_attr
         && matches!(&store.node(id).map(|n| &n.kind), Ok(NodeKind::Element(e)) if e.namespace == ElementNamespace::Html)
         && !parent(store, id).is_some_and(|p| is_content_editable(store, p))
 }
 
 /// Form and editing states of an HTML element (`local`).
-pub(super) fn form_states(store: &DocumentStore, id: NodeId, local: &str) -> ElementState {
-    form_states_for(store, id, local, ElementState::all())
+pub(super) fn form_states(
+    store: &DocumentStore,
+    id: NodeId,
+    local: &str,
+    cache: &FormCache,
+) -> ElementState {
+    form_states_cached(store, id, local, ElementState::all(), cache)
 }
 
 /// `form_states`, skipping the costlier states outside `want` (validity, ranges, `:default`
@@ -850,6 +967,17 @@ pub(crate) fn form_states_for(
     id: NodeId,
     local: &str,
     want: ElementState,
+) -> ElementState {
+    form_states_cached(store, id, local, want, &FormCache::default())
+}
+
+/// `form_states_for`, sharing the lookups in `cache`.
+fn form_states_cached(
+    store: &DocumentStore,
+    id: NodeId,
+    local: &str,
+    want: ElementState,
+    cache: &FormCache,
 ) -> ElementState {
     let mut state = ElementState::empty();
     let form_control = matches!(
@@ -909,7 +1037,7 @@ pub(crate) fn form_states_for(
                     if is_checked(store, id) {
                         state |= ElementState::CHECKED;
                     } else if want.contains(ElementState::INDETERMINATE)
-                        && !radio_group_checked(store, id)
+                        && !radio_group_state(store, id, cache).checked
                     {
                         state |= ElementState::INDETERMINATE;
                     }
@@ -918,7 +1046,8 @@ pub(crate) fn form_states_for(
                     }
                 }
                 "submit" | "image"
-                    if want.contains(ElementState::DEFAULT) && is_default_button(store, id) =>
+                    if want.contains(ElementState::DEFAULT)
+                        && is_default_button(store, id, cache) =>
                 {
                     state |= ElementState::DEFAULT;
                 }
@@ -967,8 +1096,9 @@ pub(crate) fn form_states_for(
             state |= ElementState::READONLY;
         }
         "option" => {
-            if option_select(store, id).is_some_and(|s| selected_option(store, s) == Some(id))
-                || (option_select(store, id).is_some_and(|s| attr(store, s, "multiple").is_some())
+            let select = option_select(store, id);
+            if select.is_some_and(|s| selected_option_cached(store, s, cache) == Some(id))
+                || (select.is_some_and(|s| attr(store, s, "multiple").is_some())
                     && store
                         .selector_form_state(id)
                         .selected
@@ -983,7 +1113,7 @@ pub(crate) fn form_states_for(
         "button" => {
             // Chromium matches :optional on buttons.
             state |= ElementState::OPTIONAL_;
-            if want.contains(ElementState::DEFAULT) && is_default_button(store, id) {
+            if want.contains(ElementState::DEFAULT) && is_default_button(store, id, cache) {
                 state |= ElementState::DEFAULT;
             }
         }
@@ -1005,7 +1135,7 @@ pub(crate) fn form_states_for(
     }
     if is_validated_control(store, id, local) {
         if will_validate(store, id) {
-            state |= if is_invalid(store, id) {
+            state |= if is_invalid(store, id, cache) {
                 ElementState::INVALID
             } else {
                 ElementState::VALID
@@ -1016,15 +1146,15 @@ pub(crate) fn form_states_for(
             element(store, c).is_some_and(|e| is_validated_control(store, c, &e.local_name))
                 && (local == "fieldset" || form_of(store, c) == Some(id))
                 && will_validate(store, c)
-                && is_invalid(store, c)
+                && is_invalid(store, c, cache)
         };
         let mut invalid = descendants(store, id).any(invalid_control);
         // A form also owns the controls elsewhere in its tree that name its id in their
         // `form` attribute.
         if !invalid && local == "form" && attr(store, id, "id").is_some_and(|i| !i.is_empty()) {
-            let root = tree_root(store, id);
-            invalid = descendants(store, root)
-                .any(|c| attr(store, c, "form").is_some() && invalid_control(c));
+            invalid = form_attribute_elements(store, tree_root(store, id), cache)
+                .iter()
+                .any(|c| invalid_control(*c));
         }
         state |= if invalid {
             ElementState::INVALID
@@ -1033,6 +1163,21 @@ pub(crate) fn form_states_for(
         };
     }
     state
+}
+
+/// The elements of `root`'s tree with a `form` attribute, once per tree and cache.
+fn form_attribute_elements(store: &DocumentStore, root: NodeId, cache: &FormCache) -> Rc<[NodeId]> {
+    if let Some(elements) = cache.form_attributes.borrow().get(&root) {
+        return elements.clone();
+    }
+    let elements: Rc<[NodeId]> = descendants(store, root)
+        .filter(|c| attr(store, *c, "form").is_some())
+        .collect();
+    cache
+        .form_attributes
+        .borrow_mut()
+        .insert(root, elements.clone());
+    elements
 }
 
 /// Whether a change at `id` can change other elements' form states: it is inside (or is)
