@@ -651,9 +651,16 @@ impl NativeDocument {
 }
 
 #[napi]
-pub fn parse_html_document_native(env: Env, html: String) -> Result<NativeDocument> {
+/// `scripting` is the document's scripting flag (default true): false for a document
+/// without a browsing context, such as `DOMParser`'s.
+pub fn parse_html_document_native(
+    env: Env,
+    html: String,
+    scripting: Option<bool>,
+) -> Result<NativeDocument> {
     let mut document = NativeDocument {
-        store: parse_html_document_cached(&html).map_err(to_napi_error)?,
+        store: parse_html_document_cached(&html, scripting.unwrap_or(true))
+            .map_err(to_napi_error)?,
         external_memory: 0,
         #[cfg(feature = "stylo")]
         stylo: None,

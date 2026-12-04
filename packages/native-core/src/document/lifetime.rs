@@ -563,6 +563,9 @@ impl DocumentStore {
         self.template_contents.remove(&id);
         self.constructed_custom_elements.remove(&id);
         self.is_values.remove(&id);
+        if !self.parser_form_owners.is_empty() {
+            self.parser_form_owners.remove(&id);
+        }
         self.cdata_sections.remove(&id);
         self.namespaced_xml_lang.remove(&id);
         self.children_stamps.remove(&id);

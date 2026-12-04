@@ -122,6 +122,17 @@ impl NativeDocument {
             .map_err(to_napi_error)
     }
 
+    /// The form the parser associated `control_id` with although it isn't below it (a
+    /// `<form>` in a table), while that association holds; see
+    /// `DocumentStore::parser_form_owner`.
+    #[napi]
+    pub fn parser_form_owner(&self, control_id: i64) -> Result<Option<i64>> {
+        Ok(self
+            .store
+            .parser_form_owner(decode_node_id(control_id)?)
+            .map(encode_node_id))
+    }
+
     #[napi]
     pub fn form_control_ids(&self, form_id: i64) -> Result<Vec<i64>> {
         self.store

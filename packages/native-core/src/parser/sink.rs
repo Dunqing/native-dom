@@ -36,6 +36,8 @@ pub(super) struct HtmlSink<'store> {
     ignored_nodes: RefCell<Vec<bool>>,
     has_ignored_nodes: Cell<bool>,
     error: RefCell<Option<StoreError>>,
+    /// Whether this is a fragment parse, which sets no parser form owners (Chromium).
+    fragment: bool,
 }
 
 impl<'store> HtmlSink<'store> {
@@ -54,6 +56,15 @@ impl<'store> HtmlSink<'store> {
             ignored_nodes: RefCell::new(Vec::new()),
             has_ignored_nodes: Cell::new(false),
             error: RefCell::new(None),
+            fragment: false,
+        }
+    }
+
+    /// A sink for a fragment parse.
+    pub(super) fn for_fragment(store: &'store mut DocumentStore, parent: NodeId) -> Self {
+        Self {
+            fragment: true,
+            ..Self::new(store, parent)
         }
     }
 
@@ -340,10 +351,6 @@ fn element_namespace(namespace: &Namespace) -> ElementNamespace {
     }
 }
 
-fn is_parser_attribute_name_supported(name: &str) -> bool {
-    !name.contains(['"', '\''])
-}
-
 /// The attribute's qualified name. On foreign elements the parser splits names
 /// such as `xlink:href` and `xml:lang` into a prefix and a local name; the
 /// attribute list is keyed by qualified name, so the prefix must stay or
@@ -409,15 +416,12 @@ impl TreeSink for HtmlSink<'_> {
         let element = self.store_mut().create_element_with_attributes(
             name.local.clone(),
             element_namespace(&name.ns),
-            attrs
-                .iter()
-                .filter(|attr| is_parser_attribute_name_supported(attr.name.local.as_ref()))
-                .map(|attr| {
-                    (
-                        attribute_qualified_name(&attr.name),
-                        compact_str::CompactString::from(&*attr.value),
-                    )
-                }),
+            attrs.iter().map(|attr| {
+                (
+                    attribute_qualified_name(&attr.name),
+                    compact_str::CompactString::from(&*attr.value),
+                )
+            }),
         );
         self.note_created(element);
         self.set_element_name(element, name);
@@ -522,9 +526,6 @@ impl TreeSink for HtmlSink<'_> {
             return;
         }
         for attr in attrs {
-            if !is_parser_attribute_name_supported(attr.name.local.as_ref()) {
-                continue;
-            }
             let name = attribute_qualified_name(&attr.name);
             let value = attr.value.to_string();
             let exists = {
@@ -544,12 +545,49 @@ impl TreeSink for HtmlSink<'_> {
         }
     }
 
+    /// The parser's form owner for a control it inserts while its form element pointer
+    /// is set. The store keeps it only when the form won't be the control's nearest form
+    /// ancestor and is in the tree the control goes into. Chromium sets none in fragment
+    /// parses (`innerHTML` of `<table><form><tr><td><input>` leaves `input.form` null).
     fn associate_with_form(
         &self,
-        _target: &Self::Handle,
-        _form: &Self::Handle,
-        _nodes: (&Self::Handle, Option<&Self::Handle>),
+        target: &Self::Handle,
+        form: &Self::Handle,
+        nodes: (&Self::Handle, Option<&Self::Handle>),
     ) {
+        if self.fragment {
+            return;
+        }
+        let (parent, _) = nodes;
+        let keep = {
+            let store = self.store();
+            // `img` is form-associated but never listed in `form.elements`.
+            if store.is_element_named(*target, "img") {
+                return;
+            }
+            // From the insertion parent (or, when foster parenting, the table) up: the
+            // form above it means the ancestor walk finds it.
+            let mut current = *parent;
+            loop {
+                if current == *form {
+                    return;
+                }
+                match store.node(current).map(|node| node.parent) {
+                    Ok(Some(next)) => current = next,
+                    Ok(None) => break,
+                    Err(_) => return,
+                }
+            }
+            let parent_root = current;
+            let mut current = *form;
+            while let Ok(Some(next)) = store.node(current).map(|node| node.parent) {
+                current = next;
+            }
+            current == parent_root
+        };
+        if keep {
+            self.store_mut().parser_form_owners.insert(*target, *form);
+        }
     }
 
     fn remove_from_parent(&self, target: &Self::Handle) {

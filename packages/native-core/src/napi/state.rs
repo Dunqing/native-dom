@@ -68,6 +68,14 @@ impl NativeDocument {
         self.store.quirks_mode = quirks;
     }
 
+    /// Turns scripting off for a document without a browsing context, such as
+    /// `createHTMLDocument()`'s: later fragment parses read `<noscript>` contents as
+    /// markup, and the serializer escapes its text.
+    #[napi]
+    pub fn disable_scripting(&mut self) {
+        self.store.scripting = false;
+    }
+
     /// Sets the document's pragma-set default language, which `:lang()` matches
     /// for elements without a `lang` attribute.
     #[napi]

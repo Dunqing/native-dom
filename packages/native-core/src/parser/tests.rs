@@ -3,7 +3,7 @@ use super::{
     parse_html_fragment, replace_with_html_fragment, set_html_fragment, FragmentContext,
 };
 use crate::node::ElementNamespace;
-use crate::{query_selector, serialize_children, serialize_node, text_content};
+use crate::{query_selector, query_selector_all, serialize_children, serialize_node, text_content};
 
 #[test]
 fn parses_implicit_html_head_and_body() {
@@ -52,7 +52,7 @@ fn preserves_attributes_and_nested_text() {
 }
 
 #[test]
-fn drops_quote_only_malformed_attributes() {
+fn keeps_attributes_whose_names_have_quotes() {
     let store = parse_html_fragment(
         r#"<span key1="value1""></span><span key1 key2 key3="value3"''" " "></span>"#,
         "div",
@@ -60,10 +60,19 @@ fn drops_quote_only_malformed_attributes() {
     .unwrap();
     let children = store.children(store.document_node()).unwrap();
 
-    assert_eq!(store.attribute_names(children[0]).unwrap(), vec!["key1"]);
+    // As in Chromium: the tokenizer makes a quote after a value or a name part of the
+    // next attribute's name.
+    assert_eq!(
+        store.attribute_names(children[0]).unwrap(),
+        vec!["key1", "\""]
+    );
     assert_eq!(
         store.attribute_names(children[1]).unwrap(),
-        vec!["key1", "key2", "key3"]
+        vec!["key1", "key2", "key3", "''\"", "\""]
+    );
+    assert_eq!(
+        serialize_node(&store, children[0]).unwrap(),
+        "<span key1=\"value1\" \"=\"\"></span>"
     );
 }
 
@@ -105,41 +114,41 @@ fn keeps_prefixes_of_foreign_attributes() {
 }
 
 #[test]
-fn moves_tables_out_of_malformed_paragraphs() {
+fn keeps_tables_where_the_tree_builder_puts_them() {
+    // Without a doctype the document is in quirks mode, where a <table> doesn't close an
+    // open <p>.
     let store = parse_html_document("<p>text<table><tr><td>cell</td></tr></table>").unwrap();
-
+    assert_eq!(
+        serialize_children(&store, store.body()).unwrap(),
+        "<p>text<table><tbody><tr><td>cell</td></tr></tbody></table></p>"
+    );
+    let store =
+        parse_html_document("<!DOCTYPE html><p>text<table><tr><td>cell</td></tr></table>").unwrap();
     assert_eq!(
         serialize_children(&store, store.body()).unwrap(),
         "<p>text</p><table><tbody><tr><td>cell</td></tr></tbody></table>"
     );
-}
 
-#[test]
-fn repairs_tables_in_detached_fragments() {
+    // A table in a caption stays in the caption, in documents and fragments alike.
+    let store = parse_html_document(
+        "<!DOCTYPE html><table><caption><table><tr><td>x</td></tr></table></caption><tbody></tbody></table>",
+    )
+    .unwrap();
+    let caption = query_selector(&store, store.body(), "caption")
+        .unwrap()
+        .unwrap();
+    assert!(query_selector(&store, caption, "table").unwrap().is_some());
     let mut store = parse_html_document("<main></main>").unwrap();
     let fragment = create_html_fragment(
         &mut store,
-        "<table><caption><table><tr><td>x</td></tr></table></caption></table>",
+        "<table><caption>a<table><tr><td>x</td></tr></table>b</caption></table>",
         "div",
     )
     .unwrap();
     assert_eq!(
         serialize_children(&store, fragment).unwrap(),
-        "<table><caption></caption><table><tbody><tr><td>x</td></tr></tbody></table></table>"
+        "<table><caption>a<table><tbody><tr><td>x</td></tr></tbody></table>b</caption></table>"
     );
-}
-
-#[test]
-fn moves_direct_table_children_out_of_captions() {
-    let store = parse_html_document(
-        "<table><caption><table><tr><td>Nested table</td></tr></table></caption><tbody></tbody></table>",
-    )
-    .unwrap();
-    let body = store.body();
-    let caption = query_selector(&store, body, "caption").unwrap().unwrap();
-    let nested_table = query_selector(&store, caption, "table").unwrap();
-
-    assert!(nested_table.is_none());
 }
 
 #[test]
@@ -542,5 +551,183 @@ fn fragment_parses_into_the_root_refresh_the_head_and_body() {
     assert_eq!(
         serialize_children(&store, fragment).unwrap(),
         "<head></head><body></body>"
+    );
+}
+
+#[test]
+fn fragment_parses_take_the_documents_quirks_mode() {
+    for (doctype, expected) in [
+        (
+            "",
+            "<p>a<table><tbody><tr><td>b</td></tr></tbody></table></p>",
+        ),
+        (
+            "<!DOCTYPE html>",
+            "<p>a</p><table><tbody><tr><td>b</td></tr></tbody></table>",
+        ),
+    ] {
+        let mut store = parse_html_document(&format!("{doctype}<body>")).unwrap();
+        let body = store.body();
+        set_html_fragment(&mut store, body, "<p>a<table><tr><td>b</table>", "body").unwrap();
+        assert_eq!(serialize_children(&store, body).unwrap(), expected);
+    }
+}
+
+#[test]
+fn fragment_parses_in_a_form_ignore_nested_forms() {
+    let mut store =
+        parse_html_document("<!DOCTYPE html><form id=outer><div id=d></div></form>").unwrap();
+    let div = store.elements_by_id("d")[0];
+    let context = FragmentContext::for_node(&store, div, None, false).unwrap();
+    set_html_fragment(
+        &mut store,
+        div,
+        "<form id=inner><input name=q></form><input name=r>",
+        context,
+    )
+    .unwrap();
+    assert_eq!(
+        serialize_children(&store, div).unwrap(),
+        "<input name=\"q\"><input name=\"r\">"
+    );
+}
+
+#[test]
+fn noscript_follows_the_scripting_flag() {
+    let first_child_is_text = |store: &crate::DocumentStore, id| {
+        let child = store.node(id).unwrap().first_child.unwrap();
+        matches!(store.node(child).unwrap().kind, crate::NodeKind::Text(_))
+    };
+    let markup = "<!DOCTYPE html><body><noscript><p>a&amp;b</p></noscript>";
+    let scripted = parse_html_document(markup).unwrap();
+    let noscript = query_selector(&scripted, scripted.body(), "noscript")
+        .unwrap()
+        .unwrap();
+    assert!(first_child_is_text(&scripted, noscript));
+    assert_eq!(
+        serialize_children(&scripted, noscript).unwrap(),
+        "<p>a&amp;b</p>"
+    );
+
+    // DOMParser's documents have no scripting: the contents are markup, and text in a
+    // noscript is escaped.
+    let mut inert = super::parse_html_document_with_scripting(markup, false).unwrap();
+    let noscript = query_selector(&inert, inert.body(), "noscript")
+        .unwrap()
+        .unwrap();
+    assert!(!first_child_is_text(&inert, noscript));
+    inert.clear_children(noscript).unwrap();
+    let text = inert.create_text("a<b");
+    inert.append_child(noscript, text).unwrap();
+    assert_eq!(serialize_children(&inert, noscript).unwrap(), "a&lt;b");
+
+    // With scripting, a fragment in a noscript context is text, while a template's
+    // contents are inert.
+    let mut store = parse_html_document("<!DOCTYPE html><body><noscript></noscript>").unwrap();
+    let noscript = query_selector(&store, store.body(), "noscript")
+        .unwrap()
+        .unwrap();
+    let context = FragmentContext::for_node(&store, noscript, None, false).unwrap();
+    set_html_fragment(&mut store, noscript, "<b>c</b>", context).unwrap();
+    assert!(first_child_is_text(&store, noscript));
+    let template = store.create_element("template");
+    let content = store.template_content(template).unwrap().unwrap();
+    let context = FragmentContext::for_node(&store, template, None, false).unwrap();
+    set_html_fragment(
+        &mut store,
+        content,
+        "<noscript><p>a</p></noscript>",
+        context,
+    )
+    .unwrap();
+    let noscript = store.node(content).unwrap().first_child.unwrap();
+    assert!(!first_child_is_text(&store, noscript));
+}
+
+#[test]
+fn the_parser_keeps_form_owners_outside_the_form() {
+    let store = parse_html_document(
+        "<!DOCTYPE html><table><form id=f><tr><td><input name=a></td></tr></form></table><input name=b>",
+    )
+    .unwrap();
+    let form = store.elements_by_id("f")[0];
+    let inputs = query_selector_all(&store, store.body(), "input").unwrap();
+    assert_eq!(store.parser_form_owner(inputs[0]), Some(form));
+    assert_eq!(store.parser_form_owner(inputs[1]), None);
+    assert_eq!(store.form_control_ids(form).unwrap(), vec![inputs[0]]);
+
+    // A fragment parse sets none, as in Chromium.
+    let mut store = parse_html_document("<!DOCTYPE html><div id=d></div>").unwrap();
+    let div = store.elements_by_id("d")[0];
+    set_html_fragment(
+        &mut store,
+        div,
+        "<table><form id=f><tr><td><input name=a></td></tr></form></table>",
+        "div",
+    )
+    .unwrap();
+    let input = query_selector(&store, div, "input").unwrap().unwrap();
+    assert_eq!(store.parser_form_owner(input), None);
+
+    // Moving the control to another tree ends the association.
+    let mut store = parse_html_document(
+        "<!DOCTYPE html><div><form id=f></div><input id=i><input id=j form=x></form>",
+    )
+    .unwrap();
+    let form = store.elements_by_id("f")[0];
+    let input = store.elements_by_id("i")[0];
+    assert_eq!(store.parser_form_owner(input), Some(form));
+    assert_eq!(store.form_control_ids(form).unwrap(), vec![input]);
+    let parent = store.node(input).unwrap().parent.unwrap();
+    store.remove_child(parent, input).unwrap();
+    assert_eq!(store.parser_form_owner(input), None);
+}
+
+#[test]
+fn templates_outside_html_have_no_contents() {
+    let mut store = parse_html_document("<!DOCTYPE html><body>").unwrap();
+    let body = store.body();
+    set_html_fragment(
+        &mut store,
+        body,
+        "<svg><template><circle/></template></svg>",
+        "body",
+    )
+    .unwrap();
+    assert_eq!(
+        serialize_children(&store, body).unwrap(),
+        "<svg><template><circle></circle></template></svg>"
+    );
+    let template = query_selector(&store, body, "template").unwrap().unwrap();
+    assert_eq!(store.template_content(template).unwrap(), None);
+
+    // createElementNS(svg, "template")
+    let template = store.create_element("template");
+    store
+        .set_element_namespace(template, ElementNamespace::Svg)
+        .unwrap();
+    assert_eq!(store.template_content(template).unwrap(), None);
+    let circle = store.create_element("circle");
+    store.append_child(template, circle).unwrap();
+    assert_eq!(
+        serialize_children(&store, template).unwrap(),
+        "<circle></circle>"
+    );
+}
+
+#[test]
+fn void_elements_serialize_no_children_and_is_comes_first() {
+    let mut store = parse_html_document("<!DOCTYPE html><body><p id=i></p>").unwrap();
+    let br = store.create_element("br");
+    let b = store.create_element("b");
+    store.append_child(br, b).unwrap();
+    assert_eq!(serialize_children(&store, br).unwrap(), "");
+    assert_eq!(serialize_node(&store, br).unwrap(), "<br>");
+
+    let p = store.elements_by_id("i")[0];
+    store.set_is_value(p, "a\"b".to_owned());
+    assert_eq!(
+        serialize_node(&store, p).unwrap(),
+        "<p is=\"a&quot;b\" id=\"i\"></p>"
     );
 }

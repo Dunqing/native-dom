@@ -305,7 +305,7 @@ fn form_owner(store: &DocumentStore, id: NodeId, root: NodeId) -> Option<NodeId>
         }
         current = parent(store, p);
     }
-    None
+    store.parser_form_owner(id)
 }
 
 /// `id`'s form owner.

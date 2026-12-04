@@ -29,6 +29,8 @@ Engine:
 - [Incremental restyle](incremental-restyle.md), [incremental layout](incremental-layout.md)
   and [layout precision](layout-precision.md).
 - [Native node record](node-store.md) and [node lifetime](node-lifetime.md).
+- [HTML parser](html-parser.md): html5ever's tree kept as built, the scripting flag,
+  parser form owners and the recorded html5ever gaps.
 - [Selector engine](selector-engine.md): one parser (Servo's), the indexed chains
   translated from it, and the Chromium-only selector behavior.
 

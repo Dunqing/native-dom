@@ -494,8 +494,16 @@ impl DocumentStore {
         Ok(())
     }
 
+    /// Gives an HTML `template` element its template contents. A `template` in another
+    /// namespace (inside `<svg>`) is an ordinary element.
     pub(super) fn ensure_template_content(&mut self, id: NodeId) {
-        if !self.is_element_named(id, "template") {
+        let is_html_template = matches!(
+            &self.node(id).map(|node| &node.kind),
+            Ok(NodeKind::Element(element))
+                if element.namespace == ElementNamespace::Html
+                    && element.local_name == html5ever::local_name!("template")
+        );
+        if !is_html_template {
             return;
         }
         let Ok(None) = self.template_content(id) else {

@@ -433,6 +433,13 @@ impl NativeDocument {
     ) -> Result<()> {
         self.reclaim_detached(&env);
         let node_id = decode_node_id(node_id)?;
+        // A document has no innerHTML: a fragment parse can't build its html element.
+        if matches!(
+            self.store.node(node_id).map_err(to_napi_error)?.kind,
+            NodeKind::Document
+        ) {
+            return Err(to_napi_error(StoreError::InvalidParent(node_id)));
+        }
         let context =
             FragmentContext::for_node(&self.store, node_id, context_namespace.as_deref(), false)
                 .map_err(to_napi_error)?;

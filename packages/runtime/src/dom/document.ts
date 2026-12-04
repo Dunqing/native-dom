@@ -336,14 +336,17 @@ export class Document extends Node {
   #readyState: "interactive" | "complete" = "interactive";
   #contentType = "text/html";
 
-  constructor(defaultView?: Window, html = "") {
+  /** `scripting` is the document's scripting flag: false for a document without a browsing context. */
+  constructor(defaultView?: Window, html = "", scripting = true) {
     // `new Document()` creates an empty XML document without a browsing
     // context, as in browsers.
     const constructed = !(defaultView instanceof Window);
     if (runtimeStats.enabled) {
       recordNativeCall("parseHtmlDocumentNative");
     }
-    const native = prepareNativeDocument(parseHtmlDocumentNative(constructed ? "" : html));
+    const native = prepareNativeDocument(
+      parseHtmlDocumentNative(constructed ? "" : html, scripting)
+    );
     const documentNodeId = native.documentNode();
     super(ownDocument, documentNodeId, "#document");
     Object.defineProperty(this, "location", documentLocationDescriptor);

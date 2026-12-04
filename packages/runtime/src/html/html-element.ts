@@ -1200,7 +1200,13 @@ export class HTMLElement extends Element {
       const candidate = formId === "" ? null : this._document.getElementById(formId);
       form = candidate instanceof HTMLElement && candidate.localName === "form" ? candidate : null;
     } else {
-      const candidate = this.closest("form");
+      // A form ancestor, or else the form the parser associated the control with
+      // (`<table><form><tr><td><input>`), while it holds.
+      let candidate = this.closest("form");
+      if (!candidate) {
+        const parserForm = this._document._native.parserFormOwner(this._id);
+        candidate = parserForm == null ? null : (this._document._wrap(parserForm) as Element);
+      }
       form = candidate instanceof HTMLElement ? candidate : null;
     }
     this.#formOwnerCache = form;

@@ -56,6 +56,8 @@ export class DOMImplementation {
   createHTMLDocument(title?: string): Document {
     const document = createDetachedDocument();
     document._native.setQuirksMode(false);
+    // No browsing context, so no scripting: noscript contents parse as markup.
+    document._native.disableScripting();
     if (!document.doctype) {
       document._insertBefore(
         document.implementation.createDocumentType("html", "", ""),
@@ -96,9 +98,9 @@ export class DOMParser {
 
   parseFromString(markup: string, type: string): Document {
     const contentType = String(type);
-    const document = this.#window
-      ? new Document(this.#window, String(markup))
-      : new Window(String(markup)).document;
+    // A parsed document has no browsing context, so scripting is disabled for it.
+    const window = this.#window ?? new Window();
+    const document = new Document(window, String(markup), false);
     // A parsed document has no browsing context, so no custom element
     // registry: its custom elements stay un-upgraded, as in Chromium.
     document._withoutBrowsingContext = true;

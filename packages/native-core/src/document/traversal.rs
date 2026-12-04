@@ -556,6 +556,11 @@ impl DocumentStore {
         self.template_contents.get(&root).copied()
     }
 
+    /// Whether `root` is a template's contents.
+    pub(crate) fn is_template_content(&self, root: NodeId) -> bool {
+        !self.template_contents.is_empty() && self.template_contents.contains_key(&root)
+    }
+
     /// Whether the node is in an inert subtree: it or a host-including ancestor is
     /// an HTML element with the `inert` attribute. Hit testing skips such nodes,
     /// as if they had `pointer-events: none` (HTML "inert").
@@ -826,6 +831,29 @@ impl DocumentStore {
         } else {
             self.collect_form_controls(form, Some(form), &walk, &mut result)?;
         }
+
+        // Controls the parser gave this form without putting them below it.
+        if !self.parser_form_owners.is_empty() {
+            let before = result.len();
+            for (&control, &owner) in &self.parser_form_owners {
+                if owner == form
+                    && self
+                        .element_data(control)
+                        .is_ok_and(is_form_elements_member)
+                    && !result.contains(&control)
+                    && self.parser_form_owner(control) == Some(form)
+                {
+                    result.push(control);
+                }
+            }
+            if result.len() != before {
+                result.sort_by(|left, right| {
+                    self.compare_tree_order(*left, *right)
+                        .unwrap_or(Ordering::Equal)
+                });
+            }
+        }
+
         Ok(result)
     }
 
@@ -866,6 +894,40 @@ impl DocumentStore {
             self.collect_form_controls(child_id, nearest, walk, result)?;
         }
         Ok(())
+    }
+
+    /// The form the parser associated `control` with although it isn't below it (a
+    /// `<form>` start tag in a table, or misnested end tags), while that holds: `control`
+    /// has no `form` attribute, has no form ancestor, and is in the form's tree. Chromium
+    /// resets the owner when either moves to another tree; checking here, on read, keeps
+    /// that, but also keeps an owner across a move out and back.
+    pub fn parser_form_owner(&self, control: NodeId) -> Option<NodeId> {
+        if self.parser_form_owners.is_empty() {
+            return None;
+        }
+        let form = *self.parser_form_owners.get(&control)?;
+        if self
+            .element_data(control)
+            .ok()?
+            .attributes
+            .get("form")
+            .is_some()
+        {
+            return None;
+        }
+        let mut current = control;
+        while let Some(parent) = self.node(current).ok()?.parent {
+            if self.is_element_named(parent, "form") {
+                return None;
+            }
+            current = parent;
+        }
+        let control_root = current;
+        current = form;
+        while let Some(parent) = self.node(current).ok()?.parent {
+            current = parent;
+        }
+        (current == control_root).then_some(form)
     }
 
     /// Returns each non-empty `name` and `id` of the form's controls, in control order.

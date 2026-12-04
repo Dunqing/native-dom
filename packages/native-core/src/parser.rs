@@ -1,7 +1,9 @@
 use crate::node::{ElementNamespace, NodeKind};
 use crate::serializer::serialized_tag_name;
 use crate::{DocumentStore, NodeId, StoreError};
+use html5ever::driver::{parse_fragment_for_element, ParseOpts};
 use html5ever::tendril::TendrilSink;
+use html5ever::tree_builder::{create_element, QuirksMode, TreeBuilderOpts};
 use html5ever::{local_name, ns, Attribute, LocalName, Namespace, QualName};
 
 mod cache;
@@ -10,14 +12,27 @@ pub use cache::parse_html_document_cached;
 use sink::HtmlSink;
 
 pub fn parse_html_document(html: &str) -> Result<DocumentStore, StoreError> {
+    parse_html_document_with_scripting(html, true)
+}
+
+/// Parses `html` as a whole document. `scripting` is the new document's scripting flag:
+/// false for a document without a browsing context (`DOMParser`), whose `<noscript>`
+/// contents the parser reads as markup.
+pub fn parse_html_document_with_scripting(
+    html: &str,
+    scripting: bool,
+) -> Result<DocumentStore, StoreError> {
     let mut store = DocumentStore::new_empty_document();
+    store.scripting = scripting;
     let document = store.document_node();
-    let output = html5ever::parse_document(HtmlSink::new(&mut store, document), Default::default())
-        .one(html);
+    let output = html5ever::parse_document(
+        HtmlSink::new(&mut store, document),
+        parse_options(scripting, false),
+    )
+    .one(html);
     if let Some(error) = output.error {
         return Err(error);
     }
-    normalize_malformed_table_content(&mut store, document)?;
     store.refresh_document_pointers();
     store.shrink_after_parse();
     Ok(store)
@@ -32,14 +47,10 @@ pub fn parse_html_document_into(store: &mut DocumentStore, html: &str) -> Result
     store.clear_children(document)?;
     // The parser decides the mode from the new markup's doctype.
     store.quirks_mode = false;
-    let output =
-        html5ever::parse_document(HtmlSink::new(store, document), Default::default()).one(html);
-    let result = match output.error {
-        Some(error) => Err(error),
-        None => normalize_malformed_table_content(store, document),
-    };
+    let options = parse_options(store.scripting, false);
+    let output = html5ever::parse_document(HtmlSink::new(store, document), options).one(html);
     store.refresh_document_pointers();
-    result
+    output.error.map_or(Ok(()), Err)
 }
 
 pub fn parse_html_fragment(
@@ -142,6 +153,21 @@ pub fn replace_with_html_fragment(
     Ok(true)
 }
 
+fn parse_options(scripting: bool, quirks: bool) -> ParseOpts {
+    ParseOpts {
+        tree_builder: TreeBuilderOpts {
+            scripting_enabled: scripting,
+            quirks_mode: if quirks {
+                QuirksMode::Quirks
+            } else {
+                QuirksMode::NoQuirks
+            },
+            ..Default::default()
+        },
+        ..Default::default()
+    }
+}
+
 /// The document's head and body pointers name children of its root element: only a change
 /// to the document's or the root's children can move them.
 fn refresh_pointers_after_insertion(store: &mut DocumentStore, parent: NodeId) {
@@ -156,6 +182,11 @@ fn refresh_pointers_after_insertion(store: &mut DocumentStore, parent: NodeId) {
 pub struct FragmentContext {
     name: QualName,
     attributes: Vec<Attribute>,
+    /// The parser's form element pointer: the context's nearest inclusive ancestor form.
+    form: Option<NodeId>,
+    /// False when the parsed nodes go into an inert document: a template's contents, or
+    /// below one. Scripting also needs the document's own flag.
+    scripting: bool,
 }
 
 impl FragmentContext {
@@ -178,9 +209,15 @@ impl FragmentContext {
     }
 
     fn html_atom(local_name: LocalName) -> Self {
+        Self::new(QualName::new(None, ns!(html), local_name), Vec::new())
+    }
+
+    fn new(name: QualName, attributes: Vec<Attribute>) -> Self {
         Self {
-            name: QualName::new(None, ns!(html), local_name),
-            attributes: Vec::new(),
+            name,
+            attributes,
+            form: None,
+            scripting: true,
         }
     }
 
@@ -202,7 +239,8 @@ impl FragmentContext {
             NodeKind::DocumentFragment => return Ok(Self::html_atom(local_name!("div"))),
             _ => return Err(StoreError::InvalidParent(node)),
         };
-        Ok(match element.namespace {
+        let (form, in_template_contents) = form_and_template_contents_of(store, node)?;
+        let mut context = match element.namespace {
             ElementNamespace::Html => {
                 if html_as_body && element.local_name == local_name!("html") {
                     Self::html_atom(local_name!("body"))
@@ -210,14 +248,14 @@ impl FragmentContext {
                     Self::html_atom(element.local_name.clone())
                 }
             }
-            ElementNamespace::Svg => Self {
-                name: QualName::new(
+            ElementNamespace::Svg => Self::new(
+                QualName::new(
                     None,
                     ns!(svg),
                     LocalName::from(serialized_tag_name(element)),
                 ),
-                attributes: Vec::new(),
-            },
+                Vec::new(),
+            ),
             ElementNamespace::MathMl => {
                 let mut attributes = Vec::new();
                 if element.local_name == local_name!("annotation-xml") {
@@ -228,20 +266,51 @@ impl FragmentContext {
                         });
                     }
                 }
-                Self {
-                    name: QualName::new(None, ns!(mathml), element.local_name.clone()),
+                Self::new(
+                    QualName::new(None, ns!(mathml), element.local_name.clone()),
                     attributes,
-                }
+                )
             }
-            ElementNamespace::Other => Self {
-                name: QualName::new(
+            ElementNamespace::Other => Self::new(
+                QualName::new(
                     None,
                     Namespace::from(other_namespace.unwrap_or("")),
                     element.local_name.clone(),
                 ),
-                attributes: Vec::new(),
-            },
-        })
+                Vec::new(),
+            ),
+        };
+        context.form = form;
+        context.scripting = !in_template_contents
+            && !(element.namespace == ElementNamespace::Html
+                && element.local_name == local_name!("template"));
+        Ok(context)
+    }
+}
+
+/// `node`'s nearest inclusive ancestor form in its tree, and whether that tree is a
+/// template's contents.
+fn form_and_template_contents_of(
+    store: &DocumentStore,
+    node: NodeId,
+) -> Result<(Option<NodeId>, bool), StoreError> {
+    let mut form = None;
+    let mut current = node;
+    loop {
+        let current_node = store.node(current)?;
+        if form.is_none() {
+            if let NodeKind::Element(element) = &current_node.kind {
+                if element.namespace == ElementNamespace::Html
+                    && element.local_name == local_name!("form")
+                {
+                    form = Some(current);
+                }
+            }
+        }
+        match current_node.parent {
+            Some(parent) => current = parent,
+            None => return Ok((form, store.is_template_content(current))),
+        }
     }
 }
 
@@ -258,19 +327,20 @@ fn parse_fragment_into(
     html: &str,
     context: FragmentContext,
 ) -> Result<(), StoreError> {
-    let output = html5ever::parse_fragment(
-        HtmlSink::new(store, parent),
-        Default::default(),
-        context.name,
-        context.attributes,
-        false,
-    )
-    .one(html);
+    // The fragment parsing algorithm takes the context document's quirks mode, and
+    // Chromium the context's scripting flag, which governs both the tree builder and the
+    // tokenizer's state in a `noscript` context.
+    let scripting = context.scripting && store.scripting;
+    let options = parse_options(scripting, store.quirks_mode);
+    let sink = HtmlSink::for_fragment(store, parent);
+    let context_element = create_element(&sink, context.name, context.attributes);
+    let output =
+        parse_fragment_for_element(sink, options, context_element, scripting, context.form)
+            .one(html);
     if let Some(error) = output.error {
         return Err(error);
     }
-    unwrap_fragment_document_element(store, parent)?;
-    normalize_malformed_table_content(store, parent)
+    unwrap_fragment_document_element(store, parent)
 }
 
 fn unwrap_fragment_document_element(
@@ -292,85 +362,6 @@ fn unwrap_fragment_document_element(
     }
 
     store.remove_child(parent, wrapper)?;
-    Ok(())
-}
-
-fn normalize_malformed_table_content(
-    store: &mut DocumentStore,
-    root: NodeId,
-) -> Result<(), StoreError> {
-    // The index covers the whole store, including detached fragments. An empty
-    // bucket rules out repairs in this subtree without visiting its nodes.
-    if store.indexed_elements_by_tag_name("table").is_empty() {
-        return Ok(());
-    }
-    let mut nodes = Vec::new();
-    collect_descendants(store, root, &mut nodes)?;
-    for node in nodes {
-        if store.is_element_named(node, "p") {
-            move_table_and_following_siblings_after_element(store, node)?;
-        } else if store.is_element_named(node, "caption") {
-            move_direct_table_children_after_element(store, node)?;
-        }
-    }
-    Ok(())
-}
-
-fn collect_descendants(
-    store: &DocumentStore,
-    root: NodeId,
-    nodes: &mut Vec<NodeId>,
-) -> Result<(), StoreError> {
-    let mut child = store.node(root)?.first_child;
-    while let Some(child_id) = child {
-        child = store.node(child_id)?.next_sibling;
-        nodes.push(child_id);
-        collect_descendants(store, child_id, nodes)?;
-    }
-    Ok(())
-}
-
-fn move_table_and_following_siblings_after_element(
-    store: &mut DocumentStore,
-    element: NodeId,
-) -> Result<(), StoreError> {
-    let Some(parent) = store.node(element)?.parent else {
-        return Ok(());
-    };
-
-    let mut child = store.node(element)?.first_child;
-    while let Some(child_id) = child {
-        let next = store.node(child_id)?.next_sibling;
-        if store.is_element_named(child_id, "table") {
-            let reference = store.node(element)?.next_sibling;
-            let mut moving = Some(child_id);
-            while let Some(moving_id) = moving {
-                moving = store.node(moving_id)?.next_sibling;
-                store.insert_before(parent, moving_id, reference)?;
-            }
-            return Ok(());
-        }
-        child = next;
-    }
-    Ok(())
-}
-
-fn move_direct_table_children_after_element(
-    store: &mut DocumentStore,
-    element: NodeId,
-) -> Result<(), StoreError> {
-    let Some(parent) = store.node(element)?.parent else {
-        return Ok(());
-    };
-
-    let mut child = store.node(element)?.first_child;
-    while let Some(child_id) = child {
-        child = store.node(child_id)?.next_sibling;
-        if store.is_element_named(child_id, "table") {
-            let reference = store.node(element)?.next_sibling;
-            store.insert_before(parent, child_id, reference)?;
-        }
-    }
     Ok(())
 }
 

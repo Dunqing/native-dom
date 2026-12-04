@@ -9,7 +9,7 @@
 //! repeat pay no clone. The cache is per thread and bounded both by entry
 //! count and by what the cached documents hold (`MAX_TOTAL_HELD_BYTES`).
 
-use super::parse_html_document;
+use super::parse_html_document_with_scripting;
 use crate::{DocumentStore, StoreError};
 use rustc_hash::FxHasher;
 use std::cell::RefCell;
@@ -44,8 +44,13 @@ impl ParseCache {
         }
     }
 
-    fn get(&mut self, html: &str) -> Option<DocumentStore> {
-        let index = self.entries.iter().position(|(key, ..)| &**key == html)?;
+    /// A document parsed from `html` with the scripting flag `scripting`, which is part of
+    /// the key: it changes how `<noscript>` parses.
+    fn get(&mut self, html: &str, scripting: bool) -> Option<DocumentStore> {
+        let index = self
+            .entries
+            .iter()
+            .position(|(key, store, _)| &**key == html && store.scripting == scripting)?;
         if index != 0 {
             let entry = self.entries.remove(index);
             self.entries.insert(0, entry);
@@ -54,9 +59,10 @@ impl ParseCache {
     }
 
     /// Records a miss. Returns whether this input was missed recently too.
-    fn note_miss(&mut self, html: &str) -> bool {
+    fn note_miss(&mut self, html: &str, scripting: bool) -> bool {
         let mut hasher = FxHasher::default();
         html.hash(&mut hasher);
+        scripting.hash(&mut hasher);
         // Zero marks an empty slot.
         let hash = hasher.finish() | 1;
         if self.seen.contains(&hash) {
@@ -87,18 +93,22 @@ thread_local! {
     static PARSE_CACHE: RefCell<ParseCache> = const { RefCell::new(ParseCache::new()) };
 }
 
-/// Parses `html` like [`parse_html_document`], reusing an earlier parse of the same input.
-pub fn parse_html_document_cached(html: &str) -> Result<DocumentStore, StoreError> {
+/// Parses `html` like [`parse_html_document_with_scripting`], reusing an earlier parse of
+/// the same input with the same scripting flag.
+pub fn parse_html_document_cached(
+    html: &str,
+    scripting: bool,
+) -> Result<DocumentStore, StoreError> {
     if html.len() > MAX_INPUT_LEN {
-        return parse_html_document(html);
+        return parse_html_document_with_scripting(html, scripting);
     }
     PARSE_CACHE.with(|cache| {
         let mut cache = cache.borrow_mut();
-        if let Some(store) = cache.get(html) {
+        if let Some(store) = cache.get(html, scripting) {
             return Ok(store);
         }
-        let repeated = cache.note_miss(html);
-        let store = parse_html_document(html)?;
+        let repeated = cache.note_miss(html, scripting);
+        let store = parse_html_document_with_scripting(html, scripting)?;
         if repeated {
             cache.insert(html, store.clone());
         }
@@ -109,13 +119,13 @@ pub fn parse_html_document_cached(html: &str) -> Result<DocumentStore, StoreErro
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::serialize_node;
+    use crate::{parse_html_document, serialize_node};
 
     #[test]
     fn repeated_input_returns_an_independent_copy() {
         let html = "<p id=a class=x>one</p><!-- cache test -->";
         let parsed = (0..3)
-            .map(|_| parse_html_document_cached(html).unwrap())
+            .map(|_| parse_html_document_cached(html, true).unwrap())
             .collect::<Vec<_>>();
         let expected = parse_html_document(html).unwrap();
         for store in &parsed {
@@ -125,20 +135,42 @@ mod tests {
             );
         }
 
-        let mut first = parse_html_document_cached(html).unwrap();
+        let mut first = parse_html_document_cached(html, true).unwrap();
         let p = first.elements_by_id("a")[0];
         first.set_attribute(p, "id", "b").unwrap();
-        let second = parse_html_document_cached(html).unwrap();
+        let second = parse_html_document_cached(html, true).unwrap();
         assert_eq!(second.elements_by_id("a").len(), 1);
         assert!(second.elements_by_id("b").is_empty());
+    }
+
+    #[test]
+    fn the_scripting_flag_is_part_of_the_key() {
+        let html = "<body><noscript><p>cache</p></noscript>";
+        for _ in 0..2 {
+            let scripted = parse_html_document_cached(html, true).unwrap();
+            let inert = parse_html_document_cached(html, false).unwrap();
+            assert_eq!(
+                serialize_node(&scripted, scripted.body()).unwrap(),
+                "<body><noscript><p>cache</p></noscript></body>"
+            );
+            // Parsed as text with scripting on, as markup without it.
+            let noscript = |store: &DocumentStore| store.children(store.body()).unwrap()[0];
+            let first = |store: &DocumentStore| store.children(noscript(store)).unwrap()[0];
+            assert!(matches!(
+                scripted.node(first(&scripted)).unwrap().kind,
+                crate::NodeKind::Text(_)
+            ));
+            assert!(inert.is_element_named(first(&inert), "p"));
+            assert!(!inert.scripting);
+        }
     }
 
     #[test]
     fn cache_stays_bounded() {
         for i in 0..(MAX_ENTRIES * 2) {
             let html = format!("<p>{i}</p>");
-            parse_html_document_cached(&html).unwrap();
-            parse_html_document_cached(&html).unwrap();
+            parse_html_document_cached(&html, true).unwrap();
+            parse_html_document_cached(&html, true).unwrap();
         }
         PARSE_CACHE.with(|cache| {
             let cache = cache.borrow();
@@ -157,8 +189,8 @@ mod tests {
         for i in 0..MAX_ENTRIES {
             let html = format!("<!--{i}-->{}", "<b></b>".repeat(9100));
             assert!(html.len() <= MAX_INPUT_LEN);
-            parse_html_document_cached(&html).unwrap();
-            parse_html_document_cached(&html).unwrap();
+            parse_html_document_cached(&html, true).unwrap();
+            parse_html_document_cached(&html, true).unwrap();
         }
         PARSE_CACHE.with(|cache| {
             let cache = cache.borrow();

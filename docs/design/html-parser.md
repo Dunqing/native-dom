@@ -1,0 +1,55 @@
+# HTML parser
+
+native-core parses HTML with html5ever's tokenizer and tree builder into the node store
+through `parser/sink.rs`. This file records what the sink adds to html5ever's tree and
+where native-dom follows Chromium 158 rather than the HTML Standard. The checks are the
+`html/syntax`, `domparsing` and `shadow-dom/declarative` WPT folders (their gaps are in
+`tests/compat/wpt/manifest.json`) and t252's r2 differential probes against Chromium.
+
+## The tree is html5ever's
+
+The parser keeps the tree html5ever builds. A post-parse "table repair" pass used to move a
+`<table>` out of a `<p>` and out of a `<caption>`; html5ever already implements both cases
+as the standard says, and Chromium keeps a table inside a `<p>` in quirks mode (any
+document without a doctype, which is what `new Window()` parses by default). The pass was
+deleted (t258 decision D6, default accepted). happy-dom's upstream suite may expect the
+repaired trees; such expectations are recorded as known differences, since Chromium is the
+reference.
+
+html5ever 0.40.1 has tree-builder bugs no sink can work around, recorded as a gap rather
+than patched (D6): its `table_outer` set lists `table` where the standard says `thead`, so in
+template contents an unclosed `<thead>` swallows the next `<tbody>`; its special category
+lacks SVG `foreignObject`, `desc`, `title` and the MathML text integration points, so
+`<li>`, `<dd>` and `<dt>` close an ancestor through them; a breakout tag inside
+`<annotation-xml encoding=text/html><svg>` pops past the annotation-xml; and it ignores a
+`<form>` in table modes inside a template, which Chromium inserts. Reporting them upstream
+is an outward action and is held. The r2 probes `p07-template-table.mjs`,
+`p08-template-omitted.mjs` and `p04-misc.mjs` (`math_misc`, `li_in_*`) reproduce them.
+
+## Fragment parses
+
+A fragment parse (`innerHTML`, `insertAdjacentHTML`, `outerHTML`, `createContextualFragment`)
+takes the document's quirks mode and sets the parser's form element pointer to the
+context's nearest inclusive ancestor form, so a nested `<form>` start tag is ignored there,
+as the fragment parsing algorithm says.
+
+## Scripting
+
+The store has a scripting flag: true for a window's document, false for documents without
+a browsing context (`DOMParser`, `createHTMLDocument()`). The parser reads `<noscript>`
+contents as text only when scripting is enabled, and the serializer writes them unescaped
+only then. Template contents are inert, so neither holds inside them. A fragment parse
+takes the flag from where its nodes go: Chromium parses `noscript.innerHTML` as text in a
+scripted document and `template.innerHTML` with scripting off. The document parse cache
+keys on the flag with the markup.
+
+## Parser form owners
+
+A control the parser inserts while its form element pointer names a form that won't be the
+control's ancestor (`<table><form><tr><td><input>`, misnested end tags) is owned by that
+form. The store keeps those pairs in `parser_form_owners`, only for misnested controls, and
+`form`, `form.elements` and the style engine's form lookups read them after the ancestor
+walk. Chromium resets such an owner when the control or the form moves to another tree; the
+store checks on read that both are still in one tree, the control has no `form` attribute
+and no form ancestor, which also keeps an owner across a move out and back. Chromium sets
+none in fragment parses, so neither does native-dom.

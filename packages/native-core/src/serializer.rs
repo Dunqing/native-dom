@@ -19,12 +19,17 @@ pub fn serialize_node(store: &DocumentStore, node_id: NodeId) -> Result<String, 
 }
 
 /// Serializes the children of `node_id` (`innerHTML`). A `template` serializes its
-/// template contents.
+/// template contents, and an element that serializes as void, nothing.
 pub fn serialize_children(store: &DocumentStore, node_id: NodeId) -> Result<String, StoreError> {
     let mut output = String::new();
     let node = store.node(node_id)?;
     let children_of = match &node.kind {
-        NodeKind::Element(element) => element.template_content.unwrap_or(node_id),
+        NodeKind::Element(element) => {
+            if is_void(element) {
+                return Ok(output);
+            }
+            element.template_content.unwrap_or(node_id)
+        }
         _ => node_id,
     };
     let raw_text = has_raw_text_children(store, node_id);
@@ -74,15 +79,8 @@ fn serialize_node_into(
             let tag_name = serialized_tag_name(element);
             output.push('<');
             output.push_str(tag_name);
-            for (name, value) in element.attributes.iter() {
-                output.push(' ');
-                output.push_str(name);
-                output.push_str("=\"");
-                push_escaped(output, value, true);
-                output.push('"');
-            }
-            // A customized built-in without an `is` attribute serializes its
-            // is value as one, per the HTML fragment serialization algorithm.
+            // A customized built-in without an `is` attribute serializes its is value as
+            // one, per the HTML fragment serialization algorithm, before the attributes.
             if let Some(is_value) = store.is_value(node_id) {
                 if element.attributes.iter().all(|(name, _)| name != "is") {
                     output.push_str(" is=\"");
@@ -90,8 +88,15 @@ fn serialize_node_into(
                     output.push('"');
                 }
             }
+            for (name, value) in element.attributes.iter() {
+                output.push(' ');
+                output.push_str(name);
+                output.push_str("=\"");
+                push_escaped(output, value, true);
+                output.push('"');
+            }
             output.push('>');
-            let raw_text = match content_kind(element) {
+            let raw_text = match content_kind(store, node_id, element) {
                 ContentKind::Void => return Ok(()),
                 ContentKind::RawText => true,
                 ContentKind::Normal => false,
@@ -159,7 +164,7 @@ fn text_content_into(
 fn has_raw_text_children(store: &DocumentStore, node_id: NodeId) -> bool {
     matches!(
         store.node(node_id).map(|node| &node.kind),
-        Ok(NodeKind::Element(element)) if content_kind(element) == ContentKind::RawText
+        Ok(NodeKind::Element(element)) if content_kind(store, node_id, element) == ContentKind::RawText
     )
 }
 
@@ -172,21 +177,63 @@ enum ContentKind {
     Normal,
 }
 
-/// Only HTML-namespace elements are void or raw text. `noscript` is raw text
-/// because the parser runs with scripting enabled and keeps its contents as text.
-fn content_kind(element: &ElementData) -> ContentKind {
+/// Only HTML-namespace elements are void or raw text. `noscript` (element `id`) is raw
+/// text when scripting is enabled for it, as the parser then keeps its contents as text.
+fn content_kind(store: &DocumentStore, id: NodeId, element: &ElementData) -> ContentKind {
     if element.namespace != ElementNamespace::Html {
         return ContentKind::Normal;
     }
+    if is_void(element) {
+        return ContentKind::Void;
+    }
     match element.local_name.as_str() {
-        "area" | "base" | "basefont" | "bgsound" | "br" | "col" | "embed" | "frame" | "hr"
-        | "img" | "input" | "keygen" | "link" | "meta" | "param" | "source" | "track" | "wbr" => {
-            ContentKind::Void
+        "style" | "script" | "xmp" | "iframe" | "noembed" | "noframes" | "plaintext" => {
+            ContentKind::RawText
         }
-        "style" | "script" | "xmp" | "iframe" | "noembed" | "noframes" | "plaintext"
-        | "noscript" => ContentKind::RawText,
+        "noscript" if scripting_enabled_for(store, id) => ContentKind::RawText,
         _ => ContentKind::Normal,
     }
+}
+
+fn is_void(element: &ElementData) -> bool {
+    element.namespace == ElementNamespace::Html
+        && matches!(
+            element.local_name.as_str(),
+            "area"
+                | "base"
+                | "basefont"
+                | "bgsound"
+                | "br"
+                | "col"
+                | "embed"
+                | "frame"
+                | "hr"
+                | "img"
+                | "input"
+                | "keygen"
+                | "link"
+                | "meta"
+                | "param"
+                | "source"
+                | "track"
+                | "wbr"
+        )
+}
+
+/// Whether scripting is enabled for `id`: its document's flag, and not in a template's
+/// contents, whose document is inert. Only `noscript` asks, so the walk is rare.
+fn scripting_enabled_for(store: &DocumentStore, id: NodeId) -> bool {
+    if !store.scripting {
+        return false;
+    }
+    let mut current = id;
+    while let Ok(node) = store.node(current) {
+        match node.parent {
+            Some(parent) => current = parent,
+            None => break,
+        }
+    }
+    !store.is_template_content(current)
 }
 
 /// The tag name to write. Element names are stored lowercase, so SVG names that

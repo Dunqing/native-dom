@@ -168,6 +168,15 @@ pub struct DocumentStore {
     /// its doctype; `document.compatMode` reports it. Limited quirks counts as
     /// no-quirks there.
     pub(crate) quirks_mode: bool,
+    /// Whether scripting is enabled for the document, as the HTML Standard has it: false
+    /// for documents without a browsing context (`DOMParser`, `createHTMLDocument()`).
+    /// The parser reads `<noscript>` contents as text and the serializer writes them
+    /// unescaped only when it's true, and never inside template contents.
+    pub(crate) scripting: bool,
+    /// Form owners the parser set that aren't the control's nearest form ancestor (a
+    /// `<form>` in a table, or misnested end tags), by control. Each entry holds until the
+    /// control or the form moves; see `parser_form_owner`.
+    pub(crate) parser_form_owners: FxHashMap<NodeId, NodeId>,
     /// The pragma-set default language: the content of the first
     /// `<meta http-equiv=content-language>` inserted into the document, as
     /// Chromium takes it. Removing the element doesn't reset it.
@@ -346,6 +355,8 @@ impl DocumentStore {
             namespaced_xml_lang: FxHashSet::default(),
             is_html_document: true,
             quirks_mode: false,
+            scripting: true,
+            parser_form_owners: FxHashMap::default(),
             content_language: None,
             page_color_scheme_dark: false,
             event_handler_attributes: 0,
@@ -419,6 +430,8 @@ impl DocumentStore {
             namespaced_xml_lang: FxHashSet::default(),
             is_html_document: true,
             quirks_mode: false,
+            scripting: true,
+            parser_form_owners: FxHashMap::default(),
             content_language: None,
             page_color_scheme_dark: false,
             event_handler_attributes: 0,
@@ -1193,9 +1206,20 @@ impl DocumentStore {
         match &mut self.node_mut(id)?.kind {
             NodeKind::Element(element) => {
                 element.namespace = namespace;
+                // Only an HTML template has template contents (createElementNS(svg,
+                // "template") is an ordinary element); the empty contents go.
+                let contents = if namespace != ElementNamespace::Html {
+                    element.template_content.take()
+                } else {
+                    None
+                };
                 self.layout_version += 1;
                 if namespace != ElementNamespace::Html {
                     self.undefined_custom_elements.remove(&id);
+                }
+                if let Some(contents) = contents {
+                    self.template_contents.remove(&contents);
+                    self.note_detached(contents);
                 }
                 #[cfg(feature = "stylo")]
                 self.note_style_attributes(id);
