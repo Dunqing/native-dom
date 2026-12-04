@@ -117,8 +117,9 @@ export function applyInputTypeChange(input: HTMLElement, previousType: string): 
     }
   } else if (mode === "value") {
     // The value follows the value attribute unless it is dirty; either way
-    // the new type sanitizes it. A clean value stays clean unless
-    // sanitizing changed it.
+    // the new type sanitizes it. A clean value stays clean, so a later value
+    // attribute still sets it (input.type = "range" then setAttribute("value"),
+    // as in Chromium); the getter sanitizes the attribute.
     const dirty = previousMode === "value" && state.value !== undefined && state.value !== null;
     const raw = dirty ? (state.value as string) : (getAttributeOf(input, "value") ?? "");
     // Re-set the value in place, so an unchanged value keeps its selection.
@@ -126,7 +127,7 @@ export function applyInputTypeChange(input: HTMLElement, previousType: string): 
       state.value = undefined;
     }
     input.value = raw;
-    if (!dirty && state.value === raw) {
+    if (!dirty) {
       state.value = undefined;
     }
   }

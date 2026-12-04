@@ -1813,3 +1813,48 @@ it("leaves nested selects, datalists and options out of select.options", () => {
     "j"
   ]);
 });
+
+it("keeps a clean value clean across a type change", () => {
+  const window = new Window();
+  const { document } = window;
+  const input = (setup: (element: HTMLInputElement) => void) => {
+    const element = document.createElement("input") as HTMLInputElement;
+    setup(element);
+    return element.value;
+  };
+  // Chromium: the default range or color value isn't dirty, so the value attribute still applies.
+  expect(
+    input((i) => {
+      i.type = "range";
+      i.setAttribute("value", "15");
+    })
+  ).toBe("15");
+  expect(
+    input((i) => {
+      i.setAttribute("type", "range");
+      i.setAttribute("max", "10");
+      i.setAttribute("value", "3");
+    })
+  ).toBe("3");
+  expect(
+    input((i) => {
+      i.type = "color";
+      i.defaultValue = "#00ff00";
+    })
+  ).toBe("#00ff00");
+  expect(
+    input((i) => {
+      i.setAttribute("value", "7");
+      i.type = "range";
+      i.setAttribute("value", "8");
+    })
+  ).toBe("8");
+  // A dirty value stays dirty.
+  expect(
+    input((i) => {
+      i.value = "abc";
+      i.type = "search";
+      i.setAttribute("value", "x");
+    })
+  ).toBe("abc");
+});
