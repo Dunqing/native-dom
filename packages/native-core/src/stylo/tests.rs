@@ -678,7 +678,7 @@ fn reports_svg_pointer_events_keywords_like_chromium() {
     // `!important` on the class rule beats the id rule, as in the cascade.
     assert_eq!(get("f"), "visiblepainted");
     assert_eq!(
-        super::carry_svg_pointer_events("a{--pointer-events:all;x-pointer-events:all}", false),
+        super::carry_unsupported("a{--pointer-events:all;x-pointer-events:all}"),
         "a{--pointer-events:all;x-pointer-events:all}"
     );
 }

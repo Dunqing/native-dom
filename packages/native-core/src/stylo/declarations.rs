@@ -95,13 +95,28 @@ fn components(value: &str) -> Option<Vec<&str>> {
     Some(components)
 }
 
-/// Whether `text` is a valid value of the longhand named `name`.
-pub(super) fn parses_as_longhand(name: &str, text: &str) -> bool {
+/// `text` as a value of the longhand named `name` serializes (`0` as `0px`,
+/// `calc(1px + 2px)` as `calc(3px)`), or `None` when it isn't a valid value.
+pub(super) fn canonical_value(name: &str, text: &str) -> Option<String> {
     let Ok(PropertyId::NonCustom(id)) = PropertyId::parse_enabled_for_all_content(name) else {
-        return false;
+        return None;
     };
-    id.as_longhand()
-        .is_some_and(|longhand| parses_as(longhand, text, &url_data()))
+    let mut scratch = SourcePropertyDeclaration::default();
+    parse_one_declaration_into(
+        &mut scratch,
+        PropertyId::NonCustom(id.as_longhand()?.into()),
+        text,
+        Origin::Author,
+        &url_data(),
+        None,
+        ParsingMode::DEFAULT,
+        QuirksMode::NoQuirks,
+        CssRuleType::Style,
+    )
+    .ok()?;
+    let mut css = CssStringWriter::new();
+    scratch.declarations.first()?.to_css(&mut css).ok()?;
+    Some(css)
 }
 
 fn parses_as(longhand: LonghandId, text: &str, url: &UrlExtraData) -> bool {
@@ -231,7 +246,7 @@ pub struct Declarations {
     block: PropertyDeclarationBlock,
     /// For a style rule's or keyframe's declarations, the block the stylesheet holds:
     /// `block` is a copy of it, written back after every change. These blocks carry SVG
-    /// pointer-events keywords (see `carry_svg_pointer_events`), which reads hide.
+    /// pointer-events keywords (see `carry_pointer_events`), which reads hide.
     shared: Option<std::rc::Rc<super::sheets::BlockSlot>>,
     /// The state of the sheet holding `shared`, whose generation changes count.
     sheet: Option<std::rc::Rc<super::sheets::SheetState>>,
@@ -374,15 +389,19 @@ impl Declarations {
     }
 
     fn carrier_id() -> PropertyId {
-        PropertyId::Custom(style::custom_properties::Name::from(
-            &super::POINTER_EVENTS_CARRIER[2..],
-        ))
+        thread_local! {
+            static ID: PropertyId = PropertyId::Custom(style::custom_properties::Name::from(
+                &super::POINTER_EVENTS_CARRIER[2..],
+            ));
+        }
+        ID.with(Clone::clone)
     }
 
+    /// Whether `declaration` is one of the carriers CSSOM hides.
     fn is_carrier(declaration: &PropertyDeclaration) -> bool {
         matches!(declaration.id(), PropertyDeclarationId::Custom(name)
             if **name == super::POINTER_EVENTS_CARRIER[2..]
-                || super::carried::is_pair_carrier(&format!("--{}", &**name)))
+                || super::carried::is_pair_carrier_name(name))
     }
 
     /// Prepares `source` (parsed from `property: value`) for the block: Chromium's font
@@ -683,8 +702,9 @@ impl Declarations {
             return String::new();
         }
         if name.eq_ignore_ascii_case("pointer-events") {
+            // The carrier's keyword, unless Stylo holds `none`, which has no carrier.
             let carried = self.stylo_value(&Self::carrier_id());
-            if !carried.is_empty() {
+            if !carried.is_empty() && self.stylo_value(&id) != "none" {
                 return carried;
             }
         }
@@ -794,6 +814,21 @@ impl Declarations {
             let value = if svg { "auto" } else { value };
             let result = self.set_one(name, value, important);
             if result == SetResult::Invalid {
+                return result;
+            }
+            if !svg && keyword != "auto" && !super::is_css_wide_keyword(&keyword) {
+                // `none` and `var()` need no carrier (see `carry_pointer_events`).
+                let carrier = Self::carrier_id();
+                let result = match self.block.first_declaration_to_remove(&carrier) {
+                    Some(first) => {
+                        self.block.remove_property(&carrier, first);
+                        SetResult::Changed
+                    }
+                    None => result,
+                };
+                if result == SetResult::Changed {
+                    self.write_back();
+                }
                 return result;
             }
             let carrier = self.set_one(super::POINTER_EVENTS_CARRIER, &keyword, important);
@@ -1130,6 +1165,84 @@ mod tests {
     }
 
     #[test]
+    fn carries_declarations_as_chromium_parses_them() {
+        // Names in any case, `! important` and comments, canonical values, and four sides
+        // folded into their shorthand wherever they are in the block.
+        let block = parsed(
+            "RESIZE: both ! important; Scroll-Margin-Top: 0; overflow-anchor: none /* c */; \
+             field-sizing:/**/content; scroll-margin-right: 4PX; color: red; \
+             scroll-margin-bottom: calc(1px + 2px); scroll-margin-left: +.5em",
+        );
+        assert_eq!(
+            block.css_text(),
+            "resize: both !important; scroll-margin: 0px 4px calc(3px) 0.5em; \
+             overflow-anchor: none; field-sizing: content; color: red;"
+        );
+        assert_eq!(block.property_priority("resize"), "important");
+        // A custom property's value is left alone, braces and all.
+        let block = parsed("--x: {resize: both}; --z: a{pointer-events: all}");
+        assert_eq!(block.property_value("--x"), "{resize: both}");
+        assert_eq!(block.property_value("--z"), "a{pointer-events: all}");
+        assert_eq!(
+            block.css_text(),
+            "--x: {resize: both}; --z: a{pointer-events: all};"
+        );
+    }
+
+    #[test]
+    fn holds_contain_intrinsic_size_and_stop_opacity() {
+        let mut block = parsed("contain-intrinsic-size: AUTO 10PX none");
+        assert_eq!(block.css_text(), "contain-intrinsic-size: auto 10px none;");
+        assert_eq!(block.property_value("contain-intrinsic-width"), "auto 10px");
+        assert_eq!(block.property_value("contain-intrinsic-height"), "none");
+        for (value, read) in [
+            ("100px", "100px"),
+            ("10px 20px", "10px 20px"),
+            ("0", "0px"),
+            ("10px auto 20px", "10px auto 20px"),
+            ("none none", "none"),
+        ] {
+            block.set_property("contain-intrinsic-size", value, false);
+            assert_eq!(
+                block.property_value("contain-intrinsic-size"),
+                read,
+                "{value}"
+            );
+        }
+        for invalid in ["-1px", "10%", "auto", "auto auto", "1px 2px 3px"] {
+            assert_eq!(
+                block.set_property("contain-intrinsic-size", invalid, false),
+                SetResult::Invalid,
+                "{invalid}"
+            );
+        }
+        let mut block = parsed("stop-opacity: 50%");
+        assert_eq!(block.property_value("stop-opacity"), "0.5");
+        block.set_property("stop-opacity", "1.5", false);
+        assert_eq!(block.css_text(), "stop-opacity: 1.5;");
+        assert_eq!(
+            super::super::carried::computed("stop-opacity", "1.5").as_deref(),
+            Some("1")
+        );
+    }
+
+    #[test]
+    fn carries_pointer_events_keywords_only() {
+        let mut block = parsed("Pointer-Events: ALL; pointer-events: none");
+        // `none` needs no carrier, and the earlier keyword's goes with the declaration.
+        assert_eq!(block.css_text(), "pointer-events: none;");
+        assert_eq!(block.property_value("pointer-events"), "none");
+        assert_eq!(block.length(), 1);
+        block.set_property("pointer-events", "bounding-box", false);
+        assert_eq!(block.property_value("pointer-events"), "bounding-box");
+        block.set_property("pointer-events", "none", false);
+        assert_eq!(block.property_value("pointer-events"), "none");
+        assert_eq!(block.css_text(), "pointer-events: none;");
+        block.set_property("pointer-events", "var(--PE)", false);
+        assert_eq!(block.property_value("pointer-events"), "var(--PE)");
+    }
+
+    #[test]
     fn serializes_text_emphasis_like_chromium() {
         for (css, text, value) in [
             ("text-emphasis: filled", "text-emphasis: filled;", "filled"),
@@ -1298,7 +1411,7 @@ pub fn supports(condition_or_property: &str, value: Option<&str>) -> bool {
         }
         Some(value) => {
             // Stylo's Servo build parses only `auto` and `none` for `pointer-events`; the
-            // SVG keywords hold as in Chromium (see `carry_svg_pointer_events`).
+            // SVG keywords hold as in Chromium (see `carry_pointer_events`).
             let value = if condition_or_property.eq_ignore_ascii_case("pointer-events")
                 && super::is_svg_pointer_events_keyword(&value.trim().to_ascii_lowercase())
             {

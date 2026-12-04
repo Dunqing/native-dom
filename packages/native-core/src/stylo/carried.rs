@@ -118,6 +118,39 @@ const CARRIED: &[Carried] = &[
         inherits: true,
         computed_initial: "0px",
     },
+    // `auto` and a length are two components, which need the universal syntax; the
+    // carrier keeps them as specified, so getComputedStyle doesn't resolve `em` or
+    // `calc()` (see docs/design/stylo-servo-gaps.md).
+    Carried {
+        name: "contain-intrinsic-width",
+        syntax: "*",
+        initial: None,
+        inherits: false,
+        computed_initial: "none",
+    },
+    Carried {
+        name: "contain-intrinsic-height",
+        syntax: "*",
+        initial: None,
+        inherits: false,
+        computed_initial: "none",
+    },
+    Carried {
+        name: "contain-intrinsic-block-size",
+        syntax: "*",
+        initial: None,
+        inherits: false,
+        computed_initial: "none",
+    },
+    Carried {
+        name: "contain-intrinsic-inline-size",
+        syntax: "*",
+        initial: None,
+        inherits: false,
+        computed_initial: "none",
+    },
+    // getComputedStyle clamps it to [0, 1]; see `computed`.
+    non_inherited("stop-opacity", "<number>", "1"),
 ];
 
 /// The carried shorthands and their longhands: the box sides in top, right, bottom,
@@ -157,6 +190,10 @@ const SHORTHANDS: &[(&str, &[&str])] = &[
         "scroll-padding-inline",
         &["scroll-padding-inline-start", "scroll-padding-inline-end"],
     ),
+    (
+        "contain-intrinsic-size",
+        &["contain-intrinsic-width", "contain-intrinsic-height"],
+    ),
 ];
 
 /// The logical property groups: `scroll-margin-*` and `scroll-padding-*`, each four
@@ -181,15 +218,17 @@ enum Side {
 }
 
 fn group_side(name: &str) -> Option<(&'static str, Side)> {
-    let name = name.to_ascii_lowercase();
     GROUPS.iter().find_map(|group| {
-        let side = name.strip_prefix(group)?.strip_prefix('-')?;
-        if let Some(at) = PHYSICAL.iter().position(|p| *p == side) {
+        let side = name
+            .get(..group.len())
+            .filter(|prefix| prefix.eq_ignore_ascii_case(group))
+            .and_then(|_| name[group.len()..].strip_prefix('-'))?;
+        if let Some(at) = PHYSICAL.iter().position(|p| p.eq_ignore_ascii_case(side)) {
             Some((*group, Side::Physical(at)))
         } else {
             LOGICAL
                 .iter()
-                .position(|l| *l == side)
+                .position(|l| l.eq_ignore_ascii_case(side))
                 .map(|at| (*group, Side::Logical(at)))
         }
     })
@@ -220,7 +259,12 @@ pub(super) fn precedence(name: &str) -> Vec<(String, &'static str)> {
 
 /// Whether the custom property `custom` (`--…`) is a pair carrier.
 pub(super) fn is_pair_carrier(custom: &str) -> bool {
-    custom.strip_prefix(PREFIX).is_some_and(|rest| {
+    custom.strip_prefix("--").is_some_and(is_pair_carrier_name)
+}
+
+/// `is_pair_carrier` for a custom property's name without its `--`.
+pub(super) fn is_pair_carrier_name(name: &str) -> bool {
+    name.strip_prefix(&PREFIX[2..]).is_some_and(|rest| {
         rest.split_once("--").is_some_and(|(side, logical)| {
             LOGICAL.contains(&logical) && matches!(group_side(side), Some((_, Side::Physical(_))))
         })
@@ -288,37 +332,29 @@ pub(super) fn carried_name(custom: &str) -> Option<&'static str> {
     carried(name).map(|c| c.name)
 }
 
-/// The top-level space-separated components of `value`.
+/// The top-level space-separated components of `value`, without comments.
 fn components(value: &str) -> Vec<&str> {
     let mut out = Vec::new();
-    let mut depth = 0usize;
-    let mut quote = None;
-    let mut start = None;
-    for (i, c) in value.char_indices() {
-        match (quote, c) {
-            (Some(q), _) if c == q => quote = None,
-            (Some(_), _) => {}
-            (None, '"' | '\'') => {
-                quote = Some(c);
-                start.get_or_insert(i);
-            }
-            (None, '(') => {
-                depth += 1;
-                start.get_or_insert(i);
-            }
-            (None, ')') => depth = depth.saturating_sub(1),
-            (None, c) if c.is_whitespace() && depth == 0 => {
-                if let Some(s) = start.take() {
-                    out.push(&value[s..i]);
-                }
-            }
-            _ => {
-                start.get_or_insert(i);
-            }
+    let mut parser = cssparser::Parser::new(value);
+    loop {
+        parser.skip_whitespace();
+        let start = parser.position();
+        let Ok(token) = parser.next() else {
+            break;
+        };
+        if matches!(
+            token,
+            cssparser::Token::Function(_)
+                | cssparser::Token::ParenthesisBlock
+                | cssparser::Token::SquareBracketBlock
+                | cssparser::Token::CurlyBracketBlock
+        ) {
+            let _ = parser.parse_nested_block(|nested| {
+                while nested.next().is_ok() {}
+                Ok::<(), cssparser::ParseError<()>>(())
+            });
         }
-    }
-    if let Some(s) = start {
-        out.push(&value[s..]);
+        out.push(parser.slice_from(start));
     }
     out
 }
@@ -341,6 +377,29 @@ pub(super) fn expand(name: &str, value: &str) -> Option<Vec<(&'static str, Strin
         );
     }
     let parts = components(value);
+    // `contain-intrinsic-size` gives each side as `auto` and what follows it, or one
+    // component.
+    let grouped: Vec<&str>;
+    let parts = if longhands[0] == "contain-intrinsic-width" {
+        let mut sides = Vec::new();
+        let mut i = 0;
+        while i < parts.len() {
+            let side_end = if parts[i].eq_ignore_ascii_case("auto") {
+                i + 2
+            } else {
+                i + 1
+            };
+            let last = parts.get(side_end - 1)?;
+            let start = parts[i].as_ptr() as usize - value.as_ptr() as usize;
+            let end = last.as_ptr() as usize - value.as_ptr() as usize + last.len();
+            sides.push(&value[start..end]);
+            i = side_end;
+        }
+        grouped = sides;
+        &grouped
+    } else {
+        &parts
+    };
     let sides: Vec<&str> = match (longhands.len(), parts.as_slice()) {
         (4, [a]) => vec![a, a, a, a],
         (4, [a, b]) => vec![a, b, a, b],
@@ -363,14 +422,17 @@ pub(super) fn expand(name: &str, value: &str) -> Option<Vec<(&'static str, Strin
 
 /// Whether `value` holds a `var()` or `env()`, which makes it valid until substitution.
 fn is_pending(value: &str) -> bool {
-    let lower = value.to_ascii_lowercase();
-    lower.contains("var(") || lower.contains("env(")
+    let bytes = value.as_bytes();
+    bytes.windows(4).any(|w| {
+        w[3] == b'(' && (w[..3].eq_ignore_ascii_case(b"var") || w[..3].eq_ignore_ascii_case(b"env"))
+    })
 }
 
 /// The value of a declaration of the carried longhand `name` as Chromium keeps it, or
 /// `None` when Chromium rejects the value (the declaration is dropped). Keywords are
-/// lowercased, and `scroll-snap-type` and `scroll-snap-align` drop the components
-/// Chromium omits (the default `proximity`, a repeated alignment).
+/// lowercased, lengths serialized as Chromium does (`0px`, `calc(3px)`), and
+/// `scroll-snap-type` and `scroll-snap-align` drop the components Chromium omits (the
+/// default `proximity`, a repeated alignment).
 fn normalize(name: &str, value: &str) -> Option<String> {
     if is_pending(value) || super::is_css_wide_keyword(value) {
         return Some(value.to_owned());
@@ -384,19 +446,25 @@ fn normalize(name: &str, value: &str) -> Option<String> {
         [word] if keywords.contains(word) => Some((*word).to_owned()),
         _ => None,
     };
+    // A value of the longhand `stand_in`, which has the same grammar, as it serializes.
+    let like = |stand_in: &str| super::declarations::canonical_value(stand_in, value);
     match name {
-        _ if name.starts_with("scroll-margin-") => {
-            super::declarations::parses_as_longhand("outline-offset", value)
-                .then(|| value.to_owned())
+        _ if name.starts_with("scroll-margin-") => like("outline-offset"),
+        _ if name.starts_with("scroll-padding-") => match words.as_slice() {
+            ["auto"] => Some("auto".to_owned()),
+            _ => like("padding-top"),
+        },
+        _ if name.starts_with("contain-intrinsic-") => {
+            // `none`, a non-negative length, or either after `auto`.
+            let (auto, rest) = match words.as_slice() {
+                ["auto", _] => ("auto ", components(value)[1]),
+                [_] => ("", value),
+                _ => return None,
+            };
+            let rest = super::declarations::canonical_value("perspective", rest)?;
+            Some(format!("{auto}{rest}"))
         }
-        _ if name.starts_with("scroll-padding-") => {
-            if value.eq_ignore_ascii_case("auto") {
-                Some("auto".to_owned())
-            } else {
-                super::declarations::parses_as_longhand("padding-top", value)
-                    .then(|| value.to_owned())
-            }
-        }
+        "stop-opacity" => like("opacity"),
         "scrollbar-gutter" => match words.as_slice() {
             ["auto"] => Some("auto".to_owned()),
             ["stable"] => Some("stable".to_owned()),
@@ -440,8 +508,7 @@ fn normalize(name: &str, value: &str) -> Option<String> {
         }
         "-webkit-text-stroke-width" => match words.as_slice() {
             [keyword @ ("thin" | "medium" | "thick")] => Some((*keyword).to_owned()),
-            _ => super::declarations::parses_as_longhand("outline-width", value)
-                .then(|| value.to_owned()),
+            _ => like("outline-width"),
         },
         _ => Some(value.to_owned()),
     }
@@ -518,6 +585,12 @@ pub(super) fn computed(name: &str, carrier_value: &str) -> Option<String> {
     } else if carried.name == "resize" && value == "auto" {
         // Chromium computes its `resize: auto` to `both`.
         "both".to_owned()
+    } else if carried.name == "stop-opacity" {
+        // Chromium clamps the computed value to [0, 1].
+        match value.parse::<f32>() {
+            Ok(number) => super::profile::chromium::chromium_number(number.clamp(0.0, 1.0).into()),
+            Err(_) => value.to_owned(),
+        }
     } else if carried.name == "-webkit-text-stroke-width" {
         // The widths Chromium 158 reports for the keywords.
         match value {
@@ -540,7 +613,7 @@ pub(super) fn computed_names() -> impl Iterator<Item = &'static str> {
 /// Finds the end of a declaration value starting at `start`: the `;` or `}` that ends
 /// it outside parentheses, brackets and strings, the `)` that closes an enclosing
 /// `@supports` condition, or the end of the text.
-fn value_end(css: &str, start: usize) -> usize {
+pub(super) fn value_end(css: &str, start: usize) -> usize {
     let bytes = css.as_bytes();
     let mut depth = 0usize;
     let mut i = start;
@@ -589,6 +662,101 @@ fn comment_end(bytes: &[u8], start: usize) -> usize {
     }
 }
 
+/// `value_end` for a custom property's value, which may hold `{}` blocks: the `;` that
+/// ends it outside blocks, parentheses and strings, the `}`, `]` or `)` that closes an
+/// enclosing one, or the end of the text.
+pub(super) fn custom_value_end(css: &str, start: usize) -> usize {
+    let bytes = css.as_bytes();
+    let mut depth = 0usize;
+    let mut i = start;
+    while i < bytes.len() {
+        match bytes[i] {
+            b'"' | b'\'' => {
+                i = string_end(bytes, i);
+                continue;
+            }
+            b'\\' => i += 1,
+            b'/' if bytes.get(i + 1) == Some(&b'*') => {
+                i = comment_end(bytes, i);
+                continue;
+            }
+            b'(' | b'[' | b'{' => depth += 1,
+            b')' | b']' | b'}' if depth == 0 => return i,
+            b')' | b']' | b'}' => depth -= 1,
+            b';' if depth == 0 => return i,
+            _ => {}
+        }
+        i += 1;
+    }
+    bytes.len()
+}
+
+/// `text` without trailing whitespace and comments.
+fn trim_end_comments(mut text: &str) -> &str {
+    loop {
+        text = text.trim_end();
+        match text.strip_suffix("*/").and_then(|rest| rest.rfind("/*")) {
+            Some(at) => text = &text[..at],
+            None => return text,
+        }
+    }
+}
+
+/// A declaration's text after its colon, split into the value and whether it ends in
+/// `!important`, which CSS lets whitespace and comments separate (`! important`).
+fn split_priority(raw: &str) -> (&str, bool) {
+    const IMPORTANT: &str = "important";
+    let text = trim_end_comments(raw);
+    let at = text.len().wrapping_sub(IMPORTANT.len());
+    if text.is_char_boundary(at) && text[at..].eq_ignore_ascii_case(IMPORTANT) {
+        if let Some(value) = trim_end_comments(&text[..at]).strip_suffix('!') {
+            return (value.trim(), true);
+        }
+    }
+    (raw.trim(), false)
+}
+
+/// Whether `css` contains one of `needles` (lowercase), ignoring ASCII case.
+fn contains_any_ignoring_case(css: &str, needles: &[&str]) -> bool {
+    if !css.bytes().any(|b| b.is_ascii_uppercase()) {
+        return needles.iter().any(|needle| css.contains(needle));
+    }
+    if css.len() <= 512 {
+        // An inline style: a lowercase copy on the stack.
+        let mut buffer = [0u8; 512];
+        let lower = &mut buffer[..css.len()];
+        lower.copy_from_slice(css.as_bytes());
+        lower.make_ascii_lowercase();
+        // Lowercasing ASCII bytes keeps UTF-8 valid.
+        let lower = std::str::from_utf8(lower).unwrap_or_default();
+        return needles.iter().any(|needle| lower.contains(needle));
+    }
+    // Lowercase copies of chunks that overlap by the longest needle.
+    const CHUNK: usize = 16 * 1024;
+    let overlap = needles.iter().map(|needle| needle.len()).max().unwrap_or(0);
+    let mut lower = String::with_capacity(CHUNK.min(css.len()) + overlap + 4);
+    let mut start = 0;
+    loop {
+        let mut end = (start + CHUNK + overlap).min(css.len());
+        while !css.is_char_boundary(end) {
+            end += 1;
+        }
+        lower.clear();
+        lower.push_str(&css[start..end]);
+        lower.make_ascii_lowercase();
+        if needles.iter().any(|needle| lower.contains(needle)) {
+            return true;
+        }
+        if end == css.len() {
+            return false;
+        }
+        start += CHUNK;
+        while !css.is_char_boundary(start) {
+            start += 1;
+        }
+    }
+}
+
 /// Where a declaration of `name` sits: in a declaration block (or a declaration list),
 /// or in an `@supports` condition (`CSS.supports()`'s included).
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -599,24 +767,26 @@ pub(super) enum Context {
 
 /// Calls `rewrite` with each declaration in `css` (a declaration list or a whole
 /// stylesheet, or with `condition`, a bare supports condition such as
-/// `not (resize: both)`) whose name contains one of `needles`, and
-/// replaces the declaration, value and `!important` included, with what it returns.
+/// `not (resize: both)`) whose name `wants` accepts, and replaces the declaration,
+/// value and `!important` included, with what it returns. `needles` (lowercase) is a
+/// prefilter: text that contains none of them, in any case, is returned as it is.
 /// `rewrite` gets the name, the value without `!important`, and the priority (`""` or
 /// `" !important"`).
 ///
 /// It is a scanner, not a parser, but it follows CSS syntax far enough that only
 /// declarations count: a name starts a declaration only after `{` or `;` (or at the
 /// start, or after `(` in an `@supports` prelude or an `@import`'s `supports()`), never
-/// inside a string, comment,
-/// selector, url or function, so `[data-x="a;resize: both"]` and `content: "resize:
-/// both"` stay as they are.
-pub(super) fn rewrite_declarations<'a>(
+/// inside a string, comment, selector, url, function or custom property value, so
+/// `[data-x="a;resize: both"]`, `content: "resize: both"` and `--x: {resize: both}` stay
+/// as they are.
+fn rewrite_declarations<'a>(
     css: &'a str,
     needles: &[&str],
     condition: bool,
+    wants: impl Fn(&str) -> bool,
     mut rewrite: impl FnMut(&str, &str, &str, Context) -> Option<String>,
 ) -> Cow<'a, str> {
-    if !needles.iter().any(|needle| css.contains(needle)) {
+    if !contains_any_ignoring_case(css, needles) {
         return Cow::Borrowed(css);
     }
     let bytes = css.as_bytes();
@@ -704,9 +874,6 @@ pub(super) fn rewrite_declarations<'a>(
                     continue;
                 };
                 let name = &css[name_start..end];
-                if !needles.iter().any(|needle| name.contains(needle)) {
-                    continue;
-                }
                 let mut colon = end;
                 while colon < bytes.len() && bytes[colon].is_ascii_whitespace() {
                     colon += 1;
@@ -714,14 +881,17 @@ pub(super) fn rewrite_declarations<'a>(
                 if bytes.get(colon) != Some(&b':') {
                     continue;
                 }
+                if name.starts_with("--") {
+                    // A custom property's value is not CSS to rewrite, braces and all.
+                    i = custom_value_end(css, colon + 1);
+                    continue;
+                }
+                if !wants(name) {
+                    continue;
+                }
                 let value_stop = value_end(css, colon + 1);
-                let raw = &css[colon + 1..value_stop];
-                let (value, important) = match raw.to_ascii_lowercase().rfind("!important") {
-                    Some(at) if raw[at + "!important".len()..].trim().is_empty() => {
-                        (raw[..at].trim(), " !important")
-                    }
-                    _ => (raw.trim(), ""),
-                };
+                let (value, important) = split_priority(&css[colon + 1..value_stop]);
+                let important = if important { " !important" } else { "" };
                 let Some(replacement) = rewrite(name, value, important, context) else {
                     continue;
                 };
@@ -742,149 +912,333 @@ pub(super) fn rewrite_declarations<'a>(
     Cow::Owned(out)
 }
 
-/// Rewrites declarations of carried properties in `css` (a declaration list, a whole
-/// stylesheet or a supports condition) to declarations of their carriers. Invalid
-/// values stay as they are, so Stylo drops the declaration (or a supports condition
-/// on it fails) as Chromium does.
+/// Rewrites declarations Stylo's Servo build drops in `css` (a declaration list, a
+/// whole stylesheet or a supports condition) into ones it keeps: those of carried
+/// properties to declarations of their carriers, and the SVG `pointer-events` keywords
+/// (see `super::carry_pointer_events`). Invalid values stay as they are, so Stylo drops
+/// the declaration (or a supports condition on it fails) as Chromium does.
 pub(super) fn carry(css: &str, condition: bool) -> Cow<'_, str> {
     const NEEDLES: &[&str] = &[
-        "scroll-margin",
-        "scroll-padding",
-        "scroll-snap",
-        "scrollbar-gutter",
+        // `scroll-margin`, `scroll-padding`, `scroll-snap`, `scrollbar-gutter`.
+        "scroll",
         "content-visibility",
         "text-stroke-width",
         "resize",
         "overflow-anchor",
         "field-sizing",
+        "contain-intrinsic",
+        "stop-opacity",
+        "pointer-events",
     ];
+    let pointer_events = |name: &str| name.eq_ignore_ascii_case("pointer-events");
     rewrite_declarations(
         css,
         NEEDLES,
         condition,
+        |name| is_carried(name) || pointer_events(name),
         |name, value, important, context| {
+            if pointer_events(name) {
+                let value = match components(value).as_slice() {
+                    [keyword] => *keyword,
+                    _ => value,
+                };
+                return super::carry_pointer_events(value, important, context);
+            }
             let sides = expand(name, value)?;
             if context == Context::Supports {
-                // The condition holds: name the property itself (a shorthand too), which
-                // `uncarry` turns back into the condition as written.
-                return Some(format!("{}: {value}", carrier(&name.to_ascii_lowercase())));
+                // The condition holds: name the property itself (a shorthand too), as
+                // written, which `uncarry` turns back into the condition as written. A
+                // custom property's declaration always holds.
+                return Some(format!("{PREFIX}{name}: {value}"));
             }
-            let declarations: Vec<String> = sides
-                .iter()
-                .map(|(longhand, side)| format!("{}: {side}{important}", carrier(longhand)))
-                .chain(sides.iter().flat_map(|(longhand, _)| {
-                    precedence(longhand)
-                        .into_iter()
-                        .map(|(pair, value)| format!("{pair}: {value}{important}"))
-                }))
-                .collect();
-            Some(declarations.join("; "))
+            let mut declarations = String::new();
+            for (longhand, side) in &sides {
+                if !declarations.is_empty() {
+                    declarations.push_str("; ");
+                }
+                declarations.push_str(&format!("{}: {side}{important}", carrier(longhand)));
+            }
+            for (longhand, _) in &sides {
+                for (pair, value) in precedence(longhand) {
+                    declarations.push_str(&format!("; {pair}: {value}{important}"));
+                }
+            }
+            Some(declarations)
         },
     )
 }
 
-/// Serialized CSS without the pair carriers' declarations (see `GROUPS`).
-fn strip_pair_carriers(css: String) -> String {
-    let mut out = css;
-    for group in GROUPS {
-        if !out.contains(&format!("{PREFIX}{group}-")) {
-            continue;
+/// A carried longhand of a shorthand in the text `uncarry` writes.
+struct CarriedSide {
+    /// The index of its shorthand in `SHORTHANDS`, and its own in the shorthand's.
+    shorthand: usize,
+    side: usize,
+    /// The range of its declaration, and of its value without the priority, in the
+    /// output.
+    declaration: std::ops::Range<usize>,
+    value: std::ops::Range<usize>,
+    important: bool,
+}
+
+/// Pending changes to one declaration block of the text `uncarry` writes, applied when
+/// the block ends: the carried longhands of a shorthand (see `SHORTHANDS`) and the SVG
+/// `pointer-events` keyword, whose positions in the output are known only by then.
+#[derive(Default)]
+struct BlockEdits {
+    /// The carried longhands of a shorthand the block holds.
+    sides: Vec<CarriedSide>,
+    /// The value range of the block's `pointer-events` declaration.
+    pointer_events: Option<std::ops::Range<usize>>,
+    /// The SVG keyword the block's `pointer-events` carrier holds.
+    keyword: Option<&'static str>,
+    /// The edits, as (range, replacement): `None` removes the declaration in the range.
+    edits: Vec<(std::ops::Range<usize>, Option<String>)>,
+}
+
+impl BlockEdits {
+    /// Applies the block's edits to `out`, whose text from the block's start is final.
+    fn finish(&mut self, out: &mut String) {
+        if let (Some(keyword), Some(range)) = (self.keyword, self.pointer_events.clone()) {
+            if &out[range.clone()] == "auto" {
+                self.edits.push((range, Some(keyword.to_owned())));
+            }
         }
-        for physical in 0..4 {
-            for logical in 0..4 {
-                let from = format!("{}: ", pair_carrier(group, physical, logical));
-                while let Some(at) = out.find(&from) {
-                    let end = out[at..].find(';').map_or(out.len(), |len| at + len + 1);
-                    // The space after it, or before it when it ends the text.
-                    let (at, end) = if out[end..].starts_with(' ') {
-                        (at, end + 1)
-                    } else if end == out.len() && out[..at].ends_with(' ') {
-                        (at - 1, end)
-                    } else {
-                        (at, end)
-                    };
-                    out.replace_range(at..end, "");
+        if self.sides.len() > 1 {
+            self.fold(out);
+        }
+        self.edits
+            .sort_by_key(|(range, _)| std::cmp::Reverse(range.start));
+        for (range, replacement) in self.edits.drain(..) {
+            match replacement {
+                Some(text) => out.replace_range(range, &text),
+                None => remove_declaration(out, range),
+            }
+        }
+        self.sides.clear();
+        self.pointer_events = None;
+        self.keyword = None;
+    }
+
+    /// Folds the longhands of each shorthand the block holds whole, with one priority,
+    /// into the shorthand, where its first longhand was (as CSSOM serializes a block).
+    fn fold(&mut self, out: &str) {
+        for (index, (shorthand, longhands)) in SHORTHANDS.iter().enumerate() {
+            let mut found: [Option<usize>; 4] = [None; 4];
+            for (at, side) in self.sides.iter().enumerate() {
+                if side.shorthand == index {
+                    found[side.side] = Some(at);
                 }
+            }
+            let Some(found) = found[..longhands.len()]
+                .iter()
+                .copied()
+                .collect::<Option<Vec<usize>>>()
+            else {
+                continue;
+            };
+            let important = self.sides[found[0]].important;
+            if found
+                .iter()
+                .any(|at| self.sides[*at].important != important)
+            {
+                continue;
+            }
+            let values: Vec<String> = found
+                .iter()
+                .map(|at| out[self.sides[*at].value.clone()].to_owned())
+                .collect();
+            let Some(combined) = combine(&values) else {
+                continue;
+            };
+            let first = *found
+                .iter()
+                .min_by_key(|at| self.sides[**at].declaration.start)
+                .unwrap_or(&found[0]);
+            let priority = if important { " !important" } else { "" };
+            for at in &found {
+                let range = self.sides[*at].declaration.clone();
+                let replacement =
+                    (*at == first).then(|| format!("{shorthand}: {combined}{priority};"));
+                self.edits.push((range, replacement));
             }
         }
     }
-    out
 }
 
-/// Turns the carrier declarations in serialized CSS back into the carried properties,
-/// combining all four sides of a box shorthand into it.
+/// Removes the declaration in `range` from `out`, with the space after it, or before it
+/// when none follows.
+fn remove_declaration(out: &mut String, range: std::ops::Range<usize>) {
+    let (start, end) = if out.as_bytes().get(range.end) == Some(&b' ') {
+        (range.start, range.end + 1)
+    } else if range.start > 0 && out.as_bytes()[range.start - 1] == b' ' {
+        (range.start - 1, range.end)
+    } else {
+        (range.start, range.end)
+    };
+    out.replace_range(start..end, "");
+}
+
+/// Turns the carrier declarations in serialized CSS (a declaration block, rules or a
+/// supports condition) back into the declarations they carry, in one pass: carriers
+/// take their property's name, the pair carriers and the `pointer-events` carrier go
+/// (an SVG keyword replacing the `auto` Stylo holds), and the longhands of a carried
+/// shorthand fold into it as CSSOM folds a shorthand's longhands.
 pub(super) fn uncarry(css: String) -> String {
     if !css.contains(PREFIX) {
         return css;
     }
-    let mut out = strip_pair_carriers(css);
-    // A supports condition names a shorthand's carrier (see `carry`).
-    for (shorthand, _) in SHORTHANDS {
-        let from = format!("{}: ", carrier(shorthand));
-        if out.contains(&from) {
-            out = out.replace(&from, &format!("{shorthand}: "));
-        }
-    }
-    for carried in CARRIED {
-        let from = format!("{}: ", carrier(carried.name));
-        if out.contains(&from) {
-            out = out.replace(&from, &format!("{}: ", carried.name));
-        }
-    }
-    for (shorthand, longhands) in SHORTHANDS {
-        let first = format!("{}: ", longhands[0]);
-        let Some(at) = out.find(&first) else {
-            continue;
-        };
-        // The longhands, consecutive and with the same priority.
-        let mut cursor = at;
-        let mut values = Vec::new();
-        let mut important = None;
-        let mut matched = true;
-        for longhand in longhands.iter() {
-            let prefix = format!("{longhand}: ");
-            if !out[cursor..].starts_with(&prefix) {
-                matched = false;
-                break;
+    let bytes = css.as_bytes();
+    let ident_char = |b: u8| b.is_ascii_alphanumeric() || b == b'-' || b == b'_' || b >= 0x80;
+    let mut out = String::with_capacity(css.len());
+    let mut block = BlockEdits::default();
+    // Where a declaration may start, and whether it is in a supports condition.
+    let mut start = Some(Context::Block);
+    let mut copied = 0;
+    let mut i = 0;
+    while i < bytes.len() {
+        let b = bytes[i];
+        match b {
+            b'"' | b'\'' => {
+                i = string_end(bytes, i);
+                start = None;
+                continue;
             }
-            let value_start = cursor + prefix.len();
-            let Some(len) = out[value_start..].find(';') else {
-                matched = false;
-                break;
-            };
-            let raw = &out[value_start..value_start + len];
-            let (value, is_important) = match raw.strip_suffix(" !important") {
-                Some(value) => (value, true),
-                None => (raw, false),
-            };
-            if *important.get_or_insert(is_important) != is_important {
-                matched = false;
-                break;
+            b'{' | b'}' => {
+                out.push_str(&css[copied..i]);
+                copied = i;
+                block.finish(&mut out);
+                start = Some(Context::Block);
             }
-            values.push(value.to_owned());
-            cursor = value_start + len + 1;
-            if out[cursor..].starts_with(' ') {
-                cursor += 1;
+            b';' => start = Some(Context::Block),
+            b'(' => start = Some(Context::Supports),
+            _ if b.is_ascii_whitespace() => {}
+            _ if ident_char(b) && start.is_some() => {
+                let context = start.take().unwrap_or(Context::Block);
+                let name_start = i;
+                let mut end = i;
+                while end < bytes.len() && ident_char(bytes[end]) {
+                    end += 1;
+                }
+                i = end;
+                let name = &css[name_start..end];
+                if !css[end..].starts_with(": ") {
+                    continue;
+                }
+                let value_start = end + 2;
+                let carried = name.strip_prefix(PREFIX);
+                let value_stop = if name.starts_with("--") && carried.is_none() {
+                    custom_value_end(&css, value_start)
+                } else {
+                    value_end(&css, value_start)
+                };
+                let decl_end = if bytes.get(value_stop) == Some(&b';') {
+                    value_stop + 1
+                } else {
+                    value_stop
+                };
+                let raw = &css[value_start..value_stop];
+                let (value, important) = match raw.strip_suffix(" !important") {
+                    Some(value) => (value, true),
+                    None => (raw, false),
+                };
+                i = decl_end;
+                // After the `;` that ends it, another declaration may start.
+                start = (decl_end > value_stop).then_some(Context::Block);
+                let Some(carried) = carried else {
+                    if name == "pointer-events" && context == Context::Block {
+                        let at = out.len() + (value_start - copied);
+                        block.pointer_events = Some(at..at + value.len());
+                    }
+                    continue;
+                };
+                out.push_str(&css[copied..name_start]);
+                copied = decl_end;
+                let pair = is_pair_carrier(name);
+                if context == Context::Block && (pair || carried == "pointer-events") {
+                    if !pair {
+                        block.keyword = SVG_POINTER_EVENTS
+                            .iter()
+                            .find(|keyword| **keyword == value)
+                            .copied();
+                    }
+                    // Drop it, with the space after it (or before it, at the end).
+                    if bytes.get(decl_end) == Some(&b' ') {
+                        copied += 1;
+                        i += 1;
+                    } else if !matches!(bytes.get(decl_end), Some(b'}')) && out.ends_with(' ') {
+                        out.pop();
+                    }
+                    continue;
+                }
+                let real = if carried.eq_ignore_ascii_case("pointer-events") {
+                    "pointer-events"
+                } else {
+                    match carried_name(name).or_else(|| {
+                        SHORTHANDS
+                            .iter()
+                            .find(|(shorthand, _)| shorthand.eq_ignore_ascii_case(carried))
+                            .map(|(shorthand, _)| *shorthand)
+                    }) {
+                        Some(real) => real,
+                        None => {
+                            // Not a carrier: copy it as it is.
+                            out.push_str(&css[name_start..decl_end]);
+                            continue;
+                        }
+                    }
+                };
+                let at = out.len();
+                // A supports condition keeps the name as written (see `carry`).
+                out.push_str(if context == Context::Supports {
+                    carried
+                } else {
+                    real
+                });
+                out.push_str(&css[end..decl_end]);
+                if context == Context::Block {
+                    let side = SHORTHANDS
+                        .iter()
+                        .enumerate()
+                        .find_map(|(index, (_, longhands))| {
+                            longhands
+                                .iter()
+                                .position(|longhand| *longhand == real)
+                                .map(|side| (index, side))
+                        });
+                    if let Some((index, side)) = side {
+                        let value_at = at + real.len() + 2;
+                        block.sides.push(CarriedSide {
+                            shorthand: index,
+                            side,
+                            declaration: at..out.len(),
+                            value: value_at..value_at + value.len(),
+                            important,
+                        });
+                    }
+                }
+                continue;
             }
+            _ => start = None,
         }
-        if !matched {
-            continue;
-        }
-        let Some(combined) = combine(&values) else {
-            continue;
-        };
-        let priority = if important == Some(true) {
-            " !important"
-        } else {
-            ""
-        };
-        let combined = format!("{shorthand}: {combined}{priority};");
-        let end = out[..cursor].trim_end().len();
-        let trailing = if end < cursor { " " } else { "" };
-        out.replace_range(at..cursor, &format!("{combined}{trailing}"));
+        i += 1;
     }
+    out.push_str(&css[copied..]);
+    block.finish(&mut out);
     out
 }
+
+/// The SVG `pointer-events` keywords (see `super::is_svg_pointer_events_keyword`).
+const SVG_POINTER_EVENTS: [&str; 9] = [
+    "visiblepainted",
+    "visiblefill",
+    "visiblestroke",
+    "visible",
+    "painted",
+    "fill",
+    "stroke",
+    "all",
+    "bounding-box",
+];
 
 #[cfg(test)]
 mod tests {
@@ -892,9 +1246,15 @@ mod tests {
 
     /// `carry` without the pair carriers (see `logical_sides_carry_their_precedence`).
     fn carry(css: &str) -> String {
-        // Serialized declarations end with `;`, as `strip_pair_carriers` expects.
-        let out = strip_pair_carriers(format!("{};", super::carry(css, false)));
-        out.strip_suffix(';').unwrap_or(&out).to_owned()
+        super::carry(css, false)
+            .split("; ")
+            .filter(|declaration| {
+                !declaration
+                    .split_once(':')
+                    .is_some_and(|(name, _)| is_pair_carrier(name.trim()))
+            })
+            .collect::<Vec<_>>()
+            .join("; ")
     }
 
     #[test]

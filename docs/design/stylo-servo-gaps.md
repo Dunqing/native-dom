@@ -37,6 +37,8 @@ Chromium's initial value when nothing declares the property.
 | `scroll-snap-type`, `scroll-snap-align`, `scroll-snap-stop` | reka-ui's Carousel (inline styles read back)                                |
 | `overflow-anchor`                                           | reka-ui's Drawer (saved and restored inline)                                |
 | `field-sizing`                                              | Vuetify's VTextarea auto-grow (layout sizes text controls to their content) |
+| `contain-intrinsic-size` and its four longhands             | Mattermost's SizeAwareImage placeholders (inline style read back)           |
+| `stop-opacity`                                              | Preact's SVG tests (inline style read back)                                 |
 
 The list came from instrumenting the realworld suites (nuxt-ui, reka-ui-core,
 element-plus, tldraw, TanStack Query): these were the only Gecko-only
@@ -52,11 +54,26 @@ records which was declared later: a logical declaration sets `l` in its four
 pairs, a physical one resets its four, and getComputedStyle reads the pair of a
 side and the logical side its writing mode maps to it. CSSOM hides the pairs.
 
+A carried declaration is matched by name in any case (`RESIZE: both`), its
+`!important` may be spelled `! important` or with comments, and its value is kept
+as Chromium serializes it: keywords lowercased and comments dropped, lengths
+through a longhand of the same grammar (`0` as `0px`, `calc(1px + 2px)` as
+`calc(3px)`, `+.5em` as `0.5em`). A custom property's value is never rewritten,
+braces included. Serialization folds the four sides of `scroll-margin` and
+`scroll-padding` (and the two of each axis and of `contain-intrinsic-size`) into
+the shorthand wherever they sit in the block, as CSSOM folds a shorthand.
+
 Limits of carrying: a CSS-wide keyword on a logical side inherits the parent's
-logical carrier, not the parent's mapped physical side; a carried declaration's value is checked against its syntax only
-when it is computed, so CSSOM accepts values Chromium rejects; and
-`scrollbar-gutter`, `scroll-snap-type` and `scroll-snap-align` take any value,
-since their multi-keyword forms have no `@property` syntax.
+logical carrier, not the parent's mapped physical side; a shorthand with more
+than one `var()` (`scroll-margin: var(--a) var(--b)`) gives every side the whole
+value, so each side computes to its initial value and a longhand reads the
+shorthand's text, where Chromium substitutes per side and reads the longhands as
+""; `contain-intrinsic-*` carriers have the universal syntax (`auto 10px` is two
+components), so getComputedStyle reports `1em` and `calc(3px)` as specified
+rather than in pixels, and the logical `contain-intrinsic-block-size` and
+`-inline-size` don't map onto `width` and `height`; and `scrollbar-gutter`,
+`scroll-snap-type` and `scroll-snap-align` take any value, since their
+multi-keyword forms have no `@property` syntax.
 
 ### Unsupported
 
@@ -65,15 +82,14 @@ getComputedStyle reads "". Each can be carried as above once a suite needs it.
 
 `accent-color`, `animation-range`, `break-after`, `break-before`, `break-inside`,
 `clip-rule`, `color-interpolation`, `color-interpolation-filters`, `column-fill`,
-`column-rule` and its longhands, `contain-intrinsic-size` and its longhands,
-`container`, `flood-color`, `flood-opacity`, `font-palette`,
+`column-rule` and its longhands, `container`, `flood-color`, `flood-opacity`, `font-palette`,
 `image-orientation`, `lighting-color`, `marker`, `marker-start`, `marker-mid`,
 `marker-end`, `math-shift`, `offset` and its longhands,
 `page`, `page-break-after`, `page-break-before`, `page-break-inside`,
 `paint-order`, `print-color-adjust`, `scroll-timeline` and its longhands,
 `shape-image-threshold`,
 `shape-margin`, `shape-outside`, `shape-rendering`, `stop-color`,
-`stop-opacity`, `text-anchor`, `text-decoration-skip-ink`, `timeline-scope`,
+`text-anchor`, `text-decoration-skip-ink`, `timeline-scope`,
 `text-wrap` (the shorthand; `text-wrap-mode` is kept), `transform-box`,
 `vector-effect`, `view-timeline` and its longhands, `-webkit-font-smoothing`,
 `-webkit-line-clamp`, `-webkit-tap-highlight-color`, `-webkit-text-stroke`,
@@ -99,14 +115,15 @@ Declarations the Servo build doesn't parse, and drops:
 ## `pointer-events`
 
 Stylo's Servo build parses only `auto` and `none`. Chromium accepts the SVG
-keywords (`visiblePainted`, `all`, …) on any element. Every `pointer-events`
-declaration, `auto`, `none` and the CSS-wide keywords included, is rewritten to
-the value Stylo parses (`auto` for an SVG keyword, how Chromium hit-tests them
-on HTML elements) plus a carrier holding the keyword as written, which
-getComputedStyle and CSSOM report (`carry_svg_pointer_events` in
-`stylo/mod.rs`). Supports conditions aren't rewritten, so
-`CSS.supports("pointer-events", v)` is false for every value and
-`@supports (pointer-events: all)` is false, where Chromium says true.
+keywords (`visiblePainted`, `all`, …) on any element. A declaration of an SVG
+keyword is rewritten to `auto` (how Chromium hit-tests them on HTML elements)
+plus a carrier holding the keyword, which getComputedStyle and CSSOM report
+(`carry_pointer_events` in `stylo/mod.rs`, run by the same scan as the carried
+properties). `auto` and the CSS-wide keywords set the carrier too, so they
+override an inherited SVG keyword. `none`, the most common value, has no carrier:
+readers take Stylo's `none` over the carrier, so a block holding it pays no
+second declaration. In a supports condition an SVG keyword holds, as in
+Chromium.
 
 ## Media features
 

@@ -78,7 +78,12 @@ pub(super) fn serialize_property(
     name: &str,
     property_id: &PropertyId,
 ) -> String {
-    if name == "pointer-events" {
+    // The carrier holds the SVG keyword, unless Stylo's `none` (which has no carrier)
+    // overrides an inherited one.
+    if name == "pointer-events"
+        && styles.get_inherited_ui().pointer_events
+            != style::computed_values::pointer_events::T::None
+    {
         let carried = styles.computed_value_to_string(PropertyDeclarationId::Custom(
             &style::custom_properties::Name::from(&POINTER_EVENTS_CARRIER[2..]),
         ));
