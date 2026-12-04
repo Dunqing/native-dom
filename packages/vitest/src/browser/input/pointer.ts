@@ -7,12 +7,38 @@
 // all with the new position. Presses focus the click-focusable ancestor on
 // mousedown, as Chromium does. Moves carry movementX/Y, and while the page holds the
 // pointer lock, every event goes to the lock element at the position the lock froze.
+//
+// As in Chromium (measured with Playwright's mouse in Chromium 158):
+// - Each move, press and release is its own input event: a press or release whose target
+//   an earlier handler removed or replaced hit-tests its point again.
+// - A compatibility mouse event goes to its pointer event's target, or to the nearest
+//   ancestor still connected when a pointer event handler removed the target; boundary
+//   events count from the hovered element's nearest connected ancestor once it is removed
+//   (with no out event there).
+// - A click needs the pointerdown target still connected; it goes to the nearest common
+//   ancestor of the pointerdown and mouseup targets, or to the capture target.
+// - A cancelled pointerdown holds back mousemove and mouseup until the release.
+// - Pointer capture: the window's capture target for the mouse pointer (id 1) takes the
+//   pointer and mouse events, with gotpointercapture and lostpointercapture around it.
+// - Pointer events carry fractional coordinates, pressure 0.5 while a button is down and
+//   button -1 unless a button changed; mouse events, click and contextmenu carry whole
+//   pixels.
 const w = globalThis as any;
 
+const MOUSE_POINTER_ID = 1;
+
 let hovered: Element | null = null;
+// The hovered element and its flat-tree ancestors when it was hovered: once it's removed,
+// the nearest of them still connected counts as hovered.
+let hoveredChain: Element[] = [];
 let position: Point | null = null;
+// The pointerdown target, for the click.
 let pressedTarget: Element | null = null;
+// The mouse pointer's capture target as of its last event.
+let captureTarget: Element | null = null;
 let buttonsDown = 0;
+// A cancelled pointerdown: Chromium sends no mousemove or mouseup until the release.
+let mouseHeldBack = false;
 let modifierState: Modifiers = {};
 // Where the last move went, which the next move's movementX/Y count from. Chromium's
 // mouse stays where it was across tests and documents, so resetPointer keeps it.
@@ -29,9 +55,12 @@ export function onResetPointer(reset: () => void) {
 export function resetPointer() {
   for (const reset of resets) reset();
   hovered = null;
+  hoveredChain = [];
   position = null;
   pressedTarget = null;
+  captureTarget = null;
   buttonsDown = 0;
+  mouseHeldBack = false;
   modifierState = {};
 }
 
@@ -47,6 +76,13 @@ export function setModifiers(modifiers: Modifiers) {
   modifierState = modifiers;
 }
 
+/**
+ * Playwright's ControlOrMeta: Meta on macOS, Control elsewhere. The page's platform is the
+ * host's (navigator.platform), so the host decides, as for Playwright's Chromium there.
+ */
+export const controlOrMeta = (): string =>
+  (globalThis as any).process?.platform === "darwin" ? "Meta" : "Control";
+
 /** The element and its flat-tree ancestors, innermost first. */
 export function ancestors(el: Element | null): Element[] {
   const out: Element[] = [];
@@ -58,12 +94,73 @@ export function ancestors(el: Element | null): Element[] {
   return out;
 }
 
+// The first of `chain` (an element and its ancestors) still connected.
+const firstConnected = (chain: Element[]): Element | null =>
+  chain.find((e) => e.isConnected) ?? null;
+
 interface Point {
   x: number;
   y: number;
 }
 
+// Without the layout feature (this repository's gate binding) nothing has a box, so
+// actions skip hit tests and go to the elements they were given. A window's layout is
+// fixed when it's created, so one read per document is enough.
+const layoutOf = new WeakMap<Document, boolean>();
+export function hasLayout(doc: Document): boolean {
+  let layout = layoutOf.get(doc);
+  if (layout === undefined) {
+    layout = doc.documentElement.getBoundingClientRect().width > 0;
+    layoutOf.set(doc, layout);
+  }
+  return layout;
+}
+
+/** The topmost element at a point through open shadow roots, as Playwright hits it. */
+export function deepElementFromPoint(doc: any, x: number, y: number): Element | null {
+  let hit: Element | null = doc.elementFromPoint?.(x, y) ?? null;
+  while (hit?.shadowRoot) {
+    const inner: Element | null = hit.shadowRoot.elementFromPoint?.(x, y) ?? null;
+    if (!inner || inner === hit) break;
+    hit = inner;
+  }
+  return hit;
+}
+
+// The element a press or release at `point` goes to: `target` while it's connected; once
+// a handler removed or replaced it, what is hit there now (without layout, or outside the
+// viewport, its nearest connected ancestor). Chromium hit-tests every input event, but
+// Playwright clicks only once the target's box is stable, which actions here don't wait
+// for (docs/design/defaults.md): hit-testing a connected target again would send the
+// release of a click on a popup that is still being positioned elsewhere.
+function hitAgain(target: Element, point: Point): Element {
+  if (target.isConnected) return target;
+  const doc = w.document;
+  const hit = doc && hasLayout(doc) ? deepElementFromPoint(doc, point.x, point.y) : null;
+  return hit ?? firstConnected(ancestors(target)) ?? doc?.body ?? target;
+}
+
 function init(point: Point, extra: Record<string, unknown> = {}) {
+  // Chromium's mouse events (and click and contextmenu) carry whole pixels.
+  const x = Math.floor(point.x);
+  const y = Math.floor(point.y);
+  return {
+    bubbles: true,
+    cancelable: true,
+    composed: true,
+    view: w.window ?? w,
+    clientX: x,
+    clientY: y,
+    screenX: x,
+    screenY: y,
+    buttons: buttonsDown,
+    button: 0,
+    ...modifierState,
+    ...extra
+  };
+}
+
+function pointerInit(point: Point, extra: Record<string, unknown> = {}) {
   return {
     bubbles: true,
     cancelable: true,
@@ -74,24 +171,25 @@ function init(point: Point, extra: Record<string, unknown> = {}) {
     screenX: point.x,
     screenY: point.y,
     buttons: buttonsDown,
-    button: 0,
+    // -1 when no button changed (moves, boundary and capture events).
+    button: -1,
+    pointerId: MOUSE_POINTER_ID,
+    pointerType: "mouse",
+    isPrimary: true,
+    width: 1,
+    height: 1,
+    pressure: buttonsDown ? 0.5 : 0,
     ...modifierState,
     ...extra
   };
 }
 
-function pointerInit(point: Point, extra: Record<string, unknown> = {}) {
-  return init(point, {
-    pointerId: 1,
-    pointerType: "mouse",
-    isPrimary: true,
-    width: 1,
-    height: 1,
-    ...extra
-  });
+// click, auxclick and contextmenu: PointerEvents with a mouse event's whole pixels.
+function clickInit(point: Point, extra: Record<string, unknown>) {
+  return pointerInit(point, init(point, extra));
 }
 
-// Chromium dispatches pointer events, but no mouse events or clicks, to a
+// Chromium dispatches pointer events, but no mouse presses or clicks, to a
 // disabled form control and its descendants.
 function inDisabledControl(target: Element): boolean {
   return ancestors(target).some(
@@ -123,15 +221,18 @@ export function dispatchInput(target: EventTarget, event: Event): boolean {
   return trustedDispatch ? trustedDispatch(target, event) : target.dispatchEvent(event);
 }
 
-function fire(target: Element, type: string, eventInit: Record<string, unknown>, pointer: boolean) {
-  const Ctor = pointer ? (w.PointerEvent ?? w.MouseEvent) : w.MouseEvent;
+function fire(
+  target: EventTarget,
+  type: string,
+  eventInit: Record<string, unknown>,
+  pointer: boolean
+) {
+  const Ctor = pointer ? w.PointerEvent : w.MouseEvent;
   return dispatchInput(target, new Ctor(type, eventInit));
 }
 
-/**
- * The movement from the last move to `point`, in whole pixels as Chromium counts it
- * (truncated positions; the first move has none).
- */
+// The movement from the last move to `point`, in whole pixels as Chromium counts it
+// (truncated positions; the first move has none).
 function movementTo(point: Point) {
   const from = lastMove;
   lastMove = point;
@@ -143,11 +244,86 @@ function movementTo(point: Point) {
     : { movementX: 0, movementY: 0 };
 }
 
-/** The element holding the pointer lock, inside open shadow roots, or null. */
+// The element holding the pointer lock, inside open shadow roots, or null.
 function lockedTarget(): Element | null {
   let el: any = w.document?.pointerLockElement ?? null;
   while (el?.shadowRoot?.pointerLockElement) el = el.shadowRoot.pointerLockElement;
   return el;
+}
+
+interface CaptureChange {
+  lost: EventTarget | null;
+  got: Element | null;
+  target: Element | null;
+}
+
+// Processes the mouse pointer's pending capture in the runtime (events/pointer-capture.ts),
+// before one of its events; with `release`, the implicit release after pointerup.
+function captureChange(release = false): CaptureChange | null {
+  return (userInputHook()?.({
+    type: "pointerCapture",
+    pointerId: MOUSE_POINTER_ID,
+    release
+  }) ?? null) as CaptureChange | null;
+}
+
+// Before a pointer event at `point` over `target`: processes the pending capture
+// (lostpointercapture), then sends the boundary events of a hover change to the capture
+// target or `target`, pointer events, gotpointercapture, then mouse events, as Chromium
+// does. Returns the element the pointer event goes to.
+function enter(target: Element, point: Point, mouseOnly = false, button = -1): Element {
+  const capture = mouseOnly ? null : captureChange();
+  if (!mouseOnly) captureTarget = capture?.target ?? null;
+  if (capture?.lost) {
+    fire(capture.lost, "lostpointercapture", pointerInit(point, { cancelable: false }), true);
+  }
+  const next = capture?.target ?? target;
+  // Once the hovered element is removed, its nearest connected ancestor counts from: the
+  // relatedTarget, with no out event of its own (Chromium).
+  const removed = hovered !== null && !hovered.isConnected;
+  const previous = removed ? firstConnected(hoveredChain) : hovered;
+  const changed = previous !== next;
+  const left = changed ? ancestors(previous) : [];
+  const entered = changed ? ancestors(next) : [];
+  const boundary = (pointer: boolean) => {
+    const prefix = pointer ? "pointer" : "mouse";
+    const make = pointer
+      ? (extra: Record<string, unknown>) => pointerInit(point, { button, ...extra })
+      : (extra: Record<string, unknown>) => init(point, extra);
+    if (previous) {
+      if (!removed) fire(previous, `${prefix}out`, make({ relatedTarget: next }), pointer);
+      for (const e of left) {
+        if (entered.includes(e)) continue;
+        fire(
+          e,
+          `${prefix}leave`,
+          make({ relatedTarget: next, bubbles: false, cancelable: false }),
+          pointer
+        );
+      }
+    }
+    fire(next, `${prefix}over`, make({ relatedTarget: previous }), pointer);
+    for (let i = entered.length - 1; i >= 0; i--) {
+      const e = entered[i]!;
+      if (left.includes(e)) continue;
+      fire(
+        e,
+        `${prefix}enter`,
+        make({ relatedTarget: previous, bubbles: false, cancelable: false }),
+        pointer
+      );
+    }
+  };
+  if (changed && !mouseOnly) boundary(true);
+  if (capture?.got) {
+    fire(capture.got, "gotpointercapture", pointerInit(point, { cancelable: false }), true);
+  }
+  if (changed) boundary(false);
+  if (changed || removed) {
+    hovered = next;
+    hoveredChain = changed ? entered : ancestors(next);
+  }
+  return next;
 }
 
 /**
@@ -165,51 +341,25 @@ export function moveTo(target: Element, point: Point, mouseOnly = false) {
     fire(locked, "mousemove", init(at, movement), false);
     return;
   }
-  const previous = hovered && hovered.isConnected ? hovered : null;
-  if (previous !== target) {
-    const left = ancestors(previous);
-    const entered = ancestors(target);
-    const leaving = left.filter((e) => !entered.includes(e));
-    const entering = entered.filter((e) => !left.includes(e)).reverse();
-    for (const pointer of mouseOnly ? [false] : [true, false]) {
-      const prefix = pointer ? "pointer" : "mouse";
-      const make = pointer ? pointerInit : init;
-      if (previous) {
-        fire(previous, `${prefix}out`, make(point, { relatedTarget: target }), pointer);
-        for (const e of leaving) {
-          fire(
-            e,
-            `${prefix}leave`,
-            make(point, { relatedTarget: target, bubbles: false, cancelable: false }),
-            pointer
-          );
-        }
-      }
-      fire(target, `${prefix}over`, make(point, { relatedTarget: previous }), pointer);
-      for (const e of entering) {
-        fire(
-          e,
-          `${prefix}enter`,
-          make(point, { relatedTarget: previous, bubbles: false, cancelable: false }),
-          pointer
-        );
-      }
-    }
-    hovered = target;
-  }
+  const at = enter(target, point, mouseOnly);
   position = point;
   const movement = movementTo(point);
-  if (!mouseOnly) fire(target, "pointermove", pointerInit(point, movement), true);
-  fire(target, "mousemove", init(point, movement), false);
+  const chain = ancestors(at);
+  if (!mouseOnly) fire(at, "pointermove", pointerInit(point, movement), true);
+  if (mouseHeldBack) return;
+  const mouseTarget = firstConnected(chain);
+  if (mouseTarget) fire(mouseTarget, "mousemove", init(point, movement), false);
 }
 
-// A press or release moves the mouse first only when it isn't there already:
-// Playwright's mouse.down and mouse.up send no move.
-function moveIfNeeded(target: Element, point: Point) {
-  if (lockedTarget()) return;
-  if (hovered !== target || position?.x !== point.x || position?.y !== point.y) {
-    moveTo(target, point);
-  }
+// Where a press or release at `point` goes (hitAgain()), after a move there when the
+// mouse isn't there yet (Playwright's mouse.down and mouse.up send no move), and to the
+// lock element where the lock froze the position while the pointer is locked.
+function pressTarget(target: Element, point: Point): { target: Element; point: Point } {
+  const locked = lockedTarget();
+  if (locked) return { target: locked, point: position ?? { x: 0, y: 0 } };
+  const hit = hitAgain(target, point);
+  if (position?.x !== point.x || position?.y !== point.y) moveTo(hit, point);
+  return { target: enter(hit, point), point };
 }
 
 const FOCUSABLE =
@@ -226,20 +376,14 @@ export function userInputHook(): ((input: Record<string, unknown>) => unknown) |
   return typeof hook === "function" ? hook.bind(ndWindow) : undefined;
 }
 
+// The click-focusable area a press focuses: the nearest focusable ancestor, or a shadow
+// host with delegatesFocus, whose focus() moves focus into its shadow tree.
+const pressFocusable = (el: Element) =>
+  !(el as any).disabled && (el.matches(FOCUSABLE) || (el as any).shadowRoot?.delegatesFocus);
+
 export function focusForPress(target: Element) {
-  const focus =
-    ancestors(target).find((el) => !(el as any).disabled && el.matches(FOCUSABLE)) ?? null;
-  const hook = userInputHook();
-  if (hook) {
-    hook({ type: "press", focus, target });
-    return;
-  }
-  if (focus) {
-    if (w.document.activeElement !== focus) (focus as any).focus?.({ preventScroll: true });
-    return;
-  }
-  const active = w.document.activeElement as any;
-  if (active && active !== w.document.body) active.blur?.();
+  const focus = ancestors(target).find(pressFocusable) ?? null;
+  userInputHook()?.({ type: "press", focus, target });
 }
 
 const buttonBit = (button: number) =>
@@ -247,8 +391,9 @@ const buttonBit = (button: number) =>
 
 // After a primary press, the caret goes to the end of the pressed text, as
 // user-event placed it (Chromium places it at the press point, which for
-// Playwright's center point of a short value is the end); a second press selects
-// the word there and a third the whole text, as Chromium does.
+// Playwright's center point of a short value is the end, and a long value's middle
+// otherwise); a second press selects the word there and a third the whole text, as
+// Chromium does.
 const wordChar = /[\p{L}\p{N}_]/u;
 function wordStart(text: string, end: number): number {
   let start = end;
@@ -256,8 +401,26 @@ function wordStart(text: string, end: number): number {
   return start === end && end > 0 ? end - 1 : start;
 }
 
+// The last text node under `root` with more than white space, searched from the end.
+function lastText(root: Node): Text | null {
+  for (let n = root.lastChild; n; n = n.previousSibling) {
+    if (n.nodeType === 3) {
+      if ((n as Text).data.trim()) return n as Text;
+    } else if (n.nodeType === 1) {
+      const text = lastText(n);
+      if (text) return text;
+    }
+  }
+  return null;
+}
+
+// Chromium keeps the page's selection on a press on a button, a link or a select (and
+// what's inside them), so a copy button or a toolbar's handler still reads it.
+const keepsSelection = (el: Element) => el.matches("button, select, a[href], area[href]");
+
 function placeCaret(target: Element, clickCount: number) {
   const el = target as any;
+  const selection = w.document.getSelection?.();
   if (typeof el.setSelectionRange === "function" && typeof el.value === "string") {
     if (w.document.activeElement !== el) return;
     const value: string = el.value;
@@ -266,19 +429,24 @@ function placeCaret(target: Element, clickCount: number) {
     try {
       el.setSelectionRange(start, end);
     } catch {
-      // Input types without a selection (number, email...).
+      // Input types without a selection (checkbox, number, email...) keep the page's.
+      return;
+    }
+    // The page's selection moves into the text control: Chromium's getSelection() is
+    // then collapsed before it, in its parent.
+    const parent = el.parentNode;
+    if (selection && parent) {
+      selection.collapse(parent, Array.prototype.indexOf.call(parent.childNodes, el));
     }
     return;
   }
-  const selection = w.document.getSelection?.();
-  if (!selection || w.getComputedStyle?.(target)?.userSelect === "none") return;
+  if (!selection || ancestors(target).some(keepsSelection)) return;
+  if (w.getComputedStyle?.(target)?.userSelect === "none") return;
   if (clickCount % 3 === 0) {
     selection.selectAllChildren(target);
     return;
   }
-  const walker = w.document.createTreeWalker(target, 4 /* NodeFilter.SHOW_TEXT */);
-  let last: Text | null = null;
-  for (let n = walker.nextNode(); n; n = walker.nextNode()) if (n.data.trim()) last = n;
+  const last = lastText(target);
   if (!last) {
     selection.collapse(target, target.childNodes.length);
     return;
@@ -292,34 +460,35 @@ function placeCaret(target: Element, clickCount: number) {
   );
 }
 
-/** While the pointer is locked, a press or release goes to the lock element where it froze. */
-function lockedPress(target: Element, point: Point): { target: Element; point: Point } {
-  const locked = lockedTarget();
-  return locked ? { target: locked, point: position ?? { x: 0, y: 0 } } : { target, point };
-}
-
 /**
  * A press at `point` over `target`. `clickCount` is the `detail` Chromium gives
  * the press and its release: Playwright sends it with each input event, so
  * separate clicks never count as a double click.
  */
 export function press(target: Element, point: Point, button = 0, clickCount = 1): boolean {
-  ({ target, point } = lockedPress(target, point));
-  moveIfNeeded(target, point);
+  ({ target, point } = pressTarget(target, point));
   buttonsDown |= buttonBit(button);
   pressedTarget = target;
-  const extra = { button, detail: clickCount };
+  const chain = ancestors(target);
   const allowed = fire(target, "pointerdown", pointerInit(point, { button }), true);
+  mouseHeldBack = !allowed;
   // Popover and dialog light dismiss follow the user's primary pointerdown and pointerup.
   if (button === 0) userInputHook()?.({ type: "pointerdown", target });
-  if (inDisabledControl(target)) return false;
-  const mouseAllowed = allowed ? fire(target, "mousedown", init(point, extra), false) : false;
+  // A pointerdown handler that removed its target sends the mouse events to the nearest
+  // ancestor still connected.
+  const mouseTarget = firstConnected(chain);
+  if (!mouseTarget || inDisabledControl(mouseTarget)) return false;
+  const extra = { button, detail: clickCount };
+  const mouseAllowed = allowed ? fire(mouseTarget, "mousedown", init(point, extra), false) : false;
   if (mouseAllowed && button === 0) {
-    focusForPress(target);
-    placeCaret(target, clickCount);
+    focusForPress(mouseTarget);
+    placeCaret(mouseTarget, clickCount);
   }
-  // Chromium on Linux and macOS opens the context menu on the press.
-  if (button === 2) fire(target, "contextmenu", init(point, extra), false);
+  // Chromium on Linux and macOS opens the context menu on the press, with a PointerEvent.
+  if (button === 2) {
+    const menuTarget = firstConnected(chain);
+    if (menuTarget) fire(menuTarget, "contextmenu", clickInit(point, { button }), true);
+  }
   return mouseAllowed;
 }
 
@@ -332,7 +501,9 @@ export function cancelPointerForDrag() {
   const target = hovered && hovered.isConnected ? hovered : null;
   buttonsDown = 0;
   pressedTarget = null;
+  mouseHeldBack = false;
   hovered = null;
+  hoveredChain = [];
   if (!target) return;
   const at = { x: 0, y: 0 };
   fire(target, "pointercancel", pointerInit(at, { cancelable: false }), true);
@@ -342,31 +513,52 @@ export function cancelPointerForDrag() {
   }
 }
 
-/** The nearest common flat-tree ancestor of two elements. */
+// The nearest common flat-tree ancestor of two elements.
 function commonAncestor(a: Element, b: Element): Element | null {
   const ofA = ancestors(a);
   return ancestors(b).find((e) => ofA.includes(e)) ?? null;
 }
 
 export function release(target: Element, point: Point, button = 0, clickCount = 1) {
-  ({ target, point } = lockedPress(target, point));
-  moveIfNeeded(target, point);
+  const pressed = pressedTarget;
+  const under = target;
+  ({ target, point } = pressTarget(target, point));
   buttonsDown &= ~buttonBit(button);
+  pressedTarget = null;
+  const captured = captureTarget;
+  const chain = ancestors(target);
   fire(target, "pointerup", pointerInit(point, { button }), true);
   if (button === 0) userInputHook()?.({ type: "pointerup", target });
-  const clickTarget = pressedTarget ? commonAncestor(pressedTarget, target) : null;
-  pressedTarget = null;
-  if (inDisabledControl(target)) return;
+  const heldBack = mouseHeldBack;
+  if (!buttonsDown) mouseHeldBack = false;
+  const mouseTarget = firstConnected(chain);
   const extra = { button, detail: clickCount };
-  fire(target, "mouseup", init(point, extra), false);
-  if (!clickTarget || inDisabledControl(clickTarget)) return;
-  // Chromium dispatches click and auxclick as PointerEvents.
-  if (button !== 0) {
-    fire(clickTarget, "auxclick", pointerInit(point, extra), true);
-    return;
+  if (mouseTarget && !heldBack && !inDisabledControl(mouseTarget)) {
+    fire(mouseTarget, "mouseup", init(point, extra), false);
   }
-  fire(clickTarget, "click", pointerInit(point, extra), true);
-  if (clickCount === 2) fire(clickTarget, "dblclick", init(point, extra), false);
+  // The implicit capture release after the last button's pointerup.
+  const capture = buttonsDown ? null : captureChange(true);
+  if (capture?.lost) {
+    fire(capture.lost, "lostpointercapture", pointerInit(point, { cancelable: false }), true);
+  }
+  // No click when the pointerdown target is gone; with the pointer captured at pointerup,
+  // the click goes to the capture target (Pointer Events 3).
+  const clickTarget = !pressed?.isConnected
+    ? null
+    : captured?.isConnected
+      ? captured
+      : mouseTarget && commonAncestor(pressed, mouseTarget);
+  if (clickTarget && !inDisabledControl(clickTarget)) {
+    // Chromium dispatches click and auxclick as PointerEvents.
+    if (button !== 0) fire(clickTarget, "auxclick", clickInit(point, extra), true);
+    else {
+      fire(clickTarget, "click", clickInit(point, extra), true);
+      if (clickCount === 2) fire(clickTarget, "dblclick", init(point, extra), false);
+    }
+  }
+  // Once capture ends, the element under the mouse is hovered again, with the released
+  // button on its pointer boundary events.
+  if (capture?.lost && !lockedTarget()) enter(hitAgain(under, point), point, false, button);
 }
 
 /**
@@ -379,7 +571,7 @@ export function tap(
   target: Element,
   point: Point,
   mouseEvents: boolean,
-  clickInit: Record<string, unknown>
+  touchPointer: Record<string, unknown>
 ) {
   if (mouseEvents && !inDisabledControl(target)) {
     moveTo(target, point, true);
@@ -394,5 +586,5 @@ export function tap(
     fire(target, "mouseup", init(point, extra), false);
   }
   if (inDisabledControl(target)) return;
-  fire(target, "click", init(point, { button: 0, detail: 1, ...clickInit }), true);
+  fire(target, "click", init(point, { button: 0, detail: 1, ...touchPointer }), true);
 }

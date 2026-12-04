@@ -5,7 +5,10 @@ import {
   type SelectorArg,
   waitForSelector
 } from "./locate.js";
+import { deepElementFromPoint, hasLayout } from "../input/pointer.js";
 import { realNow, sleep } from "./support.js";
+
+export { deepElementFromPoint, hasLayout };
 
 // Playwright's actionability checks (packages/injected/src/injectedScript.ts
 // and roleUtils.ts in Playwright): "visible" on the element itself, "enabled"
@@ -31,15 +34,16 @@ export function retarget(el: Element): Element {
 const parentOrHost = (el: Element): Element | null =>
   el.parentElement ?? ((el.parentNode as ShadowRoot | null)?.host as Element | undefined) ?? null;
 
-function isVisible(el: Element): boolean {
+/** The element's box when it's visible (a display:contents element's: true), else null. */
+function visibleBox(el: Element): DOMRect | true | null {
   const style = getComputedStyle(el);
   if (style.display === "contents") {
-    for (const child of el.children) if (isVisible(child)) return true;
-    return false;
+    for (const child of el.children) if (visibleBox(child)) return true;
+    return null;
   }
-  if ((el as any).checkVisibility?.() === false || style.visibility !== "visible") return false;
+  if ((el as any).checkVisibility?.() === false || style.visibility !== "visible") return null;
   const r = el.getBoundingClientRect();
-  return r.width > 0 && r.height > 0;
+  return r.width > 0 && r.height > 0 ? r : null;
 }
 
 // The roles whose aria-disabled Playwright reads (kAriaDisabledRoles), and an
@@ -106,9 +110,8 @@ function isDisabled(el: Element): boolean {
   return false;
 }
 
-/** Why `el` fails `state`, or null when it passes. */
-function missingState(el: Element, state: ActionState): string | null {
-  if (state === "visible") return isVisible(el) ? null : "element is not visible";
+/** Why `el` fails `state` (other than visible), or null when it passes. */
+function missingState(el: Element, state: Exclude<ActionState, "visible">): string | null {
   const target = retarget(el);
   if (isDisabled(target)) return "element is not enabled";
   if (state === "editable") {
@@ -120,18 +123,13 @@ function missingState(el: Element, state: ActionState): string | null {
   return null;
 }
 
-// Without the layout feature (this repository's gate binding) nothing has a
-// box, so the visible and hit-target checks are skipped and actions go to the
-// located element.
-export const hasLayout = (doc: Document) => doc.documentElement.getBoundingClientRect().width > 0;
-
 // Playwright scrolls the target into view before acting (DOM.scrollIntoViewIfNeeded,
 // Chromium's CenterIfNeeded on every scroll container around it: a fully visible box
 // stays, a partly visible one comes in at the nearer edge, a hidden one is centered).
 // Only the viewport is checked up front; scroll containers between the element and the
 // viewport are scrolled after a hit test misses, so the common path doesn't walk them.
-function viewportClips(el: Element): boolean {
-  const r = el.getBoundingClientRect();
+function viewportClips(el: Element, box: DOMRect | true | null): boolean {
+  const r = box && box !== true ? box : el.getBoundingClientRect();
   const root = el.ownerDocument.documentElement;
   return r.top < 0 || r.left < 0 || r.bottom > root.clientHeight || r.right > root.clientWidth;
 }
@@ -199,10 +197,15 @@ export async function actionable(
     });
     const layout = hasLayout(element.ownerDocument);
     let reason: string | null = null;
+    // The visible check's box, which the viewport check reuses (nothing ran in between).
+    let box: DOMRect | true | null = null;
     if (!options?.force) {
       for (const state of states) {
-        if (state === "visible" && !layout) continue;
-        reason = missingState(element, state);
+        if (state === "visible") {
+          if (!layout) continue;
+          box = visibleBox(element);
+          reason = box ? null : "element is not visible";
+        } else reason = missingState(element, state);
         if (reason) break;
       }
     }
@@ -211,7 +214,7 @@ export async function actionable(
       const forced = forceScrollOptions[pointerRetry % forceScrollOptions.length];
       let revealed = false;
       if (forced) element.scrollIntoView(forced);
-      else if (viewportClips(element)) {
+      else if (viewportClips(element, box)) {
         revealIfNeeded(element);
         revealed = true;
       }
@@ -230,17 +233,6 @@ export async function actionable(
     if (realNow() >= deadline) throw new ActionTimeoutError(action, timeout, reason);
     await sleep(Math.min(delays[attempt] ?? 500, Math.max(0, deadline - realNow())));
   }
-}
-
-/** The topmost element at a point through open shadow roots, as Playwright hits it. */
-export function deepElementFromPoint(doc: any, x: number, y: number): Element | null {
-  let hit: Element | null = doc.elementFromPoint?.(x, y) ?? null;
-  while (hit?.shadowRoot) {
-    const inner: Element | null = hit.shadowRoot.elementFromPoint?.(x, y) ?? null;
-    if (!inner || inner === hit) break;
-    hit = inner;
-  }
-  return hit;
 }
 
 export interface ActionPoint {

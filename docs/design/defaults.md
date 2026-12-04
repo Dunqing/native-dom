@@ -123,6 +123,33 @@ turns `test.browser` off for that project (see the package README). Decisions:
   browser's `pointercancel` when touch-action lets it pan, the tap's mouse events and
   click), but every touch event is cancelable: the package can't see whether a page's
   listeners are passive.
+- Mouse input follows what Chromium 158 does with Playwright's mouse (`input/pointer.ts`,
+  `test/browser-fixture/pointer-events.test.ts`): a press or release whose target an
+  earlier handler removed or replaced hit-tests its point again; a mouse event goes
+  to its pointer event's target or, once a handler removed it, the nearest connected
+  ancestor; no click without the pointerdown target; a cancelled pointerdown holds back
+  `mousemove` and `mouseup`; pressure 0.5 while a button is down, button -1 on moves and
+  boundary events, whole pixels on mouse events, `click` and `contextmenu`; a press on a
+  button, link or select keeps the page's selection. Mouse events' `offsetX`/`offsetY`
+  are computed from the whole-pixel position (Chromium rounds the fractional one, so they
+  can differ by one).
+- Pointer capture state lives in the runtime (`events/pointer-capture.ts`): one target per
+  pointer id and document, which `setPointerCapture()` makes pending and the input layer
+  processes before each event of the mouse pointer through the user-input hook, firing
+  `gotpointercapture` and `lostpointercapture` and sending the pointer and mouse events
+  (and the click) to the capture target. Without input, capture is only that state, so
+  jsdom-style suites that fire synthetic pointer events see `hasPointerCapture()` as
+  before; native-dom doesn't throw for pointer ids that aren't active. Touch pointers keep
+  `touch.ts`'s implicit capture, which doesn't consult this state yet.
+- No "stable" wait before pointer actions (decision D7 of the 2026-12-03 audit, its
+  default): Playwright waits for the same box on two animation frames, so an action on an
+  element in a transition lands after it; here it lands mid-transition. Adding it costs
+  about a frame per action while anything animates and needs measuring on Vuetify and
+  bits-ui first. Without it, a press or release goes to its target while that is
+  connected, where Chromium hit-tests each input event: otherwise the release of a click on
+  a popup that floating-ui is still positioning (base-ui-solid's Menubar submenus) lands
+  where the popup moved from. So a layout shift on mousedown doesn't move the release here,
+  as it does in Chromium.
 - `userEvent.dragAndDrop` runs Playwright's `dragTo` (press on the source, move to the
   target, release), with HTML drag and drop from a draggable source in Chromium's order
   (`input/drag.ts`). The `DataTransfer` has no protected or read-only modes.

@@ -91,6 +91,9 @@ fixtures in `packages/vitest/test/browser-fixture/`: `keyboard.test.ts`,
 
 ## Not matched (follow-ups)
 
+- A click into a text control puts the caret at the end of its value (a second click
+  selects the last word); Chromium puts it at the click point, which differs for a value
+  wider than the control.
 - `:active` while Space is held (native-dom has no `:active` state for keys or pointers).
 - Contenteditable editing covers text, `<br>` and `<div>` paragraphs; lists, tables and
   formatting commands aren't modelled, and undo restores the host's markup (new nodes).

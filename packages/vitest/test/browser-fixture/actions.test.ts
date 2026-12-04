@@ -388,7 +388,8 @@ layoutTest("while the pointer is locked, only forced input goes, to the lock ele
   expect(log).toEqual([
     `pointermove lock ${clientX},${clientY} true`,
     `pointerdown lock ${clientX},${clientY} false`,
-    `click lock ${clientX},${clientY} false`
+    // Chromium's click carries whole pixels (pointer-events.test.ts).
+    `click lock ${Math.floor(clientX)},${Math.floor(clientY)} false`
   ]);
   document.exitPointerLock();
 });
