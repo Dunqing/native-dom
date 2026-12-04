@@ -1126,6 +1126,12 @@ describe("custom element reactions", () => {
     window.customElements.define("x-up", Up);
     expect(order).toEqual(["a", "b", "c"]);
     expect(removed).not.toBeInstanceOf(Up);
+
+    // An autonomous definition matches by local name, whatever the is value.
+    const withIs = document.body.appendChild(document.createElement("x-auto", { is: "nodash" }));
+    class Auto extends window.HTMLElement {}
+    window.customElements.define("x-auto", Auto);
+    expect(withIs).toBeInstanceOf(Auto);
     window.close();
   });
 });

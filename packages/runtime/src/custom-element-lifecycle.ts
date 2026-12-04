@@ -331,17 +331,9 @@ function queueCustomElementUpgrade(node: Node): void {
   ) {
     return;
   }
-  const registry = document._associatedWindow.customElements;
-  if (typeof registry?._definitionFor !== "function") {
-    return;
-  }
-  const definitionName = customElementDefinitionNameFor(node);
-  if (!definitionName) {
-    return;
-  }
   // An element without a definition yet waits for define(), which finds it in the store.
-  const existingDefinition = registry._definitionFor(definitionName);
-  if (!existingDefinition || node instanceof existingDefinition.constructor) {
+  const definition = customElementDefinitionFor(node);
+  if (!definition || node instanceof definition.constructor) {
     return;
   }
   upgradeCustomElement(node);
