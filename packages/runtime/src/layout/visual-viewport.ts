@@ -28,7 +28,7 @@ export class VisualViewport extends EventTarget {
     }
     viewportWindows.set(this, window);
     window.addEventListener("resize", (event) => {
-      if (event.isTrusted && event._internalTarget === window) {
+      if (event.isTrusted && (event._internalTarget as unknown) === window) {
         this.dispatchEvent(trustedEvent(new Event("resize")));
       }
     });

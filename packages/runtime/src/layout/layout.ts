@@ -931,7 +931,10 @@ export function layoutHitTest(
  * containment (or `will-change` naming one of them), as Chromium's
  * `CanContainAbsolutePositionObjects`. None of these apply to a non-replaced inline box.
  */
-function containsAbsolutes(style: CSSStyleDeclaration, element: Element): boolean {
+function containsAbsolutes(
+  style: { display: string; getPropertyValue(name: string): string },
+  element: Element
+): boolean {
   if (style.display === "inline" && !replacedNames.has(element.localName)) {
     return false;
   }

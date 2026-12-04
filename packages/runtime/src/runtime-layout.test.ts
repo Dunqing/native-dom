@@ -1382,7 +1382,7 @@ describe.skipIf(!hasLayout)("observer entries as in Chromium", () => {
     const { document } = window;
     const root = document.getElementById("host")!.attachShadow({ mode: "open" });
     root.innerHTML = "<div style='height: 50px'></div>";
-    const target = root.firstElementChild as Element;
+    const target = root.firstElementChild!;
     const log: string[] = [];
     const observe = (name: string, init: object) =>
       new window.IntersectionObserver((entries) => {
@@ -1403,8 +1403,7 @@ describe.skipIf(!hasLayout)("observer entries as in Chromium", () => {
 
   it("parses options and stamps entries as Chromium does", async () => {
     const window = page("", "<div id=a style='height: 10px'></div>");
-    const io = (init: unknown) =>
-      new window.IntersectionObserver(() => {}, init as IntersectionObserverInit);
+    const io = (init: unknown) => new window.IntersectionObserver(() => {}, init as never);
     expect(io({ rootMargin: "" }).rootMargin).toBe("0px 0px 0px 0px");
     expect(io({ rootMargin: "10PX 1.5px" }).rootMargin).toBe("10px 1px 10px 1px");
     expect(io({ rootMargin: "+5px .5px 1e1px" }).rootMargin).toBe("5px 0px 10px 0px");
@@ -1429,7 +1428,7 @@ describe.skipIf(!hasLayout)("observer entries as in Chromium", () => {
       "<div id=a></div><div id=frac></div><div id=vert></div>"
     );
     const { document } = window;
-    const entries = new Map<string, ResizeObserverEntry>();
+    const entries = new Map<string, InstanceType<typeof window.ResizeObserverEntry>>();
     const ro = new window.ResizeObserver((list) => {
       for (const e of list) entries.set(e.target.id || "detached", e);
     });
@@ -1534,7 +1533,7 @@ describe.skipIf(!hasLayout)("animation frames and hit testing as in Chromium", (
     );
     expect(() => (window.cancelAnimationFrame as () => void)()).toThrow(TypeError);
     expect(() => window.cancelAnimationFrame(99999)).not.toThrow();
-    expect(() => (document.elementFromPoint as () => Element)()).toThrow(TypeError);
+    expect(() => (document.elementFromPoint as unknown as () => Element)()).toThrow(TypeError);
     expect(() => document.elementFromPoint(Infinity, 3)).toThrow(TypeError);
     expect(() => document.elementsFromPoint(NaN, 3)).toThrow(TypeError);
     expect(document.elementFromPoint("20" as unknown as number, "30" as unknown as number)).toBe(

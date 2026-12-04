@@ -155,6 +155,8 @@ const additionalWindowGlobalNames = [
   "CanvasCaptureMediaStreamTrack",
   "DOMPoint",
   "DOMPointReadOnly",
+  "DOMQuad",
+  "WebKitCSSMatrix",
   "HTMLBRElement",
   "HTMLAnchorElement",
   "HTMLAreaElement",

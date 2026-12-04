@@ -146,6 +146,8 @@ export {
   DOMPoint,
   type DOMPointInit,
   DOMPointReadOnly,
+  DOMQuad,
+  type DOMQuadInit,
   DOMRect,
   type DOMRectInit,
   DOMRectList,

@@ -119,6 +119,7 @@ import {
 import {
   DOMPoint,
   DOMPointReadOnly,
+  DOMQuad,
   DOMRect,
   DOMRectList,
   DOMRectReadOnly,
@@ -736,6 +737,8 @@ export class Window extends EventTarget {
   readonly SVGLengthList = SVGLengthList;
   readonly DOMMatrix = DOMMatrix;
   readonly DOMMatrixReadOnly = DOMMatrixReadOnly;
+  // Chromium's legacy alias of DOMMatrix.
+  readonly WebKitCSSMatrix = DOMMatrix;
   readonly SVGMatrix = SVGMatrix;
   readonly SVGNumber = SVGNumber;
   readonly SVGNumberList = SVGNumberList;
@@ -832,6 +835,7 @@ export class Window extends EventTarget {
   readonly DOMRectReadOnly = DOMRectReadOnly;
   readonly DOMPoint = DOMPoint;
   readonly DOMPointReadOnly = DOMPointReadOnly;
+  readonly DOMQuad = DOMQuad;
   readonly EventTarget = EventTarget;
   readonly Event = Event;
   readonly AudioProcessingEvent = Event;
