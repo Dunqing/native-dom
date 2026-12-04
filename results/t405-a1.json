@@ -1,0 +1,39 @@
+{
+  "task": "t405",
+  "attempt": 1,
+  "status": "blocked",
+  "sha": null,
+  "reviewed_main": "7147f209 (covers t241 7e3f16a..b1fd47f, t281 c5a2ccd..2a50ca04, t285 8201ef8..7147f209)",
+  "gate": "AGENTS.md gate passed once on main 7147f209 (pnpm -w build first, then cargo fmt --check, check, typecheck, test, build, pack:js:check, test:consumer, release:packages:pack, debug layout napi build and './packages/*' tests). No native-core change in the three fixes, so no native-core-layout/package jobs.",
+  "summary": [
+    "Every done condition holds. A probe of 30 cases (scratch script, run with node against packages/runtime/dist) differs between the parent 7e3f16a and main on every fixed bug, and main matches Chromium's expected values. t281: a handler returning false cancels (property and attribute); click() on a disabled button or an input inside a disabled fieldset fires nothing; load at an element or document doesn't reach window capture listeners, while window's own load and click bubbling still do; a throwing listener on a plain EventTarget is reported as 'Uncaught RangeError: boom' and later listeners still run (the parent threw out of dispatchEvent); reportError, the non-callable TypeError, the subclass tag [object EventTarget], ErrorEvent.error undefined. t241: select.value with no match gives ''/-1, Screen getters on the prototype, print(), detached addEventListener gives 'Illegal invocation' outside an environment. t285: no cross-document records, transient registrations (including after adoption into another document), setAttributeNS/removeAttributeNS records by local name and namespace with old values, Chromium order for splitText/normalize, creation-order delivery, a throwing callback reported to the window's error event (the parent crashed the process with it as uncaught).",
+    "Interactions checked: t281's realmWindow fallback also catches t285's throwing MutationObserver callbacks (both go through reportException); a cross-document move records the removal in the source document (the old parent's _removeChild checks its own document's gate); the load-path cut in EventTarget.dispatchEvent replaces Document.dispatchEvent's override, and composedPath agrees.",
+    "Speed claim (t285 only, release bindings, 2 interleaved runs per side, 7 rounds of 200k appendChild+remove with an observer on another window's document): parent 7e3f16a median 2709/2756 ns, main 7147f209 652/652 ns. Confirmed. The documented ~10% same-document cost wasn't re-timed.",
+    "Findings (both low, no must-fix): F1 below is a residual of the leak t285 fixed, F2 is from reading the code and wasn't reproduced. Fix questions for the report session: fix F1 and F2 now, or log them in the backlog?"
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "low",
+      "where": "packages/runtime/src/mutation.ts:255 (#nodes), :292 (observe adds the node's WeakRef)",
+      "issue": "A long-lived MutationObserver that observes many short-lived nodes and is never disconnected keeps one WeakRef per node in #nodes forever (cleared only by disconnect()), and each document's _mutationObservedNodes keeps up to twice its live entries between prunes. Chromium's registration set is weak, so GC clears it.",
+      "repro": "One window, one observer, observe(createElement('p'), {attributes:true}) for 1k, then 200k, then another 200k nodes, gc() after each batch (scratch leak.mjs, node --expose-gc): main heapUsed 8 -> 46 -> 59 MB, document list 200296 entries; parent 7e3f16a 8 -> 117 -> 227 MB. So it's much better than before and not a regression, but it still grows without bound.",
+      "suggested_fix": "Prune dead refs from #nodes when it grows (as listObservedNode does for the document's list), or key it by a FinalizationRegistry."
+    },
+    {
+      "id": "F2",
+      "severity": "low (unverified)",
+      "where": "packages/runtime/src/mutation.ts:562-588 (collectInterestedObservers)",
+      "issue": "If walkAncestors returns false (the link mirror can't answer and native ancestorPathIds throws), the fallback scans only _mutationObservedNodes, so the document's transient registrations are skipped; when observed is null, nothing is scanned at all. Records for nodes under a transient registration would be lost in that case.",
+      "repro": "Not reproduced: I didn't find an input that makes ancestorPathIds throw for a live node.",
+      "suggested_fix": "In the fallback, also check transients (the target's own id and its ancestors by contains())."
+    }
+  ],
+  "not_reviewed": "WPT, happy-dom upstream and real-world suites weren't rerun (read-only review, lower-usage rule); the fix workers' records cover them. ResizeObserver order/loop (t285) was checked by reading the code and its regression tests in the gate, not with a separate probe.",
+  "gotchas": [
+    "The auto-mode classifier refused git checkout/reset --hard in the primary checkout /home/user/native-dom; review from a separate worktree (git worktree add --detach <dir> origin/main) instead.",
+    "A throwing MutationObserver callback at a pre-t285 parent crashes a plain node script (uncaught in a microtask), so parent-side probes need that case run separately."
+  ],
+  "wip_branch": null,
+  "outward_actions": "Pushed only this result file to coord/perf-2. No change to main, no PR, tag, release, npm or workflow action."
+}
