@@ -20,7 +20,7 @@
   "wip_branch": "wip/perf-2-t285-r9 (and earlier -t285, -r*)",
   "approval": null,
   "blocked_by": null,
-  "archived": false,
+  "archived": true,
   "fix_list_id": "F09",
   "review_task": null,
   "batch_review": "t405"
