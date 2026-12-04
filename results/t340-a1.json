@@ -1,0 +1,40 @@
+{
+  "task": "t340",
+  "attempt": 1,
+  "status": "landed",
+  "sha": {
+    "main": "844d9593",
+    "commits": ["05a64b09", "2816cbe3", "cb6a10db", "9700ff50", "01e54173", "c8e8a78b", "844d9593"]
+  },
+  "wip_branch": "wip/perf-2-t340 (early WIP, force-pushed once by mistake, see gotchas), wip/perf-2-t340-b, wip/perf-2-t340-c (pre-rebase WIP), wip/perf-2-t340-d (the landed commits); all four for cleanup.",
+  "gate": "Full AGENTS.md gate plus the native-core-layout and native-core-package jobs and release:packages:pack passed on 844d9593 (rebased onto 7147f209; main didn't move before the push). The gate ran three times because main moved twice during runs; the first run failed pnpm -w check on a test typing (fixed). Layout tests ran (637 runtime tests, none skipped).",
+  "measured_on": "Release bindings without layout: head (worktree) vs parent cbad2366, separate checkouts and target dirs, Node v22, 4 CPUs. Repro comparisons against Playwright's Chromium.",
+  "summary": [
+    "Every finding reproduced on main before the fix. A:cssom-5 05a64b0: CSS.supports('pointer-events', v), @supports (pointer-events: all) and 'not (resize: both)' answer as Chromium; exact names, empty value false; @import supports() sees carried properties; CSS-wide and SVG pointer-events keyword lists shared (part of A:cssom-22; url_data was already single after F22).",
+    "A:cssom-6 2816cbe: selectorText on a nested rule parses relative to the closest style/@scope rule ('.c' -> '& .c', '> .c' -> '& > .c'); t251 nested-selectorText-set now SAME as Chromium.",
+    "A:cssom-20 cb6a10d: reading rule.style no longer clones the shared sheet; the clone waits for the first write, and handed-out blocks are remapped onto the clone. perf-unshare.mjs (700 KB, 4769 rules): first rule.style read 1641 KB / 1.31 ms -> 0 KB / 0.04 ms.",
+    "E:CS08, A:cssom-18, A:cssom-8, E:CS14 9700ff5: live CSSRuleList/StyleSheetList (rule object per index read), CSSStyleRule insertRule/deleteRule (also into a rule without nested rules), CSSPropertyRule/CSSNamespaceRule/CSSStartingStyleRule/CSSNestedDeclarations, CSSKeyframesRule.length, WebIDL index conversion + required args, @charset SyntaxError, Chromium CSSRule constants, illegal constructors, getComputedStyle(null) TypeError, inert-but-exposed sheet for a false @import supports(). nd-bench4: insertRule(rule, cssRules.length) 565-571 B/rule -> 0-6 B/rule (debug binding; JS heap only). t251 insertRule-errors and import-rule-fields match Chromium except where noted in followup.",
+    "E:CS12 01e5417: margin/padding/inset shorthands (and -inline/-block), logical margins/padding/inline-size/block-size, transform-origin and perspective-origin resolve from layout as Chromium; t255 style3/style4 rows for these match except pre-existing layout fractions (followup).",
+    "A:cssom-21 / D5 c8e8a78 (docs): the cache bound recorded in performance.md (largest set in use + 2 MB, trimmed only on a later miss), kept per D5's default. The url() half of D5 was recorded by t322. Lazy rule objects recorded in performance.md, new Stylo gaps (text-wrap, background-clip: text, cq* units, anchor-size(), -webkit-font-smoothing/-tap-highlight-color) and missing Typed OM in stylo-servo-gaps.md.",
+    "WPT: full manifest on the pre-rebase tree (base cbad2366+my commits): 99438/106676, 19 css/cssom files gained subtests, no drops. After the final rebase, css/cssom + html/semantics/document-metadata rerun: same gains, recorded in 844d959 (css-style-declaration-modifications.html harness error -> 4 passing subtests, '(harness)' dropped with --allow-pass-drops; NodeList-static-length-getter-tampered-2.html keeps its '(harness)' record).",
+    "Screen (cbad2366 vs head, 3 runs): style jsBytesPerOp equal after hoisting a per-call regex literal (was +112 B/op); dist +1.2% (new code); env-setup jsBytesPerFile +1.0% (+8.5 KB allocated per file, retained unchanged); import-runtime retained -1.5%; everything else within spread. No timing run: no change is near 20% on the screen's time rows.",
+    "Memory (instead of a real-world suite, per the dispatcher's lower-usage note): a CSS-in-JS probe (5 windows, 700 KB shared framework sheet, 400 emotion-style <style> per window, 3000 speedy insertRule(rule, cssRules.length), a styleSheets walk reading cssRules and one rule.style per sheet), 3 rotating runs: JS heap 46.3-46.4 MB -> 7.6-7.8 MB, RSS 158-161 MB -> 87.5-87.9 MB. Peak PSS on a real CSS-in-JS suite not measured."
+  ],
+  "followup": [
+    "CS14 items outside this task's files: Object.keys(el.style) and constructible CSSStyleDeclaration (css/style-declaration.ts, F34's area), constructible MediaQueryList/CSSStyleValue/StylePropertyMap; MediaList still extends Array (Array.isArray true).",
+    "CSSKeyframesRule[i] indexed getter (needs a Proxy on the rule); CSSScopeRule.start/end; insertRule('@namespace ...', 1) after a style rule throws HierarchyRequestError where Chromium throws InvalidStateError.",
+    "Grid used values (grid-template-columns/rows as track sizes): needs track sizes from native layout (M).",
+    "Pre-existing layout fractions seen by the CS12 probes: a sub-pixel border (0.4px) lays out as 0.39px where Chromium snaps to 1px; width/height/auto margins with a percentage padding come out 1/64 px off (300.016px vs 300px); the native bottom inset of a relative box can be 1/64 off (-32.4391 vs -32.4375).",
+    "Remaining supports differences are Stylo gaps (now listed): accent-color, text-wrap, display: -webkit-box, -webkit-line-clamp, anchor-size(), selector(::-webkit-scrollbar), font-tech()/font-format(), uppercase carried names ('(RESIZE: BOTH)', finding 10, F42).",
+    "CSSNestedDeclarations.style is a detached copy (Stylo's deep clone shares those blocks), so writes don't reach the cascade, as with CSSFontFaceRule.style.",
+    "Real-world peak PSS on a CSS-in-JS suite (mui-material) against the parent wasn't run; batch review t413 may want one slice."
+  ],
+  "gotchas": [
+    "I force-pushed wip/perf-2-t340 once (a rebased WIP) before remembering the brief's rule; it is my own WIP branch and nothing else used it. Later WIP went to new branches (-b, -c, -d).",
+    "A regex literal inside a hot function allocates a new RegExp per call; the screen caught it as +112 B per getComputedStyle op. Hoist regexes in runtime hot paths.",
+    "The t255 diff.mjs harness runs probes inside with(window) and assigns to a variable named r: an element with id=r shadows it and the probe returns undefined.",
+    "wpt --reclassify ignores --folders, and a folder run rewrites report.json with only those folders: commit only pass-counts.json from a folder run.",
+    "Main moved twice during gate runs (other fix workers landing); each rebase meant another ~30 min gate."
+  ],
+  "machine_time": "About 6 h wall: three gates (~30 min each), one full WPT (23 min), a folder WPT, screen x2 (~30 s each), release builds."
+}
