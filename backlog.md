@@ -221,3 +221,7 @@ Follow-ups reported by workers after the finishing rule (decisions.md 2026-12-01
 - (from t231, 2026-12-04) Consider dispatching all provider input (userEvent clicks, keys) as trusted, as Playwright's input is in Chromium; today only CDP input is. Needs pass-count runs on all projects.
 - (from t231, 2026-12-04) Touch event cancelability: Chromium makes touch events non-cancelable without a blocking listener; the package can't see passive listeners. A runtime query for non-passive touch listeners would close it.
 - (from t231, 2026-12-04) DataTransfer drag data store modes (protected during dragover, read-only during drop) and effectAllowed 'uninitialized' are missing in the runtime.
+- (from t357 F57, 2026-12-04) A:cssom-23's missing tests (8: @IMPORT threads test, media::carry on strings/custom properties/selectors, supports(pointer-events)/not (resize), nested selectorText, insertRule scaling, uppercase names, url(#c) computed, font-family 'sans-serif') were not added: docs-only task. Some belong to t340/t341, which are fixing those findings.
+- (from t357 F57, 2026-12-04) D02 code option not taken: uncaught errors still don't reach a console passed to new Window({ console }); docs now say so.
+- (from t357 F57, 2026-12-04) t340 (supports) and t341 (media) may change the pointer-events/supports paragraphs and t352 (F52 tables) the table list in layout-precision.md; each should update those lines when it lands.
+- (from t357 F57, 2026-12-04) README links to research-branch data return 404 to unauthenticated clients while the repository is private.
