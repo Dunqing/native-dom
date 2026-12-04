@@ -249,9 +249,9 @@
     },
     {
       "path": "packages/happy-dom/test/html-parser",
-      "status": "pass",
+      "status": "expected-fail",
       "priority": "mvp",
-      "reason": "Full upstream runner executes this folder and the folder passes."
+      "reason": "Full upstream runner executes this folder; three tests expect happy-dom repaired trees (a table moved out of a <p> or a <caption>, a quote-named attribute dropped), which Chromium does not build."
     },
     {
       "path": "packages/happy-dom/test/html-serializer",
@@ -1718,6 +1718,21 @@
       "file": "packages/happy-dom/test/nodes/html-text-area-element/HTMLTextAreaElement.test.ts",
       "test": "HTMLTextAreaElement set rows() Sets attribute value.",
       "reason": "textarea.rows is an unsigned long: setting a non-number writes the default 2 (checked in Chromium 158); happy-dom writes the string."
+    },
+    {
+      "file": "packages/happy-dom/test/html-parser/HTMLParser.malformedHTML.test.ts",
+      "test": "HTMLParser - Malformed HTML handling (Issue #1949) Paragraph element implicit closing Should close <p> when block-level elements are encountered",
+      "reason": "Without a doctype the document is in quirks mode, where a <table> does not close an open <p>; Chromium 158 keeps the table in the <p>, as the HTML Standard says (docs/design/html-parser.md, t258 D6)."
+    },
+    {
+      "file": "packages/happy-dom/test/html-parser/HTMLParser.malformedHTML.test.ts",
+      "test": "HTMLParser - Malformed HTML handling (Issue #1949) Table caption element content model (Issue #2052) Should NOT allow <table> as direct child of <caption>",
+      "reason": "The HTML tree builder keeps a <table> inside a <caption>, and Chromium 158 does; happy-dom moves it out (docs/design/html-parser.md, t258 D6)."
+    },
+    {
+      "file": "packages/happy-dom/test/html-parser/HTMLParser.test.ts",
+      "test": "HTMLParser parse() Parses malformed attributes.",
+      "reason": "The tokenizer makes a stray quote after an attribute part of the next attribute name, and Chromium 158 keeps that attribute (<span key1=\"value1\"\"> has two attributes); happy-dom drops it."
     }
   ],
   "knownGaps": [

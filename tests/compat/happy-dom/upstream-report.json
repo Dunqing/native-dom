@@ -4,7 +4,7 @@
     "license": "MIT",
     "commit": "cd6f87ff6bcf9636294272e49c8265d12d8439ec"
   },
-  "generatedAt": "2026-12-03T22:04:53.201Z",
+  "generatedAt": "2026-12-04T01:35:18.142Z",
   "runner": {
     "command": "scripts/happy-dom-upstream-compat.mjs",
     "areas": [
@@ -40,8 +40,8 @@
     "areas": 21,
     "files": 211,
     "total": 5463,
-    "pass": 5230,
-    "expectedFail": 233,
+    "pass": 5227,
+    "expectedFail": 236,
     "outOfScope": 0,
     "unexpectedFail": 0,
     "skipped": 0
@@ -75,12 +75,12 @@
     },
     {
       "path": "packages/happy-dom/test/html-parser",
-      "status": "pass",
+      "status": "expected-fail",
       "files": 2,
       "tests": {
         "total": 94,
-        "pass": 94,
-        "expectedFail": 0,
+        "pass": 91,
+        "expectedFail": 3,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
@@ -384,6 +384,12 @@
         "count": 5
       },
       {
+        "area": "packages/happy-dom/test/html-parser",
+        "status": "expected-fail",
+        "category": "behavior-mismatch",
+        "count": 3
+      },
+      {
         "area": "packages/happy-dom/test/selection",
         "status": "expected-fail",
         "category": "behavior-mismatch",
@@ -566,6 +572,12 @@
         "count": 2
       },
       {
+        "file": "packages/happy-dom/test/html-parser/HTMLParser.malformedHTML.test.ts",
+        "status": "expected-fail",
+        "category": "behavior-mismatch",
+        "count": 2
+      },
+      {
         "file": "packages/happy-dom/test/nodes/element/Element.test.ts",
         "status": "expected-fail",
         "category": "behavior-mismatch",
@@ -674,6 +686,12 @@
         "count": 1
       },
       {
+        "file": "packages/happy-dom/test/html-parser/HTMLParser.test.ts",
+        "status": "expected-fail",
+        "category": "behavior-mismatch",
+        "count": 1
+      },
+      {
         "file": "packages/happy-dom/test/nodes/html-canvas-element/OffscreenCanvas.test.ts",
         "status": "expected-fail",
         "category": "behavior-mismatch",
@@ -701,18 +719,6 @@
         "file": "packages/happy-dom/test/nodes/html-input-element/FileList.test.ts",
         "status": "expected-fail",
         "category": "missing-api",
-        "count": 1
-      },
-      {
-        "file": "packages/happy-dom/test/nodes/html-script-element/HTMLScriptElement.test.ts",
-        "status": "expected-fail",
-        "category": "behavior-mismatch",
-        "count": 1
-      },
-      {
-        "file": "packages/happy-dom/test/nodes/html-script-element/HTMLScriptElement.test.ts",
-        "status": "expected-fail",
-        "category": "runtime-error",
         "count": 1
       }
     ]
@@ -1027,7 +1033,7 @@
           "fullName": "Event get timeStamp() Returns the value returned by performance.now() at the time it was created.",
           "status": "expected-fail",
           "category": "behavior-mismatch",
-          "message": "AssertionError: expected 333.36 to be 12345 // Object.is equality"
+          "message": "AssertionError: expected 353.83 to be 12345 // Object.is equality"
         }
       ]
     },
@@ -1173,32 +1179,52 @@
     {
       "path": "packages/happy-dom/test/html-parser/HTMLParser.malformedHTML.test.ts",
       "area": "packages/happy-dom/test/html-parser",
-      "status": "pass",
+      "status": "expected-fail",
       "tests": {
         "total": 16,
-        "pass": 16,
-        "expectedFail": 0,
+        "pass": 14,
+        "expectedFail": 2,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 0,
-      "failureSamples": []
+      "failureCount": 2,
+      "failureSamples": [
+        {
+          "fullName": "HTMLParser - Malformed HTML handling (Issue #1949) Paragraph element implicit closing Should close <p> when block-level elements are encountered",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected '<p>text<table><tbody><tr><td>cell</td…' to be '<p>text</p><table><tbody><tr><td>cell…' // Object.is equality"
+        },
+        {
+          "fullName": "HTMLParser - Malformed HTML handling (Issue #1949) Table caption element content model (Issue #2052) Should NOT allow <table> as direct child of <caption>",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected true to be false // Object.is equality"
+        }
+      ]
     },
     {
       "path": "packages/happy-dom/test/html-parser/HTMLParser.test.ts",
       "area": "packages/happy-dom/test/html-parser",
-      "status": "pass",
+      "status": "expected-fail",
       "tests": {
         "total": 78,
-        "pass": 78,
-        "expectedFail": 0,
+        "pass": 77,
+        "expectedFail": 1,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 0,
-      "failureSamples": []
+      "failureCount": 1,
+      "failureSamples": [
+        {
+          "fullName": "HTMLParser parse() Parses malformed attributes.",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected 2 to be 1 // Object.is equality"
+        }
+      ]
     },
     {
       "path": "packages/happy-dom/test/html-serializer/HTMLSerializer.test.ts",
@@ -4851,7 +4877,7 @@
       "test": "Event get timeStamp() Returns the value returned by performance.now() at the time it was created.",
       "status": "expected-fail",
       "category": "behavior-mismatch",
-      "message": "AssertionError: expected 333.36 to be 12345 // Object.is equality"
+      "message": "AssertionError: expected 353.83 to be 12345 // Object.is equality"
     },
     {
       "area": "packages/happy-dom/test/event",
@@ -4876,6 +4902,30 @@
       "status": "expected-fail",
       "category": "behavior-mismatch",
       "message": "AssertionError: expected false to be true // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/html-parser",
+      "file": "packages/happy-dom/test/html-parser/HTMLParser.malformedHTML.test.ts",
+      "test": "HTMLParser - Malformed HTML handling (Issue #1949) Paragraph element implicit closing Should close <p> when block-level elements are encountered",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected '<p>text<table><tbody><tr><td>cell</td…' to be '<p>text</p><table><tbody><tr><td>cell…' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/html-parser",
+      "file": "packages/happy-dom/test/html-parser/HTMLParser.malformedHTML.test.ts",
+      "test": "HTMLParser - Malformed HTML handling (Issue #1949) Table caption element content model (Issue #2052) Should NOT allow <table> as direct child of <caption>",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected true to be false // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/html-parser",
+      "file": "packages/happy-dom/test/html-parser/HTMLParser.test.ts",
+      "test": "HTMLParser parse() Parses malformed attributes.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected 2 to be 1 // Object.is equality"
     },
     {
       "area": "packages/happy-dom/test/mutation-observer",
