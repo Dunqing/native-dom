@@ -23632,19 +23632,11 @@
       "Re-observing a target after unobserve() delivers a new initial notification."
     ]
   },
-  "intersection-observer/observer-attributes.html": {
-    "pass": [
-      "observer.root",
-      "observer.rootMargin",
-      "observer.thresholds"
-    ],
-    "fail": [
-      "Observer attribute getters."
-    ]
-  },
+  "intersection-observer/observer-attributes.html": 9,
   "intersection-observer/observer-callback-arguments.html": 1,
   "intersection-observer/observer-exceptions.html": {
     "pass": [
+      "IntersectionObserver constructor with { threshold: [\"foo\"] }",
       "IntersectionObserver constructor with { threshold: [1.1] }",
       "IntersectionObserver.observe(\"foo\")"
     ],
@@ -23654,8 +23646,7 @@
       "IntersectionObserver constructor with { rootMargin: \"1px 1px 1px 1px 1px\" }",
       "IntersectionObserver constructor with { rootMargin: \"2em\" }",
       "IntersectionObserver constructor with { rootMargin: \"auto\" }",
-      "IntersectionObserver constructor with { rootMargin: \"calc(1px + 2px)\" }",
-      "IntersectionObserver constructor with { threshold: [\"foo\"] }"
+      "IntersectionObserver constructor with { rootMargin: \"calc(1px + 2px)\" }"
     ]
   },
   "intersection-observer/observer-without-js-reference.html": {
