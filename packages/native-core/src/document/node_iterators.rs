@@ -2,8 +2,14 @@
 //! the DOM Standard's NodeIterator pre-removing steps. Each iterator has its
 //! reference and the candidate of a traversal in progress, which a filter that
 //! removes nodes can move.
+//!
+//! Iterators are indexed by root, so a removal visits only the iterators rooted
+//! at the removed node's ancestors. Iterators the runtime has dropped stay until
+//! their wrappers are collected, and the index keeps them from slowing removals
+//! elsewhere in the tree.
 
 use super::*;
+use std::sync::Arc;
 
 /// A NodeIterator position: a node, and whether the pointer is before it.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -24,6 +30,11 @@ struct NodeIteratorState {
 pub struct NodeIterators {
     slots: Vec<Option<NodeIteratorState>>,
     free: Vec<u32>,
+    /// The handles of the live iterators, by root.
+    by_root: FxHashMap<NodeId, Vec<u32>>,
+    /// The roots, references and candidates of the live iterators, built when reclaiming
+    /// needs it and kept until an iterator is created, moves or is released.
+    referenced: Option<Arc<FxHashSet<NodeId>>>,
 }
 
 impl Clone for NodeIterators {
@@ -43,7 +54,8 @@ impl DocumentStore {
             pointers: [pointer; 2],
         });
         let iterators = &mut self.node_iterators;
-        match iterators.free.pop() {
+        iterators.referenced = None;
+        let handle = match iterators.free.pop() {
             Some(handle) => {
                 iterators.slots[handle as usize] = state;
                 handle
@@ -52,10 +64,14 @@ impl DocumentStore {
                 iterators.slots.push(state);
                 (iterators.slots.len() - 1) as u32
             }
-        }
+        };
+        iterators.by_root.entry(root).or_default().push(handle);
+        handle
     }
 
     fn node_iterator_state(&mut self, handle: u32) -> Result<&mut NodeIteratorState, StoreError> {
+        // The caller may move a pointer.
+        self.node_iterators.referenced = None;
         match self.node_iterators.slots.get_mut(handle as usize) {
             Some(Some(state)) => Ok(state),
             _ => Err(StoreError::InvalidNodeIterator(handle)),
@@ -68,7 +84,10 @@ impl DocumentStore {
         handle: u32,
         which: usize,
     ) -> Result<IteratorPointer, StoreError> {
-        Ok(self.node_iterator_state(handle)?.pointers[which.min(1)])
+        match self.node_iterators.slots.get(handle as usize) {
+            Some(Some(state)) => Ok(state.pointers[which.min(1)]),
+            _ => Err(StoreError::InvalidNodeIterator(handle)),
+        }
     }
 
     pub fn set_node_iterator_pointer(
@@ -82,9 +101,22 @@ impl DocumentStore {
     }
 
     pub fn release_node_iterator(&mut self, handle: u32) {
-        if let Some(slot @ Some(_)) = self.node_iterators.slots.get_mut(handle as usize) {
-            *slot = None;
-            self.node_iterators.free.push(handle);
+        let iterators = &mut self.node_iterators;
+        let Some(slot) = iterators.slots.get_mut(handle as usize) else {
+            return;
+        };
+        let Some(state) = slot.take() else {
+            return;
+        };
+        iterators.free.push(handle);
+        iterators.referenced = None;
+        if let Some(handles) = iterators.by_root.get_mut(&state.root) {
+            if let Some(position) = handles.iter().position(|&other| other == handle) {
+                handles.swap_remove(position);
+            }
+            if handles.is_empty() {
+                iterators.by_root.remove(&state.root);
+            }
         }
     }
 
@@ -102,7 +134,10 @@ impl DocumentStore {
         accept: bool,
     ) -> Result<Option<NodeId>, StoreError> {
         const SHOW_PROCESSING_INSTRUCTION: u32 = 0x40;
-        let state = *self.node_iterator_state(handle)?;
+        let state = match self.node_iterators.slots.get(handle as usize) {
+            Some(Some(state)) => *state,
+            _ => return Err(StoreError::InvalidNodeIterator(handle)),
+        };
         let root = state.root;
         let IteratorPointer {
             mut node,
@@ -190,25 +225,35 @@ impl DocumentStore {
             return;
         }
         let mut iterators = std::mem::take(&mut self.node_iterators);
-        for state in iterators.slots.iter_mut().flatten() {
-            if state.root == removed || !self.is_inclusive_ancestor_of(state.root, removed) {
-                continue;
+        // Only iterators rooted at an ancestor of `removed` (not at `removed` itself) move.
+        let mut ancestor = self.node(removed).ok().and_then(|node| node.parent);
+        while let Some(root) = ancestor {
+            if let Some(handles) = iterators.by_root.get(&root) {
+                for &handle in handles {
+                    let Some(state) = iterators.slots[handle as usize].as_mut() else {
+                        continue;
+                    };
+                    for pointer in &mut state.pointers {
+                        if self.iterator_pointer_before_remove(root, removed, pointer) {
+                            iterators.referenced = None;
+                        }
+                    }
+                }
             }
-            for pointer in &mut state.pointers {
-                self.iterator_pointer_before_remove(state.root, removed, pointer);
-            }
+            ancestor = self.node(root).ok().and_then(|node| node.parent);
         }
         self.node_iterators = iterators;
     }
 
+    /// Moves `pointer` out of `removed`'s subtree. Returns whether it was in it.
     fn iterator_pointer_before_remove(
         &self,
         root: NodeId,
         removed: NodeId,
         pointer: &mut IteratorPointer,
-    ) {
+    ) -> bool {
         if !self.is_inclusive_ancestor_of(removed, pointer.node) {
-            return;
+            return false;
         }
         if pointer.before {
             // The first node after `removed`'s subtree, within root.
@@ -220,14 +265,16 @@ impl DocumentStore {
                 let Ok(node) = self.node(current) else { break };
                 if let Some(next) = node.next_sibling {
                     pointer.node = next;
-                    return;
+                    return true;
                 }
                 let Some(parent) = node.parent else { break };
                 current = parent;
             }
             pointer.before = false;
         }
-        let Ok(node) = self.node(removed) else { return };
+        let Ok(node) = self.node(removed) else {
+            return true;
+        };
         pointer.node = match node.previous_sibling {
             Some(mut last) => {
                 while let Some(child) = self.node(last).ok().and_then(|node| node.last_child) {
@@ -237,20 +284,25 @@ impl DocumentStore {
             }
             None => match node.parent {
                 Some(parent) => parent,
-                None => return,
+                None => return true,
             },
         };
+        true
     }
 }
 
 impl NodeIterators {
     /// The roots, references and candidates of the live iterators.
-    pub(super) fn referenced_nodes(&self) -> Vec<NodeId> {
-        let mut nodes = Vec::new();
-        for state in self.slots.iter().flatten() {
-            nodes.push(state.root);
-            nodes.extend(state.pointers.iter().map(|pointer| pointer.node));
-        }
-        nodes
+    pub(super) fn referenced_nodes(&mut self) -> Arc<FxHashSet<NodeId>> {
+        self.referenced
+            .get_or_insert_with(|| {
+                let mut nodes = FxHashSet::default();
+                for state in self.slots.iter().flatten() {
+                    nodes.insert(state.root);
+                    nodes.extend(state.pointers.iter().map(|pointer| pointer.node));
+                }
+                Arc::new(nodes)
+            })
+            .clone()
     }
 }

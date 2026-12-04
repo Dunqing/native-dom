@@ -1041,6 +1041,63 @@ fn insert_before_itself_removes_and_reinserts_the_node() {
     );
 }
 
+#[test]
+fn node_iterators_are_indexed_by_root() {
+    use super::IteratorPointer;
+    let mut store = DocumentStore::new();
+    let [root, other] = ["div", "div"].map(|name| store.create_element(name));
+    let [a, b] = ["a", "b"].map(|name| store.create_element(name));
+    for (parent, child) in [
+        (store.body(), root),
+        (store.body(), other),
+        (root, a),
+        (root, b),
+    ] {
+        store.append_child(parent, child).unwrap();
+    }
+    let iterators: Vec<u32> = (0..3).map(|_| store.create_node_iterator(root)).collect();
+    let elsewhere = store.create_node_iterator(other);
+    for &iterator in &iterators {
+        for _ in 0..3 {
+            store
+                .node_iterator_step(iterator, true, 0x1, false, true)
+                .unwrap();
+        }
+    }
+    store.release_node_iterator(iterators[1]);
+    store.release_node_iterator(iterators[1]);
+
+    store.remove_child(root, b).unwrap();
+    let after_a = IteratorPointer {
+        node: a,
+        before: false,
+    };
+    for iterator in [iterators[0], iterators[2]] {
+        assert_eq!(store.node_iterator_pointer(iterator, 0).unwrap(), after_a);
+    }
+    assert!(store.node_iterator_pointer(iterators[1], 0).is_err());
+    assert_eq!(
+        store.node_iterator_pointer(elsewhere, 0).unwrap(),
+        IteratorPointer {
+            node: other,
+            before: true
+        }
+    );
+    // An iterator rooted at the removed node keeps its pointers.
+    let at_a = store.create_node_iterator(a);
+    store.remove_child(root, a).unwrap();
+    assert_eq!(
+        store.node_iterator_pointer(at_a, 0).unwrap(),
+        IteratorPointer {
+            node: a,
+            before: true
+        }
+    );
+    assert!(store.node_iterators.referenced_nodes().contains(&a));
+    store.release_node_iterator(at_a);
+    assert!(!store.node_iterators.referenced_nodes().contains(&a));
+}
+
 /// The node record's size, which every node pays (t48's design study). Ids are eight
 /// bytes and so are optional ids, through the slot index's zero niche; names are atoms,
 /// and attribute lists are a single pointer.

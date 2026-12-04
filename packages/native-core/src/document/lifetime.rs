@@ -421,7 +421,7 @@ impl DocumentStore {
     fn collect_unheld_subtree(
         &self,
         root: NodeId,
-        iterators: &[NodeId],
+        iterators: &FxHashSet<NodeId>,
         out: &mut Vec<NodeId>,
     ) -> bool {
         let Ok(node) = self.node(root) else {
