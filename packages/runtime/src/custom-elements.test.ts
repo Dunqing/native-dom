@@ -950,3 +950,63 @@ describe("customElements.define", () => {
     expect(calls).toEqual(["connected a", "connected b"]);
   });
 });
+
+describe("custom element reactions", () => {
+  // t254 r4 t-ce-disconnect2 and p9 ceCallbackThrows: a throwing callback is reported
+  // and the operation that queued it goes on.
+  it("report an exception a callback throws and finish the operation, as Chromium does", () => {
+    const window = new Window("<!DOCTYPE html><body><div id=host></div>");
+    const { document } = window;
+    const calls: string[] = [];
+    const errors: string[] = [];
+    window.addEventListener("error", (event) => {
+      errors.push((event as unknown as { error: Error }).error.message);
+      event.preventDefault();
+    });
+    class Throwing extends window.HTMLElement {
+      static observedAttributes = ["a"];
+      connectedCallback() {
+        calls.push(`connected ${this.id}`);
+        if (this.id === "boom") throw new Error("connected boom");
+      }
+      disconnectedCallback() {
+        calls.push(`disconnected ${this.id}`);
+        if (this.id === "boom") throw new Error("disconnected boom");
+      }
+      attributeChangedCallback() {
+        calls.push(`attribute ${this.id}`);
+        throw new Error("attribute boom");
+      }
+    }
+    window.customElements.define("x-throwing", Throwing);
+    const host = document.getElementById("host")!;
+    const make = (id: string) => {
+      const element = document.createElement("x-throwing");
+      element.id = id;
+      return element;
+    };
+
+    expect(() => host.append(make("boom"), make("b"))).not.toThrow();
+    expect(host.children).toHaveLength(2);
+    expect(() => host.firstElementChild!.remove()).not.toThrow();
+    expect(host.children).toHaveLength(1);
+    expect(() => host.firstElementChild!.setAttribute("a", "1")).not.toThrow();
+    expect(host.firstElementChild!.getAttribute("a")).toBe("1");
+    expect(calls).toEqual(["connected boom", "connected b", "disconnected boom", "attribute b"]);
+    calls.length = 0;
+    expect(() => (host.innerHTML = '<x-throwing id="boom"></x-throwing>')).not.toThrow();
+    expect(host.firstElementChild!.id).toBe("boom");
+    expect(() => (host.textContent = "")).not.toThrow();
+    expect(host.childNodes).toHaveLength(0);
+    expect(calls.sort()).toEqual(["connected boom", "disconnected b", "disconnected boom"]);
+    expect(errors).toEqual([
+      "connected boom",
+      "disconnected boom",
+      "attribute boom",
+      "connected boom",
+      "disconnected boom"
+    ]);
+    window.close();
+  });
+
+});

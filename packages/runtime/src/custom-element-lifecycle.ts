@@ -456,17 +456,13 @@ export function notifyCustomElementExistingAttributes(element: HTMLElement): voi
   }
   // A snapshot: a callback that changes attributes runs its own reaction.
   for (const attribute of Array.from(element.attributes)) {
-    try {
-      notifyCustomElementAttributeChanged(
-        element,
-        attribute.localName,
-        null,
-        attribute.value,
-        attribute.namespaceURI
-      );
-    } catch (error) {
-      reportException(element.ownerDocument!._associatedWindow, error);
-    }
+    notifyCustomElementAttributeChanged(
+      element,
+      attribute.localName,
+      null,
+      attribute.value,
+      attribute.namespaceURI
+    );
   }
 }
 
@@ -566,7 +562,7 @@ function notifyElementMoved(element: Element): void {
       ? undefined
       : (element as HTMLElement & { connectedMoveCallback?: () => void }).connectedMoveCallback);
   if (typeof callback === "function") {
-    callback.call(element as HTMLElement);
+    invokeCustomElementCallback(element, callback);
   } else {
     notifyElementCallback(element, "disconnected");
     notifyElementCallback(element, "connected");
@@ -593,8 +589,8 @@ function notifyElementCallback(element: Element, kind: "connected" | "disconnect
       ? (definition?.connectedCallback ?? own.connectedCallback)
       : (definition?.disconnectedCallback ?? own.disconnectedCallback);
   if (typeof callback === "function") {
-    const result = callback.call(element as HTMLElement);
-    if (kind === "connected") {
+    const result = invokeCustomElementCallback(element, callback);
+    if (kind === "connected" && result !== undefined) {
       const window = element.ownerDocument?._associatedWindow;
       const trackAsyncTask = window?._trackAsyncTask;
       if (typeof trackAsyncTask === "function") {
@@ -605,6 +601,28 @@ function notifyElementCallback(element: Element, kind: "connected" | "disconnect
   // Insertion into or removal from a disabled fieldset can change the disabled state.
   if (definition?.formAssociated) {
     syncFormDisabledState(element);
+  }
+}
+
+/**
+ * Runs a custom element reaction callback. As the HTML Standard's "invoke custom
+ * element reactions" does, an exception is reported, not thrown: the DOM
+ * operation that queued the reaction goes on, and the remaining reactions run.
+ * Returns what the callback returned, or undefined when it threw.
+ */
+function invokeCustomElementCallback(
+  element: Element,
+  callback: (this: HTMLElement, ...args: never[]) => unknown,
+  ...args: unknown[]
+): unknown {
+  try {
+    return (callback as (...args: unknown[]) => unknown).apply(element, args);
+  } catch (error) {
+    const document = element.ownerDocument;
+    if (document) {
+      reportException(document._associatedWindow, error);
+    }
+    return undefined;
   }
 }
 
@@ -716,7 +734,7 @@ export function notifyCustomElementAttributeChanged(
   }
   const callback = definition.attributeChangedCallback;
   if (typeof callback === "function") {
-    callback.call(element as HTMLElement, name, oldValue, newValue, namespace);
+    invokeCustomElementCallback(element, callback, name, oldValue, newValue, namespace);
   }
 }
 
