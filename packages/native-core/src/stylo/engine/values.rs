@@ -200,6 +200,7 @@ impl StyleEngine {
                 return false;
             }
             if element != id
+                && can_skip_contents(styles.get_box().display)
                 && styles
                     .computed_value_to_string(content_visibility)
                     .trim()
@@ -457,4 +458,16 @@ impl StyleEngine {
         }
         Some(out)
     }
+}
+
+/// Whether `content-visibility` can skip the contents of a box with this `display`: it
+/// needs size containment, which has no effect without a principal box (`display:
+/// contents`), on a non-atomic inline box, a table or an internal table box (CSS
+/// Containment 2). Chromium 158 leaves the contents of those boxes rendered.
+fn can_skip_contents(display: style::values::computed::Display) -> bool {
+    use style::values::specified::box_::{DisplayInside, DisplayOutside};
+    !(display.is_contents()
+        || display.is_inline_flow()
+        || display.inside() == DisplayInside::Table
+        || display.outside() == DisplayOutside::InternalTable)
 }

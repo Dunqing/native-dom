@@ -72,6 +72,7 @@ import {
   blurRemovedFocus,
   blurRemovedFocusInChildren,
   focusElement,
+  hidesContents,
   reportInvalidIframeSandboxFlags
 } from "../html-interaction.js";
 import { popoverAttributeChanged } from "../top-layer.js";
@@ -797,8 +798,7 @@ export class Element extends Node {
       if (box === undefined && style.display === "none") {
         return false;
       }
-      const contentVisibility = style.getPropertyValue("content-visibility");
-      if (element !== this && contentVisibility === "hidden") {
+      if (element !== this && hidesContents(style)) {
         return false;
       }
       if (checkOpacity && style.opacity === "0") {

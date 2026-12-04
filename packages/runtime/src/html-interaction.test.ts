@@ -912,6 +912,32 @@ describe("focusing elements that are not rendered", () => {
     ]);
   });
 
+  it("applies content-visibility: hidden only to boxes that can be size-contained", () => {
+    const window = new Window();
+    const { document } = window;
+    // Chromium 158 leaves the contents of display: contents, inline and table boxes rendered.
+    const displays = ["contents", "inline", "table", "table-cell", "block", "inline-block"];
+    document.body.innerHTML = displays
+      .map(
+        (display) =>
+          `<div style="display: ${display}; content-visibility: hidden"><button id=${display}>x</button></div>`
+      )
+      .join("");
+    const shown = displays.map((display) => {
+      const button = document.getElementById(display) as unknown as HTMLElement;
+      button.focus();
+      return [button.checkVisibility(), document.activeElement === button];
+    });
+    expect(shown).toEqual([
+      [true, true],
+      [true, true],
+      [true, true],
+      [true, true],
+      [false, false],
+      [false, false]
+    ]);
+  });
+
   it("checks the flat tree: shadow hosts, slots and shadow-tree ancestors", () => {
     const window = new Window();
     const { document } = window;

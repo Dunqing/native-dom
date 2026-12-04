@@ -537,6 +537,37 @@ function blurFocusedElement(element: Element, relatedTarget: Element | null): vo
   );
 }
 
+// Displays whose boxes size containment has no effect on (CSS Containment 2): no principal
+// box, a non-atomic inline box, a table or an internal table box.
+const uncontainedDisplays = new Set([
+  "contents",
+  "inline",
+  "table",
+  "inline-table",
+  "table-row-group",
+  "table-header-group",
+  "table-footer-group",
+  "table-row",
+  "table-cell",
+  "table-column-group",
+  "table-column"
+]);
+
+/**
+ * Whether an element with this computed style skips its contents' rendering:
+ * `content-visibility: hidden` on a box that can be size-contained. Chromium 158 leaves the
+ * contents of other boxes rendered (and focusable).
+ */
+export function hidesContents(style: {
+  display: string;
+  getPropertyValue(name: string): string;
+}): boolean {
+  return (
+    style.getPropertyValue("content-visibility") === "hidden" &&
+    !uncontainedDisplays.has(style.display)
+  );
+}
+
 /**
  * A focusable area must be being rendered, as Chromium requires: not under display: none
  * or another element's content-visibility: hidden, with visibility: visible, and with a
@@ -571,7 +602,7 @@ function isRenderedForFocus(element: Element): boolean {
     if (style.display === "none") {
       return false;
     }
-    if (current !== element && style.getPropertyValue("content-visibility") === "hidden") {
+    if (current !== element && hidesContents(style)) {
       return false;
     }
   }
