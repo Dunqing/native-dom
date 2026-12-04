@@ -1,0 +1,29 @@
+{
+  "task": "t281",
+  "attempt": 1,
+  "status": "landed",
+  "sha": {
+    "main": "2a50ca04 (on c5a2ccd1): 9667efe3 fix(runtime): cancel an event whose handler returns false; 6b1a645c fix(runtime): report listener exceptions as Chromium does, and add reportError(); 693bfd74 fix(runtime): fire nothing for click() on a disabled form control; 4c32b3c9 fix(runtime): reject non-callable listeners, keep load off the window, tag subclasses; 2a50ca04 test(wpt): record the event handler, error reporting and disabled click() fixes"
+  },
+  "gate": "Full AGENTS.md gate (cargo fmt, check, typecheck, test, build, pack:js:check, test:consumer, layout build + package tests, release:packages:pack) passed on the final rebase onto c5a2ccd1, after passing on d95e31b2 and e8c62982 (main moved twice; pnpm -w build run first each time). Runtime tests 624/624 with layout. CI disabled until release, not run.",
+  "summary": {
+    "findings": "All five reproduced on main d95e31b2 with the t255 probes, and all now match Chromium (local Playwright Chromium): EV01 handler return false cancels (property, attribute, onsubmit; beforeunload sets returnValue on a BeforeUnloadEvent); EV03 a throwing listener on a window-less target (plain/subclassed EventTarget, node of a document without a browsing context) is reported and the dispatch goes on, the event isn't left dispatching; EV11 window.reportError, 'Uncaught <Name>: ' message prefix (listeners, timers, rAF, CE callbacks); EV12 non-callable listeners throw TypeError, load doesn't reach window listeners, subclass toString tag, ErrorEvent.error undefined by default; FM01 click() on disabled button/input/select/textarea/option/optgroup/FACE fires nothing (a disabled fieldset itself still fires, as Chromium). e1/e2/e3/f9/f5 probes: no new diffs; remaining diffs belong to other F tasks (ceCallbackThrows is F10).",
+    "decisions": "Recorded in docs/design/defaults.md ('The global of shared interfaces'): a window-less target's listener exception goes to the global document's window, else the installed test window, else the newest open window with a browsing context, else Node as uncaught; window.reportError is not installed as a test-environment global (Vitest's jsdom env doesn't, and React's reportGlobalError would switch to it and fail tests).",
+    "wpt": "Full manifest at a737c56 (release binding, no layout): 99420/106673 (93.2%), 0 unexpected, 15 subtests gained (dom/events Event-dispatch-click x3, Event-dispatch-on-disabled-elements, EventListener-handleEvent-not-callable-after-caught-exception x2; html forms disabled-elements-01 x4, checkbox, radio x2), no drops; recorded in 2a50ca04.",
+    "happy_dom_upstream": "a737c56: 5230/5463 pass, 233 expected-fail, 0 unexpected; identical to the committed report.",
+    "performance": "Screen (base d95e31b2 vs head a737c56, same release binding md5 f9d9aa9b, 3 runs): every counter within spread; events jsBytesPerOp 1282 = 1282, nsPerOp -2.8% (spread 2.9%); create-element/parse/style allocations identical; import-runtime retained +0.1%. No allocation change and no 20%+ time change, so no slice timing (per the user's lower-usage rule). Peak PSS not measured; no allocation or retention change in the screen.",
+    "backlog_items": "t225's F1 (onclick returning false doesn't cancel) is fixed by 9667efe3. t225's F2 (internal events through a replaceable dispatchEvent) is not F05 scope and stays in backlog."
+  },
+  "gotchas": [
+    "event.ts can't import character-data-utils.ts (it imports index.js, so ui-events.ts' `extends Event` runs before Event exists; firefox.test.ts fails to load). character-data-utils registers its resolver into event.ts instead.",
+    "Windows the runtime makes for itself (createHTMLDocument, DOMParser, clones) are in activeDocument's window list; a document without a browsing context has defaultView null, so filter on window.document.defaultView === window to skip them.",
+    "Node's lazy event path (lazyEventPaths) is keyed by the path array's identity: don't slice a node's cached path, stop the loop short instead.",
+    "The old wip branch can't take a rebase (no force-push), so each rebase went to a new wip branch: wip/perf-2-t281 (pre-split), -2, -3, -4 (superseded), -5 (= main)."
+  ],
+  "follow_ups": [
+    "Decide whether to install reportError as a Vitest/Jest global (React's default onUncaughtError/onRecoverableError would then fail tests as uncaught); measure with bench:real before changing.",
+    "Event handler properties don't get the default-passive flag (onwheel on window): existing decision in event.ts, unverified against Chromium.",
+    "Object.prototype.toString of a document is '[object Document]' where Chromium says HTMLDocument (pre-existing)."
+  ],
+  "wip_branch": "wip/perf-2-t281-5 (= main 2a50ca04); wip/perf-2-t281, -2, -3, -4 superseded, can be deleted"
+}
