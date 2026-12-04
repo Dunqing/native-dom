@@ -320,7 +320,9 @@ evaluation. So:
   (`node-lifetime.md`, "Reporting native memory to V8").
 - Young-generation sizing comes from the `nativeDom()` plugin
   (`@native-dom/vitest/config`): `--min-semi-space-size=32
-  --max-semi-space-size=64`, up to about 100 MB more peak heap per worker. It
+  --max-semi-space-size=64`, about 90-130 MB more peak heap per worker (93 MB on
+  nuxt-ui, 130 MB on Ariakit, forked workers, f093fc7; Ariakit wasn't measured
+  on threads). It
   can't be part of the environment, because the environment loads inside a
   worker that has already started, and V8 reads these flags only when an
   isolate starts (`v8.setFlagsFromString` in a running worker changes

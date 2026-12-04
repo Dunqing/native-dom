@@ -43,7 +43,9 @@ checks for changes under `packages/native-core`. Other workspace scripts:
 - `pnpm -w test:consumer` packs the packages, installs them into a temporary project
   and runs a Vitest, a browser-mode and a Jest test there.
 - `pnpm -w test:published -- --version <version> --native-core-version <version>`
-  does the same with the packages published on npm.
+  installs the packages published on npm into a temporary project and runs Vitest and
+  Jest tests there; it only imports `@native-dom/vitest/browser`, without a browser-mode
+  test.
 
 External dependency versions are pnpm catalog entries in `pnpm-workspace.yaml`;
 manifests reference them with `catalog:`.

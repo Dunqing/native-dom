@@ -51,7 +51,7 @@ export default defineConfig({
 });
 ```
 
-This cuts garbage collection by about 32% on Nuxt UI's suite (wall time by about 3%) and by 13-18% on Ariakit's (wall time by up to 5%), under both process and thread pools. The cost is up to about 100 MB more peak heap per worker. It helps any DOM environment equally.
+This cuts garbage collection by about 32% on Nuxt UI's suite (wall time by about 3%) and by 13-18% on Ariakit's (wall time by up to 5%) in forked workers, and by about 22% on Nuxt UI's with `pool: "threads"` (Ariakit wasn't measured on threads). The cost is about 90-130 MB more peak heap per worker: 93 MB on Nuxt UI's suite and 130 MB on Ariakit's, in forked workers (f093fc7, main b26febf plus the plugin). It helps any DOM environment equally.
 
 - `forks` and `vmForks` (the default is `forks`): the plugin appends the flags to `test.execArgv`, at the root and in each inline project, skipping any flag you already set there or a project inherits, so your own values win. Projects listed by file or glob don't see the root's plugins; add `nativeDom()` to their own configs.
 - `threads` and `vmThreads`: Node refuses V8 flags in a worker thread's `execArgv`, but a new thread reads the process's V8 flags, so the plugin sets them in Vitest's main process. Flags Node itself was started with win.
@@ -102,7 +102,8 @@ are what helps, measured on native-dom's real-world suites with 4 CPUs and Node 
   when the suite passes the same tests with it as without, over six or more runs; list files
   that still leak in [`isolatedFiles`](#files-that-need-a-worker-of-their-own-isolatedfiles).
   VueUse ran at 0.25x the default's wall time and tldraw-editor at 0.32x, with the default's
-  pass counts in every round, at about 1.5x its peak RSS (main fc32079, release binding).
+  pass counts in every round, at about 1.5x its peak RSS (c43bdf2, the source that landed as
+  fc32079; release binding).
   In browser mode, add `nativeDom({ reuseWorkers: true, youngGeneration: false })` next to
   `nativeDomBrowser()` on the same terms: of three measured suites, only bits-ui passed the same
   tests (see [Reused workers in browser mode](#reused-workers-in-browser-mode)).
@@ -113,9 +114,13 @@ are what helps, measured on native-dom's real-world suites with 4 CPUs and Node 
 - **Browser mode's client optimizer:** leave it on, as `nativeDomBrowser()` sets it. The plugin
   also works around a Vitest 5.1 bug that drops `@testing-library/dom`'s exports from
   pre-bundled packages that re-export it (`@solidjs/testing-library`); nothing to configure.
-- Nothing to set for module fetching in browser mode: the remaining per-file fetch wait comes
-  from when Vitest requests its warm-module snapshot (before the test file's imports), which
-  is Vitest's to fix (Vitest 5.1.2, checked on main d0bc51ae).
+- Nothing to set for module fetching in browser mode. Vitest requests its warm-module
+  snapshot before the test file's imports, so the snapshot covers only the setup files;
+  `nativeDomBrowser()` requests it again once the test file's entry has been fetched
+  (bdd7af5), which cut base-ui-solid's fetch wait from 89 to 30 ms per file and its wall
+  time by 4.6%. Outside browser mode the wait remains: a suite whose setup files import
+  local code pays it under any environment. The workaround goes once Vitest requests the
+  snapshot after the entry (see `docs/design/vitest-integration.md`).
 
 ## Reused workers (`isolate: false`)
 
@@ -287,21 +292,17 @@ cannot reset them:
 
 ## Dependency optimizer
 
-Native-dom recommends turning on Vitest's client dependency optimizer, which pre-bundles
-dependencies so each test file loads fewer, larger modules:
+In browser mode, `nativeDomBrowser()` turns on Vitest's client dependency optimizer, which
+pre-bundles dependencies so each test file loads fewer, larger modules (see
+[Browser mode](#browser-mode)). It changed no test result in the browser-mode suites
+native-dom measured and cut bits-ui's run by 12–13%; Vuetify was unchanged. As with any
+pre-bundling, a dependency can behave differently bundled, for example in CommonJS interop.
 
-```ts
-export default defineConfig({
-  test: {
-    environment: "native-dom",
-    deps: { optimizer: { client: { enabled: true } } }
-  }
-});
-```
-
-It changed no test result in any suite native-dom measured, and cut bits-ui's browser-mode
-run by 12–13%; Vuetify and tldraw were unchanged. As with any pre-bundling, a dependency
-can behave differently bundled, for example in CommonJS interop.
+Don't turn it on for `environment: "native-dom"`. There it changed nothing on tldraw-editor
+or VueUse (wall time 1.00x and 0.97x, inside VueUse's A/A spread of 0.97x), and on
+solid-query it pre-bundled `solid-js` while the test files' Solid stayed external: two Solid
+instances, more than 20 failing tests and 13 GB of RSS (main 1eb1fe0, data in
+`research/vitest/data/2026-11-29-v04/` on the research branch).
 
 ## Profiling
 
@@ -385,7 +386,7 @@ Keyboard actions (`keyboard()`, `type()`, `tab()`, and the modifiers a click hol
 
 Vitest's built-in `readFile`, `writeFile` and `removeFile` commands work as in Chromium mode: paths relative to the project's root, within `server.fs.allow`.
 
-A project's `test.browser.commands` run in Vitest's main process, as in Chromium mode: once per run, not in each worker, so state they keep (a server they start, a counter) is shared by every test file. Each gets a context with `testPath`, `sessionId` (one per worker), `project` and `triggerCommand`; arguments and results cross as JSON, as through Vitest's browser RPC (`undefined` is kept, an `Error` becomes a plain object), and a command's error rejects the call with its name and message. There is no browser provider behind them: `context.provider.name` is `"native-dom"`, and `context.page`, `frame`, `iframe` and `context` throw `NeedsBrowserError`.
+A project's `test.browser.commands` run in Vitest's main process, as in Chromium mode: once per run, not in each worker, so state they keep (a server they start, a counter) is shared by every test file. Each gets a context with `testPath`, `sessionId` (one per worker), `project` and `triggerCommand`; arguments and results cross as JSON, as through Vitest's browser RPC (`undefined` is kept, an `Error` becomes a plain object), and a command's error rejects the call with its name and message. There is no browser provider behind them: `context.provider.name` is `"native-dom"`, and `context.page`, `frame`, `iframe` and `context` throw an `Error` saying they need a real browser (a plain `Error`, not `NeedsBrowserError`, which lives in the workers).
 
 A command that acts on the page through Playwright needs an in-process version instead, which replaces the project's command of the same name. Register it from a setup file:
 

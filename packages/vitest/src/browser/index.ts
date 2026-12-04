@@ -120,8 +120,9 @@ const toArray = <T>(value: T | T[] | undefined): T[] =>
 // client optimizer inherits that. @testing-library/dom has no exports field, so it is
 // pre-bundled from its CommonJS main, and an ESM bundle can't re-export a CommonJS module's
 // names: a pre-bundled package that does `export * from "@testing-library/dom"`
-// (@solidjs/testing-library) loses screen, waitFor and every query. Remove this once the
-// oldest supported Vitest 5 release has the fix (docs/design/vitest-integration.md).
+// (@solidjs/testing-library) loses screen, waitFor and every query. Remove this when the
+// peer range's floor (>=5.0.0) is raised to a Vitest release with the fix
+// (docs/design/vitest-integration.md).
 const TESTING_LIBRARY_DOM = "@testing-library/dom";
 
 // The ESM build named by the package's "module" field, as the project resolves it.

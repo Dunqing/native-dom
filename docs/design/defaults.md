@@ -139,9 +139,9 @@ turns `test.browser` off for that project (see the package README). Decisions:
   there too, with Vitest's semantics (the project's root, the `server.fs` check,
   `api.allowWrite`).
 
-Through the package with the release layout binding, 95.2% of Vuetify's
-Chromium-passing browser tests pass (1390 of 1460, on Vitest 5.1.2, main `eda6740`), and
-98.0% of bits-ui's (1580 of 1613, main `ad002d7`). On the files that pass in both, native-dom is 1.25x (Vuetify) and 1.59x (bits-ui) as
+Through the package with the release layout binding, 1431 of Vuetify's 1491 browser
+tests pass, against 1461 in Chromium 158 (Vitest 5.1.2, main `e5495283`), and 98.0% of
+bits-ui's Chromium-passing tests (1580 of 1613, main `ad002d7`). On the files that pass in both, native-dom is 1.25x (Vuetify) and 1.59x (bits-ui) as
 fast as Chromium at 134257f, with 2.1x and 1.3x less peak PSS; the README's benchmark
 section has the other projects.
 
@@ -242,9 +242,13 @@ none of the real-world suites (tldraw-editor, tldraw-ui, nuxt-ui, MUI, VueUse, A
 Lexical had no direct default run to compare) matched, even with Testing Library's
 cleanup registered again. Their remaining failures come from module state the suites
 share across files, not from the window. The package README lists those leaks and the
-Vitest settings for them. `deps.optimizer.client.enabled` is recommended outright: it
-changed no result in any measured suite and cut bits-ui's run by 12–13%. Data:
-`research/browser-mode/data/2026-11-29-reused-workers/` on the research branch.
+Vitest settings for them. `deps.optimizer.client.enabled` is recommended outright in
+browser mode, where `nativeDomBrowser()` turns it on: it changed no result in the measured
+browser-mode suites and cut bits-ui's run by 12–13%. Data:
+`research/browser-mode/data/2026-11-29-reused-workers/` on the research branch. Not for
+`environment: "native-dom"`: there it changed nothing on tldraw-editor or VueUse and loaded
+Solid twice in solid-query, failing more than 20 tests (v04, main 1eb1fe0; see
+`vitest-integration.md`).
 
 `nativeDom({ reuseWorkers: true })` ships opt-in, in
 `@native-dom/vitest/config`. It reuses workers but evaluates the project's modules again for

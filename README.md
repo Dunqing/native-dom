@@ -98,8 +98,9 @@ export default defineConfig({
 ```
 
 Layout is always on in browser mode, and actions follow Playwright's actionability
-checks and Chromium's input events. Screenshots, drag and drop and CDP need a real
-browser and throw `NeedsBrowserError`; see
+checks and Chromium's input events. Screenshots need a real browser and throw
+`NeedsBrowserError`, and `cdp()` runs only mouse and touch input and garbage collection;
+see
 [Tests that stay on a real browser](docs/migration.md#tests-that-stay-on-a-real-browser)
 for running those files on Chromium in the same config.
 
@@ -141,7 +142,8 @@ A file can pick its environment with a `// @vitest-environment native-dom` docbl
 
 - `youngGeneration` (default `true`): start workers with
   `--min-semi-space-size=32 --max-semi-space-size=64`. About 32% less GC time on Nuxt
-  UI's suite, for up to about 100 MB more peak heap per worker.
+  UI's suite, for about 90-130 MB more peak heap per worker (Nuxt UI and Ariakit, forked
+  workers, f093fc7).
 - `reuseWorkers` (default `false`): reuse workers between test files and reset your
   project's modules before each file. 0.23–0.83x of the default's wall time on the
   measured suites, but only where no state leaks between files: compare pass counts
@@ -220,7 +222,8 @@ which create a window per test file, and for suites whose live heap is close to 
 
 Every option and environment variable is in [`docs/options.md`](docs/options.md). An
 unknown or misspelled option of the Vitest and Jest environments, `nativeDom()` or
-`register()` throws a `TypeError` naming the closest one. `new Window(options)` accepts
+`register()` throws a `TypeError` that lists the options and names the closest one
+(`nativeDom()` names one only when the spelling differs in case). `new Window(options)` accepts
 happy-dom's options and ignores the ones it doesn't use. Options removed in 0.0.11 throw
 with their replacement everywhere.
 
@@ -255,12 +258,25 @@ most of a suite's wall time. Peak memory is the PSS of the whole process tree.
 | tldraw-ui            |               13.5 s |                  1.57x |              2.95x | 1407 / 1963 / 2014                          |
 | vueuse               |                6.3 s |                  5.23x |             12.85x | 582 / 595 / 709                             |
 
-Own cost is 1.6–5.2x lower than happy-dom's and 2.0–12.9x lower than jsdom's. Peak
-memory is lower than happy-dom's in 9 of 12 suites (lexical, reka-ui-core and
-tanstack-react-query use more) and lower than jsdom's in 8 of 10 (mantine and
-reka-ui-core use more). In the peak-memory runs of seven suites, native-dom
-and jsdom also run tests that happy-dom's known failures skip. ariakit and nuxt-ui have
-no jsdom setup.
+Own cost is 1.6–5.2x lower than happy-dom's and 2.0–12.9x lower than jsdom's at
+134257f. At [`3ed8b2a`](https://github.com/Dunqing/native-dom/commit/3ed8b2a990a6420260624605a43336f627ac6223),
+the 0.0.11-next.1 release commit, the same runs gave 1.5–4.6x and 2.0–11.2x: the runtime
+allocates more while it loads, which moves one young-generation collection into
+environment setup in nearly every worker, and small suites show it most (tanstack-react-query
+3.71x → 3.25x against happy-dom). Their wall time and worker CPU didn't change.
+
+Peak memory is noisier: the A/A run differed from its pair by up to 7% (mui-material,
+reka-ui-core), so read a difference under about 5% as a tie. Against happy-dom, native-dom's
+peak PSS was clearly lower in six suites (11–28% lower: ariakit, element-plus, mantine,
+mui-material, nuxt-ui, tldraw-ui), higher in reka-ui-core (+18%), and within about ±5% in
+lexical, tanstack-react-query, tldraw-editor and vueuse. tanstack-solid-query was 10% lower
+here and 12% higher at 3ed8b2a (622 against 557 MB). Against jsdom, it was clearly lower in
+seven of ten suites (8–30% lower), higher in reka-ui-core (+37%) and mantine (+13%), and
+within noise in lexical (−1% here, +8% at 3ed8b2a). In the peak-memory runs of seven
+suites, native-dom and jsdom also run tests that happy-dom's known failures skip. ariakit
+and nuxt-ui have no jsdom setup. The 3ed8b2a numbers:
+[`research/browser-mode/data/2026-12-02-t191/`](https://github.com/Dunqing/native-dom/tree/research/browser-mode-on-native-dom/research/browser-mode/data/2026-12-02-t191)
+on the research branch.
 
 **Browser mode.** `@native-dom/vitest/browser` against the same project on Playwright's
 Chromium 158. Speed is Chromium's wall time over native-dom's, so above 1 means
@@ -293,12 +309,15 @@ most two tests.
 | Bootstrap     |  1707 | 1690 / 1707                   |     20.4 s |   21.8 s |  1.07 | 657 / 1234                         |
 | Preact        |  1497 | 1467 / 1486                   |     14.4 s |   11.9 s |  0.82 | 570 / 1020                         |
 | Umbraco.UI    |  1122 | 1072 / 1122                   |     23.5 s |   15.9 s |  0.68 | 667 / 1493                         |
-| Vuetify       |  1491 | 1391 / 1461                   |    155.6 s |  149.4 s |  0.96 | 3169 / 4090                        |
+| Vuetify²      |  1491 | 1391 / 1461                   |    155.6 s |  149.4 s |  0.96 | 3169 / 4090                        |
 | VueUse        |   766 | 746 / 759                     |     23.6 s |   22.1 s |  0.94 | 527 / 1662                         |
 
 ¹ bits-ui is from a later rerun of `134257f` on another machine, with a warmup and the
 medians of four rounds per side ([t199's data](https://github.com/Dunqing/native-dom/tree/research/browser-mode-on-native-dom/research/browser-mode/data/2026-12-02-t199-bits-ui-whole)):
 the first run's 1.42x didn't reproduce; its first round was likely partly cold.
+
+² Since CSS `zoom` and CDP touch input landed, 1431 of Vuetify's 1491 tests pass (main
+`e5495283`, release `--features layout` binding); the row is `134257f`'s.
 
 On whole projects native-dom is 0.68–1.68x Chromium's speed and uses 0.32 (VueUse) to
 0.78 (Vuetify) of its peak memory.

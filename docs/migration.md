@@ -395,11 +395,13 @@ suite, since everything that detects happy-dom would then take its happy-dom pat
 
 Tests written against happy-dom's gaps fail where native-dom does what Chromium does:
 
-- Stylesheets apply: Testing Library computes roles and accessible names from styles
-  (`visibility`, pseudo-element `content`), and native-dom resolves them from the loaded
-  sheets, which happy-dom ignores. A query by role or name can find a different set of
-  elements (19 Ariakit tests; not yet checked against Chromium, so some may be native-dom
-  bugs).
+- Styles apply: Testing Library computes roles and accessible names from computed styles
+  (`display`, `visibility`), and native-dom resolves them from the user-agent and loaded
+  sheets, which happy-dom mostly ignores. It separates a child's text with a space only
+  when the child isn't inline: a `<span>` computes `display: inline`, as in Chromium, so a
+  name reads "Open3" where happy-dom gives "Open 3". A query by role or name can find a
+  different set of elements (15 Ariakit tests at ariakit `5ad09adb`; Chromium's
+  accessibility tree gives native-dom's names).
 - `documentElement.clientWidth` is the viewport width, not 0 (see
   [the viewport has a width](#fix-the-viewport-has-a-width)).
 - `MouseEvent` has `getModifierState()`, `KeyboardEvent` takes the modifier init keys,
@@ -495,7 +497,8 @@ These throw `NeedsBrowserError` or can't match Chromium, and stay on a real brow
   close to Chromium's but not exact.
 - Media playback (`<video>`, `<audio>`, `AudioContext`), navigation between pages,
   service workers.
-- CDP sessions and commands that drive the browser directly.
+- CDP methods other than `Input.dispatchMouseEvent`, `Input.dispatchTouchEvent` and
+  `HeapProfiler.collectGarbage`, and commands that drive the browser directly.
 
 See [Tests that stay on a real browser](#tests-that-stay-on-a-real-browser).
 
@@ -503,12 +506,16 @@ See [Tests that stay on a real browser](#tests-that-stay-on-a-real-browser).
 
 These are meant to work, and a failure is a native-dom bug worth an issue with the
 test: clipboard reads and writes beyond the paste, cut and copy shortcuts, touch input
-and `userEvent.dragAndDrop()` (currently `NeedsBrowserError`), and Web Animations timing.
+through `cdp()`, `userEvent.dragAndDrop()`, and Web Animations timing.
 Move the test to a real browser project until it's fixed.
 
 ### Reused workers
 
-`isolate: false` with `pool: "threads"` and `@native-dom/vitest/reset` first in
+`nativeDom({ reuseWorkers: true, youngGeneration: false })` next to `nativeDomBrowser()`
+is the recommended way to reuse workers; of three measured browser-mode suites, only
+bits-ui passed the same tests with it as by default
+([reused workers in browser mode](../packages/vitest/README.md#reused-workers-in-browser-mode)).
+Plain `isolate: false` with `pool: "threads"` and `@native-dom/vitest/reset` first in
 `setupFiles` cut Vuetify's and bits-ui's browser-mode runs by about a third, but only
 Vuetify passed the same tests as with isolation. Libraries that register hooks when a
 module loads do so for the first file of each worker only. Compare pass counts over a few
@@ -519,16 +526,25 @@ runs before keeping it; the leaks are listed in the
 
 - `nativeDom()` from `@native-dom/vitest/config` gives Vitest's workers a larger young
   generation: about 32% less garbage collection on Nuxt UI's suite and 13-18% on
-  Ariakit's, for up to about 100 MB more peak memory per worker. Not for browser-mode
+  Ariakit's, for about 90-130 MB more peak heap per worker (forked workers, f093fc7). Not for browser-mode
   projects, where it raised Vuetify's peak memory by about a quarter at the same wall
   time.
-- `deps.optimizer.client.enabled: true` changed no result in any measured suite and cut
-  bits-ui's browser-mode run by 12–13%.
-- `isolate: false`, see [Reused workers](#reused-workers).
+- `nativeDom({ reuseWorkers: true })` reuses workers and evaluates the project's modules
+  again for each file; files that still leak state go in its `isolatedFiles`. VueUse ran at
+  0.25x the default's wall time and tldraw-editor at 0.32x, with the default's pass counts,
+  at about 1.5x its peak RSS (c43bdf2). Keep it only where the suite passes the same tests
+  as by default over six or more runs; see the
+  [`@native-dom/vitest` README](../packages/vitest/README.md#nativedom-reuseworkers-true-).
+  In browser mode, add it next to `nativeDomBrowser()` with `youngGeneration: false`.
+- In browser mode, `nativeDomBrowser()` turns on Vitest's client dependency optimizer: it
+  changed no result and cut bits-ui's run by 12–13%. Don't turn it on for
+  `environment: "native-dom"`, where it loaded Solid twice in solid-query and failed more
+  than 20 of its tests.
+- Plain `isolate: false`, see [Reused workers](#reused-workers).
 
 [`docs/design/vitest-integration.md`](design/vitest-integration.md) records what native-dom
 sets, recommends and leaves to Vitest or Node, with the measurements behind each, including
-reused workers with the files that leak module state split into an isolated project.
+reused workers and `isolatedFiles`.
 
 ## Tests that stay on a real browser
 
@@ -618,8 +634,9 @@ export default defineConfig({
 ```
 
 Run one side with `vitest --project native-dom`. Both configs were checked against a
-fixture with one test per project, installed from the packed packages (Vitest 5.1.2,
-Playwright 1.65.1): each project ran its file, under native-dom or Chromium as named.
+fixture with one test per project, installed from the packed packages (main `cbad2366`,
+Vitest 5.1.2, Playwright 1.65.2 with Chromium 158): each project ran its file, under
+native-dom or Chromium as named.
 
 ### Fix: per-file environment
 
@@ -657,15 +674,17 @@ what fails, "do" is the change that makes the test portable.
 
 ### MUI
 
-- Expect: with layout off, about 589 tests warn "anchorEl prop provided to the component
-  is invalid" and 145 browser-only tests (which MUI skips on jsdom by user agent) fail:
+- Expect: with layout off, 598 tests warn "anchorEl prop provided to the component is
+  invalid" and 109 browser-only tests (which MUI skips on jsdom by user agent) fail:
   [MUI takes native-dom for a browser](#fix-libraries-that-take-native-dom-for-a-browser).
+  They pass with layout on (mui `a26374c0`).
 - Expect: Tabs update state from real [`ResizeObserver` callbacks](#fix-resizeobserver-and-intersectionobserver-deliver)
   outside `act()`.
-- Do: try [layout on](#fix-layout-is-off-by-default), which MUI's browser path expects.
-  Whether it fixes those tests is not measured (the known-failure runs skip them); with
-  it, four more tests differ from Chromium's geometry (an inset divider, a start icon's
-  baseline, Tabs scroll buttons).
+- Do: turn [layout on](#fix-layout-is-off-by-default), which MUI's browser path expects.
+  With it, 11 browser-only tests still differ from Chromium's geometry (Tabs scrolling,
+  the density contract's touch areas, which come from `::before` boxes, notchless floating
+  labels, a grouped Autocomplete header), and four more tests fail (an inset divider, a
+  start icon's baseline, Tabs scroll buttons).
 
 ### Mantine
 
@@ -680,13 +699,12 @@ what fails, "do" is the change that makes the test portable.
 
 ### Vuetify (browser mode)
 
-- Expect: through `@native-dom/vitest/browser` on Vitest 5, 1393 of the suite's 1491
-  tests pass (Vuetify `9a5ca3b` on Vitest 5.1.2, `--maxWorkers=4`, at main `2ae2442` and
-  again with `dd262e7`); three of the failures fail the same way in Chromium 158, since
-  Vitest 5's `toHaveTextContent()` compares the whole text. Most
-  other misses need a browser (CDP touch drag, `AudioContext`, `Path2D`, video, CSS
-  `zoom`).
-- Do: move the touch-drag and media tests to a [Chromium
+- Expect: through `@native-dom/vitest/browser` on Vitest 5, 1431 of the suite's 1491
+  tests pass (Vuetify `9a5ca3b` on Vitest 5.1.2, main `e5495283`, release
+  `--features layout` binding); three of the failures fail the same way in Chromium 158,
+  since Vitest 5's `toHaveTextContent()` compares the whole text. Most other misses need
+  a browser (`AudioContext`, `Path2D`, video).
+- Do: move the media tests to a [Chromium
   project](#fix-split-by-file-name). `isolate: false` with the reset passed the same tests
   as the default here (see [Reused workers](#reused-workers)).
 
@@ -750,8 +768,9 @@ behavior.
 - `form.requestSubmit()` without a submitter fires `submit` with a null `submitter`; 0.0.10
   passed the form ([editing and keyboard events](#editing-and-keyboard-events-follow-chromium)).
 - An unknown or misspelled option of the Vitest and Jest environments, `nativeDom()` or
-  `register()` throws a `TypeError` naming the closest one, and a non-boolean `layout`
-  throws ([Options](#options)).
+  `register()` throws a `TypeError` that lists the options and names the closest one
+  (`nativeDom()` only for a difference in case), and a non-boolean `layout` throws
+  ([Options](#options)).
 - `@native-dom/jest-environment` resolves packages with the `browser` export condition,
   as jest-environment-jsdom does, so a suite moving from jsdom loads the same builds of its
   dependencies. 0.0.10 used jest-environment-node's `node` and `node-addons`; set
@@ -793,6 +812,11 @@ Timers are unchanged: 0.0.10 also returned Node's `Timeout` objects
   `import { register, unregister } from "@native-dom/runtime/register"`. Uninstall
   `@native-dom/register`; it gets no further releases.
 - `vitest-environment-native-dom/reset` was removed; use `@native-dom/vitest/reset`.
+- `vitest-environment-native-dom` keeps only its default export, the environment Vitest
+  loads for `environment: "native-dom"`. Import the named `environment` export from
+  `@native-dom/vitest`.
+- `@native-dom/vitest/legacy` was removed with Vitest 3 and 4 support: it only added
+  `transformMode` for them. On Vitest 5, use `environment: "native-dom"`.
 - `@native-dom/runtime` no longer exports `resetWindow`, `checkLayoutBinding`,
   `hostLazyGlobalNames`, `isUntouchedHostGlobal`, `sharedHTMLElementMember`,
   `inputDateIsoWeek`, `inputIsoWeekDate`, `sanitizeInputValue`, or the runtime stats
@@ -824,12 +848,14 @@ markup.
 Where native-dom can't give Chromium's answer, it throws an error that says so and links
 here, instead of returning an answer that looks real. The error types are the ones
 Chromium throws for the closest situation. Feature detection (`"x" in window`,
-`typeof`) is unaffected: every API below exists.
+`typeof`) is unaffected: the APIs below exist, apart from `caretPositionFromPoint()` and
+`caretRangeFromPoint()` ([without layout](#without-layout)).
 
 ### Options
 
-An unknown or misspelled option throws a `TypeError` that names the closest option, and
-so does a `layout` that isn't `true` or `false`: in `environmentOptions.nativeDom`,
+An unknown or misspelled option throws a `TypeError` that lists the options and names the
+closest one (`nativeDom()` names one only when the spelling differs in case), and so does
+a `layout` that isn't `true` or `false`: in `environmentOptions.nativeDom`,
 `testEnvironmentOptions.nativeDom`, `register()`, `createWindowGlobals()` and
 `nativeDom()` from `@native-dom/vitest/config`. Every option is in
 [`docs/options.md`](options.md). Removed options name their replacement
@@ -840,8 +866,9 @@ so does a `layout` that isn't `true` or `false`: in `environmentOptions.nativeDo
 Nothing here throws for want of layout. With layout off, geometry reads
 (`getBoundingClientRect()`, `offsetWidth`, `clientWidth`, `getClientRects()`) stay zero,
 `elementFromPoint()` and `elementsFromPoint()` return `null` and `[]` (libraries call them
-in event handlers, such as reka-ui's tooltip and Lexical's click handling), and
-`scrollIntoView()`, `scrollTo()` and `scrollBy()` scroll nothing. Turn layout on for tests
+in event handlers, such as reka-ui's tooltip and Lexical's click handling),
+`scrollIntoView()` scrolls nothing, and `scrollTo()` and `scrollBy()` store the offsets
+they're given, as jsdom does, without clamping them or firing `scroll`. Turn layout on for tests
 that need real answers ([layout is off by default](#fix-layout-is-off-by-default)).
 `caretPositionFromPoint()` and `caretRangeFromPoint()` don't exist, so editors take their
 fallback path, as under jsdom.

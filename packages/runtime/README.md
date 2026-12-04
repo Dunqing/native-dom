@@ -74,7 +74,7 @@ document's URL and markup.
 
 `unregister()` restores values that existed before registration and removes globals that were created by `register()`, except `location`: as in Chromium, it is a non-configurable accessor (assigning it navigates), so it stays on the global, reading `undefined` until the next `register()`.
 
-`createWindowGlobals()` creates the window and returns the same globals as a `Map` by name, without installing them, for environments with their own global object, as `@native-dom/jest-environment` uses.
+`createWindowGlobals()` creates the window and returns `{ window, globals }`, with the same globals as a `Map` by name in `globals`, without installing them, for environments with their own global object, as `@native-dom/jest-environment` uses.
 
 ## Internal entry point
 

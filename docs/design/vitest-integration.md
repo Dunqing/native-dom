@@ -76,8 +76,10 @@ say which of them native-dom sets, which it recommends, and which are upstream's
   which does `export * from "@testing-library/dom"`, loses all 78 of its names. The workaround
   is a `resolveId` plugin in the client environment's
   `optimizeDeps.rolldownOptions.plugins`, appended after the project's, mapping exactly
-  `@testing-library/dom`; the module runner resolves it as Vitest configures it. Remove it once
-  the oldest supported Vitest 5 release has the fix (upstream issue: TODO, not filed yet).
+  `@testing-library/dom`; the module runner resolves it as Vitest configures it. Remove it when
+  the peer range's lowest Vitest has the fix: the range is `>=5.0.0 <6`, so that means raising
+  its floor to the first fixed release, since 5.0.0 never gets the fix. Upstream issue: not
+  filed yet; like the warm-modules issue below, it is filed once native-dom is public.
 
 - `nativeDomBrowser()` inlines a dependency that Vitest would leave to Node when Node would
   load a second copy of a package it uses (t228). Vitest externalizes the ESM files of
