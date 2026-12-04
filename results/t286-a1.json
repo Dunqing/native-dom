@@ -1,0 +1,40 @@
+{
+  "task": "t286",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "c0f2ce9b",
+  "main_sha": "c0f2ce9b",
+  "landed_commits": [
+    "19b53ae9 fix(runtime): report a throwing custom element callback and finish the operation (D:C6)",
+    "74d37792 fix(runtime): run disconnectedCallback for children textContent and replaceChildren() remove (D:C3)",
+    "4503f502 fix: free removed undefined custom elements; define() finds its candidates in the store (D:M3; native customElementCandidateIdsNamed; upgrade runs only the element's own connectedCallback; docs/design/node-lifetime.md)",
+    "c372cdf7 fix(runtime): leave a shadow tree with its own registry out of the window's define()",
+    "3dd45ff5 fix(runtime): take several nodes out of their parents before an insertion check throws (with-exceptions.html; Chromium-labeled)",
+    "52c1484d fix(runtime): upgrade an autonomous custom element whatever its is value",
+    "0204b34a test(wpt): record the custom element reaction fixes",
+    "1eb41405 test(compat): classify happy-dom's pending-upgrade list test",
+    "c0f2ce9b test(compat): refresh the happy-dom upstream report"
+  ],
+  "gate": "Full AGENTS.md gate (workspace job, native-core-layout and native-core-package jobs, release:packages:pack) passed at e4b9fd0 = main 858f07a + these commits; the landed tree differs from it only in tests/compat/wpt/README.md and tests/compat/happy-dom/upstream-report.json (records). Main didn't move between the gate and the push, so no recheck ran. Earlier full gate also passed at 771d40b (before two rebases).",
+  "summary": [
+    "All three findings reproduced on main 1320e83 and fixed. C3: textContent, replaceChildren(), innerText, document.title and document.open() now run disconnectedCallback without a MutationObserver; t254 p6b disc* all match Chromium 158. C6: callbacks run in try/catch with reportException; t254 p9 ceCallbackThrows matches, r4 t-ce-disconnect2 matches except innerHTML's callback order (pre-existing, follow-up). M3: the registry's pending-upgrade closures are gone; define() asks native (customElementCandidateIdsNamed, shadow-including tree order). ce-pending-leak.mjs: 50/50 collected on every replace-all path (was 0/50); removeChild 47/50 is the lazy detached-wrapper sweep (50/50 with _sweepDetachedWrappers), same on main.",
+    "with-exceptions.html passes: the runtime validated multi-node insertions before converting the arguments, so a failed one removed nothing; it now removes them as Chromium does (parentless; the spec uses a fragment), only on the error path. Found on the way: define() never upgraded elements parsed into shadow roots (WPT 'define must upgrade elements in the shadow-including tree order' passes now); an upgrade walked its whole subtree for connectedCallback; queueing an upgrade ignored an autonomous definition when the element had an is value.",
+    "WPT full manifest at 52c1484 (release, no layout): 104,748/120,440, 0 unexpected, 13 subtests gained in custom-elements, none lost (a scoped-registry pass the shadow-including scan first broke is kept by skipping shadow roots attached with another registry). happy-dom upstream: 5,102 pass / 361 expected / 0 unexpected vs main 9fefb2e 5,103: one deliberate difference added (the test reads happy-dom's internal pending list).",
+    "Measurements (release --features layout bindings, base = main 9fefb2e, head = 3c83a44 code): screen no CHANGED row. Microbenchmarks (3 interleaved processes): with one connected undefined stub, building+removing a 451-element table 4.1-4.8 ms -> 0.28-0.48 ms and createElement+append+remove 5.3-6.6 -> 2.5-3.1 us (no-stub case unchanged); define() on a 6k-element document 11.1-12.7 ms -> 2.0-2.5 ms; stub churn retained 2.8-2.9 KB/element -> ~0; plain replace-alls with a definition no slower. element-plus (Vue, VTU stubs), 4 rotated rounds each: peak PSS base 1310-1321 MB, head 1296-1342 MB (no change); harness wall base 47.1-49.1 s, head 48.5-49.0 s (inside base's spread; Vite transform also higher on head); profiled DOM CPU head 11.9/12.4 s vs base 11.9/12.7 s, own cost head 19.2/20.0 s vs base 19.4/21.7 s. No web-component suite exists in the harness, so that half of the PSS check wasn't run."
+  ],
+  "gotchas": [
+    "The happy-dom upstream report committed on main can predate main's later commits (main's report said 5,207 pass; a run of main 9fefb2e gives 5,103): compare against a run of the parent commit in a worktree, not the committed report.",
+    "bench:real with --own-cost stops after a failing timed run, so a suite with failures not in its known failures gives no own cost; pass the failures with --skip-tests=<json> (same tests skipped on both sides).",
+    "bench:real records no PSS; I sampled the process tree's Pss from /proc/<pid>/smaps_rollup every 100 ms (scratch script, not committed).",
+    "Force-pushes of wip branches are refused, so every rebase went to a new wip branch (r1-r4)."
+  ],
+  "follow_ups": [
+    "Regression on main (not this task): element-plus fails 33 tests not in its known failures at 9fefb2e (tooltip, popover, dropdown, message, message-box, notification, table tooltip, time-picker); identical on main and with this change. Bisect from the last element-plus pass; candidates are main's recent rAF/scroll/observer commits (b6d5b5c, 2cfe6e2, 1ee4cd9).",
+    "innerHTML runs disconnectedCallback of the old children before connectedCallback of the new ones; Chromium runs the new ones' connected first (t254 r4 t-ce-disconnect2 'host.innerHTML' line). Pre-existing.",
+    "Insertion still scans only light-tree '-' names for upgrade candidates (custom_element_candidates), so a defined-but-unupgraded element inside an inserted subtree's shadow tree isn't upgraded on insertion. Pre-existing, low.",
+    "Scoped custom element registries aren't implemented; only the window's define() skipping such shadow roots is.",
+    "Add a web-component suite (Lit or Shoelace) to the real-world harness so custom element memory has a real-suite check."
+  ],
+  "wip_branch": "wip/perf-2-t286-r4 (earlier: wip/perf-2-t286, -r1, -r2, -r3; for cleanup)",
+  "outward_actions": "Pushed to main (c0f2ce9b) and wip branches only. Nothing else."
+}
