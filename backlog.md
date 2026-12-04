@@ -236,3 +236,6 @@ Follow-ups reported by workers after the finishing rule (decisions.md 2026-12-01
 - (from t281 F05, 2026-12-04) Decide whether to install reportError as a Vitest/Jest global (React's default onUncaughtError/onRecoverableError would then fail tests as uncaught); measure with bench:real before changing.
 - (from t281 F05, 2026-12-04) Event handler properties don't get the default-passive flag (onwheel on window): existing decision in event.ts, unverified against Chromium.
 - (from t281 F05, 2026-12-04) Object.prototype.toString of a document is '[object Document]' where Chromium says HTMLDocument (pre-existing).
+- (from t318 F18, 2026-12-04) Focus moves log a State change for the whole old and new ancestor chains, and a State change on a stateful element still recomputes every form state: 4.1 ms per focus flush with 6400 buttons and inputs (was 7.7 ms). A separate focus change kind in the style log would skip the sweep.
+- (from t318 F18, 2026-12-04) matches()/querySelectorAll() call forms::form_states_for with a fresh FormCache per element, so querySelectorAll('option:checked') over a large select is still quadratic; a per-query cache would fix it (F43's area).
+- (from t318 F18, 2026-12-04) sync_node's added-children list uses Vec::contains on the old child list, O(n^2) for appends to long lists (seen while reading, not measured).
