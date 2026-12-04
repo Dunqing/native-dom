@@ -574,9 +574,7 @@ export function isLabelableElement(element: Element): element is HTMLElement {
  * first legend child.
  */
 export function isDisabledFormElement(element: HTMLElement): boolean {
-  if (hasAttributeOf(element, "disabled")) {
-    return true;
-  }
+  // Only these can be disabled: a span[disabled] stays focusable and enabled.
   const { localName } = element;
   if (
     localName !== "button" &&
@@ -587,6 +585,9 @@ export function isDisabledFormElement(element: HTMLElement): boolean {
     !isFormAssociatedCustomElement(element)
   ) {
     return false;
+  }
+  if (hasAttributeOf(element, "disabled")) {
+    return true;
   }
   let child: Element = element;
   for (let parent = element.parentElement; parent !== null; parent = parent.parentElement) {

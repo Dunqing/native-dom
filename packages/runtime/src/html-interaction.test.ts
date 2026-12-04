@@ -1315,3 +1315,17 @@ it("focuses on select(), through a label, and blurs through a shadow host", () =
   expect(document.activeElement).toBe(document.body);
   expect(shadow.activeElement).toBeNull();
 });
+
+it("keeps elements that can't be disabled focusable with a disabled attribute", () => {
+  const window = new Window();
+  const { document } = window;
+  document.body.innerHTML =
+    "<span id=a tabindex=-1 disabled>a</span><span id=b tabindex=0 disabled>b</span><button id=c disabled></button>";
+  for (const id of ["a", "b"]) {
+    const element = document.getElementById(id) as HTMLElement;
+    element.focus();
+    expect(document.activeElement).toBe(element);
+  }
+  (document.getElementById("c") as HTMLElement).focus();
+  expect(document.activeElement).toBe(document.getElementById("b"));
+});
