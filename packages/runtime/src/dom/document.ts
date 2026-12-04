@@ -160,6 +160,12 @@ const MAX_DENSE_NODE_ID = 0x7fffffff;
 const NODE_ID_INDEX_MASK = 0xffffff;
 /** Wrappers made between sweeps of detached trees (`#sweepDetachedWrappers`). */
 const WRAPPER_SWEEP_INTERVAL = 4096;
+/**
+ * Wrappers made between asks whether the store's strings grew enough for an early sweep
+ * (`wrapperSweepDue`): removed elements holding large text would otherwise wait for 4,096
+ * wrappers. A power of two.
+ */
+const WRAPPER_SWEEP_BYTES_CHECK = 64;
 /** Ancestors `#groupOfTree` reads before it asks native-core. */
 const MAX_GROUP_WALK = 32;
 /** Entries of the per-node caches (event paths, `textContent`) kept between two mutations. */
@@ -1878,7 +1884,12 @@ export class Document extends Node {
     }
     wrappers[index] = node;
     this._links.hold(id);
-    if (++this.#wrappersSinceSweep >= WRAPPER_SWEEP_INTERVAL) {
+    const sinceSweep = ++this.#wrappersSinceSweep;
+    if (
+      sinceSweep >= WRAPPER_SWEEP_INTERVAL ||
+      ((sinceSweep & (WRAPPER_SWEEP_BYTES_CHECK - 1)) === 0 &&
+        this._native.wrapperSweepDue?.() === true)
+    ) {
       this._sweepDetachedWrappers();
     }
   }
@@ -2016,7 +2027,8 @@ export class Document extends Node {
 
   /**
    * Moves the wrappers of detached trees nothing but wrappers keeps into groups the document
-   * holds weakly (wrapper-groups.ts). Runs every `WRAPPER_SWEEP_INTERVAL` wrappers.
+   * holds weakly (wrapper-groups.ts). Runs every `WRAPPER_SWEEP_INTERVAL` wrappers, or
+   * sooner when the store's strings grew (`wrapperSweepDue`).
    */
   _sweepDetachedWrappers(): void {
     this.#wrappersSinceSweep = 0;

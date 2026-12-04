@@ -1,4 +1,5 @@
 use super::*;
+use crate::node::string_heap_bytes;
 use compact_str::CompactString;
 
 impl DocumentStore {
@@ -19,12 +20,16 @@ impl DocumentStore {
         match element.attributes.get_mut(name) {
             // Reuse the existing value's buffer: no allocation when the new value fits.
             Some(slot) if !indexed => {
+                let before = string_heap_bytes(slot);
                 slot.clear();
                 slot.push_str(value);
+                let after = string_heap_bytes(slot);
+                self.adjust_string_bytes(before, after);
             }
             Some(slot) => {
                 // The indexes need the old value; reuse its buffer afterwards.
                 let mut old_value = std::mem::take(slot);
+                let before = string_heap_bytes(&old_value);
                 if is_id {
                     self.update_id_index(element_id, Some(&old_value), Some(value));
                 } else {
@@ -32,6 +37,8 @@ impl DocumentStore {
                 }
                 old_value.clear();
                 old_value.push_str(value);
+                let after = string_heap_bytes(&old_value);
+                self.adjust_string_bytes(before, after);
                 if let NodeKind::Element(element) = &mut self.node_mut(element_id)?.kind {
                     if let Some(slot) = element.attributes.get_mut(name) {
                         *slot = old_value;
@@ -39,9 +46,12 @@ impl DocumentStore {
                 }
             }
             None => {
+                let value_string = CompactString::from(value);
+                let added = string_heap_bytes(&value_string);
                 element
                     .attributes
-                    .insert(LocalName::from(name), CompactString::from(value));
+                    .insert(LocalName::from(name), value_string);
+                self.string_bytes += added;
                 if is_event_handler_attribute(name) {
                     self.event_handler_attributes += 1;
                 }
@@ -110,6 +120,9 @@ impl DocumentStore {
             _ => return Err(StoreError::InvalidNode(element_id)),
         };
 
+        if let Some(old_value) = &old_value {
+            self.adjust_string_bytes(string_heap_bytes(old_value), 0);
+        }
         if old_value.is_some() && is_event_handler_attribute(name) {
             self.event_handler_attributes -= 1;
         }

@@ -1,4 +1,6 @@
-use crate::node::{DocumentTypeData, ElementData, ElementNamespace, NodeData, NodeId, NodeKind};
+use crate::node::{
+    string_heap_bytes, DocumentTypeData, ElementData, ElementNamespace, NodeData, NodeId, NodeKind,
+};
 use compact_str::CompactString;
 use html5ever::LocalName;
 use rustc_hash::{FxHashMap, FxHashSet};
@@ -173,6 +175,12 @@ pub struct DocumentStore {
     /// Upper bound on the `on*` attributes in the store; it is never decremented for
     /// removed nodes, so zero means none exist anywhere.
     event_handler_attributes: usize,
+    /// Heap bytes held by the nodes' text, comment and attribute values: the part of
+    /// a node's cost that its count doesn't predict (`string_bytes`).
+    string_bytes: usize,
+    /// `string_bytes` at the runtime's last wrapper sweep, or its lowest since
+    /// (`wrapper_sweep_due`).
+    sweep_string_bytes: usize,
     /// The elements with a `checked` content attribute or a checked selector state: every
     /// checked element, so insertion finds inserted checked radios without walking the
     /// inserted subtree.
@@ -208,6 +216,10 @@ pub struct DocumentStore {
     wrapped_detached: Vec<NodeId>,
     reclaim_scratch: Vec<NodeId>,
     reclaim_keys: Vec<(u8, CompactString, NodeId)>,
+    /// The generation a slot appended to the arena starts at: 1, or above the generations
+    /// of the slots `release_free_tail` dropped, so ids of their old nodes never name a
+    /// new one.
+    new_slot_generation: u32,
     /// Scratch for class index updates: each token of the old and new values, as its
     /// range in its value and whether it is in the new one (`update_class_index`).
     class_tokens: Vec<attributes::ClassToken>,
@@ -268,13 +280,18 @@ impl StyleLog {
         }
     }
 
+    /// Gives up on the log: the next flush restyles the whole document.
+    pub(crate) fn overflow(&mut self) {
+        self.overflowed = true;
+        self.changes = Vec::new();
+    }
+
     pub(crate) fn push(&mut self, change: StyleChange) {
         if self.overflowed {
             return;
         }
         if self.changes.len() >= Self::LIMIT {
-            self.overflowed = true;
-            self.changes = Vec::new();
+            self.overflow();
             return;
         }
         if self.changes.last() != Some(&change) {
@@ -329,6 +346,8 @@ impl DocumentStore {
             content_language: None,
             page_color_scheme_dark: false,
             event_handler_attributes: 0,
+            string_bytes: 0,
+            sweep_string_bytes: 0,
             checked_candidates: FxHashSet::default(),
             stats: StoreStats::default(),
             link_mirror: LinkMirror::default(),
@@ -345,6 +364,7 @@ impl DocumentStore {
             wrapped_detached: Vec::new(),
             reclaim_scratch: Vec::new(),
             reclaim_keys: Vec::new(),
+            new_slot_generation: 1,
             class_tokens: Vec::new(),
             node_freeing: FreeingSwitch(false),
         };
@@ -399,6 +419,8 @@ impl DocumentStore {
             content_language: None,
             page_color_scheme_dark: false,
             event_handler_attributes: 0,
+            string_bytes: 0,
+            sweep_string_bytes: 0,
             checked_candidates: FxHashSet::default(),
             stats: StoreStats::default(),
             link_mirror: LinkMirror::default(),
@@ -415,6 +437,7 @@ impl DocumentStore {
             wrapped_detached: Vec::new(),
             reclaim_scratch: Vec::new(),
             reclaim_keys: Vec::new(),
+            new_slot_generation: 1,
             class_tokens: Vec::new(),
             node_freeing: FreeingSwitch(false),
         };
@@ -473,6 +496,23 @@ impl DocumentStore {
     /// The elements that may be checked: see `checked_candidates`.
     pub(crate) fn checked_candidates(&self) -> impl Iterator<Item = NodeId> + '_ {
         self.checked_candidates.iter().copied()
+    }
+
+    /// Heap bytes the nodes' text, comment and attribute values hold, for the external
+    /// memory report.
+    pub fn string_bytes(&self) -> usize {
+        self.string_bytes
+    }
+
+    /// The memory the arena's free slots keep: a slot costs its full record whether or not
+    /// a node is in it.
+    pub fn free_slot_bytes(&self) -> usize {
+        (self.nodes.len() - self.live_slot_count()) * std::mem::size_of::<NodeSlot>()
+    }
+
+    /// Records a string that went from `before` to `after` heap bytes in place.
+    pub(crate) fn adjust_string_bytes(&mut self, before: usize, after: usize) {
+        self.string_bytes = (self.string_bytes + after).saturating_sub(before);
     }
 
     pub fn stats(&self) -> &StoreStats {
@@ -1015,7 +1055,12 @@ impl DocumentStore {
     /// costs only the amortized growth of the node's buffer.
     pub(crate) fn append_node_data(&mut self, id: NodeId, data: &str) -> Result<(), StoreError> {
         match &mut self.node_mut(id)?.kind {
-            NodeKind::Text(text) | NodeKind::Comment(text) => text.push_str(data),
+            NodeKind::Text(text) | NodeKind::Comment(text) => {
+                let before = string_heap_bytes(text);
+                text.push_str(data);
+                let after = string_heap_bytes(text);
+                self.adjust_string_bytes(before, after);
+            }
             NodeKind::Document
             | NodeKind::DocumentType(_)
             | NodeKind::DocumentFragment
@@ -1048,8 +1093,11 @@ impl DocumentStore {
         match &mut self.node_mut(id)?.kind {
             NodeKind::Text(text) | NodeKind::Comment(text) => {
                 // Copy into the existing buffer: no allocation when the data fits.
+                let before = string_heap_bytes(text);
                 text.clear();
                 text.push_str(value.as_ref());
+                let after = string_heap_bytes(text);
+                self.adjust_string_bytes(before, after);
                 self.bump_mutation();
                 // :empty and style elements read child text.
                 if let Some(parent) = self.node(id)?.parent {
@@ -1175,15 +1223,18 @@ impl DocumentStore {
                 .count();
         }
         self.stats.nodes_created += 1;
+        self.string_bytes += kind.string_heap_bytes();
         if let Some(index) = self.reusable_slot() {
             let slot = &mut self.nodes[index];
             slot.node = Some(NodeData::new(kind));
             return NodeId::new(index, slot.generation);
         }
         let index = self.nodes.len();
-        let id = NodeId::new(index, 1);
+        // Past a released tail, new slots start above the generations its ids used.
+        let generation = self.new_slot_generation;
+        let id = NodeId::new(index, generation);
         self.nodes.push(NodeSlot {
-            generation: 1,
+            generation,
             node: Some(NodeData::new(kind)),
         });
         id

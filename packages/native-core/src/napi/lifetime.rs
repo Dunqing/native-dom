@@ -12,26 +12,37 @@ impl NativeDocument {
     /// Frees removed subtrees nothing holds (`document/lifetime.rs`), at the start of the
     /// calls that create nodes, so the new ones can take their slots. Between N-API calls
     /// no native algorithm is midway through moving a node.
-    pub(super) fn reclaim_detached(&mut self, env: &Env) {
-        self.free_detached();
+    pub(super) fn reclaim_detached(&mut self, env: &Env) -> usize {
+        let freed = self.free_detached();
         self.report_external_memory(env);
+        freed
     }
 
-    pub(super) fn free_detached(&mut self) {
+    /// Frees what `DocumentStore::reclaim_detached` can and returns how many nodes went.
+    pub(super) fn free_detached(&mut self) -> usize {
         if !self.store.has_detached_roots() {
-            return;
+            return 0;
         }
-        // Removed nodes wait for the flush that still reads their style entries.
+        // Removed nodes wait for the flush that still reads their style entries, up to a
+        // bound: churn under one parent (`el.textContent = n`) logs one change however
+        // long it runs, so the log never overflows and nothing would be freed until a
+        // style read. Past the bound the next flush restyles the document instead, which
+        // needs no removed entries.
         #[cfg(feature = "stylo")]
         if self
             .stylo
             .as_ref()
             .is_some_and(|engine| engine.needs_removed_entries(&self.store))
         {
-            return;
+            if self.store.detached_root_count() < MAX_ROOTS_KEPT_FOR_STYLE {
+                return 0;
+            }
+            self.store.style_log.overflow();
         }
-        if self.store.reclaim_detached() == 0 {
-            return;
+        let arena_len = self.store.arena_len();
+        let freed_count = self.store.reclaim_detached();
+        if freed_count == 0 {
+            return 0;
         }
         let freed = self.store.take_freed_slots();
         #[cfg(feature = "stylo")]
@@ -42,6 +53,13 @@ impl NativeDocument {
         if let Some(engine) = self.layout.as_mut() {
             engine.forget_slots(&freed);
         }
+        // The store gave back the end of its arena: most of the document was just freed
+        // (emptied at the end of a test, say), so return that memory to the OS rather
+        // than keep it for nodes that may never come.
+        if self.store.arena_len() < arena_len {
+            crate::release_freed_memory();
+        }
+        freed_count
     }
 
     /// Tells V8 how much native memory the document's nodes keep, so that a store
@@ -57,7 +75,11 @@ impl NativeDocument {
         if self.stylo.is_some() {
             per_node += STYLED_NODE_EXTERNAL_BYTES;
         }
-        let estimate = self.store.live_slot_count() as i64 * per_node;
+        // String bytes too: a removed `<pre>` with 100 KB of text costs 100 KB, which
+        // the per-node average doesn't see.
+        let estimate = self.store.live_slot_count() as i64 * per_node
+            + self.store.free_slot_bytes() as i64
+            + self.store.string_bytes() as i64;
         let delta = estimate - self.external_memory;
         if delta.abs() < EXTERNAL_MEMORY_STEP {
             return;
@@ -77,6 +99,11 @@ const NODE_EXTERNAL_BYTES: i64 = 280;
 /// about 190 B per node of a styled component, text nodes included).
 #[cfg(feature = "stylo")]
 const STYLED_NODE_EXTERNAL_BYTES: i64 = 190;
+
+/// Removed subtrees a pending `:has()` invalidation may keep from being freed before the
+/// next style flush has to restyle the whole document instead (`free_detached`).
+#[cfg(feature = "stylo")]
+const MAX_ROOTS_KEPT_FOR_STYLE: usize = 4096;
 
 /// How far the store's estimate must move before it is reported again (256 KB, about
 /// 870 nodes).
@@ -105,6 +132,13 @@ impl NativeDocument {
     #[napi]
     pub fn detached_wrapper_trees(&mut self) -> napi::bindgen_prelude::Uint32Array {
         napi::bindgen_prelude::Uint32Array::new(self.store.detached_wrapper_trees())
+    }
+
+    /// Whether the nodes' strings grew enough since the last `detachedWrapperTrees` that
+    /// the runtime should sweep now (`DocumentStore::wrapper_sweep_due`).
+    #[napi]
+    pub fn wrapper_sweep_due(&mut self) -> bool {
+        self.store.wrapper_sweep_due()
     }
 
     /// The wrapped nodes in `nodeId`'s detached tree, or `null` when it is connected
@@ -138,9 +172,7 @@ impl NativeDocument {
     /// nodes were freed. Node-creating calls do this on their own.
     #[napi]
     pub fn reclaim_removed_nodes(&mut self, env: Env) -> u32 {
-        let before = self.store.slot_counts().1;
-        self.reclaim_detached(&env);
-        (self.store.slot_counts().1 - before) as u32
+        self.reclaim_detached(&env) as u32
     }
 
     /// The bytes this document has reported to V8 as external memory, for tests and

@@ -60,6 +60,23 @@ freed ids with one pass when many go at once, otherwise by searching from the en
 where recent nodes are. Nodes a parse made and left without a parent (a fragment
 parse's context element) are freed like removed ones.
 
+With a `:has()` rule and a style engine, removed nodes wait for the next style flush,
+whose `:has()` invalidation reads their style entries. Churn under one parent
+(`el.textContent = n`) logs one change however long it runs, so the style log never
+overflowed and nothing was freed until a style read (299,646 of 300,000 text nodes kept).
+Once 4,096 removed roots wait, the store marks the style log overflowed, which makes the
+next flush restyle the whole document without the removed entries, and frees them: a
+full restyle once per 4,096 removals at most, as when the log itself overflows at 16,384
+changes.
+
+A large batch gives back what freeing left unused. Scratch lists past 4,096 entries are
+dropped rather than kept for the next batch. A batch of 4,096 or more frees shrinks an
+index table that is less than a quarter full, and, when at least half the arena is free,
+drops the free slots at its end, if there are 4,096 or more, and returns the allocator's
+freed pages to the OS (`mi_collect`, 0.5 ms after 800,000 nodes; mimalloc otherwise
+purges them only on later allocator calls). An emptied 800,000-node store went from
++306 MB over its start to +19 MB (`p18-mem2.mjs shrink`, release binding with layout).
+
 ## Ids
 
 A JavaScript node id is a Smi: the low 24 bits are the slot index plus one and the
@@ -71,6 +88,11 @@ retires at generation 128 instead of reusing a number. A retired slot keeps its 
 of a slot (about 20 bytes per `innerHTML` replace of a 31-node component, from about
 2.9 KB). Slots past 2^24 - 1 use the
 wide form `generation * 2^32 + index`, aren't mirrored, and count as held.
+
+Dropping the arena's free tail loses those slots' generations, so slots appended after
+it start at the highest generation the dropped ones reached (`new_slot_generation`): an
+id of a freed node never names a new one. A retired slot, or one at generation 128,
+ends the tail, so appended slots keep Smi ids.
 
 ## Raw ids the runtime keeps (audit at ba1598c)
 
@@ -113,7 +135,10 @@ together. When the group is collected, a `FinalizationRegistry` callback queues 
 and one `releaseWrappers` call per batch clears their wrapper marks and records their
 trees for `reclaim_detached`, which frees them at the next node-creating call.
 
-- **Sweeps.** Every 4096 wrappers made, `_sweepDetachedWrappers` asks native-core for
+- **Sweeps.** Every 4096 wrappers made, or sooner once the store's strings grew by 4 MB
+  since the last sweep (`wrapperSweepDue`, asked every 64 wrappers), so removed elements
+  holding large text don't stay strong for 4,096 wrappers (80 MB at 20 KB each),
+  `_sweepDetachedWrappers` asks native-core for
   the detached trees recorded since the last sweep (`detachedWrapperTrees`: roots removed
   while held, and nodes created by script) that nothing but wrappers keeps: a tree with
   a pinned node, a live range or a node iterator in it is left strong. It returns each
@@ -243,7 +268,11 @@ estimate of its nodes' native memory with `napi_adjust_external_memory`: 280 B p
 slot (measured at 265-277 B per node of RSS growth minus JS heap growth, for script-created
 `div`s and parsed components alike), plus 190 B once the document has a style engine (a
 styled component's style entries, averaged over its nodes, text nodes included). Retired
-slots count as live; they keep an 80-byte record.
+slots count as live; they keep an 80-byte record, and free slots count their 80 bytes too.
+The heap bytes of text, comment and attribute values are added as they are: the store
+keeps a running count (`string_bytes`, adjusted where a string is created, written in
+place or freed; inline strings up to 24 bytes count nothing), since a removed `<pre>`
+with 20 KB of text costs 20 KB the per-node average doesn't see.
 
 - **When.** At the start of the N-API calls that create nodes, right after
   `reclaim_detached`, so growth is reported at the next creating call and frees at once. A
@@ -267,6 +296,12 @@ slots count as live; they keep an 80-byte record.
   runs per side) and browser mode: own cost and peak PSS within the A/A noise, except
   bits-ui's browser-mode peak, 1624 to 1283 MB. Their workers keep few nodes, so the
   estimate rarely reaches V8's limit.
+- **Large strings.** Churning `<pre>` elements with 20 KB of text each (`p19-bigtext.mjs
+  20 12000`, no forced GC) held +402 MB of RSS before string bytes were reported and the
+  sweep counted them, +132 MB after (100 KB each: +604 MB at 2,550 iterations, +248 MB
+  after 3,000). The rest is V8's: it collects once external memory grew by its soft limit
+  (64 MB) since the last mark-compact, so up to that much of removed trees waits, besides
+  the JS heap the strings passed through.
 
 ## Runtime tables that outlive a node or a window
 

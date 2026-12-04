@@ -16,6 +16,18 @@ use crate::node::{MAX_SMI_GENERATION, SMALL_SLOTS};
 use compact_str::CompactString;
 use rustc_hash::{FxHashMap, FxHashSet};
 
+/// Scratch lists past this capacity are dropped after a batch rather than kept for the
+/// next one: a 40-byte index key per freed element would otherwise stay for the
+/// document's life after one large removal.
+const MAX_KEPT_SCRATCH: usize = 4096;
+
+/// String growth that makes a wrapper sweep due (`wrapper_sweep_due`).
+const SWEEP_STRING_BYTES: usize = 4 * 1024 * 1024;
+
+/// Batches freeing fewer slots than this leave the tables' capacity alone, and a free tail
+/// shorter than this stays in the arena, so churn doesn't shrink and regrow them.
+const MIN_RELEASED_SLOTS: usize = 4096;
+
 impl DocumentStore {
     /// Lets the store free removed subtrees. The runtime calls it once it can mark the
     /// nodes it holds (`held_chunk`); until then every node counts as held.
@@ -86,6 +98,7 @@ impl DocumentStore {
     /// nodes. A tree with a pinned node, a live range or a node iterator in it is left
     /// out: it stays whatever happens to its wrappers.
     pub fn detached_wrapper_trees(&mut self) -> Vec<u32> {
+        self.sweep_string_bytes = self.string_bytes;
         let mut candidates = std::mem::take(&mut self.wrapped_detached);
         let mut roots: Vec<NodeId> = Vec::with_capacity(candidates.len());
         for &id in &candidates {
@@ -277,6 +290,21 @@ impl DocumentStore {
         self.link_mirror.held_chunk(chunk)
     }
 
+    /// Whether the nodes' strings grew by [`SWEEP_STRING_BYTES`] since the runtime last
+    /// called [`Self::detached_wrapper_trees`]. The runtime sweeps every 4,096 wrappers, and
+    /// also when this says so: 4,096 removed elements with 20 KB of text each are 80 MB its
+    /// strong wrappers keep before a sweep lets them go.
+    pub fn wrapper_sweep_due(&mut self) -> bool {
+        // Growth from the lowest point since the sweep: freed strings don't count twice.
+        self.sweep_string_bytes = self.sweep_string_bytes.min(self.string_bytes);
+        self.string_bytes - self.sweep_string_bytes >= SWEEP_STRING_BYTES
+    }
+
+    /// How many removed roots are waiting for [`Self::reclaim_detached`].
+    pub fn detached_root_count(&self) -> usize {
+        self.detached_roots.len()
+    }
+
     /// Whether removals are waiting for [`Self::reclaim_detached`].
     pub fn has_detached_roots(&self) -> bool {
         !self.detached_roots.is_empty()
@@ -314,14 +342,64 @@ impl DocumentStore {
         let freed = subtree.len();
         self.free_nodes(&subtree);
         subtree.clear();
-        self.reclaim_scratch = subtree;
-        // Keep the list's capacity for the next batch of removals.
+        // Keep the scratch lists' capacity for the next batch of removals, unless a large
+        // batch left them big.
+        if subtree.capacity() <= MAX_KEPT_SCRATCH {
+            self.reclaim_scratch = subtree;
+        }
         let mut roots = roots;
         roots.clear();
-        if self.detached_roots.is_empty() {
+        if self.detached_roots.is_empty() && roots.capacity() <= MAX_KEPT_SCRATCH {
             self.detached_roots = roots;
         }
+        if freed >= MIN_RELEASED_SLOTS {
+            self.shrink_after_free();
+        }
         freed
+    }
+
+    /// After a large batch, gives back what freeing left unused: index tables that are
+    /// mostly empty, and the free slots at the end of the arena.
+    fn shrink_after_free(&mut self) {
+        for index in [
+            &mut self.tag_index,
+            &mut self.id_index,
+            &mut self.class_index,
+        ] {
+            if index.len() * 4 < index.capacity() {
+                index.shrink_to_fit();
+            }
+        }
+        if self.free_slots.len() * 2 >= self.nodes.len() {
+            self.release_free_tail();
+        }
+    }
+
+    /// Drops the free slots at the end of the arena (a document emptied after it held a
+    /// large tree), so the arena gives their memory back. A dropped slot's generation is
+    /// lost, so slots appended later start above every generation the dropped ones
+    /// reached: no id of a freed node names a new one. A retired slot, or one past the Smi
+    /// generations, ends the tail, since new slots must keep Smi ids.
+    fn release_free_tail(&mut self) {
+        let mut len = self.nodes.len();
+        let mut generation = self.new_slot_generation;
+        while let Some(slot) = len.checked_sub(1).map(|last| &self.nodes[last]) {
+            // A free slot's generation is the next one its ids would use; a retired slot's
+            // is its last node's.
+            if slot.node.is_some() || slot.generation >= MAX_SMI_GENERATION {
+                break;
+            }
+            generation = generation.max(slot.generation);
+            len -= 1;
+        }
+        if self.nodes.len() - len < MIN_RELEASED_SLOTS {
+            return;
+        }
+        self.new_slot_generation = generation;
+        self.nodes.truncate(len);
+        self.nodes.shrink_to_fit();
+        self.free_slots.retain(|&index| (index as usize) < len);
+        self.free_slots.shrink_to_fit();
     }
 
     /// Whether JavaScript holds `id` (a wrapper or a kept id), or the store must keep it.
@@ -395,8 +473,10 @@ impl DocumentStore {
     fn free_nodes(&mut self, nodes: &[NodeId]) {
         let mut keys = std::mem::take(&mut self.reclaim_keys);
         let mut handlers = self.event_handler_attributes;
+        let mut string_bytes = self.string_bytes;
         for &id in nodes {
             if let Ok(node) = self.node(id) {
+                string_bytes = string_bytes.saturating_sub(node.kind.string_heap_bytes());
                 if let NodeKind::Element(element) = &node.kind {
                     // The counter is only a hint, but one freed inline handler left it on for
                     // the document's life.
@@ -440,6 +520,7 @@ impl DocumentStore {
             }
         }
         self.event_handler_attributes = handlers;
+        self.string_bytes = string_bytes;
         keys.sort_unstable();
         keys.dedup();
         let mut start = 0;
@@ -463,7 +544,9 @@ impl DocumentStore {
             start = end;
         }
         keys.clear();
-        self.reclaim_keys = keys;
+        if keys.capacity() <= MAX_KEPT_SCRATCH {
+            self.reclaim_keys = keys;
+        }
     }
 
     fn forget_side_tables(&mut self, id: NodeId) {
@@ -597,6 +680,52 @@ mod tests {
         store.append_child(card, span).unwrap();
         store.append_child(parent, card).unwrap();
         card
+    }
+
+    #[test]
+    fn emptying_a_large_document_gives_its_memory_back() {
+        let mut store = freeing_store();
+        let body = store.body();
+        let start = store.arena_len();
+        let n = 20_000;
+        for i in 0..n {
+            let element = store.create_element("div");
+            store
+                .set_attribute(element, "class", format!("row r{}", i % 100))
+                .unwrap();
+            store
+                .set_attribute(element, "id", format!("id{i}"))
+                .unwrap();
+            store
+                .set_attribute(element, "title", "x".repeat(40))
+                .unwrap();
+            store.append_child(body, element).unwrap();
+            let text = store.create_text(format!("cell {i} {}", "y".repeat(40)));
+            store.append_child(element, text).unwrap();
+        }
+        assert!(store.string_bytes() >= 2 * n * 40);
+        store.clear_children(body).unwrap();
+        assert_eq!(store.reclaim_detached(), 2 * n);
+        // The free tail is gone, and with it the arena's capacity.
+        assert_eq!(store.arena_len(), start);
+        assert!(store.nodes.capacity() < start + MIN_RELEASED_SLOTS);
+        assert!(store.free_slots.capacity() < MIN_RELEASED_SLOTS);
+        assert!(
+            store.id_index.capacity() < 64,
+            "{}",
+            store.id_index.capacity()
+        );
+        assert!(store.class_index.capacity() < 64);
+        assert!(store.reclaim_keys.capacity() <= MAX_KEPT_SCRATCH);
+        assert!(store.reclaim_scratch.capacity() <= MAX_KEPT_SCRATCH);
+        assert!(store.detached_roots.capacity() <= MAX_KEPT_SCRATCH);
+        assert_eq!(store.string_bytes(), 0);
+        // New slots start above the dropped slots' generations, so the ids of freed nodes
+        // never name a new node.
+        let element = store.create_element("p");
+        assert_eq!(element.index(), start);
+        assert!(element.generation() > 1);
+        assert_eq!(store.elements_by_class("row"), Vec::new());
     }
 
     #[test]

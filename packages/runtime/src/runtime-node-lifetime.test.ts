@@ -116,6 +116,52 @@ describe("node lifetime", () => {
     expect(grown - reported()).toBeGreaterThan(6 * 2 ** 20);
   });
 
+  it("frees churn under one parent while a :has() rule waits for a style read", () => {
+    const window = new Window({
+      html: "<!DOCTYPE html><style>section:has(> p.x) { color: red }</style><div id=c></div>"
+    });
+    const { document } = window;
+    const counter = document.getElementById("c")!;
+    // A style read creates the style engine, whose :has() invalidation wants removed
+    // nodes kept until the next flush.
+    expect(window.getComputedStyle(counter).color).toBe("rgb(0, 0, 0)");
+    const reported = (): number => document._native.reportedExternalMemory();
+    const before = reported();
+    // One logged change however long it runs: without a bound, all 20,000 removed texts
+    // (about 9 MB in the estimate) waited for a style read.
+    for (let i = 0; i < 20_000; i++) {
+      counter.textContent = String(i);
+    }
+    document.createElement("i");
+    expect(reported() - before).toBeLessThan(3 * 2 ** 20);
+    counter.innerHTML = "<section><p class=x></p></section>";
+    expect(window.getComputedStyle(counter.firstElementChild!).color).toBe("rgb(255, 0, 0)");
+  });
+
+  it("counts string bytes, and sweeps removed trees that hold large ones early", async () => {
+    const { document, host } = setup();
+    const reported = (): number => document._native.reportedExternalMemory();
+    const before = reported();
+    // The report moves in steps of 256 KB.
+    const text = document.createTextNode("x".repeat(2 ** 20));
+    host.append(text);
+    document.createElement("i");
+    expect(reported() - before).toBeGreaterThan(2 ** 20);
+    text.remove();
+    const big = "x".repeat(64 * 1024);
+    // 200 removed elements with 64 KB of text each: 12.8 MB their wrappers kept strong
+    // until 4,096 wrappers were made. A sweep is due every 4 MB of new strings.
+    for (let i = 0; i < 200; i++) {
+      const pre = document.createElement("pre");
+      pre.textContent = big + i;
+      host.append(pre);
+      pre.remove();
+    }
+    await collect();
+    document.createElement("i");
+    expect(reported() - before).toBeLessThan(4 * 2 ** 20);
+  });
+
   it("gives nodes in reused slots new ids that stay small integers", () => {
     const { document, host } = setup();
     const seen = new Set<number>();

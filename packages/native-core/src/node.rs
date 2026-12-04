@@ -128,7 +128,24 @@ pub struct AttributeList {
     entries: ThinVec<Attribute>,
 }
 
+/// The heap bytes `value` holds: none while it is inline (up to 24 bytes).
+pub(crate) fn string_heap_bytes(value: &CompactString) -> usize {
+    if value.is_heap_allocated() {
+        value.capacity()
+    } else {
+        0
+    }
+}
+
 impl AttributeList {
+    /// The heap bytes the values hold (`string_heap_bytes`).
+    pub(crate) fn string_heap_bytes(&self) -> usize {
+        self.entries
+            .iter()
+            .map(|attribute| string_heap_bytes(&attribute.value))
+            .sum()
+    }
+
     pub(crate) fn new() -> Self {
         Self::default()
     }
@@ -294,6 +311,15 @@ pub enum NodeKind {
 }
 
 impl NodeKind {
+    /// The heap bytes the node's text, comment or attribute values hold.
+    pub(crate) fn string_heap_bytes(&self) -> usize {
+        match self {
+            Self::Text(data) | Self::Comment(data) => string_heap_bytes(data),
+            Self::Element(element) => element.attributes.string_heap_bytes(),
+            Self::Document | Self::DocumentType(_) | Self::DocumentFragment => 0,
+        }
+    }
+
     pub(crate) fn node_type(&self) -> i32 {
         match self {
             Self::Element(_) => 1,

@@ -1,4 +1,5 @@
 use super::*;
+use crate::node::string_heap_bytes;
 use compact_str::CompactString;
 
 impl DocumentStore {
@@ -385,8 +386,11 @@ impl DocumentStore {
     ) -> Result<(), StoreError> {
         let value = value.as_ref();
         if let NodeKind::Text(text) = &mut self.node_mut(node_id)?.kind {
+            let before = string_heap_bytes(text);
             text.clear();
             text.push_str(value);
+            let after = string_heap_bytes(text);
+            self.adjust_string_bytes(before, after);
             self.bump_mutation();
             if let Some(parent) = self.node(node_id)?.parent {
                 self.note_children_changed(parent);
@@ -651,7 +655,10 @@ impl DocumentStore {
             }
             if !data.is_empty() {
                 if let NodeKind::Text(text) = &mut self.node_mut(child_id)?.kind {
+                    let before = string_heap_bytes(text);
                     text.push_str(&data);
+                    let after = string_heap_bytes(text);
+                    self.adjust_string_bytes(before, after);
                 }
                 *changed = true;
             }

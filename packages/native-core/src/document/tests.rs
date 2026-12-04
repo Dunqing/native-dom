@@ -1017,6 +1017,82 @@ fn node_record_sizes() {
     );
 }
 
+/// The running count of string heap bytes matches a recount after every kind of write.
+#[test]
+fn string_bytes_follow_every_string_write() {
+    let recount = |store: &DocumentStore| -> usize {
+        store
+            .nodes
+            .iter()
+            .filter_map(|slot| slot.node.as_ref())
+            .map(|node| node.kind.string_heap_bytes())
+            .sum()
+    };
+    let long = |c: char, n: usize| c.to_string().repeat(n);
+    let mut store = DocumentStore::new();
+    store.enable_node_freeing();
+    let body = store.body();
+    let element = store.create_element("div");
+    store.append_child(body, element).unwrap();
+    let check = |store: &DocumentStore, step: &str| {
+        assert_eq!(store.string_bytes(), recount(store), "{step}");
+    };
+    store
+        .set_attribute(element, "title", long('t', 100))
+        .unwrap();
+    check(&store, "new attribute");
+    store
+        .set_attribute(element, "title", long('t', 300))
+        .unwrap();
+    check(&store, "longer value");
+    store.set_attribute(element, "title", "short").unwrap();
+    check(&store, "inline value");
+    store
+        .set_attribute(element, "class", long('c', 50))
+        .unwrap();
+    store
+        .set_attribute(element, "class", long('d', 80))
+        .unwrap();
+    store.set_attribute(element, "id", long('i', 40)).unwrap();
+    check(&store, "indexed values");
+    store.remove_attribute(element, "class").unwrap();
+    check(&store, "removed attribute");
+    store.set_text_content(element, long('x', 1000)).unwrap();
+    check(&store, "text content");
+    let text = store.children(element).unwrap()[0];
+    store.set_text_content(text, long('y', 2000)).unwrap();
+    check(&store, "text data in place");
+    store
+        .replace_node_data(text, long('z', 30), 0, 2000, 30)
+        .unwrap();
+    check(&store, "replaced data");
+    store.append_node_data(text, &long('w', 500)).unwrap();
+    check(&store, "appended data");
+    let second = store.create_text(long('v', 200));
+    store.append_child(element, second).unwrap();
+    store.normalize_subtree(element).unwrap();
+    check(&store, "normalized");
+    let comment = store.create_comment(long('m', 64));
+    store.append_child(body, comment).unwrap();
+    let clone = store.clone_node(element, true).unwrap();
+    store.append_child(body, clone).unwrap();
+    check(&store, "clone");
+    let html = format!("<p title={}>{}</p>", long('a', 90), long('b', 90));
+    crate::parser::set_html_fragment(
+        &mut store,
+        body,
+        &html,
+        crate::parser::FragmentContext::html("body"),
+    )
+    .unwrap();
+    store.reclaim_detached();
+    check(&store, "freed and parsed");
+    store.clear_children(body).unwrap();
+    store.reclaim_detached();
+    check(&store, "emptied");
+    assert_eq!(store.string_bytes(), 0);
+}
+
 #[test]
 fn finds_custom_element_candidates_in_shadow_including_subtree() {
     let mut store = DocumentStore::new();

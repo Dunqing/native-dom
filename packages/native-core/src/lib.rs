@@ -10,6 +10,29 @@
 #[global_allocator]
 static ALLOC: mimalloc_safe::MiMalloc = mimalloc_safe::MiMalloc;
 
+/// Returns memory the allocator holds for freed blocks to the OS now. mimalloc does it
+/// lazily (pages freed in the last 10 ms wait, and only later allocator calls purge), so
+/// after a large free with little allocation afterwards (a document emptied at the end of
+/// a test) the process kept the memory. Forcing also purges the recent pages; it took
+/// 0.5 ms after freeing 800,000 nodes.
+pub(crate) fn release_freed_memory() {
+    #[cfg(all(
+        not(any(test, feature = "alloc-counter")),
+        any(
+            target_os = "macos",
+            all(target_os = "linux", not(target_arch = "arm"))
+        )
+    ))]
+    {
+        unsafe extern "C" {
+            fn mi_collect(force: bool);
+        }
+        // SAFETY: `mi_collect` takes no pointers and may be called at any time on a thread
+        // that uses mimalloc, which the global allocator above makes this one.
+        unsafe { mi_collect(true) };
+    }
+}
+
 #[cfg(all(feature = "alloc-counter", not(test)))]
 mod alloc_counter;
 mod document;
