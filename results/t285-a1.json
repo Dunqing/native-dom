@@ -1,0 +1,42 @@
+{
+  "task": "t285",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "7147f209",
+  "main_sha": "7147f209",
+  "landed_commits": [
+    "b14bd05a fix(runtime): keep MutationObserver registrations on the observed nodes",
+    "f468affe fix(runtime): queue normalize, splitText and Range records in Chromium's order",
+    "e5628f28 fix(runtime): broadcast ResizeObservers in creation order with a checkpoint after each",
+    "7147f209 test(wpt): record the MutationObserver passes"
+  ],
+  "gate": "AGENTS.md gate (cargo fmt, check, typecheck, test, build, pack:js:check, test:consumer, layout build + package tests, release:packages:pack) passed on 7147f209, rebased on main 8201ef83 (after passing on 48b93e57, 03e0cd79 and bd070b2a for earlier rebases). No native-core changes, so the native-core-layout/package jobs weren't needed. CI disabled until release (not re-enabled).",
+  "summary": [
+    "All six findings reproduced on main 4e4e7bf before the fix and are fixed. D:M2/D:C9: registrations live on the observed node (WeakMap; the observer holds nodes weakly), each document lists its registered nodes weakly by native id and that list being null is the hot-path gate; no process-wide set, no cross-document matches. D:med-c1: transient registrations (one per node and source, held strongly until delivery as Chromium does; the observer turns pending so a checkpoint clears them even without a record), one checkpoint delivering in creation order (Chromium), a throwing callback goes to the window's error event, setAttributeNS/removeAttributeNS records by local name and namespace, attributeFilter not lowercased, overlapping registrations keep the old value, the ctor/observe type checks. D:low-8: splitText, normalize and Range extract/delete queue records in Chromium's order (labelled). T235/E:LY20: ResizeObserver depth loop, creation order, a microtask checkpoint after each callback (process.nextTick queued from a microtask), and the 'loop completed with undelivered notifications' error event.",
+    "Done conditions (release layout binding, main 2a50ca04 code): t254 probes/mo-idle.mjs appendChild+remove 512 ns with an observer in another window vs 496 ns with none (main 2244-2437 ns); mo-leak 100 of 100 collected (main 0), setAttribute with 5000 dropped observers 521 ns (main 290906 ns); reviewers/r4 t-mo-crossdoc/t-mo-ns/t-mo2/t-mo3 order, transient, cross-doc and NS cases match Chromium 158 (remaining diffs are outside F09: innerHTML '' on empty, table/select ops, record shape NodeList, Attr-node old values); t232 RO1-RO3 covered by regression tests; base-ui-solid browser mode 10146/10644 vs parent 10145 (Slider thumbAlignment 'after the control resizes' now passes, failure set otherwise identical).",
+    "WPT full manifest (on 48b93e57): 0 unexpected after the transient fix (dom/nodes rerun: 8476/10790, 17 subtests gained across MutationObserver-attributes, -callback-order, -overlapping-registrations, -transient-registered-observers and moveBefore/mutation-observer-moved-subtree, recorded in 7147f209); resize-observer 0 unexpected. happy-dom upstream 5230/5463, 0 unexpected.",
+    "Browser mode, native-dom, one run per side, parent 7e3f16a2: Vuetify 1403/1403, bits-ui 1606/1607, Umbraco.UI 1087/1087, Bootstrap 1656/1656, Preact 1484/1484, VueUse 748/748, base-ui-solid 10146/10145. The bits-ui -1 is the pin-input ArrowLeft flake: running that file alone 8 times per side, it failed in 4/8 runs on head and 6/8 on the parent (head 5 failures, parent 8); across the full-project runs both sides failed it in 6/10 runs.",
+    "Screen (parent 7e3f16a2, 3 runs): 51 rows, none CHANGED. Microbenchmark of the observed paths with a Testing Library-style observer on the same document, yielding every 100 mutations, release layout binding shared, main 2a50ca04 vs head with an A/A (3 rounds): appendChild+remove ~+12%, setAttribute ~+8%, textContent ~+10% (A/A spread 14-25%), innerHTML and peak RSS level; mostly the transient registration each removal now makes. No real-world suite timing: the change is under the relayed 20% threshold for timing and no full-suite rounds were allowed."
+  ],
+  "findings": {
+    "D:M2": "fixed",
+    "D:C9": "fixed",
+    "D:med-c1": "fixed",
+    "D:low-8": "fixed (splitText, normalize, Range extract/delete; Range.insertNode follows via splitText)",
+    "T235": "fixed (Slider +1)",
+    "E:LY20": "fixed"
+  },
+  "gotchas": [
+    "Transient registrations make every removal under an observed subtree allocate until the next checkpoint; a first design that kept them as weakly-held registrations went quadratic in a synchronous loop (each mutation scanned all registered nodes) and was replaced by an id-keyed transient map plus an ancestor walk.",
+    "The vitest/jest-environment package tests read the runtime from dist: after rebasing onto t241's events change, the gate's pnpm -w test failed in jest-environment until pnpm -w build ran (the gate runs test before build).",
+    "bench:browser writes every side's log to the same tmp/browser-mode/<project>-native-dom-1.log; copy it before installing the other side. bench:real:install wipes the per-suite copies, so a direct vitest run needs one bench:browser run first.",
+    "History was rewritten by fixup squashes and rebases; force-push is refused, so the intermediate states are on new branches wip/perf-2-t285, -r2 through -r9."
+  ],
+  "follow_ups": [
+    "Attr nodes: attr.value and setAttributeNodeNS() write the stored value before calling setAttributeNS(), so the record's oldValue is the new value (t-mo-ns 'Attr node NS'); fix in attribute-nodes.ts.",
+    "Other MutationObserver gaps vs Chromium seen in t254's reviewers/r4 probes, outside F09: a childList record for innerHTML '' on an empty element, table/select insertion records, MutationRecord addedNodes/removedNodes as NodeList with prototype accessors, setAttribute('xlink:href') on an existing namespaced attribute.",
+    "Time the observed-path change on Testing Library waitFor suites (slices, A/A) if the batch review wants suite numbers: the microbenchmark shows about +10% on appendChild/setAttribute/textContent with an observer on the same document.",
+    "bits-ui pin-input ArrowLeft tests are flaky in browser mode on both sides (6/10 runs fail); unrelated to F09."
+  ],
+  "wip_branch": "wip/perf-2-t285-r9"
+}
