@@ -115,6 +115,41 @@ results are brought to Chromium's values and what still differs.
   usually to DejaVu Sans Mono (1233/2048 em).
 - `::before` and `::after` generate no layout boxes, so their resolved `width`
   and `height` stay `auto`.
+- Not laid out (the 2026-12-03 audit, C16; release `--features layout` binding
+  at main `cbad2366` against Chrome for Testing 158). These lay out as if the
+  property were absent, as plain blocks and inline text:
+  - vertical `writing-mode` (`vertical-rl` lays out horizontally: 800 px wide
+    where Chromium gives 20);
+  - multi-column layout (`columns`, `column-count`): the children stack in one
+    column;
+  - `grid-template-columns: subgrid`: the subgrid's items size from its own
+    auto tracks, not the parent's;
+  - `content-visibility: hidden` and `auto` and `contain-intrinsic-size`: the
+    skipped contents keep their size;
+  - `perspective`, `translateZ()` and rotations about x or y (`rotate: x 60deg`,
+    `rotateY()`), which are taken as a rotation about z;
+  - `text-indent`;
+  - an `<img>` without `src`: Chromium lays out its `alt` text, native-dom gives
+    it no size;
+  - the contents of a closed `<details>`: Chromium lays out the summary's
+    sibling in its slot, native-dom gives it no box.
+- Tables follow a simplified automatic layout (`layout/table.rs`): column widths
+  from the cells' min- and max-content widths, `colspan`, separated borders with
+  `border-spacing`, and rows as tall as their tallest cell. Approximated or
+  ignored (measured as above):
+  - anonymous boxes: `display: table-cell` children without a row are 0×0, and a
+    lone `table-cell` fills its container's width;
+  - captions are 0×0 and don't push the rows down;
+  - `rowspan`: the spanned rows' heights are split differently;
+  - percentage cell widths and `<col>` widths (200/200 against 100/300 in a
+    400 px table);
+  - `table-layout: fixed`;
+  - `min-width` and `max-width` on the table (`min-width: 300px` gives a 15 px
+    table);
+  - a table `height` shared between rows;
+  - collapsed borders (104×44 against 103×43 for two cells);
+  - boxes the table pass doesn't visit (an absolutely positioned child, cells
+    in an anonymous row) keep stale or zero geometry.
 - `:dir()` rules are dropped by Stylo's Servo build (see
   `stylo-servo-gaps.md`).
 - A text field does not scroll its caret into view on Home, End or typing.
