@@ -287,3 +287,8 @@ Follow-ups reported by workers after the finishing rule (decisions.md 2026-12-01
 - (from t417 review, 2026-12-04) ElementInternals.shadowRoot doesn't see a closed root made by attachShadow() in a custom element constructor (pre-existing; WPT element-internals-shadowroot).
 - (from t417 review, 2026-12-04) A sandboxed iframe without allow-scripts keeps scripting on (noscript parses as text) - unverified which WPT test uses it (packages/runtime/src/html/embedded.ts:296).
 - (from t417 review, 2026-12-04) getHTML's shadow-root serialization path omits the is value of a customized built-in (pre-existing, minor).
+- (from t207 Firefox profile, 2026-12-04) Firefox truncates computed font sizes to 1/64 px (13.3281px, 18.7188px); the Servo build keeps 1/60 px. Needs a Stylo change or device hook (largest remaining probe gap).
+- (from t207 Firefox profile, 2026-12-04) Stylo 0.24 canonicalizes family-name syntax (csswg-drafts#5846); Firefox 157 keeps it as written, so quoted names read unquoted in the Firefox profile.
+- (from t207 Firefox profile, 2026-12-04) Phase 3: runtime colon-less pseudoElt (chromiumPseudoEltWithoutColon) for Firefox. Phase 4: layout/replaced.rs textarea overflow adjustment and control sizes per profile.
+- (from t207 Firefox profile, 2026-12-04) ua.css and ua-firefox.css share rules by copy: a shared-rule change needs both files (recorded in browser-profiles.md).
+- (from t207 Firefox profile, 2026-12-04) Delete wip/perf-2-t207 and wip/perf-2-t207-land (cloud proxy may refuse remote deletion).
