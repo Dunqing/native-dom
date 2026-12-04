@@ -7257,10 +7257,13 @@
       "disabled checkbox should fire onclick",
       "disabled checkbox should get legacy-canceled-activation behavior",
       "disabled checkbox should get legacy-canceled-activation behavior 2",
+      "disabled checkbox still has activation behavior",
+      "disabled checkbox still has activation behavior, part 2",
       "disabled radio should be checked from dispatchEvent(new MouseEvent(\"click\"))",
       "disabled radio should fire onclick",
       "disabled radio should get legacy-canceled-activation behavior",
       "disabled radio should get legacy-canceled-activation behavior 2",
+      "disabled radio still has activation behavior",
       "disabled submit button should not activate",
       "disabling checkbox in onclick listener shouldn't suppress onchange",
       "disabling checkbox in onclick listener shouldn't suppress oninput",
@@ -7280,9 +7283,6 @@
       "submit button that morphed from checkbox should not activate"
     ],
     "fail": [
-      "disabled checkbox still has activation behavior",
-      "disabled checkbox still has activation behavior, part 2",
-      "disabled radio still has activation behavior",
       "look at parents when event bubbles"
     ]
   },
@@ -7314,18 +7314,7 @@
       "EventTarget.addEventListener with the capture argument omitted"
     ]
   },
-  "dom/events/Event-dispatch-on-disabled-elements.html": {
-    "pass": [
-      "CSS Transitions transitioncancel event fires on disabled form elements",
-      "CSS Transitions transitionrun, transitionstart, transitionend events fire on disabled form elements",
-      "Can dispatch CustomEvents at disabled HTML elements.",
-      "Can dispatch untrusted 'click' Events at disabled HTML elements.",
-      "Can dispatch untrusted Events at disabled HTML elements."
-    ],
-    "fail": [
-      "Calling click() on disabled elements must not dispatch events."
-    ]
-  },
+  "dom/events/Event-dispatch-on-disabled-elements.html": 6,
   "dom/events/Event-dispatch-order-at-target.html": 1,
   "dom/events/Event-dispatch-order.html": 1,
   "dom/events/Event-dispatch-other-document.html": 1,
@@ -7485,13 +7474,7 @@
       "EventListener is cross-realm plain object without 'handleEvent' property"
     ]
   },
-  "dom/events/EventListener-handleEvent-not-callable-after-caught-exception.html": {
-    "pass": [],
-    "fail": [
-      "reports a TypeError when a previous listener caught an exception",
-      "reports a TypeError when the handleEvent getter caught an exception before returning a non-callable value"
-    ]
-  },
+  "dom/events/EventListener-handleEvent-not-callable-after-caught-exception.html": 2,
   "dom/events/EventListener-handleEvent.html": 6,
   "dom/events/EventListener-incumbent-global-1.sub.html": {
     "pass": [],
@@ -15990,28 +15973,7 @@
       "submit textarea element directionality"
     ]
   },
-  "html/semantics/forms/attributes-common-to-form-controls/disabled-elements-01.html": {
-    "pass": [
-      "Test [button]: default behaviour is NOT disabled",
-      "Test [button]: synthetic click events should be dispatched",
-      "Test [button]: verify disabled acts as boolean attribute",
-      "Test [input]: default behaviour is NOT disabled",
-      "Test [input]: synthetic click events should be dispatched",
-      "Test [input]: verify disabled acts as boolean attribute",
-      "Test [select]: default behaviour is NOT disabled",
-      "Test [select]: synthetic click events should be dispatched",
-      "Test [select]: verify disabled acts as boolean attribute",
-      "Test [textarea]: default behaviour is NOT disabled",
-      "Test [textarea]: synthetic click events should be dispatched",
-      "Test [textarea]: verify disabled acts as boolean attribute"
-    ],
-    "fail": [
-      "Test [button]: click() should not dispatch a click event",
-      "Test [input]: click() should not dispatch a click event",
-      "Test [select]: click() should not dispatch a click event",
-      "Test [textarea]: click() should not dispatch a click event"
-    ]
-  },
+  "html/semantics/forms/attributes-common-to-form-controls/disabled-elements-01.html": 16,
   "html/semantics/forms/attributes-common-to-form-controls/formAction_document_address.html": 8,
   "html/semantics/forms/attributes-common-to-form-controls/formaction.html": 8,
   "html/semantics/forms/beforeinput.tentative.html": {
@@ -17091,12 +17053,12 @@
     "pass": [
       "canceled activation steps on unchecked checkbox",
       "canceled activation steps on unchecked checkbox (indeterminate=true in onclick)",
+      "click on non-mutable checkbox doesn't fire the input or change event",
       "pre-activation steps on checked checkbox",
       "pre-activation steps on unchecked checkbox"
     ],
     "fail": [
-      "click on mutable checkbox fires a click event, then an input event, then a change event",
-      "click on non-mutable checkbox doesn't fire the input or change event"
+      "click on mutable checkbox fires a click event, then an input event, then a change event"
     ]
   },
   "html/semantics/forms/the-input-element/click-user-gesture.html": {
@@ -17760,14 +17722,14 @@
       "Radio buttons in different groups (because they have different name attribute values, or no name attribute) do not affect each other's checkedness",
       "canceled activation steps on unchecked radio",
       "changing the name of a radio input element and setting its checkedness to true makes all the other elements' checkedness in the same radio button group be set to false",
+      "click on non-mutable radio doesn't fire the change event",
+      "click on non-mutable radio doesn't fire the input event",
       "moving radio input element out of or into a form should still work as expected",
       "only one control of a radio button group can have its checkedness set to true",
       "radio inputs with non-ASCII name attributes belong to the same radio button group"
     ],
     "fail": [
-      "click on mutable radio fires click event, then input event, then change event",
-      "click on non-mutable radio doesn't fire the change event",
-      "click on non-mutable radio doesn't fire the input event"
+      "click on mutable radio fires click event, then input event, then change event"
     ]
   },
   "html/semantics/forms/the-input-element/range-2.html": 5,
