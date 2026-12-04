@@ -4,7 +4,7 @@
   "branch": "coord/perf-2",
   "default_branch": "main",
   "main_at_start": "75111f1",
-  "run_limit": 3,
+  "run_limit": 1,
   "dispatcher": "session_018ogydbnac1eSFQSp8HcPu8",
   "pending_check": "trig_01YSCRk3qUu9JTxmsD43b4hn",
   "report_session": "session_018ogydYBi3uMmPJiYSNxcnw",
