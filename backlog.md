@@ -316,3 +316,9 @@ Follow-ups reported by workers after the finishing rule (decisions.md 2026-12-01
 - (from t325, 2026-12-04) Images without a loaded image use width/height attributes as natural size (Chromium: img without src 0x0 once CSS overrides both sizes); video with only a width attribute 100x100 under max-width:100% vs Chromium 100x150.
 - (from t325, 2026-12-04) A legend laid out in the fieldset border after a floated first legend doesn't make room for the float (layout-precision.md).
 - (from t325, 2026-12-04) AGENTS.md gotcha: after a rebase that brings new native-core napi methods, run pnpm -w build before the gate (jest-environment fails with 'X is not a function').
+- (from t209/t438, 2026-12-04) Add css/css-animations, css/css-transitions and web-animations to the WPT manifest and record their pass counts.
+- (from t209/t438, 2026-12-04) No animationiteration while script runs a CSS animation at a playback rate other than 1; a reversed CSS animation without backwards fill shows its first keyframe at currentTime 0.
+- (from t438, 2026-12-04) element.animate() animations still settle finished on their own host timer, not in the frame's checkpoint as Chromium 158 does.
+- (from t438, 2026-12-04) Outside rendering steps the document timeline follows the clock; Chromium keeps the last frame's time until the next frame.
+- (from t438, 2026-12-04) Style screen probe +47 JS bytes per op (2644 -> 2691, class toggle + getComputedStyle) across t209 + the timeline pin; cause not found; time within spread.
+- (from t438, 2026-12-04) Refresh base-ui-solid's recorded browser-mode baseline: main now fails the same 12 tests every run (CheckboxIndicator no longer flaky).

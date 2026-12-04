@@ -12,7 +12,7 @@
   "effort": "high",
   "review_task": null,
   "batch_review": "t435",
-  "status": "running",
+  "status": "landed",
   "session": "session_018ogydck7ozJghH5vmRnTbU",
   "attempts": 1,
   "wip_branch": "wip/perf-2-t209 @ 4889a67",
