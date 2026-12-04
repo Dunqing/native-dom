@@ -8,6 +8,8 @@ import { Document } from "../dom/document.js";
 import { defineHTMLElementForwarders, HTMLElement } from "./html-element.js";
 import { DocumentFragment } from "../dom/document-fragment.js";
 import { parseNonNegativeInteger } from "../dom-utils.js";
+import { reflectedKeyword } from "../idl-reflection.js";
+import { formEnctypeKeyword, formMethodKeyword } from "../forms.js";
 import { DOMException } from "../errors.js";
 import { defineEventHandlerAttributes } from "../events/event.js";
 import { VALID_INPUT_TYPES } from "../html-constants.js";
@@ -18,6 +20,8 @@ import { installNumericElementAccessors } from "../numeric-elements.js";
 import { flushPendingElementInit } from "../pending-element-init.js";
 import { FileList } from "../platform/platform.js";
 import { optionElementsFor, ownerSelectOf, selectSize } from "../select-options.js";
+
+const BUTTON_TYPES = ["submit", "reset", "button"] as const;
 
 export class HTMLButtonElement extends HTMLElement {
   #typeCacheVersion = -1;
@@ -36,8 +40,8 @@ export class HTMLButtonElement extends HTMLElement {
     if (this.#typeCacheVersion === mutationVersion) {
       return this.#typeCache;
     }
-    const type = getAttributeOf(this, "type") ?? "submit";
-    this.#typeCache = ["button", "menu", "reset", "submit"].includes(type) ? type : "submit";
+    // An enumerated attribute, ASCII case-insensitive; Chromium 158 has no menu state.
+    this.#typeCache = reflectedKeyword(getAttributeOf(this, "type"), BUTTON_TYPES, "submit");
     this.#typeCacheVersion = mutationVersion;
     return this.#typeCache;
   }
@@ -127,11 +131,11 @@ defineHTMLElementForwarders(HTMLFieldSetElement.prototype, [
 
 export class HTMLFormElement extends HTMLElement {
   get acceptCharset(): string {
-    return getAttributeOf(this, "acceptcharset") ?? "";
+    return getAttributeOf(this, "accept-charset") ?? "";
   }
 
   set acceptCharset(value: string) {
-    setAttributeOf(this, "acceptcharset", String(value));
+    setAttributeOf(this, "accept-charset", String(value));
   }
 
   get action(): string {
@@ -151,16 +155,25 @@ export class HTMLFormElement extends HTMLElement {
     setAttributeOf(this, "action", String(value));
   }
 
+  get autocomplete(): string {
+    return reflectedKeyword(getAttributeOf(this, "autocomplete"), ["on", "off"], "on");
+  }
+
+  set autocomplete(value: string) {
+    setAttributeOf(this, "autocomplete", String(value));
+  }
+
+  /** The HTML Standard's alias of enctype. */
   get encoding(): string {
-    return getAttributeOf(this, "encoding") ?? "";
+    return this.enctype;
   }
 
   set encoding(value: string) {
-    setAttributeOf(this, "encoding", String(value));
+    setAttributeOf(this, "enctype", String(value));
   }
 
   get enctype(): string {
-    return getAttributeOf(this, "enctype") ?? "";
+    return formEnctypeKeyword(getAttributeOf(this, "enctype"), "application/x-www-form-urlencoded");
   }
 
   set enctype(value: string) {
@@ -172,7 +185,7 @@ export class HTMLFormElement extends HTMLElement {
   }
 
   get method(): string {
-    return getAttributeOf(this, "method") ?? "get";
+    return formMethodKeyword(getAttributeOf(this, "method"), "get");
   }
 
   set method(value: string) {
@@ -197,7 +210,6 @@ export class HTMLFormElement extends HTMLElement {
 }
 
 defineHTMLElementForwarders(HTMLFormElement.prototype, [
-  "autocomplete",
   "checkValidity",
   "elements",
   "name",

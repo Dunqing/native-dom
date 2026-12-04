@@ -17,6 +17,8 @@ import {
   activationTargetFor,
   checkValidityOf,
   hasValidityState,
+  formEnctypeKeyword,
+  formMethodKeyword,
   isBarredFromConstraintValidation,
   isClickDisabledFormControl,
   isDisabledFormElement,
@@ -576,7 +578,7 @@ export class HTMLElement extends Element {
   }
 
   get formEnctype(): string {
-    return getAttributeOf(this, "formenctype") ?? "";
+    return formEnctypeKeyword(getAttributeOf(this, "formenctype"), "");
   }
 
   set formEnctype(value: string) {
@@ -584,7 +586,7 @@ export class HTMLElement extends Element {
   }
 
   get formMethod(): string {
-    return getAttributeOf(this, "formmethod") ?? "";
+    return formMethodKeyword(getAttributeOf(this, "formmethod"), "");
   }
 
   set formMethod(value: string) {

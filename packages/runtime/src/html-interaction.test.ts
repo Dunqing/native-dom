@@ -75,10 +75,11 @@ it("supports common reflected element affordances and activation defaults", asyn
     input.popoverTargetElement = "bad" as unknown as HTMLElement;
   }).toThrow(TypeError);
 
+  // Chromium 158 has no menu state; keywords are ASCII case-insensitive.
   button.type = "menu";
-  expect(button.type).toBe("menu");
-  button.type = "MeNu";
   expect(button.type).toBe("submit");
+  button.type = "ReSeT";
+  expect(button.type).toBe("reset");
   const validationButton = window.document.createElement("button") as HTMLButtonElement;
   validationButton.setCustomValidity("invalid");
   validationButton.type = "button";

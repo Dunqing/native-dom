@@ -21,8 +21,25 @@ import {
 } from "./index.js";
 import type { NodeId } from "./node-id.js";
 import { sharedHTMLElementMember } from "./shared-html-element-members.js";
+import { reflectedKeyword } from "./idl-reflection.js";
 
 const HTML_NAMESPACE = "http://www.w3.org/1999/xhtml";
+
+export const FORM_ENCTYPES = [
+  "application/x-www-form-urlencoded",
+  "multipart/form-data",
+  "text/plain"
+] as const;
+
+/** A form's or submitter's enctype: the enumerated attribute, the URL-encoded state if invalid. */
+export function formEnctypeKeyword(value: string | null, missing: string): string {
+  return reflectedKeyword(value, FORM_ENCTYPES, missing, FORM_ENCTYPES[0]);
+}
+
+/** A form's or submitter's method: the enumerated attribute, the GET state if invalid. */
+export function formMethodKeyword(value: string | null, missing: string): string {
+  return reflectedKeyword(value, ["get", "post", "dialog"], missing, "get");
+}
 
 /**
  * Returns the radio button group `input` belongs to, `input` included. As in
@@ -418,9 +435,7 @@ export function submitForm(
   const method = (
     (submitter && hasAttributeOf(submitter, "formmethod")
       ? (submitter as HTMLButtonElement).formMethod
-      : "") ||
-    getAttributeOf(form, "method") ||
-    "get"
+      : "") || formMethodKeyword(getAttributeOf(form, "method"), "get")
   ).toLowerCase();
   if (method === "dialog") {
     const dialog = form.closest("dialog") as HTMLElement | null;

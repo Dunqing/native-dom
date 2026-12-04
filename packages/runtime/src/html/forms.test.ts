@@ -1858,3 +1858,56 @@ it("keeps a clean value clean across a type change", () => {
     })
   ).toBe("abc");
 });
+
+it("reflects form, button and submitter attributes as enumerated keywords", () => {
+  const window = new Window();
+  const { document } = window;
+  const form = document.createElement("form") as HTMLFormElement;
+  expect([form.enctype, form.encoding, form.method, form.autocomplete]).toEqual([
+    "application/x-www-form-urlencoded",
+    "application/x-www-form-urlencoded",
+    "get",
+    "on"
+  ]);
+  form.setAttribute("enctype", "MULTIPART/form-data");
+  form.setAttribute("method", "POST");
+  expect([form.enctype, form.encoding, form.method]).toEqual([
+    "multipart/form-data",
+    "multipart/form-data",
+    "post"
+  ]);
+  form.setAttribute("enctype", "bogus");
+  form.setAttribute("method", "bogus");
+  form.setAttribute("autocomplete", "bogus");
+  expect([form.enctype, form.method, form.autocomplete]).toEqual([
+    "application/x-www-form-urlencoded",
+    "get",
+    "on"
+  ]);
+  form.encoding = "text/plain";
+  expect(form.getAttribute("enctype")).toBe("text/plain");
+  form.acceptCharset = "utf-8";
+  expect([form.getAttribute("accept-charset"), form.acceptCharset]).toEqual(["utf-8", "utf-8"]);
+  const button = document.createElement("button") as HTMLButtonElement;
+  expect([button.formMethod, button.formEnctype]).toEqual(["", ""]);
+  button.setAttribute("formmethod", "POST");
+  button.setAttribute("formenctype", "bogus");
+  expect([button.formMethod, button.formEnctype]).toEqual([
+    "post",
+    "application/x-www-form-urlencoded"
+  ]);
+  const types = ["BUTTON", "Reset", "menu", "bogus", ""].map((type) => {
+    button.setAttribute("type", type);
+    return button.type;
+  });
+  expect(types).toEqual(["button", "reset", "submit", "submit", "submit"]);
+  // type=BUTTON doesn't submit.
+  document.body.innerHTML = "<form><button type=BUTTON>x</button></form>";
+  let submits = 0;
+  document.forms[0].addEventListener("submit", (event) => {
+    submits++;
+    event.preventDefault();
+  });
+  (document.querySelector("button") as HTMLButtonElement).click();
+  expect(submits).toBe(0);
+});
