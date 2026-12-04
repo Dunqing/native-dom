@@ -347,6 +347,18 @@ impl NativeDocument {
         ))
     }
 
+    /// Whether the element's box contains absolutely positioned boxes without being
+    /// positioned (see `StyleEngine::contains_absolutes`), for offsetParent.
+    #[napi]
+    pub fn stylo_contains_absolutes(&mut self, element_id: i64, version: f64) -> Result<bool> {
+        let id = decode_node_id(element_id)?;
+        let Some(engine) = self.stylo.as_mut() else {
+            return Ok(false);
+        };
+        engine.flush(&mut self.store, version);
+        Ok(engine.contains_absolutes(&self.store, id))
+    }
+
     /// Spike: every longhand of `element_id` as `[name, value, ...]`.
     #[napi]
     pub fn stylo_computed_all(

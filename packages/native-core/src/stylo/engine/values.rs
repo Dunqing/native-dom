@@ -223,6 +223,53 @@ impl StyleEngine {
         true
     }
 
+    /// Whether `id`'s box is a containing block for absolutely positioned descendants
+    /// without being positioned, for offsetParent (Chromium's
+    /// `CanContainAbsolutePositionObjects`): a transform or individual transform, a
+    /// perspective, `transform-style: preserve-3d`, a filter or backdrop filter, layout or
+    /// paint containment (or `container-type` or `content-visibility` that imply it), or
+    /// `will-change` naming one of those. Reads the typed values, so nothing is serialized;
+    /// the caller rules out non-replaced inline boxes, which none of these apply to.
+    pub fn contains_absolutes(&self, store: &DocumentStore, id: NodeId) -> bool {
+        use style::values::generics::box_::GenericPerspective;
+        use style::values::generics::transform::{
+            GenericRotate, GenericScale, GenericTranslate, TransformStyle,
+        };
+        use style::values::specified::box_::{Contain, WillChangeBits};
+        let Some(styles) = self.computed_values(store, id) else {
+            return false;
+        };
+        let b = styles.get_box();
+        let effects = styles.get_effects();
+        if !b.transform.0.is_empty()
+            || !matches!(b.translate, GenericTranslate::None)
+            || !matches!(b.rotate, GenericRotate::None)
+            || !matches!(b.scale, GenericScale::None)
+            || !matches!(b.perspective, GenericPerspective::None)
+            || b.transform_style == TransformStyle::Preserve3d
+            || !effects.filter.0.is_empty()
+            || !effects.backdrop_filter.0.is_empty()
+            || b.contain.intersects(Contain::LAYOUT | Contain::PAINT)
+            || !b.container_type.is_normal()
+            || b.will_change.bits.intersects(
+                WillChangeBits::TRANSFORM
+                    | WillChangeBits::PERSPECTIVE
+                    | WillChangeBits::CONTAIN
+                    | WillChangeBits::FIXPOS_CB_NON_SVG,
+            )
+        {
+            return true;
+        }
+        // content-visibility is carried (see `carried`): its computed value is its
+        // carrier's, trimmed.
+        let content_visibility = carried::carrier("content-visibility");
+        let content_visibility = PropertyDeclarationId::Custom(
+            &style::custom_properties::Name::from(&content_visibility[2..]),
+        );
+        let value = styles.computed_value_to_string(content_visibility);
+        !matches!(value.trim(), "" | "visible")
+    }
+
     /// getComputedStyle's value of `property` for `id`'s `pseudo` pseudo-element.
     pub fn pseudo_value(
         &self,

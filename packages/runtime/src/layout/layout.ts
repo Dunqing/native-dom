@@ -925,20 +925,61 @@ export function layoutHitTest(
   return ids;
 }
 
+type ComputedValues = {
+  display: string;
+  _propertyValue(property: string): string;
+  _styloPrefetch?(list: string, properties: readonly string[]): void;
+  _styloContainsAbsolutes?(): boolean | undefined;
+};
+
+// The properties that make a box a containing block for absolutely positioned boxes.
+const containingBlockProperties = [
+  "transform",
+  "translate",
+  "rotate",
+  "scale",
+  "perspective",
+  "filter",
+  "backdrop-filter",
+  "transform-style",
+  "container-type",
+  "content-visibility",
+  "contain",
+  "will-change"
+] as const;
+const containingBlockPropertyList = containingBlockProperties.join(" ");
+
+// containsAbsolutes by computed style: a style object is computed once and never changes
+// (a restyle makes a new one), so offsetParent's walk reads each ancestor's properties once.
+const containsAbsolutesCache = new WeakMap<object, boolean>();
+
 /**
  * Whether a box with this computed style is a containing block for absolutely positioned
  * descendants without being positioned: a transform, perspective, filter or paint or layout
  * containment (or `will-change` naming one of them), as Chromium's
  * `CanContainAbsolutePositionObjects`. None of these apply to a non-replaced inline box.
  */
-function containsAbsolutes(
-  style: { display: string; getPropertyValue(name: string): string },
-  element: Element
-): boolean {
+function containsAbsolutes(style: ComputedValues, element: Element): boolean {
+  let contains = containsAbsolutesCache.get(style);
+  if (contains === undefined) {
+    contains = readContainsAbsolutes(style, element);
+    containsAbsolutesCache.set(style, contains);
+  }
+  return contains;
+}
+
+function readContainsAbsolutes(style: ComputedValues, element: Element): boolean {
   if (style.display === "inline" && !replacedNames.has(element.localName)) {
     return false;
   }
-  const value = (name: string) => style.getPropertyValue(name);
+  // Stylo answers from the typed values, without serializing any.
+  const native = style._styloContainsAbsolutes?.();
+  if (native !== undefined) {
+    return native;
+  }
+  // One native call for all of them, instead of one each.
+  style._styloPrefetch?.(containingBlockPropertyList, containingBlockProperties);
+  const value = (name: string) => style._propertyValue(name);
   const set = (name: string, unset: string) => {
     const current = value(name);
     return current !== "" && current !== unset;
@@ -1171,7 +1212,7 @@ export function layoutOffsetParent(element: Element): Element | null {
     if (style.display === "contents") {
       continue;
     }
-    if (position !== "static" || containsAbsolutes(style, ancestor)) {
+    if (position !== "static" || containsAbsolutes(style as unknown as ComputedValues, ancestor)) {
       return ancestor;
     }
     const name = ancestor.localName;

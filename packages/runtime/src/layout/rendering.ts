@@ -67,6 +67,9 @@ export interface StyloBinding {
   // checkVisibility()'s style checks over the flat tree; flags: 1 display, 2 opacity,
   // 4 visibility.
   styloCheckVisibility(id: number, version: number, flags: number): boolean;
+  // Whether the element's box contains absolute boxes without being positioned
+  // (transforms, filters, containment), for offsetParent. Older bindings lack it.
+  styloContainsAbsolutes?(id: number, version: number): boolean;
   // CSS animations and transitions: the timeline time, in milliseconds; a restyle that
   // returns their events as [type, element id, name, elapsed seconds, pseudo, ...].
   styloSetAnimationTime(time: number): void;
@@ -510,6 +513,11 @@ class StyloComputedStyle extends CSSStyleDeclaration {
     for (let index = 0; index < properties.length; index++) {
       values.set(properties[index]!, parts?.[index] ?? "");
     }
+  }
+
+  /** styloContainsAbsolutes (see StyloBinding), or undefined when the binding lacks it. */
+  _styloContainsAbsolutes(): boolean | undefined {
+    return this._styloNative.styloContainsAbsolutes?.(this._styloId, this._styloVersion);
   }
 
   /** checkVisibility()'s style checks (see StyloBinding), cached with these values. */

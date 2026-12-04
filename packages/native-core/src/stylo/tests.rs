@@ -2845,3 +2845,34 @@ fn presentational_hints_match_chromium() {
         ],
     );
 }
+
+#[test]
+fn finds_containing_blocks_for_absolute_boxes_like_chromium() {
+    let mut store = parse_html_document(
+        "<div id=plain></div><div id=tf style='transform: translateX(0)'></div>\
+         <div id=wc style='will-change: transform'></div><div id=flt style='filter: blur(1px)'></div>\
+         <div id=cn style='contain: paint'></div><div id=persp style='perspective: 100px'></div>\
+         <div id=sz style='contain: size'></div><div id=wo style='will-change: opacity'></div>\
+         <div id=cv style='content-visibility: auto'></div><div id=rot style='rotate: 10deg'></div>",
+    )
+    .unwrap();
+    let mut engine = StyleEngine::new(1024, 768);
+    engine.flush(&mut store, 0.0);
+    let all = elements(&store);
+    let contains = |name: &str| {
+        let id = *all
+            .iter()
+            .find(|n| {
+                matches!(&store.node(**n).unwrap().kind, NodeKind::Element(e)
+                    if e.attributes.get("id") == Some(name))
+            })
+            .unwrap();
+        engine.contains_absolutes(&store, id)
+    };
+    for id in ["tf", "wc", "flt", "cn", "persp", "cv", "rot"] {
+        assert!(contains(id), "{id}");
+    }
+    for id in ["plain", "sz", "wo"] {
+        assert!(!contains(id), "{id}");
+    }
+}
