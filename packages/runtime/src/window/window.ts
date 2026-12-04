@@ -167,8 +167,7 @@ import {
   ResizeObserverEntry,
   releaseLayoutObservers,
   ResizeObserverSize,
-  runWindowObservationSteps,
-  afterMicrotaskCheckpoint
+  runWindowObservationSteps
 } from "../layout/observers.js";
 import { usedStyleValue } from "../layout/layout.js";
 import { Range, Selection, StaticRange } from "../range.js";
@@ -422,6 +421,7 @@ import {
   hostClearInterval,
   hostClearTimeout,
   hostQueueMicrotask,
+  afterMicrotaskCheckpoint,
   hostScheduleTask,
   hostSetInterval,
   hostSetTimeout,
@@ -1426,8 +1426,13 @@ export class Window extends EventTarget {
     if (this.#closed) {
       return;
     }
-    // Then CSS animations and transitions update and fire their events.
-    runAnimationFrameSteps(this.document);
+    // Then CSS animations and transitions update and fire their events, after a
+    // microtask checkpoint when that settles a `finished` promise script waits for.
+    runAnimationFrameSteps(this.document, () => this.#runAnimationFrameCallbacks());
+  }
+
+  /** The animation frame callbacks of a rendering step, and the rest of the step. */
+  #runAnimationFrameCallbacks(): void {
     if (this.#closed) {
       return;
     }

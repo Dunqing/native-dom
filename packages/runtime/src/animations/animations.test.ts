@@ -131,9 +131,8 @@ it("lists CSS transitions and animations as CSSTransition and CSSAnimation", asy
     expect(transition.startTime).not.toBe(null);
     await vi.advanceTimersByTimeAsync(200);
     expect(style.opacity).toBe("1");
-    // Chromium resolves `finished` before it fires the event, which native-dom
-    // matches on real timers; under fake ones the frame fires it first.
-    expect(order.sort()).toEqual(["finished", "transitionend"]);
+    // As in Chromium 158, `finished` resolves before the frame fires the event.
+    expect(order).toEqual(["finished", "transitionend"]);
     expect([transition.playState, transition.currentTime]).toEqual(["finished", 150]);
     // A finished transition fills backwards only, so it is no longer listed.
     expect(element.getAnimations()).toEqual([]);
@@ -344,7 +343,8 @@ it("runs Web Animations on the document timeline", async () => {
   expect(animation.playState).toBe("finished");
   expect(animation.currentTime).toBe(20);
   await new Promise((resolve) => setTimeout(resolve, 0));
-  expect(events).toEqual(["finish", "onfinish 20"]);
+  // The handler keeps the slot it took when set, before the listener, as in Chromium 158.
+  expect(events).toEqual(["onfinish 20", "finish"]);
   // A finished animation without fill is no longer relevant, until a seek back.
   expect(document.getAnimations()).toEqual([]);
   animation.currentTime = 5;
@@ -611,4 +611,210 @@ it("runs CSS animation frames while transitions run only when something observes
   } finally {
     vi.useRealTimers();
   }
+});
+
+it("gives CSS animations and transitions the timing script sets", () => {
+  vi.useFakeTimers();
+  try {
+    const window = new Window({ width: 800, height: 600 });
+    const { document } = window;
+    const log: string[] = [];
+    for (const type of ["animationstart", "animationend", "transitionend", "transitioncancel"]) {
+      document.addEventListener(type, (event) =>
+        log.push(`${type} ${(event as Event & { elapsedTime: number }).elapsedTime}`)
+      );
+    }
+    document.head.innerHTML =
+      "<style>@keyframes grow { from { width: 0px } to { width: 100px } } " +
+      "#a { animation: grow 100ms linear 2 } " +
+      "#b { height: 0px; transition: height 100ms linear } #b.on { height: 100px }</style>";
+    document.body.innerHTML = '<div id="a"></div><div id="b"></div>';
+    const a = document.getElementById("a")!;
+    const style = window.getComputedStyle(a);
+    const [animation] = a.getAnimations() as CSSAnimation[];
+    vi.advanceTimersByTime(20);
+    expect(style.width).toBe("20px");
+
+    // pause() holds the computed style while time passes; seeks move it.
+    animation.pause();
+    vi.advanceTimersByTime(40);
+    expect(animation.currentTime).toBe(20);
+    expect(style.width).toBe("20px");
+    animation.currentTime = 30;
+    expect(style.width).toBe("30px");
+    // Into the second iteration.
+    animation.currentTime = 160;
+    expect(style.width).toBe("60px");
+
+    // A playback rate: the play completes with the next frame, then the style follows
+    // the object's time.
+    animation.playbackRate = 2;
+    animation.currentTime = 50;
+    animation.play();
+    expect(animation.pending).toBe(true);
+    vi.advanceTimersByTime(20);
+    expect(animation.pending).toBe(false);
+    expect(animation.currentTime).toBeGreaterThan(50);
+    expect(style.width).toBe(`${animation.currentTime}px`);
+    expect(log).toEqual(["animationstart 0"]);
+    // It ends at its scripted end, with animationend.
+    vi.advanceTimersByTime(100);
+    expect(animation.playState).toBe("finished");
+    expect(style.width).toBe("auto");
+    expect(log).toEqual(["animationstart 0", "animationend 0.2"]);
+
+    // A transition reversed from where it was paused.
+    log.length = 0;
+    const b = document.getElementById("b")!;
+    const height = window.getComputedStyle(b);
+    b.className = "on";
+    expect(height.height).toBe("0px");
+    vi.advanceTimersByTime(20);
+    const [transition] = b.getAnimations() as CSSTransition[];
+    // Listed after it started: pending until the next frame at the time it ran to.
+    expect(transition.pending).toBe(true);
+    expect(transition.currentTime).toBe(20);
+    transition.pause();
+    vi.advanceTimersByTime(50);
+    expect(height.height).toBe("20px");
+    transition.reverse();
+    vi.advanceTimersByTime(17);
+    expect(transition.playbackRate).toBe(-1);
+    expect(height.height).toBe(`${transition.currentTime}px`);
+    expect(transition.currentTime).toBeLessThan(20);
+    transition.playbackRate = 1;
+    transition.currentTime = 80;
+    expect(height.height).toBe("80px");
+    vi.advanceTimersByTime(40);
+    expect(transition.playState).toBe("finished");
+    expect(height.height).toBe("100px");
+    expect(log).toEqual(["transitionend 0.1"]);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("orders CSS animation events, finish events and finished as Chromium 158", async () => {
+  vi.useFakeTimers();
+  const log: string[] = [];
+  try {
+    const window = new Window({ width: 800, height: 600 });
+    const { document } = window;
+    document.head.innerHTML =
+      "<style>@keyframes g { to { width: 100px } } #a, #c { width: 0; animation: g 100ms linear } " +
+      "#b { height: 0; transition: height 100ms linear } #b.on { height: 100px }</style>";
+    document.body.innerHTML = "<div id=a></div><div id=b></div><div id=c></div>";
+    const [a, b, c] = ["a", "b", "c"].map((id) => document.getElementById(id)!);
+    for (const type of ["animationend", "transitionend"]) {
+      document.addEventListener(type, (event) =>
+        log.push(`${type} ${(event.target as unknown as { id: string }).id}`)
+      );
+    }
+    window.getComputedStyle(b).height;
+    b.className = "on";
+    window.getComputedStyle(b).height;
+    const animations = [a, b, c].map((element) => element.getAnimations()[0]);
+    for (const [index, animation] of animations.entries()) {
+      const name = ["a", "b", "c"][index];
+      void animation.finished
+        .then(() => log.push(`finished ${name}`))
+        .then(() => log.push(`after finished ${name}`));
+      animation.onfinish = () => log.push(`onfinish ${name}`);
+      animation.addEventListener("finish", () => log.push(`finish ${name}`));
+    }
+    // Scripted: c ends first.
+    animations[2].playbackRate = 2;
+    await vi.advanceTimersByTimeAsync(400);
+  } finally {
+    vi.useRealTimers();
+  }
+  // As in Chromium 158: `finished` resolves, and its reactions run, before the frame's
+  // events (after a microtask checkpoint); at one time transitions come before
+  // animations, and the `finish` events follow the CSS events, the handler in the slot it
+  // took when set.
+  expect(log).toEqual([
+    "finished c",
+    "after finished c",
+    "animationend c",
+    "onfinish c",
+    "finish c",
+    "finished b",
+    "finished a",
+    "after finished b",
+    "after finished a",
+    "transitionend b",
+    "animationend a",
+    "onfinish b",
+    "finish b",
+    "onfinish a",
+    "finish a"
+  ]);
+});
+
+it("applies script effects on pseudo-elements", () => {
+  // Expected values recorded from Chromium 158.
+  const window = new Window();
+  const { document } = window;
+  document.head.innerHTML =
+    "<style>#a::before { content: 'x'; width: 10px; display: block } li::marker { color: red }</style>";
+  document.body.innerHTML = "<div id=a></div><ul><li>x</li></ul><div id=n></div>";
+  const a = document.getElementById("a")!;
+  const effectOn = (pseudoElement: string) => {
+    try {
+      return new window.KeyframeEffect(a, null, { pseudoElement }).pseudoElement;
+    } catch (error) {
+      return (error as Error).name;
+    }
+  };
+  expect(
+    [":before", "::BEFORE", ":first-letter", "::marker", "::foo", "before", "::", "::part(x)"].map(
+      effectOn
+    )
+  ).toEqual([
+    "::before",
+    "::before",
+    "::first-letter",
+    "::marker",
+    "SyntaxError",
+    "SyntaxError",
+    "SyntaxError",
+    "SyntaxError"
+  ]);
+
+  const before = window.getComputedStyle(a, "::before");
+  const grow = a.animate(
+    { width: ["0px", "100px"], opacity: [0, 1] },
+    { duration: 100, pseudoElement: "::before" }
+  );
+  grow.pause();
+  grow.currentTime = 50;
+  expect(before.width).toBe("50px");
+  expect(before.opacity).toBe("0.5");
+  grow.currentTime = 80;
+  expect(before.width).toBe("80px");
+  // getAnimations() lists it from the element's subtree only.
+  expect(a.getAnimations()).toEqual([]);
+  expect(a.getAnimations({ subtree: true })).toEqual([grow]);
+
+  const li = document.querySelector("li")!;
+  const color = li.animate(
+    { color: ["rgb(0, 0, 0)", "rgb(0, 0, 200)"] },
+    { duration: 100, pseudoElement: "::marker" }
+  );
+  color.pause();
+  color.currentTime = 50;
+  expect(window.getComputedStyle(li, "::marker").color).toBe("rgb(0, 0, 100)");
+
+  // A pseudo-element without a box has nothing to animate.
+  const n = document.getElementById("n")!;
+  const none = n.animate({ width: ["0px", "100px"] }, { duration: 100, pseudoElement: "::after" });
+  none.pause();
+  none.currentTime = 50;
+  expect(window.getComputedStyle(n, "::after").width).toBe("auto");
+
+  // Retargeted to the element, the pseudo-element gets its own style back.
+  (grow.effect as InstanceType<typeof window.KeyframeEffect>).pseudoElement = null;
+  expect(before.width).toBe("10px");
+  color.cancel();
+  expect(window.getComputedStyle(li, "::marker").color).toBe("rgb(255, 0, 0)");
 });

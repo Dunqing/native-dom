@@ -54,15 +54,17 @@ pub struct StyleEngine {
     /// run on (see `set_time`).
     pub(super) now: f64,
     /// Whether animations or transitions are running, so time passing restyles.
-    animating: bool,
+    pub(super) animating: bool,
     /// Whether a running transition or finite animation has events still to fire.
-    needs_ticks: bool,
+    pub(super) needs_ticks: bool,
     /// Whether time passed since the last flush while `animating`.
     pub(super) time_dirty: bool,
     /// The timeline time of the last animation tick (`tick_animations`).
     ticked_at: f64,
     /// What Stylo's animation state doesn't keep (`engine/animation.rs`).
     pub(super) marks: animation::AnimationMarks,
+    /// The CSS animations and transitions script controls (`css_animations.rs`).
+    pub(super) script_timings: Vec<super::css_animations::ScriptTiming>,
     /// Whether the stylesheets or an inline style mention transitions or animations.
     sheets_may_animate: bool,
     inline_may_animate: bool,
@@ -220,6 +222,7 @@ impl StyleEngine {
             now: 0.0,
             ticked_at: f64::NAN,
             marks: Default::default(),
+            script_timings: Vec::new(),
             animating: false,
             needs_ticks: false,
             time_dirty: false,
@@ -637,6 +640,7 @@ impl StyleEngine {
         self.shared.nodes.set(&self.nodes);
         self.shared.shadow.set(&*self.shadow);
         thread_state::enter(ThreadState::LAYOUT);
+        self.apply_script_timings(store);
         self.tick_animations(store);
         self.apply_web_effects_before_traversal(store);
         let traversal_flags = if std::mem::take(&mut self.rules_changed) {
@@ -651,7 +655,9 @@ impl StyleEngine {
         for pass in 0..2 {
             // Both run: `|`, not `||`.
             if pass == 1
-                && !(self.apply_web_effects_after_traversal(store) | self.settle_first_pass(store))
+                && !(self.apply_web_effects_after_traversal(store)
+                    | self.settle_first_pass(store)
+                    | self.apply_script_timings(store))
             {
                 break;
             }
@@ -700,6 +706,7 @@ impl StyleEngine {
             }
         }
         self.snapshots.clear();
+        self.apply_pseudo_web_effects();
         self.settle_animations();
         thread_state::exit(ThreadState::LAYOUT);
         self.stats.traverse_ns += synced.elapsed().as_nanos() as u64;

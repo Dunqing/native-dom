@@ -70,6 +70,17 @@ impl AnimationMarks {
             .collect()
     }
 
+    /// Forgets that the animation ended: script sought it back into its active interval.
+    pub(in crate::stylo) fn unend(&mut self, key: &AnimationSetKey, name: &Atom) {
+        if let Some(mark) = self
+            .0
+            .get_mut(key)
+            .and_then(|marks| marks.iter_mut().find(|mark| mark.name == *name))
+        {
+            mark.ended = None;
+        }
+    }
+
     fn end(&mut self, key: &AnimationSetKey, name: &Atom, started_at: f64) {
         let marks = self.0.entry(key.clone()).or_default();
         match marks.iter_mut().find(|mark| mark.name == *name) {
@@ -182,6 +193,80 @@ fn finish(animation: &mut Animation) {
     let last = (iterations(animation).ceil() - 1.0).max(0.0);
     iterate(animation, last - iteration(animation));
     hold_at_end(animation);
+}
+
+/// The local time of a CSS animation at `now`, counted from its creation, as its
+/// `CSSAnimation`'s `currentTime` is (in seconds). `ended` is whether it ended.
+pub(in crate::stylo) fn animation_local_time(animation: &Animation, now: f64, ended: bool) -> f64 {
+    if ended {
+        return animation.delay + active_duration(animation);
+    }
+    let into_iteration = match animation.state {
+        AnimationState::Paused(progress) => progress * animation.duration,
+        _ => now - animation.started_at,
+    };
+    animation.delay + iteration(animation) * animation.duration + into_iteration
+}
+
+/// Moves `animation` to local time `local` (seconds from its creation, within its
+/// active interval or before it) at `now`, running on from there when `playing`, else
+/// paused there. Returns whether it changed.
+pub(in crate::stylo) fn seek_animation(
+    animation: &mut Animation,
+    local: f64,
+    playing: bool,
+    now: f64,
+) -> bool {
+    let active = local - animation.delay;
+    let last = (iterations(animation).ceil() - 1.0).max(0.0);
+    let (current, into) = if active < 0.0 || animation.duration <= 0.0 {
+        (0.0, active.min(0.0))
+    } else {
+        let current = (active / animation.duration).floor().min(last);
+        (current, active - current * animation.duration)
+    };
+    let direction = match animation.direction {
+        AnimationDirection::Alternate if current % 2.0 == 1.0 => AnimationDirection::Reverse,
+        AnimationDirection::AlternateReverse if current % 2.0 == 0.0 => AnimationDirection::Reverse,
+        AnimationDirection::Alternate | AnimationDirection::AlternateReverse => {
+            AnimationDirection::Normal
+        }
+        direction => direction,
+    };
+    let state = if !playing {
+        let progress = if animation.duration > 0.0 {
+            into / animation.duration
+        } else {
+            0.0
+        };
+        AnimationState::Paused(progress)
+    } else if into < 0.0 || animation.state == AnimationState::Pending {
+        // In its delay, or not started yet: the tick starts it and fires its start.
+        AnimationState::Pending
+    } else {
+        AnimationState::Running
+    };
+    let started_at = if playing {
+        now - into
+    } else {
+        animation.started_at
+    };
+    let unchanged = iteration(animation) == current
+        && animation.current_direction == direction
+        && animation.state == state
+        && (started_at - animation.started_at).abs() < 1e-9;
+    if unchanged {
+        return false;
+    }
+    match &mut animation.iteration_state {
+        KeyframesIterationState::Finite(c, _) | KeyframesIterationState::Infinite(c) => {
+            *c = current
+        }
+    }
+    animation.current_direction = direction;
+    animation.state = state;
+    animation.started_at = started_at;
+    true
 }
 
 /// The entry of the element an animation set belongs to.
@@ -380,8 +465,20 @@ impl StyleEngine {
             animated.push(entry.id);
         }
         drop(sets);
+        // By time, then in composite order: transitions before animations, as Chromium
+        // sorts a frame's events.
+        let animation_first = |event: &AnimationEvent| {
+            !matches!(
+                event.kind,
+                AnimationEventKind::TransitionRun
+                    | AnimationEventKind::TransitionStart
+                    | AnimationEventKind::TransitionEnd
+                    | AnimationEventKind::TransitionCancel
+            )
+        };
         events.sort_by(|(a_at, a), (b_at, b)| {
             a_at.total_cmp(b_at)
+                .then(animation_first(a).cmp(&animation_first(b)))
                 .then(a.target.index().cmp(&b.target.index()))
         });
         self.animation_events
@@ -955,6 +1052,84 @@ mod tests {
     }
 
     #[test]
+    fn script_timing_holds_and_moves_animations_and_transitions() {
+        let mut doc = Doc::new(
+            "<div id=a></div><div id=b></div>",
+            "#a.go { animation: w 1s linear 2 alternate } \
+             #b { transition: height 1s linear } #b.go { height: 100px }",
+        );
+        doc.set("a", "class", "go");
+        doc.set("b", "class", "go");
+        doc.at(0.25);
+        doc.events();
+        let (a, b) = (doc.id("a"), doc.id("b"));
+        // Paused at 0.25 while time passes, then sought into the alternate iteration.
+        assert!(doc
+            .engine
+            .hold_css_animation(&doc.store, a, None, None, "w", 0.25, 0.25, 0.0));
+        doc.at(0.5);
+        assert_eq!(doc.value("a", "width"), "25px");
+        assert!(doc
+            .engine
+            .hold_css_animation(&doc.store, a, None, None, "w", 1.25, 0.5, 0.0));
+        doc.flush();
+        assert_eq!(doc.value("a", "width"), "75px");
+        // At twice the speed from 1.5: the end at 2 comes at 0.75, with its event.
+        assert!(doc
+            .engine
+            .hold_css_animation(&doc.store, a, None, None, "w", 1.5, 0.5, 2.0));
+        doc.at(0.6);
+        assert_eq!(doc.value("a", "width"), "30px");
+        doc.at(0.8);
+        assert_eq!(doc.events(), ["animationend:w:2"]);
+        assert_eq!(doc.value("a", "width"), "40px");
+        // The transition, known by its creation time, is held halfway, then runs on.
+        let created = doc.engine.css_animations(&doc.store)[0].created;
+        assert!(!doc.engine.hold_css_animation(
+            &doc.store,
+            b,
+            None,
+            Some(9.0),
+            "height",
+            0.5,
+            0.8,
+            0.0
+        ));
+        assert!(doc.engine.hold_css_animation(
+            &doc.store,
+            b,
+            None,
+            Some(created),
+            "height",
+            0.5,
+            0.8,
+            0.0
+        ));
+        doc.at(1.5);
+        // From 40px.
+        assert_eq!(doc.value("b", "height"), "70px");
+        // It still lists with the creation time script knows it by.
+        let listed = doc.engine.css_animations(&doc.store);
+        assert_eq!(listed[0].created, created);
+        assert_eq!(listed[0].state, CssAnimationState::Paused(0.5));
+        assert!(doc.engine.hold_css_animation(
+            &doc.store,
+            b,
+            None,
+            Some(created),
+            "height",
+            0.5,
+            1.5,
+            1.0
+        ));
+        doc.at(1.75);
+        assert_eq!(doc.value("b", "height"), "85px");
+        doc.at(2.25);
+        assert_eq!(doc.events(), ["transitionend:height:1"]);
+        assert_eq!(doc.value("b", "height"), "100px");
+    }
+
+    #[test]
     fn finish_ends_at_the_last_iteration_with_its_fill() {
         let mut doc = Doc::new(
             "<div id=a></div><div id=b></div><div id=c></div>",
@@ -1025,9 +1200,10 @@ mod tests {
         assert_eq!(doc.value("t", "opacity"), "0.75");
         assert!(doc.events().is_empty());
         doc.at(1.5);
+        // At one time, transitions' events come first, as in Chromium.
         assert_eq!(
             doc.events(),
-            ["animationend:w:1", "transitionend:opacity:1"]
+            ["transitionend:opacity:1", "animationend:w:1"]
         );
     }
 }

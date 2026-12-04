@@ -106,6 +106,9 @@ impl StyleEngine {
                 let styles = self.resolve_on_demand(entry, Some(&PseudoElement::Before));
                 styles.pseudos.get(&pseudo).cloned()
             })
+        } else if let Some(style) = self.lazy_pseudo_effect_style(id, &pseudo) {
+            // With its script effects' values (effects.rs).
+            Some(style)
         } else {
             thread_state::enter(ThreadState::LAYOUT);
             let guard = self.shared.lock.read();

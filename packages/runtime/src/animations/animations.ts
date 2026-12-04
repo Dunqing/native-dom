@@ -1,5 +1,5 @@
 import { DOMException } from "../errors.js";
-import { Event, EventTarget } from "../events/event.js";
+import { defineEventHandlerAttributes, Event, EventTarget } from "../events/event.js";
 import type { EventListenerCallback, EventListenerOptions } from "../events/event.js";
 
 // A minimal Web Animations API. Animations keep time on their document's
@@ -258,7 +258,7 @@ export class KeyframeEffect extends AnimationEffect {
       this.composite = String(options.composite);
     }
     if (typeof options === "object" && options?.pseudoElement != null) {
-      this.#pseudoElement = String(options.pseudoElement);
+      this.#pseudoElement = pseudoElementValue(options.pseudoElement);
     }
   }
 
@@ -282,7 +282,7 @@ export class KeyframeEffect extends AnimationEffect {
   }
 
   set pseudoElement(pseudoElement: string | null) {
-    this.#pseudoElement = pseudoElement;
+    this.#pseudoElement = pseudoElementValue(pseudoElement);
     trackedVersion++;
   }
 
@@ -343,6 +343,46 @@ export class KeyframeEffect extends AnimationEffect {
     return "KeyframeEffect";
   }
 }
+
+// The pseudo-elements Chromium 158 accepts as a KeyframeEffect's pseudoElement; the
+// first four also take the legacy one-colon form.
+const legacyPseudoElements = new Set(["before", "after", "first-letter", "first-line"]);
+const effectPseudoElements = new Set([
+  ...legacyPseudoElements,
+  "marker",
+  "selection",
+  "placeholder",
+  "backdrop",
+  "file-selector-button",
+  "target-text",
+  "spelling-error",
+  "grammar-error",
+  "picker-icon",
+  "checkmark"
+]);
+
+/** A pseudoElement value as Chromium keeps it (`::before`); throws for an invalid one. */
+function pseudoElementValue(value: unknown): string | null {
+  if (value === null) {
+    return null;
+  }
+  const text = String(value).toLowerCase();
+  const name = text.startsWith("::")
+    ? text.slice(2)
+    : text.startsWith(":") && legacyPseudoElements.has(text.slice(1))
+      ? text.slice(1)
+      : null;
+  if (name === null || !effectPseudoElements.has(name)) {
+    throw new DOMException(
+      `Failed to set the 'pseudoElement' property on 'KeyframeEffect': A valid pseudo-selector must be provided.`,
+      "SyntaxError"
+    );
+  }
+  return `::${name}`;
+}
+
+/** The pseudo-elements native-core applies script effects to, by its code for them. */
+const nativeEffectPseudos: Record<string, number> = { "::before": 1, "::after": 2, "::marker": 3 };
 
 export class AnimationPlaybackEvent extends Event {
   readonly currentTime: number | null;
@@ -417,9 +457,10 @@ let animationSequence = 0;
 
 export class Animation extends EventTarget {
   id = "";
-  onfinish: AnimationEventHandler = null;
-  oncancel: AnimationEventHandler = null;
-  onremove: AnimationEventHandler = null;
+  // Event handler attributes (below): a handler takes its listener slot when first set.
+  declare onfinish: AnimationEventHandler;
+  declare oncancel: AnimationEventHandler;
+  declare onremove: AnimationEventHandler;
   #effect: AnimationEffect | null;
   #timeline: AnimationTimeline | null;
   #startTime: number | null = null;
@@ -475,6 +516,7 @@ export class Animation extends EventTarget {
   }
 
   set startTime(value: number | null) {
+    this._scriptTimed();
     this.#startTime = value === null ? null : Number(value);
     this.#holdTime = this.#startTime === null ? this.currentTime : null;
     if (this.#pendingTask) {
@@ -496,6 +538,7 @@ export class Animation extends EventTarget {
   }
 
   set currentTime(value: number | null) {
+    this._scriptTimed();
     if (value === null) {
       if (this.currentTime !== null) {
         throw new TypeError("Failed to set the 'currentTime' property on 'Animation'.");
@@ -517,6 +560,7 @@ export class Animation extends EventTarget {
   }
 
   set playbackRate(rate: number) {
+    this._scriptTimed();
     const currentTime = this.currentTime;
     this.#playbackRate = Number(rate);
     if (currentTime !== null) {
@@ -578,6 +622,7 @@ export class Animation extends EventTarget {
   }
 
   play(): void {
+    this._scriptTimed();
     const currentTime = this.currentTime;
     const end = this.#endTime();
     if (this.#playbackRate > 0 && (currentTime === null || currentTime < 0 || currentTime >= end)) {
@@ -611,6 +656,7 @@ export class Animation extends EventTarget {
   }
 
   pause(): void {
+    this._scriptTimed();
     if (this.#pendingTask === "pause" || (this.playState === "paused" && !this.#pendingTask)) {
       return;
     }
@@ -710,6 +756,12 @@ export class Animation extends EventTarget {
   get _cssOwned(): boolean {
     return false;
   }
+
+  /**
+   * @internal Script changes the timing: CSS animations and transitions then keep
+   * script's timing (CSSAnimation and CSSTransition).
+   */
+  _scriptTimed(): void {}
 
   /**
    * @internal Sets the times of a CSS animation or transition from the ones native-core
@@ -820,23 +872,31 @@ export class Animation extends EventTarget {
     // A pending play or pause completes on the next task, as browsers
     // complete it at the next frame.
     hostSetTimeout(() => {
-      if (this.#pendingTask !== task) {
-        return;
+      if (this.#pendingTask === task) {
+        this._completePending();
       }
-      this.#pendingTask = null;
-      const timelineTime = this.#timeline?.currentTime ?? null;
-      if (task === "play" && this.#holdTime !== null && timelineTime !== null) {
-        this.#startTime =
-          this.#playbackRate === 0
-            ? timelineTime
-            : timelineTime - this.#holdTime / this.#playbackRate;
-        this.#holdTime = null;
-      } else if (task === "pause") {
-        this.#startTime = null;
-      }
-      this.#settleReady();
-      this._timingChanged();
     }, 0);
+  }
+
+  /** @internal Completes a pending play or pause, as the next frame does. */
+  _completePending(): void {
+    const task = this.#pendingTask;
+    if (task === null) {
+      return;
+    }
+    this.#pendingTask = null;
+    const timelineTime = this.#timeline?.currentTime ?? null;
+    if (task === "play" && this.#holdTime !== null && timelineTime !== null) {
+      this.#startTime =
+        this.#playbackRate === 0
+          ? timelineTime
+          : timelineTime - this.#holdTime / this.#playbackRate;
+      this.#holdTime = null;
+    } else if (task === "pause") {
+      this.#startTime = null;
+    }
+    this.#settleReady();
+    this._timingChanged();
   }
 
   #settleReady(): void {
@@ -859,14 +919,30 @@ export class Animation extends EventTarget {
     finished.settled = true;
     const currentTime = this.currentTime;
     const timelineTime = this.#timeline?.currentTime ?? null;
+    const stillFinished = () => this.#finished === finished && this.playState === "finished";
+    // A CSS animation or transition a frame ends fires `finish` with that frame's
+    // events, after its animationend or transitionend, as in Chromium.
+    const inFrame = frameFinishes !== null && this._cssOwned;
+    if (inFrame) {
+      if (this.#waited) {
+        frameSettlesWaited = true;
+      }
+      frameFinishes!.push(() => {
+        if (stillFinished()) {
+          this.dispatchEvent(new AnimationPlaybackEvent("finish", { currentTime, timelineTime }));
+        }
+      });
+    }
     // Resolve in a microtask and fire `finish` as a task, as the finish
     // notification steps do; a later seek away from the end cancels both.
     queueMicrotask(() => {
-      if (this.#finished !== finished || this.playState !== "finished") {
+      if (!stillFinished()) {
         return;
       }
       finished.resolve(this);
-      this.#queueEvent("finish", currentTime, timelineTime);
+      if (!inFrame) {
+        this.#queueEvent("finish", currentTime, timelineTime);
+      }
     });
   }
 
@@ -968,6 +1044,33 @@ export class Animation extends EventTarget {
     if (tracked) {
       this.#track();
     }
+  }
+}
+
+defineEventHandlerAttributes(Animation.prototype, ["finish", "cancel", "remove"]);
+
+// While a frame syncs CSS animation objects: the `finish` events of the ones it ends,
+// which the frame fires after the CSS events (dispatchCssFinishEvents).
+let frameFinishes: (() => void)[] | null = null;
+// Whether the frame settled the `finished` promise of one that script waits for.
+let frameSettlesWaited = false;
+
+/**
+ * Whether the frame syncing CSS animation objects settled a `finished` promise script
+ * reads: Chromium 158 then resolves it, and runs its reactions, before the frame's events.
+ */
+export function cssFrameSettledFinished(): boolean {
+  const settled = frameSettlesWaited;
+  frameSettlesWaited = false;
+  return settled;
+}
+
+/** Fires the `finish` events of the CSS animations and transitions the frame ended. */
+export function dispatchCssFinishEvents(): void {
+  const pending = frameFinishes;
+  frameFinishes = null;
+  for (const dispatch of pending ?? []) {
+    dispatch();
   }
 }
 
@@ -1080,13 +1183,16 @@ export function animationsOf(
 export interface WebAnimationEffect {
   effect: KeyframeEffect;
   target: AnimationTarget;
+  /** native-core's code for the pseudo-element (nativeEffectPseudos), 0 for none. */
+  pseudo: number;
   progress: number;
   before: boolean;
 }
 
 /**
  * The keyframe effects of `document`'s animations that are in effect on elements, in
- * composite order. Effects that target pseudo-elements are not applied.
+ * composite order. Of effects on pseudo-elements, those on ::before, ::after and
+ * ::marker apply.
  */
 export function webAnimationEffects(document: { _treeVersion(): number }): WebAnimationEffect[] {
   const tracked = trackedAnimations.get(document);
@@ -1108,7 +1214,7 @@ export function webAnimationEffects(document: { _treeVersion(): number }): WebAn
       const effect = animation.effect;
       if (
         !(effect instanceof KeyframeEffect) ||
-        effect.pseudoElement !== null ||
+        (effect.pseudoElement !== null && !(effect.pseudoElement in nativeEffectPseudos)) ||
         animation.replaceState === "removed"
       ) {
         continue;
@@ -1138,6 +1244,7 @@ export function webAnimationEffects(document: { _treeVersion(): number }): WebAn
       result.push({
         effect,
         target: effect.target as AnimationTarget,
+        pseudo: effect.pseudoElement === null ? 0 : nativeEffectPseudos[effect.pseudoElement],
         progress: progress[0],
         before: progress[1]
       });
@@ -1348,6 +1455,11 @@ export interface CssAnimationHost {
   animationIndex(target: AnimationTarget, pseudo: string | null, name: string): number;
   /** Finishes or cancels the animation in native-core. */
   control(animation: CSSAnimation | CSSTransition, finish: boolean): void;
+  /**
+   * Holds the animation in native-core at local time `local` at timeline time `at`,
+   * moving at `rate` from there.
+   */
+  hold(animation: CSSAnimation | CSSTransition, local: number, at: number, rate: number): void;
   /** Asks for an animation frame, which settles pending plays. */
   requestFrame(document: object): void;
 }
@@ -1444,19 +1556,13 @@ export class CSSTransition extends Animation {
     }
   }
 
-  override pause(): void {
+  override _scriptTimed(): void {
     this._scripted = true;
-    super.pause();
   }
 
-  override play(): void {
-    this._scripted = true;
-    super.play();
-  }
-
-  override reverse(): void {
-    this._scripted = true;
-    super.reverse();
+  override _timingChanged(): void {
+    super._timingChanged();
+    holdCssAnimation(this);
   }
 
   get [Symbol.toStringTag](): string {
@@ -1510,24 +1616,39 @@ export class CSSAnimation extends Animation {
     }
   }
 
-  override pause(): void {
+  override _scriptTimed(): void {
     this._scripted = true;
-    super.pause();
   }
 
-  override play(): void {
-    this._scripted = true;
-    super.play();
-  }
-
-  override reverse(): void {
-    this._scripted = true;
-    super.reverse();
+  override _timingChanged(): void {
+    super._timingChanged();
+    holdCssAnimation(this);
   }
 
   get [Symbol.toStringTag](): string {
     return "CSSAnimation";
   }
+}
+
+// Set while native-core's state is copied to the objects, which isn't script's timing.
+let syncingCss = false;
+
+/**
+ * Gives native-core the timing script set on a CSS animation or transition, so the
+ * computed style follows its pause, seeks, playback rate and direction. A play pending
+ * holds still until it settles.
+ */
+function holdCssAnimation(animation: CssOwnedAnimation): void {
+  if (!animation._scripted || animation._canceled || syncingCss || !cssHost) {
+    return;
+  }
+  const local = animation.currentTime;
+  const at = animation.timeline?.currentTime;
+  if (local === null || at === null || at === undefined) {
+    return;
+  }
+  const moving = !animation.pending && animation.startTime !== null;
+  cssHost.hold(animation, local, at, moving ? animation.playbackRate : 0);
 }
 
 // The item a CSSAnimation or CSSTransition is being constructed for: script can't
@@ -1553,11 +1674,27 @@ function updateCssAnimation(
   animation: CssOwnedAnimation,
   item: NativeCssAnimation,
   created: boolean,
-  frame: boolean
+  frame: boolean,
+  now: number
 ): void {
   if (animation._canceled) {
     return;
   }
+  syncingCss = true;
+  try {
+    copyCssState(animation, item, created, frame, now);
+  } finally {
+    syncingCss = false;
+  }
+}
+
+function copyCssState(
+  animation: CssOwnedAnimation,
+  item: NativeCssAnimation,
+  created: boolean,
+  frame: boolean,
+  now: number
+): void {
   const previous = animation._native;
   animation._native = item;
   if (
@@ -1571,6 +1708,16 @@ function updateCssAnimation(
     effect.updateTiming(cssTiming(item, String(effect.getTiming().easing)));
   }
   if (animation._scripted && item.state !== "finished") {
+    // Script's play or pause completes with the frame, as in browsers (its own timer
+    // runs on the host's clock, which fake timers don't move).
+    if (frame && animation.pending) {
+      syncingCss = false;
+      try {
+        animation._completePending();
+      } finally {
+        syncingCss = true;
+      }
+    }
     return;
   }
   if (item.state === "finished") {
@@ -1583,8 +1730,10 @@ function updateCssAnimation(
       animation._cssSetTimes(null, item.pausedTime, false);
     }
   } else if (created && !frame) {
-    // As in browsers, a new animation's play is pending until the next frame.
-    animation._cssSetTimes(null, 0, true);
+    // As in browsers, a new animation's play is pending until the next frame. One that
+    // ran before it was first listed holds the time it ran to, which the frame then
+    // takes from its start.
+    animation._cssSetTimes(null, Math.max(0, now - item.created), true);
   } else if (
     (animation.pending && frame) ||
     (!animation.pending &&
@@ -1599,8 +1748,21 @@ function dropCssAnimation(animation: CssOwnedAnimation, now: number): void {
   if (animation.playState === "idle") {
     return;
   }
+  syncingCss = true;
+  try {
+    endCssAnimation(animation, now);
+  } finally {
+    syncingCss = false;
+  }
+}
+
+function endCssAnimation(animation: CssOwnedAnimation, now: number): void {
   const item = animation._native;
-  if (animation.playState === "finished" || now >= item.created + cssEnd(item) - 0.5) {
+  // Script's timing, not the clock, says where a script-controlled one is.
+  const ended = animation._scripted
+    ? (animation.currentTime ?? 0) >= cssEnd(item) - 0.5
+    : now >= item.created + cssEnd(item) - 0.5;
+  if (animation.playState === "finished" || ended) {
     // Held at the end, which also settles `finished` now rather than when the
     // object's own finish timer (on the host's clock) would.
     animation._cssSetTimes(item.created, cssEnd(item), false);
@@ -1624,6 +1786,10 @@ export function syncCssAnimations(
   now: number
 ): CssOwnedAnimation[] {
   const host = cssHost;
+  if (frame) {
+    frameFinishes ??= [];
+    frameSettlesWaited = false;
+  }
   let live = cssAnimations.get(document);
   // Objects are made by getAnimations(): a frame has none to update until then.
   if (!host || (!live && (frame || !host.mayAnimate(document)))) {
@@ -1633,6 +1799,9 @@ export function syncCssAnimations(
   if (items === null) {
     return [];
   }
+  // native-core ran at the clock's time when listing, which can be past `now` (read
+  // before): an animation it ended and dropped then must not look canceled.
+  now = Math.max(now, host.now(document));
   if (!live) {
     if (items.length === 0) {
       return [];
@@ -1651,7 +1820,7 @@ export function syncCssAnimations(
       animation = createCssAnimation(item);
       live.set(key, animation);
     }
-    updateCssAnimation(animation, item, created, frame);
+    updateCssAnimation(animation, item, created, frame, now);
     pending ||= animation.pending;
   }
   const result: CssOwnedAnimation[] = [];

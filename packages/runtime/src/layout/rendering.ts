@@ -38,7 +38,10 @@ import {
 } from "../index.js";
 import { AnimationEvent, TransitionEvent } from "../events/event-types.js";
 import { setAnimationListenerHook, trustedEvent } from "../events/event.js";
+import { afterMicrotaskCheckpoint } from "../window/host-timers.js";
 import {
+  cssFrameSettledFinished,
+  dispatchCssFinishEvents,
   setCssAnimationHost,
   syncCssAnimations,
   webAnimationEffects,
@@ -94,9 +97,20 @@ export interface StyloBinding {
     created: number,
     finish: boolean
   ): boolean;
+  // Script's timing of one of them: held at `local` at timeline time `at`, moving at `rate`.
+  styloHoldCssAnimation(
+    id: number,
+    pseudo: string,
+    transition: boolean,
+    name: string,
+    created: number,
+    local: number,
+    at: number,
+    rate: number
+  ): boolean;
   // Web Animations effects: register one's easing, composite and keyframes ([offset,
   // easing, composite, declarations, ...]), then set those in effect as [element id,
-  // effect id, directed progress, before flag, ...] (0: unchanged, 1: changed, 2: an
+  // effect id, directed progress, before flag, pseudo-element code, ...] (0: unchanged, 1: changed, 2: an
   // effect is not registered).
   styloSetWebEffect(id: number, easing: string, composite: string, keyframes: string[]): boolean;
   styloSetWebAnimations(effects: number[]): number;
@@ -725,7 +739,7 @@ function syncWebAnimations(document: Document, binding: StyloBinding): number {
   for (let attempt = 0; attempt < 2; attempt++) {
     const list: number[] = [];
     const listed = new Set<number>();
-    for (const { effect, target, progress, before } of effects) {
+    for (const { effect, target, progress, before, pseudo } of effects) {
       const id = effect._nativeId;
       const signature = effect._nativeSignature;
       if (state.registered.get(id) !== signature) {
@@ -740,7 +754,8 @@ function syncWebAnimations(document: Document, binding: StyloBinding): number {
         (target as unknown as { _nativeId: number })._nativeId,
         id,
         progress,
-        before ? 1 : 0
+        before ? 1 : 0,
+        pseudo
       );
     }
     const result = binding.styloSetWebAnimations(list);
@@ -1241,9 +1256,11 @@ function scheduleAnimationTick(document: Document, due = false): void {
  * animation frame before its callbacks: when CSS animations or transitions wait for a
  * frame, they tick now, as in browsers, rather than on their own 16 ms timer.
  */
-export function runAnimationFrameSteps(document: Document): void {
+export function runAnimationFrameSteps(document: Document, next: () => void): void {
   if (animationTicks.has(document)) {
-    runAnimationTick(document);
+    runAnimationTick(document, next);
+  } else {
+    next();
   }
 }
 
@@ -1254,10 +1271,14 @@ const transitionEventTypes = new Set([
   "transitioncancel"
 ]);
 
-/** One animation frame: restyles at the current time and fires the events it found. */
-function runAnimationTick(document: Document): void {
+/**
+ * One animation frame: restyles at the current time and fires the events it found, then
+ * runs `next` (the rest of a window's rendering step).
+ */
+function runAnimationTick(document: Document, next?: () => void): void {
   const root = document.documentElement as Element | null;
   if (!root || !document.defaultView) {
+    next?.();
     return;
   }
   if (styloDirtyControls.size > 0) {
@@ -1265,6 +1286,7 @@ function runAnimationTick(document: Document): void {
   }
   const binding = styloBindingFor(root);
   if (!binding) {
+    next?.();
     return;
   }
   const now = documentTime(document);
@@ -1276,8 +1298,27 @@ function runAnimationTick(document: Document): void {
   const events = binding.styloTickAnimations();
   bumpRenderInputs();
   // CSS animation objects take the frame's times first: their pending plays settle,
-  // and those that ended resolve `finished` before the events, as in browsers.
+  // and those that ended resolve `finished`. Chromium 158 then runs a microtask
+  // checkpoint, so `finished` reactions run before the frame's events: when script waits
+  // for one that settled, the events and the rest of the frame follow that checkpoint.
   syncCssAnimations(document, true, now);
+  if (cssFrameSettledFinished()) {
+    afterMicrotaskCheckpoint(() => {
+      dispatchAnimationFrameEvents(document, binding, events);
+      next?.();
+    });
+    return;
+  }
+  dispatchAnimationFrameEvents(document, binding, events);
+  next?.();
+}
+
+/** The CSS animation and transition events of a frame, then their objects' `finish`. */
+function dispatchAnimationFrameEvents(
+  document: Document,
+  binding: StyloBinding,
+  events: string[]
+): void {
   for (let index = 0; index < events.length; index += 5) {
     const [type, id, name, elapsed, pseudo] = events.slice(index, index + 5);
     const target = document._wrap(Number(id)) as Element;
@@ -1299,6 +1340,7 @@ function runAnimationTick(document: Document): void {
       )
     );
   }
+  dispatchCssFinishEvents();
   // Frames continue while events are due and something can see them: an infinite
   // animation alone schedules none, so vi.runAllTimers() still ends.
   if ((document._animationObserved || observedAnywhere) && binding.styloNeedsAnimationTicks()) {
@@ -1424,6 +1466,34 @@ setCssAnimationHost({
       clearAnimationTimeMemo();
       // The end or cancel event fires with the next frame.
       if (target.ownerDocument) {
+        scheduleAnimationTick(target.ownerDocument, true);
+      }
+    }
+  },
+  hold(animation, local, at, rate) {
+    const native = animation._native;
+    const target = native.target as Element;
+    const binding = styloBindingFor(target);
+    if (!binding) {
+      return;
+    }
+    const held = binding.styloHoldCssAnimation(
+      (target as unknown as { _nativeId: number })._nativeId,
+      native.pseudo ?? "",
+      native.transition,
+      native.name,
+      native.created,
+      local,
+      at,
+      rate
+    );
+    if (held) {
+      cssAnimationControls++;
+      bumpRenderInputs();
+      clearAnimationTimeMemo();
+      // A moving one restyles and fires its events with frames, and a pending play or
+      // pause completes with the next.
+      if ((rate !== 0 || animation.pending) && target.ownerDocument) {
         scheduleAnimationTick(target.ownerDocument, true);
       }
     }

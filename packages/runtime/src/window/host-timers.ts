@@ -85,6 +85,22 @@ export function isHostTimerCall(handler: unknown): boolean {
 }
 export const hostQueueMicrotask = globalThis.queueMicrotask.bind(globalThis);
 
+// Captured at load, so a test's fake timers can't hold a rendering step back.
+const hostNextTick =
+  typeof process === "object" && typeof process?.nextTick === "function"
+    ? process.nextTick.bind(process)
+    : null;
+
+/**
+ * Runs `next` after a microtask checkpoint: once the microtasks queued so far, and those they
+ * queue, have run, as browsers run one after each observer callback. Node runs its tick queue
+ * only once the microtask queue is empty, so a tick queued from a microtask waits for all of
+ * it, and still runs before any other task.
+ */
+export function afterMicrotaskCheckpoint(next: () => void): void {
+  hostQueueMicrotask(hostNextTick === null ? next : () => hostNextTick(next));
+}
+
 // Idle callbacks follow whatever global timers are installed when they are
 // requested, which are fake timers while a test has them on.
 export function idleSetTimeout(callback: () => void, delay: number): unknown {

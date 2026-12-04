@@ -112,7 +112,8 @@ impl NativeDocument {
     }
 
     /// Sets the Web Animations effects in effect, in composite order, as `[element id,
-    /// effect id, directed progress, before phase (0 or 1), ...]`, forgetting the
+    /// effect id, directed progress, before phase (0 or 1), pseudo-element (0 none,
+    /// 1 ::before, 2 ::after, 3 ::marker), ...]`, forgetting the
     /// registered effects not among them. Returns 0 when nothing changed, 1 when
     /// something did, and 2 when an effect is not registered (nothing changes then).
     #[napi]
@@ -120,13 +121,19 @@ impl NativeDocument {
         let Some(engine) = self.stylo.as_mut() else {
             return Ok(0);
         };
-        let mut active = Vec::with_capacity(effects.len() / 4);
-        for e in effects.chunks_exact(4) {
+        let mut active = Vec::with_capacity(effects.len() / 5);
+        for e in effects.chunks_exact(5) {
             active.push(stylo::ActiveEffect {
                 target: decode_node_id(e[0] as i64)?,
                 effect: e[1] as u32,
                 progress: e[2],
                 before: e[3] != 0.0,
+                pseudo: match e[4] as u32 {
+                    1 => stylo::pseudo_element("::before"),
+                    2 => stylo::pseudo_element("::after"),
+                    3 => stylo::pseudo_element("::marker"),
+                    _ => None,
+                },
             });
         }
         Ok(engine.set_web_animations(active))
@@ -245,6 +252,47 @@ impl NativeDocument {
             transition.then_some(created / 1000.0),
             &name,
             control,
+        ))
+    }
+
+    /// Holds a CSS animation of `element_id` (by name) or a transition (by property and
+    /// creation time in milliseconds) at local time `local` at timeline time `at`
+    /// (milliseconds), moving at `rate` from there, as script's `pause()`, `play()`,
+    /// `reverse()`, seeks and playback rates set it. Returns false when there is none.
+    #[napi]
+    #[allow(clippy::too_many_arguments)]
+    pub fn stylo_hold_css_animation(
+        &mut self,
+        element_id: i64,
+        pseudo: String,
+        transition: bool,
+        name: String,
+        created: f64,
+        local: f64,
+        at: f64,
+        rate: f64,
+    ) -> Result<bool> {
+        let target = decode_node_id(element_id)?;
+        let Some(engine) = self.stylo.as_mut() else {
+            return Ok(false);
+        };
+        let pseudo = if pseudo.is_empty() {
+            None
+        } else {
+            match stylo::pseudo_element(&pseudo) {
+                Some(pseudo) => Some(pseudo),
+                None => return Ok(false),
+            }
+        };
+        Ok(engine.hold_css_animation(
+            &self.store,
+            target,
+            pseudo,
+            transition.then_some(created / 1000.0),
+            &name,
+            local / 1000.0,
+            at / 1000.0,
+            rate,
         ))
     }
 

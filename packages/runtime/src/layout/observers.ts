@@ -9,6 +9,7 @@ import {
   layoutGenerationOf
 } from "./layout.js";
 import { ErrorEvent } from "../events/event.js";
+import { afterMicrotaskCheckpoint } from "../window/host-timers.js";
 import type { Document, Element } from "../index.js";
 
 export type IntersectionObserverCallback = (
@@ -669,22 +670,6 @@ export function runWindowObservationSteps(
   if (pending !== undefined && pending.size > 0) {
     runObservationSteps(window, pending, invoke);
   }
-}
-
-// Captured at load, so a test's fake timers can't hold a rendering step back.
-const hostNextTick =
-  typeof process === "object" && typeof process?.nextTick === "function"
-    ? process.nextTick.bind(process)
-    : null;
-
-/**
- * Runs `next` after a microtask checkpoint: once the microtasks queued so far, and those they
- * queue, have run, as browsers run one after each observer callback. Node runs its tick queue
- * only once the microtask queue is empty, so a tick queued from a microtask waits for all of
- * it, and still runs before any other task.
- */
-export function afterMicrotaskCheckpoint(next: () => void): void {
-  queueMicrotask(hostNextTick === null ? next : () => hostNextTick(next));
 }
 
 function runObservationSteps(

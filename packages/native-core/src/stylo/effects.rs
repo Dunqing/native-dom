@@ -29,13 +29,17 @@ use style::properties::{
 use style::rule_tree::{CascadeLevel, CascadeOrigin, RuleCascadeFlags, StrongRuleNode};
 use style::servo_arc::Arc;
 use style::shared_lock::StylesheetGuards;
-use style::style_resolver::{PseudoElementResolution, StyleResolverForElement};
+use style::style_resolver::{
+    PrimaryStyle, PseudoElementResolution, ResolvedStyle, StyleResolverForElement,
+};
 use style::stylesheets::layer_rule::LayerOrder;
 use style::stylist::RuleInclusion;
 use style::values::animated::{Animate, Procedure};
 use style::values::computed::TimingFunction;
 use style::values::generics::easing::{BeforeFlag, TimingKeyword};
 use style::values::specified::TimingFunction as SpecifiedTimingFunction;
+
+use style::selector_parser::PseudoElement;
 
 use super::dom::{Entry, SN};
 use super::{is_connected, StyleEngine};
@@ -85,6 +89,8 @@ pub struct ActiveEffect {
     pub progress: f64,
     /// Whether the animation is in its before phase, for step easings.
     pub before: bool,
+    /// The pseudo-element the effect targets (`pseudoElement`), if any.
+    pub pseudo: Option<PseudoElement>,
 }
 
 /// An animated property's keyframes in one effect: offset, keyframe index, value.
@@ -107,11 +113,23 @@ struct Computed {
     applied: Option<AnimationValueMap>,
 }
 
+/// A pseudo-element's keyframe values and the styles its values were applied to. Stylo
+/// cascades pseudo-elements without the element's animation rule, so their effects'
+/// values are set on the computed style the traversal gave them.
+struct PseudoComputed {
+    computed: Computed,
+    /// The pseudo-element's style as the traversal computed it, and the one with the
+    /// effects' values that replaced it.
+    base: Arc<ComputedValues>,
+    patched: Arc<ComputedValues>,
+}
+
 #[derive(Default)]
 pub(super) struct WebEffects {
     effects: FxHashMap<u32, Effect>,
     active: Vec<ActiveEffect>,
     computed: FxHashMap<NodeId, Computed>,
+    pseudo_computed: FxHashMap<(NodeId, PseudoElement), PseudoComputed>,
     /// Elements whose effects stopped applying since the last flush.
     removed: Vec<NodeId>,
     pub(super) dirty: bool,
@@ -259,7 +277,11 @@ impl StyleEngine {
             return 0;
         }
         for previous in &effects.active {
-            if !active.iter().any(|a| a.target == previous.target) {
+            if previous.pseudo.is_none()
+                && !active
+                    .iter()
+                    .any(|a| a.target == previous.target && a.pseudo.is_none())
+            {
                 effects.removed.push(previous.target);
             }
         }
@@ -275,7 +297,7 @@ impl StyleEngine {
     fn effect_targets(&self) -> Vec<(NodeId, Vec<ActiveEffect>)> {
         let mut targets: Vec<(NodeId, Vec<ActiveEffect>)> = Vec::new();
         for active in &self.web_effects.active {
-            if !self.web_effects.effects.contains_key(&active.effect) {
+            if active.pseudo.is_some() || !self.web_effects.effects.contains_key(&active.effect) {
                 continue;
             }
             match targets
@@ -473,7 +495,8 @@ impl StyleEngine {
             });
             if stale {
                 let applied = current.and_then(|c| c.applied.clone());
-                let mut computed = self.compute_keyframes(entry, &style, rules, &guards, &active);
+                let mut computed =
+                    self.compute_keyframes(entry, &style, rules, &guards, &active, None);
                 computed.parent = parent;
                 computed.applied = applied;
                 drop(guard);
@@ -503,18 +526,22 @@ impl StyleEngine {
         rules: StrongRuleNode,
         guards: &StylesheetGuards,
         active: &[ActiveEffect],
+        pseudo: Option<(&PseudoElement, &Arc<ComputedValues>)>,
     ) -> Computed {
         let element = SN(entry);
-        let key = style::animation::AnimationSetKey::new_for_non_pseudo(TNode::opaque(&element));
-        let css_animations = element
+        // Stylo runs CSS animations on the element and its eager pseudo-elements only.
+        let pseudo_key = pseudo.map(|(pseudo, _)| *pseudo);
+        let css_animations = (element
             .sty()
             .may_have_animations
             .load(std::sync::atomic::Ordering::Relaxed)
-            .then(|| {
-                self.animations
-                    .get_animation_declarations(&key, self.now, &self.shared.lock)
-            })
-            .flatten();
+            && pseudo_key.as_ref().is_none_or(|p| p.is_eager()))
+        .then(|| {
+            let key = style::animation::AnimationSetKey::new(TNode::opaque(&element), pseudo_key);
+            self.animations
+                .get_animation_declarations(&key, self.now, &self.shared.lock)
+        })
+        .flatten();
         let shared = SharedStyleContext {
             traversal_flags: style::traversal_flags::TraversalFlags::empty(),
             stylist: &self.stylist,
@@ -539,6 +566,10 @@ impl StyleEngine {
             PseudoElementResolution::IfApplicable,
         );
         let lock = &self.shared.lock;
+        let originating = pseudo.map(|(_, primary)| PrimaryStyle {
+            style: ResolvedStyle(primary.clone()),
+            reused_via_rule_node: false,
+        });
         // The style with `block` at the animations level.
         let mut cascade = |block: Option<PropertyDeclarationBlock>| -> Arc<ComputedValues> {
             let block = block.map(|block| Arc::new(lock.wrap(block)));
@@ -564,9 +595,32 @@ impl StyleEngine {
                 flags: style.flags.for_cascade_inputs(),
                 included_cascade_flags: RuleCascadeFlags::empty(),
             };
-            resolver
-                .cascade_style_and_visited_with_default_parents(inputs)
-                .0
+            match pseudo {
+                // Stylo's resolver cascades eager pseudo-elements only.
+                Some((pseudo, primary)) if !pseudo.is_eager() => {
+                    shared.stylist.compute_pseudo_element_style_with_inputs(
+                        inputs,
+                        pseudo,
+                        guards,
+                        Some(&**primary),
+                        Some(element),
+                    )
+                }
+                Some((pseudo, _)) => {
+                    resolver
+                        .cascade_style_and_visited_for_pseudo_with_default_parents(
+                            inputs,
+                            pseudo,
+                            originating.as_ref().expect("set with the pseudo-element"),
+                        )
+                        .0
+                }
+                None => {
+                    resolver
+                        .cascade_style_and_visited_with_default_parents(inputs)
+                        .0
+                }
+            }
         };
         let css_block = css_animations
             .as_ref()
@@ -628,6 +682,223 @@ impl StyleEngine {
             effects,
             underlying,
             applied: None,
+        }
+    }
+
+    /// After the traversals: gives pseudo-elements their effects' values, computing
+    /// their keyframe values against the style the traversal gave them, and gives back
+    /// the traversal's style to those whose effects ended.
+    pub(super) fn apply_pseudo_web_effects(&mut self) {
+        if self.web_effects.pseudo_computed.is_empty()
+            && !self.web_effects.active.iter().any(|a| a.pseudo.is_some())
+        {
+            return;
+        }
+        let mut targets: Vec<((NodeId, PseudoElement), Vec<ActiveEffect>)> = Vec::new();
+        for active in &self.web_effects.active {
+            let Some(pseudo) = active.pseudo else {
+                continue;
+            };
+            if !self.web_effects.effects.contains_key(&active.effect) {
+                continue;
+            }
+            let key = (active.target, pseudo);
+            match targets.iter_mut().find(|(target, _)| *target == key) {
+                Some((_, list)) => list.push(*active),
+                None => targets.push((key, vec![*active])),
+            }
+        }
+        // Those that no longer have effects get the traversal's style back.
+        let gone: Vec<_> = self
+            .web_effects
+            .pseudo_computed
+            .keys()
+            .filter(|key| !targets.iter().any(|(target, _)| target == *key))
+            .copied()
+            .collect();
+        for key in gone {
+            let Some(previous) = self.web_effects.pseudo_computed.remove(&key) else {
+                continue;
+            };
+            if key.1.is_eager() {
+                self.set_pseudo_style(key, &previous.patched, previous.base);
+            }
+        }
+        for (key, active) in targets {
+            let (id, pseudo) = key;
+            let previous = self.web_effects.pseudo_computed.remove(&key);
+            let Some(entry) = self.effect_entry(id) else {
+                continue;
+            };
+            let Some(primary) = entry
+                .el
+                .as_ref()
+                .and_then(|sty| sty.element_data())
+                .and_then(|data| data.styles.get_primary().cloned())
+            else {
+                continue;
+            };
+            // The traversal keeps the eager pseudo-elements that generate a box; others
+            // (::marker) are styled when read, and read the style computed here.
+            let current = if pseudo.is_eager() {
+                let stored = entry
+                    .el
+                    .as_ref()
+                    .and_then(|sty| sty.element_data())
+                    .and_then(|data| data.styles.pseudos.get(&pseudo).cloned());
+                // No box for it (no `content`, or `display: none`): nothing to animate.
+                let Some(stored) = stored else {
+                    continue;
+                };
+                stored
+            } else {
+                let guard = self.shared.lock.read();
+                let guards = StylesheetGuards::same(&guard);
+                let style = self.stylist.lazily_compute_pseudo_element_style(
+                    &guards,
+                    SN(entry),
+                    &pseudo,
+                    RuleInclusion::All,
+                    &primary,
+                    false,
+                    None,
+                );
+                let style = style.unwrap_or_else(|| {
+                    let inputs = CascadeInputs {
+                        rules: Some(self.stylist.rule_tree().root().clone()),
+                        ..Default::default()
+                    };
+                    self.stylist.compute_pseudo_element_style_with_inputs(
+                        inputs,
+                        &pseudo,
+                        &guards,
+                        Some(&primary),
+                        Some(SN(entry)),
+                    )
+                });
+                drop(guard);
+                style
+            };
+            // The traversal's style: the one it gave, or the one patched over.
+            let base = match &previous {
+                Some(previous) if Arc::ptr_eq(&previous.patched, &current) => previous.base.clone(),
+                _ => current.clone(),
+            };
+            let guard = self.shared.lock.read();
+            let guards = StylesheetGuards::same(&guard);
+            let mut important = false;
+            let rules = self
+                .stylist
+                .rule_tree()
+                .update_rule_at_level(
+                    CascadeLevel::new(CascadeOrigin::Animations),
+                    LayerOrder::root(),
+                    None,
+                    base.rules(),
+                    &guards,
+                    &mut important,
+                )
+                .unwrap_or_else(|| base.rules().clone());
+            let parent = &*primary as *const ComputedValues as usize;
+            let mut computed = match previous {
+                Some(previous)
+                    if previous.computed.rules == rules
+                        && previous.computed.parent == parent
+                        && previous
+                            .computed
+                            .effects
+                            .iter()
+                            .map(|(effect, _)| *effect)
+                            .eq(active.iter().map(|a| a.effect)) =>
+                {
+                    previous.computed
+                }
+                previous => {
+                    let applied = previous.and_then(|p| p.computed.applied);
+                    let mut computed = self.compute_keyframes(
+                        entry,
+                        &base,
+                        rules,
+                        &guards,
+                        &active,
+                        Some((&pseudo, &primary)),
+                    );
+                    computed.parent = parent;
+                    computed.applied = applied;
+                    computed
+                }
+            };
+            let map = self.effect_values(&computed, &active);
+            let patched = if Arc::ptr_eq(&base, &current) || computed.applied.as_ref() != Some(&map)
+            {
+                let shared = SharedStyleContext {
+                    traversal_flags: style::traversal_flags::TraversalFlags::empty(),
+                    stylist: &self.stylist,
+                    options: style::global_style_data::GLOBAL_STYLE_DATA.options.clone(),
+                    guards: guards.clone(),
+                    visited_styles_enabled: false,
+                    animations: self.animations.clone(),
+                    current_time_for_animations: self.now,
+                    snapshot_map: &self.snapshots,
+                    registered_speculative_painters: &super::NoPainters,
+                };
+                let mut style = (*base).clone();
+                for value in map.values() {
+                    value.set_in_style_for_servo(&mut style, &shared);
+                }
+                Arc::new(style)
+            } else {
+                current.clone()
+            };
+            drop(guard);
+            computed.applied = Some(map);
+            if pseudo.is_eager() && !Arc::ptr_eq(&patched, &current) {
+                self.set_pseudo_style(key, &current, patched.clone());
+            }
+            self.web_effects.pseudo_computed.insert(
+                key,
+                PseudoComputed {
+                    computed,
+                    base,
+                    patched,
+                },
+            );
+        }
+    }
+
+    /// The style of a pseudo-element Stylo styles when read (::marker) with its effects'
+    /// values, as of the last flush.
+    pub(super) fn lazy_pseudo_effect_style(
+        &self,
+        id: NodeId,
+        pseudo: &PseudoElement,
+    ) -> Option<Arc<ComputedValues>> {
+        self.web_effects
+            .pseudo_computed
+            .get(&(id, *pseudo))
+            .map(|computed| computed.patched.clone())
+    }
+
+    /// Replaces the style of `key`'s pseudo-element, if it is still `current`.
+    fn set_pseudo_style(
+        &self,
+        key: (NodeId, PseudoElement),
+        current: &Arc<ComputedValues>,
+        style: Arc<ComputedValues>,
+    ) {
+        let Some(entry) = self.effect_entry(key.0) else {
+            return;
+        };
+        let Some(mut data) = entry.el.as_ref().and_then(|sty| sty.element_data_mut()) else {
+            return;
+        };
+        if data
+            .styles
+            .pseudos
+            .get(&key.1)
+            .is_some_and(|style| Arc::ptr_eq(style, current))
+        {
+            data.styles.pseudos.set(&key.1, style);
         }
     }
 }

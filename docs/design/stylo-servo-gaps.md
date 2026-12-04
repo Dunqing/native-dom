@@ -367,9 +367,21 @@ A keyframe's values depend on the base style, which the traversal computes.
 So when an element's rules or its parent's style changed, the flush computes
 its keyframes again after the traversal and restyles the element once more.
 
+Stylo cascades pseudo-elements without the element's animation rule, so effects
+on `::before`, `::after` and `::marker` take another path (t209): after the
+traversals, native-core computes their keyframes against the pseudo-element's
+style and sets the values on that computed style (`apply_pseudo_web_effects`);
+the eager ones (`::before`, `::after`) replace the style the traversal stored,
+and `::marker`, which Stylo styles when read, is read from there. A
+pseudo-element without a box (no `content`) has nothing to animate, as in
+Chromium. `pseudoElement` takes the names Chromium 158 accepts, lowercased, and
+the legacy one-colon form of `:before`, `:after`, `:first-letter` and
+`:first-line`; anything else throws `SyntaxError`.
+
 Limits:
 
-- Effects on pseudo-elements (`pseudoElement`) are not applied.
+- Effects on other pseudo-elements (`::first-line`, `::selection`, ...) are not
+  applied.
 - An element that runs both CSS animations and script animations takes the CSS
   animations' values into its base style only when its keyframes are next
   recomputed.
@@ -388,6 +400,39 @@ paused` pauses it, and it finishes or is canceled when Stylo ends or drops it.
 Its effect's timing is Chromium's: a transition fills `backwards` with the
 transition's timing function as its easing, and an animation's easing is
 `linear` (`animation-timing-function` applies per keyframe).
+
+Script's timing reaches Stylo (t209): once script plays, pauses, reverses, seeks
+or sets the playback rate or start time of a `CSSAnimation` or `CSSTransition`,
+the object owns its timing, as in Chromium after `play()` or `pause()` (Chromium
+keeps following `animation-play-state` after a bare seek; here any timing change
+stops that). The runtime gives native-core its local time, the timeline time it
+was at, and its effective rate (0 while paused or pending), and native-core
+holds the animation or transition there (`hold_css_animation`,
+`css_animations.rs`): before every tick and after the first traversal pass it
+moves Stylo's state to that time, paused (`Paused`) or running from it. Stylo
+keeps no playback rate, so at a rate other than 1 the state moves at each flush,
+and the iterations passed that way fire no `animationiteration`. Moving
+forwards at its own pace, Stylo's ticks fire its events: an animation or
+transition script plays to its end fires `animationend` or `transitionend`. A
+held transition moves its start, so native-core keeps the creation time the
+runtime knows it by. A play or pause of one of these objects completes at the
+next animation frame, as in browsers, not on the host's timer that other
+animations use. An object first listed after its animation started (before the
+document's last frame) runs from its start rather than pending.
+
+A frame fires the `finish` events of the CSS animations and transitions it ends
+after its CSS events, and at one time transitions' events before animations', as
+Chromium 158 does. Chromium resolves the `finished` promises of the animations a
+frame ends (CSS and script-created alike) before those events, then runs a
+microtask checkpoint, so their reactions run before any event of the frame (checked
+in Playwright's Chromium 158). When a frame here settles a `finished` promise that
+script has read, the frame's events, `finish` events and `requestAnimationFrame`
+callbacks follow a microtask checkpoint (`afterMicrotaskCheckpoint`: a Node tick
+queued from a microtask, which runs before any other task); otherwise they run in
+the frame's task, as nothing can tell. Base UI's `useAnimationsFinished` relies on
+this: a parent that waits for several elements' `finished` promises commits once,
+before the events. Script-created animations still finish on their own host timer,
+not with the frame.
 
 A window's animation frame runs the CSS animation tick before its callbacks, as
 the rendering update's "update animations and send events" step does, so events
@@ -439,12 +484,9 @@ value without one, and a completed transition keeps Stylo from starting it.
 
 Limits:
 
-- Other script control of these objects (`pause()`, `play()`, `reverse()`,
-  seeking, `playbackRate`) changes only the object's timing. Stylo keeps running
-  the animation, so its values and events don't follow.
-- Under fake timers, a frame fires a transition's or animation's end event
-  before `finished` resolves; Chromium (and native-dom on real timers) resolves
-  `finished` first.
+- After a synchronous fake-timer advance (`vi.advanceTimersByTime()`), the events
+  of a frame that settled a `finished` promise script reads fire once the test
+  yields (`await`), after that checkpoint, not inside the advance.
 - An `ontransitionend`-style content attribute alone doesn't make a document's
   frames observed (its IDL property and listeners do), and a `<style>` inserted
   inside a subtree (`innerHTML`) before any style read doesn't mark the document

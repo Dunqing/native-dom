@@ -949,12 +949,14 @@ fn applies_web_animation_effects() {
                 effect: 1,
                 progress,
                 before: false,
+                pseudo: None,
             },
             super::ActiveEffect {
                 target: a,
                 effect: 2,
                 progress,
                 before: false,
+                pseudo: None,
             },
         ]
     };
@@ -1261,6 +1263,7 @@ fn shares_no_web_animation_styles() {
         effect: 1,
         progress: 0.25,
         before: false,
+        pseudo: None,
     }];
     assert_eq!(engine.set_web_animations(active), 1);
     engine.flush(&mut store, 0.0);

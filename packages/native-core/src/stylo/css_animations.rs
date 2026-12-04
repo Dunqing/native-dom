@@ -9,7 +9,9 @@ use style::invalidation::element::restyle_hints::RestyleHint;
 use style::selector_parser::PseudoElement;
 use style_traits::ToCss;
 
-use super::engine::animation::{active_duration, fills_forwards, set_entry, start_elapsed};
+use super::engine::animation::{
+    active_duration, animation_local_time, fills_forwards, seek_animation, set_entry, start_elapsed,
+};
 use super::{is_connected, AnimationEvent, AnimationEventKind, StyleEngine};
 use crate::{DocumentStore, NodeId};
 
@@ -44,6 +46,30 @@ pub enum CssAnimationState {
     Finished,
 }
 
+/// Script's timing of a CSS animation or transition it paused, played, sought or gave
+/// a playback rate: native-core holds it at the local time this gives, whatever the
+/// clock and its style say, as a `CSSAnimation` script controls no longer follows
+/// `animation-play-state`.
+#[derive(Clone, Debug)]
+pub(super) struct ScriptTiming {
+    key: AnimationSetKey,
+    name: String,
+    /// A transition's creation time as the runtime knows it, which identifies it.
+    created: Option<f64>,
+    /// Its creation time now: holding a transition moves its start.
+    moved_created: f64,
+    /// The local time (seconds) at timeline time `at`, moving at `rate` from there.
+    local: f64,
+    at: f64,
+    rate: f64,
+}
+
+impl ScriptTiming {
+    fn local_at(&self, now: f64) -> f64 {
+        self.local + self.rate * (now - self.at)
+    }
+}
+
 /// What script asked of a CSS animation or transition.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CssAnimationControl {
@@ -68,6 +94,9 @@ impl StyleEngine {
                 let state = match transition.state {
                     AnimationState::Canceled => continue,
                     AnimationState::Finished => CssAnimationState::Finished,
+                    AnimationState::Paused(_) => CssAnimationState::Paused(
+                        self.now - transition.start_time + transition.delay,
+                    ),
                     _ => CssAnimationState::Running,
                 };
                 out.push(CssAnimationInfo {
@@ -79,7 +108,7 @@ impl StyleEngine {
                         .property_id()
                         .name()
                         .into_owned(),
-                    created: transition.start_time - transition.delay,
+                    created: self.script_created(key, transition.start_time - transition.delay),
                     delay: transition.delay,
                     duration: transition.property_animation.duration,
                     iterations: 1.0,
@@ -142,6 +171,7 @@ impl StyleEngine {
         control: CssAnimationControl,
     ) -> bool {
         let key = AnimationSetKey::new(OpaqueNode(target.index() + 1), pseudo);
+        let transition = transition.map(|created| self.moved_created(&key, name, created));
         let mut event = None;
         let mut started = None;
         {
@@ -245,5 +275,178 @@ impl StyleEngine {
         self.mark_ancestors_dirty(store, target);
         self.time_dirty = true;
         true
+    }
+
+    /// A held transition's creation time as the runtime knows it.
+    fn script_created(&self, key: &AnimationSetKey, created: f64) -> f64 {
+        self.script_timings
+            .iter()
+            .find(|t| {
+                t.key == *key && t.created.is_some() && (t.moved_created - created).abs() < 1e-9
+            })
+            .and_then(|t| t.created)
+            .unwrap_or(created)
+    }
+
+    /// A transition's creation time now, from the one the runtime knows it by.
+    fn moved_created(&self, key: &AnimationSetKey, name: &str, created: f64) -> f64 {
+        self.script_timings
+            .iter()
+            .find(|t| {
+                t.key == *key
+                    && t.name == name
+                    && t.created.is_some_and(|c| (c - created).abs() < 1e-9)
+            })
+            .map_or(created, |t| t.moved_created)
+    }
+
+    /// Holds a CSS animation (by name) or transition (by property, with `transition`
+    /// its creation time) of `target` or its `pseudo` element at local time `local`
+    /// (seconds) at timeline time `at`, moving at `rate` from there (0 holds it still),
+    /// as script's `pause()`, `play()`, `reverse()`, `currentTime` and `playbackRate`
+    /// set it. Its end and the events on the way come from the ticks. Returns false
+    /// when there is none.
+    #[allow(clippy::too_many_arguments)]
+    pub fn hold_css_animation(
+        &mut self,
+        store: &DocumentStore,
+        target: NodeId,
+        pseudo: Option<PseudoElement>,
+        transition: Option<f64>,
+        name: &str,
+        local: f64,
+        at: f64,
+        rate: f64,
+    ) -> bool {
+        let key = AnimationSetKey::new(OpaqueNode(target.index() + 1), pseudo);
+        let held_key = key.clone();
+        let found = self.script_timings.iter().position(|t| {
+            t.key == key
+                && t.name == name
+                && match (t.created, transition) {
+                    (Some(a), Some(b)) => (a - b).abs() < 1e-9,
+                    (None, None) => true,
+                    _ => false,
+                }
+        });
+        let timing = ScriptTiming {
+            key,
+            name: name.to_owned(),
+            created: transition,
+            moved_created: found
+                .map(|index| self.script_timings[index].moved_created)
+                .or(transition)
+                .unwrap_or(0.0),
+            local,
+            at,
+            rate,
+        };
+        match found {
+            Some(index) => self.script_timings[index] = timing,
+            None => self.script_timings.push(timing),
+        }
+        self.apply_script_timings(store);
+        self.script_timings
+            .iter()
+            .any(|t| t.key == held_key && t.name == name)
+    }
+
+    /// Brings the held animations and transitions to their script timing at the
+    /// current time, and drops the timing of those that went. Returns whether one
+    /// changed, after marking its element for restyling.
+    pub(super) fn apply_script_timings(&mut self, store: &DocumentStore) -> bool {
+        if self.script_timings.is_empty() {
+            return false;
+        }
+        let now = self.now;
+        let mut changed = Vec::new();
+        let mut timings = std::mem::take(&mut self.script_timings);
+        {
+            let mut sets = self.animations.sets.write();
+            timings.retain_mut(|timing| {
+                let Some(set) = sets.get_mut(&timing.key) else {
+                    return false;
+                };
+                let Some(entry) = set_entry(&self.nodes, &timing.key) else {
+                    return false;
+                };
+                let target = entry.id;
+                let local = timing.local_at(now);
+                let playing = timing.rate != 0.0;
+                if timing.created.is_some() {
+                    let Some(found) = set.transitions.iter_mut().find(|t| {
+                        t.state != AnimationState::Canceled
+                            && t.property_animation.property_id().name() == timing.name
+                            && (t.start_time - t.delay - timing.moved_created).abs() < 1e-9
+                    }) else {
+                        return false;
+                    };
+                    if found.state == AnimationState::Finished {
+                        return true;
+                    }
+                    let duration = found.property_animation.duration;
+                    let local = local.clamp(0.0, (found.delay + duration).max(0.0));
+                    let start_time = now - local + found.delay;
+                    let state = if !playing {
+                        AnimationState::Paused(0.0)
+                    } else if found.state == AnimationState::Pending || start_time > now {
+                        AnimationState::Pending
+                    } else {
+                        AnimationState::Running
+                    };
+                    if found.state != state || (found.start_time - start_time).abs() > 1e-9 {
+                        found.start_time = start_time;
+                        found.state = state;
+                        timing.moved_created = start_time - found.delay;
+                        changed.push(target);
+                    }
+                    return true;
+                }
+                let Some(found) = set
+                    .animations
+                    .iter_mut()
+                    .find(|a| a.state != AnimationState::Canceled && *a.name == *timing.name)
+                else {
+                    return false;
+                };
+                let end = found.delay + active_duration(found);
+                let local = local.max(0.0).min(end);
+                let ended = self.marks.ended(&timing.key, &found.name).is_some();
+                if ended {
+                    if local >= end - 1e-9 {
+                        return true;
+                    }
+                    self.marks.unend(&timing.key, &found.name);
+                } else if (animation_local_time(found, now, false) - local).abs() < 1e-9
+                    && matches!(found.state, AnimationState::Paused(_)) != playing
+                {
+                    return true;
+                }
+                if seek_animation(found, local, playing, now) || ended {
+                    changed.push(target);
+                }
+                true
+            });
+        }
+        self.script_timings = timings;
+        for &id in &changed {
+            if let Some(sty) = self
+                .nodes
+                .get(id.index())
+                .and_then(|e| e.as_deref())
+                .and_then(|e| e.el.as_deref())
+            {
+                if let Some(mut data) = sty.element_data_mut() {
+                    data.hint.insert(RestyleHint::RESTYLE_SELF);
+                }
+            }
+            self.mark_ancestors_dirty(store, id);
+        }
+        if !changed.is_empty() {
+            self.time_dirty = true;
+            self.animating = true;
+            self.needs_ticks = true;
+        }
+        !changed.is_empty()
     }
 }
