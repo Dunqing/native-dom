@@ -269,3 +269,10 @@ Follow-ups reported by workers after the finishing rule (decisions.md 2026-12-01
 - (from t330 F30, 2026-12-04) FM24: focus() on a keyboard-focusable scroll container (layout).
 - (from t330 F30, 2026-12-04) FM25: CSS named/functional colors in color inputs; decide whether script-dispatched input events stop counting as user edits once vitest fill()/userEvent dispatch trusted events (t339 area).
 - (from t330 F30, 2026-12-04) Form named getter should include <img name> elements (f1-form formElementsAndNamed, extra probe formElementsImage).
+- (from t327 F27, 2026-12-04) selectedcontent only reflects parsed markup; updating it when the selection changes needs the runtime's select code (customizable select).
+- (from t327 F27, 2026-12-04) setHTMLUnsafe()/parseHTMLUnsafe(), the streaming/positional insertion methods and Trusted Types are recorded WPT gaps (missing APIs).
+- (from t327 F27, 2026-12-04) :host:has() over shadow-tree elements in subject position fails 16 subtests (css/selectors/invalidation/host-has-shadow-tree-element-at-subject-position.html).
+- (from t327 F27, 2026-12-04) document.title differs from Chromium for a <title> in <body> and for NUL/markup inside <title> (r2 d01 head_stuff_in_body, nul_doc, style_title_textarea) - runtime, not in F27.
+- (from t327 F27, 2026-12-04) html5ever M11 bugs: upstream report held (outward action); a patched crate only if the user wants it.
+- (from t327 F27, 2026-12-04) Stale realGaps entries for files that now pass on main (css/selectors focus-display-none-001, focus-visible-017*, has-with-nesting-parent-containing-complex, option-disabled-when-ancestor-changes, several custom-elements files) were left in place: not this task's.
+- (from t327 F27, 2026-12-04) Branches to delete (cloud proxy may refuse): wip/perf-2-t327, wip/perf-2-t327-r1, wip/perf-2-t327-r2, wip/perf-2-t327-r3, wip/perf-2-t327-r4.
