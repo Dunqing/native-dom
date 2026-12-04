@@ -135,7 +135,7 @@ Rule used for the serialization patches: Firefox's CSSOM output _is_ Stylo's (Ge
 #### Fonts and text metrics
 
 - `layout/text.rs:25`: D?. ascent, descent and line gap are rounded as Chromium rounds them. Gecko rounds to app units (1/60 px) and uses its own line-height normal (unverified).
-- `stylo/device.rs:28`: D?. the no-font metrics approximate Chromium's default sans-serif. Firefox's default font metrics on Linux differ (unverified).
+- `stylo/device.rs:78`: D?. `ch`, `ex` and `cap` use the Liberation metrics Chromium reports on Linux, at the size truncated to 1/64 px. Firefox's font metrics and size rounding differ (unverified).
 
 #### Layout and intrinsic sizes
 

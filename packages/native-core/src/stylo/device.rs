@@ -10,10 +10,82 @@ use style::properties::style_structs::Font;
 use style::properties::ComputedValues;
 use style::queries::values::PrefersColorScheme;
 use style::servo::media_features::PointerCapabilities;
-use style::values::computed::font::{GenericFontFamily, QueryFontMetricsFlags};
+use style::values::computed::font::{
+    FontFamily, GenericFontFamily, QueryFontMetricsFlags, SingleFontFamily,
+};
 use style::values::computed::{CSSPixelLength, Length};
 use style::Atom;
 
+/// The three fonts this engine has metrics for, with no font files: Arial, Times New
+/// Roman and Courier New, through their metric-compatible Liberation fonts. Layout
+/// measures text with the same faces (`layout/text.rs`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Face {
+    Sans,
+    Serif,
+    Mono,
+}
+
+impl Face {
+    /// The face a font-family list resolves to: the first generic or known family.
+    pub(crate) fn of(family: &FontFamily) -> Face {
+        for single in family.families.iter() {
+            match single {
+                SingleFontFamily::Generic(generic) => {
+                    return match generic {
+                        GenericFontFamily::Monospace => Face::Mono,
+                        GenericFontFamily::Serif => Face::Serif,
+                        _ => Face::Sans,
+                    };
+                }
+                SingleFontFamily::FamilyName(name) => {
+                    let name = name.name.to_ascii_lowercase();
+                    if name.contains("mono")
+                        || name.contains("courier")
+                        || name.contains("consolas")
+                        || name.contains("menlo")
+                        || name.contains("monaco")
+                        || name.contains("code")
+                    {
+                        return Face::Mono;
+                    }
+                    if name.contains("times")
+                        || name.contains("georgia")
+                        || (name.contains("serif") && !name.contains("sans"))
+                    {
+                        return Face::Serif;
+                    }
+                    if name.contains("arial")
+                        || name.contains("helvetica")
+                        || name.contains("sans")
+                        || name.contains("roboto")
+                        || name.contains("inter")
+                        || name.contains("system")
+                        || name.contains("segoe")
+                    {
+                        return Face::Sans;
+                    }
+                    // An unknown family is usually not installed; the next one is tried.
+                }
+            }
+        }
+        // Chromium's default standard font is Times New Roman.
+        Face::Serif
+    }
+
+    /// The advance of `0`, the x-height, the cap height and the ascent, in font units
+    /// (2048 per em), as Chromium reports them for the Liberation fonts.
+    fn units(self) -> [f32; 4] {
+        match self {
+            Face::Sans => [1139.0, 1082.0, 1409.0, 1854.0],
+            Face::Serif => [1024.0, 940.0, 1341.0, 1825.0],
+            Face::Mono => [1229.0, 1082.0, 1349.0, 1705.0],
+        }
+    }
+}
+
+/// Font metrics for `ch`, `ex`, `cap` and `ic`, from the face the font's family
+/// resolves to.
 #[derive(Debug)]
 struct FixedFontMetrics;
 
@@ -21,17 +93,21 @@ impl FontMetricsProvider for FixedFontMetrics {
     fn query_font_metrics(
         &self,
         _vertical: bool,
-        _font: &Font,
+        font: &Font,
         base_size: CSSPixelLength,
         _flags: QueryFontMetricsFlags,
     ) -> FontMetrics {
-        // No fonts: approximate the metrics Chromium's default sans-serif reports.
+        let [zero, x_height, cap_height, ascent] = Face::of(&font.font_family).units();
+        // Chromium (FreeType) scales a font at its size truncated to 1/64 px.
+        let size = (base_size.px() * 64.0 + 1e-3).floor() / 64.0;
+        let length = |units: f32| Length::new(units * size / 2048.0);
         FontMetrics {
-            x_height: Some(base_size * 0.5),
-            zero_advance_measure: Some(base_size * 0.5),
-            cap_height: Some(base_size * 0.7),
+            x_height: Some(length(x_height)),
+            zero_advance_measure: Some(length(zero)),
+            cap_height: Some(length(cap_height)),
+            // CJK fallback fonts are one em wide.
             ic_width: Some(base_size),
-            ascent: base_size * 0.8,
+            ascent: length(ascent),
             script_percent_scale_down: None,
             script_script_percent_scale_down: None,
         }

@@ -2740,6 +2740,27 @@ fn values_by_id(html: &str, wanted: &[(&str, &str, &str)]) {
     }
 }
 
+/// `ch`, `ex` and `cap` use the metrics of the face the family resolves to, at the font
+/// size truncated to 1/64 px, as Chromium 158 reports them.
+#[test]
+fn font_relative_units_follow_the_font() {
+    values_by_id(
+        "<div id=times style='width:10ch;height:10ex'></div>\
+         <div id=arial style='font:13.3333px Arial;width:10ch;height:10cap'></div>\
+         <div id=sans style='font-family:sans-serif;width:10ch;height:10ex'></div>\
+         <div id=cap style='font:20px Arial;width:10cap'></div>\
+         <input id=input style='width:20ch'>",
+        &[
+            ("times", "width", "80px"),
+            ("times", "height", "73.4375px"),
+            ("arial", "width", "74.1247px"),
+            ("sans", "width", "88.9844px"),
+            ("cap", "width", "137.598px"),
+            ("input", "width", "148.249px"),
+        ],
+    );
+}
+
 /// UA rules Stylo used to drop (a misplaced `@namespace`, Gecko-only selectors) and UA
 /// values that differed from Chromium 158.
 #[test]

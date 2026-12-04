@@ -250,6 +250,21 @@ two-argument form, in a bare declaration and in a parenthesized condition, in
 false). `@supports font-tech(…)` and `font-format(…)` are false, where Chromium
 supports the common ones.
 
+## Font metrics and `lh`
+
+There are no font files. The `Device`'s font metrics come from the face a
+`font-family` list resolves to (`stylo/device.rs`, the same faces layout measures
+text with): the advance of `0`, the x-height and the cap height of Liberation
+Sans, Serif and Mono, at the font size truncated to 1/64 px as FreeType does, so
+`ch`, `ex` and `cap` match Chromium 158 to within float rounding. Chromium on
+Linux resolves the generic `monospace` to DejaVu Sans Mono, whose `0` is 0.3%
+wider than Courier New's; both here use Courier New's metrics, as layout does.
+`ic` is one em.
+
+`lh` and `rlh` under `line-height: normal` are 0: Stylo's
+`Device::calc_line_height` returns 0 for `normal` (an upstream TODO) and has no
+hook, so fixing it needs a Stylo patch. A numeric or length `line-height` works.
+
 ## UA sheet values Stylo can't express
 
 The UA sheet parses with no errors (`ua_sheet_parses_without_errors`). These

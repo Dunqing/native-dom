@@ -4,17 +4,12 @@
 //! an average advance, CJK and other wide characters one em.
 
 use style::properties::ComputedValues;
-use style::values::computed::font::{GenericFontFamily, LineHeight, SingleFontFamily};
+use style::values::computed::font::LineHeight;
 
 #[path = "font_tables.rs"]
 mod font_tables;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Face {
-    Sans,
-    Serif,
-    Mono,
-}
+pub(crate) use crate::stylo::device::Face;
 
 /// The metrics of one font at one size, in CSS px.
 #[derive(Clone, Copy, Debug)]
@@ -160,49 +155,7 @@ pub(crate) fn line_height(style: &ComputedValues, font: &FontMetrics) -> f32 {
 }
 
 fn face_of(style: &ComputedValues) -> Face {
-    let family = &style.get_font().font_family;
-    for single in family.families.iter() {
-        match single {
-            SingleFontFamily::Generic(generic) => {
-                return match generic {
-                    GenericFontFamily::Monospace => Face::Mono,
-                    GenericFontFamily::Serif => Face::Serif,
-                    _ => Face::Sans,
-                };
-            }
-            SingleFontFamily::FamilyName(name) => {
-                let name = name.name.to_ascii_lowercase();
-                if name.contains("mono")
-                    || name.contains("courier")
-                    || name.contains("consolas")
-                    || name.contains("menlo")
-                    || name.contains("monaco")
-                    || name.contains("code")
-                {
-                    return Face::Mono;
-                }
-                if name.contains("times")
-                    || name.contains("georgia")
-                    || (name.contains("serif") && !name.contains("sans"))
-                {
-                    return Face::Serif;
-                }
-                if name.contains("arial")
-                    || name.contains("helvetica")
-                    || name.contains("sans")
-                    || name.contains("roboto")
-                    || name.contains("inter")
-                    || name.contains("system")
-                    || name.contains("segoe")
-                {
-                    return Face::Sans;
-                }
-                // An unknown family is usually not installed; the next one is tried.
-            }
-        }
-    }
-    // Chromium's default standard font is Times New Roman.
-    Face::Serif
+    Face::of(&style.get_font().font_family)
 }
 
 fn is_wide(c: char) -> bool {

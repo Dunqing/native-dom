@@ -9,7 +9,7 @@
 mod carried;
 mod css_animations;
 pub mod declarations;
-mod device;
+pub(crate) mod device;
 mod dom;
 mod effects;
 mod engine;
