@@ -930,10 +930,6 @@
       "reason": "1 of 1 subtests fail; first: Failed to construct 'HTMLElement': this instance is already constructed"
     },
     {
-      "file": "custom-elements/parser/serializing-html-fragments-customized-builtins.html",
-      "reason": "1 of 3 subtests fail; first: assert_equals: expected \"<p is=\\\"my-p\\\" class=\\\"foo\\\"></p>\" but got \"<p class=\\\"foo\\\" is=\\\"my-p\\\"></p>\""
-    },
-    {
       "file": "custom-elements/perform-microtask-checkpoint-before-construction.html",
       "reason": "2 of 2 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
     },
@@ -3094,14 +3090,6 @@
       "reason": "Encoding: XMLHttpRequest of a same-origin page needs the WPT server, and the file times out."
     },
     {
-      "file": "html/syntax/parsing-html-fragments/fragment-parse-form-in-template-002.html",
-      "reason": "Fragment parses don't set the form element pointer from the context's form ancestor (t252 r2 M3)."
-    },
-    {
-      "file": "html/syntax/parsing-html-fragments/tokenizer-modes-001.html",
-      "reason": "A fragment parse in a noscript context runs with scripting off, so </noscript> breaks out (t252 r2 M2)."
-    },
-    {
       "file": "html/syntax/parsing/ambiguous-ampersand.html",
       "reason": "Builds its cases with document.write() into the page as it loads, which the runner's page setup doesn't replay."
     },
@@ -3134,10 +3122,6 @@
       "reason": "Encoding: the runner hands native-dom the page as a string, so <meta charset> and http-equiv content types don't set document.characterSet as a byte decoder would."
     },
     {
-      "file": "html/syntax/parsing/noscript-template-querySelector.html",
-      "reason": "noscript contents serialize unescaped in a scripting-disabled context (t252 r2 M2)."
-    },
-    {
       "file": "html/syntax/parsing/Object-prototype-names.html",
       "reason": "An XML document's createElement() with an Object.prototype property name returns an Element whose constructor isn't Element.prototype's."
     },
@@ -3150,10 +3134,6 @@
       "reason": "SVG <script> elements run whether or not the parser saw their end tag; Chromium runs only those closed by an end tag or self-closing."
     },
     {
-      "file": "html/syntax/serializing-html-fragments/escaping.html",
-      "reason": "noscript contents in documents without scripting (DOMParser, createHTMLDocument, template contents) parse and serialize as with scripting on (t252 r2 M2)."
-    },
-    {
       "file": "html/syntax/serializing-html-fragments/processing-instructions.html",
       "reason": "The HTML parser creates a comment for <?target ?>; Chromium 158 creates a ProcessingInstruction."
     },
@@ -3163,15 +3143,11 @@
     },
     {
       "file": "shadow-dom/declarative/declarative-after-attachshadow.html",
-      "reason": "Declarative shadow roots: the document parser leaves <template shadowrootmode> as a template instead of attaching a shadow root (t252 r2 M6)."
+      "reason": "Needs incremental parsing: the file runs script or a MutationObserver while the parser is still inside the host (attachShadow() before the template, replacing or moving the template before its end tag, a custom element defined before its markup), but the runner parses the whole page before any script runs."
     },
     {
       "file": "shadow-dom/declarative/declarative-shadow-dom-attachment.html",
       "reason": "Missing API: Element.prototype.setHTMLUnsafe(), Document.parseHTMLUnsafe() and Document.parseHTML() are not implemented (and with them declarative shadow roots from them); Chromium has it."
-    },
-    {
-      "file": "shadow-dom/declarative/declarative-shadow-dom-available-to-element-internals.html",
-      "reason": "Declarative shadow roots: the document parser leaves <template shadowrootmode> as a template instead of attaching a shadow root (t252 r2 M6)."
     },
     {
       "file": "shadow-dom/declarative/declarative-shadow-dom-basic.html",
@@ -3182,18 +3158,6 @@
       "reason": "Missing API: Element.prototype.setHTMLUnsafe(), Document.parseHTMLUnsafe() and Document.parseHTML() are not implemented (and with them declarative shadow roots from them); Chromium has it."
     },
     {
-      "file": "shadow-dom/declarative/declarative-shadow-dom-repeats-2.html",
-      "reason": "Declarative shadow roots: the document parser leaves <template shadowrootmode> as a template instead of attaching a shadow root (t252 r2 M6)."
-    },
-    {
-      "file": "shadow-dom/declarative/declarative-shadow-dom-repeats-slot-assignment.html",
-      "reason": "Declarative shadow roots: the document parser leaves <template shadowrootmode> as a template instead of attaching a shadow root (t252 r2 M6)."
-    },
-    {
-      "file": "shadow-dom/declarative/declarative-shadow-dom-repeats.html",
-      "reason": "Declarative shadow roots: the document parser leaves <template shadowrootmode> as a template instead of attaching a shadow root (t252 r2 M6)."
-    },
-    {
       "file": "shadow-dom/declarative/declarative-shadow-dom-slot-assignment-serialization.html",
       "reason": "Missing API: Element.prototype.setHTMLUnsafe(), Document.parseHTMLUnsafe() and Document.parseHTML() are not implemented (and with them declarative shadow roots from them); Chromium has it."
     },
@@ -3202,28 +3166,24 @@
       "reason": "Missing API: Element.prototype.setHTMLUnsafe(), Document.parseHTMLUnsafe() and Document.parseHTML() are not implemented (and with them declarative shadow roots from them); Chromium has it."
     },
     {
-      "file": "shadow-dom/declarative/gethtml-ordering.html",
-      "reason": "Declarative shadow roots: the document parser leaves <template shadowrootmode> as a template instead of attaching a shadow root (t252 r2 M6)."
-    },
-    {
       "file": "shadow-dom/declarative/gethtml.html",
       "reason": "Missing API: Element.prototype.setHTMLUnsafe(), Document.parseHTMLUnsafe() and Document.parseHTML() are not implemented (and with them declarative shadow roots from them); Chromium has it."
     },
     {
       "file": "shadow-dom/declarative/innerhtml-before-closing-tag.html",
-      "reason": "Declarative shadow roots: the document parser leaves <template shadowrootmode> as a template instead of attaching a shadow root (t252 r2 M6)."
+      "reason": "Needs incremental parsing: the file runs script or a MutationObserver while the parser is still inside the host (attachShadow() before the template, replacing or moving the template before its end tag, a custom element defined before its markup), but the runner parses the whole page before any script runs."
     },
     {
       "file": "shadow-dom/declarative/innerhtml-on-ordinary-template.html",
-      "reason": "Declarative shadow roots: the document parser leaves <template shadowrootmode> as a template instead of attaching a shadow root (t252 r2 M6)."
+      "reason": "Needs incremental parsing: the file runs script or a MutationObserver while the parser is still inside the host (attachShadow() before the template, replacing or moving the template before its end tag, a custom element defined before its markup), but the runner parses the whole page before any script runs."
     },
     {
       "file": "shadow-dom/declarative/move-template-before-closing-tag.html",
-      "reason": "Declarative shadow roots: the document parser leaves <template shadowrootmode> as a template instead of attaching a shadow root (t252 r2 M6)."
+      "reason": "Needs incremental parsing: the file runs script or a MutationObserver while the parser is still inside the host (attachShadow() before the template, replacing or moving the template before its end tag, a custom element defined before its markup), but the runner parses the whole page before any script runs."
     },
     {
       "file": "shadow-dom/declarative/script-access.html",
-      "reason": "Declarative shadow roots: the document parser leaves <template shadowrootmode> as a template instead of attaching a shadow root (t252 r2 M6)."
+      "reason": "Needs incremental parsing: the file runs script or a MutationObserver while the parser is still inside the host (attachShadow() before the template, replacing or moving the template before its end tag, a custom element defined before its markup), but the runner parses the whole page before any script runs."
     },
     {
       "file": "shadow-dom/declarative/tentative/shadowrootadoptedstylesheets/shadowrootadoptedstylesheets-async-fetch-disconnect.html",
@@ -3364,6 +3324,18 @@
     {
       "file": "html/syntax/speculative-charset/speculative-script.tentative.html",
       "reason": "Speculative charset detection: the file waits for a load the WPT server and a byte decoder drive, and times out."
+    },
+    {
+      "file": "shadow-dom/declarative/declarative-with-disabled-shadow.html",
+      "reason": "Needs incremental parsing: the file runs script or a MutationObserver while the parser is still inside the host (attachShadow() before the template, replacing or moving the template before its end tag, a custom element defined before its markup), but the runner parses the whole page before any script runs."
+    },
+    {
+      "file": "css/selectors/invalidation/host-has-shadow-tree-element-at-subject-position.html",
+      "reason": ":host:has() doesn't match or invalidate on shadow-tree elements in subject position (16 of 26 subtests); the file only reaches them since the parser attaches its declarative shadow root."
+    },
+    {
+      "file": "custom-elements/registries/Element-customElementRegistry.html",
+      "reason": "Missing API: scoped custom element registries (CustomElementRegistry.prototype.initialize(), document/element customElementRegistry) are not implemented; Chromium has them."
     }
   ]
 }
