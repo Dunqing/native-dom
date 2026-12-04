@@ -1,0 +1,47 @@
+{
+  "task": "t303",
+  "attempt": 1,
+  "status": "blocked",
+  "sha": {
+    "main": null,
+    "reviewed": "c561586 (wip/perf-2-t287), rebased on main 9fefb2e as 2b39bb5, 711e984, 01a59ab (WPT report.json conflict resolved by taking main's; pass-counts.json merged cleanly)",
+    "wip": "71bd838 (wip/perf-2-t303: the rebased t287 commits plus one commit with the review's reproduction tests, not for main)"
+  },
+  "wip_branch": "wip/perf-2-t303",
+  "gate": "Not run: the review found a new bug, so nothing lands. Ran pnpm -w build and the release --features layout binding on the rebased head, then runtime src/animations and src/window/media-queries.test.ts at head (all t287 tests pass) and with main's runtime sources (the binding is unchanged by t287).",
+  "findings": [
+    {
+      "id": "R1",
+      "severity": "medium (new bug, introduced by 74b7658 'parse sheets again when the device settings change')",
+      "summary": "A device-settings change (settings.device, e.g. prefersReducedMotion) makes the next style push call CSSStyleSheet._reparseForMediaSettings, which goes through #replaceRules: it detaches every CSSRule object and drops the rule list. A rule object held from before (as JSS / MUI v4 makeStyles do for dynamic values) is then detached: sheet.cssRules[0] !== rule, rule.parentStyleSheet is null, and rule.style.setProperty(...) no longer reaches the styles (silently lost). On main there is no reparse, so the held rule stays attached and edits apply. Chromium keeps rule objects across media environment changes.",
+      "repro": "packages/runtime/src/animations/t303-scratch.test.ts 'E1' on wip/perf-2-t303: head gives [identity false, parentStyleSheet false, '3s'] where [true, true, '5s'] is expected; with main's runtime sources it passes (identity part).",
+      "fix_hint": "The reparse reparses the same text, so the rule tree has the same shape: re-point the native sheet without detaching or dropping the rule objects (or have native-core re-evaluate media against the new settings instead of reparsing)."
+    },
+    {
+      "id": "R2",
+      "severity": "low (pre-existing, the same commit fixes it only partly)",
+      "summary": "After a device-settings change, elements styled before it keep their old computed values (even after an unrelated class change); only elements styled afresh see the reparsed sheets. The added test media-queries.test.ts reads new elements only. Fails on main too.",
+      "repro": "t303-e1b.test.ts on wip/perf-2-t303 (all 4 variants fail at head and at main)."
+    },
+    {
+      "id": "R3",
+      "severity": "low (gap, not a regression)",
+      "summary": "frameCheckAfterRead is consumed only in computedStyleFor: a layout read (getBoundingClientRect) that first pushes animating sheets the hooks missed (a <style> inside innerHTML) schedules no frame, so the animation's events don't fire; a getComputedStyle read does. Fails on main as well.",
+      "repro": "t303-e5.test.ts 'E5 subtree style then layout read' on wip/perf-2-t303 (the 'style read' variant passes at head)."
+    }
+  ],
+  "verification": {
+    "reproduced_fixes": "With main's runtime sources, all four new t287 tests in animations.test.ts and the media-queries test fail; at head they pass. My own case, a component awaiting transitionend on real timers with no style read (t303-scratch E3), times out on main and resolves at head; a style text node .data change (E4) also works at head only.",
+    "code_review": "noteStyleMutation now checks JS fields only (no styloMayAnimate napi call), matching the med-s7 claim by reading; not timed because the review blocks. Listener hook, WeakRef tracking with pruning, per-document clocks and the epoch cache key look correct.",
+    "not_run": "AGENTS.md gate, WPT folders, happy-dom upstream, screen and slice timing: left for the review of the fix round."
+  },
+  "summary": "t287's animation-frame change reproduces as fixed (no-read transitions and animations start and fire events, CSSOM changes start transitions, end values after frames), but its second commit, which reparses sheets when device settings change, detaches held CSSRule objects so edits through them are silently lost (R1, medium, new). Nothing landed. R2 and R3 are low, pre-existing or gaps. The first commit can't land alone: t287 found it costs Vuetify browser mode 6 tests without the second.",
+  "gotchas": [
+    "The rebase onto main 9fefb2e conflicts only in tests/compat/wpt/report.json; pass-counts.json merges cleanly, so the fix round should re-record report.json with a WPT run on its base.",
+    "t287 changes no native-core code, so checking out main's runtime sources over the head tree (same binding) is a quick way to run new tests against main."
+  ],
+  "follow_ups": [
+    "Fix task for R1 (and R2 in the same place) on top of wip/perf-2-t303's first three commits, then a new review that lands t287 + the fix.",
+    "R3: run the frame check after any read that pushes sheets (layout reads, getAnimations' mayAnimate), or schedule it from styloBindingFor."
+  ]
+}
