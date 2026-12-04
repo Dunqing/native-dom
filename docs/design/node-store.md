@@ -27,6 +27,15 @@ decision.
   `CompactString`s, inline up to 24 bytes. Setting a value or data copies into
   the existing buffer. napi arguments that become such strings are `StrArg`s,
   read into a stack buffer, so a short string crosses without a heap copy.
+- **Strings are UTF-8.** Text, comment data and attribute values are stored as
+  UTF-8, and napi converts a JavaScript string to UTF-8 when it crosses, so a
+  lone surrogate becomes U+FFFD. Chromium keeps UTF-16 code units. Splitting a
+  text node inside a surrogate pair destroys the character:
+  `"a\u{1F600}b".splitText(2)` leaves `[97, 65533]` and `[65533, 98]`, where
+  Chromium leaves `[97, 55357]` and `[56832, 98]`. An `id` set to `"\ud800x"`
+  reads back as `"�x"`, and `getElementById("�x")` finds it. Recorded
+  as a limit (2026-12-03 audit, B:R1-19): storing WTF-8 or UTF-16 for such
+  strings is a large change, and real suites don't split surrogate pairs.
 - **Attributes are keyed by qualified name.** The store keeps no attribute
   namespace; the runtime keeps Attr records for the namespaced ones. Where the
   store must know one, it infers it: `xml:lang` is in the XML namespace in an
@@ -47,6 +56,19 @@ sizes and `zero_alloc_tests` that creating elements and short text and setting
 short attributes and data allocate nothing per node. On a card fixture
 (16,008 nodes, release) the store holds 179 bytes per node, from 382, and
 parsing makes 5.5 allocator calls per node, from 12.5.
+
+The binding is pinned to napi 3.10.5 (`packages/native-core/Cargo.toml`) for
+method-call speed: 3.11 added a type-tag check on class arguments and 3.12.1
+borrow tracking on every `&self` call, which made each `NativeDocument` call
+about four times slower. Without them, napi doesn't check that an object passed
+where a native class is expected is an instance of that class, and doesn't stop
+JavaScript that runs inside a native call from calling back into the same
+document while it is borrowed. The runtime is the only caller and passes the
+right objects. The one JavaScript callback native-core makes inside a call, the
+`pattern` evaluator, uses builtins captured at load, so a page's patched
+`RegExp.prototype.exec` can't run there and re-enter the document (f4588f33);
+a new callback has to keep that rule, since the binding won't catch a
+re-entry. Raw-binding misuse can crash the process.
 
 Not done yet:
 

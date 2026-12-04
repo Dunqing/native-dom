@@ -6,6 +6,11 @@ Stylo only for Gecko, Firefox's engine, and the Servo build drops it. This note
 lists those gaps and what native-dom does about each. There is no TypeScript
 fallback: what Stylo drops is either carried in Rust or unsupported.
 
+Decision D4 of the 2026-12-03 audit: zero-duration CSS animations, the
+`maybe_start_animations` list bug, `:user-valid`/`:user-invalid` and `::part()`
+are recorded here and not implemented for now: each needs a medium-sized change
+or a patched Stylo.
+
 ## Gecko-only properties
 
 Stylo implements these properties only when built for Gecko, so the Servo build
@@ -76,13 +81,25 @@ The legacy flexbox values `display: -webkit-box` and `-webkit-inline-box`, and
 the `-webkit-box-*` properties, are dropped too, so Tailwind's `line-clamp-*`
 utilities do not apply.
 
+Declarations the Servo build doesn't parse, and drops:
+
+- `text-wrap-style`, and with it `text-wrap: balance` and `text-wrap: pretty`
+  (Tailwind's `text-balance` and `text-pretty`). `text-wrap-mode` parses, so
+  `text-wrap: nowrap` and `wrap` work.
+- `filter: url(#f)`, alone or in a list (`url(#f) blur(1px)`). `filter`
+  functions without a URL parse.
+
 ## `pointer-events`
 
 Stylo's Servo build parses only `auto` and `none`. Chromium accepts the SVG
-keywords (`visiblePainted`, `all`, …) on any element. A declaration with one of
-them is rewritten to `pointer-events: auto` (how Chromium hit-tests them on HTML
-elements) plus a carrier holding the keyword, which getComputedStyle and CSSOM
-report (`carry_svg_pointer_events` in `stylo/mod.rs`).
+keywords (`visiblePainted`, `all`, …) on any element. Every `pointer-events`
+declaration, `auto`, `none` and the CSS-wide keywords included, is rewritten to
+the value Stylo parses (`auto` for an SVG keyword, how Chromium hit-tests them
+on HTML elements) plus a carrier holding the keyword as written, which
+getComputedStyle and CSSOM report (`carry_svg_pointer_events` in
+`stylo/mod.rs`). Supports conditions aren't rewritten, so
+`CSS.supports("pointer-events", v)` is false for every value and
+`@supports (pointer-events: all)` is false, where Chromium says true.
 
 ## `prefers-reduced-motion`
 
@@ -137,6 +154,16 @@ Limits:
   dropped. querySelector() and matches() support it (the native selector path).
 - Vendor pseudo-elements such as `::-webkit-scrollbar` do not parse, so their
   rules are dropped (Chromium keeps them; they only style scrollbars).
+- `::part()` parses and its rules are kept, but never match: native-core's
+  `is_part`, `imported_part` and the `part`/`exportparts` lookups are stubs
+  (`stylo/dom.rs`), and the runtime doesn't track either attribute. Chromium
+  styles the exposed parts. Recorded, not implemented (decision D4 of the
+  2026-12-03 audit).
+- `:user-valid` and `:user-invalid` parse but never match, in stylesheets and in
+  `matches()`: no control records that the user interacted with it, so even
+  after a failed `requestSubmit()` neither matches, where Chromium matches
+  `:user-invalid` on the empty required controls and `:user-valid` on the
+  filled ones. Recorded, not implemented (D4).
 - Stylo's Servo build has no `::highlight()`, `::spelling-error`,
   `::grammar-error`, `::view-transition*`, `::checkmark`, `::picker-icon` or
   `::picker()`, so their rules are dropped and getComputedStyle with them returns
@@ -170,7 +197,8 @@ Differences from Chromium that come with them:
 - `zoom` has no layout effect without layout. Stylo computes lengths zoomed and
   getComputedStyle unzooms them, as Chromium does; `line-height` and the
   `transform` matrix are unzoomed in `serialize_property`, which Stylo's Servo
-  build skips for them. `Element.currentCSSZoom` is not implemented.
+  build skips for them. `Element.currentCSSZoom` reads layout's effective zoom,
+  and 1 without layout (`layout-precision.md`).
 
 Prefs left off:
 
@@ -185,8 +213,11 @@ Prefs left off:
 
 `CSS.supports()` asks Stylo (`declarations::supports`), so it agrees with what
 parses and with `@supports`. Carried properties are supported in the
-two-argument form and in a bare declaration, but not in a parenthesized
-condition, which `@supports` rules don't carry either.
+two-argument form, in a bare declaration and in a parenthesized condition, in
+`CSS.supports()` and in `@supports` rules. A condition that doesn't start with
+`(` isn't carried, so `CSS.supports("not (resize: both)")` is true (Chromium:
+false). `@supports font-tech(…)` and `font-format(…)` are false, where Chromium
+supports the common ones.
 
 ## `word-break: break-word`
 
@@ -221,6 +252,13 @@ it against that URL, keeping no copy of the text.
 - `@container` and `@page` are parsed only by Stylo's Gecko build
   (`cfg(feature = "gecko")` in its rule parser). Their rules are dropped from
   stylesheets, so they appear in neither `cssRules` nor the cascade.
+- `@counter-style`, `@font-palette-values`, `@position-try` and
+  `@view-transition` are dropped the same way; Chromium keeps them in
+  `cssRules`.
+- `@starting-style` parses and stays in `cssRules`, but starts no transition:
+  Stylo reads starting styles only in its Gecko build. An element that appears
+  or leaves `display: none` takes its final style at once, without
+  `transitionrun` or `transitionstart`.
 - `@property` is enabled (`layout.css.properties-and-values.enabled`), as in
   Chromium.
 
@@ -297,6 +335,8 @@ Limits:
 - An animation canceled before a frame delivered its `animationstart` fires
   neither event, as in Chromium. Stylo still finds the start in the restyle
   that created it.
+- A `CSSTransition`'s `effect.getKeyframes()` is empty; Chromium returns the
+  transition's from and to keyframes.
 
 ## Animations in the Servo build
 
@@ -311,7 +351,8 @@ The engine moves CSS animations along the timeline and fires their events
   shares no styles with its siblings.
 - Stylo's `maybe_start_animations` stops at the first name of `animation-name`
   it already runs, so a name added after it doesn't start (it does when added
-  before). This holds for ended animations too, since they stay.
+  before). This holds for ended animations too, since they stay. Recorded, not
+  fixed (D4): it needs a patched Stylo or an upstream fix.
 - Animations of an element that is `display: none`, or inside one, are canceled
   after the first traversal pass (Servo cancels the animations of nodes missing
   from the fragment tree after layout); ones Stylo just created on it go without
@@ -332,6 +373,25 @@ The engine moves CSS animations along the timeline and fires their events
   recascade the children, which keep the earlier serialization of the same
   color. Not fixed: the color is the same and only its serialization differs.
   The verify mode does not report such values.
+- Zero-duration animations: Stylo skips an animation whose
+  `animation-duration` is `0s` and cancels a running one whose duration becomes 0. Chromium fires `animationstart` and `animationend` for it and applies its
+  fill, so a setup that turns animations off with `animation-duration: 0s` and
+  waits for `animationend` waits forever, and `forwards` doesn't hold the last
+  keyframe. Recorded, not implemented (D4): it needs the engine to synthesize
+  the events and fill, or a patched Stylo.
+- `transition-behavior: allow-discrete` has no effect: a `display: block` to
+  `none` change applies at once with no transition events, also for the other
+  properties that transition with it.
+- `display` in keyframes is ignored, in `@keyframes` and in script animations
+  (`stylo/effects.rs`), where Chromium flips it at the keyframe.
+- A registered custom property (`@property` with a typed syntax) doesn't
+  transition; the value changes at once, without events.
+- A later animation's implicit `from` or `to` keyframe takes the element's base
+  style, not the value an earlier animation of the same property gives it
+  (`animation: a 10s, b 10s` on `width`: 52px against Chromium's 60px).
+- Changing `animation-duration` of a paused animation keeps its progress, where
+  Chromium keeps its current time (5 s into 10 s is 50%; at a new 20 s Chromium
+  is at 25%, native-dom still at 50%).
 - `@keyframes` edits: Servo updates an element's CSS animations only when its
   animation properties change, unless the traversal has the
   `ForCSSRuleChanges` flag, which Gecko sets after a stylesheet change. The
