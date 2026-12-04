@@ -174,6 +174,8 @@ import { Range, Selection, StaticRange } from "../range.js";
 import {
   computedStyleFor,
   disposeDocumentRendering,
+  pinDocumentTime,
+  releaseDocumentTime,
   runAnimationFrameSteps,
   syncStyloMediaSettings,
   mediaDeviceOf,
@@ -1421,6 +1423,8 @@ export class Window extends EventTarget {
     if (this.#closed) {
       return;
     }
+    // The step's callbacks all see its time, as in Chromium 158.
+    pinDocumentTime(this.document);
     // The scroll steps of the rendering update run before the frame's callbacks.
     runScrollSteps(this);
     if (this.#closed) {
@@ -1491,6 +1495,7 @@ export class Window extends EventTarget {
         document._runFocusFixup();
       }
     }
+    releaseDocumentTime(this.document);
   }
 
   readonly #invokeObserverCallback = (callback: () => void): void => {

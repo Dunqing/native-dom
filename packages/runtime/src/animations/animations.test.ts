@@ -818,3 +818,42 @@ it("applies script effects on pseudo-elements", () => {
   color.cancel();
   expect(window.getComputedStyle(li, "::marker").color).toBe("rgb(255, 0, 0)");
 });
+
+it("keeps the timeline's time through a frame's callbacks, as Chromium 158", async () => {
+  const window = new Window({ width: 800, height: 600 });
+  const { document } = window;
+  document.head.innerHTML =
+    "<style>@keyframes g { to { opacity: 0 } } .on { animation: g 1ms }</style>";
+  document.body.innerHTML = "<div id=a></div><div id=b></div>";
+  const [a, b] = ["a", "b"].map((id) => document.getElementById(id)!);
+  const busy = (ms: number) => {
+    const start = performance.now();
+    while (performance.now() - start < ms) {
+      // A slow callback: the clock moves on.
+    }
+  };
+  const seen: unknown[][] = [];
+  await new Promise<void>((resolve) => {
+    window.requestAnimationFrame((time) => {
+      a.className = b.className = "on";
+      const [animation] = a.getAnimations();
+      seen.push([time, document.timeline.currentTime, animation.pending, animation.currentTime]);
+      busy(5);
+    });
+    window.requestAnimationFrame((time) => {
+      const [animation] = b.getAnimations();
+      seen.push([time, document.timeline.currentTime, animation?.pending, animation?.currentTime]);
+      resolve();
+    });
+  });
+  // Both callbacks see the frame's time, and both animations start pending at 0, though
+  // the first callback ran for 5 ms: in Chromium the timeline moves between frames only.
+  const [first, second] = seen;
+  expect(first[1]).toBe(first[0]);
+  expect(second.slice(0, 2)).toEqual([first[0], first[0]]);
+  expect([first.slice(2), second.slice(2)]).toEqual([
+    [true, 0],
+    [true, 0]
+  ]);
+  window.close();
+});

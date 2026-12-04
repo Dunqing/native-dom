@@ -38,7 +38,7 @@ import {
 } from "../index.js";
 import { AnimationEvent, TransitionEvent } from "../events/event-types.js";
 import { setAnimationListenerHook, trustedEvent } from "../events/event.js";
-import { afterMicrotaskCheckpoint } from "../window/host-timers.js";
+import { afterMicrotaskCheckpoint, hostSetImmediate } from "../window/host-timers.js";
 import {
   cssFrameSettledFinished,
   dispatchCssFinishEvents,
@@ -1004,10 +1004,37 @@ let taskSerialQueued = false;
 // Per document, the last clock reading and the timeline time it gave, and the time of
 // the checkpoint `serial` (documentTime). Each document has its own: windows' clocks
 // differ (fake timers installed for one).
+// `frame` is the time of the rendering step running, if any (pinDocumentTime).
 const documentClocks = new WeakMap<
   object,
-  { source: number; time: number; serial: number; taskTime: number }
+  { source: number; time: number; serial: number; taskTime: number; frame: number | null }
 >();
+
+/**
+ * Holds the document timeline at the current time until `releaseDocumentTime`, for one
+ * rendering step: as in Chromium 158, the CSS animation tick, its events and every
+ * animation frame callback of a step see one time, however long they run, so animations
+ * that callbacks start in one frame start together. A host task after the step releases
+ * it too, should the step not end.
+ */
+export function pinDocumentTime(document: Document): void {
+  documentTime(document);
+  const clock = documentClocks.get(document)!;
+  if (clock.frame === null) {
+    clock.frame = clock.time;
+    hostSetImmediate(() => releaseDocumentTime(document));
+  }
+}
+
+/** Releases the time a rendering step pinned. */
+export function releaseDocumentTime(document: Document): void {
+  const clock = documentClocks.get(document);
+  if (clock !== undefined && clock.frame !== null) {
+    clock.frame = null;
+    // The next read, in this checkpoint or a later one, takes the clock's time.
+    clock.serial = -1;
+  }
+}
 
 /**
  * The document timeline's time: it follows the window's performance.now(), which fake
@@ -1021,11 +1048,14 @@ function documentTime(document: Document): number {
   // never goes back, so following the clock there would freeze running transitions.
   let clock = documentClocks.get(document);
   if (!clock) {
-    clock = { source, time: source, serial: -1, taskTime: 0 };
+    clock = { source, time: source, serial: -1, taskTime: 0, frame: null };
     documentClocks.set(document, clock);
   } else {
     clock.time += Math.max(0, source - clock.source);
     clock.source = source;
+  }
+  if (clock.frame !== null) {
+    return clock.frame;
   }
   const now = clock.time;
   if (!taskSerialQueued) {
@@ -1246,7 +1276,7 @@ function scheduleAnimationTick(document: Document, due = false): void {
     if (animationTicks.get(document) === setTimer) {
       animationTicks.delete(document);
     }
-    runAnimationTick(document);
+    runAnimationTick(document, () => releaseDocumentTime(document));
   }, frameDelay) as unknown as { unref?(): void };
   timer?.unref?.();
 }
@@ -1289,6 +1319,7 @@ function runAnimationTick(document: Document, next?: () => void): void {
     next?.();
     return;
   }
+  pinDocumentTime(document);
   const now = documentTime(document);
   binding.styloSetAnimationTime(now);
   // The restyle can end transitions and animations without a mutation: cached computed

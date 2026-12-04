@@ -84,6 +84,12 @@ export function isHostTimerCall(handler: unknown): boolean {
   }
 }
 export const hostQueueMicrotask = globalThis.queueMicrotask.bind(globalThis);
+// After the current task and its microtasks and ticks, before any timer (when the host
+// has setImmediate).
+export const hostSetImmediate: (callback: () => void) => void =
+  typeof globalThis.setImmediate === "function"
+    ? globalThis.setImmediate.bind(globalThis)
+    : (callback) => hostSetTimeout(callback, 0);
 
 // Captured at load, so a test's fake timers can't hold a rendering step back.
 const hostNextTick =

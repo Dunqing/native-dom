@@ -438,6 +438,14 @@ A window's animation frame runs the CSS animation tick before its callbacks, as
 the rendering update's "update animations and send events" step does, so events
 and pending plays settle in the frame that `requestAnimationFrame` waits for.
 
+As in Chromium 158, a rendering step holds the document timeline at one time (the
+`requestAnimationFrame` timestamp) through the CSS animation tick, its events, every
+animation frame callback and the observer steps, however long they run
+(`pinDocumentTime`, released when the step ends or, failing that, at the next host
+task): animations that several callbacks of one frame start all start pending at that
+time, so they end in the same frame. Outside a rendering step the timeline follows the
+clock, keeping one time per microtask checkpoint while the clock moves less than 1 ms.
+
 Stylo's clock and `document.timeline` share one per-document monotonic clock,
 which advances with the window's `performance.now()` but never moves back: a
 test that reinstalls fake timers resets their clock, and Stylo's animations
