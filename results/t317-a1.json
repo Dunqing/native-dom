@@ -1,0 +1,40 @@
+{
+  "task": "t317",
+  "status": "landed",
+  "sha": "9fefb2e7fa28afae1db0845ffa609a04e66f9694",
+  "main_range": "b343c1cd..9fefb2e7 (11 commits, Dunqing %an/%cn)",
+  "wip_branch": "wip/perf-2-t317-r5",
+  "gate": "Full AGENTS.md gate incl. layout build/tests and the native-core-layout/native-core-package jobs plus release:packages:pack: passed on 4b10b2f7 (pre-rebase), 58a52d24, 4c5e570c and 6d0fb66d (rebases that brought commits touching the same files). Final rebase onto b343c1cd touched none of my files: reduced recheck per the dispatcher's rule (cargo fmt --check, pnpm -w check, pnpm -w typecheck, runtime tests with the default and the layout debug binding: 711 passed, cargo test -p native_dom_native_core --features layout) passed on 9fefb2e7. happy-dom upstream: 0 unexpected on 9fefb2e7 (5103 pass; before t426 landed only its 4 HTMLScriptElement failures were unexpected).",
+  "summary": [
+    "offsetParent walks composed ancestors (out of shadow trees, past ancestors in other shadow trees and display: contents) and stops at containing blocks for absolute boxes (transform, will-change, filter, perspective, contain, container-type, content-visibility); body.offsetTop/Left are 0 and a positioned body measures from its border edge (LY01, LY04, LY09). The containing-block test is a new native call, styloContainsAbsolutes, memoized per computed-style object.",
+    "IntersectionObserver: isIntersecting follows the first threshold; shadow-tree targets clip through host ancestors and intersect explicit roots outside their tree; time on the performance clock; rootMargin/threshold/options parsing as Chromium (LY03, LY10, LY18). ResizeObserverEntry: contentRect x/y, device-pixel snapping, logical sizes in vertical writing modes, frozen arrays, disconnected targets reported (LY14).",
+    "Scrolling: single non-dictionary scroll arguments and invalid enums scroll nowhere without throwing, scrollIntoView(0) aligns to the end; clamp + scroll event at the next frame when content shrinks; display:none reads 0 but keeps its offset, removal resets it; scroll/scrollend trusted and per-target ordered; visualViewport fires no scroll on window scroll and no resize for page-dispatched resize (LY11, LY12, LY15, LY19).",
+    "rAF: microtask checkpoint after each callback (a,m,p,b), timestamp = document timeline time, TypeError for non-function/no-arg cancel; elementFromPoint throws for non-finite coordinates with layout (T233:11, LY23).",
+    "content-visibility: hidden ignored on display: contents, inline, table and internal table boxes, in native-core check_visibility and the runtime fallbacks (T233:12).",
+    "DOMRect/DOMPoint as prototype accessors over internal slots, negative-size edges, WebIDL dictionaries, DOMQuad, array-like DOMRectList; DOMMatrix rewritten: stored is2D, DOMMatrixInit validation, unrounded rotations (quarter turns exact), Chromium's transform-list parsing (skew(a,b) one matrix, scale(x,y), float lengths, calc(), SyntaxError for relative units), preMultiplySelf, WebKitCSSMatrix alias (LY16, LY17; settles t256 D13). Geometry probes: 49 -> 7 diffs, the rest last-bit trig and structuredClone.",
+    "LY13 (Range rects) left out per D11 and recorded in docs/design/layout-precision.md."
+  ],
+  "verification": {
+    "chromium_probes": "t255 repro/layout box, box2, misc, obs, scroll, frame, geom and t213 raf R1 / cv C1-C2 rerun against Chromium 158 through the t255 diff harness; every finding in scope now matches except: obs io_threshold_isint/frame_order (obs.mjs page isn't scrollable because document scroll size ignores absolutely positioned boxes, native-core layout; the same check passes in frame.mjs), ev_win body.onscroll forwarding, and the last-bit DOMMatrix trig values.",
+    "screen": "base 844d9593 vs head 4b10b2f7, release layout bindings, 3 runs: CHANGED only dist runtime JS +1.7% (+30 KB), import-runtime retained +1.0% (+40 KB/worker, the DOMMatrix/geometry code), externalBytes +1.4%; layout jsBytesPerOp -6.7%, jest-file-cycle retained -4.2%; no time row changed.",
+    "microbench": "release layout bindings, base 844d9593 vs head (after the native containing-block call): offsetTop+offsetParent over 200 4-deep elements warm 1.0-1.3 ms base vs 0.59-0.85 ms head; after a restyle each round 1.27-1.41 ms base vs 1.21-1.37 ms head; getBoundingClientRect reads and 200 rAF callbacks within noise. (The first flat-tree version was +55% warm / +40% cold; fixed before landing.)",
+    "wpt": "full manifest, release binding without layout, head 30e9cd38 (pre-rebase): 99477/106683 pass, 0 unexpected; recorded intersection-observer observer-attributes (9/9) and observer-exceptions gains. A MutationObserver-transient-registered-observers gain was left unrecorded (unexplained by this change).",
+    "browser_mode": "one run per side, native-dom mode, release layout bindings, base 844d9593 vs head 30e9cd38: vuetify 1431/1431, bits-ui 1605/1607 (pin-input ArrowLeft flake), umbraco-ui 1087/1087, bootstrap 1656/1656, preact 1484/1484, vueuse 748/748, base-ui-solid 10151/10155 (FloatingPortal +2 and tabbable +2 as the task expects); no test fails on head that passes on base.",
+    "peak_pss": "not timed (no 20% time change; screen shows +40 KB retained per worker from code size)."
+  },
+  "gotchas": [
+    "Force-pushing wip/perf-2-t317 after a rebase is refused, so rebased work went to wip/perf-2-t317-r2..r5 (all five wip branches can be deleted).",
+    "layout.ts importing dom/node-helpers.ts closes an import cycle through layout/observers.ts; keep layout helpers free of dom imports.",
+    "Removal steps for scroll offsets ride on html-interaction's blurRemovedFocus/blurRemovedFocusInChildren (the only per-removal hooks outside node.ts); replaceChild skips the old child's reset when the moved node had focus.",
+    "Tests that await one requestAnimationFrame and expect that frame's ResizeObserver/IntersectionObserver callbacks to have run no longer hold (Chromium order); wait for a task after the frame callback.",
+    "happy-dom upstream: 104 deliberate differences added (DOMMatrix, DOMRectList, single-argument scroll)."
+  ],
+  "follow_ups": [
+    "native-core layout: document scrollable overflow ignores absolutely positioned boxes (a page whose only tall content is position:absolute can't scroll).",
+    "Range getBoundingClientRect/getClientRects and caretRangeFromPoint with layout (D11, feature task).",
+    "window.onscroll/body.onscroll handler forwarding as Chromium (ev_win probe).",
+    "structuredClone of DOMRect/DOMPoint/DOMMatrix/DOMQuad (serializable in Chromium).",
+    "ResizeObserver.prototype.takeRecords exists and ResizeObserverSize is constructible (Chromium has neither); IntersectionObserver scrollMargin/delay/trackVisibility absent.",
+    "Unexplained WPT gain: dom/nodes/MutationObserver-transient-registered-observers.window.js 'observe() stops observing subtrees removed from a removed subtree' passed on the full run at 30e9cd38; not recorded."
+  ]
+}
