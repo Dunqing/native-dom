@@ -16,7 +16,8 @@ import {
   cssomMayAnimate,
   enableStyloSupports,
   enablePresentationalHintAttributes,
-  setCssMutationListener
+  setCssMutationListener,
+  setSheetsParseMediaSettings
 } from "../css/css-namespace.js";
 import { createRequire } from "node:module";
 import { happyDOMApiOf } from "../internal-symbols.js";
@@ -177,6 +178,8 @@ export function syncStyloMediaSettings(view: unknown): void {
   if (settings !== styloMediaSettings) {
     styloMediaSettings = settings;
     nativeCore.styloSetMediaSettings(settings);
+    // Sheets parsed before take them when pushed again (styloBindingFor).
+    setSheetsParseMediaSettings(settings);
   }
 }
 
@@ -276,7 +279,7 @@ function pushShadowSheets(
     const sheets = activeSheets(candidates, adopted, view, null);
     // Take the key after reading the sheets: reading a <style> element's sheet can
     // reparse it, which changes the CSS version.
-    const key = `${cssMutationVersion()}:${treeVersion}`;
+    const key = `${cssMutationVersion()}:${treeVersion}:${styloMediaSettings}`;
     const pushed = styloPushedShadowSheets.get(root);
     if (
       pushed?.key === key &&
@@ -284,6 +287,9 @@ function pushShadowSheets(
       pushed.sheets.every((sheet, index) => sheet === sheets[index])
     ) {
       continue;
+    }
+    for (const sheet of sheets) {
+      sheet._reparseForMediaSettings();
     }
     const rootId = (root as unknown as { _nativeId: number })._nativeId;
     pushSheetsTo(binding, sheets, 0, () => binding.styloApplyShadowSheets(rootId));
@@ -599,7 +605,9 @@ export function styloBindingFor(element: Element): StyloBinding | null {
   syncStyloMediaSettings(view);
   const width = view?._viewportWidth ?? 1024;
   const height = view?._viewportHeight ?? 768;
-  const viewport = `${Math.round(width)}x${Math.round(height)}`;
+  const size = `${Math.round(width)}x${Math.round(height)}`;
+  // The inputs' key: a device settings change parses every sheet again (below).
+  const viewport = styloMediaSettings === 0 ? size : `${size}:${styloMediaSettings}`;
   const known = styloSheetInputs.get(document);
   if (known && sheetInputsCurrent(known, binding, document, viewport)) {
     syncWebAnimations(document, binding);
@@ -631,8 +639,13 @@ export function styloBindingFor(element: Element): StyloBinding | null {
   ) {
     // The engine still has the sheets this document pushed for the same viewport (a
     // new viewport starts a new engine): only the ones after the common prefix go.
+    // Sheets parsed with other device settings are parsed again in place; the engine
+    // finds the kept ones changed.
+    for (const sheet of sheets) {
+      sheet._reparseForMediaSettings();
+    }
     let keep = 0;
-    if (pushed?.viewport === viewport) {
+    if (pushed?.viewport === size) {
       while (
         keep < pushed.sheets.length &&
         keep < sheets.length &&
@@ -644,7 +657,7 @@ export function styloBindingFor(element: Element): StyloBinding | null {
     pushSheetsTo(binding, sheets, keep, (kept) =>
       binding.styloApplySheets(Math.round(width), Math.round(height), kept)
     );
-    styloPushedSheets.set(document, { version: sheetsKey, viewport, sheets });
+    styloPushedSheets.set(document, { version: sheetsKey, viewport: size, sheets });
     bumpRenderInputs();
     // Text the hooks miss (a <style> inserted inside a subtree, parsed inline styles)
     // reaches the engine here. No style change comes with it: a frame is due only if

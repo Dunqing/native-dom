@@ -253,6 +253,18 @@ export function noteCssomText(text: string): void {
   }
 }
 
+// The device settings native-core parses sheets with (rendering.ts's syncStyloMediaSettings),
+// which parsing bakes into a sheet's media queries.
+let parseMediaSettings = 0;
+
+export function sheetsParseMediaSettings(): number {
+  return parseMediaSettings;
+}
+
+export function setSheetsParseMediaSettings(settings: number): void {
+  parseMediaSettings = settings;
+}
+
 /** Whether some CSSOM edit added text that mentions transitions or animations. */
 export function cssomMayAnimate(): boolean {
   return cssomAnimationText;

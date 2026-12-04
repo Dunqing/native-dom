@@ -138,8 +138,10 @@ lists (custom property values, strings, selectors) is never rewritten.
 
 - `prefers-reduced-motion`, `prefers-color-scheme` and `forced-colors` follow the
   window's `settings.device` (`prefersReducedMotion`, `prefersColorScheme`,
-  `forcedColors`). A sheet reads them when it is parsed, so changing them later
-  affects only the sheets parsed afterward.
+  `forcedColors`). A sheet reads them when it is parsed; when they change, the
+  next style read parses the sheets again from their rules' text (keeping CSSOM
+  edits and the sheet objects), as Vuetify's tests need when they switch to
+  reduced motion after the styles loaded.
 - The others have the values of Chromium 158 on a desktop screen (labeled
   Chromium in `FEATURES`, for a Firefox profile): `prefers-contrast` and
   `prefers-reduced-transparency` `no-preference`, `display-mode: browser`,

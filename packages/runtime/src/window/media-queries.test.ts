@@ -109,6 +109,30 @@ it("applies prefers-reduced-motion stylesheet rules from the device setting", ()
   expect(sheet.cssRules[1].media.mediaText).toBe("(prefers-reduced-motion: reduce)");
 });
 
+it("applies a prefers-reduced-motion setting changed after the sheets were read", () => {
+  // As Vuetify's browser tests do: the setting changes after the app's styles loaded.
+  const window = new Window();
+  const { document } = window;
+  const style = document.createElement("style");
+  style.textContent =
+    "div { transition-duration: 1s } " +
+    "@media (prefers-reduced-motion: reduce) { div { transition-duration: 0s } }";
+  document.head.append(style);
+  const read = () => {
+    const div = document.createElement("div");
+    document.body.append(div);
+    return window.getComputedStyle(div).transitionDuration;
+  };
+  expect(read()).toBe("1s");
+  const settings = window[HAPPY_DOM_API].settings as { device: Record<string, unknown> };
+  settings.device = { ...settings.device, prefersReducedMotion: "reduce" };
+  expect(read()).toBe("0s");
+  settings.device = { ...settings.device, prefersReducedMotion: "no-preference" };
+  expect(read()).toBe("1s");
+  const { sheet } = style as unknown as { sheet: { cssRules: CSSMediaRule[] } };
+  expect(sheet.cssRules[1].media.mediaText).toBe("(prefers-reduced-motion: reduce)");
+});
+
 it("reports media query changes only relative to the last viewport change", () => {
   const window = new Window({ width: 1024, height: 768 });
   const late = window.matchMedia("(min-width: 1025px)");

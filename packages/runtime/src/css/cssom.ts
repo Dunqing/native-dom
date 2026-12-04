@@ -3,7 +3,8 @@ import type { Node } from "../index.js";
 import {
   bumpCssMutationVersion,
   noteCssomText,
-  recordSelectorAttributeNames
+  recordSelectorAttributeNames,
+  sheetsParseMediaSettings
 } from "./css-namespace.js";
 import { CSSStyleDeclaration, throwStyloMutateError } from "./style-declaration.js";
 import type { NativeDeclarations } from "./style-declaration.js";
@@ -1129,6 +1130,8 @@ export class CSSStyleSheet extends StyleSheet implements RuleListSource {
   readonly #stylo: NativeStyleSheet = adoptedNativeSheet ?? newNativeSheet();
   /** Made with `new CSSStyleSheet()` rather than for a style or link element. */
   readonly #constructed: boolean;
+  // The device settings the rules were parsed with (sheetsParseMediaSettings).
+  #parsedMediaSettings = sheetsParseMediaSettings();
 
   constructor(options: CSSStyleSheetInit = {}) {
     super();
@@ -1349,12 +1352,29 @@ export class CSSStyleSheet extends StyleSheet implements RuleListSource {
     this.#replaceRules(cssText);
   }
 
+  /**
+   * Internal: parses the rules again, from their own text, when the device settings
+   * (prefers-reduced-motion and the like) changed since they were parsed: parsing bakes
+   * them into media queries.
+   */
+  _reparseForMediaSettings(): void {
+    if (this.#parsedMediaSettings === sheetsParseMediaSettings()) {
+      return;
+    }
+    const rules: string[] = [];
+    for (let index = 0; index < this.#ruleCount(); index++) {
+      rules.push(this.#stylo.ruleCssText([index]));
+    }
+    this.#replaceRules(rules.join("\n"));
+  }
+
   #replaceRules(cssText: string): void {
     for (const rule of this.#rules ?? []) {
       if (rule) {
         detachRule(rule);
       }
     }
+    this.#parsedMediaSettings = sheetsParseMediaSettings();
     this.#stylo.replace(cssText);
     if (!this.#constructed) {
       loadImports(this, this.#stylo, cssText, sheetBaseURL(this), 0);
