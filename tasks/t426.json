@@ -10,10 +10,10 @@
   "brief": "Fix task under the fix-task flow (board.json fix_task_flow, including the 2026-12-04 ~01:25 lighter rebase recheck; decisions.md 2026-12-04 ~01:42): model claude-opus-5-5, effort high; lands on MAIN itself after the AGENTS.md gate (normal landing: rebase on the latest main; full gate, or the lighter recheck when the rebase brings in only commits touching none of your changed files; push; Dunqing as %an and %cn); push work in progress to wip/perf-2-t426. Batch review t413 covers it. Problem (reported by t425's worker, results/t425-a1.json gotchas, not yet checked by a second session): on main 36c33ff and later, `pnpm -w compat:happy-dom:upstream` exits 1 with 4 unexpected failures in packages/happy-dom/test/nodes/html-script-element/HTMLScriptElement.test.ts ('Handles loading of modules ...'): `TypeError: sheet.cssRules.some is not a function`. Likely cause t340's 9700ff5 ('CSSOM rule lists and rule interfaces as in Chromium': CSSRuleList is no longer an Array); t340's gate skipped this suite although AGENTS.md 'Expensive suites' requires it for runtime DOM API changes. Steps: (1) reproduce on current main and bisect to confirm the cause (this is the check; if it doesn't reproduce, write landed with finding negative). (2) Follow Chromium: keep CSSRuleList as Chromium has it (no Array methods). If the 4 tests fail only because they call Array methods on cssRules, which Chromium's CSSRuleList lacks, record them as expected happy-dom upstream failures with that reason in the compat expectations (tests/compat/happy-dom/, see AGENTS.md lines ~156-190 and the README); if any fails for another reason, fix that in the runtime with a regression test. (3) Run `pnpm -w compat:happy-dom:upstream` once before landing (AGENTS.md 'Expensive suites': required for runtime DOM API changes) and confirm it exits 0 with no other unexpected failures; report any other unexpected failures it shows without fixing them. No timing (correctness only). Follow-ups go to backlog.md via the result; every regression is a task.",
   "model": "claude-opus-5-5",
   "effort": "high",
-  "status": "running",
+  "status": "landed",
   "session": "session_018ogydaP1F5MPDsKUExkAUU",
   "attempts": 1,
-  "wip_branch": null,
+  "wip_branch": "wip/perf-2-t426-b",
   "approval": null,
   "blocked_by": null,
   "archived": false
