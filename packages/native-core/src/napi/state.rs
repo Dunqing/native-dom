@@ -182,6 +182,21 @@ impl NativeDocument {
             .map_err(to_napi_error)
     }
 
+    /// The shadow roots the parser attached since the last call (declarative shadow DOM),
+    /// as host, root and flags triples: closed 1, clonable 2, serializable 4,
+    /// delegatesFocus 8, manual slot assignment 16. Empty for most documents.
+    #[napi]
+    pub fn take_declarative_shadow_roots(&mut self) -> Vec<i64> {
+        let roots = self.store.take_declarative_shadow_roots();
+        let mut result = Vec::with_capacity(roots.len() * 3);
+        for (host, root, flags) in roots {
+            result.push(encode_node_id(host));
+            result.push(encode_node_id(root));
+            result.push(i64::from(flags));
+        }
+        result
+    }
+
     /// Whether the focused element matches `:focus-visible`.
     #[napi]
     pub fn set_selector_focus_visible(&mut self, visible: bool) {

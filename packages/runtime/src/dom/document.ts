@@ -1601,6 +1601,25 @@ export class Document extends Node {
   }
 
   /**
+   * Wraps the shadow roots the parser attached from `<template shadowrootmode>` (declarative
+   * shadow DOM): a whole-document parse attaches them natively, before any script runs.
+   */
+  _adoptDeclarativeShadowRoots(): void {
+    const roots = this._native.takeDeclarativeShadowRoots();
+    for (let index = 0; index < roots.length; index += 3) {
+      const host = this._wrap(roots[index]) as Element;
+      const flags = roots[index + 2];
+      host._adoptDeclarativeShadowRoot(roots[index + 1], {
+        mode: flags & 1 ? "closed" : "open",
+        clonable: (flags & 2) !== 0,
+        serializable: (flags & 4) !== 0,
+        delegatesFocus: (flags & 8) !== 0,
+        slotAssignment: flags & 16 ? "manual" : "named"
+      });
+    }
+  }
+
+  /**
    * Parses `html` as the whole document into this document's own store, as the parser
    * `document.open()` starts does: the document's old nodes stay in the store, detached, so
    * wrappers of them keep naming them, and the parsed nodes take other ids.
@@ -1610,6 +1629,7 @@ export class Document extends Node {
       recordNativeCall("parseHtmlDocumentInto");
     }
     this._native.parseHtmlDocumentInto(html);
+    this._adoptDeclarativeShadowRoots();
     this.#activeElement = null;
     this.#selectorFocusIds = [];
     this.#selectorTargetId = null;

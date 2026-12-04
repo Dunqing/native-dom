@@ -156,7 +156,7 @@ export class ElementInternals {
   }
 
   get shadowRoot(): ShadowRoot | null {
-    return this.#target.shadowRoot;
+    return this.#target._shadowRootForInternals();
   }
 
   get states(): CustomStateSet {

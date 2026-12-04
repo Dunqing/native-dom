@@ -1090,6 +1090,7 @@ export class Window extends EventTarget {
     this.Option = createOptionConstructor(this.document);
     Object.defineProperties(this, windowOwnScrollProperties);
     installInterfaceTags(this);
+    this.document._adoptDeclarativeShadowRoots();
     this.document._installWindowNamedPropertiesForSubtree(this.document);
     // Style sheet links in the initial markup load as the parser inserts them.
     // (Internal: the public method can be patched, as the happy-dom compat shim does.)

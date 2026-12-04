@@ -117,6 +117,10 @@ export class ShadowRoot extends DocumentFragment {
   readonly #mode: "open" | "closed";
   readonly #serializable: boolean;
   readonly #slotAssignment: "manual" | "named";
+  /** Attached by the parser and not yet claimed by `attachShadow()`. */
+  _declarative = false;
+  /** Set for declarative shadow roots, which ElementInternals.shadowRoot returns when closed. */
+  _availableToElementInternals = false;
 
   constructor(document: Document, id: NodeId, host: Element, init: ShadowRootInit) {
     super(document, id, "#document-fragment");

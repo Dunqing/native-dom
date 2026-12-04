@@ -266,10 +266,18 @@ export class Element extends Node {
   }
 
   attachShadow(init: ShadowRootInit): ShadowRoot {
-    if (this.#shadowRoot) {
+    const mode = init.mode;
+    const current = this.#shadowRoot;
+    if (current) {
+      // A declarative shadow root the element's own script hydrates: the DOM Standard's
+      // attach a shadow root empties it and hands it back.
+      if (current._declarative && current.mode === mode) {
+        current._declarative = false;
+        current.replaceChildren();
+        return current;
+      }
       throw new DOMException("Shadow root has already been attached.", "NotSupportedError");
     }
-    const mode = init.mode;
     if (mode !== "open" && mode !== "closed") {
       throw new TypeError('Shadow root mode must be "open" or "closed".');
     }
@@ -279,10 +287,25 @@ export class Element extends Node {
       this,
       init
     );
+    this.#installShadowRoot(root, true);
+    return root;
+  }
+
+  /** Wraps `rootId`, a shadow root the parser attached from `<template shadowrootmode>`. */
+  _adoptDeclarativeShadowRoot(rootId: NodeId, init: ShadowRootInit): void {
+    const root = new ShadowRoot(this._document, rootId, this, init);
+    root._declarative = true;
+    root._availableToElementInternals = true;
+    this.#installShadowRoot(root, false);
+  }
+
+  #installShadowRoot(root: ShadowRoot, attachNative: boolean): void {
     this._document._storeWrapper(root._nativeId, root);
     // Selectors run in the shadow tree see the host's attributes (:host(.a)).
     flushPendingElementInit(this);
-    this._document._native.attachShadowRoot(this._id, root._nativeId);
+    if (attachNative) {
+      this._document._native.attachShadowRoot(this._id, root._nativeId);
+    }
     this._document._keepWithTree(this, root);
     noteShadowRootForStyle(root);
     this.#shadowRoot = root;
@@ -290,7 +313,12 @@ export class Element extends Node {
       configurable: true,
       value: root
     });
-    return root;
+  }
+
+  /** ElementInternals.shadowRoot: an open shadow root, or a declarative one in either mode. */
+  _shadowRootForInternals(): ShadowRoot | null {
+    const root = this.#shadowRoot;
+    return root && (root.mode === "open" || root._availableToElementInternals) ? root : null;
   }
 
   override _isIsolated(): boolean {

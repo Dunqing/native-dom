@@ -731,3 +731,78 @@ fn void_elements_serialize_no_children_and_is_comes_first() {
         "<p is=\"a&quot;b\" id=\"i\"></p>"
     );
 }
+
+#[test]
+fn document_parses_attach_declarative_shadow_roots() {
+    use crate::document::{DECLARATIVE_SHADOW_CLONABLE, DECLARATIVE_SHADOW_CLOSED};
+    let mut store = parse_html_document(concat!(
+        "<!DOCTYPE html><div id=h><template shadowrootmode=open><slot></slot><b>s</b></template>light</div>",
+        "<div id=c><template shadowrootmode=closed shadowrootclonable>one</template><template shadowrootmode=open>two</template></div>",
+        "<img><template shadowrootmode=bogus>x</template>",
+        "<template><x-a><template shadowrootmode=open>in</template></x-a></template>",
+    ))
+    .unwrap();
+    let host = store.elements_by_id("h")[0];
+    let root = store.shadow_root_of(host).unwrap();
+    assert_eq!(
+        serialize_children(&store, root).unwrap(),
+        "<slot></slot><b>s</b>"
+    );
+    assert_eq!(serialize_children(&store, host).unwrap(), "light");
+
+    // A host with a shadow root keeps the second template.
+    let closed = store.elements_by_id("c")[0];
+    let closed_root = store.shadow_root_of(closed).unwrap();
+    assert_eq!(serialize_children(&store, closed_root).unwrap(), "one");
+    assert_eq!(
+        serialize_children(&store, closed).unwrap(),
+        "<template shadowrootmode=\"open\">two</template>"
+    );
+    // An invalid mode keeps the template; inside template contents a custom element hosts.
+    assert!(store.shadow_root_of(store.body()).is_none());
+    let roots = store.take_declarative_shadow_roots();
+    assert_eq!(roots.len(), 3);
+    assert_eq!(roots[0], (host, root, 0));
+    assert_eq!(
+        roots[1],
+        (
+            closed,
+            closed_root,
+            DECLARATIVE_SHADOW_CLOSED | DECLARATIVE_SHADOW_CLONABLE
+        )
+    );
+    assert!(store.take_declarative_shadow_roots().is_empty());
+
+    // Neither fragment parses nor documents without scripting (DOMParser) attach.
+    let markup = "<div id=h><template shadowrootmode=open>s</template></div>";
+    let body = store.body();
+    set_html_fragment(&mut store, body, markup, "body").unwrap();
+    let host = query_selector(&store, body, "#h").unwrap().unwrap();
+    assert!(store.shadow_root_of(host).is_none());
+    let inert = super::parse_html_document_with_scripting(markup, false).unwrap();
+    assert!(inert.shadow_root_of(inert.elements_by_id("h")[0]).is_none());
+}
+
+#[test]
+fn the_parser_fills_selectedcontent_from_the_selected_option() {
+    let store = parse_html_document(concat!(
+        "<!DOCTYPE html><select id=a><button><selectedcontent></selectedcontent></button>",
+        "<option>one</option><option selected><b>two</b></option></select>",
+        "<select id=b><div><option disabled>x</option><option>d</option></div>",
+        "<button><selectedcontent>old</selectedcontent><selectedcontent></selectedcontent></button></select>",
+        "<select id=c multiple><button><selectedcontent></selectedcontent></button><option selected>m</option></select>",
+    ))
+    .unwrap();
+    let contents = |id: &str| {
+        let select = store.elements_by_id(id)[0];
+        query_selector_all(&store, select, "selectedcontent")
+            .unwrap()
+            .into_iter()
+            .map(|node| serialize_children(&store, node).unwrap())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(contents("a"), vec!["<b>two</b>"]);
+    // The first enabled option, into the first selectedcontent only.
+    assert_eq!(contents("b"), vec!["d", ""]);
+    assert_eq!(contents("c"), vec![""]);
+}

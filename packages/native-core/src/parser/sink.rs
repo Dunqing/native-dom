@@ -38,6 +38,8 @@ pub(super) struct HtmlSink<'store> {
     error: RefCell<Option<StoreError>>,
     /// Whether this is a fragment parse, which sets no parser form owners (Chromium).
     fragment: bool,
+    /// The `selectedcontent` elements this parse created, filled at the end.
+    selectedcontents: RefCell<Vec<NodeId>>,
 }
 
 impl<'store> HtmlSink<'store> {
@@ -57,6 +59,7 @@ impl<'store> HtmlSink<'store> {
             has_ignored_nodes: Cell::new(false),
             error: RefCell::new(None),
             fragment: false,
+            selectedcontents: RefCell::default(),
         }
     }
 
@@ -342,6 +345,101 @@ fn grow_bools_to_slot(values: &mut Vec<bool>, slot: usize) {
     }
 }
 
+/// Fills each select's first `selectedcontent` with a copy of the select's selected
+/// option's children, as Chromium 158's parser leaves a customizable select (the HTML
+/// Standard's "maybe clone an option into selectedcontent", and the same step when the
+/// `selectedcontent` comes after the option). Only parsed markup: a later change of
+/// selection doesn't update it.
+fn fill_selectedcontents(
+    store: &mut DocumentStore,
+    selectedcontents: &[NodeId],
+) -> Result<(), StoreError> {
+    let mut selects = Vec::new();
+    for &selectedcontent in selectedcontents {
+        let Some(select) = nearest_ancestor_select(store, selectedcontent) else {
+            continue;
+        };
+        // Only the first selectedcontent of a select without `multiple` is enabled.
+        if selects.contains(&select) || store.get_attribute(select, "multiple")?.is_some() {
+            continue;
+        }
+        selects.push(select);
+        let mut first_selectedcontent = None;
+        let mut first_enabled = None;
+        let mut last_selected = None;
+        let mut current = store.node(select)?.first_child;
+        while let Some(id) = current {
+            let is_select = store.is_html_element_named(id, "select");
+            if is_select {
+                // A nested select's descendants are its own.
+                current = next_skipping_children(store, select, id)?;
+                continue;
+            }
+            if first_selectedcontent.is_none() && store.is_html_element_named(id, "selectedcontent")
+            {
+                first_selectedcontent = Some(id);
+            }
+            if store.is_html_element_named(id, "option") {
+                if store.get_attribute(id, "selected")?.is_some() {
+                    last_selected = Some(id);
+                }
+                if first_enabled.is_none() && store.get_attribute(id, "disabled")?.is_none() {
+                    first_enabled = Some(id);
+                }
+            }
+            current = store.next_in_tree_order(select, id)?;
+        }
+        let (Some(target), Some(option)) = (first_selectedcontent, last_selected.or(first_enabled))
+        else {
+            continue;
+        };
+        if target != selectedcontent {
+            continue;
+        }
+        store.clear_children(target)?;
+        let mut child = store.node(option)?.first_child;
+        while let Some(id) = child {
+            let copy = store.clone_node(id, true)?;
+            store.append_child(target, copy)?;
+            child = store.node(id)?.next_sibling;
+        }
+    }
+    Ok(())
+}
+
+fn nearest_ancestor_select(store: &DocumentStore, id: NodeId) -> Option<NodeId> {
+    let mut current = store.node(id).ok()?.parent;
+    while let Some(parent) = current {
+        if store.is_html_element_named(parent, "select") {
+            return Some(parent);
+        }
+        current = store.node(parent).ok()?.parent;
+    }
+    None
+}
+
+/// The node after `id` in tree order within `root`, past `id`'s descendants.
+fn next_skipping_children(
+    store: &DocumentStore,
+    root: NodeId,
+    id: NodeId,
+) -> Result<Option<NodeId>, StoreError> {
+    let mut current = id;
+    loop {
+        if current == root {
+            return Ok(None);
+        }
+        let node = store.node(current)?;
+        if let Some(next) = node.next_sibling {
+            return Ok(Some(next));
+        }
+        match node.parent {
+            Some(parent) => current = parent,
+            None => return Ok(None),
+        }
+    }
+}
+
 fn element_namespace(namespace: &Namespace) -> ElementNamespace {
     match *namespace {
         ns!(html) => ElementNamespace::Html,
@@ -377,18 +475,25 @@ impl TreeSink for HtmlSink<'_> {
             error,
             first_new_index,
             reused,
+            selectedcontents,
             ..
         } = self;
         let store = store.into_inner();
+        let selectedcontents = selectedcontents.into_inner();
+        let error = error.into_inner().or_else(|| {
+            if selectedcontents.is_empty() {
+                None
+            } else {
+                fill_selectedcontents(store, &selectedcontents).err()
+            }
+        });
         // Nodes the parse made and left without a parent, such as a fragment parse's
         // context element, can be freed like removed ones.
         let reused = reused.into_inner();
         store.note_parser_roots(
             (first_new_index..store.arena_len()).chain(reused.keys().map(|&index| index as usize)),
         );
-        ParseOutput {
-            error: error.into_inner(),
-        }
+        ParseOutput { error }
     }
 
     fn parse_error(&self, _msg: std::borrow::Cow<'static, str>) {}
@@ -424,6 +529,9 @@ impl TreeSink for HtmlSink<'_> {
             }),
         );
         self.note_created(element);
+        if name.ns == ns!(html) && name.local == html5ever::local_name!("selectedcontent") {
+            self.selectedcontents.borrow_mut().push(element);
+        }
         self.set_element_name(element, name);
 
         if flags.template {
@@ -630,6 +738,62 @@ impl TreeSink for HtmlSink<'_> {
                 return;
             }
         }
+    }
+
+    /// Declarative shadow roots attach in whole-document parses of documents with
+    /// scripting (not `DOMParser`'s), never in fragment parses (`innerHTML`).
+    fn allow_declarative_shadow_roots(&self, _intended_parent: &Self::Handle) -> bool {
+        !self.fragment && self.store().scripting
+    }
+
+    /// Attaches a shadow root to `host` for a `<template shadowrootmode>`, whose contents
+    /// the parser then builds in it. As in Chromium, a host that already has a shadow
+    /// root, or that `attachShadow()` refuses, keeps the template.
+    fn attach_declarative_shadow(
+        &self,
+        host: &Self::Handle,
+        template: &Self::Handle,
+        attrs: &[Attribute],
+    ) -> bool {
+        use crate::document::*;
+        {
+            let store = self.store();
+            let valid = match store.node(*host).map(|node| &node.kind) {
+                Ok(NodeKind::Element(element)) => is_valid_shadow_host(element),
+                _ => false,
+            };
+            if !valid || store.shadow_root_of(*host).is_some() {
+                return false;
+            }
+        }
+        let mut flags = 0;
+        for attr in attrs {
+            flags |= match &*attr.name.local {
+                "shadowrootmode" if attr.value.eq_ignore_ascii_case("closed") => {
+                    DECLARATIVE_SHADOW_CLOSED
+                }
+                "shadowrootclonable" => DECLARATIVE_SHADOW_CLONABLE,
+                "shadowrootserializable" => DECLARATIVE_SHADOW_SERIALIZABLE,
+                "shadowrootdelegatesfocus" => DECLARATIVE_SHADOW_DELEGATES_FOCUS,
+                "shadowrootslotassignment" if attr.value.eq_ignore_ascii_case("manual") => {
+                    DECLARATIVE_SHADOW_MANUAL_SLOTS
+                }
+                _ => 0,
+            };
+        }
+        let mut store = self.store_mut();
+        let root = store.create_document_fragment();
+        let result = store.attach_shadow_root(*host, root);
+        if result.is_ok() {
+            store.declarative_shadow_roots.push((*host, root, flags));
+        }
+        drop(store);
+        if self.record_result(result).is_none() {
+            return false;
+        }
+        // The template, which stays out of the tree, has the shadow root as its contents.
+        self.set_template_contents(*template, root);
+        true
     }
 
     fn is_mathml_annotation_xml_integration_point(&self, handle: &Self::Handle) -> bool {

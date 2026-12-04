@@ -177,6 +177,10 @@ pub struct DocumentStore {
     /// `<form>` in a table, or misnested end tags), by control. Each entry holds until the
     /// control or the form moves; see `parser_form_owner`.
     pub(crate) parser_form_owners: FxHashMap<NodeId, NodeId>,
+    /// Shadow roots the parser attached from `<template shadowrootmode>` (declarative
+    /// shadow DOM) that the runtime hasn't wrapped yet: host, root and
+    /// `DECLARATIVE_SHADOW_*` flags. `take_declarative_shadow_roots` empties it.
+    pub(crate) declarative_shadow_roots: Vec<(NodeId, NodeId, u32)>,
     /// The pragma-set default language: the content of the first
     /// `<meta http-equiv=content-language>` inserted into the document, as
     /// Chromium takes it. Removing the element doesn't reset it.
@@ -357,6 +361,7 @@ impl DocumentStore {
             quirks_mode: false,
             scripting: true,
             parser_form_owners: FxHashMap::default(),
+            declarative_shadow_roots: Vec::new(),
             content_language: None,
             page_color_scheme_dark: false,
             event_handler_attributes: 0,
@@ -432,6 +437,7 @@ impl DocumentStore {
             quirks_mode: false,
             scripting: true,
             parser_form_owners: FxHashMap::default(),
+            declarative_shadow_roots: Vec::new(),
             content_language: None,
             page_color_scheme_dark: false,
             event_handler_attributes: 0,
@@ -936,6 +942,12 @@ impl DocumentStore {
         Ok(())
     }
 
+    /// The shadow roots the parser attached since the last call, as host, root and
+    /// `DECLARATIVE_SHADOW_*` flags, for the runtime to wrap.
+    pub fn take_declarative_shadow_roots(&mut self) -> Vec<(NodeId, NodeId, u32)> {
+        std::mem::take(&mut self.declarative_shadow_roots)
+    }
+
     pub fn shadow_root_of(&self, host: NodeId) -> Option<NodeId> {
         if self.shadow_roots.is_empty() {
             return None;
@@ -1179,6 +1191,15 @@ impl DocumentStore {
         }
     }
 
+    /// Whether `id` is an HTML element named `local_name`.
+    pub(crate) fn is_html_element_named(&self, id: NodeId, local_name: &str) -> bool {
+        matches!(
+            self.node(id).map(|node| &node.kind),
+            Ok(NodeKind::Element(element))
+                if element.namespace == ElementNamespace::Html && *element.local_name == *local_name
+        )
+    }
+
     pub fn is_element_named(&self, id: NodeId, local_name: impl AsRef<str>) -> bool {
         let Ok(node) = self.node(id) else {
             return false;
@@ -1342,6 +1363,40 @@ mod tests;
 /// hyphen and no uppercase ASCII letter, and is not reserved. After an ASCII
 /// letter, a local name may contain anything but NUL, ASCII whitespace, `/`
 /// and `>`.
+/// Flags of a declarative shadow root, from its template's attributes.
+pub const DECLARATIVE_SHADOW_CLOSED: u32 = 1;
+pub const DECLARATIVE_SHADOW_CLONABLE: u32 = 2;
+pub const DECLARATIVE_SHADOW_SERIALIZABLE: u32 = 4;
+pub const DECLARATIVE_SHADOW_DELEGATES_FOCUS: u32 = 8;
+pub const DECLARATIVE_SHADOW_MANUAL_SLOTS: u32 = 16;
+
+/// Whether `attachShadow()` accepts `element` as a host: an HTML element with one of the
+/// HTML Standard's names, or a valid custom element name.
+pub(crate) fn is_valid_shadow_host(element: &ElementData) -> bool {
+    element.namespace == ElementNamespace::Html
+        && (matches!(
+            &*element.local_name,
+            "article"
+                | "aside"
+                | "blockquote"
+                | "body"
+                | "div"
+                | "footer"
+                | "h1"
+                | "h2"
+                | "h3"
+                | "h4"
+                | "h5"
+                | "h6"
+                | "header"
+                | "main"
+                | "nav"
+                | "p"
+                | "section"
+                | "span"
+        ) || is_valid_custom_element_name(&element.local_name))
+}
+
 pub(crate) fn is_valid_custom_element_name(name: &str) -> bool {
     let mut chars = name.chars();
     if !chars.next().is_some_and(|c| c.is_ascii_lowercase()) || !name.contains('-') {

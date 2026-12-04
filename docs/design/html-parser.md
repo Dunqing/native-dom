@@ -53,3 +53,22 @@ walk. Chromium resets such an owner when the control or the form moves to anothe
 store checks on read that both are still in one tree, the control has no `form` attribute
 and no form ancestor, which also keeps an owner across a move out and back. Chromium sets
 none in fragment parses, so neither does native-dom.
+
+## Declarative shadow roots
+
+A whole-document parse with scripting (a window's document and `document.write()`) attaches
+a shadow root for `<template shadowrootmode=open|closed>` and builds the template's contents
+in it; fragment parses and `DOMParser` don't, as in Chromium. A host that already has a
+shadow root, or that `attachShadow()` refuses, keeps the template (Chromium; the standard
+would empty the first root). The store queues each new root with its flags (closed,
+clonable, serializable, delegatesFocus, manual slot assignment), and the runtime wraps them
+right after the parse, before any script runs. `attachShadow()` with the same mode on a host
+with a declarative root empties and returns it, and ElementInternals sees a closed
+declarative root. `setHTMLUnsafe()` and `parseHTMLUnsafe()` are not implemented yet.
+
+## selectedcontent
+
+After a parse, each select's first `<selectedcontent>` (no `multiple`) gets a copy of its
+selected option's children: the last option with `selected`, else the first option without
+`disabled`, as Chromium 158's customizable select leaves parsed markup. Later changes of the
+selection don't update it yet.
