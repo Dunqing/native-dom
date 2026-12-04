@@ -10,6 +10,12 @@
 //! the nodes it changes. Ranges the runtime has dropped stay until their
 //! wrappers are collected, and the index keeps them from slowing mutations
 //! elsewhere in the tree.
+//!
+//! A removal from a node that holds boundary points needs the removed child's
+//! index. It is counted from whichever end of the child list is nearer, with the
+//! child count of the last node indexed that way kept up to date, so removing a
+//! list's children from the end with a range on the list (`selectNodeContents`)
+//! stays linear.
 
 use super::*;
 
@@ -31,6 +37,9 @@ pub struct LiveRanges {
     in_use: Vec<bool>,
     free: Vec<u32>,
     by_node: FxHashMap<NodeId, Vec<PointKey>>,
+    /// The number of children of the last node whose child was indexed from its end.
+    /// Every change to that node's child list updates it.
+    child_count: Option<(NodeId, u32)>,
 }
 
 impl Clone for LiveRanges {
@@ -70,6 +79,30 @@ impl LiveRanges {
     /// The point keys in `node`, copied so the points can be moved.
     fn keys_in(&self, node: NodeId) -> Vec<PointKey> {
         self.by_node.get(&node).cloned().unwrap_or_default()
+    }
+
+    /// Records that `count` children were inserted into `parent`.
+    #[inline]
+    pub(super) fn children_inserted(&mut self, parent: NodeId, count: u32) {
+        if let Some((node, children)) = &mut self.child_count {
+            if *node == parent {
+                *children += count;
+            }
+        }
+    }
+
+    /// Records that `parent` lost all its children (a fragment inserted elsewhere).
+    fn children_emptied(&mut self, parent: NodeId) {
+        if let Some((node, children)) = &mut self.child_count {
+            if *node == parent {
+                *children = 0;
+            }
+        }
+    }
+
+    #[cfg(test)]
+    pub(super) fn kept_child_count(&self) -> Option<(NodeId, u32)> {
+        self.child_count
     }
 
     fn shift_offsets_in(&mut self, node: NodeId, mut f: impl FnMut(u32) -> u32) {
@@ -226,9 +259,57 @@ impl DocumentStore {
         index
     }
 
+    /// The index of `child` in `parent`, counted from whichever end of the child list is
+    /// nearer. Counting from the end takes the child count, which is kept for the last
+    /// parent counted (see `LiveRanges::child_count`).
+    fn child_index_from_nearer_end(&mut self, parent: NodeId, child: NodeId) -> u32 {
+        let siblings = |store: &Self, id: NodeId| {
+            store
+                .node(id)
+                .map(|node| (node.previous_sibling, node.next_sibling))
+                .unwrap_or_default()
+        };
+        let (mut previous, mut next) = siblings(self, child);
+        let (mut before, mut after) = (0u32, 0u32);
+        loop {
+            let Some(previous_id) = previous else {
+                return before;
+            };
+            let Some(next_id) = next else {
+                let count = match self.live_ranges.child_count {
+                    Some((node, count)) if node == parent => count,
+                    _ => {
+                        let mut count = before + 1 + after;
+                        let mut current = Some(previous_id);
+                        while let Some(id) = current {
+                            count += 1;
+                            current = siblings(self, id).0;
+                        }
+                        self.live_ranges.child_count = Some((parent, count));
+                        count
+                    }
+                };
+                return count - 1 - after;
+            };
+            before += 1;
+            previous = siblings(self, previous_id).0;
+            after += 1;
+            next = siblings(self, next_id).1;
+        }
+    }
+
     /// The live range steps for removing `child` from `parent`, run before it is
     /// detached.
     pub(super) fn ranges_before_remove(&mut self, parent: NodeId, child: NodeId) {
+        self.move_points_before_remove(parent, child);
+        if let Some((node, children)) = &mut self.live_ranges.child_count {
+            if *node == parent {
+                *children -= 1;
+            }
+        }
+    }
+
+    fn move_points_before_remove(&mut self, parent: NodeId, child: NodeId) {
         if self.live_ranges.by_node.is_empty() {
             return;
         }
@@ -237,7 +318,7 @@ impl DocumentStore {
         if inside.is_empty() && !has_parent_points {
             return;
         }
-        let index = self.child_index(child);
+        let index = self.child_index_from_nearer_end(parent, child);
         self.live_ranges.shift_offsets_in(
             parent,
             |offset| {
@@ -266,7 +347,7 @@ impl DocumentStore {
         if !self.live_ranges.by_node.contains_key(&parent) {
             return;
         }
-        let index = self.child_index(reference);
+        let index = self.child_index_from_nearer_end(parent, reference);
         self.live_ranges.shift_offsets_in(parent, |offset| {
             if offset > index {
                 offset + count
@@ -279,6 +360,7 @@ impl DocumentStore {
     /// The removal steps for a fragment's children when they are inserted
     /// elsewhere: every boundary point in the fragment ends at its start.
     pub(super) fn ranges_empty_fragment(&mut self, fragment: NodeId) {
+        self.live_ranges.children_emptied(fragment);
         for key in self.point_keys_in_subtree(fragment) {
             self.live_ranges.set(
                 key,

@@ -26,6 +26,7 @@ impl DocumentStore {
             self.links_mut(parent)?.first_child = Some(child);
         }
         self.links_mut(parent)?.last_child = Some(child);
+        self.live_ranges.children_inserted(parent, 1);
         self.bump_mutation();
         self.note_children_changed(parent);
         Ok(child)
@@ -64,6 +65,7 @@ impl DocumentStore {
                 self.links_mut(parent)?.first_child = Some(*child);
             }
             self.links_mut(parent)?.last_child = Some(*child);
+            self.live_ranges.children_inserted(parent, 1);
         }
 
         self.bump_mutation();
@@ -189,7 +191,8 @@ impl DocumentStore {
             fragment_node.last_child = None;
         }
 
-        self.reparent_sibling_range(first_child, last_child, parent)?;
+        let count = self.reparent_sibling_range(first_child, last_child, parent)?;
+        self.live_ranges.children_inserted(parent, count);
         self.links_mut(first_child)?.previous_sibling = previous;
         self.links_mut(last_child)?.next_sibling = reference;
 
@@ -255,6 +258,7 @@ impl DocumentStore {
             self.links_mut(parent)?.first_child = Some(child);
         }
         self.links_mut(reference)?.previous_sibling = Some(child);
+        self.live_ranges.children_inserted(parent, 1);
         self.bump_mutation();
         self.note_children_changed(parent);
         Ok(child)
@@ -560,18 +564,22 @@ impl DocumentStore {
         })
     }
 
+    /// Sets the parent of `first` through `last`, siblings in that order. Returns how many
+    /// there are.
     fn reparent_sibling_range(
         &mut self,
         first: NodeId,
         last: NodeId,
         parent: NodeId,
-    ) -> Result<(), StoreError> {
+    ) -> Result<u32, StoreError> {
         let mut current = Some(first);
+        let mut count = 0;
         while let Some(id) = current {
             let next = self.node(id)?.next_sibling;
             self.links_mut(id)?.parent = Some(parent);
+            count += 1;
             if id == last {
-                return Ok(());
+                return Ok(count);
             }
             current = next;
         }

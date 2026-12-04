@@ -218,6 +218,24 @@ describe("live ranges", () => {
     expect(points(range)).toEqual([parent, 1, parent, 3]);
   });
 
+  it("track a range on a list while its children are removed from the end", () => {
+    const { document } = new Window();
+    const list = document.createElement("ul");
+    document.body.append(list);
+    for (let i = 0; i < 2000; i++) {
+      list.append(document.createElement("li"));
+    }
+    const range = document.createRange();
+    range.selectNodeContents(list);
+    while (list.lastChild) {
+      list.lastChild.remove();
+      if (list.childNodes.length === 1000) {
+        expect(points(range)).toEqual([list, 0, list, 1000]);
+      }
+    }
+    expect(points(range)).toEqual([list, 0, list, 0]);
+  });
+
   it("follow insertion, removal and character data changes", () => {
     const { document } = new Window();
     document.body.innerHTML = "<p><b>x</b>abcdef</p>";

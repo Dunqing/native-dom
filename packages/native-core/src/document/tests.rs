@@ -1042,6 +1042,85 @@ fn insert_before_itself_removes_and_reinserts_the_node() {
 }
 
 #[test]
+fn removal_index_child_count_follows_every_child_list_change() {
+    let mut store = DocumentStore::new();
+    let parent = store.create_element("ul");
+    store.append_child(store.body(), parent).unwrap();
+    let mut items = Vec::new();
+    for _ in 0..8 {
+        let item = store.create_element("li");
+        store.append_child(parent, item).unwrap();
+        items.push(item);
+    }
+    let point = |node, offset| BoundaryPoint { node, offset };
+    let range = store.create_live_range(point(parent, 0), point(parent, 8));
+    let check = |store: &DocumentStore| {
+        let count = store.children(parent).unwrap().len() as u32;
+        if let Some((node, kept)) = store.live_ranges.kept_child_count() {
+            if node == parent {
+                assert_eq!(kept, count);
+            }
+        }
+    };
+
+    // Removing the last child counts the children once, then keeps the count.
+    store.remove_child(parent, items[7]).unwrap();
+    assert_eq!(store.live_ranges.kept_child_count(), Some((parent, 7)));
+    assert_eq!(
+        store.live_range(range).unwrap(),
+        [point(parent, 0), point(parent, 7)]
+    );
+
+    let appended = store.create_element("li");
+    store.append_child(parent, appended).unwrap();
+    check(&store);
+    let [x, y] = ["li", "li"].map(|name| store.create_element(name));
+    store.append_children(parent, &[x, items[0], y]).unwrap();
+    check(&store);
+    let before = store.create_element("li");
+    store.insert_before(parent, before, Some(items[3])).unwrap();
+    check(&store);
+    store
+        .insert_before(parent, items[4], Some(items[4]))
+        .unwrap();
+    check(&store);
+    let fragment = store.create_document_fragment();
+    for _ in 0..3 {
+        let item = store.create_element("li");
+        store.append_child(fragment, item).unwrap();
+    }
+    store
+        .insert_document_fragment(parent, fragment, Some(items[2]))
+        .unwrap();
+    check(&store);
+    let fragment = store.create_document_fragment();
+    let item = store.create_element("li");
+    store.append_child(fragment, item).unwrap();
+    store.append_document_fragment(parent, fragment).unwrap();
+    check(&store);
+    let other = store.create_element("ol");
+    store.append_child(other, items[5]).unwrap();
+    check(&store);
+    store.replace_child(parent, items[5], items[1]).unwrap();
+    check(&store);
+
+    // Every removal from the end matches a count from the start.
+    while let Some(last) = store.node(parent).unwrap().last_child {
+        let index = store.children(parent).unwrap().len() as u32 - 1;
+        let end = store.live_range(range).unwrap()[1].offset;
+        store.remove_child(parent, last).unwrap();
+        check(&store);
+        let expected = if end > index { end - 1 } else { end };
+        assert_eq!(store.live_range(range).unwrap()[1], point(parent, expected));
+    }
+    let appended = store.create_element("li");
+    store.append_child(parent, appended).unwrap();
+    check(&store);
+    store.clear_children(parent).unwrap();
+    check(&store);
+}
+
+#[test]
 fn node_iterators_are_indexed_by_root() {
     use super::IteratorPointer;
     let mut store = DocumentStore::new();
