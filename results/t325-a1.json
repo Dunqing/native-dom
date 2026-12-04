@@ -1,0 +1,42 @@
+{
+  "task": "t325",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "7b178b29cc0d476c1b32b232c4292081b73c9455",
+  "commits": [
+    "e3044851 fix(native-core): keep a replaced element's aspect ratio under CSS sizes (C3)",
+    "b0a186d5 fix(native-core): lay out textareas, date inputs and legends as Chromium does (C10)",
+    "db2dc12c fix(native-core): complete scrollable overflow; place only a scroller's subtree (C12, C8, P6)",
+    "7b178b29 fix(native-core): measure stretched flex items without an indefinite height (regression found by the browser-mode check, fixed before landing)"
+  ],
+  "gate": "Full AGENTS.md gate plus the native-core-layout/native-core-package jobs and release:packages:pack passed on 7b178b2 after rebasing onto main 733a75b (an earlier gate on e70b6d7 also passed). The first post-rebase run failed one jest-environment test ('parserFormOwner is not a function') because dist and binding predated the rebase's new napi method; after pnpm -w build the full gate passed. CI is disabled until release, so no CI ran. happy-dom upstream comparison not run: no runtime DOM API change (native-core only).",
+  "summary": [
+    "C3: images resolve their used size from their ratio and min/max (CSS 2.1 §10.4); width/height attributes hint aspect-ratio: auto w / h on img, video, input type=image and canvas (computed 'auto 200 / 100'); canvas attributes no longer map to CSS width/height. Taffy lays such images out with a style copy without the ratio (LBox::layout_style), since its flex treats ratio-transferred sizes as definite.",
+    "C10: textarea baseline is its bottom margin edge in a line; date/time/datetime-local/month/week inputs get Chromium 158's measured sizes and the UA's monospace + 1px start padding; fieldsets lay out a rendered legend in the block-start border (new layout/fieldset.rs). Textarea width stays 1-2px short: the documented monospace (DejaVu vs Courier) difference, recorded in layout-precision.md.",
+    "C12: block scroll containers count children's end margins; document scroll size includes a propagated body's overflow, ICB abspos boxes and unclipped transformed boxes; offsets re-clamp when transformed overflow shrinks. C8: sticky table cells/rows/row groups stick within the table. P6: a scroll write places only the scroller's subtree (0.48 ms -> 0.02 ms per scrollTop write+read at 20k boxes, t253's bench-read.mjs, release layout binding).",
+    "Probes vs Chrome 158 (t253 cases): img-preflight, canvas, img-attrs-css, img-auto-height-cs, sticky-th, the four C12 cases, legend, date/time widths and heights all match; textarea-size and the date inputs' 1px line offset differ only by the documented monospace metrics.",
+    "Verification on release layout bindings, base main 3f14cb8 vs head: screen 51 rows, none changed. Browser-mode pass counts equal base on all seven projects (vuetify 1433/1491, bits-ui 1606/1620, umbraco-ui 1086/1122, bootstrap 1656/1664, preact 1485/1497, vueuse 748/766, base-ui-solid 10157/10644; base-ui-solid's CheckboxIndicator 'removes all indicators in a single commit' flakes on both sides). Timing/peak PSS, 4 rotating rounds base/head/head-again (A/A), medians: bits-ui full project wall 30.13/30.08/30.51 s, PSS 1610/1585/1590 MB; Vuetify slice (12 component folders) wall 36.58/36.32/37.27 s, PSS 2111/2099/2445 MB: no regression. WPT css/cssom, html/semantics/forms, intersection-observer, resize-observer, css/selectors (release binding without layout, at e70b6d7): 10376/13228 subtests, 0 unexpected, no recorded subtest dropped.",
+    "Memory: LBox grows 456 -> 464 bytes (one Option<Arc> for layout_style); about 8 KB per 1,000 layout boxes, not visible in the PSS medians."
+  ],
+  "t255_notes": {
+    "root scrollable overflow and absolutely positioned descendants": "reproduced (600 vs 5010), fixed in db2dc12c",
+    "scrollHeight and bottom padding": "does not reproduce on main (320 both)",
+    "<br>/empty span height 18": "does not reproduce on main (matches Chrome)",
+    "input clientWidth 181": "reproduced (181 vs Chromium 177), not fixed: outside this task's files, see follow_ups"
+  },
+  "gotchas": [
+    "bench:browser refuses an install whose .node changed (stale-install check). For a native-only A/B, swap the binding inside one install (cp onto the hard-linked inode) and run vitest directly with ND_BROWSER_PACKAGE=<install>/suites/browser-<project>/node_modules/@native-dom/vitest/dist/browser/index.js and ND_FS_CACHE=<install>/fs-cache/<project>; or reinstall from each side's worktree.",
+    "After a rebase that brings new native-core napi methods, run pnpm -w build before the gate: jest-environment's test otherwise fails with 'X is not a function' (dist and binding older than the rebased source). AGENTS.md's 'fresh checkout needs pnpm -w build' gotcha could say 'or after a rebase'.",
+    "The t253 probe harness (research 026f0ee, research/audit/2026-12-03-t253/probes/harness.mjs) runs unchanged against Chrome for Testing 158 in the container; NATIVE_DOM_ROOT points it at another worktree."
+  ],
+  "follow_ups": [
+    "Taffy upstream: (1) flexbox passes the available cross size as a stretched item's known cross size while measuring its flex base size even when it isn't definite (worked around in layout/tree.rs stretch_measure_without_definite_height); (2) flexbox treats a cross size transferred through aspect-ratio from the specified main size as definite, so a flex: 1 non-replaced box with aspect-ratio keeps its unflexed height (flex-ar-div: 100 vs Chromium 75; pre-existing). Candidates for an upstream report or patch (outward action, not done).",
+    "input clientWidth 181 where Chromium reports 177 for a default text input (t255 note, verified).",
+    "<button style='overflow:hidden'> in a line takes its bottom margin edge as baseline; Chromium keeps its text baseline (15 vs 21 in ta-ib probe). Pre-existing; inline.rs scroll-container rule.",
+    "Images without a loaded image use their width/height attributes as natural size; Chromium gives an img without src 0x0 once CSS overrides both sizes (img-minmax i6, img-pct-attrs). A video with only a width attribute is 100x100 under max-width:100% where Chromium has 100x150. Pre-existing.",
+    "A floated first <legend> is correctly not the rendered legend, but the next legend laid out in the border doesn't make room for the float (lg-float probe). Recorded in layout-precision.md.",
+    "base-ui-solid CheckboxIndicator.test.tsx 'removes all indicators in a single commit when multiple checkboxes are unchecked' is flaky on base and head (1 of 10 and 1 of 6 single-file runs)."
+  ],
+  "wip_branch": "wip/perf-2-t325 (e70b6d7 then cfaf326, pre-rebase); wip/perf-2-t325-landed (7b178b2, same as main)",
+  "measured_on": "main 3f14cb8 (base) and the t325 commits (head, e70b6d7/cfaf326 native code, landed rebased as 7b178b2); release --features layout bindings; Claude Code cloud container, 4 cores"
+}
