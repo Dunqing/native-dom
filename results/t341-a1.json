@@ -1,0 +1,34 @@
+{
+  "task": "t341",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "e8c62982",
+  "branch": "main",
+  "wip_branch": "wip/perf-2-t341 (first draft; later rebases went to wip/perf-2-t341-b..-h because force-push is refused; -h == e8c62982)",
+  "gate": "passed on e8c62982 (rebased on 7d730028): AGENTS.md workspace gate, layout-gated package tests, native-core-layout and native-core-package jobs, release:packages:pack. CI is disabled until the release, so nothing ran on CI.",
+  "summary": [
+    "matchMedia now parses, evaluates and serializes through Stylo's MediaList against the device the window's sheets use (viewport, dpr 1, settings.device.mediaType); window/media-queries.ts deleted. A held MediaQueryList re-evaluates only when the viewport or device settings change.",
+    "media.rs rewrites carried features only inside media query lists (@media/@import/@custom-media preludes, mediaText, matchMedia), no longer in custom properties, strings, selectors or comments.",
+    "Carried with Chromium 158 desktop values: forced-colors, prefers-contrast, prefers-reduced-transparency, display-mode (incl. tabbed/unframed), scripting, update, color, color-index, monochrome, grid, color-gamut, dynamic-range, overflow-block/inline, device-posture, horizontal/vertical-viewport-segments; ranges and min-/max- forms for integer features. Carrier values index an interned text table so CSSOM serializes the original as Chromium does.",
+    "Sheets now follow settings.device.prefersColorScheme and forcedColors as well as prefersReducedMotion (sheet cache keyed by the 3 setting bits); napi stylo_set_prefers_reduced_motion replaced by stylo_set_media_settings, plus stylo_media_text/stylo_media_matches. Decision recorded in docs/design/stylo-servo-gaps.md ('Media features').",
+    "Findings verified on main before fixing, all fixed: A:cssom-4 (8/8 diffs -> 0), A:C9 (23/51 sheet-vs-matchMedia diffs -> 0), E:CS06 (t255 media1.mjs matches/sheetVsMatchMedia/rootFontSizeEm now match Chromium 158 except the 2 items below).",
+    "Screen (release layout alloc-counter bindings; base = main b1fd47f, head = this change on b1fd47f): no counter changed after fixing a +104 B/style and +627 B/layout-op JS allocation in mediaDeviceOf. matchMedia microbenchmark (same bindings, 3 rotating rounds): create+read 2.6-2.8 us vs 3.3-4.5 us; held .matches 22-26 ns vs 883-925 ns.",
+    "WPT: css/cssom + html/semantics/document-metadata 1894/2438, 0 unexpected failures. css/mediaqueries (not in the manifest; run with a local manifest edit, not committed) 292/397 vs parent 195/397; the only drop is navigation-controls.tentative.html 5->4, where Chromium 158 also treats navigation-controls as unknown."
+  ],
+  "regression_tests": "packages/native-core/src/stylo/media.rs tests (5); packages/runtime/src/window/media-queries.test.ts (4 new tests, fail on the parent)",
+  "peak_pss": "not measured (no suite timing per the brief); screen shows no allocation or retention change",
+  "follow_ups": [
+    "Sheets always use the screen media type; under settings.device.mediaType 'print' only matchMedia and <style media>/<link media> see print (pre-existing).",
+    "Stylo compares media lengths as floats, Chromium in 1/64 px layout units: (min-width: 1280.01px) is false on a 1280px viewport (Chromium true). Stylo serializes (min-width: 0) as (min-width: 0px).",
+    "A dark prefersColorScheme setting doesn't make a 'light dark' page's used color scheme dark (page_color_scheme_is_dark assumes the light preference).",
+    "Device settings are synced per style flush and per window creation through one thread-local; sheets parse with the settings of the last synced window (pre-existing).",
+    "media1.mjs api/winProps probes (MediaQueryList constructor, addListener(null), styleMedia) are out of this task's scope and still differ.",
+    "Consider adding css/mediaqueries to the WPT manifest (292/397 now)."
+  ],
+  "gotchas": [
+    "Main moved 4 times during the gate (t288, t422, oxlint-plugin, layout, docs); each rebase needed a full gate rerun (~8 min). Pushing to main right after the gate in the same script avoided another round.",
+    "The wip branch can't be updated after a rebase (force-push refused), so each rebase went to a new wip/perf-2-t341-<letter> branch; list them for cleanup: wip/perf-2-t341, -b, -c, -d, -e, -f, -g, -h.",
+    "The WPT runner refuses folders missing from tests/compat/wpt/manifest.json; css/mediaqueries needs a temporary manifest edit."
+  ],
+  "questions": []
+}
