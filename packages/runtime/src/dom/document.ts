@@ -879,6 +879,16 @@ export class Document extends Node {
     }
     const name = elementPrefix === null ? elementLocalName : `${elementPrefix}:${elementLocalName}`;
     const nodeName = namespaceURI === HTML_NAMESPACE ? name.toUpperCase() : name;
+    if (
+      namespaceURI === HTML_NAMESPACE &&
+      elementPrefix === null &&
+      this.#contentType === "text/html" &&
+      LOWERCASE_ASCII_NAME.test(elementLocalName)
+    ) {
+      // The element createElement makes for this name (Preact creates every element this
+      // way), with its names on the wrapper rather than in this document's maps.
+      return this.#createHTMLElement(elementLocalName, nodeName, options, true);
+    }
     const id = this._native.createElementNS(name, namespaceURI || null);
     // The qualified name keeps the prefix; the local name is the part after it.
     const prefix = elementPrefix;
@@ -2835,14 +2845,10 @@ export class Document extends Node {
         this.#namespaces.set(cloneId, this.#namespaces.get(sourceId) ?? null);
         const prefix = this.#prefixes.get(sourceId);
         if (prefix !== undefined) this.#prefixes.set(cloneId, prefix);
-        return;
       }
-      // An element created by createElement keeps its namespace on its wrapper, and its
-      // local name is its node name in lowercase, which the clone shares.
-      const namespace = this.#wrapperNamespace(sourceId);
-      if (namespace !== undefined) {
-        this.#namespaces.set(cloneId, namespace);
-      }
+      // An element that keeps its namespace on its wrapper (createElement) is in the HTML,
+      // SVG or MathML namespace, whose code the native clone copies (`#storeNamespace`), and
+      // its local name is its node name in lowercase, which the clone shares.
     };
     if (!deep) {
       copy(source, clone);

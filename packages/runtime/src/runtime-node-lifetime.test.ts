@@ -563,6 +563,37 @@ describe("what outlives a window or a node", () => {
   });
 });
 
+// Maps and caches that only grew (t254 M4, m2-m5 and low 16): each is dropped or bounded.
+describe("what a document's caches keep", () => {
+  const HTML = "http://www.w3.org/1999/xhtml";
+  const SVG = "http://www.w3.org/2000/svg";
+
+  it("gives createElementNS(HTML) elements the names createElement does, kept on the wrapper", () => {
+    const window = new Window();
+    const { document } = window;
+    const element = document.createElementNS(HTML, "div");
+    expect([element.localName, element.tagName, element.namespaceURI]).toEqual([
+      "div",
+      "DIV",
+      HTML
+    ]);
+    expect(element).toBeInstanceOf(window.HTMLDivElement);
+    // Nothing in the document's maps, which outlive the node.
+    expect(document._recordedLocalName(element._nativeId)).toBeUndefined();
+    expect(document.createElementNS(HTML, "Div")).toBeInstanceOf(window.HTMLUnknownElement);
+    expect(document.createElementNS(HTML, "x:div").prefix).toBe("x");
+    // Clones keep the namespace the store records, without a map entry.
+    const tree = document.createElement("div");
+    tree.append(document.createElementNS(SVG, "circle"), element, document.createElement("p"));
+    const names = (node: Element): string[] =>
+      [...node.children].map(
+        (child) => `${child.namespaceURI} ${child.localName} ${child.tagName}`
+      );
+    expect(names(tree.cloneNode(true) as Element)).toEqual(names(tree));
+    window.close();
+  });
+});
+
 type FillMode = "none" | "forwards";
 
 // Wrappers that outlive their node (t254's C4 and L1-L3, F08): each case matches Chromium.
