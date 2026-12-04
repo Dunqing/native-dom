@@ -95,6 +95,7 @@ import {
   type WheelEventInit as RuntimeWheelEventInit
 } from "../events/event.js";
 import { MediaQueryList, MediaQueryListEvent } from "../events/media-query-list.js";
+import { pointerCaptureChange, type PointerCaptureChange } from "../events/pointer-capture.js";
 import { VisualViewport } from "../layout/visual-viewport.js";
 import {
   applyElementScroll,
@@ -1291,7 +1292,9 @@ export class Window extends EventTarget {
    * keypress) went undisturbed: a text edit with its beforeinput and input events
    * ("edit", returning false when nothing editable has focus), undo and redo
    * ("history"), Ctrl+A ("selectAll"), Tab or Shift+Tab ("tab"), and Ctrl+C, Ctrl+X and
-   * Ctrl+V ("clipboard", with the window's own clipboard; resolves when done).
+   * Ctrl+V ("clipboard", with the window's own clipboard; resolves when done). And a
+   * pointer's pending capture before each of its events ("pointerCapture", with `release`
+   * after pointerup), returning which capture events to fire (events/pointer-capture.ts).
    */
   [USER_INPUT_SYMBOL](
     input:
@@ -1304,8 +1307,12 @@ export class Window extends EventTarget {
       | { type: "selectAll" }
       | { type: "tab"; shift: boolean }
       | { type: "clipboard"; command: ClipboardCommand }
-  ): boolean | "canceled" | void | Promise<void> {
+      | { type: "pointerCapture"; pointerId: number; release?: boolean }
+  ): boolean | "canceled" | void | Promise<void> | PointerCaptureChange {
     const document = this.document;
+    if (input.type === "pointerCapture") {
+      return pointerCaptureChange(document, input.pointerId, input.release);
+    }
     if (input.type === "clipboard") {
       const clipboard = navigatorClipboard(this.navigator);
       const run = (entries: [string, string][]) =>
