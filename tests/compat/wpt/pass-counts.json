@@ -153,30 +153,9 @@
     ]
   },
   "css/cssom/css-style-attribute-modifications.html": 1,
-  "css/cssom/css-style-declaration-modifications.html": {
-    "pass": [],
-    "fail": [
-      "(harness)"
-    ]
-  },
+  "css/cssom/css-style-declaration-modifications.html": 4,
   "css/cssom/css-style-reparse.html": 2,
-  "css/cssom/CSS-supports.html": {
-    "pass": [
-      "CSS.supports and implementation: keyword",
-      "CSS.supports and implementation: min function",
-      "CSS.supports and shorthand / longhand",
-      "CSS.supports invalid value semi",
-      "CSS.supports() requires at least one argument",
-      "CSS.supports(conditionText) with logical operators",
-      "CSS.supports(conditionText) with parentheses",
-      "CSS.supports(conditionText) without parentheses",
-      "CSS.supports(property, value) with invalid inputs",
-      "CSS.supports(property, value) with valid inputs"
-    ],
-    "fail": [
-      "CSS.supports(property, value) edge cases"
-    ]
-  },
+  "css/cssom/CSS-supports.html": 11,
   "css/cssom/CSSConditionRule-conditionText.html": 1,
   "css/cssom/CSSContainerRule.tentative.html": {
     "pass": [],
@@ -229,13 +208,13 @@
       "Existence and writability of CSSImportRule supportsText attribute",
       "StyleSheet : MediaList mediaText attribute should be updated due to [PutForwards]",
       "Value of CSSImportRule supportsText attribute",
-      "Values of CSSImportRule attributes"
+      "Values of CSSImportRule attributes",
+      "Values of CSSRule attributes"
     ],
     "fail": [
       "CSSStyleDeclaration cssText attribute should be updated due to [PutForwards]",
       "Existence and writability of CSSRule attributes",
-      "Type of CSSRule#type and constant values",
-      "Values of CSSRule attributes"
+      "Type of CSSRule#type and constant values"
     ]
   },
   "css/cssom/CSSKeyframeRule-keyText-edge-cases.html": 14,
@@ -262,12 +241,12 @@
     "pass": [
       "indexed getter returns undefined for large out-of-bounds index",
       "indexed getter returns undefined for negative index",
-      "indexed getter returns undefined for out-of-bounds index"
+      "indexed getter returns undefined for out-of-bounds index",
+      "length reflects number of keyframe rules"
     ],
     "fail": [
       "indexed getter returns the last rule",
-      "indexed getter returns the rule at the given index",
-      "length reflects number of keyframe rules"
+      "indexed getter returns the rule at the given index"
     ]
   },
   "css/cssom/CSSKeyframesRule.html": {
@@ -279,18 +258,14 @@
       "name, cssRules, appendRule, findRule, deleteRule"
     ]
   },
-  "css/cssom/CSSNamespaceRule.html": {
-    "pass": [],
-    "fail": [
-      "CSSOM - CSSNamespaceRule interface"
-    ]
-  },
+  "css/cssom/CSSNamespaceRule.html": 1,
   "css/cssom/cssom-cssstyledeclaration-set.html": 1,
   "css/cssom/cssom-cssText-serialize.html": 1,
   "css/cssom/cssom-fontfacerule-constructors.html": {
-    "pass": [],
+    "pass": [
+      "@font-face declarations are instances of CSSFontFaceRule"
+    ],
     "fail": [
-      "@font-face declarations are instances of CSSFontFaceRule",
       "The style attribute must return a CSSFontFaceDescriptors block"
     ]
   },
@@ -362,23 +337,18 @@
       "CSSLayerBlockRule.type is 0 (no constant defined)",
       "CSSLayerStatementRule.type is 0 (no constant defined)",
       "CSSMediaRule.type is MEDIA_RULE (4)",
+      "CSSNamespaceRule.type is NAMESPACE_RULE (10)",
+      "CSSScopeRule.type is 0 (no constant defined)",
       "CSSStyleRule.type is STYLE_RULE (1)",
       "CSSSupportsRule.type is SUPPORTS_RULE (12)"
     ],
     "fail": [
       "CSSContainerRule.type is 0 (no constant defined)",
       "CSSCounterStyleRule.type is COUNTER_STYLE_RULE (11)",
-      "CSSNamespaceRule.type is NAMESPACE_RULE (10)",
-      "CSSPageRule.type is PAGE_RULE (6)",
-      "CSSScopeRule.type is 0 (no constant defined)"
+      "CSSPageRule.type is PAGE_RULE (6)"
     ]
   },
-  "css/cssom/CSSRuleList.html": {
-    "pass": [],
-    "fail": [
-      "CSSOM - CSSRuleList interface"
-    ]
-  },
+  "css/cssom/CSSRuleList.html": 1,
   "css/cssom/cssstyledeclaration-all-shorthand.html": 27,
   "css/cssom/cssstyledeclaration-cssfontrule.tentative.html": 1,
   "css/cssom/cssstyledeclaration-csstext-all-shorthand.html": {
@@ -533,7 +503,8 @@
   },
   "css/cssom/CSSStyleRule.html": {
     "pass": [
-      "CSSRule and CSSStyleRule types"
+      "CSSRule and CSSStyleRule types",
+      "Values of CSSRule attributes"
     ],
     "fail": [
       "Assigning to CSSStyleRule.style assigns to cssText; CSSStyleRule.style returns the same object",
@@ -542,7 +513,6 @@
       "Existence of CSSRule attributes",
       "Mutability of CSSStyleRule's style attribute",
       "Type of CSSRule#type and constant values",
-      "Values of CSSRule attributes",
       "Values of CSSStyleRule attributes",
       "Writability of CSSRule attributes"
     ]
@@ -633,29 +603,7 @@
       "adoptedStyleSheets won't be cleared when adopting into/from <template>s"
     ]
   },
-  "css/cssom/CSSStyleSheet.html": {
-    "pass": [
-      "addRule with #foo selectors",
-      "addRule with index greater than length throws",
-      "addRule with no argument adds \"undefined\" selector",
-      "cssRules and rules are the same object",
-      "cssRules returns the same object twice",
-      "deleteRule on empty style sheet throws",
-      "deleteRule(1)",
-      "insertRule with #bar selector",
-      "insertRule with index greater than length throws",
-      "preconditions",
-      "removeRule on empty style sheet throws",
-      "rules returns the same object twice"
-    ],
-    "fail": [
-      "addRule with @media rule",
-      "deleteRule with no argument throws",
-      "insertRule with no argument throws",
-      "removeRule with no argument removes first rule",
-      "removeRule(1)"
-    ]
-  },
+  "css/cssom/CSSStyleSheet.html": 17,
   "css/cssom/delete-namespace-rule-when-child-rule-exists.html": 1,
   "css/cssom/escape.html": {
     "pass": [
@@ -1025,17 +973,7 @@
   "css/cssom/getComputedStyle-visibility-override.html": 2,
   "css/cssom/getComputedStyle-visibility-unset.html": 2,
   "css/cssom/getComputedStyle-width-scroll.tentative.html": 1,
-  "css/cssom/grouping-rule-no-nested-declarations.html": {
-    "pass": [
-      "Bare declaration inside top-level @media produces no child rules",
-      "Bare declaration inside top-level @supports produces no child rules",
-      "Declaration after style rule inside top-level @media is dropped, not wrapped",
-      "Multiple bare declarations inside top-level @media produce no child rules"
-    ],
-    "fail": [
-      "Declaration inside @media in nesting context is correctly wrapped as CSSNestedDeclarations"
-    ]
-  },
+  "css/cssom/grouping-rule-no-nested-declarations.html": 5,
   "css/cssom/historical.html": 20,
   "css/cssom/HTMLLinkElement-disabled-001.html": 1,
   "css/cssom/HTMLLinkElement-disabled-002.html": {
@@ -1104,29 +1042,10 @@
     ]
   },
   "css/cssom/insertRule-font-face.html": 1,
-  "css/cssom/insertRule-import-no-index.html": {
-    "pass": [
-      "insertRule with import and omitted index argument"
-    ],
-    "fail": [
-      "insertRule with import and undefined index argument"
-    ]
-  },
-  "css/cssom/insertRule-namespace-after-import.html": {
-    "pass": [],
-    "fail": [
-      "insertRule places an @namespace rule after a single @import rule",
-      "insertRule places an @namespace rule after two @import rules"
-    ]
-  },
+  "css/cssom/insertRule-import-no-index.html": 2,
+  "css/cssom/insertRule-namespace-after-import.html": 2,
   "css/cssom/insertRule-namespace-no-index.html": 3,
-  "css/cssom/insertRule-no-index.html": {
-    "pass": [],
-    "fail": [
-      "insertRule with omitted index argument",
-      "insertRule with undefined index argument"
-    ]
-  },
+  "css/cssom/insertRule-no-index.html": 2,
   "css/cssom/insertRule-syntax-error-01.html": 1,
   "css/cssom/invalid-pseudo-elements.html": 1,
   "css/cssom/link-element-stylesheet-title.html": {
@@ -2061,29 +1980,23 @@
   },
   "css/cssom/style-sheet-interfaces-001.html": {
     "pass": [
+      "CSSStyleSheet_property_values",
       "disabled attribute getter/setter",
       "sheet_property_updates"
     ],
     "fail": [
       "CSSStyleSheet_properties",
-      "CSSStyleSheet_property_values",
       "StyleSheet_properties",
       "StyleSheet_property_values",
       "sheet_property"
     ]
   },
-  "css/cssom/style-sheet-interfaces-002.html": {
-    "pass": [
-      "delete_rule"
-    ],
-    "fail": [
-      "add_rule"
-    ]
-  },
+  "css/cssom/style-sheet-interfaces-002.html": 2,
   "css/cssom/style-width-calc-vh-vw.html": 1,
   "css/cssom/stylesheet-cross-origin-redirect-quirks.sub.html": 4,
   "css/cssom/StyleSheet-properties.html": {
     "pass": [
+      "<style>: cssRules is a CSSRuleList with rules",
       "<style>: disabled is false initially",
       "<style>: href is null for inline sheets",
       "<style>: media is empty when the style element has no media attribute",
@@ -2093,12 +2006,14 @@
       "<style>: parentStyleSheet is null for top-level sheets",
       "<style>: title is null when the style element has no title attribute",
       "<style>: title reflects the style element's title attribute",
+      "<style>: type is 'text/css'",
       "@import: imported sheet disabled is false initially",
       "@import: imported sheet media is empty when @import has no media query",
       "@import: imported sheet ownerNode is null",
       "@import: imported sheet ownerRule is the CSSImportRule",
       "@import: imported sheet parentStyleSheet is the importing sheet",
       "@import: imported sheet title is null",
+      "@import: imported sheet type is 'text/css'",
       "Programmatically setting title on a <style> element is reflected in sheet.title",
       "StyleSheet and CSSStyleSheet properties"
     ],
@@ -2114,11 +2029,8 @@
       "<link>: title is null when the link element has no title attribute",
       "<link>: title reflects the link element's title attribute",
       "<link>: type is 'text/css'",
-      "<style>: cssRules is a CSSRuleList with rules",
-      "<style>: type is 'text/css'",
       "@import: imported sheet cssRules is a CSSRuleList with rules",
       "@import: imported sheet href is the resolved URL",
-      "@import: imported sheet type is 'text/css'",
       "Removing a <link> element nulls ownerNode, parentStyleSheet, and ownerRule",
       "Removing a <style> element nulls ownerNode, parentStyleSheet, and ownerRule"
     ]
@@ -2141,12 +2053,7 @@
   "css/cssom/StyleSheetList-constructable-shadow.html": 1,
   "css/cssom/StyleSheetList-constructable-with-style-recalc.html": 1,
   "css/cssom/StyleSheetList-constructable.html": 1,
-  "css/cssom/StyleSheetList.html": {
-    "pass": [],
-    "fail": [
-      "CSSOM - StyleSheetList interface"
-    ]
-  },
+  "css/cssom/StyleSheetList.html": 1,
   "css/cssom/stylesheets-in-non-rendered-document.html": 3,
   "css/cssom/system-color-inherit.html": 2,
   "css/cssom/system-color-lowercase.html": 4,
@@ -2159,9 +2066,10 @@
     ]
   },
   "css/cssom/ttwf-cssom-doc-ext-load-tree-order.html": {
-    "pass": [],
+    "pass": [
+      "styleSheets item 0 title must be aaa"
+    ],
     "fail": [
-      "styleSheets item 0 title must be aaa",
       "styleSheets item 0 title must be alpha",
       "styleSheets item 0 title must be kilo",
       "styleSheets item 0 title must be zebra",
