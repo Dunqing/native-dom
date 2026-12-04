@@ -1194,3 +1194,45 @@ it("fires nothing for click() on a disabled form control, as Chromium does", () 
   expect(calls.at(-1)).toBe("click@b");
   window.close();
 });
+
+it("lets blur and focus handlers cancel or redirect a focus change", () => {
+  const window = new Window();
+  const { document } = window;
+  document.body.innerHTML = "<input id=a><input id=b><input id=c>";
+  const [a, b, c] = ["a", "b", "c"].map((id) => document.getElementById(id) as HTMLInputElement);
+  const log: string[] = [];
+  for (const element of [a, b, c]) {
+    for (const type of ["focus", "blur", "focusin", "focusout"]) {
+      element.addEventListener(type, (event) => {
+        const related = (event as FocusEvent).relatedTarget as Element | null;
+        log.push(`${type}@${element.id}:${related?.id ?? ""}`);
+      });
+    }
+  }
+  a.focus();
+  log.length = 0;
+  // Validate on blur: the field refocuses itself, and b never gets focus (Chromium).
+  a.addEventListener("blur", () => a.focus(), { once: true });
+  b.focus();
+  expect(document.activeElement).toBe(a);
+  expect(log).toEqual(["blur@a:b", "focus@a:", "focusin@a:", "focusout@a:"]);
+  log.length = 0;
+  // A blur handler that removes or disables the target leaves focus on the body.
+  a.addEventListener("blur", () => b.remove(), { once: true });
+  b.focus();
+  expect(document.activeElement).toBe(document.body);
+  expect(log).toEqual(["blur@a:b", "focusout@a:b"]);
+  document.body.append(b);
+  a.focus();
+  a.addEventListener("blur", () => (b.disabled = true), { once: true });
+  log.length = 0;
+  b.focus();
+  expect(document.activeElement).toBe(document.body);
+  expect(log).toEqual(["blur@a:b", "focusout@a:b"]);
+  // A focus handler that moves focus skips the stale focusin.
+  c.addEventListener("focus", () => a.focus(), { once: true });
+  log.length = 0;
+  c.focus();
+  expect(document.activeElement).toBe(a);
+  expect(log).toEqual(["focus@c:", "blur@c:a", "focusout@c:a", "focus@a:c", "focusin@a:c"]);
+});

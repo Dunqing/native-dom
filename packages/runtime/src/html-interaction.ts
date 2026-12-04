@@ -167,7 +167,17 @@ export function focusElement(target: Element, focusVisible?: boolean, byPointer 
     document._setActiveElement(null);
   }
   if (relatedTarget) {
+    const version = document._mutationVersion();
     blurFocusedElement(relatedTarget, element);
+    // Chromium (Document::SetFocusedElement): a blur or focusout handler that moved focus, or
+    // that left the target unfocusable (removed, disabled), cancels this focus change.
+    if (
+      document._activeElementRaw() !== null ||
+      (document._mutationVersion() !== version &&
+        (!isConnectedForFocus(element) || !canFocus(element)))
+    ) {
+      return;
+    }
   }
 
   if (byPointer) {
@@ -178,6 +188,10 @@ export function focusElement(target: Element, focusVisible?: boolean, byPointer 
   clearSequentialFocusStartingPoint(document);
   // Focus events the user agent fires are trusted, as in Chromium.
   element.dispatchEvent(trustedEvent(new FocusEvent("focus", { composed: true, relatedTarget })));
+  // A focus handler that moved focus elsewhere skips focusin, as in Chromium.
+  if (document._activeElementRaw() !== element) {
+    return;
+  }
   element.dispatchEvent(
     trustedEvent(new FocusEvent("focusin", { bubbles: true, composed: true, relatedTarget }))
   );
@@ -471,6 +485,10 @@ function blurFocusedElement(element: Element, relatedTarget: Element | null): vo
   commitPendingChange(element);
   element.ownerDocument?._setActiveElement(null);
   element.dispatchEvent(trustedEvent(new FocusEvent("blur", { composed: true, relatedTarget })));
+  // When a blur handler moved focus, focusout has no relatedTarget (Chromium).
+  if (relatedTarget && element.ownerDocument?._activeElementRaw()) {
+    relatedTarget = null;
+  }
   element.dispatchEvent(
     trustedEvent(new FocusEvent("focusout", { bubbles: true, composed: true, relatedTarget }))
   );
