@@ -515,7 +515,8 @@ function fireFormDataEvent(form: HTMLElement, formData: FormData): void {
 }
 
 setFormEntryList({
-  entriesFor: formDataEntriesFor,
+  entries: successfulFormEntries,
+  isSubmitButton,
   isConstructing: isConstructingEntryList,
   fireFormDataEvent
 });
@@ -642,34 +643,59 @@ export function isClickDisabledFormControl(element: HTMLElement): boolean {
   }
 }
 
-function successfulFormEntries(
+/**
+ * The HTML Standard's constructing the entry list's entries, with `submitter` at its place in
+ * tree order: an image button submitter (which form.elements leaves out) as name.x and name.y.
+ */
+export function successfulFormEntries(
   form: HTMLElement,
   submitter: HTMLElement | null
 ): Array<[string, string | File]> {
   const entries: Array<[string, string | File]> = [];
+  let submitterPending = submitter !== null;
   for (const control of form.elements ?? []) {
-    if (!isSuccessfulFormControl(control, submitter)) {
+    if (
+      submitterPending &&
+      control !== submitter &&
+      submitter!.compareDocumentPosition(control) & DOCUMENT_POSITION_FOLLOWING
+    ) {
+      submitterPending = false;
+      pushSubmitterEntries(entries, submitter!);
+    }
+    if (control === submitter) {
+      submitterPending = false;
+      pushSubmitterEntries(entries, submitter);
       continue;
     }
-    // FormData entries exclude submit buttons unless a submitter is supplied separately.
-    if (control === submitter && isSubmitButton(control)) {
-      entries.push([control.name, control.value]);
+    if (!isSuccessfulFormControl(control, submitter)) {
       continue;
     }
     for (const entry of formDataEntriesFor(control)) {
       entries.push(entry);
     }
   }
-  if (
-    submitter &&
-    submitter.form === form &&
-    submitter.name &&
-    ![...(form.elements ?? [])].includes(submitter) &&
-    isSubmitButton(submitter)
-  ) {
-    entries.push([submitter.name, submitter.value]);
+  if (submitterPending) {
+    pushSubmitterEntries(entries, submitter!);
   }
   return entries;
+}
+
+const DOCUMENT_POSITION_FOLLOWING = 4;
+
+function pushSubmitterEntries(entries: Array<[string, string | File]>, submitter: HTMLElement) {
+  if (isDisabledFormElement(submitter)) {
+    return;
+  }
+  const name = getAttributeOf(submitter, "name") ?? "";
+  if (submitter instanceof HTMLInputElement && submitter.type.toLowerCase() === "image") {
+    // The selected coordinate; the FormData constructor and requestSubmit() have none (0, 0).
+    const prefix = name ? `${name}.` : "";
+    entries.push([`${prefix}x`, "0"], [`${prefix}y`, "0"]);
+    return;
+  }
+  if (name && isSubmitButton(submitter)) {
+    entries.push([name, (submitter as HTMLButtonElement).value]);
+  }
 }
 
 function isSuccessfulFormControl(control: HTMLElement, submitter: HTMLElement | null): boolean {

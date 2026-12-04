@@ -843,7 +843,7 @@ impl DocumentStore {
             let NodeKind::Element(element) = &node.kind else {
                 continue;
             };
-            if is_form_associated_element(element) {
+            if is_form_elements_member(element) {
                 let owned = match element.attributes.get("form") {
                     Some(value) if walk.connected => walk.form_id == Some(value),
                     _ => nearest_form == Some(walk.form),
@@ -907,7 +907,7 @@ impl DocumentStore {
                 if element.local_name == html5ever::local_name!("form") {
                     continue;
                 }
-                if is_form_associated_element(element)
+                if is_form_elements_member(element)
                     && (!walk.connected || element.attributes.get("form").is_none())
                 {
                     controls.push(root);
@@ -1102,6 +1102,16 @@ struct FormControlWalk<'a> {
     connected: bool,
     /// The form's ID when it is the first element in its tree with that ID.
     form_id: Option<&'a str>,
+}
+
+/// A listed element that `form.elements` lists: an image button is left out.
+fn is_form_elements_member(element: &ElementData) -> bool {
+    is_form_associated_element(element)
+        && !(element.local_name == html5ever::local_name!("input")
+            && element
+                .attributes
+                .get("type")
+                .is_some_and(|value| value.eq_ignore_ascii_case("image")))
 }
 
 fn is_form_associated_element(element: &ElementData) -> bool {

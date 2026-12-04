@@ -180,6 +180,8 @@ fn form_controls_follow_the_form_owner_in_tree_order() {
     let nested = store.create_element("input");
     let nested_by_id = store.create_element("input");
     let after = store.create_element("button");
+    let image = store.create_element("input");
+    store.set_attribute(image, "type", "IMAGE").unwrap();
     store.set_attribute(form, "id", "f").unwrap();
     store.set_attribute(before, "form", "f").unwrap();
     store.set_attribute(after, "form", "f").unwrap();
@@ -189,6 +191,7 @@ fn form_controls_follow_the_form_owner_in_tree_order() {
     store.append_child(store.body(), before).unwrap();
     store.append_child(store.body(), form).unwrap();
     store.append_child(form, own).unwrap();
+    store.append_child(form, image).unwrap();
     store.append_child(form, empty_attr).unwrap();
     store.append_child(form, other_attr).unwrap();
     store.append_child(form, nested_form).unwrap();
@@ -197,7 +200,8 @@ fn form_controls_follow_the_form_owner_in_tree_order() {
     store.append_child(store.body(), after).unwrap();
 
     // Connected: a form attribute names the owner by ID (none for "" or a missing form), a
-    // control in a nested form belongs to that form, and the list is in tree order.
+    // control in a nested form belongs to that form, and the list is in tree order. Image buttons
+    // aren't listed.
     assert_eq!(
         store.form_control_ids(form).unwrap(),
         vec![before, own, nested_by_id, after]

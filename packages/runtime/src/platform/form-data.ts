@@ -6,7 +6,8 @@ export type FormDataEntryValue = File | string;
 
 /** What `new FormData(form)` needs from forms.ts to build a form's entry list. */
 interface FormEntryList {
-  entriesFor(element: HTMLElement): Array<[string, FormDataEntryValue]>;
+  entries(form: HTMLElement, submitter: HTMLElement | null): Array<[string, FormDataEntryValue]>;
+  isSubmitButton(element: HTMLElement): boolean;
   isConstructing(form: HTMLElement): boolean;
   fireFormDataEvent(form: HTMLElement, formData: FormData): void;
 }
@@ -36,14 +37,21 @@ export class FormData {
         "InvalidStateError"
       );
     }
-    for (const element of form.elements ?? []) {
-      for (const entry of entryList.entriesFor(element)) {
-        this.#entries.push(entry);
+    if (submitter !== undefined && submitter !== null) {
+      if (!(submitter instanceof HTMLElement) || !entryList.isSubmitButton(submitter)) {
+        throw new TypeError(
+          "Failed to construct 'FormData': The specified element is not a submit button."
+        );
+      }
+      if (submitter.form !== form) {
+        throw new DOMException(
+          "Failed to construct 'FormData': The specified element is not owned by this form element.",
+          "NotFoundError"
+        );
       }
     }
-    const submitterEntry = formDataSubmitterEntry(form, submitter ?? null);
-    if (submitterEntry) {
-      this.#entries.push(submitterEntry);
+    for (const entry of entryList.entries(form, submitter ?? null)) {
+      this.#entries.push(entry);
     }
     // As in browsers, building a form's entry list fires formdata with it.
     entryList.fireFormDataEvent(form, this);
@@ -135,20 +143,4 @@ function normalizeFormDataValue(
     );
   }
   return String(value);
-}
-
-function formDataSubmitterEntry(
-  form: HTMLElement,
-  submitter: HTMLElement | null
-): [string, string] | null {
-  if (!submitter || submitter.form !== form || !submitter.name || submitter.value === "") {
-    return null;
-  }
-  if (submitter.localName === "button" && submitter.type === "submit") {
-    return [submitter.name, submitter.value];
-  }
-  if (submitter.localName === "input" && ["submit", "image"].includes(submitter.type)) {
-    return [submitter.name, submitter.value];
-  }
-  return null;
 }

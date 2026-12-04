@@ -2023,3 +2023,39 @@ it("submits every file of a file input and empties it on reset", () => {
   expect([input.files?.length, input.value, input.validity?.valueMissing]).toEqual([0, "", true]);
   expect(() => (input.files = undefined as unknown as null)).not.toThrow();
 });
+
+it("puts the FormData submitter in tree order and checks it", () => {
+  const window = new Window();
+  const { document } = window;
+  document.body.innerHTML =
+    "<form id=f><input name=a value=1><button id=b name=btn value=bv>b</button>" +
+    "<input id=im type=image name=im value=iv><input id=im2 type=image>" +
+    "<button id=nb type=button name=nb>x</button><input name=z value=26></form>" +
+    "<button id=out form=f name=outb value=ov></button><button id=other name=q></button>";
+  const form = document.getElementById("f") as HTMLFormElement;
+  const query = (id: string | null) => {
+    try {
+      const submitter = id === null ? null : document.getElementById(id);
+      return [...new window.FormData(form, submitter as HTMLElement | null)]
+        .map(([name, value]) => `${name}=${value}`)
+        .join("&");
+    } catch (error) {
+      return (error as Error).name;
+    }
+  };
+  expect(query("b")).toBe("a=1&btn=bv&z=26");
+  expect(query("im")).toBe("a=1&im.x=0&im.y=0&z=26");
+  expect(query("im2")).toBe("a=1&x=0&y=0&z=26");
+  expect(query("out")).toBe("a=1&z=26&outb=ov");
+  expect(query(null)).toBe("a=1&z=26");
+  expect(query("nb")).toBe("TypeError");
+  expect(query("other")).toBe("NotFoundError");
+  // form.elements leaves image buttons out.
+  expect([...form.elements!].map((element) => element.id || element.getAttribute("name"))).toEqual([
+    "a",
+    "b",
+    "nb",
+    "z",
+    "out"
+  ]);
+});

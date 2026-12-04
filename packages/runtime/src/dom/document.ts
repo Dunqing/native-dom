@@ -3151,6 +3151,8 @@ export class Document extends Node {
       if (
         element instanceof HTMLElement &&
         isFormAssociatedElement(element) &&
+        // native-core lists the built-in controls; an image button isn't listed.
+        element.localName !== "input" &&
         sharedHTMLElementMember(element, "form") === form
       ) {
         customIds.add(id);
