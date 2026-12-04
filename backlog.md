@@ -231,3 +231,5 @@ Follow-ups reported by workers after the finishing rule (decisions.md 2026-12-01
 - (from t341 F41, 2026-12-04) Device settings are synced per style flush and per window creation through one thread-local; sheets parse with the settings of the last synced window (pre-existing).
 - (from t341 F41, 2026-12-04) media1.mjs api/winProps probes (MediaQueryList constructor, addListener(null), styleMedia) are out of this task's scope and still differ.
 - (from t341 F41, 2026-12-04) Consider adding css/mediaqueries to the WPT manifest (292/397 now).
+- (from t319 F19, 2026-12-04) Runtime classList.toggle with 31 classes costs ~5.6 us (DOMTokenList parsing in JS) against 0.42 us for the native class write: a runtime follow-up.
+- (from t319 F19, 2026-12-04) Class index removal from the oldest entries of a list shared by tens of thousands still moves the list (6 us at 80,000); an order-keeping O(1) removal needs another structure (memory cost).
