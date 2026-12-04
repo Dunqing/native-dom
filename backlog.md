@@ -217,3 +217,7 @@ Follow-ups reported by workers after the finishing rule (decisions.md 2026-12-01
 - (from t324 F24, 2026-12-04) Monospace model: the font model uses Courier New/Liberation Mono advances (1229/2048 em); Chromium on Linux resolves monospace through fontconfig, here and usually DejaVu Sans Mono (1233/2048 em, other ascent/descent). A 14-char 12px run is 100.83 vs Chrome 101.16. Decide which Chromium setup the model targets.
 - (from t324 F24, 2026-12-04) bits-ui pin-input 'ArrowLeft navigation' tests are flaky on main in browser mode (both sides fail one of them in ~3 of 4 isolated runs).
 - (from t324 F24, 2026-12-04) C17 attr_px em units (replaced.rs) if a case appears where CSS doesn't override the attribute.
+- (from t231, 2026-12-04) Runtime: a removed element whose finished fill-forwards animation is still referenced by the timeline isn't collected (base-ui-solid ScrollArea GC test). Memory-first: worth a task.
+- (from t231, 2026-12-04) Consider dispatching all provider input (userEvent clicks, keys) as trusted, as Playwright's input is in Chromium; today only CDP input is. Needs pass-count runs on all projects.
+- (from t231, 2026-12-04) Touch event cancelability: Chromium makes touch events non-cancelable without a blocking listener; the package can't see passive listeners. A runtime query for non-passive touch listeners would close it.
+- (from t231, 2026-12-04) DataTransfer drag data store modes (protected during dragover, read-only during drop) and effectAllowed 'uninitialized' are missing in the runtime.
