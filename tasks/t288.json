@@ -20,7 +20,7 @@
   "wip_branch": "wip/perf-2-t288-land2 (also -t288, -t288-split, -t288-rebased, -t288-land)",
   "approval": null,
   "blocked_by": null,
-  "archived": false,
+  "archived": true,
   "fix_list_id": "F12",
   "review_task": null,
   "batch_review": "t412"

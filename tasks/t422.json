@@ -19,7 +19,7 @@
   "wip_branch": "wip/perf-2-t422-r7 (and earlier -t422, -t422-r*)",
   "approval": null,
   "blocked_by": null,
-  "archived": false,
+  "archived": true,
   "fix_list_id": "F03",
   "batch_review": "t412"
 }
