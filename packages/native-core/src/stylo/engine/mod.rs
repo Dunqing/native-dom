@@ -40,6 +40,8 @@ pub struct StyleEngine {
     pub(super) shared: Box<Shared>,
     pub(super) stylist: Stylist,
     url: UrlExtraData,
+    /// Interned presentational hint blocks (`hints::HintCache`).
+    hint_cache: crate::stylo::hints::HintCache,
     viewport: (u32, u32),
     author_sources: Vec<String>,
     author_sheets: Vec<EngineSheet>,
@@ -208,6 +210,7 @@ impl StyleEngine {
             }),
             stylist,
             url,
+            hint_cache: Default::default(),
             viewport: (width, height),
             author_sources: Vec::new(),
             author_sheets: Vec::new(),

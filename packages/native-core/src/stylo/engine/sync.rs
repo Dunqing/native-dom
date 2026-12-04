@@ -215,6 +215,7 @@ impl StyleEngine {
             apply_attrs(
                 &mut sty,
                 attrs,
+                &mut self.hint_cache,
                 &self.shared.lock,
                 &self.url,
                 quirks_mode(store),
@@ -279,8 +280,6 @@ impl StyleEngine {
                 dirty = true;
             }
             if attrs_changed {
-                let had_hints = sty.hints.is_some();
-                let had_cell_style = sty.cell_style.is_some();
                 if in_place {
                     for ((_, value), (_, new)) in
                         sty.attrs.iter_mut().zip(element.attributes.iter())
@@ -290,25 +289,28 @@ impl StyleEngine {
                             value.push_str(new);
                         }
                     }
-                    derive_from_attrs(
-                        sty,
-                        Some(&changed),
-                        &self.shared.lock,
-                        &self.url,
-                        quirks_mode(store),
-                    );
                 } else {
-                    apply_attrs(sty, attrs, &self.shared.lock, &self.url, quirks_mode(store));
+                    sty.attrs = attrs;
                 }
+                // Recompute only what the changed names reach: an unchanged hint block
+                // keeps its `Arc`, so the element needs no restyle for it.
+                let (hints_changed, cell_style_changed) = derive_from_attrs(
+                    sty,
+                    Some(&changed),
+                    &mut self.hint_cache,
+                    &self.shared.lock,
+                    &self.url,
+                    quirks_mode(store),
+                );
                 // Snapshots only drive selector invalidation; a new style attribute or
-                // presentational attribute needs its own hint, as in Servo.
-                if had_hints || sty.hints.is_some() {
+                // presentational hint block needs its own hint, as in Servo.
+                if hints_changed {
                     if let Some(mut data) = sty.element_data_mut() {
                         data.hint.insert(RestyleHint::RESTYLE_SELF);
                     }
                     dirty = true;
                 }
-                if had_cell_style || sty.cell_style.is_some() {
+                if cell_style_changed {
                     // The cells under this table cascade its padding.
                     affects_descendants = true;
                 }

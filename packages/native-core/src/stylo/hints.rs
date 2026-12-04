@@ -9,12 +9,16 @@
 
 use cssparser::Parser;
 use html5ever::{ns, LocalName, Namespace};
+use rustc_hash::{FxHashMap, FxHasher};
 use selectors::matching::QuirksMode;
+use std::hash::{Hash, Hasher};
 use style::parser::ParserContext;
 use style::properties::{
     Importance, PropertyDeclaration, PropertyDeclarationBlock, PropertyId,
     SourcePropertyDeclaration,
 };
+use style::servo_arc::Arc;
+use style::shared_lock::{Locked, SharedRwLock};
 use style::stylesheets::{CssRuleType, Origin, UrlExtraData};
 use style::values::generics::{length::Size, NonNegative};
 use style::values::specified::svg::DProperty;
@@ -308,7 +312,7 @@ fn cell_borders(hints: &mut Hints, attrs: &[(LocalName, String)], has_border: bo
 /// An element's hint declarations, and for a table the declarations (padding from
 /// `cellpadding`, borders from `border` and `rules`) it gives its cells. Empty blocks are
 /// `None`.
-pub(super) fn compute(
+fn compute(
     local: &LocalName,
     namespace: &Namespace,
     attrs: &[(LocalName, String)],
@@ -571,5 +575,122 @@ fn svg_hints(hints: &mut Hints, tag: &str, attrs: &[(LocalName, String)]) {
         } else if is_svg_presentation_attribute(tag, name) {
             hints.css_with(name, value, ParsingMode::ALLOW_UNITLESS_LENGTH);
         }
+    }
+}
+
+/// Whether the attribute `name` can add to the hints of an element named `tag` in the HTML
+/// (`svg` false) or SVG namespace: a superset of the attributes `compute` reads, so
+/// the hints are a function of the element's name and these attributes alone.
+pub(super) fn is_hint_attr(tag: &str, svg: bool, name: &str) -> bool {
+    if svg {
+        return (tag == "svg" && matches!(name, "width" | "height"))
+            || is_svg_presentation_attribute(tag, name);
+    }
+    match name {
+        "align" | "valign" | "width" | "height" | "hspace" | "vspace" | "border"
+        | "bordercolor" | "frameborder" | "color" | "face" | "size" | "noshade" | "marginwidth"
+        | "marginheight" | "leftmargin" | "topmargin" | "text" | "background" | "cellspacing"
+        | "cellpadding" | "rules" | "bgcolor" | "nowrap" | "wrap" => true,
+        "type" => matches!(tag, "ol" | "ul" | "li" | "input"),
+        _ => false,
+    }
+}
+
+/// One element's hint blocks, as shared Stylo declaration blocks.
+pub(super) type HintBlocks = (
+    Option<Arc<Locked<PropertyDeclarationBlock>>>,
+    Option<Arc<Locked<PropertyDeclarationBlock>>>,
+);
+
+struct CachedHints {
+    local: LocalName,
+    namespace: Namespace,
+    attrs: Box<[(LocalName, Box<str>)]>,
+    blocks: HintBlocks,
+}
+
+/// Interned hint blocks, keyed by the element's name and its hint attributes, so equal
+/// elements get the same `Arc`s: Stylo's style sharing compares hints by pointer
+/// (`sharing/checks.rs`, `have_same_presentational_hints`), and a block per element
+/// kept every hinted element from sharing its computed values.
+#[derive(Default)]
+pub(super) struct HintCache {
+    buckets: FxHashMap<u64, Vec<CachedHints>>,
+    len: usize,
+    prune_at: usize,
+}
+
+impl HintCache {
+    /// The hint blocks of an element named `local` in `namespace` with `attrs`.
+    pub(super) fn blocks(
+        &mut self,
+        local: &LocalName,
+        namespace: &Namespace,
+        attrs: &[(LocalName, String)],
+        lock: &SharedRwLock,
+        url: &UrlExtraData,
+    ) -> HintBlocks {
+        let svg = *namespace == ns!(svg);
+        if !svg && *namespace != ns!(html) {
+            return (None, None);
+        }
+        let tag = &**local;
+        let relevant = |(name, _): &&(LocalName, String)| is_hint_attr(tag, svg, name);
+        if !attrs.iter().any(|attr| relevant(&attr)) {
+            return (None, None);
+        }
+        let mut hasher = FxHasher::default();
+        local.hash(&mut hasher);
+        namespace.hash(&mut hasher);
+        for (name, value) in attrs.iter().filter(relevant) {
+            name.hash(&mut hasher);
+            value.hash(&mut hasher);
+        }
+        let key = hasher.finish();
+        if let Some(found) = self.buckets.get(&key).and_then(|bucket| {
+            bucket.iter().find(|cached| {
+                cached.local == *local
+                    && cached.namespace == *namespace
+                    && cached
+                        .attrs
+                        .iter()
+                        .map(|(n, v)| (n, &**v))
+                        .eq(attrs.iter().filter(relevant).map(|(n, v)| (n, v.as_str())))
+            })
+        }) {
+            return found.blocks.clone();
+        }
+        let (hints, cell) = compute(local, namespace, attrs, url);
+        let blocks: HintBlocks = (
+            hints.map(|block| Arc::new(lock.wrap(block))),
+            cell.map(|block| Arc::new(lock.wrap(block))),
+        );
+        if self.len >= self.prune_at {
+            self.prune();
+        }
+        self.buckets.entry(key).or_default().push(CachedHints {
+            local: local.clone(),
+            namespace: namespace.clone(),
+            attrs: attrs
+                .iter()
+                .filter(relevant)
+                .map(|(n, v)| (n.clone(), Box::from(v.as_str())))
+                .collect(),
+            blocks: blocks.clone(),
+        });
+        self.len += 1;
+        blocks
+    }
+
+    /// Drops the entries no element or rule node holds any more, then lets the cache
+    /// double before the next pass.
+    fn prune(&mut self) {
+        let unused = |block: &Option<Arc<_>>| block.as_ref().is_none_or(Arc::is_unique);
+        self.buckets.retain(|_, bucket| {
+            bucket.retain(|cached| !(unused(&cached.blocks.0) && unused(&cached.blocks.1)));
+            !bucket.is_empty()
+        });
+        self.len = self.buckets.values().map(Vec::len).sum();
+        self.prune_at = (self.len * 2).max(1024);
     }
 }

@@ -434,6 +434,93 @@ fn restyles_when_presentational_attributes_change() {
     );
 }
 
+/// The primary ComputedValues of `id`, by address.
+fn primary_style(engine: &StyleEngine, id: NodeId) -> *const style::properties::ComputedValues {
+    let entry = engine.nodes[id.index()].as_deref().unwrap();
+    let data = entry.el.as_deref().unwrap().element_data().unwrap();
+    &**data.styles.primary() as *const _
+}
+
+/// Equal presentational attributes give equal elements one interned hint block, so they
+/// share their ComputedValues: Stylo compares hint blocks by pointer.
+#[test]
+fn elements_with_equal_hints_share_styles() {
+    let mut store = parse_html_document(
+        "<p><img width=100 height=50><img width=100 height=50><img width=99></p>\
+         <table cellpadding=3><tr><td width=10>a</td><td width=10>b</td></tr></table>\
+         <table cellpadding=3><tr><td width=10>c</td></tr></table>\
+         <svg><path d='M0 0L5 5' fill=red /><path d='M0 0L5 5' fill=red /></svg>",
+    )
+    .unwrap();
+    let mut engine = StyleEngine::new(1024, 768);
+    engine.set_author_sheets(Vec::new());
+    engine.flush(&mut store, 0.0);
+    let named = |tag: &str| -> Vec<NodeId> {
+        elements(&store)
+            .into_iter()
+            .filter(|id| store.is_element_named(*id, tag))
+            .collect()
+    };
+    let (imgs, tds, paths) = (named("img"), named("td"), named("path"));
+    let style = |id| primary_style(&engine, id);
+    let (narrow, sized): (Vec<NodeId>, Vec<NodeId>) = imgs
+        .into_iter()
+        .partition(|id| store.attribute(*id, "height").unwrap().is_none());
+    assert_eq!(style(sized[0]), style(sized[1]));
+    assert_ne!(style(sized[0]), style(narrow[0]));
+    assert_eq!(
+        engine.value(&store, narrow[0], "width").as_deref(),
+        Some("99px")
+    );
+    // Cells of two tables with the same cellpadding share too.
+    assert!(tds.iter().all(|td| style(*td) == style(tds[0])));
+    assert_eq!(
+        engine.value(&store, tds[0], "padding-top").as_deref(),
+        Some("3px")
+    );
+    assert_eq!(style(paths[0]), style(paths[1]));
+}
+
+/// A change to an attribute that maps to no hint keeps the element's hint blocks, so a
+/// class change on a table with `cellpadding` doesn't restyle its cells.
+#[test]
+fn keeps_hints_when_no_hint_attribute_changes() {
+    let css = ".on { outline-color: rgb(1, 2, 3) }";
+    let mut store =
+        parse_html_document("<table cellpadding=4 border=1><tr><td width=5>a</td></tr></table>")
+            .unwrap();
+    let mut engine = StyleEngine::new(1024, 768);
+    engine.set_author_sheets(vec![css.to_owned()]);
+    engine.flush(&mut store, 0.0);
+    let find = |tag: &str| {
+        elements(&store)
+            .into_iter()
+            .find(|id| store.is_element_named(*id, tag))
+            .unwrap()
+    };
+    let (table, td) = (find("table"), find("td"));
+    let td_style = primary_style(&engine, td);
+    store.set_attribute(table, "class", "on").unwrap();
+    store.set_attribute(td, "aria-label", "x").unwrap();
+    assert_matches_fresh_with(&mut store, &mut engine, css, "class change");
+    assert_eq!(
+        engine.value(&store, table, "outline-color").as_deref(),
+        Some("rgb(1, 2, 3)")
+    );
+    assert_eq!(
+        primary_style(&engine, td),
+        td_style,
+        "the cell isn't restyled"
+    );
+
+    store.set_attribute(table, "cellpadding", "6").unwrap();
+    assert_matches_fresh_with(&mut store, &mut engine, css, "cellpadding change");
+    assert_eq!(
+        engine.value(&store, td, "padding-top").as_deref(),
+        Some("6px")
+    );
+}
+
 #[test]
 fn min_size_auto_resolves_like_chromium() {
     let mut store = parse_html_document(

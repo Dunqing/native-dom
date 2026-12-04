@@ -135,6 +135,16 @@ the flush free would not move browser-mode wall time measurably.
   item of two-item lists, whose only sibling always differs. Chromium avoids
   this with its matched-properties cache, which outlives a recalc; Stylo has
   no equivalent.
+- **Presentational hint blocks are interned.** Stylo's style sharing compares
+  hint blocks by pointer, so a block per element kept every element with a
+  presentational attribute (`<img width height>`, `<td width>`, `<path d>`)
+  from sharing its `ComputedValues`: about 1.8 KB more per element than the same
+  element without the attribute. The engine keeps one block per element name and
+  hint attribute values (`hints::HintCache`), pruned of blocks nothing else holds
+  when it doubles. An attribute sync recomputes the blocks only when a changed
+  name can map to a hint, and restyles for them only when the interned block
+  changed, so a class change on a `<table cellpadding>` no longer restyles its
+  cells.
 - **Style entries are small for non-elements.** Every synced node has an
   `Entry`, text and comments included; the element part (`StyNode`, 256 B) is
   boxed, so a non-element entry is 32 B instead of 280 B. Style memory on

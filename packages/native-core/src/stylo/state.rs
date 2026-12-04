@@ -3,7 +3,8 @@
 
 use crate::stylo::carry_unsupported;
 use crate::stylo::dom::StyNode;
-use crate::stylo::{forms, hints};
+use crate::stylo::forms;
+use crate::stylo::hints::{self, HintCache};
 use crate::{DocumentStore, NodeId};
 use html5ever::{local_name, ns, LocalName, Namespace};
 use selectors::matching::QuirksMode;
@@ -20,25 +21,28 @@ use stylo_dom::ElementState;
 pub(super) fn apply_attrs(
     sty: &mut StyNode,
     attrs: Vec<(LocalName, String)>,
+    cache: &mut HintCache,
     lock: &SharedRwLock,
     url: &UrlExtraData,
     quirks: QuirksMode,
 ) {
     sty.attrs = attrs;
-    derive_from_attrs(sty, None, lock, url, quirks);
+    derive_from_attrs(sty, None, cache, lock, url, quirks);
 }
 
-/// Recomputes what the engine derives from the synced attributes: presentational hints
-/// always, and the id, classes and parsed `style` attribute when `changed` names them
-/// (all of them for `None`).
+/// Recomputes what the engine derives from the synced attributes when `changed` names
+/// them (all of them for `None`): the presentational hints, the id, the classes and the
+/// parsed `style` attribute. Returns whether the element's own hint block and the block a
+/// table gives its cells changed.
 #[inline]
 pub(super) fn derive_from_attrs(
     sty: &mut StyNode,
     changed: Option<&[style::LocalName]>,
+    cache: &mut HintCache,
     lock: &SharedRwLock,
     url: &UrlExtraData,
     quirks: QuirksMode,
-) {
+) -> (bool, bool) {
     fn value(sty: &StyNode, name: LocalName) -> Option<&str> {
         sty.attrs
             .iter()
@@ -46,9 +50,21 @@ pub(super) fn derive_from_attrs(
             .map(|(_, v)| v.as_str())
     }
     let redo = |name: LocalName| changed.is_none_or(|c| c.iter().any(|n| n.0 == name));
-    let (hints, cell_style) = hints::compute(&sty.local, &sty.ns, &sty.attrs, url);
-    sty.hints = hints.map(|block| Arc::new(lock.wrap(block)));
-    sty.cell_style = cell_style.map(|block| Arc::new(lock.wrap(block)));
+    let svg = sty.ns == ns!(svg);
+    let mut blocks_changed = (false, false);
+    if changed.is_none_or(|c| c.iter().any(|n| hints::is_hint_attr(&sty.local, svg, &n.0))) {
+        let (hints, cell_style) = cache.blocks(&sty.local, &sty.ns, &sty.attrs, lock, url);
+        let differs = |old: &Option<Arc<_>>, new: &Option<Arc<_>>| match (old, new) {
+            (Some(old), Some(new)) => !Arc::ptr_eq(old, new),
+            (old, new) => old.is_some() != new.is_some(),
+        };
+        blocks_changed = (
+            differs(&sty.hints, &hints),
+            differs(&sty.cell_style, &cell_style),
+        );
+        sty.hints = hints;
+        sty.cell_style = cell_style;
+    }
     if redo(local_name!("id")) {
         sty.id = value(sty, local_name!("id")).map(Atom::from);
     }
@@ -72,6 +88,7 @@ pub(super) fn derive_from_attrs(
             Arc::new(lock.wrap(block))
         });
     }
+    blocks_changed
 }
 
 #[inline]
