@@ -2,7 +2,14 @@
 // owners, the scripting flag of documents without a browsing context, and selectedcontent.
 // Expected values are Chromium 158's.
 import { describe, expect, it } from "vite-plus/test";
-import { type HTMLFormElement, type HTMLInputElement, Window } from "../index.js";
+import {
+  type Document,
+  type HTMLFormElement,
+  type HTMLInputElement,
+  type HTMLTemplateElement,
+  type ShadowRoot,
+  Window
+} from "../index.js";
 
 describe("declarative shadow roots", () => {
   it("attaches them in a document parse, with the template's flags", () => {
@@ -91,10 +98,14 @@ describe("parser form owners", () => {
       html: "<!doctype html><table><form id=f><tr><td><input name=a></td></tr></form></table><input name=b>"
     });
     const form = document.getElementById("f") as HTMLFormElement;
-    const [a, b] = document.querySelectorAll("input") as unknown as HTMLInputElement[];
+    const [a, b] = Array.from(document.querySelectorAll("input")) as unknown as [
+      HTMLInputElement,
+      HTMLInputElement
+    ];
     expect(a.form).toBe(form);
     expect(b.form).toBeNull();
-    expect(Array.from(form.elements)).toEqual([a]);
+    expect(form.elements!.length).toBe(1);
+    expect(form.elements!.item(0)).toBe(a);
     // Moved out of the form's tree, the control loses it.
     a.remove();
     expect(a.form).toBeNull();
@@ -106,7 +117,7 @@ describe("parser form owners", () => {
     div.innerHTML = "<table><form id=f><tr><td><input name=a></td></tr></form></table>";
     document.body.append(div);
     expect((div.querySelector("input") as HTMLInputElement).form).toBeNull();
-    expect((div.querySelector("form") as HTMLFormElement).elements.length).toBe(0);
+    expect((div.querySelector("form") as HTMLFormElement).elements!.length).toBe(0);
   });
 });
 
@@ -133,7 +144,7 @@ describe("noscript without scripting", () => {
     const noscript = document.createElement("noscript");
     noscript.innerHTML = "<p>a&amp;b</p>";
     expect(noscript.firstChild!.nodeType).toBe(3);
-    const template = document.createElement("template");
+    const template = document.createElement("template") as HTMLTemplateElement;
     template.innerHTML = "<noscript><p>a</p></noscript>";
     expect(template.content.firstChild!.firstChild!.nodeType).toBe(1);
   });
