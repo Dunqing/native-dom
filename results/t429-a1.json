@@ -1,0 +1,33 @@
+{
+  "task": "t429",
+  "attempt": 1,
+  "status": "landed",
+  "finding": "matches-chromium",
+  "sha": "3f14cb8b2a0c2e64228dc3bc20d5692dd0d00fbf",
+  "main_range": "c0f2ce9..3f14cb8 (1 commit, Dunqing %an/%cn)",
+  "landed_commits": [
+    "3f14cb8 test(bench): record element-plus's frame-order failures as Chromium's"
+  ],
+  "first_bad_commit": "b6d5b5c fix(runtime): animation frame checkpoint, timestamp and argument checks (t317): the microtask checkpoint after each requestAnimationFrame callback. Found by removing only that checkpoint (runFrom's afterMicrotaskCheckpoint) from main's installed runtime: the 8 failing files then pass, apart from 2 tests already in the known failures. Not bisected commit by commit, since the revert covers the cause.",
+  "gate": "Full AGENTS.md gate passed on 3f14cb8: cargo fmt --check, pnpm -w check, typecheck, test, build, pack:js:check, test:consumer, release:packages:pack (runtime test file changed), the layout debug build and every package's tests with it. Main didn't move between the gate and the push (c0f2ce9), so no rebase and no recheck ran. happy-dom upstream not run: no runtime DOM API changed (only a test and a harness record).",
+  "summary": [
+    "Reproduced on main c0f2ce9: element-plus fails 33 tests not in its known failures (dropdown 2, message-box 2, message 11, notification 6, popover 2, table tooltip 2, time-picker 3, tooltip 5). Cause: b6d5b5c's microtask checkpoint after each rAF callback. The tests await test-utils rAF() (two nested rAFs) requested before the two Vue's Transition requests (nextFrame) from the render the test triggered, so the test resumes after the helper's second callback and before Vue's, which finishes the enter or leave (after-enter/show, focus into the popper, aria-expanded, removal).",
+    "This is Chromium's behaviour, so the runtime is unchanged. Probe (the test's helper plus Vue 3.5.25's Transition): Chromium 158 gives A1,V1,A2,resumed,V2 and 'test resumes,after-enter'; native-dom main gives the same; jsdom, and main without the checkpoint, give A1,V1,A2,V2,resumed. The real files in Vitest 5.1 browser mode on Chromium 158 fail 29 of the 33 with the same errors. Dropdown (2) and table tooltip (2) fail there earlier on browser-mode differences; on native-dom they hinge on the same after-enter. 'it should update offsets notifications' passes in Chromium browser mode and when run alone. On native-dom it fails only because the earlier tests in notify.test.tsx leave notifications whose Vue leave hasn't finished: Vitest's Node runner starts the next test in the same microtask chain, and the browser runner waits for a task between tests. happy-dom 20.9 already fails the same 33 (its doms-scoped groups).",
+    "Landed: 32 tests in a new element-plus known-failure group (Chromium-matching, with the mechanism), the offsets test in a runInPlace group (cascade from them), and a runtime test that doesn't need layout, pinning Chromium's order (A1,V1,A2,resumed,V2). b6d5b5c's own order test runs only with layout.",
+    "element-plus on 3f14cb8: release binding without layout, 5 runs, 0 unexpected (2444 passed, 166 skipped, 1 accepted runInPlace failure); release stylo+layout binding with --layout, 1 run, exit 0, same counts. No timing: no runtime change."
+  ],
+  "gate_gap": "Neither the AGENTS.md gate nor anything t317's worker ran could have caught this. The gate runs no real-world suite. t317 ran Chromium probes, the screen, microbenchmarks, the full WPT manifest and the browser-mode suites (vuetify, bits-ui, umbraco-ui, bootstrap, preact, vueuse, base-ui-solid). Those tests are calibrated to Chromium, so a change towards Chromium can't break them. The failures only show in Node-environment suites calibrated to jsdom, and element-plus is tier 'extended', so even a default `bench:real` leaves it out. What would close it: for changes to event-loop or frame timing (rAF, microtask checkpoints, timers, observer and scroll steps), run `pnpm --filter @native-dom/bench bench:real -- --suite=element-plus` (about 1 min a run after a one-time bench:real:setup) or `bench:real:extended` before landing, and record each new failure as a Chromium match or fix it. That is a proposal for AGENTS.md 'Expensive suites' with that time cost; not added here (process changes are the user's).",
+  "gotchas": [
+    "Running element-plus's own tests in Chromium: Vitest 5.1 browser mode works with @vitest/browser-playwright@5.1.0 added to the checkout and a config that re-enables optimizeDeps with noDiscovery and an explicit include list (vue, @vue/test-utils, dayjs plugins, lodash-unified ...), and defines process.env (element-plus disables optimizeDeps, the dependency scan fails, @vue/test-utils loads a second Vue). The config was kept in the session scratchpad only; the checkout was restored (package.json, lockfile; node_modules keeps the two extra packages).",
+    "Removing one hunk from the installed runtime (`.native-dom-install/suites/<suite>/node_modules/@native-dom/runtime/dist/index.script.js`, written as a new file and renamed over it) and running one test file directly with `pnpm exec vitest run --environment <install>/@native-dom/vitest/dist/index.js <file>` in the suite checkout takes about 2 s a file. That was enough to find the cause without a commit-by-commit bisect.",
+    "bench:real's 'Tests' line in tmp/realworld/<suite>-native-dom-0.log can be from an earlier run; read the harness exit code and its 'accepted known failures' line.",
+    "A Stop hook asks to push a branch named after the local branch; naming the local branch after its wip branch satisfies it."
+  ],
+  "follow_ups": [
+    "Product question for the user: since b6d5b5c, native-dom follows Chromium's checkpoint after each rAF callback. Vue suites calibrated to jsdom that await a double-rAF helper before Vue's Transition finishes (Vue Test Utils style, as in element-plus) fail on native-dom, as they do on happy-dom and in Chromium. If jsdom migration matters, consider documenting it in the migration notes; an opt-in jsdom-style frame mode would be a design decision. Not done here.",
+    "gate_gap proposal: run element-plus (or bench:real:extended) for event-loop/frame-timing changes (about 1 min a run); needs the user's go-ahead to add to AGENTS.md.",
+    "reka-ui-core, nuxt-ui and vueuse (Node mode) are other Vue suites that could show the same pattern; not run here."
+  ],
+  "wip_branch": "wip/perf-2-t429-r1 (earlier: wip/perf-2-t429; both for cleanup)",
+  "outward_actions": "Pushed 3f14cb8 to main and the two wip branches. Nothing else."
+}
