@@ -106,19 +106,20 @@ fn parse_declaration(
 
 /// SVG presentation attributes that map to a CSS property of the same name on
 /// element `tag` (lowercased, as the store keeps names).
-/// <https://svgwg.org/svg2-draft/styling.html#PresentationAttributes>; the ones naming
-/// properties Stylo parses only for Gecko are left out.
+/// <https://svgwg.org/svg2-draft/styling.html#PresentationAttributes>, as Chromium maps
+/// them (`white-space` and `font-size-adjust` aren't); the ones naming properties Stylo
+/// parses only for Gecko are left out.
 fn is_svg_presentation_attribute(tag: &str, name: &str) -> bool {
     match name {
         "alignment-baseline" | "baseline-shift" | "clip-path" | "color" | "cursor"
-        | "direction" | "display" | "fill-opacity" | "fill-rule" | "filter" | "font-family"
-        | "font-size" | "font-size-adjust" | "font-stretch" | "font-style" | "font-variant"
-        | "font-weight" | "image-rendering" | "letter-spacing" | "mask" | "mask-type"
-        | "opacity" | "overflow" | "pointer-events" | "stroke" | "stroke-dasharray"
-        | "stroke-dashoffset" | "stroke-linecap" | "stroke-linejoin" | "stroke-miterlimit"
-        | "stroke-opacity" | "stroke-width" | "text-decoration" | "text-overflow"
-        | "text-rendering" | "transform-origin" | "unicode-bidi" | "visibility" | "white-space"
-        | "word-spacing" | "writing-mode" => true,
+        | "direction" | "display" | "dominant-baseline" | "fill-opacity" | "fill-rule"
+        | "filter" | "font-family" | "font-size" | "font-stretch" | "font-style"
+        | "font-variant" | "font-weight" | "image-rendering" | "letter-spacing" | "mask"
+        | "mask-type" | "opacity" | "overflow" | "pointer-events" | "stroke"
+        | "stroke-dasharray" | "stroke-dashoffset" | "stroke-linecap" | "stroke-linejoin"
+        | "stroke-miterlimit" | "stroke-opacity" | "stroke-width" | "text-decoration"
+        | "text-overflow" | "text-rendering" | "transform-origin" | "unicode-bidi"
+        | "visibility" | "word-spacing" | "writing-mode" => true,
         "fill" => !matches!(
             tag,
             "animate" | "animatemotion" | "animatetransform" | "set"
@@ -278,6 +279,23 @@ fn replaced_align(hints: &mut Hints, value: &str) {
     hints.css("vertical-align", vertical);
 }
 
+/// The sides (top, right, bottom, left) a table's `frame` value shows, or `None` for an
+/// invalid value.
+fn frame_sides(value: &str) -> Option<[bool; 4]> {
+    let value = value.to_ascii_lowercase();
+    Some(match value.as_str() {
+        "void" => [false; 4],
+        "above" => [true, false, false, false],
+        "below" => [false, false, true, false],
+        "hsides" => [true, false, true, false],
+        "lhs" => [false, false, false, true],
+        "rhs" => [false, true, false, false],
+        "vsides" => [false, true, false, true],
+        "box" | "border" => [true; 4],
+        _ => return None,
+    })
+}
+
 /// The borders a table gives its cells, as Chromium decides them from `rules`, `border`
 /// and `bordercolor`.
 fn cell_borders(hints: &mut Hints, attrs: &[(LocalName, String)], has_border: bool) {
@@ -346,17 +364,17 @@ fn compute(
             tag,
             "iframe" | "embed" | "video" | "object" | "img" | "marquee" | "canvas"
         );
-    // A table's border attribute: empty means 1, otherwise a non-negative integer.
+    // A table's border attribute: a non-negative integer, 1 when it isn't one (Chromium's
+    // `ParseBorderWidthAttribute`).
     let table_border = (tag == "table")
         .then(|| attr("border"))
         .flatten()
-        .map(|value| {
-            if value.trim().is_empty() {
-                1
-            } else {
-                parse_pixels(value).unwrap_or(0)
-            }
-        });
+        .map(|value| parse_pixels(value).unwrap_or(1));
+    // A valid frame value styles the table's border sides itself (Chromium).
+    let table_frame = (tag == "table")
+        .then(|| attr("frame"))
+        .flatten()
+        .and_then(frame_sides);
 
     for (name, value) in attrs {
         let name = &**name;
@@ -382,6 +400,17 @@ fn compute(
                     } else if eq(value, "center") {
                         hints.css("margin-left", "auto");
                         hints.css("margin-right", "auto");
+                    }
+                }
+                "legend" => {
+                    hints.css(
+                        "text-align",
+                        if eq(value, "middle") { "center" } else { value },
+                    );
+                    for keyword in ["left", "right", "center"] {
+                        if eq(value, keyword) {
+                            hints.css("justify-self", keyword);
+                        }
                     }
                 }
                 "hr" => {
@@ -444,21 +473,29 @@ fn compute(
                 }
             }
             "border" if is_image_input || matches!(tag, "img" | "object") => {
-                if let Some(width) = parse_pixels(value) {
-                    hints.css("border-width", &format!("{width}px"));
-                    hints.css("border-style", "solid");
-                }
+                let width = parse_pixels(value).unwrap_or(0);
+                hints.css("border-width", &format!("{width}px"));
+                hints.css("border-style", "solid");
             }
             "border" if tag == "table" => {
                 let width = table_border.unwrap_or(0);
                 hints.css("border-width", &format!("{width}px"));
-                if width > 0 && attr("bordercolor").is_none() {
+                if width > 0 && attr("bordercolor").is_none() && table_frame.is_none() {
                     hints.css("border-style", "outset");
+                }
+            }
+            "frame" if tag == "table" => {
+                if let Some(sides) = table_frame {
+                    hints.css("border-width", "thin");
+                    for (side, shown) in ["top", "right", "bottom", "left"].iter().zip(sides) {
+                        let style = if shown { "solid" } else { "hidden" };
+                        hints.css(&format!("border-{side}-style"), style);
+                    }
                 }
             }
             "bordercolor" if tag == "table" => {
                 hints.legacy_color(&["border-color"], value);
-                if table_border.is_some_and(|w| w > 0) {
+                if table_border.is_some_and(|w| w > 0) && table_frame.is_none() {
                     hints.css("border-style", "solid");
                 }
             }
@@ -491,21 +528,20 @@ fn compute(
                 hints.css("background-color", "gray");
             }
             "size" if tag == "hr" => {
-                if let Some(size) = parse_pixels(value) {
-                    if size <= 1 {
-                        hints.css("border-bottom-width", "0px");
-                    } else {
-                        hints.length("height", px((size - 2) as f32));
-                    }
+                // Chromium: anything but an integer above 1 is 0.
+                let size = parse_pixels(value).unwrap_or(0);
+                if size <= 1 {
+                    hints.css("border-bottom-width", "0px");
+                } else {
+                    hints.length("height", px((size - 2) as f32));
                 }
             }
             "marginwidth" | "marginheight" | "leftmargin" | "topmargin" if tag == "body" => {
                 if let Some(margin) = parse_pixels(value) {
-                    let sides: &[&str] = match name {
-                        "marginwidth" => &["margin-left", "margin-right"],
-                        "marginheight" => &["margin-top", "margin-bottom"],
-                        "leftmargin" => &["margin-left"],
-                        _ => &["margin-top"],
+                    // Chromium maps leftmargin like marginwidth, topmargin like marginheight.
+                    let sides = match name {
+                        "marginwidth" | "leftmargin" => ["margin-left", "margin-right"],
+                        _ => ["margin-top", "margin-bottom"],
                     };
                     for side in sides {
                         hints.length(side, px(margin as f32));
@@ -523,31 +559,66 @@ fn compute(
                     hints.css("border-spacing", &format!("{spacing}px"));
                 }
             }
-            "bgcolor" if tag == "body" || tag == "table" || is_table_part => {
+            "bgcolor" if matches!(tag, "body" | "table" | "marquee") || is_table_part => {
                 hints.legacy_color(&["background-color"], value);
             }
             "nowrap" if matches!(tag, "td" | "th") => hints.css("text-wrap-mode", "nowrap"),
             "wrap" if tag == "pre" => hints.css("text-wrap-mode", "wrap"),
             "wrap" if tag == "textarea" && eq(value, "off") => {
-                hints.css("text-wrap-mode", "nowrap")
+                hints.css("text-wrap-mode", "nowrap");
+                hints.css("overflow-wrap", "normal");
             }
             "type" if matches!(tag, "ol" | "ul" | "li") => {
-                // Case matters for the ordinal types and not for the bullet types.
-                let keyword = match value {
+                // Case matters for the ordinal types and not for the bullet types; ol
+                // takes only ordinal types and ul only bullets, as in Chromium.
+                let ordinal = match value {
                     "1" => "decimal",
                     "a" => "lower-alpha",
                     "A" => "upper-alpha",
                     "i" => "lower-roman",
                     "I" => "upper-roman",
-                    _ => ["disc", "circle", "square", "none"]
-                        .into_iter()
-                        .find(|k| eq(value, k))
-                        .unwrap_or(""),
+                    _ => "",
+                };
+                let bullet = ["disc", "circle", "square", "none"]
+                    .into_iter()
+                    .find(|k| eq(value, k))
+                    .unwrap_or("");
+                let keyword = match tag {
+                    "ol" => ordinal,
+                    "ul" => bullet,
+                    _ if ordinal.is_empty() => bullet,
+                    _ => ordinal,
                 };
                 if !keyword.is_empty() {
                     hints.css("list-style-type", keyword);
                 }
             }
+            "clear" if tag == "br" => {
+                let keyword = if eq(value, "all") || eq(value, "both") {
+                    "both"
+                } else if eq(value, "left") {
+                    "left"
+                } else if eq(value, "right") {
+                    "right"
+                } else {
+                    ""
+                };
+                if !keyword.is_empty() {
+                    hints.css("clear", keyword);
+                }
+            }
+            // Chromium; it also sets `-webkit-line-break: after-white-space`, which
+            // Stylo doesn't parse.
+            "contenteditable" => {
+                let plaintext = eq(value, "plaintext-only");
+                if value.is_empty() || eq(value, "true") || plaintext {
+                    hints.css("overflow-wrap", "break-word");
+                    if plaintext {
+                        hints.css("white-space-collapse", "preserve");
+                    }
+                }
+            }
+            "draggable" if eq(value, "true") => hints.css("user-select", "none"),
             _ => {}
         }
     }
@@ -570,8 +641,14 @@ fn svg_hints(hints: &mut Hints, tag: &str, attrs: &[(LocalName, String)]) {
                 hints.length(name, length);
             }
         } else if name == "d" && tag == "path" {
+            // Chromium: the path up to the first error, with relative commands made
+            // absolute; none when nothing parses.
             let (path, _) = SVGPathData::parse_bytes(value.as_bytes());
-            hints.add(PropertyDeclaration::D(DProperty::Path(path)));
+            hints.add(PropertyDeclaration::D(if path.commands().is_empty() {
+                DProperty::None
+            } else {
+                DProperty::Path(path.normalize(false))
+            }));
         } else if is_svg_presentation_attribute(tag, name) {
             hints.css_with(name, value, ParsingMode::ALLOW_UNITLESS_LENGTH);
         }
@@ -590,8 +667,10 @@ pub(super) fn is_hint_attr(tag: &str, svg: bool, name: &str) -> bool {
         "align" | "valign" | "width" | "height" | "hspace" | "vspace" | "border"
         | "bordercolor" | "frameborder" | "color" | "face" | "size" | "noshade" | "marginwidth"
         | "marginheight" | "leftmargin" | "topmargin" | "text" | "background" | "cellspacing"
-        | "cellpadding" | "rules" | "bgcolor" | "nowrap" | "wrap" => true,
+        | "cellpadding" | "rules" | "bgcolor" | "nowrap" | "wrap" | "frame" | "contenteditable"
+        | "draggable" => true,
         "type" => matches!(tag, "ol" | "ul" | "li" | "input"),
+        "clear" => tag == "br",
         _ => false,
     }
 }

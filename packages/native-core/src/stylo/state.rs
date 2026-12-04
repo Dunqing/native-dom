@@ -164,9 +164,7 @@ pub(super) fn element_state(
         state |= ElementState::DEFINED;
     }
     let attr = |name: &str| attrs.get(name);
-    if *ns != ns!(html) {
-        return state;
-    }
+    // Focus applies in every namespace (a focused `<svg tabindex>` or `<math>`).
     if store.selector_focus_matches(id) {
         state |= ElementState::FOCUS;
     }
@@ -176,6 +174,9 @@ pub(super) fn element_state(
     }
     if focus_within.contains(&id) {
         state |= ElementState::FOCUS_WITHIN;
+    }
+    if *ns != ns!(html) {
+        return state;
     }
     state |= forms::form_states(store, id, local, form_cache);
     if matches!(&**local, "a" | "area") && attr("href").is_some() {

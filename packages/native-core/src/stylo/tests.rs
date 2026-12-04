@@ -2685,3 +2685,142 @@ fn has_sibling_searches_follow_a_move() {
         assert_matches_fresh_with(&mut store, &mut engine, CSS, id);
     }
 }
+
+/// Stylo drops a rule or declaration it can't parse without a word, so a Gecko-only
+/// selector or a misplaced `@namespace` silently loses UA styles.
+#[test]
+fn ua_sheet_parses_without_errors() {
+    struct Errors(std::cell::RefCell<Vec<String>>);
+    impl style::error_reporting::ParseErrorReporter for Errors {
+        fn report_error(
+            &self,
+            _url: &style::stylesheets::UrlExtraData,
+            location: cssparser::SourceLocation,
+            error: style::error_reporting::ContextualParseError,
+        ) {
+            self.0
+                .borrow_mut()
+                .push(format!("ua.css:{}: {error}", location.line + 1));
+        }
+    }
+    // The engine sets the prefs the sheet's properties depend on.
+    let _ = StyleEngine::new(10, 10);
+    let errors = Errors(Default::default());
+    let lock = style::shared_lock::SharedRwLock::new();
+    let _ = style::stylesheets::Stylesheet::from_str(
+        super::UA_CSS,
+        super::declarations::url_data(),
+        style::stylesheets::Origin::UserAgent,
+        style::servo_arc::Arc::new(lock.wrap(style::media_queries::MediaList::empty())),
+        lock.clone(),
+        None,
+        Some(&errors),
+        selectors::matching::QuirksMode::NoQuirks,
+        style::stylesheets::AllowImportRules::No,
+    );
+    assert_eq!(errors.0.into_inner(), Vec::<String>::new());
+}
+
+/// Computed values of elements found by id, after one flush with no author sheet.
+fn values_by_id(html: &str, wanted: &[(&str, &str, &str)]) {
+    let mut store = parse_html_document(html).unwrap();
+    let mut engine = StyleEngine::new(1024, 768);
+    engine.set_author_sheets(Vec::new());
+    engine.flush(&mut store, 0.0);
+    for (id, prop, value) in wanted {
+        let node = elements(&store)
+            .into_iter()
+            .find(|n| store.attribute(*n, "id").unwrap() == Some(id))
+            .unwrap_or_else(|| panic!("no #{id}"));
+        assert_eq!(
+            engine.value(&store, node, prop).as_deref(),
+            Some(*value),
+            "{prop} of #{id}"
+        );
+    }
+}
+
+/// UA rules Stylo used to drop (a misplaced `@namespace`, Gecko-only selectors) and UA
+/// values that differed from Chromium 158.
+#[test]
+fn ua_sheet_matches_chromium() {
+    values_by_id(
+        "<svg><svg id=nested></svg><foreignObject id=fo></foreignObject>\
+         <text id=text>t</text></svg>\
+         <bdo id=bdo dir=rtl>b</bdo><textarea id=textarea dir=auto></textarea>\
+         <pre id=pre dir=AUTO></pre><label id=label>l</label><fieldset id=fieldset></fieldset>\
+         <ul id=ul><li>a</li></ul><source id=source><ruby id=ruby><rb id=rb>r</rb></ruby>\
+         <table id=rules-none rules=none></table><table id=rules-bogus rules=bogus></table>\
+         <table id=frame-box frame=box border=2></table><table id=frame-void frame=void border=2></table>\
+         <table id=frame-above frame=above></table><table id=frame-bogus frame=bogus></table>",
+        &[
+            ("nested", "overflow-x", "hidden"),
+            ("fo", "overflow-y", "hidden"),
+            ("fo", "display", "block"),
+            ("text", "display", "block"),
+            ("text", "text-wrap-mode", "nowrap"),
+            ("bdo", "unicode-bidi", "isolate-override"),
+            ("textarea", "unicode-bidi", "plaintext"),
+            ("pre", "unicode-bidi", "plaintext"),
+            ("label", "cursor", "default"),
+            ("fieldset", "unicode-bidi", "normal"),
+            ("ul", "counter-reset", "none"),
+            ("source", "display", "inline"),
+            ("ruby", "unicode-bidi", "normal"),
+            ("rb", "text-wrap-mode", "wrap"),
+            ("rules-none", "border-collapse", "collapse"),
+            ("rules-none", "border-top-style", "hidden"),
+            ("rules-bogus", "border-collapse", "separate"),
+            ("rules-bogus", "border-top-style", "none"),
+            ("frame-box", "border-left-style", "solid"),
+            ("frame-box", "border-left-width", "2px"),
+            ("frame-void", "border-top-style", "hidden"),
+            ("frame-above", "border-top-style", "solid"),
+            ("frame-above", "border-bottom-style", "hidden"),
+            ("frame-bogus", "border-top-style", "none"),
+        ],
+    );
+}
+
+/// Presentational hints that differed from Chromium 158.
+#[test]
+fn presentational_hints_match_chromium() {
+    values_by_id(
+        "<br id=br-all clear=ALL><br id=br-left clear=left>\
+         <ul id=ul1 type=1></ul><ol id=ol-disc type=disc></ol><li id=li-a type=a></li>\
+         <table id=table-abc border=abc><tr><td id=td-abc>c</td></tr></table>\
+         <img id=img-abc border=abc><hr id=hr-abc size=abc>\
+         <textarea id=nowrap wrap=off></textarea><marquee id=marquee bgcolor=red></marquee>\
+         <div id=editable contenteditable></div><div id=plain contenteditable=plaintext-only></div>\
+         <div id=drag draggable=true></div><fieldset><legend id=legend align=right>l</legend></fieldset>\
+         <table id=bordercolor bordercolor=red><tr><td id=td-color>c</td></tr></table>\
+         <svg><path id=empty-d d='' /><path id=bogus-d d='bogus' />\
+         <path id=rel-d d='M0,0 l 5 5 h 3 v-2 Z' /><text id=baseline dominant-baseline=middle \
+         white-space=pre>t</text></svg>",
+        &[
+            ("br-all", "clear", "both"),
+            ("br-left", "clear", "left"),
+            ("ul1", "list-style-type", "disc"),
+            ("ol-disc", "list-style-type", "decimal"),
+            ("li-a", "list-style-type", "lower-alpha"),
+            ("table-abc", "border-top-style", "outset"),
+            ("table-abc", "border-top-width", "1px"),
+            ("td-abc", "border-top-style", "inset"),
+            ("img-abc", "border-top-style", "solid"),
+            ("img-abc", "border-top-width", "0px"),
+            ("hr-abc", "border-bottom-width", "0px"),
+            ("nowrap", "overflow-wrap", "normal"),
+            ("marquee", "background-color", "rgb(255, 0, 0)"),
+            ("editable", "overflow-wrap", "break-word"),
+            ("plain", "white-space-collapse", "preserve"),
+            ("drag", "user-select", "none"),
+            ("legend", "justify-self", "right"),
+            ("td-color", "border-top-color", "rgb(0, 0, 0)"),
+            ("empty-d", "d", "none"),
+            ("bogus-d", "d", "none"),
+            ("rel-d", "d", "path(\"M 0 0 L 5 5 H 8 V 3 Z\")"),
+            ("baseline", "dominant-baseline", "middle"),
+            ("baseline", "white-space-collapse", "collapse"),
+        ],
+    );
+}

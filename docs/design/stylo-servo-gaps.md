@@ -250,6 +250,15 @@ two-argument form, in a bare declaration and in a parenthesized condition, in
 false). `@supports font-tech(…)` and `font-format(…)` are false, where Chromium
 supports the common ones.
 
+## UA sheet values Stylo can't express
+
+The UA sheet parses with no errors (`ua_sheet_parses_without_errors`). These
+Chromium UA values have no Servo-build equivalent and are left out: `display:
+ruby` and `ruby-text`, MathML's `display: math` and `math-style: compact`,
+`content-visibility: hidden` inside a closed `<details>` (the children get
+`display: none` instead, so layout hides them; Chromium reports `block`), and
+the `-webkit-line-break: after-white-space` a `contenteditable` hint sets.
+
 ## `word-break: break-word`
 
 Stylo parses the legacy `word-break: break-word` only behind

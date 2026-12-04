@@ -11,6 +11,7 @@
  * getComputedStyle, measured in Chromium and written for this sheet. See NOTICE. */
 
 @namespace url(http://www.w3.org/1999/xhtml);
+@namespace svg url(http://www.w3.org/2000/svg);
 
 /* Chromium's default standard font, which getComputedStyle reports for text no rule sets
  * a family on. */
@@ -23,10 +24,6 @@ html {
 :root {
   color: CanvasText;
 }
-/* set default namespace to HTML */
-@namespace xul url(http://www.mozilla.org/keymaster/gatekeeper/there.is.only.xul);
-@namespace svg url(http://www.w3.org/2000/svg);
-
 @font-face {
   font-family: -moz-bullet-font;
   src: url("data:font/woff2;base64,d09GMgABAAAAAARYAAwAAAAACqAAAAQFAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP0ZGVE0cBmAAgwIRCAqKDIcYATYCJAMsCxgABCAFg2AHIBtDCFGUrM0MyM/DGJyndUclpZwnU8QPQ6wsFOHO+/yHNvV9IEqSQgsVJW2p+uZkohKbVExPEz/JUW7zk6rzYH9723UJ/4DzBII8CSzwgFMOOE4KW2rjAmh4qQWSiid60f7Y9FsXScfUpeluagFqTTQYyoQaQSubXil0lHRsBehAI9KofG/6ogF9/Hl6lBd920LmeTxj8JXBfFWKwYAY3QsAAXD17ZAB4M6Ocv/nsZlkaTl0gLipewIQEMB2d9lKDAT1ZjP/F7jmWsQ3wn8AZvZFgIIC7ESh4AP1iFb4nPnfWyJgcQArpUWqW9W96j71kHr/L9a/dNRbj+8/ujXLWCMMFYVYiXoEaZQ4YOC/E7Dkz3JEjaokxAP6i3hIUjv9fwYyE6I3yIozKkaGN63fP36aeLJmxlRZwZiFziPrMVvOlnCF98SQJfGO/Xllv/FnWAcEjrMqaMCPwVmktCDO5zzxcXqeKS+QFxYnvJLFVzKZAFcKnlZRwHEPVM3mXxNt2gdZEpkKaIAG9gbgDTU5SOYDcmX7Rr61evEA1U+1/3SMb6FFtUqh55nYleE95j2zPNxzdlnGoR5xu/PxQKzb7bFaFLvl79Z54Lx9OH+g0/PPYlcsNo/nwP2V2vsHUHsV4KqEsd+e2r6Fu2v7abkfvsb65b41uwvRvqewH25kTntqolbYsEr5DAqrX97a0jrBLjFRExVHR2dH1Za6unyZfCVZHqQP0BtYjuUYlg9J6SurcrTEiOr26m5xcuTW4Sp3ljkUYWJ9+/iVmzbzPpcuXnGeqU3U7IKjz/qeKSSCltyhuSoxkqqTZX+DXt/OMmAikC8SzVD0jg3dbhIE0eUqc04UFFrxCSXzFxgHclzRMPe0ocOjiKRoSZISE0OtpkBjECdxkkRM1KiaJV0ed0V5umBP1wyUPL2ZBGLSDh5itIHahHRF0CY5nZMGib6T3cOmDvcTSZKuPiFJFpPRGNTIOq7jl5OjDiGIoo6qEE0QtfQJ3VYUD2RZvbm5uWWCWOgR4HXAk5GxLEO0izhLdvPTfpTV3xeOnOfT96uR53CdPrPq+P9HZvzO4QCMmDr7lTcNZorT6iMOYgI+IxClMzeCspeoLt5ABGSpta6gRZmQSnzk9e9jmOAYKC7RsyGMYaB6MpbNKMiRq2U6vI0yPZuTMiODFytMrGEBi7pjGgkAMoaNLGOFSoYceaZMx1+XTC/UNpmRzY1nmwT7AIcK+fK5lYNjz893lwMTuXlD2AKl8Md+24AxitRaLH/MUMqd9z862owy/bZTuZUqs1iRQop0KdLgZwPc9JS0lprnkef1gitBCRhjgV+vjGK8BfIV8CrlVghj1vIyZfyC/AJvqbsQYAEA/v+IAQA=");
@@ -56,13 +53,36 @@ html {
   unicode-bidi: isolate;
 }
 
-/* https://svgwg.org/svg2-draft/styling.html#UAStyleSheet */
-svg|svg:not(:root) {
+/* https://html.spec.whatwg.org/#bidi-rendering */
+textarea[dir="auto" i],
+pre[dir="auto" i] {
+  unicode-bidi: plaintext;
+}
+
+/* https://svgwg.org/svg2-draft/styling.html#UAStyleSheet; the store keeps SVG names in
+ * lowercase. */
+svg|svg:not(:root),
+svg|symbol,
+svg|image,
+svg|marker,
+svg|pattern,
+svg|foreignobject {
   overflow: hidden;
 }
 
-[popover]:not(:popover-open):not(dialog[open]) {
-  display: none;
+/* Chromium: SVG text and foreignObject are blocks, and text stays on one line. */
+/* Chromium: an SVG viewport clips to its content box, as replaced elements do. */
+svg|svg {
+  overflow-clip-margin: content-box;
+}
+
+svg|text,
+svg|foreignobject {
+  display: block;
+}
+
+svg|text {
+  text-wrap-mode: nowrap;
 }
 
 /* https://html.spec.whatwg.org/#phrasing-content-3: only links are styled */
@@ -75,11 +95,6 @@ a[href] {
  * here only a elements get it (Chromium also gives it to area and SVG links). */
 a:any-link {
   cursor: pointer;
-}
-
-/* https://html.spec.whatwg.org/#bidi-rendering */
-input[type="tel"]:dir(ltr) {
-  direction: ltr;
 }
 
 /* Form controls.
@@ -305,8 +320,13 @@ select:not([multiple]):is(:not([size]), [size="0"], [size="1"]) option {
 
 /* https://html.spec.whatwg.org/#phrasing-content-3 gives :focus-visible an auto
  * outline; Chromium reports it 1px wide in rgb(16, 16, 16). */
-:focus-visible {
+*|*:focus-visible {
   outline: auto 1px rgb(16, 16, 16);
+}
+
+/* Chromium: SVG elements draw a 5px focus ring. */
+svg|*:focus-visible {
+  outline-width: 5px;
 }
 
 /* https://html.spec.whatwg.org/#form-controls */
@@ -405,10 +425,6 @@ legend {
   padding-inline: 2px;
 }
 
-source {
-  display: none;
-}
-
 /* To ensure http://www.w3.org/TR/REC-html40/struct/dirlang.html#style-bidi:
  *
  * "When a block element that does not have a dir attribute is transformed to
@@ -424,7 +440,6 @@ address,
 article,
 aside,
 blockquote,
-body,
 caption,
 center,
 col,
@@ -434,7 +449,6 @@ dir,
 div,
 dl,
 dt,
-fieldset,
 figcaption,
 figure,
 footer,
@@ -448,14 +462,12 @@ h6,
 header,
 hgroup,
 hr,
-html,
 legend,
 li,
 listing,
 main,
 menu,
 nav,
-noframes,
 ol,
 p,
 plaintext,
@@ -480,16 +492,10 @@ output {
   unicode-bidi: isolate;
 }
 
-/* We need the "bdo:-moz-has-dir-attr" bit because "bdo" has lower
-   specificity than the ":-moz-has-dir-attr" selector above. */
+/* Chromium: bdo overrides even with a dir attribute. */
 bdo,
-bdo:-moz-has-dir-attr {
+bdo[dir] {
   unicode-bidi: isolate-override;
-}
-
-textarea:-moz-dir-attr-like-auto,
-pre:-moz-dir-attr-like-auto {
-  unicode-bidi: plaintext;
 }
 
 /* blocks */
@@ -519,8 +525,7 @@ body {
 }
 
 p,
-dl,
-multicol {
+dl {
   display: block;
   margin-block-start: 1em;
   margin-block-end: 1em;
@@ -628,100 +633,26 @@ table {
   text-indent: 0;
 }
 
-table[align="left"] {
-  float: left;
-}
-
 table[align="right"] {
-  float: right;
   text-align: start;
 }
 
-td[nowrap],
-th[nowrap] {
-  white-space: nowrap;
-}
-
-/* border collapse rules */
-
-/* Set hidden if we have 'frame' or 'rules' attribute.
-     Set it on all sides when we do so there's more consistency
-     in what authors should expect */
-
-/* Put this first so 'border' and 'frame' rules can override it. */
-table[rules] {
+/* Chromium: a valid rules value hides the table's own border (unless frame, border or
+ * bordercolor give it one, as presentational hints) and collapses the borders. The
+ * frame attribute is a presentational hint. */
+table:is(
+  [rules="none" i],
+  [rules="groups" i],
+  [rules="rows" i],
+  [rules="cols" i],
+  [rules="all" i]
+) {
   border-width: thin;
   border-style: hidden;
-}
-
-/* 'border' before 'frame' so 'frame' overrides
-      A border with a given value should, of course, pass that value
-      as the border-width in pixels -> attr mapping */
-
-/* :-moz-table-border-nonzero is like [border]:not([border="0"]) except it
-     also checks for other zero-like values according to HTML attribute
-     parsing rules */
-table:-moz-table-border-nonzero {
-  border-width: thin;
-  border-style: outset;
-}
-
-table[frame] {
-  border: thin hidden;
-}
-
-/* specificity must beat table:-moz-table-border-nonzero rule above */
-table[frame="void"] {
-  border-style: hidden;
-}
-
-table[frame="above"] {
-  border-style: outset hidden hidden hidden;
-}
-
-table[frame="below"] {
-  border-style: hidden hidden outset hidden;
-}
-
-table[frame="lhs"] {
-  border-style: hidden hidden hidden outset;
-}
-
-table[frame="rhs"] {
-  border-style: hidden outset hidden hidden;
-}
-
-table[frame="hsides"] {
-  border-style: outset hidden;
-}
-
-table[frame="vsides"] {
-  border-style: hidden outset;
-}
-
-table[frame="box"],
-table[frame="border"] {
-  border-style: outset;
+  border-collapse: collapse;
 }
 
 /* Internal Table Borders */
-
-/* 'border' cell borders first */
-
-table:-moz-table-border-nonzero > * > tr > td,
-table:-moz-table-border-nonzero > * > tr > th,
-table:-moz-table-border-nonzero > * > td,
-table:-moz-table-border-nonzero > * > th,
-table:-moz-table-border-nonzero > td,
-table:-moz-table-border-nonzero > th {
-  border-width: thin;
-  border-style: inset;
-}
-
-/* collapse only if rules are really specified */
-table[rules]:not([rules="none"], [rules=""]) {
-  border-collapse: collapse;
-}
 
 /* only specified rules override 'border' settings
   (increased specificity to achieve this) */
@@ -801,22 +732,6 @@ table[align="center"] > caption {
   margin-inline-end: auto;
 }
 
-table[align="center"] > caption[align="left"]:dir(ltr) {
-  margin-inline-end: 0;
-}
-
-table[align="center"] > caption[align="left"]:dir(rtl) {
-  margin-inline-start: 0;
-}
-
-table[align="center"] > caption[align="right"]:dir(ltr) {
-  margin-inline-start: 0;
-}
-
-table[align="center"] > caption[align="right"]:dir(rtl) {
-  margin-inline-end: 0;
-}
-
 tr {
   display: table-row;
   vertical-align: inherit;
@@ -863,25 +778,6 @@ th {
   font-weight: bold;
   padding: 1px;
   text-align: -moz-center-or-inherit;
-}
-
-:is(tr, tbody, thead, tfoot, table) > form:-moz-is-html {
-  /* Important: don't show these forms in HTML */
-  display: none !important;
-}
-
-table[bordercolor] > tbody,
-table[bordercolor] > thead,
-table[bordercolor] > tfoot,
-table[bordercolor] > col,
-table[bordercolor] > colgroup,
-table[bordercolor] > tr,
-table[bordercolor] > * > tr,
-table[bordercolor] > tr > td,
-table[bordercolor] > * > tr > td,
-table[bordercolor] > tr > th,
-table[bordercolor] > * > tr > th {
-  border-color: inherit;
 }
 
 /* inlines */
@@ -972,12 +868,6 @@ dir {
   padding-inline-start: 40px;
 }
 
-ul,
-ol,
-menu {
-  counter-reset: list-item;
-}
-
 ol {
   display: block;
   list-style-type: decimal;
@@ -1038,21 +928,6 @@ hr {
   display: block;
 }
 
-hr[color],
-hr[noshade] {
-  border-style: solid;
-}
-
-/* Note that we only intend for the alt content to show up if the image is
- * broken. But non-broken images/inputs will have a replaced box, and thus we
- * won't we don't generate the pseudo-element anyways. This prevents
- * unnecessary reframing when images become broken / non-broken. */
-input[type="image"]::before,
-img::before {
-  content: -moz-alt-content !important;
-  unicode-bidi: isolate;
-}
-
 frameset {
   display: block !important;
   overflow: clip;
@@ -1067,11 +942,6 @@ frame {
 
 iframe {
   border: 2px inset;
-}
-
-spacer {
-  position: static !important;
-  float: none !important;
 }
 
 iframe:focus-visible,
@@ -1150,13 +1020,6 @@ video {
   object-fit: contain;
 }
 
-video > img:-moz-native-anonymous {
-  /* Video poster images should render with the video element's "object-fit" &
-     "object-position" properties */
-  object-fit: inherit !important;
-  object-position: inherit !important;
-}
-
 audio:not([controls]) {
   display: none !important;
 }
@@ -1166,34 +1029,6 @@ audio[controls] {
       controls (which are also always horizontal) and produce a
       reasonable intrinsic size from them. */
   writing-mode: horizontal-tb !important;
-}
-
-*|*::-moz-html-canvas-content {
-  display: block !important;
-  /* we want to be an absolute and fixed container */
-  transform: translate(0) !important;
-}
-
-video > .caption-box {
-  width: 100%;
-  height: 100%;
-  position: relative;
-}
-
-/**
- * The pseudo element won't inherit CSS styles from its direct parent, `::cue`
- * would actually inherit styles from video because it's video's pseudo element.
- * Therefore, we have to explicitly set some styles which are already defined
- * in its parent element in vtt.jsm.
- */
-::cue {
-  color: rgba(255, 255, 255, 1);
-  white-space: pre-line;
-  background-color: rgba(0, 0, 0, 0.8);
-  font: 10px sans-serif;
-  overflow-wrap: break-word;
-  /* TODO : enable unicode-bidi, right now enable it would cause incorrect
-            display direction, maybe related with bug 1558431. */
 }
 
 /* <dialog> element styles */
@@ -1220,7 +1055,6 @@ dialog:not([open]) {
 }
 
 dialog:modal {
-  -moz-top-layer: top !important;
   position: fixed;
   overflow: auto;
   visibility: visible;
@@ -1252,37 +1086,10 @@ marquee:is([direction="up"], [direction="down"]) {
 
 /* Ruby */
 
-ruby {
-  display: ruby;
-}
-
-rb {
-  display: ruby-base;
-  white-space: nowrap;
-}
-
-rt {
-  display: ruby-text;
-}
-
-rtc {
-  display: ruby-text-container;
-}
-
 /* Chromium: ruby text is half the size of its base. */
 rtc,
 rt {
   font-size: 50%;
-}
-
-@media not (-moz-platform: windows) {
-  rtc,
-  rt {
-    /* The widely-used Windows font Meiryo doesn't work fine with this
-    * setting, so disable this on Windows. We should re-enable it once
-    * Microsoft fixes this issue. See bug 1164279. */
-    font-variant-east-asian: ruby;
-  }
 }
 
 rtc,
@@ -1290,27 +1097,13 @@ rt {
   text-emphasis: none;
 }
 
-rtc:lang(zh),
-rt:lang(zh) {
-  ruby-align: center;
-}
-
 rtc:lang(zh-TW),
 rt:lang(zh-TW) {
   font-size: 30%;
-  /* bopomofo */
-  -moz-min-font-size-ratio: 30%;
 }
 
 rtc > rt {
   font-size: unset;
-}
-
-ruby,
-rb,
-rt,
-rtc {
-  unicode-bidi: isolate;
 }
 
 /* Shadow DOM v1
@@ -1319,32 +1112,12 @@ slot {
   display: contents;
 }
 
-/* Un-invert images and videos for users using inverted colors.
- * "User agents must add the following rule to their UA style sheet"
- * https://www.w3.org/TR/mediaqueries-5/#inverted
- */
-@media (inverted-colors) {
-  img:not(picture > img),
-  picture,
-  video {
-    filter: invert(100%);
-  }
-}
-
-/* Hide noscript elements if scripting is enabled */
-@media (scripting) {
-  noscript {
-    display: none !important;
-  }
-}
-
 @media print {
   input,
   textarea,
   select,
   button,
   details {
-    -moz-user-input: none !important;
     pointer-events: none !important;
   }
 }
@@ -1383,4 +1156,15 @@ dialog:popover-open {
  * applies `hidden` as a presentational hint instead. */
 [hidden]:not([hidden="until-found" i]) {
   display: none;
+}
+
+/* https://html.spec.whatwg.org/#hidden-elements; content-visibility is carried in a
+ * custom property (carried.rs). */
+[hidden="until-found" i] {
+  --_nd-content-visibility: hidden;
+}
+
+/* Chromium: labels take the default cursor. */
+label {
+  cursor: default;
 }
