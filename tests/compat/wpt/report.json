@@ -3,7 +3,7 @@
     "repository": "https://github.com/web-platform-tests/wpt",
     "commit": "9b7a0c053ee44a9dac18000b6872596e5ff024ca"
   },
-  "generatedAt": "2026-12-04T01:46:34.140Z",
+  "generatedAt": "2026-12-04T03:59:46.318Z",
   "skippedFiles": {
     "reason": "XHTML tests need an XML parser for the test page",
     "count": 58
@@ -11,15 +11,15 @@
   "environments": {
     "native-dom": {
       "dom": "native-dom",
-      "durationMs": 1690663,
+      "durationMs": 1628023,
       "totals": {
         "files": 3011,
-        "subtests": 120404,
-        "pass": 104635,
-        "needs-layout": 392,
-        "needs-navigation": 1284,
-        "real-gap": 13302,
-        "harness-limitation": 791,
+        "subtests": 120440,
+        "pass": 104736,
+        "needs-layout": 387,
+        "needs-navigation": 1280,
+        "real-gap": 13249,
+        "harness-limitation": 788,
         "unexpected": 0,
         "pass-record": 0,
         "unclassified": 0
@@ -28,10 +28,10 @@
         "css/cssom": {
           "files": 271,
           "subtests": 2126,
-          "pass": 1795,
+          "pass": 1804,
           "needs-layout": 5,
           "needs-navigation": 19,
-          "real-gap": 300,
+          "real-gap": 291,
           "harness-limitation": 7,
           "unexpected": 0,
           "pass-record": 0,
@@ -40,10 +40,10 @@
         "css/selectors": {
           "files": 300,
           "subtests": 5988,
-          "pass": 4603,
+          "pass": 4605,
           "needs-layout": 48,
           "needs-navigation": 0,
-          "real-gap": 1286,
+          "real-gap": 1284,
           "harness-limitation": 51,
           "unexpected": 0,
           "pass-record": 0,
@@ -52,10 +52,10 @@
         "custom-elements": {
           "files": 204,
           "subtests": 4728,
-          "pass": 3959,
+          "pass": 3961,
           "needs-layout": 0,
           "needs-navigation": 32,
-          "real-gap": 665,
+          "real-gap": 663,
           "harness-limitation": 72,
           "unexpected": 0,
           "pass-record": 0,
@@ -63,8 +63,8 @@
         },
         "dom/events": {
           "files": 182,
-          "subtests": 802,
-          "pass": 626,
+          "subtests": 829,
+          "pass": 653,
           "needs-layout": 19,
           "needs-navigation": 35,
           "real-gap": 93,
@@ -76,8 +76,8 @@
         "dom/nodes": {
           "files": 369,
           "subtests": 10790,
-          "pass": 8478,
-          "needs-layout": 14,
+          "pass": 8482,
+          "needs-layout": 10,
           "needs-navigation": 596,
           "real-gap": 1691,
           "harness-limitation": 11,
@@ -159,12 +159,12 @@
         },
         "html/semantics/forms": {
           "files": 522,
-          "subtests": 4713,
-          "pass": 3814,
+          "subtests": 4717,
+          "pass": 3864,
           "needs-layout": 23,
-          "needs-navigation": 65,
-          "real-gap": 555,
-          "harness-limitation": 256,
+          "needs-navigation": 61,
+          "real-gap": 516,
+          "harness-limitation": 253,
           "unexpected": 0,
           "pass-record": 0,
           "unclassified": 0
@@ -183,11 +183,11 @@
         },
         "intersection-observer": {
           "files": 161,
-          "subtests": 344,
-          "pass": 82,
-          "needs-layout": 214,
+          "subtests": 349,
+          "pass": 89,
+          "needs-layout": 213,
           "needs-navigation": 41,
-          "real-gap": 7,
+          "real-gap": 6,
           "harness-limitation": 0,
           "unexpected": 0,
           "pass-record": 0,
@@ -1070,7 +1070,7 @@
             {
               "name": "Can't serialize shorthand when longhands are set to different css-wide keywords",
               "status": "FAIL",
-              "message": "assert_array_equals: lengths differ, expected array [] length 0, got [[\"scroll-margin\", \"scroll-margin-top\", \"inherit initial initial\"], [\"scroll-margin\", \"scro",
+              "message": "assert_array_equals: lengths differ, expected array [] length 0, got [[\"contain-intrinsic-size\", \"contain-intrinsic-width\", \"inherit initial\"], [\"contain-intrin",
               "classification": "real-gap"
             }
           ]
@@ -1227,7 +1227,7 @@
             {
               "name": "Custom properties are included in computed style",
               "status": "FAIL",
-              "message": "assert_equals: Should show up in .length expected 337 but got 336",
+              "message": "assert_equals: Should show up in .length expected 342 but got 341",
               "classification": "real-gap"
             }
           ]
@@ -1668,9 +1668,9 @@
           "file": "css/cssom/font-family-serialization-001.html",
           "harness": "OK",
           "subtests": 27,
-          "pass": 9,
+          "pass": 18,
           "failureCounts": {
-            "real-gap": 18
+            "real-gap": 9
           },
           "failureSamples": [
             {
@@ -4601,18 +4601,7 @@
           "file": "css/selectors/focus-within-009.html",
           "harness": "OK",
           "subtests": 12,
-          "pass": 11,
-          "failureCounts": {
-            "real-gap": 1
-          },
-          "failureSamples": [
-            {
-              "name": "Move 'target1' in 'container2'",
-              "status": "FAIL",
-              "message": "assert_array_equals: lengths differ, expected array [] length 0, got [\"html\", \"body\", \"test\", \"container2\", \"target1\"] length 5",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 12
         },
         {
           "file": "css/selectors/focus-within-display-none-001.html",
@@ -4624,18 +4613,7 @@
           "file": "css/selectors/focus-within-focus-move.html",
           "harness": "OK",
           "subtests": 1,
-          "pass": 0,
-          "failureCounts": {
-            "real-gap": 1
-          },
-          "failureSamples": [
-            {
-              "name": "Moving focus from its own focus() call doesn't leave stale :focus-within state",
-              "status": "FAIL",
-              "message": "assert_equals: activeElement after trying to focus sibling expected Element node <input id=\"outside\"></input> but got Element node <input id=\"tab\"></input>",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 1
         },
         {
           "file": "css/selectors/focus-within-removal.html",
@@ -7819,18 +7797,7 @@
           "file": "custom-elements/form-associated/disabled-delegatesFocus.html",
           "harness": "OK",
           "subtests": 1,
-          "pass": 0,
-          "failureCounts": {
-            "real-gap": 1
-          },
-          "failureSamples": [
-            {
-              "name": "Focus events fire on disabled form-associated custom elements with delegatesFocus",
-              "status": "FAIL",
-              "message": "assert_true: FocusOut event propagated through control expected true got false",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 1
         },
         {
           "file": "custom-elements/form-associated/ElementInternals-behavior-accessibility.tentative.html",
@@ -8116,21 +8083,15 @@
           "file": "custom-elements/form-associated/form-disabled-callback.html",
           "harness": "OK",
           "subtests": 10,
-          "pass": 8,
+          "pass": 9,
           "failureCounts": {
-            "real-gap": 2
+            "real-gap": 1
           },
           "failureSamples": [
             {
               "name": "Relationship with FIELDSET",
               "status": "FAIL",
               "message": "assert_array_equals: lengths differ, expected array [true, false, true, false, true] length 5, got [true, false, true] length 3",
-              "classification": "real-gap"
-            },
-            {
-              "name": "A disabled form-associated custom element should not provide an entry for it",
-              "status": "FAIL",
-              "message": "assert_equals: expected (object) null but got (string) \"my-control-value\"",
               "classification": "real-gap"
             }
           ]
@@ -13265,24 +13226,21 @@
         },
         {
           "file": "dom/events/webkit-animation-end-event.html",
-          "harness": "TIMEOUT",
-          "harnessMessage": "runner timeout",
-          "subtests": 4,
-          "pass": 4
+          "harness": "OK",
+          "subtests": 13,
+          "pass": 13
         },
         {
           "file": "dom/events/webkit-animation-iteration-event.html",
-          "harness": "TIMEOUT",
-          "harnessMessage": "runner timeout",
-          "subtests": 4,
-          "pass": 4
+          "harness": "OK",
+          "subtests": 13,
+          "pass": 13
         },
         {
           "file": "dom/events/webkit-animation-start-event.html",
-          "harness": "TIMEOUT",
-          "harnessMessage": "runner timeout",
-          "subtests": 4,
-          "pass": 4
+          "harness": "OK",
+          "subtests": 13,
+          "pass": 13
         },
         {
           "file": "dom/events/webkit-transition-end-event.html",
@@ -15385,8 +15343,7 @@
         },
         {
           "file": "dom/nodes/moveBefore/continue-css-transition-left-pseudo.html",
-          "harness": "TIMEOUT",
-          "harnessMessage": "runner timeout",
+          "harness": "OK",
           "subtests": 1,
           "pass": 0,
           "failureCounts": {
@@ -15394,53 +15351,28 @@
           },
           "failureSamples": [
             {
-              "name": "(harness)",
-              "status": "TIMEOUT",
-              "message": "runner timeout",
+              "name": "Node.moveBefore should preserve CSS transition state on pseudo-elements (left)",
+              "status": "FAIL",
+              "message": "assert_equals: expected \"200px\" but got \"400px\"",
               "classification": "needs-layout"
             }
           ]
         },
         {
           "file": "dom/nodes/moveBefore/continue-css-transition-left.html",
-          "harness": "TIMEOUT",
-          "harnessMessage": "runner timeout",
+          "harness": "OK",
           "subtests": 1,
-          "pass": 0,
-          "failureCounts": {
-            "needs-layout": 1
-          },
-          "failureSamples": [
-            {
-              "name": "(harness)",
-              "status": "TIMEOUT",
-              "message": "runner timeout",
-              "classification": "needs-layout"
-            }
-          ]
+          "pass": 1
         },
         {
           "file": "dom/nodes/moveBefore/continue-css-transition-transform-pseudo.html",
-          "harness": "TIMEOUT",
-          "harnessMessage": "runner timeout",
+          "harness": "OK",
           "subtests": 1,
-          "pass": 0,
-          "failureCounts": {
-            "needs-layout": 1
-          },
-          "failureSamples": [
-            {
-              "name": "(harness)",
-              "status": "TIMEOUT",
-              "message": "runner timeout",
-              "classification": "needs-layout"
-            }
-          ]
+          "pass": 1
         },
         {
           "file": "dom/nodes/moveBefore/continue-css-transition-transform.html",
-          "harness": "TIMEOUT",
-          "harnessMessage": "runner timeout",
+          "harness": "OK",
           "subtests": 1,
           "pass": 0,
           "failureCounts": {
@@ -15448,9 +15380,9 @@
           },
           "failureSamples": [
             {
-              "name": "(harness)",
-              "status": "TIMEOUT",
-              "message": "runner timeout",
+              "name": "Node.moveBefore should preserve CSS transition state (transform)",
+              "status": "FAIL",
+              "message": "assert_equals: expected 200 but got 0",
               "classification": "needs-layout"
             }
           ]
@@ -15493,39 +15425,15 @@
         },
         {
           "file": "dom/nodes/moveBefore/css-transition-cross-shadow.html",
-          "harness": "TIMEOUT",
-          "harnessMessage": "runner timeout",
+          "harness": "OK",
           "subtests": 1,
-          "pass": 0,
-          "failureCounts": {
-            "needs-layout": 1
-          },
-          "failureSamples": [
-            {
-              "name": "(harness)",
-              "status": "TIMEOUT",
-              "message": "runner timeout",
-              "classification": "needs-layout"
-            }
-          ]
+          "pass": 1
         },
         {
           "file": "dom/nodes/moveBefore/css-transition-to-disconnected-document.html",
-          "harness": "TIMEOUT",
-          "harnessMessage": "runner timeout",
+          "harness": "OK",
           "subtests": 1,
-          "pass": 0,
-          "failureCounts": {
-            "needs-layout": 1
-          },
-          "failureSamples": [
-            {
-              "name": "(harness)",
-              "status": "TIMEOUT",
-              "message": "runner timeout",
-              "classification": "needs-layout"
-            }
-          ]
+          "pass": 1
         },
         {
           "file": "dom/nodes/moveBefore/css-transition-trigger.html",
@@ -26878,18 +26786,7 @@
           "harness": "TIMEOUT",
           "harnessMessage": "runner timeout",
           "subtests": 1,
-          "pass": 0,
-          "failureCounts": {
-            "needs-navigation": 1
-          },
-          "failureSamples": [
-            {
-              "name": "Empty <input type=file> is still added to the form's entry list",
-              "status": "FAIL",
-              "message": "assert_equals: type expected \"application/octet-stream\" but got \"\"",
-              "classification": "needs-navigation"
-            }
-          ]
+          "pass": 1
         },
         {
           "file": "html/semantics/forms/form-submission-0/form-data-set-usv.html",
@@ -27555,24 +27452,7 @@
           "harness": "TIMEOUT",
           "harnessMessage": "runner timeout",
           "subtests": 2,
-          "pass": 0,
-          "failureCounts": {
-            "harness-limitation": 2
-          },
-          "failureSamples": [
-            {
-              "name": "<input type=\"checkbox\"> click()",
-              "status": "FAIL",
-              "message": "assert_equals: input composed expected true but got false",
-              "classification": "harness-limitation"
-            },
-            {
-              "name": "<input type=\"radio\"> click()",
-              "status": "FAIL",
-              "message": "assert_equals: input composed expected true but got false",
-              "classification": "harness-limitation"
-            }
-          ]
+          "pass": 2
         },
         {
           "file": "html/semantics/forms/resetting-a-form/reset-event.html",
@@ -27963,18 +27843,7 @@
           "file": "html/semantics/forms/the-button-element/button-menu-historical.html",
           "harness": "OK",
           "subtests": 2,
-          "pass": 1,
-          "failureCounts": {
-            "real-gap": 1
-          },
-          "failureSamples": [
-            {
-              "name": "button.type reflects properly",
-              "status": "FAIL",
-              "message": "assert_equals: The type property must reflect as its invalid value default of submit expected \"submit\" but got \"menu\"",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 2
         },
         {
           "file": "html/semantics/forms/the-button-element/button-setcustomvalidity.html",
@@ -28010,34 +27879,17 @@
           "file": "html/semantics/forms/the-button-element/button-type-enumerated-ascii-case-insensitive.html",
           "harness": "OK",
           "subtests": 2,
-          "pass": 1,
-          "failureCounts": {
-            "real-gap": 1
-          },
-          "failureSamples": [
-            {
-              "name": "keyword reset",
-              "status": "FAIL",
-              "message": "assert_equals: mixed case valid expected \"reset\" but got \"submit\"",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 2
         },
         {
           "file": "html/semantics/forms/the-button-element/button-type.html",
           "harness": "OK",
           "subtests": 5,
-          "pass": 2,
+          "pass": 3,
           "failureCounts": {
-            "real-gap": 3
+            "real-gap": 2
           },
           "failureSamples": [
-            {
-              "name": "a button's type should stay within the range of valid values",
-              "status": "FAIL",
-              "message": "assert_equals: expected \"reset\" but got \"submit\"",
-              "classification": "real-gap"
-            },
             {
               "name": "a button in auto state with a command or commandfor attribute should return button type",
               "status": "FAIL",
@@ -28062,18 +27914,7 @@
           "file": "html/semantics/forms/the-button-element/button-validation.html",
           "harness": "OK",
           "subtests": 6,
-          "pass": 5,
-          "failureCounts": {
-            "real-gap": 1
-          },
-          "failureSamples": [
-            {
-              "name": "historical menu type attribute",
-              "status": "FAIL",
-              "message": "assert_equals: expected \"submit\" but got \"menu\"",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 6
         },
         {
           "file": "html/semantics/forms/the-button-element/button-validationmessage.html",
@@ -28334,7 +28175,7 @@
             {
               "name": "form autocomplete attribute missing",
               "status": "FAIL",
-              "message": "assert_equals: expected \"on\" but got \"\"",
+              "message": "assert_equals: expected \"\" but got \"foobar\"",
               "classification": "real-gap"
             },
             {
@@ -28361,17 +28202,11 @@
           "file": "html/semantics/forms/the-form-element/form-elements-filter.html",
           "harness": "OK",
           "subtests": 2,
-          "pass": 0,
+          "pass": 1,
           "failureCounts": {
-            "needs-navigation": 2
+            "needs-navigation": 1
           },
           "failureSamples": [
-            {
-              "name": "form.elements must contain all listed elements with the form owner",
-              "status": "FAIL",
-              "message": "assert_array_equals: expected property 0 to be \"before-button1\" but got \"button1\" (expected array [\"before-button1\", \"before-fieldset1\", \"before-object1\", \"befo",
-              "classification": "needs-navigation"
-            },
             {
               "name": "form.elements only includes elements from the same shadow tree",
               "status": "FAIL",
@@ -28407,21 +28242,15 @@
           "file": "html/semantics/forms/the-form-element/form-elements-matches.html",
           "harness": "OK",
           "subtests": 2,
-          "pass": 0,
+          "pass": 1,
           "failureCounts": {
-            "real-gap": 2
+            "real-gap": 1
           },
           "failureSamples": [
             {
-              "name": "input type=image should not be present in the form.elements collection",
-              "status": "FAIL",
-              "message": "assert_equals: expected 0 but got 1",
-              "classification": "real-gap"
-            },
-            {
               "name": "form.elements should include elements whose name starts with a number",
               "status": "FAIL",
-              "message": "assert_equals: [0] expected Element node <input name=\"2\"></input> but got Element node <input type=\"image\"></input>",
+              "message": "assert_equals: [2] expected (undefined) undefined but got (object) Element node <input name=\"2\"></input>",
               "classification": "real-gap"
             }
           ]
@@ -28516,9 +28345,9 @@
           "file": "html/semantics/forms/the-form-element/form-nameditem.html",
           "harness": "OK",
           "subtests": 17,
-          "pass": 10,
+          "pass": 11,
           "failureCounts": {
-            "needs-navigation": 7
+            "needs-navigation": 6
           },
           "failureSamples": [
             {
@@ -28528,15 +28357,15 @@
               "classification": "needs-navigation"
             },
             {
-              "name": "All listed elements except input type=image should be present in the form",
-              "status": "FAIL",
-              "message": "assert_equals: expected (undefined) undefined but got (object) Element node <input type=\"image\" name=\"l23\"></input>",
-              "classification": "needs-navigation"
-            },
-            {
               "name": "Named elements should override builtins",
               "status": "FAIL",
               "message": "assert_equals: expected (object) Element node <input type=\"radio\" name=\"addEventListener\"></input> but got (function) function \"addEventListener(type, listener,",
+              "classification": "needs-navigation"
+            },
+            {
+              "name": "The form attribute should be taken into account for named getters (multiple elements)",
+              "status": "FAIL",
+              "message": "assert_equals: expected (object) [Element node <input form=\"c\" name=\"d\"></input>, Element node <input form=\"c\" name=\"d\"></input>] but got (undefined) undefined",
               "classification": "needs-navigation"
             }
           ]
@@ -28545,18 +28374,7 @@
           "file": "html/semantics/forms/the-form-element/form-requestsubmit.html",
           "harness": "OK",
           "subtests": 10,
-          "pass": 9,
-          "failureCounts": {
-            "needs-navigation": 1
-          },
-          "failureSamples": [
-            {
-              "name": "requestSubmit() should accept button[type=submit], input[type=submit], and input[type=image]",
-              "status": "FAIL",
-              "message": "assert_equals: expected 5 but got 6",
-              "classification": "needs-navigation"
-            }
-          ]
+          "pass": 10
         },
         {
           "file": "html/semantics/forms/the-input-element/button.html",
@@ -28721,18 +28539,7 @@
           "file": "html/semantics/forms/the-input-element/checkbox.html",
           "harness": "OK",
           "subtests": 6,
-          "pass": 5,
-          "failureCounts": {
-            "real-gap": 1
-          },
-          "failureSamples": [
-            {
-              "name": "click on mutable checkbox fires a click event, then an input event, then a change event",
-              "status": "FAIL",
-              "message": "assert_true: click()-initiated event should be trusted expected true got false",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 6
         },
         {
           "file": "html/semantics/forms/the-input-element/click-user-gesture.html",
@@ -28803,27 +28610,27 @@
           "file": "html/semantics/forms/the-input-element/color.html",
           "harness": "OK",
           "subtests": 28,
-          "pass": 15,
+          "pass": 19,
           "failureCounts": {
-            "real-gap": 13
+            "real-gap": 9
           },
           "failureSamples": [
             {
-              "name": "Valid simple color: 4 characters long",
+              "name": "Valid color: keyword crimson",
               "status": "FAIL",
-              "message": "assert_equals: expected \"#ffffff\" but got \"#000000\"",
+              "message": "assert_equals: expected \"#dc143c\" but got \"#000000\"",
               "classification": "real-gap"
             },
             {
-              "name": "Valid color: leading space",
+              "name": "Valid color: keyword bisque",
               "status": "FAIL",
-              "message": "assert_equals: expected \"#ffffff\" but got \"#000000\"",
+              "message": "assert_equals: expected \"#ffe4c4\" but got \"#000000\"",
               "classification": "real-gap"
             },
             {
-              "name": "Valid color: trailing space",
+              "name": "Valid color: rgb(1,1,1)",
               "status": "FAIL",
-              "message": "assert_equals: expected \"#ffffff\" but got \"#000000\"",
+              "message": "assert_equals: expected \"#010101\" but got \"#000000\"",
               "classification": "real-gap"
             }
           ]
@@ -28832,9 +28639,9 @@
           "file": "html/semantics/forms/the-input-element/color.window.js",
           "harness": "OK",
           "subtests": 196,
-          "pass": 11,
+          "pass": 19,
           "failureCounts": {
-            "real-gap": 185
+            "real-gap": 177
           },
           "failureSamples": [
             {
@@ -29448,30 +29255,7 @@
           "file": "html/semantics/forms/the-input-element/input-valueasnumber-typeerror.html",
           "harness": "OK",
           "subtests": 4,
-          "pass": 0,
-          "failureCounts": {
-            "real-gap": 4
-          },
-          "failureSamples": [
-            {
-              "name": "valueAsNumber = Infinity (input type does apply)",
-              "status": "FAIL",
-              "message": "assert_throws_js: function \"() => input.valueAsNumber = value\" did not throw",
-              "classification": "real-gap"
-            },
-            {
-              "name": "valueAsNumber = -Infinity (input type does apply)",
-              "status": "FAIL",
-              "message": "assert_throws_js: function \"() => input.valueAsNumber = value\" did not throw",
-              "classification": "real-gap"
-            },
-            {
-              "name": "valueAsNumber = Infinity (input type does not apply)",
-              "status": "FAIL",
-              "message": "assert_throws_js: function \"() => input.valueAsNumber = value\" threw object \"InvalidStateError: Failed to set the 'valueAsNumber' property on 'HTMLInputElement'",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 4
         },
         {
           "file": "html/semantics/forms/the-input-element/input-valueasnumber.html",
@@ -29531,41 +29315,13 @@
           "file": "html/semantics/forms/the-input-element/maxlength.html",
           "harness": "OK",
           "subtests": 5,
-          "pass": 4,
-          "failureCounts": {
-            "real-gap": 1
-          },
-          "failureSamples": [
-            {
-              "name": "Assigning negative integer throws IndexSizeError",
-              "status": "FAIL",
-              "message": "assert_throws_dom: function \"function() {\n              document.getElementById(\"assign-negative\").maxLength = -5;\n            }\" did not throw",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 5
         },
         {
           "file": "html/semantics/forms/the-input-element/minlength.html",
           "harness": "OK",
           "subtests": 5,
-          "pass": 3,
-          "failureCounts": {
-            "real-gap": 2
-          },
-          "failureSamples": [
-            {
-              "name": "Negative minlength is always -1",
-              "status": "FAIL",
-              "message": "assert_equals: expected -1 but got -5",
-              "classification": "real-gap"
-            },
-            {
-              "name": "Assigning negative integer throws IndexSizeError",
-              "status": "FAIL",
-              "message": "assert_throws_dom: function \"function() {\n              document.getElementById(\"assign-negative\").minLength = -5;\n            }\" did not throw",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 5
         },
         {
           "file": "html/semantics/forms/the-input-element/month.html",
@@ -29910,18 +29666,7 @@
           "file": "html/semantics/forms/the-input-element/radio.html",
           "harness": "OK",
           "subtests": 12,
-          "pass": 11,
-          "failureCounts": {
-            "real-gap": 1
-          },
-          "failureSamples": [
-            {
-              "name": "click on mutable radio fires click event, then input event, then change event",
-              "status": "FAIL",
-              "message": "assert_true: input event should be trusted expected true got false",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 12
         },
         {
           "file": "html/semantics/forms/the-input-element/range-2.html",
@@ -30258,10 +30003,9 @@
         },
         {
           "file": "html/semantics/forms/the-label-element/forward-focus-to-associated-element.html",
-          "harness": "TIMEOUT",
-          "harnessMessage": "runner timeout",
-          "subtests": 2,
-          "pass": 2
+          "harness": "OK",
+          "subtests": 6,
+          "pass": 6
         },
         {
           "file": "html/semantics/forms/the-label-element/label-attributes.sub.html",
@@ -30906,17 +30650,11 @@
           "file": "html/semantics/forms/the-select-element/customizable-select/nested-options.html",
           "harness": "OK",
           "subtests": 3,
-          "pass": 1,
+          "pass": 2,
           "failureCounts": {
-            "harness-limitation": 2
+            "harness-limitation": 1
           },
           "failureSamples": [
-            {
-              "name": "Nested <options> not should be listed in <select> IDLs.",
-              "status": "FAIL",
-              "message": "assert_equals: select.options.length expected 1 but got 2",
-              "classification": "harness-limitation"
-            },
             {
               "name": "Showing the popup with nested <option>s should not crash.",
               "status": "FAIL",
@@ -30981,18 +30719,7 @@
           "file": "html/semantics/forms/the-select-element/customizable-select/option-list-wrapped-optgroup.html",
           "harness": "OK",
           "subtests": 2,
-          "pass": 1,
-          "failureCounts": {
-            "real-gap": 1
-          },
-          "failureSamples": [
-            {
-              "name": "nested optgroups inside wrapper still excluded from option list",
-              "status": "FAIL",
-              "message": "assert_equals: option inside nested optgroups inside wrapper should not be in option list expected 0 but got 1",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 2
         },
         {
           "file": "html/semantics/forms/the-select-element/customizable-select/option-list.html",
@@ -31006,7 +30733,7 @@
             {
               "name": "select's option list should not include descendants of options, hrs, or nested optgroups.",
               "status": "FAIL",
-              "message": "assert_equals: parentSelect.length expected 0 but got 7",
+              "message": "assert_equals: childSelect.length expected 3 but got 4",
               "classification": "real-gap"
             }
           ]
@@ -32220,7 +31947,7 @@
             {
               "name": "An option cloned into a selectedcontent element is not in the select's list of options",
               "status": "FAIL",
-              "message": "assert_equals: select.options excludes the clone expected 1 but got 3",
+              "message": "assert_equals: select.options excludes the clone expected 1 but got 2",
               "classification": "real-gap"
             }
           ]
@@ -33062,17 +32789,11 @@
           "file": "html/semantics/forms/the-select-element/select-selectedOptions-nesting.window.js",
           "harness": "OK",
           "subtests": 11,
-          "pass": 0,
+          "pass": 8,
           "failureCounts": {
-            "real-gap": 11
+            "real-gap": 3
           },
           "failureSamples": [
-            {
-              "name": "<select> containing <option><option selected>",
-              "status": "FAIL",
-              "message": "assert_equals: expected Element node <option>1</option> but got Element node <option selected=\"\">2</option>",
-              "classification": "real-gap"
-            },
             {
               "name": "<select> containing <hr><option selected>",
               "status": "FAIL",
@@ -33080,9 +32801,15 @@
               "classification": "real-gap"
             },
             {
-              "name": "<select> containing <select><option selected>",
+              "name": "<select><optgroup> containing <hr><option selected>",
               "status": "FAIL",
               "message": "assert_equals: expected Element node <option>1</option> but got Element node <option selected=\"\">2</option>",
+              "classification": "real-gap"
+            },
+            {
+              "name": "<select><div><optgroup><div> containing <hr><option selected>",
+              "status": "FAIL",
+              "message": "assert_equals: expected 1 but got 2",
               "classification": "real-gap"
             }
           ]
@@ -33395,47 +33122,13 @@
           "file": "html/semantics/forms/the-textarea-element/textarea-maxlength.html",
           "harness": "OK",
           "subtests": 5,
-          "pass": 3,
-          "failureCounts": {
-            "real-gap": 2
-          },
-          "failureSamples": [
-            {
-              "name": "Negative maxlength is always -1",
-              "status": "FAIL",
-              "message": "assert_equals: expected -1 but got -5",
-              "classification": "real-gap"
-            },
-            {
-              "name": "Assigning negative integer throws IndexSizeError",
-              "status": "FAIL",
-              "message": "assert_throws_dom: function \"function () {\n          document.getElementById(\"assign-negative\").maxLength = -5;\n        }\" did not throw",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 5
         },
         {
           "file": "html/semantics/forms/the-textarea-element/textarea-minlength.html",
           "harness": "OK",
           "subtests": 5,
-          "pass": 3,
-          "failureCounts": {
-            "real-gap": 2
-          },
-          "failureSamples": [
-            {
-              "name": "Negative minlength is always -1",
-              "status": "FAIL",
-              "message": "assert_equals: expected -1 but got -5",
-              "classification": "real-gap"
-            },
-            {
-              "name": "Assigning negative integer throws IndexSizeError",
-              "status": "FAIL",
-              "message": "assert_throws_dom: function \"function () {\n          document.getElementById(\"assign-negative\").minLength = -5;\n        }\" did not throw",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 5
         },
         {
           "file": "html/semantics/forms/the-textarea-element/textarea-placeholder-lineheight.html",
@@ -37630,7 +37323,7 @@
             {
               "name": "An empty rootMargin string is interpreted as a margin of size zero",
               "status": "FAIL",
-              "message": "IntersectionObserver rootMargin must use px or % lengths.",
+              "message": "Cannot read properties of null (reading 'left')",
               "classification": "needs-layout"
             }
           ]
@@ -38098,19 +37791,8 @@
         {
           "file": "intersection-observer/observer-attributes.html",
           "harness": "OK",
-          "subtests": 4,
-          "pass": 3,
-          "failureCounts": {
-            "needs-layout": 1
-          },
-          "failureSamples": [
-            {
-              "name": "Observer attribute getters.",
-              "status": "FAIL",
-              "message": "IntersectionObserver rootMargin must use px or % lengths.",
-              "classification": "needs-layout"
-            }
-          ]
+          "subtests": 9,
+          "pass": 9
         },
         {
           "file": "intersection-observer/observer-callback-arguments.html",
@@ -38122,17 +37804,11 @@
           "file": "intersection-observer/observer-exceptions.html",
           "harness": "OK",
           "subtests": 9,
-          "pass": 2,
+          "pass": 3,
           "failureCounts": {
-            "real-gap": 7
+            "real-gap": 6
           },
           "failureSamples": [
-            {
-              "name": "IntersectionObserver constructor with { threshold: [\"foo\"] }",
-              "status": "FAIL",
-              "message": "assert_throws_js: function \"function() {\n    new IntersectionObserver(e => {}, {threshold: [\"foo\"]})\n  }\" threw object \"RangeError: IntersectionObserver thresho",
-              "classification": "real-gap"
-            },
             {
               "name": "IntersectionObserver constructor with { rootMargin: \"1\" }",
               "status": "FAIL",
@@ -38143,6 +37819,12 @@
               "name": "IntersectionObserver constructor with { rootMargin: \"2em\" }",
               "status": "FAIL",
               "message": "assert_throws_dom: function \"function() {\n    new IntersectionObserver(e => {}, {rootMargin: \"2em\"})\n  }\" threw object \"SyntaxError: IntersectionObserver rootMa",
+              "classification": "real-gap"
+            },
+            {
+              "name": "IntersectionObserver constructor with { rootMargin: \"auto\" }",
+              "status": "FAIL",
+              "message": "assert_throws_dom: function \"function() {\n    new IntersectionObserver(e => {}, {rootMargin: \"auto\"})\n  }\" threw object \"SyntaxError: IntersectionObserver rootM",
               "classification": "real-gap"
             }
           ]
@@ -40526,7 +40208,7 @@
             {
               "name": "Single fragment",
               "status": "FAIL",
-              "message": "assert_unreached: Missing ResizeObserver notification Reached unreachable code",
+              "message": "assert_equals: fragment #1 inline size expected 50 but got 0",
               "classification": "needs-layout"
             },
             {
@@ -40960,7 +40642,7 @@
             {
               "name": "contentRect, contentBoxSize and borderBoxSize are not rounded",
               "status": "FAIL",
-              "message": "assert_approx_equals: zoom: 3 contentRect.left expected 2 +/- 0.001 but got 0",
+              "message": "assert_approx_equals: zoom: 3 contentRect.width expected 96.33333333333333 +/- 0.001 but got 0",
               "classification": "needs-layout"
             },
             {
@@ -42887,7 +42569,7 @@
             {
               "name": "select the entire input should result all the content",
               "status": "FAIL",
-              "message": "assert_equals: expected Element node <input id=\"textInput\" value=\"This is a text\"></input> but got Element node <input id=\"dummyInput\"></input>",
+              "message": "assert_equals: expected \"This is a text\" but got \"\"",
               "classification": "harness-limitation"
             },
             {
@@ -42899,7 +42581,7 @@
             {
               "name": "select the entire textarea should result all the content",
               "status": "FAIL",
-              "message": "assert_equals: expected Element node <textarea id=\"textArea\" rows=\"5\" cols=\"40\">\n  Line one\n  ... but got Element node <input id=\"dummyInput\"></input>",
+              "message": "assert_equals: expected \"\\n  Line one\\n  Line two\\n\\n  \" but got \"\"",
               "classification": "harness-limitation"
             }
           ]

@@ -11377,12 +11377,7 @@
       "(harness)"
     ]
   },
-  "dom/nodes/moveBefore/css-transition-cross-shadow.html": {
-    "pass": [],
-    "fail": [
-      "Moving an element with a transition across shadow boundaries preserves the transition"
-    ]
-  },
+  "dom/nodes/moveBefore/css-transition-cross-shadow.html": 1,
   "dom/nodes/moveBefore/css-transition-to-disconnected-document.html": 1,
   "dom/nodes/moveBefore/css-transition-trigger.html": {
     "pass": [],
