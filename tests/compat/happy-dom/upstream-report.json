@@ -4,7 +4,7 @@
     "license": "MIT",
     "commit": "cd6f87ff6bcf9636294272e49c8265d12d8439ec"
   },
-  "generatedAt": "2026-12-04T01:35:18.142Z",
+  "generatedAt": "2026-12-04T03:07:01.578Z",
   "runner": {
     "command": "scripts/happy-dom-upstream-compat.mjs",
     "areas": [
@@ -40,8 +40,8 @@
     "areas": 21,
     "files": 211,
     "total": 5463,
-    "pass": 5227,
-    "expectedFail": 236,
+    "pass": 5207,
+    "expectedFail": 256,
     "outOfScope": 0,
     "unexpectedFail": 0,
     "skipped": 0
@@ -53,8 +53,8 @@
       "files": 167,
       "tests": {
         "total": 4020,
-        "pass": 3873,
-        "expectedFail": 147,
+        "pass": 3853,
+        "expectedFail": 167,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
@@ -327,7 +327,7 @@
         "area": "packages/happy-dom/test/nodes",
         "status": "expected-fail",
         "category": "behavior-mismatch",
-        "count": 115
+        "count": 135
       },
       {
         "area": "packages/happy-dom/test/nodes",
@@ -431,7 +431,13 @@
         "file": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElement.test.ts",
         "status": "expected-fail",
         "category": "behavior-mismatch",
-        "count": 18
+        "count": 21
+      },
+      {
+        "file": "packages/happy-dom/test/nodes/html-form-element/HTMLFormElement.test.ts",
+        "status": "expected-fail",
+        "category": "behavior-mismatch",
+        "count": 15
       },
       {
         "file": "packages/happy-dom/test/query-selector/QuerySelector.test.ts",
@@ -470,6 +476,12 @@
         "count": 8
       },
       {
+        "file": "packages/happy-dom/test/nodes/html-text-area-element/HTMLTextAreaElement.test.ts",
+        "status": "expected-fail",
+        "category": "behavior-mismatch",
+        "count": 8
+      },
+      {
         "file": "packages/happy-dom/test/nodes/svg-fe-composite-element/SVGFECompositeElement.test.ts",
         "status": "expected-fail",
         "category": "missing-api",
@@ -486,12 +498,6 @@
         "status": "expected-fail",
         "category": "behavior-mismatch",
         "count": 7
-      },
-      {
-        "file": "packages/happy-dom/test/nodes/html-form-element/HTMLFormElement.test.ts",
-        "status": "expected-fail",
-        "category": "behavior-mismatch",
-        "count": 6
       },
       {
         "file": "packages/happy-dom/test/nodes/html-table-cell-element/HTMLTableCellElement.test.ts",
@@ -530,13 +536,13 @@
         "count": 4
       },
       {
-        "file": "packages/happy-dom/test/nodes/html-element/HTMLElement.test.ts",
+        "file": "packages/happy-dom/test/nodes/html-button-element/HTMLButtonElement.test.ts",
         "status": "expected-fail",
         "category": "behavior-mismatch",
         "count": 4
       },
       {
-        "file": "packages/happy-dom/test/nodes/html-text-area-element/HTMLTextAreaElement.test.ts",
+        "file": "packages/happy-dom/test/nodes/html-element/HTMLElement.test.ts",
         "status": "expected-fail",
         "category": "behavior-mismatch",
         "count": 4
@@ -711,12 +717,6 @@
       },
       {
         "file": "packages/happy-dom/test/nodes/html-dialog-element/HTMLDialogElement.test.ts",
-        "status": "expected-fail",
-        "category": "missing-api",
-        "count": 1
-      },
-      {
-        "file": "packages/happy-dom/test/nodes/html-input-element/FileList.test.ts",
         "status": "expected-fail",
         "category": "missing-api",
         "count": 1
@@ -1033,7 +1033,7 @@
           "fullName": "Event get timeStamp() Returns the value returned by performance.now() at the time it was created.",
           "status": "expected-fail",
           "category": "behavior-mismatch",
-          "message": "AssertionError: expected 353.83 to be 12345 // Object.is equality"
+          "message": "AssertionError: expected 264.625 to be 12345 // Object.is equality"
         }
       ]
     },
@@ -1589,17 +1589,42 @@
     {
       "path": "packages/happy-dom/test/nodes/html-button-element/HTMLButtonElement.test.ts",
       "area": "packages/happy-dom/test/nodes",
-      "status": "pass",
+      "status": "expected-fail",
       "tests": {
         "total": 58,
-        "pass": 58,
-        "expectedFail": 0,
+        "pass": 54,
+        "expectedFail": 4,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 0,
-      "failureSamples": []
+      "failureCount": 4,
+      "failureSamples": [
+        {
+          "fullName": "HTMLButtonElement get type() Returns the attribute \"type\".",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected 'submit' to be 'menu' // Object.is equality"
+        },
+        {
+          "fullName": "HTMLButtonElement get type() Sanitizes the value before returning.",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected 'submit' to be 'menu' // Object.is equality"
+        },
+        {
+          "fullName": "HTMLButtonElement get formEnctype() Returns attribute value.",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected 'application/x-www-form-urlencoded' to be 'value' // Object.is equality"
+        },
+        {
+          "fullName": "HTMLButtonElement get formMethod() Returns attribute value.",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected 'get' to be 'value' // Object.is equality"
+        }
+      ]
     },
     {
       "path": "packages/happy-dom/test/nodes/html-canvas-element/CanvasCaptureMediaStreamTrack.test.ts",
@@ -1937,43 +1962,43 @@
       "status": "expected-fail",
       "tests": {
         "total": 59,
-        "pass": 53,
-        "expectedFail": 6,
+        "pass": 44,
+        "expectedFail": 15,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 6,
+      "failureCount": 15,
       "failureSamples": [
         {
-          "fullName": "HTMLFormElement get elements() Returns control elements.",
+          "fullName": "HTMLFormElement get encoding() Returns attribute value.",
           "status": "expected-fail",
           "category": "behavior-mismatch",
-          "message": "AssertionError: expected '' to be 'value2' // Object.is equality"
+          "message": "AssertionError: expected 'application/x-www-form-urlencoded' to be '' // Object.is equality"
         },
         {
-          "fullName": "HTMLFormElement submit() Fallbacks to set location URL when in the main frame of a detached Window.",
+          "fullName": "HTMLFormElement set encoding() Sets attribute value.",
           "status": "expected-fail",
           "category": "behavior-mismatch",
-          "message": "AssertionError: expected 'about:blank' to be 'https://localhost:3000/' // Object.is equality"
+          "message": "AssertionError: expected null to be 'value' // Object.is equality"
         },
         {
-          "fullName": "HTMLFormElement requestSubmit() Validates form and triggers a \"submit\" event when valid.",
+          "fullName": "HTMLFormElement get enctype() Returns attribute value.",
           "status": "expected-fail",
           "category": "behavior-mismatch",
-          "message": "AssertionError: expected false to be true // Object.is equality"
+          "message": "AssertionError: expected 'application/x-www-form-urlencoded' to be '' // Object.is equality"
         },
         {
-          "fullName": "HTMLFormElement requestSubmit() Fallbacks to set location URL when in the main frame of a detached Window.",
+          "fullName": "HTMLFormElement get acceptCharset() Returns attribute value.",
           "status": "expected-fail",
           "category": "behavior-mismatch",
-          "message": "AssertionError: expected 'about:blank' to be 'https://localhost:3000/' // Object.is equality"
+          "message": "AssertionError: expected '' to be 'value' // Object.is equality"
         },
         {
-          "fullName": "HTMLFormElement checkValidity() Validates the form.",
+          "fullName": "HTMLFormElement set acceptCharset() Sets attribute value.",
           "status": "expected-fail",
           "category": "behavior-mismatch",
-          "message": "AssertionError: expected +0 to be 7 // Object.is equality"
+          "message": "AssertionError: expected null to be 'value' // Object.is equality"
         }
       ]
     },
@@ -2110,13 +2135,13 @@
       "status": "expected-fail",
       "tests": {
         "total": 348,
-        "pass": 328,
-        "expectedFail": 20,
+        "pass": 325,
+        "expectedFail": 23,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 20,
+      "failureCount": 23,
       "failureSamples": [
         {
           "fullName": "HTMLInputElement get value() Returns the attribute \"value\" if type is \"text\".",
@@ -3043,43 +3068,43 @@
       "status": "expected-fail",
       "tests": {
         "total": 66,
-        "pass": 60,
-        "expectedFail": 6,
+        "pass": 56,
+        "expectedFail": 10,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 6,
+      "failureCount": 10,
       "failureSamples": [
+        {
+          "fullName": "HTMLTextAreaElement get cols() Returns attribute value.",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected 20 to be '' // Object.is equality"
+        },
+        {
+          "fullName": "HTMLTextAreaElement set cols() Sets attribute value.",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected '20' to be 'value' // Object.is equality"
+        },
+        {
+          "fullName": "HTMLTextAreaElement get rows() Returns attribute value.",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected 2 to be '' // Object.is equality"
+        },
+        {
+          "fullName": "HTMLTextAreaElement set rows() Sets attribute value.",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected '2' to be 'value' // Object.is equality"
+        },
         {
           "fullName": "HTMLTextAreaElement get inputMode() Returns attribute value.",
           "status": "expected-fail",
           "category": "behavior-mismatch",
           "message": "AssertionError: expected '' to be 'value' // Object.is equality"
-        },
-        {
-          "fullName": "HTMLTextAreaElement select() Selects all text.",
-          "status": "expected-fail",
-          "category": "missing-api",
-          "message": "TypeError: Cannot read properties of null (reading 'type')"
-        },
-        {
-          "fullName": "HTMLTextAreaElement setSelectionRange() Sets selection range.",
-          "status": "expected-fail",
-          "category": "missing-api",
-          "message": "TypeError: Cannot read properties of null (reading 'type')"
-        },
-        {
-          "fullName": "HTMLTextAreaElement setRangeText() Sets a range text with selection mode set to \"select\".",
-          "status": "expected-fail",
-          "category": "behavior-mismatch",
-          "message": "AssertionError: expected 9 to be 14 // Object.is equality"
-        },
-        {
-          "fullName": "HTMLTextAreaElement setRangeText() Sets a range text with selection mode set to \"end\".",
-          "status": "expected-fail",
-          "category": "behavior-mismatch",
-          "message": "AssertionError: expected 9 to be 14 // Object.is equality"
         }
       ]
     },
@@ -4877,7 +4902,7 @@
       "test": "Event get timeStamp() Returns the value returned by performance.now() at the time it was created.",
       "status": "expected-fail",
       "category": "behavior-mismatch",
-      "message": "AssertionError: expected 353.83 to be 12345 // Object.is equality"
+      "message": "AssertionError: expected 264.625 to be 12345 // Object.is equality"
     },
     {
       "area": "packages/happy-dom/test/event",
@@ -5073,6 +5098,38 @@
     },
     {
       "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-button-element/HTMLButtonElement.test.ts",
+      "test": "HTMLButtonElement get type() Returns the attribute \"type\".",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected 'submit' to be 'menu' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-button-element/HTMLButtonElement.test.ts",
+      "test": "HTMLButtonElement get type() Sanitizes the value before returning.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected 'submit' to be 'menu' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-button-element/HTMLButtonElement.test.ts",
+      "test": "HTMLButtonElement get formEnctype() Returns attribute value.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected 'application/x-www-form-urlencoded' to be 'value' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-button-element/HTMLButtonElement.test.ts",
+      "test": "HTMLButtonElement get formMethod() Returns attribute value.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected 'get' to be 'value' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
       "file": "packages/happy-dom/test/nodes/html-canvas-element/HTMLCanvasElement.test.ts",
       "test": "HTMLCanvasElement getContext() Returns null (not implemented yet).",
       "status": "expected-fail",
@@ -5250,6 +5307,54 @@
     {
       "area": "packages/happy-dom/test/nodes",
       "file": "packages/happy-dom/test/nodes/html-form-element/HTMLFormElement.test.ts",
+      "test": "HTMLFormElement get encoding() Returns attribute value.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected 'application/x-www-form-urlencoded' to be '' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-form-element/HTMLFormElement.test.ts",
+      "test": "HTMLFormElement set encoding() Sets attribute value.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected null to be 'value' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-form-element/HTMLFormElement.test.ts",
+      "test": "HTMLFormElement get enctype() Returns attribute value.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected 'application/x-www-form-urlencoded' to be '' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-form-element/HTMLFormElement.test.ts",
+      "test": "HTMLFormElement get acceptCharset() Returns attribute value.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected '' to be 'value' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-form-element/HTMLFormElement.test.ts",
+      "test": "HTMLFormElement set acceptCharset() Sets attribute value.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected null to be 'value' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-form-element/HTMLFormElement.test.ts",
+      "test": "HTMLFormElement get autocomplete() Returns attribute value.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected 'on' to be '' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-form-element/HTMLFormElement.test.ts",
       "test": "HTMLFormElement get elements() Returns control elements.",
       "status": "expected-fail",
       "category": "behavior-mismatch",
@@ -5262,6 +5367,30 @@
       "status": "expected-fail",
       "category": "behavior-mismatch",
       "message": "AssertionError: expected 'about:blank' to be 'https://localhost:3000/' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-form-element/HTMLFormElement.test.ts",
+      "test": "HTMLFormElement submit() Submits form as form data when method is \"PUT\".",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected 'GET' to be 'PUT' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-form-element/HTMLFormElement.test.ts",
+      "test": "HTMLFormElement submit() Submits form as form data when method is \"DELETE\".",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected 'GET' to be 'DELETE' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-form-element/HTMLFormElement.test.ts",
+      "test": "HTMLFormElement submit() Submits form as form data when method is \"PATCH\".",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected 'GET' to be 'PATCH' // Object.is equality"
     },
     {
       "area": "packages/happy-dom/test/nodes",
@@ -5354,6 +5483,14 @@
     {
       "area": "packages/happy-dom/test/nodes",
       "file": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElement.test.ts",
+      "test": "HTMLInputElement set value() Sets the value to \"#000000\" if the value is not a valid hex code and type is \"color\".",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected '#111111' to be '#000000' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElement.test.ts",
       "test": "HTMLInputElement get valueAsNumber() With valid value Should return valid number for type range",
       "status": "expected-fail",
       "category": "behavior-mismatch",
@@ -5382,6 +5519,22 @@
       "status": "expected-fail",
       "category": "behavior-mismatch",
       "message": "AssertionError: expected +0 to be 10 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElement.test.ts",
+      "test": "HTMLInputElement get formEnctype() Returns attribute value.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected 'application/x-www-form-urlencoded' to be 'value' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElement.test.ts",
+      "test": "HTMLInputElement get formMethod() Returns attribute value.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected 'get' to be 'value' // Object.is equality"
     },
     {
       "area": "packages/happy-dom/test/nodes",
@@ -5750,6 +5903,38 @@
       "status": "expected-fail",
       "category": "behavior-mismatch",
       "message": "AssertionError: expected '' to be '<div></div><b></b><span></span>' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-text-area-element/HTMLTextAreaElement.test.ts",
+      "test": "HTMLTextAreaElement get cols() Returns attribute value.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected 20 to be '' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-text-area-element/HTMLTextAreaElement.test.ts",
+      "test": "HTMLTextAreaElement set cols() Sets attribute value.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected '20' to be 'value' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-text-area-element/HTMLTextAreaElement.test.ts",
+      "test": "HTMLTextAreaElement get rows() Returns attribute value.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected 2 to be '' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-text-area-element/HTMLTextAreaElement.test.ts",
+      "test": "HTMLTextAreaElement set rows() Sets attribute value.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected '2' to be 'value' // Object.is equality"
     },
     {
       "area": "packages/happy-dom/test/nodes",
