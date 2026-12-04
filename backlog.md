@@ -233,3 +233,6 @@ Follow-ups reported by workers after the finishing rule (decisions.md 2026-12-01
 - (from t341 F41, 2026-12-04) Consider adding css/mediaqueries to the WPT manifest (292/397 now).
 - (from t319 F19, 2026-12-04) Runtime classList.toggle with 31 classes costs ~5.6 us (DOMTokenList parsing in JS) against 0.42 us for the native class write: a runtime follow-up.
 - (from t319 F19, 2026-12-04) Class index removal from the oldest entries of a list shared by tens of thousands still moves the list (6 us at 80,000); an order-keeping O(1) removal needs another structure (memory cost).
+- (from t281 F05, 2026-12-04) Decide whether to install reportError as a Vitest/Jest global (React's default onUncaughtError/onRecoverableError would then fail tests as uncaught); measure with bench:real before changing.
+- (from t281 F05, 2026-12-04) Event handler properties don't get the default-passive flag (onwheel on window): existing decision in event.ts, unverified against Chromium.
+- (from t281 F05, 2026-12-04) Object.prototype.toString of a document is '[object Document]' where Chromium says HTMLDocument (pre-existing).
