@@ -169,6 +169,100 @@ fn returns_filter_scoped_nodes_in_document_order() {
 }
 
 #[test]
+fn form_controls_follow_the_form_owner_in_tree_order() {
+    let mut store = DocumentStore::new();
+    let before = store.create_element("button");
+    let form = store.create_element("form");
+    let own = store.create_element("input");
+    let empty_attr = store.create_element("input");
+    let other_attr = store.create_element("input");
+    let nested_form = store.create_element("form");
+    let nested = store.create_element("input");
+    let nested_by_id = store.create_element("input");
+    let after = store.create_element("button");
+    store.set_attribute(form, "id", "f").unwrap();
+    store.set_attribute(before, "form", "f").unwrap();
+    store.set_attribute(after, "form", "f").unwrap();
+    store.set_attribute(nested_by_id, "form", "f").unwrap();
+    store.set_attribute(empty_attr, "form", "").unwrap();
+    store.set_attribute(other_attr, "form", "nope").unwrap();
+    store.append_child(store.body(), before).unwrap();
+    store.append_child(store.body(), form).unwrap();
+    store.append_child(form, own).unwrap();
+    store.append_child(form, empty_attr).unwrap();
+    store.append_child(form, other_attr).unwrap();
+    store.append_child(form, nested_form).unwrap();
+    store.append_child(nested_form, nested).unwrap();
+    store.append_child(nested_form, nested_by_id).unwrap();
+    store.append_child(store.body(), after).unwrap();
+
+    // Connected: a form attribute names the owner by ID (none for "" or a missing form), a
+    // control in a nested form belongs to that form, and the list is in tree order.
+    assert_eq!(
+        store.form_control_ids(form).unwrap(),
+        vec![before, own, nested_by_id, after]
+    );
+    assert_eq!(store.form_control_ids(nested_form).unwrap(), vec![nested]);
+    assert_eq!(
+        store
+            .inserted_form_control_names(nested_form, &[own])
+            .unwrap()
+            .map(|(forms, _)| forms),
+        None
+    );
+
+    // A second element with the ID earlier in the tree takes the ID: the form owns only
+    // its descendants without a form attribute.
+    let decoy = store.create_element("div");
+    store.set_attribute(decoy, "id", "f").unwrap();
+    store
+        .insert_before(store.body(), decoy, Some(before))
+        .unwrap();
+    assert_eq!(store.form_control_ids(form).unwrap(), vec![own]);
+    store.remove_child(store.body(), decoy).unwrap();
+
+    // Disconnected: form attributes don't apply, so every descendant outside a nested form
+    // belongs to the form.
+    store.remove_child(store.body(), form).unwrap();
+    assert_eq!(
+        store.form_control_ids(form).unwrap(),
+        vec![own, empty_attr, other_attr]
+    );
+}
+
+#[test]
+fn select_options_skip_nested_lists() {
+    let mut store = DocumentStore::new();
+    let select = store.create_element("select");
+    let append = |store: &mut DocumentStore, parent: crate::node::NodeId, name: &str| {
+        let id = store.create_element(name);
+        store.append_child(parent, id).unwrap();
+        id
+    };
+    let a = append(&mut store, select, "option");
+    let group = append(&mut store, select, "optgroup");
+    let b = append(&mut store, group, "option");
+    let div = append(&mut store, select, "div");
+    let c = append(&mut store, div, "option");
+    let outer_group = append(&mut store, select, "optgroup");
+    let inner_group = append(&mut store, outer_group, "optgroup");
+    append(&mut store, inner_group, "option");
+    let nested_select = append(&mut store, select, "select");
+    append(&mut store, nested_select, "option");
+    let datalist = append(&mut store, select, "datalist");
+    let listed = append(&mut store, datalist, "option");
+    let outer_option = append(&mut store, select, "option");
+    append(&mut store, outer_option, "option");
+
+    assert_eq!(
+        store.option_element_ids(select).unwrap(),
+        vec![a, b, c, outer_option]
+    );
+    // A datalist lists every option descendant.
+    assert_eq!(store.option_element_ids(datalist).unwrap(), vec![listed]);
+}
+
+#[test]
 fn collects_form_select_and_label_related_ids() {
     let mut store = DocumentStore::new();
     let form = store.create_element("form");

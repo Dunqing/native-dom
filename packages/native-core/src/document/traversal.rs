@@ -750,49 +750,122 @@ impl DocumentStore {
         Ok(count)
     }
 
+    /// A select's option list, or a datalist's (or any other root's) option descendants. A
+    /// select's list, as Chromium 158 builds it for customizable selects
+    /// (HTMLSelectElement::OptionList): option descendants in tree order, without the
+    /// descendants of an option, a nested select or datalist, or an optgroup inside another
+    /// optgroup.
     pub fn option_element_ids(&self, root: NodeId) -> Result<Vec<NodeId>, StoreError> {
-        self.node(root)?;
+        let node = self.node(root)?;
         let mut result = Vec::new();
-        self.collect_descendant_elements_matching(root, &mut result, &mut |_, element| {
-            element.local_name == html5ever::local_name!("option")
-        })?;
+        if matches!(&node.kind, NodeKind::Element(element) if element.local_name == html5ever::local_name!("select"))
+        {
+            self.collect_select_options(root, false, &mut result)?;
+        } else {
+            self.collect_descendant_elements_matching(root, &mut result, &mut |_, element| {
+                element.local_name == html5ever::local_name!("option")
+            })?;
+        }
         Ok(result)
     }
 
+    fn collect_select_options(
+        &self,
+        parent: NodeId,
+        in_optgroup: bool,
+        result: &mut Vec<NodeId>,
+    ) -> Result<(), StoreError> {
+        let mut child = self.node(parent)?.first_child;
+        while let Some(child_id) = child {
+            let node = self.node(child_id)?;
+            child = node.next_sibling;
+            let NodeKind::Element(element) = &node.kind else {
+                continue;
+            };
+            match element.local_name.as_str() {
+                "option" => result.push(child_id),
+                "select" | "datalist" => {}
+                "optgroup" if in_optgroup => {}
+                "optgroup" => self.collect_select_options(child_id, true, result)?,
+                _ => self.collect_select_options(child_id, in_optgroup, result)?,
+            }
+        }
+        Ok(())
+    }
+
+    /// The listed elements `form` owns, in tree order (the HTML Standard's "reset the form
+    /// owner"): a connected control with a `form` attribute belongs to the first element in its
+    /// tree with that ID if that is a form (none for an empty value), any other control to its
+    /// nearest ancestor form.
     pub fn form_control_ids(&self, form: NodeId) -> Result<Vec<NodeId>, StoreError> {
         let form_element = self.element_data(form)?;
         if form_element.local_name != html5ever::local_name!("form") {
             return Err(StoreError::InvalidNode(form));
         }
-
+        let connected = self.is_connected(form)?;
+        let root = self.root_node(form)?;
         let form_id = form_element
             .attributes
             .get("id")
-            .map(str::to_owned)
-            .unwrap_or_default();
+            .filter(|id| !id.is_empty())
+            .map(str::to_owned);
+        let form_id = match form_id {
+            Some(id) if connected && self.element_by_id(root, &id)? == Some(form) => Some(id),
+            _ => None,
+        };
         let mut result = Vec::new();
-        self.collect_descendant_elements_matching(form, &mut result, &mut |_, element| {
-            belongs_to_ancestor_form(element)
-        })?;
-
-        if !form_id.is_empty() {
-            let mut external = Vec::new();
-            self.collect_descendant_elements_matching(
-                self.document_node,
-                &mut external,
-                &mut |id, element| {
-                    is_form_associated_element(element)
-                        && element
-                            .attributes
-                            .get("form")
-                            .is_some_and(|value| value == form_id)
-                        && !result.contains(&id)
-                },
-            )?;
-            result.extend(external);
+        let walk = FormControlWalk {
+            form,
+            connected,
+            form_id: form_id.as_deref(),
+        };
+        // Controls that name the form by ID can be anywhere in its tree; the others are its
+        // descendants.
+        if form_id.is_some() {
+            self.collect_form_controls(root, None, &walk, &mut result)?;
+        } else {
+            self.collect_form_controls(form, Some(form), &walk, &mut result)?;
         }
-
         Ok(result)
+    }
+
+    fn collect_form_controls(
+        &self,
+        parent: NodeId,
+        nearest_form: Option<NodeId>,
+        walk: &FormControlWalk<'_>,
+        result: &mut Vec<NodeId>,
+    ) -> Result<(), StoreError> {
+        let mut child = self.node(parent)?.first_child;
+        while let Some(child_id) = child {
+            let node = self.node(child_id)?;
+            child = node.next_sibling;
+            let NodeKind::Element(element) = &node.kind else {
+                continue;
+            };
+            if is_form_associated_element(element) {
+                let owned = match element.attributes.get("form") {
+                    Some(value) if walk.connected => walk.form_id == Some(value),
+                    _ => nearest_form == Some(walk.form),
+                };
+                if owned {
+                    result.push(child_id);
+                }
+            }
+            let is_form = element.local_name == html5ever::local_name!("form")
+                && element.namespace == ElementNamespace::Html;
+            // Below another form, only controls that name this form by ID can belong to it.
+            if is_form && walk.form_id.is_none() {
+                continue;
+            }
+            let nearest = if is_form {
+                Some(child_id)
+            } else {
+                nearest_form
+            };
+            self.collect_form_controls(child_id, nearest, walk, result)?;
+        }
+        Ok(())
     }
 
     /// Returns each non-empty `name` and `id` of the form's controls, in control order.
@@ -800,39 +873,50 @@ impl DocumentStore {
         self.control_names(self.form_control_ids(form)?)
     }
 
-    /// Returns the forms at or above `parent`, nearest first, and each non-empty `name` and `id`
-    /// of the controls that inserting the subtrees of `roots` below `parent` adds to them: those
-    /// without a `form` attribute, in tree order. Returns `None` when either list is empty.
+    /// Returns the nearest form at or above `parent` and each non-empty `name` and `id` of the
+    /// controls that inserting the subtrees of `roots` below `parent` gives it: those without a
+    /// `form` attribute (any, when disconnected) and not in a nested form, in tree order. Returns
+    /// `None` when there is no such form or no such name.
     pub fn inserted_form_control_names(
         &self,
         parent: NodeId,
         roots: &[NodeId],
     ) -> Result<FormInsertionNames, StoreError> {
-        let mut forms = Vec::new();
+        let mut form = None;
         let mut current = Some(parent);
         while let Some(id) = current {
             let node = self.node(id)?;
             if matches!(&node.kind, NodeKind::Element(element) if element.local_name == html5ever::local_name!("form"))
             {
-                forms.push(id);
+                form = Some(id);
+                break;
             }
             current = node.parent;
         }
-        if forms.is_empty() {
+        let Some(form) = form else {
             return Ok(None);
-        }
+        };
+        let walk = FormControlWalk {
+            form,
+            connected: self.is_connected(parent)?,
+            form_id: None,
+        };
         let mut controls = Vec::new();
         for &root in roots {
-            if matches!(&self.node(root)?.kind, NodeKind::Element(element) if belongs_to_ancestor_form(element))
-            {
-                controls.push(root);
+            if let NodeKind::Element(element) = &self.node(root)?.kind {
+                if element.local_name == html5ever::local_name!("form") {
+                    continue;
+                }
+                if is_form_associated_element(element)
+                    && (!walk.connected || element.attributes.get("form").is_none())
+                {
+                    controls.push(root);
+                }
             }
-            self.collect_descendant_elements_matching(root, &mut controls, &mut |_, element| {
-                belongs_to_ancestor_form(element)
-            })?;
+            self.collect_form_controls(root, Some(form), &walk, &mut controls)?;
         }
         let names = self.control_names(controls)?;
-        Ok((!names.is_empty()).then_some((forms, names)))
+        Ok((!names.is_empty()).then_some((vec![form], names)))
     }
 
     fn control_names(&self, controls: Vec<NodeId>) -> Result<Vec<(NodeId, String)>, StoreError> {
@@ -1013,21 +1097,19 @@ fn node_filter_mask(kind: &NodeKind) -> u32 {
     }
 }
 
+struct FormControlWalk<'a> {
+    form: NodeId,
+    connected: bool,
+    /// The form's ID when it is the first element in its tree with that ID.
+    form_id: Option<&'a str>,
+}
+
 fn is_form_associated_element(element: &ElementData) -> bool {
     element.namespace == ElementNamespace::Html
         && matches!(
             element.local_name.as_str(),
             "button" | "fieldset" | "input" | "object" | "output" | "select" | "textarea"
         )
-}
-
-/// Whether a form above `element` owns it, because no `form` attribute names another form.
-fn belongs_to_ancestor_form(element: &ElementData) -> bool {
-    is_form_associated_element(element)
-        && element
-            .attributes
-            .get("form")
-            .is_none_or(|value| value.is_empty())
 }
 
 fn is_labelable_element(element: &ElementData) -> bool {

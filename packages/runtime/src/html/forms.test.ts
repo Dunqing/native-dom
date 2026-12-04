@@ -1749,3 +1749,67 @@ it("evaluates pattern without running the page's RegExp or Map patches", () => {
   }
   expect(calls).toBe(0);
 });
+
+it("lists the controls a form owns, in tree order", () => {
+  const window = new Window();
+  const { document } = window;
+  document.body.innerHTML =
+    "<button id=before form=f></button><form id=f><input id=own><input id=empty form=''><input id=other form=nope></form><button id=after form=f></button>";
+  const form = document.getElementById("f") as HTMLFormElement;
+  const ids = () => [...form.elements!].map((element) => element.id);
+  // Chromium: a form attribute names the owner (none for an empty value), in tree order.
+  expect(ids()).toEqual(["before", "own", "after"]);
+  expect([...new window.FormData(form).keys()]).toEqual([]);
+  const nested = document.createElement("form");
+  const inner = document.createElement("input");
+  inner.name = "x";
+  nested.append(inner);
+  form.append(nested);
+  expect(ids()).toEqual(["before", "own", "after"]);
+  expect([...(nested as HTMLFormElement).elements!]).toEqual([inner]);
+  // Detached, form attributes don't apply.
+  const detached = document.createElement("div");
+  detached.innerHTML =
+    "<form id=g><input name=a><input name=b form=''><input name=c form=nope></form>";
+  expect([...new window.FormData(detached.firstChild as HTMLFormElement).keys()]).toEqual([
+    "a",
+    "b",
+    "c"
+  ]);
+});
+
+it("leaves nested selects, datalists and options out of select.options", () => {
+  const window = new Window();
+  const { document } = window;
+  const select = document.createElement("select");
+  const option = (text: string) => {
+    const element = document.createElement("option");
+    element.text = text;
+    return element;
+  };
+  const wrap = (name: string, child: Element) => {
+    const element = document.createElement(name);
+    element.append(child);
+    return element;
+  };
+  select.append(
+    option("a"),
+    wrap("optgroup", option("b")),
+    wrap("div", option("c")),
+    wrap("optgroup", wrap("optgroup", option("d"))),
+    wrap("optgroup", wrap("div", option("e"))),
+    wrap("div", wrap("optgroup", option("f"))),
+    wrap("select", option("g")),
+    wrap("datalist", option("i")),
+    wrap("option", option("j"))
+  );
+  // Chromium 158's option list for customizable selects.
+  expect([...(select as HTMLSelectElement).options!].map((element) => element.text)).toEqual([
+    "a",
+    "b",
+    "c",
+    "e",
+    "f",
+    "j"
+  ]);
+});
