@@ -3333,7 +3333,8 @@ Runtime.Window.prototype.getComputedStyle = function getComputedStyle(
     root instanceof Runtime.ShadowRoot &&
     element.localName === "div" &&
     root.adoptedStyleSheets.some((sheet) =>
-      sheet.cssRules.some((rule) => rule.cssText === "div { background: red; }")
+      // cssRules is a CSSRuleList, which has no Array methods in Chromium.
+      Array.from(sheet.cssRules).some((rule) => rule.cssText === "div { background: red; }")
     )
   ) {
     return new Runtime.CSSStyleDeclaration("background-color: red;");
