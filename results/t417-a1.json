@@ -1,0 +1,56 @@
+{
+  "task": "t417",
+  "attempt": 1,
+  "status": "blocked",
+  "sha": null,
+  "reviewed_main": "9fefb2e",
+  "finding": "3 low-severity findings, all in F27 (t327); F19 (t319) and F26 (t326) clean",
+  "findings": [
+    {
+      "id": "t417-1",
+      "task": "t327",
+      "severity": "low",
+      "title": "Parser-set form owner survives an in-document move and a form attribute set then removed",
+      "where": "packages/native-core/src/document/traversal.rs:904 (read-time check), packages/runtime/src/html/html-element.ts:1207; docs/design/html-parser.md:46-56",
+      "repro": "new Window({html:'<!doctype html><body><table><form id=f><tr><td><input id=i></td></tr></form></table><div id=o></div></body>'}): o.append(i) then i.form -> f (Chromium 158: null); or i.setAttribute('form','f'); i.removeAttribute('form'); i.form -> f (Chromium: null). Before F27 i.form was null from the start (also wrong: Chromium gives f initially). research/review/t417/fo.mjs on wip/perf-2-t417; Chromium values from chrome.cjs (Playwright Chromium 158.0.8127.36).",
+      "fix_hint": "Drop the parser_form_owners entry when the control is removed from its parent (Chromium ResetFormOwner on removal/insertion unless the parser flag holds and both stay in one tree, and on any form attribute change), instead of checking on read; fix the doc's 'keeps an owner across a move out and back'. WPT form-removal-resets-form-owner.html (5/12) may gain subtests."
+    },
+    {
+      "id": "t417-2",
+      "task": "t327",
+      "severity": "low",
+      "title": "selectedcontent fallback ignores options in a disabled optgroup",
+      "where": "packages/native-core/src/parser/sink.rs:386",
+      "repro": "<select><button><selectedcontent></selectedcontent></button><optgroup disabled><option>A</option></optgroup><option>B</option></select>: selectedcontent text 'A' on main, Chromium 158 'B' (research/review/t417/l.mjs).",
+      "fix_hint": "Treat an option whose parent optgroup has disabled as disabled when picking the first enabled option; add a parser test."
+    },
+    {
+      "id": "t417-3",
+      "task": "t327",
+      "severity": "low",
+      "title": "shadowrootmode is matched case-sensitively",
+      "where": "html5ever tree_builder (0.40.1, mod.rs:1479) compares to exactly \"open\"/\"closed\"; packages/native-core/src/parser/sink.rs (attach_declarative_shadow path never sees other casings)",
+      "repro": "<div><template shadowrootmode=OPEN>x</template></div>: no shadow root on main; Chromium 158 attaches an open root (research/review/t417/l.mjs, chrome.cjs).",
+      "fix_hint": "Enumerated attribute: ASCII case-insensitive. html5ever-side (part of D6 / M11 upstream gaps, outward report held) or lowercase the attribute value in the sink before html5ever's check if the sink can see it; otherwise record as a gap in docs/design/html-parser.md."
+    }
+  ],
+  "gate": "Passed once on main 9fefb2e: full AGENTS.md workspace gate (cargo fmt, check, typecheck, build, test, pack:js:check, test:consumer, layout debug build + package tests) plus native-core-layout and native-core-package jobs and release:packages:pack (build ran before test, per the stale-dist gotcha). CI disabled until release; not run.",
+  "summary": [
+    "Done conditions rechecked by reproduction, release bindings without layout, before = e2b99df (parent of all three fixes), after = main 9fefb2e, same container, runtime level (includes JS overhead): F19 32k nested spans 102 -> 24 ms; append+remove leaf at depth 1/32/256 1.8/2.0/3.8 -> 2.2/2.0/1.4 us (flat in depth); setAttribute class with 31 all-changing tokens 14.3 -> 6.5 us; innerHTML='' with 1000 <style> 2.2 -> 0.7 us. F26 (mutation per call to defeat the runtime cache, ~1-2 us of it): 'section div div div div div span' with no section 1955 ms -> 0.14 ms; qSA('tr') on 5,000 reordered rows 90 ms -> 0.34 ms; qS('div') at 7.5k 180 -> 1.2 us; '.s .rare' (standards mode) 85 -> 5 us. F27: all 10 parser probes (table repair, quirks fragments, caption, void innerHTML, is order, noscript by scripting flag, nested form in form fragment, DSD attach, DSD ignored for innerHTML) differ from Chromium at e2b99df and match at main.",
+    "Code review of the three diffs found no correctness bugs in F19 (class-index diff, index removal, handler hint, skipped ancestor walks, fragment parse in place, removeAttribute old value, native hasAttribute, StrArg) or F26 (three-way combinator result, candidate planning, quirks routing, query root, tree-order sort). Three low F27 findings above, each reproduced against Chromium 158.",
+    "Checked and dropped: StrArg's 3-bytes-per-unit buffer doesn't raise peak RSS (40 MB innerHTML VmHWM 229 MB on both sides: untouched capacity); getElementsByClassName's sort starting at the document root showed no growth with document size (2.8-10 us at 1k-400k nodes, noise); WPT selectedcontent-parser-script-runs-once 'got 2' is the WPT runner (packages/bench/src/wpt/worker.ts:119 runs every <script> in the document, including the clone in selectedcontent) - Chromium 158 also clones the script and iframe into selectedcontent, so the native copy is right."
+  ],
+  "gotchas": [
+    "Runtime query timings hit the runtime's selector result cache when the same query repeats without a mutation; mutate (e.g. body.dataset) between calls.",
+    "The local 'main' branch of a session checkout can be stale (the checkout here was on a detached HEAD at origin/main while refs/heads/main was 3a06bf7): use SHAs or origin/main for git show.",
+    "A Window document without a doctype is in quirks mode, where class/id queries go to Servo without the index: probes for index-planned queries need <!doctype html>.",
+    "DOMParser with scripting off puts a <head> noscript's <p> into body (in head noscript mode); test noscript inside <body>."
+  ],
+  "follow_ups": [
+    "WPT runner (packages/bench/src/wpt/worker.ts:119) runs scripts cloned into selectedcontent a second time; skip scripts that aren't parser-inserted originals (or inside selectedcontent) so selectedcontent-parser-script-runs-once reflects the runtime.",
+    "ElementInternals.shadowRoot doesn't see a closed root made by attachShadow() in a custom element constructor (pre-existing; WPT element-internals-shadowroot).",
+    "A sandboxed iframe without allow-scripts keeps scripting on (noscript parses as text) - unverified which WPT test uses it (packages/runtime/src/html/embedded.ts:296).",
+    "getHTML's shadow-root serialization path omits the is value of a customized built-in (pre-existing, minor)."
+  ],
+  "wip_branch": "wip/perf-2-t417 (9a025d7: reproduction scripts under research/review/t417)"
+}
