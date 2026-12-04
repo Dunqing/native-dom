@@ -436,8 +436,10 @@ fn will_validate(store: &DocumentStore, id: NodeId) -> bool {
     match e.local_name.as_str() {
         "input" => {
             let kind = input_type(store, id);
+            // Chromium bars a readonly input of any type (ListedElement::RecalcWillValidate),
+            // as willValidate reports, though readonly applies only to text-like types.
             !matches!(kind, "hidden" | "reset" | "button" | "image")
-                && !(e.attributes.get("readonly").is_some() && is_text_like(kind))
+                && e.attributes.get("readonly").is_none()
         }
         "textarea" => e.attributes.get("readonly").is_none(),
         "select" => true,

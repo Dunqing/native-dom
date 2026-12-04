@@ -61,7 +61,7 @@ export function selectDisplaySize(select: HTMLElement): number {
   return value > 0 ? value : hasAttributeOf(select, "multiple") ? 4 : 1;
 }
 
-function isOptionDisabled(option: HTMLElement): boolean {
+export function isOptionDisabled(option: HTMLElement): boolean {
   if (hasAttributeOf(option, "disabled")) {
     return true;
   }

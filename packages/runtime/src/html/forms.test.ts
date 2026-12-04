@@ -2059,3 +2059,45 @@ it("puts the FormData submitter in tree order and checks it", () => {
     "out"
   ]);
 });
+
+it("matches Chromium on stepping, valueAs setters, color, reset and readonly edge cases", () => {
+  const window = new Window();
+  const { document } = window;
+  const run = (attributes: Record<string, string>, change: (input: HTMLInputElement) => void) => {
+    const input = document.createElement("input") as HTMLInputElement;
+    for (const [name, value] of Object.entries(attributes)) {
+      input.setAttribute(name, value);
+    }
+    try {
+      change(input);
+      return input.value;
+    } catch (error) {
+      return (error as Error).name;
+    }
+  };
+  // A negative count steps the other way.
+  expect(run({ type: "number", value: "1" }, (i) => i.stepUp(-2))).toBe("-1");
+  expect(run({ type: "number", value: "1" }, (i) => i.stepDown(-2))).toBe("3");
+  // A time steps within the day, without wrapping.
+  expect(run({ type: "time", value: "23:59" }, (i) => i.stepUp())).toBe("23:59");
+  expect(run({ type: "time", value: "00:00" }, (i) => i.stepDown())).toBe("00:00");
+  expect(run({ type: "number" }, (i) => (i.valueAsNumber = Infinity))).toBe("TypeError");
+  expect(run({ type: "date", value: "2020-01-01" }, (i) => (i.valueAsDate = new Date(NaN)))).toBe(
+    ""
+  );
+  expect(run({ type: "color" }, (i) => (i.value = "#FFF"))).toBe("#ffffff");
+  // Reset selects a drop-down's first option that isn't disabled, and nothing in a list box.
+  document.body.innerHTML =
+    "<form><select id=s><option disabled>a<option>b</select><select id=s2 size=3><option>a<option>b</select></form>";
+  const [single, listBox] = ["s", "s2"].map(
+    (id) => document.getElementById(id) as HTMLSelectElement
+  );
+  single.selectedIndex = -1;
+  listBox.selectedIndex = 1;
+  document.forms.item(0)!.reset();
+  expect([single.selectedIndex, listBox.selectedIndex]).toEqual([1, -1]);
+  // A readonly checkbox is barred from constraint validation, so it isn't :invalid.
+  document.body.innerHTML = "<input id=c type=checkbox required readonly>";
+  const checkbox = document.getElementById("c") as HTMLInputElement;
+  expect([checkbox.willValidate, checkbox.matches(":invalid")]).toEqual([false, false]);
+});

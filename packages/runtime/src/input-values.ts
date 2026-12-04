@@ -3,6 +3,25 @@ import { DOMException } from "./errors.js";
 import type { HTMLElement } from "./index.js";
 
 /**
+ * A color input's value sanitization for hex colors, as Chromium 158 parses them as CSS: 3, 4,
+ * 6 or 8 digits around ASCII whitespace, serialized as #rrggbb without alpha (no alpha
+ * attribute). Named and functional CSS colors (red, rgb()) aren't parsed here and sanitize to
+ * black.
+ */
+function sanitizeColorValue(value: string): string {
+  const match = /^[\t\n\f\r ]*#([\da-f]{3,8})[\t\n\f\r ]*$/i.exec(value);
+  const digits = match?.[1].toLowerCase();
+  if (digits?.length === 6 || digits?.length === 8) {
+    return `#${digits.slice(0, 6)}`;
+  }
+  if (digits?.length === 3 || digits?.length === 4) {
+    const [r, g, b] = digits;
+    return `#${r}${r}${g}${g}${b}${b}`;
+  }
+  return "#000000";
+}
+
+/**
  * A range input's value sanitization: an invalid value becomes the default
  * value, and the result is clamped to min and max and snapped to the
  * nearest allowed step (rounding up on a tie), as in the HTML Standard.
@@ -48,7 +67,7 @@ export function sanitizeInputValue(element: HTMLElement, value: string): string 
             .join(",")
         : trimAsciiWhitespace(nextValue.replace(/[\r\n]/g, ""));
     case "color":
-      return /^#[\da-f]{6}$/i.test(nextValue) ? nextValue.toLowerCase() : "#000000";
+      return sanitizeColorValue(nextValue);
     case "number":
       return isValidNumberValue(nextValue) ? nextValue : "";
     case "range":
@@ -170,7 +189,12 @@ export function stepInputValue(element: HTMLElement, increment: number, directio
     );
   }
   const n = Math.trunc(Number(increment)) || 0;
-  const { min, max } = valueRange(element, type);
+  let { min, max } = valueRange(element, type);
+  // Chromium steps a time within one day: 00:00 to 23:59:59.999.
+  if (type === "time") {
+    min ??= 0;
+    max ??= 86_399_999;
+  }
   if (min !== null && max !== null && min > max) {
     return;
   }
@@ -181,7 +205,8 @@ export function stepInputValue(element: HTMLElement, increment: number, directio
   }
   const current = inputValueAsNumber(type, element.value, element);
   let value = Number.isNaN(current) ? 0 : current;
-  let count = direction * n;
+  const steps = direction * n;
+  let count = steps;
   const offset = (value - base) / step;
   // Chromium: snapping a value that is off the step grid counts as one of
   // the n steps; the HTML Standard snaps and stops.
@@ -196,9 +221,10 @@ export function stepInputValue(element: HTMLElement, increment: number, directio
   if (max !== null && value > max) {
     value = base + Math.floor((max - base) / step + FLOAT_EPSILON) * step;
   }
-  // Stepping never moves a value the wrong way, as clamping to min or max
-  // could. An empty value starts from zero and may move either way.
-  if (!Number.isNaN(current) && (direction === -1 ? current < value : current > value)) {
+  // Stepping never moves a value against the sign of its step count (stepUp(-2) steps
+  // down), as clamping to min or max could. An empty value starts from zero and may move
+  // either way.
+  if (!Number.isNaN(current) && (steps < 0 ? current < value : steps > 0 && current > value)) {
     return;
   }
   const next = inputNumberToValue(type, Number(value.toFixed(12)), element);
@@ -345,6 +371,10 @@ export function inputDateToValue(type: string, value: Date | null): string | und
     throw new TypeError(
       "Failed to set the 'valueAsDate' property on 'HTMLInputElement': The provided value is not a Date."
     );
+  }
+  // An invalid Date clears the value (Chromium).
+  if (Number.isNaN(value.getTime())) {
+    return "";
   }
   switch (type) {
     case "date":

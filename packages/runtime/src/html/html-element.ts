@@ -119,7 +119,9 @@ import {
   optionElementsFor,
   optionExplicitSelected,
   optionSelectedness,
+  isOptionDisabled,
   ownerSelectOf,
+  selectDisplaySize,
   selectedIndexOfSingleSelect,
   syncOwnerSelectAfterOptionSelected
 } from "../select-options.js";
@@ -1146,6 +1148,11 @@ export class HTMLElement extends Element {
       return;
     }
     const number = Number(value);
+    if (number === Infinity || number === -Infinity) {
+      throw new TypeError(
+        "Failed to set the 'valueAsNumber' property on 'HTMLInputElement': The value provided is infinite."
+      );
+    }
     const type = this.type.toLowerCase();
     const serialized = inputNumberToValue(type, number, this);
     if (serialized === null) {
@@ -1511,8 +1518,13 @@ export class HTMLElement extends Element {
       // multiple select keeps every one of them.
       if (!hasAttributeOf(this, "multiple")) {
         const options = [...(this.options ?? [])];
-        const selectedIndex = options.findIndex((option) => hasAttributeOf(option, "selected"));
-        this.selectedIndex = selectedIndex === -1 && options.length > 0 ? 0 : selectedIndex;
+        let selectedIndex = options.findIndex((option) => hasAttributeOf(option, "selected"));
+        // The selectedness setting algorithm: a drop-down with no selected option selects
+        // its first option that isn't disabled; a list box selects none.
+        if (selectedIndex === -1 && selectDisplaySize(this) === 1) {
+          selectedIndex = options.findIndex((option) => !isOptionDisabled(option));
+        }
+        this.selectedIndex = selectedIndex;
       }
       return;
     }
