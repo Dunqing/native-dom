@@ -5440,58 +5440,7 @@
       "customElements.getName returns the name of the entry with the given constructor when there is a matching entry."
     ]
   },
-  "custom-elements/CustomElementRegistry.html": {
-    "pass": [
-      "A promise returned by customElements.whenDefined must be resolved by \"define\"",
-      "A promise returned by customElements.whenDefined must be resolved with the defined class",
-      "A promise returned by customElements.whenDefined must be resolved with the defined class once such class is defined",
-      "Custom Elements: CustomElementRegistry interface",
-      "CustomElementRegistry interface must have define as a method",
-      "CustomElementRegistry interface must have get as a method",
-      "customElements.define must check IsConstructor on the constructor before checking the element definition is running flag",
-      "customElements.define must define an instantiatable custom element",
-      "customElements.define must get \"observedAttributes\" property on the constructor prototype when \"attributeChangedCallback\" is present",
-      "customElements.define must get \"prototype\", \"disabledFeatures\", and \"formAssociated\" property of the constructor",
-      "customElements.define must get callbacks of the constructor prototype",
-      "customElements.define must get four additional callbacks on the prototype if formAssociated is converted to true",
-      "customElements.define must not throw even if \"observedAttributes\" fails to convert if \"attributeChangedCallback\" is not defined",
-      "customElements.define must not throw the constructor is HTMLElement",
-      "customElements.define must not throw when defining another custom element in a different global object during Get(constructor, \"prototype\")",
-      "customElements.define must rethrow an exception thrown while converting a callback value to Function callback type",
-      "customElements.define must rethrow an exception thrown while converting the value of disabledFeatures to sequence<DOMString>",
-      "customElements.define must rethrow an exception thrown while converting the value of observedAttributes to sequence<DOMString>",
-      "customElements.define must rethrow an exception thrown while getting \"prototype\" property of the constructor",
-      "customElements.define must rethrow an exception thrown while getting additional formAssociated callbacks on the constructor prototype",
-      "customElements.define must rethrow an exception thrown while getting callbacks on the constructor prototype",
-      "customElements.define must rethrow an exception thrown while getting disabledFeatures on the constructor prototype",
-      "customElements.define must rethrow an exception thrown while getting formAssociated on the constructor prototype",
-      "customElements.define must rethrow an exception thrown while getting observedAttributes on the constructor prototype",
-      "customElements.define must rethrow an exception thrown while iterating over disabledFeatures to sequence<DOMString>",
-      "customElements.define must rethrow an exception thrown while iterating over observedAttributes to sequence<DOMString>",
-      "customElements.define must rethrow an exception thrown while retrieving Symbol.iterator on disabledFeatures",
-      "customElements.define must rethrow an exception thrown while retrieving Symbol.iterator on observedAttributes",
-      "customElements.define must throw a NotSupportedError when element definition is running flag is set",
-      "customElements.define must throw a NotSupportedError when there is already a custom element with the same class",
-      "customElements.define must throw when \"prototype\" property of the constructor is not an object",
-      "customElements.define must throw when the element interface is not a constructor",
-      "customElements.define must throw when there is already a custom element of the same name",
-      "customElements.define must throw with an invalid name",
-      "customElements.define must validate the custom element name before checking the element definition is running flag",
-      "customElements.define unset the element definition is running flag before upgrading custom elements",
-      "customElements.get must return undefined when the registry does not contain an entry with the given name",
-      "customElements.get must return undefined when the registry does not contain an entry with the given name even if the name was not a valid custom element name",
-      "customElements.get return the constructor of the entry with the given name when there is a matching entry.",
-      "customElements.whenDefined must return a new resolved promise each time invoked when the registry contains the entry with the given name",
-      "customElements.whenDefined must return a promise for a valid custom element name",
-      "customElements.whenDefined must return a rejected promise when the given name is not a valid custom element name",
-      "customElements.whenDefined must return a resolved promise when the registry contains the entry with the given name",
-      "customElements.whenDefined must return an unresolved promise when the registry does not contain the entry with the given name",
-      "customElements.whenDefined must return the same promise each time invoked for a valid custom element name which has not been defined"
-    ],
-    "fail": [
-      "customElements.define must upgrade elements in the shadow-including tree order"
-    ]
-  },
+  "custom-elements/CustomElementRegistry.html": 46,
   "custom-elements/customized-built-in-constructor-exceptions.html": 5,
   "custom-elements/disconnected-callbacks.html": {
     "pass": [
@@ -6120,63 +6069,32 @@
     "pass": [
       "adoptNode on Document must enqueue an adopted reaction when importing a custom element",
       "importNode on Document must construct a new custom element when importing a custom element from a template",
-      "importNode on Document must not construct a new custom element when importing a custom element into a window-less document"
+      "importNode on Document must not construct a new custom element when importing a custom element into a window-less document",
+      "open on Document must enqueue disconnectedCallback when removing a custom element",
+      "title on Document must enqueue disconnectedCallback when removing a custom element",
+      "write on Document must enqueue disconnectedCallback when removing a custom element",
+      "writeln on Document must enqueue disconnectedCallback when removing a custom element"
     ],
     "fail": [
       "body on Document must enqueue connectedCallback when inserting a custom element",
       "body on Document must enqueue disconnectedCallback when removing a custom element",
       "execCommand on Document must enqueue a disconnected reaction when deleting a custom element from a contenteditable element",
-      "open on Document must enqueue disconnectedCallback when removing a custom element",
-      "title on Document must enqueue disconnectedCallback when removing a custom element",
       "write on Document must enqueue connectedCallback after constructing a custom element",
-      "write on Document must enqueue disconnectedCallback when removing a custom element",
-      "writeln on Document must enqueue connectedCallback after constructing a custom element",
-      "writeln on Document must enqueue disconnectedCallback when removing a custom element"
+      "writeln on Document must enqueue connectedCallback after constructing a custom element"
     ]
   },
   "custom-elements/reactions/DOMStringMap.html": 8,
   "custom-elements/reactions/DOMTokenList.html": 19,
   "custom-elements/reactions/Element.html": 47,
   "custom-elements/reactions/ElementContentEditable.html": 2,
-  "custom-elements/reactions/HTMLAnchorElement.html": {
-    "pass": [],
-    "fail": [
-      "text on HTMLAnchorElement must enqueue disconnectedCallback when removing a custom element"
-    ]
-  },
-  "custom-elements/reactions/HTMLElement.html": {
+  "custom-elements/reactions/HTMLAnchorElement.html": 1,
+  "custom-elements/reactions/HTMLElement.html": 22,
+  "custom-elements/reactions/HTMLOptionElement.html": {
     "pass": [
-      "accessKey on HTMLElement must enqueue an attributeChanged reaction when adding accesskey content attribute",
-      "accessKey on HTMLElement must enqueue an attributeChanged reaction when replacing an existing attribute",
-      "dir on HTMLElement must enqueue an attributeChanged reaction when adding dir content attribute",
-      "dir on HTMLElement must enqueue an attributeChanged reaction when replacing an existing attribute",
-      "draggable on HTMLElement must enqueue an attributeChanged reaction when adding draggable content attribute",
-      "draggable on HTMLElement must enqueue an attributeChanged reaction when replacing an existing attribute",
-      "hidden on HTMLElement must enqueue an attributeChanged reaction when adding hidden content attribute",
-      "hidden on HTMLElement must enqueue an attributeChanged reaction when replacing an existing attribute",
-      "lang on HTMLElement must enqueue an attributeChanged reaction when adding lang content attribute",
-      "lang on HTMLElement must enqueue an attributeChanged reaction when replacing an existing attribute",
-      "outerText on HTMLElement must enqueue a disconnected reaction",
-      "popover on HTMLElement must enqueue an attributeChanged reaction when adding popover content attribute",
-      "popover on HTMLElement must enqueue an attributeChanged reaction when replacing an existing attribute",
-      "spellcheck on HTMLElement must enqueue an attributeChanged reaction when adding spellcheck content attribute",
-      "spellcheck on HTMLElement must enqueue an attributeChanged reaction when replacing an existing attribute",
-      "tabIndex on HTMLElement must enqueue an attributeChanged reaction when adding tabindex content attribute",
-      "tabIndex on HTMLElement must enqueue an attributeChanged reaction when replacing an existing attribute",
-      "title on HTMLElement must enqueue an attributeChanged reaction when adding title content attribute",
-      "title on HTMLElement must enqueue an attributeChanged reaction when replacing an existing attribute",
-      "translate on HTMLElement must enqueue an attributeChanged reaction when adding translate content attribute",
-      "translate on HTMLElement must enqueue an attributeChanged reaction when replacing an existing attribute"
+      "text on HTMLOptionElement must enqueue disconnectedCallback when removing a custom element"
     ],
     "fail": [
-      "innerText on HTMLElement must enqueue a disconnected reaction"
-    ]
-  },
-  "custom-elements/reactions/HTMLOptionElement.html": {
-    "pass": [],
-    "fail": [
-      "selected on HTMLOptionElement must enqueue connectedCallback when cloning a custom element into selectedcontent",
-      "text on HTMLOptionElement must enqueue disconnectedCallback when removing a custom element"
+      "selected on HTMLOptionElement must enqueue connectedCallback when cloning a custom element into selectedcontent"
     ]
   },
   "custom-elements/reactions/HTMLOptionsCollection.html": {
@@ -6191,13 +6109,7 @@
       "selectedIndex on HTMLOptionsCollection must enqueue connectedCallback when cloning a custom element into selectedcontent"
     ]
   },
-  "custom-elements/reactions/HTMLOutputElement.html": {
-    "pass": [],
-    "fail": [
-      "defaultValue on HTMLOutputElement must enqueue disconnectedCallback when removing a custom element",
-      "value on HTMLOutputElement must enqueue disconnectedCallback when removing a custom element"
-    ]
-  },
+  "custom-elements/reactions/HTMLOutputElement.html": 2,
   "custom-elements/reactions/HTMLSelectElement.html": {
     "pass": [
       "The indexed setter on HTMLSelectElement must enqueue connectedCallback when inserting a custom element",
@@ -6229,12 +6141,7 @@
   },
   "custom-elements/reactions/HTMLTableRowElement.html": 1,
   "custom-elements/reactions/HTMLTableSectionElement.html": 2,
-  "custom-elements/reactions/HTMLTitleElement.html": {
-    "pass": [],
-    "fail": [
-      "text on HTMLTitleElement must enqueue disconnectedCallback when removing a custom element"
-    ]
-  },
+  "custom-elements/reactions/HTMLTitleElement.html": 1,
   "custom-elements/reactions/NamedNodeMap.html": 14,
   "custom-elements/reactions/Node.html": 14,
   "custom-elements/reactions/ParentNode.html": {
@@ -6258,12 +6165,7 @@
       "innerHTML on ShadowRoot must upgrade a custom element"
     ]
   },
-  "custom-elements/reactions/with-exceptions.html": {
-    "pass": [],
-    "fail": [
-      "Reaction must run even after the exception is thrown"
-    ]
-  },
+  "custom-elements/reactions/with-exceptions.html": 1,
   "custom-elements/registries/adoption-before-upgrade.window.js": {
     "pass": [],
     "fail": [

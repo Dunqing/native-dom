@@ -44,9 +44,8 @@ A file that throws before it defines its tests reports one harness error. When s
 
 ## Results
 
-The latest full-manifest run (3,011 files, release binding without layout, at `e8092e0`,
-which added the `html/syntax`, `domparsing` and `shadow-dom/declarative` folders):
-native-dom passes 104,635 of 120,404 subtests (86.9%) with 0 unexpected failures. Two
+The latest full-manifest run (3,011 files, release binding without layout, at `52c1484`):
+native-dom passes 104,748 of 120,440 subtests (87.0%) with 0 unexpected failures. Two
 generated folders, `dom/ranges` and `selection`, hold about 74,600 of those subtests.
 `report.json` mixes folders from different runs (see `AGENTS.md`), so take totals from a
 full run, not from the file.

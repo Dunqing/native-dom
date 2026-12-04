@@ -998,10 +998,6 @@
       "reason": "2 of 2 subtests fail; first: assert_array_equals: lengths differ, expected array [\"attributeChanged\"] length 1, got [] length 0"
     },
     {
-      "file": "custom-elements/reactions/with-exceptions.html",
-      "reason": "1 of 1 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
-    },
-    {
       "file": "custom-elements/registries/Construct.html",
       "reason": "2 of 3 subtests fail; first: assert_throws_js: function \"() => new ABElement\" did not throw"
     },
