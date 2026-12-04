@@ -1,0 +1,44 @@
+{
+  "task": "t438",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "05d9df0",
+  "commits": [
+    "43936dc feat: let script control CSS animations and pseudo-element effects (t209, squashed, with finished resolved as Chromium 158)",
+    "05d9df0 fix(runtime): hold the timeline's time through a rendering step"
+  ],
+  "base": "7b178b2 (main when started and when landed; no rebase needed)",
+  "wip_branch": "wip/perf-2-t438 @ 25384cc (same tree as 05d9df0)",
+  "gate": "Full AGENTS.md gate on 05d9df0 (rebase touched t209's values.rs, so full): cargo fmt, check, typecheck, test, build, pack:js:check, test:consumer, layout build + package tests, native-core-layout (cargo test 637 passed, clippy -D warnings clean), native-core-package (release layout build, runtime build+test 731/731, default build, typecheck:dts, pack --dry-run), release:packages:pack: all pass.",
+  "chromium_check": "Playwright Chromium 158.0.8127.36: a frame resolves every finished promise it settles (CSS and element.animate() alike) and runs their reactions before transitionend/animationend, then finish events, then rAF callbacks. document.timeline.currentTime is one value for a whole task and across all rAF callbacks of a frame (5 ms busy-waits don't move it); two 1ms CSS animations started and listed in different rAF callbacks of one frame are both pending at currentTime 0.",
+  "browser_mode": "base-ui-solid whole project, bench:browser native-dom, release+layout bindings, alternating installs (head worktree vs parent 7b178b2 worktree). Batch 1 (finished fix only, wip 46cb64d): CheckboxIndicator 'single commit' failed head 1/4, parent 1/4. Batch 2 (finished fix + timeline pin, same tree as 05d9df0): head 0/7 (10157/10644 passed, 12 failed every run), parent 3/7 (10156-10157). Parent total 4/11 (main's own flake, as t325 saw). The 12 other failures are the identical set in all 22 runs. Wall: head 212-288 s (median 232), parent 214-268 s (median 229), same machine, within run-to-run spread.",
+  "cause": "The CheckboxIndicator test is flaky on main itself: native-dom kept the timeline's time per microtask checkpoint only, so it moved between the rAF callbacks of one frame. Each Base UI checkbox lists its indicator's 1ms animation from its own rAF callback; one listed after the clock passed 1ms found its animation already finished while the others were pending, so removals split across commits. t209 made this more likely (13/21); the pin removes it (0/7).",
+  "wpt": "Full manifest on the release binding of 05d9df0: 104754/120440 subtests pass, 0 unexpected, identical to main's recorded report.json (only durationMs differs; report not committed).",
+  "happy_dom_upstream": "5102 pass, 361 expected-fail, 0 out-of-scope: identical to main's recorded upstream-report.json apart from one timing number inside an expected-fail message (not committed).",
+  "element_plus": "bench:real --suite=element-plus on 05d9df0: 2444/2611 passed, exit 0 in warmup + 5 runs, 0 unexpected (166 known failures skipped), wall median 60.69 s.",
+  "screen": "pnpm --filter @native-dom/bench screen, base 7b178b2 vs head 05d9df0, runs 3 then 5: no time counter outside spread; dist runtime +0.5%; style probe jsBytesPerOp 2644 -> 2691 (+1.8%, +47 B per class toggle + getComputedStyle; feat commit 43936dc 2660, so +16 from t209 and +31 from the pin commit), verdict flips between CHANGED and within spread across runs. Cause not found (nothing on that path allocates per call by reading); not timed further (time within spread, base-ui-solid and element-plus wall unchanged).",
+  "summary": [
+    "Landed t209 (script control of CSSAnimation/CSSTransition reaching Stylo; pseudo-element script effects; Chromium event order) on main as 43936dc, squashed onto 7b178b2.",
+    "finished now resolves as Chromium 158: a frame that settles a finished promise script has read runs a microtask checkpoint (afterMicrotaskCheckpoint, moved to window/host-timers.ts) before its CSS events, finish events and rAF callbacks; other frames keep firing in their own task.",
+    "05d9df0 pins the document timeline's time for a whole rendering step (CSS tick, events, rAF callbacks, observer steps; host setImmediate releases a step that doesn't end), as Chromium 158; regression test 'keeps the timeline's time through a frame's callbacks'. This fixes main's own CheckboxIndicator flake (parent 4/11, head 0/7).",
+    "docs/design/stylo-servo-gaps.md records both (and drops the stale 'script control changes only the object's timing' and fake-timer finished limits)."
+  ],
+  "gotchas": [
+    "base-ui-solid's CheckboxIndicator 'single commit' test flaked on main because the timeline moved between rAF callbacks of one frame; a whole-project failure that passes alone can be a clock moving within a frame under load.",
+    "A test that awaits a promise resolved inside a rAF callback times out (5 s) instead of failing when the callback throws first: resolve in every path (optional chaining) so a regression reports its assertion.",
+    "WPT and compat:happy-dom:upstream rewrite their committed reports even when nothing changed (durationMs, a timing value in an expected-fail message): git diff them and restore before committing.",
+    "The screen's CHANGED verdict for a small allocation delta flips between runs of the same pair (spread 0% vs 4-6%); rerun with --runs=5 before acting on it.",
+    "bench:real -- --suite=element-plus rebuilds a release binding without layout and leaves .napi-rs-*.swp files under packages/; rebuild the layout binding before browser mode."
+  ],
+  "follow_ups": [
+    "Add css/css-animations, css/css-transitions and web-animations to the WPT manifest and record their pass counts (from t209).",
+    "No animationiteration while script runs a CSS animation at a playback rate other than 1; a reversed CSS animation without backwards fill shows its first keyframe at currentTime 0 (from t209).",
+    "element.animate() animations still settle finished on their own host timer, not in the frame's checkpoint as Chromium 158 does.",
+    "Outside rendering steps the timeline follows the clock; Chromium keeps the last frame's time until the next frame.",
+    "style screen probe +47 JS bytes per op (2644 -> 2691) across t209 + the pin, cause not found; time within spread.",
+    "Refresh base-ui-solid's recorded browser-mode baseline: main now fails the same 12 tests every run (CheckboxIndicator no longer flaky)."
+  ],
+  "not_run": [
+    "Timed PSS comparison beyond the screen and the base-ui-solid/element-plus wall times"
+  ]
+}
