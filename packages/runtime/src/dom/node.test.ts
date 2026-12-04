@@ -697,7 +697,8 @@ describe("template contents and host-including ancestors", () => {
     expect(() => template.content.replaceChild(template, inner)).toThrow(hierarchy);
     const clone = template.cloneNode(true) as HTMLTemplateElement;
     expect(() => inner.append(clone, template)).toThrow(hierarchy);
-    expect(template.parentNode).toBe(section);
+    // Chromium takes several nodes out of their parents before it checks the insertion.
+    expect(template.parentNode).toBeNull();
     expect(inner.parentNode).toBe(template.content);
     expect(template.innerHTML).toBe("<div></div>");
     // Other trees still move in and out of the contents.

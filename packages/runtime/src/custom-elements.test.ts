@@ -1090,6 +1090,23 @@ describe("custom element reactions", () => {
     window.close();
   });
 
+  // WPT custom-elements/reactions/with-exceptions.html
+  it("run the reactions of a failed multi-node insertion's removals, as Chromium does", () => {
+    const { window, document, calls, make } = setup();
+    const root = document.documentElement;
+    const text = root.appendChild(document.createTextNode(""));
+    root.appendChild(make("1"));
+    calls.length = 0;
+    expect(() => text.before("", root)).toThrow(
+      expect.objectContaining({ name: "HierarchyRequestError" })
+    );
+    // Chromium leaves the nodes parentless; the DOM Standard puts them in a fragment.
+    expect(document.documentElement).toBeNull();
+    expect(root.parentNode).toBeNull();
+    expect(calls).toEqual(["disconnected 1:false"]);
+    window.close();
+  });
+
   it("upgrade define()'s candidates in shadow-including tree order, connected ones only", () => {
     const window = new Window("<!DOCTYPE html><body><x-up id=a><x-up id=c></x-up></x-up>");
     const { document } = window;

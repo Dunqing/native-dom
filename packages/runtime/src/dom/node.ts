@@ -1641,6 +1641,24 @@ export class Node extends EventTarget {
       this.#assertInsertable(nodes[0], method);
       return;
     }
+    try {
+      this.#assertFragmentInsertable(nodes, method);
+    } catch (error) {
+      // The nodes leave their parents before the insertion is checked, so a failed
+      // one still removed them, with the removal's reactions (disconnectedCallback)
+      // and records. The DOM Standard moves them into a fragment; Chromium
+      // (ConvertNodeUnionsIntoNodes) removes them and leaves them parentless.
+      for (const node of nodes) {
+        const parent = node instanceof Node ? node.parentNode : null;
+        if (parent !== null) {
+          parent._removeChild(node as Node);
+        }
+      }
+      throw error;
+    }
+  }
+
+  #assertFragmentInsertable(nodes: readonly NodeInput[], method: string): void {
     // Several nodes are inserted as one fragment, which a document accepts
     // only with at most one element and no text.
     for (const node of nodes) {
