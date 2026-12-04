@@ -919,17 +919,47 @@ export function layoutHitTest(
   return ids;
 }
 
-/** Whether `element`'s offsetParent search stops at `ancestor`. */
-function isOffsetParentCandidate(ancestor: Element, position: string, element: Element): boolean {
-  if (position !== "static") {
+/**
+ * Whether a box with this computed style is a containing block for absolutely positioned
+ * descendants without being positioned: a transform, perspective, filter or paint or layout
+ * containment (or `will-change` naming one of them), as Chromium's
+ * `CanContainAbsolutePositionObjects`. None of these apply to a non-replaced inline box.
+ */
+function containsAbsolutes(style: CSSStyleDeclaration, element: Element): boolean {
+  if (style.display === "inline" && !replacedNames.has(element.localName)) {
+    return false;
+  }
+  const value = (name: string) => style.getPropertyValue(name);
+  const set = (name: string, unset: string) => {
+    const current = value(name);
+    return current !== "" && current !== unset;
+  };
+  if (
+    set("transform", "none") ||
+    set("translate", "none") ||
+    set("rotate", "none") ||
+    set("scale", "none") ||
+    set("perspective", "none") ||
+    set("filter", "none") ||
+    set("backdrop-filter", "none") ||
+    value("transform-style") === "preserve-3d" ||
+    set("container-type", "normal") ||
+    set("content-visibility", "visible")
+  ) {
     return true;
   }
-  const name = ancestor.localName;
-  if (name === "body") {
+  const contain = value("contain");
+  if (contain !== "" && contain !== "none" && /paint|layout|strict|content/.test(contain)) {
     return true;
   }
-  const own = computedStyle(element).position ?? "static";
-  return own === "static" && (name === "td" || name === "th" || name === "table");
+  const willChange = value("will-change");
+  return (
+    willChange !== "" &&
+    willChange !== "auto" &&
+    /\b(?:transform|translate|rotate|scale|perspective|filter|backdrop-filter|contain)\b/.test(
+      willChange
+    )
+  );
 }
 
 const replacedNames = new Set([
@@ -1092,6 +1122,27 @@ function clampScrollRange(element: Element, value: number, axis: "width" | "heig
   return Math.min(Math.max(value, 0), max);
 }
 
+/** The element's parent, or its host when the parent is a shadow root. */
+function composedParent(element: Element): Element | null {
+  const parent = element.parentNode as (Node & { host?: Element }) | null;
+  if (!parent) {
+    return null;
+  }
+  if (parent.nodeType === 11) {
+    return parent.host ?? null;
+  }
+  return parent.nodeType === 1 ? (parent as unknown as Element) : null;
+}
+
+/**
+ * offsetParent (CSSOM View): the nearest flat tree ancestor that is positioned or otherwise
+ * contains absolutely positioned boxes, the body, or for a static element a table or cell.
+ * Ancestors without a box (`display: contents`) are passed over, and so are ancestors in
+ * shadow trees the element isn't in, open or closed, as Chromium 158 does. So the walk goes
+ * from a slotted element straight to its host, and from a shadow tree out to the host.
+ * (Chromium also returns null when a passed-over shadow tree has a fixed ancestor, which this
+ * walk doesn't visit.)
+ */
 export function layoutOffsetParent(element: Element): Element | null {
   const box = layoutBoxOf(element);
   if (!box) {
@@ -1101,35 +1152,58 @@ export function layoutOffsetParent(element: Element): Element | null {
   if (element === document?.documentElement || element === document?.body) {
     return null;
   }
-  const own = computedStyle(element).position ?? "static";
+  const own = computedStyleFor(element).position || "static";
   if (own === "fixed") {
     return null;
   }
-  for (let ancestor = element.parentElement; ancestor; ancestor = ancestor.parentElement) {
-    const position = computedStyle(ancestor).position ?? "static";
-    if (isOffsetParentCandidate(ancestor, position, element)) {
+  for (let ancestor = composedParent(element); ancestor; ancestor = composedParent(ancestor)) {
+    const style = computedStyleFor(ancestor);
+    const position = style.position || "static";
+    if (style.display === "contents") {
+      continue;
+    }
+    if (position !== "static" || containsAbsolutes(style, ancestor)) {
+      return ancestor;
+    }
+    const name = ancestor.localName;
+    if (name === "body") {
+      return ancestor;
+    }
+    if (own === "static" && (name === "td" || name === "th" || name === "table")) {
       return ancestor;
     }
   }
   return null;
 }
 
-/** offsetLeft or offsetTop, in the element's own CSS px (see `cssomPx`). */
+/**
+ * offsetLeft or offsetTop, in the element's own CSS px (see `cssomPx`): 0 for the body;
+ * from the offsetParent's padding edge, or from its border edge when it is the body (which
+ * Chromium measures from wherever it is positioned); from the document origin when the
+ * offsetParent is null or a static body.
+ */
 export function layoutOffset(element: Element, axis: "x" | "y"): number {
   const box = layoutBoxOf(element);
-  if (!box) {
+  if (!box || element === element.ownerDocument?.body) {
     return 0;
   }
   const parent = layoutOffsetParent(element);
-  if (!parent || parent === element.ownerDocument?.body) {
+  if (!parent) {
+    return cssomPx(box[axis], box);
+  }
+  const body = parent === element.ownerDocument?.body;
+  if (body && (computedStyleFor(parent).position || "static") === "static") {
     return cssomPx(box[axis], box);
   }
   const parentBox = layoutBoxOf(parent);
   if (!parentBox) {
     return cssomPx(box[axis], box);
   }
-  const origin =
-    axis === "x" ? parentBox.x + parentBox.borderLeft : parentBox.y + parentBox.borderTop;
+  const origin = body
+    ? parentBox[axis]
+    : axis === "x"
+      ? parentBox.x + parentBox.borderLeft
+      : parentBox.y + parentBox.borderTop;
   return cssomPx(box[axis] - origin, box);
 }
 

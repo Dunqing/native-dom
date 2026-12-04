@@ -1301,3 +1301,45 @@ describe.skipIf(!hasLayout)("layout precision", () => {
     expect(checkbox.scrollLeft).toBe(0);
   });
 });
+
+describe.skipIf(!hasLayout)("offsetParent and offsets as in Chromium", () => {
+  it("walks the flat tree and stops at containing blocks for absolute boxes", () => {
+    const window = page(
+      "body { margin: 8px } #tf { transform: translateX(0) } #wc { will-change: transform } #flt { filter: blur(1px) } #cn { contain: paint } #persp { perspective: 100px }",
+      `<div id=tf><span>x</span></div><div id=wc><span>x</span></div><div id=flt><span>x</span></div>` +
+        `<div id=cn><span>x</span></div><div id=persp><span>x</span></div><div id=host></div>`
+    );
+    const document = window.document;
+    for (const id of ["tf", "wc", "flt", "cn", "persp"]) {
+      const span = document.getElementById(id)!.firstElementChild as HTMLElement;
+      expect(span.offsetParent).toBe(document.getElementById(id));
+    }
+    const host = document.getElementById("host")!;
+    const root = host.attachShadow({ mode: "open" });
+    root.innerHTML =
+      "<div id=in><span id=deep>x</span></div><div id=pos style='position: relative'><slot></slot><b id=inpos>q</b></div>";
+    const light = document.createElement("em");
+    light.textContent = "L";
+    host.appendChild(light);
+    const shadow = (id: string) => root.getElementById(id) as unknown as HTMLElement;
+    // Out of the shadow tree to the body; the slotted element skips the shadow tree's
+    // positioned ancestor, which isn't in its tree.
+    expect(shadow("in").offsetParent).toBe(document.body);
+    expect(shadow("deep").offsetParent).toBe(document.body);
+    expect((light as HTMLElement).offsetParent).toBe(document.body);
+    expect(shadow("inpos").offsetParent).toBe(shadow("pos"));
+  });
+
+  it("gives the body no offsets and measures from a positioned body's border edge", () => {
+    const window = page("#box { height: 10px }", "<div id=box></div>");
+    const { body } = window.document;
+    const box = window.document.getElementById("box") as HTMLElement;
+    body.style.cssText = "margin: 20px; border: 3px solid; padding: 4px";
+    expect([box.offsetTop, box.offsetLeft, body.offsetTop, body.offsetLeft]).toEqual([
+      27, 27, 0, 0
+    ]);
+    body.style.position = "relative";
+    expect([box.offsetTop, box.offsetLeft, box.offsetParent]).toEqual([7, 7, body]);
+    expect([body.offsetTop, body.offsetLeft]).toEqual([0, 0]);
+  });
+});
