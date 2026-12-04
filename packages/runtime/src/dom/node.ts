@@ -93,6 +93,23 @@ export function removeNode(node: Node | null | undefined): void {
   node?.parentNode?._removeChild(node);
 }
 
+/** The node moveBefore() is moving: it keeps focus. */
+let nodeMovingWithFocus: Node | null = null;
+
+/**
+ * Chromium: inserting a node that is already in the document removes it first, so the focused
+ * element loses focus (blur, then focusout) when it or an ancestor moves, except with
+ * moveBefore(). Returns whether it did, since the listeners can change the tree.
+ */
+function blurMovedFocus(node: Node): boolean {
+  return (
+    (node.ownerDocument?._activeElementRaw() ?? null) !== null &&
+    node !== nodeMovingWithFocus &&
+    node.parentNode !== null &&
+    blurRemovedFocus(node)
+  );
+}
+
 export class Node extends EventTarget {
   static readonly ELEMENT_NODE = 1;
   static readonly ATTRIBUTE_NODE = 2;
@@ -438,6 +455,9 @@ export class Node extends EventTarget {
   /** appendChild() for internal insertions; see _insertBefore(). */
   _appendChild<T extends Node>(child: T, suppressObservers = false): T {
     this.#assertInsertable(child, "appendChild");
+    if (blurMovedFocus(child)) {
+      this.#assertInsertable(child, "appendChild");
+    }
     flushPendingElementInit(this);
     child = this.#adoptForMutation(child);
     const childMayHaveCustomElementCandidates = customElementSubtreeMayHaveCandidates(child);
@@ -702,7 +722,13 @@ export class Node extends EventTarget {
       }
     }
     const reference = child === node ? node.nextSibling : child;
-    runAsMove(node, () => this._insertBefore(node, reference));
+    const previousMove = nodeMovingWithFocus;
+    nodeMovingWithFocus = node;
+    try {
+      runAsMove(node, () => this._insertBefore(node, reference));
+    } finally {
+      nodeMovingWithFocus = previousMove;
+    }
   }
 
   insertBefore<T extends Node>(child: T, referenceNode: Node | null): T {
@@ -740,6 +766,9 @@ export class Node extends EventTarget {
     suppressObservers = false
   ): T {
     this.#assertInsertable(child, "insertBefore", referenceNode);
+    if (blurMovedFocus(child)) {
+      this.#assertInsertable(child, "insertBefore", referenceNode);
+    }
     flushPendingElementInit(this);
     child = this.#adoptForMutation(child);
     if (referenceNode) {
@@ -936,6 +965,13 @@ export class Node extends EventTarget {
   /** replaceChild() for internal replacements; see _insertBefore(). */
   _replaceChild<T extends Node>(newChild: Node, oldChild: T): T {
     this.#assertInsertable(newChild, "replaceChild", oldChild, oldChild);
+    // The focused element loses focus when it, or an ancestor, is replaced or moved here.
+    if (
+      newChild !== oldChild &&
+      (blurMovedFocus(newChild) || (oldChild instanceof Node && blurRemovedFocus(oldChild)))
+    ) {
+      this.#assertInsertable(newChild, "replaceChild", oldChild, oldChild);
+    }
     flushPendingElementInit(this);
     flushPendingElementInit(oldChild);
     newChild = this.#adoptForMutation(newChild);

@@ -374,20 +374,21 @@ export function blurElement(element: Element): void {
 }
 
 /**
- * Chromium: before `node` leaves the document with the focused element in it (at any
+ * Chromium: before `node` leaves the document, or moves within it, with the focused element in it (at any
  * shadow-including depth), focus moves to the body and the element gets blur, then a
  * bubbling focusout, while still connected, with no relatedTarget. The HTML Standard's
  * focus fixup fires no events.
  */
-export function blurRemovedFocus(node: Node): void {
+export function blurRemovedFocus(node: Node): boolean {
   const document = node.ownerDocument;
   const focused = document?._activeElementRaw();
   if (!focused || !node.isConnected || !isShadowIncludingInclusiveAncestor(node, focused)) {
-    return;
+    return false;
   }
   // Tab goes on from where the focused element was.
   setSequentialFocusStartingPoint(documentActiveElement(node as Element), true);
   blurFocusedElement(focused, null);
+  return true;
 }
 
 /**

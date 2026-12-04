@@ -1236,3 +1236,42 @@ it("lets blur and focus handlers cancel or redirect a focus change", () => {
   expect(document.activeElement).toBe(a);
   expect(log).toEqual(["focus@c:", "blur@c:a", "focusout@c:a", "focus@a:c", "focusin@a:c"]);
 });
+
+it("blurs the focused element when it or an ancestor is moved or replaced", () => {
+  const window = new Window();
+  const { document } = window;
+  document.body.innerHTML = "<ul id=l><li id=x><input id=a></li><li id=y>y</li></ul><input id=b>";
+  const list = document.getElementById("l")!;
+  const [x, y] = [document.getElementById("x")!, document.getElementById("y")!];
+  const a = document.getElementById("a") as HTMLInputElement;
+  const log: string[] = [];
+  a.addEventListener("blur", () => log.push(`blur:${a.isConnected}`));
+  a.addEventListener("focusout", () => log.push("focusout"));
+  a.focus();
+  // Moving a sibling keeps focus.
+  list.insertBefore(y, x);
+  expect(document.activeElement).toBe(a);
+  // Chromium: moving the focused element's subtree removes it first.
+  list.appendChild(x);
+  expect(document.activeElement).toBe(document.body);
+  expect(log).toEqual(["blur:true", "focusout"]);
+  for (const move of [
+    () => list.insertBefore(x, y),
+    () => x.after(a),
+    () => list.replaceChild(document.createElement("li"), x),
+    () => a.replaceWith(document.createElement("i"))
+  ]) {
+    list.append(x);
+    x.append(a);
+    a.focus();
+    log.length = 0;
+    move();
+    expect(document.activeElement).toBe(document.body);
+    expect(log).toEqual(["blur:true", "focusout"]);
+  }
+  // moveBefore() keeps focus.
+  document.body.append(a);
+  a.focus();
+  (list as unknown as { moveBefore(node: unknown, child: null): void }).moveBefore(a, null);
+  expect(document.activeElement).toBe(a);
+});
