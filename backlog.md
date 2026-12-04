@@ -300,3 +300,4 @@ Follow-ups reported by workers after the finishing rule (decisions.md 2026-12-01
 - (from t286 F10, 2026-12-04) Scoped custom element registries aren't implemented; only the window's define() skipping such shadow roots is.
 - (from t286 F10, 2026-12-04) Add a web-component suite (Lit or Shoelace) to the real-world harness so custom element memory has a real-suite check.
 - (from t429, 2026-12-04) reka-ui-core, nuxt-ui and vueuse (Node mode) are other Vue suites that could show the jsdom-calibrated double-rAF pattern after b6d5b5c's per-callback microtask checkpoint; not run.
+- (from t429, user's "Yes" 2026-12-04 ~06:12) Opt-in jsdom-style frame mode: no microtask checkpoint after each rAF callback, for Vue suites calibrated to jsdom that await a double-rAF helper before Transition finishes (docs/migration.md documents the Chromium behaviour). Design decision first.
