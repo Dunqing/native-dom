@@ -1,0 +1,40 @@
+{
+  "task": "t287",
+  "attempt": 1,
+  "status": "landed",
+  "wip_branch": "wip/perf-2-t287",
+  "sha": {
+    "wip": "c561586 (wip/perf-2-t287, 3 commits on main e1b6a4d; not on main, review task t303 lands it)",
+    "main": null
+  },
+  "commits": [
+    "2246c0e fix(runtime): start CSS animations and transitions without a style read (E:AN03, A:anim-H1, A:anim-M1, D:med-s7; D3 and t271 proposal 3 recorded in docs/design/stylo-servo-gaps.md 'Animation frames')",
+    "74b7658 fix(runtime): parse sheets again when the device settings change (latent bug the first commit exposed: Vuetify browser mode -6 tests)",
+    "c561586 test(wpt): record the CSS animation frame passes"
+  ],
+  "gate": "Full AGENTS.md gate (fmt, check, typecheck, test, build, pack:js:check, test:consumer, layout build + package tests, release:packages:pack) passed on c561586 after the last rebase onto main e1b6a4d (that rebase touched document.ts, node.ts and the design doc, so the full gate ran, per the dispatcher's 01:25 relay). Also passed on every earlier rebase (d41253b, 7e3f16a, d95e31b, e8c6298, 844d959). Runtime 668/668 with the layout binding. CI disabled until release (not run).",
+  "verification": {
+    "repros": "All four findings reproduced on main d41253b before fixing. On the final build (c561586): t251 c03 10/10 match Chromium 158 (main 4/10: A, B, C, E, I, J fixed); c08 6/6 (main 1/6, H1); t255 anim2 animationEvents, transitionNoPriorStyle and animationCancelEvt now match; nd-trans 7/7 variants fire transitionend (main 1/7); c06 2/4 (main 1/4); c07 23/28. Regression tests in animations.test.ts (no read, CSSOM insertRule/adoptedStyleSheets, end value after a start-only read, frames only while observed) and media-queries.test.ts (setting changed after sheets were read).",
+    "med_s7": "appendChild+removeChild microbenchmark, same release binding both sides (d41253b vs head b758885 tree), 3 interleaved rounds, best of 7: 695-742 -> 578-634 ns per pair; className toggle 902-1027 -> 809-839; text data x2 458-533 -> 370-407. The styloMayAnimate() napi call per style-relevant mutation is gone (JS field checks instead).",
+    "timing": "tldraw-ui, mui-material, reka-ui-core, one suite per run, base d41253b vs head 45a7a06 (same change before rebase) vs A/A copy of head, release --features layout binding 4ec386eb on all three installs, 1 warm-up round discarded + 3 rotating rounds; medians base/head/A-A: mui-material 74.8/74.1/73.0 s, reka-ui-core 144.8/144.4/144.9 s, tldraw-ui 40.8/40.1/41.1 s; pass counts identical. No gain or regression outside the A/A spread.",
+    "memory": "Peak tree PSS (sampled from /proc every 250 ms, same runs), medians base/head/A-A: mui-material 1065/1094/1046 MB, reka-ui-core 1670/1623/1643 MB, tldraw-ui 1539/1560/1499 MB. Head vs base within the A/A spread (head and A/A, the same build, differ by up to 61 MB). Screen: no CHANGED row on 45a7a06 vs d41253b, 1e93361 vs 7e3f16a, dea77ae vs e8c6298 (twice each; one earlier screen flagged import-runtime time from a cold code cache after a dist rebuild and was clean on two reruns).",
+    "browser_mode": "Seven projects, native-dom mode, dea77ae vs its parent e8c6298 (same release layout binding): vuetify 1433 vs 1431, bits-ui 1607 vs 1606, umbraco-ui 1087, bootstrap 1656, preact 1484, vueuse 748, base-ui-solid 10150 (equal). Vuetify: VNavigationDrawer 'should not slide' and VTextField 'details transition animates' now pass. bits-ui pin-input ArrowLeft tests are flaky on both sides (10 isolated runs each: base fails 1-2 in 9/10, head in 10/10).",
+    "wpt": "Full manifest on 844d959 + these commits: 99500/106705 subtests, no unexpected result except NodeList-static-length-getter-tampered-2.html, which passed by chance and keeps its '(harness)' record (not recorded). Recorded: dom/events/webkit-animation-{start,iteration,end}-event.html 4 -> 13 each; six dom/nodes/moveBefore transition files that timed out ('(harness)') now run: three pass, three fail by name (accepted with --allow-pass-drops for those six files only). css/css-animations, css-transitions and web-animations unchanged."
+  },
+  "summary": "A per-document JavaScript flag, set from CSS text (style and link sheets, inline style writes, CSSOM edits, and the native flag when a read pushes sheets the hooks missed), decides whether a style change gets an animation frame, so CSS animations and transitions start and fire events without a style read, and the per-mutation styloMayAnimate() napi call is gone. CSSOM edits reach the documents that use the sheet. A document first marked as animating is styled once, so an inline transition set in the task that changes the property runs. D3: a read that first pushes animating sheets, or a newly observed document, gets a frame only if the engine needs ticks. t271 proposal 3 is implemented in its fidelity-safe part only: the frame after a style change always runs (skipping it breaks Chromium's transition start times when an element changes in two turns), and continuing frames while transitions run happen only when observed (listener, handler or getAnimations()). Cached computed styles key on a per-document frame count (H1). Also fixed: each document keeps its own timeline task time (a module-wide value let one window's clock leak into another's), and sheets are parsed again when the device media settings change (native-core bakes them in at parse; the earlier styling exposed it in Vuetify).",
+  "finding": "t271 proposal 3 can't reduce React suites' frames: React 19 registers animationstart/iteration/end and transitionrun/start/end/cancel listeners on every root, so every React document is observed. Measured timing on tldraw-ui, mui-material (React) and reka-ui-core (Vue) shows no gain outside the A/A spread.",
+  "gotchas": [
+    "native-core's set_author_stylesheets detects in-place content changes only among kept sheets; re-adding the same sheets with keep=0 returns early without a rebuild.",
+    "--reclassify is joined to packages/bench; the raw WPT report lands in the repository's tmp/, so pass ../../tmp/wpt-raw-report.json.",
+    "bench:real:install wipes the per-project browser copies (suites/browser-<project>); run bench:browser once before running single spec files.",
+    "/usr/bin/time isn't installed in the container; tree peak PSS was sampled from /proc smaps_rollup with a small Node wrapper.",
+    "After a rebase, the gate's pnpm -w test runs before pnpm -w build, so jest-environment tests read a stale runtime dist and can fail; rerun after a build.",
+    "Main lands about ten commits an hour; four rebases were needed and the last one may already be behind."
+  ],
+  "follow_ups": [
+    "M3 (F37) is visible more often now: element.animate() on a transitioned property starts CSS transitions and their events whenever frames run (t251 c14 0/4, was 2/4 only because no frames ran).",
+    "t255 anim2 transitionNewElement differs from Chromium on main e8c6298 with or without this change (it matched on d41253b): an element appended before requestAnimationFrame gets styled by the frame step before the callback, so a change in the callback transitions; Chromium doesn't.",
+    "A <style> inserted inside a subtree (innerHTML) before any style read marks its document as animating only when a read pushes it; an ontransitionend-style content attribute alone doesn't make frames observed (documented limits).",
+    "Layout geometry reads flush styles without moving the animation time first (styles at the engine's last time); pre-existing, noticed while tracing."
+  ]
+}
