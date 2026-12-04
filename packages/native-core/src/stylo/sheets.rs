@@ -23,7 +23,10 @@ use style::stylesheets::{ImportRule, StylesheetLoader};
 use style::values::CssUrl;
 use style_traits::{CssStringWriter, ToCss};
 
-use super::profile::chromium::{may_reject_selectors, normalize_font_families, rejects_selectors};
+use super::profile::chromium::{
+    chromium_rule_text, font_families_need_normalizing, may_reject_selectors,
+    normalize_family_name, normalize_font_families, rejects_selectors,
+};
 use super::{carry_unsupported, uncarry_unsupported, url_data};
 
 thread_local! {
@@ -89,37 +92,55 @@ fn rule_kind(rule: &CssRule) -> &'static str {
     }
 }
 
-/// Rewrites font family names in `block` to Chromium's syntax.
-fn normalize_block_fonts(block: &Arc<Locked<PropertyDeclarationBlock>>, lock: &SharedRwLock) {
-    let needs = {
+/// Rewrites `block` as Chromium's parser leaves a block: font family names in
+/// Chromium's syntax, and the important declarations after the normal ones.
+fn normalize_block(block: &Arc<Locked<PropertyDeclarationBlock>>, lock: &SharedRwLock) {
+    let (fonts, order) = {
         let guard = lock.read();
-        block
-            .read_with(&guard)
+        let pdb = block.read_with(&guard);
+        let fonts = pdb
             .declarations()
             .iter()
-            .any(|declaration| {
-                let mut copy = declaration.clone();
-                normalize_font_families(&mut copy);
-                copy != *declaration
-            })
+            .any(font_families_need_normalizing);
+        let mut important = pdb
+            .declaration_importance_iter()
+            .map(|(_, importance)| importance.important());
+        // An important declaration before a normal one, in more than two (see
+        // `important_last`).
+        let customs = || {
+            pdb.declarations()
+                .iter()
+                .all(|declaration| matches!(declaration, PropertyDeclaration::Custom(_)))
+        };
+        let order = (pdb.len() > 2 || (pdb.len() == 2 && customs()))
+            && important.any(|i| i)
+            && important.any(|i| !i);
+        (fonts, order)
     };
-    if !needs {
+    if !fonts && !order {
         return;
     }
     let mut guard = lock.write();
     let pdb = block.write_with(&mut guard);
-    let mut normalized = PropertyDeclarationBlock::new();
-    for (declaration, importance) in pdb.declaration_importance_iter() {
-        let mut declaration: PropertyDeclaration = declaration.clone();
-        normalize_font_families(&mut declaration);
-        normalized.push(declaration, importance);
+    if fonts {
+        let mut normalized = PropertyDeclarationBlock::new();
+        for (declaration, importance) in pdb.declaration_importance_iter() {
+            let mut declaration: PropertyDeclaration = declaration.clone();
+            normalize_font_families(&mut declaration);
+            normalized.push(declaration, importance);
+        }
+        *pdb = normalized;
     }
-    *pdb = normalized;
+    if order {
+        super::declarations::important_last(pdb, usize::MAX);
+    }
 }
 
-/// Normalizes font family syntax in every declaration block under `rules`.
-fn normalize_rule_fonts(rules: &[CssRule], lock: &SharedRwLock) {
+/// Normalizes every declaration block under `rules` (see `normalize_block`), and the
+/// family names of `@font-face` rules.
+fn normalize_rule_blocks(rules: &[CssRule], lock: &SharedRwLock) {
     let mut blocks = Vec::new();
+    let mut font_faces = Vec::new();
     let mut lists = Vec::new();
     {
         let guard = lock.read();
@@ -127,11 +148,14 @@ fn normalize_rule_fonts(rules: &[CssRule], lock: &SharedRwLock) {
         while let Some(rule) = stack.pop() {
             match &rule {
                 CssRule::Style(r) => blocks.push(r.read_with(&guard).block.clone()),
+                CssRule::NestedDeclarations(r) => blocks.push(r.read_with(&guard).block.clone()),
+                CssRule::PositionTry(r) => blocks.push(r.read_with(&guard).block.clone()),
                 CssRule::Keyframes(r) => {
                     for keyframe in &r.read_with(&guard).keyframes {
                         blocks.push(keyframe.read_with(&guard).block.clone());
                     }
                 }
+                CssRule::FontFace(r) => font_faces.push(r.clone()),
                 _ => {}
             }
             if let Some(children) = child_rules(&rule, &guard) {
@@ -143,7 +167,15 @@ fn normalize_rule_fonts(rules: &[CssRule], lock: &SharedRwLock) {
         }
     }
     for block in blocks {
-        normalize_block_fonts(&block, lock);
+        normalize_block(&block, lock);
+    }
+    if !font_faces.is_empty() {
+        let mut guard = lock.write();
+        for rule in font_faces {
+            if let Some(family) = &mut rule.write_with(&mut guard).descriptors.font_family {
+                normalize_family_name(family);
+            }
+        }
     }
 }
 
@@ -280,7 +312,7 @@ fn parse_normalized(css: &str, lock: &SharedRwLock) -> (Arc<StylesheetContents>,
         let guard = lock.read();
         contents.rules.read_with(&guard).0.clone()
     };
-    normalize_rule_fonts(&rules, lock);
+    normalize_rule_blocks(&rules, lock);
     let flags = RuleFlags::of(css, &rules, &lock.read());
     (contents, flags)
 }
@@ -1109,7 +1141,7 @@ impl CssomSheet {
             }
             None => {}
         }
-        super::media::uncarry(uncarry_unsupported(css))
+        chromium_rule_text(super::media::uncarry(uncarry_unsupported(css)))
     }
 
     /// A style rule's selectorText, a keyframe's keyText, a @keyframes or @layer rule's
@@ -1266,7 +1298,7 @@ impl CssomSheet {
             }
         }
         let (rules, rule) = rule;
-        normalize_rule_fonts(std::slice::from_ref(&rule), &lock);
+        normalize_rule_blocks(std::slice::from_ref(&rule), &lock);
         self.state.note(RuleFlags::of(
             text,
             std::slice::from_ref(&rule),
@@ -1334,7 +1366,7 @@ impl CssomSheet {
             let guard = lock.read();
             keyframe.read_with(&guard).block.clone()
         };
-        normalize_block_fonts(&block, &lock);
+        normalize_block(&block, &lock);
         let mut guard = lock.write();
         keyframes.write_with(&mut guard).keyframes.push(keyframe);
         self.state.bump();
@@ -1403,6 +1435,42 @@ impl CssomSheet {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn serializes_rules_like_chromium() {
+        let sheet = CssomSheet::new(
+            "a { RESIZE: both; scroll-margin-top: 0; Pointer-Events: ALL } \
+             b { --scroll-margin-top: 2px; scroll-margin: 4px } \
+             c { scroll-padding: 4px } d { scroll-padding: 1px 2px 3px } \
+             e { resize: both ! important } \
+             f { color: red !important; width: 1px; top: 0 } g { color: red !important; width: 1px } \
+             h { --a: 1 !important; --b: 2 } \
+             i { transform-origin: center; perspective-origin: 1px 2px } \
+             j { .k {} font-family: 'Helvetica Neue', 'sans-serif', 'Arial' } \
+             @font-face { font-family: \"My Font\" } \
+             @supports (RESIZE: both) { l { color: red } }",
+        );
+        let texts: Vec<String> = (0..sheet.rule_count(&[]) as u32)
+            .map(|i| sheet.rule_css_text(&[i]).replace('\n', ""))
+            .collect();
+        assert_eq!(
+            texts,
+            [
+                "a { resize: both; scroll-margin-top: 0px; pointer-events: all; }",
+                "b { --scroll-margin-top: 2px; scroll-margin: 4px; }",
+                "c { scroll-padding: 4px; }",
+                "d { scroll-padding: 1px 2px 3px; }",
+                "e { resize: both !important; }",
+                "f { width: 1px; top: 0px; color: red !important; }",
+                "g { color: red !important; width: 1px; }",
+                "h { --b: 2; --a: 1 !important; }",
+                "i { transform-origin: center center; perspective-origin: 1px 2px; }",
+                "j {  & .k { }  font-family: \"Helvetica Neue\", \"sans-serif\", Arial;}",
+                "@font-face { font-family: \"My Font\"; }",
+                "@supports (RESIZE: both) {  l { color: red; }}",
+            ]
+        );
+    }
 
     #[test]
     fn edits_rules_in_place() {

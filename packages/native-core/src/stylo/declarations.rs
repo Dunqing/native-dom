@@ -7,7 +7,10 @@
 //! - Longhands that an `outline`, `list-style` or `text-decoration` shorthand left out
 //!   report `initial`.
 
-use super::profile::chromium::{chromium_longhand_rank, normalize_font_families};
+use super::profile::chromium::{
+    chromium_transform_arguments, chromium_unitless, normalize_font_families,
+    sort_longhands_like_chromium, transform_two_arguments, unitless_items,
+};
 use cssparser::{
     parse_important, AtRuleParser, CowRcStr, DeclarationParser, Delimiter, Parser, ParserState,
     QualifiedRuleParser, RuleBodyItemParser, RuleBodyParser,
@@ -259,6 +262,13 @@ pub struct Declarations {
     auto_durations: Vec<bool>,
     /// Whether `transform-origin` left out its z offset, which Chromium then omits.
     origin_without_depth: bool,
+    /// Which `scale()`, `translate()` and `skew()` of `transform` had two arguments (see
+    /// `transform_two_arguments`).
+    transform_arguments: u32,
+    /// The SVG length items given as unitless numbers (see `unitless_items`):
+    /// `stroke-width` in bit 0, `stroke-dashoffset` in bit 1, and the
+    /// `stroke-dasharray` items from bit 2.
+    unitless: u32,
     /// Whether the outline longhands were set through this block, so `implicit` says
     /// which of them the source gave (a stylesheet's rule block was parsed without it).
     outline_from_source: bool,
@@ -321,6 +331,34 @@ fn serialize_without_shorthands(
     true
 }
 
+/// Moves the important declarations of a block parsed from `parsed` declarations
+/// (counting a shorthand's longhands and duplicates) after the normal ones, keeping each
+/// group's order, as Chromium's parser does (`FilterProperties`). Like Chromium's fast
+/// path for a style attribute or a rule in a standards-mode document, two declarations
+/// of different properties (custom properties are all one there) keep their order; its
+/// `cssText` setter would reorder those too.
+pub(super) fn important_last(block: &mut PropertyDeclarationBlock, parsed: usize) {
+    if parsed <= 2 {
+        return;
+    }
+    let mut important = block
+        .declaration_importance_iter()
+        .map(|(_, importance)| importance.important());
+    // Only when an important declaration comes before a normal one.
+    if !important.any(|i| i) || !important.any(|i| !i) {
+        return;
+    }
+    let mut ordered = PropertyDeclarationBlock::new();
+    for wanted in [Importance::Normal, Importance::Important] {
+        for (declaration, importance) in block.declaration_importance_iter() {
+            if importance == wanted {
+                ordered.push(declaration.clone(), importance);
+            }
+        }
+    }
+    *block = ordered;
+}
+
 /// The outcome of `set_property`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SetResult {
@@ -349,6 +387,9 @@ impl Declarations {
             shared: Some(block),
             sheet: Some(sheet),
             in_style_rule,
+            // A stylesheet's block doesn't say whether the source gave a z offset; nearly
+            // every `transform-origin` leaves it out (see `transform_origin_without_depth`).
+            origin_without_depth: true,
             ..Self::default()
         }
     }
@@ -417,16 +458,7 @@ impl Declarations {
             normalize_font_families(declaration);
         }
         if let Ok(shorthand) = property.as_shorthand() {
-            if chromium_longhand_rank(shorthand, LonghandId::BorderTopWidth).is_some() {
-                source
-                    .declarations
-                    .sort_by_key(|declaration| match declaration.id() {
-                        PropertyDeclarationId::Longhand(l) => {
-                            chromium_longhand_rank(shorthand, l).unwrap_or(usize::MAX)
-                        }
-                        PropertyDeclarationId::Custom(_) => usize::MAX,
-                    });
-            }
+            sort_longhands_like_chromium(shorthand, &mut source.declarations);
         }
         if source.declarations.iter().any(|declaration| {
             matches!(
@@ -437,6 +469,23 @@ impl Declarations {
             )
         }) {
             self.outline_from_source = true;
+        }
+        for declaration in source.declarations.iter() {
+            match declaration.id() {
+                PropertyDeclarationId::Longhand(LonghandId::Transform) => {
+                    self.transform_arguments = transform_two_arguments(value);
+                }
+                PropertyDeclarationId::Longhand(LonghandId::StrokeWidth) => {
+                    self.unitless = (self.unitless & !1) | (unitless_items(value) & 1);
+                }
+                PropertyDeclarationId::Longhand(LonghandId::StrokeDashoffset) => {
+                    self.unitless = (self.unitless & !2) | ((unitless_items(value) & 1) << 1);
+                }
+                PropertyDeclarationId::Longhand(LonghandId::StrokeDasharray) => {
+                    self.unitless = (self.unitless & 3) | (unitless_items(value) << 2);
+                }
+                _ => {}
+            }
         }
         if source.declarations.iter().any(|declaration| {
             declaration.id() == PropertyDeclarationId::Longhand(LonghandId::TransformOrigin)
@@ -485,18 +534,28 @@ impl Declarations {
         self.auto_durations.clear();
         self.origin_without_depth = false;
         self.outline_from_source = false;
+        self.transform_arguments = 0;
+        self.unitless = 0;
         let url = url_data();
         let mut input = Parser::new(css);
-        with_context(&url, |context| {
+        let parsed = with_context(&url, |context| {
             let mut parser = ListParser {
                 context,
                 declarations: self,
                 source: SourcePropertyDeclaration::default(),
                 url: &url,
+                parsed: 0,
+                custom: 0,
             };
             let mut iter = RuleBodyParser::new(&mut input, &mut parser);
             while iter.next().is_some() {}
+            // Two custom properties share Chromium's property id: count them as more.
+            match (parser.parsed, parser.custom) {
+                (2, 2) => 3,
+                (parsed, _) => parsed,
+            }
         });
+        important_last(&mut self.block, parsed);
         self.write_back();
     }
 
@@ -518,6 +577,24 @@ impl Declarations {
                     &format!("animation: {chromium}"),
                     1,
                 );
+            }
+        }
+        if self.transform_arguments != 0 || self.unitless != 0 {
+            for longhand in [
+                LonghandId::Transform,
+                LonghandId::StrokeWidth,
+                LonghandId::StrokeDashoffset,
+                LonghandId::StrokeDasharray,
+            ] {
+                if let Some(chromium) = self.chromium_source_form(longhand) {
+                    let name = longhand.name();
+                    let stylo = self.stylo_value(&PropertyId::NonCustom(longhand.into()));
+                    css = css.replacen(
+                        &format!("{name}: {stylo}"),
+                        &format!("{name}: {chromium}"),
+                        1,
+                    );
+                }
             }
         }
         if let Some(origin) = self.transform_origin_without_depth() {
@@ -545,26 +622,66 @@ impl Declarations {
                 1,
             );
         }
-        // Longhands a shorthand set implicitly, serialized on their own because the
-        // shorthand is incomplete, read `initial` in Chromium.
-        for longhand in &self.implicit {
-            if !self
-                .block
-                .contains(PropertyDeclarationId::Longhand(*longhand))
-            {
-                continue;
-            }
-            let name = longhand.name();
-            let value = self.stylo_value(&PropertyId::NonCustom((*longhand).into()));
-            for separator in ["", " "] {
-                let declared = format!("{separator}{name}: {value}");
-                if css.starts_with(declared.trim_start()) || css.contains(&format!(";{declared}")) {
-                    css = css.replacen(&format!("{name}: {value}"), &format!("{name}: initial"), 1);
-                    break;
-                }
-            }
+        if !self.implicit.is_empty() {
+            css = self.implicit_as_initial(css);
         }
         super::uncarry_unsupported(css)
+    }
+
+    /// Serialized declarations with the longhands a shorthand set implicitly reading
+    /// `initial`, as in Chromium: those serialized on their own because the shorthand is
+    /// incomplete, and shorthands of only such longhands (`background-position`).
+    fn implicit_as_initial(&self, css: String) -> String {
+        let implicit = |longhand: LonghandId| {
+            self.implicit.contains(&longhand)
+                && self
+                    .block
+                    .contains(PropertyDeclarationId::Longhand(longhand))
+        };
+        let reads_initial = |name: &str| {
+            self.implicit
+                .iter()
+                .any(|longhand| longhand.name() == name && implicit(*longhand))
+                || self
+                    .implicit
+                    .iter()
+                    .flat_map(|longhand| longhand.shorthands())
+                    .find(|shorthand| shorthand.name() == name)
+                    .is_some_and(|shorthand| shorthand.longhands().all(implicit))
+        };
+        let mut out: Option<String> = None;
+        let mut copied = 0;
+        let mut at = 0;
+        while let Some(colon) = css[at..].find(": ") {
+            let name = &css[at..at + colon];
+            let value_start = at + colon + 2;
+            let value_stop = if name.starts_with("--") {
+                super::carried::custom_value_end(&css, value_start)
+            } else {
+                super::carried::value_end(&css, value_start)
+            };
+            if reads_initial(name) {
+                let priority = if css[value_start..value_stop].ends_with(" !important") {
+                    " !important"
+                } else {
+                    ""
+                };
+                let out = out.get_or_insert_with(|| String::with_capacity(css.len()));
+                out.push_str(&css[copied..value_start]);
+                out.push_str("initial");
+                out.push_str(priority);
+                copied = value_stop;
+            }
+            // Past the `; ` that ends the declaration.
+            at = (value_stop + 2).min(css.len());
+        }
+        match out {
+            Some(mut out) => {
+                out.push_str(&css[copied..]);
+                out
+            }
+            None => css,
+        }
     }
 
     /// The `text-emphasis` shorthand as Chromium serializes it, which leaves out the color
@@ -619,6 +736,30 @@ impl Declarations {
         }
         let value = self.stylo_value(&PropertyId::NonCustom(LonghandId::TransformOrigin.into()));
         value.strip_suffix(" 0px").map(str::to_owned)
+    }
+
+    /// The value of `longhand` as Chromium serializes it where it keeps the form the
+    /// source gave and Stylo doesn't: two-argument transform functions and unitless SVG
+    /// lengths. `None` when Stylo's serialization needs no change.
+    fn chromium_source_form(&self, longhand: LonghandId) -> Option<String> {
+        let (unitless, shift) = match longhand {
+            LonghandId::Transform => {
+                if self.transform_arguments == 0 {
+                    return None;
+                }
+                let stylo = self.stylo_value(&PropertyId::NonCustom(longhand.into()));
+                return chromium_transform_arguments(&stylo, self.transform_arguments);
+            }
+            LonghandId::StrokeWidth => (self.unitless & 1, 0),
+            LonghandId::StrokeDashoffset => (self.unitless & 2, 1),
+            LonghandId::StrokeDasharray => (self.unitless & !3, 2),
+            _ => return None,
+        };
+        if unitless == 0 {
+            return None;
+        }
+        let stylo = self.stylo_value(&PropertyId::NonCustom(longhand.into()));
+        chromium_unitless(&stylo, unitless >> shift)
     }
 
     fn stylo_value(&self, id: &PropertyId) -> String {
@@ -746,6 +887,16 @@ impl Declarations {
                 self.transform_origin_without_depth().unwrap_or(value)
             }
             PropertyId::NonCustom(non_custom)
+                if non_custom
+                    .as_longhand()
+                    .is_some_and(|longhand| self.chromium_source_form(longhand).is_some()) =>
+            {
+                non_custom
+                    .as_longhand()
+                    .and_then(|longhand| self.chromium_source_form(longhand))
+                    .unwrap_or(value)
+            }
+            PropertyId::NonCustom(non_custom)
                 if non_custom.as_shorthand() == Some(ShorthandId::Outline) =>
             {
                 self.chromium_outline().unwrap_or(value)
@@ -868,7 +1019,19 @@ impl Declarations {
         {
             return SetResult::Invalid;
         }
+        let forms = (
+            self.transform_arguments,
+            self.unitless,
+            self.origin_without_depth,
+        );
         self.note_source(&id, value, &mut source, &url);
+        // The same value in another form (`2` for `2px`) serializes differently.
+        let form_changed = forms
+            != (
+                self.transform_arguments,
+                self.unitless,
+                self.origin_without_depth,
+            );
         let importance = if important {
             Importance::Important
         } else {
@@ -879,7 +1042,11 @@ impl Declarations {
             .block
             .prepare_for_update(&source, importance, &mut updates)
         {
-            return SetResult::Unchanged;
+            return if form_changed {
+                SetResult::Changed
+            } else {
+                SetResult::Unchanged
+            };
         }
         self.block.update(source.drain(), importance, &mut updates);
         SetResult::Changed
@@ -982,6 +1149,10 @@ struct ListParser<'a, 'b> {
     declarations: &'a mut Declarations,
     source: SourcePropertyDeclaration,
     url: &'a UrlExtraData,
+    /// The declarations parsed, duplicates included, counting a shorthand's longhands.
+    parsed: usize,
+    /// How many of them were custom properties.
+    custom: usize,
 }
 
 impl<'i> DeclarationParser<'i> for ListParser<'_, '_> {
@@ -1011,6 +1182,10 @@ impl<'i> DeclarationParser<'i> for ListParser<'_, '_> {
         }
         self.declarations
             .note_source(&id, &value, &mut self.source, self.url);
+        self.parsed += self.source.declarations.len();
+        if matches!(id, PropertyId::Custom(_)) {
+            self.custom += 1;
+        }
         self.declarations
             .block
             .extend(self.source.drain(), importance);
@@ -1175,8 +1350,8 @@ mod tests {
         );
         assert_eq!(
             block.css_text(),
-            "resize: both !important; scroll-margin: 0px 4px calc(3px) 0.5em; \
-             overflow-anchor: none; field-sizing: content; color: red;"
+            "scroll-margin: 0px 4px calc(3px) 0.5em; overflow-anchor: none; \
+             field-sizing: content; color: red; resize: both !important;"
         );
         assert_eq!(block.property_priority("resize"), "important");
         // A custom property's value is left alone, braces and all.
@@ -1240,6 +1415,102 @@ mod tests {
         assert_eq!(block.css_text(), "pointer-events: none;");
         block.set_property("pointer-events", "var(--PE)", false);
         assert_eq!(block.property_value("pointer-events"), "var(--PE)");
+    }
+
+    #[test]
+    fn puts_important_declarations_last_like_chromium() {
+        for (css, text) in [
+            (
+                "color: red !important; width: 1px; height: 2px !important; top: 0",
+                "width: 1px; top: 0px; color: red !important; height: 2px !important;",
+            ),
+            (
+                "margin: 1px !important; color: red",
+                "color: red; margin: 1px !important;",
+            ),
+            // Chromium's fast path keeps two declarations of different properties as
+            // they are; custom properties count as one property.
+            (
+                "color: red !important; width: 1px",
+                "color: red !important; width: 1px;",
+            ),
+            ("--a: 1 !important; --b: 2", "--b: 2; --a: 1 !important;"),
+        ] {
+            assert_eq!(parsed(css).css_text(), text, "{css}");
+        }
+    }
+
+    #[test]
+    fn orders_longhands_like_chromium() {
+        let items = |css: &str| {
+            let block = parsed(css);
+            (0..block.length())
+                .map(|i| block.item(i))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            items("grid-area: 1 / 2 / 3 / 4"),
+            [
+                "grid-row-start",
+                "grid-column-start",
+                "grid-row-end",
+                "grid-column-end"
+            ]
+        );
+        assert_eq!(
+            items("text-decoration: underline"),
+            [
+                "text-decoration-line",
+                "text-decoration-thickness",
+                "text-decoration-style",
+                "text-decoration-color"
+            ]
+        );
+        let mut block = parsed("background: red; transition: opacity 1s");
+        block.remove_property("background-color");
+        block.remove_property("transition-delay");
+        assert_eq!(
+            block.css_text(),
+            "background-image: initial; background-position: initial; \
+             background-size: initial; background-repeat: initial; \
+             background-attachment: initial; background-origin: initial; \
+             background-clip: initial; transition-behavior: normal; transition-duration: 1s; \
+             transition-timing-function: ease; transition-property: opacity;"
+        );
+    }
+
+    #[test]
+    fn keeps_the_source_form_chromium_keeps() {
+        let mut block = parsed("transform: translate(1px, 0) scale(1,1) skew(10deg, 0) scale(2)");
+        assert_eq!(
+            block.property_value("transform"),
+            "translate(1px, 0px) scale(1, 1) skew(10deg, 0deg) scale(2)"
+        );
+        assert_eq!(
+            block.css_text(),
+            "transform: translate(1px, 0px) scale(1, 1) skew(10deg, 0deg) scale(2);"
+        );
+        block.set_property("stroke-dasharray", "0, 78.5", false);
+        block.set_property("stroke-width", "2", false);
+        assert_eq!(block.property_value("stroke-dasharray"), "0, 78.5");
+        assert_eq!(block.property_value("stroke-width"), "2");
+        // The same value with a unit is a change for CSSOM.
+        assert_eq!(
+            block.set_property("stroke-width", "2px", false),
+            SetResult::Changed
+        );
+        assert_eq!(block.property_value("stroke-width"), "2px");
+        block.set_property("stroke-dasharray", "1px 2", false);
+        assert_eq!(block.property_value("stroke-dasharray"), "1px, 2");
+    }
+
+    #[test]
+    fn keeps_quoted_family_names_that_read_as_keywords() {
+        let block = parsed("font-family: 'sans-serif', 'Arial', 'inherit', 'emoji'");
+        assert_eq!(
+            block.property_value("font-family"),
+            "\"sans-serif\", Arial, \"inherit\", emoji"
+        );
     }
 
     #[test]

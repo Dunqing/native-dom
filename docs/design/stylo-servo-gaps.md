@@ -478,6 +478,36 @@ The engine moves CSS animations along the timeline and fires their events
   new `keyText` or `@keyframes` name reaches running animations without
   restarting them, as in Chromium.
 
+## CSSOM serialization
+
+Where Chromium and Stylo serialize a declaration block differently, native-dom
+follows Chromium (Chromium-specific code in `stylo/profile/chromium.rs` and
+`stylo/declarations.rs`):
+
+- Parsing puts a block's important declarations after the normal ones, each in
+  source order, as Chromium's parser does. Chromium skips that for two parsed
+  declarations of different properties in a style attribute or a stylesheet rule
+  (custom properties count as one property), and native-dom follows that path;
+  Chromium's `cssText` setter reorders those two too, which native-dom doesn't.
+- A shorthand set through an inline style lists its longhands in Chromium's
+  order (`background`, `transition`, `animation`, `font`, `grid-area`, …;
+  `chromium_longhand_rank`). Stylesheet rules keep Stylo's order, and the
+  longhand Chromium calls `font-stretch` is listed as `font-width`.
+- Some of Chromium's serialization depends on what the source gave, which an
+  inline style records as it parses: longhands a shorthand left out read
+  `initial` (`background-image` after `background: red`, and `background-position`
+  when both its longhands were left out), `transform-origin` drops a zero z
+  offset the source left out, `scale(1, 1)`, `translate(1px, 0)` and
+  `skew(10deg, 0)` keep their second argument, and SVG lengths given as numbers
+  (`stroke-width: 2`, `stroke-dasharray: 0, 78.5`) keep them unitless. A
+  stylesheet's parsed block doesn't record the source: its rules read the
+  initial values (`none`), keep Stylo's argument and unit forms, and always drop a
+  zero `transform-origin` z offset, which nearly every source leaves out.
+- Quoted family names that read as something else unquoted (generic families
+  Chromium parses, CSS-wide keywords, `default`) stay quoted; other names that
+  are one identifier lose their quotes. Stylesheets normalize them in style,
+  nested-declarations, `@position-try` and keyframe blocks, and in `@font-face`.
+
 ## Behavior that follows Chromium rather than the old TypeScript path
 
 - An element outside a document or shadow tree has no computed style: every
