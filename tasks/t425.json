@@ -1,0 +1,18 @@
+{
+  "id": "t425",
+  "title": "MutationObserver: prune dead registrations of never-disconnected observers; fallback covers transients (t405 F1/F2)",
+  "depends_on": [],
+  "files": [
+    "packages/runtime/src/mutation.ts (and its tests)"
+  ],
+  "brief": "Fix task under the fix-task flow (board.json fix_task_flow; decisions.md 2026-12-04 ~01:13): model claude-opus-5-5, effort high; lands on MAIN itself after the AGENTS.md gate (normal landing: rebase on the latest main, rerun the gate if the rebase brought in commits, push; Dunqing as %an and %cn); push work in progress to wip/perf-2-t425. No batch review (the report session's choice: a single-file follow-up to the reviewed t285; the gate covers it). Batch review t405's two low findings in packages/runtime/src/mutation.ts (results/t405-a1.json findings; main 7147f209 or later): F1 (reproduced) a long-lived MutationObserver that observes many short-lived nodes and is never disconnected keeps one WeakRef per node in #nodes forever (mutation.ts:255, observe adds it at :292; cleared only by disconnect()), and each document's _mutationObservedNodes keeps up to twice its live entries between prunes; t405's repro (one window, one observer, observe(createElement('p'), {attributes:true}) for 1k, then 200k, then another 200k nodes, gc() after each, node --expose-gc): heapUsed 8 -> 46 -> 59 MB on main; Chromium's registration set is weak. Fix: prune dead refs from #nodes as it grows (as listObservedNode does for the document's list) or use a FinalizationRegistry, so heap stays bounded. F2 (unverified) collectInterestedObservers' fallback (mutation.ts:562-588) scans only _mutationObservedNodes when walkAncestors returns false, skipping the document's transient registrations, and nothing when observed is null; reproduce first if possible, otherwise make the fallback also check transients (the target's own id and ancestors by contains()) with a unit test that forces the fallback. Done: a GC regression test bounding heap growth for F1 (weak refs + gc(), heap and list size checked); F2 covered; no change in record order or delivery (WPT dom/nodes MutationObserver files 0 unexpected); happy-dom upstream 0 unexpected; the screen (pnpm --filter @native-dom/bench screen) shows no allocation regression; no timing unless a 20%+ change. Only packages/runtime/src/mutation.ts (and its tests). Rules: follow Chromium; memory-first; no regressions. Gotcha: the gate runs pnpm -w test before pnpm -w build; after a rebase with runtime changes run pnpm -w build first. The release is paused: no tag, release, npm or workflow action. CI disabled until release.",
+  "model": "claude-opus-5-5",
+  "effort": "high",
+  "status": "todo",
+  "session": null,
+  "attempts": 0,
+  "wip_branch": null,
+  "approval": null,
+  "blocked_by": null,
+  "archived": false
+}
