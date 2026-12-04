@@ -18,12 +18,13 @@
   "effort": "high",
   "fix_list_id": "F58",
   "review_task": null,
-  "status": "todo",
+  "status": "cancel",
   "session": null,
   "attempts": 0,
   "wip_branch": null,
   "approval": null,
   "blocked_by": null,
-  "archived": false,
-  "batch_review": "t419"
+  "archived": true,
+  "batch_review": "t419",
+  "cancel_reason": "moved to backlog.md (decisions.md 2026-12-04 ~07:05 (the user's \"Yes\" to the report session's reclassification), group 3)"
 }

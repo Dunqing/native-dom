@@ -17,12 +17,13 @@
   "effort": "high",
   "fix_list_id": "F45",
   "review_task": null,
-  "status": "todo",
+  "status": "cancel",
   "session": null,
   "attempts": 0,
   "wip_branch": null,
   "approval": null,
   "blocked_by": null,
-  "archived": false,
-  "batch_review": "t408"
+  "archived": true,
+  "batch_review": "t408",
+  "cancel_reason": "merged into t430 (decisions.md 2026-12-04 ~07:05 (the user's \"Yes\" to the report session's reclassification))"
 }
