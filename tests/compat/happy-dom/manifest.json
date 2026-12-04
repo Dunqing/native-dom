@@ -1618,6 +1618,106 @@
       "file": "packages/happy-dom/test/event/events/KeyboardEvent.test.ts",
       "test": "KeyboardEvent constructor() Uses \"which\" value even when different from keyCode.",
       "reason": "Chromium ignores a 'which' init member: new KeyboardEvent('keydown', { keyCode: 13, which: 65 }).which is 13, keyCode's value (checked in Chromium 158); happy-dom returns 65."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-button-element/HTMLButtonElement.test.ts",
+      "test": "HTMLButtonElement get type() Returns the attribute \"type\".",
+      "reason": "Chromium 158 has no menu button type: type=menu reads submit (checked in Chromium 158; WPT button-menu-historical.html)."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-button-element/HTMLButtonElement.test.ts",
+      "test": "HTMLButtonElement get type() Sanitizes the value before returning.",
+      "reason": "Chromium 158 has no menu button type: type=menu reads submit (checked in Chromium 158; WPT button-menu-historical.html)."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-button-element/HTMLButtonElement.test.ts",
+      "test": "HTMLButtonElement get formEnctype() Returns attribute value.",
+      "reason": "Chromium 158 reflects it as an enumerated attribute: the lowercase keyword, or the invalid value default (checked in Chromium 158); happy-dom returns the raw attribute."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-button-element/HTMLButtonElement.test.ts",
+      "test": "HTMLButtonElement get formMethod() Returns attribute value.",
+      "reason": "Chromium 158 reflects it as an enumerated attribute: the lowercase keyword, or the invalid value default (checked in Chromium 158); happy-dom returns the raw attribute."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElement.test.ts",
+      "test": "HTMLInputElement get formEnctype() Returns attribute value.",
+      "reason": "Chromium 158 reflects it as an enumerated attribute: the lowercase keyword, or the invalid value default (checked in Chromium 158); happy-dom returns the raw attribute."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElement.test.ts",
+      "test": "HTMLInputElement get formMethod() Returns attribute value.",
+      "reason": "Chromium 158 reflects it as an enumerated attribute: the lowercase keyword, or the invalid value default (checked in Chromium 158); happy-dom returns the raw attribute."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-form-element/HTMLFormElement.test.ts",
+      "test": "HTMLFormElement get encoding() Returns attribute value.",
+      "reason": "form.encoding reflects the enctype attribute as an enumerated keyword, application/x-www-form-urlencoded when missing (checked in Chromium 158); happy-dom reflects an encoding attribute."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-form-element/HTMLFormElement.test.ts",
+      "test": "HTMLFormElement set encoding() Sets attribute value.",
+      "reason": "Setting form.encoding sets the enctype attribute (checked in Chromium 158); happy-dom sets an encoding attribute."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-form-element/HTMLFormElement.test.ts",
+      "test": "HTMLFormElement get enctype() Returns attribute value.",
+      "reason": "Chromium 158 reflects it as an enumerated attribute: the lowercase keyword, or the invalid value default (checked in Chromium 158); happy-dom returns the raw attribute."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-form-element/HTMLFormElement.test.ts",
+      "test": "HTMLFormElement get acceptCharset() Returns attribute value.",
+      "reason": "form.acceptCharset reflects the accept-charset attribute (checked in Chromium 158); happy-dom reflects acceptcharset."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-form-element/HTMLFormElement.test.ts",
+      "test": "HTMLFormElement set acceptCharset() Sets attribute value.",
+      "reason": "Setting form.acceptCharset sets accept-charset (checked in Chromium 158); happy-dom sets acceptcharset."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-form-element/HTMLFormElement.test.ts",
+      "test": "HTMLFormElement get autocomplete() Returns attribute value.",
+      "reason": "form.autocomplete is an enumerated attribute, on when missing (checked in Chromium 158); happy-dom returns the raw attribute."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-form-element/HTMLFormElement.test.ts",
+      "test": "HTMLFormElement submit() Submits form as form data when method is \"PUT\".",
+      "reason": "Chromium submits a form whose method isn't get, post or dialog as GET (the invalid value default, checked in Chromium 158); happy-dom sends PUT."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-form-element/HTMLFormElement.test.ts",
+      "test": "HTMLFormElement submit() Submits form as form data when method is \"DELETE\".",
+      "reason": "Chromium submits a form whose method isn't get, post or dialog as GET (the invalid value default, checked in Chromium 158); happy-dom sends DELETE."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-form-element/HTMLFormElement.test.ts",
+      "test": "HTMLFormElement submit() Submits form as form data when method is \"PATCH\".",
+      "reason": "Chromium submits a form whose method isn't get, post or dialog as GET (the invalid value default, checked in Chromium 158); happy-dom sends PATCH."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElement.test.ts",
+      "test": "HTMLInputElement set value() Sets the value to \"#000000\" if the value is not a valid hex code and type is \"color\".",
+      "reason": "Chromium 158 parses a color input's value as a CSS color, so a 3-digit hex color expands to #rrggbb (#FFF reads #ffffff, checked in Chromium 158); happy-dom takes only #rrggbb."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-text-area-element/HTMLTextAreaElement.test.ts",
+      "test": "HTMLTextAreaElement get cols() Returns attribute value.",
+      "reason": "textarea.cols is an unsigned long limited to positive numbers with default 20 (checked in Chromium 158); happy-dom returns the attribute string."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-text-area-element/HTMLTextAreaElement.test.ts",
+      "test": "HTMLTextAreaElement set cols() Sets attribute value.",
+      "reason": "textarea.cols is an unsigned long: setting a non-number writes the default 20 (checked in Chromium 158); happy-dom writes the string."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-text-area-element/HTMLTextAreaElement.test.ts",
+      "test": "HTMLTextAreaElement get rows() Returns attribute value.",
+      "reason": "textarea.rows is an unsigned long limited to positive numbers with default 2 (checked in Chromium 158); happy-dom returns the attribute string."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-text-area-element/HTMLTextAreaElement.test.ts",
+      "test": "HTMLTextAreaElement set rows() Sets attribute value.",
+      "reason": "textarea.rows is an unsigned long: setting a non-number writes the default 2 (checked in Chromium 158); happy-dom writes the string."
     }
   ],
   "knownGaps": [
