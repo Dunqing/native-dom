@@ -1,0 +1,28 @@
+{
+ "task": "t342",
+ "attempt": "a1",
+ "status": "landed",
+ "sha": "49ae31e5",
+ "commits": [
+  "1bb0ee37 fix(native-core): carry declarations as Chromium parses and serializes them",
+  "e0f149aa fix(native-core): serialize declaration blocks as Chromium",
+  "49ae31e5 test(wpt): record the quoted family name passes"
+ ],
+ "gate": "Full AGENTS.md gate plus the native-core-layout and native-core-package jobs and release:packages:pack passed on the rebased head 49ae31e5 (main cf349bfa brought 33 commits touching mod.rs, tests.rs, stylo-servo-gaps.md and pass-counts.json, so the full gate was rerun, not the reduced recheck). WPT css/cssom + css/selectors (release binding, pre-rebase head 4b1ae2e5): 6362/8026, 0 unexpected, +9 subtests in font-family-serialization-001.html recorded. happy-dom upstream (pre-rebase): only the 4 known HTMLScriptElement sheet.cssRules.some failures (t426's), nothing else unexpected. Real-world correctness, one native-dom run each at 4b1ae2e5: directus exit 0 (118878/118909, 30 known skipped), mattermost exit 0.",
+ "summary": "All 11 findings handled. Carried and pointer-events declarations match in any case, accept '! important' and comments, keep Chromium's canonical values, skip custom property values, and fold every carried shorthand wherever its sides are (cssom-10..13). Serialization undoes carriers in one allocation-light pass, pointer-events: none has no carrier, the implicit-initial pass no longer formats per longhand (cssom-19): write to a block with a carried property 0.7-3.3 us vs 5-15 us at 844d959, background block 1.9 vs 4.0 us, pointer-events: none block 0.56 vs 1.0 us (microbench, release, best of 7, 3 alternations). !important goes last as Chromium's parser does (incl. its 2-declaration fast path), longhand order follows Chromium for 13 shorthands (cssom-14); rule blocks drop the zero transform-origin z (cssom-15); quoted generic/keyword family names stay quoted, nested/position-try/@font-face normalized (cssom-16). contain-intrinsic-size (+longhands) and stop-opacity carried; scale(1, 1)/translate/skew second argument and unitless SVG lengths kept for inline styles (T241:4, T241:7, T233:svg). Mattermost's 3 contain-intrinsic-size entries and Directus's scale entry and v-progress-circular file exclusion removed; one Mattermost test re-listed because it then asserts aspect-ratio '1', which Chromium 158 serializes as '1 / 1' too. Screen (alloc-counter bindings, 3 runs, 844d959 vs head): every counter identical, no CHANGED row. Costs: font shorthand parse +0.2 us (rank order), transform parse with a comma ~+60 ns (source-form scan), other parses within the ~100 ns process noise.",
+ "limits_recorded": "docs/design/stylo-servo-gaps.md: multi-var() carried shorthands (cssom-11 item 4), contain-intrinsic logical mapping and unresolved em/calc in getComputedStyle, rule blocks can't recover implicit initial / transform and SVG source forms, cssText setter's 2-declaration reorder, font-width item name.",
+ "not_run": "Suite timing on tldraw-ui/nuxt-ui slices: not run per the dispatcher's note (screen showed no change; per-write microbenchmarks above). Peak PSS not measured (no allocation-count change in the screen). t257 finding 3 (inline write parses/serializes/parses) not attempted: it is runtime-side.",
+ "gotchas": [
+  "Chromium's !important reordering has a fast path: two parsed declarations of different properties keep their order for a style attribute or a rule in a standards-mode document (two custom properties count as the same property), while the cssText setter and quirks-mode pages always reorder; t251's probe compared HTML-parsed and script-set styles, hence its 'one of eight did not reorder'.",
+  "Per-process microbenchmark minima vary by ~100 ns for the same binary; compare several alternated processes before calling a sub-200 ns change.",
+  "The WPT runner's --reclassify path is joined to packages/bench even when absolute: use --reclassify=../../tmp/wpt-raw-report.json.",
+  "The binding file is native_dom_native_core.linux-x64-gnu.node, not native-core.*.node."
+ ],
+ "followups": [
+  "Per-side carriers for multi-var() scroll-margin/padding shorthands",
+  "contain-intrinsic-* logical mapping and px resolution (needs a non-universal carrier syntax)",
+  "Report font-stretch (Stylo font-width) under Chromium's name in item() and cssText",
+  "t257 finding 3: one parse per inline style write (runtime)"
+ ],
+ "wip_branch": "wip/perf-2-t342 (also wip/perf-2-t342-final, wip/perf-2-t342-rebased; all can be deleted)"
+}
