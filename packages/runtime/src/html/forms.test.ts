@@ -2001,3 +2001,25 @@ it("unchecks a group's checked radio when a checked radio is renamed into it", (
   a.setAttribute("name", "g");
   expect([a.checked, b.checked]).toEqual([true, false]);
 });
+
+it("submits every file of a file input and empties it on reset", () => {
+  const window = new Window();
+  const { document } = window;
+  document.body.innerHTML = "<form id=f><input type=file name=up id=u multiple required></form>";
+  const form = document.getElementById("f") as HTMLFormElement;
+  const input = document.getElementById("u") as HTMLInputElement;
+  const empty = new window.FormData(form).get("up") as File;
+  expect([empty.name, empty.size, empty.type]).toEqual(["", 0, "application/octet-stream"]);
+  const transfer = new window.DataTransfer();
+  transfer.items.add(new window.File(["abc"], "a.txt", { type: "text/plain" }));
+  transfer.items.add(new window.File(["d"], "b.txt"));
+  input.files = transfer.files;
+  expect(new window.FormData(form).getAll("up").map((file) => (file as File).name)).toEqual([
+    "a.txt",
+    "b.txt"
+  ]);
+  expect(input.validity?.valueMissing).toBe(false);
+  form.reset();
+  expect([input.files?.length, input.value, input.validity?.valueMissing]).toEqual([0, "", true]);
+  expect(() => (input.files = undefined as unknown as null)).not.toThrow();
+});

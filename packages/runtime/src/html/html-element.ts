@@ -1492,6 +1492,10 @@ export class HTMLElement extends Element {
     if (this.localName === "input") {
       const state = getHTMLElementState(this);
       state.value = null;
+      // A file input's reset empties its selection.
+      if (state.files && state.files.length > 0) {
+        state.files = new FileList();
+      }
       setSelectorFormState(this, "checked", null);
       return;
     }

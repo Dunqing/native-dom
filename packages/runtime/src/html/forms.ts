@@ -277,7 +277,8 @@ export class HTMLInputElement extends HTMLElement {
 
   /** Replaces a file input's selection with `files` itself; null and other types are ignored. */
   set files(files: FileList | null) {
-    if (files === null) {
+    // A nullable attribute: undefined converts to null.
+    if (files === null || files === undefined) {
       return;
     }
     if (!(files instanceof FileList)) {

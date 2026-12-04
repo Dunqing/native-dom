@@ -970,8 +970,17 @@ export function formDataEntriesFor(element: HTMLElement): Array<[string, string 
       return [];
     }
     if (type === "file") {
-      const file = (element as { files?: ArrayLike<unknown> }).files?.[0];
-      return [[element.name, file instanceof File ? file : new File([], "")]];
+      // Every selected file; with none, one empty file of type application/octet-stream.
+      const entries: Array<[string, File]> = [];
+      for (const file of Array.from((element as { files?: ArrayLike<unknown> }).files ?? [])) {
+        if (file instanceof File) {
+          entries.push([element.name, file]);
+        }
+      }
+      if (entries.length === 0) {
+        entries.push([element.name, new File([], "", { type: "application/octet-stream" })]);
+      }
+      return entries;
     }
     if ((type === "checkbox" || type === "radio") && !element.checked) {
       return [];
