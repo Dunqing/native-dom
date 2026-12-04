@@ -1,0 +1,41 @@
+{
+  "task": "t209",
+  "attempt": 1,
+  "status": "blocked",
+  "sha": null,
+  "wip_branch": "wip/perf-2-t209",
+  "wip_head": "4889a67",
+  "base": "858f07a (main when started)",
+  "question": "base-ui-solid browser mode drops one test on this change: CheckboxIndicator 'removes all indicators in a single commit when multiple checkboxes are unchecked' (base-ui-solid packages/solid/src/checkbox/indicator/CheckboxIndicator.test.tsx) failed in 13 of 21 whole-project runs of t209 builds vs 0 of 6 runs of the parent 858f07a (10156 vs 10157 passed; other failures identical). It passes alone (6/6, also under CPU load) and in its folder; it fails only in whole-project runs, and no single part of the change explains it (bisect below). Choose: (A) land as is and record the test as a timing-sensitive failure to fix in a follow-up task; (B) keep t209 off main and spend a follow-up task on the cause (needs many 3-min whole-project runs per step); (C) land without the native/runtime parts the bisect points at \u2014 none does, so C isn't available yet.",
+  "plan_if_A": "rebase wip/perf-2-t209 (squashed into feat commits) on latest main; rerun cargo fmt --check, pnpm -w check, pnpm -w typecheck, runtime + native-core tests (+ full gate if incoming commits touch the changed files), run element-plus once (decisions.md 2026-12-04 ~06:12), push to main, add the base-ui-solid test to backlog.",
+  "gate": "Full AGENTS.md gate plus native-core-layout and native-core-package commands and release:packages:pack: pass on 46a6d63 (all suites green: runtime 721, native-core layout cargo 330). Later commits changed only runtime animations.ts/animations.test.ts/rendering.ts; runtime animation tests pass (14/14, 10/10 under CPU load), fmt/clippy clean on the native side.",
+  "wpt": "Full manifest on release binding (46a6d63 + ::picker-icon fix rerun on html/semantics/forms): 104736/120440 pass, 0 unexpected, same totals as main's recorded report. css/css-animations, css/css-transitions and web-animations are NOT in tests/compat/wpt/manifest.json, so they couldn't be run or compared.",
+  "happy_dom_upstream": "run once: 5103 pass vs recorded 5207; all 104 differences are DOMMatrix/DOMRectList/scroll-argument/Range geometry tests from earlier main commits (43d5130, 2cfe6e2, 7d0f867) already classified by 9fefb2e; recorded report predates them. No animation test changed. Report not committed.",
+  "browser_mode": "base-ui-solid whole project (release+layout binding, bench:browser native-dom): parent 858f07a 10157/10644 passed (12 failed) in 6/6 runs; t209 builds 10156 (13 failed, the CheckboxIndicator test above) in 13/21 runs, else 10157. Bisect (one install per variant, env switches): all three runtime timing changes off 4/5 fail; t209 runtime with the parent's binding 3/3 fail; event-handler attributes reverted 1/3 fail. Recorded baseline (3a06bf7) 10107/62 failed.",
+  "screen": "pnpm --filter @native-dom/bench screen, base 858f07a vs head 4889a67, 3 runs: no allocation or retention counter changed; jest-file-cycle cpuMsPerFile -7.2% (CHANGED, better); runtime dist-js +0.3%. Under 20% and no allocation change, so not timed further.",
+  "summary": [
+    "CSSAnimation/CSSTransition: pause/play/reverse/currentTime/startTime/playbackRate reach Stylo: the runtime gives native-core the local time, timeline time and rate (hold_css_animation, css_animations.rs), which re-anchors Stylo's animation or transition before each tick and after the first traversal pass; Stylo's own ticks fire end events (animationend/transitionend at the scripted end). Script play/pause of these objects completes at the next animation frame.",
+    "Script effects on ::before/::after (eager: patched onto the traversal's pseudo style) and ::marker (lazily styled: read from the patched style); pseudoElement validated/normalized as Chromium 158 (SyntaxError for unknown names, legacy :before).",
+    "Event order as Chromium 158: a frame fires CSS objects' finish events after the CSS events, transitions' events before animations' at one time, onfinish in its handler slot. Divergence kept: `finished` resolves after the frame's events (Chromium resolves it before, after a microtask checkpoint).",
+    "Fixed the backlog flake 'keeps CSS transitions running across fake timers a test installs and removes' (a getAnimations() read the time before native-core restyled; an animation ended and dropped in that restyle looked canceled): 12/12 and 10/10 under 4-core CPU load.",
+    "Design recorded in docs/design/stylo-servo-gaps.md (Web Animations; CSS animations in getAnimations())."
+  ],
+  "gotchas": [
+    "bench:browser overwrites tmp/browser-mode/<project>-<mode>-1.log on every run: copy it before the next run.",
+    "A single base-ui-solid whole-project run is a coin flip for timing-sensitive tests: compare sides over 3+ runs each, alternating installs.",
+    "Swapping a binding into an install: replace both .native-dom-install/node_modules/... and the suites/<suite> hard link (write a new file and rename).",
+    "The WPT manifest has no animation folders; the brief's WPT animation check can't run until they're added."
+  ],
+  "follow_ups": [
+    "base-ui-solid CheckboxIndicator 'removes all indicators in a single commit' fails in whole-project runs with t209 (13/21) and not on the parent (0/6): find the cause (Base UI coalesces removals only when all finished promises resolve in one microtask sequence).",
+    "Add css/css-animations, css/css-transitions and web-animations to the WPT manifest and record their pass counts.",
+    "finished resolves after the frame's CSS events (Chromium: before, after a microtask checkpoint).",
+    "No animationiteration while script runs a CSS animation at a playback rate other than 1; a reversed CSS animation without backwards fill shows its first keyframe at currentTime 0.",
+    "Element-plus real-world run (decisions.md 2026-12-04 ~06:12) not run yet: needed before landing.",
+    "Timing/PSS on base-ui-solid and a second suite not measured: the screen saw no change; wall times of the whole-project runs were within run-to-run spread (parent 167-182 s, t209 166-194 s, same machine)."
+  ],
+  "not_run": [
+    "element-plus real-world suite",
+    "timed PSS/wall comparison beyond the screen"
+  ]
+}
