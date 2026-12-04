@@ -2253,6 +2253,11 @@
       "file": "packages/happy-dom/test/window/BrowserWindow.test.ts",
       "test": "BrowserWindow scrollBy() Throws an exception if the there is only one argument and it is not an object.",
       "reason": "Chromium 158 takes a single non-dictionary argument to scroll(), scrollTo() and scrollBy() as an empty ScrollToOptions and scrolls nowhere, without throwing."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-element/HTMLElement.test.ts",
+      "test": "HTMLElement [PropertySymbol.connectNode]() Waits for a custom element to be defined and replace it when it's connected to document",
+      "reason": "Reads happy-dom's internal list of elements waiting for their definition (PropertySymbol.callbacks). native-dom keeps no such list: it held every undefined element a replace-all removed, and define() finds its candidates in the store instead; the upgrade the test checks still happens."
     }
   ],
   "knownGaps": [
