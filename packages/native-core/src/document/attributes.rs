@@ -66,6 +66,11 @@ impl DocumentStore {
             }
         }
 
+        // Any change to the `form` attribute resets the form owner, ending a parser one.
+        if name == "form" && !self.parser_form_owners.is_empty() {
+            self.parser_form_owners.remove(&element_id);
+        }
+
         self.bump_mutation();
         self.note_attribute_changed(name);
         #[cfg(feature = "stylo")]
@@ -139,6 +144,8 @@ impl DocumentStore {
             self.update_id_index(element_id, old_value.as_deref(), None);
         } else if name == "class" {
             self.update_class_index(element_id, old_value.as_deref(), None);
+        } else if name == "form" && old_value.is_some() && !self.parser_form_owners.is_empty() {
+            self.parser_form_owners.remove(&element_id);
         }
 
         self.bump_mutation();

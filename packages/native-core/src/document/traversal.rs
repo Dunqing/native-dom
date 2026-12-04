@@ -883,7 +883,6 @@ impl DocumentStore {
                         .element_data(control)
                         .is_ok_and(is_form_elements_member)
                     && !result.contains(&control)
-                    && self.parser_form_owner(control) == Some(form)
                 {
                     result.push(control);
                 }
@@ -916,7 +915,11 @@ impl DocumentStore {
             if is_form_elements_member(element) {
                 let owned = match element.attributes.get("form") {
                     Some(value) if walk.connected => walk.form_id == Some(value),
-                    _ => nearest_form == Some(walk.form),
+                    // A parser form owner wins over the form ancestor.
+                    _ => {
+                        self.parser_form_owner(child_id).map_or(nearest_form, Some)
+                            == Some(walk.form)
+                    }
                 };
                 if owned {
                     result.push(child_id);
@@ -939,37 +942,61 @@ impl DocumentStore {
     }
 
     /// The form the parser associated `control` with although it isn't below it (a
-    /// `<form>` start tag in a table, or misnested end tags), while that holds: `control`
-    /// has no `form` attribute, has no form ancestor, and is in the form's tree. Chromium
-    /// resets the owner when either moves to another tree; checking here, on read, keeps
-    /// that, but also keeps an owner across a move out and back.
+    /// `<form>` start tag in a table, or misnested end tags), until the association
+    /// resets. As in Chromium's `ResetFormOwner`, removing the control or the form from
+    /// the other's tree and any change to the control's `form` attribute end it; a move
+    /// that keeps both in one tree (an ancestor of both) keeps it.
     pub fn parser_form_owner(&self, control: NodeId) -> Option<NodeId> {
         if self.parser_form_owners.is_empty() {
             return None;
         }
-        let form = *self.parser_form_owners.get(&control)?;
-        if self
-            .element_data(control)
-            .ok()?
-            .attributes
-            .get("form")
-            .is_some()
-        {
-            return None;
+        self.parser_form_owners.get(&control).copied()
+    }
+
+    /// The form owner of `control` while it has no `form` attribute: the form the parser
+    /// associated it with, which wins over a form ancestor as in Chromium, or else its
+    /// nearest HTML `form` ancestor.
+    pub fn form_owner_without_form_attribute(&self, control: NodeId) -> Option<NodeId> {
+        if let Some(form) = self.parser_form_owner(control) {
+            return Some(form);
         }
-        let mut current = control;
-        while let Some(parent) = self.node(current).ok()?.parent {
-            if self.is_element_named(parent, "form") {
-                return None;
+        let mut current = self.node(control).ok()?.parent;
+        while let Some(id) = current {
+            let node = self.node(id).ok()?;
+            if let NodeKind::Element(element) = &node.kind {
+                if element.local_name == html5ever::local_name!("form")
+                    && element.namespace == ElementNamespace::Html
+                {
+                    return Some(id);
+                }
             }
-            current = parent;
+            current = node.parent;
         }
-        let control_root = current;
-        current = form;
-        while let Some(parent) = self.node(current).ok()?.parent {
-            current = parent;
+        None
+    }
+
+    /// Ends the parser form owners that removing `root` separates: the control's or the
+    /// form's, when only one of them is in the removed subtree (Chromium's
+    /// `ListedElement::RemovedFrom` and `FormRemovedFromTree`).
+    pub(super) fn parser_form_owners_after_remove(&mut self, root: NodeId) {
+        let inside = |store: &Self, mut id: NodeId| loop {
+            if id == root {
+                return true;
+            }
+            match store.node(id).map(|node| node.parent) {
+                Ok(Some(parent)) => id = parent,
+                _ => return false,
+            }
+        };
+        let separated: Vec<NodeId> = self
+            .parser_form_owners
+            .iter()
+            .filter(|(control, form)| inside(self, **control) != inside(self, **form))
+            .map(|(control, _)| *control)
+            .collect();
+        for control in separated {
+            self.parser_form_owners.remove(&control);
         }
-        (current == control_root).then_some(form)
     }
 
     /// Returns each non-empty `name` and `id` of the form's controls, in control order.

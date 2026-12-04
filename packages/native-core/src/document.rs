@@ -174,8 +174,9 @@ pub struct DocumentStore {
     /// unescaped only when it's true, and never inside template contents.
     pub(crate) scripting: bool,
     /// Form owners the parser set that aren't the control's nearest form ancestor (a
-    /// `<form>` in a table, or misnested end tags), by control. Each entry holds until the
-    /// control or the form moves; see `parser_form_owner`.
+    /// `<form>` in a table, or misnested end tags), by control. Each entry holds until a
+    /// removal separates the control from the form or the control's `form` attribute
+    /// changes; see `parser_form_owner`.
     pub(crate) parser_form_owners: FxHashMap<NodeId, NodeId>,
     /// Shadow roots the parser attached from `<template shadowrootmode>` (declarative
     /// shadow DOM) that the runtime hasn't wrapped yet: host, root and

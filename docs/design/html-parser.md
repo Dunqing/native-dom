@@ -48,17 +48,23 @@ keys on the flag with the markup.
 A control the parser inserts while its form element pointer names a form that won't be the
 control's ancestor (`<table><form><tr><td><input>`, misnested end tags) is owned by that
 form. The store keeps those pairs in `parser_form_owners`, only for misnested controls, and
-`form`, `form.elements` and the style engine's form lookups read them after the ancestor
-walk. Chromium resets such an owner when the control or the form moves to another tree; the
-store checks on read that both are still in one tree, the control has no `form` attribute
-and no form ancestor, which also keeps an owner across a move out and back. Chromium sets
-none in fragment parses, so neither does native-dom.
+`form`, `form.elements` and the style engine's form lookups read them before the ancestor
+walk: as in Chromium, the parser's owner wins over a form ancestor while it holds. It holds
+until Chromium's `ResetFormOwner` would drop it: a removal that takes the control or the
+form out of the other's tree (moving the control within the document, even back to where it
+was, or removing the form and putting it back), or any change to the control's `form`
+attribute. Moving an ancestor of both keeps it. The store drops the pair at that point
+rather than checking on read. Chromium sets none in fragment parses, so neither does
+native-dom.
 
 ## Declarative shadow roots
 
 A whole-document parse with scripting (a window's document and `document.write()`) attaches
 a shadow root for `<template shadowrootmode=open|closed>` and builds the template's contents
-in it; fragment parses and `DOMParser` don't, as in Chromium. A host that already has a
+in it; fragment parses and `DOMParser` don't, as in Chromium. The mode is ASCII
+case-insensitive (`OPEN` attaches), which html5ever 0.40.1 doesn't do: a token adapter
+between its tokenizer and tree builder lowercases the value first, and the template element
+keeps the value as written when it stays. A host that already has a
 shadow root, or that `attachShadow()` refuses, keeps the template (Chromium; the standard
 would empty the first root). The store queues each new root with its flags (closed,
 clonable, serializable, delegatesFocus, manual slot assignment), and the runtime wraps them
@@ -69,6 +75,7 @@ declarative root. `setHTMLUnsafe()` and `parseHTMLUnsafe()` are not implemented 
 ## selectedcontent
 
 After a parse, each select's first `<selectedcontent>` (no `multiple`) gets a copy of its
-selected option's children: the last option with `selected`, else the first option without
-`disabled`, as Chromium 158's customizable select leaves parsed markup. Later changes of the
+selected option's children: the last option with `selected`, else the first enabled option
+(no `disabled`, and its nearest `optgroup` ancestor without `disabled`), as Chromium 158's
+customizable select leaves parsed markup. Later changes of the
 selection don't update it yet.

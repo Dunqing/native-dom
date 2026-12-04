@@ -284,7 +284,7 @@ fn tree_root(store: &DocumentStore, id: NodeId) -> NodeId {
 
 /// The form owner (https://html.spec.whatwg.org/#reset-the-form-owner): with a `form`
 /// attribute and connected, the form with that ID in the element's tree, or none;
-/// otherwise the nearest form ancestor in its tree.
+/// otherwise the parser's form owner or the nearest form ancestor in its tree.
 fn form_owner(store: &DocumentStore, id: NodeId, root: NodeId) -> Option<NodeId> {
     if let Some(form_id) = attr(store, id, "form") {
         if store
@@ -298,6 +298,10 @@ fn form_owner(store: &DocumentStore, id: NodeId, root: NodeId) -> Option<NodeId>
                 .filter(|f| is(store, *f, "form"));
         }
     }
+    // The form the parser associated it with wins over a form ancestor, as in Chromium.
+    if let Some(form) = store.parser_form_owner(id) {
+        return Some(form);
+    }
     let mut current = parent(store, id);
     while let Some(p) = current {
         if is(store, p, "form") {
@@ -305,7 +309,7 @@ fn form_owner(store: &DocumentStore, id: NodeId, root: NodeId) -> Option<NodeId>
         }
         current = parent(store, p);
     }
-    store.parser_form_owner(id)
+    None
 }
 
 /// `id`'s form owner.

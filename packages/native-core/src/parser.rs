@@ -2,8 +2,10 @@ use crate::node::{ElementNamespace, NodeKind};
 use crate::serializer::serialized_tag_name;
 use crate::{DocumentStore, NodeId, StoreError};
 use html5ever::driver::{parse_fragment_for_element, ParseOpts};
+use html5ever::tendril::StrTendril;
 use html5ever::tendril::TendrilSink;
-use html5ever::tree_builder::{create_element, QuirksMode, TreeBuilderOpts};
+use html5ever::tokenizer::{BufferQueue, TagKind, Token, TokenSink, TokenSinkResult, Tokenizer};
+use html5ever::tree_builder::{create_element, QuirksMode, TreeBuilder, TreeBuilderOpts, TreeSink};
 use html5ever::{local_name, ns, Attribute, LocalName, Namespace, QualName};
 
 mod cache;
@@ -25,11 +27,11 @@ pub fn parse_html_document_with_scripting(
     let mut store = DocumentStore::new_empty_document();
     store.scripting = scripting;
     let document = store.document_node();
-    let output = html5ever::parse_document(
+    let output = parse_whole_document(
         HtmlSink::new(&mut store, document),
         parse_options(scripting, false),
-    )
-    .one(html);
+        html,
+    );
     if let Some(error) = output.error {
         return Err(error);
     }
@@ -48,9 +50,48 @@ pub fn parse_html_document_into(store: &mut DocumentStore, html: &str) -> Result
     // The parser decides the mode from the new markup's doctype.
     store.quirks_mode = false;
     let options = parse_options(store.scripting, false);
-    let output = html5ever::parse_document(HtmlSink::new(store, document), options).one(html);
+    let output = parse_whole_document(HtmlSink::new(store, document), options, html);
     store.refresh_document_pointers();
     output.error.map_or(Ok(()), Err)
+}
+
+/// `html5ever::parse_document(sink, options).one(html)`, with [`ShadowRootModeFold`]
+/// between the tokenizer and the tree builder. Fragment parses attach no declarative
+/// shadow roots, so they don't need it.
+fn parse_whole_document(sink: HtmlSink<'_>, options: ParseOpts, html: &str) -> sink::ParseOutput {
+    let tree_builder = TreeBuilder::new(sink, options.tree_builder);
+    let tokenizer = Tokenizer::new(ShadowRootModeFold(tree_builder), options.tokenizer);
+    let input = BufferQueue::default();
+    input.push_back(StrTendril::from_slice(html));
+    while !matches!(tokenizer.feed(&input), html5ever::TokenizerResult::Done) {}
+    tokenizer.end();
+    tokenizer.sink.0.sink.finish()
+}
+
+/// Passes tokens to the tree builder after `HtmlSink::fold_shadow_root_mode` has seen
+/// each template start tag.
+struct ShadowRootModeFold<'store>(TreeBuilder<NodeId, HtmlSink<'store>>);
+
+impl TokenSink for ShadowRootModeFold<'_> {
+    type Handle = NodeId;
+
+    fn process_token(&self, mut token: Token, line_number: u64) -> TokenSinkResult<NodeId> {
+        if let Token::TagToken(tag) = &mut token {
+            if tag.kind == TagKind::StartTag && tag.name == local_name!("template") {
+                self.0.sink.fold_shadow_root_mode(tag);
+            }
+        }
+        self.0.process_token(token, line_number)
+    }
+
+    fn end(&self) {
+        self.0.end();
+    }
+
+    fn adjusted_current_node_present_but_not_in_html_namespace(&self) -> bool {
+        self.0
+            .adjusted_current_node_present_but_not_in_html_namespace()
+    }
 }
 
 pub fn parse_html_fragment(

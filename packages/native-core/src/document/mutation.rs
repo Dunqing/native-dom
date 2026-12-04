@@ -635,6 +635,9 @@ impl DocumentStore {
         }
         self.note_children_changed(parent);
         self.note_detached(child);
+        if !self.parser_form_owners.is_empty() {
+            self.parser_form_owners_after_remove(child);
+        }
         Ok(true)
     }
 

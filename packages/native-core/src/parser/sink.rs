@@ -40,9 +40,34 @@ pub(super) struct HtmlSink<'store> {
     fragment: bool,
     /// The `selectedcontent` elements this parse created, filled at the end.
     selectedcontents: RefCell<Vec<NodeId>>,
+    /// The `shadowrootmode` value of the template start tag being processed, when
+    /// `fold_shadow_root_mode` lowercased it; the template element keeps it.
+    shadow_root_mode_original: RefCell<Option<StrTendril>>,
 }
 
 impl<'store> HtmlSink<'store> {
+    /// Lowercases the `shadowrootmode` of a template start tag that is "open" or "closed"
+    /// in another case, before the tree builder reads it: html5ever 0.40.1 matches the
+    /// values exactly, but the attribute is enumerated, so ASCII case-insensitive, and
+    /// Chromium attaches for `OPEN`. Only where a declarative shadow root can attach; the
+    /// template element keeps the original value (seen when attaching fails).
+    pub(super) fn fold_shadow_root_mode(&self, tag: &mut html5ever::tokenizer::Tag) {
+        let mut original = None;
+        if self.allow_declarative_shadow_roots(&self.document) {
+            let attr = tag.attrs.iter_mut().find(|attr| {
+                attr.name.ns == ns!() && attr.name.local == html5ever::local_name!("shadowrootmode")
+            });
+            if let Some(attr) = attr {
+                for mode in ["open", "closed"] {
+                    if &*attr.value != mode && attr.value.eq_ignore_ascii_case(mode) {
+                        original = Some(std::mem::replace(&mut attr.value, mode.into()));
+                    }
+                }
+            }
+        }
+        *self.shadow_root_mode_original.borrow_mut() = original;
+    }
+
     pub(super) fn new(store: &'store mut DocumentStore, document: NodeId) -> Self {
         let first_new_index = store.arena_len();
         let reuses_slots = store.slot_counts().1 > 0;
@@ -60,6 +85,7 @@ impl<'store> HtmlSink<'store> {
             error: RefCell::new(None),
             fragment: false,
             selectedcontents: RefCell::default(),
+            shadow_root_mode_original: RefCell::new(None),
         }
     }
 
@@ -383,7 +409,7 @@ fn fill_selectedcontents(
                 if store.get_attribute(id, "selected")?.is_some() {
                     last_selected = Some(id);
                 }
-                if first_enabled.is_none() && store.get_attribute(id, "disabled")?.is_none() {
+                if first_enabled.is_none() && !option_is_disabled(store, select, id)? {
                     first_enabled = Some(id);
                 }
             }
@@ -405,6 +431,29 @@ fn fill_selectedcontents(
         }
     }
     Ok(())
+}
+
+/// Whether `option` is disabled: its own `disabled` attribute, or its nearest `optgroup`
+/// ancestor below `select`'s (Chromium 158 counts one with a `div` between them).
+fn option_is_disabled(
+    store: &DocumentStore,
+    select: NodeId,
+    option: NodeId,
+) -> Result<bool, StoreError> {
+    if store.attribute(option, "disabled")?.is_some() {
+        return Ok(true);
+    }
+    let mut current = store.node(option)?.parent;
+    while let Some(parent) = current {
+        if parent == select {
+            break;
+        }
+        if store.is_html_element_named(parent, "optgroup") {
+            return Ok(store.attribute(parent, "disabled")?.is_some());
+        }
+        current = store.node(parent)?.parent;
+    }
+    Ok(false)
 }
 
 fn nearest_ancestor_select(store: &DocumentStore, id: NodeId) -> Option<NodeId> {
@@ -518,16 +567,28 @@ impl TreeSink for HtmlSink<'_> {
         attrs: Vec<Attribute>,
         flags: ElementFlags,
     ) -> Self::Handle {
+        let original_mode = self.shadow_root_mode_original.borrow();
         let element = self.store_mut().create_element_with_attributes(
             name.local.clone(),
             element_namespace(&name.ns),
             attrs.iter().map(|attr| {
+                let value = match &*original_mode {
+                    Some(original)
+                        if flags.template
+                            && attr.name.ns == ns!()
+                            && attr.name.local == html5ever::local_name!("shadowrootmode") =>
+                    {
+                        original
+                    }
+                    _ => &attr.value,
+                };
                 (
                     attribute_qualified_name(&attr.name),
-                    compact_str::CompactString::from(&*attr.value),
+                    compact_str::CompactString::from(&**value),
                 )
             }),
         );
+        drop(original_mode);
         self.note_created(element);
         if name.ns == ns!(html) && name.local == html5ever::local_name!("selectedcontent") {
             self.selectedcontents.borrow_mut().push(element);

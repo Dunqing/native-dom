@@ -90,6 +90,19 @@ describe("declarative shadow roots", () => {
     document.close();
     expect(document.getElementById("h")!.shadowRoot!.innerHTML).toBe("w");
   });
+
+  it("reads shadowrootmode ASCII case-insensitively", () => {
+    const { document } = new Window({
+      html:
+        "<!doctype html><div id=h><template shadowrootmode=OPEN>w</template></div>" +
+        "<div id=k><template shadowrootmode=open>1</template><template shadowrootmode=Open>2</template></div>"
+    });
+    expect(document.getElementById("h")!.shadowRoot!.innerHTML).toBe("w");
+    // A template that stays keeps the value as written (Chromium 158).
+    expect(document.getElementById("k")!.innerHTML).toBe(
+      '<template shadowrootmode="Open">2</template>'
+    );
+  });
 });
 
 describe("parser form owners", () => {
@@ -109,6 +122,44 @@ describe("parser form owners", () => {
     // Moved out of the form's tree, the control loses it.
     a.remove();
     expect(a.form).toBeNull();
+  });
+
+  it("resets the parser's owner as Chromium does", () => {
+    const html =
+      "<!doctype html><table id=t><form id=f><tr><td><input id=i></td></tr></form></table><div id=o></div><form id=g></form>";
+    const setup = () => {
+      const { document } = new Window({ html });
+      const get = (id: string) => document.getElementById(id)!;
+      return { get, input: get("i") as HTMLInputElement };
+    };
+    // Moved within the document, even back to where it was.
+    let { get, input } = setup();
+    get("o").append(input);
+    expect(input.form).toBeNull();
+    ({ get, input } = setup());
+    const cell = input.parentNode!;
+    input.remove();
+    cell.appendChild(input);
+    expect(input.form).toBeNull();
+    // Any form attribute change.
+    ({ get, input } = setup());
+    input.setAttribute("form", "f");
+    input.removeAttribute("form");
+    expect(input.form).toBeNull();
+    // The form removed from the control's tree and put back.
+    ({ get, input } = setup());
+    const form = get("f");
+    const table = form.parentNode!;
+    const next = form.nextSibling;
+    form.remove();
+    table.insertBefore(form, next);
+    expect(input.form).toBeNull();
+    // Moved together, the owner holds and wins over a new form ancestor.
+    ({ get, input } = setup());
+    get("g").append(get("t"));
+    expect(input.form).toBe(get("f"));
+    expect((get("f") as HTMLFormElement).elements!.length).toBe(1);
+    expect((get("g") as HTMLFormElement).elements!.length).toBe(0);
   });
 
   it("sets none in innerHTML", () => {

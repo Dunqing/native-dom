@@ -697,6 +697,64 @@ fn the_parser_keeps_form_owners_outside_the_form() {
     assert_eq!(store.parser_form_owner(input), None);
 }
 
+/// Chromium 158 values: the owner resets as in `ResetFormOwner`, not on read.
+#[test]
+fn parser_form_owners_reset_as_in_chromium() {
+    let html = "<!DOCTYPE html><table id=t><form id=f><tr><td><input id=i></td></tr></form></table><div id=o></div><form id=g></form>";
+    let setup = || {
+        let store = parse_html_document(html).unwrap();
+        let [t, f, i, o, g] = ["t", "f", "i", "o", "g"].map(|id| store.elements_by_id(id)[0]);
+        (store, t, f, i, o, g)
+    };
+
+    // Moving the control within the document resets it, even back to where it was.
+    let (mut store, _, _, i, o, _) = setup();
+    store.append_child(o, i).unwrap();
+    assert_eq!(store.parser_form_owner(i), None);
+    let (mut store, _, _, i, _, _) = setup();
+    let td = store.node(i).unwrap().parent.unwrap();
+    store.remove_child(td, i).unwrap();
+    store.append_child(td, i).unwrap();
+    assert_eq!(store.form_owner_without_form_attribute(i), None);
+
+    // Any change to the form attribute resets it; other attributes don't.
+    let (mut store, _, f, i, _, _) = setup();
+    store.set_attribute(i, "x", "1").unwrap();
+    store.remove_attribute(i, "form").unwrap();
+    assert_eq!(store.parser_form_owner(i), Some(f));
+    store.set_attribute(i, "form", "f").unwrap();
+    store.remove_attribute(i, "form").unwrap();
+    assert_eq!(store.parser_form_owner(i), None);
+    assert!(store.form_control_ids(f).unwrap().is_empty());
+
+    // Removing the form from the control's tree resets it, even when put back.
+    let (mut store, _, f, i, _, _) = setup();
+    let table = store.node(f).unwrap().parent.unwrap();
+    let next = store.node(f).unwrap().next_sibling;
+    store.remove_child(table, f).unwrap();
+    store.insert_before(table, f, next).unwrap();
+    assert_eq!(store.parser_form_owner(i), None);
+
+    // Moving both together keeps it, and it wins over a new form ancestor.
+    let (mut store, t, f, i, _, g) = setup();
+    let body = store.body();
+    store.remove_child(body, t).unwrap();
+    assert_eq!(store.parser_form_owner(i), Some(f));
+    store.append_child(g, t).unwrap();
+    assert_eq!(store.form_owner_without_form_attribute(i), Some(f));
+    assert_eq!(store.form_control_ids(f).unwrap(), vec![i]);
+    assert!(store.form_control_ids(g).unwrap().is_empty());
+
+    // Misnested end tags: removing the form's parent separates them.
+    let mut store =
+        parse_html_document("<!DOCTYPE html><div id=a><form id=f></div><input id=i></form>")
+            .unwrap();
+    let [a, i] = ["a", "i"].map(|id| store.elements_by_id(id)[0]);
+    let body = store.body();
+    store.remove_child(body, a).unwrap();
+    assert_eq!(store.parser_form_owner(i), None);
+}
+
 #[test]
 fn templates_outside_html_have_no_contents() {
     let mut store = parse_html_document("<!DOCTYPE html><body>").unwrap();
@@ -797,6 +855,47 @@ fn document_parses_attach_declarative_shadow_roots() {
     assert!(inert.shadow_root_of(inert.elements_by_id("h")[0]).is_none());
 }
 
+/// `shadowrootmode` is enumerated, so ASCII case-insensitive (Chromium 158), though
+/// html5ever matches it exactly; a template that stays keeps the value as written.
+#[test]
+fn shadowrootmode_is_ascii_case_insensitive() {
+    let mut store = parse_html_document(concat!(
+        "<!DOCTYPE html><div id=a><template shadowrootmode=OPEN>x</template></div>",
+        "<div id=b><template shadowrootmode=Closed>y</template></div>",
+        "<div id=c><template shadowrootmode=open>1</template><template shadowrootmode=OPEN>2</template></div>",
+        "<div id=d><template shadowrootmode=\"opEn \">z</template></div>",
+    ))
+    .unwrap();
+    let [a, b, c, d] = ["a", "b", "c", "d"].map(|id| store.elements_by_id(id)[0]);
+    let a_root = store.shadow_root_of(a).unwrap();
+    assert_eq!(serialize_children(&store, a_root).unwrap(), "x");
+    let b_root = store.shadow_root_of(b).unwrap();
+    assert_eq!(serialize_children(&store, b).unwrap(), "");
+    assert_eq!(
+        serialize_children(&store, c).unwrap(),
+        "<template shadowrootmode=\"OPEN\">2</template>"
+    );
+    assert!(store.shadow_root_of(d).is_none());
+    let roots = store.take_declarative_shadow_roots();
+    assert_eq!(roots[0], (a, a_root, 0));
+    assert_eq!(
+        roots[1],
+        (b, b_root, crate::document::DECLARATIVE_SHADOW_CLOSED)
+    );
+
+    // Without scripting the template stays as written.
+    let inert = super::parse_html_document_with_scripting(
+        "<div id=h><template shadowrootmode=OPEN>s</template></div>",
+        false,
+    )
+    .unwrap();
+    let host = inert.elements_by_id("h")[0];
+    assert_eq!(
+        serialize_children(&inert, host).unwrap(),
+        "<template shadowrootmode=\"OPEN\">s</template>"
+    );
+}
+
 #[test]
 fn the_parser_fills_selectedcontent_from_the_selected_option() {
     let store = parse_html_document(concat!(
@@ -805,6 +904,13 @@ fn the_parser_fills_selectedcontent_from_the_selected_option() {
         "<select id=b><div><option disabled>x</option><option>d</option></div>",
         "<button><selectedcontent>old</selectedcontent><selectedcontent></selectedcontent></button></select>",
         "<select id=c multiple><button><selectedcontent></selectedcontent></button><option selected>m</option></select>",
+        // Options in a disabled optgroup are disabled, with a div between them too
+        // (Chromium 158), unless selected.
+        "<select id=d><button><selectedcontent></selectedcontent></button><optgroup disabled><option>A</option>",
+        "<div><option>B</option></div></optgroup><optgroup><option>C</option></optgroup></select>",
+        "<select id=e><button><selectedcontent></selectedcontent></button>",
+        "<optgroup disabled><option selected>A</option></optgroup><option>B</option></select>",
+        "<select id=f><button><selectedcontent></selectedcontent></button><optgroup disabled><option>A</option></optgroup></select>",
     ))
     .unwrap();
     let contents = |id: &str| {
@@ -819,4 +925,7 @@ fn the_parser_fills_selectedcontent_from_the_selected_option() {
     // The first enabled option, into the first selectedcontent only.
     assert_eq!(contents("b"), vec!["d", ""]);
     assert_eq!(contents("c"), vec![""]);
+    assert_eq!(contents("d"), vec!["C"]);
+    assert_eq!(contents("e"), vec!["A"]);
+    assert_eq!(contents("f"), vec![""]);
 }

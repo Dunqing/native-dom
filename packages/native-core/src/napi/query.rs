@@ -122,14 +122,14 @@ impl NativeDocument {
             .map_err(to_napi_error)
     }
 
-    /// The form the parser associated `control_id` with although it isn't below it (a
-    /// `<form>` in a table), while that association holds; see
-    /// `DocumentStore::parser_form_owner`.
+    /// The form owner of `control_id` while it has no `form` attribute: the parser's form
+    /// owner or the nearest form ancestor; see
+    /// `DocumentStore::form_owner_without_form_attribute`.
     #[napi]
-    pub fn parser_form_owner(&self, control_id: i64) -> Result<Option<i64>> {
+    pub fn form_owner_without_form_attribute(&self, control_id: i64) -> Result<Option<i64>> {
         Ok(self
             .store
-            .parser_form_owner(decode_node_id(control_id)?)
+            .form_owner_without_form_attribute(decode_node_id(control_id)?)
             .map(encode_node_id))
     }
 
