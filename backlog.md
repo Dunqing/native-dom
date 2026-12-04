@@ -292,3 +292,6 @@ Follow-ups reported by workers after the finishing rule (decisions.md 2026-12-01
 - (from t207 Firefox profile, 2026-12-04) Phase 3: runtime colon-less pseudoElt (chromiumPseudoEltWithoutColon) for Firefox. Phase 4: layout/replaced.rs textarea overflow adjustment and control sizes per profile.
 - (from t207 Firefox profile, 2026-12-04) ua.css and ua-firefox.css share rules by copy: a shared-rule change needs both files (recorded in browser-profiles.md).
 - (from t207 Firefox profile, 2026-12-04) Delete wip/perf-2-t207 and wip/perf-2-t207-land (cloud proxy may refuse remote deletion).
+- (from t427, 2026-12-04) @custom-media definitions naming a device setting keep the settings they were parsed with (documented in docs/design/stylo-servo-gaps.md); native-core has no CSSOM hook to set them again.
+- (from t427, 2026-12-04) Device settings are thread-global in native-core: two windows with different settings read alternately make every read re-sync, advance the CSS version and re-walk their sheets' media (t287's reparse had the same ping-pong). Rare; a per-engine setting in native-core would remove it.
+- (from t427, 2026-12-04) Refresh tests/compat/happy-dom/upstream-report.json on main (see gotchas).
