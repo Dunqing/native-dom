@@ -276,3 +276,9 @@ Follow-ups reported by workers after the finishing rule (decisions.md 2026-12-01
 - (from t327 F27, 2026-12-04) html5ever M11 bugs: upstream report held (outward action); a patched crate only if the user wants it.
 - (from t327 F27, 2026-12-04) Stale realGaps entries for files that now pass on main (css/selectors focus-display-none-001, focus-visible-017*, has-with-nesting-parent-containing-complex, option-disabled-when-ancestor-changes, several custom-elements files) were left in place: not this task's.
 - (from t327 F27, 2026-12-04) Branches to delete (cloud proxy may refuse): wip/perf-2-t327, wip/perf-2-t327-r1, wip/perf-2-t327-r2, wip/perf-2-t327-r3, wip/perf-2-t327-r4.
+- (from t317 F17, 2026-12-04) native-core layout: document scrollable overflow ignores absolutely positioned boxes (a page whose only tall content is position:absolute can't scroll).
+- (from t317 F17, 2026-12-04) Range getBoundingClientRect/getClientRects and caretRangeFromPoint with layout (D11, feature task).
+- (from t317 F17, 2026-12-04) window.onscroll/body.onscroll handler forwarding as Chromium (ev_win probe).
+- (from t317 F17, 2026-12-04) structuredClone of DOMRect/DOMPoint/DOMMatrix/DOMQuad (serializable in Chromium).
+- (from t317 F17, 2026-12-04) ResizeObserver.prototype.takeRecords exists and ResizeObserverSize is constructible (Chromium has neither); IntersectionObserver scrollMargin/delay/trackVisibility absent.
+- (from t317 F17, 2026-12-04) Unexplained WPT gain: dom/nodes/MutationObserver-transient-registered-observers.window.js 'observe() stops observing subtrees removed from a removed subtree' passed on the full run at 30e9cd38; not recorded.
