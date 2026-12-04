@@ -76,6 +76,11 @@ impl NativeDocument {
         self.store.scripting = false;
     }
 
+    #[napi]
+    pub fn is_scripting_enabled(&self) -> bool {
+        self.store.scripting
+    }
+
     /// Sets the document's pragma-set default language, which `:lang()` matches
     /// for elements without a `lang` attribute.
     #[napi]

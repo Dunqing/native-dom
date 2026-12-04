@@ -590,6 +590,20 @@ fn fragment_parses_in_a_form_ignore_nested_forms() {
         serialize_children(&store, div).unwrap(),
         "<input name=\"q\"><input name=\"r\">"
     );
+
+    // A template builds its contents from scratch: no form pointer there.
+    let template = store.create_element("template");
+    store.append_child(div, template).unwrap();
+    let content = store.template_content(template).unwrap().unwrap();
+    let context = FragmentContext::for_node(&store, template, None, false).unwrap();
+    set_html_fragment(
+        &mut store,
+        content,
+        "<div><form></div><input type=text></form>",
+        context,
+    )
+    .unwrap();
+    assert!(query_selector(&store, content, "form").unwrap().is_some());
 }
 
 #[test]

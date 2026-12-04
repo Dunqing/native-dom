@@ -65,6 +65,17 @@ describe("declarative shadow roots", () => {
     expect(parsed.querySelector("template")).not.toBeNull();
   });
 
+  it("doesn't attach them in a clone of a DOMParser document", () => {
+    const { DOMParser } = new Window({ html: "<!doctype html><body>" });
+    const cloned = new DOMParser()
+      .parseFromString("<body>", "text/html")
+      .cloneNode(true) as Document;
+    cloned.open();
+    cloned.write("<div id=h><template shadowrootmode=open>w</template></div>");
+    cloned.close();
+    expect(cloned.getElementById("h")!.shadowRoot).toBeNull();
+  });
+
   it("attaches them in document.write()", () => {
     const { document } = new Window({ html: "<!doctype html><body>" });
     document.open();

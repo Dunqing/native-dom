@@ -1376,6 +1376,10 @@ export class Document extends Node {
     // A shallow clone has no children, so it can be given its own document
     // element; a deep one copies every child, the doctype and comments too.
     const clone = new Window("").document;
+    // A clone of a document without scripting (DOMParser's, XHR's) has none either.
+    if (!this._native.isScriptingEnabled()) {
+      clone._native.disableScripting();
+    }
     clone._replaceWithEmptyDocument(this.contentType);
     if (deep) {
       for (const child of this.childNodes) {

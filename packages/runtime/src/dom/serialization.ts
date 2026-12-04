@@ -33,10 +33,20 @@ const HTML_VOID_ELEMENTS = new Set([
   "wbr"
 ]);
 
+/**
+ * getHTML(): `parent`'s children, after its own shadow root as a template when the options
+ * include it, as the HTML Standard's fragment serialization starts.
+ */
 export function serializeChildHTMLWithShadowRoots(
   parent: Node,
   options: ShadowHTMLSerializationOptions
 ): string {
+  const shadowRoot = parent instanceof Element ? serializableShadowRootFor(parent, options) : null;
+  const shadowHTML = shadowRoot ? serializeShadowRootTemplate(shadowRoot, options) : "";
+  return shadowHTML + serializeChildren(parent, options);
+}
+
+function serializeChildren(parent: Node, options: ShadowHTMLSerializationOptions): string {
   return Array.from(parent.childNodes)
     .map((child) => serializeNodeHTMLWithShadowRoots(child, options))
     .join("");
@@ -122,7 +132,7 @@ function serializeShadowRootTemplate(
   if (shadowRoot.clonable) {
     attributes += ' shadowrootclonable=""';
   }
-  const children = serializeChildHTMLWithShadowRoots(shadowRoot, options);
+  const children = serializeChildren(shadowRoot, options);
   return `<template${attributes}>${children}</template>`;
 }
 

@@ -280,10 +280,12 @@ impl FragmentContext {
                 Vec::new(),
             ),
         };
-        context.form = form;
-        context.scripting = !in_template_contents
-            && !(element.namespace == ElementNamespace::Html
-                && element.local_name == local_name!("template"));
+        let is_template = element.namespace == ElementNamespace::Html
+            && element.local_name == local_name!("template");
+        // A template context builds template contents from scratch: no form pointer
+        // (whatwg/html#12257, as Chromium), and an inert document.
+        context.form = if is_template { None } else { form };
+        context.scripting = !in_template_contents && !is_template;
         Ok(context)
     }
 }
