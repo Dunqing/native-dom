@@ -1,0 +1,39 @@
+{
+ "task": "t339",
+ "attempt": 1,
+ "status": "landed",
+ "sha": "e1b6a4d3",
+ "commits": [
+  "9204d139 fix(runtime): keep one pointer capture target per pointer id",
+  "50c1aba4 fix(vitest): send browser-mode mouse input as Chromium does",
+  "e1b6a4d3 fix(vitest): match Playwright's held keys, modifiers and option checks"
+ ],
+ "gate": "Full AGENTS.md gate plus release:packages:pack passed on e1b6a4d3 (rebased on main 0cec4784; that rebase brought commits touching window.ts and defaults.md, so the full gate, not the lighter recheck of decisions.md 2026-12-04 ~01:25). It also passed on the earlier bases (4d480787 on 36c33ffa, 3395a1b9 on 8201ef83, 12920c1d on e8c62982). CI disabled until release; not run. WPT not run: no test in the manifest uses pointer capture (no pointerevents folder, no setPointerCapture), and the runtime change is pointer-capture state and one user-input hook branch. happy-dom upstream not run (no runtime DOM API change beyond capture state).",
+ "summary": [
+  "Runtime (events/pointer-capture.ts): one pending and one current capture target per pointer id and document; setPointerCapture/releasePointerCapture change the pending one (hasPointerCapture reads it); input processes it through the window's user-input hook ({type:'pointerCapture'}), which says which of gotpointercapture/lostpointercapture to fire; a removed target loses capture to the document. No NotFoundError for inactive ids (Testing Library's synthetic pointer events).",
+  "Browser-mode mouse input (input/pointer.ts), each case checked against Chromium 158 with Playwright's mouse: capture-aware dispatch (events and the click to the capture target, got/lost in Chromium's order around the boundary events, hover update after release); mouse events go to the nearest connected ancestor when a handler removed the pointer event's target, and boundary events after the hovered element is removed count from its parent (no out event there); no click without the pointerdown target; a cancelled pointerdown holds back mousemove/mouseup; pressure 0.5 while down, button -1 on moves, boundary and capture events, whole pixels on mouse events, click and contextmenu (now a PointerEvent with detail 0); a press on a button, link or select keeps the page's selection, a text control takes it; a press focuses into a delegatesFocus host. A press or release re-hit-tests only when its target was removed or replaced (see gotchas).",
+  "Keys and checks: keyboard() holds the client's state.unreleased (type(skipAutoClose) and keyboard() release each other's keys), userEvent.cleanup() releases held keys, click modifiers follow Playwright's ensureModifiers (verified in Chromium), ControlOrMeta is Meta on macOS; selectOptions normalizes label white space and waits on aria-disabled options ('option being selected is not enabled'); aria-readonly blocks fill only on Playwright's kAriaReadonlyRoles. I14: the visible check's box is reused by the viewport check, hasLayout is read once per document, dead fallbacks removed.",
+  "Findings: F:I04 fixed for removed/replaced targets (4 of 5 t256 cases; the layout-shift case needs D7); F:I06, F:I07, F:I12, F:I13 (hover after removal, delegatesFocus, select labels, aria-disabled options, aria-readonly; the long-input caret is documented in editing.md), F:I14 (rect reads), E:EV06, O:15 fixed; F:I15 covered by new fixture cases (test/browser-fixture/pointer-events.test.ts, input.test.ts, forms.test.ts) and runtime unit tests (events/pointer-capture.test.ts). O:17 dropped: Chromium 158 also sends mouseover, mouseenter and mousemove to disabled controls (probed with page.mouse on a disabled button and input); t256's diff there was a probe artifact. F:I03 not fixed: D7 kept at its default (no stable wait), recorded in docs/design/defaults.md.",
+  "Pass counts (release --features layout binding, bench:browser native-dom, one run each), head 2e528653 (these commits on 8201ef83, before a comment-only trim) vs parent 8201ef83: Vuetify 1431/1431, base-ui-solid 10150/10150 (same failing sets), bits-ui 1606/1607 (the only difference is pin-input 'replace characters when navigating back with ArrowLeft', the known flake t231 recorded; on the earlier pair it failed on the parent and passed on head). Umbraco.UI 1087, Bootstrap 1656, Preact 1484, VueUse 748 on head, equal to t231's counts (parent not rerun for these).",
+  "Screen (parent 8201ef83 vs head, --runs=3): only the browser entries' fetch closure changed, 69.0k -> 73.2k bytes (+4.1 KB, +5.9%; was +6.0 KB before turning new internal JSDoc blocks into line comments, which the build strips). Runtime closure and every per-op counter within spread. Peak PSS not measured; performance.md's ~30 MB main-process peak per 19 KB on Preact suggests about 6 MB there. No timing (D7 not taken)."
+ ],
+ "gotchas": [
+  "A full Chromium-style re-hit-test of every press and release (first version) cost base-ui-solid 3 tests (Menubar 'closeOnClick on nested items when the menu was opened on hover'): the click lands while floating-ui hasn't positioned the submenu yet (positioner still fixed at 0,0, opacity 0); by the release it moved, so the release hit base-ui's internal backdrop. Chromium passes because Playwright's stable wait (D7) holds the click until the box stops moving; the old stale-target release passed by accident. So re-hit only removed/replaced targets until D7 is taken; the 'mouseup-moved-content' case (layout shift on mousedown) stays unmatched.",
+  "pnpm -w typecheck rebuilds a debug binding without layout (build:native:debug), silently replacing a layout or release binding; rebuild before probes or timing.",
+  "The vitest fixture runner (index.test.ts) needs project commands registered; a scratch startVitest runner over test/browser-fixture fails commands*.test.ts for that reason only.",
+  "t256's hovered-removed Chromium log repeats pointerover/pointerenter because of Playwright's hover; raw page.mouse.move gives the parent-based sequence the fixture now checks."
+ ],
+ "follow_ups": [
+  "D7 (stable wait): taking it would let presses and releases re-hit-test always (Chromium) and fix F:I03 and the layout-shift case; measure per-action cost on Vuetify and bits-ui first.",
+  "Mouse events' offsetX/offsetY: Chromium rounds the fractional offset (49 for clientX 50.5 on a 2 px border), native-dom computes from the floored clientX (48); runtime ui-events.ts would need the fractional position.",
+  "Touch pointers (input/touch.ts) keep their own implicit capture and don't consult the runtime's capture state: hasPointerCapture(touchId) is false during a touch, and setPointerCapture to another element doesn't retarget touch pointer events.",
+  "I14 leftovers outside this layer: hover/selectOptions/upload/wheel await providerLatency() twice (also in dispatchCommand), __vitest_hover resolves its selector twice, userEvent.pointer (__vitest_pointer) has no handler.",
+  "Eager browser chunk +4.1 KB: if t420 wants a PSS number, one Preact browser-mode peak PSS A/B against 36c33ffa decides it."
+ ],
+ "wip_branch": "wip/perf-2-t339 (first WIP), wip/perf-2-t339-topics, -v2, -v3, -v4, -v5, -v6 (superseded rebases; delete with the others)",
+ "measured_on": {
+  "pass_counts": "head = the three commits on 8201ef83 (before the comment-only trim), parent 8201ef83; release --features layout binding built from 8201ef83's native-core, shared by both sides",
+  "screen": "parent 8201ef83, head = final commits on 8201ef83",
+  "chromium_probes": "Playwright 1.64 headless shell (Chromium 158), scripts in the session scratchpad; t256/t255 logs from research 026f0ee"
+ }
+}
