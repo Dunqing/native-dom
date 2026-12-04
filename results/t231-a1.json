@@ -1,0 +1,33 @@
+{
+ "task": "t231",
+ "attempt": 1,
+ "status": "landed",
+ "sha": "e549528",
+ "gate": "AGENTS.md gate plus release:packages:pack passed on e549528 (rebased on main 35e36c4; a jest-environment failure in an earlier run was the stale runtime dist after a rebase and passes after pnpm -w build). CI disabled until release; not run. WPT and happy-dom upstream not run: the runtime change only adds a Window hook (Symbol.for('nativeDom.userEvent')) that dispatches automation's events as trusted; no spec-defined behavior changed.",
+ "summary": [
+  "cdp() returns an in-process session: Input.dispatchMouseEvent and Input.dispatchTouchEvent hit-test the point and dispatch trusted events in headless Chromium 158's order (probed with Playwright's CDP session: touch slop, pointercancel when touch-action lets the browser pan, a tap's mouse events and click, implicit capture events); HeapProfiler.collectGarbage runs a full gc (Node's gc taken via --expose-gc set briefly); other methods throw NeedsBrowserError; no CDP events are emitted. Without layout, CDP input and dragAndDrop throw a documented NeedsBrowserError.",
+  "userEvent.dragAndDrop runs Playwright's dragTo (press on source, move, release on target), with HTML drag and drop from a draggable source in Chromium's order (dragstart, pointercancel, drag, dragenter, dragover, drop/dragleave, dragend), checked against page.dragAndDrop in Chromium 158. Vuetify's drag command (benchmarks/browser-mode-configs/vuetify) now runs through the exported cdpSession.",
+  "Pass counts on parent 7e3f16a vs head (release --features layout binding md5 6c11bce8, clean bench:real:install, no @testing-library/user-event): Vuetify 1403 -> 1431/1491 (+28 touch-drag tests, none lost); base-ui-solid 10145 -> 10150 (+5: Dialog native click, Menu press-drag-release, 2x dragAndDrop, Slider touch tap); bits-ui 1607, Umbraco.UI 1087, Bootstrap 1656, Preact 1484, VueUse 748 unchanged. Same picture on the earlier parent 52d4f56.",
+  "Timing and peak PSS (2 rotating rounds, full projects, base 7e3f16a / head / A-A head reinstall, same binding): base-ui-solid wall base 201.1/174.5 s, head 165.9/194.6, A/A 169.3/180.5; peak PSS base 2310/2335 MB, head 2417/1981, A/A 2355/1980. Vuetify wall base 129.3/127.6 s, head 123.3/136.6, A/A 146.7/126.4; PSS base 2660/2645, head 2705/2690, A/A 2631/2743. Head within the A/A spread on both.",
+  "Screen (7e3f16a vs head): only the browser entries' fetch closure changed, +4.6 KB (+7.3%, pointer.ts helpers and comments); the CDP, touch and drag code (about 18 KB) loads on first use. Runtime and per-op counters unchanged.",
+  "Decision recorded in docs/design/defaults.md (Browser mode): CDP input is trusted, the provider's own actions stay untrusted; touch events are always cancelable (the package can't see passive listeners)."
+ ],
+ "gotchas": [
+  "base-ui-solid's sixth target (ScrollArea 'releases a completed animation target while another animation is paused') still fails: collectGarbage runs, but native-dom keeps the removed element alive (likely the runtime's animation bookkeeping retains a finished fill-forwards animation's target). Runtime retention, outside this task's files.",
+  "bits-ui pin-input ('ArrowLeft navigation', 'replace characters when navigating back') flakes on parent and head alike: run alone 0-2 failures per run on both sides over 9 runs; full project 1607 x3 on the parent, 1605-1607 on head. base-ui-solid CheckboxIndicator animations flakes too (1 of 3).",
+  "After a rebase, run pnpm -w build before pnpm -w test: jest-environment's new detached-EventTarget test reads the runtime dist and fails on a stale one.",
+  "The container restarted mid-run; scratch data survived, background jobs did not. Main moved 45 commits during the task; the pass counts and timing were measured on 7e3f16a, and the land rebased onto 35e36c4 with the gate rerun there."
+ ],
+ "follow_ups": [
+  "Runtime: a removed element whose finished fill-forwards animation is still referenced by the timeline isn't collected (base-ui-solid ScrollArea GC test). Memory-first: worth a task.",
+  "Consider dispatching all provider input (userEvent clicks, keys) as trusted, as Playwright's input is in Chromium; today only CDP input is. Needs pass-count runs on all projects.",
+  "Touch event cancelability: Chromium makes touch events non-cancelable without a blocking listener; the package can't see passive listeners. A runtime query for non-passive touch listeners would close it.",
+  "DataTransfer drag data store modes (protected during dragover, read-only during drop) and effectAllowed 'uninitialized' are missing in the runtime."
+ ],
+ "wip_branch": "wip/perf-2-t231 (and wip/perf-2-t231-rebased, -rebased2, -rebased3: superseded rebases, delete with the others)",
+ "measured_on": {
+  "parent": "7e3f16a (pass counts, timing, screen); first pass also 52d4f56",
+  "binding": "release --features layout, md5 6c11bce8398c484f66b9b6144d6c1846",
+  "chromium_probes": "Playwright headless shell 1243 (Chromium 158)"
+ }
+}
