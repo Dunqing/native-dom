@@ -1198,6 +1198,21 @@ pub(super) fn in_form_context(store: &DocumentStore, id: NodeId) -> bool {
     false
 }
 
+/// Whether an element entering or leaving a tree can change other elements' form states
+/// wherever it is: a named radio (its group), a form (the owner of the controls naming it
+/// in their `form` attribute) or an element with a `form` attribute (that form's
+/// validity).
+pub(super) fn groups_with_others(store: &DocumentStore, id: NodeId, local: &str) -> bool {
+    let Some(e) = element(store, id) else {
+        return false;
+    };
+    local == "form"
+        || e.attributes.get("form").is_some()
+        || (local == "input"
+            && input_type(store, id) == "radio"
+            && e.attributes.get("name").is_some_and(|n| !n.is_empty()))
+}
+
 /// Elements whose form states depend on other elements, so they are recomputed when a
 /// change touches a form-related element.
 pub(super) fn has_dependent_state(local: &str) -> bool {

@@ -1444,6 +1444,85 @@ fn find_by_id(store: &DocumentStore, name: &str) -> NodeId {
         .unwrap()
 }
 
+/// A named radio or a control with a `form` attribute that enters or leaves through a
+/// parent outside any form changes its group's or its form's states (t251 forms-ua k1).
+#[test]
+fn form_states_follow_controls_moved_outside_forms() {
+    let mut store = parse_html_document(
+        "<div id=box><input type=radio name=k id=k1></div><div id=box2></div>\
+         <form id=f></form><div id=box3><input id=i form=f required></div>",
+    )
+    .unwrap();
+    let mut engine = StyleEngine::new(1024, 768);
+    engine.set_author_sheets(vec![
+        "input:invalid { padding-left: 1px } form:invalid { padding-left: 2px }".to_owned(),
+    ]);
+    let [k1, box2, f, box3, i] = ["k1", "box2", "f", "box3", "i"].map(|n| find_by_id(&store, n));
+    let v = |e: &StyleEngine, s: &DocumentStore, id, p| e.value(s, id, p).unwrap();
+    engine.flush(&mut store, 0.0);
+    assert_eq!(v(&engine, &store, k1, "padding-left"), "0px");
+    assert_eq!(v(&engine, &store, f, "padding-left"), "2px");
+
+    let k2 = store.create_element("input");
+    for (name, value) in [("type", "radio"), ("name", "k"), ("required", "")] {
+        store.set_attribute(k2, name, value).unwrap();
+    }
+    store.append_child(box2, k2).unwrap();
+    engine.flush(&mut store, 0.0);
+    assert_eq!(v(&engine, &store, k1, "padding-left"), "1px");
+    store.remove_child(box2, k2).unwrap();
+    engine.flush(&mut store, 0.0);
+    assert_eq!(v(&engine, &store, k1, "padding-left"), "0px");
+
+    store.remove_child(box3, i).unwrap();
+    engine.flush(&mut store, 0.0);
+    assert_eq!(v(&engine, &store, f, "padding-left"), "0px");
+    store.append_child(box2, i).unwrap();
+    engine.flush(&mut store, 0.0);
+    assert_eq!(v(&engine, &store, f, "padding-left"), "2px");
+}
+
+/// The engine forgets the controls removed through a parent outside any form, instead of
+/// keeping them until a change in a form.
+#[test]
+fn forgets_removed_controls() {
+    let mut store = parse_html_document("<div id=list></div><button id=b></button>").unwrap();
+    let mut engine = StyleEngine::new(1024, 768);
+    let list = find_by_id(&store, "list");
+    engine.flush(&mut store, 0.0);
+    let before = engine.stateful.len();
+    for _ in 0..3 {
+        let buttons: Vec<NodeId> = (0..20)
+            .map(|_| {
+                let b = store.create_element("button");
+                store.append_child(list, b).unwrap();
+                b
+            })
+            .collect();
+        engine.flush(&mut store, 0.0);
+        assert_eq!(engine.stateful.len(), before + 20);
+        for b in buttons {
+            store.remove_child(list, b).unwrap();
+        }
+        engine.flush(&mut store, 0.0);
+        assert_eq!(engine.stateful.len(), before);
+    }
+    // A removed subtree larger than the set: the set is swept instead of walked.
+    let wrapper = store.create_element("div");
+    for _ in 0..50 {
+        let p = store.create_element("p");
+        store.append_child(wrapper, p).unwrap();
+    }
+    let input = store.create_element("input");
+    store.append_child(wrapper, input).unwrap();
+    store.append_child(list, wrapper).unwrap();
+    engine.flush(&mut store, 0.0);
+    assert_eq!(engine.stateful.len(), before + 1);
+    store.remove_child(list, wrapper).unwrap();
+    engine.flush(&mut store, 0.0);
+    assert_eq!(engine.stateful.len(), before);
+}
+
 /// A change that can't change form states (a class, style, data-* or aria-* attribute)
 /// leaves the other controls' form states alone, and the states a flush recomputes with
 /// its shared lookups match a fresh engine's.

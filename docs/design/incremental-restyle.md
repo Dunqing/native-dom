@@ -83,7 +83,10 @@ the flush free would not move browser-mode wall time measurably.
   control or inside a form, select, optgroup, fieldset or datalist the flush
   recomputes every element that has such a state. A change only to `class`,
   `style`, `data-*` or `aria-*` attributes, which no form state reads, doesn't.
-  The lookups those states share (a select's selected option, a tree's radio
+  A named radio, a form or an element with a `form` attribute entering or leaving
+  a tree through any parent does, since its group or form can be anywhere in the
+  tree; the removed subtrees are walked to drop their elements from that set, or
+  the set is checked for disconnected elements when that is shorter. The lookups those states share (a select's selected option, a tree's radio
   groups, a form's default button, a tree's `form` attribute owners) are made once
   per flush instead of once per element, which made the recompute quadratic: a flush
   after a class change on a button cost 28.5 ms next to a 1000-option select and

@@ -96,6 +96,12 @@ pub struct StyleEngine {
     pub(super) stateful: rustc_hash::FxHashSet<NodeId>,
     /// The lookups form states share, valid for one flush's sync (see `FormCache`).
     pub(super) form_cache: forms::FormCache,
+    /// How many syncs found an element that can change other elements' form states by
+    /// entering a tree (`forms::groups_with_others`).
+    pub(super) group_members_synced: u64,
+    /// Element children that syncs found removed while `stateful` was not empty, for
+    /// `forget_removed_stateful`.
+    pub(super) removed_children: Vec<NodeId>,
     /// How many flushes recomputed every form state, which tests check.
     form_sweeps: u64,
     shadow_sources: rustc_hash::FxHashMap<NodeId, Vec<String>>,
@@ -231,6 +237,8 @@ impl StyleEngine {
             shadow: Box::default(),
             stateful: rustc_hash::FxHashSet::default(),
             form_cache: forms::FormCache::default(),
+            group_members_synced: 0,
+            removed_children: Vec::new(),
             form_sweeps: 0,
             focus_within: Vec::new(),
             shadow_sources: rustc_hash::FxHashMap::default(),
@@ -492,9 +500,12 @@ impl StyleEngine {
         // The lookups shared by form states are made afresh for this flush's store.
         self.form_cache = forms::FormCache::default();
         let mut form_changed = false;
+        let mut entered = false;
         if full {
             self.ensure_entry(store.document_node());
             self.sync_subtree(store, root, &focus_within);
+            self.removed_children.clear();
+            self.stateful.retain(|id| is_connected(store, *id));
         } else {
             form_changed = changes.iter().any(|change| match *change {
                 // A class, style, data-* or aria-* attribute changes no form state.
@@ -517,7 +528,11 @@ impl StyleEngine {
                 {
                     continue;
                 }
-                match self.sync_node(store, id, &focus_within) {
+                let synced = self.sync_node(store, id, &focus_within);
+                // Elements synced below `id` from here on entered its tree (or are
+                // resynced with it), unlike `id` itself.
+                let group_members = self.group_members_synced;
+                match synced {
                     Some(synced) => {
                         if synced.affects_descendants {
                             self.sync_subtree(store, id, &focus_within);
@@ -550,10 +565,20 @@ impl StyleEngine {
                     }
                     None => {}
                 }
+                entered |= self.group_members_synced != group_members;
             }
         }
         changes.clear();
         self.change_scratch = changes;
+        // A named radio, a form or an element with a `form` attribute that entered or left
+        // a tree through a parent outside any form changes the states of its radio group
+        // or its form, which no logged change named.
+        if entered {
+            form_changed = true;
+        }
+        if !self.removed_children.is_empty() && self.forget_removed_stateful(store) {
+            form_changed = true;
+        }
         // Focus moves log their elements, but a focused element moved to another parent
         // (or under one that moved) changes `:focus-within` for ancestors nothing logged.
         if !full && focus_within != self.focus_within {

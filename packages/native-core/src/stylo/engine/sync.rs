@@ -191,6 +191,9 @@ impl StyleEngine {
                 || forms::is_form_associated_custom_element(store, id, &local))
         {
             self.stateful.insert(id);
+            if forms::groups_with_others(store, id, &local) {
+                self.group_members_synced += 1;
+            }
         }
         let mut affects_descendants = false;
         let custom_states: Vec<Atom> = if custom_states_changed_any {
@@ -375,6 +378,15 @@ impl StyleEngine {
                     }
                 }
                 let old = std::mem::replace(&mut sty.children, children);
+                if !self.stateful.is_empty() {
+                    // Children that left, for `forget_removed_stateful`.
+                    self.removed_children
+                        .extend(old.iter().copied().filter(|c| {
+                            store.node(*c).is_ok_and(|n| {
+                                n.parent != Some(id) && matches!(n.kind, NodeKind::Element(_))
+                            })
+                        }));
+                }
                 // An unstyled parent (inside `display: none`) can still hold a
                 // `:has()` argument.
                 if conservative_children {
@@ -496,6 +508,50 @@ impl StyleEngine {
             .attrs
             .iter()
             .any(|(name, _)| relevant(name) && element.attributes.get(name).is_none())
+    }
+
+    /// Forgets the stateful elements in the subtrees `removed_children` names that are
+    /// still disconnected, and returns whether one could change other elements' form
+    /// states by leaving (`forms::groups_with_others`). A walk longer than `stateful`
+    /// stops, and checks each stateful element's connection instead.
+    pub(super) fn forget_removed_stateful(&mut self, store: &DocumentStore) -> bool {
+        let removed = std::mem::take(&mut self.removed_children);
+        let mut budget = self.stateful.len();
+        let mut left = false;
+        let mut stack = Vec::new();
+        'walk: for root in removed {
+            if is_connected(store, root) {
+                // Moved: the sync of its new parent found it.
+                continue;
+            }
+            stack.push(root);
+            while let Some(id) = stack.pop() {
+                let Some(next) = budget.checked_sub(1) else {
+                    stack.clear();
+                    let before = self.stateful.len();
+                    self.stateful.retain(|id| is_connected(store, *id));
+                    // Which of the forgotten ones grouped with others is unknown here.
+                    left |= self.stateful.len() != before;
+                    break 'walk;
+                };
+                budget = next;
+                let Ok(node) = store.node(id) else { continue };
+                if let NodeKind::Element(element) = &node.kind {
+                    if self.stateful.remove(&id)
+                        && forms::groups_with_others(store, id, &element.local_name)
+                    {
+                        left = true;
+                    }
+                }
+                let mut child = node.first_child;
+                while let Some(c) = child {
+                    stack.push(c);
+                    child = store.node(c).ok().and_then(|n| n.next_sibling);
+                }
+                stack.extend(store.shadow_root_of(id));
+            }
+        }
+        left
     }
 
     /// Whether `id` is an element with styles.
