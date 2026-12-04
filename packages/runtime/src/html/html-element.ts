@@ -58,6 +58,7 @@ import {
 import {
   blurElement,
   clampSelectionOffset,
+  focusElement,
   clearPendingChange,
   defaultTabIndexFor,
   isAttributeBackedInputType,
@@ -988,6 +989,11 @@ export class HTMLElement extends Element {
   }
 
   select(): void {
+    // Chromium focuses the control first, whatever its type (HTMLInputElement::select,
+    // TextControlElement::select).
+    if (this.localName === "input" || this.localName === "textarea") {
+      focusElement(this);
+    }
     if (!isTextSelectionElement(this)) {
       return;
     }

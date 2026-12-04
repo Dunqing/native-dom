@@ -1275,3 +1275,43 @@ it("blurs the focused element when it or an ancestor is moved or replaced", () =
   (list as unknown as { moveBefore(node: unknown, child: null): void }).moveBefore(a, null);
   expect(document.activeElement).toBe(a);
 });
+
+it("focuses on select(), through a label, and blurs through a shadow host", () => {
+  const window = new Window();
+  const { document } = window;
+  document.body.innerHTML =
+    "<input id=i value=abc><textarea id=t>abc</textarea><input id=c type=checkbox>" +
+    "<label id=l for=i>L</label><label id=l2>x<button id=b>b</button></label>" +
+    "<label id=l3 for=d>d</label><input id=d disabled><div id=h></div>";
+  const byId = (id: string) => document.getElementById(id) as HTMLInputElement;
+  // Chromium: select() focuses the control first, whatever its type.
+  byId("i").select();
+  expect(document.activeElement).toBe(byId("i"));
+  expect([byId("i").selectionStart, byId("i").selectionEnd]).toEqual([0, 3]);
+  byId("t").select();
+  expect(document.activeElement).toBe(byId("t"));
+  byId("c").select();
+  expect(document.activeElement).toBe(byId("c"));
+  // A label that can't take focus passes it to its control.
+  byId("l").focus();
+  expect(document.activeElement).toBe(byId("i"));
+  byId("l2").focus();
+  expect(document.activeElement).toBe(byId("b"));
+  byId("b").blur();
+  byId("l3").focus();
+  expect(document.activeElement).toBe(document.body);
+  // So does a label with a tabindex that isn't rendered.
+  byId("l").tabIndex = 0;
+  byId("l").style.display = "none";
+  byId("l").focus();
+  expect(document.activeElement).toBe(byId("i"));
+  byId("i").blur();
+  // A host's blur() blurs the element focused in its shadow tree.
+  const shadow = byId("h").attachShadow({ mode: "open" });
+  shadow.innerHTML = "<input id=inner>";
+  (shadow.getElementById("inner") as HTMLInputElement).focus();
+  expect(document.activeElement).toBe(byId("h"));
+  byId("h").blur();
+  expect(document.activeElement).toBe(document.body);
+  expect(shadow.activeElement).toBeNull();
+});

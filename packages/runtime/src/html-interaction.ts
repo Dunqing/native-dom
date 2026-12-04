@@ -134,6 +134,20 @@ export function focusElement(target: Element, focusVisible?: boolean, byPointer 
   if (!document || !isConnectedForFocus(target)) {
     return;
   }
+  // Chromium (HTMLLabelElement::Focus): a label that can't take focus (no tabindex, or not
+  // rendered) passes it to its labeled control.
+  if (
+    !byPointer &&
+    target.localName === "label" &&
+    target.namespaceURI === HTML_NAMESPACE &&
+    !canFocus(target)
+  ) {
+    const control = (target as unknown as { control: Element | null }).control;
+    if (control) {
+      focusElement(control, focusVisible);
+    }
+    return;
+  }
   // The HTML focusing steps: a shadow host that delegates focus passes it to
   // its focus delegate, unless focus is already inside it; otherwise focus()
   // on an element that is not a focusable area does nothing.
@@ -363,14 +377,33 @@ export function popoverAutofocusDelegate(popover: Element): Element | null {
 
 export function blurElement(element: Element): void {
   const document = element.ownerDocument;
-  if (!document || document._activeElementRaw() !== element) {
+  const focused = document?._activeElementRaw();
+  if (!document || !focused) {
     return;
   }
-  if (!isConnectedForFocus(element)) {
+  // Chromium (Element::blur): the focused element retargeted to this element's tree, so a
+  // shadow host's blur() blurs the element focused in its shadow tree.
+  if (focused !== element && retargetToTreeOf(focused, element) !== element) {
+    return;
+  }
+  if (!isConnectedForFocus(focused)) {
     document._setActiveElement(null);
     return;
   }
-  blurFocusedElement(element, null);
+  blurFocusedElement(focused, null);
+}
+
+/** `node` retargeted against `scope`'s tree: the host of `node`'s tree, repeatedly, until in it. */
+function retargetToTreeOf(node: Element, scope: Node): Element | null {
+  const root = scope.getRootNode();
+  for (let current: Element | null = node; current;) {
+    const currentRoot = current.getRootNode();
+    if (currentRoot === root) {
+      return current;
+    }
+    current = currentRoot instanceof ShadowRoot ? currentRoot.host : null;
+  }
+  return null;
 }
 
 /**
