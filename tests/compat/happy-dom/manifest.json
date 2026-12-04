@@ -1733,6 +1733,526 @@
       "file": "packages/happy-dom/test/html-parser/HTMLParser.test.ts",
       "test": "HTMLParser parse() Parses malformed attributes.",
       "reason": "The tokenizer makes a stray quote after an attribute part of the next attribute name, and Chromium 158 keeps that attribute (<span key1=\"value1\"\"> has two attributes); happy-dom drops it."
+    },
+    {
+      "file": "packages/happy-dom/test/dom/DOMRectList.test.ts",
+      "test": "DOMRectList constructor() Returns an instance of Array.",
+      "reason": "Chromium 158 DOMRectList is array-like, not an Array (no push, and Array.isArray is false); happy-dom makes it an Array subclass."
+    },
+    {
+      "file": "packages/happy-dom/test/dom/DOMRectList.test.ts",
+      "test": "DOMRectList item() Returns item by index.",
+      "reason": "Chromium 158 DOMRectList is array-like, not an Array (no push, and Array.isArray is false); happy-dom makes it an Array subclass."
+    },
+    {
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix constructor() Creates a new DOMMatrix from a DOM Matrix compatible object.",
+      "reason": "Builds the matrix with new DOMMatrix(object) or reads happy-dom's internal symbol slots: Chromium 158 converts an object that isn't a sequence to a string and throws a SyntaxError, and its matrices have no own symbols."
+    },
+    {
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix get a() Returns \"m11\" property.",
+      "reason": "Builds the matrix with new DOMMatrix(object) or reads happy-dom's internal symbol slots: Chromium 158 converts an object that isn't a sequence to a string and throws a SyntaxError, and its matrices have no own symbols."
+    },
+    {
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix set a() Sets \"m11\" property.",
+      "reason": "Builds the matrix with new DOMMatrix(object) or reads happy-dom's internal symbol slots: Chromium 158 converts an object that isn't a sequence to a string and throws a SyntaxError, and its matrices have no own symbols."
+    },
+    {
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix get b() Returns \"m12\" property.",
+      "reason": "Builds the matrix with new DOMMatrix(object) or reads happy-dom's internal symbol slots: Chromium 158 converts an object that isn't a sequence to a string and throws a SyntaxError, and its matrices have no own symbols."
+    },
+    {
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix set b() Sets \"m12\" property.",
+      "reason": "Builds the matrix with new DOMMatrix(object) or reads happy-dom's internal symbol slots: Chromium 158 converts an object that isn't a sequence to a string and throws a SyntaxError, and its matrices have no own symbols."
+    },
+    {
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix get c() Returns \"m21\" property.",
+      "reason": "Builds the matrix with new DOMMatrix(object) or reads happy-dom's internal symbol slots: Chromium 158 converts an object that isn't a sequence to a string and throws a SyntaxError, and its matrices have no own symbols."
+    },
+    {
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix set c() Sets \"m21\" property.",
+      "reason": "Builds the matrix with new DOMMatrix(object) or reads happy-dom's internal symbol slots: Chromium 158 converts an object that isn't a sequence to a string and throws a SyntaxError, and its matrices have no own symbols."
+    },
+    {
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix get d() Returns \"m22\" property.",
+      "reason": "Builds the matrix with new DOMMatrix(object) or reads happy-dom's internal symbol slots: Chromium 158 converts an object that isn't a sequence to a string and throws a SyntaxError, and its matrices have no own symbols."
+    },
+    {
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix set d() Sets \"m22\" property.",
+      "reason": "Builds the matrix with new DOMMatrix(object) or reads happy-dom's internal symbol slots: Chromium 158 converts an object that isn't a sequence to a string and throws a SyntaxError, and its matrices have no own symbols."
+    },
+    {
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix get e() Returns \"m41\" property.",
+      "reason": "Builds the matrix with new DOMMatrix(object) or reads happy-dom's internal symbol slots: Chromium 158 converts an object that isn't a sequence to a string and throws a SyntaxError, and its matrices have no own symbols."
+    },
+    {
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix set e() Sets \"m41\" property.",
+      "reason": "Builds the matrix with new DOMMatrix(object) or reads happy-dom's internal symbol slots: Chromium 158 converts an object that isn't a sequence to a string and throws a SyntaxError, and its matrices have no own symbols."
+    },
+    {
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix get f() Returns \"m42\" property.",
+      "reason": "Builds the matrix with new DOMMatrix(object) or reads happy-dom's internal symbol slots: Chromium 158 converts an object that isn't a sequence to a string and throws a SyntaxError, and its matrices have no own symbols."
+    },
+    {
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix set f() Sets \"m42\" property.",
+      "reason": "Builds the matrix with new DOMMatrix(object) or reads happy-dom's internal symbol slots: Chromium 158 converts an object that isn't a sequence to a string and throws a SyntaxError, and its matrices have no own symbols."
+    },
+    {
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix get m11() Returns the \"m11\" property.",
+      "reason": "Builds the matrix with new DOMMatrix(object) or reads happy-dom's internal symbol slots: Chromium 158 converts an object that isn't a sequence to a string and throws a SyntaxError, and its matrices have no own symbols."
+    },
+    {
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix set m11() Sets \"m11\" property.",
+      "reason": "Builds the matrix with new DOMMatrix(object) or reads happy-dom's internal symbol slots: Chromium 158 converts an object that isn't a sequence to a string and throws a SyntaxError, and its matrices have no own symbols."
+    },
+    {
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix get m12() Returns the \"m12\" property.",
+      "reason": "Builds the matrix with new DOMMatrix(object) or reads happy-dom's internal symbol slots: Chromium 158 converts an object that isn't a sequence to a string and throws a SyntaxError, and its matrices have no own symbols."
+    },
+    {
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix set m12() Sets \"m12\" property.",
+      "reason": "Builds the matrix with new DOMMatrix(object) or reads happy-dom's internal symbol slots: Chromium 158 converts an object that isn't a sequence to a string and throws a SyntaxError, and its matrices have no own symbols."
+    },
+    {
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix get m13() Returns the \"m13\" property.",
+      "reason": "Builds the matrix with new DOMMatrix(object) or reads happy-dom's internal symbol slots: Chromium 158 converts an object that isn't a sequence to a string and throws a SyntaxError, and its matrices have no own symbols."
+    },
+    {
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix set m13() Sets \"m13\" property.",
+      "reason": "Builds the matrix with new DOMMatrix(object) or reads happy-dom's internal symbol slots: Chromium 158 converts an object that isn't a sequence to a string and throws a SyntaxError, and its matrices have no own symbols."
+    },
+    {
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix get m14() Returns the \"m14\" property.",
+      "reason": "Builds the matrix with new DOMMatrix(object) or reads happy-dom's internal symbol slots: Chromium 158 converts an object that isn't a sequence to a string and throws a SyntaxError, and its matrices have no own symbols."
+    },
+    {
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix set m14() Sets \"m14\" property.",
+      "reason": "Builds the matrix with new DOMMatrix(object) or reads happy-dom's internal symbol slots: Chromium 158 converts an object that isn't a sequence to a string and throws a SyntaxError, and its matrices have no own symbols."
+    },
+    {
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix get m21() Returns the \"m21\" property.",
+      "reason": "Builds the matrix with new DOMMatrix(object) or reads happy-dom's internal symbol slots: Chromium 158 converts an object that isn't a sequence to a string and throws a SyntaxError, and its matrices have no own symbols."
+    },
+    {
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix set m21() Sets \"m21\" property.",
+      "reason": "Builds the matrix with new DOMMatrix(object) or reads happy-dom's internal symbol slots: Chromium 158 converts an object that isn't a sequence to a string and throws a SyntaxError, and its matrices have no own symbols."
+    },
+    {
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix get m22() Returns the \"m22\" property.",
+      "reason": "Builds the matrix with new DOMMatrix(object) or reads happy-dom's internal symbol slots: Chromium 158 converts an object that isn't a sequence to a string and throws a SyntaxError, and its matrices have no own symbols."
+    },
+    {
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix set m22() Sets \"m22\" property.",
+      "reason": "Builds the matrix with new DOMMatrix(object) or reads happy-dom's internal symbol slots: Chromium 158 converts an object that isn't a sequence to a string and throws a SyntaxError, and its matrices have no own symbols."
+    },
+    {
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix get m23() Returns the \"m23\" property.",
+      "reason": "Builds the matrix with new DOMMatrix(object) or reads happy-dom's internal symbol slots: Chromium 158 converts an object that isn't a sequence to a string and throws a SyntaxError, and its matrices have no own symbols."
+    },
+    {
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix set m23() Sets \"m23\" property.",
+      "reason": "Builds the matrix with new DOMMatrix(object) or reads happy-dom's internal symbol slots: Chromium 158 converts an object that isn't a sequence to a string and throws a SyntaxError, and its matrices have no own symbols."
+    },
+    {
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix get m24() Returns the \"m24\" property.",
+      "reason": "Builds the matrix with new DOMMatrix(object) or reads happy-dom's internal symbol slots: Chromium 158 converts an object that isn't a sequence to a string and throws a SyntaxError, and its matrices have no own symbols."
+    },
+    {
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix set m24() Sets \"m24\" property.",
+      "reason": "Builds the matrix with new DOMMatrix(object) or reads happy-dom's internal symbol slots: Chromium 158 converts an object that isn't a sequence to a string and throws a SyntaxError, and its matrices have no own symbols."
+    },
+    {
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix get m31() Returns the \"m31\" property.",
+      "reason": "Builds the matrix with new DOMMatrix(object) or reads happy-dom's internal symbol slots: Chromium 158 converts an object that isn't a sequence to a string and throws a SyntaxError, and its matrices have no own symbols."
+    },
+    {
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix set m31() Sets \"m31\" property.",
+      "reason": "Builds the matrix with new DOMMatrix(object) or reads happy-dom's internal symbol slots: Chromium 158 converts an object that isn't a sequence to a string and throws a SyntaxError, and its matrices have no own symbols."
+    },
+    {
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix get m32() Returns the \"m32\" property.",
+      "reason": "Builds the matrix with new DOMMatrix(object) or reads happy-dom's internal symbol slots: Chromium 158 converts an object that isn't a sequence to a string and throws a SyntaxError, and its matrices have no own symbols."
+    },
+    {
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix set m32() Sets \"m32\" property.",
+      "reason": "Builds the matrix with new DOMMatrix(object) or reads happy-dom's internal symbol slots: Chromium 158 converts an object that isn't a sequence to a string and throws a SyntaxError, and its matrices have no own symbols."
+    },
+    {
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix get m33() Returns the \"m33\" property.",
+      "reason": "Builds the matrix with new DOMMatrix(object) or reads happy-dom's internal symbol slots: Chromium 158 converts an object that isn't a sequence to a string and throws a SyntaxError, and its matrices have no own symbols."
+    },
+    {
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix set m33() Sets \"m33\" property.",
+      "reason": "Builds the matrix with new DOMMatrix(object) or reads happy-dom's internal symbol slots: Chromium 158 converts an object that isn't a sequence to a string and throws a SyntaxError, and its matrices have no own symbols."
+    },
+    {
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix get m34() Returns the \"m34\" property.",
+      "reason": "Builds the matrix with new DOMMatrix(object) or reads happy-dom's internal symbol slots: Chromium 158 converts an object that isn't a sequence to a string and throws a SyntaxError, and its matrices have no own symbols."
+    },
+    {
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix set m34() Sets \"m34\" property.",
+      "reason": "Builds the matrix with new DOMMatrix(object) or reads happy-dom's internal symbol slots: Chromium 158 converts an object that isn't a sequence to a string and throws a SyntaxError, and its matrices have no own symbols."
+    },
+    {
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix get m41() Returns the \"m41\" property.",
+      "reason": "Builds the matrix with new DOMMatrix(object) or reads happy-dom's internal symbol slots: Chromium 158 converts an object that isn't a sequence to a string and throws a SyntaxError, and its matrices have no own symbols."
+    },
+    {
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix set m41() Sets \"m41\" property.",
+      "reason": "Builds the matrix with new DOMMatrix(object) or reads happy-dom's internal symbol slots: Chromium 158 converts an object that isn't a sequence to a string and throws a SyntaxError, and its matrices have no own symbols."
+    },
+    {
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix get m42() Returns the \"m42\" property.",
+      "reason": "Builds the matrix with new DOMMatrix(object) or reads happy-dom's internal symbol slots: Chromium 158 converts an object that isn't a sequence to a string and throws a SyntaxError, and its matrices have no own symbols."
+    },
+    {
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix set m42() Sets \"m42\" property.",
+      "reason": "Builds the matrix with new DOMMatrix(object) or reads happy-dom's internal symbol slots: Chromium 158 converts an object that isn't a sequence to a string and throws a SyntaxError, and its matrices have no own symbols."
+    },
+    {
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix get m43() Returns the \"m43\" property.",
+      "reason": "Builds the matrix with new DOMMatrix(object) or reads happy-dom's internal symbol slots: Chromium 158 converts an object that isn't a sequence to a string and throws a SyntaxError, and its matrices have no own symbols."
+    },
+    {
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix set m43() Sets \"m43\" property.",
+      "reason": "Builds the matrix with new DOMMatrix(object) or reads happy-dom's internal symbol slots: Chromium 158 converts an object that isn't a sequence to a string and throws a SyntaxError, and its matrices have no own symbols."
+    },
+    {
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix get m44() Returns the \"m44\" property.",
+      "reason": "Builds the matrix with new DOMMatrix(object) or reads happy-dom's internal symbol slots: Chromium 158 converts an object that isn't a sequence to a string and throws a SyntaxError, and its matrices have no own symbols."
+    },
+    {
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix set m44() Sets \"m44\" property.",
+      "reason": "Builds the matrix with new DOMMatrix(object) or reads happy-dom's internal symbol slots: Chromium 158 converts an object that isn't a sequence to a string and throws a SyntaxError, and its matrices have no own symbols."
+    },
+    {
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix scaleNonUniformSelf() Scales a 2D matrix.",
+      "reason": "Not in Geometry Interfaces 1 or Chromium 158: DOMMatrix has no scaleNonUniformSelf(), flipXSelf() or flipYSelf()."
+    },
+    {
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix scaleNonUniformSelf() Scales a 3D matrix.",
+      "reason": "Not in Geometry Interfaces 1 or Chromium 158: DOMMatrix has no scaleNonUniformSelf(), flipXSelf() or flipYSelf()."
+    },
+    {
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix rotateAxisAngleSelf() Rotates a 3D matrix around an axis with parameters 1, 1, 1, 90.",
+      "reason": "happy-dom rounds rotation matrices to 15 decimals; native-dom computes them unrounded, as Chromium 158 does (exactly for multiples of 90 degrees)."
+    },
+    {
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix rotateAxisAngleSelf() Rotates a 3D matrix around an axis with parameters 2, 2, 2, 90.",
+      "reason": "happy-dom rounds rotation matrices to 15 decimals; native-dom computes them unrounded, as Chromium 158 does (exactly for multiples of 90 degrees)."
+    },
+    {
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix rotateFromVectorSelf() Rotates a 3D matrix with x and y defined.",
+      "reason": "happy-dom rounds rotation matrices to 15 decimals; native-dom computes them unrounded, as Chromium 158 does (exactly for multiples of 90 degrees)."
+    },
+    {
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix flipXSelf() Flips a 2D matrix.",
+      "reason": "Not in Geometry Interfaces 1 or Chromium 158: DOMMatrix has no scaleNonUniformSelf(), flipXSelf() or flipYSelf()."
+    },
+    {
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix flipXSelf() Flips a 3D matrix.",
+      "reason": "Not in Geometry Interfaces 1 or Chromium 158: DOMMatrix has no scaleNonUniformSelf(), flipXSelf() or flipYSelf()."
+    },
+    {
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix flipYSelf() Flips a 2D matrix.",
+      "reason": "Not in Geometry Interfaces 1 or Chromium 158: DOMMatrix has no scaleNonUniformSelf(), flipXSelf() or flipYSelf()."
+    },
+    {
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix flipYSelf() Flips a 3D matrix.",
+      "reason": "Not in Geometry Interfaces 1 or Chromium 158: DOMMatrix has no scaleNonUniformSelf(), flipXSelf() or flipYSelf()."
+    },
+    {
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrixReadOnly.test.ts",
+      "test": "DOMMatrixReadOnly constructor() Creates a new DOMMatrixReadOnly from a DOM Matrix compatible object.",
+      "reason": "Builds the matrix with new DOMMatrix(object) or reads happy-dom's internal symbol slots: Chromium 158 converts an object that isn't a sequence to a string and throws a SyntaxError, and its matrices have no own symbols."
+    },
+    {
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrixReadOnly.test.ts",
+      "test": "DOMMatrixReadOnly constructor() Creates a new DOMMatrixReadOnly from a \"perspective(none)\" string.",
+      "reason": "Not a valid transform list for DOMMatrix in Chromium 158 (perspective() takes a length here), so it throws a SyntaxError."
+    },
+    {
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrixReadOnly.test.ts",
+      "test": "DOMMatrixReadOnly constructor() Creates a new DOMMatrixReadOnly from a \"perspective(10cm)\" string.",
+      "reason": "happy-dom converts cm, mm, pt and Q with rounded factors (1cm = 37.7812px); native-dom uses CSS's exact ones, as Chromium 158 does."
+    },
+    {
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrixReadOnly.test.ts",
+      "test": "DOMMatrixReadOnly constructor() Creates a new DOMMatrixReadOnly from a \"perspective(100mm)\" string.",
+      "reason": "happy-dom converts cm, mm, pt and Q with rounded factors (1cm = 37.7812px); native-dom uses CSS's exact ones, as Chromium 158 does."
+    },
+    {
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrixReadOnly.test.ts",
+      "test": "DOMMatrixReadOnly constructor() Creates a new DOMMatrixReadOnly from a \"perspective(10pt)\" string.",
+      "reason": "happy-dom converts cm, mm, pt and Q with rounded factors (1cm = 37.7812px); native-dom uses CSS's exact ones, as Chromium 158 does."
+    },
+    {
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrixReadOnly.test.ts",
+      "test": "DOMMatrixReadOnly constructor() Creates a new DOMMatrixReadOnly from a \"perspective(10Q)\" string.",
+      "reason": "happy-dom converts cm, mm, pt and Q with rounded factors (1cm = 37.7812px); native-dom uses CSS's exact ones, as Chromium 158 does."
+    },
+    {
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrixReadOnly.test.ts",
+      "test": "DOMMatrixReadOnly constructor() Creates a new DOMMatrixReadOnly from a \"rotate(10rad)\" string.",
+      "reason": "happy-dom rounds rotation matrices to 15 decimals; native-dom computes them unrounded, as Chromium 158 does (exactly for multiples of 90 degrees)."
+    },
+    {
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrixReadOnly.test.ts",
+      "test": "DOMMatrixReadOnly constructor() Creates a new DOMMatrixReadOnly from a \"rotateX(10deg)\" string.",
+      "reason": "happy-dom rounds rotation matrices to 15 decimals; native-dom computes them unrounded, as Chromium 158 does (exactly for multiples of 90 degrees)."
+    },
+    {
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrixReadOnly.test.ts",
+      "test": "DOMMatrixReadOnly constructor() Creates a new DOMMatrixReadOnly from a \"rotateY(10deg)\" string.",
+      "reason": "happy-dom rounds rotation matrices to 15 decimals; native-dom computes them unrounded, as Chromium 158 does (exactly for multiples of 90 degrees)."
+    },
+    {
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrixReadOnly.test.ts",
+      "test": "DOMMatrixReadOnly constructor() Creates a new DOMMatrixReadOnly from a \"rotateZ(10deg)\" string.",
+      "reason": "happy-dom rounds rotation matrices to 15 decimals; native-dom computes them unrounded, as Chromium 158 does (exactly for multiples of 90 degrees)."
+    },
+    {
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrixReadOnly.test.ts",
+      "test": "DOMMatrixReadOnly constructor() Creates a new DOMMatrixReadOnly from a \"rotate3d(1, 1, 1, 45deg)\" string.",
+      "reason": "happy-dom rounds rotation matrices to 15 decimals; native-dom computes them unrounded, as Chromium 158 does (exactly for multiples of 90 degrees)."
+    },
+    {
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrixReadOnly.test.ts",
+      "test": "DOMMatrixReadOnly constructor() Creates a new DOMMatrixReadOnly from a \"skew(10deg, 20deg)\" string.",
+      "reason": "Chromium 158 applies skew(a, b) as one skew matrix; happy-dom applies skewX(a) and then skewY(b)."
+    },
+    {
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrixReadOnly.test.ts",
+      "test": "DOMMatrixReadOnly constructor() Throws an error when trying to use a relative length",
+      "reason": "The message is Chromium 158's ('Values must be resolvable at parse time'); happy-dom expects its own."
+    },
+    {
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrixReadOnly.test.ts",
+      "test": "DOMMatrixReadOnly get a() Returns \"m11\" property.",
+      "reason": "Builds the matrix with new DOMMatrix(object) or reads happy-dom's internal symbol slots: Chromium 158 converts an object that isn't a sequence to a string and throws a SyntaxError, and its matrices have no own symbols."
+    },
+    {
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrixReadOnly.test.ts",
+      "test": "DOMMatrixReadOnly get b() Returns \"m12\" property.",
+      "reason": "Builds the matrix with new DOMMatrix(object) or reads happy-dom's internal symbol slots: Chromium 158 converts an object that isn't a sequence to a string and throws a SyntaxError, and its matrices have no own symbols."
+    },
+    {
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrixReadOnly.test.ts",
+      "test": "DOMMatrixReadOnly get c() Returns \"m21\" property.",
+      "reason": "Builds the matrix with new DOMMatrix(object) or reads happy-dom's internal symbol slots: Chromium 158 converts an object that isn't a sequence to a string and throws a SyntaxError, and its matrices have no own symbols."
+    },
+    {
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrixReadOnly.test.ts",
+      "test": "DOMMatrixReadOnly get d() Returns \"m22\" property.",
+      "reason": "Builds the matrix with new DOMMatrix(object) or reads happy-dom's internal symbol slots: Chromium 158 converts an object that isn't a sequence to a string and throws a SyntaxError, and its matrices have no own symbols."
+    },
+    {
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrixReadOnly.test.ts",
+      "test": "DOMMatrixReadOnly get e() Returns \"m41\" property.",
+      "reason": "Builds the matrix with new DOMMatrix(object) or reads happy-dom's internal symbol slots: Chromium 158 converts an object that isn't a sequence to a string and throws a SyntaxError, and its matrices have no own symbols."
+    },
+    {
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrixReadOnly.test.ts",
+      "test": "DOMMatrixReadOnly get f() Returns \"m42\" property.",
+      "reason": "Builds the matrix with new DOMMatrix(object) or reads happy-dom's internal symbol slots: Chromium 158 converts an object that isn't a sequence to a string and throws a SyntaxError, and its matrices have no own symbols."
+    },
+    {
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrixReadOnly.test.ts",
+      "test": "DOMMatrixReadOnly get m11() Returns the \"m11\" property.",
+      "reason": "Builds the matrix with new DOMMatrix(object) or reads happy-dom's internal symbol slots: Chromium 158 converts an object that isn't a sequence to a string and throws a SyntaxError, and its matrices have no own symbols."
+    },
+    {
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrixReadOnly.test.ts",
+      "test": "DOMMatrixReadOnly get m12() Returns the \"m12\" property.",
+      "reason": "Builds the matrix with new DOMMatrix(object) or reads happy-dom's internal symbol slots: Chromium 158 converts an object that isn't a sequence to a string and throws a SyntaxError, and its matrices have no own symbols."
+    },
+    {
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrixReadOnly.test.ts",
+      "test": "DOMMatrixReadOnly get m13() Returns the \"m13\" property.",
+      "reason": "Builds the matrix with new DOMMatrix(object) or reads happy-dom's internal symbol slots: Chromium 158 converts an object that isn't a sequence to a string and throws a SyntaxError, and its matrices have no own symbols."
+    },
+    {
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrixReadOnly.test.ts",
+      "test": "DOMMatrixReadOnly get m14() Returns the \"m14\" property.",
+      "reason": "Builds the matrix with new DOMMatrix(object) or reads happy-dom's internal symbol slots: Chromium 158 converts an object that isn't a sequence to a string and throws a SyntaxError, and its matrices have no own symbols."
+    },
+    {
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrixReadOnly.test.ts",
+      "test": "DOMMatrixReadOnly get m21() Returns the \"m21\" property.",
+      "reason": "Builds the matrix with new DOMMatrix(object) or reads happy-dom's internal symbol slots: Chromium 158 converts an object that isn't a sequence to a string and throws a SyntaxError, and its matrices have no own symbols."
+    },
+    {
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrixReadOnly.test.ts",
+      "test": "DOMMatrixReadOnly get m22() Returns the \"m22\" property.",
+      "reason": "Builds the matrix with new DOMMatrix(object) or reads happy-dom's internal symbol slots: Chromium 158 converts an object that isn't a sequence to a string and throws a SyntaxError, and its matrices have no own symbols."
+    },
+    {
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrixReadOnly.test.ts",
+      "test": "DOMMatrixReadOnly get m23() Returns the \"m23\" property.",
+      "reason": "Builds the matrix with new DOMMatrix(object) or reads happy-dom's internal symbol slots: Chromium 158 converts an object that isn't a sequence to a string and throws a SyntaxError, and its matrices have no own symbols."
+    },
+    {
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrixReadOnly.test.ts",
+      "test": "DOMMatrixReadOnly get m24() Returns the \"m24\" property.",
+      "reason": "Builds the matrix with new DOMMatrix(object) or reads happy-dom's internal symbol slots: Chromium 158 converts an object that isn't a sequence to a string and throws a SyntaxError, and its matrices have no own symbols."
+    },
+    {
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrixReadOnly.test.ts",
+      "test": "DOMMatrixReadOnly get m31() Returns the \"m31\" property.",
+      "reason": "Builds the matrix with new DOMMatrix(object) or reads happy-dom's internal symbol slots: Chromium 158 converts an object that isn't a sequence to a string and throws a SyntaxError, and its matrices have no own symbols."
+    },
+    {
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrixReadOnly.test.ts",
+      "test": "DOMMatrixReadOnly get m32() Returns the \"m32\" property.",
+      "reason": "Builds the matrix with new DOMMatrix(object) or reads happy-dom's internal symbol slots: Chromium 158 converts an object that isn't a sequence to a string and throws a SyntaxError, and its matrices have no own symbols."
+    },
+    {
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrixReadOnly.test.ts",
+      "test": "DOMMatrixReadOnly get m33() Returns the \"m33\" property.",
+      "reason": "Builds the matrix with new DOMMatrix(object) or reads happy-dom's internal symbol slots: Chromium 158 converts an object that isn't a sequence to a string and throws a SyntaxError, and its matrices have no own symbols."
+    },
+    {
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrixReadOnly.test.ts",
+      "test": "DOMMatrixReadOnly get m34() Returns the \"m34\" property.",
+      "reason": "Builds the matrix with new DOMMatrix(object) or reads happy-dom's internal symbol slots: Chromium 158 converts an object that isn't a sequence to a string and throws a SyntaxError, and its matrices have no own symbols."
+    },
+    {
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrixReadOnly.test.ts",
+      "test": "DOMMatrixReadOnly get m41() Returns the \"m41\" property.",
+      "reason": "Builds the matrix with new DOMMatrix(object) or reads happy-dom's internal symbol slots: Chromium 158 converts an object that isn't a sequence to a string and throws a SyntaxError, and its matrices have no own symbols."
+    },
+    {
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrixReadOnly.test.ts",
+      "test": "DOMMatrixReadOnly get m42() Returns the \"m42\" property.",
+      "reason": "Builds the matrix with new DOMMatrix(object) or reads happy-dom's internal symbol slots: Chromium 158 converts an object that isn't a sequence to a string and throws a SyntaxError, and its matrices have no own symbols."
+    },
+    {
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrixReadOnly.test.ts",
+      "test": "DOMMatrixReadOnly get m43() Returns the \"m43\" property.",
+      "reason": "Builds the matrix with new DOMMatrix(object) or reads happy-dom's internal symbol slots: Chromium 158 converts an object that isn't a sequence to a string and throws a SyntaxError, and its matrices have no own symbols."
+    },
+    {
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrixReadOnly.test.ts",
+      "test": "DOMMatrixReadOnly get m44() Returns the \"m44\" property.",
+      "reason": "Builds the matrix with new DOMMatrix(object) or reads happy-dom's internal symbol slots: Chromium 158 converts an object that isn't a sequence to a string and throws a SyntaxError, and its matrices have no own symbols."
+    },
+    {
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrixReadOnly.test.ts",
+      "test": "DOMMatrixReadOnly toFloat32Array() Returns a Float32Array with the matrix values when \"is2D\" is set.",
+      "reason": "Chromium 158 always returns 16 values; happy-dom returns 6 for a 2D matrix."
+    },
+    {
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrixReadOnly.test.ts",
+      "test": "DOMMatrixReadOnly toFloat64Array() Returns a Float64Array with the matrix values when \"is2D\" is set.",
+      "reason": "Chromium 158 always returns 16 values; happy-dom returns 6 for a 2D matrix."
+    },
+    {
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrixReadOnly.test.ts",
+      "test": "DOMMatrixReadOnly rotateAxisAngle() Rotates a 3D matrix around an axis with parameters 1, 1, 1, 90.",
+      "reason": "happy-dom rounds rotation matrices to 15 decimals; native-dom computes them unrounded, as Chromium 158 does (exactly for multiples of 90 degrees)."
+    },
+    {
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrixReadOnly.test.ts",
+      "test": "DOMMatrixReadOnly rotateAxisAngle() Rotates a 3D matrix around an axis with parameters 2, 2, 2, 90.",
+      "reason": "happy-dom rounds rotation matrices to 15 decimals; native-dom computes them unrounded, as Chromium 158 does (exactly for multiples of 90 degrees)."
+    },
+    {
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrixReadOnly.test.ts",
+      "test": "DOMMatrixReadOnly rotateFromVector() Rotates a 2D matrix with x and y defined.",
+      "reason": "happy-dom rounds rotation matrices to 15 decimals; native-dom computes them unrounded, as Chromium 158 does (exactly for multiples of 90 degrees)."
+    },
+    {
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrixReadOnly.test.ts",
+      "test": "DOMMatrixReadOnly rotateFromVector() Rotates a 3D matrix with x and y defined.",
+      "reason": "happy-dom rounds rotation matrices to 15 decimals; native-dom computes them unrounded, as Chromium 158 does (exactly for multiples of 90 degrees)."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/element/Element.test.ts",
+      "test": "Element scroll() Throws an exception if the there is only one argument and it is not an object.",
+      "reason": "Chromium 158 takes a single non-dictionary argument to scroll(), scrollTo() and scrollBy() as an empty ScrollToOptions and scrolls nowhere, without throwing."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/element/Element.test.ts",
+      "test": "Element scrollTo() Throws an exception if the there is only one argument and it is not an object.",
+      "reason": "Chromium 158 takes a single non-dictionary argument to scroll(), scrollTo() and scrollBy() as an empty ScrollToOptions and scrolls nowhere, without throwing."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/element/Element.test.ts",
+      "test": "Element scrollBy() Throws an exception if the there is only one argument and it is not an object.",
+      "reason": "Chromium 158 takes a single non-dictionary argument to scroll(), scrollTo() and scrollBy() as an empty ScrollToOptions and scrolls nowhere, without throwing."
+    },
+    {
+      "file": "packages/happy-dom/test/range/Range.test.ts",
+      "test": "Range getClientRects() Returns an empty DOMRectList.",
+      "reason": "Chromium 158 DOMRectList is array-like, not an Array (no push, and Array.isArray is false); happy-dom makes it an Array subclass."
+    },
+    {
+      "file": "packages/happy-dom/test/window/BrowserWindow.test.ts",
+      "test": "BrowserWindow scroll() Throws an exception if the there is only one argument and it is not an object.",
+      "reason": "Chromium 158 takes a single non-dictionary argument to scroll(), scrollTo() and scrollBy() as an empty ScrollToOptions and scrolls nowhere, without throwing."
+    },
+    {
+      "file": "packages/happy-dom/test/window/BrowserWindow.test.ts",
+      "test": "BrowserWindow scrollTo() Throws an exception if the there is only one argument and it is not an object.",
+      "reason": "Chromium 158 takes a single non-dictionary argument to scroll(), scrollTo() and scrollBy() as an empty ScrollToOptions and scrolls nowhere, without throwing."
+    },
+    {
+      "file": "packages/happy-dom/test/window/BrowserWindow.test.ts",
+      "test": "BrowserWindow scrollBy() Throws an exception if the there is only one argument and it is not an object.",
+      "reason": "Chromium 158 takes a single non-dictionary argument to scroll(), scrollTo() and scrollBy() as an empty ScrollToOptions and scrolls nowhere, without throwing."
     }
   ],
   "knownGaps": [
