@@ -1904,10 +1904,41 @@ it("reflects form, button and submitter attributes as enumerated keywords", () =
   // type=BUTTON doesn't submit.
   document.body.innerHTML = "<form><button type=BUTTON>x</button></form>";
   let submits = 0;
-  document.forms[0].addEventListener("submit", (event) => {
+  document.forms.item(0)!.addEventListener("submit", (event: Event) => {
     submits++;
     event.preventDefault();
   });
   (document.querySelector("button") as HTMLButtonElement).click();
   expect(submits).toBe(0);
+});
+
+it("reports select.type and reflects numeric text control attributes", () => {
+  const window = new Window();
+  const { document } = window;
+  const select = document.createElement("select") as HTMLSelectElement;
+  expect(select.type).toBe("select-one");
+  select.multiple = true;
+  expect(select.type).toBe("select-multiple");
+  select.setAttribute("type", "x");
+  expect(select.type).toBe("select-multiple");
+  const textarea = document.createElement("textarea") as HTMLTextAreaElement;
+  expect([textarea.cols, textarea.rows]).toEqual([20, 2]);
+  textarea.setAttribute("rows", "3");
+  expect(textarea.rows + 1).toBe(4);
+  textarea.setAttribute("cols", "0");
+  textarea.setAttribute("rows", "-1");
+  expect([textarea.cols, textarea.rows]).toEqual([20, 2]);
+  textarea.cols = 0;
+  expect(textarea.getAttribute("cols")).toBe("20");
+  const input = document.createElement("input") as HTMLInputElement;
+  input.setAttribute("size", "0");
+  expect(input.size).toBe(20);
+  input.setAttribute("maxlength", "-3");
+  expect(input.maxLength).toBe(-1);
+  input.setAttribute("maxlength", "5x");
+  expect(input.maxLength).toBe(5);
+  expect(() => (input.maxLength = -1)).toThrow(window.DOMException);
+  expect(() => (textarea.minLength = -2)).toThrow(/IndexSizeError|negative/);
+  input.minLength = 4;
+  expect(input.getAttribute("minlength")).toBe("4");
 });

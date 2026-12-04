@@ -7,8 +7,11 @@ import { Node, removeNode } from "../dom/node.js";
 import { Document } from "../dom/document.js";
 import { defineHTMLElementForwarders, HTMLElement } from "./html-element.js";
 import { DocumentFragment } from "../dom/document-fragment.js";
-import { parseNonNegativeInteger } from "../dom-utils.js";
-import { reflectedKeyword } from "../idl-reflection.js";
+import {
+  positiveWithFallbackAttributeValue,
+  reflectedKeyword,
+  reflectedPositiveWithFallback
+} from "../idl-reflection.js";
 import { formEnctypeKeyword, formMethodKeyword } from "../forms.js";
 import { DOMException } from "../errors.js";
 import { defineEventHandlerAttributes } from "../events/event.js";
@@ -341,12 +344,11 @@ export class HTMLInputElement extends HTMLElement {
   }
 
   get size(): number {
-    return parseNonNegativeInteger(getAttributeOf(this, "size"), 20);
+    return reflectedPositiveWithFallback(getAttributeOf(this, "size"), 20);
   }
 
   set size(value: number) {
-    const number = Number(value);
-    setAttributeOf(this, "size", String(Number.isFinite(number) && number >= 0 ? number : 20));
+    setAttributeOf(this, "size", positiveWithFallbackAttributeValue(value, 20));
   }
 
   get src(): string {
@@ -531,6 +533,10 @@ defineHTMLElementForwarders(HTMLOutputElement.prototype, [
 ]);
 
 export class HTMLSelectElement extends HTMLElement {
+  get type(): string {
+    return hasAttributeOf(this, "multiple") ? "select-multiple" : "select-one";
+  }
+
   /** The HTML Standard's HTMLOptionsCollection add(), which select.add() shares. */
   add(element: HTMLElement, before?: HTMLElement | number | null): void {
     if (!(element instanceof Node)) {
@@ -643,7 +649,6 @@ defineHTMLElementForwarders(HTMLSelectElement.prototype, [
   "selectedOptions",
   "setCustomValidity",
   "tabIndex",
-  "type",
   "validationMessage",
   "validity",
   "value",
@@ -657,12 +662,12 @@ export class HTMLTextAreaElement extends HTMLElement {
     return "textarea";
   }
 
-  get cols(): string {
-    return getAttributeOf(this, "cols") ?? "";
+  get cols(): number {
+    return reflectedPositiveWithFallback(getAttributeOf(this, "cols"), 20);
   }
 
-  set cols(value: string) {
-    setAttributeOf(this, "cols", String(value));
+  set cols(value: number) {
+    setAttributeOf(this, "cols", positiveWithFallbackAttributeValue(value, 20));
   }
 
   get disabled(): boolean {
@@ -681,12 +686,12 @@ export class HTMLTextAreaElement extends HTMLElement {
     toggleBooleanAttribute(this, "required", value);
   }
 
-  get rows(): string {
-    return getAttributeOf(this, "rows") ?? "";
+  get rows(): number {
+    return reflectedPositiveWithFallback(getAttributeOf(this, "rows"), 2);
   }
 
-  set rows(value: string) {
-    setAttributeOf(this, "rows", String(value));
+  set rows(value: number) {
+    setAttributeOf(this, "rows", positiveWithFallbackAttributeValue(value, 2));
   }
 
   get textContent(): string {

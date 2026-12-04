@@ -45,7 +45,9 @@ import { ValidityState } from "../layout/geometry.js";
 import { AUTOCAPITALIZE_INHERITING_ELEMENTS, AUTOCAPITALIZE_STATES } from "../html-constants.js";
 import {
   installHTMLElementIDLAttributes,
+  nonNegativeLongAttributeValue,
   reflectedLong,
+  reflectedNonNegativeLong,
   renderedTextFragment,
   toIDLLong
 } from "../idl-reflection.js";
@@ -67,11 +69,9 @@ import {
   isTextSelectionElement,
   isTextSelectionInputType,
   isValidContentEditableValue,
-  normalizeReflectedInteger,
   noteInputModality,
   noteSelectEvent,
   noteSelectionChange,
-  parseReflectedInteger,
   selectionKey,
   setSelectionToEnd,
   syncSelectionForCurrentValue,
@@ -161,6 +161,10 @@ const nonceOverrides = new WeakMap<Element, { attribute: string | null; nonce: s
 
 // Elements whose click() is dispatching its click event (HTML's click in progress flag).
 const clickInProgress = new WeakSet<HTMLElement>();
+
+function textControlInterfaceName(element: HTMLElement): string {
+  return element.localName === "textarea" ? "HTMLTextAreaElement" : "HTMLInputElement";
+}
 
 export class HTMLElement extends Element {
   // Defined by installHTMLElementIDLAttributes (idl-reflection.ts).
@@ -626,19 +630,27 @@ export class HTMLElement extends Element {
   }
 
   get minLength(): number {
-    return parseReflectedInteger(getAttributeOf(this, "minlength"), -1);
+    return reflectedNonNegativeLong(getAttributeOf(this, "minlength"));
   }
 
   set minLength(value: number) {
-    setAttributeOf(this, "minlength", String(normalizeReflectedInteger(value, 0)));
+    setAttributeOf(
+      this,
+      "minlength",
+      nonNegativeLongAttributeValue(value, "minLength", textControlInterfaceName(this))
+    );
   }
 
   get maxLength(): number {
-    return parseReflectedInteger(getAttributeOf(this, "maxlength"), -1);
+    return reflectedNonNegativeLong(getAttributeOf(this, "maxlength"));
   }
 
   set maxLength(value: number) {
-    setAttributeOf(this, "maxlength", String(normalizeReflectedInteger(value, 0)));
+    setAttributeOf(
+      this,
+      "maxlength",
+      nonNegativeLongAttributeValue(value, "maxLength", textControlInterfaceName(this))
+    );
   }
 
   get tabIndex(): number {

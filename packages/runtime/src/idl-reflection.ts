@@ -96,6 +96,46 @@ export function unsignedLongAttributeValue(value: unknown, fallback: number): st
   return String(number > MAX_LONG ? fallback : number);
 }
 
+/**
+ * A reflected `unsigned long` limited to only positive numbers with fallback (textarea cols
+ * and rows, input size): `fallback` for a missing, invalid or zero value.
+ */
+export function reflectedPositiveWithFallback(value: string | null, fallback: number): number {
+  const parsed = value === null ? null : parseHTMLInteger(value);
+  return parsed === null || parsed <= 0 || parsed > MAX_LONG ? fallback : parsed;
+}
+
+/** The content attribute value that setting a positive-with-fallback attribute writes. */
+export function positiveWithFallbackAttributeValue(value: unknown, fallback: number): string {
+  const number = Number(value) >>> 0;
+  return String(number === 0 || number > MAX_LONG ? fallback : number);
+}
+
+/**
+ * A reflected `long` limited to only non-negative numbers (maxLength, minLength): -1 for a
+ * missing, invalid or negative value.
+ */
+export function reflectedNonNegativeLong(value: string | null): number {
+  const parsed = value === null ? null : parseHTMLInteger(value);
+  return parsed === null || parsed < 0 || parsed > MAX_LONG ? -1 : parsed;
+}
+
+/** Setting a non-negative `long`: a negative value throws IndexSizeError. */
+export function nonNegativeLongAttributeValue(
+  value: unknown,
+  member: string,
+  interfaceName: string
+): string {
+  const number = toIDLLong(value);
+  if (number < 0) {
+    throw new DOMException(
+      `Failed to set the '${member}' property on '${interfaceName}': The value provided (${number}) is negative.`,
+      "IndexSizeError"
+    );
+  }
+  return String(number);
+}
+
 /** A reflected enumerated attribute's state: its canonical keyword, or the missing or invalid default. */
 export function reflectedKeyword(
   value: string | null,
