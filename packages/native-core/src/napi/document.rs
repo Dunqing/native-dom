@@ -506,6 +506,18 @@ impl NativeDocument {
     }
 
     #[napi]
+    pub fn custom_element_candidate_ids_named(
+        &self,
+        root_id: i64,
+        name: String,
+    ) -> Result<Vec<i64>> {
+        self.store
+            .custom_element_candidates_named(decode_node_id(root_id)?, &name)
+            .map(|nodes| nodes.into_iter().map(encode_node_id).collect())
+            .map_err(to_napi_error)
+    }
+
+    #[napi]
     pub fn has_custom_element_candidate(&self, root_id: i64) -> Result<bool> {
         self.store
             .has_custom_element_candidate(decode_node_id(root_id)?)

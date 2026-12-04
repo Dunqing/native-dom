@@ -253,34 +253,38 @@ function customElementDefinitionNameFor(element: Element): string | null {
   return element.localName.includes("-") ? element.localName : null;
 }
 
-const pendingCustomElementUpgrades = new WeakMap<HTMLElement, () => void>();
-// Entries in `pendingCustomElementUpgrades`, so removal can skip its subtree walk when there
-// are none. A queued callback holds its element, so entries leave only by these deletes.
-let pendingCustomElementUpgradeCount = 0;
-
-function deletePendingCustomElementUpgrade(element: HTMLElement): void {
-  if (pendingCustomElementUpgrades.delete(element)) {
-    pendingCustomElementUpgradeCount--;
-  }
-}
 const elementIsValueSymbol = Symbol.for("isValue");
 
-export function queueCustomElementUpgradesInSubtree(node: Node, forceScan = false): void {
-  if (!(node instanceof Element) && !(node instanceof DocumentFragment) && !forceScan) {
+export function queueCustomElementUpgradesInSubtree(node: Node): void {
+  if (!(node instanceof Element) && !(node instanceof DocumentFragment)) {
     return;
   }
-  if (!forceScan && !customElementSubtreeMayHaveCandidates(node)) {
+  if (!customElementSubtreeMayHaveCandidates(node)) {
     return;
   }
-  const document = ownerDocumentForCustomElementScan(node);
+  const document = node.ownerDocument;
   if (!document) {
     return;
   }
-  const candidateIds = forceScan
-    ? document._native
-        .documentOrderIds(node._nativeId)
-        .filter((id) => document._native.nodeType(id) === Node.ELEMENT_NODE)
-    : (document._native.customElementCandidateIds(node._nativeId) ?? []);
+  const candidateIds = document._native.customElementCandidateIds(node._nativeId) ?? [];
+  for (const id of candidateIds) {
+    queueCustomElementUpgrade(wrapWithoutConstruction(document, id));
+  }
+}
+
+/**
+ * define()'s upgrade candidates: the elements in `document`'s shadow-including
+ * tree named `name` (by local name or `is` value), in shadow-including tree
+ * order. The store finds them, so an undefined element that leaves the
+ * document holds nothing that would keep it alive.
+ */
+export function queueCustomElementUpgradesForDefinition(document: Document, name: string): void {
+  const candidateIds = document._native.customElementCandidateIdsNamed(document._nativeId, name);
+  if (candidateIds.length === 0) {
+    return;
+  }
+  // Each is wrapped in turn, after constructors that may remove the others have run.
+  document._holdIds(candidateIds);
   for (const id of candidateIds) {
     queueCustomElementUpgrade(wrapWithoutConstruction(document, id));
   }
@@ -314,59 +318,19 @@ function queueCustomElementUpgrade(node: Node): void {
     return;
   }
   const registry = document._associatedWindow.customElements;
-  if (
-    typeof registry?._definitionFor !== "function" ||
-    typeof registry?._enqueueUpgrade !== "function"
-  ) {
+  if (typeof registry?._definitionFor !== "function") {
     return;
   }
   const definitionName = customElementDefinitionNameFor(node);
   if (!definitionName) {
     return;
   }
+  // An element without a definition yet waits for define(), which finds it in the store.
   const existingDefinition = registry._definitionFor(definitionName);
-  if (existingDefinition) {
-    if (node instanceof existingDefinition.constructor) {
-      return;
-    }
-    upgradeCustomElement(node);
+  if (!existingDefinition || node instanceof existingDefinition.constructor) {
     return;
   }
-  if (pendingCustomElementUpgrades.has(node)) {
-    return;
-  }
-  const callback = () => upgradeCustomElement(node);
-  pendingCustomElementUpgrades.set(node, callback);
-  pendingCustomElementUpgradeCount++;
-  registry._enqueueUpgrade(definitionName, callback);
-}
-
-export function cancelCustomElementUpgradesInSubtree(node: Node): void {
-  if (pendingCustomElementUpgradeCount === 0) {
-    return;
-  }
-  cancelCustomElementUpgrade(node);
-  for (const child of node.childNodes) {
-    cancelCustomElementUpgradesInSubtree(child);
-  }
-}
-
-function cancelCustomElementUpgrade(node: Node): void {
-  if (!(node instanceof HTMLElement)) {
-    return;
-  }
-  const callback = pendingCustomElementUpgrades.get(node);
-  if (!callback) {
-    return;
-  }
-  deletePendingCustomElementUpgrade(node);
-  const registry = node.ownerDocument?._associatedWindow.customElements;
-  if (typeof registry?._cancelUpgrade === "function") {
-    const definitionName = customElementDefinitionNameFor(node);
-    if (definitionName) {
-      registry._cancelUpgrade(definitionName, callback);
-    }
-  }
+  upgradeCustomElement(node);
 }
 
 export function upgradeCustomElementsInSubtree(node: Node): void {
@@ -398,7 +362,6 @@ function ownerDocumentForCustomElementScan(node: Node): Document | null {
 }
 
 function upgradeCustomElement(element: HTMLElement, requireConnected = true): void {
-  deletePendingCustomElementUpgrade(element);
   if (requireConnected && !element.isConnected) {
     return;
   }
@@ -437,7 +400,9 @@ function upgradeCustomElement(element: HTMLElement, requireConnected = true): vo
   // constructor, as reactions do.
   notifyCustomElementExistingAttributes(upgraded);
   if (upgraded.isConnected) {
-    notifyCustomElementConnected(upgraded);
+    // Only the upgraded element's own callback: its descendants are upgraded
+    // as candidates in their own turn, in shadow-including tree order.
+    notifyElementCallback(upgraded, "connected");
   } else {
     // A connected upgrade checks the disabled state through its connectedCallback.
     syncFormDisabledState(upgraded);

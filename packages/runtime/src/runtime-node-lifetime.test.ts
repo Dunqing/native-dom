@@ -554,6 +554,36 @@ describe("what outlives a window or a node", () => {
     window.close();
   });
 
+  it("collects undefined custom elements removed by any path, and define() still upgrades", async () => {
+    const window = new Window();
+    const { document } = window;
+    // A definition for another name makes the runtime run custom element reactions.
+    window.customElements.define("x-other", class extends window.HTMLElement {});
+    const host = document.body.appendChild(document.createElement("div"));
+    const removals: ((host: Element) => void)[] = [
+      (host) => host.firstChild!.remove(),
+      (host) => (host.innerHTML = ""),
+      (host) => (host.textContent = ""),
+      (host) => host.replaceChildren()
+    ];
+    // What a framework test renders for an unregistered component or a stub.
+    function removedStub(remove: (host: Element) => void): WeakRef<object> {
+      const stub = host.appendChild(document.createElement("child-stub"));
+      stub.appendChild(document.createElement("span"));
+      remove(host);
+      return new WeakRef(stub);
+    }
+    const references = removals.map(removedStub);
+    const connected = host.appendChild(document.createElement("child-stub"));
+    await collectDetached(document);
+    expect(collected(references)).toEqual([true, true, true, true]);
+
+    class Stub extends window.HTMLElement {}
+    window.customElements.define("child-stub", Stub);
+    expect(connected).toBeInstanceOf(Stub);
+    window.close();
+  });
+
   it("drops a signal's abort listener with the listener it removes", async () => {
     const window = new Window();
     const { document } = window;

@@ -1090,4 +1090,25 @@ describe("custom element reactions", () => {
     window.close();
   });
 
+  it("upgrade define()'s candidates in shadow-including tree order, connected ones only", () => {
+    const window = new Window("<!DOCTYPE html><body><x-up id=a><x-up id=c></x-up></x-up>");
+    const { document } = window;
+    const a = document.getElementById("a")!;
+    a.attachShadow({ mode: "open" }).innerHTML = "<x-up id=b></x-up>";
+    const removed = document.createElement("x-up");
+    removed.id = "removed";
+    document.body.append(removed);
+    document.body.textContent = "";
+    document.body.append(a);
+    const order: string[] = [];
+    class Up extends window.HTMLElement {
+      connectedCallback() {
+        order.push(this.id);
+      }
+    }
+    window.customElements.define("x-up", Up);
+    expect(order).toEqual(["a", "b", "c"]);
+    expect(removed).not.toBeInstanceOf(Up);
+    window.close();
+  });
 });

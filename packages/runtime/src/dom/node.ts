@@ -11,7 +11,6 @@ import { elementAttributeNodes } from "../attribute-nodes.js";
 import { copyCloneState } from "../clone-state.js";
 import { NativeNodeList } from "../collections.js";
 import {
-  cancelCustomElementUpgradesInSubtree,
   notifyCustomElementDisconnected,
   notifyCustomElementReparented,
   queueCustomElementUpgradesInSubtree,
@@ -927,7 +926,6 @@ export class Node extends EventTarget {
       if (hasCustomElements && wasConnected) {
         notifyCustomElementDisconnected(child);
       }
-      cancelCustomElementUpgradesInSubtree(child);
       notifySlotChanges(slotSnapshot);
       return true;
     }
@@ -939,7 +937,6 @@ export class Node extends EventTarget {
     if (hasCustomElements && wasConnected) {
       notifyCustomElementDisconnected(child);
     }
-    cancelCustomElementUpgradesInSubtree(child);
     notifyMutation({
       type: "childList",
       target: this,

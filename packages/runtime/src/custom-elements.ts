@@ -2,7 +2,7 @@ import { DOMException } from "./errors.js";
 import { asciiLowercase } from "./element-names.js";
 import { setConstructorDefinition } from "./custom-element-definitions.js";
 import {
-  queueCustomElementUpgradesInSubtree,
+  queueCustomElementUpgradesForDefinition,
   upgradeCustomElementsInSubtree
 } from "./custom-element-lifecycle.js";
 import type { Document, HTMLElement, Node } from "./index.js";
@@ -114,8 +114,6 @@ function toStringSequence(value: unknown, name: string): string[] {
   });
 }
 
-const callbacksSymbol = Symbol.for("callbacks");
-
 // The registry and document each constructor was defined in, so that
 // `new MyElement()` can create its element there.
 export class CustomElementRegistry {
@@ -129,7 +127,6 @@ export class CustomElementRegistry {
     }
   >();
   #definitionRunning = false;
-  readonly [callbacksSymbol] = new Map<string, Array<() => void>>();
   #document: Document | null = null;
   #version = 0;
 
@@ -235,13 +232,10 @@ export class CustomElementRegistry {
     this.#version++;
     this.#whenDefined.get(normalizedName)?.resolve(constructor);
     this.#whenDefined.delete(normalizedName);
-    const callbacks = this[callbacksSymbol].get(normalizedName) ?? [];
-    this[callbacksSymbol].delete(normalizedName);
-    for (const callback of callbacks) {
-      callback();
-    }
+    // The document's upgrade candidates for this name, from the store: nothing
+    // keeps a list of undefined elements waiting for their definition.
     if (this.#document) {
-      queueCustomElementUpgradesInSubtree(this.#document, true);
+      queueCustomElementUpgradesForDefinition(this.#document, normalizedName);
     }
   }
 
@@ -301,35 +295,6 @@ export class CustomElementRegistry {
 
   _version(): number {
     return this.#version;
-  }
-
-  _enqueueUpgrade(name: string, callback: () => void): void {
-    const normalizedName = asciiLowercase(name);
-    const definition = this.#definitions.get(normalizedName);
-    if (definition) {
-      callback();
-      return;
-    }
-    const callbacks = this[callbacksSymbol].get(normalizedName) ?? [];
-    if (!callbacks.includes(callback)) {
-      callbacks.push(callback);
-      this[callbacksSymbol].set(normalizedName, callbacks);
-    }
-  }
-
-  _cancelUpgrade(name: string, callback: () => void): void {
-    const normalizedName = asciiLowercase(name);
-    const callbacks = this[callbacksSymbol].get(normalizedName);
-    if (!callbacks) {
-      return;
-    }
-    const index = callbacks.indexOf(callback);
-    if (index !== -1) {
-      callbacks.splice(index, 1);
-    }
-    if (callbacks.length === 0) {
-      this[callbacksSymbol].delete(normalizedName);
-    }
   }
 }
 

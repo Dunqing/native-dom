@@ -343,6 +343,48 @@ impl DocumentStore {
         Ok(nodes)
     }
 
+    /// The elements among `root`'s shadow-including inclusive descendants, in
+    /// shadow-including tree order, that `define(name)` may upgrade: those whose
+    /// local name is `name`, or whose `is` value (or, without one, `is`
+    /// attribute, ASCII-lowercased) is `name`. Template contents are not
+    /// descendants. The runtime checks each against the definition.
+    pub fn custom_element_candidates_named(
+        &self,
+        root: NodeId,
+        name: &str,
+    ) -> Result<Vec<NodeId>, StoreError> {
+        self.node(root)?;
+        let mut nodes = Vec::new();
+        let mut stack = vec![root];
+        while let Some(id) = stack.pop() {
+            let node = self.node(id)?;
+            let mut shadow = None;
+            if let NodeKind::Element(element) = &node.kind {
+                let is_value = match self.is_values.get(&id) {
+                    Some(value) => Some(value.as_str() == name),
+                    None => element
+                        .attributes
+                        .get("is")
+                        .map(|value| value.eq_ignore_ascii_case(name)),
+                };
+                if &*element.local_name == name || is_value == Some(true) {
+                    nodes.push(id);
+                }
+                shadow = self.shadow_roots.get(&id).copied();
+            }
+            let mut child = node.last_child;
+            while let Some(child_id) = child {
+                stack.push(child_id);
+                child = self.node(child_id)?.previous_sibling;
+            }
+            // A host's shadow tree comes before its children.
+            if let Some(shadow) = shadow {
+                stack.push(shadow);
+            }
+        }
+        Ok(nodes)
+    }
+
     /// Whether `root`'s shadow-including inclusive descendants include an element
     /// that could be a custom element: one whose local name has a `-`, or with an
     /// `is` value or attribute. Template contents are not descendants. Insertion

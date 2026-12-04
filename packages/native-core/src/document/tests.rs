@@ -1466,6 +1466,58 @@ fn finds_custom_element_candidates_in_shadow_including_subtree() {
 }
 
 #[test]
+fn finds_custom_element_candidates_by_name_in_shadow_including_tree_order() {
+    let mut store = DocumentStore::new();
+    let host = store.create_element("x-a");
+    let light = store.create_element("x-a");
+    let other = store.create_element("x-b");
+    store.append_child(store.body(), host).unwrap();
+    store.append_child(host, light).unwrap();
+    store.append_child(host, other).unwrap();
+
+    // The host's shadow tree comes before its children.
+    let shadow = store.create_document_fragment();
+    let in_shadow = store.create_element("x-a");
+    store.append_child(shadow, in_shadow).unwrap();
+    store.attach_shadow_root(host, shadow).unwrap();
+
+    // Template contents are not descendants.
+    let template = store.create_element("template");
+    let contents = store.create_document_fragment();
+    let inert = store.create_element("x-a");
+    store.append_child(contents, inert).unwrap();
+    store.set_template_content(template, contents).unwrap();
+    store.append_child(store.body(), template).unwrap();
+
+    // An `is` value, or else an `is` attribute, names a customized built-in.
+    let by_value = store.create_element("button");
+    store.set_is_value(by_value, "x-a".to_owned());
+    store.set_attribute(by_value, "is", "x-other").unwrap();
+    let by_attribute = store.create_element("button");
+    store.set_attribute(by_attribute, "is", "X-A").unwrap();
+    let overridden = store.create_element("button");
+    store.set_is_value(overridden, "x-other".to_owned());
+    store.set_attribute(overridden, "is", "x-a").unwrap();
+    for button in [by_value, by_attribute, overridden] {
+        store.append_child(store.body(), button).unwrap();
+    }
+
+    let root = store.document_node();
+    assert_eq!(
+        store.custom_element_candidates_named(root, "x-a").unwrap(),
+        vec![host, in_shadow, light, by_value, by_attribute]
+    );
+    assert_eq!(
+        store.custom_element_candidates_named(root, "x-b").unwrap(),
+        vec![other]
+    );
+    assert!(store
+        .custom_element_candidates_named(root, "x-c")
+        .unwrap()
+        .is_empty());
+}
+
+#[test]
 fn insertion_rejects_host_including_ancestors_across_template_contents() {
     // template.content.appendChild(template) made a cycle (t -> content -> t) that later
     // walks never left: a hung wrapper sweep, or a segfault on serialization.
