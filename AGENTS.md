@@ -64,6 +64,12 @@ related fixes, and before pushing, not after:
   different runs, so a file can stay green in it long after it broke.
 - happy-dom upstream compatibility: `pnpm -w compat:happy-dom:upstream`, for changes to
   runtime DOM APIs.
+- Frame and event-loop timing: changes to `requestAnimationFrame`, microtask
+  checkpoints, timers, or observer and scroll steps also run
+  `pnpm --filter @native-dom/bench bench:real -- --suite=element-plus` (about a minute a
+  run after a one-time `bench:real:setup`). It is an extended suite, so a default
+  `bench:real` skips it, and the gate runs no real-world suite. Record each new failure
+  as a Chromium match or fix it.
 - Real-world harness: `pnpm --filter @native-dom/bench bench:real` (see
   `packages/bench/README.md`), for behavior that real test suites can observe. For
   performance, rebuild the release binding and run `bench:real:install`, then check the

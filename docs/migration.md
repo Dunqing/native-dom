@@ -267,6 +267,17 @@ the `title`. `:user-invalid`, `:user-valid`, `:autofill` and `:fullscreen` never
 custom element that isn't form-associated matches neither, even with a `disabled`
 property; select it with `[disabled]` or `[aria-disabled="true"]` instead.
 
+### Fix: tests that wait two animation frames for a transition
+
+After each `requestAnimationFrame` callback, pending microtasks run before the next
+callback, as in Chromium; jsdom runs every callback of a frame first. A test that awaits
+a two-frame helper (Vue Test Utils style, `await rAF()` with two nested frames) requested
+before the framework's own frame requests then resumes before the framework's second
+callback. Vue's `<Transition>` hasn't finished its enter or leave at that point, so
+`after-enter`, focus moves and removals haven't happened yet, as in Chromium; happy-dom
+fails these tests too. Wait for the outcome instead (`await vi.waitFor(...)`, or
+`flushPromises()` plus another frame), or stub the transition.
+
 ### Fix: event timeStamp under fake timers
 
 `Event.timeStamp` comes from the real clock, as in Chromium, so Vitest's fake timers
