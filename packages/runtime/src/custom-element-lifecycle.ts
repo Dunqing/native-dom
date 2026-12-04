@@ -9,6 +9,7 @@ import {
   HTMLElement,
   HTMLTemplateElement,
   Node,
+  ShadowRoot,
   type Document
 } from "./index.js";
 import type { NodeId } from "./node-id.js";
@@ -286,8 +287,21 @@ export function queueCustomElementUpgradesForDefinition(document: Document, name
   // Each is wrapped in turn, after constructors that may remove the others have run.
   document._holdIds(candidateIds);
   for (const id of candidateIds) {
-    queueCustomElementUpgrade(wrapWithoutConstruction(document, id));
+    const candidate = wrapWithoutConstruction(document, id);
+    if (!document._hasScopedShadowRoots || !inScopedShadowTree(candidate)) {
+      queueCustomElementUpgrade(candidate);
+    }
   }
+}
+
+/** Whether `node` is in a shadow tree, or nested in one, that has its own registry. */
+function inScopedShadowTree(node: Node): boolean {
+  for (let root = node.getRootNode(); root instanceof ShadowRoot; root = root.host.getRootNode()) {
+    if (root._customElementRegistry !== null) {
+      return true;
+    }
+  }
+  return false;
 }
 
 /**

@@ -2416,6 +2416,9 @@ export class Document extends Node {
   /** Set once a node is adopted from a document with custom element definitions. */
   _hasAdoptedCustomElements = false;
 
+  /** Set once a shadow root here is attached with its own custom element registry. */
+  _hasScopedShadowRoots = false;
+
   /**
    * Whether mutations here may run custom element reactions: the document has
    * definitions, or custom elements were adopted into it from one that does.

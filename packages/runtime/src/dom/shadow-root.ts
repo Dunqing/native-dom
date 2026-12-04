@@ -26,6 +26,8 @@ export interface ShadowRootInit {
   mode: "open" | "closed";
   serializable?: boolean;
   slotAssignment?: "manual" | "named";
+  /** A scoped registry; only kept so the window's define() leaves this tree alone. */
+  customElementRegistry?: unknown;
 }
 
 /**
@@ -121,6 +123,12 @@ export class ShadowRoot extends DocumentFragment {
   _declarative = false;
   /** Set for declarative shadow roots, which ElementInternals.shadowRoot returns when closed. */
   _availableToElementInternals = false;
+  /**
+   * The registry attachShadow() was given, or null for the window's. Scoped
+   * registries aren't implemented; the window's define() skips such a tree, as
+   * Chromium does.
+   */
+  readonly _customElementRegistry: unknown;
 
   constructor(document: Document, id: NodeId, host: Element, init: ShadowRootInit) {
     super(document, id, "#document-fragment");
@@ -132,6 +140,12 @@ export class ShadowRoot extends DocumentFragment {
     this.#delegatesFocus = Boolean(options.delegatesFocus);
     this.#serializable = Boolean(options.serializable);
     this.#slotAssignment = options.slotAssignment === "manual" ? "manual" : "named";
+    const registry = options.customElementRegistry ?? null;
+    this._customElementRegistry =
+      registry === document._associatedWindow?.customElements ? null : registry;
+    if (this._customElementRegistry !== null) {
+      document._hasScopedShadowRoots = true;
+    }
   }
 
   declare onslotchange: ((event: Event) => unknown) | null;
