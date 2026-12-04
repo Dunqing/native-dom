@@ -990,3 +990,31 @@ it("reports an error with reportError() as an uncaught exception", async () => {
   // Nothing canceled it, so the host sees it.
   expect(reported).toEqual(["uncaughtException re"]);
 });
+
+it("resumes a promise a frame callback resolves before the frame's later callbacks", async () => {
+  // Order read from Chromium 158. A test helper's two nested frames are requested before
+  // the two a framework requests from a microtask (Vue's Transition): the awaiting test
+  // resumes in the checkpoint after the helper's second callback, before the framework's.
+  const window = new Window();
+  const log: string[] = [];
+  const helper = new Promise<void>((resolve) =>
+    window.requestAnimationFrame(() => {
+      log.push("A1");
+      window.requestAnimationFrame(() => {
+        log.push("A2");
+        resolve();
+      });
+    })
+  );
+  window.queueMicrotask(() =>
+    window.requestAnimationFrame(() => {
+      log.push("V1");
+      window.requestAnimationFrame(() => log.push("V2"));
+    })
+  );
+  await helper;
+  log.push("resumed");
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(log).toEqual(["A1", "V1", "A2", "resumed", "V2"]);
+  window.close();
+});
