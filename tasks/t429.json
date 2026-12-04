@@ -10,10 +10,10 @@
   "brief": "Fix task under the fix-task flow (board.json fix_task_flow incl. the 2026-12-04 ~01:25 lighter rebase recheck and the ~01:42 happy-dom step; decisions.md 2026-12-04 ~05:36): model claude-opus-5-5, effort high; lands on MAIN itself after its gate (normal landing; Dunqing as %an and %cn); push work in progress to wip/perf-2-t429. Batch review t409 (covers t317) covers it. Reported by t286's worker (results/t286-a1.json follow_ups[0], unverified by a second session): the element-plus real-world suite fails 33 tests not in its known failures at main 9fefb2e (tooltip, popover, dropdown, message, message-box, notification, table tooltip, time-picker), identical with and without t286; suspected t317's rAF/scroll/observer commits b6d5b5c, 2cfe6e2, 1ee4cd9 (landed ~03:17). Steps: (1) reproduce on current main first (this is the check); if it doesn't reproduce, write landed with finding negative. (2) Bisect from the last element-plus pass to the first bad commit. (3) Fix as Chromium 158 does (check behaviour in Playwright's Chromium), keeping t317's Chromium-matching behaviour unless it's wrong; a runtime regression test per cause. (4) Rerun element-plus to 0 unexpected failures. (5) Report whether the full AGENTS.md gate or any suite t317's worker ran (results/t317-a1.json) should have caught this, and what check would close the gap (the report session asked for this; put it in the result as 'gate_gap'). Gate: AGENTS.md gate; `pnpm -w compat:happy-dom:upstream` once if runtime DOM APIs change; screen only, no timing. t209 (Web Animations control) runs alongside and may touch the animation frame code: coordinate by rebasing, don't edit its animation files. Follow-ups go to backlog.md via the result.",
   "model": "claude-opus-5-5",
   "effort": "high",
-  "status": "running",
+  "status": "landed",
   "session": "session_018ogydb5u8oHntriHkVqgbm",
   "attempts": 1,
-  "wip_branch": null,
+  "wip_branch": "wip/perf-2-t429-r1",
   "approval": null,
   "blocked_by": null,
   "archived": false
