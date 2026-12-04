@@ -1,0 +1,28 @@
+{
+  "task": "t428",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "733a75b",
+  "commits": [
+    "48cb451 fix: parser form owners reset, disabled optgroups, shadowrootmode case",
+    "733a75b test(wpt): record the subtests the form owner reset passes"
+  ],
+  "gate": "Full AGENTS.md gate (cargo fmt, check, typecheck, build, test, pack:js:check, test:consumer, layout debug build + package tests) plus native-core-layout and native-core-package jobs and release:packages:pack: passed at 1b7f237, 4ebe48a and faf6ffb (main moved twice with commits touching traversal.rs and the WPT records, so the full gate reran each time). Final rebase onto e6c74dd (docs only: AGENTS.md, docs/migration.md) got the lighter recheck: cargo fmt --check, pnpm -w check, pnpm -w typecheck, runtime tests with a layout binding (727 passed), cargo test -p native_dom_native_core (291) and --features layout (332), all passed. Full-manifest WPT (release binding without layout) at faf6ffb: 104,754/120,440 subtests, 0 unexpected; 6 gained (form-removal-resets-form-owner.html 5 -> 10/12, the 2 left are img past-names, classified needs-navigation; form_owner_and_table_3.html 1/1, its realGaps entry removed). pnpm -w compat:happy-dom:upstream once at 1b7f237: 0 unexpected, 5103 pass / 360 expected-fail; the 104 below the committed report then were all DOMMatrix/scroll/DOMRectList tests that 9fefb2e classified, none in forms or the parser (report since refreshed on main at c0f2ce9). No timing (correctness only).",
+  "summary": [
+    "t417-1: parser form owners now reset as Chromium's ResetFormOwner instead of being checked on read: the store drops the pair in its single detach path when the removal separates control and form (control moved anywhere, even back; form removed and reinserted), and on any set or removal of the control's form attribute; moving an ancestor of both keeps it. As in Chromium 158, a held parser owner wins over a form ancestor (table moved into another form keeps f; that form's elements excludes the control), so the runtime's form getter now makes one native call (formOwnerWithoutFormAttribute, replacing closest('form') + parserFormOwner), and the style engine and form.elements check the parser owner first.",
+    "t417-2: the selectedcontent fallback treats an option as disabled when its nearest optgroup ancestor below the select has disabled (Chromium 158 also does with a div between them); a selected option in a disabled optgroup still wins.",
+    "t417-3: fixed, not just recorded: whole-document parses run a small token adapter between html5ever's tokenizer and tree builder that lowercases a case-variant shadowrootmode on template start tags (only where DSD can attach); the sink restores the original value on the template element, so a template that stays (host already has a root) keeps shadowrootmode=\"OPEN\" as Chromium does. Fragment parses and DOMParser are unchanged.",
+    "Every case checked against Playwright Chromium 158.0.8127.36 first; Rust regression tests in parser/tests.rs and runtime tests in html-parsing.test.ts. docs/design/html-parser.md corrected (parser form owners, DSD mode case, selectedcontent)."
+  ],
+  "scope_note": "Beyond the brief's file list, the reset needed the store's mutation.rs (detach), attributes.rs (form attribute), document.rs (field doc), napi/query.rs (binding renamed to formOwnerWithoutFormAttribute), stylo/forms.rs (parser owner first) and parser.rs (whole-document driver with the token adapter).",
+  "gotchas": [
+    "A container restart killed the gate+WPT chain mid-run; force-pushes to wip branches are refused, so each rebase went to a new branch (-r1..-r4).",
+    "Main moved three times during the ~2 h of gate + full WPT runs; record WPT pass counts from a run on the rebased commit rather than merging two runs' pass-counts.json.",
+    "tests/compat/wpt/manifest.json realGaps holds ~95 entries whose files now pass fully (css/cssom, forms, custom-elements, MutationObserver...): the runner doesn't flag them."
+  ],
+  "follow_ups": [
+    "Prune the realGaps entries in tests/compat/wpt/manifest.json whose files pass fully (about 95 at 733a75b; a node one-liner over report.json lists them), and make the WPT runner warn about them.",
+    "setHTMLUnsafe() with declarative shadow roots: Chromium 158 attaches them in fragment parses through setHTMLUnsafe; native-dom doesn't implement setHTMLUnsafe yet (already noted in html-parser.md)."
+  ],
+  "wip_branch": "wip/perf-2-t428 (1b7f237, fad8b87), wip/perf-2-t428-r1 (4ebe48a), wip/perf-2-t428-r2 (5847be3), wip/perf-2-t428-r3 (faf6ffb), wip/perf-2-t428-r4 (= main 733a75b); all superseded by main, for cleanup"
+}
