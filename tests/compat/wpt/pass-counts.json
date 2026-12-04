@@ -159,14 +159,7 @@
       "(harness)"
     ]
   },
-  "css/cssom/css-style-reparse.html": {
-    "pass": [
-      "style.textContent modification"
-    ],
-    "fail": [
-      "style.innerHTML modification"
-    ]
-  },
+  "css/cssom/css-style-reparse.html": 2,
   "css/cssom/CSS-supports.html": {
     "pass": [
       "CSS.supports and implementation: keyword",
