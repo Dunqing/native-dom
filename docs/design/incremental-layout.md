@@ -47,3 +47,12 @@ whose inputs changed (a new available width, for example).
   viewport. `ResizeObserver` checks after mutations skip targets whose
   document's generation (and `devicePixelRatio`) is the one their size was last
   checked at, when that size came from native layout.
+- **A scroll write places only the scroller's subtree.** Setting a scroll offset
+  moves only the scroller's descendants (its children and the boxes it hoists):
+  the next read places them again from the transform and clip the scroller's
+  stored placing gives them, not the whole document (0.48 ms against 0.02 ms per
+  `scrollTop` write and read at 20,000 boxes, release binding with layout).
+  Origins are unscrolled, so nothing outside the subtree moves. When that placing
+  finds different transformed overflow (a sticky box moved a transformed one),
+  every box is placed again, since scroll ranges were clamped with the old
+  extents; so does a viewport scroll, which sticky boxes anywhere follow.

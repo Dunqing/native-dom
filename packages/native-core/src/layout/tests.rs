@@ -1191,3 +1191,142 @@ fn a_rendered_legend_sits_in_the_fieldset_border() {
     assert_eq!(cy, hy);
     assert_eq!(cx, 14.0 + 6.0 + (772.0 - 12.0 - cw) / 2.0);
 }
+
+/// A scroll container's scrollable overflow reaches its last child's end margins
+/// (Chromium 158).
+#[test]
+fn scrollable_overflow_includes_end_margins() {
+    let doc = layout(
+        "<div id=a style='height:100px;overflow:auto'><p style='margin:16px 0;height:300px'></p></div>\
+         <div id=b style='width:100px;height:100px;overflow:auto;padding:10px'>\
+           <div style='width:300px;height:300px;margin:5px'></div></div>",
+        "body { margin: 0 }",
+    );
+    let scroll = |id| {
+        let g = doc.layout.geometry(doc.id(id)).unwrap();
+        (g.scroll_width, g.scroll_height)
+    };
+    assert_eq!(scroll("a").1, 332.0);
+    assert_eq!(scroll("b"), (330.0, 330.0));
+}
+
+/// The document's scrollable overflow includes a body whose `overflow` applies to the
+/// viewport, transformed boxes and absolutely positioned boxes of the initial containing
+/// block (Chromium 158).
+#[test]
+fn the_document_scroll_size_reaches_all_its_overflow() {
+    let size = |css: &str, html: &str| layout(html, css).layout.document_scroll_size();
+    assert_eq!(
+        size(
+            "html, body { margin: 0; height: 100% } body { overflow: hidden }",
+            "<div style='height:2000px'></div>"
+        ),
+        (800.0, 2000.0)
+    );
+    assert_eq!(
+        size(
+            "body { margin: 0 }",
+            "<div style='width:100px;height:100px;transform:translateY(2000px)'></div>"
+        ),
+        (800.0, 2100.0)
+    );
+    assert_eq!(
+        size(
+            "body { margin: 0 }",
+            "<div style='position:absolute;top:5000px;width:10px;height:10px'></div>\
+             <div style='position:fixed;top:9000px;width:10px;height:10px'></div>"
+        ),
+        (800.0, 5010.0)
+    );
+}
+
+/// A scroll offset clamps again when the transformed overflow that allowed it goes away.
+#[test]
+fn scroll_offsets_clamp_when_transformed_overflow_shrinks() {
+    let mut doc = layout(
+        "<div id=sc style='width:100px;height:100px;overflow:auto'>\
+           <div id=t style='width:50px;height:50px;transform:translateY(500px)'></div>\
+           <div id=k style='height:120px'></div></div>",
+        "body { margin: 0 }",
+    );
+    doc.layout.set_scroll(doc.id("sc"), 0.0, 400.0);
+    doc.relayout(1.0);
+    let top = |doc: &Doc, id| doc.layout.geometry(doc.id(id)).unwrap().transformed.top;
+    assert_eq!(top(&doc, "k"), -350.0);
+    let t = doc.id("t");
+    doc.store
+        .set_attribute(t, "style", "width:50px;height:50px")
+        .unwrap();
+    doc.relayout(2.0);
+    // Chromium 158 clamps to the 70px the content still reaches past the scrollport.
+    assert_eq!(top(&doc, "k"), -20.0);
+}
+
+/// A sticky table cell sticks within its table, not its row (Chromium 158).
+#[test]
+fn a_sticky_table_cell_sticks_within_its_table() {
+    let rows: String = (0..20)
+        .map(|i| format!("<tr><td style='padding:0;height:20px'>r{i}</td></tr>"))
+        .collect();
+    let mut doc = layout(
+        &format!(
+            "<div id=sc style='height:100px;overflow:auto'><table style='border-spacing:0'>\
+             <thead><tr><th id=th style='position:sticky;top:0;padding:0;height:20px'>H</th></tr></thead>\
+             <tbody>{rows}</tbody></table></div>"
+        ),
+        "body { margin: 0 }",
+    );
+    doc.layout.set_scroll(doc.id("sc"), 0.0, 150.0);
+    doc.relayout(1.0);
+    assert_eq!(
+        doc.layout.geometry(doc.id("th")).unwrap().transformed.top,
+        0.0
+    );
+}
+
+/// A scroll offset write places only the scroller's descendants again; they end up where
+/// placing every box puts them.
+#[test]
+fn a_scroll_write_places_the_scrollers_subtree_as_a_full_placing_does() {
+    let mut doc = layout(
+        "<div id=out style='height:300px;overflow:auto'>\
+           <div id=sc style='height:100px;overflow:auto;position:relative'>\
+             <div id=a style='height:50px'></div>\
+             <div id=st style='position:sticky;top:0;height:10px'></div>\
+             <div id=ab style='position:absolute;top:200px;width:10px;height:10px'></div>\
+             <div id=tr style='transform:translateX(5px);height:400px'>\
+               <div id=in style='height:200px;overflow:hidden'><div id=deep style='height:900px'></div></div>\
+             </div>\
+             <div id=fx style='position:fixed;top:0;width:5px;height:5px'></div>\
+           </div><div id=after style='height:1000px'></div></div>",
+        "body { margin: 0 }",
+    );
+    let ids = ["sc", "a", "st", "ab", "tr", "in", "deep", "fx", "after"];
+    let snapshot = |doc: &Doc| {
+        ids.iter()
+            .map(|id| {
+                let g = doc.layout.geometry(doc.id(id)).unwrap();
+                (g.x, g.y, g.transformed.top, g.transformed.left)
+            })
+            .collect::<Vec<_>>()
+    };
+    for (id, x, y) in [
+        ("sc", 0.0, 120.0),
+        ("in", 0.0, 30.0),
+        ("out", 0.0, 40.0),
+        ("sc", 0.0, 7.0),
+    ] {
+        doc.layout.set_scroll(doc.id(id), x, y);
+        doc.relayout(1.0);
+        assert!(doc.layout.scrolled.is_empty() && !doc.layout.origins_dirty);
+        let partial = snapshot(&doc);
+        let hits = doc.layout.hit_test(3.0, 60.0, (0.0, 0.0), false, |_| false);
+        doc.layout.origins_dirty = true;
+        doc.relayout(1.0);
+        assert_eq!(partial, snapshot(&doc), "after scrolling {id}");
+        assert_eq!(
+            hits,
+            doc.layout.hit_test(3.0, 60.0, (0.0, 0.0), false, |_| false)
+        );
+    }
+}

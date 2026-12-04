@@ -126,6 +126,13 @@ results are brought to Chromium's values and what still differs.
   in the block-start border (centred on a taller border, else at the top, its
   block-start margin ignored) and is placed by auto margins or `justify-self`;
   the content starts below the border or the legend, whichever reaches further.
+- **Scrollable overflow.** A block scroll container's overflow reaches its
+  in-flow children's end margins (Taffy's block layout counts only negative
+  ones). The document's scroll size includes a body whose `overflow` applies to
+  the viewport, the absolutely positioned boxes of the initial containing block
+  and transformed boxes no scroll container clips. A sticky table cell, row or
+  row group sticks within its table.
+
 ## Known differences
 
 - Taffy resolves percentages and distributes flex space in floats, so an offset

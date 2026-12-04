@@ -89,6 +89,7 @@ impl LayoutPass<'_> {
     ) -> LayoutOutput {
         let mut output = self.dispatch(node, inputs, block_ctx);
         if inputs.run_mode == RunMode::PerformLayout {
+            end_margins_overflow(self, node, inputs, &mut output);
             let span_hoisted = std::mem::take(&mut self.span_hoisted);
             compute_oof_layout(self, node, &mut output);
             if !span_hoisted.is_empty() {
@@ -141,6 +142,73 @@ impl LayoutPass<'_> {
                 }
             }
         }
+    }
+}
+
+/// A block scroll container's scrollable overflow also reaches its in-flow children's
+/// end margins, then its end padding (CSS Overflow 3 §2.2, as Chromium has it). Taffy's
+/// block layout counts only negative margins of block children; flex and grid count them.
+fn end_margins_overflow(
+    pass: &LayoutPass<'_>,
+    node: NodeId,
+    inputs: LayoutInput,
+    output: &mut LayoutOutput,
+) {
+    use style::computed_values::overflow_x::T as Overflow;
+    use taffy::{CoreStyle as _, ResolveOrZero as _};
+    let b = pass.lbox(node);
+    let scrolls = |o| matches!(o, Overflow::Hidden | Overflow::Auto | Overflow::Scroll);
+    if b.inline.is_some()
+        || b.replaced.is_some()
+        || !(scrolls(b.style.clone_overflow_x()) || scrolls(b.style.clone_overflow_y()))
+        || !matches!(
+            b.style.clone_display().inside(),
+            style::values::specified::box_::DisplayInside::Flow
+                | style::values::specified::box_::DisplayInside::FlowRoot
+        )
+    {
+        return;
+    }
+    let overflow = output.scrollable_overflow_rect;
+    let reversed = overflow.is_reversed();
+    let style = pass.style(node);
+    let padding = style
+        .padding()
+        .resolve_or_zero(inputs.parent_size.width, resolve_calc);
+    let border = style
+        .border()
+        .resolve_or_zero(inputs.parent_size.width, resolve_calc);
+    let (mut right, mut bottom) = (overflow.right(), overflow.bottom());
+    for &child in &b.children {
+        let c = &pass.engine.boxes[child as usize];
+        if c.out_of_flow || c.style.clone_float() != style::computed_values::float::T::None {
+            continue;
+        }
+        let l = &c.layout;
+        if !reversed.x {
+            right = right.max(
+                l.location.x - border.left + l.size.width + l.margin.right.max(0.0) + padding.right,
+            );
+        }
+        if !reversed.y {
+            bottom = bottom.max(
+                l.location.y - border.top
+                    + l.size.height
+                    + l.margin.bottom.max(0.0)
+                    + padding.bottom,
+            );
+        }
+    }
+    if right != overflow.right() || bottom != overflow.bottom() {
+        output.scrollable_overflow_rect = taffy::ScrollableOverflow::new(
+            taffy::Rect {
+                left: overflow.left(),
+                top: overflow.top(),
+                right,
+                bottom,
+            },
+            reversed,
+        );
     }
 }
 

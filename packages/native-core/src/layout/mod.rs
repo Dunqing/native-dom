@@ -193,10 +193,17 @@ pub struct LayoutEngine {
     /// which Taffy's scrollable overflow leaves out (CSS Overflow 3 §2.2). Empty unless a
     /// box inside a scroll container has a transform.
     transform_overflow: rustc_hash::FxHashMap<u32, (f32, f32)>,
+    /// How far transformed boxes that no scroll container clips reach (right, bottom), in
+    /// document coordinates: they extend the document's scrollable overflow.
+    viewport_transform_overflow: (f32, f32),
     /// The viewport's scroll offset (the document's, which the runtime keeps); sticky
     /// boxes whose scrollport is the viewport follow it.
     viewport_scroll: (f32, f32),
+    /// Whether every box must be placed again before geometry is read.
     origins_dirty: bool,
+    /// Scroll containers whose offset changed since the last placing: only their
+    /// descendants need placing again ([`LayoutEngine::place_scrolled`]).
+    scrolled: Vec<NodeId>,
     /// The document's body element, whose `overflow` can propagate to the viewport.
     body: Option<NodeId>,
     /// Boxes in painting order and their `clip-path` owners, built on the first hit test
@@ -246,8 +253,10 @@ impl LayoutEngine {
             clips: Vec::new(),
             scroll: Default::default(),
             transform_overflow: Default::default(),
+            viewport_transform_overflow: (0.0, 0.0),
             viewport_scroll: (0.0, 0.0),
             origins_dirty: false,
+            scrolled: Vec::new(),
             body: None,
             paint_order: Default::default(),
             key: None,
@@ -282,6 +291,8 @@ impl LayoutEngine {
         if self.key == Some(key) {
             if self.origins_dirty {
                 self.compute_origins();
+            } else if !self.scrolled.is_empty() {
+                self.place_scrolled();
             }
             return;
         }
@@ -396,12 +407,10 @@ impl LayoutEngine {
         let overflow = self.place_boxes();
         // A scroll offset clamps to the scroll range, which transformed descendants can
         // extend: place the boxes again if those reach elsewhere than the last placing knew.
+        // The first placing clamped with the old extents, also when the new ones are empty.
         if overflow != self.transform_overflow {
-            let again = !overflow.is_empty();
             self.transform_overflow = overflow;
-            if again {
-                self.transform_overflow = self.place_boxes();
-            }
+            self.transform_overflow = self.place_boxes();
         }
     }
 
@@ -420,17 +429,21 @@ impl LayoutEngine {
     }
 
     /// Records a transformed box's bounds (`bounds`, unscrolled) in the overflow of its
-    /// nearest scroll container other than the viewport.
+    /// nearest scroll container, or in `viewport` when none clips it (a box in a fixed
+    /// subtree stays out of the document's overflow). `propagated` is the body when its
+    /// `overflow` applies to the viewport.
     fn note_transform_overflow(
         &self,
         index: u32,
         bounds: Rect<f32>,
+        propagated: Option<u32>,
         overflow: &mut rustc_hash::FxHashMap<u32, (f32, f32)>,
+        viewport: &mut (f32, f32),
     ) {
         let mut a = self.containing_box(index);
         while a != NONE && a != 0 {
             let c = &self.boxes[a as usize];
-            if is_scroll_container(&c.style) {
+            if Some(a) != propagated && is_scroll_container(&c.style) {
                 let o = self.origins[a as usize];
                 let right = bounds.right - (o.x + c.layout.border.left);
                 let bottom = bounds.bottom - (o.y + c.layout.border.top);
@@ -441,6 +454,20 @@ impl LayoutEngine {
             }
             a = self.containing_box(a);
         }
+        if !self.boxes[index as usize].fixed {
+            viewport.0 = viewport.0.max(bounds.right);
+            viewport.1 = viewport.1.max(bounds.bottom);
+        }
+    }
+
+    /// The body box when the root element's `overflow` is `visible`, so the body's applies
+    /// to the viewport rather than clipping it (CSS Overflow 3 §3.3).
+    fn propagated_body(&self) -> Option<u32> {
+        if self.boxes.is_empty() || clips_overflow(&self.boxes[0].style) {
+            return None;
+        }
+        let body = self.box_of(self.body?)?;
+        (self.boxes[body as usize].parent == 0).then_some(body)
     }
 
     /// The box that box `index` is positioned in: its containing block when hoisted, its
@@ -464,18 +491,76 @@ impl LayoutEngine {
         self.origins.resize(self.boxes.len(), Point::ZERO);
         self.transforms.clear();
         self.transforms.resize(self.boxes.len(), Affine::IDENTITY);
-        const UNCLIPPED: Rect<f32> = Rect {
-            left: f32::NEG_INFINITY,
-            right: f32::INFINITY,
-            top: f32::NEG_INFINITY,
-            bottom: f32::INFINITY,
-        };
         self.clips.clear();
         self.clips.resize(self.boxes.len(), UNCLIPPED);
         self.origins_dirty = false;
+        self.scrolled.clear();
         if self.boxes.is_empty() {
             return overflow;
         }
+        let mut viewport_overflow = (0.0f32, 0.0f32);
+        let stack = vec![(0u32, Point::ZERO, Affine::IDENTITY, UNCLIPPED, false)];
+        self.place_from(stack, &mut overflow, &mut viewport_overflow, None);
+        self.viewport_transform_overflow = viewport_overflow;
+        overflow
+    }
+
+    /// Places the boxes below the scroll containers whose offsets changed since the last
+    /// placing: only their descendants move. Places every box again when that changes
+    /// the transformed overflow the scroll ranges were clamped with.
+    fn place_scrolled(&mut self) {
+        let scrolled = std::mem::take(&mut self.scrolled);
+        let propagated = self.propagated_body();
+        let mut visited = Vec::new();
+        for id in scrolled {
+            let Some(index) = self.box_of(id) else {
+                continue;
+            };
+            let b = &self.boxes[index as usize];
+            if index == 0 || Some(index) == propagated || !clips_overflow(&b.style) {
+                // Its offset moves nothing.
+                continue;
+            }
+            let origin = self.origins[index as usize];
+            let fixed = b.fixed;
+            let (transform, clip) = self.child_state(index);
+            let b = &self.boxes[index as usize];
+            let mut stack = Vec::with_capacity(b.children.len() + b.hoisted.len());
+            for &child in b.children.iter().rev() {
+                if !self.boxes[child as usize].out_of_flow {
+                    stack.push((child, origin, transform, clip, fixed));
+                }
+            }
+            for &hoisted in b.hoisted.iter().rev() {
+                stack.push((hoisted, origin, transform, clip, fixed));
+            }
+            let mut overflow = rustc_hash::FxHashMap::default();
+            let mut viewport = (0.0f32, 0.0f32);
+            visited.clear();
+            visited.push(index);
+            self.place_from(stack, &mut overflow, &mut viewport, Some(&mut visited));
+            let same = viewport == (0.0, 0.0)
+                && visited
+                    .iter()
+                    .all(|v| overflow.get(v) == self.transform_overflow.get(v));
+            if !same {
+                self.compute_origins();
+                return;
+            }
+        }
+    }
+
+    /// Places the boxes on `stack` and their descendants: each entry is a box with its
+    /// containing box's origin, the transform and clip that box gives its children, and
+    /// whether that box is in a fixed subtree. Records transformed overflow in `overflow`
+    /// and `viewport`, and the boxes placed in `visited`.
+    fn place_from(
+        &mut self,
+        mut stack: Vec<PlaceEntry>,
+        overflow: &mut rustc_hash::FxHashMap<u32, (f32, f32)>,
+        viewport_overflow: &mut (f32, f32),
+        mut visited: Option<&mut Vec<u32>>,
+    ) {
         // The root element's `overflow`, or the body's when the root's is `visible`,
         // applies to the viewport rather than clipping that box (CSS Overflow 3 §3.3).
         let root_propagates = !clips_overflow(&self.boxes[0].style);
@@ -486,8 +571,11 @@ impl LayoutEngine {
                     .is_some_and(|b| self.boxes[b as usize].parent == 0)
             })
             .and_then(|body| self.box_of(body));
-        let mut stack = vec![(0u32, Point::ZERO, Affine::IDENTITY, UNCLIPPED, false)];
+        let propagated = body.filter(|_| root_propagates);
         while let Some((index, parent_origin, parent_transform, clip, parent_fixed)) = stack.pop() {
+            if let Some(visited) = visited.as_deref_mut() {
+                visited.push(index);
+            }
             let b = &mut self.boxes[index as usize];
             let fixed = parent_fixed
                 || (b.out_of_flow
@@ -513,47 +601,23 @@ impl LayoutEngine {
             };
             let transform = match transform::box_transform(&b.style, rect) {
                 Some(own) => {
-                    self.note_transform_overflow(index, own.bounds(rect), &mut overflow);
+                    self.note_transform_overflow(
+                        index,
+                        own.bounds(rect),
+                        propagated,
+                        overflow,
+                        viewport_overflow,
+                    );
                     parent_transform.compose(&own)
                 }
                 None => parent_transform,
             };
             self.transforms[index as usize] = transform;
             self.clips[index as usize] = clip;
-            // Descendants scroll with the box and are clipped to its padding box.
-            let mut child_transform = transform;
-            let mut child_clip = clip;
-            let propagated = index == 0 || (root_propagates && Some(index) == body);
-            if clips_overflow(&b.style) && !propagated {
-                let padding_box = Rect {
-                    left: rect.left + b.layout.border.left,
-                    top: rect.top + b.layout.border.top,
-                    right: rect.right - b.layout.border.right,
-                    bottom: rect.bottom - b.layout.border.bottom,
-                };
-                let visible = transform.bounds(padding_box);
-                // `overflow: clip` on one axis with `visible` on the other clips that axis
-                // only (any other value makes both axes clip).
-                use style::computed_values::overflow_x::T as Overflow;
-                if b.style.clone_overflow_x() != Overflow::Visible {
-                    child_clip.left = clip.left.max(visible.left);
-                    child_clip.right = clip.right.min(visible.right);
-                }
-                if b.style.clone_overflow_y() != Overflow::Visible {
-                    child_clip.top = clip.top.max(visible.top);
-                    child_clip.bottom = clip.bottom.min(visible.bottom);
-                }
-                if let Some(&(sx, sy)) = b.node.and_then(|n| self.scroll.get(&n)) {
-                    // Offsets stay within the scrollable overflow as it changes (Chromium
-                    // clamps them after layout).
-                    let range = self.scroll_range(index);
-                    let (sx, sy) = clamp_scroll_offset(&b.layout, range, sx, sy);
-                    child_transform =
-                        transform.compose(&Affine([1.0, 0.0, 0.0, 1.0, -sx as f64, -sy as f64]));
-                }
-            }
+            let (child_transform, child_clip) = self.child_state(index);
             // Out-of-flow boxes are positioned against the containing block that hoisted
             // them (the root claims every box no nearer containing block claimed).
+            let b = &self.boxes[index as usize];
             for &child in b.children.iter().rev() {
                 if !self.boxes[child as usize].out_of_flow {
                     stack.push((child, origin, child_transform, child_clip, fixed));
@@ -563,7 +627,48 @@ impl LayoutEngine {
                 stack.push((hoisted, origin, child_transform, child_clip, fixed));
             }
         }
-        overflow
+    }
+
+    /// The transform and clip placed box `index` gives its descendants: they scroll with
+    /// it and are clipped to its padding box, unless its `overflow` applies to the
+    /// viewport.
+    fn child_state(&self, index: u32) -> (Affine, Rect<f32>) {
+        let b = &self.boxes[index as usize];
+        let transform = self.transforms[index as usize];
+        let clip = self.clips[index as usize];
+        if !clips_overflow(&b.style) || index == 0 || Some(index) == self.propagated_body() {
+            return (transform, clip);
+        }
+        let origin = self.origins[index as usize];
+        let mut child_transform = transform;
+        let mut child_clip = clip;
+        let padding_box = Rect {
+            left: origin.x + b.layout.border.left,
+            top: origin.y + b.layout.border.top,
+            right: origin.x + b.layout.size.width - b.layout.border.right,
+            bottom: origin.y + b.layout.size.height - b.layout.border.bottom,
+        };
+        let visible = transform.bounds(padding_box);
+        // `overflow: clip` on one axis with `visible` on the other clips that axis only
+        // (any other value makes both axes clip).
+        use style::computed_values::overflow_x::T as Overflow;
+        if b.style.clone_overflow_x() != Overflow::Visible {
+            child_clip.left = clip.left.max(visible.left);
+            child_clip.right = clip.right.min(visible.right);
+        }
+        if b.style.clone_overflow_y() != Overflow::Visible {
+            child_clip.top = clip.top.max(visible.top);
+            child_clip.bottom = clip.bottom.min(visible.bottom);
+        }
+        if let Some(&(sx, sy)) = b.node.and_then(|n| self.scroll.get(&n)) {
+            // Offsets stay within the scrollable overflow as it changes (Chromium clamps
+            // them after layout).
+            let range = self.scroll_range(index);
+            let (sx, sy) = clamp_scroll_offset(&b.layout, range, sx, sy);
+            child_transform =
+                transform.compose(&Affine([1.0, 0.0, 0.0, 1.0, -sx as f64, -sy as f64]));
+        }
+        (child_transform, child_clip)
     }
 
     /// Records the viewport's scroll offset, which sticky boxes against it follow.
@@ -638,12 +743,21 @@ impl LayoutEngine {
         let right = inset.right.maybe_resolve(Some(width), tree::resolve_calc);
         // The containing block's content box limits the movement, less the box's margins.
         // When the containing block is the scroll container, its whole scrollable content
-        // does, as in Chromium.
-        let parent = &self.boxes[b.parent as usize];
-        let p = self.origins[b.parent as usize];
+        // does, as in Chromium. A table cell, row or row group sticks within its table.
+        let mut cb = b.parent;
+        if is_table_part(&b.style) {
+            while cb != NONE && is_table_part(&self.boxes[cb as usize].style) {
+                cb = self.boxes[cb as usize].parent;
+            }
+            if cb == NONE {
+                cb = b.parent;
+            }
+        }
+        let parent = &self.boxes[cb as usize];
+        let p = self.origins[cb as usize];
         let pl = &parent.layout;
         let m = b.layout.margin;
-        let (extra_x, extra_y) = if ancestor == b.parent {
+        let (extra_x, extra_y) = if ancestor == cb {
             (pl.scroll_width(), pl.scroll_height())
         } else {
             (0.0, 0.0)
@@ -704,12 +818,13 @@ impl LayoutEngine {
 
     /// Records the scroll offset of `id`; client rects and hit tests below it follow.
     pub fn set_scroll(&mut self, id: NodeId, x: f32, y: f32) {
-        if x == 0.0 && y == 0.0 {
-            if self.scroll.remove(&id).is_some() {
-                self.origins_dirty = true;
-            }
-        } else if self.scroll.insert(id, (x, y)) != Some((x, y)) {
-            self.origins_dirty = true;
+        let changed = if x == 0.0 && y == 0.0 {
+            self.scroll.remove(&id).is_some()
+        } else {
+            self.scroll.insert(id, (x, y)) != Some((x, y))
+        };
+        if changed && !self.origins_dirty && !self.scrolled.contains(&id) {
+            self.scrolled.push(id);
         }
     }
 
@@ -947,13 +1062,43 @@ impl LayoutEngine {
             return (0.0, 0.0);
         };
         let (width, height) = self.key.map_or((0, 0), |k| k.viewport);
+        let origin = root.layout.location;
         let overflow = root.layout.scrollable_overflow_rect;
-        let right = root.layout.location.x + root.layout.margin.right + overflow.right();
-        let bottom = root.layout.location.y + root.layout.margin.bottom + overflow.bottom();
+        let mut right = origin.x + root.layout.margin.right + overflow.right();
+        let mut bottom = origin.y + root.layout.margin.bottom + overflow.bottom();
+        // The overflow of a body whose `overflow` applies to the viewport, which Taffy laid
+        // out as a scroll container.
+        if let Some(body) = self.propagated_body() {
+            let l = &self.boxes[body as usize].layout;
+            let overflow = l.scrollable_overflow_rect;
+            right = right.max(origin.x + l.location.x + l.border.left + overflow.right());
+            bottom = bottom.max(origin.y + l.location.y + l.border.top + overflow.bottom());
+        }
+        // Absolutely positioned boxes the initial containing block contains (not fixed ones,
+        // which the viewport does).
+        for &h in &root.hoisted {
+            let b = &self.boxes[h as usize];
+            if stylo_taffy::CopyStyleGetters::clone_position(&*b.style)
+                == style::computed_values::position::T::Fixed
+            {
+                continue;
+            }
+            let l = &b.layout;
+            let (mut w, mut h) = (l.size.width, l.size.height);
+            if !clips_overflow(&b.style) {
+                w = w.max(l.border.left + l.scrollable_overflow_rect.right());
+                h = h.max(l.border.top + l.scrollable_overflow_rect.bottom());
+            }
+            right = right.max(origin.x + l.location.x + w);
+            bottom = bottom.max(origin.y + l.location.y + h);
+        }
+        // Transformed boxes no scroll container clips.
+        right = right.max(self.viewport_transform_overflow.0);
+        bottom = bottom.max(self.viewport_transform_overflow.1);
         (
             right.max(root.layout.size.width).max(width as f32),
             bottom
-                .max(root.layout.location.y + root.layout.size.height + root.layout.margin.bottom)
+                .max(origin.y + root.layout.size.height + root.layout.margin.bottom)
                 .max(height as f32),
         )
     }
@@ -969,6 +1114,18 @@ impl LayoutEngine {
     }
 }
 
+/// A box to place: its index, its containing box's origin, the transform and clip that box
+/// gives its children, and whether that box is in a fixed subtree.
+type PlaceEntry = (u32, Point<f32>, Affine, Rect<f32>, bool);
+
+/// The clip of a box no ancestor clips.
+const UNCLIPPED: Rect<f32> = Rect {
+    left: f32::NEG_INFINITY,
+    right: f32::INFINITY,
+    top: f32::NEG_INFINITY,
+    bottom: f32::INFINITY,
+};
+
 fn is_sticky(style: &ComputedValues) -> bool {
     matches!(
         stylo_taffy::CopyStyleGetters::clone_position(style),
@@ -978,6 +1135,20 @@ fn is_sticky(style: &ComputedValues) -> bool {
 
 /// Whether a box with `style` is a scroll container: `overflow` other than `visible` or
 /// `clip` on either axis.
+/// Whether a box with `style` is a table cell, row or row group, which sticks within its
+/// table.
+fn is_table_part(style: &ComputedValues) -> bool {
+    use style::values::specified::box_::Display;
+    matches!(
+        style.clone_display(),
+        Display::TableCell
+            | Display::TableRow
+            | Display::TableRowGroup
+            | Display::TableHeaderGroup
+            | Display::TableFooterGroup
+    )
+}
+
 fn is_scroll_container(style: &ComputedValues) -> bool {
     use style::computed_values::overflow_x::T as Overflow;
     use stylo_taffy::CopyStyleGetters as _;
