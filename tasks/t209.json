@@ -21,7 +21,7 @@
   "wip_branch": "wip/perf-2-t209 @ 4889a67",
   "approval": null,
   "blocked_by": null,
-  "archived": false,
+  "archived": true,
   "t190_counts_done_when": "t190 has fixed the tag commit (recorded in results/t190-a2.json or progress.md), decisions.md 2026-12-02 ~15:32",
   "cancel_reason": "closed with nothing landed; superseded by t438 (decisions.md 2026-12-04 ~07:20 (t209 fix question, answered by the report session under the user's standing delegation ~20:15))"
 }
