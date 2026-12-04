@@ -317,8 +317,12 @@ export class Node extends EventTarget {
     }
 
     flushPendingElementInit(this);
+    const disconnected = this.#childrenToDisconnect();
     this._document._native.setTextContent(this._id, nextValue);
     this._document._bumpMutationVersion();
+    if (disconnected) {
+      notifyDisconnectedChildren(disconnected);
+    }
   }
 
   get ownerDocument(): Document | null {
@@ -1127,7 +1131,7 @@ export class Node extends EventTarget {
     flushPendingElementInit(this);
     blurRemovedFocusInChildren(this);
     const hasObservers = hasMutationObservers(this._document);
-    const hasCustomElements = this._document._hasCustomElementDefinitions();
+    const hasCustomElements = this._document._mayRunCustomElementReactions();
     if (!hasObservers && !hasCustomElements) {
       const children = this.#toMutationNodes(nodes);
       if (children) {
@@ -1157,9 +1161,34 @@ export class Node extends EventTarget {
       return;
     }
 
+    const disconnected = this.#childrenToDisconnect();
     this._document._native.clearChildren(this._id);
     this._document._bumpMutationVersion();
+    if (disconnected) {
+      notifyDisconnectedChildren(disconnected);
+    }
     this.#append(nodes);
+  }
+
+  /**
+   * The children a replace-all without observers (textContent, replaceChildren())
+   * is about to remove, when one of them may hold a connected custom element:
+   * each runs disconnectedCallback after the removal, as `_removeChild` does.
+   * Null when there is nothing to notify, the common case, without wrapping the
+   * children.
+   */
+  #childrenToDisconnect(): Node[] | null {
+    const document = this._document;
+    if (!document._mayRunCustomElementReactions() || this.firstChild === null) {
+      return null;
+    }
+    if (
+      !document._hasAdoptedCustomElements &&
+      !document._native.hasCustomElementCandidate(this._id)
+    ) {
+      return null;
+    }
+    return this.isConnected ? Array.from(this.childNodes) : null;
   }
 
   cloneNode(subtree = false): Node {
@@ -1784,3 +1813,10 @@ Object.defineProperties(Node.prototype, {
     value: Node.DOCUMENT_POSITION_IMPLEMENTATION_SPECIFIC
   }
 });
+
+/** Runs disconnectedCallback for the custom elements in `children`' subtrees, now removed. */
+function notifyDisconnectedChildren(children: readonly Node[]): void {
+  for (const child of children) {
+    notifyCustomElementDisconnected(child);
+  }
+}

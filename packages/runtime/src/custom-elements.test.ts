@@ -952,6 +952,87 @@ describe("customElements.define", () => {
 });
 
 describe("custom element reactions", () => {
+  function setup() {
+    const window = new Window(
+      "<!DOCTYPE html><html><head><title>t</title></head><body></body></html>"
+    );
+    const { document } = window;
+    const calls: string[] = [];
+    class Logged extends window.HTMLElement {
+      connectedCallback() {
+        calls.push(`connected ${this.id}`);
+      }
+      disconnectedCallback() {
+        calls.push(`disconnected ${this.id}:${this.isConnected}`);
+      }
+    }
+    window.customElements.define("x-logged", Logged);
+    const make = (id: string) => {
+      const element = document.createElement("x-logged");
+      element.id = id;
+      return element;
+    };
+    return { window, document, calls, make };
+  }
+
+  // t254 p6b disc*: with no MutationObserver, replacing all children skipped the callbacks.
+  it("run disconnectedCallback for children every replace-all path removes, as Chromium does", () => {
+    const { window, document, calls, make } = setup();
+    const { body } = document;
+    const cases: [string, () => void][] = [
+      ["textContent", () => (body.textContent = "")],
+      ["replaceChildren()", () => body.replaceChildren()],
+      ["replaceChildren(node)", () => body.replaceChildren(make("3"))],
+      ["innerText", () => ((body.firstChild as HTMLElement).innerText = "x")]
+    ];
+    const results = cases.map(([name, replace]) => {
+      body.textContent = "";
+      if (name === "innerText") {
+        body.appendChild(document.createElement("div")).append(make("1"));
+      } else {
+        body.append(make("1"), make("2"));
+      }
+      calls.length = 0;
+      replace();
+      return [name, [...calls]];
+    });
+    expect(results).toEqual([
+      ["textContent", ["disconnected 1:false", "disconnected 2:false"]],
+      ["replaceChildren()", ["disconnected 1:false", "disconnected 2:false"]],
+      ["replaceChildren(node)", ["disconnected 1:false", "disconnected 2:false", "connected 3"]],
+      ["innerText", ["disconnected 1:false"]]
+    ]);
+
+    // Nested in a removed child, and in <title>, which document.title replaces.
+    body.textContent = "";
+    body.appendChild(document.createElement("div")).append(make("nested"));
+    document.querySelector("title")!.append(make("title"));
+    calls.length = 0;
+    body.textContent = "x";
+    document.title = "new";
+    expect(calls).toEqual(["disconnected nested:false", "disconnected title:false"]);
+
+    // A detached parent has no connected custom elements to notify.
+    const detached = document.createElement("div");
+    detached.append(make("detached"));
+    calls.length = 0;
+    detached.textContent = "";
+    detached.replaceChildren();
+    expect(calls).toEqual([]);
+    window.close();
+  });
+
+  it("run disconnectedCallback for the children document.open() removes", () => {
+    const { window, document, calls, make } = setup();
+    document.body.append(make("1"));
+    calls.length = 0;
+    document.open();
+    document.write("<p>x");
+    document.close();
+    expect(calls).toEqual(["disconnected 1:false"]);
+    window.close();
+  });
+
   // t254 r4 t-ce-disconnect2 and p9 ceCallbackThrows: a throwing callback is reported
   // and the operation that queued it goes on.
   it("report an exception a callback throws and finish the operation, as Chromium does", () => {
