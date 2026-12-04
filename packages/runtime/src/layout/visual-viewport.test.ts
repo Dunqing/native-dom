@@ -19,8 +19,11 @@ it("exposes the visual viewport, tied to the window size and scroll", () => {
   viewport.onresize = () => events.push("onresize");
   viewport.onscroll = () => events.push("onscroll");
   window.resizeTo(500, 300);
+  // The window's scroll doesn't move the visual viewport within the layout viewport, and a
+  // resize event a page dispatches doesn't resize it (Chromium).
   window.dispatchEvent(new window.Event("scroll"));
-  // Events from elements do not reach the viewport.
+  window.dispatchEvent(new window.Event("resize"));
   window.document.body.dispatchEvent(new window.Event("resize", { bubbles: true }));
-  expect(events).toEqual(["resize listener", "onresize", "onscroll"]);
+  expect(events).toEqual(["resize listener", "onresize"]);
+  expect(Object.keys(viewport)).toEqual([]);
 });

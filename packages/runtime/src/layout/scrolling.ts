@@ -19,14 +19,15 @@ import {
   layoutClientRect,
   layoutScrollportSize
 } from "./layout.js";
-import { Event } from "../events/event.js";
-import type { Element } from "../index.js";
+import { Event, trustedEvent } from "../events/event.js";
+import type { Element, Node } from "../index.js";
 
 // Geometry and offsets come from the runtime's own state and layout, never from methods or
 // accessors a page (or a test's mock) can replace, as a browser's internals do.
 interface Scrollable {
   _scrollPosition(): [number, number];
   _setScrollOffset(left: number, top: number): boolean;
+  _resetScrollOffset(): void;
 }
 
 const positionOf = (element: Element) => (element as unknown as Scrollable)._scrollPosition();
@@ -216,6 +217,105 @@ export function noteScrolled(element: Element): void {
   window._scheduleRenderingFrame();
 }
 
+// Elements with a nonzero scroll offset under native layout, by window, so a frame after a
+// layout change clamps their offsets (Chromium clamps after layout, firing scroll when an
+// offset moves) and removing one resets its offset. Windows are held weakly: a closed one
+// that a page never unscrolled is still collected.
+const scrolledElements = new WeakMap<object, Set<Element>>();
+const scrolledWindows = new Set<WeakRef<FrameHost>>();
+const scrolledWindowRefs = new WeakMap<object, WeakRef<FrameHost>>();
+let clampScheduled = false;
+
+/** Records whether `element`'s scroll offset is nonzero; Element calls it as it changes. */
+export function noteScrollOffset(element: Element, nonzero: boolean): void {
+  const window = windowOf(element);
+  if (!window) {
+    return;
+  }
+  let set = scrolledElements.get(window);
+  if (nonzero) {
+    if (!set) {
+      set = new Set();
+      scrolledElements.set(window, set);
+      const ref = new WeakRef<FrameHost>(window);
+      scrolledWindowRefs.set(window, ref);
+      scrolledWindows.add(ref);
+    }
+    set.add(element);
+  } else if (set?.delete(element) && set.size === 0) {
+    scrolledElements.delete(window);
+    scrolledWindows.delete(scrolledWindowRefs.get(window)!);
+    scrolledWindowRefs.delete(window);
+  }
+}
+
+/**
+ * Asks for a frame in each window with scrolled elements after a change that can move or
+ * resize boxes, so the frame clamps their offsets to what the new layout allows.
+ */
+export function scheduleScrollClamps(): void {
+  if (scrolledWindows.size === 0 || clampScheduled) {
+    return;
+  }
+  clampScheduled = true;
+  queueMicrotask(() => {
+    clampScheduled = false;
+    for (const ref of scrolledWindows) {
+      const window = ref.deref();
+      if (window === undefined) {
+        scrolledWindows.delete(ref);
+      } else {
+        window._scheduleRenderingFrame();
+      }
+    }
+  });
+}
+
+/**
+ * Resets the scroll offsets of scrolled elements that a removal takes out of the tree: `node`
+ * and its shadow-including descendants, or with `childrenOnly` those of its children (its
+ * own shadow tree stays). Chromium drops a box's scroll offset with the box, so a removed
+ * element reads 0 and is reinserted unscrolled; a box hidden by `display: none` keeps it.
+ */
+export function resetRemovedScrollOffsets(node: Node, childrenOnly: boolean): void {
+  if (scrolledWindows.size === 0) {
+    return;
+  }
+  const window = windowOf(node as unknown as Element);
+  const set = window ? scrolledElements.get(window) : undefined;
+  if (!set) {
+    return;
+  }
+  for (const element of [...set]) {
+    if (isRemovedWith(element, node, childrenOnly)) {
+      (element as unknown as Scrollable)._resetScrollOffset();
+    }
+  }
+}
+
+function isRemovedWith(element: Element, node: Node, childrenOnly: boolean): boolean {
+  if ((element as unknown as Node) === node) {
+    return !childrenOnly;
+  }
+  for (let current = element as unknown as Node; ;) {
+    const parent = current.parentNode as (Node & { host?: Element }) | null;
+    if (parent === null) {
+      return false;
+    }
+    if (parent === node) {
+      return true;
+    }
+    if (parent.nodeType === 11 && parent.host) {
+      if ((parent.host as unknown as Node) === node) {
+        return !childrenOnly;
+      }
+      current = parent.host as unknown as Node;
+    } else {
+      current = parent;
+    }
+  }
+}
+
 /** Whether a frame still has scroll work to do (pending events or running animations). */
 export function hasPendingScrollWork(window: object): boolean {
   const state = states.get(window);
@@ -227,6 +327,15 @@ export function hasPendingScrollWork(window: object): boolean {
  * scrollend events. Runs at the start of each animation frame, before its callbacks.
  */
 export function runScrollSteps(window: FrameHost & { performance: Performance }): void {
+  // Offsets the layout no longer allows are clamped first, which notes their scroll.
+  const tracked = scrolledElements.get(window);
+  if (tracked !== undefined) {
+    for (const element of [...tracked]) {
+      if (!isScrollAnimating(element)) {
+        positionOf(element);
+      }
+    }
+  }
   const state = states.get(window);
   if (!state) {
     return;
@@ -252,15 +361,19 @@ export function runScrollSteps(window: FrameHost & { performance: Performance })
       window._scheduleRenderingFrame(FRAME_INTERVAL);
     }
   }
+  // Each target's scroll and then its scrollend, target by target in the order they
+  // scrolled, as Chromium queues them (scrollend once its smooth scroll has ended).
   const scrolled = [...state.scrolled];
   state.scrolled.clear();
-  for (const element of scrolled) {
-    fireScrollEvent(element, "scroll");
-  }
-  // scrollend waits for the frame after a smooth scroll's last step.
-  const ended = [...state.ended].filter((element) => !state.animations.has(element));
+  const ended = new Set([...state.ended].filter((element) => !state.animations.has(element)));
   for (const element of ended) {
     state.ended.delete(element);
+  }
+  for (const element of scrolled) {
+    fireScrollEvent(element, "scroll");
+    if (ended.delete(element)) {
+      fireScrollEvent(element, "scrollend");
+    }
   }
   for (const element of ended) {
     fireScrollEvent(element, "scrollend");
@@ -274,9 +387,10 @@ function fireScrollEvent(element: Element, type: "scroll" | "scrollend"): void {
   }
   if (element === document.documentElement) {
     // The viewport's events fire at the document and bubble to the window.
-    document.dispatchEvent(new Event(type, { bubbles: true }));
-  } else if (element.isConnected) {
-    element.dispatchEvent(new Event(type));
+    document.dispatchEvent(trustedEvent(new Event(type, { bubbles: true })));
+  } else {
+    // Also at an element removed since it scrolled, as Chromium fires them.
+    element.dispatchEvent(trustedEvent(new Event(type)));
   }
 }
 
@@ -577,10 +691,18 @@ function alignedOffset(
   }
 }
 
-function parseAlignment(value: unknown, fallback: Alignment): Alignment {
-  return value === "start" || value === "center" || value === "end" || value === "nearest"
-    ? value
-    : fallback;
+/** An alignment option's value, or null for an invalid one (which cancels the scroll). */
+function parseAlignment(value: unknown, fallback: Alignment): Alignment | null {
+  if (value === undefined) {
+    return fallback;
+  }
+  const alignment = String(value);
+  return alignment === "start" ||
+    alignment === "center" ||
+    alignment === "end" ||
+    alignment === "nearest"
+    ? alignment
+    : null;
 }
 
 /** Scrolls every scroll container around `element`, innermost first, to bring it into view. */
@@ -588,17 +710,22 @@ export function scrollIntoView(
   element: Element,
   arg: boolean | ScrollIntoViewOptions | undefined
 ): void {
-  let block: Alignment = "start";
-  let inline: Alignment = "nearest";
-  let behavior: ScrollBehavior = "auto";
-  if (arg === false) {
-    block = "end";
-  } else if (typeof arg === "object" && arg !== null) {
+  let block: Alignment | null = "start";
+  let inline: Alignment | null = "nearest";
+  let behavior = "auto";
+  if (typeof arg === "object" && arg !== null) {
     block = parseAlignment(arg.block, "start");
     inline = parseAlignment(arg.inline, "nearest");
-    behavior = arg.behavior ?? "auto";
+    behavior = arg.behavior === undefined ? "auto" : String(arg.behavior);
+  } else if (arg !== undefined && arg !== null && !arg) {
+    // `(boolean or ScrollIntoViewOptions)`: any other value converts to a boolean.
+    block = "end";
   }
-  scrollIntoViewAligned(element, block, inline, behavior);
+  // As in Chromium 158, an invalid enum value scrolls nowhere, without throwing.
+  if (block === null || inline === null || !scrollBehaviors.has(behavior)) {
+    return;
+  }
+  scrollIntoViewAligned(element, block, inline, behavior as ScrollBehavior);
 }
 
 /**
@@ -774,13 +901,14 @@ export function normalizeScrollValue(value: unknown): number {
 
 export function applyElementScroll(
   element: Element,
-  functionName: "scroll" | "scrollBy" | "scrollTo",
   first: number | ScrollToOptions | undefined,
   second: number | undefined,
-  relative: boolean,
-  receiverName = "Element"
+  relative: boolean
 ): void {
-  const options = parseScrollArguments(functionName, first, second, receiverName);
+  const options = parseScrollArguments(first, second);
+  if (options === null) {
+    return;
+  }
   if (nativeScrolling(element)) {
     // Layout keeps offsets in zoomed px (see Element#scrollLeft).
     const base = scrollDestination(element);
@@ -815,26 +943,33 @@ export function applyElementScroll(
   commit();
 }
 
+const scrollBehaviors = new Set(["auto", "instant", "smooth"]);
+
+/**
+ * The scroll a scroll(), scrollTo() or scrollBy() call asks for, or null for none. As in
+ * Chromium 158, a single argument that isn't a dictionary scrolls nowhere instead of
+ * throwing, and neither does a dictionary with an invalid `behavior`.
+ */
 function parseScrollArguments(
-  functionName: "scroll" | "scrollBy" | "scrollTo",
-  first: number | ScrollToOptions | undefined,
-  second: number | undefined,
-  receiverName: string
-): { behavior?: ScrollBehavior; left?: number; top?: number } {
-  if (first === undefined) {
+  first: number | ScrollToOptions | null | undefined,
+  second: number | undefined
+): { behavior?: ScrollBehavior; left?: number; top?: number } | null {
+  if (first === undefined || first === null) {
     return {};
   }
-  if (typeof first === "object" && first !== null) {
+  if (typeof first === "object" || typeof first === "function") {
+    const behavior = first.behavior === undefined ? undefined : String(first.behavior);
+    if (behavior !== undefined && !scrollBehaviors.has(behavior)) {
+      return null;
+    }
     return {
-      behavior: first.behavior,
+      behavior: behavior as ScrollBehavior | undefined,
       left: first.left,
       top: first.top
     };
   }
   if (second === undefined) {
-    throw new TypeError(
-      `Failed to execute '${functionName}' on '${receiverName}': The provided value is not of type 'ScrollToOptions'.`
-    );
+    return {};
   }
   return {
     left: first,

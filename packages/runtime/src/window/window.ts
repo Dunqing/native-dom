@@ -1587,19 +1587,19 @@ export class Window extends EventTarget {
   scroll(options?: ScrollToOptions): void;
   scroll(x: number, y: number): void;
   scroll(first?: number | ScrollToOptions, second?: number): void {
-    applyElementScroll(this.document.documentElement, "scroll", first, second, false, "Window");
+    applyElementScroll(this.document.documentElement, first, second, false);
   }
 
   scrollTo(options?: ScrollToOptions): void;
   scrollTo(x: number, y: number): void;
   scrollTo(first?: number | ScrollToOptions, second?: number): void {
-    applyElementScroll(this.document.documentElement, "scrollTo", first, second, false, "Window");
+    applyElementScroll(this.document.documentElement, first, second, false);
   }
 
   scrollBy(options?: ScrollToOptions): void;
   scrollBy(x: number, y: number): void;
   scrollBy(first?: number | ScrollToOptions, second?: number): void {
-    applyElementScroll(this.document.documentElement, "scrollBy", first, second, true, "Window");
+    applyElementScroll(this.document.documentElement, first, second, true);
   }
 
   resizeTo(width: number, height: number): void {

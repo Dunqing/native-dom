@@ -11,7 +11,12 @@ import { Element, HTMLElement, ShadowRoot, type Document, type Node } from "./in
 import { queueDocumentSelectionChange } from "./range.js";
 import { hasManualSlotAssignments } from "./slots.js";
 import { computedStyleFor, styloCheckVisibility } from "./layout/rendering.js";
-import { flatParent, nativeScrolling, scrollIntoViewIfNeeded } from "./layout/scrolling.js";
+import {
+  flatParent,
+  nativeScrolling,
+  resetRemovedScrollOffsets,
+  scrollIntoViewIfNeeded
+} from "./layout/scrolling.js";
 
 /**
  * What the :focus-visible heuristics track of the user's input: a key press, a pointer
@@ -413,6 +418,8 @@ function retargetToTreeOf(node: Element, scope: Node): Element | null {
  * focus fixup fires no events.
  */
 export function blurRemovedFocus(node: Node): boolean {
+  // This runs before every removal of `node`, so the removal resets scroll offsets here too.
+  resetRemovedScrollOffsets(node, false);
   const document = node.ownerDocument;
   const focused = document?._activeElementRaw();
   if (!focused || !node.isConnected || !isShadowIncludingInclusiveAncestor(node, focused)) {
@@ -500,6 +507,8 @@ export function blurFocusInDisabledFieldset(fieldset: Element): void {
 
 /** blurRemovedFocus for all of `parent`'s children, as innerHTML and replaceChildren remove. */
 export function blurRemovedFocusInChildren(parent: Node): void {
+  // This runs before removing every child of `parent`: their scroll offsets go too.
+  resetRemovedScrollOffsets(parent, true);
   const focused = parent.ownerDocument?._activeElementRaw();
   if (!focused || !parent.isConnected) {
     return;

@@ -19,9 +19,9 @@ it("supports window scroll APIs through the document element", async () => {
   window.scrollBy({ left: 5, top: -20 });
   expect(window.scrollX).toBe(15);
   expect(window.scrollY).toBe(40);
-  expect(() => (window.scroll as (value: number) => void)(10)).toThrow(
-    "Failed to execute 'scroll' on 'Window': The provided value is not of type 'ScrollToOptions'."
-  );
+  // Chromium 158 takes a single number as an empty ScrollToOptions instead of throwing.
+  (window.scroll as (value: number) => void)(10);
+  expect([window.scrollX, window.scrollY]).toEqual([15, 40]);
 
   window.scrollTo({ left: 100, top: 120, behavior: "smooth" });
   expect(window.scrollX).toBe(15);

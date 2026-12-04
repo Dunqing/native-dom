@@ -1,4 +1,4 @@
-import { Event, EventTarget } from "../events/event.js";
+import { defineEventHandlerAttributes, Event, EventTarget, trustedEvent } from "../events/event.js";
 
 interface ViewportWindow {
   readonly document: {
@@ -9,38 +9,29 @@ interface ViewportWindow {
   addEventListener(type: string, listener: (event: Event) => void): void;
 }
 
-type ViewportEventHandler = ((this: VisualViewport, event: Event) => unknown) | null;
-
 const viewportWindows = new WeakMap<VisualViewport, ViewportWindow>();
 
 /**
  * The visual viewport of a window. Nothing is pinch-zoomed, so it covers the
  * whole layout viewport: its size is the root element's client size, which
  * excludes scrollbars, as in browsers; its offsets are 0; and its page
- * offsets are the window's scroll position. It fires `resize` and `scroll`
- * when the window does.
+ * offsets are the window's scroll position. Its offsets within the layout
+ * viewport never move, so it fires no `scroll` or `scrollend` when the window
+ * scrolls, as in Chromium; it fires `resize` when the window's viewport does
+ * (the window's trusted resize event, not one a page dispatches).
  */
 export class VisualViewport extends EventTarget {
-  onresize: ViewportEventHandler = null;
-  onscroll: ViewportEventHandler = null;
-  onscrollend: ViewportEventHandler = null;
-
   constructor(window?: ViewportWindow) {
     super();
     if (!window) {
       throw new TypeError("Illegal constructor");
     }
     viewportWindows.set(this, window);
-    for (const type of ["resize", "scroll", "scrollend"]) {
-      window.addEventListener(type, (event) => {
-        // Only the window's and its document's own events concern the
-        // viewport, not ones that bubble up from elements.
-        const target = event._internalTarget as { defaultView?: unknown } | null;
-        if (target === window || target?.defaultView === window) {
-          this.dispatchEvent(new Event(type));
-        }
-      });
-    }
+    window.addEventListener("resize", (event) => {
+      if (event.isTrusted && event._internalTarget === window) {
+        this.dispatchEvent(trustedEvent(new Event("resize")));
+      }
+    });
   }
 
   get offsetLeft(): number {
@@ -83,3 +74,11 @@ function viewportWindowOf(viewport: VisualViewport): ViewportWindow {
   }
   return window;
 }
+
+// Event handler attributes are prototype accessors, as WebIDL defines them.
+export interface VisualViewport {
+  onresize: ((this: VisualViewport, event: Event) => unknown) | null;
+  onscroll: ((this: VisualViewport, event: Event) => unknown) | null;
+  onscrollend: ((this: VisualViewport, event: Event) => unknown) | null;
+}
+defineEventHandlerAttributes(VisualViewport.prototype, ["resize", "scroll", "scrollend"]);

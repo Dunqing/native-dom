@@ -46,6 +46,7 @@ import {
   isScrollAnimating,
   nativeScrolling,
   normalizeScrollValue,
+  noteScrollOffset,
   noteScrolled,
   scrollElement,
   scrollIntoView,
@@ -607,7 +608,17 @@ export class Element extends Node {
   // CSS px, as floats under zoom (Chromium's float scroll offsets over the zoom).
   get scrollLeft(): number {
     this.#reclampScroll();
-    return this.#scrollLeft === 0 ? 0 : unzoomScroll(this.#scrollLeft, scrollZoom(this));
+    return this.#scrollLeft === 0 || this.#hiddenScroller()
+      ? 0
+      : unzoomScroll(this.#scrollLeft, scrollZoom(this));
+  }
+
+  /**
+   * Whether layout gives the element no box (`display: none`), so its scroll offsets read 0
+   * while it keeps them for when it is laid out again, as Chromium does.
+   */
+  #hiddenScroller(): boolean {
+    return layoutBoxOf(this) === null;
   }
 
   /**
@@ -630,6 +641,7 @@ export class Element extends Node {
       this.#scrollLeft = x;
       this.#scrollTop = y;
       pushScrollOffset(this, x, y);
+      noteScrollOffset(this, x !== 0 || y !== 0);
       noteScrolled(this);
     }
   }
@@ -646,7 +658,9 @@ export class Element extends Node {
 
   get scrollTop(): number {
     this.#reclampScroll();
-    return this.#scrollTop === 0 ? 0 : unzoomScroll(this.#scrollTop, scrollZoom(this));
+    return this.#scrollTop === 0 || this.#hiddenScroller()
+      ? 0
+      : unzoomScroll(this.#scrollTop, scrollZoom(this));
   }
 
   set scrollTop(value: number) {
@@ -675,8 +689,17 @@ export class Element extends Node {
     this.#scrollLeft = x;
     this.#scrollTop = y;
     pushScrollOffset(this, x, y);
+    noteScrollOffset(this, x !== 0 || y !== 0);
     notifyIntersectionObservers();
     return true;
+  }
+
+  /** Drops the scroll offset as the element leaves the tree (resetRemovedScrollOffsets). */
+  _resetScrollOffset(): void {
+    this.#scrollLeft = 0;
+    this.#scrollTop = 0;
+    pushScrollOffset(this, 0, 0);
+    noteScrollOffset(this, false);
   }
 
   /** The slot this element is assigned to in an open shadow tree, or null. */
@@ -1587,19 +1610,19 @@ export class Element extends Node {
   scroll(options?: ScrollToOptions): void;
   scroll(x: number, y: number): void;
   scroll(first?: number | ScrollToOptions, second?: number): void {
-    applyElementScroll(this, "scroll", first, second, false);
+    applyElementScroll(this, first, second, false);
   }
 
   scrollTo(options?: ScrollToOptions): void;
   scrollTo(x: number, y: number): void;
   scrollTo(first?: number | ScrollToOptions, second?: number): void {
-    applyElementScroll(this, "scrollTo", first, second, false);
+    applyElementScroll(this, first, second, false);
   }
 
   scrollBy(options?: ScrollToOptions): void;
   scrollBy(x: number, y: number): void;
   scrollBy(first?: number | ScrollToOptions, second?: number): void {
-    applyElementScroll(this, "scrollBy", first, second, true);
+    applyElementScroll(this, first, second, true);
   }
 
   setPointerCapture(pointerId: number): void {

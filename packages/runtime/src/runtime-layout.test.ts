@@ -737,10 +737,11 @@ describe.skipIf(!hasLayout)("native scrolling", () => {
     expect(log).toEqual([]);
     window.requestAnimationFrame(() => log.push("frame callback"));
     await frame(window);
+    // Target by target, scroll then scrollend, as Chromium queues them.
     expect(log).toEqual([
       "scroll false 60",
-      "window true",
       "scrollend",
+      "window true",
       "window scrollend",
       "frame callback"
     ]);
@@ -1440,5 +1441,80 @@ describe.skipIf(!hasLayout)("observer entries as in Chromium", () => {
     const vert = entries.get("vert")!.borderBoxSize[0];
     expect([vert.inlineSize, vert.blockSize]).toEqual([70, 30]);
     expect(entries.get("detached")!.contentRect.width).toBe(0);
+  });
+});
+
+describe.skipIf(!hasLayout)("scroll offsets and arguments as in Chromium", () => {
+  const settle = (window: Window) =>
+    new Promise<void>((resolve) => window.setTimeout(() => resolve(), 30));
+  const scroller =
+    "body { margin: 0 } #sc { width: 100px; height: 100px; overflow: auto } #in { height: 1000px }";
+
+  it("clamps at the next frame when content shrinks, without a read", async () => {
+    const window = page(scroller, "<div id=sc><div id=in></div></div>");
+    const sc = window.document.getElementById("sc")!;
+    const log: string[] = [];
+    sc.addEventListener("scroll", (event) => log.push(`${sc.scrollTop} ${event.isTrusted}`));
+    sc.scrollTop = 800;
+    await settle(window);
+    window.document.getElementById("in")!.style.height = "300px";
+    await settle(window);
+    expect(log).toEqual(["800 true", "200 true"]);
+  });
+
+  it("reads 0 for a display: none box, which keeps its offset, and resets a removed one", async () => {
+    const window = page(scroller, "<div id=sc><div id=in></div></div><p></p>");
+    const sc = window.document.getElementById("sc")!;
+    sc.scrollTop = 50;
+    sc.style.display = "none";
+    expect(sc.scrollTop).toBe(0);
+    sc.style.display = "";
+    expect(sc.scrollTop).toBe(50);
+    const log: string[] = [];
+    sc.addEventListener("scroll", () => log.push("scroll"));
+    sc.scrollTop = 60;
+    const parent = sc.parentNode!;
+    sc.remove();
+    expect(sc.scrollTop).toBe(0);
+    parent.insertBefore(sc, parent.firstChild);
+    expect(sc.scrollTop).toBe(0);
+    // Removing and reinserting with no read in between also resets it, as does innerHTML.
+    sc.scrollTop = 70;
+    sc.remove();
+    parent.insertBefore(sc, parent.firstChild);
+    expect(sc.scrollTop).toBe(0);
+    sc.scrollTop = 70;
+    window.document.body.replaceChildren(sc);
+    expect(sc.scrollTop).toBe(0);
+    await settle(window);
+    expect(log.length).toBeGreaterThan(0);
+  });
+
+  it("takes a single non-dictionary argument as no scroll and ignores invalid enums", () => {
+    const window = page(
+      scroller + " #tall { height: 3000px }",
+      "<div id=sc><div id=in></div></div><div id=tall></div>"
+    );
+    const sc = window.document.getElementById("sc")!;
+    sc.scrollTop = 30;
+    for (const call of [
+      () => sc.scrollTo(5 as unknown as ScrollToOptions),
+      () => sc.scrollBy(5 as unknown as ScrollToOptions),
+      () => sc.scrollTo(null as unknown as ScrollToOptions),
+      () => sc.scrollTo({ top: 50, behavior: "bogus" as ScrollBehavior })
+    ]) {
+      call();
+      expect(sc.scrollTop).toBe(30);
+    }
+    window.scrollTo(0, 40);
+    window.scrollBy(9 as unknown as ScrollToOptions);
+    expect(window.scrollY).toBe(40);
+    const tall = window.document.getElementById("tall")!;
+    window.scrollTo(0, 0);
+    tall.scrollIntoView({ block: "bogus" as ScrollLogicalPosition });
+    expect(window.scrollY).toBe(0);
+    // `0` converts to false: align to the end.
+    tall.scrollIntoView(0 as unknown as boolean);
+    expect(window.scrollY).toBe(100 + 3000 - 600);
   });
 });

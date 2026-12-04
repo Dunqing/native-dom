@@ -1,3 +1,4 @@
+import { Event, trustedEvent } from "./events/event.js";
 import { notifyIntersectionObservers } from "./layout/observers.js";
 import { type Location, setLocationHref } from "./platform/platform.js";
 import { VirtualConsole, VirtualConsolePrinter } from "./virtual-console.js";
@@ -290,7 +291,9 @@ function dispatchResize(window: HappyDOMWindowLike): void {
   if (typeof window.dispatchEvent !== "function" || typeof window.Event !== "function") {
     return;
   }
-  window.dispatchEvent(new window.Event("resize"));
+  // The browser's own resize event is trusted; the visual viewport follows only that one.
+  const event = new window.Event("resize");
+  window.dispatchEvent(event instanceof Event ? trustedEvent(event) : event);
 }
 
 function normalizeHappyDOMSettings(

@@ -1,5 +1,6 @@
 import { DOMRectReadOnly } from "./geometry.js";
 import { computedStyleFor } from "./rendering.js";
+import { scheduleScrollClamps } from "./scrolling.js";
 import {
   isInlineBox,
   layoutBoxOf,
@@ -531,6 +532,8 @@ const realSetTimeout = globalThis.setTimeout;
 
 /** Schedules a re-check of the layout-backed observers. */
 export function notifyIntersectionObservers(): void {
+  // Scrolled boxes clamp their offsets after the same changes.
+  scheduleScrollClamps();
   if (layoutObservers.size === 0 || layoutCheckScheduled) {
     return;
   }
