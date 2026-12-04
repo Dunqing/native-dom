@@ -295,3 +295,7 @@ Follow-ups reported by workers after the finishing rule (decisions.md 2026-12-01
 - (from t427, 2026-12-04) @custom-media definitions naming a device setting keep the settings they were parsed with (documented in docs/design/stylo-servo-gaps.md); native-core has no CSSOM hook to set them again.
 - (from t427, 2026-12-04) Device settings are thread-global in native-core: two windows with different settings read alternately make every read re-sync, advance the CSS version and re-walk their sheets' media (t287's reparse had the same ping-pong). Rare; a per-engine setting in native-core would remove it.
 - (from t427, 2026-12-04) Refresh tests/compat/happy-dom/upstream-report.json on main (see gotchas).
+- (from t286 F10, 2026-12-04) innerHTML runs disconnectedCallback of the old children before connectedCallback of the new ones; Chromium runs the new ones' connected first (t254 r4 t-ce-disconnect2 'host.innerHTML' line). Pre-existing.
+- (from t286 F10, 2026-12-04) Insertion still scans only light-tree '-' names for upgrade candidates (custom_element_candidates), so a defined-but-unupgraded element inside an inserted subtree's shadow tree isn't upgraded on insertion. Pre-existing, low.
+- (from t286 F10, 2026-12-04) Scoped custom element registries aren't implemented; only the window's define() skipping such shadow roots is.
+- (from t286 F10, 2026-12-04) Add a web-component suite (Lit or Shoelace) to the real-world harness so custom element memory has a real-suite check.
