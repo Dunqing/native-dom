@@ -19,6 +19,7 @@ pub fn parse_html_document(html: &str) -> Result<DocumentStore, StoreError> {
     }
     normalize_malformed_table_content(&mut store, document)?;
     store.refresh_document_pointers();
+    store.shrink_after_parse();
     Ok(store)
 }
 

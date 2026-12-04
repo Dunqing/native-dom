@@ -513,6 +513,36 @@ impl DocumentStore {
         (self.nodes.len() - self.live_slot_count()) * std::mem::size_of::<NodeSlot>()
     }
 
+    /// About what the store holds on the heap: its arena, its strings, and an average for a
+    /// node's index entries and attributes. The parse cache bounds itself by it.
+    pub(crate) fn approximate_heap_bytes(&self) -> usize {
+        const PER_NODE_BEYOND_SLOT: usize = 64;
+        self.nodes.capacity() * std::mem::size_of::<NodeSlot>()
+            + self.nodes.len() * PER_NODE_BEYOND_SLOT
+            + self.string_bytes
+    }
+
+    /// Drops the growth slack a parse left in the arena and the index lists (up to half of
+    /// each when it ends just past a doubling), so a parsed document is the size of its
+    /// clone. The parser calls it once a whole document is built.
+    pub(crate) fn shrink_after_parse(&mut self) {
+        let slack = |len: usize, capacity: usize| capacity - len > len / 8;
+        if slack(self.nodes.len(), self.nodes.capacity()) {
+            self.nodes.shrink_to_fit();
+        }
+        for index in [
+            &mut self.tag_index,
+            &mut self.id_index,
+            &mut self.class_index,
+        ] {
+            for ids in index.values_mut() {
+                if ids.spilled() && slack(ids.len(), ids.capacity()) {
+                    ids.shrink_to_fit();
+                }
+            }
+        }
+    }
+
     /// Records a string that went from `before` to `after` heap bytes in place.
     pub(crate) fn adjust_string_bytes(&mut self, before: usize, after: usize) {
         self.string_bytes = (self.string_bytes + after).saturating_sub(before);

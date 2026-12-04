@@ -22,6 +22,9 @@ pub(super) struct HtmlSink<'store> {
     /// below are indexed from it, so their size follows the parsed markup
     /// rather than every node the document has ever allocated.
     first_new_index: usize,
+    /// Whether the store had freed slots when the parse began. Only then can an element
+    /// take one, and need the odd side-table slots (`slot`).
+    reuses_slots: bool,
     /// Elements this parse created in freed slots (below `first_new_index`), by slot index,
     /// with their order among them.
     reused: RefCell<rustc_hash::FxHashMap<u32, usize>>,
@@ -38,10 +41,12 @@ pub(super) struct HtmlSink<'store> {
 impl<'store> HtmlSink<'store> {
     pub(super) fn new(store: &'store mut DocumentStore, document: NodeId) -> Self {
         let first_new_index = store.arena_len();
+        let reuses_slots = store.slot_counts().1 > 0;
         Self {
             store: RefCell::new(store),
             document,
             first_new_index,
+            reuses_slots,
             reused: RefCell::default(),
             element_names: RefCell::new(Vec::new()),
             template_contents: RefCell::new(Vec::new()),
@@ -93,11 +98,13 @@ impl<'store> HtmlSink<'store> {
     }
 
     /// The side-table slot of an element this parse created, or None for nodes that
-    /// existed before it, which have no entries. Elements in new slots take the even
-    /// table slots and elements in freed slots the odd ones.
+    /// existed before it, which have no entries. When freed slots can be taken, elements in
+    /// new slots take the even table slots and elements in freed slots the odd ones;
+    /// otherwise new slots map one to one, so the tables are half as long.
     fn slot(&self, node: NodeId) -> Option<usize> {
         match node.index().checked_sub(self.first_new_index) {
-            Some(fresh) => Some(fresh * 2),
+            Some(fresh) if self.reuses_slots => Some(fresh * 2),
+            Some(fresh) => Some(fresh),
             None => self
                 .reused
                 .borrow()

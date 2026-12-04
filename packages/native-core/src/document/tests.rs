@@ -1053,6 +1053,17 @@ fn a_first_set_attribute_allocates_room_for_one() {
     assert_eq!(attributes(&store), 2);
 }
 
+/// A parsed document keeps no growth slack in its arena or index lists, like a clone.
+#[test]
+fn a_parsed_document_has_no_arena_slack() {
+    let html = format!("<!doctype html><body>{}", "<p class=a>x</p>".repeat(600));
+    let store = crate::parser::parse_html_document(&html).unwrap();
+    assert!(store.nodes.capacity() <= store.nodes.len() + store.nodes.len() / 8);
+    let list = &store.class_index["a"];
+    assert_eq!(list.len(), 600);
+    assert!(list.capacity() <= 600 + 600 / 8);
+}
+
 /// The running count of string heap bytes matches a recount after every kind of write.
 #[test]
 fn string_bytes_follow_every_string_write() {

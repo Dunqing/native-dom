@@ -55,6 +55,14 @@ decision.
   bytes that one or two elements carry allocates nothing beyond its 48-byte
   table entry (a `String` and a `Vec` of capacity four cost 64 B more per
   unique id or class).
+- **Parsed documents keep no growth slack.** A whole-document parse shrinks the
+  arena and the index lists when their capacity exceeds the length by more than
+  an eighth, so a parsed document is the size of its clone (35-60 B per node
+  less, 2026-12-03 audit, B:r2-M9).
+- **The parse cache is bounded by what it holds.** Repeated inputs are served
+  from a per-thread cache of parsed stores (`parser/cache.rs`): 16 entries and
+  4 MB of input plus `approximate_heap_bytes`, where a bound on input bytes
+  alone (1 MB) let it keep about 22 MB per thread, 74 MB for node-dense markup.
 - **Rare data is boxed.** Doctype data is boxed so it does not size every
   record.
 

@@ -7,7 +7,7 @@
 //!
 //! An input is cached only the second time it is seen, so inputs that never
 //! repeat pay no clone. The cache is per thread and bounded both by entry
-//! count and by the total length of the cached inputs.
+//! count and by what the cached documents hold (`MAX_TOTAL_HELD_BYTES`).
 
 use super::parse_html_document;
 use crate::{DocumentStore, StoreError};
@@ -18,14 +18,18 @@ use std::hash::{Hash, Hasher};
 /// Inputs longer than this are always parsed.
 const MAX_INPUT_LEN: usize = 64 * 1024;
 const MAX_ENTRIES: usize = 16;
-const MAX_TOTAL_INPUT_LEN: usize = 1024 * 1024;
+/// What the cached inputs and documents may hold together, per thread. Bounding input
+/// bytes alone let 1 MB of markup keep about 22 MB of stores, more for node-dense markup;
+/// a typical test fixture holds tens of KB, so 16 of them still fit.
+const MAX_TOTAL_HELD_BYTES: usize = 4 * 1024 * 1024;
 /// How many recently missed inputs are remembered (by hash) to detect repeats.
 const SEEN_LEN: usize = 64;
 
 struct ParseCache {
     /// Most recently used first.
-    entries: Vec<(Box<str>, DocumentStore)>,
-    total_input_len: usize,
+    entries: Vec<(Box<str>, DocumentStore, usize)>,
+    /// The inputs' lengths plus the documents' `approximate_heap_bytes`.
+    total_held_bytes: usize,
     seen: [u64; SEEN_LEN],
     next_seen: usize,
 }
@@ -34,14 +38,14 @@ impl ParseCache {
     const fn new() -> Self {
         Self {
             entries: Vec::new(),
-            total_input_len: 0,
+            total_held_bytes: 0,
             seen: [0; SEEN_LEN],
             next_seen: 0,
         }
     }
 
     fn get(&mut self, html: &str) -> Option<DocumentStore> {
-        let index = self.entries.iter().position(|(key, _)| &**key == html)?;
+        let index = self.entries.iter().position(|(key, ..)| &**key == html)?;
         if index != 0 {
             let entry = self.entries.remove(index);
             self.entries.insert(0, entry);
@@ -64,13 +68,17 @@ impl ParseCache {
     }
 
     fn insert(&mut self, html: &str, store: DocumentStore) {
-        self.total_input_len += html.len();
-        self.entries.insert(0, (html.into(), store));
-        while self.entries.len() > MAX_ENTRIES || self.total_input_len > MAX_TOTAL_INPUT_LEN {
-            let Some((key, _)) = self.entries.pop() else {
+        let held = html.len() + store.approximate_heap_bytes();
+        if held > MAX_TOTAL_HELD_BYTES {
+            return;
+        }
+        self.total_held_bytes += held;
+        self.entries.insert(0, (html.into(), store, held));
+        while self.entries.len() > MAX_ENTRIES || self.total_held_bytes > MAX_TOTAL_HELD_BYTES {
+            let Some((.., held)) = self.entries.pop() else {
                 break;
             };
-            self.total_input_len -= key.len();
+            self.total_held_bytes -= held;
         }
     }
 }
@@ -136,13 +144,31 @@ mod tests {
             let cache = cache.borrow();
             assert_eq!(cache.entries.len(), MAX_ENTRIES);
             assert_eq!(
-                cache.total_input_len,
-                cache
-                    .entries
-                    .iter()
-                    .map(|(key, _)| key.len())
-                    .sum::<usize>()
+                cache.total_held_bytes,
+                cache.entries.iter().map(|(.., held)| held).sum::<usize>()
             );
+        });
+    }
+
+    #[test]
+    fn cache_is_bounded_by_what_the_documents_hold() {
+        // 16 node-dense inputs under the input length limit: about 9,000 nodes each,
+        // which held about 74 MB per thread when only input bytes were counted.
+        for i in 0..MAX_ENTRIES {
+            let html = format!("<!--{i}-->{}", "<b></b>".repeat(9100));
+            assert!(html.len() <= MAX_INPUT_LEN);
+            parse_html_document_cached(&html).unwrap();
+            parse_html_document_cached(&html).unwrap();
+        }
+        PARSE_CACHE.with(|cache| {
+            let cache = cache.borrow();
+            assert!(!cache.entries.is_empty());
+            assert!(cache.entries.len() < MAX_ENTRIES);
+            assert!(cache.total_held_bytes <= MAX_TOTAL_HELD_BYTES);
+            // The estimate covers the arena at least.
+            for (_, store, held) in &cache.entries {
+                assert!(*held >= store.arena_len() * 80);
+            }
         });
     }
 }
