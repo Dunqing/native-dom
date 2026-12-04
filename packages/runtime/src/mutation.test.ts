@@ -1,6 +1,11 @@
-import { describe, expect, it } from "vite-plus/test";
+import { setFlagsFromString } from "node:v8";
+import { runInNewContext } from "node:vm";
+import { describe, expect, it, vi } from "vite-plus/test";
 import { type ErrorEvent, type MutationRecord, type Node, type Text, Window } from "./index.js";
 import { hasMutationObservers } from "./mutation.js";
+
+setFlagsFromString("--expose-gc");
+const gc = runInNewContext("gc") as () => void;
 
 const describeRecord = (record: MutationRecord): string =>
   [
@@ -262,6 +267,78 @@ describe("MutationObserver registrations", () => {
     i.setAttribute("z", "1");
     i.setAttribute("z", "2");
     expect(observer.takeRecords().map((record) => record.oldValue)).toEqual([null, "1"]);
+    observer.disconnect();
+  });
+
+  it("finds transient registrations when neither the link mirror nor the native ancestor list can answer", () => {
+    const window = new Window("<section><span id=s><b id=b></b></span></section><aside></aside>");
+    const { document } = window;
+    const section = document.querySelector("section")!;
+    const span = document.getElementById("s")!;
+    const b = document.getElementById("b")!;
+    const observer = new window.MutationObserver(() => {});
+    observer.observe(section, { attributes: true, subtree: true });
+    span.remove();
+    expect(document._mutationTransients!.size).toBe(1);
+    // Force the fallback: no parents from the mirror, and the native ancestor list throws.
+    const read = vi.spyOn(document._links, "read").mockReturnValue(undefined);
+    const ancestors = vi.spyOn(document._native, "ancestorPathIds").mockImplementation(() => {
+      throw new Error("no ancestors");
+    });
+    try {
+      span.setAttribute("on-span", "1");
+      b.setAttribute("in-span", "1");
+      section.setAttribute("on-section", "1");
+      document.querySelector("aside")!.setAttribute("elsewhere", "1");
+      expect(read).toHaveBeenCalled();
+      expect(observer.takeRecords().map(describeRecord)).toEqual([
+        "attributes|SPAN|on-span|||0|0",
+        "attributes|B|in-span|||0|0",
+        "attributes|SECTION|on-section|||0|0"
+      ]);
+      // With the observed node adopted elsewhere, the document has only the transient one.
+      window.document.implementation.createHTMLDocument("t").body.append(section);
+      expect(document._mutationObservedNodes).toBe(null);
+      b.setAttribute("adopted", "1");
+      expect(observer.takeRecords().map(describeRecord)).toEqual(["attributes|B|adopted|||0|0"]);
+    } finally {
+      read.mockRestore();
+      ancestors.mockRestore();
+      observer.disconnect();
+    }
+  });
+
+  it("lets go of the collected nodes an observer that is never disconnected observed", async () => {
+    const window = new Window();
+    const { document } = window;
+    const observer = new window.MutationObserver(() => {});
+    const batch = 20_000;
+    const observeBatch = (): void => {
+      for (let index = 0; index < batch; index++) {
+        observer.observe(document.createElement("p"), { attributes: true });
+      }
+    };
+    // A WeakRef keeps its node alive until the job that made it ends, so each batch is a job.
+    const heapAfterBatch = async (): Promise<number> => {
+      observeBatch();
+      for (let round = 0; round < 3; round++) {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        gc();
+      }
+      return process.memoryUsage().heapUsed;
+    };
+    await heapAfterBatch();
+    const settled = await heapAfterBatch();
+    let last = settled;
+    for (let round = 0; round < 4; round++) {
+      last = await heapAfterBatch();
+    }
+    // Each batch's references are pruned once the next one doubles the lists, so neither the
+    // observer's nor the document's list grows past twice a batch.
+    expect(document._mutationObservedNodes!.size).toBeLessThanOrEqual(2 * batch);
+    // Unpruned, the observer keeps a reference for each of the four batches' 80k nodes (about
+    // 1.9 MB more heap); pruned, the heap doesn't grow.
+    expect(last - settled).toBeLessThan(500_000);
     observer.disconnect();
   });
 

@@ -125,6 +125,8 @@ function addRegistration(node: Node, registration: Registration): WeakRef<Node> 
 
 // The size past which a document's list is pruned of collected nodes again, per document.
 const prunedAt = new WeakMap<Document, number>();
+// The first size at which a list of weakly held nodes is pruned.
+const PRUNE_MIN = 64;
 
 function listObservedNode(document: Document, id: number, entry: NodeRegistrations): void {
   // Only the weak reference: an entry must not keep the node's observers alive.
@@ -132,13 +134,13 @@ function listObservedNode(document: Document, id: number, entry: NodeRegistratio
   entry.id = id;
   observed.set(id, entry.ref);
   // Matching by ancestors never visits most entries, so drop collected nodes as it grows.
-  if (observed.size > (prunedAt.get(document) ?? 64)) {
+  if (observed.size > (prunedAt.get(document) ?? PRUNE_MIN)) {
     for (const [key, ref] of observed) {
       if (ref.deref() === undefined) {
         observed.delete(key);
       }
     }
-    prunedAt.set(document, Math.max(64, observed.size * 2));
+    prunedAt.set(document, Math.max(PRUNE_MIN, observed.size * 2));
   }
 }
 
@@ -251,8 +253,10 @@ export function characterDataRecordsFirst(operation: () => void): void {
 export class MutationObserver {
   readonly #callback: MutationCallback;
   readonly #order = ++observersCreated;
-  // The nodes this observer has registrations on, held weakly (the DOM's node list).
+  // The nodes this observer has registrations on, held weakly (the DOM's node list). Only
+  // disconnect() reads it, so it's pruned of collected nodes as it grows (see #pruneNodes).
   readonly #nodes = new Set<WeakRef<Node>>();
+  #nodesPrunedAt = PRUNE_MIN;
   // The nodes it has transient registrations on, until its next delivery.
   #transientNodes: Node[] = [];
   #records: MutationRecord[] = [];
@@ -289,7 +293,26 @@ export class MutationObserver {
       existing.options = normalized;
       return;
     }
-    this.#nodes.add(addRegistration(target, { observer: this, options: normalized }));
+    const nodes = this.#nodes;
+    nodes.add(addRegistration(target, { observer: this, options: normalized }));
+    if (nodes.size > this.#nodesPrunedAt) {
+      this.#pruneNodes();
+    }
+  }
+
+  /**
+   * Drops the collected nodes from #nodes. An observer that observes many short-lived nodes
+   * and is never disconnected would otherwise keep a reference for each, where Chromium's
+   * weak set lets GC clear them; pruning again only once the set doubles keeps it linear.
+   */
+  #pruneNodes(): void {
+    const nodes = this.#nodes;
+    for (const ref of nodes) {
+      if (ref.deref() === undefined) {
+        nodes.delete(ref);
+      }
+    }
+    this.#nodesPrunedAt = Math.max(PRUNE_MIN, nodes.size * 2);
   }
 
   disconnect(): void {
@@ -574,19 +597,41 @@ function collectInterestedObservers(
         removing
       );
     }
-  } else if (observed !== null) {
-    for (const [id, ref] of observed) {
-      const node = ref.deref();
-      const list = node === undefined ? undefined : registrationsByNode.get(node)?.list;
-      if (node === undefined || list === undefined) {
-        // Collected with its registrations; drop it from the document's list.
-        observed.delete(id);
-        continue;
+  } else {
+    // One registered node and no transients, or no ancestor list: check each listed node.
+    if (observed !== null) {
+      for (const [id, ref] of observed) {
+        const node = ref.deref();
+        const list = node === undefined ? undefined : registrationsByNode.get(node)?.list;
+        if (node === undefined || list === undefined) {
+          // Collected with its registrations; drop it from the document's list.
+          observed.delete(id);
+          continue;
+        }
+        if (node === target) {
+          considerRegistrations(list, true, type, attributeName, attributeNamespace, removing);
+        } else if (hasSubtreeRegistration(list) && isInclusiveAncestor(document, node, target)) {
+          considerRegistrations(list, false, type, attributeName, attributeNamespace, removing);
+        }
       }
-      if (node === target) {
-        considerRegistrations(list, true, type, attributeName, attributeNamespace, removing);
-      } else if (hasSubtreeRegistration(list) && isInclusiveAncestor(document, node, target)) {
-        considerRegistrations(list, false, type, attributeName, attributeNamespace, removing);
+    }
+    if (transients !== null) {
+      // Transient registrations copy subtree ones, and their observers hold the nodes.
+      for (const [id, sources] of transients) {
+        const node = document._existingWrapper(id);
+        if (node === undefined) {
+          continue;
+        }
+        if (node === target || isInclusiveAncestor(document, node, target)) {
+          considerRegistrations(
+            sources,
+            node === target,
+            type,
+            attributeName,
+            attributeNamespace,
+            removing
+          );
+        }
       }
     }
   }
