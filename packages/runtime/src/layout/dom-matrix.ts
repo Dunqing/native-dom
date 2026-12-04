@@ -984,7 +984,11 @@ function invert(m: ArrayLike<number>): number[] | null {
     inv42,
     inv43,
     inv44
-  ].map((value) => value / det);
+  ].map((value) => {
+    const result = value / det;
+    // As in Chromium, a zero is +0.
+    return result === 0 ? 0 : result;
+  });
 }
 
 // CSS transform lists, as DOMMatrix's constructor and setMatrixValue() parse them.
@@ -1053,9 +1057,43 @@ function tokenize(source: string, context: string): Token[] {
   return tokens;
 }
 
-function invalid(context: string): DOMException {
-  return new DOMException(`${context}: Failed to parse the transform list.`, "SyntaxError");
+function invalid(context: string, reason = "Failed to parse the transform list."): DOMException {
+  return new DOMException(`${context}: ${reason}`, "SyntaxError");
 }
+
+// Lengths relative to a font or the viewport, which a DOMMatrix has neither of.
+const relativeUnits = new Set([
+  "em",
+  "rem",
+  "ex",
+  "rex",
+  "ch",
+  "rch",
+  "cap",
+  "rcap",
+  "ic",
+  "ric",
+  "lh",
+  "rlh",
+  "vw",
+  "vh",
+  "vi",
+  "vb",
+  "vmin",
+  "vmax",
+  "svw",
+  "svh",
+  "lvw",
+  "lvh",
+  "dvw",
+  "dvh",
+  "cqw",
+  "cqh",
+  "cqi",
+  "cqb",
+  "cqmin",
+  "cqmax"
+]);
 
 // Absolute lengths in px; relative ones (em, vw, %) need a context DOMMatrix doesn't have.
 const lengthUnits: Record<string, number> = {
@@ -1220,7 +1258,9 @@ function dimension(token: Token, context: string): Value {
   if (unit in angleUnits) {
     return { kind: "angle", value: number * angleUnits[unit] };
   }
-  throw invalid(context);
+  throw relativeUnits.has(unit)
+    ? invalid(context, "Values must be resolvable at parse time")
+    : invalid(context);
 }
 
 /** A float, as Chromium's CSS values keep lengths and scale factors. */
@@ -1384,7 +1424,8 @@ const signatures: Record<string, Signature> = {
     is3D: true,
     build: ([d]) => {
       const values = [...IDENTITY];
-      values[11] = -1 / Math.max(float(d), 1);
+      // Unlike translations, Chromium keeps perspective lengths as doubles.
+      values[11] = -1 / Math.max(d, 1);
       return values;
     }
   }
