@@ -115,6 +115,14 @@ results are brought to Chromium's values and what still differs.
   usually to DejaVu Sans Mono (1233/2048 em).
 - `::before` and `::after` generate no layout boxes, so their resolved `width`
   and `height` stay `auto`.
+- Ranges have no geometry: with layout, `Range.getBoundingClientRect()` is a
+  zero rect and `getClientRects()` is empty, and `caretRangeFromPoint()` and
+  `caretPositionFromPoint()` don't exist. Decided 2026-12-03 (t258 D11): later,
+  as a feature task, not with the layout binding fixes.
+- DOMMatrix rotations by angles other than multiples of 90 degrees can differ
+  from Chromium's in the last bit: Chromium takes sines and cosines from the
+  platform's libm, native-dom from V8 (`rotate(45)`'s `b` is
+  0.7071067811865475 where Chromium gives 0.7071067811865476).
 - Not laid out (the 2026-12-03 audit, C16; release `--features layout` binding
   at main `cbad2366` against Chrome for Testing 158). These lay out as if the
   property were absent, as plain blocks and inline text:
