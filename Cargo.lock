@@ -985,6 +985,7 @@ dependencies = [
  "precomputed-hash",
  "rustc-hash",
  "selectors",
+ "smallvec",
  "stylo",
  "stylo_dom",
  "stylo_static_prefs",

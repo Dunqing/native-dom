@@ -596,7 +596,7 @@ impl DocumentStore {
 /// the end packs the kept entries toward the end until it has met every freed one, and
 /// one move closes the gap: freeing old nodes costs one pass over the list, not one per
 /// node.
-fn remove_freed_entries(ids: &mut Vec<NodeId>, freed: usize, nodes: &[super::NodeSlot]) {
+fn remove_freed_entries(ids: &mut super::IndexList, freed: usize, nodes: &[super::NodeSlot]) {
     let len = ids.len();
     // Kept entries go to `ids[kept..len]`, below which `ids[read..kept]` is free.
     let (mut read, mut kept, mut found) = (len, len, 0);

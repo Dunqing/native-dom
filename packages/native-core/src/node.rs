@@ -150,6 +150,11 @@ impl AttributeList {
         Self::default()
     }
 
+    #[cfg(test)]
+    pub(crate) fn capacity(&self) -> usize {
+        self.entries.capacity()
+    }
+
     /// Makes room for exactly `additional` more attributes. A parsed element's
     /// attribute count is known up front.
     pub(crate) fn reserve_exact(&mut self, additional: usize) {
@@ -173,6 +178,12 @@ impl AttributeList {
             .find(|attribute| attribute.name == name)
         {
             return Some(std::mem::replace(&mut attribute.value, value));
+        }
+        // ThinVec grows an empty list to four entries (144 B). Most elements script gives
+        // attributes have one or two, so the first takes exactly one (48 B) and later
+        // ones double from there.
+        if self.entries.capacity() == 0 {
+            self.entries.reserve_exact(1);
         }
         self.entries.push(Attribute { name, value });
         None

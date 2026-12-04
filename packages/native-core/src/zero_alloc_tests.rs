@@ -482,9 +482,11 @@ fn node_creation_with_short_names_and_values_does_not_allocate_per_node() {
             store.set_attribute(id, "data-state", "closed").unwrap();
         }
     });
-    // One block per element for its two-attribute list, at most.
+    // The two-attribute list's block per element: room for one, then for two (an
+    // element's first attribute takes exactly one slot, `AttributeList::insert`), plus
+    // the style log's amortized growth.
     assert!(
-        attributes <= 2 * N,
+        attributes <= 2 * N + N / 50,
         "setAttribute: {attributes} calls for {}",
         2 * N
     );

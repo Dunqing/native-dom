@@ -149,7 +149,10 @@ impl DocumentStore {
     }
 
     pub fn elements_by_id(&self, id: impl AsRef<str>) -> Vec<NodeId> {
-        self.id_index.get(id.as_ref()).cloned().unwrap_or_default()
+        self.id_index
+            .get(id.as_ref())
+            .map(|ids| ids.to_vec())
+            .unwrap_or_default()
     }
 
     pub fn element_by_id(
@@ -173,20 +176,23 @@ impl DocumentStore {
     }
 
     pub(crate) fn indexed_elements_by_id(&self, id: &str) -> &[NodeId] {
-        self.id_index.get(id).map(Vec::as_slice).unwrap_or(&[])
+        self.id_index
+            .get(id)
+            .map(|ids| ids.as_slice())
+            .unwrap_or(&[])
     }
 
     pub fn elements_by_class(&self, class_name: impl AsRef<str>) -> Vec<NodeId> {
         self.class_index
             .get(class_name.as_ref())
-            .cloned()
+            .map(|ids| ids.to_vec())
             .unwrap_or_default()
     }
 
     pub(crate) fn indexed_elements_by_class(&self, class_name: &str) -> &[NodeId] {
         self.class_index
             .get(class_name)
-            .map(Vec::as_slice)
+            .map(|ids| ids.as_slice())
             .unwrap_or(&[])
     }
 
@@ -304,19 +310,19 @@ impl DocumentStore {
 
     pub fn elements_by_tag_name(&self, tag_name: impl AsRef<str>) -> Vec<NodeId> {
         self.tag_index
-            .get(&tag_name.as_ref().to_ascii_lowercase())
-            .cloned()
+            .get(tag_name.as_ref().to_ascii_lowercase().as_str())
+            .map(|ids| ids.to_vec())
             .unwrap_or_default()
     }
 
     pub(crate) fn indexed_elements_by_tag_name(&self, tag_name: &str) -> &[NodeId] {
         // Selectors store lowercase tag names, so the usual lookup needs no copy.
         let nodes = if tag_name.bytes().any(|byte| byte.is_ascii_uppercase()) {
-            self.tag_index.get(&tag_name.to_ascii_lowercase())
+            self.tag_index.get(tag_name.to_ascii_lowercase().as_str())
         } else {
             self.tag_index.get(tag_name)
         };
-        nodes.map(Vec::as_slice).unwrap_or(&[])
+        nodes.map(|ids| ids.as_slice()).unwrap_or(&[])
     }
 
     /// Points the store at the document's html element and that element's first head
@@ -587,7 +593,7 @@ fn push_class_index_entry(index: &mut NodeIndex, key: &str, id: NodeId) {
             nodes.push(id);
         }
     } else {
-        index.insert(key.to_owned(), vec![id]);
+        index.insert(CompactString::from(key), smallvec::smallvec![id]);
     }
 }
 
@@ -596,7 +602,7 @@ fn push_index_entry(index: &mut NodeIndex, key: &str, id: NodeId) {
     if let Some(nodes) = index.get_mut(key) {
         nodes.push(id);
     } else {
-        index.insert(key.to_owned(), vec![id]);
+        index.insert(CompactString::from(key), smallvec::smallvec![id]);
     }
 }
 

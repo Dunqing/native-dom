@@ -7,7 +7,10 @@ use rustc_hash::{FxHashMap, FxHashSet};
 use std::fmt;
 
 /// Element ids per key (an `id`, class name, or lowercase tag name), in insertion order.
-pub(crate) type NodeIndex = FxHashMap<String, Vec<NodeId>>;
+/// Keys up to 24 bytes and lists of up to two ids are inline, so most ids and many class
+/// names, which name one or two elements, allocate nothing beyond their table entry.
+pub(crate) type NodeIndex = FxHashMap<CompactString, IndexList>;
+pub(crate) type IndexList = smallvec::SmallVec<[NodeId; 2]>;
 
 mod attributes;
 mod language;

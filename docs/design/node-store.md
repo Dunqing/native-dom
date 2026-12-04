@@ -47,7 +47,14 @@ decision.
   on an SVG element counts as namespaced, and when both an unnamespaced and a
   namespaced `xml:lang` exist the store holds the unnamespaced value.
 - **Attribute lists are one pointer.** A `ThinVec`: nothing allocated without
-  attributes, one block holding the length and entries otherwise.
+  attributes, one block holding the length and entries otherwise. The parser
+  sizes the block exactly; the first attribute script sets takes room for one
+  (48 B, where ThinVec's own growth took four, 144 B), and later ones double it.
+- **Index entries are inline when short.** The id, class and tag indexes key
+  on a `CompactString` and hold a `SmallVec` of two ids, so a key up to 24
+  bytes that one or two elements carry allocates nothing beyond its 48-byte
+  table entry (a `String` and a `Vec` of capacity four cost 64 B more per
+  unique id or class).
 - **Rare data is boxed.** Doctype data is boxed so it does not size every
   record.
 

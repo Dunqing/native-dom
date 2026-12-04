@@ -17,6 +17,8 @@ html5ever = "0.40.1"
 # Bidi classes for `dir=auto`; already in the tree through `url`.
 icu_properties = { version = "2.4", default-features = false, features = ["compiled_data"] }
 rustc-hash = "2.1.2"
+# Index lists hold their first two ids inline (`NodeIndex`); already in the tree through Stylo.
+smallvec = { version = "1.15", features = ["union"] }
 thin-vec = "0.2.21"
 # Pinned to the last release before napi 3.11 added a type-tag check and 3.12.1 added borrow
 # tracking to every `&self` method call. On 3.16.3 they made each `NativeDocument` method call

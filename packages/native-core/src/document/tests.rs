@@ -1017,6 +1017,42 @@ fn node_record_sizes() {
     );
 }
 
+/// An index entry is a key and a list, each inline when short: an id or class name that one
+/// or two elements carry allocates nothing beyond the table entry (a heap `String` and a
+/// `Vec` of capacity four cost about 64 B more).
+#[test]
+fn index_entries_hold_short_keys_and_lists_inline() {
+    assert_eq!(size_of_val_entry(), 48);
+    let mut store = DocumentStore::new();
+    let element = store.create_element("div");
+    store.set_attribute(element, "id", "row-123").unwrap();
+    store.set_attribute(element, "class", "item").unwrap();
+    store.append_child(store.body(), element).unwrap();
+    let ids = &store.id_index["row-123"];
+    assert!(!ids.spilled());
+    assert!(!store.class_index["item"].spilled());
+    assert!(!store.id_index.keys().any(|key| key.is_heap_allocated()));
+
+    fn size_of_val_entry() -> usize {
+        std::mem::size_of::<(compact_str::CompactString, super::IndexList)>()
+    }
+}
+
+/// The first attribute script sets takes room for one, not ThinVec's four.
+#[test]
+fn a_first_set_attribute_allocates_room_for_one() {
+    let mut store = DocumentStore::new();
+    let element = store.create_element("div");
+    store.set_attribute(element, "title", "x").unwrap();
+    let attributes = |store: &DocumentStore| match &store.node(element).unwrap().kind {
+        crate::NodeKind::Element(element) => element.attributes.capacity(),
+        _ => unreachable!(),
+    };
+    assert_eq!(attributes(&store), 1);
+    store.set_attribute(element, "role", "y").unwrap();
+    assert_eq!(attributes(&store), 2);
+}
+
 /// The running count of string heap bytes matches a recount after every kind of write.
 #[test]
 fn string_bytes_follow_every_string_write() {
