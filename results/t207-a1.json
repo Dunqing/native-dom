@@ -1,0 +1,37 @@
+{
+  "task": "t207",
+  "attempt": 1,
+  "status": "landed",
+  "sha": { "main": ["61155d5 feat(native-core): add the Firefox style profile"] },
+  "gate": "Full gate (AGENTS.md gate, native-core-layout and native-core-package commands, release:packages:pack, pnpm -w fmt) passed on 61155d5 after the rebase onto 9fefb2e; the full gate reran because the incoming commits touched stylo/engine/values.rs and stylo/tests.rs. It had also passed on the pre-rebase wip aa3f26f. cargo test --features layout: 328 passed (pre-rebase), stylo tests 119/119 after the conflict fix. CI disabled until release (not re-enabled).",
+  "summary": [
+    "Firefox profile styles in native-core: stylo/ua-firefox.css (ua.css with every Chromium-marked rule replaced by Gecko's forms.css/html.css/ua.css at FIREFOX_157_0_RELEASE, MPL-2.0; system colors and control fonts as Playwright Firefox 157 reports them), chosen by profile::ua_css(); a Chromium process never parses it.",
+    "Prefs: shared set in profile::init_prefs; initial-letter, scroll-driven animations, corner-shape, flex-wrap: balance stay Chromium-only (CSS.supports in Firefox 157). Monospace medium 12px in Firefox (13px Chromium), read once per device.",
+    "Serialization/resolved values/inheritance: every Chromium patch (patch_chromium, font quoting/normalization, longhand order, source-form transforms/unitless, outline/text-emphasis/animation shorthands, transform-origin depth, inherited user-select, textarea overflow) checks profile::is_chromium() at entry; Firefox keeps Stylo's (Firefox's) output.",
+    "Probe script packages/bench/style-probes (getComputedStyle 102 props x general/forms/shadow/author pages + CSSOM serialization): Firefox profile 14382/15414 values match Playwright Firefox 157 (computed part was 13671/15288 before); Chromium profile vs Chromium 158 unchanged (14150 computed). Gaps listed in docs/design/browser-profiles.md 'Phase 2 decisions'.",
+    "NOTICE, packages/native-core/LICENSE and the 8 npm/*/LICENSE files carry the Gecko MPL attribution for ua-firefox.css. Native test firefox_profile_styles reruns itself in a child process that fixes Firefox."
+  ],
+  "measurement": {
+    "screen": "pnpm --filter @native-dom/bench screen --runs=3, base b343c1c vs head (wip 634f5b7 = the landed change before rebase), release --features layout bindings: 0 CHANGED rows (env-setup jsBytesPerFile 840.4k vs 841.0k, import-runtime retained equal, dist equal).",
+    "peak_pss": "Chromium profile, 40 windows with form-heavy markup and getComputedStyle on every element, release bindings (no layout), 4 interleaved rounds: base 119/118/119/119 MB, head 118/118/119/119 MB. Binary +42 KB (17505480 -> 17547920 bytes).",
+    "timing": "Not timed: the screen showed no change (dispatcher rule: time only 20%+ changes). Real-world 14 suites and browser-mode pass counts not run: the Chromium profile's code paths are unchanged (every new branch is taken only when the profile is Firefox) and full WPT/unit tests show no Chromium change.",
+    "wpt_chromium": "Full manifest on wip aa3f26f (release binding): 104698/120408 subtests (committed report 104635), 1 unexpected = NodeList-static-length-getter-tampered-2.html '(harness)', timing-bound; dom/nodes rerun 0 unexpected. report.json not committed.",
+    "wpt_firefox_reference": "Not in the gate; profile set by a NODE_OPTIONS preload (binding setBrowserProfile('firefox') then stubbed), compared against the Chromium pass records: css/cssom 1816/2126 (Chromium profile 1804), css/selectors 4605/5988 (same), 0 recorded subtests lost.",
+    "measured_on": "base b343c1c; head = the landed change on b343c1c (wip 634f5b7/aa3f26f); landed rebased as 61155d5 on 9fefb2e."
+  },
+  "gotchas": [
+    "Repo playwright 1.64.1 wants chromium-1248, which isn't in /opt/pw-browsers; launch Chromium with executablePath /opt/pw-browsers/chromium (158.0.8127.36). `pnpm exec playwright install firefox` in packages/vitest installed firefox-1555 (157.0) without a permission refusal.",
+    "Scripts run from bench or the scratchpad resolve the global playwright 1.63 through NODE_PATH; resolve it from packages/vitest.",
+    "A page without a doctype measures Firefox quirks (inputs become border-box); probe with <!doctype html>.",
+    "Gecko-only declarations (resize, break-inside, -moz-* system colors and fonts) don't parse in the Servo build; ua_sheet_parses_without_errors now checks both sheets.",
+    "Stop hooks flag a local branch whose name differs from its pushed wip branch; name the local branch like the remote."
+  ],
+  "follow_ups": [
+    "Firefox truncates computed font sizes to 1/64 px (13.3281px, 18.7188px); the Servo build keeps 1/60 px. Needs a Stylo change or device hook (largest remaining probe gap).",
+    "Stylo 0.24 canonicalizes family-name syntax (csswg-drafts#5846); Firefox 157 keeps it as written, so quoted names read unquoted in the Firefox profile.",
+    "Phase 3: runtime colon-less pseudoElt (chromiumPseudoEltWithoutColon) for Firefox. Phase 4: layout/replaced.rs textarea overflow adjustment and control sizes per profile.",
+    "ua.css and ua-firefox.css share rules by copy: a shared-rule change needs both files (recorded in browser-profiles.md).",
+    "Delete wip/perf-2-t207 and wip/perf-2-t207-land (cloud proxy may refuse remote deletion)."
+  ],
+  "wip_branch": "wip/perf-2-t207 (drafts), wip/perf-2-t207-land (= 61155d5); both can be deleted."
+}
