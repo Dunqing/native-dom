@@ -41,7 +41,7 @@ import {
   setAttributeOf
 } from "../attribute-access.js";
 import { isContentEditableElement } from "../html-helpers.js";
-import { ValidityState } from "../layout/geometry.js";
+import { ValidityState, type ValidityStateFlags } from "../layout/geometry.js";
 import { AUTOCAPITALIZE_INHERITING_ELEMENTS, AUTOCAPITALIZE_STATES } from "../html-constants.js";
 import {
   installHTMLElementIDLAttributes,
@@ -161,6 +161,8 @@ const nonceOverrides = new WeakMap<Element, { attribute: string | null; nonce: s
 
 // Elements whose click() is dispatching its click event (HTML's click in progress flag).
 const clickInProgress = new WeakSet<HTMLElement>();
+
+const validityStates = new WeakMap<HTMLElement, ValidityState>();
 
 function textControlInterfaceName(element: HTMLElement): string {
   return element.localName === "textarea" ? "HTMLTextAreaElement" : "HTMLInputElement";
@@ -1248,13 +1250,24 @@ export class HTMLElement extends Element {
     if (customValidity) {
       return customValidity;
     }
-    // native-core computes it for :valid and :invalid too.
+    // The same object on every read, with live flags (Chromium).
+    let validity = validityStates.get(this);
+    if (!validity) {
+      const element = this;
+      validity = new ValidityState(() => element.#validityFlags());
+      validityStates.set(this, validity);
+    }
+    return validity;
+  }
+
+  /** A built-in control's validity flags; native-core computes them for :valid and :invalid too. */
+  #validityFlags(): ValidityStateFlags {
     flushPendingElementInit(this);
     if (styloDirtyControls.size > 0) {
       flushStyloControls();
     }
     const flags = this._document._native.validityFlags(this._id);
-    return new ValidityState({
+    return {
       badInput: false,
       customError: (flags & 512) !== 0,
       patternMismatch: (flags & 4) !== 0,
@@ -1265,7 +1278,7 @@ export class HTMLElement extends Element {
       tooShort: (flags & 16) !== 0,
       typeMismatch: (flags & 2) !== 0,
       valueMissing: (flags & 1) !== 0
-    });
+    };
   }
 
   get validationMessage(): string {
@@ -1283,8 +1296,8 @@ export class HTMLElement extends Element {
     if (customMessage !== "") {
       return customMessage;
     }
-    const validity = sharedHTMLElementMember(this, "validity");
-    return validity ? chromiumValidationMessage(this, validity) : "";
+    // One snapshot of the flags for the message, rather than a native read per flag.
+    return chromiumValidationMessage(this, new ValidityState(this.#validityFlags()));
   }
 
   get willValidate(): boolean | undefined {

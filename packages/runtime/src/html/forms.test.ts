@@ -1974,3 +1974,15 @@ it("fires checkbox and validation events as Chromium does", () => {
   expect(document.forms.item(0)!.checkValidity()).toBe(false);
   expect(seen).toEqual(["input:false:true"]);
 });
+
+it("returns one live validity object per control", () => {
+  const window = new Window();
+  const input = window.document.createElement("input") as HTMLInputElement;
+  input.required = true;
+  const validity = input.validity!;
+  expect(input.validity).toBe(validity);
+  expect([validity.valid, validity.valueMissing]).toEqual([false, true]);
+  input.value = "x";
+  expect([validity.valid, validity.valueMissing]).toEqual([true, false]);
+  expect(input.validationMessage).toBe("");
+});
