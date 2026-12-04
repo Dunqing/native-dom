@@ -716,8 +716,16 @@ pub(crate) fn compute(
                 m.height = margin.top + margin.bottom + output.size.height;
                 let scrolls =
                     !matches!(overflow.y, taffy::Overflow::Visible | taffy::Overflow::Clip);
-                let replaced = pass.lbox(child).replaced.is_some();
-                m.baseline = if replaced {
+                let replaced = pass.lbox(child).replaced;
+                // A scroll container's baseline is its bottom margin edge (CSS 2.1 §10.8.1).
+                // Chromium lets text inputs, selects and buttons ignore their `overflow` for
+                // this, not a textarea, whose `overflow: visible` computes to `auto` there.
+                let textarea_scrolls =
+                    matches!(replaced, Some(super::replaced::Replaced::TextArea { .. }))
+                        && overflow.y != taffy::Overflow::Clip;
+                m.baseline = if textarea_scrolls {
+                    None
+                } else if replaced.is_some() {
                     output.baselines.first
                 } else if scrolls {
                     None

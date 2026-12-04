@@ -218,7 +218,37 @@ impl Builder<'_> {
             DisplayInside::Flex | DisplayInside::Grid => self.item_children(index, id),
             _ => self.flow_children(index, id),
         }
+        if inside == DisplayInside::Flow
+            && matches!(
+                self.local_name(id),
+                Some(("fieldset", ElementNamespace::Html))
+            )
+        {
+            self.mark_rendered_legend(index);
+        }
         index
+    }
+
+    /// Marks fieldset box `index`'s rendered legend: its first child box that is a
+    /// `<legend>` in flow, not floated.
+    fn mark_rendered_legend(&mut self, index: u32) {
+        let legend = self.engine.boxes[index as usize]
+            .children
+            .iter()
+            .copied()
+            .find(|&c| {
+                let b = &self.engine.boxes[c as usize];
+                !b.out_of_flow
+                    && b.kind == Kind::Element
+                    && b.style.clone_float() == style::computed_values::float::T::None
+                    && b.node.is_some_and(|n| {
+                        matches!(self.local_name(n), Some(("legend", ElementNamespace::Html)))
+                    })
+            });
+        if let Some(legend) = legend {
+            self.engine.boxes[legend as usize].rendered_legend = true;
+            self.engine.boxes[index as usize].fieldset = true;
+        }
     }
 
     fn box_style(&self, index: u32) -> Arc<ComputedValues> {

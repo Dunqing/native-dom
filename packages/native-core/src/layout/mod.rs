@@ -12,6 +12,7 @@
 mod build;
 mod cache;
 mod clip_path;
+mod fieldset;
 mod hit;
 mod inline;
 mod replaced;
@@ -87,6 +88,10 @@ pub(crate) struct LBox {
     /// An editing host (Chromium's `LayoutBlock::HasLineIfEmpty`): with no lines of its
     /// own it is still one line tall, so the caret has somewhere to go.
     pub line_if_empty: bool,
+    /// A fieldset with a rendered legend among its children ([`fieldset`]).
+    pub fieldset: bool,
+    /// A fieldset's rendered legend: its first `<legend>` child, in flow.
+    pub rendered_legend: bool,
     /// Whether the box is in a `position: fixed` subtree (itself or a box it is
     /// positioned in is fixed), so it stays put when the document scrolls. Set when boxes
     /// are placed; spans read their inline formatting context root's.
@@ -122,6 +127,8 @@ impl LBox {
             control_text: None,
             control_placeholder: None,
             line_if_empty: false,
+            fieldset: false,
+            rendered_legend: false,
             fixed: false,
         }
     }

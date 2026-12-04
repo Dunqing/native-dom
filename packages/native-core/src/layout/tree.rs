@@ -128,6 +128,9 @@ impl LayoutPass<'_> {
             Display::Grid => compute_grid_layout(self, node, inputs),
             Display::FlowRoot => compute_block_layout(self, node, inputs, None),
             Display::None => LayoutOutput::HIDDEN,
+            Display::Block if self.lbox(node).fieldset => {
+                super::fieldset::compute(self, node, inputs)
+            }
             Display::Block => {
                 // Block containers that establish a formatting context of their own do not
                 // share floats or margins with their parent's.

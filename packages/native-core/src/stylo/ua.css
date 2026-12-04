@@ -167,6 +167,21 @@ textarea {
   overflow-wrap: break-word;
 }
 
+/* Chromium: date and time inputs show their fields in monospace, 1px from the start of
+ * the padding box, with the default cursor. */
+input:is(
+  [type="date" i],
+  [type="time" i],
+  [type="datetime-local" i],
+  [type="month" i],
+  [type="week" i]
+) {
+  padding: 0;
+  padding-inline-start: 1px;
+  font-family: monospace;
+  cursor: default;
+}
+
 /* https://html.spec.whatwg.org/#hidden-elements */
 input[type="hidden" i] {
   display: none !important;

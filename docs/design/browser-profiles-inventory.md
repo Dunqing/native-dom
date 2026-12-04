@@ -147,6 +147,9 @@ Rule used for the serialization patches: Firefox's CSSOM output _is_ Stylo's (Ge
 - `layout/replaced.rs:535`: list-box select sizing is Chromium's. Gecko's differs (unverified).
 - `layout/replaced.rs:549`: the color input content box is Chromium's 50x27 border box. Firefox's differs.
 - `layout/replaced.rs:555`: the file control is 34 zero-digits wide with a "Choose File" button. Firefox shows a "Browse…" button and a "No file selected." label, with a different width.
+- `layout/replaced.rs` (`date_time_size`) and `stylo/ua.css` (date and time inputs): Chromium's shadow-tree sizes of date and time inputs, in monospace with a 1px start padding. Firefox draws them in the page's font with its own fields and button (unverified).
+- `layout/fieldset.rs`: the rendered legend's block-start margin is ignored and `justify-self` (the `align` hint) places it, as in Chromium's `ComputeLegendInlineOffset`. Gecko's legend placement may differ (unverified).
+- `layout/inline.rs` (`textarea_scrolls`): text inputs, selects and buttons keep their text baseline whatever their `overflow`; a textarea takes its bottom margin edge (Chromium's `ShouldIgnoreOverflowPropertyForInlineBlockBaseline`). Gecko's rule is unverified.
 - `layout/replaced.rs:596`, `:603`: text-field width uses Chromium's `GetAvgCharWidth` and `TextFieldIntrinsicInlineSize` formulas. Gecko computes `size` from its own average and max char width (unverified).
 - `layout/replaced.rs:417`: D?. `field-sizing: content` sizing. Firefox's support for `field-sizing` is unverified.
 - `layout/mod.rs:83`, `layout/inline.rs:885`: D?. an empty editing host is one line tall. Gecko's behavior for an empty contenteditable is unverified.

@@ -116,6 +116,16 @@ results are brought to Chromium's values and what still differs.
   copy of its style without the ratio (`LBox::layout_style`, one pointer per
   box), and the image's own layout applies its natural ratio, which overrides
   `auto w / h` anyway.
+- **Form controls.** In a line, a textarea's baseline is its bottom margin edge,
+  as it scrolls; text inputs, selects and buttons keep their text's whatever
+  their `overflow` (Chromium). Date and time inputs are sized from Chromium
+  158's measured content boxes for each face at 13.3333 px (the UA size) and
+  16 px, interpolated in the font size (`date_time_size`), and the UA sheet
+  gives them monospace and a 1 px start padding.
+- **Fieldsets.** The rendered legend (`layout/fieldset.rs`) shrink-wraps, sits
+  in the block-start border (centred on a taller border, else at the top, its
+  block-start margin ignored) and is placed by auto margins or `justify-self`;
+  the content starts below the border or the legend, whichever reaches further.
 ## Known differences
 
 - Taffy resolves percentages and distributes flex space in floats, so an offset
@@ -126,7 +136,15 @@ results are brought to Chromium's values and what still differs.
 - Text has no kerning (Chromium kerns by default: `Hello World` in bold 13px
   Arial is 0.23px narrower there). `monospace` has Courier New's metrics
   (1229/2048 em advances); Chromium on Linux resolves it through fontconfig,
-  usually to DejaVu Sans Mono (1233/2048 em).
+  usually to DejaVu Sans Mono (1233/2048 em). A default textarea (monospace) is
+  1-2 px narrower than Chromium's, and text in monospace sits up to 1 px higher
+  (DejaVu Sans Mono's ascent is larger): a textarea's or date input's first
+  line baseline moves with it.
+- Date and time inputs match Chromium's sizes at 13.3333 px and 16 px; at other
+  sizes they are within a pixel or two, and with a font family outside the
+  three generic faces they take the nearest face's.
+- A floated first `<legend>` isn't the rendered legend, as in Chromium, but the
+  later legend then laid out in the border doesn't make room for the float.
 - `::before` and `::after` generate no layout boxes, so their resolved `width`
   and `height` stay `auto`.
 - Ranges have no geometry: with layout, `Range.getBoundingClientRect()` is a

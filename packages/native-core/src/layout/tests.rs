@@ -1121,3 +1121,73 @@ fn dimension_attributes_hint_an_aspect_ratio() {
     assert_eq!(width, "auto");
     assert_eq!(doc.rect("c").2, 200.0);
 }
+
+/// A textarea scrolls, so in a line its baseline is its bottom margin edge (Chromium 158:
+/// the line is 41px tall with 16px/20px Arial around it).
+#[test]
+fn a_textarea_aligns_its_bottom_edge_with_the_baseline() {
+    let doc = layout(
+        "<div id=d><textarea id=t></textarea></div><div id=e>x<input id=i style='overflow:hidden'></div>",
+        "body { margin: 0; font: 16px/20px Arial }",
+    );
+    assert_eq!(doc.rect("t").1, 0.0);
+    assert_eq!(doc.rect("d").3, 41.0);
+    // A text input's baseline stays its text's, whatever its overflow.
+    assert_eq!(doc.rect("e").3, 21.0);
+}
+
+/// Date and time inputs have Chromium 158's sizes, in the monospace font its UA sheet gives
+/// them.
+#[test]
+fn date_and_time_inputs_have_chromium_sizes() {
+    let doc = layout(
+        "<input id=d type=date><input id=t type=time><input id=l type=datetime-local>\
+         <input id=m type=month><input id=w type=week>\
+         <input id=a type=date style='font:16px Arial;padding:0;border:0'>",
+        "body { margin: 0 }",
+    );
+    let size = |id| {
+        let (_, _, w, h) = doc.rect(id);
+        (w, h)
+    };
+    assert_eq!(size("d"), (125.328125, 21.328125));
+    assert_eq!(size("t").0, 103.984375);
+    assert_eq!(size("l"), (211.328125, 21.328125));
+    assert_eq!(size("m"), (155.328125, 21.328125));
+    assert_eq!(size("w"), (147.328125, 21.328125));
+    assert_eq!(size("a"), (133.0, 20.0));
+    let family = doc
+        .styles
+        .value(&doc.store, doc.id("d"), "font-family")
+        .unwrap();
+    assert_eq!(family, "monospace");
+}
+
+/// A fieldset's rendered legend shrink-wraps and sits in the block-start border; the
+/// content starts below the taller of the two (Chromium 158).
+#[test]
+fn a_rendered_legend_sits_in_the_fieldset_border() {
+    let doc = layout(
+        "<fieldset id=f style='border:2px solid;padding:10px;margin:0'>\
+           <legend id=l style='padding:0 4px'>Legend text</legend>\
+           <div id=k style='width:20px;height:20px'></div></fieldset>\
+         <fieldset id=g style='border:30px solid;padding:5px;margin:0'>\
+           <legend id=m>Lg</legend><div id=n style='height:10px'></div></fieldset>\
+         <fieldset id=h style='margin:0'>\
+           <legend id=c align=center style='margin:4px 6px;padding:3px'>Center</legend></fieldset>",
+        "body { margin: 0; font: 16px/20px Arial }",
+    );
+    assert_eq!(doc.rect("f"), (0.0, 0.0, 800.0, 62.0));
+    assert_eq!(doc.rect("l"), (12.0, 0.0, 91.625, 20.0));
+    assert_eq!(doc.rect("k"), (12.0, 30.0, 20.0, 20.0));
+    // A legend shorter than the border is centred on it.
+    let (_, gy, _, gh) = doc.rect("g");
+    assert_eq!(doc.rect("m").1, gy + 5.0);
+    assert_eq!(doc.rect("n").1, gy + 35.0);
+    assert_eq!(gh, 80.0);
+    // Its block-start margin is ignored; `align` centres it.
+    let (cx, cy, cw, _) = doc.rect("c");
+    let (_, hy, _, _) = doc.rect("h");
+    assert_eq!(cy, hy);
+    assert_eq!(cx, 14.0 + 6.0 + (772.0 - 12.0 - cw) / 2.0);
+}

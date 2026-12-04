@@ -38,11 +38,24 @@ pub(crate) enum Replaced {
         text_width: f32,
     },
     Range,
+    /// An `<input type=date|time|datetime-local|month|week>`.
+    DateTime {
+        kind: DateTimeKind,
+    },
     Color,
     /// An `<input type=file>`; `zero_width` is the advance of the digit zero.
     File {
         zero_width: f32,
     },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) enum DateTimeKind {
+    Date,
+    Time,
+    DateTimeLocal,
+    Month,
+    Week,
 }
 
 fn attr_px(store: &DocumentStore, id: DomId, name: &str) -> Option<f32> {
@@ -159,6 +172,21 @@ pub(crate) fn classify(
             match kind.as_str() {
                 "checkbox" | "radio" => Replaced::Check,
                 "range" => Replaced::Range,
+                "date" => Replaced::DateTime {
+                    kind: DateTimeKind::Date,
+                },
+                "time" => Replaced::DateTime {
+                    kind: DateTimeKind::Time,
+                },
+                "datetime-local" => Replaced::DateTime {
+                    kind: DateTimeKind::DateTimeLocal,
+                },
+                "month" => Replaced::DateTime {
+                    kind: DateTimeKind::Month,
+                },
+                "week" => Replaced::DateTime {
+                    kind: DateTimeKind::Week,
+                },
                 "color" => Replaced::Color,
                 "file" => Replaced::File {
                     zero_width: zero_width(font),
@@ -403,6 +431,7 @@ pub(crate) fn compute(
     if matches!(
         replaced,
         Replaced::TextField { .. }
+            | Replaced::DateTime { .. }
             | Replaced::Select { .. }
             | Replaced::TextArea { .. }
             | Replaced::Button { .. }
@@ -734,6 +763,7 @@ fn intrinsic_size(
             width: 129.0,
             height: 16.0,
         },
+        Replaced::DateTime { kind } => date_time_size(kind, font),
         // Chromium's html.css sizes the color input (50x27 border box); this is its
         // content box under the UA padding and border, for a page that unsets them.
         Replaced::Color => Size {
@@ -746,6 +776,61 @@ fn intrinsic_size(
             width: (34.0 * zero_width).ceil(),
             height: line + 6.0,
         },
+    }
+}
+
+/// The content box of a date or time input: Chromium lays out its fields ("mm/dd/yyyy",
+/// "--:-- --") and its picker indicator in a shadow tree. These are Chromium 158's sizes
+/// at 13.3333px (the UA font size) and 16px for each face, with the generic families on
+/// Linux (DejaVu Sans Mono for `monospace`, the UA font), interpolated linearly in the
+/// font size: within a pixel or two of Chromium's elsewhere.
+// The sizes are exact in Chromium's 1/64 px layout units.
+#[allow(clippy::excessive_precision)]
+fn date_time_size(kind: DateTimeKind, font: &FontMetrics) -> Size<f32> {
+    use super::text::Face;
+    // Width and height at 13.3333px, then at 16px.
+    let ([w13, w16], [h13, h16]) = match (kind, font.face) {
+        (DateTimeKind::Time, face) => (
+            match face {
+                Face::Mono => [98.984375, 114.796875],
+                Face::Sans => [90.984375, 104.796875],
+                Face::Serif => [88.984375, 102.796875],
+            },
+            [19.984375, 22.796875],
+        ),
+        (kind, face) => {
+            let widths = match (kind, face) {
+                (DateTimeKind::Date, Face::Mono) => [120.328125, 142.0],
+                (DateTimeKind::Date, Face::Sans) => [112.328125, 133.0],
+                (DateTimeKind::Date, Face::Serif) => [105.328125, 124.0],
+                (DateTimeKind::DateTimeLocal, Face::Mono) => [206.328125, 244.0],
+                (DateTimeKind::DateTimeLocal, Face::Sans) => [182.328125, 215.0],
+                (DateTimeKind::DateTimeLocal, Face::Serif) => [172.328125, 204.0],
+                (DateTimeKind::Month, Face::Mono) => [150.328125, 179.0],
+                (DateTimeKind::Month, Face::Sans) => [135.328125, 161.0],
+                (DateTimeKind::Month, Face::Serif) => [122.328125, 145.0],
+                (_, Face::Mono) => [142.328125, 169.0],
+                (_, Face::Sans) => [126.328125, 150.0],
+                (_, Face::Serif) => [115.328125, 137.0],
+            };
+            let heights = match face {
+                Face::Mono => [17.328125, 21.0],
+                Face::Sans => [17.328125, 20.0],
+                Face::Serif => [18.0, 20.0],
+            };
+            (widths, heights)
+        }
+    };
+    const UA_SIZE: f32 = 40.0 / 3.0;
+    let t = (font.size - UA_SIZE) / (16.0 - UA_SIZE);
+    let at = |a: f32, b: f32| {
+        let v = a + (b - a) * t;
+        // Chromium's 1/64 px layout units.
+        ((v * 64.0).round() / 64.0).max(0.0)
+    };
+    Size {
+        width: at(w13, w16),
+        height: at(h13, h16),
     }
 }
 
