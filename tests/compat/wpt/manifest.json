@@ -16,7 +16,10 @@
     "html/browsers/the-window-object/named-access-on-the-window-object",
     "screen-orientation",
     "intersection-observer",
-    "resize-observer"
+    "resize-observer",
+    "html/syntax",
+    "domparsing",
+    "shadow-dom/declarative"
   ],
   "rules": [
     {
@@ -56,6 +59,11 @@
       "reason": "Loads a nested or auxiliary browsing context (iframe, object, window.open, workers) or navigates, which native-dom does not do.",
       "source": "<iframe|<object|<embed|\\.contentWindow|\\.contentDocument|window\\.open\\(|srcdoc|location\\.(href|assign|replace|reload)|history\\.(back|forward|go|pushState)|new (Shared)?Worker\\(|createHTMLDocument\\(.*\\)\\.defaultView",
       "exceptMessage": "^(?![\\s\\S]*(contentWindow|contentDocument|iframe|test_driver|\\bf is not a function|callback\\.handleEvent))[\\s\\S]*(is not a function|is not a constructor|is not defined|did not throw|is not a valid selector|threw object [\\s\\S]* expected)"
+    },
+    {
+      "category": "needs-navigation",
+      "reason": "Speculative parsing tests load pages in iframes and read the fetches they caused from the WPT server (stash.py), neither of which the runner has.",
+      "source": "speculative-parsing-util\\.js"
     },
     {
       "category": "needs-layout",
@@ -2804,6 +2812,558 @@
     {
       "file": "selection/toString-user-select-none.html",
       "reason": "3 of 3 subtests fail; first: assert_equals: Basic user-select: none content should be excluded expected \"ac\" but got \"\\n abc\\n \""
+    },
+    {
+      "file": "domparsing/all-stream-methods-with-trusted-types-no-policy.html",
+      "reason": "Missing API: the streaming and positional HTML insertion methods (streamHTML(), streamHTMLUnsafe(), streamAppendHTML(), beforeHTML(), appendHTML() and the others) are not implemented."
+    },
+    {
+      "file": "domparsing/createContextualFragment-external-scripts-async.html",
+      "reason": "Scripts in a contextual fragment: script.async before insertion is false; Chromium returns true (the parser-inserted flag isn't set)."
+    },
+    {
+      "file": "domparsing/createContextualFragment.html",
+      "reason": "createContextualFragment() with no argument doesn't throw a TypeError."
+    },
+    {
+      "file": "domparsing/DOMParser-parseFromString-encoding.html",
+      "reason": "Encoding: the runner hands native-dom the page as a string, so <meta charset> and http-equiv content types don't set document.characterSet as a byte decoder would."
+    },
+    {
+      "file": "domparsing/DOMParser-parseFromString-html.html",
+      "reason": "DOMParser.parseFromString() accepts an unsupported type instead of throwing a TypeError."
+    },
+    {
+      "file": "domparsing/DOMParser-parseFromString-xml-doctype.html",
+      "reason": "XML parsing gaps in DOMParser: parsererror documents, DOCTYPE internal subsets, character entities and XMLDocument types differ from Chromium."
+    },
+    {
+      "file": "domparsing/DOMParser-parseFromString-xml-internal-subset.html",
+      "reason": "XML parsing gaps in DOMParser: parsererror documents, DOCTYPE internal subsets, character entities and XMLDocument types differ from Chromium."
+    },
+    {
+      "file": "domparsing/DOMParser-parseFromString-xml-parsererror.html",
+      "reason": "XML parsing gaps in DOMParser: parsererror documents, DOCTYPE internal subsets, character entities and XMLDocument types differ from Chromium."
+    },
+    {
+      "file": "domparsing/DOMParser-parseFromString-xml-scripting-support-disabled.html",
+      "reason": "XML parsing gaps in DOMParser: parsererror documents, DOCTYPE internal subsets, character entities and XMLDocument types differ from Chromium."
+    },
+    {
+      "file": "domparsing/DOMParser-parseFromString-xml.html",
+      "reason": "XML parsing gaps in DOMParser: parsererror documents, DOCTYPE internal subsets, character entities and XMLDocument types differ from Chromium."
+    },
+    {
+      "file": "domparsing/DOMParser-xml-character-entities.html",
+      "reason": "XML parsing gaps in DOMParser: parsererror documents, DOCTYPE internal subsets, character entities and XMLDocument types differ from Chromium."
+    },
+    {
+      "file": "domparsing/html-insertion-methods-html-element.html",
+      "reason": "Missing API: the streaming and positional HTML insertion methods (streamHTML(), streamHTMLUnsafe(), streamAppendHTML(), beforeHTML(), appendHTML() and the others) are not implemented."
+    },
+    {
+      "file": "domparsing/html-unsafe-external-scripts-async.html",
+      "reason": "Missing API: the streaming and positional HTML insertion methods (streamHTML(), streamHTMLUnsafe(), streamAppendHTML(), beforeHTML(), appendHTML() and the others) are not implemented."
+    },
+    {
+      "file": "domparsing/innerhtml-mxss.sub.html",
+      "reason": "The runner doesn't substitute .sub. placeholders ({{host}}, {{ports}}), so half the expected URLs never match."
+    },
+    {
+      "file": "domparsing/parsed-document-origin.window.js",
+      "reason": "Missing API: Document.parseHTML() and Document.parseHTMLUnsafe() are not implemented; Chromium has parseHTMLUnsafe()."
+    },
+    {
+      "file": "domparsing/positional-html-into-script-safe.html",
+      "reason": "Missing API: the streaming and positional HTML insertion methods (streamHTML(), streamHTMLUnsafe(), streamAppendHTML(), beforeHTML(), appendHTML() and the others) are not implemented."
+    },
+    {
+      "file": "domparsing/positional-methods-with-parser-options.html",
+      "reason": "Missing API: Trusted Types (trustedTypes) is not implemented, nor the streaming and positional HTML insertion methods the file uses."
+    },
+    {
+      "file": "domparsing/positional-methods-with-trusted-types-no-createParserOptions.html",
+      "reason": "Missing API: Trusted Types (trustedTypes) is not implemented, nor the streaming and positional HTML insertion methods the file uses."
+    },
+    {
+      "file": "domparsing/positional-methods-with-trusted-types.html",
+      "reason": "Missing API: Trusted Types (trustedTypes) is not implemented, nor the streaming and positional HTML insertion methods the file uses."
+    },
+    {
+      "file": "domparsing/positional-methods.html",
+      "reason": "Missing API: the streaming and positional HTML insertion methods (streamHTML(), streamHTMLUnsafe(), streamAppendHTML(), beforeHTML(), appendHTML() and the others) are not implemented."
+    },
+    {
+      "file": "domparsing/positional-template-child.html",
+      "reason": "Missing API: the positional HTML insertion methods (beforeHTML() and the others) are not implemented."
+    },
+    {
+      "file": "domparsing/stream-append-html-unsafe.html",
+      "reason": "Missing API: the streaming and positional HTML insertion methods (streamHTML(), streamHTMLUnsafe(), streamAppendHTML(), beforeHTML(), appendHTML() and the others) are not implemented."
+    },
+    {
+      "file": "domparsing/stream-append-html.html",
+      "reason": "Missing API: the streaming and positional HTML insertion methods (streamHTML(), streamHTMLUnsafe(), streamAppendHTML(), beforeHTML(), appendHTML() and the others) are not implemented."
+    },
+    {
+      "file": "domparsing/stream-fragment-context.html",
+      "reason": "Missing API: the streaming and positional HTML insertion methods (streamHTML(), streamHTMLUnsafe(), streamAppendHTML(), beforeHTML(), appendHTML() and the others) are not implemented."
+    },
+    {
+      "file": "domparsing/stream-html-abort-unblocks-rendering-defer.html",
+      "reason": "Missing API: the streaming and positional HTML insertion methods (streamHTML(), streamHTMLUnsafe(), streamAppendHTML(), beforeHTML(), appendHTML() and the others) are not implemented."
+    },
+    {
+      "file": "domparsing/stream-html-abort-unblocks-rendering.html",
+      "reason": "Missing API: the streaming and positional HTML insertion methods (streamHTML(), streamHTMLUnsafe(), streamAppendHTML(), beforeHTML(), appendHTML() and the others) are not implemented."
+    },
+    {
+      "file": "domparsing/stream-html-custom-element-sanitizer.html",
+      "reason": "Missing API: the streaming and positional HTML insertion methods (streamHTML(), streamHTMLUnsafe(), streamAppendHTML(), beforeHTML(), appendHTML() and the others) are not implemented."
+    },
+    {
+      "file": "domparsing/stream-html-custom-element.html",
+      "reason": "Missing API: the streaming and positional HTML insertion methods (streamHTML(), streamHTMLUnsafe(), streamAppendHTML(), beforeHTML(), appendHTML() and the others) are not implemented."
+    },
+    {
+      "file": "domparsing/stream-html-defer-async-script.html",
+      "reason": "Missing API: the streaming and positional HTML insertion methods (streamHTML(), streamHTMLUnsafe(), streamAppendHTML(), beforeHTML(), appendHTML() and the others) are not implemented."
+    },
+    {
+      "file": "domparsing/stream-html-disconnected-target-scripts.html",
+      "reason": "Missing API: the streaming and positional HTML insertion methods (streamHTML(), streamHTMLUnsafe(), streamAppendHTML(), beforeHTML(), appendHTML() and the others) are not implemented."
+    },
+    {
+      "file": "domparsing/stream-html-element.html",
+      "reason": "Missing API: the streaming and positional HTML insertion methods (streamHTML(), streamHTMLUnsafe(), streamAppendHTML(), beforeHTML(), appendHTML() and the others) are not implemented."
+    },
+    {
+      "file": "domparsing/stream-html-live-document.html",
+      "reason": "Missing API: the streaming and positional HTML insertion methods (streamHTML(), streamHTMLUnsafe(), streamAppendHTML(), beforeHTML(), appendHTML() and the others) are not implemented."
+    },
+    {
+      "file": "domparsing/stream-html-parser-blocking-script.html",
+      "reason": "Missing API: the streaming and positional HTML insertion methods (streamHTML(), streamHTMLUnsafe(), streamAppendHTML(), beforeHTML(), appendHTML() and the others) are not implemented."
+    },
+    {
+      "file": "domparsing/stream-html-pending-text.html",
+      "reason": "Missing API: the streaming and positional HTML insertion methods (streamHTML(), streamHTMLUnsafe(), streamAppendHTML(), beforeHTML(), appendHTML() and the others) are not implemented."
+    },
+    {
+      "file": "domparsing/stream-html-reentrancy.html",
+      "reason": "Missing API: the streaming and positional HTML insertion methods (streamHTML(), streamHTMLUnsafe(), streamAppendHTML(), beforeHTML(), appendHTML() and the others) are not implemented."
+    },
+    {
+      "file": "domparsing/stream-html-run-scripts-option.html",
+      "reason": "Missing API: the streaming and positional HTML insertion methods (streamHTML(), streamHTMLUnsafe(), streamAppendHTML(), beforeHTML(), appendHTML() and the others) are not implemented."
+    },
+    {
+      "file": "domparsing/stream-html-sanitizer-safe.html",
+      "reason": "Missing API: the streaming and positional HTML insertion methods (streamHTML(), streamHTMLUnsafe(), streamAppendHTML(), beforeHTML(), appendHTML() and the others) are not implemented."
+    },
+    {
+      "file": "domparsing/stream-html-sanitizer.html",
+      "reason": "Missing API: the streaming and positional HTML insertion methods (streamHTML(), streamHTMLUnsafe(), streamAppendHTML(), beforeHTML(), appendHTML() and the others) are not implemented."
+    },
+    {
+      "file": "domparsing/stream-html-script-safe.html",
+      "reason": "Missing API: the streaming and positional HTML insertion methods (streamHTML(), streamHTMLUnsafe(), streamAppendHTML(), beforeHTML(), appendHTML() and the others) are not implemented."
+    },
+    {
+      "file": "domparsing/stream-html-stylesheet-does-not-block-scripts.html",
+      "reason": "Missing API: the streaming and positional HTML insertion methods (streamHTML(), streamHTMLUnsafe(), streamAppendHTML(), beforeHTML(), appendHTML() and the others) are not implemented."
+    },
+    {
+      "file": "domparsing/stream-html-unsafe.html",
+      "reason": "Missing API: the streaming and positional HTML insertion methods (streamHTML(), streamHTMLUnsafe(), streamAppendHTML(), beforeHTML(), appendHTML() and the others) are not implemented."
+    },
+    {
+      "file": "domparsing/stream-html-with-declarative-shadow-root.html",
+      "reason": "Missing API: the streaming and positional HTML insertion methods (streamHTML(), streamHTMLUnsafe(), streamAppendHTML(), beforeHTML(), appendHTML() and the others) are not implemented."
+    },
+    {
+      "file": "domparsing/stream-html-with-trusted-types-adopt.tentative.html",
+      "reason": "Missing API: Trusted Types (trustedTypes) is not implemented, nor the streaming and positional HTML insertion methods the file uses."
+    },
+    {
+      "file": "domparsing/stream-html-with-trusted-types-createParserOptions-order.html",
+      "reason": "Missing API: Trusted Types (trustedTypes) is not implemented, nor the streaming and positional HTML insertion methods the file uses."
+    },
+    {
+      "file": "domparsing/stream-html-with-trusted-types-error-in-policy.html",
+      "reason": "Missing API: Trusted Types (trustedTypes) is not implemented, nor the streaming and positional HTML insertion methods the file uses."
+    },
+    {
+      "file": "domparsing/stream-html-with-trusted-types-from-non-tt.tentative.html",
+      "reason": "Missing API: the streaming and positional HTML insertion methods (streamHTML(), streamHTMLUnsafe(), streamAppendHTML(), beforeHTML(), appendHTML() and the others) are not implemented."
+    },
+    {
+      "file": "domparsing/stream-html-with-trusted-types-no-createParserOptions.html",
+      "reason": "Missing API: Trusted Types (trustedTypes) is not implemented, nor the streaming and positional HTML insertion methods the file uses."
+    },
+    {
+      "file": "domparsing/stream-html-with-trusted-types-pass-trusted.html",
+      "reason": "Missing API: Trusted Types (trustedTypes) is not implemented, nor the streaming and positional HTML insertion methods the file uses."
+    },
+    {
+      "file": "domparsing/stream-html-with-trusted-types-report-only.html",
+      "reason": "Missing API: the streaming and positional HTML insertion methods (streamHTML(), streamHTMLUnsafe(), streamAppendHTML(), beforeHTML(), appendHTML() and the others) are not implemented."
+    },
+    {
+      "file": "domparsing/stream-html-with-trusted-types-reporting.html",
+      "reason": "Missing API: the streaming and positional HTML insertion methods (streamHTML(), streamHTMLUnsafe(), streamAppendHTML(), beforeHTML(), appendHTML() and the others) are not implemented."
+    },
+    {
+      "file": "domparsing/stream-html-with-trusted-types-runScripts-can-be-turned-on.html",
+      "reason": "Missing API: Trusted Types (trustedTypes) is not implemented, nor the streaming and positional HTML insertion methods the file uses."
+    },
+    {
+      "file": "domparsing/stream-html-with-trusted-types-runScripts-off.html",
+      "reason": "Missing API: Trusted Types (trustedTypes) is not implemented, nor the streaming and positional HTML insertion methods the file uses."
+    },
+    {
+      "file": "domparsing/stream-html-with-trusted-types-sanitizer.html",
+      "reason": "Missing API: Trusted Types (trustedTypes) is not implemented, nor the streaming and positional HTML insertion methods the file uses."
+    },
+    {
+      "file": "domparsing/stream-html.html",
+      "reason": "Missing API: the streaming and positional HTML insertion methods (streamHTML(), streamHTMLUnsafe(), streamAppendHTML(), beforeHTML(), appendHTML() and the others) are not implemented."
+    },
+    {
+      "file": "domparsing/stream-insertion-logic.html",
+      "reason": "Missing API: the streaming and positional HTML insertion methods (streamHTML(), streamHTMLUnsafe(), streamAppendHTML(), beforeHTML(), appendHTML() and the others) are not implemented."
+    },
+    {
+      "file": "domparsing/stream-positional-template-child.html",
+      "reason": "Missing API: the streaming and positional HTML insertion methods (streamHTML(), streamHTMLUnsafe(), streamAppendHTML(), beforeHTML(), appendHTML() and the others) are not implemented."
+    },
+    {
+      "file": "domparsing/stream-positional.html",
+      "reason": "Missing API: the streaming and positional HTML insertion methods (streamHTML(), streamHTMLUnsafe(), streamAppendHTML(), beforeHTML(), appendHTML() and the others) are not implemented."
+    },
+    {
+      "file": "domparsing/stream-sanitizer-customized-builtins.html",
+      "reason": "Missing API: the streaming and positional HTML insertion methods (streamHTML(), streamHTMLUnsafe(), streamAppendHTML(), beforeHTML(), appendHTML() and the others) are not implemented."
+    },
+    {
+      "file": "domparsing/stream-sanitizer-img-ctor.html",
+      "reason": "Missing API: the streaming and positional HTML insertion methods (streamHTML(), streamHTMLUnsafe(), streamAppendHTML(), beforeHTML(), appendHTML() and the others) are not implemented."
+    },
+    {
+      "file": "domparsing/stream-sanitizer-resource-fetch.html",
+      "reason": "Missing API: the streaming and positional HTML insertion methods (streamHTML(), streamHTMLUnsafe(), streamAppendHTML(), beforeHTML(), appendHTML() and the others) are not implemented."
+    },
+    {
+      "file": "domparsing/stream-tokenizer-context.html",
+      "reason": "Missing API: the streaming and positional HTML insertion methods (streamHTML(), streamHTMLUnsafe(), streamAppendHTML(), beforeHTML(), appendHTML() and the others) are not implemented."
+    },
+    {
+      "file": "domparsing/unclosed-script-already-started.html",
+      "reason": "Missing API: Element.prototype.setHTMLUnsafe() is not implemented; Chromium has it."
+    },
+    {
+      "file": "domparsing/unsafe-and-trusted-types-external-scripts-async.html",
+      "reason": "Missing API: Trusted Types (trustedTypes) is not implemented; Chromium has it."
+    },
+    {
+      "file": "domparsing/xmldomparser.html",
+      "reason": "XML parsing gaps in DOMParser: parsererror documents, DOCTYPE internal subsets, character entities and XMLDocument types differ from Chromium."
+    },
+    {
+      "file": "domparsing/XMLSerializer-serializeToString.html",
+      "reason": "XML serialization gaps: namespace prefixes on attributes and the xmlns declarations XMLSerializer and an XML document's outerHTML write differ from Chromium."
+    },
+    {
+      "file": "html/syntax/charset/meta-http-equiv-attribute-order.html",
+      "reason": "Encoding: the runner hands native-dom the page as a string, so <meta charset> and http-equiv content types don't set document.characterSet as a byte decoder would."
+    },
+    {
+      "file": "html/syntax/charset/meta-http-equiv-double-quotes.html",
+      "reason": "Encoding: the runner hands native-dom the page as a string, so <meta charset> and http-equiv content types don't set document.characterSet as a byte decoder would."
+    },
+    {
+      "file": "html/syntax/charset/meta-http-equiv-no-quotes.html",
+      "reason": "Encoding: the runner hands native-dom the page as a string, so <meta charset> and http-equiv content types don't set document.characterSet as a byte decoder would."
+    },
+    {
+      "file": "html/syntax/charset/meta-http-equiv-single-quotes.html",
+      "reason": "Encoding: the runner hands native-dom the page as a string, so <meta charset> and http-equiv content types don't set document.characterSet as a byte decoder would."
+    },
+    {
+      "file": "html/syntax/charset/xhr.html",
+      "reason": "Encoding: XMLHttpRequest of a same-origin page needs the WPT server, and the file times out."
+    },
+    {
+      "file": "html/syntax/parsing-html-fragments/fragment-parse-form-in-template-002.html",
+      "reason": "Fragment parses don't set the form element pointer from the context's form ancestor (t252 r2 M3)."
+    },
+    {
+      "file": "html/syntax/parsing-html-fragments/tokenizer-modes-001.html",
+      "reason": "A fragment parse in a noscript context runs with scripting off, so </noscript> breaks out (t252 r2 M2)."
+    },
+    {
+      "file": "html/syntax/parsing/ambiguous-ampersand.html",
+      "reason": "Builds its cases with document.write() into the page as it loads, which the runner's page setup doesn't replay."
+    },
+    {
+      "file": "html/syntax/parsing/Document.getElementsByTagName-foreign-01.html",
+      "reason": "getElementsByTagName() matches SVG elements by their lowercase name (altglyph for altGlyph); Chromium matches the qualified name only."
+    },
+    {
+      "file": "html/syntax/parsing/DOMContentLoaded-defer-task-order.tentative.html",
+      "reason": "Page lifecycle: defer scripts and DOMContentLoaded don't run in Chromium's task order; the file times out."
+    },
+    {
+      "file": "html/syntax/parsing/DOMContentLoaded-defer.html",
+      "reason": "Page lifecycle: DOMContentLoaded fires before tasks queued from defer scripts run."
+    },
+    {
+      "file": "html/syntax/parsing/html5lib_url.html",
+      "reason": "Loads its cases into iframes built by script (the html5lib harness), which native-dom does not do."
+    },
+    {
+      "file": "html/syntax/parsing/html5lib_write_single.html",
+      "reason": "Loads its cases into iframes built by script (the html5lib harness), which native-dom does not do."
+    },
+    {
+      "file": "html/syntax/parsing/html5lib_write.html",
+      "reason": "Loads its cases into iframes built by script (the html5lib harness), which native-dom does not do."
+    },
+    {
+      "file": "html/syntax/parsing/meta-inhead-insertion-mode.html",
+      "reason": "Encoding: the runner hands native-dom the page as a string, so <meta charset> and http-equiv content types don't set document.characterSet as a byte decoder would."
+    },
+    {
+      "file": "html/syntax/parsing/noscript-template-querySelector.html",
+      "reason": "noscript contents serialize unescaped in a scripting-disabled context (t252 r2 M2)."
+    },
+    {
+      "file": "html/syntax/parsing/Object-prototype-names.html",
+      "reason": "An XML document's createElement() with an Object.prototype property name returns an Element whose constructor isn't Element.prototype's."
+    },
+    {
+      "file": "html/syntax/parsing/the-end.html",
+      "reason": "Page lifecycle: the load and DOMContentLoaded events the runner dispatches aren't trusted, and the file times out."
+    },
+    {
+      "file": "html/syntax/parsing/unclosed-svg-script.html",
+      "reason": "SVG <script> elements run whether or not the parser saw their end tag; Chromium runs only those closed by an end tag or self-closing."
+    },
+    {
+      "file": "html/syntax/serializing-html-fragments/escaping.html",
+      "reason": "noscript contents in documents without scripting (DOMParser, createHTMLDocument, template contents) parse and serialize as with scripting on (t252 r2 M2)."
+    },
+    {
+      "file": "html/syntax/serializing-html-fragments/processing-instructions.html",
+      "reason": "The HTML parser creates a comment for <?target ?>; Chromium 158 creates a ProcessingInstruction."
+    },
+    {
+      "file": "html/syntax/serializing-xml-fragments/outerHTML.html",
+      "reason": "XML serialization gaps: namespace prefixes on attributes and the xmlns declarations XMLSerializer and an XML document's outerHTML write differ from Chromium."
+    },
+    {
+      "file": "shadow-dom/declarative/declarative-after-attachshadow.html",
+      "reason": "Declarative shadow roots: the document parser leaves <template shadowrootmode> as a template instead of attaching a shadow root (t252 r2 M6)."
+    },
+    {
+      "file": "shadow-dom/declarative/declarative-shadow-dom-attachment.html",
+      "reason": "Missing API: Element.prototype.setHTMLUnsafe(), Document.parseHTMLUnsafe() and Document.parseHTML() are not implemented (and with them declarative shadow roots from them); Chromium has it."
+    },
+    {
+      "file": "shadow-dom/declarative/declarative-shadow-dom-available-to-element-internals.html",
+      "reason": "Declarative shadow roots: the document parser leaves <template shadowrootmode> as a template instead of attaching a shadow root (t252 r2 M6)."
+    },
+    {
+      "file": "shadow-dom/declarative/declarative-shadow-dom-basic.html",
+      "reason": "Missing API: Element.prototype.setHTMLUnsafe(), Document.parseHTMLUnsafe() and Document.parseHTML() are not implemented (and with them declarative shadow roots from them); Chromium has it."
+    },
+    {
+      "file": "shadow-dom/declarative/declarative-shadow-dom-opt-in.html",
+      "reason": "Missing API: Element.prototype.setHTMLUnsafe(), Document.parseHTMLUnsafe() and Document.parseHTML() are not implemented (and with them declarative shadow roots from them); Chromium has it."
+    },
+    {
+      "file": "shadow-dom/declarative/declarative-shadow-dom-repeats-2.html",
+      "reason": "Declarative shadow roots: the document parser leaves <template shadowrootmode> as a template instead of attaching a shadow root (t252 r2 M6)."
+    },
+    {
+      "file": "shadow-dom/declarative/declarative-shadow-dom-repeats-slot-assignment.html",
+      "reason": "Declarative shadow roots: the document parser leaves <template shadowrootmode> as a template instead of attaching a shadow root (t252 r2 M6)."
+    },
+    {
+      "file": "shadow-dom/declarative/declarative-shadow-dom-repeats.html",
+      "reason": "Declarative shadow roots: the document parser leaves <template shadowrootmode> as a template instead of attaching a shadow root (t252 r2 M6)."
+    },
+    {
+      "file": "shadow-dom/declarative/declarative-shadow-dom-slot-assignment-serialization.html",
+      "reason": "Missing API: Element.prototype.setHTMLUnsafe(), Document.parseHTMLUnsafe() and Document.parseHTML() are not implemented (and with them declarative shadow roots from them); Chromium has it."
+    },
+    {
+      "file": "shadow-dom/declarative/declarative-shadow-dom-slot-assignment.html",
+      "reason": "Missing API: Element.prototype.setHTMLUnsafe(), Document.parseHTMLUnsafe() and Document.parseHTML() are not implemented (and with them declarative shadow roots from them); Chromium has it."
+    },
+    {
+      "file": "shadow-dom/declarative/gethtml-ordering.html",
+      "reason": "Declarative shadow roots: the document parser leaves <template shadowrootmode> as a template instead of attaching a shadow root (t252 r2 M6)."
+    },
+    {
+      "file": "shadow-dom/declarative/gethtml.html",
+      "reason": "Missing API: Element.prototype.setHTMLUnsafe(), Document.parseHTMLUnsafe() and Document.parseHTML() are not implemented (and with them declarative shadow roots from them); Chromium has it."
+    },
+    {
+      "file": "shadow-dom/declarative/innerhtml-before-closing-tag.html",
+      "reason": "Declarative shadow roots: the document parser leaves <template shadowrootmode> as a template instead of attaching a shadow root (t252 r2 M6)."
+    },
+    {
+      "file": "shadow-dom/declarative/innerhtml-on-ordinary-template.html",
+      "reason": "Declarative shadow roots: the document parser leaves <template shadowrootmode> as a template instead of attaching a shadow root (t252 r2 M6)."
+    },
+    {
+      "file": "shadow-dom/declarative/move-template-before-closing-tag.html",
+      "reason": "Declarative shadow roots: the document parser leaves <template shadowrootmode> as a template instead of attaching a shadow root (t252 r2 M6)."
+    },
+    {
+      "file": "shadow-dom/declarative/script-access.html",
+      "reason": "Declarative shadow roots: the document parser leaves <template shadowrootmode> as a template instead of attaching a shadow root (t252 r2 M6)."
+    },
+    {
+      "file": "shadow-dom/declarative/tentative/shadowrootadoptedstylesheets/shadowrootadoptedstylesheets-async-fetch-disconnect.html",
+      "reason": "Missing API: shadowrootadoptedstylesheets (tentative) and setHTMLUnsafe() are not implemented; the files that import modules or use import maps can't run in the runner either."
+    },
+    {
+      "file": "shadow-dom/declarative/tentative/shadowrootadoptedstylesheets/shadowrootadoptedstylesheets-async-fetch-duplicate-bare-specifier.html",
+      "reason": "Missing API: shadowrootadoptedstylesheets (tentative) and setHTMLUnsafe() are not implemented; the files that import modules or use import maps can't run in the runner either."
+    },
+    {
+      "file": "shadow-dom/declarative/tentative/shadowrootadoptedstylesheets/shadowrootadoptedstylesheets-async-fetch-duplicate-importmap.html",
+      "reason": "Missing API: shadowrootadoptedstylesheets (tentative) and setHTMLUnsafe() are not implemented; the files that import modules or use import maps can't run in the runner either."
+    },
+    {
+      "file": "shadow-dom/declarative/tentative/shadowrootadoptedstylesheets/shadowrootadoptedstylesheets-async-fetch-duplicate.html",
+      "reason": "Missing API: shadowrootadoptedstylesheets (tentative) and setHTMLUnsafe() are not implemented; the files that import modules or use import maps can't run in the runner either."
+    },
+    {
+      "file": "shadow-dom/declarative/tentative/shadowrootadoptedstylesheets/shadowrootadoptedstylesheets-async-fetch-failure.html",
+      "reason": "Missing API: shadowrootadoptedstylesheets (tentative) and setHTMLUnsafe() are not implemented; the files that import modules or use import maps can't run in the runner either."
+    },
+    {
+      "file": "shadow-dom/declarative/tentative/shadowrootadoptedstylesheets/shadowrootadoptedstylesheets-async-fetch-mutation-clear.html",
+      "reason": "Missing API: shadowrootadoptedstylesheets (tentative) and setHTMLUnsafe() are not implemented; the files that import modules or use import maps can't run in the runner either."
+    },
+    {
+      "file": "shadow-dom/declarative/tentative/shadowrootadoptedstylesheets/shadowrootadoptedstylesheets-async-fetch-mutation-insertrule.html",
+      "reason": "Missing API: shadowrootadoptedstylesheets (tentative) and setHTMLUnsafe() are not implemented; the files that import modules or use import maps can't run in the runner either."
+    },
+    {
+      "file": "shadow-dom/declarative/tentative/shadowrootadoptedstylesheets/shadowrootadoptedstylesheets-async-fetch-mutation-reinsert-same.html",
+      "reason": "Missing API: shadowrootadoptedstylesheets (tentative) and setHTMLUnsafe() are not implemented; the files that import modules or use import maps can't run in the runner either."
+    },
+    {
+      "file": "shadow-dom/declarative/tentative/shadowrootadoptedstylesheets/shadowrootadoptedstylesheets-async-fetch-mutation-reinsert-swap.html",
+      "reason": "Missing API: shadowrootadoptedstylesheets (tentative) and setHTMLUnsafe() are not implemented; the files that import modules or use import maps can't run in the runner either."
+    },
+    {
+      "file": "shadow-dom/declarative/tentative/shadowrootadoptedstylesheets/shadowrootadoptedstylesheets-async-fetch-mutation-remove-middle.html",
+      "reason": "Missing API: shadowrootadoptedstylesheets (tentative) and setHTMLUnsafe() are not implemented; the files that import modules or use import maps can't run in the runner either."
+    },
+    {
+      "file": "shadow-dom/declarative/tentative/shadowrootadoptedstylesheets/shadowrootadoptedstylesheets-async-fetch-mutation-replacesync.html",
+      "reason": "Missing API: shadowrootadoptedstylesheets (tentative) and setHTMLUnsafe() are not implemented; the files that import modules or use import maps can't run in the runner either."
+    },
+    {
+      "file": "shadow-dom/declarative/tentative/shadowrootadoptedstylesheets/shadowrootadoptedstylesheets-async-fetch-ordering.html",
+      "reason": "Missing API: shadowrootadoptedstylesheets (tentative) and setHTMLUnsafe() are not implemented; the files that import modules or use import maps can't run in the runner either."
+    },
+    {
+      "file": "shadow-dom/declarative/tentative/shadowrootadoptedstylesheets/shadowrootadoptedstylesheets-async-fetch-shared.html",
+      "reason": "Missing API: shadowrootadoptedstylesheets (tentative) and setHTMLUnsafe() are not implemented; the files that import modules or use import maps can't run in the runner either."
+    },
+    {
+      "file": "shadow-dom/declarative/tentative/shadowrootadoptedstylesheets/shadowrootadoptedstylesheets-async-fetch.html",
+      "reason": "Missing API: shadowrootadoptedstylesheets (tentative) and setHTMLUnsafe() are not implemented; the files that import modules or use import maps can't run in the runner either."
+    },
+    {
+      "file": "shadow-dom/declarative/tentative/shadowrootadoptedstylesheets/shadowrootadoptedstylesheets-basic.html",
+      "reason": "Missing API: shadowrootadoptedstylesheets (tentative) and setHTMLUnsafe() are not implemented; the files that import modules or use import maps can't run in the runner either."
+    },
+    {
+      "file": "shadow-dom/declarative/tentative/shadowrootadoptedstylesheets/shadowrootadoptedstylesheets-clonenode-async-fetch.html",
+      "reason": "Missing API: shadowrootadoptedstylesheets (tentative) and setHTMLUnsafe() are not implemented; the files that import modules or use import maps can't run in the runner either."
+    },
+    {
+      "file": "shadow-dom/declarative/tentative/shadowrootadoptedstylesheets/shadowrootadoptedstylesheets-fetched-module.html",
+      "reason": "Missing API: shadowrootadoptedstylesheets (tentative) and setHTMLUnsafe() are not implemented; the files that import modules or use import maps can't run in the runner either."
+    },
+    {
+      "file": "shadow-dom/declarative/tentative/shadowrootadoptedstylesheets/shadowrootadoptedstylesheets-idl-absent-and-empty.html",
+      "reason": "Missing API: shadowrootadoptedstylesheets (tentative) and setHTMLUnsafe() are not implemented; the files that import modules or use import maps can't run in the runner either."
+    },
+    {
+      "file": "shadow-dom/declarative/tentative/shadowrootadoptedstylesheets/shadowrootadoptedstylesheets-idl-feature-detection.html",
+      "reason": "Missing API: shadowrootadoptedstylesheets (tentative) and setHTMLUnsafe() are not implemented; the files that import modules or use import maps can't run in the runner either."
+    },
+    {
+      "file": "shadow-dom/declarative/tentative/shadowrootadoptedstylesheets/shadowrootadoptedstylesheets-idl-reflection.html",
+      "reason": "Missing API: shadowrootadoptedstylesheets (tentative) and setHTMLUnsafe() are not implemented; the files that import modules or use import maps can't run in the runner either."
+    },
+    {
+      "file": "shadow-dom/declarative/tentative/shadowrootadoptedstylesheets/shadowrootadoptedstylesheets-invalid-specifier.html",
+      "reason": "Missing API: shadowrootadoptedstylesheets (tentative) and setHTMLUnsafe() are not implemented; the files that import modules or use import maps can't run in the runner either."
+    },
+    {
+      "file": "shadow-dom/declarative/tentative/shadowrootadoptedstylesheets/shadowrootadoptedstylesheets-modulepreload-async.html",
+      "reason": "Missing API: shadowrootadoptedstylesheets (tentative) and setHTMLUnsafe() are not implemented; the files that import modules or use import maps can't run in the runner either."
+    },
+    {
+      "file": "shadow-dom/declarative/tentative/shadowrootadoptedstylesheets/shadowrootadoptedstylesheets-modulepreload-basic.html",
+      "reason": "Missing API: shadowrootadoptedstylesheets (tentative) and setHTMLUnsafe() are not implemented; the files that import modules or use import maps can't run in the runner either."
+    },
+    {
+      "file": "shadow-dom/declarative/tentative/shadowrootadoptedstylesheets/shadowrootadoptedstylesheets-modulepreload-failure.html",
+      "reason": "Missing API: shadowrootadoptedstylesheets (tentative) and setHTMLUnsafe() are not implemented; the files that import modules or use import maps can't run in the runner either."
+    },
+    {
+      "file": "shadow-dom/declarative/tentative/shadowrootadoptedstylesheets/shadowrootadoptedstylesheets-modulepreload-identity.html",
+      "reason": "Missing API: shadowrootadoptedstylesheets (tentative) and setHTMLUnsafe() are not implemented; the files that import modules or use import maps can't run in the runner either."
+    },
+    {
+      "file": "shadow-dom/declarative/tentative/shadowrootadoptedstylesheets/shadowrootadoptedstylesheets-modulepreload-nested.html",
+      "reason": "Missing API: shadowrootadoptedstylesheets (tentative) and setHTMLUnsafe() are not implemented; the files that import modules or use import maps can't run in the runner either."
+    },
+    {
+      "file": "shadow-dom/declarative/tentative/shadowrootadoptedstylesheets/shadowrootadoptedstylesheets-modulepreload-ordering.html",
+      "reason": "Missing API: shadowrootadoptedstylesheets (tentative) and setHTMLUnsafe() are not implemented; the files that import modules or use import maps can't run in the runner either."
+    },
+    {
+      "file": "shadow-dom/declarative/tentative/shadowrootadoptedstylesheets/shadowrootadoptedstylesheets-modulepreload-shared.html",
+      "reason": "Missing API: shadowrootadoptedstylesheets (tentative) and setHTMLUnsafe() are not implemented; the files that import modules or use import maps can't run in the runner either."
+    },
+    {
+      "file": "shadow-dom/declarative/tentative/shadowrootadoptedstylesheets/shadowrootadoptedstylesheets-multiple.html",
+      "reason": "Missing API: shadowrootadoptedstylesheets (tentative) and setHTMLUnsafe() are not implemented; the files that import modules or use import maps can't run in the runner either."
+    },
+    {
+      "file": "shadow-dom/declarative/tentative/shadowrootadoptedstylesheets/shadowrootadoptedstylesheets-nested-async.html",
+      "reason": "Missing API: shadowrootadoptedstylesheets (tentative) and setHTMLUnsafe() are not implemented; the files that import modules or use import maps can't run in the runner either."
+    },
+    {
+      "file": "shadow-dom/declarative/tentative/shadowrootadoptedstylesheets/shadowrootadoptedstylesheets-nested-sync.html",
+      "reason": "Missing API: shadowrootadoptedstylesheets (tentative) and setHTMLUnsafe() are not implemented; the files that import modules or use import maps can't run in the runner either."
+    },
+    {
+      "file": "shadow-dom/declarative/tentative/shadowrootadoptedstylesheets/shadowrootadoptedstylesheets-placeholder-identity.html",
+      "reason": "Missing API: shadowrootadoptedstylesheets (tentative) and setHTMLUnsafe() are not implemented; the files that import modules or use import maps can't run in the runner either."
+    },
+    {
+      "file": "shadow-dom/declarative/tentative/shadowrootadoptedstylesheets/shadowrootadoptedstylesheets-same-document.html",
+      "reason": "Missing API: shadowrootadoptedstylesheets (tentative) and setHTMLUnsafe() are not implemented; the files that import modules or use import maps can't run in the runner either."
+    },
+    {
+      "file": "shadow-dom/declarative/tentative/shadowrootadoptedstylesheets/shadowrootadoptedstylesheets-serialization.html",
+      "reason": "Missing API: shadowrootadoptedstylesheets (tentative) and setHTMLUnsafe() are not implemented; the files that import modules or use import maps can't run in the runner either."
+    },
+    {
+      "file": "html/syntax/speculative-charset/speculative-script.tentative.html",
+      "reason": "Speculative charset detection: the file waits for a load the WPT server and a byte decoder drive, and times out."
     }
   ]
 }
