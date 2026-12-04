@@ -803,6 +803,16 @@ export function isFormAssociatedElement(element: Element): element is HTMLElemen
 const formNamedProperties = new WeakMap<HTMLElement, Set<string>>();
 
 export function syncAssociatedFormNamedProperties(element: HTMLElement): void {
+  // Runs after a name or id change: a checked radio that a new name puts in a group with
+  // another checked radio unchecks it, as in Chromium.
+  if (
+    element instanceof HTMLInputElement &&
+    element.type === "radio" &&
+    element.checked &&
+    element.name
+  ) {
+    setCheckedness(element, true);
+  }
   const form = sharedHTMLElementMember(element, "form");
   if (form instanceof HTMLElement) {
     syncFormNamedProperties(form);

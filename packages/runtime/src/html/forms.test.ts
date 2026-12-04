@@ -1986,3 +1986,18 @@ it("returns one live validity object per control", () => {
   expect([validity.valid, validity.valueMissing]).toEqual([true, false]);
   expect(input.validationMessage).toBe("");
 });
+
+it("unchecks a group's checked radio when a checked radio is renamed into it", () => {
+  const window = new Window();
+  const { document } = window;
+  document.body.innerHTML =
+    "<input type=radio name=g id=a checked><input type=radio name=h id=b checked>";
+  const [a, b] = ["a", "b"].map((id) => document.getElementById(id) as HTMLInputElement);
+  b.name = "g";
+  expect([a.checked, b.checked]).toEqual([false, true]);
+  a.checked = true;
+  a.setAttribute("name", "zz");
+  b.checked = true;
+  a.setAttribute("name", "g");
+  expect([a.checked, b.checked]).toEqual([true, false]);
+});
