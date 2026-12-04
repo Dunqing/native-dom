@@ -1,0 +1,27 @@
+{
+  "task": "t319",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "c5a2ccd1",
+  "landed_range": "e8c62982..c5a2ccd1 on main (7 commits: d4d88e61 insertion depth, d70f6410 class/node indexes, 5a780324 fragment parse in place, 494b77a9 inline handler hint, 7ab5dfac long string args, 78f203e8 native hasAttribute, c5a2ccd1 WPT record)",
+  "gate": "passed on c5a2ccd1 (rebased on e8c62982): AGENTS.md workspace gate + native-core-layout and native-core-package jobs + release:packages:pack. Also passed on d10d593 and cd7b11c before the rebases.",
+  "summary": [
+    "Done condition, release --features layout, base b1fd47f vs head (same tree as c5a2ccd1's F19 commits), 2 rotated rounds on an idle machine: 32,000 nested spans 59 ms -> 9-10 ms (flat 14 ms); appendChild+removeChild of a leaf at depth 1/32/256: 0.51/0.96/2.8 us -> 0.50-0.55/0.55-0.61/0.55-0.58 us; setAttribute('class') with 31 Tailwind classes 15.7 us -> 0.42 us (title 0.19 us); freeing 20,000 of 200,000 old nodes 4.3 s -> 8.8 ms (reclaim alone 9.3 ms); innerHTML = '' 0.87-1.0 us -> 0.09-0.10 us, unaffected by 1,000 <style> in head on both sides.",
+    "Other findings: R1-12 removing a class entry from the newest end 15 us -> 0.11 us at 80,000 sharers, from the oldest 14 -> 6 us (still moves the list); R1-21 the on* hint now turns off when the last inline handler is freed; U6 long string args read with one copy (2,000 B 699 -> 336 ns, 20,000 B 4.9 -> 1.45 us; innerHTML/insertAdjacentHTML markup and window name lookups use StrArg); D:low-10 native hasAttribute (2,000 B value 505 -> 113 ns, short 123 -> 105 ns), removeAttribute reads the old value only for observers/custom elements.",
+    "Dropped: B:r2-H4 head walk doesn't reproduce on main (F01's pointer fix); the fragment entry points now refresh head/body only when the document or its root takes nodes. Not done (low): B:r2-M12 serializer, B:r2-L6 arena reserve (risks peak memory), B:r2-L10 parse allocations, the rest of B:r4-L7 (liveRange array, nodeValue clone: runtime-side shapes), T270:2 (optional, no suite reaches it).",
+    "Screen (release layout,alloc-counter, base b1fd47f vs head cd7b11c, 3 runs): no CHANGED row; parse 2 fewer Rust allocations per op; JS bytes, retained bytes unchanged. Suite timing and peak PSS not run, per the user's lower-usage rule (screen first, slices only for a 20%+ change); the changes are microbenchmark wins and the screen shows no allocation increase.",
+    "WPT full manifest on cd7b11c: 99,405/106,673 pass; gained css/cssom/css-style-reparse.html 'style.innerHTML modification' (empty markup no longer reparses an empty <style>, as Chromium), recorded in c5a2ccd1 (pass-counts.json only). NodeList-static-length-getter-tampered-2.html ran to a pass instead of its '(harness)' record on base b1fd47f too in this container: environmental, record kept, not updated.",
+    "Unsafe: read_long_string in napi_helpers.rs (N-API FFI next to StrArg's existing unsafe), SAFETY comments + debug_assert, A/B gain above. Regression tests: native (childless insertion vs self/shadow/template, class diff cases + 3,000-step random property test, freeing at front/middle/end, handler hint, empty fragments incl. html context) and runtime (childless hosts/deep chains, hasAttribute/removeAttribute incl. pending init, long non-ASCII/lone-surrogate values). CI disabled until release."
+  ],
+  "gotchas": [
+    "An empty fragment parse in an html-element context still creates <head> and <body> (insertion mode 'before head'); only that context can't take the empty-markup shortcut.",
+    "A WPT folder run with --update-pass-counts rewrites tests/compat/wpt/report.json with only that folder (and only the DOMs run); commit pass-counts.json alone or regenerate report.json from a full run.",
+    "A container restart mid-gate kills it with no 'failed' line: the log just stops; rerun from the step it was on.",
+    "Rebased work can't go back to its wip branch without a force-push: pushed as wip/perf-2-t319-r1, -r2, -r3."
+  ],
+  "follow_ups": [
+    "Runtime classList.toggle with 31 classes costs ~5.6 us (DOMTokenList parsing in JS) against 0.42 us for the native class write: a runtime follow-up.",
+    "Class index removal from the oldest entries of a list shared by tens of thousands still moves the list (6 us at 80,000); an order-keeping O(1) removal needs another structure (memory cost)."
+  ],
+  "wip_branch": "wip/perf-2-t319-r3 (also -r1, -r2 and wip/perf-2-t319 with older states; all landed or superseded, for the user to delete)"
+}
