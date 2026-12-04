@@ -359,10 +359,13 @@ fn compute(
         tag,
         "td" | "th" | "tr" | "thead" | "tbody" | "tfoot" | "col" | "colgroup"
     );
+    // `<canvas>` isn't among them: its width and height attributes set its natural size
+    // and give it an aspect ratio only (HTML's rendering section, Chromium's
+    // `HTMLCanvasElement`).
     let is_embedded = is_image_input
         || matches!(
             tag,
-            "iframe" | "embed" | "video" | "object" | "img" | "marquee" | "canvas"
+            "iframe" | "embed" | "video" | "object" | "img" | "marquee"
         );
     // A table's border attribute: a non-negative integer, 1 when it isn't one (Chromium's
     // `ParseBorderWidthAttribute`).
@@ -375,6 +378,10 @@ fn compute(
         .then(|| attr("frame"))
         .flatten()
         .and_then(frame_sides);
+
+    if let Some(ratio) = attribute_aspect_ratio(tag, is_image_input, attrs) {
+        hints.css("aspect-ratio", &ratio);
+    }
 
     for (name, value) in attrs {
         let name = &**name;
@@ -630,6 +637,32 @@ fn compute(
         cell_borders(&mut cell, attrs, table_border.is_some_and(|w| w > 0));
     }
     (hints.finish(), cell.finish())
+}
+
+/// The `aspect-ratio: auto w / h` hint the width and height attributes give an `<img>`,
+/// `<video>`, `<input type=image>` (both absolute lengths, as the rules for parsing
+/// dimension values read them) or `<canvas>` (both non-negative integers), as Chromium's
+/// `ApplyAspectRatioToStyle` and `ApplyIntegerAspectRatioToStyle` map them. A zero side
+/// still maps; the degenerate ratio behaves as `auto`.
+fn attribute_aspect_ratio(
+    tag: &str,
+    is_image_input: bool,
+    attrs: &[(LocalName, String)],
+) -> Option<String> {
+    let (width, height) = (find_attr(attrs, "width")?, find_attr(attrs, "height")?);
+    let (width, height) = if tag == "canvas" {
+        (parse_pixels(width)? as f32, parse_pixels(height)? as f32)
+    } else if is_image_input || matches!(tag, "img" | "video") {
+        use style::servo::attr::{parse_length, LengthOrPercentageOrAuto};
+        let absolute = |value| match parse_length(value) {
+            LengthOrPercentageOrAuto::Length(length) => Some(length.to_f32_px()),
+            _ => None,
+        };
+        (absolute(width)?, absolute(height)?)
+    } else {
+        return None;
+    };
+    Some(format!("auto {width} / {height}"))
 }
 
 fn svg_hints(hints: &mut Hints, tag: &str, attrs: &[(LocalName, String)]) {

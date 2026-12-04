@@ -68,7 +68,7 @@ impl LayoutPass<'_> {
     #[inline]
     pub(crate) fn style(&self, node: NodeId) -> BoxStyle<'_> {
         let b = &self.engine.boxes[usize::from(node)];
-        TaffyStyloStyle::new(&*b.style, b.flags)
+        TaffyStyloStyle::new(b.layout_style.as_deref().unwrap_or(&*b.style), b.flags)
     }
 
     #[inline]

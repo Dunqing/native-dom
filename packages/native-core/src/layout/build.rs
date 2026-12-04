@@ -188,6 +188,9 @@ impl Builder<'_> {
             b.flags |= StyleFlags::IS_BUTTON;
         }
         b.replaced = replaced;
+        if replaced.is_some_and(|r| replaced::overrides_aspect_ratio(r, &b.style)) {
+            b.layout_style = Some(self.styles.without_aspect_ratio(&b.style));
+        }
         if matches!(
             replaced,
             Some(replaced::Replaced::TextField { .. } | replaced::Replaced::TextArea { .. })

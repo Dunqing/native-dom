@@ -1039,3 +1039,85 @@ fn geometry_reports_effective_zoom() {
     assert_eq!((n.zoom, n.width, n.height), (2.5, 25.0, 25.0));
     assert_eq!(geometry("o").zoom, 1.0);
 }
+
+/// A replaced element with `width` and `height` attributes keeps their ratio when CSS sets
+/// one dimension or constrains it (Tailwind's preflight: `max-width: 100%; height: auto`).
+/// Sizes from Chromium 158.
+#[test]
+fn replaced_elements_keep_their_ratio_under_css_sizes() {
+    let doc = layout(
+        "<div style='width:300px'><img id=a width=600 height=400>\
+           <canvas id=c width=600 height=300></canvas><img id=s width=100 height=50>\
+           <video id=v width=600 height=300></video></div>\
+         <div style='width:100px'><img id=w width=200 height=100 class=free style='width:100px'>\
+           <img id=mh width=200 height=100 class=free style='width:100px;max-height:20px'>\
+           <img id=h width=200 height=100 class=free style='height:40px;width:auto'>\
+           <img id=mn width=200 height=100 class=free style='max-width:100px;min-height:80px'>\
+           <img id=bb width=200 height=100 class=free style='box-sizing:border-box;padding:10px;width:100px'>\
+           <canvas id=cw width=600 height=300 style='width:100%;height:auto'></canvas></div>\
+         <div style='display:grid;grid-template-columns:120px'><img id=g width=200 height=100 class=free style='max-width:100%'></div>",
+        "body { margin: 0 } div > :is(img, canvas, video) { display: block } \
+         .free { height: auto } \
+         div:first-child > * { max-width: 100%; height: auto }",
+    );
+    assert_eq!(doc.rect("a"), (0.0, 0.0, 300.0, 200.0));
+    assert_eq!(doc.rect("c"), (0.0, 200.0, 300.0, 150.0));
+    assert_eq!(doc.rect("s"), (0.0, 350.0, 100.0, 50.0));
+    assert_eq!(doc.rect("v").2..doc.rect("v").3, 300.0..150.0);
+    let size = |id| {
+        let (_, _, w, h) = doc.rect(id);
+        (w, h)
+    };
+    assert_eq!(size("w"), (100.0, 50.0));
+    assert_eq!(size("mh"), (100.0, 20.0));
+    assert_eq!(size("h"), (80.0, 40.0));
+    assert_eq!(size("mn"), (100.0, 80.0));
+    assert_eq!(size("bb"), (100.0, 60.0));
+    assert_eq!(size("cw"), (100.0, 50.0));
+    assert_eq!(size("g"), (120.0, 60.0));
+}
+
+/// Taffy's flex layout would take a ratio-transferred height as definite: an image that
+/// flex shrinks or grows keeps its ratio at its flexed width (Chromium 158).
+#[test]
+fn flexed_images_keep_their_ratio() {
+    let doc = layout(
+        "<div style='display:flex;width:300px;align-items:flex-start'>\
+           <img id=s width=400 height=100 style='flex:1;min-width:0;height:auto'></div>\
+         <div style='display:flex;width:300px;align-items:flex-start'>\
+           <img id=g width=100 height=50 style='flex:1;height:auto'></div>",
+        "body { margin: 0 }",
+    );
+    assert_eq!(doc.rect("s"), (0.0, 0.0, 300.0, 75.0));
+    assert_eq!(doc.rect("g"), (0.0, 75.0, 300.0, 150.0));
+}
+
+/// The width and height attributes hint `aspect-ratio: auto w / h` on images, videos,
+/// image inputs and canvases (Chromium 158), and no longer map to a canvas's CSS size.
+#[test]
+fn dimension_attributes_hint_an_aspect_ratio() {
+    let doc = layout(
+        "<img id=i width=200 height=100><img id=z width=200 height=0>\
+         <img id=p width=50% height=100><img id=o width=200>\
+         <video id=v width=200 height=100></video><input id=b type=image width=200 height=100>\
+         <canvas id=c width=200 height=100></canvas><iframe id=f width=200 height=100></iframe>",
+        "",
+    );
+    let ratio = |id| {
+        doc.styles
+            .value(&doc.store, doc.id(id), "aspect-ratio")
+            .unwrap()
+    };
+    assert_eq!(ratio("i"), "auto 200 / 100");
+    assert_eq!(ratio("z"), "auto 200 / 0");
+    assert_eq!(ratio("p"), "auto");
+    assert_eq!(ratio("o"), "auto");
+    assert_eq!(ratio("v"), "auto 200 / 100");
+    assert_eq!(ratio("b"), "auto 200 / 100");
+    assert_eq!(ratio("c"), "auto 200 / 100");
+    assert_eq!(ratio("f"), "auto");
+    // The canvas's specified width stays `auto`: its natural size gives it 200px.
+    let width = doc.styles.value(&doc.store, doc.id("c"), "width").unwrap();
+    assert_eq!(width, "auto");
+    assert_eq!(doc.rect("c").2, 200.0);
+}

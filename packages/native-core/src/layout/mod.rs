@@ -55,6 +55,10 @@ pub(crate) struct LBox {
     pub node: Option<NodeId>,
     pub kind: Kind,
     pub style: Arc<ComputedValues>,
+    /// The style Taffy lays the box out with when it differs from `style`: an image's
+    /// without the `aspect-ratio` its natural ratio overrides
+    /// ([`crate::stylo::StyleEngine::without_aspect_ratio`]).
+    pub layout_style: Option<Arc<ComputedValues>>,
     pub flags: StyleFlags,
     /// The box this box is a child of in the box tree.
     pub parent: u32,
@@ -100,6 +104,7 @@ impl LBox {
             node,
             kind,
             style,
+            layout_style: None,
             flags: StyleFlags::empty(),
             parent,
             children: Vec::new(),

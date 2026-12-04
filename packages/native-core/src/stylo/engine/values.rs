@@ -343,6 +343,23 @@ impl StyleEngine {
         )
     }
 
+    /// `style` with `aspect-ratio: auto`: the style layout gives Taffy for an image whose
+    /// natural ratio overrides the `auto w / h` ratio its width and height attributes
+    /// hint. Taffy's flex and grid algorithms would otherwise treat a size the ratio
+    /// transfers from the specified width as definite; the image's own layout applies the
+    /// ratio instead (`layout/replaced.rs`).
+    #[cfg(feature = "layout")]
+    pub fn without_aspect_ratio(&self, style: &ComputedValues) -> Arc<ComputedValues> {
+        let mut builder = style::properties::StyleBuilder::for_derived_style(
+            self.stylist.device(),
+            Some(&self.stylist),
+            style,
+            None,
+        );
+        builder.set_aspect_ratio(style::values::computed::position::AspectRatio::auto());
+        builder.build()
+    }
+
     /// The resolved value of `property` for an element synced by the last flush, or
     /// `None` when the element is not in the styled tree.
     pub fn value(&self, store: &DocumentStore, id: NodeId, property: &str) -> Option<String> {

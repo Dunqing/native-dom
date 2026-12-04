@@ -100,9 +100,10 @@ pub(crate) fn classify(
                 ratio,
             }
         }
+        // A canvas's width and height are non-negative integers (`10.5` is 10).
         "canvas" => Replaced::Image {
-            width: Some(attr_px(store, id, "width").unwrap_or(300.0)),
-            height: Some(attr_px(store, id, "height").unwrap_or(150.0)),
+            width: Some(attr_px(store, id, "width").map_or(300.0, f32::trunc)),
+            height: Some(attr_px(store, id, "height").map_or(150.0, f32::trunc)),
             default_width: 300.0,
             default_height: 150.0,
             ratio: None,
@@ -318,7 +319,17 @@ pub(crate) fn compute(
         (_, Some(placeholder)) => placeholder,
         _ => "",
     };
-    let mut output = compute_leaf_layout(inputs, &style, resolve_calc, |known, available| {
+    // An image sizes itself from its aspect ratio and min/max constraints, which the leaf
+    // layout below doesn't transfer through.
+    let image_size = image_used_size(replaced, &b.style, &style, inputs, &font, line);
+    let leaf_inputs = match image_size {
+        Some(size) => LayoutInput {
+            known_dimensions: size.map(Some),
+            ..inputs
+        },
+        None => inputs,
+    };
+    let mut output = compute_leaf_layout(leaf_inputs, &style, resolve_calc, |known, available| {
         let intrinsic = if content_sized {
             content_size(replaced, sizing_text, known, available, &font, line)
         } else {
@@ -358,6 +369,9 @@ pub(crate) fn compute(
         });
         Size { width, height }
     });
+    if let Some(size) = image_size {
+        output.size = size;
+    }
     // A text control's value is its scrollable content (scrollWidth, scrollHeight).
     if let Some(text) = pass.lbox(node).control_text.as_deref() {
         use taffy::{CoreStyle as _, ResolveOrZero as _};
@@ -405,6 +419,180 @@ pub(crate) fn compute(
         output.baselines.last = Some(baseline);
     }
     output
+}
+
+/// The natural aspect ratio of an image: its natural width over its natural height, or an
+/// `<svg>`'s viewBox ratio.
+fn natural_ratio(replaced: Replaced) -> Option<f32> {
+    match replaced {
+        Replaced::Image {
+            width: Some(w),
+            height: Some(h),
+            ..
+        } if h > 0.0 => Some(w / h),
+        Replaced::Image { ratio, .. } => ratio,
+        _ => None,
+    }
+}
+
+/// Whether an image's natural ratio overrides the `aspect-ratio: auto r` its style has (as
+/// the width and height attributes hint), so its layout style leaves the ratio out.
+pub(crate) fn overrides_aspect_ratio(
+    replaced: Replaced,
+    style: &style::properties::ComputedValues,
+) -> bool {
+    let css = style.get_position().aspect_ratio;
+    css.auto
+        && !matches!(
+            css.ratio,
+            style::values::generics::position::PreferredRatio::None
+        )
+        && natural_ratio(replaced).is_some()
+}
+
+/// The used border-box size of an image laid out at its inherent size (CSS 2.1 §10.3.2,
+/// §10.6.2 and §10.4, with CSS Sizing 4's `aspect-ratio`): an `auto` dimension follows
+/// the other through the aspect ratio, then its own min/max constraints; with both `auto`
+/// the natural size meets the constraints through the ratio. The ratio is the natural one
+/// unless `aspect-ratio` names another (`auto r` only for an image without one). `None`
+/// for other boxes, intrinsic sizing, and a non-`auto` ratio on a border box with
+/// padding or borders, which the leaf layout handles.
+fn image_used_size(
+    replaced: Replaced,
+    computed: &style::properties::ComputedValues,
+    style: &super::tree::BoxStyle<'_>,
+    inputs: LayoutInput,
+    font: &FontMetrics,
+    line: f32,
+) -> Option<Size<f32>> {
+    use taffy::{CoreStyle as _, MaybeMath as _, MaybeResolve as _, ResolveOrZero as _};
+    if !matches!(replaced, Replaced::Image { .. })
+        || inputs.sizing_mode != taffy::SizingMode::InherentSize
+    {
+        return None;
+    }
+    let parent = inputs.parent_size;
+    let padding = style.padding().resolve_or_zero(parent.width, resolve_calc);
+    let border = style.border().resolve_or_zero(parent.width, resolve_calc);
+    let inset = Size {
+        width: padding.left + padding.right + border.left + border.right,
+        height: padding.top + padding.bottom + border.top + border.bottom,
+    };
+    let border_box = style.box_sizing() == taffy::BoxSizing::BorderBox;
+    let css = computed.get_position().aspect_ratio;
+    let ratio = match (css.auto, natural_ratio(replaced)) {
+        (true, Some(natural)) => Some(natural),
+        (auto, natural) => match stylo_taffy::convert::aspect_ratio(css) {
+            Some(_) if !auto && border_box && (inset.width > 0.0 || inset.height > 0.0) => {
+                return None
+            }
+            Some(r) => Some(r),
+            None => natural,
+        },
+    }
+    .filter(|r| r.is_finite() && *r > 0.0);
+    let content =
+        |v: Option<f32>, inset: f32| v.map(|v| if border_box { (v - inset).max(0.0) } else { v });
+    let size = style.size().maybe_resolve(parent, resolve_calc);
+    let min = style.min_size().maybe_resolve(parent, resolve_calc);
+    let max = style.max_size().maybe_resolve(parent, resolve_calc);
+    let min_w = content(min.width, inset.width).unwrap_or(0.0);
+    let min_h = content(min.height, inset.height).unwrap_or(0.0);
+    let max_w = content(max.width, inset.width)
+        .unwrap_or(f32::INFINITY)
+        .max(min_w);
+    let max_h = content(max.height, inset.height)
+        .unwrap_or(f32::INFINITY)
+        .max(min_h);
+    let known = inputs.known_dimensions;
+    let width = known.width.map(|w| (w - inset.width).max(0.0)).or_else(|| {
+        content(size.width, inset.width).map(|w| w.maybe_clamp(Some(min_w), Some(max_w)))
+    });
+    let height = known
+        .height
+        .map(|h| (h - inset.height).max(0.0))
+        .or_else(|| {
+            content(size.height, inset.height).map(|h| h.maybe_clamp(Some(min_h), Some(max_h)))
+        });
+    let natural = || {
+        let natural = intrinsic_size(replaced, font, line, computed);
+        // With only a ratio, an auto width fills the available width, as Chromium sizes an
+        // <svg> that has a viewBox but no width or height.
+        match (replaced, ratio, inputs.available_space.width) {
+            (
+                Replaced::Image {
+                    width: None,
+                    height: None,
+                    ratio: Some(_),
+                    ..
+                },
+                Some(r),
+                taffy::AvailableSpace::Definite(available),
+            ) => {
+                let w = (available - inset.width).max(0.0);
+                Size {
+                    width: w,
+                    height: w / r,
+                }
+            }
+            _ => natural,
+        }
+    };
+    let (w, h) = match (width, height) {
+        (Some(w), Some(h)) => (w, h),
+        (Some(w), None) => {
+            let h = ratio.map_or_else(|| natural().height, |r| w / r);
+            (w, h.max(min_h).min(max_h))
+        }
+        (None, Some(h)) => {
+            let w = ratio.map_or_else(|| natural().width, |r| h * r);
+            (w.max(min_w).min(max_w), h)
+        }
+        (None, None) => {
+            let Size {
+                width: w,
+                height: h,
+            } = natural();
+            match ratio {
+                Some(_) if w > 0.0 && h > 0.0 => {
+                    constrain_with_ratio(w, h, min_w, max_w, min_h, max_h)
+                }
+                _ => (w.max(min_w).min(max_w), h.max(min_h).min(max_h)),
+            }
+        }
+    };
+    Some(Size {
+        width: w + inset.width,
+        height: h + inset.height,
+    })
+}
+
+/// CSS 2.1 §10.4's table: the size of a replaced box with `auto` width and height, natural
+/// size `w`x`h`, under min/max constraints (each max at least its min), keeping the ratio
+/// where the constraints allow.
+fn constrain_with_ratio(
+    w: f32,
+    h: f32,
+    min_w: f32,
+    max_w: f32,
+    min_h: f32,
+    max_h: f32,
+) -> (f32, f32) {
+    let (wide, narrow) = (w > max_w, w < min_w);
+    let (tall, short) = (h > max_h, h < min_h);
+    match (wide, narrow, tall, short) {
+        (true, _, true, _) if max_w / w <= max_h / h => (max_w, (max_w * h / w).max(min_h)),
+        (true, _, true, _) => ((max_h * w / h).max(min_w), max_h),
+        (_, true, _, true) if min_w / w <= min_h / h => ((min_h * w / h).min(max_w), min_h),
+        (_, true, _, true) => (min_w, (min_w * h / w).min(max_h)),
+        (_, true, true, _) => (min_w, max_h),
+        (true, _, _, true) => (max_w, min_h),
+        (true, ..) => (max_w, (max_w * h / w).max(min_h)),
+        (_, true, ..) => (min_w, (min_w * h / w).min(max_h)),
+        (.., true, _) => ((max_h * w / h).max(min_w), max_h),
+        (.., true) => ((min_h * w / h).min(max_w), min_h),
+        _ => (w, h),
+    }
 }
 
 /// Whether a box's (carried) `field-sizing` is `content`.

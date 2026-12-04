@@ -102,6 +102,20 @@ results are brought to Chromium's values and what still differs.
   a bit set when boxes are placed, so hit tests and geometry reads don't walk
   ancestors.
 
+- **Replaced sizes.** An image (`img`, `canvas`, `video`, an `<svg>` with a
+  `viewBox`) resolves its used size itself (`image_used_size` in
+  `layout/replaced.rs`): an `auto` dimension follows the other through the
+  aspect ratio, then its own min/max constraints, and with both `auto` the
+  natural size meets the constraints through CSS 2.1 §10.4's table. The `width`
+  and `height` attributes hint `aspect-ratio: auto w / h` on `img`, `video`,
+  `input type=image` and `canvas` (whose attributes no longer map to its CSS
+  size), as Chromium's `ApplyAspectRatioToStyle` does. Taffy's flex and grid
+  algorithms take a size the ratio transfers from the specified width as
+  definite before flexing (a `flex: 1` image 400 px wide shrunk to 300 px stays
+  100 px tall where Chromium gives 75), so Taffy lays such an image out with a
+  copy of its style without the ratio (`LBox::layout_style`, one pointer per
+  box), and the image's own layout applies its natural ratio, which overrides
+  `auto w / h` anyway.
 ## Known differences
 
 - Taffy resolves percentages and distributes flex space in floats, so an offset
