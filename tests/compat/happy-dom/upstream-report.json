@@ -4,7 +4,7 @@
     "license": "MIT",
     "commit": "cd6f87ff6bcf9636294272e49c8265d12d8439ec"
   },
-  "generatedAt": "2026-12-04T03:07:01.578Z",
+  "generatedAt": "2026-12-04T05:34:01.722Z",
   "runner": {
     "command": "scripts/happy-dom-upstream-compat.mjs",
     "areas": [
@@ -40,8 +40,8 @@
     "areas": 21,
     "files": 211,
     "total": 5463,
-    "pass": 5207,
-    "expectedFail": 256,
+    "pass": 5102,
+    "expectedFail": 361,
     "outOfScope": 0,
     "unexpectedFail": 0,
     "skipped": 0
@@ -53,8 +53,8 @@
       "files": 167,
       "tests": {
         "total": 4020,
-        "pass": 3853,
-        "expectedFail": 167,
+        "pass": 3849,
+        "expectedFail": 171,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
@@ -62,12 +62,12 @@
     },
     {
       "path": "packages/happy-dom/test/dom",
-      "status": "pass",
+      "status": "expected-fail",
       "files": 8,
       "tests": {
         "total": 259,
-        "pass": 259,
-        "expectedFail": 0,
+        "pass": 162,
+        "expectedFail": 97,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
@@ -144,8 +144,8 @@
       "files": 4,
       "tests": {
         "total": 449,
-        "pass": 423,
-        "expectedFail": 26,
+        "pass": 420,
+        "expectedFail": 29,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
@@ -153,12 +153,12 @@
     },
     {
       "path": "packages/happy-dom/test/range",
-      "status": "pass",
+      "status": "expected-fail",
       "files": 1,
       "tests": {
         "total": 34,
-        "pass": 34,
-        "expectedFail": 0,
+        "pass": 33,
+        "expectedFail": 1,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
@@ -327,19 +327,25 @@
         "area": "packages/happy-dom/test/nodes",
         "status": "expected-fail",
         "category": "behavior-mismatch",
-        "count": 135
+        "count": 138
+      },
+      {
+        "area": "packages/happy-dom/test/dom",
+        "status": "expected-fail",
+        "category": "behavior-mismatch",
+        "count": 87
+      },
+      {
+        "area": "packages/happy-dom/test/window",
+        "status": "expected-fail",
+        "category": "behavior-mismatch",
+        "count": 27
       },
       {
         "area": "packages/happy-dom/test/nodes",
         "status": "expected-fail",
         "category": "missing-api",
         "count": 26
-      },
-      {
-        "area": "packages/happy-dom/test/window",
-        "status": "expected-fail",
-        "category": "behavior-mismatch",
-        "count": 24
       },
       {
         "area": "packages/happy-dom/test/query-selector",
@@ -366,13 +372,19 @@
         "count": 8
       },
       {
-        "area": "packages/happy-dom/test/event",
+        "area": "packages/happy-dom/test/dom",
         "status": "expected-fail",
-        "category": "runtime-error",
-        "count": 6
+        "category": "missing-api",
+        "count": 7
       },
       {
         "area": "packages/happy-dom/test/nodes",
+        "status": "expected-fail",
+        "category": "runtime-error",
+        "count": 7
+      },
+      {
+        "area": "packages/happy-dom/test/event",
         "status": "expected-fail",
         "category": "runtime-error",
         "count": 6
@@ -382,6 +394,12 @@
         "status": "expected-fail",
         "category": "behavior-mismatch",
         "count": 5
+      },
+      {
+        "area": "packages/happy-dom/test/dom",
+        "status": "expected-fail",
+        "category": "runtime-error",
+        "count": 3
       },
       {
         "area": "packages/happy-dom/test/html-parser",
@@ -414,6 +432,12 @@
         "count": 1
       },
       {
+        "area": "packages/happy-dom/test/range",
+        "status": "expected-fail",
+        "category": "behavior-mismatch",
+        "count": 1
+      },
+      {
         "area": "packages/happy-dom/test/selection",
         "status": "expected-fail",
         "category": "runtime-error",
@@ -422,10 +446,22 @@
     ],
     "byFile": [
       {
+        "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+        "status": "expected-fail",
+        "category": "behavior-mismatch",
+        "count": 47
+      },
+      {
+        "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrixReadOnly.test.ts",
+        "status": "expected-fail",
+        "category": "behavior-mismatch",
+        "count": 39
+      },
+      {
         "file": "packages/happy-dom/test/window/BrowserWindow.test.ts",
         "status": "expected-fail",
         "category": "behavior-mismatch",
-        "count": 24
+        "count": 27
       },
       {
         "file": "packages/happy-dom/test/nodes/html-input-element/HTMLInputElement.test.ts",
@@ -500,6 +536,12 @@
         "count": 7
       },
       {
+        "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+        "status": "expected-fail",
+        "category": "missing-api",
+        "count": 6
+      },
+      {
         "file": "packages/happy-dom/test/nodes/html-table-cell-element/HTMLTableCellElement.test.ts",
         "status": "expected-fail",
         "category": "behavior-mismatch",
@@ -510,6 +552,12 @@
         "status": "expected-fail",
         "category": "behavior-mismatch",
         "count": 6
+      },
+      {
+        "file": "packages/happy-dom/test/nodes/element/Element.test.ts",
+        "status": "expected-fail",
+        "category": "behavior-mismatch",
+        "count": 5
       },
       {
         "file": "packages/happy-dom/test/nodes/html-dialog-element/HTMLDialogElement.test.ts",
@@ -572,6 +620,12 @@
         "count": 3
       },
       {
+        "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrixReadOnly.test.ts",
+        "status": "expected-fail",
+        "category": "runtime-error",
+        "count": 2
+      },
+      {
         "file": "packages/happy-dom/test/event/DataTransfer.test.ts",
         "status": "expected-fail",
         "category": "runtime-error",
@@ -579,12 +633,6 @@
       },
       {
         "file": "packages/happy-dom/test/html-parser/HTMLParser.malformedHTML.test.ts",
-        "status": "expected-fail",
-        "category": "behavior-mismatch",
-        "count": 2
-      },
-      {
-        "file": "packages/happy-dom/test/nodes/element/Element.test.ts",
         "status": "expected-fail",
         "category": "behavior-mismatch",
         "count": 2
@@ -680,45 +728,21 @@
         "count": 1
       },
       {
-        "file": "packages/happy-dom/test/event/DataTransfer.test.ts",
+        "file": "packages/happy-dom/test/dom/DOMRectList.test.ts",
         "status": "expected-fail",
         "category": "behavior-mismatch",
         "count": 1
       },
       {
-        "file": "packages/happy-dom/test/event/Event.test.ts",
-        "status": "expected-fail",
-        "category": "behavior-mismatch",
-        "count": 1
-      },
-      {
-        "file": "packages/happy-dom/test/html-parser/HTMLParser.test.ts",
-        "status": "expected-fail",
-        "category": "behavior-mismatch",
-        "count": 1
-      },
-      {
-        "file": "packages/happy-dom/test/nodes/html-canvas-element/OffscreenCanvas.test.ts",
-        "status": "expected-fail",
-        "category": "behavior-mismatch",
-        "count": 1
-      },
-      {
-        "file": "packages/happy-dom/test/nodes/html-details-element/HTMLDetailsElement.test.ts",
+        "file": "packages/happy-dom/test/dom/DOMRectList.test.ts",
         "status": "expected-fail",
         "category": "missing-api",
         "count": 1
       },
       {
-        "file": "packages/happy-dom/test/nodes/html-details-element/HTMLDetailsElement.test.ts",
+        "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
         "status": "expected-fail",
-        "category": "behavior-mismatch",
-        "count": 1
-      },
-      {
-        "file": "packages/happy-dom/test/nodes/html-dialog-element/HTMLDialogElement.test.ts",
-        "status": "expected-fail",
-        "category": "missing-api",
+        "category": "runtime-error",
         "count": 1
       }
     ]
@@ -869,17 +893,30 @@
     {
       "path": "packages/happy-dom/test/dom/DOMRectList.test.ts",
       "area": "packages/happy-dom/test/dom",
-      "status": "pass",
+      "status": "expected-fail",
       "tests": {
         "total": 5,
-        "pass": 5,
-        "expectedFail": 0,
+        "pass": 3,
+        "expectedFail": 2,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 0,
-      "failureSamples": []
+      "failureCount": 2,
+      "failureSamples": [
+        {
+          "fullName": "DOMRectList constructor() Returns an instance of Array.",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected DOMRectList{} to be an instance of Array"
+        },
+        {
+          "fullName": "DOMRectList item() Returns item by index.",
+          "status": "expected-fail",
+          "category": "missing-api",
+          "message": "TypeError: list.push is not a function"
+        }
+      ]
     },
     {
       "path": "packages/happy-dom/test/dom/DOMRectReadOnly.test.ts",
@@ -914,32 +951,94 @@
     {
       "path": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
       "area": "packages/happy-dom/test/dom",
-      "status": "pass",
+      "status": "expected-fail",
       "tests": {
         "total": 83,
-        "pass": 83,
-        "expectedFail": 0,
+        "pass": 29,
+        "expectedFail": 54,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 0,
-      "failureSamples": []
+      "failureCount": 54,
+      "failureSamples": [
+        {
+          "fullName": "DOMMatrix constructor() Creates a new DOMMatrix from a DOM Matrix compatible object.",
+          "status": "expected-fail",
+          "category": "runtime-error",
+          "message": "SyntaxError: Failed to construct 'DOMMatrix': Failed to parse the transform list."
+        },
+        {
+          "fullName": "DOMMatrix get a() Returns \"m11\" property.",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected 1 to be 10 // Object.is equality"
+        },
+        {
+          "fullName": "DOMMatrix set a() Sets \"m11\" property.",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected undefined to be 10 // Object.is equality"
+        },
+        {
+          "fullName": "DOMMatrix get b() Returns \"m12\" property.",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected +0 to be 10 // Object.is equality"
+        },
+        {
+          "fullName": "DOMMatrix set b() Sets \"m12\" property.",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected undefined to be 10 // Object.is equality"
+        }
+      ]
     },
     {
       "path": "packages/happy-dom/test/dom/dom-matrix/DOMMatrixReadOnly.test.ts",
       "area": "packages/happy-dom/test/dom",
-      "status": "pass",
+      "status": "expected-fail",
       "tests": {
         "total": 107,
-        "pass": 107,
-        "expectedFail": 0,
+        "pass": 66,
+        "expectedFail": 41,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 0,
-      "failureSamples": []
+      "failureCount": 41,
+      "failureSamples": [
+        {
+          "fullName": "DOMMatrixReadOnly constructor() Creates a new DOMMatrixReadOnly from a DOM Matrix compatible object.",
+          "status": "expected-fail",
+          "category": "runtime-error",
+          "message": "SyntaxError: Failed to construct 'DOMMatrixReadOnly': Failed to parse the transform list."
+        },
+        {
+          "fullName": "DOMMatrixReadOnly constructor() Creates a new DOMMatrixReadOnly from a \"perspective(none)\" string.",
+          "status": "expected-fail",
+          "category": "runtime-error",
+          "message": "SyntaxError: Failed to construct 'DOMMatrixReadOnly': Failed to parse the transform list."
+        },
+        {
+          "fullName": "DOMMatrixReadOnly constructor() Creates a new DOMMatrixReadOnly from a \"perspective(10cm)\" string.",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected { a: 1, b: +0, c: +0, d: 1, …(20) } to deeply equal { a: 1, b: +0, c: +0, d: 1, …(20) }"
+        },
+        {
+          "fullName": "DOMMatrixReadOnly constructor() Creates a new DOMMatrixReadOnly from a \"perspective(100mm)\" string.",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected { a: 1, b: +0, c: +0, d: 1, …(20) } to deeply equal { a: 1, b: +0, c: +0, d: 1, …(20) }"
+        },
+        {
+          "fullName": "DOMMatrixReadOnly constructor() Creates a new DOMMatrixReadOnly from a \"perspective(10pt)\" string.",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected { a: 1, b: +0, c: +0, d: 1, …(20) } to deeply equal { a: 1, b: +0, c: +0, d: 1, …(20) }"
+        }
+      ]
     },
     {
       "path": "packages/happy-dom/test/event/DataTransfer.test.ts",
@@ -1033,7 +1132,7 @@
           "fullName": "Event get timeStamp() Returns the value returned by performance.now() at the time it was created.",
           "status": "expected-fail",
           "category": "behavior-mismatch",
-          "message": "AssertionError: expected 264.625 to be 12345 // Object.is equality"
+          "message": "AssertionError: expected 268.105 to be 12345 // Object.is equality"
         }
       ]
     },
@@ -1459,13 +1558,13 @@
       "status": "expected-fail",
       "tests": {
         "total": 173,
-        "pass": 171,
-        "expectedFail": 2,
+        "pass": 168,
+        "expectedFail": 5,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 2,
+      "failureCount": 5,
       "failureSamples": [
         {
           "fullName": "Element insertAdjacentText() Does nothing is an emptry string is sent.",
@@ -1478,6 +1577,24 @@
           "status": "expected-fail",
           "category": "behavior-mismatch",
           "message": "AssertionError: expected '[object HTMLDivElement]' to be '<div></div>' // Object.is equality"
+        },
+        {
+          "fullName": "Element scroll() Throws an exception if the there is only one argument and it is not an object.",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected function to throw an error, but it didn't"
+        },
+        {
+          "fullName": "Element scrollTo() Throws an exception if the there is only one argument and it is not an object.",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected function to throw an error, but it didn't"
+        },
+        {
+          "fullName": "Element scrollBy() Throws an exception if the there is only one argument and it is not an object.",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected function to throw an error, but it didn't"
         }
       ]
     },
@@ -1846,13 +1963,13 @@
       "status": "expected-fail",
       "tests": {
         "total": 174,
-        "pass": 170,
-        "expectedFail": 4,
+        "pass": 169,
+        "expectedFail": 5,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 4,
+      "failureCount": 5,
       "failureSamples": [
         {
           "fullName": "HTMLElement get ontouchcancel() Returns the event listener.",
@@ -1877,6 +1994,12 @@
           "status": "expected-fail",
           "category": "behavior-mismatch",
           "message": "AssertionError: expected undefined to be type of 'function'"
+        },
+        {
+          "fullName": "HTMLElement [PropertySymbol.connectNode]() Waits for a custom element to be defined and replace it when it's connected to document",
+          "status": "expected-fail",
+          "category": "runtime-error",
+          "message": "TypeError: Cannot convert undefined or null to object"
         }
       ]
     },
@@ -4540,17 +4663,24 @@
     {
       "path": "packages/happy-dom/test/range/Range.test.ts",
       "area": "packages/happy-dom/test/range",
-      "status": "pass",
+      "status": "expected-fail",
       "tests": {
         "total": 34,
-        "pass": 34,
-        "expectedFail": 0,
+        "pass": 33,
+        "expectedFail": 1,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 0,
-      "failureSamples": []
+      "failureCount": 1,
+      "failureSamples": [
+        {
+          "fullName": "Range getClientRects() Returns an empty DOMRectList.",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected false to be true // Object.is equality"
+        }
+      ]
     },
     {
       "path": "packages/happy-dom/test/selection/Selection.test.ts",
@@ -4708,13 +4838,13 @@
       "status": "expected-fail",
       "tests": {
         "total": 408,
-        "pass": 383,
-        "expectedFail": 25,
+        "pass": 380,
+        "expectedFail": 28,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 25,
+      "failureCount": 28,
       "failureSamples": [
         {
           "fullName": "BrowserWindow get Function() Does not execute unsafe code using import",
@@ -4841,6 +4971,782 @@
       "message": "TypeError: Failed to execute 'createDocument' on 'DOMImplementation': 2 arguments required, but only 0 present."
     },
     {
+      "area": "packages/happy-dom/test/dom",
+      "file": "packages/happy-dom/test/dom/DOMRectList.test.ts",
+      "test": "DOMRectList constructor() Returns an instance of Array.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected DOMRectList{} to be an instance of Array"
+    },
+    {
+      "area": "packages/happy-dom/test/dom",
+      "file": "packages/happy-dom/test/dom/DOMRectList.test.ts",
+      "test": "DOMRectList item() Returns item by index.",
+      "status": "expected-fail",
+      "category": "missing-api",
+      "message": "TypeError: list.push is not a function"
+    },
+    {
+      "area": "packages/happy-dom/test/dom",
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix constructor() Creates a new DOMMatrix from a DOM Matrix compatible object.",
+      "status": "expected-fail",
+      "category": "runtime-error",
+      "message": "SyntaxError: Failed to construct 'DOMMatrix': Failed to parse the transform list."
+    },
+    {
+      "area": "packages/happy-dom/test/dom",
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix get a() Returns \"m11\" property.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected 1 to be 10 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/dom",
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix set a() Sets \"m11\" property.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be 10 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/dom",
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix get b() Returns \"m12\" property.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected +0 to be 10 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/dom",
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix set b() Sets \"m12\" property.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be 10 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/dom",
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix get c() Returns \"m21\" property.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected +0 to be 10 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/dom",
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix set c() Sets \"m21\" property.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be 10 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/dom",
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix get d() Returns \"m22\" property.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected 1 to be 10 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/dom",
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix set d() Sets \"m22\" property.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be 10 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/dom",
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix get e() Returns \"m41\" property.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected +0 to be 10 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/dom",
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix set e() Sets \"m41\" property.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be 10 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/dom",
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix get f() Returns \"m42\" property.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected +0 to be 10 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/dom",
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix set f() Sets \"m42\" property.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be 10 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/dom",
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix get m11() Returns the \"m11\" property.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected 1 to be 10 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/dom",
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix set m11() Sets \"m11\" property.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be 10 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/dom",
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix get m12() Returns the \"m12\" property.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected +0 to be 10 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/dom",
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix set m12() Sets \"m12\" property.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be 10 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/dom",
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix get m13() Returns the \"m13\" property.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected +0 to be 10 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/dom",
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix set m13() Sets \"m13\" property.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be 10 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/dom",
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix get m14() Returns the \"m14\" property.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected +0 to be 10 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/dom",
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix set m14() Sets \"m14\" property.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be 10 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/dom",
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix get m21() Returns the \"m21\" property.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected +0 to be 10 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/dom",
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix set m21() Sets \"m21\" property.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be 10 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/dom",
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix get m22() Returns the \"m22\" property.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected 1 to be 10 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/dom",
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix set m22() Sets \"m22\" property.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be 10 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/dom",
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix get m23() Returns the \"m23\" property.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected +0 to be 10 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/dom",
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix set m23() Sets \"m23\" property.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be 10 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/dom",
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix get m24() Returns the \"m24\" property.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected +0 to be 10 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/dom",
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix set m24() Sets \"m24\" property.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be 10 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/dom",
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix get m31() Returns the \"m31\" property.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected +0 to be 10 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/dom",
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix set m31() Sets \"m31\" property.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be 10 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/dom",
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix get m32() Returns the \"m32\" property.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected +0 to be 10 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/dom",
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix set m32() Sets \"m32\" property.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be 10 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/dom",
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix get m33() Returns the \"m33\" property.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected 1 to be 10 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/dom",
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix set m33() Sets \"m33\" property.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be 10 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/dom",
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix get m34() Returns the \"m34\" property.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected +0 to be 10 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/dom",
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix set m34() Sets \"m34\" property.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be 10 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/dom",
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix get m41() Returns the \"m41\" property.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected +0 to be 10 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/dom",
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix set m41() Sets \"m41\" property.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be 10 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/dom",
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix get m42() Returns the \"m42\" property.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected +0 to be 10 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/dom",
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix set m42() Sets \"m42\" property.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be 10 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/dom",
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix get m43() Returns the \"m43\" property.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected +0 to be 10 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/dom",
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix set m43() Sets \"m43\" property.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be 10 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/dom",
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix get m44() Returns the \"m44\" property.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected 1 to be 10 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/dom",
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix set m44() Sets \"m44\" property.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be 10 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/dom",
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix scaleNonUniformSelf() Scales a 2D matrix.",
+      "status": "expected-fail",
+      "category": "missing-api",
+      "message": "TypeError: matrix.scaleNonUniformSelf is not a function"
+    },
+    {
+      "area": "packages/happy-dom/test/dom",
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix scaleNonUniformSelf() Scales a 3D matrix.",
+      "status": "expected-fail",
+      "category": "missing-api",
+      "message": "TypeError: matrix.scaleNonUniformSelf is not a function"
+    },
+    {
+      "area": "packages/happy-dom/test/dom",
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix rotateAxisAngleSelf() Rotates a 3D matrix around an axis with parameters 1, 1, 1, 90.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected { a: 3.4202766254612076, …(23) } to deeply equal { a: 3.420276625461204, …(23) }"
+    },
+    {
+      "area": "packages/happy-dom/test/dom",
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix rotateAxisAngleSelf() Rotates a 3D matrix around an axis with parameters 2, 2, 2, 90.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected { a: 2.690598923241497, …(23) } to deeply equal { a: 2.6905989232415, …(23) }"
+    },
+    {
+      "area": "packages/happy-dom/test/dom",
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix rotateFromVectorSelf() Rotates a 3D matrix with x and y defined.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected { a: 4.242640687119285, …(23) } to deeply equal { a: 4.242640687119288, …(23) }"
+    },
+    {
+      "area": "packages/happy-dom/test/dom",
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix flipXSelf() Flips a 2D matrix.",
+      "status": "expected-fail",
+      "category": "missing-api",
+      "message": "TypeError: matrix.flipXSelf is not a function"
+    },
+    {
+      "area": "packages/happy-dom/test/dom",
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix flipXSelf() Flips a 3D matrix.",
+      "status": "expected-fail",
+      "category": "missing-api",
+      "message": "TypeError: matrix.flipXSelf is not a function"
+    },
+    {
+      "area": "packages/happy-dom/test/dom",
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix flipYSelf() Flips a 2D matrix.",
+      "status": "expected-fail",
+      "category": "missing-api",
+      "message": "TypeError: matrix.flipYSelf is not a function"
+    },
+    {
+      "area": "packages/happy-dom/test/dom",
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
+      "test": "DOMMatrix flipYSelf() Flips a 3D matrix.",
+      "status": "expected-fail",
+      "category": "missing-api",
+      "message": "TypeError: matrix.flipYSelf is not a function"
+    },
+    {
+      "area": "packages/happy-dom/test/dom",
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrixReadOnly.test.ts",
+      "test": "DOMMatrixReadOnly constructor() Creates a new DOMMatrixReadOnly from a DOM Matrix compatible object.",
+      "status": "expected-fail",
+      "category": "runtime-error",
+      "message": "SyntaxError: Failed to construct 'DOMMatrixReadOnly': Failed to parse the transform list."
+    },
+    {
+      "area": "packages/happy-dom/test/dom",
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrixReadOnly.test.ts",
+      "test": "DOMMatrixReadOnly constructor() Creates a new DOMMatrixReadOnly from a \"perspective(none)\" string.",
+      "status": "expected-fail",
+      "category": "runtime-error",
+      "message": "SyntaxError: Failed to construct 'DOMMatrixReadOnly': Failed to parse the transform list."
+    },
+    {
+      "area": "packages/happy-dom/test/dom",
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrixReadOnly.test.ts",
+      "test": "DOMMatrixReadOnly constructor() Creates a new DOMMatrixReadOnly from a \"perspective(10cm)\" string.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected { a: 1, b: +0, c: +0, d: 1, …(20) } to deeply equal { a: 1, b: +0, c: +0, d: 1, …(20) }"
+    },
+    {
+      "area": "packages/happy-dom/test/dom",
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrixReadOnly.test.ts",
+      "test": "DOMMatrixReadOnly constructor() Creates a new DOMMatrixReadOnly from a \"perspective(100mm)\" string.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected { a: 1, b: +0, c: +0, d: 1, …(20) } to deeply equal { a: 1, b: +0, c: +0, d: 1, …(20) }"
+    },
+    {
+      "area": "packages/happy-dom/test/dom",
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrixReadOnly.test.ts",
+      "test": "DOMMatrixReadOnly constructor() Creates a new DOMMatrixReadOnly from a \"perspective(10pt)\" string.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected { a: 1, b: +0, c: +0, d: 1, …(20) } to deeply equal { a: 1, b: +0, c: +0, d: 1, …(20) }"
+    },
+    {
+      "area": "packages/happy-dom/test/dom",
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrixReadOnly.test.ts",
+      "test": "DOMMatrixReadOnly constructor() Creates a new DOMMatrixReadOnly from a \"perspective(10Q)\" string.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected { a: 1, b: +0, c: +0, d: 1, …(20) } to deeply equal { a: 1, b: +0, c: +0, d: 1, …(20) }"
+    },
+    {
+      "area": "packages/happy-dom/test/dom",
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrixReadOnly.test.ts",
+      "test": "DOMMatrixReadOnly constructor() Creates a new DOMMatrixReadOnly from a \"rotate(10rad)\" string.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected { a: -0.8390715290764524, …(23) } to deeply equal { a: -0.839071529076452, …(23) }"
+    },
+    {
+      "area": "packages/happy-dom/test/dom",
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrixReadOnly.test.ts",
+      "test": "DOMMatrixReadOnly constructor() Creates a new DOMMatrixReadOnly from a \"rotateX(10deg)\" string.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected { a: 1, b: +0, c: +0, …(21) } to deeply equal { a: 1, b: +0, c: +0, …(21) }"
+    },
+    {
+      "area": "packages/happy-dom/test/dom",
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrixReadOnly.test.ts",
+      "test": "DOMMatrixReadOnly constructor() Creates a new DOMMatrixReadOnly from a \"rotateY(10deg)\" string.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected { a: 0.984807753012208, b: +0, …(22) } to deeply equal { a: 0.984807753012208, b: +0, …(22) }"
+    },
+    {
+      "area": "packages/happy-dom/test/dom",
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrixReadOnly.test.ts",
+      "test": "DOMMatrixReadOnly constructor() Creates a new DOMMatrixReadOnly from a \"rotateZ(10deg)\" string.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected { a: 0.984807753012208, …(23) } to deeply equal { a: 0.984807753012208, …(23) }"
+    },
+    {
+      "area": "packages/happy-dom/test/dom",
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrixReadOnly.test.ts",
+      "test": "DOMMatrixReadOnly constructor() Creates a new DOMMatrixReadOnly from a \"rotate3d(1, 1, 1, 45deg)\" string.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected { a: 0.8047378541243649, …(23) } to deeply equal { a: 0.804737854124365, …(23) }"
+    },
+    {
+      "area": "packages/happy-dom/test/dom",
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrixReadOnly.test.ts",
+      "test": "DOMMatrixReadOnly constructor() Creates a new DOMMatrixReadOnly from a \"skew(10deg, 20deg)\" string.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected { a: 1, b: 0.36397023426620234, …(22) } to deeply equal { a: 1.064177772475912, …(23) }"
+    },
+    {
+      "area": "packages/happy-dom/test/dom",
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrixReadOnly.test.ts",
+      "test": "DOMMatrixReadOnly constructor() Throws an error when trying to use a relative length",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected [Function] to throw error including 'Failed to construct \\'DOMMatrixReadOn…' but got 'Failed to construct \\'DOMMatrixReadOn…'"
+    },
+    {
+      "area": "packages/happy-dom/test/dom",
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrixReadOnly.test.ts",
+      "test": "DOMMatrixReadOnly get a() Returns \"m11\" property.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected 1 to be 10 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/dom",
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrixReadOnly.test.ts",
+      "test": "DOMMatrixReadOnly get b() Returns \"m12\" property.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected +0 to be 10 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/dom",
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrixReadOnly.test.ts",
+      "test": "DOMMatrixReadOnly get c() Returns \"m21\" property.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected +0 to be 10 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/dom",
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrixReadOnly.test.ts",
+      "test": "DOMMatrixReadOnly get d() Returns \"m22\" property.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected 1 to be 10 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/dom",
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrixReadOnly.test.ts",
+      "test": "DOMMatrixReadOnly get e() Returns \"m41\" property.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected +0 to be 10 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/dom",
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrixReadOnly.test.ts",
+      "test": "DOMMatrixReadOnly get f() Returns \"m42\" property.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected +0 to be 10 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/dom",
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrixReadOnly.test.ts",
+      "test": "DOMMatrixReadOnly get m11() Returns the \"m11\" property.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected 1 to be 10 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/dom",
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrixReadOnly.test.ts",
+      "test": "DOMMatrixReadOnly get m12() Returns the \"m12\" property.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected +0 to be 10 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/dom",
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrixReadOnly.test.ts",
+      "test": "DOMMatrixReadOnly get m13() Returns the \"m13\" property.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected +0 to be 10 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/dom",
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrixReadOnly.test.ts",
+      "test": "DOMMatrixReadOnly get m14() Returns the \"m14\" property.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected +0 to be 10 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/dom",
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrixReadOnly.test.ts",
+      "test": "DOMMatrixReadOnly get m21() Returns the \"m21\" property.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected +0 to be 10 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/dom",
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrixReadOnly.test.ts",
+      "test": "DOMMatrixReadOnly get m22() Returns the \"m22\" property.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected 1 to be 10 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/dom",
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrixReadOnly.test.ts",
+      "test": "DOMMatrixReadOnly get m23() Returns the \"m23\" property.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected +0 to be 10 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/dom",
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrixReadOnly.test.ts",
+      "test": "DOMMatrixReadOnly get m24() Returns the \"m24\" property.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected +0 to be 10 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/dom",
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrixReadOnly.test.ts",
+      "test": "DOMMatrixReadOnly get m31() Returns the \"m31\" property.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected +0 to be 10 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/dom",
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrixReadOnly.test.ts",
+      "test": "DOMMatrixReadOnly get m32() Returns the \"m32\" property.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected +0 to be 10 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/dom",
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrixReadOnly.test.ts",
+      "test": "DOMMatrixReadOnly get m33() Returns the \"m33\" property.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected 1 to be 10 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/dom",
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrixReadOnly.test.ts",
+      "test": "DOMMatrixReadOnly get m34() Returns the \"m34\" property.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected +0 to be 10 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/dom",
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrixReadOnly.test.ts",
+      "test": "DOMMatrixReadOnly get m41() Returns the \"m41\" property.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected +0 to be 10 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/dom",
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrixReadOnly.test.ts",
+      "test": "DOMMatrixReadOnly get m42() Returns the \"m42\" property.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected +0 to be 10 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/dom",
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrixReadOnly.test.ts",
+      "test": "DOMMatrixReadOnly get m43() Returns the \"m43\" property.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected +0 to be 10 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/dom",
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrixReadOnly.test.ts",
+      "test": "DOMMatrixReadOnly get m44() Returns the \"m44\" property.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected 1 to be 10 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/dom",
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrixReadOnly.test.ts",
+      "test": "DOMMatrixReadOnly toFloat32Array() Returns a Float32Array with the matrix values when \"is2D\" is set.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected Float32Array[ 10, 20, 0, 0, 30, …(-23) ] to have a length of 6 but got 16"
+    },
+    {
+      "area": "packages/happy-dom/test/dom",
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrixReadOnly.test.ts",
+      "test": "DOMMatrixReadOnly toFloat64Array() Returns a Float64Array with the matrix values when \"is2D\" is set.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected Float64Array[ 10, 20, 0, 0, 30, …(-23) ] to have a length of 6 but got 16"
+    },
+    {
+      "area": "packages/happy-dom/test/dom",
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrixReadOnly.test.ts",
+      "test": "DOMMatrixReadOnly rotateAxisAngle() Rotates a 3D matrix around an axis with parameters 1, 1, 1, 90.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected { a: 3.4202766254612076, …(23) } to deeply equal { a: 3.420276625461204, …(23) }"
+    },
+    {
+      "area": "packages/happy-dom/test/dom",
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrixReadOnly.test.ts",
+      "test": "DOMMatrixReadOnly rotateAxisAngle() Rotates a 3D matrix around an axis with parameters 2, 2, 2, 90.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected { a: 2.690598923241497, …(23) } to deeply equal { a: 2.6905989232415, …(23) }"
+    },
+    {
+      "area": "packages/happy-dom/test/dom",
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrixReadOnly.test.ts",
+      "test": "DOMMatrixReadOnly rotateFromVector() Rotates a 2D matrix with x and y defined.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected { a: 3.111269837220809, …(23) } to deeply equal { a: 3.111269837220811, …(23) }"
+    },
+    {
+      "area": "packages/happy-dom/test/dom",
+      "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrixReadOnly.test.ts",
+      "test": "DOMMatrixReadOnly rotateFromVector() Rotates a 3D matrix with x and y defined.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected { a: 4.242640687119285, …(23) } to deeply equal { a: 4.242640687119288, …(23) }"
+    },
+    {
       "area": "packages/happy-dom/test/event",
       "file": "packages/happy-dom/test/event/DataTransfer.test.ts",
       "test": "DataTransfer get items() Returns items.",
@@ -4902,7 +5808,7 @@
       "test": "Event get timeStamp() Returns the value returned by performance.now() at the time it was created.",
       "status": "expected-fail",
       "category": "behavior-mismatch",
-      "message": "AssertionError: expected 264.625 to be 12345 // Object.is equality"
+      "message": "AssertionError: expected 268.105 to be 12345 // Object.is equality"
     },
     {
       "area": "packages/happy-dom/test/event",
@@ -5098,6 +6004,30 @@
     },
     {
       "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/element/Element.test.ts",
+      "test": "Element scroll() Throws an exception if the there is only one argument and it is not an object.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected function to throw an error, but it didn't"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/element/Element.test.ts",
+      "test": "Element scrollTo() Throws an exception if the there is only one argument and it is not an object.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected function to throw an error, but it didn't"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/element/Element.test.ts",
+      "test": "Element scrollBy() Throws an exception if the there is only one argument and it is not an object.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected function to throw an error, but it didn't"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
       "file": "packages/happy-dom/test/nodes/html-button-element/HTMLButtonElement.test.ts",
       "test": "HTMLButtonElement get type() Returns the attribute \"type\".",
       "status": "expected-fail",
@@ -5263,6 +6193,14 @@
       "status": "expected-fail",
       "category": "behavior-mismatch",
       "message": "AssertionError: expected undefined to be type of 'function'"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-element/HTMLElement.test.ts",
+      "test": "HTMLElement [PropertySymbol.connectNode]() Waits for a custom element to be defined and replace it when it's connected to document",
+      "status": "expected-fail",
+      "category": "runtime-error",
+      "message": "TypeError: Cannot convert undefined or null to object"
     },
     {
       "area": "packages/happy-dom/test/nodes",
@@ -6449,6 +7387,14 @@
       "message": "AssertionError: expected a thrown error to be DOMException{ stack: 'Error: Failed …' }"
     },
     {
+      "area": "packages/happy-dom/test/range",
+      "file": "packages/happy-dom/test/range/Range.test.ts",
+      "test": "Range getClientRects() Returns an empty DOMRectList.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected false to be true // Object.is equality"
+    },
+    {
       "area": "packages/happy-dom/test/selection",
       "file": "packages/happy-dom/test/selection/Selection.test.ts",
       "test": "Selection addRange() Triggers a \"selectionchange\" event.",
@@ -6871,6 +7817,30 @@
       "status": "expected-fail",
       "category": "behavior-mismatch",
       "message": "AssertionError: expected '0.944882px' to be '0.945px' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/window",
+      "file": "packages/happy-dom/test/window/BrowserWindow.test.ts",
+      "test": "BrowserWindow scroll() Throws an exception if the there is only one argument and it is not an object.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected function to throw an error, but it didn't"
+    },
+    {
+      "area": "packages/happy-dom/test/window",
+      "file": "packages/happy-dom/test/window/BrowserWindow.test.ts",
+      "test": "BrowserWindow scrollTo() Throws an exception if the there is only one argument and it is not an object.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected function to throw an error, but it didn't"
+    },
+    {
+      "area": "packages/happy-dom/test/window",
+      "file": "packages/happy-dom/test/window/BrowserWindow.test.ts",
+      "test": "BrowserWindow scrollBy() Throws an exception if the there is only one argument and it is not an object.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected function to throw an error, but it didn't"
     },
     {
       "area": "packages/happy-dom/test/window",
