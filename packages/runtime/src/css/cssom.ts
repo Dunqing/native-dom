@@ -1353,19 +1353,21 @@ export class CSSStyleSheet extends StyleSheet implements RuleListSource {
   }
 
   /**
-   * Internal: parses the rules again, from their own text, when the device settings
-   * (prefers-reduced-motion and the like) changed since they were parsed: parsing bakes
-   * them into media queries.
+   * Internal: evaluates the media lists that name a device setting (prefers-reduced-motion
+   * and the like) again when the settings changed since the rules were parsed: parsing
+   * bakes them into the media queries. The lists are set again in place, from their own
+   * text, so the rule objects scripts hold stay in the sheet and keep reaching the
+   * engine, as in Chromium, where a media environment change re-evaluates the queries.
    */
-  _reparseForMediaSettings(): void {
-    if (this.#parsedMediaSettings === sheetsParseMediaSettings()) {
+  _applyMediaSettings(): void {
+    const settings = sheetsParseMediaSettings();
+    if (this.#parsedMediaSettings === settings) {
       return;
     }
-    const rules: string[] = [];
-    for (let index = 0; index < this.#ruleCount(); index++) {
-      rules.push(this.#stylo.ruleCssText([index]));
+    this.#parsedMediaSettings = settings;
+    if (applySettingsMedia(this.#stylo, [], 0)) {
+      bumpCssMutationVersion(this);
     }
-    this.#replaceRules(rules.join("\n"));
   }
 
   #replaceRules(cssText: string): void {
@@ -1390,6 +1392,55 @@ export class CSSStyleSheet extends StyleSheet implements RuleListSource {
     this.#rules = null;
     bumpCssMutationVersion(this);
   }
+}
+
+// The media features whose result follows the device settings (native-core's media.rs).
+const settingsMediaFeature = /prefers-reduced-motion|prefers-color-scheme|forced-colors/i;
+// Rule kinds (NativeStyleSheet.ruleKind) whose child rules can hold @media rules.
+const mediaParentKinds = new Set([
+  "style",
+  "media",
+  "supports",
+  "container",
+  "scope",
+  "layer-block",
+  "starting-style",
+  "document"
+]);
+
+/**
+ * Sets the media lists that name a device setting under `path` in `native` again from
+ * their text, so they match as the current settings say; imported sheets too. Returns
+ * whether it set any.
+ */
+function applySettingsMedia(native: NativeStyleSheet, path: number[], depth: number): boolean {
+  let changed = false;
+  const count = native.ruleCount(path);
+  for (let index = 0; index < count; index++) {
+    const at = [...path, index];
+    const kind = native.ruleKind(at);
+    if (kind === "import") {
+      const media = native.importInfo(at)?.[1] ?? "";
+      if (settingsMediaFeature.test(media)) {
+        changed = native.setImportMedia(at, media) || changed;
+      }
+      const imported = depth < maxImportDepth ? native.importSheet(at) : null;
+      if (imported) {
+        changed = applySettingsMedia(imported, [], depth + 1) || changed;
+      }
+      continue;
+    }
+    if (kind === "media") {
+      const media = native.rulePrelude(at);
+      if (settingsMediaFeature.test(media)) {
+        changed = native.setMediaText(at, media) || changed;
+      }
+    }
+    if (mediaParentKinds.has(kind)) {
+      changed = applySettingsMedia(native, at, depth) || changed;
+    }
+  }
+  return changed;
 }
 
 /**

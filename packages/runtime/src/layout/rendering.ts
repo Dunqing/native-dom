@@ -12,6 +12,7 @@ import {
   enableStyloStyleSheets
 } from "../css/cssom.js";
 import {
+  bumpCssMutationVersion,
   cssMutationVersion,
   cssomMayAnimate,
   enableStyloSupports,
@@ -180,6 +181,8 @@ export function syncStyloMediaSettings(view: unknown): void {
     nativeCore.styloSetMediaSettings(settings);
     // Sheets parsed before take them when pushed again (styloBindingFor).
     setSheetsParseMediaSettings(settings);
+    // Styles computed before, cached by the CSS version, are stale.
+    bumpCssMutationVersion();
   }
 }
 
@@ -288,12 +291,17 @@ function pushShadowSheets(
     ) {
       continue;
     }
+    // Sheets parsed under other device settings evaluate their media again, which
+    // changes the CSS version: key the push after it.
     for (const sheet of sheets) {
-      sheet._reparseForMediaSettings();
+      sheet._applyMediaSettings();
     }
     const rootId = (root as unknown as { _nativeId: number })._nativeId;
     pushSheetsTo(binding, sheets, 0, () => binding.styloApplyShadowSheets(rootId));
-    styloPushedShadowSheets.set(root, { key, sheets });
+    styloPushedShadowSheets.set(root, {
+      key: `${cssMutationVersion()}:${treeVersion}:${styloMediaSettings}`,
+      sheets
+    });
     bumpRenderInputs();
   }
 }
@@ -606,7 +614,7 @@ export function styloBindingFor(element: Element): StyloBinding | null {
   const width = view?._viewportWidth ?? 1024;
   const height = view?._viewportHeight ?? 768;
   const size = `${Math.round(width)}x${Math.round(height)}`;
-  // The inputs' key: a device settings change parses every sheet again (below).
+  // The inputs' key: a device settings change evaluates the sheets' media again (below).
   const viewport = styloMediaSettings === 0 ? size : `${size}:${styloMediaSettings}`;
   const known = styloSheetInputs.get(document);
   if (known && sheetInputsCurrent(known, binding, document, viewport)) {
@@ -639,10 +647,11 @@ export function styloBindingFor(element: Element): StyloBinding | null {
   ) {
     // The engine still has the sheets this document pushed for the same viewport (a
     // new viewport starts a new engine): only the ones after the common prefix go.
-    // Sheets parsed with other device settings are parsed again in place; the engine
-    // finds the kept ones changed.
+    // Sheets parsed under other device settings evaluate their media again in place
+    // (the engine finds the kept ones changed), which changes the CSS version: key the
+    // push after it.
     for (const sheet of sheets) {
-      sheet._reparseForMediaSettings();
+      sheet._applyMediaSettings();
     }
     let keep = 0;
     if (pushed?.viewport === size) {
@@ -657,7 +666,11 @@ export function styloBindingFor(element: Element): StyloBinding | null {
     pushSheetsTo(binding, sheets, keep, (kept) =>
       binding.styloApplySheets(Math.round(width), Math.round(height), kept)
     );
-    styloPushedSheets.set(document, { version: sheetsKey, viewport: size, sheets });
+    styloPushedSheets.set(document, {
+      version: `${cssMutationVersion()}:${viewport}`,
+      viewport: size,
+      sheets
+    });
     bumpRenderInputs();
     // Text the hooks miss (a <style> inserted inside a subtree, parsed inline styles)
     // reaches the engine here. No style change comes with it: a frame is due only if
@@ -845,6 +858,11 @@ export function computedStyleFor(element: Element, pseudo?: string): CSSStyleDec
     : rendered
       ? document._styleVersion()
       : document._mutationVersion();
+  if (rendered && document) {
+    // A device settings change (prefers-reduced-motion and the like) advances the CSS
+    // version, which the cached styles were computed with.
+    syncStyloMediaSettings(document.defaultView);
+  }
   const cssVersion = cssMutationVersion();
   // While CSS animations or transitions run, styles also follow the timeline.
   const animationTime = rendered && document ? styloAnimationTime(document) : 0;

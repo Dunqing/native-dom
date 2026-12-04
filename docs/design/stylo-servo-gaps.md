@@ -139,9 +139,12 @@ lists (custom property values, strings, selectors) is never rewritten.
 - `prefers-reduced-motion`, `prefers-color-scheme` and `forced-colors` follow the
   window's `settings.device` (`prefersReducedMotion`, `prefersColorScheme`,
   `forcedColors`). A sheet reads them when it is parsed; when they change, the
-  next style read parses the sheets again from their rules' text (keeping CSSOM
-  edits and the sheet objects), as Vuetify's tests need when they switch to
-  reduced motion after the styles loaded.
+  next style read sets the media lists that name them again in place, from their
+  text (`@media` and `@import` rules, imported sheets included), as Vuetify's tests
+  need when they switch to reduced motion after the styles loaded. The rule
+  objects stay in their sheets, as in Chromium, where a media environment change
+  re-evaluates the queries: JSS and MUI v4 `makeStyles` keep editing rules they
+  hold. `@custom-media` definitions keep the settings they were parsed with.
 - The others have the values of Chromium 158 on a desktop screen (labeled
   Chromium in `FEATURES`, for a Firefox profile): `prefers-contrast` and
   `prefers-reduced-transparency` `no-preference`, `display-mode: browser`,

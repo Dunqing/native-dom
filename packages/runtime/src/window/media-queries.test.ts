@@ -1,5 +1,11 @@
 import { expect, it, vi } from "vite-plus/test";
-import { CSSMediaRule, type MediaQueryListEvent, Window } from "../index.js";
+import {
+  CSSMediaRule,
+  type CSSStyleRule,
+  type CSSStyleSheet,
+  type MediaQueryListEvent,
+  Window
+} from "../index.js";
 import { HAPPY_DOM_API } from "../internal-symbols.js";
 
 it("supports media queries and owned timers", async () => {
@@ -131,6 +137,68 @@ it("applies a prefers-reduced-motion setting changed after the sheets were read"
   expect(read()).toBe("1s");
   const { sheet } = style as unknown as { sheet: { cssRules: CSSMediaRule[] } };
   expect(sheet.cssRules[1].media.mediaText).toBe("(prefers-reduced-motion: reduce)");
+});
+
+it("keeps held rule objects in their sheet when the device settings change", () => {
+  // As JSS and MUI v4 makeStyles do: they hold a rule and edit its style later. The
+  // element's style was read before the change, so its cached style must not answer.
+  const window = new Window();
+  const { document } = window;
+  const style = document.createElement("style");
+  style.textContent =
+    "div { margin-left: 1px } " + "@media (prefers-reduced-motion: reduce) { div { color: red } }";
+  document.head.append(style);
+  const div = document.createElement("div");
+  document.body.append(div);
+  const { sheet } = style as unknown as {
+    sheet: CSSStyleSheet & { cssRules: (CSSStyleRule & CSSMediaRule)[] };
+  };
+  const rule = sheet.cssRules[0];
+  const media = sheet.cssRules[1];
+  rule.style.setProperty("margin-left", "3px");
+  expect(window.getComputedStyle(div).getPropertyValue("margin-left")).toBe("3px");
+  const settings = window[HAPPY_DOM_API].settings as { device: Record<string, unknown> };
+  settings.device = { ...settings.device, prefersReducedMotion: "reduce" };
+  expect(window.getComputedStyle(div).color).toBe("rgb(255, 0, 0)");
+  expect(window.getComputedStyle(div).getPropertyValue("margin-left")).toBe("3px");
+  expect(sheet.cssRules[0]).toBe(rule);
+  expect(sheet.cssRules[1]).toBe(media);
+  expect(rule.parentStyleSheet).toBe(sheet);
+  expect(media.cssRules[0].parentStyleSheet).toBe(sheet);
+  expect(media.media.mediaText).toBe("(prefers-reduced-motion: reduce)");
+  rule.style.setProperty("margin-left", "5px");
+  expect(window.getComputedStyle(div).getPropertyValue("margin-left")).toBe("5px");
+  (media.cssRules[0] as CSSStyleRule).style.setProperty("color", "blue");
+  expect(window.getComputedStyle(div).color).toBe("rgb(0, 0, 255)");
+  settings.device = { ...settings.device, prefersReducedMotion: "no-preference" };
+  expect(window.getComputedStyle(div).color).toBe("rgb(0, 0, 0)");
+  expect(sheet.cssRules[1]).toBe(media);
+});
+
+it("evaluates nested and imported media again when the device settings change", () => {
+  const window = new Window();
+  const { document } = window;
+  const style = document.createElement("style");
+  style.textContent =
+    '@import "data:text/css,@media (prefers-color-scheme: dark) { p { color: green } }"; ' +
+    '@import "data:text/css,span{color:blue}" (prefers-color-scheme: dark); ' +
+    "@supports (display: grid) { @media (prefers-color-scheme: dark) { div { color: red } } } " +
+    "b { @media (prefers-color-scheme: dark) { color: red } }";
+  document.head.append(style);
+  const read = (tag: string) => {
+    const element = document.createElement(tag);
+    document.body.append(element);
+    return window.getComputedStyle(element).color;
+  };
+  expect([read("p"), read("span"), read("div"), read("b")]).toEqual(Array(4).fill("rgb(0, 0, 0)"));
+  const settings = window[HAPPY_DOM_API].settings as { device: Record<string, unknown> };
+  settings.device = { ...settings.device, prefersColorScheme: "dark" };
+  expect([read("p"), read("span"), read("div"), read("b")]).toEqual([
+    "rgb(0, 128, 0)",
+    "rgb(0, 0, 255)",
+    "rgb(255, 0, 0)",
+    "rgb(255, 0, 0)"
+  ]);
 });
 
 it("reports media query changes only relative to the last viewport change", () => {
