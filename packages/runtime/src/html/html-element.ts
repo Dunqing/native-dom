@@ -32,7 +32,7 @@ import {
   submitForm,
   syncFormNamedProperties
 } from "../forms.js";
-import { Event } from "../events/event.js";
+import { Event, trustedEvent } from "../events/event.js";
 import { MouseEvent, PointerEvent } from "../events/ui-events.js";
 import {
   getAttributeOf,
@@ -1357,6 +1357,11 @@ export class HTMLElement extends Element {
       return result;
     }
 
+    // Chromium (HTMLInputElement::PreDispatchEventHandler): only a primary-button click
+    // toggles a checkbox or radio.
+    if (event.button !== 0) {
+      return super.dispatchEvent(event);
+    }
     // A checkbox or radio's legacy-pre-activation behavior toggles it before dispatch,
     // and a canceled click restores it.
     const type = target.type.toLowerCase();
@@ -1388,8 +1393,9 @@ export class HTMLElement extends Element {
       // activation behavior runs (WPT form-double-submit-input-type-change.html).
       runActivationBehavior(target, this, event);
     } else if (target.checked !== previousChecked && target.isConnected) {
-      target.dispatchEvent(new Event("input", { bubbles: true }));
-      target.dispatchEvent(new Event("change", { bubbles: true }));
+      // Chromium: input is composed, so a host sees it from its shadow tree; both are trusted.
+      target.dispatchEvent(trustedEvent(new Event("input", { bubbles: true, composed: true })));
+      target.dispatchEvent(trustedEvent(new Event("change", { bubbles: true })));
     }
     return result;
   }

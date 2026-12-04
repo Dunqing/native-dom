@@ -5,7 +5,7 @@ import {
   customElementValidationAnchor,
   isFormAssociatedCustomElement
 } from "./element-internals.js";
-import { Event } from "./events/event.js";
+import { Event, trustedEvent } from "./events/event.js";
 import { FormDataEvent, type MouseEvent, PointerEvent, SubmitEvent } from "./events/ui-events.js";
 import { File } from "./platform/file.js";
 import { FormData, setFormEntryList } from "./platform/form-data.js";
@@ -749,7 +749,8 @@ export function checkValidityOf(element: HTMLElement, unhandled: HTMLElement[] |
   if (sharedHTMLElementMember(element, "validity")?.valid ?? true) {
     return true;
   }
-  if (element.dispatchEvent(new Event("invalid", { cancelable: true }))) {
+  // Trusted and not bubbling, as in Chromium.
+  if (element.dispatchEvent(trustedEvent(new Event("invalid", { cancelable: true })))) {
     unhandled?.push(element);
   }
   return false;

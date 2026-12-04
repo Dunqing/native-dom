@@ -1942,3 +1942,35 @@ it("reports select.type and reflects numeric text control attributes", () => {
   input.minLength = 4;
   expect(input.getAttribute("minlength")).toBe("4");
 });
+
+it("fires checkbox and validation events as Chromium does", () => {
+  const window = new Window();
+  const { document } = window;
+  const host = document.createElement("div");
+  document.body.append(host);
+  const shadow = host.attachShadow({ mode: "open" });
+  shadow.innerHTML = "<input type=checkbox>";
+  const checkbox = shadow.firstChild as HTMLInputElement;
+  const log: string[] = [];
+  for (const type of ["input", "change"]) {
+    host.addEventListener(type, (event) => log.push(`host:${type}:${event.isTrusted}`));
+    checkbox.addEventListener(type, (event) =>
+      log.push(`${type}:${event.bubbles}:${event.composed}:${event.isTrusted}`)
+    );
+  }
+  checkbox.click();
+  // input is composed, so the host sees it; change stays in the shadow tree.
+  expect(log).toEqual(["input:true:true:true", "host:input:true", "change:true:false:true"]);
+  // Only a primary-button click toggles it.
+  checkbox.dispatchEvent(new window.MouseEvent("click", { bubbles: true, button: 1 }));
+  expect(checkbox.checked).toBe(true);
+  // invalid is trusted and doesn't bubble.
+  document.body.innerHTML = "<form><input required id=r></form>";
+  const seen: string[] = [];
+  document.forms.item(0)!.addEventListener("invalid", () => seen.push("form"));
+  document
+    .getElementById("r")!
+    .addEventListener("invalid", (event) => seen.push(`input:${event.bubbles}:${event.isTrusted}`));
+  expect(document.forms.item(0)!.checkValidity()).toBe(false);
+  expect(seen).toEqual(["input:false:true"]);
+});
