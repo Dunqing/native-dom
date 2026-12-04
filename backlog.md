@@ -282,3 +282,4 @@ Follow-ups reported by workers after the finishing rule (decisions.md 2026-12-01
 - (from t317 F17, 2026-12-04) structuredClone of DOMRect/DOMPoint/DOMMatrix/DOMQuad (serializable in Chromium).
 - (from t317 F17, 2026-12-04) ResizeObserver.prototype.takeRecords exists and ResizeObserverSize is constructible (Chromium has neither); IntersectionObserver scrollMargin/delay/trackVisibility absent.
 - (from t317 F17, 2026-12-04) Unexplained WPT gain: dom/nodes/MutationObserver-transient-registered-observers.window.js 'observe() stops observing subtrees removed from a removed subtree' passed on the full run at 30e9cd38; not recorded.
+- (from t303 R3, 2026-12-04) frameCheckAfterRead is consumed only in computedStyleFor: a layout read (getBoundingClientRect) that first pushes animating sheets the hooks missed (a <style> inside innerHTML) schedules no frame, so the animation's events don't fire (fails on main too).
