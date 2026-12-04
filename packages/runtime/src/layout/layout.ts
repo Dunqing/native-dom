@@ -906,6 +906,12 @@ export function layoutHitTest(
   if (!native) {
     return undefined;
   }
+  // The coordinates are WebIDL doubles: missing, NaN or infinite ones throw (Chromium).
+  if (!Number.isFinite(x) || !Number.isFinite(y)) {
+    throw new TypeError(
+      "Failed to execute 'elementFromPoint' on 'Document': The provided double value is non-finite."
+    );
+  }
   const viewport = viewportSize(root);
   if (!(x >= 0 && y >= 0 && x < viewport.width && y < viewport.height)) {
     return [];

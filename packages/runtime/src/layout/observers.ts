@@ -683,7 +683,7 @@ const hostNextTick =
  * only once the microtask queue is empty, so a tick queued from a microtask waits for all of
  * it, and still runs before any other task.
  */
-function afterMicrotaskCheckpoint(next: () => void): void {
+export function afterMicrotaskCheckpoint(next: () => void): void {
   queueMicrotask(hostNextTick === null ? next : () => hostNextTick(next));
 }
 

@@ -112,6 +112,7 @@ import {
   CSSAnimation,
   CSSTransition,
   DocumentTimeline,
+  documentTimeline,
   KeyframeEffect,
   releaseDocumentAnimations
 } from "../animations/animations.js";
@@ -165,7 +166,8 @@ import {
   ResizeObserverEntry,
   releaseLayoutObservers,
   ResizeObserverSize,
-  runWindowObservationSteps
+  runWindowObservationSteps,
+  afterMicrotaskCheckpoint
 } from "../layout/observers.js";
 import { usedStyleValue } from "../layout/layout.js";
 import { Range, Selection, StaticRange } from "../range.js";
@@ -1231,6 +1233,11 @@ export class Window extends EventTarget {
   // requested before a frame starts runs in it with one shared timestamp, and
   // callbacks requested during a frame wait for the next one.
   requestAnimationFrame(callback: (time: number) => void): number {
+    if (typeof callback !== "function") {
+      throw new TypeError(
+        "Failed to execute 'requestAnimationFrame' on 'Window': parameter 1 is not of type 'Function'."
+      );
+    }
     const id = ++this.#animationFrameHandle;
     if (this.#closed) {
       return id;
@@ -1387,6 +1394,11 @@ export class Window extends EventTarget {
   }
 
   cancelAnimationFrame(id: number): void {
+    if (arguments.length === 0) {
+      throw new TypeError(
+        "Failed to execute 'cancelAnimationFrame' on 'Window': 1 argument required, but only 0 present."
+      );
+    }
     this.#animationFrames.delete(id);
     if (
       this.#animationFrames.size === 0 &&
@@ -1423,18 +1435,42 @@ export class Window extends EventTarget {
       });
     }
     const handles = [...this.#animationFrames.keys()];
-    const time = this.performance.now();
-    for (const handle of handles) {
-      const callback = this.#animationFrames.get(handle);
-      // Cancelled by an earlier callback of this frame.
-      if (!callback) {
-        continue;
-      }
-      this.#animationFrames.delete(handle);
-      this.#runTimerHandler(callback, [time]);
-      if (this.#closed) {
+    if (handles.length === 0) {
+      this.#finishRenderingFrame();
+      return;
+    }
+    // The frame's timestamp is the document timeline's time, as in Chromium.
+    const time = documentTimeline(this.document).currentTime ?? this.performance.now();
+    // A microtask checkpoint follows each callback, as after any callback a browser runs:
+    // promises a callback resolves settle before the next callback.
+    const runFrom = (start: number): void => {
+      for (let index = start; index < handles.length; index++) {
+        const callback = this.#animationFrames.get(handles[index]);
+        // Cancelled by an earlier callback of this frame.
+        if (!callback) {
+          continue;
+        }
+        this.#animationFrames.delete(handles[index]);
+        this.#runTimerHandler(callback, [time]);
+        if (this.#closed) {
+          return;
+        }
+        afterMicrotaskCheckpoint(() => {
+          if (!this.#closed) {
+            runFrom(index + 1);
+          }
+        });
         return;
       }
+      this.#finishRenderingFrame();
+    };
+    runFrom(0);
+  }
+
+  /** The rest of a rendering step, after its animation frame callbacks. */
+  #finishRenderingFrame(): void {
+    if (this.#closed) {
+      return;
     }
     // Resize and intersection observations follow the frame's callbacks.
     runWindowObservationSteps(this, this.#invokeObserverCallback);

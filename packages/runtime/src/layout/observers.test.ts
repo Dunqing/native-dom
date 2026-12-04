@@ -43,8 +43,14 @@ function stubBorderBox(
   };
 }
 
+/**
+ * The end of the next rendering step: a task after its frame callbacks, since observers run
+ * after the microtask checkpoint that follows the last callback, as in Chromium.
+ */
 function frame(window: Window): Promise<void> {
-  return new Promise((resolve) => window.requestAnimationFrame(() => resolve()));
+  return new Promise((resolve) =>
+    window.requestAnimationFrame(() => window.setTimeout(() => resolve(), 0))
+  );
 }
 
 describe("runtime observers", () => {

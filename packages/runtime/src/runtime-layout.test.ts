@@ -638,8 +638,11 @@ describe.skipIf(!hasLayout)("layout-driven observers", () => {
       `<div id=s style="height: 100px; overflow: auto"><div style="height: 150px"></div><div id=t style="height: 50px"></div></div><div id=r></div>`
     );
     const { document } = window;
+    // Observers run after the frame callbacks and their microtasks: wait for a task after.
     const frame = () =>
-      new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()));
+      new Promise<void>((resolve) =>
+        window.requestAnimationFrame(() => window.setTimeout(() => resolve(), 0))
+      );
     const entries: Array<[boolean, number]> = [];
     const io = new window.IntersectionObserver(
       (list) => {
@@ -1516,5 +1519,45 @@ describe.skipIf(!hasLayout)("scroll offsets and arguments as in Chromium", () =>
     // `0` converts to false: align to the end.
     tall.scrollIntoView(0 as unknown as boolean);
     expect(window.scrollY).toBe(100 + 3000 - 600);
+  });
+});
+
+describe.skipIf(!hasLayout)("animation frames and hit testing as in Chromium", () => {
+  it("checks the arguments of frame callbacks and point lookups", () => {
+    const window = page("", "<div></div>");
+    const { document } = window;
+    expect(() =>
+      window.requestAnimationFrame(undefined as unknown as FrameRequestCallback)
+    ).toThrow(TypeError);
+    expect(() => window.requestAnimationFrame(5 as unknown as FrameRequestCallback)).toThrow(
+      TypeError
+    );
+    expect(() => (window.cancelAnimationFrame as () => void)()).toThrow(TypeError);
+    expect(() => window.cancelAnimationFrame(99999)).not.toThrow();
+    expect(() => (document.elementFromPoint as () => Element)()).toThrow(TypeError);
+    expect(() => document.elementFromPoint(Infinity, 3)).toThrow(TypeError);
+    expect(() => document.elementsFromPoint(NaN, 3)).toThrow(TypeError);
+    expect(document.elementFromPoint("20" as unknown as number, "30" as unknown as number)).toBe(
+      document.elementFromPoint(20, 30)
+    );
+  });
+
+  it("runs a microtask checkpoint after each frame callback, with the timeline's time", async () => {
+    const window = page("", "<div></div>");
+    const log: string[] = [];
+    let timelineTime: number | null = null;
+    await new Promise<void>((resolve) => {
+      window.requestAnimationFrame((time) => {
+        timelineTime = window.document.timeline.currentTime as number;
+        log.push(`a ${time === timelineTime}`);
+        queueMicrotask(() => log.push("m"));
+        Promise.resolve().then(() => log.push("p"));
+      });
+      window.requestAnimationFrame(() => {
+        log.push("b");
+        resolve();
+      });
+    });
+    expect(log).toEqual(["a true", "m", "p", "b"]);
   });
 });
