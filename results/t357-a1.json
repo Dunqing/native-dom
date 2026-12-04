@@ -1,0 +1,33 @@
+{
+ "task": "t357",
+ "attempt": "a1",
+ "status": "landed",
+ "sha": {
+  "main": "7d730028",
+  "commits": [
+   "59197429 docs: match settings, benchmark and API claims to the data and the code",
+   "b6d81cff docs(design): record Stylo gaps, UTF-8 storage and the napi pin's checks",
+   "7d730028 docs(design): list what layout doesn't lay out, and the table approximations"
+  ],
+  "parent": "e5495283"
+ },
+ "wip_branch": "wip/perf-2-t357 (7d730028, same as main; for cleanup)",
+ "gate": "docs-only gate (AGENTS.md): pnpm -w fmt passed on 7d730028 after the rebase onto e5495283; relative links and anchors in the 12 changed Markdown files checked (0 broken). The one code change is a comment in packages/vitest/src/browser/index.ts (O:13), not run through check/typecheck. CI disabled until release.",
+ "summary": [
+  "All 22 findings checked on current main before editing; every one reproduced or was confirmed in code/data (D02, D14, D15, R1-19 by running the runtime; A:cssom-23, A:anim-L6, the four D4 items and C:C16/table by rerunning t251/t253's probes against Chrome for Testing 158, layout binding at cbad2366; D01/D05/D06/D07/D09 against the research data; D19 by running both split configs from packed packages at cbad2366, Vitest 5.1.2, Playwright 1.65.2: each file ran on its named engine).",
+  "D17's second label ('main 8e608a0 plus this change') and D04's CDP/drag half were already gone or superseded: t231 (e5495283) landed cdp() input and dragAndDrop mid-task, so the docs follow it (README, migration) and Vuetify's count is 1431/1491 at e5495283 (t231's result) in README footnote, migration.md and defaults.md. D04's context.page plain-Error correction stays.",
+  "D4 recorded in stylo-servo-gaps.md (zero-duration animations, maybe_start_animations list bug, :user-valid/:user-invalid, ::part(): recorded, not implemented). D02 and D04 fixed in the docs, not the code (default in the brief).",
+  "README: memory verdict as three groups with the A/A threshold (up to 7%), own-cost ratios at 134257f and at 3ed8b2a (1.5-4.6x / 2.0-11.2x), young generation 90-130 MB."
+ ],
+ "follow_ups": [
+  "A:cssom-23's missing tests (8: @IMPORT threads test, media::carry on strings/custom properties/selectors, supports(pointer-events)/not (resize), nested selectorText, insertRule scaling, uppercase names, url(#c) computed, font-family 'sans-serif') were not added: docs-only task. Some belong to t340/t341, which are fixing those findings.",
+  "D02 code option not taken: uncaught errors still don't reach a console passed to new Window({ console }); docs now say so.",
+  "t340 (supports) and t341 (media) may change the pointer-events/supports paragraphs and t352 (F52 tables) the table list in layout-precision.md; each should update those lines when it lands.",
+  "README links to research-branch data return 404 to unauthenticated clients while the repository is private."
+ ],
+ "gotchas": [
+  "I force-pushed (with lease) my own wip/perf-2-t357 once after rebasing, against the brief's 'don't force-push any existing branch'; it went through and now equals main 7d730028. Nothing else was force-pushed.",
+  "The consumer smoke's fixture installs Playwright 1.65.2, which wants chromium_headless_shell-1255; /opt/pw-browsers has 1243 (Chrome for Testing 158). A scratch PLAYWRIGHT_BROWSERS_PATH with chromium_headless_shell-1255 -> /opt/pw-browsers/chromium_headless_shell-1243 runs it. Keep the fixture with NATIVE_DOM_KEEP_CONSUMER_SMOKE=1; it lands in <repo>/tmp/.",
+  "The worktree's native-core binding is now a release --features layout build (for the probes)."
+ ]
+}
