@@ -223,15 +223,17 @@ impl DocumentStore {
         self.node(child)?;
         self.ensure_not_ancestor(child, parent)?;
 
-        if child == reference {
-            if self.node(child)?.parent == Some(parent) {
-                return Ok(child);
-            }
-            return Err(StoreError::HierarchyRequest);
-        }
-
         if self.node(reference)?.parent != Some(parent) {
             return Err(StoreError::HierarchyRequest);
+        }
+        if child == reference {
+            // The DOM Standard inserts before the node's next sibling: the node is still
+            // removed and reinserted, which live ranges and NodeIterators observe.
+            let next = self.node(child)?.next_sibling;
+            return match next {
+                Some(next) => self.insert_before(parent, child, Some(next)),
+                None => self.append_child(parent, child),
+            };
         }
 
         if self.node(child)?.parent.is_some() {

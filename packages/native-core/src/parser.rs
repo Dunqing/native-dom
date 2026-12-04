@@ -123,8 +123,21 @@ pub fn replace_with_html_fragment(
     let Some(parent) = store.node(node)?.parent else {
         return Ok(false);
     };
-    insert_html_fragment(store, parent, Some(node), html, context)?;
+    let context = context.into();
+    // Parse first, then replace as the DOM Standard does: the node goes before the
+    // fragment comes in, which live ranges and NodeIterators observe.
+    let fragment = if html.is_empty() && context.parses_empty_markup_to_nothing() {
+        None
+    } else {
+        let fragment = store.create_document_fragment();
+        parse_fragment_into(store, fragment, html, context)?;
+        Some(fragment)
+    };
+    let reference = store.node(node)?.next_sibling;
     store.remove_child(parent, node)?;
+    if let Some(fragment) = fragment {
+        store.insert_document_fragment(parent, fragment, reference)?;
+    }
     refresh_pointers_after_insertion(store, parent);
     Ok(true)
 }

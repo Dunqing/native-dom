@@ -996,6 +996,51 @@ fn node_iterator_reference_moves_when_its_node_is_removed() {
     );
 }
 
+#[test]
+fn insert_before_itself_removes_and_reinserts_the_node() {
+    use super::IteratorPointer;
+    let mut store = DocumentStore::new();
+    let parent = store.create_element("div");
+    let [a, b, c] = ["a", "b", "c"].map(|name| store.create_element(name));
+    let text = store.create_text("bbbb");
+    store.append_child(store.body(), parent).unwrap();
+    for child in [a, b, c] {
+        store.append_child(parent, child).unwrap();
+    }
+    store.append_child(b, text).unwrap();
+    let point = |node, offset| BoundaryPoint { node, offset };
+    let range = store.create_live_range(point(text, 1), point(parent, 3));
+    let iterator = store.create_node_iterator(parent);
+    for _ in 0..3 {
+        store
+            .node_iterator_step(iterator, true, 0x1, false, true)
+            .unwrap();
+    }
+
+    // As the DOM Standard (and Chromium) insert before the node's next sibling: the
+    // point inside it goes to the node's place and the reference before it.
+    store.insert_before(parent, b, Some(b)).unwrap();
+    assert_eq!(store.children(parent).unwrap(), vec![a, b, c]);
+    assert_eq!(
+        store.live_range(range).unwrap(),
+        [point(parent, 1), point(parent, 3)]
+    );
+    assert_eq!(
+        store.node_iterator_pointer(iterator, 0).unwrap(),
+        IteratorPointer {
+            node: a,
+            before: false
+        }
+    );
+    // The last child is appended again.
+    store.insert_before(parent, c, Some(c)).unwrap();
+    assert_eq!(store.children(parent).unwrap(), vec![a, b, c]);
+    assert_eq!(
+        store.live_range(range).unwrap(),
+        [point(parent, 1), point(parent, 2)]
+    );
+}
+
 /// The node record's size, which every node pays (t48's design study). Ids are eight
 /// bytes and so are optional ids, through the slot index's zero niche; names are atoms,
 /// and attribute lists are a single pointer.

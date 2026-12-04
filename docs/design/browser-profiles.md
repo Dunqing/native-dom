@@ -199,6 +199,28 @@ Each phase is one board task.
 Phase 2 starts after the `ua.css` rewrite from the HTML Standard lands, so the shared
 rules come from that rewrite and only the Chromium and Firefox sections differ.
 
+## Where native-dom keeps the DOM Standard
+
+Decision D9 (t258's audit, accepted 2026-12-03): a few Chromium quirks are not followed,
+because Chromium's result leaves a reference outside the tree it belongs to or is a
+Chromium-only check. A Chromium profile could add them later.
+
+- A NodeIterator whose reference is in a parent's children when they are all removed at once
+  (`innerHTML`, `textContent`, `replaceChildren()`): the children go one by one, so the
+  reference moves to the parent. Chromium runs the pre-removing steps for every child before
+  removing any, which leaves the reference in a removed subtree.
+- `normalize()` with an empty Text node after a non-empty one: a boundary point in the empty
+  node ends at the end of the first Text node, as the standard says; Chromium puts it at
+  `(parent, index)`.
+- `document.createNodeIterator(shadowRoot)` creates an iterator; Chromium throws
+  `NotSupportedError`.
+- `input.labels` in a detached tree finds the label around it; Chromium returns an empty
+  list.
+
+The rest of the live range and NodeIterator steps match Chromium and the standard: replacing
+a node (`replaceChild()`, `replaceWith()`, the `outerHTML` setter) removes it before
+inserting, and `insertBefore(node, node)` removes and reinserts the node.
+
 ## Open questions
 
 1. Is one profile per process acceptable? It rules out switching profiles per file with

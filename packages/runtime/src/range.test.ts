@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { HTMLElement, Text, Window } from "./index.js";
+import { type Element, HTMLElement, Text, Window } from "./index.js";
 
 it("ignores nodes outside the document in selection changes, as Chromium does", () => {
   const window = new Window();
@@ -179,6 +179,44 @@ describe("live ranges", () => {
   }): unknown[] {
     return [range.startContainer, range.startOffset, range.endContainer, range.endOffset];
   }
+
+  it("see a replaced node removed before its replacement is inserted, as Chromium does", () => {
+    const replacements: Array<[string, (node: Element) => void]> = [
+      [
+        "replaceChild(fragment)",
+        (node) => {
+          const fragment = node.ownerDocument!.createDocumentFragment();
+          fragment.append("1", "2");
+          node.parentNode!.replaceChild(fragment, node);
+        }
+      ],
+      ["replaceWith(two)", (node) => node.replaceWith("1", "2")],
+      ["outerHTML", (node) => (node.outerHTML = "<q>1</q><q>2</q>")]
+    ];
+    for (const [name, replace] of replacements) {
+      const { document } = new Window();
+      document.body.innerHTML = "<div><i>a</i><b>b</b><u>cccc</u><s>d</s><em>e</em></div>";
+      const parent = document.querySelector("div")!;
+      const target = document.querySelector("u")!;
+      const range = document.createRange();
+      range.setStart(target.firstChild!, 1);
+      range.setEnd(parent, 4);
+      replace(target);
+      expect([name, ...points(range)]).toEqual([name, parent, 2, parent, 5]);
+    }
+  });
+
+  it("see insertBefore(node, node) remove and reinsert the node", () => {
+    const { document } = new Window();
+    document.body.innerHTML = "<div><i>a</i><b>bbbb</b><u>c</u></div>";
+    const parent = document.querySelector("div")!;
+    const bold = document.querySelector("b")!;
+    const range = document.createRange();
+    range.setStart(bold.firstChild!, 1);
+    range.setEnd(parent, 3);
+    parent.insertBefore(bold, bold);
+    expect(points(range)).toEqual([parent, 1, parent, 3]);
+  });
 
   it("follow insertion, removal and character data changes", () => {
     const { document } = new Window();

@@ -211,6 +211,31 @@ fn replaces_nodes_with_html_fragments() {
 }
 
 #[test]
+fn replacing_with_html_removes_the_node_before_inserting() {
+    use crate::document::BoundaryPoint;
+    let mut store =
+        parse_html_document("<main><i>a</i><u id=target>cccc</u><s>d</s></main>").unwrap();
+    let body = store.body();
+    let target = query_selector(&store, body, "#target").unwrap().unwrap();
+    let main = query_selector(&store, body, "main").unwrap().unwrap();
+    let text = store.node(target).unwrap().first_child.unwrap();
+    let point = |node, offset| BoundaryPoint { node, offset };
+    let range = store.create_live_range(point(text, 1), point(main, 3));
+
+    // The point inside the node goes to its place before the fragment comes in, so it
+    // stays before the inserted nodes (Chromium and the DOM Standard: offset 1, not 3).
+    assert!(replace_with_html_fragment(&mut store, target, "<q>1</q><q>2</q>", "div").unwrap());
+    assert_eq!(
+        serialize_children(&store, main).unwrap(),
+        "<i>a</i><q>1</q><q>2</q><s>d</s>"
+    );
+    assert_eq!(
+        store.live_range(range).unwrap(),
+        [point(main, 1), point(main, 4)]
+    );
+}
+
+#[test]
 fn preserves_template_contents_as_detached_fragments() {
     let store = parse_html_document(
         "<template id='tpl'><button id='save'>Save</button><span>Next</span></template>",

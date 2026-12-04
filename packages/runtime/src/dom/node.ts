@@ -954,16 +954,12 @@ export class Node extends EventTarget {
       return oldChild;
     }
     if (newChild instanceof DocumentFragment) {
-      if (this instanceof Document) {
-        // The fragment may hold the replacement document element, which a document only
-        // accepts once the old one is gone; validity was checked against the replacement.
-        const next = oldChild.nextSibling;
-        this._removeChild(oldChild);
-        this._insertBefore(newChild, next);
-        return oldChild;
-      }
-      this._insertBefore(newChild, oldChild);
+      // The DOM Standard removes the old child before it inserts, which live ranges and
+      // NodeIterators observe (a fragment may also hold a document's replacement document
+      // element, which it accepts only once the old one is gone).
+      const next = oldChild.nextSibling;
       this._removeChild(oldChild);
+      this._insertBefore(newChild, next);
       return oldChild;
     }
     const hasCustomElements =
