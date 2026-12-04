@@ -18614,12 +18614,7 @@
   "html/semantics/forms/form-control-infrastructure/association.window.js": 1,
   "html/semantics/forms/form-control-infrastructure/form_attribute.html": 100,
   "html/semantics/forms/form-control-infrastructure/form_owner_and_table_2.html": 1,
-  "html/semantics/forms/form-control-infrastructure/form_owner_and_table_3.html": {
-    "pass": [],
-    "fail": [
-      "parser inserted flag is not reset by insertions with the owner form, but reset by by removal from the owner form"
-    ]
-  },
+  "html/semantics/forms/form-control-infrastructure/form_owner_and_table_3.html": 1,
   "html/semantics/forms/form-control-infrastructure/form_owner_and_table.html": 1,
   "html/semantics/forms/form-control-infrastructure/form-attribute-tree-mutations.html": {
     "pass": [
@@ -18645,20 +18640,20 @@
   },
   "html/semantics/forms/form-control-infrastructure/form-removal-resets-form-owner.html": {
     "pass": [
-      "Removing a form from a detached subtree resets the form owner of controls left in that subtree",
-      "Removing a form keeps the form owner of its descendants",
-      "Removing a form resets the form owner of a parser-associated input type=image that stays in the document",
-      "Removing a form resets the form owner of parser-associated controls that stay in the document",
-      "Removing an ancestor of both the form and the control keeps the form owner"
-    ],
-    "fail": [
       "Moving a form elsewhere with appendChild() resets the form owner of controls it leaves behind",
       "Moving a form elsewhere with appendChild() resets the form owner to the control's nearest ancestor form",
       "Reinserting a removed form does not restore the association",
-      "Removing a form resets the form owner of a parser-associated img that stays in the document",
-      "Removing a form resets the form owner of a parser-associated img to its nearest ancestor form",
+      "Removing a form from a detached subtree resets the form owner of controls left in that subtree",
+      "Removing a form keeps the form owner of its descendants",
+      "Removing a form resets the form owner of a parser-associated input type=image that stays in the document",
       "Removing a form resets the form owner of a parser-associated input type=image to its nearest ancestor form",
-      "Removing a form resets the form owner to the control's nearest ancestor form"
+      "Removing a form resets the form owner of parser-associated controls that stay in the document",
+      "Removing a form resets the form owner to the control's nearest ancestor form",
+      "Removing an ancestor of both the form and the control keeps the form owner"
+    ],
+    "fail": [
+      "Removing a form resets the form owner of a parser-associated img that stays in the document",
+      "Removing a form resets the form owner of a parser-associated img to its nearest ancestor form"
     ]
   },
   "html/semantics/forms/form-control-infrastructure/form.html": 17,

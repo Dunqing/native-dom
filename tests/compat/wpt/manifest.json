@@ -2234,10 +2234,6 @@
       "reason": "1 of 1 subtests fail; first: assert_equals: input1's form owner must be form2 as per the parsing rules expected Element node <form id=\"form2\"></form> but got null"
     },
     {
-      "file": "html/semantics/forms/form-control-infrastructure/form_owner_and_table_3.html",
-      "reason": "1 of 1 subtests fail; first: assert_equals: expected Element node <form></form> but got null"
-    },
-    {
       "file": "html/semantics/forms/form-control-infrastructure/parser-reparented-open-element.html",
       "reason": "1 of 2 subtests fail; first: assert_equals: input.form should point to form expected Element node <form id=\"form1\"> </form> but got null"
     },
