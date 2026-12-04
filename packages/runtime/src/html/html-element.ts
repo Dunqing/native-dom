@@ -138,6 +138,8 @@ import { hostClearTimeout, hostSetTimeout } from "../window/host-timers.js";
 import {
   childTextContent,
   chromiumValidationMessage,
+  cleanInputValueBase,
+  forgetCleanInputValue,
   labelsLists,
   optionsCollections,
   optionText,
@@ -699,7 +701,7 @@ export class HTMLElement extends Element {
           getAttributeOf(this, "value") ?? (type === "checkbox" || type === "radio" ? "on" : "")
         );
       }
-      return sanitizeInputValue(this, getAttributeOf(this, "value") ?? "");
+      return sanitizeInputValue(this, cleanInputValueBase(this));
     }
     return htmlElementState.get(this)?.value ?? this.defaultValue;
   }
@@ -1499,6 +1501,7 @@ export class HTMLElement extends Element {
     if (this.localName === "input") {
       const state = getHTMLElementState(this);
       state.value = null;
+      forgetCleanInputValue(this);
       // A file input's reset empties its selection.
       if (state.files && state.files.length > 0) {
         state.files = new FileList();

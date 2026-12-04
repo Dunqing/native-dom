@@ -95,6 +95,27 @@ function inputValueMode(type: string): "value" | "default" | "default/on" | "fil
 }
 
 /**
+ * A clean (not dirty) input value that a type change sanitized, with the value attribute it
+ * came from: it stands for the value until the attribute changes or the form resets.
+ */
+const cleanInputValues = new WeakMap<
+  HTMLElement,
+  { readonly value: string; readonly attribute: string | null }
+>();
+
+/** What a clean input value sanitizes: the type change's result, or the value attribute. */
+export function cleanInputValueBase(input: HTMLElement): string {
+  const attribute = getAttributeOf(input, "value");
+  const stored = cleanInputValues.get(input);
+  return stored !== undefined && stored.attribute === attribute ? stored.value : (attribute ?? "");
+}
+
+/** Forgets a clean value a type change kept, as a form reset does. */
+export function forgetCleanInputValue(input: HTMLElement): void {
+  cleanInputValues.delete(input);
+}
+
+/**
  * The HTML Standard's type attribute change steps: the value moves between
  * the value attribute and the element's value as the value mode changes,
  * the new type's value sanitization runs, and a type that newly supports
@@ -116,19 +137,30 @@ export function applyInputTypeChange(input: HTMLElement, previousType: string): 
       setAttributeOf(input, "value", value);
     }
   } else if (mode === "value") {
-    // The value follows the value attribute unless it is dirty; either way
-    // the new type sanitizes it. A clean value stays clean, so a later value
-    // attribute still sets it (input.type = "range" then setAttribute("value"),
-    // as in Chromium); the getter sanitizes the attribute.
+    // The value follows the value attribute unless it is dirty; either way the new type
+    // sanitizes it. A clean value stays clean, so a later value attribute still sets it
+    // (input.type = "range" then setAttribute("value", "15")), but keeps what sanitizing
+    // made of it while the attribute is unchanged (text, number, text loses "abc"), as
+    // Chromium's non-dirty value does.
     const dirty = previousMode === "value" && state.value !== undefined && state.value !== null;
-    const raw = dirty ? (state.value as string) : (getAttributeOf(input, "value") ?? "");
+    const raw = dirty
+      ? (state.value as string)
+      : previousMode === "value"
+        ? cleanInputValueBase(input)
+        : (getAttributeOf(input, "value") ?? "");
+    cleanInputValues.delete(input);
     // Re-set the value in place, so an unchanged value keeps its selection.
     if (!dirty) {
       state.value = undefined;
     }
     input.value = raw;
     if (!dirty) {
+      const sanitized = state.value ?? raw;
       state.value = undefined;
+      const attribute = getAttributeOf(input, "value");
+      if (sanitized !== (attribute ?? "")) {
+        cleanInputValues.set(input, { value: sanitized, attribute });
+      }
     }
   }
   if (mode === "filename") {

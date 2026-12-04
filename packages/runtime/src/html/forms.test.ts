@@ -1849,6 +1849,21 @@ it("keeps a clean value clean across a type change", () => {
       i.setAttribute("value", "8");
     })
   ).toBe("8");
+  // A clean value keeps what sanitizing made of it until the value attribute changes.
+  expect(
+    input((i) => {
+      i.setAttribute("value", "abc");
+      i.type = "number";
+      i.type = "text";
+    })
+  ).toBe("");
+  expect(
+    input((i) => {
+      i.type = "range";
+      i.min = "200";
+      i.max = "300";
+    })
+  ).toBe("200");
   // A dirty value stays dirty.
   expect(
     input((i) => {
