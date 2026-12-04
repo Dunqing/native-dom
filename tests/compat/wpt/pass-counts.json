@@ -11797,12 +11797,7 @@
       "Iterator behavior of Node.childNodes"
     ]
   },
-  "dom/nodes/Node-cloneNode-document-allow-declarative-shadow-roots.window.js": {
-    "pass": [],
-    "fail": [
-      "cloneNode() and document's allow declarative shadow roots"
-    ]
-  },
+  "dom/nodes/Node-cloneNode-document-allow-declarative-shadow-roots.window.js": 1,
   "dom/nodes/Node-cloneNode-document-with-doctype.html": 3,
   "dom/nodes/Node-cloneNode-external-stylesheet-no-bc.sub.html": 1,
   "dom/nodes/Node-cloneNode-parser-created-names.html": 2,
@@ -18743,12 +18738,7 @@
       "parser inserted flag is not reset by insertions with the owner form, but reset by by removal from the owner form"
     ]
   },
-  "html/semantics/forms/form-control-infrastructure/form_owner_and_table.html": {
-    "pass": [],
-    "fail": [
-      "Form element and form controls nested inside a table are correctly handled"
-    ]
-  },
+  "html/semantics/forms/form-control-infrastructure/form_owner_and_table.html": 1,
   "html/semantics/forms/form-control-infrastructure/form-attribute-tree-mutations.html": {
     "pass": [
       "Disconnecting an unassociated custom control with a form attribute falls back to its ancestor form without an ID",
@@ -18773,45 +18763,23 @@
   },
   "html/semantics/forms/form-control-infrastructure/form-removal-resets-form-owner.html": {
     "pass": [
-      "Removing a form keeps the form owner of its descendants"
+      "Removing a form from a detached subtree resets the form owner of controls left in that subtree",
+      "Removing a form keeps the form owner of its descendants",
+      "Removing a form resets the form owner of a parser-associated input type=image that stays in the document",
+      "Removing a form resets the form owner of parser-associated controls that stay in the document",
+      "Removing an ancestor of both the form and the control keeps the form owner"
     ],
     "fail": [
       "Moving a form elsewhere with appendChild() resets the form owner of controls it leaves behind",
       "Moving a form elsewhere with appendChild() resets the form owner to the control's nearest ancestor form",
       "Reinserting a removed form does not restore the association",
-      "Removing a form from a detached subtree resets the form owner of controls left in that subtree",
       "Removing a form resets the form owner of a parser-associated img that stays in the document",
       "Removing a form resets the form owner of a parser-associated img to its nearest ancestor form",
-      "Removing a form resets the form owner of a parser-associated input type=image that stays in the document",
       "Removing a form resets the form owner of a parser-associated input type=image to its nearest ancestor form",
-      "Removing a form resets the form owner of parser-associated controls that stay in the document",
-      "Removing a form resets the form owner to the control's nearest ancestor form",
-      "Removing an ancestor of both the form and the control keeps the form owner"
+      "Removing a form resets the form owner to the control's nearest ancestor form"
     ]
   },
-  "html/semantics/forms/form-control-infrastructure/form.html": {
-    "pass": [
-      "button.form",
-      "fieldset.form",
-      "input.form",
-      "label-for-control-form-in-form.form",
-      "label-for-control-form.form",
-      "label-for.form",
-      "label-form-form2.form",
-      "label-form.form",
-      "label-in-table.form",
-      "label-with-control.form",
-      "label.form",
-      "object.form",
-      "output.form",
-      "select.form",
-      "textarea.form"
-    ],
-    "fail": [
-      "label-in-table-for.form",
-      "label-in-table-with-control.form"
-    ]
-  },
+  "html/semantics/forms/form-control-infrastructure/form.html": 17,
   "html/semantics/forms/form-control-infrastructure/parser-reparented-open-element.html": {
     "pass": [
       "Elements parsed into an open container detached from the document are not associated with the open form"
@@ -18953,12 +18921,7 @@
       "(harness)"
     ]
   },
-  "html/semantics/forms/form-submission-0/submit-event-shadow-host.html": {
-    "pass": [],
-    "fail": [
-      "A composed SubmitEvent can target the submitter's own shadow host"
-    ]
-  },
+  "html/semantics/forms/form-submission-0/submit-event-shadow-host.html": 1,
   "html/semantics/forms/form-submission-0/submit-event.html": 3,
   "html/semantics/forms/form-submission-0/submit-file.sub.html": {
     "pass": [],
@@ -19529,12 +19492,7 @@
       "[SameObject] should apply to 'elements' attr on <form>"
     ]
   },
-  "html/semantics/forms/the-form-element/form-indexed-element-shadow.html": {
-    "pass": [],
-    "fail": [
-      "form.elements: indexed access reflects DOM order, not flat tree"
-    ]
-  },
+  "html/semantics/forms/the-form-element/form-indexed-element-shadow.html": 1,
   "html/semantics/forms/the-form-element/form-indexed-element.html": {
     "pass": [
       "form.elements should be accessed correctly by index"
@@ -20281,18 +20239,7 @@
   },
   "html/semantics/forms/the-input-element/range.html": 25,
   "html/semantics/forms/the-input-element/required_attribute.html": 1,
-  "html/semantics/forms/the-input-element/reset.html": {
-    "pass": [
-      "clicking on a disabled reset does nothing",
-      "reset button associated with a form using the form attribute resets all the form's controls",
-      "reset button only resets the form owner",
-      "reset button resets controls associated with a form using the form attribute",
-      "the element is barred from constraint validation"
-    ],
-    "fail": [
-      "reset button resets controls associated with their form using the form element pointer"
-    ]
-  },
+  "html/semantics/forms/the-input-element/reset.html": 6,
   "html/semantics/forms/the-input-element/search_input.html": 2,
   "html/semantics/forms/the-input-element/selection-pointer.html": {
     "pass": [],
@@ -21141,10 +21088,11 @@
     ]
   },
   "html/semantics/forms/the-select-element/customizable-select/selectedcontent-attribute-change.html": {
-    "pass": [],
+    "pass": [
+      "An attribute change that does not change selectedness does not update selectedcontent."
+    ],
     "fail": [
       "Adding an option's selected attribute updates selectedcontent.",
-      "An attribute change that does not change selectedness does not update selectedcontent.",
       "Reducing a select's size to 1 updates selectedcontent.",
       "Removing a select's multiple attribute updates selectedcontent when selectedness does not change.",
       "Removing a select's multiple attribute updates selectedcontent.",
@@ -21159,11 +21107,12 @@
     ]
   },
   "html/semantics/forms/the-select-element/customizable-select/selectedcontent-custom-element-reactions.html": {
-    "pass": [],
+    "pass": [
+      "The parser's clone of a custom element is upgraded and connected before the next script runs"
+    ],
     "fail": [
       "Changing the selection from a clone's connectedCallback runs the nested reactions before the nested call returns",
       "Removing the selected option updates selectedcontent and runs the clones' reactions after remove() returns",
-      "The parser's clone of a custom element is upgraded and connected before the next script runs",
       "reset() runs the reactions of the new and the old clone before returning",
       "selectedIndex runs the reactions of the new and the old clone before returning",
       "setAttribute() of selected runs the reactions of the new and the old clone before returning"
@@ -21226,10 +21175,10 @@
   },
   "html/semantics/forms/the-select-element/customizable-select/selectedcontent-option-insertion.html": {
     "pass": [
+      "Inserting a non-selected option does not replace selectedcontent children.",
       "Inserting many non-selected options does not repeatedly replace selectedcontent children."
     ],
     "fail": [
-      "Inserting a non-selected option does not replace selectedcontent children.",
       "Inserting a select that already contains options updates its selectedcontent once.",
       "Inserting an option followed by selectedcontent updates selectedcontent once.",
       "Inserting an option followed by selectedcontent while an update is pending updates the selectedcontent once.",
@@ -21294,15 +21243,18 @@
     ]
   },
   "html/semantics/forms/the-select-element/customizable-select/selectedcontent-subtree-mutations.html": {
-    "pass": [],
+    "pass": [
+      "selectedcontent moved into a select that becomes multiple before the microtask runs is not updated."
+    ],
     "fail": [
-      "selectedcontent moved into a select that becomes multiple before the microtask runs is not updated.",
       "selectedcontent stays up to date after an ancestor of the select is moved.",
       "selectedcontent stays up to date after an ancestor of the select is removed."
     ]
   },
   "html/semantics/forms/the-select-element/customizable-select/selectedcontent.html": {
-    "pass": [],
+    "pass": [
+      "Setting option.selected without changing selectedness does not update the <selectedcontent>."
+    ],
     "fail": [
       "<seletedcontent> behavior in disconnected <select>.",
       "Removing an unselected option when another option became enabled updates <selectedcontent>.",
@@ -21310,7 +21262,6 @@
       "Setting HTMLOptionElement.selected does not cause a redundant async selectedcontent update.",
       "Setting HTMLOptionElement.selected updates the <selectedcontent>.",
       "Setting option.selected = false in a listbox clears the <selectedcontent>.",
-      "Setting option.selected without changing selectedness does not update the <selectedcontent>.",
       "Setting the option selected attribute updates the <selectedcontent>.",
       "The <selectedcontent> element should reflect the HTML contents of the selected <option>.",
       "When there are multiple <selectedcontent> elements, both of them should be kept up to date.",
@@ -33356,7 +33307,12 @@
       "Declarative Shadow DOM: innerHTML should work while parsing streaming declarative shadow root <template>"
     ]
   },
-  "shadow-dom/declarative/innerhtml-on-ordinary-template.html": 0,
+  "shadow-dom/declarative/innerhtml-on-ordinary-template.html": {
+    "pass": [],
+    "fail": [
+      "(harness)"
+    ]
+  },
   "shadow-dom/declarative/move-template-before-closing-tag.html": {
     "pass": [
       "Moving the template node during parsing should attach to initial parent (content after observer)",
