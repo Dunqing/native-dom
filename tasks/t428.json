@@ -1,0 +1,22 @@
+{
+  "id": "t428",
+  "title": "F27 follow-ups (t417): parser form owner reset, selectedcontent skips disabled optgroups, shadowrootmode case-insensitive",
+  "depends_on": [],
+  "files": [
+    "packages/native-core/src/parser/sink.rs",
+    "packages/native-core/src/document/traversal.rs (form owner)",
+    "packages/runtime/src/html/html-element.ts (form-owner lines ~1207)",
+    "docs/design/html-parser.md",
+    "their tests"
+  ],
+  "brief": "Fix task under the fix-task flow (board.json fix_task_flow incl. the 2026-12-04 ~01:25 lighter rebase recheck and the ~01:42 happy-dom step; decisions.md 2026-12-04 ~03:44): model claude-opus-5-5, effort high; lands on MAIN itself after its gate (normal landing; Dunqing as %an and %cn); push work in progress to wip/perf-2-t428. No new batch review (the report session's choice). Batch review t417's three low findings in t327 (F27), results/t417-a1.json findings t417-1..3, reproductions on wip/perf-2-t417 @ 9a025d7 (research/review/t417/fo.mjs, l.mjs; Chromium 158 values from chrome.cjs). (1) A parser-set form owner survives an in-document move and a form attribute set then removed (traversal.rs:904 read-time check; html-element.ts:1207): fix as Chromium's ResetFormOwner (drop the parser owner on removal/insertion unless the parser flag holds and both stay in one tree, and on any form attribute change) instead of checking on read; correct docs/design/html-parser.md:46-56 ('keeps an owner across a move out and back'); check WPT form-removal-resets-form-owner.html (5/12) and record gains. (2) selectedcontent fallback picks an option inside <optgroup disabled> (sink.rs:386): treat such options as disabled when picking the first enabled option; parser test. (3) shadowrootmode is matched case-sensitively (html5ever 0.40.1 tree_builder mod.rs:1479): if the sink can lowercase the attribute value before html5ever's check, do so with a test; otherwise record the gap in docs/design/html-parser.md (no upstream report: outward actions are held). Each fix reproduced first, with a regression test. Gate: AGENTS.md gate, WPT folders reached, `pnpm -w compat:happy-dom:upstream` once before landing (form owner is a runtime DOM API). No timing (correctness only). Follow-ups go to backlog.md via the result; every regression is a task.",
+  "model": "claude-opus-5-5",
+  "effort": "high",
+  "status": "todo",
+  "session": null,
+  "attempts": 0,
+  "wip_branch": null,
+  "approval": null,
+  "blocked_by": null,
+  "archived": false
+}
