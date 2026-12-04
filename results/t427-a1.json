@@ -1,0 +1,30 @@
+{
+  "task": "t427",
+  "attempt": 1,
+  "status": "landed",
+  "sha": {
+    "main": "858f07a (61155d5..858f07a)",
+    "commits": [
+      "fea1a61 fix(runtime): start CSS animations and transitions without a style read (t287's 2246c0e)",
+      "6bf1063 fix(runtime): parse sheets again when the device settings change (t287's 74b7658)",
+      "002df38 test(wpt): record the CSS animation frame passes (t287's c561586)",
+      "44db5a2 fix(runtime): keep CSSRule objects attached when the device settings change (R1 + R2)",
+      "858f07a test(wpt): record a full-manifest run with the CSS animation frames"
+    ]
+  },
+  "wip_branch": "wip/perf-2-t427e (earlier pushes of the same work: wip/perf-2-t427, -t427b, -t427c, -t427d; force-pushes refused)",
+  "gate": "Full AGENTS.md gate (fmt, check, typecheck, test, build, pack:js:check, test:consumer, layout debug build + package tests, release:packages:pack) passed on 5a14b69 (= 44db5a2 before rebase) on main 9fefb2e; runtime 718/718 with the layout binding. The rebase onto 61155d5 (native-core Firefox style profile) touched none of the changed files, so the lighter recheck ran: cargo fmt --check, pnpm -w check, pnpm -w typecheck, runtime tests (649 passed, 69 layout-gated skipped with the debug binding) passed. native-core jobs not run (no native-core or workspace config change). WPT full manifest on 9fefb2e + these commits, release binding without layout: 104736/120440 subtests, 0 unexpected; report.json re-recorded; dom/nodes/moveBefore/css-transition-cross-shadow.html gains its one subtest (4/4 runs) and is recorded. happy-dom upstream (once, on 1962bd8 = 858f07a before rebase): files 211, tests 5463, pass 5103, expected-fail 360, unexpected 0. The 104 more expected-fails than the committed upstream-report.json (5207) are all geometry tests main's 9fefb2e classified without refreshing the report (DOMMatrix 54, DOMMatrixReadOnly 41, DOMRectList 2, Element 3, BrowserWindow 3, Range 1); report not committed. Screen and timing not run: no speed-up claimed beyond t287's. CI disabled until release (not run).",
+  "summary": "Lands t287 (CSS animations and transitions start without a style read) with a fix for t303's R1: a device-settings change no longer reparses sheets and detaches held CSSRule objects. CSSStyleSheet._applyMediaSettings (replacing _reparseForMediaSettings) walks the native rule tree and sets again, from their own text, the media lists that name prefers-reduced-motion, prefers-color-scheme or forced-colors (@media at any depth, @import media, imported sheets) through the existing setMediaText/setImportMedia, so rule objects and their declaration blocks stay attached, as in Chromium. R2 fixed too: computed-style cache hits never synced the device settings, so an element read before the change kept its old style; computedStyleFor now syncs them on rendered reads and a change advances the CSS version. Regression tests in media-queries.test.ts (held rule identity, parentStyleSheet and later edits reaching styles, flip back; nested and imported media). t287's tests and t303's E3/E4 pass.",
+  "verification": "t303 E1 reproduced on 01a59ab and passes after the fix. The new held-rule test fails without the computedStyleFor sync (R2) and with t287's reparse (R1). t303's E1b expected color red right after the change, but its sheet sets transition-duration: 1s with transition-property all, so color transitions from black, as Chromium does too; with a non-transitioned property the case passes.",
+  "gotchas": [
+    "t303's E1b (R2 repro) mixes in a transition: 'div { transition-duration: 1s }' makes color transition when the media flips, so the immediate read is the start value in Chromium too. Use a sheet without transitions to test media flips.",
+    "tests/compat/happy-dom/upstream-report.json on main is stale against main's own 9fefb2e manifest (5207 pass recorded, 5103 now, all in classified geometry tests): the next task that commits that report will see the drop.",
+    "The WPT runner has no per-file filter; checking one file's stability means rerunning its folder (dom/nodes: ~100 s)."
+  ],
+  "follow_ups": [
+    "R3 (from t303, not fixed): frameCheckAfterRead is consumed only in computedStyleFor; a layout read (getBoundingClientRect) that first pushes animating sheets the hooks missed schedules no frame. Run the frame check after any read that pushes sheets, or schedule it from styloBindingFor.",
+    "@custom-media definitions naming a device setting keep the settings they were parsed with (documented in docs/design/stylo-servo-gaps.md); native-core has no CSSOM hook to set them again.",
+    "Device settings are thread-global in native-core: two windows with different settings read alternately make every read re-sync, advance the CSS version and re-walk their sheets' media (t287's reparse had the same ping-pong). Rare; a per-engine setting in native-core would remove it.",
+    "Refresh tests/compat/happy-dom/upstream-report.json on main (see gotchas)."
+  ]
+}
