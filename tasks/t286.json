@@ -20,7 +20,7 @@
   "wip_branch": "wip/perf-2-t286-r4",
   "approval": null,
   "blocked_by": null,
-  "archived": false,
+  "archived": true,
   "fix_list_id": "F10",
   "review_task": null,
   "batch_review": "t406"
