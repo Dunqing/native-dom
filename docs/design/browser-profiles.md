@@ -99,6 +99,55 @@ Native-core counts leave out 12 mentions in `#[cfg(test)]` modules, and runtime 
   `chromiumEditingCommands`, `chromiumPseudoEltWithoutColon` and
   `chromiumValidationMessage`, which phase 3 moves to `runtime/src/profile/`.
 
+### Phase 2 decisions: styles
+
+- The Firefox profile has its own UA sheet, `stylo/ua-firefox.css`, picked by
+  `profile::ua_css()` when a style engine starts. It is `ua.css` with every rule `ua.css`
+  marks Chromium replaced by Gecko's rule (`forms.css`, `html.css`, `ua.css` at
+  `FIREFOX_157_0_RELEASE`, MPL-2.0, attributed in NOTICE and the native-core LICENSE
+  files). A whole second file rather than shared rules plus two sections: rule order is
+  part of the cascade, and splitting `ua.css` would reorder the Chromium sheet. A
+  Chromium process never parses the Firefox text (it is only in the binary's read-only
+  data). A shared rule changed in `ua.css` needs the same change in `ua-firefox.css`.
+- Gecko's system colors and control fonts are written as the values Playwright's Firefox
+  157 reports for them in the light scheme (ButtonBorder `rgb(143, 143, 157)`, ButtonFace
+  `rgb(233, 233, 237)`, GrayText `rgb(109, 109, 109)`, `-moz-field` 13.3281px sans-serif,
+  `-moz-fixed` 12px monospace), as the Chromium sections write Chromium's. The monospace
+  `medium` size is the profile's (13px Chromium, 12px Firefox on Linux), read once per
+  device.
+- Prefs: `profile::init_prefs` enables the features both browsers ship, then the
+  profile's own: Chromium adds `initial-letter`, scroll-driven animations, `corner-shape`
+  and `flex-wrap: balance`, which Firefox 157 doesn't ship (checked with `CSS.supports`).
+- Serialization and resolved values: Stylo is Firefox's engine, so the Firefox profile
+  keeps Stylo's output wherever the Chromium profile patches it. Each Chromium patch
+  checks `profile::is_chromium()` at its entry (`patch_chromium`, font family quoting and
+  normalization, longhand order, source-form transforms and unitless lengths, the
+  `outline`, `text-emphasis` and `animation` shorthands, `transform-origin` without
+  depth, inherited `user-select`, a textarea's `overflow`). The check is a `OnceLock`
+  read, on getComputedStyle and CSSOM paths only.
+- Reference: `node packages/bench/style-probes/run.mjs --browser=firefox` compares
+  getComputedStyle (102 properties over general, form-control, shadow DOM and author
+  pages) and CSSOM serialization with Playwright's Firefox 157 (`firefox-1555`; install
+  it with `pnpm exec playwright install firefox` in `packages/vitest`). The binding's
+  profile is set by the script itself, since `new Window()` still refuses `"firefox"`.
+- Probe results (Playwright Firefox 157, release binding with layout): 14382 of 15414
+  values match in the Firefox profile (89.4% of the computed values before this phase);
+  the Chromium profile against Chromium 158 is unchanged. WPT reference run of the
+  Firefox profile (not in the gate): `css/cssom` 1816 of 2126 subtests (Chromium profile
+  1804), `css/selectors` 4605 of 5988 (the same), 0 recorded subtests lost.
+- Gaps the probes list (Firefox side; layout sizes are phase 4):
+  - Firefox truncates computed font sizes to 1/64 px (`small` is 13.3281px, an `h3`
+    18.7188px); Stylo's Servo build keeps them (13.3333px, 18.7167px). Em-based lengths
+    follow.
+  - Firefox 157 keeps a family name as written (quoted or not); Stylo 0.24 rewrites it
+    to its canonical form (csswg-drafts#5846), so `"Times New Roman"` reads unquoted.
+  - Shared with the Chromium profile: `display: ruby`, `-webkit-text-stroke`,
+    `accent-color`, `column-rule-color`, `marker-start` and resolved `transform-origin`
+    and `text-decoration`.
+  - Not changed here: layout's textarea overflow adjustment (`layout/replaced.rs`,
+    phase 4), the runtime's colon-less `pseudoElt` (phase 3), `align=middle` image hints
+    (Gecko's `-moz-middle-with-baseline`, which the Servo build doesn't parse).
+
 ### Phase 3 decisions: navigator
 
 - Each profile exports a `NavigatorProfile` (`runtime/src/profile/navigator.ts`):
@@ -169,10 +218,9 @@ two real-world suites, with an A/A control.
 
 - **References.** The style probe sets (general, shadow DOM, form controls) and the
   browser-mode suites run in Playwright's Chromium and Firefox, and each profile is
-  compared with its own browser. Playwright's Firefox isn't installed in the cloud
-  container (only `chromium-1243` is in `/opt/pw-browsers`); installing it is part of
-  phase 2. Playwright's Firefox is a patched build: pin its version and name it in the
-  results.
+  compared with its own browser. Playwright's Firefox (157.0, `firefox-1555` for Playwright
+  1.64.1) is installed with `pnpm exec playwright install firefox`; the cloud image has only
+  Chromium. Playwright's Firefox is a patched build: name its version in the results.
 - **WPT.** Expectations per profile: `pass-counts.json` stays Chromium's, and Firefox
   gets `pass-counts.firefox.json`, run with `--browser=firefox`. wpt.fyi publishes
   Firefox's results, which show where a Firefox-profile failure is a real gap and where

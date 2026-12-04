@@ -2687,10 +2687,12 @@ fn has_sibling_searches_follow_a_move() {
 }
 
 /// Stylo drops a rule or declaration it can't parse without a word, so a Gecko-only
-/// selector or a misplaced `@namespace` silently loses UA styles.
+/// selector or a misplaced `@namespace` silently loses UA styles. Both profiles' sheets
+/// parse here, under the Chromium prefs the test process fixes (a superset of Firefox's
+/// for what the sheets use).
 #[test]
 fn ua_sheet_parses_without_errors() {
-    struct Errors(std::cell::RefCell<Vec<String>>);
+    struct Errors(&'static str, std::cell::RefCell<Vec<String>>);
     impl style::error_reporting::ParseErrorReporter for Errors {
         fn report_error(
             &self,
@@ -2698,27 +2700,32 @@ fn ua_sheet_parses_without_errors() {
             location: cssparser::SourceLocation,
             error: style::error_reporting::ContextualParseError,
         ) {
-            self.0
+            self.1
                 .borrow_mut()
-                .push(format!("ua.css:{}: {error}", location.line + 1));
+                .push(format!("{}:{}: {error}", self.0, location.line + 1));
         }
     }
     // The engine sets the prefs the sheet's properties depend on.
     let _ = StyleEngine::new(10, 10);
-    let errors = Errors(Default::default());
-    let lock = style::shared_lock::SharedRwLock::new();
-    let _ = style::stylesheets::Stylesheet::from_str(
-        super::UA_CSS,
-        super::declarations::url_data(),
-        style::stylesheets::Origin::UserAgent,
-        style::servo_arc::Arc::new(lock.wrap(style::media_queries::MediaList::empty())),
-        lock.clone(),
-        None,
-        Some(&errors),
-        selectors::matching::QuirksMode::NoQuirks,
-        style::stylesheets::AllowImportRules::No,
-    );
-    assert_eq!(errors.0.into_inner(), Vec::<String>::new());
+    for (name, css) in [
+        ("ua.css", include_str!("ua.css")),
+        ("ua-firefox.css", include_str!("ua-firefox.css")),
+    ] {
+        let errors = Errors(name, Default::default());
+        let lock = style::shared_lock::SharedRwLock::new();
+        let _ = style::stylesheets::Stylesheet::from_str(
+            css,
+            super::declarations::url_data(),
+            style::stylesheets::Origin::UserAgent,
+            style::servo_arc::Arc::new(lock.wrap(style::media_queries::MediaList::empty())),
+            lock.clone(),
+            None,
+            Some(&errors),
+            selectors::matching::QuirksMode::NoQuirks,
+            style::stylesheets::AllowImportRules::No,
+        );
+        assert_eq!(errors.1.into_inner(), Vec::<String>::new());
+    }
 }
 
 /// Computed values of elements found by id, after one flush with no author sheet.
@@ -2875,4 +2882,60 @@ fn finds_containing_blocks_for_absolute_boxes_like_chromium() {
     for id in ["plain", "sz", "wo"] {
         assert!(!contains(id), "{id}");
     }
+}
+
+/// The Firefox profile's UA sheet, prefs and resolved values, matching Playwright's
+/// Firefox 157. The profile is fixed per process, so the test reruns itself alone in a
+/// child process that fixes Firefox.
+#[test]
+fn firefox_profile_styles() {
+    const CHILD: &str = "NATIVE_DOM_FIREFOX_PROFILE_TEST";
+    if std::env::var_os(CHILD).is_none() {
+        let output = std::process::Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "stylo::tests::firefox_profile_styles",
+                "--nocapture",
+            ])
+            .env(CHILD, "1")
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "{}{}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        );
+        return;
+    }
+    assert_eq!(
+        crate::set_browser_profile(crate::BrowserProfile::Firefox),
+        Ok(())
+    );
+    values_by_id(
+        "<p id=p style='font-family: Georgia, Times New Roman'>p <code id=code>c</code>\
+         <span id=span>s</span></p>\
+         <div id=noselect style='user-select: none'><span id=inner>i</span></div>\
+         <input id=input><textarea id=textarea></textarea><button id=button>b</button>\
+         <select id=select></select><table><caption id=caption>c</caption></table>",
+        &[
+            ("span", "font-family", "Georgia, Times New Roman"),
+            ("code", "font-family", "monospace"),
+            ("code", "font-size", "12px"),
+            ("inner", "user-select", "auto"),
+            ("input", "border-top-color", "rgb(143, 143, 157)"),
+            ("input", "font-family", "sans-serif"),
+            ("textarea", "overflow", "visible"),
+            ("textarea", "vertical-align", "text-bottom"),
+            ("button", "background-color", "rgb(233, 233, 237)"),
+            ("button", "padding-left", "4px"),
+            ("select", "user-select", "none"),
+            ("caption", "text-align", "center"),
+        ],
+    );
+    // Firefox 157 doesn't ship these (the Chromium profile enables them).
+    use super::declarations::supports;
+    assert!(!supports("(initial-letter: 2)", None));
+    assert!(!supports("(corner-shape: round)", None));
+    assert!(supports("(text-box-trim: trim-both)", None));
 }

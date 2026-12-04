@@ -3,6 +3,7 @@
 use crate::stylo::carried;
 use crate::stylo::device::NoPainters;
 use crate::stylo::dom::{Entry, SN};
+use crate::stylo::profile;
 use crate::stylo::profile::chromium::chromium_transform;
 use crate::stylo::serialize::{property_names, serialize_property, textarea_overflow};
 use crate::stylo::{pseudo_element, StyleEngine};
@@ -356,7 +357,7 @@ impl StyleEngine {
             return Some(value);
         }
         // `-webkit-user-select` is an alias, so it inherits as `user-select` does.
-        if property_id.longhand_id() == Some(LonghandId::UserSelect) {
+        if property_id.longhand_id() == Some(LonghandId::UserSelect) && profile::is_chromium() {
             return self.inherited_user_select(store, id);
         }
         if let Some(value) = textarea_overflow(store, id, &styles, property) {
@@ -419,7 +420,8 @@ impl StyleEngine {
     }
 
     /// Chromium inherits user-select and Stylo does not: an element whose rules don't
-    /// declare it reports its flat-tree parent's value.
+    /// declare it reports its flat-tree parent's value. The Firefox profile keeps Stylo's
+    /// (Firefox's) value.
     fn inherited_user_select(&self, store: &DocumentStore, id: NodeId) -> Option<String> {
         let property = PropertyId::NonCustom(LonghandId::UserSelect.into());
         let declared = PropertyDeclarationId::Longhand(LonghandId::UserSelect);
@@ -490,7 +492,7 @@ impl StyleEngine {
         for name in property_names() {
             if let Ok(pid) = PropertyId::parse_enabled_for_all_content(name) {
                 out.push((*name).to_owned());
-                out.push(if *name == "user-select" {
+                out.push(if *name == "user-select" && profile::is_chromium() {
                     self.inherited_user_select(store, id).unwrap_or_default()
                 } else if let Some(value) = textarea_overflow(store, id, &styles, name) {
                     value

@@ -42,7 +42,7 @@ pub use media::{
 use crate::{DocumentStore, ElementNamespace, NodeId};
 use device::NoPainters;
 use html5ever::{ns, Namespace};
-use profile::chromium::init_prefs;
+use profile::init_prefs;
 use selectors::matching::QuirksMode;
 use serialize::{property_names, serialize_property};
 use state::focus_within_set;
@@ -75,8 +75,6 @@ fn is_connected(store: &DocumentStore, id: NodeId) -> bool {
     }
     false
 }
-
-const UA_CSS: &str = include_str!("ua.css");
 
 /// The URL data every sheet and declaration block parses with, made once per thread.
 use declarations::url_data;

@@ -34,6 +34,15 @@ licensed under the Creative Commons Attribution 4.0 International License
 part of that file. Rules marked Chromium give values measured from Chromium's
 getComputedStyle results.
 
+packages/native-core/src/stylo/ua-firefox.css, the Firefox profile's user-agent
+style sheet, also compiled into those binaries, is that file with the rules marked
+Chromium replaced by rules copied from Gecko's forms.css, html.css and ua.css
+(layout/style/res at FIREFOX_157_0_RELEASE, https://github.com/mozilla-firefox/firefox),
+adapted to this engine. Gecko's style sheets are licensed under the Mozilla Public
+License, v. 2.0, and so is ua-firefox.css; its source code form is that file in
+https://github.com/Dunqing/native-dom. Rules marked Firefox give values measured from
+Firefox's getComputedStyle results.
+
 -------------------------------------------------------------------------------
 Blitz (MIT OR Apache-2.0, used under the MIT License)
 -------------------------------------------------------------------------------

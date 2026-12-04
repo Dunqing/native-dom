@@ -1,69 +1,19 @@
 //! The Chromium profile: Stylo prefs for the features Chromium ships, and the values
 //! Chromium serializes or resolves differently from Stylo (Firefox).
 
-use std::sync::Once;
-
 use cssparser::Parser;
 use style::properties::{ComputedValues, LonghandId, PropertyDeclarationId};
 use style::properties::{PropertyDeclaration, ShorthandId};
 use style::values::computed::font::{FamilyName, FontFamilyNameSyntax, SingleFontFamily};
 use style::values::specified::font::FontFamily;
 
-/// Enables the Stylo features Chromium has. Parsing depends on these, so every parse
-/// (stylesheets, declarations, the engine) runs this first.
-pub(in crate::stylo) fn init_prefs() {
-    static INIT: Once = Once::new();
-    INIT.call_once(|| {
-        stylo_static_prefs::set_pref!("layout.css.has-selector.enabled", true);
-        stylo_static_prefs::set_pref!("layout.css.nth-child-of.enabled", true);
-        stylo_static_prefs::set_pref!("layout.css.container-queries.enabled", true);
-        stylo_static_prefs::set_pref!("layout.css.at-scope.enabled", true);
-        stylo_static_prefs::set_pref!("layout.css.starting-style-at-rules.enabled", true);
-        stylo_static_prefs::set_pref!("layout.css.columns.enabled", true);
-        stylo_static_prefs::set_pref!("layout.css.contain.enabled", true);
-        stylo_static_prefs::set_pref!("layout.css.backdrop-filter.enabled", true);
-        stylo_static_prefs::set_pref!("layout.css.font-variations.enabled", true);
-        stylo_static_prefs::set_pref!("layout.css.masking.enabled", true);
-        stylo_static_prefs::set_pref!("layout.css.overscroll-behavior.enabled", true);
-        stylo_static_prefs::set_pref!("layout.css.scroll-behavior.enabled", true);
-        // @property, which Chromium supports and the carriers of unsupported
-        // properties use (see `carried`).
-        stylo_static_prefs::set_pref!("layout.css.properties-and-values.enabled", true);
-        // The legacy `word-break: break-word`, which Chromium parses, serializes and
-        // computes as itself (Gecko enables it; the Servo build leaves it off).
-        stylo_static_prefs::set_pref!("layout.css.word-break.break-word.enabled", true);
-        // Properties Chromium ships that the Servo build leaves behind prefs. The prefs
-        // still off, and why, are in docs/design/stylo-servo-gaps.md.
-        stylo_static_prefs::set_pref!("layout.css.zoom.enabled", true);
-        stylo_static_prefs::set_pref!("layout.css.text-emphasis.enabled", true);
-        stylo_static_prefs::set_pref!("layout.css.counters.enabled", true);
-        stylo_static_prefs::set_pref!("layout.css.writing-mode.enabled", true);
-        stylo_static_prefs::set_pref!("layout.css.writing-mode.text-orientation.enabled", true);
-        stylo_static_prefs::set_pref!("layout.css.text-overflow.enabled", true);
-        stylo_static_prefs::set_pref!("layout.css.hyphens.enabled", true);
-        stylo_static_prefs::set_pref!("layout.css.webkit-text-fill-color.enabled", true);
-        stylo_static_prefs::set_pref!("layout.css.text-underline-position.enabled", true);
-        stylo_static_prefs::set_pref!("layout.css.text-combine-upright.enabled", true);
-        stylo_static_prefs::set_pref!("layout.css.text-autospace.enabled", true);
-        stylo_static_prefs::set_pref!("layout.css.text-box.enabled", true);
-        stylo_static_prefs::set_pref!("layout.css.text-decoration-inset.enabled", true);
-        stylo_static_prefs::set_pref!("layout.css.initial-letter.enabled", true);
-        stylo_static_prefs::set_pref!("layout.css.scrollbar-styling.enabled", true);
-        stylo_static_prefs::set_pref!("layout.css.font-synthesis.enabled", true);
-        stylo_static_prefs::set_pref!("layout.css.font-size-adjust.enabled", true);
-        stylo_static_prefs::set_pref!("layout.css.font-variant-emoji.enabled", true);
-        // all-small-caps, petite-caps, all-petite-caps, unicase and titling-caps.
-        stylo_static_prefs::set_pref!("layout.css.font-variant-caps.all-values.enabled", true);
-        stylo_static_prefs::set_pref!("layout.css.forced-color-adjust.enabled", true);
-        stylo_static_prefs::set_pref!("layout.css.dominant-baseline.enabled", true);
-        stylo_static_prefs::set_pref!("layout.css.math-properties.enabled", true);
-        stylo_static_prefs::set_pref!("layout.css.appearance.enabled", true);
-        stylo_static_prefs::set_pref!("layout.css.view-transitions.enabled", true);
-        stylo_static_prefs::set_pref!("layout.css.scroll-driven-animations.enabled", true);
-        stylo_static_prefs::set_pref!("layout.css.motion-path.enabled", true);
-        stylo_static_prefs::set_pref!("layout.css.corner-shape.enabled", true);
-        stylo_static_prefs::set_pref!("layout.css.flexbox-balance.enabled", true);
-    });
+/// Enables the Stylo features Chromium ships and Firefox 157 doesn't; the features both
+/// ship are in `profile::init_prefs`.
+pub(super) fn set_prefs() {
+    stylo_static_prefs::set_pref!("layout.css.initial-letter.enabled", true);
+    stylo_static_prefs::set_pref!("layout.css.scroll-driven-animations.enabled", true);
+    stylo_static_prefs::set_pref!("layout.css.corner-shape.enabled", true);
+    stylo_static_prefs::set_pref!("layout.css.flexbox-balance.enabled", true);
 }
 
 /// The computed `transform` as Chromium serializes it: one `matrix()`, or `matrix3d()`
@@ -224,6 +174,9 @@ pub(in crate::stylo) fn chromium_number(value: f64) -> String {
 /// Chromium serializations that differ from Stylo's (Firefox's).
 #[inline]
 pub(in crate::stylo) fn patch_chromium(name: &str, css: String) -> String {
+    if !super::is_chromium() {
+        return css;
+    }
     match name {
         // Chromium quotes family names that contain spaces.
         "font-family" => quote_font_families(&css),
@@ -241,6 +194,9 @@ pub(in crate::stylo) fn patch_chromium(name: &str, css: String) -> String {
 /// no family names, and splitting the whole text on ", " would quote across them.
 #[inline]
 pub(in crate::stylo) fn chromium_font_shorthand(styles: &ComputedValues, css: String) -> String {
+    if !super::is_chromium() {
+        return css;
+    }
     let families =
         styles.computed_value_to_string(PropertyDeclarationId::Longhand(LonghandId::FontFamily));
     match css.strip_suffix(families.as_str()) {
@@ -319,6 +275,9 @@ fn wanted_syntax(name: &FamilyName) -> FontFamilyNameSyntax {
 /// Whether `normalize_font_families` would change `declaration`.
 #[inline]
 pub(in crate::stylo) fn font_families_need_normalizing(declaration: &PropertyDeclaration) -> bool {
+    if !super::is_chromium() {
+        return false;
+    }
     let PropertyDeclaration::FontFamily(FontFamily::Values(list)) = declaration else {
         return false;
     };
@@ -330,6 +289,9 @@ pub(in crate::stylo) fn font_families_need_normalizing(declaration: &PropertyDec
 
 /// Rewrites an `@font-face` rule's family name to the syntax Chromium serializes it in.
 pub(in crate::stylo) fn normalize_family_name(name: &mut FamilyName) {
+    if !super::is_chromium() {
+        return;
+    }
     name.syntax = wanted_syntax(name);
 }
 
@@ -338,6 +300,9 @@ pub(in crate::stylo) fn normalize_family_name(name: &mut FamilyName) {
 /// record, and nearly every source leaves it out (an inline style knows; see
 /// `Declarations::transform_origin_without_depth`).
 pub(in crate::stylo) fn chromium_rule_text(css: String) -> String {
+    if !super::is_chromium() {
+        return css;
+    }
     const NAME: &str = "transform-origin: ";
     if !css.contains(NAME) {
         return css;
@@ -538,6 +503,9 @@ pub(in crate::stylo) fn sort_longhands_like_chromium(
     shorthand: ShorthandId,
     declarations: &mut [PropertyDeclaration],
 ) {
+    if !super::is_chromium() {
+        return;
+    }
     const MAX: usize = 64;
     let Some(ranks) = chromium_longhand_ranks(shorthand) else {
         return;
@@ -678,6 +646,9 @@ pub(in crate::stylo) fn rejects_selectors(
 /// zero (`translate`, `skew`). Chromium keeps the arguments as written (`scale(1, 1)`,
 /// `translate(1px, 0px)`), so `chromium_transform_arguments` puts it back.
 pub(in crate::stylo) fn transform_two_arguments(value: &str) -> u32 {
+    if !super::is_chromium() {
+        return 0;
+    }
     // A byte scan, not the tokenizer: it runs on every `transform` write, and only plain
     // numbers matter (`calc()` and `var()` arguments are left as they are).
     let named = |function: &str| value.contains(function);
@@ -858,6 +829,9 @@ pub(in crate::stylo) fn chromium_transform_arguments(
 /// Servo build parses them as pixels and serializes `2px`; Chromium keeps `2` (see
 /// `chromium_unitless`).
 pub(in crate::stylo) fn unitless_items(value: &str) -> u32 {
+    if !super::is_chromium() {
+        return 0;
+    }
     let mut bits = 0u32;
     let mut index = 0;
     let mut parser = Parser::new(value);

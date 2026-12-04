@@ -87,7 +87,11 @@ impl Face {
 /// Font metrics for `ch`, `ex`, `cap` and `ic`, from the face the font's family
 /// resolves to.
 #[derive(Debug)]
-struct FixedFontMetrics;
+struct FixedFontMetrics {
+    /// The `medium` size of the monospace generic: 13px in Chromium, 12px in Playwright's
+    /// Firefox 157 on Linux. Read from the profile once per device, not per font.
+    monospace_size: f32,
+}
 
 impl FontMetricsProvider for FixedFontMetrics {
     fn query_font_metrics(
@@ -115,7 +119,7 @@ impl FontMetricsProvider for FixedFontMetrics {
 
     fn base_size_for_generic(&self, generic: GenericFontFamily) -> Length {
         Length::new(if generic == GenericFontFamily::Monospace {
-            13.0
+            self.monospace_size
         } else {
             16.0
         })
@@ -139,7 +143,13 @@ pub(super) fn make_device_for(width: f32, height: f32, media_type: MediaType) ->
     let size = euclid::Size2D::new(width, height);
     Device::new(
         ComputedValues::initial_values_with_font_override(Font::initial_values()),
-        Box::new(FixedFontMetrics),
+        Box::new(FixedFontMetrics {
+            monospace_size: if super::profile::is_chromium() {
+                13.0
+            } else {
+                12.0
+            },
+        }),
         "Submit Query".into(),
         MediaData {
             media_type,

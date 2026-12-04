@@ -29,7 +29,9 @@ pub(super) fn property_names() -> &'static [&'static str] {
 /// getComputedStyle's `overflow` (or a longhand of it) for an HTML textarea, or `None`
 /// for another element or property. Chromium's style adjuster computes a textarea's
 /// `visible` as `auto` on each axis, and Stylo's Servo build has no such adjustment.
-/// Layout makes the same adjustment itself (`layout/replaced.rs`).
+/// Layout makes the same adjustment itself (`layout/replaced.rs`). Firefox has no such
+/// adjustment (its UA sheet gives textareas no overflow), so the Firefox profile reports
+/// the computed value.
 pub(super) fn textarea_overflow(
     store: &DocumentStore,
     id: NodeId,
@@ -40,7 +42,8 @@ pub(super) fn textarea_overflow(
     if !matches!(
         property,
         "overflow" | "overflow-x" | "overflow-y" | "overflow-inline" | "overflow-block"
-    ) || !forms::is(store, id, "textarea")
+    ) || !super::profile::is_chromium()
+        || !forms::is(store, id, "textarea")
     {
         return None;
     }

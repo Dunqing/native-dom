@@ -1123,7 +1123,7 @@ slot {
 }
 
 /* Popover UA style, https://html.spec.whatwg.org/#flow-content-3, always on, as
- * Chromium ships popovers (Gecko gated it behind a pref). */
+ * Chromium ships popovers. */
 [popover]:not(:popover-open):not(dialog[open]) {
   display: none;
 }

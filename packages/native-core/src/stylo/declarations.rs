@@ -688,6 +688,9 @@ impl Declarations {
     /// when the source did (Stylo writes `filled currentcolor` for `filled`). `None` when
     /// Stylo's serialization needs no change.
     fn chromium_text_emphasis(&self) -> Option<String> {
+        if !super::profile::is_chromium() {
+            return None;
+        }
         if !self.implicit.contains(&LonghandId::TextEmphasisColor) {
             return None;
         }
@@ -702,6 +705,9 @@ impl Declarations {
     /// (Stylo leaves out the ones with their initial value), in color, style, width
     /// order. `None` when the block does not hold the whole shorthand.
     fn chromium_outline(&self) -> Option<String> {
+        if !super::profile::is_chromium() {
+            return None;
+        }
         const LONGHANDS: [LonghandId; 3] = [
             LonghandId::OutlineColor,
             LonghandId::OutlineStyle,
@@ -729,9 +735,9 @@ impl Declarations {
     }
 
     /// `transform-origin` without the zero z offset Stylo always serializes, when the
-    /// source left it out.
+    /// source left it out, as Chromium serializes it (Firefox keeps the offset).
     fn transform_origin_without_depth(&self) -> Option<String> {
-        if !self.origin_without_depth {
+        if !self.origin_without_depth || !super::profile::is_chromium() {
             return None;
         }
         let value = self.stylo_value(&PropertyId::NonCustom(LonghandId::TransformOrigin.into()));
@@ -770,6 +776,9 @@ impl Declarations {
 
     /// The `animation-duration` list, with `auto` for the layers that left it out.
     fn chromium_animation_durations(&self) -> Option<Vec<String>> {
+        if !super::profile::is_chromium() {
+            return None;
+        }
         let durations =
             self.stylo_value(&PropertyId::NonCustom(LonghandId::AnimationDuration.into()));
         let durations = split_list(&durations);

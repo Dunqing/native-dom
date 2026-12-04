@@ -4,15 +4,13 @@
 use crate::document::StyleChange;
 use crate::stylo::device::{make_device, NoPainters};
 use crate::stylo::dom::{Entry, ShadowState, Shared, SN};
-use crate::stylo::profile::chromium::init_prefs;
+use crate::stylo::profile::init_prefs;
 #[cfg(test)]
 use crate::stylo::sheet_handle;
 use crate::stylo::state::focus_within_set;
 use crate::stylo::traversal::RecalcStyle;
-use crate::stylo::{carried, effects, forms, sheets, verify};
-use crate::stylo::{
-    is_connected, quirks_mode, url_data, AnimationEvent, EngineSheet, SheetHandle, UA_CSS,
-};
+use crate::stylo::{carried, effects, forms, profile, sheets, verify};
+use crate::stylo::{is_connected, quirks_mode, url_data, AnimationEvent, EngineSheet, SheetHandle};
 use crate::{DocumentStore, NodeId, NodeKind};
 use selectors::matching::QuirksMode;
 use std::sync::atomic::Ordering;
@@ -187,7 +185,7 @@ impl StyleEngine {
             make_device(width as f32, height as f32),
             QuirksMode::NoQuirks,
         );
-        let ua_css = format!("{UA_CSS}\n{}", carried::registrations());
+        let ua_css = format!("{}\n{}", profile::ua_css(), carried::registrations());
         let ua = Stylesheet::from_str(
             &ua_css,
             url.clone(),
