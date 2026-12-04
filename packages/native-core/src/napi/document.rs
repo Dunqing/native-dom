@@ -12,10 +12,8 @@ use crate::napi_helpers::{
 };
 use crate::node::NodeKind;
 use crate::parser::parse_html_document_cached;
-use crate::query::{self};
 #[cfg(feature = "stylo")]
 use crate::stylo;
-use std::{cell::RefCell, collections::HashMap};
 
 /// The non-empty `id` values, the non-empty `name` values the window exposes and the
 /// `form` elements of a subtree, each in tree order.
@@ -40,7 +38,6 @@ pub struct NativeDocument {
     /// The bytes of native memory this document has reported to V8 as external memory
     /// (`report_external_memory`).
     pub(super) external_memory: i64,
-    pub(super) selector_cache: RefCell<HashMap<String, query::ParsedSelector>>,
     #[cfg(feature = "stylo")]
     pub(super) stylo: Option<Box<stylo::StyleEngine>>,
     /// CSSOM sheets queued by `stylo_queue_sheet` for the next `stylo_apply_*` call.
@@ -65,7 +62,6 @@ impl NativeDocument {
         Self {
             store: DocumentStore::new(),
             external_memory: 0,
-            selector_cache: RefCell::new(HashMap::new()),
             #[cfg(feature = "stylo")]
             stylo: None,
             #[cfg(feature = "stylo")]
@@ -659,7 +655,6 @@ pub fn parse_html_document_native(env: Env, html: String) -> Result<NativeDocume
     let mut document = NativeDocument {
         store: parse_html_document_cached(&html).map_err(to_napi_error)?,
         external_memory: 0,
-        selector_cache: RefCell::new(HashMap::new()),
         #[cfg(feature = "stylo")]
         stylo: None,
         #[cfg(feature = "stylo")]

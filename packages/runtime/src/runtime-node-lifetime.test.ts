@@ -656,6 +656,45 @@ describe("what a document's caches keep", () => {
     window.close();
   });
 
+  it("doesn't keep window named properties for the ids of closed windows", async () => {
+    const ids = (round: number): string =>
+      Array.from({ length: 2000 }, (_, i) => `<p id="r${round}-${i}"></p>`).join("");
+    function useAndClose(round: number): void {
+      const window = new Window({ html: `<!DOCTYPE html><body>${ids(round)}` });
+      expect(window[`r${round}-1` as keyof Window]).toBe(
+        window.document.getElementById(`r${round}-1`)
+      );
+      window.close();
+    }
+    useAndClose(0);
+    const before = await settledHeap();
+    for (let round = 1; round <= 5; round++) {
+      useAndClose(round);
+    }
+    // A process-wide map kept about 260 B per id: 2.6 MB here.
+    expect((await settledHeap()) - before).toBeLessThan(1_000_000);
+  });
+
+  it("bounds selector results cached between two mutations", async () => {
+    const window = new Window();
+    const { document } = window;
+    const root = document.body.appendChild(document.createElement("div"));
+    const query = (i: number): void => {
+      document.querySelector(`[data-a='${i}']`);
+      document.querySelectorAll(`[data-b='${i}']`);
+      root.closest(`[data-c='${i}']`);
+      void document.getElementsByClassName(`c${i}`).length;
+    };
+    query(0);
+    const before = await settledHeap(document);
+    for (let i = 1; i <= 5000; i++) {
+      query(i);
+    }
+    // About 820 B per round stayed until the next mutation: 4 MB here.
+    expect((await settledHeap(document)) - before).toBeLessThan(1_000_000);
+    window.close();
+  });
+
   it("gives createElementNS(HTML) elements the names createElement does, kept on the wrapper", () => {
     const window = new Window();
     const { document } = window;

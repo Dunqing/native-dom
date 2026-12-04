@@ -32,9 +32,6 @@ export function exposesWindowName(element: Element): boolean {
   }
 }
 
-/** For each window, the document that installed each of its named-element properties. */
-export const windowNamedPropertyOwners = new WeakMap<object, Map<string, Document>>();
-
 export function parseWindowOpenFeatures(features: unknown): WindowOpenFeatures {
   const parsed: WindowOpenFeatures = { noopener: false };
   for (const part of String(features ?? "").split(",")) {

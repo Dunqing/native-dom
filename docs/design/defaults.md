@@ -416,7 +416,14 @@ path, removal and renaming. Inserting an element only adds its id or name to a
 set, and a lookup of a name no element has had is one set lookup. The global's
 own properties shadow named ones. The `Window` object itself still gets an own
 accessor per name, which stays after its last element goes (it then reads
-undefined).
+undefined) and costs about 300 B per distinct name for the window's life. The
+accessor pairs are shared by every window through a process-wide cache of 1024
+names, cleared when full, so generated ids (`useId`, uuid labels) don't keep a pair
+each for the life of a worker. A named properties object in the `Window`'s own
+prototype chain would drop the per-name accessor, but its two places both cost: above
+`Window.prototype`, which every window shares, a proxy's `has` trap gets no receiver,
+so `"name" in window` can't find the window; below it, every read of a
+`Window.prototype` member (`getComputedStyle`) goes through the proxy.
 
 ## Unforgeable location
 

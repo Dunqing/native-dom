@@ -135,11 +135,7 @@ import {
   XML_NAMESPACE
 } from "./node-helpers.js";
 import { parseXmlIntoDocument } from "./xml-parser.js";
-import {
-  chromiumEditingCommands,
-  requireCommandArgument,
-  windowNamedPropertyOwners
-} from "../window/window-support.js";
+import { chromiumEditingCommands, requireCommandArgument } from "../window/window-support.js";
 import { Node } from "./node.js";
 import { liveElementChildren } from "../html/script-running.js";
 import { hitElements, ownedStyleSheets } from "./shadow-root.js";
@@ -168,6 +164,10 @@ const WRAPPER_SWEEP_INTERVAL = 4096;
 const MAX_GROUP_WALK = 32;
 /** Entries of the per-node caches (event paths, `textContent`) kept between two mutations. */
 const NODE_CACHE_ENTRIES = 256;
+/** Entries a selector result cache keeps between two mutations, as `#tagNameCache` does. */
+const SELECTOR_CACHE_ENTRIES = 256;
+/** Accessor pairs for window named properties kept for reuse across windows. */
+const WINDOW_NAMED_DESCRIPTORS = 1024;
 
 // document.location is [LegacyUnforgeable] (HTML, "The Document object"): an own,
 // non-configurable accessor of each document, as in Chromium. It is null for a document
@@ -283,7 +283,7 @@ export class Document extends Node {
   #lastQueryAllRootId: NodeId | null = null;
   #lastQueryAllSelector = "";
   #lastQueryAllRange: NodeIdRange | null = null;
-  #queryOneCache = new SelectorResultCache<NodeId | null>();
+  #queryOneCache = new SelectorResultCache<NodeId | null>(SELECTOR_CACHE_ENTRIES);
   #lastQueryOneRootId: NodeId | null = null;
   #lastQueryOneSelector = "";
   #lastQueryOneVersion = -1;
@@ -297,7 +297,7 @@ export class Document extends Node {
   #lastClassNameVersion = -1;
   #lastClassNameIds: readonly NodeId[] = [];
   #matchesCache = new SelectorMatchCache();
-  #closestCache = new SelectorResultCache<NodeId | null>();
+  #closestCache = new SelectorResultCache<NodeId | null>(SELECTOR_CACHE_ENTRIES);
   #lastClosestId: NodeId | null = null;
   #lastClosestSelector = "";
   #lastClosestVersion = -1;
@@ -2653,19 +2653,20 @@ export class Document extends Node {
       property,
       Document.#windowNamedPropertyDescriptor(property)
     );
-    let owners = windowNamedPropertyOwners.get(windowObject);
-    if (!owners) {
-      owners = new Map();
-      windowNamedPropertyOwners.set(windowObject, owners);
-    }
-    owners.set(property, this);
     this.#windowNamedProperties.add(property);
+  }
+
+  /** Whether the window has an own property for `name` that this document installed. */
+  _isWindowNamedProperty(name: string): boolean {
+    return this.#windowNamedProperties.has(name);
   }
 
   /**
    * One accessor pair per name, shared by every window so that installing it keeps the window
-   * on a shared hidden class (see `windowOwnScrollProperties`). The getter finds the document
-   * that installed the name through `windowNamedPropertyOwners`.
+   * on a shared hidden class (see `windowOwnScrollProperties`). The getter reads the named
+   * objects of the window's document, the one that installed the name. The cache of pairs is
+   * bounded (`WINDOW_NAMED_DESCRIPTORS`): ids generated per render or per test would otherwise
+   * keep a pair each for the life of the process, every window and file of a worker included.
    *
    * A static private field, not a static private method: V8 (seen on Node 22.23) segfaults
    * lazily compiling a method of a class with more than ~75 private names and a static private
@@ -2681,15 +2682,14 @@ export class Document extends Node {
       configurable: true,
       enumerable: false,
       get(this: object): Window | Element | HTMLCollection<Element> | undefined {
-        const owner = windowNamedPropertyOwners.get(this)?.get(name);
-        return owner ? owner.#windowNamedElementValue(name) : undefined;
+        const owner = this instanceof Window ? this.document : null;
+        return owner !== null && owner.#windowNamedProperties.has(name)
+          ? owner.#windowNamedElementValue(name)
+          : undefined;
       },
       set(this: object, value: unknown): void {
-        const owners = windowNamedPropertyOwners.get(this);
-        const owner = owners?.get(name);
-        if (owner) {
-          owner.#windowNamedProperties.delete(name);
-          owners?.delete(name);
+        if (this instanceof Window) {
+          this.document.#windowNamedProperties.delete(name);
         }
         Object.defineProperty(this, name, {
           configurable: true,
@@ -2699,18 +2699,18 @@ export class Document extends Node {
         });
       }
     };
-    Document.#windowNamedPropertyDescriptors.set(name, descriptor);
+    const descriptors = Document.#windowNamedPropertyDescriptors;
+    if (descriptors.size >= WINDOW_NAMED_DESCRIPTORS) {
+      descriptors.clear();
+    }
+    descriptors.set(name, descriptor);
     return descriptor;
   };
 
   #resetWindowNamedProperties(): void {
     const windowObject = this._associatedWindow as unknown as Record<PropertyKey, unknown>;
-    const owners = windowNamedPropertyOwners.get(windowObject);
     for (const property of this.#windowNamedProperties) {
       delete windowObject[property];
-      if (owners?.get(property) === this) {
-        owners.delete(property);
-      }
     }
     this.#windowNamedProperties.clear();
     this.#windowNamedCandidates.clear();
@@ -3037,6 +3037,10 @@ export class Document extends Node {
         this.#mutationVersion,
         range?.length ?? 0
       );
+      // Bounded between two mutations, as a read-only phase can query many selectors.
+      if (this.#queryAllCache.size >= SELECTOR_CACHE_ENTRIES) {
+        this.#queryAllCache.clear();
+      }
       this.#queryAllCache.set(key, range);
     }
     this.#lastQueryAllRootId = rootId;
@@ -3098,6 +3102,9 @@ export class Document extends Node {
       return cached.ids;
     }
     const ids = this._native.elementsByClassName(rootId, classNames);
+    if (this.#classNameCache.size >= SELECTOR_CACHE_ENTRIES) {
+      this.#classNameCache.clear();
+    }
     this.#classNameCache.set(key, {
       version: this.#mutationVersion,
       ids

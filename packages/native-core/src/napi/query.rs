@@ -278,21 +278,16 @@ impl NativeDocument {
         .map(|node| node.map(encode_node_id))
     }
 
+    /// Parses `selector` for one call. Repeated selectors go through `compile_selector`, whose
+    /// handles the runtime caches and bounds, so nothing here keeps a parse: a cache keyed by
+    /// the string would keep one per distinct selector (`:target` fragments, generated ids)
+    /// for the document's life.
     pub(super) fn with_parsed_selector<T>(
         &self,
         selector: String,
         run: impl FnOnce(&query::ParsedSelector) -> std::result::Result<T, SelectorError>,
     ) -> Result<T> {
-        let mut cache = self.selector_cache.borrow_mut();
-        if !cache.contains_key(&selector) {
-            cache.insert(
-                selector.clone(),
-                query::parse_selector_list(&selector).map_err(to_napi_error)?,
-            );
-        }
-        run(cache
-            .get(&selector)
-            .expect("selector cache entry should exist after insertion"))
-        .map_err(to_napi_error)
+        let parsed = query::parse_selector_list(&selector).map_err(to_napi_error)?;
+        run(&parsed).map_err(to_napi_error)
     }
 }

@@ -441,7 +441,6 @@ import {
   windowAtob,
   windowBtoa,
   windowEventDescriptor,
-  windowNamedPropertyOwners,
   windowViewportDescriptors
 } from "./window-support.js";
 import { Node } from "../dom/node.js";
@@ -1745,7 +1744,7 @@ export class Window extends EventTarget {
    * named properties object from `_installNamedPropertiesObject` serves instead.
    */
   _isNamedProperty(key: string): boolean {
-    return windowNamedPropertyOwners.get(this)?.has(key) ?? false;
+    return this.document._isWindowNamedProperty(key);
   }
 
   close(): void {

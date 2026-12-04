@@ -3,11 +3,17 @@ import type { NodeId } from "./node-id.js";
 /**
  * Results of selectors evaluated against single nodes, valid for one mutation version. Entries
  * are keyed by selector and then by node id, so a lookup builds no string key and an entry
- * allocates no record. Storing a result for a newer version drops every older entry.
+ * allocates no record. Storing a result for a newer version drops every older entry, and a
+ * new selector past `maxSelectors` drops the others, as a read-only phase can try many.
  */
 export class SelectorResultCache<T> {
   #version = -1;
   readonly #bySelector = new Map<string, Map<NodeId, T>>();
+  readonly #maxSelectors: number;
+
+  constructor(maxSelectors: number) {
+    this.#maxSelectors = maxSelectors;
+  }
 
   /** The result stored for `selector` and `id` at `version`, or undefined. */
   get(version: number, selector: string, id: NodeId): T | undefined {
@@ -21,6 +27,9 @@ export class SelectorResultCache<T> {
     }
     let byId = this.#bySelector.get(selector);
     if (!byId) {
+      if (this.#bySelector.size >= this.#maxSelectors) {
+        this.#bySelector.clear();
+      }
       byId = new Map();
       this.#bySelector.set(selector, byId);
     }
