@@ -1343,3 +1343,102 @@ describe.skipIf(!hasLayout)("offsetParent and offsets as in Chromium", () => {
     expect([body.offsetTop, body.offsetLeft]).toEqual([0, 0]);
   });
 });
+
+describe.skipIf(!hasLayout)("observer entries as in Chromium", () => {
+  const settle = (window: Window) =>
+    new Promise<void>((resolve) => window.setTimeout(() => resolve(), 30));
+
+  it("reports isIntersecting only from the first threshold", async () => {
+    const window = page(
+      "body { margin: 0 } #part { position: absolute; top: 550px; width: 100px; height: 100px }",
+      "<div id=part></div><div style='height: 2000px'></div>"
+    );
+    const log: Array<[boolean, number]> = [];
+    const io = new window.IntersectionObserver(
+      (entries) => {
+        for (const e of entries) log.push([e.isIntersecting, e.intersectionRatio]);
+      },
+      { threshold: [0.75] }
+    );
+    io.observe(window.document.getElementById("part")!);
+    await settle(window);
+    window.scrollTo(0, 50);
+    await settle(window);
+    expect(log).toEqual([
+      [false, 0.5],
+      [true, 1]
+    ]);
+  });
+
+  it("clips a target in a shadow tree by its host's ancestors and an explicit root", async () => {
+    const window = page(
+      "body { margin: 0 } #clipper { width: 100px; height: 100px; overflow: hidden } #host { display: block; margin-top: 300px; height: 50px }",
+      "<div id=clipper><div style='height: 1000px'><div id=host></div></div></div>"
+    );
+    const { document } = window;
+    const root = document.getElementById("host")!.attachShadow({ mode: "open" });
+    root.innerHTML = "<div style='height: 50px'></div>";
+    const target = root.firstElementChild as Element;
+    const log: string[] = [];
+    const observe = (name: string, init: object) =>
+      new window.IntersectionObserver((entries) => {
+        for (const e of entries) log.push(`${name}:${e.isIntersecting}`);
+      }, init).observe(target);
+    observe("implicit", {});
+    observe("explicit", { root: document.getElementById("clipper") });
+    await settle(window);
+    document.getElementById("clipper")!.scrollTop = 280;
+    await settle(window);
+    expect(log.sort()).toEqual([
+      "explicit:false",
+      "explicit:true",
+      "implicit:false",
+      "implicit:true"
+    ]);
+  });
+
+  it("parses options and stamps entries as Chromium does", async () => {
+    const window = page("", "<div id=a style='height: 10px'></div>");
+    const io = (init: unknown) =>
+      new window.IntersectionObserver(() => {}, init as IntersectionObserverInit);
+    expect(io({ rootMargin: "" }).rootMargin).toBe("0px 0px 0px 0px");
+    expect(io({ rootMargin: "10PX 1.5px" }).rootMargin).toBe("10px 1px 10px 1px");
+    expect(io({ rootMargin: "+5px .5px 1e1px" }).rootMargin).toBe("5px 0px 10px 0px");
+    expect(io({ threshold: "0.5" }).thresholds).toEqual([0.5]);
+    expect(io({ threshold: [null, true] }).thresholds).toEqual([0, 1]);
+    expect(() => io({ threshold: NaN })).toThrow(TypeError);
+    expect(() => io({ threshold: {} })).toThrow(TypeError);
+    expect(() => io({ threshold: 1.5 })).toThrow(RangeError);
+    expect(io(null).thresholds).toEqual([0]);
+    expect(() => io(5)).toThrow(TypeError);
+    const time = await new Promise<number>((resolve) =>
+      new window.IntersectionObserver((entries) => resolve(entries[0].time)).observe(
+        window.document.getElementById("a")!
+      )
+    );
+    expect(Math.abs(time - window.performance.now())).toBeLessThan(1000);
+  });
+
+  it("gives ResizeObserver entries their offsets, logical sizes and device pixel sizes", async () => {
+    const window = page(
+      "body { margin: 0 } #a { width: 100px; height: 50px; padding: 10px 20px; border: 5px solid } #frac { width: 100.5px; height: 20.25px } #vert { writing-mode: vertical-rl; width: 30px; height: 70px }",
+      "<div id=a></div><div id=frac></div><div id=vert></div>"
+    );
+    const { document } = window;
+    const entries = new Map<string, ResizeObserverEntry>();
+    const ro = new window.ResizeObserver((list) => {
+      for (const e of list) entries.set(e.target.id || "detached", e);
+    });
+    for (const id of ["a", "frac", "vert"]) ro.observe(document.getElementById(id)!);
+    ro.observe(document.createElement("div"));
+    await settle(window);
+    const a = entries.get("a")!;
+    expect([a.contentRect.x, a.contentRect.y, a.contentRect.width]).toEqual([20, 10, 100]);
+    expect(Object.isFrozen(a.borderBoxSize)).toBe(true);
+    const frac = entries.get("frac")!.devicePixelContentBoxSize[0];
+    expect([frac.inlineSize, frac.blockSize]).toEqual([101, 20]);
+    const vert = entries.get("vert")!.borderBoxSize[0];
+    expect([vert.inlineSize, vert.blockSize]).toEqual([70, 30]);
+    expect(entries.get("detached")!.contentRect.width).toBe(0);
+  });
+});

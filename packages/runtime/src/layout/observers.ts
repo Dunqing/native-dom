@@ -37,6 +37,11 @@ type ResizeBoxSnapshot = {
   contentWidth: number;
   devicePixelContentHeight: number;
   devicePixelContentWidth: number;
+  /** The content box's offset in the border box (contentRect's x and y). */
+  paddingLeft: number;
+  paddingTop: number;
+  /** A vertical writing mode, where the inline size is the height. */
+  vertical: boolean;
 };
 
 const resizeObserversByTarget = new WeakMap<Element, Set<ResizeObserver>>();
@@ -232,9 +237,12 @@ export class ResizeObserver {
 const ACTIVE = 1;
 const SKIPPED = 2;
 
-/** The number of shadow-including ancestors of `node`. */
+/**
+ * The number of shadow-including inclusive ancestors of `node`. Counting the node itself, as
+ * Chromium does, puts a disconnected target at depth 1, so its observations aren't skipped.
+ */
 function shadowIncludingDepth(node: Element): number {
-  let depth = 0;
+  let depth = 1;
   let current: { parentNode: unknown; nodeType: number; host?: unknown } = node;
   for (;;) {
     const parent = (current.parentNode ??
@@ -256,12 +264,25 @@ export class ResizeObserverEntry {
 
   constructor(target: Element, snapshot = resizeBoxFor(target)) {
     this.target = target;
-    this.contentRect = new DOMRectReadOnly(0, 0, snapshot.contentWidth, snapshot.contentHeight);
-    this.borderBoxSize = [new ResizeObserverSize(snapshot.borderWidth, snapshot.borderHeight)];
-    this.contentBoxSize = [new ResizeObserverSize(snapshot.contentWidth, snapshot.contentHeight)];
-    this.devicePixelContentBoxSize = [
-      new ResizeObserverSize(snapshot.devicePixelContentWidth, snapshot.devicePixelContentHeight)
-    ];
+    this.contentRect = new DOMRectReadOnly(
+      snapshot.paddingLeft,
+      snapshot.paddingTop,
+      snapshot.contentWidth,
+      snapshot.contentHeight
+    );
+    // Sizes are logical: in a vertical writing mode the inline size is the height.
+    const size = (width: number, height: number) =>
+      Object.freeze([
+        snapshot.vertical
+          ? new ResizeObserverSize(height, width)
+          : new ResizeObserverSize(width, height)
+      ]);
+    this.borderBoxSize = size(snapshot.borderWidth, snapshot.borderHeight);
+    this.contentBoxSize = size(snapshot.contentWidth, snapshot.contentHeight);
+    this.devicePixelContentBoxSize = size(
+      snapshot.devicePixelContentWidth,
+      snapshot.devicePixelContentHeight
+    );
   }
 }
 
@@ -308,13 +329,26 @@ function resizeBoxFor(target: Element): ResizeBoxSnapshot {
             box.height - box.borderTop - box.borderBottom - box.paddingTop - box.paddingBottom
           )
         : 0;
+    const paddingLeft = box && !inline ? box.paddingLeft : 0;
+    const paddingTop = box && !inline ? box.paddingTop : 0;
+    // The content box snapped to device pixels, as Chromium snaps it from its position.
+    const snapped = (start: number, size: number) =>
+      Math.round((start + size) * devicePixelRatio) - Math.round(start * devicePixelRatio);
+    const left = box ? box.x + box.borderLeft + paddingLeft : 0;
+    const top = box ? box.y + box.borderTop + paddingTop : 0;
+    const writingMode = box
+      ? (computedStyleForElement(target)?.getPropertyValue("writing-mode") ?? "")
+      : "";
     return {
       borderHeight,
       borderWidth,
       contentHeight,
       contentWidth,
-      devicePixelContentHeight: contentHeight * devicePixelRatio,
-      devicePixelContentWidth: contentWidth * devicePixelRatio
+      devicePixelContentHeight: snapped(top, contentHeight),
+      devicePixelContentWidth: snapped(left, contentWidth),
+      paddingLeft,
+      paddingTop,
+      vertical: writingMode.startsWith("vertical") || writingMode.startsWith("sideways")
     };
   }
   const rect =
@@ -343,7 +377,10 @@ function resizeBoxFor(target: Element): ResizeBoxSnapshot {
     contentHeight,
     contentWidth,
     devicePixelContentHeight: contentHeight * devicePixelRatio,
-    devicePixelContentWidth: contentWidth * devicePixelRatio
+    devicePixelContentWidth: contentWidth * devicePixelRatio,
+    paddingLeft: longhandPixels(style, "padding-left"),
+    paddingTop: longhandPixels(style, "padding-top"),
+    vertical: false
   };
 }
 
@@ -789,9 +826,19 @@ export class IntersectionObserver {
   readonly rootMargin: string;
   readonly thresholds: number[];
 
-  constructor(callback: IntersectionObserverCallback, options: IntersectionObserverInit = {}) {
+  constructor(
+    callback: IntersectionObserverCallback,
+    options: IntersectionObserverInit | null = {}
+  ) {
     if (typeof callback !== "function") {
       throw new TypeError("IntersectionObserver callback must be a function.");
+    }
+    // A dictionary argument: null and undefined are empty, any other non-object throws.
+    options ??= {};
+    if (typeof options !== "object" && typeof options !== "function") {
+      throw new TypeError(
+        "Failed to construct 'IntersectionObserver': The provided value is not of type 'IntersectionObserverInit'."
+      );
     }
     this.#callback = callback;
     this.root = normalizeIntersectionRoot(options.root);
@@ -865,7 +912,7 @@ export class IntersectionObserver {
         if (!this.#observed.has(target)) {
           continue;
         }
-        let entry = layoutIntersectionEntry(target, this.root, this.rootMargin);
+        let entry = layoutIntersectionEntry(target, this.root, this.rootMargin, this.thresholds);
         if (entry) {
           addLayoutObserver(this, target);
         } else if (!this.#state.has(target)) {
@@ -874,7 +921,7 @@ export class IntersectionObserver {
         } else {
           continue;
         }
-        const index = thresholdIndex(entry, this.thresholds);
+        const index = entry.isIntersecting ? thresholdIndex(entry, this.thresholds) : 0;
         if (this.#state.get(target) !== index) {
           this.#state.set(target, index);
           this.#records.push(entry);
@@ -890,11 +937,8 @@ export class IntersectionObserver {
   }
 }
 
-/** -1 when not intersecting, else the number of thresholds the ratio reaches. */
-function thresholdIndex(entry: IntersectionObserverEntry, thresholds: number[]): number {
-  if (!entry.isIntersecting) {
-    return -1;
-  }
+/** The number of thresholds `ratio` reaches (Intersection Observer's threshold index). */
+function thresholdIndex(entry: { intersectionRatio: number }, thresholds: number[]): number {
   let count = 0;
   for (const threshold of thresholds) {
     if (entry.intersectionRatio >= threshold) {
@@ -902,6 +946,28 @@ function thresholdIndex(entry: IntersectionObserverEntry, thresholds: number[]):
     }
   }
   return count;
+}
+
+/** The element's parent, or its host when the parent is a shadow root. */
+function composedParent(element: Element): Element | null {
+  const parent = element.parentNode as (Node & { host?: Element }) | null;
+  if (!parent) {
+    return null;
+  }
+  if (parent.nodeType === 11) {
+    return parent.host ?? null;
+  }
+  return parent.nodeType === 1 ? (parent as unknown as Element) : null;
+}
+
+/** Whether `ancestor` is a shadow-including ancestor of `element`. */
+function composedContains(ancestor: Element, element: Element): boolean {
+  for (let node = composedParent(element); node; node = composedParent(node)) {
+    if (node === ancestor) {
+      return true;
+    }
+  }
+  return false;
 }
 
 interface Box {
@@ -947,7 +1013,8 @@ function paddingBox(element: Element): Box {
 function layoutIntersectionEntry(
   target: Element,
   root: Element | Document | null,
-  rootMargin: string
+  rootMargin: string,
+  thresholds: number[]
 ): IntersectionObserverEntry | null {
   const box = layoutBoxOf(target);
   if (box === undefined) {
@@ -957,6 +1024,7 @@ function layoutIntersectionEntry(
   const view = document?.defaultView as {
     _viewportWidth?: number;
     _viewportHeight?: number;
+    performance?: { now(): number };
   } | null;
   const rootElement =
     root && (root as { nodeType?: unknown }).nodeType === 1 ? (root as Element) : null;
@@ -982,14 +1050,18 @@ function layoutIntersectionEntry(
   };
   const own = layoutClientRect(target) ?? { left: 0, top: 0, right: 0, bottom: 0 };
   const rect = new DOMRectReadOnly(own.left, own.top, own.right - own.left, own.bottom - own.top);
-  const rootBounds = new DOMRectReadOnly(
-    bounds.left,
-    bounds.top,
-    bounds.right - bounds.left,
-    bounds.bottom - bounds.top
-  );
   const connected =
-    box !== null && target.isConnected && (!rootElement || rootElement.contains(target));
+    box !== null && target.isConnected && (!rootElement || composedContains(rootElement, target));
+  // Chromium reports a zero rect for the root of a target it doesn't compute (no box, or
+  // not under the root).
+  const rootBounds = connected
+    ? new DOMRectReadOnly(
+        bounds.left,
+        bounds.top,
+        bounds.right - bounds.left,
+        bounds.bottom - bounds.top
+      )
+    : new DOMRectReadOnly();
   let area: Box = { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom };
   if (connected) {
     const clips = (element: Element) => {
@@ -1002,7 +1074,7 @@ function layoutIntersectionEntry(
     // the viewport (CSS Overflow 3, section 3.3), which `bounds` already is for an implicit root.
     const html = document?.documentElement ?? null;
     const viewportOverflow = html && clips(html) ? html : (document?.body ?? null);
-    for (let a = target.parentElement; a && a !== rootElement; a = a.parentElement) {
+    for (let a = composedParent(target); a && a !== rootElement; a = composedParent(a)) {
       if (a === html || (a === viewportOverflow && a.parentElement === html)) {
         continue;
       }
@@ -1012,21 +1084,24 @@ function layoutIntersectionEntry(
     }
     area = intersect(area, bounds);
   }
-  const isIntersecting = connected && area.left <= area.right && area.top <= area.bottom;
+  const intersects = connected && area.left <= area.right && area.top <= area.bottom;
   const targetArea = rect.width * rect.height;
-  const intersectionArea = isIntersecting ? (area.right - area.left) * (area.bottom - area.top) : 0;
-  const intersectionRatio = !isIntersecting
+  const intersectionArea = intersects ? (area.right - area.left) * (area.bottom - area.top) : 0;
+  const intersectionRatio = !intersects
     ? 0
     : targetArea > 0
       ? Math.min(1, intersectionArea / targetArea)
       : 1;
   return new IntersectionObserverEntry({
+    time: view?.performance?.now(),
     boundingClientRect: rect,
-    intersectionRect: isIntersecting
+    intersectionRect: intersects
       ? new DOMRectReadOnly(area.left, area.top, area.right - area.left, area.bottom - area.top)
       : new DOMRectReadOnly(),
     intersectionRatio,
-    isIntersecting,
+    // A target below the first threshold isn't intersecting, as in Chromium: with
+    // `threshold: 0.5`, a target half in view or less reports false.
+    isIntersecting: intersects && thresholdIndex({ intersectionRatio }, thresholds) > 0,
     rootBounds,
     target
   });
@@ -1065,31 +1140,57 @@ function normalizeIntersectionRoot(
   throw new TypeError("IntersectionObserver root must be an Element or Document.");
 }
 
+const marginLength = /^([-+]?(?:\d+|\d*\.\d+)(?:e[-+]?\d+)?)(px|%)$/i;
+
+/**
+ * rootMargin serialized as Chromium does: one to four px or % lengths, or none for 0px,
+ * expanded to four, with px lengths truncated to whole pixels and units in lower case.
+ */
 function normalizeIntersectionRootMargin(rootMargin: string | undefined): string {
-  const margin = rootMargin ?? "0px";
-  const parts = String(margin).trim().split(/\s+/).filter(Boolean);
-  if (
-    parts.length < 1 ||
-    parts.length > 4 ||
-    parts.some((part) => !/^[-+]?(?:\d+|\d*\.\d+)(?:px|%)$/i.test(part))
-  ) {
+  const parts = String(rootMargin ?? "0px")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (parts.length > 4) {
     throw new SyntaxError("IntersectionObserver rootMargin must use px or % lengths.");
   }
-  const [top, right = top, bottom = top, left = right] = parts;
+  const lengths = parts.map((part) => {
+    const match = marginLength.exec(part);
+    if (!match) {
+      throw new SyntaxError("IntersectionObserver rootMargin must use px or % lengths.");
+    }
+    const unit = match[2].toLowerCase();
+    const value = Number(match[1]);
+    return `${unit === "px" ? Math.trunc(value) || 0 : value}${unit}`;
+  });
+  const [top = "0px", right = top, bottom = top, left = right] = lengths;
   return [top, right, bottom, left].join(" ");
 }
 
-function normalizeIntersectionThresholds(threshold: number | number[] | undefined): number[] {
-  const thresholds = Array.isArray(threshold) ? threshold : [threshold ?? 0];
-  if (thresholds.length === 0) {
-    return [0];
-  }
-  for (const value of thresholds) {
-    if (typeof value !== "number" || Number.isNaN(value) || value < 0 || value > 1) {
+/**
+ * The thresholds as WebIDL converts `(double or sequence<double>)`: each value through
+ * ToNumber, a non-finite one throwing a TypeError, then checked against 0 to 1.
+ */
+function normalizeIntersectionThresholds(threshold: unknown): number[] {
+  const values =
+    threshold !== null &&
+    typeof threshold === "object" &&
+    typeof (threshold as Iterable<unknown>)[Symbol.iterator] === "function"
+      ? Array.from(threshold as Iterable<unknown>)
+      : [threshold ?? 0];
+  const thresholds = values.map((value) => {
+    const number = Number(value);
+    if (!Number.isFinite(number)) {
+      throw new TypeError(
+        "Failed to construct 'IntersectionObserver': The provided double value is non-finite."
+      );
+    }
+    if (number < 0 || number > 1) {
       throw new RangeError("IntersectionObserver threshold must be a number between 0 and 1.");
     }
-  }
-  return [...thresholds].sort((a, b) => a - b);
+    return number;
+  });
+  return thresholds.length === 0 ? [0] : thresholds.sort((a, b) => a - b);
 }
 
 function assertElementTarget(target: Element, method: string, observerName: string): void {
