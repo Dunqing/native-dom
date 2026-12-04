@@ -3951,31 +3951,9 @@
   "css/selectors/focus-visible-script-focus-018.html": 1,
   "css/selectors/focus-visible-script-focus-019.html": 1,
   "css/selectors/focus-visible-script-focus-020.html": 1,
-  "css/selectors/focus-within-009.html": {
-    "pass": [
-      "Attach 'container1' in 'container2'",
-      "Detach 'container1' from the document",
-      "Focus 'target1'",
-      "Focus 'target1' again",
-      "Focus 'target1' for the last time",
-      "Focus 'target1' once again",
-      "Focus 'target2'",
-      "Focus 'target2' again",
-      "Focus 'target2' once again",
-      "Initial State",
-      "Try to focus 'target1'"
-    ],
-    "fail": [
-      "Move 'target1' in 'container2'"
-    ]
-  },
+  "css/selectors/focus-within-009.html": 12,
   "css/selectors/focus-within-display-none-001.html": 2,
-  "css/selectors/focus-within-focus-move.html": {
-    "pass": [],
-    "fail": [
-      "Moving focus from its own focus() call doesn't leave stale :focus-within state"
-    ]
-  },
+  "css/selectors/focus-within-focus-move.html": 1,
   "css/selectors/focus-within-removal.html": 1,
   "css/selectors/focus-within-toplayer-001.html": {
     "pass": [],
@@ -5677,12 +5655,7 @@
       "Setting an observed attribute on an element with attributeChangedCallback while it has a connectedCallback in its custom element reaction queue must result in connectedCallback getting invoked before the attribute change completes"
     ]
   },
-  "custom-elements/form-associated/disabled-delegatesFocus.html": {
-    "pass": [],
-    "fail": [
-      "Focus events fire on disabled form-associated custom elements with delegatesFocus"
-    ]
-  },
+  "custom-elements/form-associated/disabled-delegatesFocus.html": 1,
   "custom-elements/form-associated/ElementInternals-behavior-accessibility.tentative.html": {
     "pass": [],
     "fail": [
@@ -5787,6 +5760,7 @@
   },
   "custom-elements/form-associated/form-disabled-callback.html": {
     "pass": [
+      "A disabled form-associated custom element should not provide an entry for it",
       "A disabled form-associated custom element should not submit an entry for it",
       "Adding/removing disabled content attribute",
       "Callback triggered during a clone operation, with disabled state provided by ancestor",
@@ -5797,7 +5771,6 @@
       "Upgrading an element with disabled content attribute"
     ],
     "fail": [
-      "A disabled form-associated custom element should not provide an entry for it",
       "Relationship with FIELDSET"
     ]
   },
@@ -11655,27 +11628,7 @@
   "dom/nodes/MutationObserver-sanity.html": 16,
   "dom/nodes/MutationObserver-takeRecords.html": 3,
   "dom/nodes/MutationObserver-textContent.html": 4,
-  "dom/nodes/MutationObserver-transient-registered-observers.window.js": {
-    "pass": [
-      "A removed subtree is no longer observed after mutation observers are notified",
-      "A removed subtree is no longer observed after mutation observers are notified, even if no record was queued",
-      "A removed subtree is no longer observed after mutation observers are notified, even if the callback was not invoked",
-      "A subtree removed from a removed subtree is no longer observed after mutation observers are notified",
-      "Attribute mutations in a removed subtree are observed until mutation observers are notified",
-      "Mutations in a removed subtree are observed until mutation observers are notified",
-      "Mutations in a subtree removed by replaceChildren() are observed until mutation observers are notified",
-      "Removing a node from an observed subtree queues the mutation observer microtask",
-      "disconnect() does not affect another observer observing a removed subtree",
-      "disconnect() stops observing a removed subtree",
-      "disconnect() stops observing a subtree removed from a removed subtree",
-      "observe() on a node in a removed subtree keeps observing it after mutation observers are notified",
-      "observe() stops observing a removed subtree through the target, but not through other targets",
-      "takeRecords() does not stop observing a removed subtree"
-    ],
-    "fail": [
-      "observe() stops observing subtrees removed from a removed subtree"
-    ]
-  },
+  "dom/nodes/MutationObserver-transient-registered-observers.window.js": 15,
   "dom/nodes/name-validation.html": {
     "pass": [
       "Valid and invalid characters in createElement.",
@@ -16049,12 +16002,7 @@
       "_charset_ control sets the expected encoding name."
     ]
   },
-  "html/semantics/forms/form-submission-0/form-data-set-empty-file.window.js": {
-    "pass": [],
-    "fail": [
-      "Empty <input type=file> is still added to the form's entry list"
-    ]
-  },
+  "html/semantics/forms/form-submission-0/form-data-set-empty-file.window.js": 1,
   "html/semantics/forms/form-submission-0/form-data-set-usv.html": {
     "pass": [],
     "fail": [
@@ -16283,13 +16231,7 @@
       "window.onsearch should not be supported"
     ]
   },
-  "html/semantics/forms/input-change-event-properties.html": {
-    "pass": [],
-    "fail": [
-      "<input type=\"checkbox\"> click()",
-      "<input type=\"radio\"> click()"
-    ]
-  },
+  "html/semantics/forms/input-change-event-properties.html": 2,
   "html/semantics/forms/resetting-a-form/reset-event.html": {
     "pass": [],
     "fail": [
@@ -16490,51 +16432,26 @@
     ]
   },
   "html/semantics/forms/the-button-element/button-labels.html": 1,
-  "html/semantics/forms/the-button-element/button-menu-historical.html": {
-    "pass": [
-      "button.menu, the potentially-reflecting IDL attribute, does not exist"
-    ],
-    "fail": [
-      "button.type reflects properly"
-    ]
-  },
+  "html/semantics/forms/the-button-element/button-menu-historical.html": 2,
   "html/semantics/forms/the-button-element/button-setcustomvalidity.html": 1,
   "html/semantics/forms/the-button-element/button-submit-children.html": 2,
   "html/semantics/forms/the-button-element/button-submit-remove-children-jssubmit.html": 1,
   "html/semantics/forms/the-button-element/button-submit-remove-children.html": 1,
   "html/semantics/forms/the-button-element/button-submit-remove-jssubmit.html": 1,
-  "html/semantics/forms/the-button-element/button-type-enumerated-ascii-case-insensitive.html": {
-    "pass": [
-      "keyword submit"
-    ],
-    "fail": [
-      "keyword reset"
-    ]
-  },
+  "html/semantics/forms/the-button-element/button-type-enumerated-ascii-case-insensitive.html": 2,
   "html/semantics/forms/the-button-element/button-type.html": {
     "pass": [
       "a button's type should be submit by default",
+      "a button's type should stay within the range of valid values",
       "removing a button's type should make it return to auto state"
     ],
     "fail": [
       "a button in auto state with a command or commandfor attribute should return button type",
-      "a button in auto state with a select element parent should return button type",
-      "a button's type should stay within the range of valid values"
+      "a button in auto state with a select element parent should return button type"
     ]
   },
   "html/semantics/forms/the-button-element/button-untrusted-key-event.html": 6,
-  "html/semantics/forms/the-button-element/button-validation.html": {
-    "pass": [
-      "button type attribute",
-      "invalid type attribute",
-      "missing type attribute",
-      "reset type attribute",
-      "submit type attribute"
-    ],
-    "fail": [
-      "historical menu type attribute"
-    ]
-  },
+  "html/semantics/forms/the-button-element/button-validation.html": 6,
   "html/semantics/forms/the-button-element/button-validationmessage.html": 1,
   "html/semantics/forms/the-button-element/button-validity.html": 1,
   "html/semantics/forms/the-button-element/button-willvalidate-readonly-attribute.html": 1,
@@ -16728,9 +16645,10 @@
   },
   "html/semantics/forms/the-form-element/form-checkvalidity.html": 1,
   "html/semantics/forms/the-form-element/form-elements-filter.html": {
-    "pass": [],
+    "pass": [
+      "form.elements must contain all listed elements with the form owner"
+    ],
     "fail": [
-      "form.elements must contain all listed elements with the form owner",
       "form.elements only includes elements from the same shadow tree"
     ]
   },
@@ -16745,10 +16663,11 @@
     ]
   },
   "html/semantics/forms/the-form-element/form-elements-matches.html": {
-    "pass": [],
-    "fail": [
-      "form.elements should include elements whose name starts with a number",
+    "pass": [
       "input type=image should not be present in the form.elements collection"
+    ],
+    "fail": [
+      "form.elements should include elements whose name starts with a number"
     ]
   },
   "html/semantics/forms/the-form-element/form-elements-nameditem-01.html": {
@@ -16790,6 +16709,7 @@
   "html/semantics/forms/the-form-element/form-length.html": 1,
   "html/semantics/forms/the-form-element/form-nameditem.html": {
     "pass": [
+      "All listed elements except input type=image should be present in the form",
       "Calling item() on the NodeList returned from the named getter should work",
       "Forms should not have a namedItem method",
       "Forms should not have an item method",
@@ -16802,7 +16722,6 @@
       "Trying to set a non-configurable expando that shadows a named property that gets added later"
     ],
     "fail": [
-      "All listed elements except input type=image should be present in the form",
       "Name for a single element should work",
       "Named elements should override builtins",
       "Past names map should work correctly",
@@ -16811,22 +16730,7 @@
       "Trying to set an expando that would shadow an already-existing named property"
     ]
   },
-  "html/semantics/forms/the-form-element/form-requestsubmit.html": {
-    "pass": [
-      "Passing a submit button not owned by the context object should throw",
-      "Passing an element which is not a submit button should throw",
-      "The constructed FormData object should not contain an entry for the submit button that was used to submit the form.",
-      "The value of the submitter should be appended, and form* attributes of the submitter should be handled.",
-      "Using requestSubmit on a disabled button (via disabled attribute) should trigger submit but not be visible in FormData",
-      "requestSubmit() doesn't run form submission reentrantly",
-      "requestSubmit() doesn't run interactive validation reentrantly",
-      "requestSubmit() for a disconnected form should not submit the form",
-      "requestSubmit() should trigger interactive form validation"
-    ],
-    "fail": [
-      "requestSubmit() should accept button[type=submit], input[type=submit], and input[type=image]"
-    ]
-  },
+  "html/semantics/forms/the-form-element/form-requestsubmit.html": 10,
   "html/semantics/forms/the-input-element/button.html": 5,
   "html/semantics/forms/the-input-element/change-set-value.html": 1,
   "html/semantics/forms/the-input-element/change-to-empty-value.html": {
@@ -16891,18 +16795,7 @@
       "dirty checkedness doesn't trigger dirty indeterminateness"
     ]
   },
-  "html/semantics/forms/the-input-element/checkbox.html": {
-    "pass": [
-      "canceled activation steps on unchecked checkbox",
-      "canceled activation steps on unchecked checkbox (indeterminate=true in onclick)",
-      "click on non-mutable checkbox doesn't fire the input or change event",
-      "pre-activation steps on checked checkbox",
-      "pre-activation steps on unchecked checkbox"
-    ],
-    "fail": [
-      "click on mutable checkbox fires a click event, then an input event, then a change event"
-    ]
-  },
+  "html/semantics/forms/the-input-element/checkbox.html": 6,
   "html/semantics/forms/the-input-element/click-user-gesture.html": {
     "pass": [],
     "fail": [
@@ -16937,7 +16830,11 @@
       "Invalid simple color: non ASCII hex digits",
       "Missing value should return #000000",
       "Valid color: currentColor",
+      "Valid color: leading space",
+      "Valid color: leading+trailing spaces",
+      "Valid color: trailing space",
       "Valid simple color (containing LATIN CAPITAL LETTERS): should return #ffffff (converted to ASCII lowercase)",
+      "Valid simple color: 4 characters long",
       "Valid simple color: should return #ffffff",
       "Zero-padding"
     ],
@@ -16949,18 +16846,22 @@
       "Valid color: hsl(150deg 100 53.5)",
       "Valid color: keyword bisque",
       "Valid color: keyword crimson",
-      "Valid color: leading space",
-      "Valid color: leading+trailing spaces",
       "Valid color: rgb(1,1,1)",
-      "Valid color: rgb(1,1,1,1)",
-      "Valid color: trailing space",
-      "Valid simple color: 4 characters long"
+      "Valid color: rgb(1,1,1,1)"
     ]
   },
   "html/semantics/forms/the-input-element/color.window.js": {
     "pass": [
+      "Testing ' #ffffff ' with color space 'limited-srgb' and  without alpha (setAttribute(\"value\"))",
+      "Testing ' #ffffff' with color space 'limited-srgb' and  without alpha (setAttribute(\"value\"))",
+      "Testing '#0F0F0F' with color space 'limited-srgb' and  without alpha (setAttribute(\"value\"))",
+      "Testing '#FFFFFF' with color space 'limited-srgb' and  without alpha (setAttribute(\"value\"))",
       "Testing '#FFFFFὊ9' with color space 'limited-srgb' and  without alpha (setAttribute(\"value\"))",
+      "Testing '#fff' with color space 'limited-srgb' and  without alpha (setAttribute(\"value\"))",
       "Testing '#ffffff\u0000' with color space 'limited-srgb' and  without alpha (setAttribute(\"value\"))",
+      "Testing '#ffffff ' with color space 'limited-srgb' and  without alpha (setAttribute(\"value\"))",
+      "Testing '#ffffff' with color space 'limited-srgb' and  without alpha (setAttribute(\"value\"))",
+      "Testing '#ffffff08' with color space 'limited-srgb' and  without alpha (setAttribute(\"value\"))",
       "Testing '#ffffff;' with color space 'limited-srgb' and  without alpha (setAttribute(\"value\"))",
       "Testing '#gggggg' with color space 'limited-srgb' and  without alpha (setAttribute(\"value\"))",
       "Testing 'currentColor' with color space 'limited-srgb' and  without alpha (setAttribute(\"value\"))",
@@ -16980,7 +16881,6 @@
       "Testing ' #ffffff ' with color space 'display-p3' and  without alpha (value)",
       "Testing ' #ffffff ' with color space 'display-p3' and with alpha (setAttribute(\"value\"))",
       "Testing ' #ffffff ' with color space 'display-p3' and with alpha (value)",
-      "Testing ' #ffffff ' with color space 'limited-srgb' and  without alpha (setAttribute(\"value\"))",
       "Testing ' #ffffff ' with color space 'limited-srgb' and  without alpha (value)",
       "Testing ' #ffffff ' with color space 'limited-srgb' and with alpha (setAttribute(\"value\"))",
       "Testing ' #ffffff ' with color space 'limited-srgb' and with alpha (value)",
@@ -16988,7 +16888,6 @@
       "Testing ' #ffffff' with color space 'display-p3' and  without alpha (value)",
       "Testing ' #ffffff' with color space 'display-p3' and with alpha (setAttribute(\"value\"))",
       "Testing ' #ffffff' with color space 'display-p3' and with alpha (value)",
-      "Testing ' #ffffff' with color space 'limited-srgb' and  without alpha (setAttribute(\"value\"))",
       "Testing ' #ffffff' with color space 'limited-srgb' and  without alpha (value)",
       "Testing ' #ffffff' with color space 'limited-srgb' and with alpha (setAttribute(\"value\"))",
       "Testing ' #ffffff' with color space 'limited-srgb' and with alpha (value)",
@@ -16996,7 +16895,6 @@
       "Testing '#0F0F0F' with color space 'display-p3' and  without alpha (value)",
       "Testing '#0F0F0F' with color space 'display-p3' and with alpha (setAttribute(\"value\"))",
       "Testing '#0F0F0F' with color space 'display-p3' and with alpha (value)",
-      "Testing '#0F0F0F' with color space 'limited-srgb' and  without alpha (setAttribute(\"value\"))",
       "Testing '#0F0F0F' with color space 'limited-srgb' and  without alpha (value)",
       "Testing '#0F0F0F' with color space 'limited-srgb' and with alpha (setAttribute(\"value\"))",
       "Testing '#0F0F0F' with color space 'limited-srgb' and with alpha (value)",
@@ -17004,7 +16902,6 @@
       "Testing '#FFFFFF' with color space 'display-p3' and  without alpha (value)",
       "Testing '#FFFFFF' with color space 'display-p3' and with alpha (setAttribute(\"value\"))",
       "Testing '#FFFFFF' with color space 'display-p3' and with alpha (value)",
-      "Testing '#FFFFFF' with color space 'limited-srgb' and  without alpha (setAttribute(\"value\"))",
       "Testing '#FFFFFF' with color space 'limited-srgb' and  without alpha (value)",
       "Testing '#FFFFFF' with color space 'limited-srgb' and with alpha (setAttribute(\"value\"))",
       "Testing '#FFFFFF' with color space 'limited-srgb' and with alpha (value)",
@@ -17019,7 +16916,6 @@
       "Testing '#fff' with color space 'display-p3' and  without alpha (value)",
       "Testing '#fff' with color space 'display-p3' and with alpha (setAttribute(\"value\"))",
       "Testing '#fff' with color space 'display-p3' and with alpha (value)",
-      "Testing '#fff' with color space 'limited-srgb' and  without alpha (setAttribute(\"value\"))",
       "Testing '#fff' with color space 'limited-srgb' and  without alpha (value)",
       "Testing '#fff' with color space 'limited-srgb' and with alpha (setAttribute(\"value\"))",
       "Testing '#fff' with color space 'limited-srgb' and with alpha (value)",
@@ -17034,7 +16930,6 @@
       "Testing '#ffffff ' with color space 'display-p3' and  without alpha (value)",
       "Testing '#ffffff ' with color space 'display-p3' and with alpha (setAttribute(\"value\"))",
       "Testing '#ffffff ' with color space 'display-p3' and with alpha (value)",
-      "Testing '#ffffff ' with color space 'limited-srgb' and  without alpha (setAttribute(\"value\"))",
       "Testing '#ffffff ' with color space 'limited-srgb' and  without alpha (value)",
       "Testing '#ffffff ' with color space 'limited-srgb' and with alpha (setAttribute(\"value\"))",
       "Testing '#ffffff ' with color space 'limited-srgb' and with alpha (value)",
@@ -17042,7 +16937,6 @@
       "Testing '#ffffff' with color space 'display-p3' and  without alpha (value)",
       "Testing '#ffffff' with color space 'display-p3' and with alpha (setAttribute(\"value\"))",
       "Testing '#ffffff' with color space 'display-p3' and with alpha (value)",
-      "Testing '#ffffff' with color space 'limited-srgb' and  without alpha (setAttribute(\"value\"))",
       "Testing '#ffffff' with color space 'limited-srgb' and  without alpha (value)",
       "Testing '#ffffff' with color space 'limited-srgb' and with alpha (setAttribute(\"value\"))",
       "Testing '#ffffff' with color space 'limited-srgb' and with alpha (value)",
@@ -17050,7 +16944,6 @@
       "Testing '#ffffff08' with color space 'display-p3' and  without alpha (value)",
       "Testing '#ffffff08' with color space 'display-p3' and with alpha (setAttribute(\"value\"))",
       "Testing '#ffffff08' with color space 'display-p3' and with alpha (value)",
-      "Testing '#ffffff08' with color space 'limited-srgb' and  without alpha (setAttribute(\"value\"))",
       "Testing '#ffffff08' with color space 'limited-srgb' and  without alpha (value)",
       "Testing '#ffffff08' with color space 'limited-srgb' and with alpha (setAttribute(\"value\"))",
       "Testing '#ffffff08' with color space 'limited-srgb' and with alpha (value)",
@@ -17402,15 +17295,7 @@
   "html/semantics/forms/the-input-element/input-valueasnumber-invalidstateerr.html": 1,
   "html/semantics/forms/the-input-element/input-valueasnumber-nan.html": 1,
   "html/semantics/forms/the-input-element/input-valueasnumber-stepping.html": 7,
-  "html/semantics/forms/the-input-element/input-valueasnumber-typeerror.html": {
-    "pass": [],
-    "fail": [
-      "valueAsNumber = -Infinity (input type does apply)",
-      "valueAsNumber = -Infinity (input type does not apply)",
-      "valueAsNumber = Infinity (input type does apply)",
-      "valueAsNumber = Infinity (input type does not apply)"
-    ]
-  },
+  "html/semantics/forms/the-input-element/input-valueasnumber-typeerror.html": 4,
   "html/semantics/forms/the-input-element/input-valueasnumber.html": 66,
   "html/semantics/forms/the-input-element/input-whitespace.html": {
     "pass": [],
@@ -17426,28 +17311,8 @@
       "(harness)"
     ]
   },
-  "html/semantics/forms/the-input-element/maxlength.html": {
-    "pass": [
-      "Assigning non-numeric to maxlength sets maxlength to 0",
-      "Negative maxlength is always -1",
-      "Non-numeric maxlength is -1",
-      "Unset maxlength is -1"
-    ],
-    "fail": [
-      "Assigning negative integer throws IndexSizeError"
-    ]
-  },
-  "html/semantics/forms/the-input-element/minlength.html": {
-    "pass": [
-      "Assigning non-numeric to minlength sets minlength to 0",
-      "Non-numeric minlength is -1",
-      "Unset minlength is -1"
-    ],
-    "fail": [
-      "Assigning negative integer throws IndexSizeError",
-      "Negative minlength is always -1"
-    ]
-  },
+  "html/semantics/forms/the-input-element/maxlength.html": 5,
+  "html/semantics/forms/the-input-element/minlength.html": 5,
   "html/semantics/forms/the-input-element/month.html": 15,
   "html/semantics/forms/the-input-element/number-constraint-validation.html": {
     "pass": [
@@ -17556,24 +17421,7 @@
     ]
   },
   "html/semantics/forms/the-input-element/radio-multiple-selected.html": 1,
-  "html/semantics/forms/the-input-element/radio.html": {
-    "pass": [
-      "Radio buttons in an orphan tree should make a group",
-      "Radio buttons in different groups (because they are not in the same tree) do not affect each other's checkedness",
-      "Radio buttons in different groups (because they have different form owners or no form owner) do not affect each other's checkedness",
-      "Radio buttons in different groups (because they have different name attribute values, or no name attribute) do not affect each other's checkedness",
-      "canceled activation steps on unchecked radio",
-      "changing the name of a radio input element and setting its checkedness to true makes all the other elements' checkedness in the same radio button group be set to false",
-      "click on non-mutable radio doesn't fire the change event",
-      "click on non-mutable radio doesn't fire the input event",
-      "moving radio input element out of or into a form should still work as expected",
-      "only one control of a radio button group can have its checkedness set to true",
-      "radio inputs with non-ASCII name attributes belong to the same radio button group"
-    ],
-    "fail": [
-      "click on mutable radio fires click event, then input event, then change event"
-    ]
-  },
+  "html/semantics/forms/the-input-element/radio.html": 12,
   "html/semantics/forms/the-input-element/range-2.html": 5,
   "html/semantics/forms/the-input-element/range-drag-after-selection.html": {
     "pass": [],
@@ -17721,7 +17569,7 @@
     ]
   },
   "html/semantics/forms/the-label-element/disabled-labeled-control.html": 8,
-  "html/semantics/forms/the-label-element/forward-focus-to-associated-element.html": 2,
+  "html/semantics/forms/the-label-element/forward-focus-to-associated-element.html": 6,
   "html/semantics/forms/the-label-element/label-attributes.sub.html": {
     "pass": [
       "A div element which contains labelable element is removed.",
@@ -17975,10 +17823,10 @@
   },
   "html/semantics/forms/the-select-element/customizable-select/nested-options.html": {
     "pass": [
+      "Nested <options> not should be listed in <select> IDLs.",
       "The HTML parser should disallow nested options in select datalist."
     ],
     "fail": [
-      "Nested <options> not should be listed in <select> IDLs.",
       "Showing the popup with nested <option>s should not crash."
     ]
   },
@@ -18002,14 +17850,7 @@
       "option.form should look up the ancestor chain for a select element to get its form from."
     ]
   },
-  "html/semantics/forms/the-select-element/customizable-select/option-list-wrapped-optgroup.html": {
-    "pass": [
-      "option inside optgroup inside wrapper div is in the option list"
-    ],
-    "fail": [
-      "nested optgroups inside wrapper still excluded from option list"
-    ]
-  },
+  "html/semantics/forms/the-select-element/customizable-select/option-list-wrapped-optgroup.html": 2,
   "html/semantics/forms/the-select-element/customizable-select/option-list.html": {
     "pass": [],
     "fail": [
@@ -18772,19 +18613,20 @@
   "html/semantics/forms/the-select-element/select-selectedOptions-and-selected.html": 1,
   "html/semantics/forms/the-select-element/select-selectedOptions-and-value.html": 1,
   "html/semantics/forms/the-select-element/select-selectedOptions-nesting.window.js": {
-    "pass": [],
-    "fail": [
-      "<select> containing <hr><option selected>",
+    "pass": [
       "<select> containing <option><option selected>",
       "<select> containing <select><option selected>",
-      "<select><div><optgroup><div> containing <hr><option selected>",
       "<select><div><optgroup><div> containing <optgroup><option selected>",
       "<select><div><optgroup><div> containing <option><option selected>",
       "<select><div><optgroup><div> containing <select><option selected>",
-      "<select><optgroup> containing <hr><option selected>",
       "<select><optgroup> containing <optgroup><option selected>",
       "<select><optgroup> containing <option><option selected>",
       "<select><optgroup> containing <select><option selected>"
+    ],
+    "fail": [
+      "<select> containing <hr><option selected>",
+      "<select><div><optgroup><div> containing <hr><option selected>",
+      "<select><optgroup> containing <hr><option selected>"
     ]
   },
   "html/semantics/forms/the-select-element/select-selectedOptions.html": {
@@ -18901,28 +18743,8 @@
       "(harness)"
     ]
   },
-  "html/semantics/forms/the-textarea-element/textarea-maxlength.html": {
-    "pass": [
-      "Assigning non-numeric to maxlength sets maxlength to 0",
-      "Non-numeric maxlength is -1",
-      "Unset maxlength is -1"
-    ],
-    "fail": [
-      "Assigning negative integer throws IndexSizeError",
-      "Negative maxlength is always -1"
-    ]
-  },
-  "html/semantics/forms/the-textarea-element/textarea-minlength.html": {
-    "pass": [
-      "Assigning non-numeric to minlength sets minlength to 0",
-      "Non-numeric minlength is -1",
-      "Unset minlength is -1"
-    ],
-    "fail": [
-      "Assigning negative integer throws IndexSizeError",
-      "Negative minlength is always -1"
-    ]
-  },
+  "html/semantics/forms/the-textarea-element/textarea-maxlength.html": 5,
+  "html/semantics/forms/the-textarea-element/textarea-minlength.html": 5,
   "html/semantics/forms/the-textarea-element/textarea-placeholder-lineheight.html": {
     "pass": [
       "ComputedStyle line-height for textarea must be the same as set value"
