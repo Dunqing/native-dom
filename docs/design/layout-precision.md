@@ -133,6 +133,15 @@ results are brought to Chromium's values and what still differs.
   and transformed boxes no scroll container clips. A sticky table cell, row or
   row group sticks within its table.
 
+- **Stretched flex items.** Taffy measures a stretched item's flex base size with
+  the line's available height as its known height, even when that height isn't
+  definite (a wrapping row, or a row without a definite height: CSS Flexbox 1
+  §9.8). An aspect ratio then turned it into a width: a canvas in a flex box in
+  a wrapping row took the whole container's height and twice its width
+  (Vuetify's color picker). `compute_child_layout` measures such an item with an
+  indefinite height instead (`stretch_measure_without_definite_height` in
+  `layout/tree.rs`), until Taffy does.
+
 ## Known differences
 
 - Taffy resolves percentages and distributes flex space in floats, so an offset

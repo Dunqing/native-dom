@@ -1330,3 +1330,27 @@ fn a_scroll_write_places_the_scrollers_subtree_as_a_full_placing_does() {
         );
     }
 }
+
+/// A stretched flex item's height isn't definite in a wrapping row or in a row without a
+/// definite height (CSS Flexbox 1 §9.8), so it doesn't size a canvas through its ratio;
+/// in a single-line row with a definite height it does (Chromium 158).
+#[test]
+fn stretched_flex_items_take_a_definite_height_only_from_a_definite_line() {
+    let doc = layout(
+        "<div style='display:grid;width:300px'><div style='display:flex;flex-wrap:wrap'>\
+           <div id=w style='display:flex;width:100%'><canvas id=c width=300 height=150></canvas></div>\
+           <div style='width:300px;height:178px'></div></div></div>\
+         <div style='display:flex;width:500px'><canvas id=a width=300 height=150></canvas>\
+           <div style='height:200px;width:10px'></div></div>\
+         <div style='display:flex;height:100px;width:500px'><canvas id=d width=300 height=150></canvas></div>",
+        "body { margin: 0 }",
+    );
+    let size = |id| {
+        let (_, _, w, h) = doc.rect(id);
+        (w, h)
+    };
+    assert_eq!(size("c"), (300.0, 150.0));
+    assert_eq!(size("w"), (300.0, 150.0));
+    assert_eq!(size("a"), (300.0, 200.0));
+    assert_eq!(size("d"), (200.0, 100.0));
+}

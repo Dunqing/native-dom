@@ -327,6 +327,7 @@ impl LayoutEngine {
             let mut pass = tree::LayoutPass {
                 engine: self,
                 span_hoisted: Vec::new(),
+                flex_rows: Vec::new(),
             };
             taffy::compute_root_layout(
                 &mut pass,

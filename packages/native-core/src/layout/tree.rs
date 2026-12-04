@@ -60,6 +60,9 @@ pub(crate) struct LayoutPass<'a> {
     /// The out-of-flow boxes the positioned spans of the inline formatting context just laid
     /// out claimed; they are hoisted to that context's root, which owns their geometry.
     pub span_hoisted: Vec<NodeId>,
+    /// The row flex containers being laid out, innermost last, with whether each has a
+    /// definite cross size its stretched items take ([`stretch_measure_without_definite_height`]).
+    pub flex_rows: Vec<(NodeId, bool)>,
 }
 
 pub(crate) type BoxStyle<'a> = TaffyStyloStyle<&'a ComputedValues>;
@@ -125,7 +128,31 @@ impl LayoutPass<'_> {
             return LayoutOutput::HIDDEN;
         }
         match stylo_taffy::convert::display(self.lbox(node).style.clone_display()) {
-            Display::Flex => compute_flexbox_layout(self, node, inputs),
+            Display::Flex => {
+                use taffy::{CoreStyle as _, FlexboxContainerStyle as _, MaybeResolve as _};
+                let style = self.style(node);
+                let row = matches!(
+                    style.flex_direction(),
+                    taffy::FlexDirection::Row | taffy::FlexDirection::RowReverse
+                );
+                // CSS Flexbox 1 §9.8: only a single-line container with a definite cross
+                // size gives its stretched items a definite one.
+                let definite = style.flex_wrap() == taffy::FlexWrap::NoWrap
+                    && (inputs.known_dimensions.height.is_some()
+                        || style
+                            .size()
+                            .height
+                            .maybe_resolve(inputs.parent_size.height, resolve_calc)
+                            .is_some());
+                if row {
+                    self.flex_rows.push((node, definite));
+                }
+                let output = compute_flexbox_layout(self, node, inputs);
+                if row {
+                    self.flex_rows.pop();
+                }
+                output
+            }
             Display::Grid => compute_grid_layout(self, node, inputs),
             Display::FlowRoot => compute_block_layout(self, node, inputs, None),
             Display::None => LayoutOutput::HIDDEN,
@@ -289,6 +316,7 @@ impl LayoutPartialTree for LayoutPass<'_> {
     }
 
     fn compute_child_layout(&mut self, node: NodeId, inputs: LayoutInput) -> LayoutOutput {
+        let inputs = stretch_measure_without_definite_height(self, node, inputs);
         let inputs = size_containment(self, node, block_axis_min_content_as_max(inputs));
         compute_cached_layout(self, node, inputs, |tree, node, inputs| {
             tree.compute_internal(node, inputs, None)
@@ -378,6 +406,52 @@ impl taffy::LayoutBlockContainer for LayoutPass<'_> {
             tree.compute_internal(node, inputs, block_ctx)
         })
     }
+}
+
+/// Taffy measures a stretched flex item's flex base size with the line's available cross
+/// size as its known cross size, also when that size isn't definite (a multi-line
+/// container, or one without a definite cross size: CSS Flexbox 1 §9.8). In a row the
+/// item's height would then reach its width through an aspect ratio: a canvas in a flex
+/// box in a wrapping row took the wrapping container's whole height and twice its width
+/// (Vuetify's color picker). The item is measured with an indefinite height instead, as
+/// Chromium does.
+fn stretch_measure_without_definite_height(
+    tree: &LayoutPass<'_>,
+    node: NodeId,
+    mut inputs: LayoutInput,
+) -> LayoutInput {
+    use taffy::{CoreStyle as _, FlexboxContainerStyle as _, FlexboxItemStyle as _};
+    let (Some(height), None, taffy::AvailableSpace::Definite(available)) = (
+        inputs.known_dimensions.height,
+        inputs.known_dimensions.width,
+        inputs.available_space.height,
+    ) else {
+        return inputs;
+    };
+    if inputs.run_mode != RunMode::ComputeSize || height != available {
+        return inputs;
+    }
+    let b = tree.lbox(node);
+    let Some(&(parent, definite)) = tree.flex_rows.last() else {
+        return inputs;
+    };
+    if definite || b.out_of_flow || usize::from(parent) != b.parent as usize {
+        return inputs;
+    }
+    let parent = tree.style(parent);
+    let item = tree.style(node);
+    let align = item.align_self().unwrap_or(parent.align_items());
+    let margin = item.margin();
+    if matches!(
+        align.keyword,
+        taffy::AlignItemsKeyword::Normal | taffy::AlignItemsKeyword::Stretch
+    ) && item.size().height.is_auto()
+        && !margin.top.is_auto()
+        && !margin.bottom.is_auto()
+    {
+        inputs.known_dimensions.height = None;
+    }
+    inputs
 }
 
 /// Size containment (CSS Containment 2 §3.2): a box with `contain: inline-size` (or `size`)
