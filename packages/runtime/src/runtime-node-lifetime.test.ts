@@ -567,6 +567,94 @@ describe("what outlives a window or a node", () => {
 describe("what a document's caches keep", () => {
   const HTML = "http://www.w3.org/1999/xhtml";
   const SVG = "http://www.w3.org/2000/svg";
+  const collected = (references: WeakRef<object>[]): boolean[] =>
+    references.map((reference) => reference.deref() === undefined);
+
+  /** Heap used after collecting garbage, sweeping `document`'s detached wrappers. */
+  async function settledHeap(document?: Document): Promise<number> {
+    for (let round = 0; round < 6; round++) {
+      document?._sweepDetachedWrappers();
+      gc();
+      await new Promise((resolve) => setTimeout(resolve, 1));
+    }
+    return process.memoryUsage().heapUsed;
+  }
+
+  it("doesn't keep a removed node's former ancestors after it dispatched an event", async () => {
+    const window = new Window();
+    const { document } = window;
+    function dispatchAndDetach(): { leaf: Element; ancestor: WeakRef<object> } {
+      const root = document.createElement("section");
+      const ancestor = root.appendChild(document.createElement("div"));
+      const leaf = ancestor.appendChild(document.createElement("span"));
+      document.body.append(root);
+      leaf.dispatchEvent(new window.Event("x", { bubbles: true }));
+      leaf.remove();
+      root.remove();
+      return { leaf, ancestor: new WeakRef(ancestor) };
+    }
+    const kept = [dispatchAndDetach(), dispatchAndDetach(), dispatchAndDetach()];
+    await settledHeap(document);
+    expect(collected(kept.map(({ ancestor }) => ancestor))).toEqual([true, true, true]);
+    // The leaf dispatches along its new path.
+    const seen: string[] = [];
+    document.body.addEventListener("x", () => seen.push("body"));
+    document.body.append(kept[0]!.leaf);
+    kept[0]!.leaf.dispatchEvent(new window.Event("x", { bubbles: true }));
+    expect(seen).toEqual(["body"]);
+    window.close();
+  });
+
+  it("doesn't keep the text textContent read once the content is replaced", async () => {
+    const window = new Window();
+    const { document } = window;
+    const element = document.body.appendChild(document.createElement("div"));
+    element.innerHTML = `<p>${"x".repeat(4_000_000)}</p>`;
+    const before = await settledHeap(document);
+    expect(element.textContent.length).toBe(4_000_000);
+    // Read again at the same version: the cached string.
+    expect(element.textContent.length).toBe(4_000_000);
+    element.innerHTML = "";
+    expect(element.childNodes.length).toBe(0);
+    expect((await settledHeap(document)) - before).toBeLessThan(1_000_000);
+    expect(element.textContent).toBe("");
+    window.close();
+  });
+
+  it("collects wrappers adopted into another document and frees their old copy", async () => {
+    const window = new Window();
+    const { document } = window;
+    const helper = document.implementation.createHTMLDocument("");
+    function adoptAndDrop(): WeakRef<object> {
+      helper.body.innerHTML = "<div><span>x</span></div>";
+      const node = document.adoptNode(helper.body.firstChild!);
+      document.body.append(node);
+      node.remove();
+      return new WeakRef(node);
+    }
+    const references = [adoptAndDrop(), adoptAndDrop(), adoptAndDrop()];
+    await settledHeap(document);
+    expect(collected(references)).toEqual([true, true, true]);
+
+    helper.body.innerHTML = "<div><span>x</span></div>";
+    const node = helper.body.firstChild!;
+    helper._native.reclaimRemovedNodes();
+    document.adoptNode(node);
+    // The old div, span and text go back to the helper's store once the adoption is done.
+    await Promise.resolve();
+    expect(helper._native.reclaimRemovedNodes()).toBeGreaterThanOrEqual(3);
+    expect(node.ownerDocument).toBe(document);
+    expect(node.textContent).toBe("x");
+
+    // A static list made before the adoption still names the adopted wrapper.
+    helper.body.innerHTML = "<p></p>";
+    const list = helper.querySelectorAll("p");
+    const paragraph = list.item(0)!;
+    document.adoptNode(paragraph);
+    await Promise.resolve();
+    expect(list.item(0)).toBe(paragraph);
+    window.close();
+  });
 
   it("gives createElementNS(HTML) elements the names createElement does, kept on the wrapper", () => {
     const window = new Window();

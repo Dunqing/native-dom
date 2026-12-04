@@ -121,8 +121,6 @@ export function adoptWrapperIdentity(document: Document, source: Node, adopted: 
   const sourceChildren = [...source.childNodes];
   const adoptedChildren = [...adopted.childNodes];
   const mutableSource = source as unknown as { _document: Document; _id: NodeId };
-  // Mutation versions are scoped to a document, so a cache from the old document cannot carry over.
-  source._clearEventPathCache();
   mutableSource._document._wrapperAdoptedAway(source);
   adoptMutationRegistrations(source, mutableSource._document, document, adopted._nativeId);
   mutableSource._document = document;

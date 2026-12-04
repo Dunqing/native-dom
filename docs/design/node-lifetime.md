@@ -93,15 +93,17 @@ Two assumptions changed with slot reuse:
 - ids no longer follow creation order. `rendering.ts` (`activeSheets`) picks the
   preferred style sheet set by the smallest owner id, which can now pick a later
   sheet's title when its owner took a freed slot.
-- Adoption leaves the old store's wrapper entry, which keeps the old copy held, as
-  before.
+- Adoption releases the old copy's ids as if their wrappers had been collected
+  (`_wrapperAdoptedAway`), so the old store frees that copy unless a pin, live range or
+  iterator holds it. Its wrapper entry used to keep the copy, and the wrapper, for the
+  old document's life.
 
 ## Wrappers of detached trees
 
 The document keeps its wrappers in an array by slot index (`#wrappers`; a wrapper
 whose id differs is another node's, ids past the mirrored range go in a `Map`, and
-wrappers adopted into another document stay under their old id in a small `Map`, for
-static lists that still name it). A wrapper of a connected node is held strongly. A
+wrappers adopted into another document stay under their old id in a `Map` of
+`WeakRef`s, for static lists pinned before the adoption). A wrapper of a connected node is held strongly. A
 detached tree's wrappers move to a group (`wrapper-groups.ts`) the document holds
 weakly: the group holds the tree's wrappers, each of them holds the group
 (`Node._lifetimeGroup`), and the document keeps a `WeakRef` to the group and each
@@ -194,10 +196,13 @@ stays pinned for good. Holders release their pins in two ways:
   the ids are unpinned at the next microtask checkpoint. No microtask runs while the
   runtime's call is on the stack, so the pins cover every constructor, handler and
   listener it runs. An event path is pinned again by each dispatch that reuses it from the
-  target's cache. Only dispatches resolve its skipped entries, and the cache is reused only
-  at the mutation version it was made at, when nothing in the target's tree can have been
-  freed. Pinning the path while it lived made a cycle: the target's wrapper keeps the cached
-  path, whose pins keep the tree, whose wrappers the document then holds strongly.
+  document's cache. Only dispatches resolve its skipped entries, and the cache is reused
+  only at the mutation version it was made at, when nothing in the target's tree can have
+  been freed. Pinning the path while it lived made a cycle: the cache keeps the path, whose
+  pins keep the tree, whose wrappers the document then holds strongly. The document drops
+  the cache at the next mutation (a `Map` by target, up to 256 paths), so a removed node
+  doesn't keep its former ancestors' wrappers; a per-target cache did, for as long as the
+  target lived. `textContent` values are cached the same way, until the next tree change.
 
 The last unpin of a node clears its bit and queues its id. One `releasePins` call per
 microtask checkpoint hands the ids to native-core, which records each one's detached root

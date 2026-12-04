@@ -136,10 +136,6 @@ export class Node extends EventTarget {
   protected readonly _id: NodeId;
   #nodeName: string | null;
   #childNodesList: NativeNodeList<Node> | null = null;
-  #eventPathCache: (EventTarget | null)[] | null = null;
-  #eventPathCacheVersion = -1;
-  #textContentCache = "";
-  #textContentCacheVersion = -1;
   /** Attributes and text an element without a parent hasn't sent to native-core yet. */
   _pendingInit: PendingElementInit | null = null;
   /** The group the document holds this wrapper's detached tree in (wrapper-groups.ts). */
@@ -244,13 +240,13 @@ export class Node extends EventTarget {
     if (pendingInit?.hasTextContent) {
       return pendingInit.textContent;
     }
-    const mutationVersion = this._document._treeVersion();
-    if (this.#textContentCacheVersion === mutationVersion) {
-      return this.#textContentCache;
+    const document = this._document;
+    const cached = document._cachedTextContent(this);
+    if (cached !== undefined) {
+      return cached;
     }
-    const value = this._document._native.textContent(this._id);
-    this.#textContentCache = value;
-    this.#textContentCacheVersion = mutationVersion;
+    const value = document._native.textContent(this._id);
+    document._cacheTextContent(this, value);
     return value;
   }
 
@@ -299,8 +295,7 @@ export class Node extends EventTarget {
     if (canDeferElementInit(this, hasObservers, hasCustomElements)) {
       setPendingElementTextContent(this as unknown as Element, nextValue);
       this._document._bumpMutationVersion();
-      this.#textContentCache = nextValue;
-      this.#textContentCacheVersion = this._document._treeVersion();
+      this._document._cacheTextContent(this, nextValue);
       return;
     }
 
@@ -1445,9 +1440,8 @@ export class Node extends EventTarget {
   _eventPath(event?: Event): (EventTarget | null)[] {
     const canUseCache = !event?.composed;
     const document = this._document;
-    const mutationVersion = document._mutationVersion();
-    if (canUseCache && this.#eventPathCacheVersion === mutationVersion && this.#eventPathCache) {
-      const cached = this.#eventPathCache;
+    const cached = canUseCache ? document._cachedEventPath(this) : undefined;
+    if (cached !== undefined) {
       const lazyPath = lazyEventPaths.get(cached);
       if (lazyPath !== undefined) {
         // This dispatch's listeners may free the skipped ancestors otherwise.
@@ -1481,15 +1475,14 @@ export class Node extends EventTarget {
           // Wrapped later, after listeners may have removed and freed them otherwise. Only
           // dispatches resolve them, and the path is reused only while the tree is unchanged,
           // when nothing in it can be freed: pinned per dispatch, not while the path lives,
-          // which the target's cache keeps as long as the target (a cycle through the pins).
+          // which a dispatched event or a held path array can keep for long.
           document._links.pinBriefly(ids);
           lazyEventPaths.set(path, { document, ids });
         }
         if (path[lastIndex] === document && document._isShownInWindow()) {
           path.push(document._associatedWindow);
         }
-        this.#eventPathCache = path;
-        this.#eventPathCacheVersion = mutationVersion;
+        document._cacheEventPath(this, path);
         return path;
       } catch {
         // Fall back to the JS walk for detached or otherwise unusual native states.
@@ -1520,8 +1513,7 @@ export class Node extends EventTarget {
       path.push(document._associatedWindow);
     }
     if (canUseCache) {
-      this.#eventPathCache = path;
-      this.#eventPathCacheVersion = mutationVersion;
+      document._cacheEventPath(this, path);
     }
     return path;
   }
@@ -1557,10 +1549,6 @@ export class Node extends EventTarget {
       path[index] = wrapper;
     }
     return wrapper;
-  }
-
-  _clearEventPathCache(): void {
-    this.#eventPathCache = null;
   }
 
   get _nativeId(): NodeId {

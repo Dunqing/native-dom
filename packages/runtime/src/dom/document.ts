@@ -59,7 +59,7 @@ import {
   TextEvent,
   UIEvent
 } from "../events/ui-events.js";
-import { defineEventHandlerAttributes, Event } from "../events/event.js";
+import { defineEventHandlerAttributes, Event, type EventTarget } from "../events/event.js";
 import { exitPointerLock, queuePointerLockEvent } from "../events/pointer-lock.js";
 import { getAttributeOf, setAttributeOf } from "../attribute-access.js";
 import {
@@ -166,6 +166,8 @@ const NODE_ID_INDEX_MASK = 0xffffff;
 const WRAPPER_SWEEP_INTERVAL = 4096;
 /** Ancestors `#groupOfTree` reads before it asks native-core. */
 const MAX_GROUP_WALK = 32;
+/** Entries of the per-node caches (event paths, `textContent`) kept between two mutations. */
+const NODE_CACHE_ENTRIES = 256;
 
 // document.location is [LegacyUnforgeable] (HTML, "The Document object"): an own,
 // non-configurable accessor of each document, as in Chromium. It is null for a document
@@ -207,7 +209,13 @@ export class Document extends Node {
   /** Wrappers of ids past the mirrored range, which have no dense slot. */
   #wideWrappers: Map<NodeId, Node> | null = null;
   /** Wrappers adopted into another document, by their old id here. */
-  #adoptedWrappers: Map<NodeId, Node> | null = null;
+  /**
+   * Wrappers adopted into another document, held weakly under their old id here, which a
+   * static list pinned before the adoption may still name (`_wrapperAdoptedAway`).
+   */
+  #adoptedWrappers: Map<NodeId, WeakRef<Node>> | null = null;
+  /** Live entries of `#adoptedWrappers` after its last pruning, which the next one waits for. */
+  #adoptedWrappersPruneSize = 64;
   /**
    * Wrappers of swept detached trees, held weakly (wrapper-groups.ts): the group of each slot's
    * wrapper, and the wrapper's position in it.
@@ -243,6 +251,19 @@ export class Document extends Node {
   #baseUrlVersion = -1;
   #styleVersion = 0;
   #treeVersion = 0;
+  /**
+   * The event paths `Node._eventPath` built at this mutation version, by target, and the
+   * `textContent` values read at this tree version. Dropped when the version changes, so a
+   * removed node's former ancestors and the text of removed content aren't kept after the
+   * change, and bounded (`NODE_CACHE_ENTRIES`) for long read-only phases. Weak, so a node
+   * read last doesn't stay for the cache.
+   */
+  #eventPaths: WeakMap<Node, (EventTarget | null)[]> | null = null;
+  #eventPathsVersion = -1;
+  #eventPathCount = 0;
+  #textContents: WeakMap<Node, string> | null = null;
+  #textContentsVersion = -1;
+  #textContentCount = 0;
   #styleSheetOwners: Element[] = [];
   #styleSheetOwnersVersion = -1;
   #styleSheetList: StyleSheetList | null = null;
@@ -1593,6 +1614,8 @@ export class Document extends Node {
     this.#mutationVersion++;
     this.#styleVersion++;
     this.#treeVersion++;
+    this.#eventPaths = null;
+    this.#textContents = null;
     this.#queryAllCache.clear();
     this.#queryOneCache.clear();
     this.#classNameCache.clear();
@@ -1672,6 +1695,8 @@ export class Document extends Node {
     this.#mutationVersion++;
     this.#styleVersion++;
     this.#treeVersion++;
+    this.#eventPaths = null;
+    this.#textContents = null;
     this.#queryAllCache.clear();
     this.#queryOneCache.clear();
     this.#classNameCache.clear();
@@ -1693,6 +1718,56 @@ export class Document extends Node {
 
   _mutationVersion(): number {
     return this.#mutationVersion;
+  }
+
+  /** The event path cached for `node` at this mutation version, if any. */
+  _cachedEventPath(node: Node): (EventTarget | null)[] | undefined {
+    return this.#eventPathsVersion === this.#mutationVersion
+      ? this.#eventPaths?.get(node)
+      : undefined;
+  }
+
+  _cacheEventPath(node: Node, path: (EventTarget | null)[]): void {
+    let paths = this.#eventPaths;
+    if (
+      paths === null ||
+      this.#eventPathsVersion !== this.#mutationVersion ||
+      this.#eventPathCount >= NODE_CACHE_ENTRIES
+    ) {
+      paths = this.#eventPaths = new WeakMap();
+      this.#eventPathsVersion = this.#mutationVersion;
+      this.#eventPathCount = 0;
+    }
+    paths.set(node, path);
+    this.#eventPathCount++;
+  }
+
+  /** The `textContent` cached for `node` at this tree version, if any. */
+  _cachedTextContent(node: Node): string | undefined {
+    return this.#textContentsVersion === this.#treeVersion
+      ? this.#textContents?.get(node)
+      : undefined;
+  }
+
+  _cacheTextContent(node: Node, value: string): void {
+    let values = this.#textContents;
+    if (
+      values === null ||
+      this.#textContentsVersion !== this.#treeVersion ||
+      this.#textContentCount >= NODE_CACHE_ENTRIES
+    ) {
+      values = this.#textContents = new WeakMap();
+      this.#textContentsVersion = this.#treeVersion;
+      this.#textContentCount = 0;
+    }
+    values.set(node, value);
+    this.#textContentCount++;
+  }
+
+  /** Drops what the caches above keep for `node`, which is moving to another document. */
+  #forgetCachedNode(node: Node): void {
+    this.#eventPaths?.delete(node);
+    this.#textContents?.delete(node);
   }
 
   /** The rendering step's focus fixup, which the next DOM change queues again. */
@@ -1771,7 +1846,7 @@ export class Document extends Node {
         return weak;
       }
     }
-    return this.#adoptedWrappers === null ? undefined : this.#adoptedWrappers.get(id);
+    return this.#adoptedWrappers === null ? undefined : this.#adoptedWrappers.get(id)?.deref();
   }
 
   #weakWrapperFor(id: NodeId, index: number): Node | undefined {
@@ -1831,10 +1906,14 @@ export class Document extends Node {
   }
 
   /**
-   * Keeps `node`, a wrapper moving to another document, as the wrapper of its old id here,
-   * which static lists and event paths may still name. Its id is about to change.
+   * Keeps `node`, a wrapper moving to another document, as the wrapper of its old id here
+   * while it lives, which a static list may still name. Its id is about to change. The old
+   * copy's id goes back to the store as if the wrapper had been collected, so the store
+   * frees that copy unless a pin, a live range or an iterator still holds it.
    */
   _wrapperAdoptedAway(node: Node): void {
+    // The caches are keyed by this document's versions, which can't carry over.
+    this.#forgetCachedNode(node);
     const id = node._nativeId;
     if (this.#wrapperFor(id) !== node) {
       return;
@@ -1845,7 +1924,17 @@ export class Document extends Node {
     }
     if (id <= MAX_DENSE_NODE_ID) {
       this.#wrappers[(id & NODE_ID_INDEX_MASK) - 1] = undefined;
-      (this.#adoptedWrappers ??= new Map()).set(id, node);
+      const adopted = (this.#adoptedWrappers ??= new Map());
+      adopted.set(id, new WeakRef(node));
+      if (adopted.size >= this.#adoptedWrappersPruneSize) {
+        for (const [oldId, ref] of adopted) {
+          if (ref.deref() === undefined) {
+            adopted.delete(oldId);
+          }
+        }
+        this.#adoptedWrappersPruneSize = Math.max(64, adopted.size * 2);
+      }
+      this.#queueReleasedId(id);
     }
   }
 
@@ -2212,6 +2301,15 @@ export class Document extends Node {
       }
       released.push(id);
     }
+  }
+
+  /** Releases `id`, whose wrapper left this document, with the next batch of collected ones. */
+  #queueReleasedId(id: NodeId): void {
+    const released = this.#releasedIds;
+    if (released.length === 0) {
+      queueMicrotask(() => this.#flushReleasedIds());
+    }
+    released.push(id);
   }
 
   #flushReleasedIds(): void {
@@ -2667,6 +2765,7 @@ export class Document extends Node {
       recordOperation("mutationBumps");
     }
     this.#mutationVersion++;
+    this.#eventPaths = null;
     if (styleRelevant) {
       this.#styleVersion++;
       notifyIntersectionObservers();
@@ -2679,6 +2778,7 @@ export class Document extends Node {
     }
     if (treeChanged) {
       this.#treeVersion++;
+      this.#textContents = null;
       // A removal can take the pointer-lock element out of the document.
       if (this.#pointerLockElement !== null) {
         this._pointerLockElementRaw();
