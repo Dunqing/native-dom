@@ -1590,6 +1590,53 @@ fn recomputes_form_states_only_for_form_changes() {
     assert_matches_fresh_with(&mut store, &mut engine, css, "form id");
 }
 
+/// Inserting a checked radio unchecks the rest of its group, whether the inserted
+/// subtrees are walked (smaller than the set of elements that may be checked) or the set
+/// is searched.
+#[test]
+fn finds_radios_unchecked_by_insertion() {
+    let mut store = parse_html_document(
+        "<input type=radio name=g id=a checked><input type=checkbox checked>\
+         <input type=checkbox checked><input type=checkbox checked><div id=box></div>",
+    )
+    .unwrap();
+    let a = find_by_id(&store, "a");
+    let box_ = find_by_id(&store, "box");
+    let radio = |store: &mut DocumentStore| {
+        let r = store.create_element("input");
+        for (name, value) in [("type", "radio"), ("name", "g"), ("checked", "")] {
+            store.set_attribute(r, name, value).unwrap();
+        }
+        r
+    };
+    let unchecked = |store: &DocumentStore, first, last| {
+        crate::stylo::forms::radios_unchecked_by_insertion(store, box_, first, last)
+    };
+    // A leaf.
+    let leaf = store.create_element("span");
+    store.append_child(box_, leaf).unwrap();
+    assert!(unchecked(&store, Some(leaf), Some(leaf)).is_empty());
+    // A small subtree with a checked radio: walked.
+    let r = radio(&mut store);
+    let wrap = store.create_element("p");
+    store.append_child(wrap, r).unwrap();
+    store.append_child(box_, wrap).unwrap();
+    assert_eq!(unchecked(&store, Some(wrap), Some(wrap)), vec![a]);
+    // A subtree larger than the set: searched among the set.
+    let big = store.create_element("div");
+    for _ in 0..20 {
+        let p = store.create_element("p");
+        store.append_child(big, p).unwrap();
+    }
+    let r2 = radio(&mut store);
+    store.append_child(big, r2).unwrap();
+    store.append_child(box_, big).unwrap();
+    assert_eq!(unchecked(&store, Some(big), Some(big)), vec![a, r]);
+    // Of two inserted into one group, the later stays checked, either way.
+    assert_eq!(unchecked(&store, Some(wrap), Some(big)), vec![a, r]);
+    assert_eq!(unchecked(&store, None, None), vec![a, r]);
+}
+
 /// Toggling a select's `disabled` restyles its options and optgroups, which match
 /// `:disabled` with it, as in Chromium.
 #[test]

@@ -91,7 +91,11 @@ the flush free would not move browser-mode wall time measurably.
   per flush instead of once per element, which made the recompute quadratic: a flush
   after a class change on a button cost 28.5 ms next to a 1000-option select and
   218 ms with 800 radios, and costs 0.02-0.04 ms now (t318, microbenchmark,
-  release binding).
+  release binding). Inserting a node checks it for checked radios, which uncheck
+  the rest of their groups, by walking the inserted subtrees while that visits
+  fewer nodes than there are elements that may be checked, and else by searching
+  those elements: appending a leaf with 1000 checked checkboxes in the document
+  fell from 28 to 0.8 us.
 - **Verify mode.** `NATIVE_DOM_STYLE_VERIFY=1` (always on in the Rust tests)
   re-syncs the whole document after each flush, restyles it from scratch, and
   panics where a sync finds a change the log missed or an element's computed

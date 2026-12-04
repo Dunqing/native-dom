@@ -592,28 +592,53 @@ pub(crate) fn radios_unchecked_by_insertion(
             && input_type(store, id) == "radio"
             && attr(store, id, "name").is_some_and(|n| !n.is_empty())
     };
-    // The store knows every checked element, so look among those for inserted ones
-    // instead of walking the inserted subtrees.
-    let mut inserted: Vec<NodeId> = store
-        .checked_candidates()
-        .filter(|&id| {
-            // Tree links first: they rule out most candidates without an attribute lookup.
-            child_below(store, id, parent).is_some_and(|child| {
-                first == Some(child)
-                    || last == Some(child)
-                    || in_sibling_range(store, parent, child, first, last)
-            }) && is_named_radio(id)
-                && is_checked(store, id)
-        })
-        .collect();
-    if inserted.len() > 1 {
-        // Tree order: Node.DOCUMENT_POSITION_FOLLOWING is 4.
-        inserted.sort_by(
-            |a, b| match store.compare_document_position(*a, *b).unwrap_or(0) & 4 {
-                0 => std::cmp::Ordering::Greater,
-                _ => std::cmp::Ordering::Less,
-            },
-        );
+    // Walk the inserted subtrees while that visits fewer nodes than there are elements that
+    // may be checked (inserting a leaf visits one), in tree order.
+    let mut inserted: Vec<NodeId> = Vec::new();
+    let mut budget = store.checked_candidates().size_hint().0;
+    let mut walked = true;
+    let mut top = first.or_else(|| children(store, parent).next());
+    'walk: while let Some(child) = top {
+        for id in std::iter::once(child).chain(descendants(store, child)) {
+            let Some(next) = budget.checked_sub(1) else {
+                walked = false;
+                break 'walk;
+            };
+            budget = next;
+            if is_named_radio(id) && is_checked(store, id) {
+                inserted.push(id);
+            }
+        }
+        if Some(child) == last {
+            break;
+        }
+        top = store.node(child).ok().and_then(|n| n.next_sibling);
+    }
+    if !walked {
+        // The store knows every element that may be checked, so look among those for
+        // inserted ones.
+        inserted = store
+            .checked_candidates()
+            .filter(|&id| {
+                // Tree links first: they rule out most candidates without an attribute
+                // lookup.
+                child_below(store, id, parent).is_some_and(|child| {
+                    first == Some(child)
+                        || last == Some(child)
+                        || in_sibling_range(store, parent, child, first, last)
+                }) && is_named_radio(id)
+                    && is_checked(store, id)
+            })
+            .collect();
+        if inserted.len() > 1 {
+            // Tree order: Node.DOCUMENT_POSITION_FOLLOWING is 4.
+            inserted.sort_by(|a, b| {
+                match store.compare_document_position(*a, *b).unwrap_or(0) & 4 {
+                    0 => std::cmp::Ordering::Greater,
+                    _ => std::cmp::Ordering::Less,
+                }
+            });
+        }
     }
     let mut unchecked: Vec<NodeId> = Vec::new();
     let checked =
