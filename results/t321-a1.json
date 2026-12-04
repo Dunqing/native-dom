@@ -1,0 +1,38 @@
+{
+ "task": "t321",
+ "attempt": "a1",
+ "status": "landed",
+ "sha": {
+  "main": "36c33ffa",
+  "commits": [
+   "49d91a8d perf(native-core): intern presentational hint blocks and keep them across unrelated syncs",
+   "c0f6bf3b fix(native-core): follow Chromium in the UA sheet and presentational hints",
+   "36c33ffa fix(native-core): take ch, ex and cap from the font's face"
+  ],
+  "parent": "844d9593"
+ },
+ "wip_branch": "wip/perf-2-t321-r5 (36c33ffa, same as main). Older rebases, for cleanup: wip/perf-2-t321 (3d3d3fc5..ae0115a7), wip/perf-2-t321-r1, -r2, -r3, -r4 (each a pre-rebase copy; no force-push used).",
+ "gate": "AGENTS.md gate plus the native-core-layout and native-core-package jobs and release:packages:pack: GATE PASS on 36c33ffa (rebased onto 844d9593; pnpm -w build run first). Earlier passes on ed1e04e2, 3332602f, 7421f9d5 and 9d8712a0 were each followed by a rebase that brought commits (t318 overlapped state.rs; conflict resolved by keeping focus states before the namespace check and t318's form_cache call), so the gate ran five times. Rust lib tests 297 passed with layout. WPT css/selectors, css/cssom, html/semantics/forms, html/interaction/focus (the manifest has no html/rendering folder): 10315/13298 subtests, 0 unexpected, no recorded subtest dropped (release binding without layout, ed1e04e2). Screen (pnpm --filter @native-dom/bench screen, base e8c62982 vs head ed1e04e2, 3 runs): every counter within spread. CI disabled until release.",
+ "summary": [
+  "All 7 findings reproduced on main before fixing (H2: <img width height> 2909 B/element vs ~1040 B data-* control; M4: class change on a 100x10 <table border cellpadding> 2.37 ms; M10/L1/L3/M6 rows via t251's forms-ua probes against Chromium 158 in /opt/pw-browsers).",
+  "H2+M4 (49d91a8d): hint blocks interned per (element name, namespace, hint attribute values) in an engine HintCache (pruned of blocks nothing else holds when it doubles); a sync recomputes hints only when a changed name can map to a hint and restyles only when the interned Arc changed. Done condition, release+layout binding, 3 fresh processes each, head ed1e04e2 vs base e8c62982: <img width height> 1050 B vs 1056 B control (base 2901 vs 1147); <td width> 959 vs 958 B (base 2924 vs 1052); 100x10 table class change 6.0 us (base 2660 us), 500x10 5.8 us (base 12.3 ms). Regression tests: elements_with_equal_hints_share_styles, keeps_hints_when_no_hint_attribute_changes. Decision recorded in docs/design/incremental-restyle.md.",
+  "M10/L1/L2/L3 (c0f6bf3b): @namespace svg moved to the top (nested svg/symbol/image/marker/pattern/foreignObject overflow hidden), bdo isolate-override, textarea/pre dir=auto plaintext; ~260 dead ua.css lines removed (every rule and declaration Stylo's servo build dropped, duplicates of hints, obsolete tags); new test ua_sheet_parses_without_errors fails on any UA parse error. L1 rows fixed: unicode-bidi html/body/fieldset/noframes/ruby, rb wrap, label cursor, source display, list counter-reset, SVG text/foreignObject display and text nowrap, focus rings on SVG/MathML (element_state now sets FOCUS/FOCUSRING/FOCUS_WITHIN in every namespace; SVG ring 5px), hidden=until-found (carried --_nd-content-visibility), table rules (valid values only) and frame (now a hint: solid/hidden sides, wins over border). L3 rows fixed: br clear, ul/ol/li type, invalid table/img border, hr size, textarea wrap=off overflow-wrap, marquee bgcolor, body leftmargin/topmargin, legend justify-self, contenteditable overflow-wrap/white-space-collapse, draggable user-select, SVG dominant-baseline in and white-space/font-size-adjust out, d none when empty and normalized to absolute, table bordercolor without border.",
+  "M6 (36c33ffa): ch/ex/cap from the face the family resolves to (Face moved from layout/text.rs to stylo/device.rs, shared), Liberation units, size truncated to 1/64 px as FreeType: input 20ch 148.249px (Chromium 148.25), Arial 13.333 10ch 74.1247 (74.1248), 10cap Arial 20px 137.598 (same), Times 10ex 73.4375 (same). Test font_relative_units_follow_the_font.",
+  "Probe status after the fix (t251 forms-ua against Chromium 158): hints-case 226 -> 40 diff lines, all remaining rows outside L3 except the two listed in follow-ups; ua-elements and svg-case keep only rows outside L1/M10 (pre-existing: alignment-baseline, baseline-shift, min-size, text-emphasis-position, optgroup, option, h3-h6 rounding, aspect-ratio (M5, another task)) and the gaps below.",
+  "Not run (lower-usage rule; no suites in this container): peak PSS/timing on a table-heavy and an image-heavy real-world suite, and browser-mode pass counts. The screen saw no change; the microbenchmarks only fall. UA rows that reach layout: SVG overflow/display, source display inline, table rules/frame border styles, focus outline widths on SVG. t413 may want one browser-mode project."
+ ],
+ "follow_ups": [
+  "body link/vlink/alink not mapped: needs a document-level link color that a[href] reads (Chromium's text_link_color); small task if wanted.",
+  "lh/rlh under line-height: normal stay 0: Stylo's Device::calc_line_height hard-codes 0 with no hook; needs a Stylo patch (recorded in stylo-servo-gaps.md).",
+  "Chromium on Linux resolves generic monospace to DejaVu Sans Mono (0 = 1233, x 1120, cap 1493 units) while layout and now ch/ex/cap use Courier New's (1229/1082/1349): monospace 13px 10ch 78.01 vs 78.27. Aligning needs layout's mono table split; recorded in stylo-servo-gaps.md.",
+  "Gaps recorded in stylo-servo-gaps.md (Stylo servo can't express): display ruby/ruby-text, MathML display math/math-style/font-family math, contenteditable -webkit-line-break: after-white-space. Closed <details> children keep display:none (layout hides them that way; Chromium reports block).",
+  "Float serialization: Chromium prints 84.53125 as 84.5312, Stylo as 84.5313; ex at 13.333px differs by 0.015% (Chromium measures x-height from glyph bounds)."
+ ],
+ "gotchas": [
+  "Main moved four times during gate runs (~25 min each); rebasing onto t318 conflicted in stylo/state.rs element_state. Push to main right after a passing gate with no new commits.",
+  "The cloud stop hook asks to push a branch named like the local one; renaming the local branch to its wip name (git branch -m) stops the repeats when the rebased copy can't be force-pushed.",
+  "A throwaway test with a ParseErrorReporter on Stylesheet::from_str lists exactly which UA rules/declarations Stylo drops; that is now ua_sheet_parses_without_errors.",
+  "Chromium (FreeType) computes ch/ex/cap at the font size truncated to 1/64 px: 13.3333px -> 13.328125.",
+  "The checkout's native-core binding is a release build without layout after the gate; nd-base worktree at /home/user/nd-base (e8c62982) with its own target dir."
+ ]
+}
