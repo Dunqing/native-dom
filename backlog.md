@@ -225,3 +225,9 @@ Follow-ups reported by workers after the finishing rule (decisions.md 2026-12-01
 - (from t357 F57, 2026-12-04) D02 code option not taken: uncaught errors still don't reach a console passed to new Window({ console }); docs now say so.
 - (from t357 F57, 2026-12-04) t340 (supports) and t341 (media) may change the pointer-events/supports paragraphs and t352 (F52 tables) the table list in layout-precision.md; each should update those lines when it lands.
 - (from t357 F57, 2026-12-04) README links to research-branch data return 404 to unauthenticated clients while the repository is private.
+- (from t341 F41, 2026-12-04) Sheets always use the screen media type; under settings.device.mediaType 'print' only matchMedia and <style media>/<link media> see print (pre-existing).
+- (from t341 F41, 2026-12-04) Stylo compares media lengths as floats, Chromium in 1/64 px layout units: (min-width: 1280.01px) is false on a 1280px viewport (Chromium true). Stylo serializes (min-width: 0) as (min-width: 0px).
+- (from t341 F41, 2026-12-04) A dark prefersColorScheme setting doesn't make a 'light dark' page's used color scheme dark (page_color_scheme_is_dark assumes the light preference).
+- (from t341 F41, 2026-12-04) Device settings are synced per style flush and per window creation through one thread-local; sheets parse with the settings of the last synced window (pre-existing).
+- (from t341 F41, 2026-12-04) media1.mjs api/winProps probes (MediaQueryList constructor, addListener(null), styleMedia) are out of this task's scope and still differ.
+- (from t341 F41, 2026-12-04) Consider adding css/mediaqueries to the WPT manifest (292/397 now).
