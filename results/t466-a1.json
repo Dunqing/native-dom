@@ -1,0 +1,125 @@
+{
+  "id": "t466",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "ca1d4e56ad3f423cc8e2f935e8552a41d32bb15c",
+  "finding": "2 must-fix (regressions), 9 minor (pre-existing or gaps in the new code)",
+  "gate": "pass on ca1d4e5: every AGENTS.md gate line (fmt, check, typecheck, test, build, pack:js:check, test:consumer, layout debug binding + package tests) and the native-core-layout job (cargo test --features layout, clippy -D warnings, release layout napi build, runtime build+test) exited 0",
+  "summary": [
+    "Reviewed t325 (e304485..7b178b2), t317 (ca8cdf7..9fefb2e), t323 (c4bfbb5..7e3f16a) on main ca1d4e5. Differential probes vs Playwright Chromium (114 cases, 800x600, release layout bindings) at main and at each fix's parent (worktrees at e304485^, ca8cdf7^, c4bfbb5^).",
+    "Main claims reproduce: t325 image ratio/attribute hints, canvas, legend in border, date/week sizes, textarea baseline, scrollable overflow (margins, abspos, transforms), sticky th/thead, and the scroll-write fast path (fixed, abspos with outside CB, sticky, nested scrollers) all match Chromium at main and differ at the parent. t317: offsetParent (transform/contain/style changes, shadow), body offsets, scroll args/events/removal reset/display:none keep/shrink clamp, rAF checkpoint/args, DOMMatrix/DOMRect/DOMQuad, IO/RO parsing and entries, content-visibility all match at main, differ at parent. t323: negative z, float vs block, rotated, border-radius, overflow-x clip match at main, differ at parent; no hit-test regression found.",
+    "Must-fix: F1 (t325 regression) transformed content inside overflow:clip extends the document's scrollable size and forces place_scrolled's full fallback; F2 (t317 regression) structuredClone of DOMRect/DOMPoint (and getBoundingClientRect results) loses its values.",
+    "Minor findings are listed with severity and pre-existing status; none of t323's hit-test diffs are new."
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "title": "A transformed box inside overflow: clip extends the document's scroll size",
+      "severity": "must-fix (regression from t325 db2dc12)",
+      "file": "packages/native-core/src/layout/mod.rs:532-541 (note_transform_overflow walks to the viewport past overflow:clip boxes because it stops only at is_scroll_container)",
+      "repro": "<div style=\"overflow:clip;height:100px\"><div style=\"transform:translateY(5000px)\">x</div></div>; document.documentElement.scrollHeight -> 5026 at main, 600 at parent e304485^",
+      "chromium": "600 (clip boxes clip transformed overflow; nothing escapes to the viewport). Also makes place_scrolled fall back to a full placing for such subtrees. Carousels with overflow:clip and translated slides hit this."
+    },
+    {
+      "id": "F2",
+      "title": "structuredClone of DOMRect/DOMPoint returns an object without values",
+      "severity": "must-fix (regression from t317 43d5130)",
+      "file": "packages/runtime/src/layout/geometry.ts (values moved into private slots; window.structuredClone is Node's, which copies own properties only); dom-matrix.ts likewise (DOMMatrix was already lost before)",
+      "repro": "[structuredClone(new DOMRect(1,2,3,4)).width, structuredClone(new DOMMatrix('scale(2)')).a, structuredClone(new DOMPoint(1,2)).y] -> [undefined, undefined, undefined] at main; [3, undefined, 2] at parent ca8cdf7^",
+      "chromium": "[3, 2, 2] (DOMRect/DOMPoint/DOMQuad/DOMMatrix are serializable)"
+    },
+    {
+      "id": "F3",
+      "title": "Fieldset subtracts the legend's margin that block layout already collapsed",
+      "severity": "minor (new code in t325 b0a186d; parent also wrong, differently)",
+      "file": "packages/native-core/src/layout/fieldset.rs:119-121",
+      "repro": "<fieldset id=f><legend id=l style=\"margin-bottom:10px\">L</legend><p id=p style=\"margin:16px 0\">x</p></fieldset>; p.offsetTop 48, f.offsetHeight 86",
+      "chromium": "p.offsetTop 58, f.offsetHeight 96 (legend margin is not collapsed with the p's margin once the legend leaves the flow)"
+    },
+    {
+      "id": "F4",
+      "title": "Fieldset leaves scrollable overflow and abspos static positions from before the legend shift",
+      "severity": "minor (new code in t325; parent wrong too)",
+      "file": "packages/native-core/src/layout/fieldset.rs (output.scrollable_overflow_rect / baselines / abspos static positions not shifted)",
+      "repro": "<fieldset style=\"overflow:auto;height:60px;border-top:20px solid\"><legend>L</legend><div style=\"height:100px\"></div></fieldset>: scrollHeight 134 (Chromium 116). <fieldset style=\"position:relative;border-top:20px solid\"><legend>L</legend><div id=a style=\"position:absolute\">abs</div><div>x</div></fieldset>: a.offsetTop 24",
+      "chromium": "scrollHeight 116; a.offsetTop -14"
+    },
+    {
+      "id": "F5",
+      "title": "Legend placement only for display:block fieldsets",
+      "severity": "minor (pre-existing; not in t325's scope)",
+      "file": "packages/native-core/src/layout/build.rs:240, layout/tree.rs:159",
+      "repro": "<fieldset style=\"display:inline-block\"><legend id=l>L</legend><input id=i></fieldset>: l at top 16 width 185, i top 34; display:grid fieldset makes the legend a grid item",
+      "chromium": "legend in the border (top 8, width 14), input top 32; for flex/grid fieldsets the legend is not an item"
+    },
+    {
+      "id": "F6",
+      "title": "Legend width capped at the fieldset's available width",
+      "severity": "minor (pre-existing)",
+      "file": "packages/native-core/src/layout/fieldset.rs:82 (max_content.min(available))",
+      "repro": "<fieldset style=\"width:100px\"><legend id=l>Supercalifragilisticexpialidocious</legend></fieldset>; l.offsetWidth 100",
+      "chromium": "219 (fit-content: min(max-content, max(min-content, available)))"
+    },
+    {
+      "id": "F7",
+      "title": "iframe/embed/object take a natural ratio from width/height attributes",
+      "severity": "minor (pre-existing; value changed 319 -> 445 with t325)",
+      "file": "packages/native-core/src/layout/replaced.rs:458 (natural_ratio) and its attribute source near :126",
+      "repro": "<iframe width=560 height=315 style=\"width:100%;height:auto\"></iframe>; offsetHeight 445",
+      "chromium": "154 (no natural ratio; default 150 + borders)"
+    },
+    {
+      "id": "F8",
+      "title": "A scroll container's offset survives a move unless something is focused",
+      "severity": "minor (gap in t317's new removal reset; parent never reset)",
+      "file": "packages/runtime/src/dom/node.ts:112-119, html-interaction.ts:424 (reset only inside blurRemovedFocus, reached on native moves only when an element is focused); same for replaceChild at node.ts:1077",
+      "repro": "s.scrollTop=100; other.appendChild(s); s.scrollTop -> 100 (0 when an unrelated input has focus)",
+      "chromium": "0 in both cases"
+    },
+    {
+      "id": "F9",
+      "title": "shadowRoot.innerHTML skips the removal scroll reset",
+      "severity": "minor (gap in t317's new reset; also no focus blur; element stays in scrolledElements)",
+      "file": "packages/runtime/src/dom/document-fragment.ts:81-89",
+      "repro": "root.innerHTML='<div style=\"overflow:auto;height:100px\"><div style=\"height:500px\"></div></div>'; s=root.firstElementChild; s.scrollTop=50; root.innerHTML=''; root.append(s); s.scrollTop -> 50",
+      "chromium": "0"
+    },
+    {
+      "id": "F10",
+      "title": "Scrolling a display:none element wipes the kept offset",
+      "severity": "minor (t317 keeps the offset across display:none but a scroll write while hidden clamps it to 0)",
+      "file": "packages/runtime/src/layout/scrolling.ts:100-107 -> layout.ts clampScrollRange (returns 0 without a box)",
+      "repro": "s.scrollTop=100; s.style.display='none'; s.scrollLeft=5; s.style.display=''; s.scrollTop -> 0",
+      "chromium": "100"
+    },
+    {
+      "id": "F11",
+      "title": "scrollTo(x, undefined) / scrollBy(x, undefined) scroll nowhere",
+      "severity": "minor (t317 changed a throw into a silent no-op; Chromium scrolls)",
+      "file": "packages/runtime/src/layout/scrolling.ts:971-973 (second === undefined treated as the one-argument form)",
+      "repro": "s.scrollTo(30, undefined); s.scrollLeft -> 0; s.scrollBy(20, undefined) -> 0",
+      "chromium": "30, then 50 (two arguments pick the (x, y) overload; undefined -> NaN -> 0)"
+    },
+    {
+      "id": "F12",
+      "title": "Hit testing: clipping ignores border-radius, contain:paint, and transformed clippers; positioned inline spans get no layer",
+      "severity": "minor (pre-existing; values identical at t323's parent c4bfbb5^)",
+      "file": "packages/native-core/src/layout/mod.rs:724-757 (child_state clip is the axis-aligned padding box), mod.rs:1249 (clips_overflow ignores contain:paint), hit.rs:202 (SpanStart atoms go to inlines without paint_of)",
+      "repro": "elementFromPoint(3,3) over <div style=\"width:100px;height:100px;overflow:hidden;border-radius:50%\"><div id=c style=\"height:100px\"></div></div> -> c; elementFromPoint(100,10) over <div style=\"contain:paint;width:50px;height:50px\"><div id=c style=\"width:200px;height:50px\"></div></div> -> c; rotated overflow:hidden corner -> child; <span style=\"position:relative;z-index:5\"> under a later z-index:auto positioned block -> the block (body margin 0)",
+      "chromium": "BODY, BODY, HTML, the span"
+    },
+    {
+      "id": "F13",
+      "title": "position:fixed inside a transformed ancestor scrolls with the viewport",
+      "severity": "minor (pre-existing)",
+      "file": "packages/native-core/src/layout (fixed bit set regardless of a transformed containing block)",
+      "repro": "<div style=\"height:3000px\"><div style=\"transform:translateX(0);height:100px\"><div id=f style=\"position:fixed;top:0;height:50px\"></div></div></div>; scrollTo(0,30); f.getBoundingClientRect().y -> 0",
+      "chromium": "-30"
+    }
+  ],
+  "gotchas": [
+    "pnpm --filter @native-dom/runtime... build also builds native-core's default (no-layout) binding, overwriting a layout build; build the runtime first, then napi build --features layout.",
+    "Parent worktrees sharing one CARGO_TARGET_DIR: rebuilding them a second time needs touched sources (AGENTS.md stale-binding gotcha); check md5s differ.",
+    "Probe harness (scratch, not committed): Playwright Chromium page.setContent vs new Window({width:800,height:600,layout:true}), case JS evaluated with with(window) so globals resolve."
+  ]
+}
