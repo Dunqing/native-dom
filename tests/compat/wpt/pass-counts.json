@@ -19328,15 +19328,7 @@
       "(harness)"
     ]
   },
-  "html/semantics/forms/the-input-element/email-value-idn.html": {
-    "pass": [],
-    "fail": [
-      "IDN domain in dynamically-set email value attribute is converted to ASCII",
-      "IDN domain in parser-created email value attribute is converted to ASCII",
-      "IDN domain is converted when type changes to email",
-      "IDN domains in multiple email value attribute are converted to ASCII"
-    ]
-  },
+  "html/semantics/forms/the-input-element/email-value-idn.html": 4,
   "html/semantics/forms/the-input-element/email.html": 8,
   "html/semantics/forms/the-input-element/files.html": 24,
   "html/semantics/forms/the-input-element/focus-dynamic-type-change-on-blur.html": {
@@ -19998,14 +19990,7 @@
     ]
   },
   "html/semantics/forms/the-select-element/customizable-select/option-disabled-optgroup.html": 6,
-  "html/semantics/forms/the-select-element/customizable-select/option-form-ancestor-select.html": {
-    "pass": [
-      "option.form should be null when options are nested in invalid elements."
-    ],
-    "fail": [
-      "option.form should look up the ancestor chain for a select element to get its form from."
-    ]
-  },
+  "html/semantics/forms/the-select-element/customizable-select/option-form-ancestor-select.html": 2,
   "html/semantics/forms/the-select-element/customizable-select/option-list-wrapped-optgroup.html": 2,
   "html/semantics/forms/the-select-element/customizable-select/option-list.html": {
     "pass": [],
