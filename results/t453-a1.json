@@ -1,0 +1,62 @@
+{
+  "task": "t453",
+  "attempt": 1,
+  "status": "landed",
+  "finding": "minor only",
+  "sha": "c537a38",
+  "reviewed": {
+    "t337": "9c0c4e2 (Web Animations, F37)",
+    "t438": "43936dc + 05d9df0 (t209 CSS animation control, timeline held through a rendering step)",
+    "t442": "a8f033e (style-change frames off fake timers)"
+  },
+  "gate": "AGENTS.md gate on main c537a38: pass. cargo fmt --check, pnpm -w check and typecheck passed in the first run; its pnpm -w test then failed only in jest-environment ('Cannot find package @native-dom/runtime/internal'), the known fresh-checkout gotcha. Rerun after pnpm -w build: test, build, pack:js:check, test:consumer, layout debug binding + package tests (runtime 964/964 with layout) all pass, GATE_EXIT=0.",
+  "summary": [
+    "Done conditions hold. t337: the claimed behaviors match Playwright Chromium in 10 differential probes on c537a38: property-indexed keyframes with offset/easing lists; TypeErrors for bad offsets, easings and composites; finish() settling `finished` synchronously; a seek making a new finished promise; replaced animations with a trusted remove event, then commitStyles/persist; commitStyles errors (InvalidStateError, NoModificationAllowedError); updatePlaybackRate/reverse pending rates; getComputedTiming key order; script values starting no CSS transition. t438: computed style follows pause, seek and play-state of CSSAnimation/CSSTransition; transition seek/reverse/playbackRate/finish values match; one time across a frame's rAF callbacks matches; finished -> animationend -> finish order matches. Against the parent 7b178b2, t438 also fixed CSS-transition `ready` resolving before the first frame. t442: under vi.useFakeTimers a style change alone leaves getTimerCount() at 0, and a computed-style read or getAnimations() that starts a transition moves the frame to fake timers, which then drive it to transitionend. The element-web.json useLatestResult group is dropped as required.",
+    "No must-fix findings and no new bugs from these fixes or their interaction (t438's timeline pin with t442's host frames, t337's effect list with t438's CSS control). Four minor gaps remain, each pre-existing at 7b178b2 (findings).",
+    "Not a finding: getComputedTiming() for {duration 100, iterations 3, iterationStart 0.5, delay -150} at localTime 0 gives currentIteration 2 / endTime 150 here and 1 / 150.00000000000006 in Chromium. That comes from Chromium's floating-point rounding; native-dom gives the exact spec value.",
+    "Not rerun (review scope): WPT, base-ui-solid browser mode, element-plus, Element Web, timing (no speed-up claim doubted)."
+  ],
+  "findings": [
+    {
+      "id": "t453-1",
+      "title": "Script Animation pending play/pause completes on a host task, not at the next frame: `ready` resolves before the frame's rAF callbacks",
+      "severity": "minor, pre-existing (also at 7b178b2; #beginPending's hostSetTimeout(0) dates from before t337)",
+      "file": "packages/runtime/src/animations/animations.ts:1806-1818 (#beginPending, main c537a38)",
+      "repro": "const a = el.animate({opacity:[0,1]}, 1000); a.ready.then(() => log.push('ready ' + (a.startTime === timeAtFirstRaf))); then requestAnimationFrame x3 pushing raf0..raf2 -> native-dom ['ready false','raf0','raf1','raf2']. Same for pause() and for reverse()/currentTime+reverse() on running WAAPI animations and CSSTransitions (['ready','transitionrun','transitionstart','raf0',...]).",
+      "chromium": "['raf0','ready true','raf1','raf2']: the pending task completes in the next rendering step, with startTime equal to that frame's timeline time; ready reactions run after the frame's rAF callbacks. For a reversed CSSTransition: ['transitionrun','transitionstart','raf0','ready',...]."
+    },
+    {
+      "id": "t453-2",
+      "title": "effect.updateTiming() on a CSSAnimation/CSSTransition changes getComputedTiming() but not computed style",
+      "severity": "minor, pre-existing gap (t209's done condition covers pause/play/reverse/seek/playbackRate/finish/cancel, not updateTiming)",
+      "file": "packages/runtime/src/animations/animations.ts:545 (KeyframeEffect.updateTiming only bumps _timingChanged; the duration/delay don't reach native-core's hold_css_animation)",
+      "repro": "@keyframes k {from{opacity:0} to{opacity:1}} .x{animation:k 1000ms linear}; const [a]=el.getAnimations(); a.currentTime=500; a.effect.updateTiming({duration:4000}) -> getComputedTiming().progress 0.125 but getComputedStyle(el).opacity '0.5'; updateTiming({delay:1000}) -> still '0.5'. Paused case: pause(); currentTime=250; updateTiming({duration:2000}) -> '0.25'.",
+      "chromium": "'0.125' after the duration change, '1' after delay:1000 (the animation is before its active phase, so no effect; base value 1). Paused case gives '0.125'."
+    },
+    {
+      "id": "t453-3",
+      "title": "A CSS animation that script listed in the creating task fires animationstart one frame early",
+      "severity": "minor, pre-existing (same order at 7b178b2)",
+      "file": "packages/runtime/src/layout/rendering.ts (runAnimationTick / dispatchAnimationFrameEvents: the first tick after creation dispatches animationstart)",
+      "repro": "el.addEventListener('animationstart', ...); el.className='x' (animation: k 1000ms); const [a]=el.getAnimations(); a.ready.then(log 'ready'); rAF x3 -> native-dom ['animationstart','raf0','ready','raf1','raf2'].",
+      "chromium": "['raf0','ready','animationstart','raf1','raf2']: the first frame resolves the start time, and animationstart is dispatched in the next frame's update step. CSS transitions already match: transitionrun/transitionstart come before raf0 in both."
+    },
+    {
+      "id": "t453-4",
+      "title": "Element.getAnimations({subtree:true}) lists script animations on pseudo-elements that don't exist",
+      "severity": "minor, pre-existing (same at 7b178b2)",
+      "file": "packages/runtime/src/dom/element.ts:832 (getAnimations)",
+      "repro": "<div id=q> with #q::before{content:'x'}; el.animate(kf,{duration:1000,pseudoElement:'::marker'}) -> getAnimations({subtree:true}).length 1 (Chromium 0); with display:list-item still 1 (Chromium 0); adding an animation on '::after' (no content) -> 1 (Chromium 0). document.getAnimations() lists 2 in both. Also #p with ::before and ::after content, animations on ::before and ::marker -> subtree 2 here, 1 in Chromium.",
+      "chromium": "subtree lists only animations whose pseudo-element is generated (::before/::after with content); ::marker animations aren't listed on a non-list-item; document.getAnimations() lists all."
+    }
+  ],
+  "gotchas": [
+    "On a fresh container checkout, the gate as written in AGENTS.md fails at pnpm -w test (jest-environment can't resolve @native-dom/runtime/internal) until pnpm -w build has run once; the AGENTS.md gotcha covers it, but the gate block doesn't put build first.",
+    "Differential probes: a runner that evals each case's source in Playwright Chromium (page.evaluate) and calls it with a new Window from packages/runtime/dist in Node works well for Web Animations ordering. Module-level helpers don't survive toString(), so inline them in each case.",
+    "In a runtime unit test that makes its own `new Window()`, requestAnimationFrame and script animation pending tasks run on host timers, so vi.advanceTimersByTime() doesn't run them synchronously. Probe rAF/timeline interactions with real timers or in a full environment.",
+    "A parent worktree with its own CARGO_TARGET_DIR builds a debug binding plus runtime dist in about 7 minutes."
+  ],
+  "follow_ups": [
+    "t453-1..t453-4 as minor fix candidates (all pre-existing; t453-1 and t453-3 are frame-order issues Motion/Base UI-style code can observe)."
+  ]
+}
