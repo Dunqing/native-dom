@@ -906,3 +906,4 @@
 - 2026-12-08 21:57 r8 (dispatcher): review t454 done (0 must-fix, 0 minor). Claimed review t456.
 - 2026-12-08 21:57 r8 (dispatcher): started review t456 (session_018ogydaVwy2MVuYXRcZDJp9). Running t464, t465, t456 (3/3); next t436, t437 (split first), t462.
 - 2026-12-08 21:58 r8 (dispatcher): split review t437 (9 fixes) into t466 (t325), t467 (t443), t468 (t444, t445), per the user's one-item-per-worker decision.
+- 2026-12-08 22:00 r8 (dispatcher): t437's older unreviewed fixes kept: t466 now t325+t317+t323, new t469 t324+t329+t357.
