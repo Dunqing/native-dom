@@ -119,6 +119,22 @@ layoutTest("clicks carry the held modifiers and activate controls", async () => 
   expect([text.selectionStart, text.selectionEnd]).toEqual([3, 3]);
 });
 
+layoutTest("a click on an SVG icon inside a submit button submits its form", async () => {
+  // Chromium 158 hit-tests the icon and activates the button around it.
+  document.body.innerHTML = `<form><button id=send><svg id=icon width=24 height=24><rect width=24 height=24></rect></svg></button></form>`;
+  const icon = document.getElementById("icon")!;
+  const clicked: boolean[] = [];
+  document.addEventListener("click", (event) => clicked.push(icon.contains(event.target as Node)));
+  const submitters: string[] = [];
+  document.querySelector("form")!.addEventListener("submit", (event) => {
+    submitters.push(name(event.submitter));
+    event.preventDefault();
+  });
+  await userEvent.click(icon);
+  expect(clicked).toEqual([true]);
+  expect(submitters).toEqual(["send"]);
+});
+
 layoutTest("a right click sends contextmenu after mousedown and auxclick", async () => {
   document.body.innerHTML = `<button>B</button>`;
   const button = document.querySelector("button")!;

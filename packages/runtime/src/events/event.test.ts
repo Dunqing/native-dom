@@ -1,5 +1,6 @@
 import { expect, it } from "vite-plus/test";
 import { HTMLElement, HTMLSlotElement, Event as NativeEvent, Window } from "../index.js";
+import { getRuntimeStats, resetRuntimeStats } from "../stats.js";
 
 const eventTargetNodeName = (event: NativeEvent): string =>
   (event.target as unknown as { nodeName: string }).nodeName;
@@ -998,6 +999,70 @@ it("tags a subclass of EventTarget with the interface it extends", () => {
     [window.document, window.document.createDocumentFragment(), window.Node.prototype].map(tag)
   ).toEqual(["[object Document]", "[object DocumentFragment]", "[object Node]"]);
   window.close();
+});
+
+it("activates a link, label or button for a click at any node inside it, as Chromium", () => {
+  const window = new Window(
+    "<form id=f><button id=sb><svg id=icon><path id=p></path></svg><span id=sp>go</span></button></form>" +
+      "<label><svg id=licon></svg><input type=checkbox id=cb></label>" +
+      "<a id=a href='#frag'><svg id=aicon></svg></a>"
+  );
+  const document = window.document;
+  const submits: string[] = [];
+  document.getElementById("f")!.addEventListener("submit", (event) => {
+    submits.push((event as unknown as { submitter: { id: string } }).submitter.id);
+    event.preventDefault();
+  });
+  const click = (node: { dispatchEvent(event: NativeEvent): boolean }) =>
+    node.dispatchEvent(
+      new window.MouseEvent("click", { bubbles: true, cancelable: true }) as unknown as NativeEvent
+    );
+
+  click(document.getElementById("icon")!);
+  click(document.getElementById("p")!);
+  click(document.getElementById("sp")!.firstChild!);
+  expect(submits).toEqual(["sb", "sb", "sb"]);
+
+  click(document.getElementById("licon")!);
+  expect((document.getElementById("cb") as unknown as { checked: boolean }).checked).toBe(true);
+
+  click(document.getElementById("aicon")!);
+  expect(window.location.hash).toBe("#frag");
+
+  // A click that doesn't bubble only activates its target, and only a MouseEvent activates.
+  document
+    .getElementById("p")!
+    .dispatchEvent(new window.MouseEvent("click", { cancelable: true }) as unknown as NativeEvent);
+  document
+    .getElementById("p")!
+    .dispatchEvent(new window.Event("click", { bubbles: true }) as unknown as NativeEvent);
+  expect(submits).toEqual(["sb", "sb", "sb"]);
+});
+
+it("finds a click's activation target among ancestors without wrappers", () => {
+  const window = new Window("<main></main>");
+  const document = window.document;
+  const main = document.querySelector("main")!;
+  main.innerHTML =
+    "<form><div><button><div><div><svg><path id=p></path></svg></div></div></button></div></form>" +
+    "<div><div><div><svg><path id=q></path></svg></div></div></div>";
+  const submits: string[] = [];
+  main.addEventListener("submit", (event) => {
+    submits.push("submit");
+    event.preventDefault();
+  });
+  const click = () =>
+    new window.MouseEvent("click", { bubbles: true, cancelable: true }) as unknown as NativeEvent;
+  document.getElementById("p")!.dispatchEvent(click());
+  expect(submits).toEqual(["submit"]);
+
+  // The search reads the names of ancestors without wrappers rather than wrapping them.
+  const path = document.getElementById("q")!;
+  resetRuntimeStats(true);
+  path.dispatchEvent(click());
+  const created = getRuntimeStats().wrappers.created;
+  resetRuntimeStats(false);
+  expect(created).toBe(0);
 });
 
 it("compiles a handler content attribute once per value, with Chromium's scope", () => {

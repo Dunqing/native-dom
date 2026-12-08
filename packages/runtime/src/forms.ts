@@ -100,23 +100,33 @@ export function setCheckedness(input: HTMLElement, checked: boolean): void {
   }
 }
 
-export function activateLabelControlForClick(target: HTMLElement, click: MouseEvent): void {
-  const label = target instanceof HTMLLabelElement ? target : target.closest("label");
+/**
+ * A label's activation behavior for a click on `clicked`, the label or a node inside it:
+ * focus and click its labeled control.
+ */
+export function activateLabelControlForClick(
+  label: HTMLElement,
+  clicked: EventTarget,
+  click: MouseEvent
+): void {
   if (!(label instanceof HTMLLabelElement)) {
     return;
   }
   const control = label.control;
+  // The clicked node: the label, an element or text inside it.
+  const clickedNode = clicked as Element | { parentElement: Element | null };
   if (
     !(control instanceof HTMLElement) ||
-    control === target ||
-    control.contains(target) ||
+    control === clickedNode ||
+    control.contains(clickedNode as Element) ||
     isDisabledFormElement(control)
   ) {
     return;
   }
   // A click on interactive content inside the label is that content's own.
   for (
-    let node: Element | null = target;
+    let node: Element | null =
+      clickedNode instanceof Element ? clickedNode : clickedNode.parentElement;
     node !== null && node !== label;
     node = node.parentElement
   ) {
@@ -234,81 +244,53 @@ export function activateHyperlinkForClick(target: HTMLElement): void {
   }
 }
 
-/**
- * The DOM Standard's activation target of a click dispatched at `target`: the nearest
- * element on the event path with activation behavior, so that one click activates
- * one element (a button inside a link submits its form and doesn't follow the link).
- * As in Chromium, links (`a` and `area` with an `href`), `button`, `label`, `summary`
- * and every `input` but a hidden one have activation behavior, even one whose behavior
- * then does nothing (a `type=button` button), while a click on a link with no `href`
- * inside a label still clicks the label's control (WPT
- * clicking-noninteractive-unlabelable-content.html). A click that doesn't bubble only
- * activates its target.
- */
-export function activationTargetFor(target: HTMLElement, event: Event): HTMLElement | null {
-  if (hasActivationBehavior(target)) {
-    return target;
-  }
-  if (!event._bubblesFlag) {
-    return null;
-  }
-  // The event path's parents: a slotted node's slot, and a shadow root's host unless
-  // the event isn't composed and the shadow root is the target's own root.
-  const ownRoot = event._composedFlag ? null : target.getRootNode();
-  let node: Element = target;
-  for (;;) {
-    const slot = (node as HTMLElement).assignedSlot;
-    let parent: Element | null = slot;
-    if (!parent) {
-      const parentNode = node.parentNode as (Node & { host?: Element }) | null;
-      if (!parentNode) {
-        return null;
-      }
-      if (parentNode.nodeType === 11) {
-        if ((parentNode as unknown) === ownRoot || !parentNode.host) {
-          return null;
-        }
-        parent = parentNode.host;
-      } else if (parentNode.nodeType === 1) {
-        parent = parentNode as unknown as Element;
-      } else {
-        return null;
-      }
-    }
-    if (parent instanceof HTMLElement && hasActivationBehavior(parent)) {
-      return parent;
-    }
-    node = parent;
-  }
-}
+/** The lowercase local names of the elements `hasActivationBehavior` may accept. */
+export const ACTIVATION_LOCAL_NAMES: ReadonlySet<string> = new Set([
+  "a",
+  "area",
+  "button",
+  "input",
+  "label",
+  "summary"
+]);
 
-function hasActivationBehavior(element: HTMLElement): boolean {
-  if (element.namespaceURI !== HTML_NAMESPACE) {
+/**
+ * Whether `element` has activation behavior, so that a click on it or (bubbling) on its
+ * descendants activates it (DOM's activation target, found in EventTarget.dispatchEvent).
+ * One click activates one element, the nearest on its path, so a button inside a link
+ * submits its form and doesn't follow the link. As in Chromium, links (`a` and `area` with
+ * an `href`), `button`, `label`, `summary` and every `input` but a hidden one have
+ * activation behavior, even one whose behavior then does nothing (a `type=button`
+ * button), while a click on a link with no `href` inside a label still clicks the label's
+ * control (WPT clicking-noninteractive-unlabelable-content.html).
+ */
+export function hasActivationBehavior(element: HTMLElement): boolean {
+  // The name first: a click searches every ancestor, and few have one of these names,
+  // while the namespace costs more to read.
+  const localName = element.localName;
+  if (!ACTIVATION_LOCAL_NAMES.has(localName) || element.namespaceURI !== HTML_NAMESPACE) {
     return false;
   }
-  switch (element.localName) {
+  switch (localName) {
     case "a":
     case "area":
       return hasAttributeOf(element, "href");
     case "input":
       return getAttributeOf(element, "type")?.toLowerCase() !== "hidden";
-    case "button":
-    case "label":
-    case "summary":
-      return true;
     default:
-      return false;
+      return true;
   }
 }
 
 /**
  * Runs the activation behavior of `target`, the activation target of a click on
- * `clicked` that nothing canceled. Checkboxes and radios have their own pre-activation
- * steps, so their activation runs in `HTMLElement.dispatchEvent`.
+ * `clicked` (itself or a node inside it) that nothing canceled. Checkboxes and radios
+ * have their own pre-activation steps, so their activation runs in html-element.ts's
+ * `setClickActivation` hook.
  */
 export function runActivationBehavior(
   target: HTMLElement,
-  clicked: HTMLElement,
+  clicked: EventTarget,
   click: MouseEvent
 ): void {
   switch (target.localName) {
@@ -317,7 +299,7 @@ export function runActivationBehavior(
       activateHyperlinkForClick(target);
       return;
     case "label":
-      activateLabelControlForClick(clicked, click);
+      activateLabelControlForClick(target, clicked, click);
       return;
     case "summary":
       activateDetailsForClick(target);

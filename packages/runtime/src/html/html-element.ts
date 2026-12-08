@@ -19,11 +19,12 @@ import {
   type ElementInternals
 } from "../element-internals.js";
 import {
-  activationTargetFor,
+  ACTIVATION_LOCAL_NAMES,
   checkValidityOf,
   hasValidityState,
   formEnctypeKeyword,
   formMethodKeyword,
+  hasActivationBehavior,
   isBarredFromConstraintValidation,
   isClickDisabledFormControl,
   isDisabledFormElement,
@@ -37,7 +38,7 @@ import {
   submitForm,
   syncFormNamedProperties
 } from "../forms.js";
-import { Event, trustedEvent } from "../events/event.js";
+import { Event, setClickActivation, trustedEvent } from "../events/event.js";
 import { MouseEvent, PointerEvent } from "../events/ui-events.js";
 import {
   getAttributeOf,
@@ -1342,95 +1343,16 @@ export class HTMLElement extends Element {
   dispatchEvent(event: Event): boolean {
     noteInputModality(this, event);
     const eventType = event._internalType;
-    if (eventType !== "click" || !(event instanceof MouseEvent)) {
-      if (eventType === "input" && (this.localName === "input" || this.localName === "textarea")) {
-        getHTMLElementState(this).valueEditedByUser = true;
-      } else if (eventType === "keydown") {
-        const notCanceled = super.dispatchEvent(event);
-        afterKeydown(this._document, event, notCanceled);
-        return notCanceled;
-      }
-      return super.dispatchEvent(event);
+    if (eventType === "input" && (this.localName === "input" || this.localName === "textarea")) {
+      getHTMLElementState(this).valueEditedByUser = true;
+    } else if (eventType === "keydown") {
+      const notCanceled = super.dispatchEvent(event);
+      afterKeydown(this._document, event, notCanceled);
+      return notCanceled;
     }
-    // One click activates one element, the nearest on its path with activation
-    // behavior (DOM's activation target), even when the click targets a descendant.
-    const target = activationTargetFor(this, event);
-    if (target === null) {
-      return super.dispatchEvent(event);
-    }
-    if (
-      !(target instanceof HTMLInputElement) ||
-      !["checkbox", "radio"].includes(target.type.toLowerCase())
-    ) {
-      const result = super.dispatchEvent(event);
-      if (result) {
-        runActivationBehavior(target, this, event);
-        if (
-          (target.localName === "button" || target.localName === "input") &&
-          !isDisabledFormElement(target)
-        ) {
-          // A button's commandfor element takes the place of its popover target.
-          const commanded =
-            target.localName === "button" &&
-            (hasAttributeOf(target, "commandfor") ||
-              htmlElementState.get(target)?.commandForElement) &&
-            !(
-              (target as HTMLButtonElement).form && (target as HTMLButtonElement).type === "submit"
-            ) &&
-            runButtonCommand(target);
-          if (
-            !commanded &&
-            (hasAttributeOf(target, "popovertarget") ||
-              htmlElementState.get(target)?.popoverTargetElement)
-          ) {
-            runPopoverTargetActivation(target, this);
-          }
-        }
-      }
-      return result;
-    }
-
-    // Chromium (HTMLInputElement::PreDispatchEventHandler): only a primary-button click
-    // toggles a checkbox or radio.
-    if (event.button !== 0) {
-      return super.dispatchEvent(event);
-    }
-    // A checkbox or radio's legacy-pre-activation behavior toggles it before dispatch,
-    // and a canceled click restores it.
-    const type = target.type.toLowerCase();
-    const group =
-      type === "radio"
-        ? radioGroupElementsFor(target).map((radio) => [radio, radio.checked] as const)
-        : [];
-    const previousChecked = target.checked;
-    const previousIndeterminate = target.indeterminate;
-    // Like browsers, activation changes checkedness without going through the
-    // `checked` and `indeterminate` setters, which pages may wrap per instance.
-    // React's value tracker does, and only reports a change it did not see set.
-    setCheckedness(target, type === "checkbox" ? !previousChecked : true);
-    getHTMLElementState(target).indeterminate = false;
-    const result = super.dispatchEvent(event);
-    if (!result) {
-      if (type === "radio") {
-        for (const [radio, checked] of group) {
-          setSelectorFormState(radio, "checked", checked);
-        }
-      } else {
-        setSelectorFormState(target, "checked", previousChecked);
-      }
-      getHTMLElementState(target).indeterminate = previousIndeterminate;
-      return result;
-    }
-    if (!["checkbox", "radio"].includes(target.type.toLowerCase())) {
-      // A listener changed the input's type: as in Chromium, the new type's
-      // activation behavior runs (WPT form-double-submit-input-type-change.html).
-      runActivationBehavior(target, this, event);
-    } else if (target.checked !== previousChecked && target.isConnected) {
-      // Chromium: input is composed, so a host sees it from its shadow tree; both are trusted.
-      target.dispatchEvent(trustedEvent(new Event("input", { bubbles: true, composed: true })));
-      target.dispatchEvent(trustedEvent(new Event("change", { bubbles: true })));
-    }
-    return result;
+    // A click's activation behavior runs from EventTarget.dispatchEvent
+    // (setClickActivation below), so a click at any node of a link, label or button runs it.
+    return super.dispatchEvent(event);
   }
 
   click(): void {
@@ -1709,3 +1631,101 @@ function queueDetailsToggleEvent(details: Element): void {
 
 // nonce belongs to the HTMLOrSVGElement mixin, which SVG and MathML elements include too.
 export const nonceDescriptor = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "nonce")!;
+
+/**
+ * A click's activation behavior (DOM's activation target), for a click dispatched at any
+ * node: one click activates one element, the nearest on its path with activation behavior
+ * (`hasActivationBehavior`), even when the click targets a descendant such as an SVG icon
+ * or a text node.
+ */
+setClickActivation({
+  // Read at the click: forms.ts may not have run yet when this module registers the hook.
+  get localNames() {
+    return ACTIVATION_LOCAL_NAMES;
+  },
+  has: (target) => target instanceof HTMLElement && hasActivationBehavior(target),
+  run(target, clicked, event, dispatch) {
+    // The DOM Standard's activation events are MouseEvent clicks.
+    if (!(event instanceof MouseEvent)) {
+      return dispatch();
+    }
+    const element = target as HTMLElement;
+    if (
+      !(element instanceof HTMLInputElement) ||
+      !["checkbox", "radio"].includes(element.type.toLowerCase())
+    ) {
+      const result = dispatch();
+      if (result) {
+        runActivationBehavior(element, clicked, event);
+        if (
+          (element.localName === "button" || element.localName === "input") &&
+          !isDisabledFormElement(element)
+        ) {
+          // A button's commandfor element takes the place of its popover target.
+          const commanded =
+            element.localName === "button" &&
+            (hasAttributeOf(element, "commandfor") ||
+              htmlElementState.get(element)?.commandForElement) &&
+            !(
+              (element as HTMLButtonElement).form &&
+              (element as HTMLButtonElement).type === "submit"
+            ) &&
+            runButtonCommand(element);
+          if (
+            !commanded &&
+            (hasAttributeOf(element, "popovertarget") ||
+              htmlElementState.get(element)?.popoverTargetElement)
+          ) {
+            runPopoverTargetActivation(
+              element,
+              clicked as Parameters<typeof runPopoverTargetActivation>[1]
+            );
+          }
+        }
+      }
+      return result;
+    }
+
+    // Chromium (HTMLInputElement::PreDispatchEventHandler): only a primary-button click
+    // toggles a checkbox or radio.
+    if (event.button !== 0) {
+      return dispatch();
+    }
+    // A checkbox or radio's legacy-pre-activation behavior toggles it before dispatch,
+    // and a canceled click restores it.
+    const type = element.type.toLowerCase();
+    const group =
+      type === "radio"
+        ? radioGroupElementsFor(element).map((radio) => [radio, radio.checked] as const)
+        : [];
+    const previousChecked = element.checked;
+    const previousIndeterminate = element.indeterminate;
+    // Like browsers, activation changes checkedness without going through the
+    // `checked` and `indeterminate` setters, which pages may wrap per instance.
+    // React's value tracker does, and only reports a change it did not see set.
+    setCheckedness(element, type === "checkbox" ? !previousChecked : true);
+    getHTMLElementState(element).indeterminate = false;
+    const result = dispatch();
+    if (!result) {
+      if (type === "radio") {
+        for (const [radio, checked] of group) {
+          setSelectorFormState(radio, "checked", checked);
+        }
+      } else {
+        setSelectorFormState(element, "checked", previousChecked);
+      }
+      getHTMLElementState(element).indeterminate = previousIndeterminate;
+      return result;
+    }
+    if (!["checkbox", "radio"].includes(element.type.toLowerCase())) {
+      // A listener changed the input's type: as in Chromium, the new type's
+      // activation behavior runs (WPT form-double-submit-input-type-change.html).
+      runActivationBehavior(element, clicked, event);
+    } else if (element.checked !== previousChecked && element.isConnected) {
+      // Chromium: input is composed, so a host sees it from its shadow tree; both are trusted.
+      element.dispatchEvent(trustedEvent(new Event("input", { bubbles: true, composed: true })));
+      element.dispatchEvent(trustedEvent(new Event("change", { bubbles: true })));
+    }
+    return result;
+  }
+});

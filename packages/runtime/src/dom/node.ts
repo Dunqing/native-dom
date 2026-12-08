@@ -1758,6 +1758,31 @@ export class Node extends EventTarget {
     return wrapper;
   }
 
+  /**
+   * `path[index]` for a path from `_eventPath`, as `_resolveEventPathEntry` without `force`
+   * gives it, or wrapped when it is an element whose local name, in any letter case, is in
+   * `localNames`. Reads a skipped ancestor's name without wrapping it.
+   */
+  _resolveEventPathEntryNamed(
+    path: (EventTarget | null)[],
+    index: number,
+    localNames: ReadonlySet<string>
+  ): EventTarget | null {
+    const wrapper = this._resolveEventPathEntry(path, index, false);
+    if (wrapper !== null) {
+      return wrapper;
+    }
+    const lazyPath = lazyEventPaths.get(path);
+    const id = lazyPath?.ids[index];
+    if (lazyPath === undefined || id === undefined) {
+      return null;
+    }
+    const name = lazyPath.document._native.nodeName(id);
+    return localNames.has(name.toLowerCase())
+      ? this._resolveEventPathEntry(path, index, true)
+      : null;
+  }
+
   get _nativeId(): NodeId {
     return this._id;
   }

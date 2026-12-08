@@ -35,9 +35,15 @@ them; they cost the same as the getters they replace (one monomorphic prototype 
 
 - Internal firing goes through the element's `dispatchEvent` method (`click()`,
   `reset()`, `checkValidity()`'s invalid event, a checkbox's input and change events),
-  because element classes implement activation behavior in `dispatchEvent` overrides; a
-  page that replaces `dispatchEvent` sees those events. Label activation already calls
-  `HTMLElement.prototype.dispatchEvent` directly.
+  because `HTMLElement.dispatchEvent` still notes input modality and runs keydown's
+  default actions; a page that replaces `dispatchEvent` sees those events. Label
+  activation already calls `HTMLElement.prototype.dispatchEvent` directly. A click's
+  activation behavior runs in `EventTarget.prototype.dispatchEvent` (the
+  `setClickActivation` hook from `html-element.ts`), which finds the DOM Standard's
+  activation target on the event path, so a click dispatched at an SVG icon or a text
+  node inside a link, label or button activates it, as in Chromium 158. The search reads
+  an unwrapped ancestor's name from native-core and wraps only a link, label, button,
+  `input` or `summary`.
 - An `on*` content attribute's handler is read through `getAttributeNSOf` (the attribute without a namespace). It is compiled
   once per attribute value, as `function onclick(event) { ... }` (`evt` for SVG
   elements) with the element, its form owner, its document and the window in scope; a

@@ -853,7 +853,67 @@ type EventPath = (EventTarget | null)[];
 type EventTargetWithPath = EventTarget & {
   _eventPath?: (event: Event) => EventPath;
   _resolveEventPathEntry?: (path: EventPath, index: number, force: boolean) => EventTarget | null;
+  /**
+   * `path[index]`, wrapped only when it is an element named one of `localNames` (in any
+   * letter case); null for an unwrapped ancestor with another name.
+   */
+  _resolveEventPathEntryNamed?: (
+    path: EventPath,
+    index: number,
+    localNames: ReadonlySet<string>
+  ) => EventTarget | null;
 };
+
+/**
+ * A click's activation behavior, which the HTML elements define (html-element.ts): the
+ * DOM Standard's activation target search finds the nearest entry `has` accepts, and `run`
+ * dispatches the click (`dispatch`) inside that target's legacy-pre-activation, activation
+ * and canceled-activation steps.
+ */
+export interface ClickActivation {
+  /** The lowercase local names of the elements that may have activation behavior. */
+  readonly localNames: ReadonlySet<string>;
+  has(target: EventTarget): boolean;
+  run(target: EventTarget, clicked: EventTarget, event: Event, dispatch: () => boolean): boolean;
+}
+
+let clickActivation: ClickActivation | null = null;
+
+export function setClickActivation(activation: ClickActivation): void {
+  clickActivation = activation;
+}
+
+/**
+ * The DOM Standard's activation target of a click dispatched at `target` along `path`: the
+ * target if it has activation behavior, otherwise, for a click that bubbles, the nearest
+ * entry of the path that has one. An unwrapped ancestor is wrapped only when its name
+ * could have activation behavior.
+ */
+function clickActivationTarget(
+  activation: ClickActivation,
+  target: EventTarget,
+  event: Event,
+  path: EventPath,
+  pathEnd: number,
+  pathProvider: EventTargetWithPath
+): EventTarget | null {
+  if (activation.has(target)) {
+    return target;
+  }
+  if (!event._bubblesFlag) {
+    return null;
+  }
+  for (let index = 1; index < pathEnd; index++) {
+    const entry =
+      path[index] ??
+      pathProvider._resolveEventPathEntryNamed?.(path, index, activation.localNames) ??
+      null;
+    if (entry !== null && activation.has(entry)) {
+      return entry;
+    }
+  }
+  return null;
+}
 type EventHandler = (event: Event) => unknown;
 type EventTargetWithAttributeHandler = EventTarget & {
   _document?: { _mayHaveEventHandlerAttribute(target: object | null): boolean };
@@ -1076,90 +1136,24 @@ export class EventTarget {
     if (event._internalType === "load" && pathEnd > 1 && isWindowLike(path[pathEnd - 1])) {
       pathEnd--;
     }
-    const retargeted = retargetedTargets(path);
-    event._startDispatch(this, path);
-    // window.event: the event being dispatched, except to listeners in a shadow tree.
-    const previousWindowEvent = currentWindowEvent;
-    currentWindowEvent = event;
-    // A stopPropagation() call before dispatch stops it before any listener runs.
-    const stoppedBeforeDispatch = event._propagationStopped;
-
-    // As in the DOM standard, capture listeners run from the root down to the target, then
-    // the other listeners from the target up. Entries that are their own retargeted target,
-    // the target and shadow hosts, run at AT_TARGET in both passes, and their non-capture
-    // listeners run even when the event does not bubble. Once propagation stops, later
-    // entries are skipped, including the target's non-capture listeners. The target has
-    // its own calls so that they stay monomorphic.
-    for (let index = stoppedBeforeDispatch ? 0 : pathEnd - 1; index >= 1; index--) {
-      const current = path[index] ?? pathProvider._resolveEventPathEntry?.(path, index, false);
-      if (!current) {
-        continue;
-      }
-      const target = retargeted ? retargeted[index] : this;
-      if (retargeted) {
-        currentWindowEvent = isInShadowTree(current) ? undefined : event;
-      }
-      event._setTarget(target);
-      event._setCurrentTarget(current);
-      event._setEventPhase(current === target ? Event.AT_TARGET : Event.CAPTURING_PHASE);
-      current._invoke(event, true);
-      if (event._propagationStopped) {
-        break;
+    // The DOM Standard's activation target: a click on a node inside a link, label or
+    // button (an SVG icon, a text node) activates it, whatever the clicked node's interface.
+    if (clickActivation !== null && event._internalType === "click") {
+      const activationTarget = clickActivationTarget(
+        clickActivation,
+        this,
+        event,
+        path,
+        pathEnd,
+        pathProvider
+      );
+      if (activationTarget !== null) {
+        return clickActivation.run(activationTarget, this, event, () =>
+          dispatchAlongPath(this, event, path, pathEnd, pathProvider)
+        );
       }
     }
-
-    if (!event._propagationStopped) {
-      if (retargeted) {
-        currentWindowEvent = isInShadowTree(this) ? undefined : event;
-      }
-      event._setTarget(this);
-      event._setCurrentTarget(this);
-      event._setEventPhase(Event.AT_TARGET);
-      this._invoke(event, true);
-      if (!event._propagationStopped) {
-        this._invoke(event, false);
-      }
-    }
-
-    const bubbles = event._bubblesFlag;
-    if (!event._propagationStopped && (bubbles || retargeted)) {
-      // As in Chromium (HTMLFormElement::HandleLocalEvents), a submit or reset event
-      // that bubbles to a form other than its target stops there, so an outer form's
-      // listeners don't see a nested form's submission.
-      const type = event._internalType;
-      const stopsAtForm = type === "submit" || type === "reset";
-      for (let index = 1; index < pathEnd; index++) {
-        const entry = path[index];
-        const target = retargeted ? retargeted[index] : this;
-        // Unwrapped (null) entries are never targets.
-        if (!bubbles && entry !== target) {
-          continue;
-        }
-        const current = entry ?? pathProvider._resolveEventPathEntry?.(path, index, false);
-        if (!current) {
-          continue;
-        }
-        if (retargeted) {
-          currentWindowEvent = isInShadowTree(current) ? undefined : event;
-        }
-        if (stopsAtForm && current !== target && isHTMLFormElement(current)) {
-          event.stopPropagation();
-          break;
-        }
-        event._setTarget(target);
-        event._setCurrentTarget(current);
-        event._setEventPhase(current === target ? Event.AT_TARGET : Event.BUBBLING_PHASE);
-        current._invoke(event, false);
-        if (event._propagationStopped) {
-          break;
-        }
-      }
-    }
-
-    currentWindowEvent = previousWindowEvent;
-    event._setTarget(this);
-    event._finishDispatch();
-    return !event._canceled;
+    return dispatchAlongPath(this, event, path, pathEnd, pathProvider);
   }
 
   _invoke(event: Event, capture: boolean): void {
@@ -1242,6 +1236,104 @@ export class EventTarget {
  * Runs a trusted animation or transition event's listeners of its legacy type when the target
  * has none of its own type, which an attribute-only handler counts as in the capture phase.
  */
+/**
+ * The DOM Standard's dispatch steps along `path` (from `_eventPath`) for `event` at `target`,
+ * from setting the event's path to clearing its dispatch flags. Returns false when the event
+ * was canceled.
+ */
+function dispatchAlongPath(
+  target: EventTarget,
+  event: Event,
+  path: EventPath,
+  pathEnd: number,
+  pathProvider: EventTargetWithPath
+): boolean {
+  const retargeted = retargetedTargets(path);
+  event._startDispatch(target, path);
+  // window.event: the event being dispatched, except to listeners in a shadow tree.
+  const previousWindowEvent = currentWindowEvent;
+  currentWindowEvent = event;
+  // A stopPropagation() call before dispatch stops it before any listener runs.
+  const stoppedBeforeDispatch = event._propagationStopped;
+
+  // As in the DOM standard, capture listeners run from the root down to the target, then
+  // the other listeners from the target up. Entries that are their own retargeted target,
+  // the target and shadow hosts, run at AT_TARGET in both passes, and their non-capture
+  // listeners run even when the event does not bubble. Once propagation stops, later
+  // entries are skipped, including the target's non-capture listeners. The target has
+  // its own calls so that they stay monomorphic.
+  for (let index = stoppedBeforeDispatch ? 0 : pathEnd - 1; index >= 1; index--) {
+    const current = path[index] ?? pathProvider._resolveEventPathEntry?.(path, index, false);
+    if (!current) {
+      continue;
+    }
+    const entryTarget = retargeted ? retargeted[index] : target;
+    if (retargeted) {
+      currentWindowEvent = isInShadowTree(current) ? undefined : event;
+    }
+    event._setTarget(entryTarget);
+    event._setCurrentTarget(current);
+    event._setEventPhase(current === entryTarget ? Event.AT_TARGET : Event.CAPTURING_PHASE);
+    current._invoke(event, true);
+    if (event._propagationStopped) {
+      break;
+    }
+  }
+
+  if (!event._propagationStopped) {
+    if (retargeted) {
+      currentWindowEvent = isInShadowTree(target) ? undefined : event;
+    }
+    event._setTarget(target);
+    event._setCurrentTarget(target);
+    event._setEventPhase(Event.AT_TARGET);
+    target._invoke(event, true);
+    if (!event._propagationStopped) {
+      target._invoke(event, false);
+    }
+  }
+
+  const bubbles = event._bubblesFlag;
+  if (!event._propagationStopped && (bubbles || retargeted)) {
+    // As in Chromium (HTMLFormElement::HandleLocalEvents), a submit or reset event
+    // that bubbles to a form other than its target stops there, so an outer form's
+    // listeners don't see a nested form's submission.
+    const type = event._internalType;
+    const stopsAtForm = type === "submit" || type === "reset";
+    for (let index = 1; index < pathEnd; index++) {
+      const entry = path[index];
+      const entryTarget = retargeted ? retargeted[index] : target;
+      // Unwrapped (null) entries are never targets.
+      if (!bubbles && entry !== entryTarget) {
+        continue;
+      }
+      const current = entry ?? pathProvider._resolveEventPathEntry?.(path, index, false);
+      if (!current) {
+        continue;
+      }
+      if (retargeted) {
+        currentWindowEvent = isInShadowTree(current) ? undefined : event;
+      }
+      if (stopsAtForm && current !== entryTarget && isHTMLFormElement(current)) {
+        event.stopPropagation();
+        break;
+      }
+      event._setTarget(entryTarget);
+      event._setCurrentTarget(current);
+      event._setEventPhase(current === entryTarget ? Event.AT_TARGET : Event.BUBBLING_PHASE);
+      current._invoke(event, false);
+      if (event._propagationStopped) {
+        break;
+      }
+    }
+  }
+
+  currentWindowEvent = previousWindowEvent;
+  event._setTarget(target);
+  event._finishDispatch();
+  return !event._canceled;
+}
+
 function invokeLegacyType(target: EventTarget, event: Event, capture: boolean): void {
   const type = event._internalType;
   const legacyType = legacyEventTypes.get(type);
