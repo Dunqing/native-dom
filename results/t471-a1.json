@@ -1,0 +1,70 @@
+{
+  "task": "t471",
+  "attempt": "a1",
+  "status": "landed",
+  "finding": "3 minor (2 pre-existing), 0 must-fix",
+  "sha": "ca1d4e5",
+  "reviewed": {
+    "t318": [
+      "36f1c75",
+      "34fa335",
+      "8201ef8"
+    ],
+    "t321": [
+      "49d91a8",
+      "c0f6bf3",
+      "36c33ff"
+    ],
+    "t322": [
+      "e207df5",
+      "781907a",
+      "66f24d3",
+      "84847cd"
+    ]
+  },
+  "gate": "GATE PASS on ca1d4e5: AGENTS.md gate (fmt, check, typecheck, test, build, pack:js:check, test:consumer, layout build + package tests: 187+965+26+109+75 passed) plus native-core-layout and native-core-package jobs (cargo test --features layout 375 passed, clippy -D warnings clean, release layout build, runtime build+test, native-core build, typecheck:dts, pack --dry-run) and release:packages:pack. No WPT run (review is read-only; fixes' WPT runs are in their results). No timing.",
+  "summary": [
+    "Differential probes (same JS in Playwright Chromium 158.0.8127.88 and native-dom; release binding at main, debug binding at 2a50ca0 = parent of t318, which already contains t322). 31 cases, ~150 values.",
+    "t318 (F18): reproduced and fixed at main, broken at 2a50ca0: required radio appended through a <div> now makes its group :invalid in style (was valid while matches() said invalid); removing a checked radio or a form=ID control through a non-form parent updates :indeterminate/:invalid; a radio joining a group by name change updates the others. Class/aria/data toggles still restyle what they should; :default, option:checked, select placeholder :invalid, M7 inserted-checked-radio ordering (walk and fallback paths, fragment insert) all match Chromium. Code review of FormCache, following_below, forget_removed_stateful and the M7 budget found no bug.",
+    "t321 (F21): every attribute compute() reads is covered by is_hint_attr; interned blocks are never mutated in place. Dynamic changes of 18 hint attributes (table bgcolor/frame/rules/border/cellpadding to cells, hr noshade+color, input type image<->text, font size, ul type case, iframe frameborder, div align, SVG fill/x/width/d/cx/stroke-width, sibling imgs sharing a block) match Chromium except the pre-existing SVG transform attribute (finding 3). UA rows (bdo, dir=auto, br clear, list types, hidden=until-found, label cursor, source display, contenteditable/draggable hints, legend, SVG text/foreignObject/nested svg overflow) match Chromium; at 2a50ca0 they did not. ch/ex/cap: native 148.249/74.1247/137.598 px vs Chromium's 148.234/74.1094/137.594: Chromium's getComputedStyle width is the LayoutUnit-snapped used width (multiples of 1/64), so no finding; lh under line-height: normal stays 0 (known, stylo-servo-gaps.md).",
+    "t322 (F22): url(#id) computed as url(\"#id\") for clip-path/mask-image/background-image/fill/stroke; insertRule appends, inserts at 0, deletes, reordered adoptedStyleSheets, shared constructed sheet in document + shadow root, identical-text <style> sheets sharing contents (document and shadow), detached rules, nested @media/@supports/@layer/& rules, selectorText edits, replaceSync then insert+edit, media.mediaText/appendMedium/deleteMedium/media setter/invalid text, keyframes rename to take over a running animation, keyText errors and appendRule-ignore, :HAS() case and escapes, rule.style edits inheriting into shadow trees and slotted elements, document edits after unrelated sheet rebuilds: all match Chromium. Remaining gap in finding 1.",
+    "No interaction found between the three fixes (t318 and t321 both touch sync.rs/state.rs; t322 only sheets and the flush flags)."
+  ],
+  "findings": [
+    {
+      "id": "t471-1",
+      "title": "Running CSS animations ignore @keyframes edits that remove keyframes: rename away, or keyText leaving no 100% keyframe",
+      "severity": "minor (gap left by t322's running-animation claim; before t322 these edits didn't reach Stylo at all)",
+      "file": "packages/native-core/src/stylo/engine/mod.rs:691 (ForCSSRuleChanges traversal) and sheets.rs:1014/1030 (set_keyframes_name/set_key_text)",
+      "repro": "<style>@keyframes k { from, to { margin-left: 7px } } #p { animation: k 100s paused }</style><p id=p>; read getComputedStyle(p).marginLeft (7px); sheet.cssRules[0].name = 'zz'; read again -> native 7px and document.getAnimations().length 1. Second: same with 'animation: k 100s paused -1s linear', then cssRules[0].cssRules[0].keyText = '0%' -> native 7px. A newly inserted #p gets the right value (0px / 6.93px), so the rule reached Stylo; only the running animation is not updated.",
+      "chromium": "Rename: animation cancelled, margin-left 0px, getAnimations().length 0. keyText: 6.93px (implicit 100% keyframe from the underlying value)."
+    },
+    {
+      "id": "t471-2",
+      "title": "Form/radio states stay stale in style (matches() is right) after an attribute change on another element moves it between radio groups or forms, depending on siblings",
+      "severity": "minor, pre-existing (same results at 2a50ca0, before t318)",
+      "file": "packages/native-core/src/stylo/engine/mod.rs:654 (form sweep) / engine/sync.rs:78 sync_node; looks like a restyle-sharing or invalidation problem, not FormCache",
+      "repro": "<style>:indeterminate{color:blue}</style><input type=radio name=g id=a><input type=radio name=h id=b checked>; read a's color (blue); b.name='g'; read (black, right); b.name='h'; read -> native black while a.matches(':indeterminate') is true. Not reproduced when a <span> separates the radios, when no a-read precedes the first change, or when a sheet has a [name=h] selector. Form variant: <style>form:invalid{color:red} form:valid{color:green}</style><form id=f></form><form id=g></form><input form=f required id=i>; i.setAttribute('form','g') -> g stays green with g.matches(':invalid') true (a <span> between the forms avoids it). NATIVE_DOM_STYLE_VERIFY=1 reports nothing.",
+      "chromium": "Form case: g turns red. Radio case: Chromium is itself stale on name changes (keeps the old :indeterminate style in the other direction), so the form case is the clean comparison."
+    },
+    {
+      "id": "t471-3",
+      "title": "SVG transform presentation attribute is not mapped",
+      "severity": "minor, pre-existing (same at 2a50ca0; not among t321's listed rows)",
+      "file": "packages/native-core/src/stylo/hints.rs:112 (is_svg_presentation_attribute has transform-origin but not transform)",
+      "repro": "<svg><rect id=r transform='translate(1,2)'/></svg>; getComputedStyle(r).transform -> native 'none'; after setAttribute('transform','scale(2)') still 'none'.",
+      "chromium": "matrix(1, 0, 0, 1, 1, 2), then matrix(2, 0, 0, 2, 0, 0)."
+    }
+  ],
+  "not_findings": [
+    "Chromium keeps stale :indeterminate styles after removing a checked radio or renaming radios (its own matches() disagrees); native agrees with matches() there, as t318 intended.",
+    "<img> without src and <hr size=1> report width/height auto where Chromium reports used 0px: layout-level, outside these fixes.",
+    "::part() from a document sheet doesn't match at all (pre-existing, outside these fixes), so restyle_document's reach into ::part couldn't be probed; inherited values into shadow trees and slotted elements do update."
+  ],
+  "gotchas": [
+    "The task brief says status blocked for findings; the dispatcher's one-shot message says landed with a findings array. Followed the message.",
+    "Chromium's getComputedStyle width for ch/ex/cap boxes is the used width floored to LayoutUnit (1/64 px), so compare font-relative units on a non-layout property or snap native's value first.",
+    "Building a parent worktree during the gate took ~6 min with a separate CARGO_TARGET_DIR (contention); the gate itself took about 55 min.",
+    "Snapshotting packages/runtime/dist plus the native-core .node/index.js/package.json into a scratch node_modules layout lets probes run against main's binding while the gate swaps bindings."
+  ]
+}
