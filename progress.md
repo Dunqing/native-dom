@@ -902,3 +902,4 @@
 - 2026-12-08 21:25 r8 (dispatcher): started t465 (session_018ogydZygng67gWgQ6jE4yN). Running t464, t423, t465 (3/3); next t454, t456, t437 (split first), t436 (after t423), t462.
 - 2026-12-08 21:44 r8 (dispatcher): t423 landed on main c537a38..c9a4b85 (b919589 restyle the siblings an :nth-child(of) index moves; c9a4b85 invalidate a removal against the tree as last styled; checked: on main, Dunqing/Dunqing; gate + native-core jobs + release pack passed; worker-reported; result status written as 'done'). Claimed review t454.
 - 2026-12-08 21:44 r8 (dispatcher): started review t454 (session_018ogydZTAkbA65eU4rgBW6A). Running t464, t465, t454 (3/3); next t456, t436, t437 (split first), t462.
+- 2026-12-08 21:54 r8 (dispatcher; own 21:53Z check): no new results. Archived t458 ($8.9), t459 ($5.8), t463 ($4.1), t457 ($2.8), t453 ($3.5), t455 ($3.0). Check trig_01TNDUDwdJ8dENqS7He1aMxK at 23:04Z. Running t464, t465, t454 (3/3).
