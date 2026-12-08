@@ -93,37 +93,37 @@ function layoutEnabled(element: Element): boolean {
 
 /** An element's principal box: the border box relative to the initial containing block. */
 export interface LayoutBox {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-  borderLeft: number;
-  borderTop: number;
-  borderRight: number;
-  borderBottom: number;
-  paddingLeft: number;
-  paddingTop: number;
-  paddingRight: number;
-  paddingBottom: number;
-  scrollWidth: number;
-  scrollHeight: number;
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+  readonly borderLeft: number;
+  readonly borderTop: number;
+  readonly borderRight: number;
+  readonly borderBottom: number;
+  readonly paddingLeft: number;
+  readonly paddingTop: number;
+  readonly paddingRight: number;
+  readonly paddingBottom: number;
+  readonly scrollWidth: number;
+  readonly scrollHeight: number;
   /** Whether the scroll origin is at the right or bottom edge (`direction: rtl`, `*-reverse`). */
-  scrollReversedX: boolean;
-  scrollReversedY: boolean;
-  fixed: boolean;
+  readonly scrollReversedX: boolean;
+  readonly scrollReversedY: boolean;
+  readonly fixed: boolean;
   /** The bounding box of the transformed border box: left, top, right, bottom. */
-  transformed: [number, number, number, number];
-  marginLeft: number;
-  marginTop: number;
-  marginRight: number;
-  marginBottom: number;
+  readonly transformed: [number, number, number, number];
+  readonly marginLeft: number;
+  readonly marginTop: number;
+  readonly marginRight: number;
+  readonly marginBottom: number;
   /** An inline box: a span of line fragments, with no used width, height or margins. */
-  inline: boolean;
+  readonly inline: boolean;
   /**
    * The effective `zoom` (the product of the element's and its ancestors' `zoom`). The
    * geometry above is in zoomed px; the CSSOM getters divide by it (`cssomPx`).
    */
-  zoom: number;
+  readonly zoom: number;
 }
 
 interface Native {
