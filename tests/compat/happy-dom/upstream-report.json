@@ -4,7 +4,7 @@
     "license": "MIT",
     "commit": "cd6f87ff6bcf9636294272e49c8265d12d8439ec"
   },
-  "generatedAt": "2026-12-08T06:35:56.544Z",
+  "generatedAt": "2026-12-08T08:53:35.773Z",
   "runner": {
     "command": "scripts/happy-dom-upstream-compat.mjs",
     "areas": [
@@ -40,8 +40,8 @@
     "areas": 21,
     "files": 211,
     "total": 5463,
-    "pass": 5094,
-    "expectedFail": 369,
+    "pass": 5092,
+    "expectedFail": 371,
     "outOfScope": 0,
     "unexpectedFail": 0,
     "skipped": 0
@@ -53,8 +53,8 @@
       "files": 167,
       "tests": {
         "total": 4020,
-        "pass": 3841,
-        "expectedFail": 179,
+        "pass": 3839,
+        "expectedFail": 181,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
@@ -327,7 +327,7 @@
         "area": "packages/happy-dom/test/nodes",
         "status": "expected-fail",
         "category": "behavior-mismatch",
-        "count": 145
+        "count": 147
       },
       {
         "area": "packages/happy-dom/test/dom",
@@ -596,6 +596,12 @@
         "count": 4
       },
       {
+        "file": "packages/happy-dom/test/nodes/html-output-element/HTMLOutputElement.test.ts",
+        "status": "expected-fail",
+        "category": "behavior-mismatch",
+        "count": 4
+      },
+      {
         "file": "packages/happy-dom/test/nodes/svg-fe-gaussian-blur-element/SVGFEGaussianBlurElement.test.ts",
         "status": "expected-fail",
         "category": "missing-api",
@@ -663,12 +669,6 @@
       },
       {
         "file": "packages/happy-dom/test/nodes/html-object-element/HTMLObjectElement.test.ts",
-        "status": "expected-fail",
-        "category": "behavior-mismatch",
-        "count": 2
-      },
-      {
-        "file": "packages/happy-dom/test/nodes/html-output-element/HTMLOutputElement.test.ts",
         "status": "expected-fail",
         "category": "behavior-mismatch",
         "count": 2
@@ -1132,7 +1132,7 @@
           "fullName": "Event get timeStamp() Returns the value returned by performance.now() at the time it was created.",
           "status": "expected-fail",
           "category": "behavior-mismatch",
-          "message": "AssertionError: expected 325.695 to be 12345 // Object.is equality"
+          "message": "AssertionError: expected 369.055 to be 12345 // Object.is equality"
         }
       ]
     },
@@ -2770,14 +2770,26 @@
       "status": "expected-fail",
       "tests": {
         "total": 25,
-        "pass": 23,
-        "expectedFail": 2,
+        "pass": 21,
+        "expectedFail": 4,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 2,
+      "failureCount": 4,
       "failureSamples": [
+        {
+          "fullName": "HTMLOutputElement get htmlFor() Returns empty string by default.",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected DOMTokenList{} to be '' // Object.is equality"
+        },
+        {
+          "fullName": "HTMLOutputElement get htmlFor() Returns the value of the \"for\" attribute.",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected DOMTokenList{ '0': 'test1', …(1) } to be 'test1 test2' // Object.is equality"
+        },
         {
           "fullName": "HTMLOutputElement get validationMessage() Returns defined message.",
           "status": "expected-fail",
@@ -5808,7 +5820,7 @@
       "test": "Event get timeStamp() Returns the value returned by performance.now() at the time it was created.",
       "status": "expected-fail",
       "category": "behavior-mismatch",
-      "message": "AssertionError: expected 325.695 to be 12345 // Object.is equality"
+      "message": "AssertionError: expected 369.055 to be 12345 // Object.is equality"
     },
     {
       "area": "packages/happy-dom/test/event",
@@ -6729,6 +6741,22 @@
       "status": "expected-fail",
       "category": "behavior-mismatch",
       "message": "AssertionError: expected '' to be 'Test message' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-output-element/HTMLOutputElement.test.ts",
+      "test": "HTMLOutputElement get htmlFor() Returns empty string by default.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected DOMTokenList{} to be '' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-output-element/HTMLOutputElement.test.ts",
+      "test": "HTMLOutputElement get htmlFor() Returns the value of the \"for\" attribute.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected DOMTokenList{ '0': 'test1', …(1) } to be 'test1 test2' // Object.is equality"
     },
     {
       "area": "packages/happy-dom/test/nodes",

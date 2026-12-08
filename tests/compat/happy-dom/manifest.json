@@ -1381,6 +1381,16 @@
     },
     {
       "file": "packages/happy-dom/test/nodes/html-output-element/HTMLOutputElement.test.ts",
+      "test": "HTMLOutputElement get htmlFor() Returns empty string by default.",
+      "reason": "output.htmlFor is a DOMTokenList over the for attribute, per the HTML Standard and Chromium 158 (WPT the-output-element/output.html); happy-dom returns a string."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-output-element/HTMLOutputElement.test.ts",
+      "test": "HTMLOutputElement get htmlFor() Returns the value of the \"for\" attribute.",
+      "reason": "output.htmlFor is a DOMTokenList over the for attribute, per the HTML Standard and Chromium 158 (WPT the-output-element/output.html); happy-dom returns a string."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-output-element/HTMLOutputElement.test.ts",
       "test": "HTMLOutputElement get validationMessage() Returns defined message.",
       "reason": "An object or output is barred from constraint validation, so its validationMessage is empty even with a custom message, per the HTML Standard and WPT (the-output-element/output-setcustomvalidity.html); happy-dom returns the custom message."
     },
