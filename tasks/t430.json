@@ -4,7 +4,8 @@
   "depends_on": [
     "t221",
     "t242",
-    "t328"
+    "t328",
+    "t332"
   ],
   "files": [
     "packages/runtime/src/{collections.ts,attributes.ts,attribute-nodes.ts,aria-element-references.ts}",
