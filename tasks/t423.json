@@ -3,7 +3,8 @@
   "title": "Stylo invalidation: :nth-child(of) on display:none, :has() on the root, :has() inside :nth-child(of) on class changes (t422's findings)",
   "depends_on": [
     "t318",
-    "t321"
+    "t321",
+    "t447"
   ],
   "files": [
     "packages/native-core/src/stylo/engine/{sync.rs,invalidation}",
