@@ -493,6 +493,7 @@ import {
 import { DocumentType } from "../dom/document-type.js";
 import { DocumentFragment } from "../dom/document-fragment.js";
 import { ShadowRoot } from "../dom/shadow-root.js";
+import { structuredClone } from "./structured-clone.js";
 
 // getComputedStyle's declarations read computed styles and used values from here.
 enableComputedDeclarations(computedStyleFor, usedStyleValue);
@@ -1776,7 +1777,7 @@ export class Window extends EventTarget {
 
     let data: unknown;
     try {
-      data = globalThis.structuredClone(message);
+      data = structuredClone(message);
     } catch {
       throw new DOMException(
         "Failed to execute 'postMessage' on 'Window': The provided message cannot be serialized.",
@@ -2248,12 +2249,13 @@ export const windowOperations: PropertyDescriptorMap = Object.fromEntries(
     )
     .map((name) => [name, { ...takeWindowMember(name), enumerable: true }])
 );
-// The host's structuredClone, as the window's own operation.
+// The host's structuredClone with the geometry interfaces serializable, as the window's own
+// operation.
 windowOperations.structuredClone = {
   configurable: true,
   enumerable: true,
   writable: true,
-  value: globalThis.structuredClone
+  value: structuredClone
 };
 
 defineEventHandlerAttributes(Window.prototype, [

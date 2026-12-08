@@ -258,6 +258,7 @@ export function matrixFromInit(
 // The value attributes are prototype accessors over internal slots, as WebIDL defines them
 // (Chromium: no own properties); the writable classes add setters.
 let setPoint: (point: DOMPointReadOnly, index: number, value: number) => void;
+let clonePoint: (value: object) => DOMPointReadOnly | undefined;
 
 export class DOMPointReadOnly {
   #x: number;
@@ -271,6 +272,13 @@ export class DOMPointReadOnly {
       else if (index === 1) point.#y = value;
       else if (index === 2) point.#z = value;
       else point.#w = value;
+    };
+    clonePoint = (value) => {
+      if (!(#x in value)) {
+        return undefined;
+      }
+      const Point = value instanceof DOMPoint ? DOMPoint : DOMPointReadOnly;
+      return new Point(value.#x, value.#y, value.#z, value.#w);
     };
   }
 
@@ -385,6 +393,7 @@ export class DOMPoint extends DOMPointReadOnly {
 }
 
 let setRect: (rect: DOMRectReadOnly, index: number, value: number) => void;
+let cloneRect: (value: object) => DOMRectReadOnly | undefined;
 
 export class DOMRectReadOnly {
   #x: number;
@@ -398,6 +407,13 @@ export class DOMRectReadOnly {
       else if (index === 1) rect.#y = value;
       else if (index === 2) rect.#width = value;
       else rect.#height = value;
+    };
+    cloneRect = (value) => {
+      if (!(#x in value)) {
+        return undefined;
+      }
+      const Rect = value instanceof DOMRect ? DOMRect : DOMRectReadOnly;
+      return new Rect(value.#x, value.#y, value.#width, value.#height);
     };
   }
 
@@ -512,11 +528,18 @@ export class DOMRect extends DOMRectReadOnly {
   }
 }
 
+let cloneQuad: (value: object) => DOMQuad | undefined;
+
 export class DOMQuad {
   readonly #p1: DOMPoint;
   readonly #p2: DOMPoint;
   readonly #p3: DOMPoint;
   readonly #p4: DOMPoint;
+
+  static {
+    cloneQuad = (value) =>
+      #p1 in value ? new DOMQuad(value.#p1, value.#p2, value.#p3, value.#p4) : undefined;
+  }
 
   constructor(p1?: DOMPointInit, p2?: DOMPointInit, p3?: DOMPointInit, p4?: DOMPointInit) {
     this.#p1 = DOMPoint.fromPoint(p1);
@@ -571,6 +594,15 @@ export class DOMQuad {
   toJSON(): Record<string, DOMPoint> {
     return { p1: this.#p1, p2: this.#p2, p3: this.#p3, p4: this.#p4 };
   }
+}
+
+/**
+ * A copy of `value` if it is a DOMRect(ReadOnly), DOMPoint(ReadOnly) or DOMQuad, as the
+ * structured clone algorithm makes one (they are [Serializable]): the same interface and
+ * values, without expandos. Otherwise undefined.
+ */
+export function cloneGeometry(value: object): object | undefined {
+  return cloneRect(value) ?? clonePoint(value) ?? cloneQuad(value);
 }
 
 /**

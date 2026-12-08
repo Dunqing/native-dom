@@ -22,6 +22,7 @@ const IDENTITY = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
 let valuesOf: (matrix: DOMMatrixReadOnly) => Values;
 let is2DOf: (matrix: DOMMatrixReadOnly) => boolean;
 let setIs2D: (matrix: DOMMatrixReadOnly, is2D: boolean) => void;
+let cloneMatrixValue: (value: object) => DOMMatrixReadOnly | undefined;
 
 export class DOMMatrixReadOnly {
   #m: Values = new Float64Array(IDENTITY);
@@ -32,6 +33,15 @@ export class DOMMatrixReadOnly {
     is2DOf = (matrix) => matrix.#is2D;
     setIs2D = (matrix, is2D) => {
       matrix.#is2D = is2D;
+    };
+    cloneMatrixValue = (value) => {
+      if (!(#m in value)) {
+        return undefined;
+      }
+      const matrix = value instanceof DOMMatrix ? new DOMMatrix() : new DOMMatrixReadOnly();
+      matrix.#m.set(value.#m);
+      matrix.#is2D = value.#is2D;
+      return matrix;
     };
   }
 
@@ -304,6 +314,14 @@ export class DOMMatrixReadOnly {
       ? `matrix(${[m[0], m[1], m[4], m[5], m[12], m[13]].join(", ")})`
       : `matrix3d(${Array.from(m).join(", ")})`;
   }
+}
+
+/**
+ * A copy of `value` if it is a DOMMatrix or DOMMatrixReadOnly, as the structured clone
+ * algorithm makes one (both are [Serializable]); otherwise undefined.
+ */
+export function cloneMatrix(value: object): DOMMatrixReadOnly | undefined {
+  return cloneMatrixValue(value);
 }
 
 export class DOMMatrix extends DOMMatrixReadOnly {

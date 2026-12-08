@@ -195,3 +195,110 @@ it("sizes the root element's client area to the viewport", () => {
   expect([root.clientWidth, root.clientHeight]).toEqual([640, 480]);
   expect([window.visualViewport.width, window.visualViewport.height]).toEqual([640, 480]);
 });
+
+// Chromium: DOMRect(ReadOnly), DOMPoint(ReadOnly), DOMQuad and DOMMatrix(ReadOnly) are
+// [Serializable]; a clone keeps the interface and the values, not expandos.
+it("structured-clones the geometry interfaces with their values, as Chromium", async () => {
+  const window = new Window();
+  const { DOMQuad, DOMRectReadOnly, DOMPointReadOnly, DOMMatrixReadOnly } = window;
+  const clone = (window as unknown as { structuredClone: typeof structuredClone }).structuredClone;
+
+  expect(clone.length).toBe(1);
+  expect([
+    clone(new DOMRect(1, 2, 3, 4)).width,
+    clone(new DOMMatrix("scale(2)")).a,
+    clone(new DOMPoint(1, 2)).y
+  ]).toEqual([3, 2, 2]);
+
+  const rect = new DOMRect(1, 2, -3, 4);
+  (rect as unknown as Record<string, unknown>).expando = 1;
+  const rectCopy = clone(rect);
+  expect(rectCopy).toBeInstanceOf(DOMRect);
+  expect(rectCopy).not.toBe(rect);
+  expect(rectCopy.toJSON()).toEqual(rect.toJSON());
+  expect(Object.keys(rectCopy)).toEqual([]);
+  const readOnlyRect = clone(new DOMRectReadOnly(5, 6, 7, NaN));
+  expect(Object.getPrototypeOf(readOnlyRect)).toBe(DOMRectReadOnly.prototype);
+  expect([readOnlyRect.x, readOnlyRect.height]).toEqual([5, NaN]);
+
+  const point = clone(new DOMPoint(1, 2, 3, 4));
+  expect(point).toBeInstanceOf(DOMPoint);
+  expect(point.toJSON()).toEqual({ x: 1, y: 2, z: 3, w: 4 });
+  const readOnlyPoint = clone(new DOMPointReadOnly(-0, 2));
+  expect(Object.getPrototypeOf(readOnlyPoint)).toBe(DOMPointReadOnly.prototype);
+  expect(Object.is(readOnlyPoint.x, -0)).toBe(true);
+
+  const quad = new DOMQuad({ x: 1 }, { y: 2 }, { z: 3 }, { w: 4 });
+  quad.p1.x = 9;
+  const quadCopy = clone(quad);
+  expect(quadCopy).toBeInstanceOf(DOMQuad);
+  expect(quadCopy.p1).not.toBe(quad.p1);
+  expect(quadCopy.toJSON()).toEqual(quad.toJSON());
+  expect(quadCopy.p1).toBeInstanceOf(DOMPoint);
+
+  const matrix3D = new DOMMatrix("translateZ(5px) rotate(30deg)");
+  const matrixCopy = clone(matrix3D);
+  expect(matrixCopy).toBeInstanceOf(DOMMatrix);
+  expect([matrixCopy.is2D, matrixCopy.m43]).toEqual([false, 5]);
+  expect(matrixCopy.toFloat64Array()).toEqual(matrix3D.toFloat64Array());
+  const readOnlyMatrix = clone(new DOMMatrixReadOnly([1, 2, 3, 4, 5, 6]));
+  expect(Object.getPrototypeOf(readOnlyMatrix)).toBe(DOMMatrixReadOnly.prototype);
+  expect([readOnlyMatrix.is2D, readOnlyMatrix.f]).toEqual([true, 6]);
+
+  // Inside other values: one clone per original, cycles kept, other values untouched.
+  const shared = new DOMPoint(7, 8);
+  const graph: Record<string, unknown> = {
+    list: [shared, 1, { shared }],
+    map: new Map<unknown, unknown>([
+      [shared, "key"],
+      ["value", new DOMRect(0, 0, 10, 10)]
+    ]),
+    set: new Set([shared, "x"]),
+    date: new Date(0),
+    bytes: new Uint8Array([1, 2])
+  };
+  graph.self = graph;
+  const copy = clone(graph) as typeof graph & {
+    list: [DOMPoint, number, { shared: DOMPoint }];
+    map: Map<unknown, unknown>;
+    set: Set<unknown>;
+  };
+  const sharedCopy = copy.list[0];
+  expect(sharedCopy).toBeInstanceOf(DOMPoint);
+  expect(sharedCopy.toJSON()).toEqual(shared.toJSON());
+  expect(copy.list[2].shared).toBe(sharedCopy);
+  expect([...copy.map.keys()]).toEqual([sharedCopy, "value"]);
+  expect((copy.map.get("value") as DOMRect).width).toBe(10);
+  expect([...copy.set]).toEqual([sharedCopy, "x"]);
+  expect(copy.self).toBe(copy);
+  expect(copy.date).toEqual(new Date(0));
+  expect(copy.bytes).toEqual(new Uint8Array([1, 2]));
+
+  const error = clone(new Error("x", { cause: new DOMPoint(1, 2) }));
+  expect((error.cause as DOMPoint).y).toBe(2);
+
+  // The walk reads no getter: each runs once, as the host clone runs it.
+  let reads = 0;
+  let mapReads = 0;
+  const withGetters = clone({
+    get counted() {
+      reads++;
+      return { rect: new DOMRect(1, 2, 3, 4) };
+    },
+    get map() {
+      return mapReads++ === 0 ? new Map([[1, 2]]) : {};
+    }
+  }) as { counted: unknown; map: Map<number, number> };
+  expect([reads, mapReads]).toEqual([1, 1]);
+  expect(withGetters.map.get(1)).toBe(2);
+
+  // postMessage clones the same way.
+  const received = new Promise<unknown>((resolve) =>
+    window.addEventListener("message", (event) => resolve((event as unknown as MessageEvent).data))
+  );
+  window.postMessage({ rect: new DOMRect(1, 2, 3, 4) }, "*");
+  const data = (await received) as { rect: DOMRect };
+  expect(data.rect).toBeInstanceOf(DOMRect);
+  expect(data.rect.height).toBe(4);
+  window.close();
+});
