@@ -3183,6 +3183,63 @@ fn nth_child_of_restyles_siblings_in_quirks_mode_and_shadow_roots() {
     }
 }
 
+/// A tree removed after a child was inserted into it, before any flush styled that
+/// child: the removal's `:has()` invalidation still walks the children after it.
+#[test]
+fn has_removal_walks_past_children_no_flush_styled() {
+    const CSS: &str = ".a:has(.b) { text-decoration-line: underline }";
+    let html = "<div id=root class=a><span><b id=s><u class=b></u></b></span></div>";
+    let mut store = parse_html_document(html).unwrap();
+    let mut engine = StyleEngine::new(1024, 768);
+    engine.set_author_sheets(vec![CSS.to_owned()]);
+    assert_matches_fresh_with(&mut store, &mut engine, CSS, "initial");
+    let (root, s) = (by_id(&store, "root"), by_id(&store, "s"));
+    assert_eq!(
+        engine
+            .value(&store, root, "text-decoration-line")
+            .as_deref(),
+        Some("underline")
+    );
+    let first = store.node(s).unwrap().first_child;
+    let i = store.create_element("i");
+    store.insert_before(s, i, first).unwrap();
+    let span = store.node(s).unwrap().parent.unwrap();
+    store.remove_child(span, s).unwrap();
+    assert_matches_fresh_with(&mut store, &mut engine, CSS, "removed");
+    assert_eq!(
+        engine
+            .value(&store, root, "text-decoration-line")
+            .as_deref(),
+        Some("none")
+    );
+}
+
+/// The removal's walk reads `:empty` as of the last flush too: the removed `p` gained
+/// a child after it left, which no flush synced. Its earlier sibling makes Stylo check
+/// whether the removed element matched `p:empty` itself.
+#[test]
+fn has_removal_reads_empty_as_last_styled() {
+    const CSS: &str = "section:has(p:empty) { column-count: 2 }";
+    let html = "<section id=s><div id=d><b></b><p id=p></p></div></section>";
+    let mut store = parse_html_document(html).unwrap();
+    let mut engine = StyleEngine::new(1024, 768);
+    engine.set_author_sheets(vec![CSS.to_owned()]);
+    assert_matches_fresh_with(&mut store, &mut engine, CSS, "initial");
+    let (s, d, p) = (by_id(&store, "s"), by_id(&store, "d"), by_id(&store, "p"));
+    assert_eq!(
+        engine.value(&store, s, "column-count").as_deref(),
+        Some("2")
+    );
+    let i = store.create_element("i");
+    store.append_child(p, i).unwrap();
+    store.remove_child(d, p).unwrap();
+    assert_matches_fresh_with(&mut store, &mut engine, CSS, "removed");
+    assert_eq!(
+        engine.value(&store, s, "column-count").as_deref(),
+        Some("auto")
+    );
+}
+
 /// A `:has()` in `:nth-last-child(of)` that starts matching on an element the rule
 /// can't style (a `div` among `li`s) moves its siblings' indices.
 #[test]

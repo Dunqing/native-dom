@@ -78,6 +78,13 @@ the flush free would not move browser-mode wall time measurably.
   the anchor itself, so every anchor it reaches under such a parent restyles its
   siblings too. A shadow root's children have no parent element to flag, so there
   every child counts.
+- **A removal is invalidated against the tree as last styled.** Nodes inserted
+  into a tree after it left the document have no style entry until it is inserted
+  again, and the tree's elements keep the attributes and `:empty` of their last
+  sync. The `:has()` invalidation of its removal walks the tree as it was last
+  styled: those nodes are skipped, not taken as the end of their sibling list, and
+  `:empty` reads the synced bit while removals are invalidated (every connected
+  element is synced by then, so the bit is current there).
 - **Slots are assigned before the sync.** The sync marks flat-tree ancestors
   dirty, and the previous flush's assignment could make a slotted node that moved
   around its host its host's ancestor, a cycle.

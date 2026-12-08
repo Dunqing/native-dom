@@ -314,6 +314,25 @@ impl<'a> SN<'a> {
             .filter(|n| n.id == id)
             .map(SN)
     }
+    /// The first node from `id` on, in one sibling direction, that has an entry. Only a
+    /// tree that left the document before the flush that would sync it holds nodes
+    /// without one: nodes inserted into it since, which no style saw. The `:has()`
+    /// invalidation of its removal walks it as it was when last styled, so it skips
+    /// them rather than stopping at them, which hid their later siblings.
+    fn lookup_from(&self, mut id: Option<NodeId>, forward: bool) -> Option<Self> {
+        while let Some(current) = id {
+            if let Some(found) = self.lookup(Some(current)) {
+                return Some(found);
+            }
+            let node = self.store().node(current).ok()?;
+            id = if forward {
+                node.next_sibling
+            } else {
+                node.previous_sibling
+            };
+        }
+        None
+    }
     pub(crate) fn sty(&self) -> &'a StyNode {
         self.0.el.as_deref().expect("element has no style node")
     }
@@ -383,22 +402,22 @@ impl<'a> TNode for SN<'a> {
         self.dom_parent()
     }
     fn first_child(&self) -> Option<Self> {
-        self.lookup(self.node().first_child)
+        self.lookup_from(self.node().first_child, true)
     }
     fn last_child(&self) -> Option<Self> {
-        self.lookup(self.node().last_child)
+        self.lookup_from(self.node().last_child, false)
     }
     fn prev_sibling(&self) -> Option<Self> {
         if let Some(links) = self.old_links() {
             return self.lookup(links.prev);
         }
-        self.lookup(self.node().previous_sibling)
+        self.lookup_from(self.node().previous_sibling, false)
     }
     fn next_sibling(&self) -> Option<Self> {
         if let Some(links) = self.old_links() {
             return self.lookup(links.next);
         }
-        self.lookup(self.node().next_sibling)
+        self.lookup_from(self.node().next_sibling, true)
     }
     fn owner_doc(&self) -> Self::ConcreteDocument {
         self.lookup(Some(self.store().document_node()))
@@ -590,6 +609,13 @@ impl selectors::Element for SN<'_> {
         false
     }
     fn is_empty(&self) -> bool {
+        if !self.shared().removed.get().is_null() {
+            // Removals are being invalidated, which sees each tree as it was last
+            // styled: a tree that left before its sync can have gained children since.
+            // Every element in the document was synced before this, so the bit is
+            // current there.
+            return self.sty().empty_at_sync();
+        }
         let mut child = self.node().first_child;
         while let Some(id) = child {
             let node = self.store().node(id).unwrap();
