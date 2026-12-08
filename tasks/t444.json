@@ -16,7 +16,8 @@
     "t431",
     "t432",
     "t442",
-    "t443"
+    "t443",
+    "t234"
   ],
   "files": [
     "packages/runtime/src/layout/{layout.ts:135-176,651-713,804-817,904-948,rendering.ts:538-557,observers.ts:425-442,593-602}",
