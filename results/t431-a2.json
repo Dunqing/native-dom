@@ -1,0 +1,27 @@
+{
+  "task": "t431",
+  "attempt": 2,
+  "status": "landed",
+  "sha": "b1d2663",
+  "wip_branch": "wip/perf-2-t431-r9 (= main b1d2663); stale copies for cleanup: wip/perf-2-t431-r7 (55a9b72, superseded known-failures approach), wip/perf-2-t431-r8 (7340569, before review fixes), plus r1..r6 and wip/perf-2-t431 from attempt 1",
+  "gate": "Full AGENTS.md gate on b1d2663 (rebased on main 93532ee): fmt, check, typecheck, test (runtime 772 passed/69 skipped, vitest 109, jest-environment 26, vitest-environment 74, native-core 187), build, pack:js:check, test:consumer, layout build + package tests (runtime 841), release:packages:pack: all pass. No native-core, Cargo or workspace-config change. happy-dom upstream on b1d2663: exit 0, 0 unexpected (report changed only in timestamp and a timing value in an expected-fail message, not committed). WPT not rerun: attempt 1 ran the full manifest on b4c2abcb; the rebase brought no test-record changes and the new commit changes only the Vitest environment (the WPT worker still installs reportError). CI disabled until release, not run.",
+  "summary": [
+    "VueUse cause: Window's operations became own properties ([Global]), so the Vitest environment's populateWindowGlobals installed every one as a global, reportError included (Vitest's key list lacks it; base 5cefd8b never installed it). VueUse's useAsyncState defaults onError to globalThis.reportError, so 4 tests' rejections became error events that reached Vitest as unhandled errors. Real Chromium (Vitest 5 browser mode, Playwright Chromium, vueuse 6680e578) reports the same 4 errors (19/19 tests pass), so it is a Chromium match, but docs/design/defaults.md already recorded the decision to keep reportError off the Vitest environment global (as Vitest's jsdom environment does; React's default error reporting also prefers a global reportError).",
+    "Fix (b1d2663, fix(vitest): leave reportError off the environment global): the Vitest environment passes keysLeftOff={reportError} to installWindowGlobals; other callers (the WPT runner) still install it. Regression test in packages/vitest/src/index.test.ts (fails without the fix). defaults.md paragraph corrected: the Jest environment has installed reportError since before this branch (checked on 5cefd8b; Mantine passes with it), and register() installs it too. VueUse needs no new known failures: 925/932 on both sides.",
+    "VueUse A/B, release+layout packed installs, one warmup + one timed run per install, reinstall per run, peak PSS of the process tree every 250 ms. vs main 93532ee (parent after rebase), head 7340569 (= b1d2663 for the Vitest environment), 10 runs per side in rotated pairs/ABBA: wall base mean 25.38 s (range 23.39-27.89), head 25.55 s (+0.7%, range 24.25-27.73); peak PSS base 651 MB (645-657), head 658 MB (642-686), within the A/A install spread. vs 5cefd8b with b4c2abcb's runtime, 3 rounds: wall 24.75 vs 25.22 s, PSS 667 vs 662 MB. No regression.",
+    "Mantine A/B from attempt 1 stands (5cefd8b vs b4c2abcb, 3 rounds: peak PSS base 2163-2375 MB, head 2113-2205 MB; wall base 264-296 s, head 258-278 s); the rebase and this fix don't change the Jest environment. Screen 93532ee vs 7340569 (3 runs): same profile as attempt 1 (env-setup jsBytesPerFile +8.0%, import-runtime JS allocated +3.5% / retained +2.9%), no new counter changes.",
+    "code-review (medium) on the new diff: fixed the review's must-fix ones (exclusion scoped to the Vitest setup path so the WPT worker keeps reportError; doc wording about window.reportError in the environment); the review's 'follow Chromium and install it' and 'Jest/Vitest differ' points are a design question for the dispatcher (below)."
+  ],
+  "questions": [
+    "reportError: Chromium browser mode has a global reportError (and reports VueUse's 4 errors); native-dom keeps the recorded defaults.md decision (off in Vitest, like jsdom), while the Jest environment and register() install it. Should the three be made consistent, and which way? Off everywhere matches jsdom and React suites' expectations; on everywhere matches Chromium and would need VueUse's 4 useAsyncState tests recorded as Chromium matches."
+  ],
+  "gotchas": [
+    "A Chromium check of a real-world suite file is quick: a throwaway vitest config in the suite checkout with @vitest/browser-playwright, launchOptions.executablePath /opt/pw-browsers/chromium, and the suite's resolve.alias entries copied over.",
+    "installWindowGlobals is shared by the Vitest environment and the WPT worker (packages/bench/src/wpt/worker.ts); a filter added to populateWindowGlobals reaches WPT too.",
+    "Single VueUse A/B rounds swing by 2-3 s in this container (4 CPUs); the first 4 pairs against 93532ee looked like +6%, 12 more ABBA runs reversed it. Use 8+ runs per side."
+  ],
+  "follow_ups": [
+    "Decide whether reportError should be consistent across the Vitest environment, the Jest environment and register() (question above).",
+    "Attempt 1's follow-ups still stand (document named properties, document.all, XPathResult/evaluate, GlobalEventHandlers placement, cookie edge cases, CharacterData members on Text/Comment, remaining Window attributes as own properties)."
+  ]
+}
