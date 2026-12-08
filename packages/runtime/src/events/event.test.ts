@@ -1181,6 +1181,48 @@ it("runs only the handlers an interface defines, as Chromium 158", () => {
   expect(calls).toEqual(["freeze", "webkitAnimationEnd"]);
 });
 
+it("retargets an internal relatedTarget under an own getter, as Chromium 158", () => {
+  // @ariakit/test shadows event members with own getter-only properties; dispatch
+  // retargets the internal relatedTarget and listeners see the own getter.
+  const window = new Window();
+  const { document } = window;
+  document.body.innerHTML = "<div id=host></div><button id=btn></button>";
+  const host = document.getElementById("host")!;
+  const button = document.getElementById("btn")!;
+  const root = host.attachShadow({ mode: "open" });
+  root.innerHTML = "<span id=a>a</span><span id=b>b</span>";
+  const a = root.getElementById("a")!;
+  const b = root.getElementById("b")!;
+  const log: string[] = [];
+  const name = (target: unknown) => (target as { id?: string } | null)?.id ?? String(target);
+  for (const [label, target] of [
+    ["doc", document],
+    ["root", root],
+    ["host", host]
+  ] as const) {
+    for (const type of ["mouseover", "focusin"]) {
+      target.addEventListener(type, (event) => {
+        const related = (event as unknown as MouseEvent).relatedTarget;
+        log.push(`${type}:${label}:${name(event.target)}:${name(related)}`);
+      });
+    }
+  }
+  for (const [Ctor, type] of [
+    [window.MouseEvent, "mouseover"],
+    [window.FocusEvent, "focusin"]
+  ] as const) {
+    expect(typeof Object.getOwnPropertyDescriptor(Ctor.prototype, "relatedTarget")?.get).toBe(
+      "function"
+    );
+    const event = new Ctor(type, { bubbles: true, composed: true, relatedTarget: b as never });
+    expect(Object.keys(event)).not.toContain("relatedTarget");
+    Object.defineProperty(event, "relatedTarget", { configurable: true, get: () => button });
+    expect(() => a.dispatchEvent(event)).not.toThrow();
+    expect([event.target, event.relatedTarget]).toEqual([null, button]);
+  }
+  expect(log).toEqual(["mouseover:root:a:btn", "focusin:root:a:btn"]);
+});
+
 it("retargets relatedTarget and stops the path at its host, as Chromium 158", () => {
   const window = new Window();
   const { document } = window;

@@ -68,6 +68,10 @@ Dispatch follows the DOM Standard's path and Chromium agrees:
   `null` when that is in a shadow tree (the Standard's clearTargets): a composed event
   from inside a host leaves `target` at the host, a non-composed one `null`, so a closed
   tree's nodes don't leak.
+- `relatedTarget`, like `target`, is a prototype getter over an internal slot, which
+  dispatch retargets. Test helpers such as `@ariakit/test` shadow event members with own
+  getter-only properties; dispatch never assigns the public property, so they keep
+  working, and listeners see the helper's value, as in Chromium.
 
 ## Shadow hosts
 

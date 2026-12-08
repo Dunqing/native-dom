@@ -103,7 +103,9 @@ export class MouseEvent extends UIEvent {
   readonly metaKey: boolean;
   readonly movementX: number;
   readonly movementY: number;
-  readonly relatedTarget: EventTarget | null;
+  // A prototype accessor over an internal slot, as in Chromium: dispatch retargets the
+  // slot, so a test helper that shadows relatedTarget with an own getter keeps working.
+  #relatedTarget: EventTarget | null;
   readonly screenX: number;
   readonly screenY: number;
   readonly shiftKey: boolean;
@@ -112,7 +114,7 @@ export class MouseEvent extends UIEvent {
     super(type, init);
     const options = init ?? ({} as MouseEventInit);
     this.altKey = options.altKey ?? false;
-    this.relatedTarget = options.relatedTarget ?? null;
+    this.#relatedTarget = options.relatedTarget ?? null;
     this.button = options.button ?? 0;
     this.buttons = options.buttons ?? 0;
     this.clientX = options.clientX ?? 0;
@@ -128,12 +130,16 @@ export class MouseEvent extends UIEvent {
     recordExtraModifiers(this, options as Record<string, unknown>);
   }
 
+  get relatedTarget(): EventTarget | null {
+    return this.#relatedTarget;
+  }
+
   override _relatedTargetForDispatch(): EventTarget | null {
-    return this.relatedTarget;
+    return this.#relatedTarget;
   }
 
   override _setRelatedTargetForDispatch(relatedTarget: EventTarget | null): void {
-    (this as Mutable<MouseEvent>).relatedTarget = relatedTarget;
+    this.#relatedTarget = relatedTarget;
   }
 
   getModifierState(keyArg: string): boolean {
@@ -173,7 +179,7 @@ export class MouseEvent extends UIEvent {
     self.shiftKey = Boolean(shiftKey);
     self.metaKey = Boolean(metaKey);
     self.button = (Number(button) << 16) >> 16;
-    self.relatedTarget = relatedTarget;
+    this.#relatedTarget = relatedTarget;
   }
 
   get x(): number {
@@ -403,20 +409,25 @@ export class BeforeInputEvent extends InputEvent {
 }
 
 export class FocusEvent extends UIEvent {
-  readonly relatedTarget: EventTarget | null;
+  // A prototype accessor over an internal slot, as on MouseEvent.
+  #relatedTarget: EventTarget | null;
 
   constructor(type: string, init?: FocusEventInit | null) {
     super(type, init);
     const options = init ?? ({} as FocusEventInit);
-    this.relatedTarget = options.relatedTarget ?? null;
+    this.#relatedTarget = options.relatedTarget ?? null;
+  }
+
+  get relatedTarget(): EventTarget | null {
+    return this.#relatedTarget;
   }
 
   override _relatedTargetForDispatch(): EventTarget | null {
-    return this.relatedTarget;
+    return this.#relatedTarget;
   }
 
   override _setRelatedTargetForDispatch(relatedTarget: EventTarget | null): void {
-    (this as Mutable<FocusEvent>).relatedTarget = relatedTarget;
+    this.#relatedTarget = relatedTarget;
   }
 }
 
