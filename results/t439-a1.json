@@ -1,0 +1,23 @@
+{
+  "task": "t439",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "c1563a4",
+  "base": "7236312",
+  "gate": "passed on f7b0e27 (same tree as c1563a4; main unmoved at push): cargo fmt --check, pnpm -w check, typecheck, test, build, pack:js:check, test:consumer, layout binding build + package tests (vitest 187/187), release:packages:pack (packages/vitest is published). No native-core change.",
+  "summary": [
+    "Cause: Vitest's main process reads `@vitest-environment` docblocks for every pool but the browser's (getSpecificationDocblock, cached on spec._docblock) and lets them replace the project's environment; nativeDomBrowser() disables browser mode, so a happy-dom/jsdom/node docblock won.",
+    "Fix: keepProjectEnvironment() in packages/vitest/src/browser/vitest-internals.ts, called from the plugin's configureVitest, wraps project.createSpecification and makes _docblock an accessor that keeps the project's environment (options null -> project environmentOptions) and the docblock's @module-tags; survives watch-mode invalidateDocblock. No warning, matching Chromium mode.",
+    "Reproduced first: new fixture test/browser-fixture/environment-docblock.test.ts (`@vitest-environment node`) failed the in-process run with 'window is not defined'; passes after. Plus a unit test of the accessor. README (packages/vitest, 'The plugin sets') documents it.",
+    "The happy-dom docblock from the fate repro wasn't run directly (happy-dom isn't installed for packages/vitest); the node docblock goes through the same Vitest path."
+  ],
+  "gotchas": [
+    "Vitest's docblock regex matches anywhere in a test file, comments included: a test file mentioning '@vitest-environment happy-dom' in a comment switches itself to happy-dom (hit while writing the unit test; reworded).",
+    "Fresh container: pnpm -w build cold took most of the time (Rust from scratch)."
+  ],
+  "follow_ups": [
+    "Recheck the fate trial (wip/athena-crisis-trial) repro research/athena-crisis/fate/repro/docblock-env.test.ts against main c1563a4 in batch review t435.",
+    "CI is disabled until the release: nothing ran in CI for this push."
+  ],
+  "wip_branch": "wip/perf-2-t439"
+}
