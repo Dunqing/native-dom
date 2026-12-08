@@ -5351,16 +5351,17 @@
     ]
   },
   "custom-elements/connected-callbacks-html-fragment-parsing.html": {
-    "pass": [],
-    "fail": [
+    "pass": [
       "Inserting a custom element into a cloned document using HTML fragment parsing must enqueue a custom element upgrade reaction, not synchronously invoke its constructor",
       "Inserting a custom element into a document created by createHTMLDocument using HTML fragment parsing must enqueue a custom element upgrade reaction, not synchronously invoke its constructor",
       "Inserting a custom element into a new document using HTML fragment parsing must enqueue a custom element upgrade reaction, not synchronously invoke its constructor",
       "Inserting a custom element into an HTML document created by createDocument using HTML fragment parsing must enqueue a custom element upgrade reaction, not synchronously invoke its constructor",
-      "Inserting a custom element into an HTML document fetched by XHR using HTML fragment parsing must enqueue a custom element upgrade reaction, not synchronously invoke its constructor",
       "Inserting a custom element into the document of an iframe using HTML fragment parsing must enqueue a custom element upgrade reaction, not synchronously invoke its constructor",
       "Inserting a custom element into the document of the template elements using HTML fragment parsing must enqueue a custom element upgrade reaction, not synchronously invoke its constructor",
       "Inserting a custom element into the document using HTML fragment parsing must enqueue a custom element upgrade reaction, not synchronously invoke its constructor"
+    ],
+    "fail": [
+      "Inserting a custom element into an HTML document fetched by XHR using HTML fragment parsing must enqueue a custom element upgrade reaction, not synchronously invoke its constructor"
     ]
   },
   "custom-elements/connected-callbacks-template.html": 1,
@@ -5430,16 +5431,7 @@
     ]
   },
   "custom-elements/CustomElementRegistry-constructor-and-callbacks-are-held-strongly.html": 5,
-  "custom-elements/CustomElementRegistry-getName.html": {
-    "pass": [
-      "customElements.getName must return null when the registry does not contain an entry with the given constructor",
-      "customElements.getName returns the name of the entry with the given customized built in constructor when there is a matching entry."
-    ],
-    "fail": [
-      "customElements.getName must throw when the element interface is not a constructor",
-      "customElements.getName returns the name of the entry with the given constructor when there is a matching entry."
-    ]
-  },
+  "custom-elements/CustomElementRegistry-getName.html": 4,
   "custom-elements/CustomElementRegistry.html": 46,
   "custom-elements/customized-built-in-constructor-exceptions.html": 5,
   "custom-elements/disconnected-callbacks.html": {
@@ -5686,20 +5678,7 @@
       "Applies parent/child relationship of \"tree\"/\"treeitem\" via Element Internals"
     ]
   },
-  "custom-elements/enqueue-custom-element-callback-reactions-inside-another-callback.html": {
-    "pass": [
-      "Setting an observed attribute on an element with attributeChangedCallback while it has a connectedCallback in its custom element reaction queue must not result in connectedCallback getting invoked before the attribute change completes"
-    ],
-    "fail": [
-      "Adopting an element with adoptingCallback while it has a connectedCallback in its custom element reaction queue must result in connectedCallback getting invoked before the adoption completes",
-      "Adopting an element without adoptingCallback while it has a connectedCallback in its custom element reaction queue must not result in connectedCallback getting invoked before the adoption completes",
-      "Connecting a element with connectedCallback while it has a disconnectedCallback in its custom element reaction queue must result in disconnectedCallback getting invoked before the insertion completes",
-      "Connecting an element without connectedCallback while it has a disconnectedCallback in its custom element reaction queue must not result in disconnectedCallback getting invoked before the insertion completes",
-      "Disconnecting an element with disconnectedCallback while it has a connectedCallback in its custom element reaction queue must result in connectedCallback getting invoked before the removal completes",
-      "Disconnecting an element without disconnectedCallback while it has a connectedCallback in its custom element reaction queue must not result in connectedCallback getting invoked before the removal completes",
-      "Setting an observed attribute on an element with attributeChangedCallback while it has a connectedCallback in its custom element reaction queue must result in connectedCallback getting invoked before the attribute change completes"
-    ]
-  },
+  "custom-elements/enqueue-custom-element-callback-reactions-inside-another-callback.html": 8,
   "custom-elements/form-associated/disabled-delegatesFocus.html": 1,
   "custom-elements/form-associated/ElementInternals-behavior-accessibility.tentative.html": {
     "pass": [],
@@ -5708,15 +5687,7 @@
     ]
   },
   "custom-elements/form-associated/ElementInternals-form.html": 2,
-  "custom-elements/form-associated/ElementInternals-labels.html": {
-    "pass": [
-      "ElementInternals.labels should throw NotSupportedError if the target element is not a form-associated custom element",
-      "LABEL click"
-    ],
-    "fail": [
-      "LABEL association"
-    ]
-  },
+  "custom-elements/form-associated/ElementInternals-labels.html": 3,
   "custom-elements/form-associated/ElementInternals-NotSupportedError.html": 1,
   "custom-elements/form-associated/ElementInternals-setFormValue-nullish-value.html": {
     "pass": [
@@ -5834,11 +5805,11 @@
   "custom-elements/form-associated/form-elements-namedItem.html": 3,
   "custom-elements/form-associated/form-reset-callback.html": {
     "pass": [
-      "form.reset() should trigger formResetCallback"
+      "form.reset() should trigger formResetCallback",
+      "form.reset(): formResetCallback is called synchronously at the end of form reset, with custom element reaction timing, *after* built-in form control reset algorithms run."
     ],
     "fail": [
-      "Clicking a reset button invokes formResetCallback in a microtask",
-      "form.reset(): formResetCallback is called synchronously at the end of form reset, with custom element reaction timing, *after* built-in form control reset algorithms run."
+      "Clicking a reset button invokes formResetCallback in a microtask"
     ]
   },
   "custom-elements/form-associated/form-upgrade-reactions.html": {
@@ -6115,22 +6086,7 @@
       "value on HTMLSelectElement must enqueue connectedCallback when cloning a custom element into selectedcontent"
     ]
   },
-  "custom-elements/reactions/HTMLTableElement.html": {
-    "pass": [
-      "caption on HTMLTableElement must enqueue connectedCallback when inserting a custom element",
-      "caption on HTMLTableElement must enqueue disconnectedCallback when removing a custom element",
-      "deleteCaption() on HTMLTableElement must enqueue disconnectedCallback when removing a custom element",
-      "deleteRow() on HTMLTableElement must enqueue disconnectedCallback when removing a custom element",
-      "deleteTFoot() on HTMLTableElement must enqueue disconnectedCallback when removing a custom element",
-      "deleteTHead() on HTMLTableElement must enqueue disconnectedCallback when removing a custom element",
-      "tFoot on HTMLTableElement must enqueue disconnectedCallback when removing a custom element",
-      "tHead on HTMLTableElement must enqueue disconnectedCallback when removing a custom element"
-    ],
-    "fail": [
-      "tFoot on HTMLTableElement must enqueue connectedCallback when inserting a custom element",
-      "tHead on HTMLTableElement must enqueue connectedCallback when inserting a custom element"
-    ]
-  },
+  "custom-elements/reactions/HTMLTableElement.html": 10,
   "custom-elements/reactions/HTMLTableRowElement.html": 1,
   "custom-elements/reactions/HTMLTableSectionElement.html": 2,
   "custom-elements/reactions/HTMLTitleElement.html": 1,
@@ -6309,27 +6265,7 @@
       "upgrade should upgrade a candidate element when called on a shadow root with an association"
     ]
   },
-  "custom-elements/registries/define-customized-builtins.html": {
-    "pass": [
-      "If extends is a-.-_, should throw a NotSupportedError",
-      "If extends is a-0123456789, should throw a NotSupportedError",
-      "If extends is a-a, should throw a NotSupportedError",
-      "If extends is a-漢字, should throw a NotSupportedError",
-      "If extends is a-𠀋, should throw a NotSupportedError",
-      "If extends is aa-, should throw a NotSupportedError",
-      "If extends is aa-a, should throw a NotSupportedError"
-    ],
-    "fail": [
-      "If extends is a-, should throw a NotSupportedError",
-      "If extends is bgsound, should throw a NotSupportedError",
-      "If extends is blink, should throw a NotSupportedError",
-      "If extends is elementnametobeunknownelement, should throw a NotSupportedError",
-      "If extends is isindex, should throw a NotSupportedError",
-      "If extends is multicol, should throw a NotSupportedError",
-      "If extends is nextid, should throw a NotSupportedError",
-      "If extends is spacer, should throw a NotSupportedError"
-    ]
-  },
+  "custom-elements/registries/define-customized-builtins.html": 15,
   "custom-elements/registries/define.html": 70,
   "custom-elements/registries/Document-createElement.html": {
     "pass": [
@@ -6889,25 +6825,9 @@
       "shadowRootCustomElementRegistry reflects as string"
     ]
   },
-  "custom-elements/registries/upgrade.html": {
-    "pass": [
-      "Elements inside a template contents DocumentFragment node",
-      "Two elements as children of the upgraded node",
-      "Two elements as descendants of the upgraded node",
-      "Upgrading an element directly (example from the spec)"
-    ],
-    "fail": [
-      "Two elements as shadow-including descendants (and not descendants) of the upgraded node"
-    ]
-  },
+  "custom-elements/registries/upgrade.html": 5,
   "custom-elements/registries/valid-custom-element-names.html": 2371,
-  "custom-elements/shadow-descendant-lifecycle-order.html": {
-    "pass": [],
-    "fail": [
-      "A failed upgrade does not skip shadow descendants or following siblings",
-      "Upgrade, connection, removal, and adoption visit closed and nested shadow trees before light children"
-    ]
-  },
+  "custom-elements/shadow-descendant-lifecycle-order.html": 2,
   "custom-elements/state/ElementInternals-states.html": 4,
   "custom-elements/state/state-css-selector-nth-of.html": 3,
   "custom-elements/state/state-css-selector-shadow-dom.html": 3,
@@ -11279,19 +11199,7 @@
       "(harness)"
     ]
   },
-  "dom/nodes/moveBefore/custom-element-move-reactions.html": {
-    "pass": [
-      "Reactions to atomic move are called in order of element, not in order of operation",
-      "When connectedCallback is not defined, no crash",
-      "When connectedMoveCallback is defined, it is called instead of disconnectedCallback/connectedCallback",
-      "When disconnectedCallback is not defined, no crash",
-      "the disconnected/connected callbacks should be called when no other callback is defined",
-      "the element should stay connected during the callbacks"
-    ],
-    "fail": [
-      "connectedMove runs when custom element is nested within a shadow root"
-    ]
-  },
+  "dom/nodes/moveBefore/custom-element-move-reactions.html": 7,
   "dom/nodes/moveBefore/dialog-moveBefore-shadow-root.html": {
     "pass": [
       "moveBefore of a shadow host containing an open non-modal dialog updates :focus-within",

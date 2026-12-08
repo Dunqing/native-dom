@@ -3,7 +3,7 @@
     "repository": "https://github.com/web-platform-tests/wpt",
     "commit": "9b7a0c053ee44a9dac18000b6872596e5ff024ca"
   },
-  "generatedAt": "2026-12-04T11:35:05.848Z",
+  "generatedAt": "2026-12-08T02:35:51.547Z",
   "skippedFiles": {
     "reason": "XHTML tests need an XML parser for the test page",
     "count": 58
@@ -11,14 +11,14 @@
   "environments": {
     "native-dom": {
       "dom": "native-dom",
-      "durationMs": 1632428,
+      "durationMs": 1678899,
       "totals": {
         "files": 3011,
         "subtests": 120440,
-        "pass": 104756,
+        "pass": 104788,
         "needs-layout": 387,
         "needs-navigation": 1274,
-        "real-gap": 13235,
+        "real-gap": 13203,
         "harness-limitation": 788,
         "unexpected": 0,
         "pass-record": 0,
@@ -52,10 +52,10 @@
         "custom-elements": {
           "files": 204,
           "subtests": 4728,
-          "pass": 3975,
+          "pass": 4006,
           "needs-layout": 0,
           "needs-navigation": 31,
-          "real-gap": 650,
+          "real-gap": 619,
           "harness-limitation": 72,
           "unexpected": 0,
           "pass-record": 0,
@@ -76,10 +76,10 @@
         "dom/nodes": {
           "files": 369,
           "subtests": 10790,
-          "pass": 8482,
+          "pass": 8483,
           "needs-layout": 10,
           "needs-navigation": 596,
-          "real-gap": 1691,
+          "real-gap": 1690,
           "harness-limitation": 11,
           "unexpected": 0,
           "pass-record": 0,
@@ -7330,27 +7330,15 @@
           "harness": "TIMEOUT",
           "harnessMessage": "runner timeout",
           "subtests": 8,
-          "pass": 0,
+          "pass": 7,
           "failureCounts": {
-            "real-gap": 8
+            "real-gap": 1
           },
           "failureSamples": [
             {
-              "name": "Inserting a custom element into the document using HTML fragment parsing must enqueue a custom element upgrade reaction, not synchronously invoke its constructor",
+              "name": "Inserting a custom element into an HTML document fetched by XHR using HTML fragment parsing must enqueue a custom element upgrade reaction, not synchronously invoke its constructor",
               "status": "FAIL",
-              "message": "assert_equals: expected 1 but got 2",
-              "classification": "real-gap"
-            },
-            {
-              "name": "Inserting a custom element into the document of the template elements using HTML fragment parsing must enqueue a custom element upgrade reaction, not synchronously invoke its constructor",
-              "status": "FAIL",
-              "message": "assert_equals: expected 1 but got 2",
-              "classification": "real-gap"
-            },
-            {
-              "name": "Inserting a custom element into a new document using HTML fragment parsing must enqueue a custom element upgrade reaction, not synchronously invoke its constructor",
-              "status": "FAIL",
-              "message": "assert_equals: expected 1 but got 2",
+              "message": "promise_test: Unhandled rejection with value: \"Failed to fetch the document\"",
               "classification": "real-gap"
             }
           ]
@@ -7453,24 +7441,7 @@
           "file": "custom-elements/CustomElementRegistry-getName.html",
           "harness": "OK",
           "subtests": 4,
-          "pass": 2,
-          "failureCounts": {
-            "real-gap": 2
-          },
-          "failureSamples": [
-            {
-              "name": "customElements.getName must throw when the element interface is not a constructor",
-              "status": "FAIL",
-              "message": "assert_throws_js: customElements.getName must throw a TypeError when the element interface is undefined function \"function () { customElements.getName(undefined",
-              "classification": "real-gap"
-            },
-            {
-              "name": "customElements.getName returns the name of the entry with the given constructor when there is a matching entry.",
-              "status": "FAIL",
-              "message": "assert_throws_js: customElements.getName must throw a TypeError when the element interface is undefined function \"function () { customElements.getName(customEle",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 4
         },
         {
           "file": "custom-elements/CustomElementRegistry.html",
@@ -7756,30 +7727,7 @@
           "file": "custom-elements/enqueue-custom-element-callback-reactions-inside-another-callback.html",
           "harness": "OK",
           "subtests": 8,
-          "pass": 1,
-          "failureCounts": {
-            "real-gap": 7
-          },
-          "failureSamples": [
-            {
-              "name": "Disconnecting an element with disconnectedCallback while it has a connectedCallback in its custom element reaction queue must result in connectedCallback getting invoked before the removal completes",
-              "status": "FAIL",
-              "message": "assert_array_equals: lengths differ, expected array [\"begin\", \"connected\", \"disconnected\", \"end\"] length 4, got [\"begin\", \"disconnected\", \"end\"] length 3",
-              "classification": "real-gap"
-            },
-            {
-              "name": "Disconnecting an element without disconnectedCallback while it has a connectedCallback in its custom element reaction queue must not result in connectedCallback getting invoked before the removal completes",
-              "status": "FAIL",
-              "message": "assert_array_equals: lengths differ, expected array [\"begin\", \"end\", \"connected\"] length 3, got [\"begin\", \"end\"] length 2",
-              "classification": "real-gap"
-            },
-            {
-              "name": "Connecting a element with connectedCallback while it has a disconnectedCallback in its custom element reaction queue must result in disconnectedCallback getting invoked before the insertion completes",
-              "status": "FAIL",
-              "message": "assert_array_equals: lengths differ, expected array [\"connected\", \"begin\", \"disconnected\", \"connected\", \"end\"] length 5, got [\"connected\", \"begin\", \"connected\",",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 8
         },
         {
           "file": "custom-elements/form-associated/disabled-delegatesFocus.html",
@@ -7815,18 +7763,7 @@
           "file": "custom-elements/form-associated/ElementInternals-labels.html",
           "harness": "OK",
           "subtests": 3,
-          "pass": 2,
-          "failureCounts": {
-            "real-gap": 1
-          },
-          "failureSamples": [
-            {
-              "name": "LABEL association",
-              "status": "FAIL",
-              "message": "assert_equals: expected Element node <my-control></my-control> but got null",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 3
         },
         {
           "file": "custom-elements/form-associated/ElementInternals-NotSupportedError.html",
@@ -8117,17 +8054,11 @@
           "file": "custom-elements/form-associated/form-reset-callback.html",
           "harness": "OK",
           "subtests": 3,
-          "pass": 1,
+          "pass": 2,
           "failureCounts": {
-            "real-gap": 2
+            "real-gap": 1
           },
           "failureSamples": [
-            {
-              "name": "form.reset(): formResetCallback is called synchronously at the end of form reset, with custom element reaction timing, *after* built-in form control reset algorithms run.",
-              "status": "FAIL",
-              "message": "assert_equals: formResetCallback() runs *after* built-in form control reset algorithms run, and can observe their effects expected \"default\" but got \"updated\"",
-              "classification": "real-gap"
-            },
             {
               "name": "Clicking a reset button invokes formResetCallback in a microtask",
               "status": "FAIL",
@@ -8945,24 +8876,7 @@
           "file": "custom-elements/reactions/HTMLTableElement.html",
           "harness": "OK",
           "subtests": 10,
-          "pass": 8,
-          "failureCounts": {
-            "real-gap": 2
-          },
-          "failureSamples": [
-            {
-              "name": "tHead on HTMLTableElement must enqueue connectedCallback when inserting a custom element",
-              "status": "FAIL",
-              "message": "assert_array_equals: lengths differ, expected array [\"constructed\"] length 1, got [] length 0",
-              "classification": "real-gap"
-            },
-            {
-              "name": "tFoot on HTMLTableElement must enqueue connectedCallback when inserting a custom element",
-              "status": "FAIL",
-              "message": "assert_array_equals: lengths differ, expected array [\"constructed\"] length 1, got [] length 0",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 10
         },
         {
           "file": "custom-elements/reactions/HTMLTableRowElement.html",
@@ -9410,30 +9324,7 @@
           "file": "custom-elements/registries/define-customized-builtins.html",
           "harness": "OK",
           "subtests": 15,
-          "pass": 7,
-          "failureCounts": {
-            "real-gap": 8
-          },
-          "failureSamples": [
-            {
-              "name": "If extends is a-, should throw a NotSupportedError",
-              "status": "FAIL",
-              "message": "assert_throws_dom: function \"() =>  {\n        customElements.define('test-define-extend-valid-name', class {}, { extends: name });\n      }\" did not throw",
-              "classification": "real-gap"
-            },
-            {
-              "name": "If extends is bgsound, should throw a NotSupportedError",
-              "status": "FAIL",
-              "message": "assert_throws_dom: function \"() =>  {\n        customElements.define('test-define-extend-' + name, class {}, { extends: name });\n      }\" did not throw",
-              "classification": "real-gap"
-            },
-            {
-              "name": "If extends is blink, should throw a NotSupportedError",
-              "status": "FAIL",
-              "message": "assert_throws_dom: function \"() =>  {\n        customElements.define('test-define-extend-' + name, class {}, { extends: name });\n      }\" did not throw",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 15
         },
         {
           "file": "custom-elements/registries/define.html",
@@ -9778,7 +9669,7 @@
             {
               "name": "Shadow root attached before customElements is accessed",
               "status": "FAIL",
-              "message": "assert_true: upgraded expected true got false",
+              "message": "assert_equals: element registry expected (object) object \"[object CustomElementRegistry]\" but got (undefined) undefined",
               "classification": "real-gap"
             },
             {
@@ -9790,7 +9681,7 @@
             {
               "name": "Shadow root cloned before customElements is accessed",
               "status": "FAIL",
-              "message": "assert_true: upgraded expected true got false",
+              "message": "assert_equals: element registry expected (object) object \"[object CustomElementRegistry]\" but got (undefined) undefined",
               "classification": "real-gap"
             }
           ]
@@ -10317,18 +10208,7 @@
           "file": "custom-elements/registries/upgrade.html",
           "harness": "OK",
           "subtests": 5,
-          "pass": 4,
-          "failureCounts": {
-            "real-gap": 1
-          },
-          "failureSamples": [
-            {
-              "name": "Two elements as shadow-including descendants (and not descendants) of the upgraded node",
-              "status": "FAIL",
-              "message": "assert_true: element 1 must now be upgraded expected true got false",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 5
         },
         {
           "file": "custom-elements/registries/valid-custom-element-names.html",
@@ -10340,24 +10220,7 @@
           "file": "custom-elements/shadow-descendant-lifecycle-order.html",
           "harness": "OK",
           "subtests": 2,
-          "pass": 0,
-          "failureCounts": {
-            "real-gap": 2
-          },
-          "failureSamples": [
-            {
-              "name": "Upgrade, connection, removal, and adoption visit closed and nested shadow trees before light children",
-              "status": "FAIL",
-              "message": "assert_array_equals: lengths differ, expected array [\"upgrade:root\", \"upgrade:shadow\", \"upgrade:nested\", \"upgrade:light\", \"upgrade:leaf\"] length 5, got [\"upgrad",
-              "classification": "real-gap"
-            },
-            {
-              "name": "A failed upgrade does not skip shadow descendants or following siblings",
-              "status": "FAIL",
-              "message": "assert_array_equals: lengths differ, expected array [\"upgrade:failed\", \"upgrade:shadow\", \"upgrade:sibling\"] length 3, got [\"upgrade:failed\", \"upgrade:sibling\"] ",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 2
         },
         {
           "file": "custom-elements/state/ElementInternals-states.html",
@@ -15361,18 +15224,7 @@
           "file": "dom/nodes/moveBefore/custom-element-move-reactions.html",
           "harness": "OK",
           "subtests": 7,
-          "pass": 6,
-          "failureCounts": {
-            "real-gap": 1
-          },
-          "failureSamples": [
-            {
-              "name": "connectedMove runs when custom element is nested within a shadow root",
-              "status": "FAIL",
-              "message": "assert_array_equals: lengths differ, expected array [\"connectedMove\"] length 1, got [] length 0",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 7
         },
         {
           "file": "dom/nodes/moveBefore/dialog-moveBefore-shadow-root.html",

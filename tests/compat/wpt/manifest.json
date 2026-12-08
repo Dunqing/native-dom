@@ -730,10 +730,6 @@
       "reason": "3 of 6 subtests fail; first: assert_equals: expected \"rgb(0, 255, 0)\" but got \"rgb(255, 0, 0)\""
     },
     {
-      "file": "custom-elements/CustomElementRegistry-getName.html",
-      "reason": "2 of 4 subtests fail; first: assert_throws_js: customElements.getName must throw a TypeError when the element interface is undefined function \"function () { customElements.getName…"
-    },
-    {
       "file": "custom-elements/Document-createElement-customized-builtins.html",
       "reason": "3 of 4 subtests fail; first: assert_false: expected false got true"
     },
@@ -775,7 +771,7 @@
     },
     {
       "file": "custom-elements/connected-callbacks-html-fragment-parsing.html",
-      "reason": "8 of 8 subtests fail; first: assert_equals: expected 1 but got 2"
+      "reason": "1 of 8 subtests fails: the document fetched by XHR, which the runner does not serve (\"Failed to fetch the document\")"
     },
     {
       "file": "custom-elements/connected-callbacks.html",
@@ -806,10 +802,6 @@
       "reason": "4 of 7 subtests fail; first: assert_true: expected true got false"
     },
     {
-      "file": "custom-elements/enqueue-custom-element-callback-reactions-inside-another-callback.html",
-      "reason": "7 of 8 subtests fail; first: assert_array_equals: lengths differ, expected array [\"begin\", \"connected\", \"disconnected\", \"end\"] length 4, got [\"begin\", \"disconnected\", \"end\"] length 3"
-    },
-    {
       "file": "custom-elements/form-associated/ElementInternals-NotSupportedError.html",
       "reason": "1 of 1 subtests fail; first: assert_throws_dom: function \"() => i.setFormValue('')\" did not throw"
     },
@@ -820,10 +812,6 @@
     {
       "file": "custom-elements/form-associated/ElementInternals-form.html",
       "reason": "1 of 2 subtests fail; first: assert_throws_dom: function \"() => i.form\" did not throw"
-    },
-    {
-      "file": "custom-elements/form-associated/ElementInternals-labels.html",
-      "reason": "2 of 3 subtests fail; first: assert_equals: expected Element node <my-control></my-control> but got null"
     },
     {
       "file": "custom-elements/form-associated/ElementInternals-setFormValue-nullish-value.html",
@@ -970,10 +958,6 @@
       "reason": "2 of 7 subtests fail; first: assert_equals: expected \"<custom-element>two</custom-element>\" but got \"\""
     },
     {
-      "file": "custom-elements/reactions/HTMLTableElement.html",
-      "reason": "2 of 10 subtests fail; first: assert_array_equals: lengths differ, expected array [\"constructed\"] length 1, got [] length 0"
-    },
-    {
       "file": "custom-elements/reactions/HTMLTitleElement.html",
       "reason": "1 of 1 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
     },
@@ -1078,10 +1062,6 @@
       "reason": "4 of 4 subtests fail; first: assert_true: expected true got false"
     },
     {
-      "file": "custom-elements/registries/define-customized-builtins.html",
-      "reason": "customElements.define(..., {extends}) does not throw NotSupportedError for names that are not valid customized-builtin bases (bgsound and others); Chromium throws, passing 15/15."
-    },
-    {
       "file": "custom-elements/registries/element-mutation-null-registry-removal.html",
       "reason": "2 of 2 subtests fail; first: Cannot read properties of null (reading 'querySelector')"
     },
@@ -1140,14 +1120,6 @@
     {
       "file": "custom-elements/registries/template.window.js",
       "reason": "10 of 10 subtests fail; first: assert_equals: expected (string) \"\" but got (undefined) undefined"
-    },
-    {
-      "file": "custom-elements/registries/upgrade.html",
-      "reason": "4 of 5 subtests fail; first: assert_true: The element must now be upgraded expected true got false"
-    },
-    {
-      "file": "custom-elements/shadow-descendant-lifecycle-order.html",
-      "reason": "2 of 2 subtests fail; first: assert_array_equals: lengths differ, expected array [\"upgrade:root\", \"upgrade:shadow\", \"upgrade:nested\", \"upgrade:light\", \"upgrade:leaf\"] length 5, go…"
     },
     {
       "file": "custom-elements/state/state-pseudo-class.html",
