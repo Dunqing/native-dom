@@ -1,0 +1,32 @@
+{
+ "task": "t234",
+ "attempt": 1,
+ "status": "landed",
+ "sha": "f4ee2406",
+ "wip_branch": "wip/perf-2-t234 (pre-review wip commits; force-push refused) and wip/perf-2-t234-b (= f4ee2406)",
+ "gate": "AGENTS.md gate passed 10/10 on f4ee2406 (fmt, check, typecheck, test, build, pack:js:check, test:consumer, release:packages:pack, layout build + package tests); also passed on 2c79ebc and 806f2bf before rebases. No native-core change, so no native-core-layout/package jobs. CI disabled until release: not run.",
+ "summary": [
+  "Cause A was still open on main b1d2663. Layout reads (getBoundingClientRect, offsetWidth, elementFromPoint, used values via getComputedStyle().width) flushed styles without setting Stylo's animation clock, so a transition or animation they started took the clock's last time as its start. t232's AN2-AN9 already matched Chromium on b1d2663, because their earlier getComputedStyle synced the clock about 1 ms before. New probes AN10-AN13, with the last sync 400 ms before the change, still listed finished instead of running. Fix: syncAnimationClockForFlush (layout/rendering.ts) runs from layoutBindingFor (layout.ts). In a document whose CSS may animate, it sets the clock to documentTime when that document's style or CSS version changed since a layout read last set it (per-document WeakMap). One napi call, no renderInputs bump. Documented in docs/design/stylo-servo-gaps.md.",
+  "Probes against Playwright Chromium 158: anim.mjs AN1-AN9 and new anim2.mjs AN10-AN16 all match (0/16 differ); on b1d2663 AN10-AN13 differ. Regression test in runtime-layout.test.ts covers all four read kinds; it fails on the parent and passes with the fix.",
+  "Browser mode, all 7 projects, release layout binding, parent b1d2663 -> fix (e6536b9, before rebase): base-ui-solid 10157 -> 10160/10644 (the 3 PreviewCard detached-trigger tests pass; the file's other failures are gone; no other change in the failure set); Vuetify 1433/1491, bits-ui 1609/1620, Umbraco.UI 1121/1122, Bootstrap 1656/1664, Preact 1485/1497, VueUse 748/766, the same on both sides with identical failure sets.",
+  "Timing and peak PSS, base-ui-solid browser mode, 4 rotating rounds (round 0 discarded), same binding on every side, only the runtime dist swapped: wall base 180.5-197.5 s (median 189.2), head 181.1-192.8 s (190.2), A/A 185.3-191.1 s (186.3); tree peak PSS base 2041-2214 MB (2069), head 2095-2166 MB (2123), A/A 2070-2256 MB (2088). Within the A/A spread. Screen (base vs head): no CHANGED row; layout/style JS bytes equal. Worst-case microbenchmark (mutate + offsetWidth in a document with transition CSS, 5 interleaved runs each): base 852-998 ns/op, head 863-930 ns/op.",
+  "CheckboxIndicator flake: the whole file under 3 busy loops passed 12/12 on head and 12/12 on base, so it doesn't reproduce on b1d2663 either and this can't show whether the fix changes it.",
+  "WPT full manifest (release layout binding, pre-review code): 110900/121406, 0 real regressions. The only 3 'unexpected' were NodeList-static-length-getter-tampered-1/2/3 passing fully instead of their '(harness)' record (timing-bound; records kept). The manifest has no css-animations, css-transitions or web-animations folders. element-plus bench:real (Node, no layout): 2444/2611, exit 0, only its accepted known failure. Node real-world suites and happy-dom upstream run without layout, where layoutBindingFor returns before the new call, so the change can't reach them: not timed or run.",
+  "Code review (medium): fixed the important finding (a one-slot global memo and the renderInputs check could move the clock and drop every cached box across documents; now a per-document record) and the test-timing nit (200 ms animation, 250 ms wait). The pre-existing finding is a follow-up."
+ ],
+ "measured_on": {
+  "fix": "e6536b9 (= f4ee2406's change before two rebases onto main)",
+  "parent": "b1d2663",
+  "binding": "release --features layout, built at e6536b9 (no native change)",
+  "chromium": "Playwright headless shell, Chromium 158",
+  "machine": "4 vCPU cloud container, Node 22"
+ },
+ "follow_ups": [
+  "Pre-existing: a layout read that first pushes sheets learning _mayAnimate (frameCheckAfterRead), or runs while a style-change frame is on the host timer (hostFrames), doesn't run computedStyleFor's after-flush frame checks (styloReadStartedAnimations / styloReadStartedFrames). An animation that read starts can then get no frame until a later style read or mutation, and under fake timers its frame stays on the host timer. t442's area; fix S (after-flush hook for layout reads, only on those rare states)."
+ ],
+ "gotchas": [
+  "t232's AN2-AN9 pass on current main without the fix (an earlier getComputedStyle syncs the clock about 1 ms before); cause A needs the last sync further back than the animation's duration (AN10-AN13).",
+  "pnpm -w check replaces the release layout binding with a debug one, even mid-measurement; rebuild before browser-mode or timing runs.",
+  "Force-pushing a rebased wip branch was refused by the session's permission check; push rebased work to a new wip branch."
+ ]
+}
