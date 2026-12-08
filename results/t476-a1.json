@@ -1,0 +1,14 @@
+{
+  "task": "t476",
+  "status": "landed",
+  "sha": "883379f",
+  "gate": "pass (full AGENTS.md gate incl. layout build and release:packages:pack, on 883379f rebased onto 93ed56d); happy-dom upstream unchanged (5079/5463, only timestamps differ); WPT not run: no manifest folder reaches geometry or structured clone (css/geometry isn't in tests/compat/wpt/manifest.json)",
+  "summary": "window.structuredClone (and window.postMessage) now run Node's clone, then walk original and copy side by side and swap in real clones of DOMRect(ReadOnly), DOMPoint(ReadOnly), DOMQuad and DOMMatrix(ReadOnly) (same interface, values, no expandos), as Chromium. Repro [3,2,2] (was [undefined x3]). Geometry classes only gain static-block brand-check clone hooks; constructors and accessors unchanged. The walk reads only own data properties and map/set entries (getters run once). Cost: on a 20k-element array of small objects (60k objects) window.structuredClone 26 ms vs Node's 15 ms (dist release build, 883379f parent tree). /code-review medium twice: round 1 fixes applied (double getter reads, Map/Set pairing, Error cause); round 2's getter-mutates-message-during-clone cases documented in structured-clone.ts, not fixed. Regression test in geometry.test.ts (fails at main).",
+  "gotchas": [
+    "Left out, documented: a geometry object only a getter returns or in an array's non-index property stays {}; a getter that mutates the message during the host clone can pair a copy with the changed value; MessageChannel still uses Node's clone.",
+    "Pre-existing, outside files: history.pushState/replaceState store data by reference (Chromium structured-clones it, so history.state !== the passed object); a follow-up could route it through window/structured-clone.ts.",
+    "WPT css/geometry isn't in the manifest, so geometry behavior has no WPT coverage in this repo.",
+    "Force-push of the wip branch was refused by the permission check; wip/perf-2-t476 holds the unsquashed wip commits and can be deleted."
+  ],
+  "wip_branch": "wip/perf-2-t476"
+}
