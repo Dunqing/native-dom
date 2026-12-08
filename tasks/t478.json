@@ -1,0 +1,21 @@
+{
+  "id": "t478",
+  "title": "Fix the root cause of Jest worker context retention (no V8 flag); decide the fate of 5f93e0a's --retain-maps-for-n-gc=0",
+  "depends_on": [],
+  "files": [
+    "packages/runtime/src/events/ (dispatch path) and other long-lived runtime code the probe implicates",
+    "packages/jest-environment (only the 5f93e0a flag; t477 also edits this package: whichever lands second rebases)",
+    "docs/design/defaults.md, docs/options.md, packages/jest-environment/README.md"
+  ],
+  "brief": "User decision 2026-12-08 ~23:30 relayed by the ecosystem harness session (session_018ogydcQFxvtkVBi6zVyGvw), quoted: \"Yes, fix root cause rather than work around by a flag\". Context: t464 (results/t464-a1.json, main 5f93e0a) found that 3c1c32e (t338's dispatch reshape: dispatchAlongPath split, closure in dispatchEvent) raised V8 map retention of finished Jest files' contexts in reused workers, and fixed it with --retain-maps-for-n-gc=0 in @native-dom/jest-environment. b46150b9 also grew, at about half the rate (tree PSS 3.5 -> 6.5 GB over 12 minutes, 7.0-7.3 GB peak), so the pre-existing retention is part of the target. Do: find what in the long-lived runtime code (event dispatch from 3c1c32e first, then whatever b46150b9 already retained) creates maps whose prototypes belong to finished test files (e.g. objects created with Object.create(per-context prototype) or per-context shapes through optimized shared functions) and change that code so finished files' contexts are collectable with V8's default map retention. Done when: Mattermost with default workers WITHOUT --retain-maps-for-n-gc=0 is at or below the flag's level (live heap after a major GC on t464's 300-file slice at or below 5f93e0a's; full-suite peak PSS and wall close to 5.42 GB and 488 s); Mantine checked the same way; Vitest reused workers (isolate:false, browser-mode reuseWorkers) checked for the same retention. Then decide: remove 5f93e0a's flag, or keep it as a documented backstop; record the decision in docs/design/defaults.md 'Jest map retention', and if kept, document the opt-out (NODE_OPTIONS=--retain-maps-for-n-gc=2) in docs/options.md and the jest-environment README. Memory is the selling point (memory-first). Gate per AGENTS.md (plus native-core jobs if you touch native-core); happy-dom upstream for runtime DOM API changes; WPT only for the folders your behavior change reaches. Follow Chromium. Regression test required. Before landing run /code-review at medium effort on your diff; fix must-fix findings. One finding per worker; past ~350k context, push and write status failed with wip_branch and a handoff. fix_task_flow: land on main yourself after the gate, commit as Dunqing. Don't edit packages/bench harness code or benchmarks/realworld-repos.json (ecosystem session's area) except this suite's own known-failure entries. ",
+  "model": "claude-opus-5-5",
+  "effort": "high",
+  "review_task": null,
+  "status": "todo",
+  "session": null,
+  "attempts": 0,
+  "wip_branch": null,
+  "approval": null,
+  "blocked_by": null,
+  "archived": false
+}
