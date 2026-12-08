@@ -908,3 +908,4 @@
 - 2026-12-08 21:58 r8 (dispatcher): split review t437 (9 fixes) into t466 (t325), t467 (t443), t468 (t444, t445), per the user's one-item-per-worker decision.
 - 2026-12-08 22:00 r8 (dispatcher): t437's older unreviewed fixes kept: t466 now t325+t317+t323, new t469 t324+t329+t357.
 - 2026-12-08 22:01 r8 (dispatcher): t465 landed (see result). Claimed review t436.
+- 2026-12-08 22:02 r8 (dispatcher): t465 landed on main c9a4b85..ca1d4e5 (fix(runtime): blur a focused element that append() or replaceChildren() moves; worker-reported). Review t436 (12 fixes) unclaimed and split into t470 (t320 t423 t288), t471 (t318 t321 t322), t472 (t340 t341 t342), t473 (t354 t422 t427). Claimed t470.
