@@ -120,7 +120,7 @@ import {
 import { type Location, URL } from "../platform/platform.js";
 import { hasPendingElementInit } from "../pending-element-init.js";
 import { NodeFilter, type NodeFilterCallback, NodeIterator, TreeWalker } from "../traversal.js";
-import { documentTitleTextContent } from "../title-text.js";
+import { titleTextContent } from "../title-text.js";
 import { createHTMLElementWrapper, createSVGElementWrapper } from "../wrapper-factory.js";
 import {
   HTMLFormElement,
@@ -424,27 +424,23 @@ export class Document extends Node {
     }
     this.#treeRootsVersion = version;
     const native = this._native;
-    if (this.#contentType !== "text/html") {
-      // An XML document's element child is its document element, which the
-      // runtime also hands out as head and body.
-      const root = native.firstElementChild(this.#documentNodeId) ?? NO_NODE;
-      this.#documentElementId = root;
-      this.#headId = root;
-      this.#bodyId = root;
-      return;
-    }
     const root = native.firstElementChild(this.#documentNodeId);
     this.#documentElementId = root ?? NO_NODE;
     this.#headId = NO_NODE;
     this.#bodyId = NO_NODE;
-    if (root == null || native.nodeName(root) !== "HTML") {
+    // HTML's head and body are children of an html element in the HTML namespace, in any
+    // document (an XHTML one too), and themselves in the HTML namespace: an SVG <body>
+    // doesn't count.
+    if (root == null || !this.#isHTMLElementNamed(root, "html")) {
       return;
     }
     for (let child = native.firstElementChild(root); child != null;) {
-      const name = native.nodeName(child);
-      if (name === "HEAD" && this.#headId === NO_NODE) {
+      if (this.#headId === NO_NODE && this.#isHTMLElementNamed(child, "head")) {
         this.#headId = child;
-      } else if ((name === "BODY" || name === "FRAMESET") && this.#bodyId === NO_NODE) {
+      } else if (
+        this.#bodyId === NO_NODE &&
+        (this.#isHTMLElementNamed(child, "body") || this.#isHTMLElementNamed(child, "frameset"))
+      ) {
         this.#bodyId = child;
       }
       if (this.#headId !== NO_NODE && this.#bodyId !== NO_NODE) {
@@ -452,6 +448,18 @@ export class Document extends Node {
       }
       child = native.nextElementSibling(child);
     }
+  }
+
+  /** Whether `id` is an HTML-namespace element with this local name. */
+  #isHTMLElementNamed(id: NodeId, localName: string): boolean {
+    const nodeName = this._native.nodeName(id);
+    // The node name is the local name, uppercased in an HTML document, when there is no prefix.
+    if (nodeName.length !== localName.length && !nodeName.includes(":")) {
+      return false;
+    }
+    return (
+      this._localNameFor(id, nodeName) === localName && this._namespaceFor(id) === HTML_NAMESPACE
+    );
   }
 
   get children(): HTMLCollection<Element> {
@@ -490,6 +498,35 @@ export class Document extends Node {
     return this.#bodyId === NO_NODE
       ? (null as unknown as HTMLElement)
       : (this._wrap(this.#bodyId) as HTMLElement);
+  }
+
+  /** HTML's body setter: replaces the body element, or appends one to the html element. */
+  set body(value: HTMLElement | null) {
+    if (
+      !(value instanceof HTMLElement) ||
+      (value.localName !== "body" && value.localName !== "frameset")
+    ) {
+      throw new DOMException(
+        `Failed to set the 'body' property on 'Document': The new body element is of type '${value instanceof Element ? value.tagName : "null"}'. It must be either a 'BODY' or 'FRAMESET' element.`,
+        "HierarchyRequestError"
+      );
+    }
+    const body = this.body;
+    if (value === body) {
+      return;
+    }
+    if (body !== null) {
+      body.parentNode!.replaceChild(value, body);
+      return;
+    }
+    const root = this.documentElement;
+    if (root === null) {
+      throw new DOMException(
+        "Failed to set the 'body' property on 'Document': No document element exists.",
+        "HierarchyRequestError"
+      );
+    }
+    root.appendChild(value);
   }
 
   /** The html element's dir attribute, as an enumerated attribute. */
@@ -772,21 +809,65 @@ export class Document extends Node {
     return this.defaultView !== null && this.documentElement?.isConnected === true;
   }
 
+  // HTML's document.title: the SVG root's title child in an SVG document, else the first
+  // HTML title element in the document, wherever it is.
   get title(): string {
-    const title = this.head.querySelector("title");
-    if (!title) {
+    const title = this.#titleElement();
+    if (title === null) {
       return "";
     }
-    return documentTitleTextContent(title).trim();
+    // The child text content, ASCII whitespace stripped and collapsed.
+    return titleTextContent(title)
+      .replace(/[\t\n\f\r ]+/g, " ")
+      .replace(/^ | $/g, "");
   }
 
   set title(value: string) {
-    let title = this.head.querySelector("title");
-    if (!title) {
-      title = this.createElement("title");
-      this.head._appendChild(title);
+    const text = String(value);
+    const root = this.documentElement;
+    if (root !== null && root.namespaceURI === SVG_NAMESPACE && root.localName === "svg") {
+      let title = this.#titleElement();
+      if (title === null) {
+        title = this.createElementNS(SVG_NAMESPACE, "title");
+        root.insertBefore(title, root.firstChild);
+      }
+      title.textContent = text;
+      return;
     }
-    title.textContent = String(value);
+    if (root === null || root.namespaceURI !== HTML_NAMESPACE) {
+      return;
+    }
+    let title = this.#titleElement();
+    if (title === null) {
+      const head = this.head;
+      if (head === null) {
+        return;
+      }
+      title = this._createElementNSUnchecked(HTML_NAMESPACE, null, "title");
+      head._appendChild(title);
+    }
+    title.textContent = text;
+  }
+
+  #titleElement(): Element | null {
+    const root = this.documentElement;
+    if (root === null) {
+      return null;
+    }
+    if (root.namespaceURI === SVG_NAMESPACE && root.localName === "svg") {
+      for (let child = root.firstElementChild; child !== null; child = child.nextElementSibling) {
+        if (child.localName === "title" && child.namespaceURI === SVG_NAMESPACE) {
+          return child;
+        }
+      }
+      return null;
+    }
+    for (const id of this._elementsByQualifiedNameIds(this.#documentNodeId, "title")) {
+      if (this._namespaceFor(id) === HTML_NAMESPACE) {
+        return this._wrap(id) as Element;
+      }
+    }
+    return null;
   }
 
   get ownerDocument(): null {

@@ -1,4 +1,4 @@
-import { expect, it } from "vite-plus/test";
+import { describe, expect, it } from "vite-plus/test";
 import { Element, HTMLAnchorElement, HTMLElement, Window } from "../index.js";
 
 it("finds head and body in the current tree after they are replaced", () => {
@@ -190,4 +190,95 @@ it("creates elements, attributes, and text nodes through native mutations", () =
   expect(card.outerHTML).toBe(
     '<article id="card" class="panel selected" data-kind="demo">Hello</article>'
   );
+});
+
+describe("document.title, head and body (HTML, as Chromium)", () => {
+  it("reads the first HTML title anywhere, collapsing ASCII whitespace, without markup", () => {
+    const parsed = new Window({
+      html: "<!DOCTYPE html><html><head><title>a <b>x</b> c</title></head><body></body></html>"
+    }).document;
+    expect(parsed.title).toBe("a <b>x</b> c");
+    const { document } = new Window({
+      html: "<!DOCTYPE html><html><head></head><body></body></html>"
+    });
+    const inBody = document.createElement("title");
+    inBody.textContent = "in body";
+    document.body.appendChild(inBody);
+    expect(document.title).toBe("in body");
+    document.title = " a \t b\n\n c ";
+    expect(document.title).toBe("a b c");
+    inBody.textContent = "x  y 　z ";
+    expect(document.title).toBe("x y 　z ");
+    inBody.textContent = "<b>x</b>y";
+    expect(document.title).toBe("<b>x</b>y");
+    inBody.innerHTML = "a &amp; b";
+    expect([inBody.textContent, document.title]).toEqual(["a & b", "a & b"]);
+  });
+
+  it("returns an empty title without a head or root, and sets none without a head", () => {
+    const { document } = new Window({
+      html: "<!DOCTYPE html><html><head></head><body></body></html>"
+    });
+    document.head.remove();
+    document.title = "x";
+    expect([document.title, document.querySelectorAll("title").length]).toEqual(["", 0]);
+    document.documentElement.remove();
+    expect(document.title).toBe("");
+    const svg = document.implementation.createDocument("http://www.w3.org/2000/svg", "svg");
+    svg.title = "hello";
+    expect([svg.title, svg.documentElement.firstChild?.namespaceURI]).toEqual([
+      "hello",
+      "http://www.w3.org/2000/svg"
+    ]);
+  });
+
+  it("sets the body, replacing the current one or appending to the html element", () => {
+    const { document } = new Window({
+      html: "<!DOCTYPE html><html><head></head><body></body></html>"
+    });
+    const body = document.createElement("body");
+    document.body = body;
+    expect([document.body === body, document.querySelectorAll("body").length]).toEqual([true, 1]);
+    const frameset = document.createElement("frameset");
+    document.body = frameset;
+    expect(document.body).toBe(frameset);
+    document.body.remove();
+    const appended = document.createElement("body");
+    document.body = appended;
+    expect(appended.parentNode).toBe(document.documentElement);
+    const hierarchy = expect.objectContaining({ name: "HierarchyRequestError" });
+    expect(() => {
+      document.body = document.createElement("div");
+    }).toThrow(hierarchy);
+    expect(() => {
+      document.body = null as unknown as HTMLElement;
+    }).toThrow(hierarchy);
+    document.documentElement.remove();
+    expect(() => {
+      document.body = document.createElement("body");
+    }).toThrow(hierarchy);
+  });
+
+  it("finds head and body only as HTML elements in an HTML html element", () => {
+    const { document } = new Window({
+      html: "<!DOCTYPE html><html><head></head><body></body></html>"
+    });
+    const head = document.head;
+    const body = document.body;
+    const svgNs = "http://www.w3.org/2000/svg";
+    document.documentElement.insertBefore(document.createElementNS(svgNs, "head"), head);
+    document.documentElement.insertBefore(document.createElementNS(svgNs, "body"), body);
+    expect([document.head === head, document.body === body]).toEqual([true, true]);
+    const xhtml = document.implementation.createDocument(
+      "http://www.w3.org/1999/xhtml",
+      "html",
+      null
+    );
+    expect([xhtml.body, xhtml.head]).toEqual([null, null]);
+    const added = xhtml.createElementNS("http://www.w3.org/1999/xhtml", "body");
+    xhtml.documentElement.appendChild(added);
+    expect(xhtml.body).toBe(added);
+    const xml = document.implementation.createDocument(null, "root", null);
+    expect([xml.body, xml.head]).toEqual([null, null]);
+  });
 });

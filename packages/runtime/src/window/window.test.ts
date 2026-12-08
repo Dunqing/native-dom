@@ -444,7 +444,8 @@ it("supports basic window and document metadata", () => {
   window.document.head.appendChild(nestedTitle);
   expect(nestedTitle).toBeInstanceOf(HTMLTitleElement);
   expect(nestedTitle.text).toBe(" Hello  world ");
-  expect(window.document.title).toBe("Hello  world");
+  // document.title strips and collapses ASCII whitespace (HTML; Chromium does the same).
+  expect(window.document.title).toBe("Hello world");
   nestedTitle.innerHTML = "<span>ignored</span>Raw";
   expect(nestedTitle.childNodes.length).toBe(1);
   expect(nestedTitle.text).toBe("<span>ignored</span>Raw");

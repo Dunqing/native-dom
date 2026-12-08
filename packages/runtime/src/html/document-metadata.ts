@@ -10,7 +10,6 @@ import { createOwnedStyleSheet, type CSSStyleSheet } from "../css/cssom.js";
 import { resolveElementUrl, resolveUrlAgainst } from "../dom-utils.js";
 import { defineEventHandlerAttributes, Event } from "../events/event.js";
 import { toggleBooleanAttribute } from "../html-helpers.js";
-import { getHTMLElementState } from "../html-state.js";
 import { happyDOMApiOf } from "../internal-symbols.js";
 import { flushPendingElementInit } from "../pending-element-init.js";
 import { titleTextContent } from "../title-text.js";
@@ -107,26 +106,6 @@ export class HTMLTitleElement extends HTMLElement {
 
   set text(value: string) {
     this.textContent = String(value);
-  }
-
-  get textContent(): string {
-    return super.textContent;
-  }
-
-  set textContent(value: string) {
-    getHTMLElementState(this).titleRawTextContent = true;
-    super.textContent = String(value);
-  }
-
-  get innerHTML(): string {
-    return super.innerHTML;
-  }
-
-  set innerHTML(html: string) {
-    // The title context parses its markup as RCDATA: one text node, character references
-    // decoded. Like a textContent assignment, it isn't markup for documentTitleTextContent.
-    getHTMLElementState(this).titleRawTextContent = true;
-    super.innerHTML = html;
   }
 }
 
