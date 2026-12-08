@@ -3,7 +3,7 @@
   "attempt": 1,
   "status": "landed",
   "sha": "ca1d4e56ad3f423cc8e2f935e8552a41d32bb15c",
-  "finding": "2 must-fix (regressions), 9 minor (pre-existing or gaps in the new code)",
+  "finding": "2 must-fix (regressions), 11 minor (pre-existing or gaps in the new code)",
   "gate": "pass on ca1d4e5: every AGENTS.md gate line (fmt, check, typecheck, test, build, pack:js:check, test:consumer, layout debug binding + package tests) and the native-core-layout job (cargo test --features layout, clippy -D warnings, release layout napi build, runtime build+test) exited 0",
   "summary": [
     "Reviewed t325 (e304485..7b178b2), t317 (ca8cdf7..9fefb2e), t323 (c4bfbb5..7e3f16a) on main ca1d4e5. Differential probes vs Playwright Chromium (114 cases, 800x600, release layout bindings) at main and at each fix's parent (worktrees at e304485^, ca8cdf7^, c4bfbb5^).",
