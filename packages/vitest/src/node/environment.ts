@@ -536,7 +536,8 @@ export const environment: Environment = {
     const globalDescriptors = new Map<string | symbol, PropertyDescriptor | undefined>();
     const installed = installWindowGlobals(global, window, {
       profile,
-      originals: globalDescriptors
+      originals: globalDescriptors,
+      keysLeftOff: environmentKeysLeftOff
     });
     const { hostCompatKeyCount, restoreNamedProperties } = installed;
     const keys: Set<string | symbol> = installed.keys;
@@ -702,13 +703,15 @@ export function installWindowGlobals(
   options: {
     profile?: EnvironmentProfile | null;
     originals?: Map<string | symbol, PropertyDescriptor | undefined>;
+    /** Window members to leave off the global. */
+    keysLeftOff?: ReadonlySet<string>;
   } = {}
 ): {
   keys: Set<string | symbol>;
   hostCompatKeyCount: number;
   restoreNamedProperties: () => void;
 } {
-  const { profile = null, originals } = options;
+  const { profile = null, originals, keysLeftOff = noKeys } = options;
   const captureHostStart = mark(profile);
   const hostCompatValues = new Map<string, unknown>();
   // Host built-ins that stay the global's own: reading one would load its module.
@@ -758,6 +761,7 @@ export function installWindowGlobals(
     window,
     additionalKeys,
     leftToHost,
+    keysLeftOff,
     originals
   );
   profileRecord(profile, "populateGlobalMs", populateStart);
@@ -849,6 +853,7 @@ function populateWindowGlobals(
   window: Window,
   additionalKeys: readonly string[],
   leftToHost: ReadonlySet<string>,
+  keysLeftOff: ReadonlySet<string>,
   originals: Map<string | symbol, PropertyDescriptor | undefined> | undefined
 ): Set<string | symbol> {
   const win = window as unknown as Record<string, unknown>;
@@ -861,6 +866,9 @@ function populateWindowGlobals(
       return;
     }
     if (key in global && !extra.has(key) && !listed.has(key)) {
+      return;
+    }
+    if (keysLeftOff.has(key)) {
       return;
     }
     if (leftToHost.has(key) || isUntouchedHostGlobal(window, key)) {
@@ -1085,6 +1093,12 @@ function capturedValueAccessor(
 const undiciGlobalOrigin = Symbol.for("undici.globalOrigin.1");
 
 const windowSelfKeys = ["window", "self", "top", "parent"];
+// Window members the environment leaves off the global, as Vitest's jsdom environment
+// does: React and VueUse report errors through a global reportError when there is one,
+// which would fail the test (docs/design/defaults.md). Other callers of
+// installWindowGlobals, such as the WPT runner, install them.
+const environmentKeysLeftOff: ReadonlySet<string> = new Set(["reportError"]);
+const noKeys: ReadonlySet<string> = new Set();
 // The window's [LegacyUnforgeable] attributes that populateGlobal installs as captured
 // values (window and location have their own): non-configurable getters whose value is
 // fixed when the window is made.

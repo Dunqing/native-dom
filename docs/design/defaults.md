@@ -524,10 +524,16 @@ Chromium relies on the realm use the test environment's window instead:
   newest open window with a browsing context. With none, Node sees it as uncaught, as with
   Node's own `EventTarget`. Either way the dispatch goes on to the next listener.
 
-`window.reportError()` exists, but the test environments don't install it as a global:
-Vitest's jsdom environment doesn't either, and React's default error reporting checks for
-a global `reportError` before falling back to an `error` event and `console.error`, so
-installing it would change which errors fail a test.
+`Window` has `reportError()`, but the Vitest environment doesn't install it as a global
+(the global is `window` there, so `window.reportError` is absent too), although Window's
+operations are the window's own properties and the environment installs the others.
+Vitest's jsdom environment doesn't have it either, and React's default error reporting and
+VueUse's `useAsyncState` call a global `reportError` when there is one (React falls back to
+an `error` event and `console.error`), so installing it would change which errors fail a
+test: with it, VueUse's `useAsyncState` tests report four unhandled errors, as they do in
+Vitest's browser mode in Chromium 158. The Jest environment and `register()` install every
+window member, `reportError` included; the Jest environment has done so since before the
+operations became own properties.
 
 ## Jest export conditions
 

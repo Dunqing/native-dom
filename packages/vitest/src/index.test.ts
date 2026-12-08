@@ -537,6 +537,19 @@ describe("native-dom Vitest environment", () => {
     }
   });
 
+  it("leaves reportError off the global", async () => {
+    // As Vitest's jsdom environment does (docs/design/defaults.md): VueUse's useAsyncState
+    // and React report errors through a global reportError when there is one, which would
+    // fail the test. The window's other operations are installed.
+    const { global, teardown } = await setupEnvironment();
+    try {
+      expect("reportError" in global).toBe(false);
+      expect(typeof global.requestIdleCallback).toBe("function");
+    } finally {
+      await teardown();
+    }
+  });
+
   it("binds global event target methods to the native-dom window", async () => {
     const { global, teardown } = await setupEnvironment();
     const calls: string[] = [];
