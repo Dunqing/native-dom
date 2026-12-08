@@ -1,0 +1,24 @@
+{
+  "id": "t477",
+  "title": "Test environments accept tests' assignments to members native-dom made read-only (tldraw, Element Web)",
+  "depends_on": [],
+  "files": [
+    "packages/vitest/src (environment)",
+    "packages/vitest-environment",
+    "packages/jest-environment (t464 just changed its worker setup; keep that)",
+    "packages/runtime register-globals.ts only if the environments need a hook",
+    "docs/design/defaults.md",
+    "benchmarks/realworld-known-failures/{tldraw-*,element-web}.json (own entries only)"
+  ],
+  "brief": "User decision 2026-12-08 ~23:30, quoted: \"1\" (to: allow it in tests only; the runtime keeps Chromium's behavior, but the Vitest and Jest environments let a test overwrite these members). Found by the full real-world run on 02939c3 (wip/eco-full-run-02939c3 @ bfe0f64): tldraw-editor and tldraw-ui fail every file because setupVitest.js (lines 20, 49) does `document.fonts = {...}` on a getter-only accessor (3cd84a0); Element Web: 27 tests TypeError Illegal constructor from `new CanvasRenderingContext2D` via vitest-canvas-mock's HTMLCanvasElement.getContext (runtime html/canvas.ts:85; 38e1f66); LegacyCallView `document.fullscreenElement = element` on a getter-only accessor; wysiwyg_composer utils.test.ts `Object.assign(new InputEvent(...), {dataTransfer})` on a getter-only prototype accessor (2ddebcc). Do: in @native-dom/vitest (environment), vitest-environment and jest-environment only, make an assignment to these members create the test's own value (e.g. an accessor setter that defines an own data property on that object), and let a mock that defines or constructs CanvasRenderingContext2D work as it does under jsdom/happy-dom. Keep the runtime's own semantics Chromium's (reading these members, and code outside the test environments, unchanged). Prefer a small general mechanism over per-member hacks if it stays explicit (a listed set of members), and record the decision in docs/design/defaults.md. Done: tldraw-editor, tldraw-ui and element-web pass with only their known failures (bench:real per suite, native-dom, release stylo+layout); remove any native-dom-only known-failure entries for these tests; regression tests per case in the environment packages. Gate per AGENTS.md (plus native-core jobs if you touch native-core); happy-dom upstream for runtime DOM API changes; WPT only for the folders your behavior change reaches. Follow Chromium. Regression test required. Before landing run /code-review at medium effort on your diff; fix must-fix findings. One finding per worker; past ~350k context, push and write status failed with wip_branch and a handoff. fix_task_flow: land on main yourself after the gate, commit as Dunqing. Don't edit packages/bench harness code or benchmarks/realworld-repos.json (ecosystem session's area) except this suite's own known-failure entries. ",
+  "model": "claude-opus-5-5",
+  "effort": "high",
+  "review_task": null,
+  "status": "todo",
+  "session": null,
+  "attempts": 0,
+  "wip_branch": null,
+  "approval": null,
+  "blocked_by": null,
+  "archived": true
+}

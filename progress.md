@@ -933,3 +933,4 @@
 - 2026-12-08 23:23 r8 (dispatcher): t474 landed on main 5f93e0a..a4aeb6f (fix(native-core): skip moved siblings in a removal's old links; worker-reported). Started review t469 (session_018ogyda6dknharnUQxQgK2w). Running t475, t476, t469 (3/3); next t462 (last).
 - 2026-12-08 23:26 r8 (dispatcher): t475 landed (overflow:clip transformed overflow; see main log). Claimed t462 (last queued task).
 - 2026-12-08 23:26 r8 (dispatcher): t475 landed on main a4aeb6f..93ed56d (fix(native-core): keep transformed overflow inside overflow: clip; full gate + native-core jobs + release pack passed; worker-reported). Started t462 (session_018ogydcToHW7z1kiZSfWSaB). Running t476, t469, t462 (3/3); queue empty after these (t190, t245 blocked: release paused; tldraw/Element Web decision pending).
+- 2026-12-08 23:31 r8: user chose option 1 for test overwrites -> t477 queued first; starts at the next free slot.
