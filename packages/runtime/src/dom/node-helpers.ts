@@ -16,6 +16,7 @@ import { setSelectionToEnd } from "../html-interaction.js";
 import type { NodeId } from "../node-id.js";
 import type { notifyMutation } from "../mutation.js";
 import { notifyResizeObservers } from "../layout/observers.js";
+import { optionSelectedAttributeChanged } from "../select-options.js";
 import { manualSlotForNode } from "../slots.js";
 import { type HTMLSlotElement, HTMLTextAreaElement } from "../index.js";
 import type { Document } from "./document.js";
@@ -587,7 +588,10 @@ export function childListRecord(
   };
 }
 
-/** Steps that follow every attribute change: image requests and resize observers. */
+/**
+ * Steps that follow every attribute change: ARIA element references, image requests, resize
+ * observers and option selectedness.
+ */
 export function runAttributeChangeSteps(element: Element, name: string): void {
   if (name.length > 5 && name.charCodeAt(0) === 97 && name.startsWith("aria-")) {
     ariaReferenceAttributeChanged(element, name);
@@ -611,6 +615,9 @@ export function runAttributeChangeSteps(element: Element, name: string): void {
     name === "id"
   ) {
     notifyResizeObservers(element);
+  }
+  if (name === "selected" && element.localName === "option") {
+    optionSelectedAttributeChanged(element);
   }
 }
 

@@ -2159,17 +2159,64 @@ it("reads a select's options once per tree change for option loops", () => {
   expect(select.selectedIndex).toBe(5);
 });
 
-it("leaves unselected siblings free to follow a later selected attribute", () => {
-  const window = new Window(
-    '<select id="s"><option id="a" value="a">A<option id="b" value="b">B<option id="c" value="c">C</select>'
-  );
-  const { document } = window;
-  const select = document.getElementById("s") as HTMLSelectElement;
-  (document.getElementById("b") as HTMLOptionElement).selected = true;
-  expect(select.value).toBe("b");
-  // As in Chromium 158: a's dirtiness is still false, so the attribute selects it.
-  document.getElementById("a")!.setAttribute("selected", "");
-  expect(select.value).toBe("a");
+it("selects an option whose selected attribute is added while its dirtiness is false", () => {
+  const html =
+    '<select id="s"><option id="a" value="a">A<option id="b" value="b">B<option id="c" value="c">C<option id="d" value="d">D</select>';
+  const setup = () => {
+    const { document } = new Window(html);
+    const option = (id: string) => document.getElementById(id) as HTMLOptionElement;
+    return { select: document.getElementById("s") as HTMLSelectElement, option };
+  };
+  // Expected values are Chromium 158's.
+  {
+    const { select, option } = setup();
+    option("c").selected = true;
+    option("a").setAttribute("selected", "");
+    expect(select.value).toBe("a");
+    // c lost its selectedness when a's attribute was added: nothing brings it back.
+    option("a").removeAttribute("selected");
+    expect(select.value).toBe("a");
+    option("a").remove();
+    expect(select.value).toBe("b");
+  }
+  {
+    const { select, option } = setup();
+    option("c").selected = true;
+    option("a").setAttribute("selected", "");
+    select.multiple = true;
+    expect([...select.selectedOptions!].map((selected) => selected.id)).toEqual(["a"]);
+  }
+  {
+    // A later option too, not only one before the selected option.
+    const { select, option } = setup();
+    option("b").selected = true;
+    option("d").setAttribute("selected", "");
+    expect(select.value).toBe("d");
+    // An option whose selectedness script set ignores the attribute.
+    option("b").setAttribute("selected", "");
+    expect(select.value).toBe("d");
+  }
+  {
+    // t255's f7-last optionSiblingDirty.
+    const { select, option } = setup();
+    const out: string[] = [];
+    option("b").selected = true;
+    out.push(select.value);
+    option("c").setAttribute("selected", "");
+    out.push(select.value);
+    option("c").removeAttribute("selected");
+    option("a").setAttribute("selected", "");
+    out.push(select.value);
+    select.value = "b";
+    option("a").removeAttribute("selected");
+    option("c").setAttribute("selected", "");
+    out.push(select.value);
+    select.selectedIndex = 0;
+    option("c").removeAttribute("selected");
+    (option("b") as HTMLOptionElement & { defaultSelected: boolean }).defaultSelected = true;
+    out.push(select.value);
+    expect(out).toEqual(["b", "c", "a", "c", "a"]);
+  }
 });
 
 it("syncs a form's named properties once per mutation for repeated elements reads", () => {
@@ -2239,4 +2286,24 @@ it("keeps tree-keyed lists across selectedness changes and updates them on tree 
     document.body.textContent,
     document.querySelectorAll(":checked").length
   ]).toEqual([2, "ABC", 1]);
+});
+
+it("reads an adopted input's type again in its new document", () => {
+  const first = new Window('<input id="i">').document;
+  const second = new Window("").document;
+  const input = first.getElementById("i") as HTMLInputElement;
+  // Put the first document's mutation version well ahead, then cache the type there.
+  for (let i = 0; i < 50; i++) {
+    first.body.setAttribute("data-step", String(i));
+  }
+  expect(input.type).toBe("text");
+  const version = first._mutationVersion();
+  second.body.append(second.adoptNode(input));
+  input.setAttribute("type", "checkbox");
+  // Versions count per document: reach the version the type was cached at.
+  while (second._mutationVersion() < version) {
+    second.body.setAttribute("data-step", String(second._mutationVersion()));
+  }
+  expect(second._mutationVersion()).toBe(version);
+  expect(input.type).toBe("checkbox");
 });

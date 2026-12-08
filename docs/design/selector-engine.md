@@ -95,7 +95,8 @@ selected option or inserting one before it moves the selection here and not in C
 WPT's `option-selectedness-wrapper.html` checks. Selecting an option (the `selected`,
 `selectedIndex` and `value` setters) unselects only the options whose selectedness is set
 now; an option left untouched keeps following its `selected` attribute, as an option whose
-dirtiness is false does. Each select's option list is cached per tree version and its
+dirtiness is false does, and adding that attribute to such an option unselects the others
+(`optionSelectedAttributeChanged`, from the attribute change steps). Each select's option list is cached per tree version and its
 selected index per mutation version: a selectedness or checkedness change advances the
 mutation and style versions (`:checked`), not the tree version, so tree-keyed caches
 (option lists, `treeOnly` collections, text contents) survive it. `:target` is set when the fragment changes or a style read

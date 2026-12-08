@@ -1,6 +1,6 @@
 import { getAttributeOf, hasAttributeOf } from "./attribute-access.js";
 import { htmlElementState, setSelectorFormState } from "./html-state.js";
-import type { Document } from "./index.js";
+import type { Document, Element } from "./index.js";
 import { HTMLElement } from "./index.js";
 import { flushPendingElementInit } from "./pending-element-init.js";
 
@@ -23,6 +23,31 @@ export function syncOwnerSelectAfterOptionSelected(option: HTMLElement, selected
       if (sibling !== option && optionExplicitSelected(sibling)) {
         setSelectorFormState(sibling, "selected", false);
       }
+    }
+  }
+}
+
+/**
+ * The HTML Standard's step for a selected attribute added to an option whose dirtiness is
+ * false (no selectedness set by script here): the option becomes selected, so in a single
+ * select every other option is unselected. Runs after every change of an option's selected
+ * attribute; a removal, or an option with selectedness set, changes nothing.
+ */
+export function optionSelectedAttributeChanged(option: Element): void {
+  if (
+    !(option instanceof HTMLElement) ||
+    htmlElementState.get(option)?.selected != null ||
+    !hasAttributeOf(option, "selected")
+  ) {
+    return;
+  }
+  const select = ownerSelectOf(option);
+  if (!select || hasAttributeOf(select, "multiple")) {
+    return;
+  }
+  for (const sibling of optionElementsFor(select)) {
+    if (sibling !== option && optionExplicitSelected(sibling)) {
+      setSelectorFormState(sibling, "selected", false);
     }
   }
 }
