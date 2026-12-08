@@ -3272,3 +3272,94 @@ fn has_inside_nth_child_of_restyles_the_counted_siblings() {
         Some("5px")
     );
 }
+
+/// A removal's old siblings skip the nodes that moved to another parent in the same
+/// flush: `#d1` is only reordered within `#root`, so its removal walks its old links,
+/// whose next sibling `#d6` has since moved under `#l3`. Stylo's sibling walk from
+/// `#d1` asserted that `#d6` shared its parent.
+#[test]
+fn has_removal_skips_old_siblings_that_moved() {
+    const CSS: &str = ".b:has(+ .a) ~ * { margin-top: 5px }";
+    let html = "<div id=root><div class=b></div><div class=a id=d1><p id=l3>\
+        <span id=s4></span></p></div><div id=d6></div><div id=last></div></div>";
+    let mut store = parse_html_document(html).unwrap();
+    let mut engine = StyleEngine::new(1024, 768);
+    engine.set_author_sheets(vec![CSS.to_owned()]);
+    assert_matches_fresh_with(&mut store, &mut engine, CSS, "initial");
+    let ids = ["d1", "d6", "last"].map(|id| by_id(&store, id));
+    for id in ids {
+        assert_eq!(
+            engine.value(&store, id, "margin-top").as_deref(),
+            Some("5px")
+        );
+    }
+    let (root, l3, s4) = (
+        by_id(&store, "root"),
+        by_id(&store, "l3"),
+        by_id(&store, "s4"),
+    );
+    store.append_child(root, ids[0]).unwrap();
+    store.insert_before(l3, ids[1], Some(s4)).unwrap();
+    assert_matches_fresh_with(&mut store, &mut engine, CSS, "reordered with a move");
+    for id in ids {
+        assert_eq!(
+            engine.value(&store, id, "margin-top").as_deref(),
+            Some("0px")
+        );
+    }
+}
+
+/// The same with the moved sibling right after the anchor `.b`, whose old links the
+/// search walks forward from, and with two adjacent siblings of `#d1` moving: the old
+/// links skip every one of them.
+#[test]
+fn has_removal_skips_earlier_and_adjacent_old_siblings_that_moved() {
+    const CSS: &str = ".b:has(~ .a) ~ * { margin-top: 5px }";
+    let html = "<div id=root><div class=b id=b></div><div id=m1></div><div class=a id=d1>\
+        <p id=l3><span id=s4></span></p></div><div id=m2></div><div id=m3></div>\
+        <div id=last></div></div>";
+    for moved in [&["m1"][..], &["m2", "m3"]] {
+        let mut store = parse_html_document(html).unwrap();
+        let mut engine = StyleEngine::new(1024, 768);
+        engine.set_author_sheets(vec![CSS.to_owned()]);
+        assert_matches_fresh_with(&mut store, &mut engine, CSS, "initial");
+        let [root, d1, l3] = ["root", "d1", "l3"].map(|id| by_id(&store, id));
+        store.append_child(root, d1).unwrap();
+        for id in moved {
+            let id = by_id(&store, id);
+            store.append_child(l3, id).unwrap();
+        }
+        assert_matches_fresh_with(&mut store, &mut engine, CSS, "reordered with moves");
+    }
+}
+
+/// A removal's old links skip a sibling freed before the flush and reach the one past
+/// it: the `.x` that `.p:has(~ .x)` found leaves, and its old previous sibling was
+/// freed.
+#[test]
+fn has_removal_skips_freed_old_siblings() {
+    const CSS: &str = ".p:has(~ .x) { margin-top: 5px }";
+    let html = "<div id=root><div class=p id=p></div><i id=f></i><div class=x id=x></div>\
+        <div id=n></div></div>";
+    let mut store = parse_html_document(html).unwrap();
+    store.enable_node_freeing();
+    let mut engine = StyleEngine::new(1024, 768);
+    engine.set_author_sheets(vec![CSS.to_owned()]);
+    assert_matches_fresh_with(&mut store, &mut engine, CSS, "initial");
+    let [root, p, f, x] = ["root", "p", "f", "x"].map(|id| by_id(&store, id));
+    assert_eq!(
+        engine.value(&store, p, "margin-top").as_deref(),
+        Some("5px")
+    );
+    store.pin_for_test(x);
+    store.remove_child(root, f).unwrap();
+    store.remove_child(root, x).unwrap();
+    store.reclaim_detached();
+    assert!(store.node(f).is_err());
+    assert!(store.node(x).is_ok());
+    assert_matches_fresh_with(&mut store, &mut engine, CSS, "removed");
+    assert_eq!(
+        engine.value(&store, p, "margin-top").as_deref(),
+        Some("0px")
+    );
+}

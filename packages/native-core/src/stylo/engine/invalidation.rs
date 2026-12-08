@@ -308,7 +308,6 @@ impl StyleEngine {
 
         // What each list lost and gained. A kept element whose order changed counts as
         // removed and inserted again.
-        let mut removed_links = rustc_hash::FxHashMap::default();
         let mut lists = Vec::with_capacity(child_lists.len());
         for (parent, old) in child_lists {
             let Some(parent_el) = element(*parent) else {
@@ -321,27 +320,70 @@ impl StyleEngine {
                 .iter()
                 .filter(|c| new_set.contains(c))
                 .eq(new.iter().filter(|c| old_set.contains(c)));
-            let mut removed = Vec::new();
-            for (i, &child) in old.iter().enumerate() {
-                if reordered || !new_set.contains(&child) {
-                    let alive = |id: &NodeId| store.node(*id).is_ok();
-                    removed_links.insert(
-                        child,
-                        dom::OldLinks {
-                            parent: *parent,
-                            prev: i.checked_sub(1).map(|j| old[j]).filter(alive),
-                            next: old.get(i + 1).copied().filter(alive),
-                        },
-                    );
-                    removed.push(child);
-                }
-            }
+            let removed: Vec<NodeId> = old
+                .iter()
+                .copied()
+                .filter(|c| reordered || !new_set.contains(c))
+                .collect();
             let inserted: Vec<NodeId> = new
                 .iter()
                 .copied()
                 .filter(|c| reordered || !old_set.contains(c))
                 .collect();
             lists.push((parent_el, old, removed, inserted));
+        }
+        // A removed node whose parent is now another one moved.
+        let moved: rustc_hash::FxHashSet<NodeId> = lists
+            .iter()
+            .flat_map(|(parent, _, removed, _)| {
+                removed.iter().copied().filter(|&id| {
+                    store
+                        .node(id)
+                        .ok()
+                        .and_then(|n| n.parent)
+                        .is_some_and(|p| p != parent.0.id)
+                })
+            })
+            .collect();
+        // Where each removed node was: its old parent, and its nearest old siblings
+        // that neither moved to another parent nor were freed. A sibling that moved
+        // walks its new links, so a walk reaching it from here would leave the parent
+        // (`Should be siblings` in Stylo's sibling invalidation). Siblings removed
+        // without a new parent stay: they walk their own old links.
+        let mut removed_links = rustc_hash::FxHashMap::default();
+        let kept = |id: NodeId| !moved.contains(&id) && store.node(id).is_ok();
+        for (parent, old, removed, _) in &lists {
+            if removed.is_empty() {
+                continue;
+            }
+            // `removed` is in `old`'s order.
+            let mut pending = removed.iter().peekable();
+            let mut prev = None;
+            for &child in old.iter() {
+                if pending.next_if_eq(&&child).is_some() {
+                    let links = dom::OldLinks {
+                        parent: parent.0.id,
+                        prev,
+                        next: None,
+                    };
+                    removed_links.insert(child, links);
+                }
+                if kept(child) {
+                    prev = Some(child);
+                }
+            }
+            let mut pending = removed.iter().rev().peekable();
+            let mut next = None;
+            for &child in old.iter().rev() {
+                if pending.next_if_eq(&&child).is_some() {
+                    if let Some(links) = removed_links.get_mut(&child) {
+                        links.next = next;
+                    }
+                }
+                if kept(child) {
+                    next = Some(child);
+                }
+            }
         }
 
         // A node removed from one list and now in another (moved) walks from its old
@@ -357,17 +399,6 @@ impl StyleEngine {
         // invalidation: they walk their old links, and the moved nodes their new ones, so
         // no parent chain cycles (a removal under a moved or detached parent isn't
         // recorded, its list being unstyled).
-        let moved: rustc_hash::FxHashSet<NodeId> = removed_links
-            .iter()
-            .filter(|&(&id, links)| {
-                store
-                    .node(id)
-                    .ok()
-                    .and_then(|n| n.parent)
-                    .is_some_and(|parent| parent != links.parent)
-            })
-            .map(|(&id, _)| id)
-            .collect();
         if !moved.is_empty() {
             let anchor = |id: NodeId| {
                 element(id).is_some_and(|e| {
