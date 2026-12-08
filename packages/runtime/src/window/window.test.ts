@@ -1050,3 +1050,69 @@ it("makes Window's operations own properties and scroll offsets [Replaceable], a
   }
   expect(new Window().scrollY).toBe(0);
 });
+
+it("has the window members and small APIs Chromium has", async () => {
+  const window = new Window({ url: "http://localhost:3000/" });
+  const record = window as unknown as Record<string, unknown>;
+  for (const name of [
+    "locationbar",
+    "menubar",
+    "personalbar",
+    "scrollbars",
+    "statusbar",
+    "toolbar"
+  ]) {
+    expect((record[name] as { visible: boolean }).visible).toBe(true);
+    expect(Object.prototype.toString.call(record[name])).toBe("[object BarProp]");
+  }
+  expect(record.origin).toBe("http://localhost:3000");
+  expect(record.length).toBe(0);
+  window.document.body.append(window.document.createElement("iframe"));
+  expect(record.length).toBe(1);
+  expect(typeof (record.external as { AddSearchProvider: unknown }).AddSearchProvider).toBe(
+    "function"
+  );
+  expect([record.isSecureContext, record.crossOriginIsolated, record.status]).toEqual([
+    true,
+    false,
+    ""
+  ]);
+  for (const name of ["DOMImplementation", "AbstractRange", "BarProp", "TouchList"]) {
+    expect(() => new (record[name] as new () => unknown)()).toThrow(TypeError);
+  }
+  expect(window.document.createRange()).toBeInstanceOf(record.AbstractRange as typeof Object);
+
+  const canvas = window.document.createElement("canvas") as unknown as {
+    getContext(type: "2d"): CanvasRenderingContext2D;
+  };
+  const context = canvas.getContext("2d");
+  context.roundRect(0, 0, 10, 10, [2, 4]);
+  expect(() => context.roundRect(0, 0, 10, 10, -1)).toThrow(RangeError);
+  expect(() => context.roundRect(0, 0, 10, 10, [1, 2, 3, 4, 5])).toThrow(RangeError);
+
+  const fonts = (window.document as unknown as { fonts: FontFaceSet }).fonts;
+  expect(await fonts.ready).toBe(fonts);
+  expect([fonts.status, fonts.size, fonts.check("12px serif")]).toEqual(["loaded", 0, true]);
+  const face = new (record.FontFace as typeof FontFace)("x", "url(x.woff2)");
+  fonts.add(face);
+  expect([fonts.size, face.status]).toEqual([1, "unloaded"]);
+  expect(await face.load()).toBe(face);
+
+  const trustedTypes = record.trustedTypes as {
+    createPolicy(
+      name: string,
+      options: { createHTML?: (value: string) => string }
+    ): { createHTML(value: string): object; createScript(value: string): object };
+    isHTML(value: unknown): boolean;
+  };
+  const policy = trustedTypes.createPolicy("p", { createHTML: (value: string) => value });
+  const html = policy.createHTML("<b>x</b>");
+  expect([html.constructor.name, String(html), trustedTypes.isHTML(html)]).toEqual([
+    "TrustedHTML",
+    "<b>x</b>",
+    true
+  ]);
+  window.document.body.innerHTML = html as unknown as string;
+  expect(window.document.body.innerHTML).toBe("<b>x</b>");
+  expect(() => policy.createScript("x")).toThrow(TypeError);
+});

@@ -163,10 +163,14 @@ it("supports touch events", () => {
   expect(event.ctrlKey).toBe(true);
   expect(event.metaKey).toBe(true);
   expect(event.shiftKey).toBe(true);
-  expect(event.touches).toEqual([touch]);
-  expect(event.targetTouches).toEqual([touch]);
-  expect(event.changedTouches).toEqual([touch]);
-  expect(new window.TouchEvent("touchstart").touches).toEqual([]);
+  // TouchLists, as in Chromium: item() and indices.
+  expect([...event.touches]).toEqual([touch]);
+  expect([...event.targetTouches]).toEqual([touch]);
+  expect(event.changedTouches.item(0)).toBe(touch);
+  expect(event.touches[0]).toBe(touch);
+  expect(event.touches.item(1)).toBeNull();
+  expect(Object.prototype.toString.call(event.touches)).toBe("[object TouchList]");
+  expect(new window.TouchEvent("touchstart").touches.length).toBe(0);
 });
 
 it("reads movementX and movementY from the init dictionary as WebIDL longs, as Chromium does", () => {

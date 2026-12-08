@@ -40,7 +40,30 @@ import { CSSStyleDeclaration, enableComputedDeclarations } from "../css/style-de
 import { CustomElementRegistry } from "../custom-elements.js";
 import { setWindowInternals } from "../window-reset.js";
 import { noteWindowCreated } from "../character-data-utils.js";
-import { createDOMParserConstructor, type DOMParser, XMLSerializer } from "../document-io.js";
+import {
+  createDOMParserConstructor,
+  DOMImplementation,
+  type DOMParser,
+  XMLSerializer
+} from "../document-io.js";
+import { FontFace, FontFaceSet } from "../css/font-loading.js";
+import {
+  AbstractRange,
+  BarProp,
+  External,
+  extendAbstractRange,
+  TouchList,
+  windowBarPropDescriptors,
+  windowExternal
+} from "./window-members.js";
+import {
+  TrustedHTML,
+  TrustedScript,
+  TrustedScriptURL,
+  TrustedTypePolicy,
+  TrustedTypePolicyFactory,
+  trustedTypesOf
+} from "./trusted-types.js";
 import { DOMException } from "../errors.js";
 import { CustomStateSet, ElementInternals } from "../element-internals.js";
 import { FormData } from "../platform/form-data.js";
@@ -1047,6 +1070,7 @@ export class Window extends EventTarget {
     // [Global]: the window's operations are its own properties (windowOperations below), so
     // `delete window.requestIdleCallback` removes it, as in Chromium.
     Object.defineProperties(this, windowOperations);
+    Object.defineProperties(this, windowMemberDescriptors);
     // window.event is [Replaceable] and, as a [Global] interface's attribute, an own property.
     Object.defineProperty(this, "event", windowEventDescriptor);
     Object.defineProperties(this, windowViewportDescriptors);
@@ -1994,6 +2018,121 @@ const windowReplaceableProperties: PropertyDescriptorMap = Object.fromEntries(
     }
   ])
 );
+
+/** A [Replaceable] attribute's setter: the assigned value replaces it as a data property. */
+function replaceableSetter(name: string): (this: object, value: unknown) => void {
+  return function (this: object, value: unknown): void {
+    Object.defineProperty(this, name, {
+      configurable: true,
+      enumerable: true,
+      value,
+      writable: true
+    });
+  };
+}
+
+const windowStatus = new WeakMap<Window, string>();
+
+extendAbstractRange(Range, StaticRange);
+
+// Members Chromium's window has that keep no state in a window field: own accessors from one
+// map, whose accessor pairs live in the windows' shared hidden class, so they cost a window
+// no bytes. Interfaces read as themselves and, like the [Replaceable] attributes, become a
+// data property when assigned.
+const windowMemberDescriptors: PropertyDescriptorMap = {
+  ...windowBarPropDescriptors,
+  external: {
+    configurable: true,
+    enumerable: true,
+    get(this: Window) {
+      return windowExternal(this);
+    },
+    set: replaceableSetter("external")
+  },
+  trustedTypes: {
+    configurable: true,
+    enumerable: true,
+    get(this: Window) {
+      return trustedTypesOf(this);
+    }
+  },
+  origin: {
+    configurable: true,
+    enumerable: true,
+    get(this: Window) {
+      return this.location.origin;
+    },
+    set: replaceableSetter("origin")
+  },
+  // The number of child browsing contexts: the document's iframe and frame elements.
+  length: {
+    configurable: true,
+    enumerable: true,
+    get(this: Window) {
+      return this.document.querySelectorAll("iframe, frame").length;
+    },
+    set: replaceableSetter("length")
+  },
+  status: {
+    configurable: true,
+    enumerable: true,
+    get(this: Window) {
+      return windowStatus.get(this) ?? "";
+    },
+    set(this: Window, value: unknown) {
+      windowStatus.set(this, String(value));
+    }
+  },
+  // HTML's potentially trustworthy URLs: https, wss, file, and loopback hosts.
+  isSecureContext: {
+    configurable: true,
+    enumerable: true,
+    get(this: Window) {
+      const { protocol, hostname } = this.location;
+      return (
+        protocol === "https:" ||
+        protocol === "wss:" ||
+        protocol === "file:" ||
+        protocol === "about:" ||
+        hostname === "localhost" ||
+        hostname.endsWith(".localhost") ||
+        hostname === "127.0.0.1" ||
+        hostname === "[::1]"
+      );
+    }
+  },
+  crossOriginIsolated: {
+    configurable: true,
+    enumerable: true,
+    get() {
+      return false;
+    }
+  },
+  ...Object.fromEntries(
+    Object.entries({
+      AbstractRange,
+      BarProp,
+      DOMImplementation,
+      External,
+      FontFace,
+      FontFaceSet,
+      TouchList,
+      TrustedHTML,
+      TrustedScript,
+      TrustedScriptURL,
+      TrustedTypePolicy,
+      TrustedTypePolicyFactory
+    }).map(([name, value]) => [
+      name,
+      {
+        configurable: true,
+        enumerable: false,
+        get: () => value,
+        set: replaceableSetter(name)
+      }
+    ])
+  )
+};
 
 // WebIDL's [Global]: Window's operations are own properties of each window (configurable,
 // writable, enumerable), not Window.prototype's, as in Chromium. EventTarget's methods stay

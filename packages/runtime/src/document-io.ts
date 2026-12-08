@@ -24,7 +24,11 @@ const HTML_VOID_ELEMENTS = new Set([
 export class DOMImplementation {
   readonly #document: Document | null;
 
-  constructor(document: Document | null = null) {
+  constructor(document: Document) {
+    // Only a document makes its implementation, as in Chromium.
+    if (!(document instanceof Document)) {
+      throw new TypeError("Illegal constructor");
+    }
     this.#document = document;
   }
 

@@ -121,6 +121,7 @@ import { type Location, URL } from "../platform/platform.js";
 import { hasPendingElementInit } from "../pending-element-init.js";
 import { NodeFilter, type NodeFilterCallback, NodeIterator, TreeWalker } from "../traversal.js";
 import { titleTextContent } from "../title-text.js";
+import { type FontFaceSet, fontsOf } from "../css/font-loading.js";
 import { createHTMLElementWrapper, createSVGElementWrapper } from "../wrapper-factory.js";
 import {
   HTMLFormElement,
@@ -667,6 +668,11 @@ export class Document extends Node {
     const now = new Date();
     const pad = (value: number) => String(value).padStart(2, "0");
     return `${pad(now.getMonth() + 1)}/${pad(now.getDate())}/${now.getFullYear()} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+  }
+
+  /** The document's FontFaceSet: with no font loading here, always loaded. */
+  get fonts(): FontFaceSet {
+    return fontsOf(this);
   }
 
   /** No element is ever shown full screen or picture-in-picture here. */

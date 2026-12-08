@@ -164,6 +164,32 @@ export class CanvasRenderingContext2D {
   putImageData(_imageData: ImageData, _dx: number, _dy: number): void {}
   quadraticCurveTo(_cpx: number, _cpy: number, _x: number, _y: number): void {}
   rect(_x: number, _y: number, _width: number, _height: number): void {}
+  /** Draws nothing, as the other path methods; checks the radii as the HTML Standard does. */
+  roundRect(
+    _x: number,
+    _y: number,
+    _width: number,
+    _height: number,
+    radii: number | DOMPointInit | (number | DOMPointInit)[] = 0
+  ): void {
+    const list = Array.isArray(radii) ? radii : [radii];
+    if (list.length === 0 || list.length > 4) {
+      throw new RangeError(
+        `Failed to execute 'roundRect' on 'CanvasRenderingContext2D': ${list.length} radii provided. Between one and four radii are necessary.`
+      );
+    }
+    for (const radius of list) {
+      const values =
+        typeof radius === "object" && radius !== null
+          ? [Number(radius.x ?? 0), Number(radius.y ?? 0)]
+          : [Number(radius)];
+      if (values.some((value) => value < 0)) {
+        throw new RangeError(
+          `Failed to execute 'roundRect' on 'CanvasRenderingContext2D': Radius value ${values.find((value) => value < 0)} is negative.`
+        );
+      }
+    }
+  }
   resetTransform(): void {}
   restore(): void {}
   rotate(_angle: number): void {}

@@ -33,6 +33,8 @@ import {
   defineReadonlyValue
 } from "./event.js";
 import type { Mutable, EventTarget } from "./event.js";
+import { ILLEGAL_CONSTRUCTOR_SYMBOL } from "../internal-symbols.js";
+import { TouchList } from "../window/window-members.js";
 
 export class UIEvent extends Event {
   readonly detail: number;
@@ -631,23 +633,23 @@ export class Touch {
 
 export class TouchEvent extends UIEvent {
   readonly altKey: boolean;
-  readonly changedTouches: readonly Touch[];
+  readonly changedTouches: TouchList<Touch>;
   readonly ctrlKey: boolean;
   readonly metaKey: boolean;
   readonly shiftKey: boolean;
-  readonly targetTouches: readonly Touch[];
-  readonly touches: readonly Touch[];
+  readonly targetTouches: TouchList<Touch>;
+  readonly touches: TouchList<Touch>;
 
   constructor(type: string, init?: TouchEventInit | null) {
     super(type, init);
     const options = init ?? ({} as TouchEventInit);
     this.altKey = options.altKey ?? false;
-    this.changedTouches = options.changedTouches ?? [];
+    this.changedTouches = new TouchList(ILLEGAL_CONSTRUCTOR_SYMBOL, options.changedTouches ?? []);
     this.ctrlKey = options.ctrlKey ?? false;
     this.metaKey = options.metaKey ?? false;
     this.shiftKey = options.shiftKey ?? false;
-    this.targetTouches = options.targetTouches ?? [];
-    this.touches = options.touches ?? [];
+    this.targetTouches = new TouchList(ILLEGAL_CONSTRUCTOR_SYMBOL, options.targetTouches ?? []);
+    this.touches = new TouchList(ILLEGAL_CONSTRUCTOR_SYMBOL, options.touches ?? []);
     recordExtraModifiers(this, options as Record<string, unknown>);
   }
 
