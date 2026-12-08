@@ -2118,3 +2118,76 @@ it("matches Chromium on stepping, valueAs setters, color, reset and readonly edg
   const checkbox = document.getElementById("c") as HTMLInputElement;
   expect([checkbox.willValidate, checkbox.matches(":invalid")]).toEqual([false, false]);
 });
+
+it("reads a select's options once per tree change for option loops", () => {
+  const window = new Window(
+    `<select id="s">${Array.from({ length: 50 }, (_, i) => `<option value="v${i}">o${i}</option>`).join("")}</select>`
+  );
+  const select = window.document.getElementById("s") as HTMLSelectElement;
+  const options = [...select.options] as HTMLOptionElement[];
+  resetRuntimeStats(true);
+  try {
+    // React's updateOptions and Testing Library's selected-option checks.
+    expect(options.filter((option) => option.selected)).toEqual([options[0]]);
+    expect(options.map((option) => option.index)).toEqual(options.map((_, i) => i));
+    expect(select.selectedIndex).toBe(0);
+    expect(select.value).toBe("v0");
+    expect(getRuntimeStats().nativeCalls.optionElementIds ?? 0).toBeLessThanOrEqual(1);
+  } finally {
+    resetRuntimeStats(false);
+  }
+
+  // Each kind of change is seen by the next read.
+  options[3].selected = true;
+  expect([select.selectedIndex, select.value, options[3].selected, options[0].selected]).toEqual([
+    3,
+    "v3",
+    true,
+    false
+  ]);
+  select.insertBefore(window.document.createElement("option"), options[0]);
+  expect([select.selectedIndex, options[3].index]).toEqual([4, 4]);
+  options[3].remove();
+  expect([select.selectedIndex, select.value]).toEqual([0, ""]);
+  select.firstElementChild!.setAttribute("disabled", "");
+  expect(select.value).toBe("v0");
+  options[5].setAttribute("selected", "");
+  expect(select.value).toBe("v5");
+  select.multiple = true;
+  expect(select.selectedIndex).toBe(5);
+});
+
+it("leaves unselected siblings free to follow a later selected attribute", () => {
+  const window = new Window(
+    '<select id="s"><option id="a" value="a">A<option id="b" value="b">B<option id="c" value="c">C</select>'
+  );
+  const { document } = window;
+  const select = document.getElementById("s") as HTMLSelectElement;
+  (document.getElementById("b") as HTMLOptionElement).selected = true;
+  expect(select.value).toBe("b");
+  // As in Chromium 158: a's dirtiness is still false, so the attribute selects it.
+  document.getElementById("a")!.setAttribute("selected", "");
+  expect(select.value).toBe("a");
+});
+
+it("syncs a form's named properties once per mutation for repeated elements reads", () => {
+  const window = new Window(
+    `<form id="f">${Array.from({ length: 20 }, (_, i) => `<input name="n${i}">`).join("")}</form>`
+  );
+  const form = window.document.getElementById("f") as HTMLFormElement;
+  expect(form.elements.length).toBe(20);
+  resetRuntimeStats(true);
+  try {
+    for (let i = 0; i < 10; i++) {
+      expect(form.length).toBe(20);
+    }
+    expect(getRuntimeStats().nativeCalls.formControlNames ?? 0).toBe(0);
+  } finally {
+    resetRuntimeStats(false);
+  }
+  const input = form.elements[3] as HTMLInputElement;
+  input.name = "renamed";
+  expect([form.elements.length, "renamed" in form, "n3" in form]).toEqual([20, true, false]);
+  input.remove();
+  expect([form.elements.length, "renamed" in form]).toEqual([19, false]);
+});

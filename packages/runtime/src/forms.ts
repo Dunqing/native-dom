@@ -803,6 +803,17 @@ export function isFormAssociatedElement(element: Element): element is HTMLElemen
 
 const formNamedProperties = new WeakMap<HTMLElement, Set<string>>();
 
+/**
+ * The document and mutation version each form's named properties were last synced at.
+ * Every change that can move a form's control names (insertions, removals, name, id and form
+ * attributes) advances the mutation version, so a later sync at the same version would find
+ * the same names: form.elements and form.length reads skip it.
+ */
+const formNamedPropertiesSynced = new WeakMap<
+  HTMLElement,
+  { document: Document; mutationVersion: number }
+>();
+
 export function syncAssociatedFormNamedProperties(element: HTMLElement): void {
   // Runs after a name or id change: a checked radio that a new name puts in a group with
   // another checked radio unchecks it, as in Chromium.
@@ -833,12 +844,18 @@ export function resyncUpgradedFormNamedProperties(form: HTMLElement): void {
     delete (form as unknown as Record<string, unknown>)[name];
   }
   formNamedProperties.delete(form);
+  formNamedPropertiesSynced.delete(form);
   syncFormNamedProperties(form);
 }
 
 export function syncFormNamedProperties(form: HTMLElement, ids?: readonly NodeId[]): void {
   const document = form.ownerDocument;
   if (form.localName !== "form" || !document) {
+    return;
+  }
+  const mutationVersion = document._mutationVersion();
+  const synced = formNamedPropertiesSynced.get(form);
+  if (synced?.mutationVersion === mutationVersion && synced.document === document) {
     return;
   }
   const formId = form._nativeId as NodeId;
@@ -870,6 +887,12 @@ export function syncFormNamedProperties(form: HTMLElement, ids?: readonly NodeId
     Object.defineProperty(form, name, formNamedPropertyDescriptor(name));
   }
   formNamedProperties.set(form, nextNames);
+  if (synced === undefined) {
+    formNamedPropertiesSynced.set(form, { document, mutationVersion });
+  } else {
+    synced.document = document;
+    synced.mutationVersion = mutationVersion;
+  }
 }
 
 /** The names of the controls an insertion adds to the wrapped forms above it. */

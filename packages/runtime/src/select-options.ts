@@ -1,5 +1,6 @@
 import { getAttributeOf, hasAttributeOf } from "./attribute-access.js";
 import { htmlElementState, setSelectorFormState } from "./html-state.js";
+import type { Document } from "./index.js";
 import { HTMLElement } from "./index.js";
 import { flushPendingElementInit } from "./pending-element-init.js";
 
@@ -11,27 +12,66 @@ export function syncOwnerSelectAfterOptionSelected(option: HTMLElement, selected
   if (!selected) {
     return;
   }
-  const options = [...(select.options ?? [])];
+  const options = optionElementsFor(select);
   const selectedIndex = options.indexOf(option);
   setSelectorFormState(select, "selectedIndex", selectedIndex);
   if (!select.multiple) {
+    // Unselect only the siblings that are selected now: one without state or a selected
+    // attribute is already unselected, and leaving it without state keeps it free to follow
+    // a selected attribute set later, as an option whose dirtiness is false does.
     for (const sibling of options) {
-      if (sibling !== option) {
+      if (sibling !== option && optionExplicitSelected(sibling)) {
         setSelectorFormState(sibling, "selected", false);
       }
     }
   }
 }
 
-export function optionElementsFor(select: HTMLElement): HTMLElement[] {
+interface OptionListCache {
+  readonly document: Document;
+  /** The tree version `options` was read at. */
+  readonly treeVersion: number;
+  readonly options: readonly HTMLElement[];
+  /** The mutation version `selectedIndex` was computed at, or -1. */
+  mutationVersion: number;
+  selectedIndex: number;
+}
+
+/**
+ * Each select's list of options, read again when the document's tree version moves, and its
+ * single-select selected index, computed again when the mutation version moves (attribute
+ * changes and selectedness changes, which setSelectorFormState mirrors to native-core and
+ * counts as a mutation). Option loops (React's updateOptions, `option.selected` for each
+ * option) otherwise rebuild the list for every option.
+ */
+const optionListCaches = new WeakMap<HTMLElement, OptionListCache>();
+
+function optionListCacheFor(select: HTMLElement): OptionListCache | null {
   const document = select.ownerDocument;
   if (!document) {
-    return [];
+    return null;
   }
   flushPendingElementInit(select);
-  return document._native
-    .optionElementIds(select._nativeId)
-    .map((id) => document._wrap(id) as HTMLElement);
+  const treeVersion = document._treeVersion();
+  let cache = optionListCaches.get(select);
+  if (cache === undefined || cache.treeVersion !== treeVersion || cache.document !== document) {
+    cache = {
+      document,
+      treeVersion,
+      options: document._native
+        .optionElementIds(select._nativeId)
+        .map((id) => document._wrap(id) as HTMLElement),
+      mutationVersion: -1,
+      selectedIndex: -1
+    };
+    optionListCaches.set(select, cache);
+  }
+  return cache;
+}
+
+/** `select`'s list of options. Shared and read-only: copy it before changing it. */
+export function optionElementsFor(select: HTMLElement): readonly HTMLElement[] {
+  return optionListCacheFor(select)?.options ?? [];
 }
 
 export function optionExplicitSelected(option: HTMLElement): boolean {
@@ -99,7 +139,26 @@ export function isOptionDisabled(option: HTMLElement): boolean {
  */
 export function selectedIndexOfSingleSelect(
   select: HTMLElement,
-  options: readonly HTMLElement[] = optionElementsFor(select)
+  options?: readonly HTMLElement[]
+): number {
+  const cache = optionListCacheFor(select);
+  if (cache === null) {
+    return computeSelectedIndexOfSingleSelect(select, options ?? []);
+  }
+  if (options !== undefined && options !== cache.options) {
+    return computeSelectedIndexOfSingleSelect(select, options);
+  }
+  const mutationVersion = cache.document._mutationVersion();
+  if (cache.mutationVersion !== mutationVersion) {
+    cache.selectedIndex = computeSelectedIndexOfSingleSelect(select, cache.options);
+    cache.mutationVersion = mutationVersion;
+  }
+  return cache.selectedIndex;
+}
+
+function computeSelectedIndexOfSingleSelect(
+  select: HTMLElement,
+  options: readonly HTMLElement[]
 ): number {
   const selected = options.findIndex((option) => optionExplicitSelected(option));
   if (selected !== -1) {
@@ -117,6 +176,5 @@ export function optionSelectedness(option: HTMLElement): boolean {
   if (!select || hasAttributeOf(select, "multiple")) {
     return optionExplicitSelected(option);
   }
-  const options = optionElementsFor(select);
-  return options[selectedIndexOfSingleSelect(select, options)] === option;
+  return optionElementsFor(select)[selectedIndexOfSingleSelect(select)] === option;
 }
