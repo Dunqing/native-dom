@@ -78,6 +78,12 @@ then is found through the parent's entry, whose synced children still list it. U
 then, VS Code's browser tests ended with 5,004 removed elements holding styles, about
 26 MB of native memory.
 
+Each flush also collects the rule tree (`maybe_gc`, as Servo's layout does after a
+restyle): a rule node no style uses waits on the tree's free list, holding its
+declarations (a replaced `style` attribute, a removed sheet's rules), until a
+collection. Without one, the document kept every rule node it had ever matched: about
+19 MB at the end of the same tests.
+
 A large batch gives back what freeing left unused. Scratch lists past 4,096 entries are
 dropped rather than kept for the next batch. A batch of 4,096 or more frees shrinks an
 index table that is less than a quarter full, and, when at least half the arena is free,

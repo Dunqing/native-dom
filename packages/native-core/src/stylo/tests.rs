@@ -2526,6 +2526,31 @@ fn removed_trees_drop_their_entries_at_the_next_flush() {
 }
 
 #[test]
+fn unused_rule_nodes_are_collected() {
+    // A rule node keeps its declarations; one no style uses waits on the rule tree's
+    // free list until a collection, which nothing ran, so a document kept every node it
+    // ever matched (VS Code's tests: about 19 MB).
+    let mut store = parse_html_document("<div id=a style='width: 1px'></div>").unwrap();
+    let mut engine = StyleEngine::new(1024, 768);
+    engine.set_author_sheets(vec![String::new()]);
+    engine.flush(&mut store, 0.0);
+    let a = by_id(&store, "a");
+    let style_attr = |engine: &StyleEngine| {
+        let entry = engine.nodes[a.index()].as_deref().unwrap();
+        entry.el.as_deref().unwrap().style_attr.clone().unwrap()
+    };
+    let first = style_attr(&engine);
+    for width in 2..400 {
+        store
+            .set_attribute(a, "style", &format!("width: {width}px"))
+            .unwrap();
+        engine.flush(&mut store, 0.0);
+    }
+    assert_eq!(value_of(&engine, &store, a, "width"), "399px");
+    assert!(first.is_unique());
+}
+
+#[test]
 fn freed_slots_drop_their_animation_sets() {
     let mut store = parse_html_document("<div id=a></div>").unwrap();
     let mut engine = StyleEngine::new(1024, 768);

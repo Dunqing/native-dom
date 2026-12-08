@@ -754,6 +754,12 @@ impl StyleEngine {
         if !self.left_children.is_empty() {
             self.forget_left_trees(store);
         }
+        // Rule nodes no style uses any more wait on the rule tree's free list until a
+        // collection, as Servo's layout does after each restyle; without one, every node
+        // the document ever matched stayed, with the declarations it holds (old `style`
+        // attributes, rules of removed sheets). Nothing else uses the tree now: the
+        // traversal is sequential and done.
+        self.stylist.rule_tree().maybe_gc();
         self.stats.traverse_ns += synced.elapsed().as_nanos() as u64;
         if verify::enabled() {
             self.verify_full(store, root);
