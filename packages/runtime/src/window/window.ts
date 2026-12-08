@@ -1044,6 +1044,9 @@ export class Window extends EventTarget {
   constructor(htmlOrOptions: string | WindowOptions = "", url = "about:blank") {
     super();
     Object.defineProperties(this, Window.#unforgeables);
+    // [Global]: the window's operations are its own properties (windowOperations below), so
+    // `delete window.requestIdleCallback` removes it, as in Chromium.
+    Object.defineProperties(this, windowOperations);
     // window.event is [Replaceable] and, as a [Global] interface's attribute, an own property.
     Object.defineProperty(this, "event", windowEventDescriptor);
     Object.defineProperties(this, windowViewportDescriptors);
@@ -1098,7 +1101,7 @@ export class Window extends EventTarget {
     this.Image = createImageConstructor(this.document);
     this.Audio = createAudioConstructor(this.document);
     this.Option = createOptionConstructor(this.document);
-    Object.defineProperties(this, windowOwnScrollProperties);
+    Object.defineProperties(this, windowReplaceableProperties);
     installInterfaceTags(this);
     this.document._adoptDeclarativeShadowRoots();
     this.document._installWindowNamedPropertiesForSubtree(this.document);
@@ -1961,32 +1964,58 @@ export class Window extends EventTarget {
   }
 }
 
-// Windows expose their scroll offsets as own accessors, like a browser global. Every window
-// must install the same getter functions: redefining an accessor with a different getter
-// makes V8 convert the object, with its ~450 properties, to dictionary mode.
-const windowOwnScrollProperties: PropertyDescriptorMap = Object.fromEntries(
-  ["pageXOffset", "pageYOffset", "scrollX", "scrollY"].map((name) => [
+/** Takes `name` off Window.prototype, for a window to define as its own. */
+function takeWindowMember(name: string): PropertyDescriptor {
+  const descriptor = Object.getOwnPropertyDescriptor(Window.prototype, name)!;
+  delete (Window.prototype as unknown as Record<string, unknown>)[name];
+  return descriptor;
+}
+
+// Windows expose their scroll offsets and visualViewport as own accessors, like a browser
+// global, and [Replaceable]: assigning one replaces it with a data property, so
+// `window.scrollY = 100` works as in Chromium. Every window must install the same getter
+// functions: redefining an accessor with a different getter makes V8 convert the object,
+// with its ~450 properties, to dictionary mode.
+const windowReplaceableProperties: PropertyDescriptorMap = Object.fromEntries(
+  ["pageXOffset", "pageYOffset", "scrollX", "scrollY", "visualViewport"].map((name) => [
     name,
     {
       configurable: true,
       enumerable: true,
-      get: Object.getOwnPropertyDescriptor(Window.prototype, name)?.get
+      get: takeWindowMember(name).get,
+      set(this: Window, value: unknown) {
+        Object.defineProperty(this, name, {
+          configurable: true,
+          enumerable: true,
+          value,
+          writable: true
+        });
+      }
     }
   ])
 );
 
-for (const name of [
-  "addEventListener",
-  "attachEvent",
-  "detachEvent",
-  "dispatchEvent",
-  "removeEventListener"
-]) {
-  const descriptor = Object.getOwnPropertyDescriptor(EventTarget.prototype, name);
-  if (descriptor) {
-    Object.defineProperty(Window.prototype, name, descriptor);
-  }
-}
+// WebIDL's [Global]: Window's operations are own properties of each window (configurable,
+// writable, enumerable), not Window.prototype's, as in Chromium. EventTarget's methods stay
+// on EventTarget.prototype. One map of the same functions for every window keeps windows
+// on a shared hidden class.
+const windowOperations: PropertyDescriptorMap = Object.fromEntries(
+  Object.getOwnPropertyNames(Window.prototype)
+    .filter(
+      (name) =>
+        name !== "constructor" &&
+        !name.startsWith("_") &&
+        typeof Object.getOwnPropertyDescriptor(Window.prototype, name)!.value === "function"
+    )
+    .map((name) => [name, { ...takeWindowMember(name), enumerable: true }])
+);
+// The host's structuredClone, as the window's own operation.
+windowOperations.structuredClone = {
+  configurable: true,
+  enumerable: true,
+  writable: true,
+  value: globalThis.structuredClone
+};
 
 defineEventHandlerAttributes(Window.prototype, [
   "abort",

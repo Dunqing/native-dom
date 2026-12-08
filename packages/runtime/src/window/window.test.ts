@@ -232,8 +232,12 @@ it("supports basic window and document metadata", () => {
   expect(window.unescape("a%20b")).toBe("a b");
   expect(window.focus()).toBeUndefined();
   expect(window.blur()).toBeUndefined();
+  // As in Chromium: EventTarget's methods on its prototype, Window's operations own
+  // properties of the window ([Global]), and the event handlers on Window.prototype.
+  expect(Object.hasOwn(window.Window.prototype, "addEventListener")).toBe(false);
+  expect(typeof window.addEventListener).toBe("function");
   expect(Object.getOwnPropertyNames(window.Window.prototype)).toEqual(
-    expect.arrayContaining(["addEventListener", "dispatchEvent", "onmessage", "onload"])
+    expect.arrayContaining(["onmessage", "onload"])
   );
   const windowEvents: string[] = [];
   (window as Window & { onmessage: ((event: Event) => void) | null }).onmessage = (event) =>
@@ -718,7 +722,7 @@ it("defines alert, confirm, and prompt as dismissed dialogs", () => {
   expect(window.alert("hello")).toBeUndefined();
   expect(window.confirm("sure?")).toBe(false);
   expect(window.prompt("name?", "default")).toBeNull();
-  expect(Object.getOwnPropertyNames(Object.getPrototypeOf(window))).toEqual(
+  expect(Object.getOwnPropertyNames(window)).toEqual(
     expect.arrayContaining(["alert", "confirm", "prompt"])
   );
 });
@@ -1018,4 +1022,31 @@ it("resumes a promise a frame callback resolves before the frame's later callbac
   await new Promise((resolve) => setTimeout(resolve, 0));
   expect(log).toEqual(["A1", "V1", "A2", "resumed", "V2"]);
   window.close();
+});
+
+it("makes Window's operations own properties and scroll offsets [Replaceable], as Chromium", () => {
+  const window = new Window();
+  for (const name of [
+    "requestIdleCallback",
+    "setTimeout",
+    "getComputedStyle",
+    "matchMedia",
+    "structuredClone"
+  ]) {
+    const descriptor = Object.getOwnPropertyDescriptor(window, name)!;
+    expect([descriptor.configurable, descriptor.writable, typeof descriptor.value]).toEqual([
+      true,
+      true,
+      "function"
+    ]);
+    expect(Object.hasOwn(window.Window.prototype, name)).toBe(false);
+  }
+  const record = window as unknown as Record<string, unknown>;
+  delete record.requestIdleCallback;
+  expect(typeof record.requestIdleCallback).toBe("undefined");
+  for (const name of ["scrollX", "scrollY", "pageXOffset", "pageYOffset", "visualViewport"]) {
+    record[name] = 100;
+    expect(record[name]).toBe(100);
+  }
+  expect(new Window().scrollY).toBe(0);
 });
