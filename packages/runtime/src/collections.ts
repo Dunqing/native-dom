@@ -675,6 +675,15 @@ const EMPTY_IDS: readonly NodeId[] = Object.freeze([]);
 
 const collectionTargets = new WeakMap<object, NodeCollection<Node>>();
 
+/**
+ * Defines own members on a collection's target, past the proxy: its defineProperty trap
+ * refuses a supported name that isn't already own, so a member named like an element's id
+ * or name (an option with id "remove") would otherwise throw.
+ */
+export function defineCollectionMembers(collection: object, members: PropertyDescriptorMap): void {
+  Object.defineProperties(collectionTargets.get(collection) ?? collection, members);
+}
+
 const HTML_NAMESPACE_URI = "http://www.w3.org/1999/xhtml";
 
 function isHTMLNamespaced(element: Element): boolean {

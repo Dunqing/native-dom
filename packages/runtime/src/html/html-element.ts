@@ -1,6 +1,11 @@
 // HTMLElement and the members its subclasses share.
 import { activeDocument } from "../character-data-utils.js";
-import { cachedCollection, HTMLCollection, NativeNodeList } from "../collections.js";
+import {
+  cachedCollection,
+  defineCollectionMembers,
+  HTMLCollection,
+  NativeNodeList
+} from "../collections.js";
 import {
   customElementsDefined,
   definitionForConstructor,
@@ -887,34 +892,38 @@ export class HTMLElement extends Element {
       { setIndex: (index, value) => setOptionAtIndex(this, index, value), treeOnly: true }
     ) as HTMLCollection<HTMLElement> & { selectedIndex: number };
     optionsCollections.set(this, list);
-    Object.defineProperty(list, "selectedIndex", {
-      configurable: true,
-      enumerable: false,
-      get: () => this.selectedIndex,
-      set: (value: number) => {
-        this.selectedIndex = value;
-      }
-    });
-    Object.defineProperty(list, "add", {
-      configurable: true,
-      enumerable: false,
-      value: (element: HTMLElement, before?: HTMLElement | number | null) => {
-        (this as unknown as HTMLSelectElement).add(element, before);
-      }
-    });
-    Object.defineProperty(list, "remove", {
-      configurable: true,
-      enumerable: false,
-      value: (index: number) => {
-        (this as unknown as HTMLSelectElement).remove(index);
-      }
-    });
-    Object.defineProperty(list, "length", {
-      configurable: true,
-      enumerable: false,
-      get: () => optionElementsFor(this).length,
-      set: (value: number) => {
-        (this as unknown as HTMLSelectElement).length = value;
+    // On the target: through the proxy, an option whose id or name is one of these
+    // members would make the definition throw.
+    defineCollectionMembers(list, {
+      selectedIndex: {
+        configurable: true,
+        enumerable: false,
+        get: () => this.selectedIndex,
+        set: (value: number) => {
+          this.selectedIndex = value;
+        }
+      },
+      add: {
+        configurable: true,
+        enumerable: false,
+        value: (element: HTMLElement, before?: HTMLElement | number | null) => {
+          (this as unknown as HTMLSelectElement).add(element, before);
+        }
+      },
+      remove: {
+        configurable: true,
+        enumerable: false,
+        value: (index: number) => {
+          (this as unknown as HTMLSelectElement).remove(index);
+        }
+      },
+      length: {
+        configurable: true,
+        enumerable: false,
+        get: () => optionElementsFor(this).length,
+        set: (value: number) => {
+          (this as unknown as HTMLSelectElement).length = value;
+        }
       }
     });
     return list;

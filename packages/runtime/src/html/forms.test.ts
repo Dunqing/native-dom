@@ -974,6 +974,33 @@ it("supports select option value and selected collections", () => {
   expect([...select.options!]).toEqual([first]);
 });
 
+it("keeps select.options members when an option is named like one", () => {
+  const window = new Window();
+  const { document } = window;
+  document.body.innerHTML =
+    '<select><option id="remove">x</option><option name="add">y</option>' +
+    '<option id="selectedIndex">z</option><option name="length">w</option></select>';
+  const select = document.querySelector("select") as HTMLSelectElement;
+
+  // Chromium: the members win over the supported names, which namedItem() still finds.
+  const options = select.options as unknown as {
+    length: number;
+    selectedIndex: number;
+    add(element: HTMLElement): void;
+    remove(index: number): void;
+    namedItem(name: string): Element | null;
+  };
+  expect([options.length, options.selectedIndex]).toEqual([4, 0]);
+  expect([typeof options.add, typeof options.remove]).toEqual(["function", "function"]);
+  expect(options.namedItem("remove")).toBe(select.firstElementChild);
+  expect(select.options).toBe(options);
+
+  options.remove(0);
+  options.add(document.createElement("option"));
+  options.selectedIndex = 2;
+  expect([options.length, select.selectedIndex]).toEqual([4, 2]);
+});
+
 it("supports datalist options as a live named collection", () => {
   const window = new Window();
   const datalist = window.document.createElement("datalist") as HTMLDataListElement;
@@ -2257,7 +2284,7 @@ it("keeps tree-keyed lists across selectedness changes and updates them on tree 
   const checkbox = document.getElementById("c") as HTMLInputElement;
   const elements = fieldset.elements;
   const options = select.options!;
-  expect([elements.length, options.length]).toEqual([2, 2]);
+  expect([elements.length, options.length, options[0]?.id]).toEqual([2, 2, "a"]);
   resetRuntimeStats(true);
   // checked and selected change :checked, not the tree: the lists aren't read again.
   checkbox.checked = true;
