@@ -9,9 +9,16 @@ pub(crate) enum TreeOrder {
     Mixed,
 }
 
-/// The `id`s, the window-exposed `name`s and the forms of a subtree, which
-/// `window_named_properties` returns.
-pub type NamedSubtree = (Vec<String>, Vec<String>, Vec<NodeId>);
+/// The `id`s, the window-exposed `name`s and the forms of a subtree, each in tree order,
+/// and whether it has an iframe, which `window_named_properties` returns.
+#[derive(Debug, Default)]
+pub struct NamedSubtree {
+    pub names: Vec<String>,
+    pub name_values: Vec<String>,
+    pub forms: Vec<NodeId>,
+    /// An iframe in the subtree gives the window a child navigable, and so an index.
+    pub has_frames: bool,
+}
 
 /// Whether the window's named properties include this element's `name`: the
 /// HTML `embed`, `form`, `img` and `object` elements, and the frames, whose name
@@ -444,25 +451,21 @@ impl DocumentStore {
         }
     }
 
-    /// The non-empty `id` values and the `form` elements in `root`'s subtree, each in tree
-    /// order: the window named properties and forms to update when the subtree is inserted.
-    /// The non-empty `id`s and the forms in `root`'s subtree, in tree order, or
-    /// `None` when it has neither, so the many insertions without named elements
-    /// allocate nothing.
+    /// The window named properties, forms and child navigables to update when `root`'s
+    /// subtree is inserted (see `NamedSubtree`), or `None` when it has no ids, exposed
+    /// names, forms or iframes, so the many insertions without them allocate nothing.
     pub fn window_named_properties(
         &self,
         root: NodeId,
     ) -> Result<Option<NamedSubtree>, StoreError> {
-        let mut names = Vec::new();
-        let mut name_values = Vec::new();
-        let mut forms = Vec::new();
+        let mut subtree = NamedSubtree::default();
         // A preorder walk through the sibling links, which needs no stack.
         let mut id = root;
         loop {
             let node = self.node(id)?;
             if let NodeKind::Element(element) = &node.kind {
                 if let Some(name) = element.attributes.get("id").filter(|name| !name.is_empty()) {
-                    names.push(name.to_owned());
+                    subtree.names.push(name.to_owned());
                 }
                 if exposes_window_name(element) {
                     if let Some(name) = element
@@ -470,11 +473,17 @@ impl DocumentStore {
                         .get("name")
                         .filter(|name| !name.is_empty())
                     {
-                        name_values.push(name.to_owned());
+                        subtree.name_values.push(name.to_owned());
                     }
                 }
                 if element.local_name == html5ever::local_name!("form") {
-                    forms.push(id);
+                    subtree.forms.push(id);
+                }
+                // Frame elements get no browsing context (see `HTMLFrameElement`).
+                if element.namespace == ElementNamespace::Html
+                    && element.local_name == html5ever::local_name!("iframe")
+                {
+                    subtree.has_frames = true;
                 }
             }
             if let Some(child) = node.first_child {
@@ -483,10 +492,11 @@ impl DocumentStore {
             }
             loop {
                 if id == root {
-                    return Ok(
-                        (!names.is_empty() || !name_values.is_empty() || !forms.is_empty())
-                            .then_some((names, name_values, forms)),
-                    );
+                    let found = !subtree.names.is_empty()
+                        || !subtree.name_values.is_empty()
+                        || !subtree.forms.is_empty()
+                        || subtree.has_frames;
+                    return Ok(found.then_some(subtree));
                 }
                 let node = self.node(id)?;
                 if let Some(next) = node.next_sibling {

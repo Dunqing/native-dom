@@ -16,12 +16,13 @@ use crate::parser::parse_html_document_cached;
 use crate::stylo;
 
 /// The non-empty `id` values, the non-empty `name` values the window exposes and the
-/// `form` elements of a subtree, each in tree order.
+/// `form` elements of a subtree, each in tree order, and whether it has an iframe.
 #[napi(object)]
 pub struct WindowNamedProperties {
     pub names: Vec<String>,
     pub name_values: Vec<String>,
     pub form_ids: Vec<i64>,
+    pub has_frames: bool,
 }
 
 /// The window's named objects for one name: the first frame with that name, whose
@@ -536,13 +537,12 @@ impl NativeDocument {
             .store
             .window_named_properties(decode_node_id(root_id)?)
             .map_err(to_napi_error)?;
-        Ok(
-            properties.map(|(names, name_values, forms)| WindowNamedProperties {
-                names,
-                name_values,
-                form_ids: forms.into_iter().map(encode_node_id).collect(),
-            }),
-        )
+        Ok(properties.map(|subtree| WindowNamedProperties {
+            names: subtree.names,
+            name_values: subtree.name_values,
+            form_ids: subtree.forms.into_iter().map(encode_node_id).collect(),
+            has_frames: subtree.has_frames,
+        }))
     }
 
     /// The window's named objects for `name`; `includeNameAttributes` is false when

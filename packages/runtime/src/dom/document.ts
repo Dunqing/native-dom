@@ -2988,7 +2988,12 @@ export class Document extends Node {
     }
   }
 
-  #installWindowNamedProperties({ names, nameValues, formIds }: WindowNamedProperties): void {
+  #installWindowNamedProperties({
+    names,
+    nameValues,
+    formIds,
+    hasFrames
+  }: WindowNamedProperties): void {
     for (const name of names) {
       this._installWindowNamedProperty(name);
     }
@@ -3001,6 +3006,12 @@ export class Document extends Node {
       if (form instanceof HTMLElement && form.nodeName === "FORM") {
         syncFormNamedProperties(form);
       }
+    }
+    // An inserted iframe gives the window an index (`window[0]`). Not through defaultView,
+    // which a test environment replaces with its global.
+    const window = this._associatedWindow;
+    if (hasFrames && !this._withoutBrowsingContext && window.document === this) {
+      window._installChildFrameIndices();
     }
   }
 
@@ -3210,8 +3221,16 @@ export class Document extends Node {
       configurable: true,
       enumerable: false,
       get(this: object): Window | Element | HTMLCollection<Element> | undefined {
-        const owner = this instanceof Window ? this.document : null;
-        return owner !== null && owner.#windowNamedProperties.has(name)
+        if (!(this instanceof Window)) {
+          return undefined;
+        }
+        // An index names the window's frame before an element with that id or name.
+        const owner = this.document;
+        const frame = this._indexedFrame(name);
+        if (frame !== undefined) {
+          return frame;
+        }
+        return owner.#windowNamedProperties.has(name)
           ? owner.#windowNamedElementValue(name)
           : undefined;
       },

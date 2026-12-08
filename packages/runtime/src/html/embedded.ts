@@ -305,7 +305,9 @@ export class HTMLIFrameElement extends HTMLElement {
   }
 
   get contentWindow(): Window | null {
-    if (!this.isConnected) {
+    // Only an iframe in a document with a browsing context gets one (not one from DOMParser
+    // or createHTMLDocument()).
+    if (!this.isConnected || this._document.defaultView === null) {
       return null;
     }
     if (!this.#contentWindow) {
@@ -335,7 +337,7 @@ export class HTMLIFrameElement extends HTMLElement {
    * nothing, so the document's URL is what a test can read.
    */
   _navigate(url: string): void {
-    if (!this.isConnected) {
+    if (!this.isConnected || this._document.defaultView === null) {
       return;
     }
     const frame = new Window("", url);

@@ -546,6 +546,9 @@ export class Window extends EventTarget {
   readonly root = (globalThis as Record<string, unknown>).root;
   readonly parent = this;
   readonly frames = this;
+  // Accessors from windowMemberDescriptors and `_installChildFrameIndices`.
+  declare readonly length: number;
+  readonly [index: number]: Window;
   readonly opener: Window | null = null;
   name = "";
   readonly history: History;
@@ -1832,10 +1835,17 @@ export class Window extends EventTarget {
   _installNamedPropertiesObject(global: object): () => void {
     const previous = Reflect.getPrototypeOf(global);
     const target: object = Object.create(previous);
+    // A window's indexed properties (its child navigables) come before its named ones.
     const named = (key: string | symbol): unknown =>
-      typeof key === "string" ? this.document._windowNamedValue(key) : undefined;
+      typeof key !== "string"
+        ? undefined
+        : (this._indexedFrame(key) ?? this.document._windowNamedValue(key));
     const namedProperties = new Proxy(target, {
-      has: (target, key) => named(key) !== undefined || Reflect.has(target, key),
+      // `in` counts the frames without making their windows.
+      has: (target, key) =>
+        (typeof key === "string" && isFrameIndex(key)
+          ? Number(key) < childFrameElements(this).length
+          : named(key) !== undefined) || Reflect.has(target, key),
       get: (target, key, receiver) => named(key) ?? Reflect.get(target, key, receiver),
       getOwnPropertyDescriptor: (target, key) => {
         const value = named(key);
@@ -1850,6 +1860,39 @@ export class Window extends EventTarget {
         Reflect.setPrototypeOf(global, previous);
       }
     };
+  }
+
+  /**
+   * The window of the document-tree child navigable at `index`, as `window[index]` reads it:
+   * the `index`th iframe of the document, in tree order, outside shadow trees.
+   */
+  _childFrame(index: number): Window | undefined {
+    return (
+      (childFrameElements(this)[index] as HTMLIFrameElement | undefined)?.contentWindow ?? undefined
+    );
+  }
+
+  /**
+   * Gives the window an own accessor for each index of its child navigables, as an iframe
+   * inserted into its document adds one. Like named properties, they stay after the frame
+   * is removed, and an environment global's named properties object reads indices live.
+   */
+  _installChildFrameIndices(): void {
+    const count = childFrameElements(this).length;
+    for (let index = 0; index < count; index++) {
+      const descriptor = childFrameIndexDescriptor(index);
+      if (Object.getOwnPropertyDescriptor(this, index)?.get !== descriptor.get) {
+        Object.defineProperty(this, index, descriptor);
+      }
+    }
+  }
+
+  /**
+   * The child navigable's window that `key` names when it is an index below the window's
+   * `length`, which comes before a named property of the same name.
+   */
+  _indexedFrame(key: string): Window | undefined {
+    return isFrameIndex(key) ? this._childFrame(Number(key)) : undefined;
   }
 
   /**
@@ -2040,6 +2083,12 @@ const windowReplaceableProperties: PropertyDescriptorMap = Object.fromEntries(
   ])
 );
 
+/** Whether `key` is an index a window's child navigables could have: a canonical integer. */
+function isFrameIndex(key: string): boolean {
+  const first = key.charCodeAt(0);
+  return first >= 48 && first <= 57 && String(Number(key) >>> 0) === key;
+}
+
 /** A [Replaceable] attribute's setter: the assigned value replaces it as a data property. */
 function replaceableSetter(name: string): (this: object, value: unknown) => void {
   return function (this: object, value: unknown): void {
@@ -2053,6 +2102,35 @@ function replaceableSetter(name: string): (this: object, value: unknown) => void
 }
 
 const windowStatus = new WeakMap<Window, string>();
+
+/**
+ * The elements of the window's document-tree child navigables, in tree order: its document's
+ * iframes outside shadow trees and template contents, as Chromium's `ScopedChildCount`
+ * counts them. Frame elements get no browsing context here (see `HTMLFrameElement`).
+ */
+function childFrameElements(window: Window): ArrayLike<HTMLIFrameElement> {
+  return window.document.querySelectorAll(
+    "iframe"
+  ) as ArrayLike<Element> as ArrayLike<HTMLIFrameElement>;
+}
+
+/**
+ * The accessor of each child navigable index, shared by every window: `window[0]` reads the
+ * first frame's window. Past the window's frames, the index is a name (an element's id).
+ */
+const childFrameIndexDescriptors: PropertyDescriptor[] = [];
+
+function childFrameIndexDescriptor(index: number): PropertyDescriptor {
+  return (childFrameIndexDescriptors[index] ??= {
+    configurable: true,
+    enumerable: true,
+    get(this: object): unknown {
+      return this instanceof Window
+        ? (this._childFrame(index) ?? this.document._windowNamedValue(String(index)))
+        : undefined;
+    }
+  });
+}
 
 extendAbstractRange(Range, StaticRange);
 
@@ -2085,12 +2163,12 @@ const windowMemberDescriptors: PropertyDescriptorMap = {
     },
     set: replaceableSetter("origin")
   },
-  // The number of child browsing contexts: the document's iframe and frame elements.
+  // The number of document-tree child navigables (see `Window._childFrame`).
   length: {
     configurable: true,
     enumerable: true,
     get(this: Window) {
-      return this.document.querySelectorAll("iframe, frame").length;
+      return childFrameElements(this).length;
     },
     set: replaceableSetter("length")
   },

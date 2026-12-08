@@ -144,6 +144,81 @@ it("gives an environment global the window's named objects, live", () => {
   expect("m" in global).toBe(false);
 });
 
+it("lists the document-tree iframes' windows as window.frames, without cycles", () => {
+  const window = new Window("<div id=app></div>");
+  const document = window.document;
+  const app = document.getElementById("app")!;
+  expect(window.length).toBe(0);
+  expect(Array.from(window.frames)).toEqual([]);
+
+  // Inserted inside a subtree, as a framework renders them, and in a shadow tree and a
+  // template, which give no child navigable of the window.
+  app.innerHTML = "<section><iframe></iframe></section><template><iframe></iframe></template>";
+  const host = document.createElement("div");
+  host.attachShadow({ mode: "open" }).innerHTML = "<iframe></iframe>";
+  const second = document.createElement("iframe") as HTMLIFrameElement;
+  app.append(host, second);
+  const first = app.querySelector("iframe") as HTMLIFrameElement;
+  expect(window.frames[0]).toBe(first.contentWindow);
+  expect(window.frames[1]).toBe(second.contentWindow);
+  expect(window.frames[2]).toBeUndefined();
+  expect(window.length).toBe(2);
+  expect(Object.keys(window).filter((key) => /^\d/.test(key))).toEqual(["0", "1"]);
+
+  // Parsed frames have indices before anything reads length, and other windows have none.
+  const parsed = new Window("<div><iframe></iframe></div>");
+  expect(parsed.frames[0]).toBe(
+    (parsed.document.querySelector("iframe") as HTMLIFrameElement).contentWindow
+  );
+  expect(parsed.frames[0]).toBeInstanceOf(Window);
+  expect("0" in new Window()).toBe(false);
+
+  // A frame's own frames are those of its document, so walking frames ends (Ariakit's
+  // addGlobalEventListener recursed until the stack overflowed when an index read undefined).
+  first.contentDocument!.body.append(first.contentDocument!.createElement("iframe"));
+  const walk = (scope: Window): Window[] =>
+    Array.from(scope.frames).flatMap((frame) => [frame, ...walk(frame)]);
+  expect(walk(window)).toEqual([
+    first.contentWindow,
+    first.contentWindow!.frames[0],
+    second.contentWindow
+  ]);
+  expect(first.contentWindow!.frames[0]).toBeInstanceOf(Window);
+
+  // An environment global reads the same frames, before its named properties.
+  const global: Record<string, unknown> = {};
+  const restore = window._installNamedPropertiesObject(global);
+  // Vitest's environment makes the global the document's defaultView.
+  Object.defineProperty(document, "defaultView", { configurable: true, value: global });
+  app.insertAdjacentHTML("beforeend", "<p id=1></p>");
+  expect(global[0]).toBe(first.contentWindow);
+  expect(global[1]).toBe(second.contentWindow);
+  expect(window.frames[1]).toBe(second.contentWindow);
+
+  const third = document.createElement("iframe") as HTMLIFrameElement;
+  app.append(third);
+  expect(global[2]).toBe(third.contentWindow);
+  expect(window.frames[2]).toBe(third.contentWindow);
+  third.remove();
+
+  // Past the frames, the index is a name again.
+  second.remove();
+  expect(window.length).toBe(1);
+  expect(window.frames[1]).toBe(document.getElementById("1"));
+  expect(global[1]).toBe(document.getElementById("1"));
+  document.getElementById("1")!.remove();
+  expect(window.frames[1]).toBeUndefined();
+  restore();
+
+  // A document without a browsing context gives its iframes no window.
+  const fromParser = new window.DOMParser().parseFromString("<iframe></iframe>", "text/html");
+  expect(fromParser.defaultView).toBeNull();
+  expect((fromParser.querySelector("iframe") as HTMLIFrameElement).contentWindow).toBeNull();
+  const created = document.implementation.createHTMLDocument();
+  created.body.append(created.createElement("iframe"));
+  expect((created.querySelector("iframe") as HTMLIFrameElement).contentDocument).toBeNull();
+});
+
 it("shares window accessors without mixing up windows", () => {
   const first = new Window("<main id='app'>first</main>");
   const second = new Window("<main id='app'>second</main>");

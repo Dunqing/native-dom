@@ -627,6 +627,24 @@ fn finds_window_named_objects_in_the_document_tree() {
 }
 
 #[test]
+fn reports_iframes_among_a_subtrees_window_named_properties() {
+    let store = crate::parse_html_document(
+        "<!doctype html><html><body><div><p><iframe></iframe></p></div>\
+         <section><template><iframe></iframe></template><frame></section></body></html>",
+    )
+    .unwrap();
+    let div = store.elements_by_tag_name("div")[0];
+    let section = store.elements_by_tag_name("section")[0];
+
+    // An unnamed iframe alone makes the subtree worth reporting: it gives the window an index.
+    let subtree = store.window_named_properties(div).unwrap().unwrap();
+    assert!(subtree.has_frames);
+    assert!(subtree.names.is_empty() && subtree.name_values.is_empty());
+    // Template contents and frame elements give no child navigable.
+    assert!(store.window_named_properties(section).unwrap().is_none());
+}
+
+#[test]
 fn finds_scoped_element_by_id_in_tree_order() {
     let mut store = DocumentStore::new();
     let main = store.create_element("main");
