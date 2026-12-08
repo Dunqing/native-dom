@@ -30,7 +30,7 @@
     "t347"
   ],
   "review_task": null,
-  "status": "running",
+  "status": "landed",
   "session": "session_018ogydcdatqsTa9vpnzQDEP",
   "attempts": 2,
   "wip_branch": "wip/perf-2-t431-r6",
