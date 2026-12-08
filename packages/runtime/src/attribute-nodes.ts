@@ -34,6 +34,19 @@ const attrPrefixSymbol = Symbol.for("prefix");
 const attrSpecifiedSymbol = Symbol.for("specified");
 export const attrValueSymbol = Symbol.for("value");
 
+type UncheckedAttributeSetter = (
+  element: Element,
+  namespaceURI: string | null,
+  qualifiedName: string,
+  value: string
+) => void;
+let setAttributeUnchecked: UncheckedAttributeSetter;
+
+/** Element registers its setAttributeNS() without the namespace checks, for the Attr setters. */
+export function registerUncheckedAttributeSetter(setter: UncheckedAttributeSetter): void {
+  setAttributeUnchecked = setter;
+}
+
 export class Attr {
   [attrLocalNameSymbol]: string;
   [attrNameSymbol]: string;
@@ -110,7 +123,10 @@ export class Attr {
     this[attrValueSymbol] = String(value);
     const owner = this.ownerElement;
     if (owner) {
-      owner.setAttributeNS(this.namespaceURI, this.name, this[attrValueSymbol]);
+      // The DOM Standard's "set an existing attribute value" checks no names: skip
+      // setAttributeNS()'s namespace checks, so a parsed p:id or xmlns:v with no
+      // namespace (or createAttribute("q:x")) can change.
+      setAttributeUnchecked(owner, this.namespaceURI, this.name, this[attrValueSymbol]);
     }
   }
 

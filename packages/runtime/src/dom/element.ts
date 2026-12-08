@@ -13,6 +13,7 @@ import {
   normalizeAttributeNamespace,
   noteAttributeNodesChanged,
   recordParsedAttributeNamespaces,
+  registerUncheckedAttributeSetter,
   setStoredAttributeNode,
   storedAttributeNode,
   storedAttributeNodesFor,
@@ -1144,9 +1145,16 @@ export class Element extends Node {
     this.#setAttributeNS(namespaceURI, qualifiedName, value);
   }
 
+  static {
+    registerUncheckedAttributeSetter((element, namespaceURI, qualifiedName, value) =>
+      element.#setAttributeNS(namespaceURI, qualifiedName, value)
+    );
+  }
+
   /**
-   * setAttributeNS() without its name checks, for setAttributeNode(): an Attr is valid
-   * as it is, such as createAttribute("p:id"), which has a colon and no namespace.
+   * setAttributeNS() without its namespace checks, for setAttributeNode() and the Attr
+   * value setters: an Attr is valid as it is, such as createAttribute("p:id"), which
+   * has a colon and no namespace.
    */
   #setAttributeNS(namespaceURI: string | null, qualifiedName: string, value: string): void {
     recordParsedAttributeNamespaces(this);

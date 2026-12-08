@@ -398,6 +398,44 @@ it("keeps setAttributeNS names exact and validates them", () => {
   window.close();
 });
 
+it("sets an Attr's value without setAttributeNS's name checks", () => {
+  const XMLNS = "http://www.w3.org/2000/xmlns/";
+  const window = new Window();
+  const { document } = window;
+  const container = document.createElement("div");
+  container.innerHTML =
+    '<p p:id="1" xmlns:v="u" xmlns="q"></p>' +
+    '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" f:x="1"></svg>';
+  const [p, svg] = [...container.children] as Element[];
+  // Chromium: the parsed attributes take new values through value, nodeValue and
+  // textContent alike, though setAttributeNS(null, "p:id") would throw NamespaceError.
+  const setters = ["value", "nodeValue", "textContent"] as const;
+  for (const element of [p, svg]) {
+    for (const [index, attribute] of [...element.attributes].entries()) {
+      attribute[setters[index % 3]] = `set${index}`;
+    }
+  }
+  const read = (element: Element) =>
+    [...element.attributes].map((a) => [a.namespaceURI, a.name, element.getAttribute(a.name)]);
+  expect(read(p)).toEqual([
+    [null, "p:id", "set0"],
+    [null, "xmlns:v", "set1"],
+    [null, "xmlns", "set2"]
+  ]);
+  expect(read(svg)).toEqual([
+    [XMLNS, "xmlns", "set0"],
+    [XMLNS, "xmlns:xlink", "set1"],
+    [null, "f:x", "set2"]
+  ]);
+
+  const created = document.createAttribute("q:x");
+  created.value = "1";
+  p.setAttributeNode(created);
+  created.value = "2";
+  expect([p.getAttribute("q:x"), p.attributes.length, created.ownerElement]).toEqual(["2", 4, p]);
+  window.close();
+});
+
 it("gives NamedNodeMap WebIDL's shape and refills it only when its element changes", () => {
   const window = new Window();
   const { document } = window;
