@@ -899,3 +899,4 @@
 - 2026-12-08 20:59 r8 (dispatcher): review t457 done on c537a38 (0 must-fix, 1 pre-existing minor in oxlint-plugin -> backlog.md; gate passed). Started review t453 (session_018ogydZbfUVpNt3KV3NS7iy). Running t464, t423, t453 (3/3).
 - 2026-12-08 21:13 r8 (dispatcher): review t453 done on c537a38 (0 must-fix, 4 minor Web Animations timing gaps -> backlog.md; gate passed). Started review t455 (session_018ogydbcJyhuT9JXFtU3hV1). Running t464, t423, t455 (3/3).
 - 2026-12-08 21:25 r8 (dispatcher): review t455 done on c537a38 (120 Chromium probes; 1 must-fix F1: append()/replaceChildren() keep focus on a moved focused element -> fix task t465 under the standing fix approval, first in queue; 3 minor -> backlog.md; gate passed). Claimed t465.
+- 2026-12-08 21:25 r8 (dispatcher): started t465 (session_018ogydZygng67gWgQ6jE4yN). Running t464, t423, t465 (3/3); next t454, t456, t437 (split first), t436 (after t423), t462.
