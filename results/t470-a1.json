@@ -1,0 +1,56 @@
+{
+  "task": "t470",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "ca1d4e5",
+  "finding": "no must-fix; 5 minor (2 in t288's area, 3 pre-existing)",
+  "gate": "pass on ca1d4e5: cargo fmt check, pnpm -w build/check/typecheck/test/build, pack:js:check, test:consumer, layout debug build + package tests, cargo test --features layout, clippy -D warnings, release layout build + runtime build/test, native-core build, typecheck:dts, pack --dry-run, release:packages:pack",
+  "summary": "Reviewed t320 (93532ee), t423 (b919589, c9a4b85) and t288 (b59eac8d, e2b99dfd) on main ca1d4e5, including how they interact with 56a60a8/65bd700. I ran 49 probe cases on Playwright's Chromium, on main, and on debug bindings of the parents (a8f033e for t320, c537a38 for t423, 0157d40 for t288); the probe files are not committed. t320: all 11 cases on sheet owners, shadow sheets and adopted sheets match Chromium on main and at a8f033e, so the new caching loses no update: <style> text via CharacterData, textContent and append; moves between and within shadow roots; nested owners; media via setAttribute/setAttributeNS/toggleAttribute/Attr nodes; sheet.disabled; insertRule; adopted sheet edits; host disconnect, reconnect and moves into another shadow tree; meta color-scheme; svg <style>. Slot assignment skipping loses nothing either: slot/name renames reassign as at the parent. Timing spot check (release layout binding, main): class toggle+read 9 us with no shadow roots, 8 us with 200 shadow hosts, 3.6 us with 500 <style>; append/remove+read 13-15 / 17-18 / 16-20 us. The done conditions hold. t423: 13 :nth-child(of)/:has() cases (class, id, attribute, :checked, :not(), sibling combinators inside of, descendants and + siblings of the counted children, shadow-root children, SVG class, nth-last of :has, removal walks, :empty) fail at c537a38 and match Chromium on main. Fuzz seeds 7 and 77 (with and without moves) pass, as do 6 other seeds; 139 (no moves) and 191 (moves) still fail, the pre-existing failures t423 reported. t288: fill forwards after finish() and the value after animation-name is removed were wrong at 0157d40 and match on main; late @keyframes, finish() without fill, alternate, negative delay and display:none cancellation match. Findings are below; none is a regression of behavior that matched Chromium, except F2, an edge case.",
+  "findings": [
+    {
+      "id": "F1",
+      "title": "An ended animation held at its end doesn't resume when its timing grows (iteration count or duration)",
+      "severity": "minor (comes from t288's hold of ended animations; before t288 the value was wrong another way: fill lost)",
+      "file": "packages/native-core/src/stylo/engine/animation.rs (ended animations kept via AnimationMarks, b59eac8d)",
+      "repro": "<style>@keyframes k{from{width:10px}to{width:50px}} #e{width:5px;animation:k 10s 3 forwards}</style><div id=e></div>; a=e.getAnimations()[0]; a.finish(); e.style.animationIterationCount='4'; getComputedStyle(e).width, a.playState. Same with a.currentTime=10000 on 'k 10s forwards' and then animationDuration='20s'.",
+      "chromium": "10px and 'running' (currentTime 30000 is inside the 4th iteration); 42.09px and 'running' for the duration case. native-dom main: 50px 'finished'; 42.10px but playState 'finished' (and the animation doesn't advance). 0157d40: 10px 'finished'."
+    },
+    {
+      "id": "F2",
+      "title": "getComputedStyle on an element inside display:none ignores its CSS animation",
+      "severity": "minor (edge case; t288's M2 cancellation changed it: 0157d40 returned ~10px)",
+      "file": "packages/native-core/src/stylo/engine/animation.rs (display:none cancellation after the first traversal pass)",
+      "repro": "<style>@keyframes k{from{width:10px}to{width:50px}} #e{width:5px;animation:k 10s infinite}</style><div id=w><div id=e></div></div>; w.style.display='none'; e.getAnimations().length, getComputedStyle(e).width",
+      "chromium": "0 animations, width 10px (the style is computed with a new animation at its start). native-dom main: 0, 5px."
+    },
+    {
+      "id": "F3",
+      "title": "Removing and reinserting an animated element in one task keeps its animation",
+      "severity": "minor, pre-existing (same at 0157d40, a8f033e)",
+      "file": "packages/native-core/src/stylo/engine/animation.rs / sync.rs (removed trees; 56a60a8 drops entries only at flush end)",
+      "repro": "#e{animation:k 10s forwards}; a=e.getAnimations()[0]; a.currentTime=5000; getComputedStyle(e).width; e.remove(); w.append(e); e.getAnimations()[0]===a, its currentTime, width",
+      "chromium": "a new animation (false, currentTime 0, 10px). native-dom: the same animation (true, 5000, 42.10px). With a flush between remove and append, native-dom restarts as Chromium does."
+    },
+    {
+      "id": "F4",
+      "title": "A light child that becomes unassigned keeps its ::slotted style, and manual slot assignment is ignored by styling",
+      "severity": "minor, pre-existing (same at a8f033e, c537a38, 0157d40; not from t320's slot skipping)",
+      "file": "packages/native-core/src/stylo/engine/sync.rs assign_slots (unassigned nodes not restyled; slot.assign() not read)",
+      "repro": "(a) <div id=h><span id=s1 slot=y></span></div>; shadow '<style>::slotted(*){color:rgb(1,1,1)}</style><slot name=x>'; slot.name='y' (s1 assigned: rgb(1,1,1)); slot.setAttribute('name','x'); getComputedStyle(s1).color. (b) attachShadow({mode:'open',slotAssignment:'manual'}) with '#a::slotted(*){color:rgb(1,1,1)} #b::slotted(*){color:rgb(2,2,2)}' and slots #a, #b; a.assign(s1); b.assign(s1,s2); a.assign(s2).",
+      "chromium": "(a) '' (not in the flat tree; native-dom returns the plain style rgb(0,0,0) for a child never assigned, but here keeps rgb(1,1,1)). (b) s1/s2: rgb(1,1,1)/'', rgb(2,2,2)/rgb(2,2,2), rgb(2,2,2)/rgb(1,1,1); native-dom gives rgb(1,1,1) for both throughout (named-slot matching ignores manual assignment)."
+    },
+    {
+      "id": "F5",
+      "title": "Style fuzzer seeds 139 (no moves) and 191 (moves) still fail",
+      "severity": "minor, pre-existing (reported in t423's fix_questions; no board task found for them)",
+      "file": "packages/native-core/src/stylo (:has() invalidation; verify.rs:186 'incremental restyle differs from a full one (2 elements)')",
+      "repro": "FUZZ_SEED=139 FUZZ_MOVES=0 cargo test -p native_dom_native_core fuzz_one_seed -- --ignored; FUZZ_SEED=191 FUZZ_MOVES=1 likewise",
+      "chromium": "Incremental restyle should equal a full restyle (seed 139: .a:has(.b) after .b is inserted under a display:none element; seed 191: div:has(slot) i in shadow CSS after moves)."
+    }
+  ],
+  "gotchas": [
+    "Playwright's Chromium reports rgb(255, 255, 255) as the default color of light-tree elements in setContent pages even with emulateMedia colorScheme 'light' (shadow-tree text reads rgb(0, 0, 0)); normalize it before comparing with native-dom's rgb(0, 0, 0).",
+    "native-dom's document.timeline advances within a task (currentTime ~1 ms after a restart in the same script), where Chromium's stays at 0: compare animation currentTime with a tolerance or not at all.",
+    "Parent bindings for differential probes: a debug napi build (no layout) plus pnpm --filter @native-dom/runtime build per worktree, with a CARGO_TARGET_DIR each, was enough (about 10 min for three)."
+  ]
+}
