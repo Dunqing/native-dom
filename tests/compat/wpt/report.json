@@ -3,7 +3,7 @@
     "repository": "https://github.com/web-platform-tests/wpt",
     "commit": "9b7a0c053ee44a9dac18000b6872596e5ff024ca"
   },
-  "generatedAt": "2026-12-08T02:35:51.547Z",
+  "generatedAt": "2026-12-08T03:55:04.127Z",
   "skippedFiles": {
     "reason": "XHTML tests need an XML parser for the test page",
     "count": 58
@@ -11,27 +11,27 @@
   "environments": {
     "native-dom": {
       "dom": "native-dom",
-      "durationMs": 1678899,
+      "durationMs": 1737788,
       "totals": {
         "files": 3011,
         "subtests": 120440,
-        "pass": 104788,
+        "pass": 110557,
         "needs-layout": 387,
         "needs-navigation": 1274,
-        "real-gap": 13203,
+        "real-gap": 7434,
         "harness-limitation": 788,
-        "unexpected": 0,
-        "pass-record": 0,
+        "unexpected": 1,
+        "pass-record": 1,
         "unclassified": 0
       },
       "folders": {
         "css/cssom": {
           "files": 271,
           "subtests": 2126,
-          "pass": 1804,
+          "pass": 1805,
           "needs-layout": 5,
           "needs-navigation": 19,
-          "real-gap": 291,
+          "real-gap": 290,
           "harness-limitation": 7,
           "unexpected": 0,
           "pass-record": 0,
@@ -52,10 +52,10 @@
         "custom-elements": {
           "files": 204,
           "subtests": 4728,
-          "pass": 4006,
+          "pass": 4010,
           "needs-layout": 0,
           "needs-navigation": 31,
-          "real-gap": 619,
+          "real-gap": 615,
           "harness-limitation": 72,
           "unexpected": 0,
           "pass-record": 0,
@@ -81,17 +81,17 @@
           "needs-navigation": 596,
           "real-gap": 1690,
           "harness-limitation": 11,
-          "unexpected": 0,
-          "pass-record": 0,
+          "unexpected": 1,
+          "pass-record": 1,
           "unclassified": 0
         },
         "dom/ranges": {
           "files": 68,
           "subtests": 40548,
-          "pass": 40340,
+          "pass": 40342,
           "needs-layout": 11,
           "needs-navigation": 2,
-          "real-gap": 195,
+          "real-gap": 193,
           "harness-limitation": 0,
           "unexpected": 0,
           "pass-record": 0,
@@ -112,10 +112,10 @@
         "domparsing": {
           "files": 91,
           "subtests": 2544,
-          "pass": 288,
+          "pass": 290,
           "needs-layout": 0,
           "needs-navigation": 1,
-          "real-gap": 2255,
+          "real-gap": 2253,
           "harness-limitation": 0,
           "unexpected": 0,
           "pass-record": 0,
@@ -172,10 +172,10 @@
         "html/syntax": {
           "files": 233,
           "subtests": 3303,
-          "pass": 2824,
+          "pass": 2827,
           "needs-layout": 9,
           "needs-navigation": 298,
-          "real-gap": 171,
+          "real-gap": 168,
           "harness-limitation": 1,
           "unexpected": 0,
           "pass-record": 0,
@@ -232,10 +232,10 @@
         "shadow-dom/declarative": {
           "files": 56,
           "subtests": 7772,
-          "pass": 1966,
+          "pass": 7723,
           "needs-layout": 0,
           "needs-navigation": 3,
-          "real-gap": 5803,
+          "real-gap": 46,
           "harness-limitation": 0,
           "unexpected": 0,
           "pass-record": 0,
@@ -320,13 +320,13 @@
             {
               "name": "document.caretPositionFromPoint() should return a CaretPosition over audio elements",
               "status": "FAIL",
-              "message": "container.setHTMLUnsafe is not a function",
+              "message": "document.caretPositionFromPoint is not a function",
               "classification": "real-gap"
             },
             {
               "name": "document.caretPositionFromPoint() should return a CaretPosition over video elements",
               "status": "FAIL",
-              "message": "container.setHTMLUnsafe is not a function",
+              "message": "document.caretPositionFromPoint is not a function",
               "classification": "real-gap"
             }
           ]
@@ -434,27 +434,27 @@
           "file": "css/cssom/caretPositionFromPoint.html",
           "harness": "OK",
           "subtests": 7,
-          "pass": 0,
+          "pass": 1,
           "failureCounts": {
-            "real-gap": 7
+            "real-gap": 6
           },
           "failureSamples": [
             {
-              "name": "document.caretPositionFromPoint() throws when called without the correct parameters",
-              "status": "FAIL",
-              "message": "container.setHTMLUnsafe is not a function",
-              "classification": "real-gap"
-            },
-            {
               "name": "document.caretPositionFromPoint() should return null for a document with no viewport",
               "status": "FAIL",
-              "message": "container.setHTMLUnsafe is not a function",
+              "message": "doc.caretPositionFromPoint is not a function",
               "classification": "real-gap"
             },
             {
               "name": "document.caretPositionFromPoint() should return null if given coordinates outside of the viewport",
               "status": "FAIL",
-              "message": "container.setHTMLUnsafe is not a function",
+              "message": "document.caretPositionFromPoint is not a function",
+              "classification": "real-gap"
+            },
+            {
+              "name": "document.caretPositionFromPoint() should return a CaretPosition at the specified location",
+              "status": "FAIL",
+              "message": "document.caretPositionFromPoint is not a function",
               "classification": "real-gap"
             }
           ]
@@ -9059,7 +9059,7 @@
             {
               "name": "Null registry elements adopted in a shadow root with a null registry stay null when appended elsewhere",
               "status": "FAIL",
-              "message": "container.setHTMLUnsafe is not a function",
+              "message": "assert_equals: element whose parent was the shadow root expected (object) null but got (undefined) undefined",
               "classification": "real-gap"
             },
             {
@@ -9484,7 +9484,7 @@
             {
               "name": "importNode should preserve null-ness of custom element registry",
               "status": "FAIL",
-              "message": "Cannot read properties of null (reading 'querySelector')",
+              "message": "assert_equals: expected \"HTMLElement\" but got \"GlobalSomeElement\"",
               "classification": "real-gap"
             },
             {
@@ -9675,7 +9675,7 @@
             {
               "name": "Declarative shadow root attached before customElements is accessed",
               "status": "FAIL",
-              "message": "container.setHTMLUnsafe is not a function",
+              "message": "assert_equals: element registry expected (object) object \"[object CustomElementRegistry]\" but got (undefined) undefined",
               "classification": "real-gap"
             },
             {
@@ -9796,9 +9796,9 @@
           "file": "custom-elements/registries/scoped-custom-element-registry-customelementregistry-attribute-keep-null.html",
           "harness": "OK",
           "subtests": 19,
-          "pass": 0,
+          "pass": 1,
           "failureCounts": {
-            "real-gap": 19
+            "real-gap": 18
           },
           "failureSamples": [
             {
@@ -9810,7 +9810,7 @@
             {
               "name": "A non-empty customelementregistry value has boolean attribute semantics",
               "status": "FAIL",
-              "message": "container.setHTMLUnsafe is not a function",
+              "message": "assert_equals: expected (string) \"named\" but got (undefined) undefined",
               "classification": "real-gap"
             },
             {
@@ -9833,7 +9833,7 @@
             {
               "name": "HTML parser should create a builtin element with null registry if customelementregistry is set",
               "status": "FAIL",
-              "message": "doc.documentElement.setHTMLUnsafe is not a function",
+              "message": "assert_equals: expected (object) null but got (undefined) undefined",
               "classification": "real-gap"
             },
             {
@@ -9854,9 +9854,9 @@
           "file": "custom-elements/registries/scoped-custom-element-registry-serialization.html",
           "harness": "OK",
           "subtests": 25,
-          "pass": 2,
+          "pass": 4,
           "failureCounts": {
-            "real-gap": 23
+            "real-gap": 21
           },
           "failureSamples": [
             {
@@ -9926,13 +9926,13 @@
             {
               "name": "Connecting a custom element candiate in a shadow root with a scoped custom element registry has null registry by default",
               "status": "FAIL",
-              "message": "doc.documentElement.setHTMLUnsafe is not a function",
+              "message": "assert_equals: expected (object) null but got (undefined) undefined",
               "classification": "real-gap"
             },
             {
               "name": "Connecting a custom element candiate with null registry does not set the registry",
               "status": "FAIL",
-              "message": "doc.documentElement.setHTMLUnsafe is not a function",
+              "message": "assert_equals: expected (object) null but got (undefined) undefined",
               "classification": "real-gap"
             }
           ]
@@ -10141,7 +10141,7 @@
             {
               "name": "Built-in element inside 'shadowrootcustomelementregistry' shadow root parsed via setHTMLUnsafe should use null registry",
               "status": "FAIL",
-              "message": "container.setHTMLUnsafe is not a function",
+              "message": "assert_equals: expected (object) null but got (undefined) undefined",
               "classification": "real-gap"
             }
           ]
@@ -10179,9 +10179,9 @@
           "file": "custom-elements/registries/template.window.js",
           "harness": "OK",
           "subtests": 10,
-          "pass": 0,
+          "pass": 1,
           "failureCounts": {
-            "real-gap": 10
+            "real-gap": 9
           },
           "failureSamples": [
             {
@@ -10193,13 +10193,13 @@
             {
               "name": "Serializing a null registry ShadowRoot with a global registry host (document)",
               "status": "FAIL",
-              "message": "div.setHTMLUnsafe is not a function",
+              "message": "assert_equals: expected \"<span><template shadowrootmode=\\\"open\\\" shadowrootserializable=\\\"\\\" shadowrootcustomelementregistry=\\\"\\\"></template></span>\" but got \"<",
               "classification": "real-gap"
             },
             {
               "name": "Serializing a global registry ShadowRoot with a global registry host (document)",
               "status": "FAIL",
-              "message": "div.setHTMLUnsafe is not a function",
+              "message": "assert_equals: expected (object) object \"[object CustomElementRegistry]\" but got (undefined) undefined",
               "classification": "real-gap"
             }
           ]
@@ -15648,9 +15648,14 @@
         },
         {
           "file": "dom/nodes/moveBefore/moveBefore-shadow-root.html",
-          "harness": "OK",
+          "harness": "TIMEOUT",
+          "harnessMessage": "runner timeout",
           "subtests": 5,
           "pass": 1,
+          "expectedPass": 1,
+          "dropped": [
+            "moveBefore() of <slot> within the same shadow tree preserves state on the slot, fallback content, and assigned nodes"
+          ],
           "failureCounts": {
             "real-gap": 4
           },
@@ -15658,19 +15663,19 @@
             {
               "name": "moveBefore() into ShadowRoot, shadow host, and <slot> invalidates style and detaches unslotted elements",
               "status": "FAIL",
-              "message": "container.setHTMLUnsafe is not a function",
+              "message": "assert_greater_than: expected a number greater than 0 but got 0",
               "classification": "real-gap"
             },
             {
               "name": "moveBefore() preserves active fallback state and invalidates style across same-task slot roundtrips",
               "status": "FAIL",
-              "message": "container.setHTMLUnsafe is not a function",
+              "message": "assert_greater_than: expected a number greater than 0 but got 0",
               "classification": "real-gap"
             },
             {
               "name": "moveBefore() of a subtree across trees detaches assigned nodes only for slots in the source TreeScope",
               "status": "FAIL",
-              "message": "container.setHTMLUnsafe is not a function",
+              "message": "assert_greater_than: expected a number greater than 0 but got 0",
               "classification": "real-gap"
             }
           ]
@@ -17295,18 +17300,7 @@
           "file": "dom/ranges/Range-cloneContents-around-shadow.tentative.html",
           "harness": "OK",
           "subtests": 5,
-          "pass": 4,
-          "failureCounts": {
-            "real-gap": 1
-          },
-          "failureSamples": [
-            {
-              "name": "Range.cloneContents() when \"<p>abc[def</p><div><shadow-root><span>InnerText</span></shadow-root><span>UnassignedText</span>}</div>\" (the shadow is clonable): range.cloneContents() should clone the host with the shadow",
-              "status": "FAIL",
-              "message": "assert_equals: expected \"<span>InnerText</span>\" but got \"\"",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 5
         },
         {
           "file": "dom/ranges/Range-cloneContents-in-ShadowRoot.html",
@@ -17439,18 +17433,7 @@
           "file": "dom/ranges/Range-extractContents-around-shadow.tentative.html",
           "harness": "OK",
           "subtests": 13,
-          "pass": 12,
-          "failureCounts": {
-            "real-gap": 1
-          },
-          "failureSamples": [
-            {
-              "name": "Range.extractContents() when \"<p>abc[def</p><div><shadow-root><span>InnerText</span></shadow-root><span>UnassignedText</span>}</div>\" (the shadow is clonable): range.extractContents() should clone the host with the shadow",
-              "status": "FAIL",
-              "message": "assert_equals: expected \"<span>InnerText</span>\" but got \"\"",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 13
         },
         {
           "file": "dom/ranges/Range-extractContents-dynamic-end.html",
@@ -18594,13 +18577,13 @@
             {
               "name": "parseFromString as XML, svg script, append importNode result",
               "status": "FAIL",
-              "message": "Cannot read properties of undefined (reading 'nodeType')",
+              "message": "Cannot read properties of undefined (reading '_cloneInto')",
               "classification": "real-gap"
             },
             {
               "name": "parseFromString as XML, svg script, append importNode result, but with namespace prefix",
               "status": "FAIL",
-              "message": "Cannot read properties of undefined (reading 'nodeType')",
+              "message": "Cannot read properties of undefined (reading '_cloneInto')",
               "classification": "real-gap"
             }
           ]
@@ -18710,13 +18693,13 @@
             {
               "name": "setHTMLUnsafe with { runScripts: true } on connected element: external scripts execute as async",
               "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"TypeError: container[method] is not a function\"",
+              "message": "assert_true: script.async is true expected true got false",
               "classification": "real-gap"
             },
             {
               "name": "setHTMLUnsafe with { runScripts: true } on disconnected element: external scripts have async=true and execute as async once connected",
               "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"TypeError: container[method] is not a function\"",
+              "message": "assert_true: script.async is true before insertion expected true got false",
               "classification": "real-gap"
             },
             {
@@ -18847,7 +18830,7 @@
             {
               "name": "Document.parseHTMLUnsafe()",
               "status": "FAIL",
-              "message": "Document.parseHTMLUnsafe is not a function",
+              "message": "assert_equals: expected \"web-platform.test\" but got \"\"",
               "classification": "real-gap"
             },
             {
@@ -18862,9 +18845,9 @@
           "file": "domparsing/positional-html-into-script-safe.html",
           "harness": "OK",
           "subtests": 91,
-          "pass": 0,
+          "pass": 1,
           "failureCounts": {
-            "real-gap": 91
+            "real-gap": 90
           },
           "failureSamples": [
             {
@@ -20044,21 +20027,15 @@
           "file": "domparsing/unclosed-script-already-started.html",
           "harness": "OK",
           "subtests": 4,
-          "pass": 2,
+          "pass": 3,
           "failureCounts": {
-            "real-gap": 2
+            "real-gap": 1
           },
           "failureSamples": [
             {
-              "name": "Unclosed <script> from setHTMLUnsafe({runScripts: true}) never runs",
-              "status": "FAIL",
-              "message": "container.setHTMLUnsafe is not a function",
-              "classification": "real-gap"
-            },
-            {
               "name": "Control: closed <script> from setHTMLUnsafe({runScripts: true}) runs",
               "status": "FAIL",
-              "message": "container.setHTMLUnsafe is not a function",
+              "message": "assert_true: expected true got false",
               "classification": "real-gap"
             }
           ]
@@ -34358,30 +34335,7 @@
           "file": "html/syntax/serializing-html-fragments/processing-instructions.html",
           "harness": "OK",
           "subtests": 3,
-          "pass": 0,
-          "failureCounts": {
-            "real-gap": 3
-          },
-          "failureSamples": [
-            {
-              "name": "PI with empty data",
-              "status": "FAIL",
-              "message": "assert_equals: expected \"<?target ?>\" but got \"<!---->\"",
-              "classification": "real-gap"
-            },
-            {
-              "name": "PI with non-empty data",
-              "status": "FAIL",
-              "message": "assert_equals: expected \"<?target data?>\" but got \"<!--data-->\"",
-              "classification": "real-gap"
-            },
-            {
-              "name": "PI adopted from XML document",
-              "status": "FAIL",
-              "message": "assert_equals: expected \"<?target data?>\" but got \"<!--target data-->\"",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 3
         },
         {
           "file": "html/syntax/serializing-html-fragments/serializing-cdata-in-html-document.html",
@@ -42504,30 +42458,7 @@
           "file": "shadow-dom/declarative/declarative-shadow-dom-attachment.html",
           "harness": "OK",
           "subtests": 654,
-          "pass": 0,
-          "failureCounts": {
-            "real-gap": 654
-          },
-          "failureSamples": [
-            {
-              "name": "Declarative Shadow DOM as a child of <article>, with mode=open, delegatesFocus=false. Should be safelisted.",
-              "status": "FAIL",
-              "message": "wrapper.setHTMLUnsafe is not a function",
-              "classification": "real-gap"
-            },
-            {
-              "name": "Declarative Shadow DOM as a child of <aside>, with mode=open, delegatesFocus=false. Should be safelisted.",
-              "status": "FAIL",
-              "message": "wrapper.setHTMLUnsafe is not a function",
-              "classification": "real-gap"
-            },
-            {
-              "name": "Declarative Shadow DOM as a child of <blockquote>, with mode=open, delegatesFocus=false. Should be safelisted.",
-              "status": "FAIL",
-              "message": "wrapper.setHTMLUnsafe is not a function",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 654
         },
         {
           "file": "shadow-dom/declarative/declarative-shadow-dom-available-to-element-internals.html",
@@ -42539,27 +42470,15 @@
           "file": "shadow-dom/declarative/declarative-shadow-dom-basic.html",
           "harness": "OK",
           "subtests": 22,
-          "pass": 13,
+          "pass": 21,
           "failureCounts": {
-            "real-gap": 9
+            "real-gap": 1
           },
           "failureSamples": [
             {
-              "name": "Declarative Shadow DOM: Fragment parser basic test",
+              "name": "Declarative Shadow DOM: template containing a template containing declarative shadow root",
               "status": "FAIL",
-              "message": "div.setHTMLUnsafe is not a function",
-              "classification": "real-gap"
-            },
-            {
-              "name": "Declarative Shadow DOM: Invalid shadow root attribute",
-              "status": "FAIL",
-              "message": "div.setHTMLUnsafe is not a function",
-              "classification": "real-gap"
-            },
-            {
-              "name": "Declarative Shadow DOM: Closed shadow root attribute",
-              "status": "FAIL",
-              "message": "div.setHTMLUnsafe is not a function",
+              "message": "assert_true: Inner div should have a shadow root expected true got false",
               "classification": "real-gap"
             }
           ]
@@ -42569,18 +42488,7 @@
           "harness": "TIMEOUT",
           "harnessMessage": "runner timeout",
           "subtests": 116,
-          "pass": 115,
-          "failureCounts": {
-            "real-gap": 1
-          },
-          "failureSamples": [
-            {
-              "name": "document.open() of a document created with parseHTMLUnsafe keeps declarative shadow DOM opt-in",
-              "status": "FAIL",
-              "message": "Document.parseHTMLUnsafe is not a function",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 116
         },
         {
           "file": "shadow-dom/declarative/declarative-shadow-dom-repeats-2.html",
@@ -42610,27 +42518,21 @@
           "file": "shadow-dom/declarative/declarative-shadow-dom-slot-assignment-serialization.html",
           "harness": "OK",
           "subtests": 3,
-          "pass": 0,
+          "pass": 1,
           "failureCounts": {
-            "real-gap": 3
+            "real-gap": 2
           },
           "failureSamples": [
             {
               "name": "shadowrootslotassignment=manual is serialized and appears before shadowrootclonable and shadowrootserializable",
               "status": "FAIL",
-              "message": "wrapper.setHTMLUnsafe is not a function",
-              "classification": "real-gap"
-            },
-            {
-              "name": "shadowrootslotassignment=named is not serialized as it's the default",
-              "status": "FAIL",
-              "message": "wrapper.setHTMLUnsafe is not a function",
+              "message": "assert_equals: expected \"<template shadowrootmode=\\\"open\\\" shadowrootserializable=\\\"\\\" shadowrootslotassignment=\\\"manual\\\"></template>\" but got \"<template shado",
               "classification": "real-gap"
             },
             {
               "name": "shadowrootslotassignment=manual serializes between shadowrootdelegatesfocus and shadowrootclonable",
               "status": "FAIL",
-              "message": "wrapper.setHTMLUnsafe is not a function",
+              "message": "assert_equals: expected \"<template shadowrootmode=\\\"open\\\" shadowrootdelegatesfocus=\\\"\\\" shadowrootserializable=\\\"\\\" shadowrootslotassignment=\\\"manual\\\" shadowr",
               "classification": "real-gap"
             }
           ]
@@ -42639,9 +42541,9 @@
           "file": "shadow-dom/declarative/declarative-shadow-dom-slot-assignment.html",
           "harness": "OK",
           "subtests": 8,
-          "pass": 0,
+          "pass": 6,
           "failureCounts": {
-            "real-gap": 8
+            "real-gap": 2
           },
           "failureSamples": [
             {
@@ -42654,12 +42556,6 @@
               "name": "shadowrootslotassignment reflection, setter",
               "status": "FAIL",
               "message": "assert_equals: expected (string) \"manual\" but got (object) null",
-              "classification": "real-gap"
-            },
-            {
-              "name": "Declarative Shadow DOM: shadowrootslotassignment=manual",
-              "status": "FAIL",
-              "message": "div.setHTMLUnsafe is not a function",
               "classification": "real-gap"
             }
           ]
@@ -42709,30 +42605,7 @@
           "file": "shadow-dom/declarative/gethtml.html",
           "harness": "OK",
           "subtests": 6908,
-          "pass": 1822,
-          "failureCounts": {
-            "real-gap": 5086
-          },
-          "failureSamples": [
-            {
-              "name": "ShadowRoot.getHTML() on <a> with shadow tree contents.",
-              "status": "FAIL",
-              "message": "wrapper.getHTML is not a function",
-              "classification": "real-gap"
-            },
-            {
-              "name": "ShadowRoot.getHTML() on <a><span>light</span> with shadow tree contents.",
-              "status": "FAIL",
-              "message": "wrapper.getHTML is not a function",
-              "classification": "real-gap"
-            },
-            {
-              "name": "ShadowRoot.getHTML() on <abbr> with shadow tree contents.",
-              "status": "FAIL",
-              "message": "wrapper.getHTML is not a function",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 6908
         },
         {
           "file": "shadow-dom/declarative/innerhtml-before-closing-tag.html",
@@ -42815,14 +42688,15 @@
             {
               "name": "Destroying iframe during async adoptedStyleSheets fetch does not crash.",
               "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"TypeError: iframe.contentDocument.body.setHTMLUnsafe is not a function\"",
+              "message": "assert_equals: Before iframe destruction: expected 1 placeholder(s). expected 1 but got 0",
               "classification": "needs-navigation"
             }
           ]
         },
         {
           "file": "shadow-dom/declarative/tentative/shadowrootadoptedstylesheets/shadowrootadoptedstylesheets-async-fetch-disconnect.html",
-          "harness": "OK",
+          "harness": "TIMEOUT",
+          "harnessMessage": "runner timeout",
           "subtests": 1,
           "pass": 0,
           "failureCounts": {
@@ -42832,7 +42706,7 @@
             {
               "name": "Disconnecting and reconnecting host during async fetch still applies styles.",
               "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"TypeError: document.body.setHTMLUnsafe is not a function\"",
+              "message": "assert_equals: Before disconnection: expected 1 placeholder(s). expected 1 but got 0",
               "classification": "real-gap"
             }
           ]
@@ -42875,7 +42749,8 @@
         },
         {
           "file": "shadow-dom/declarative/tentative/shadowrootadoptedstylesheets/shadowrootadoptedstylesheets-async-fetch-duplicate.html",
-          "harness": "OK",
+          "harness": "TIMEOUT",
+          "harnessMessage": "runner timeout",
           "subtests": 1,
           "pass": 0,
           "failureCounts": {
@@ -42885,14 +42760,15 @@
             {
               "name": "Duplicate specifiers in the attribute are deduplicated.",
               "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"TypeError: document.body.setHTMLUnsafe is not a function\"",
+              "message": "assert_equals: Duplicate specifiers should be deduplicated by ordered set parsing. expected 1 but got 0",
               "classification": "real-gap"
             }
           ]
         },
         {
           "file": "shadow-dom/declarative/tentative/shadowrootadoptedstylesheets/shadowrootadoptedstylesheets-async-fetch-failure.html",
-          "harness": "OK",
+          "harness": "TIMEOUT",
+          "harnessMessage": "runner timeout",
           "subtests": 1,
           "pass": 0,
           "failureCounts": {
@@ -42902,14 +42778,15 @@
             {
               "name": "Async fetch failure: 404 leaves placeholder empty, valid specifier still works.",
               "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"TypeError: document.body.setHTMLUnsafe is not a function\"",
+              "message": "assert_equals: Before fetch settles: expected 1 placeholder(s). expected 1 but got 0",
               "classification": "real-gap"
             }
           ]
         },
         {
           "file": "shadow-dom/declarative/tentative/shadowrootadoptedstylesheets/shadowrootadoptedstylesheets-async-fetch-mutation-clear.html",
-          "harness": "OK",
+          "harness": "TIMEOUT",
+          "harnessMessage": "runner timeout",
           "subtests": 1,
           "pass": 0,
           "failureCounts": {
@@ -42919,14 +42796,15 @@
             {
               "name": "Clearing adoptedStyleSheets before fetch prevents styles from being applied.",
               "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"TypeError: document.body.setHTMLUnsafe is not a function\"",
+              "message": "assert_equals: Before clearing: expected 1 placeholder(s). expected 1 but got 0",
               "classification": "real-gap"
             }
           ]
         },
         {
           "file": "shadow-dom/declarative/tentative/shadowrootadoptedstylesheets/shadowrootadoptedstylesheets-async-fetch-mutation-insertrule.html",
-          "harness": "OK",
+          "harness": "TIMEOUT",
+          "harnessMessage": "runner timeout",
           "subtests": 1,
           "pass": 0,
           "failureCounts": {
@@ -42936,14 +42814,15 @@
             {
               "name": "Fetched sheet replaces placeholder including manually-inserted rules.",
               "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"TypeError: document.body.setHTMLUnsafe is not a function\"",
+              "message": "assert_equals: Before insertRule: expected 1 placeholder(s). expected 1 but got 0",
               "classification": "real-gap"
             }
           ]
         },
         {
           "file": "shadow-dom/declarative/tentative/shadowrootadoptedstylesheets/shadowrootadoptedstylesheets-async-fetch-mutation-reinsert-same.html",
-          "harness": "OK",
+          "harness": "TIMEOUT",
+          "harnessMessage": "runner timeout",
           "subtests": 1,
           "pass": 0,
           "failureCounts": {
@@ -42953,14 +42832,15 @@
             {
               "name": "Placeholder removed and reinserted at same position is replaced by fetched sheet.",
               "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"TypeError: document.body.setHTMLUnsafe is not a function\"",
+              "message": "assert_equals: Before removal: expected 1 placeholder(s). expected 1 but got 0",
               "classification": "real-gap"
             }
           ]
         },
         {
           "file": "shadow-dom/declarative/tentative/shadowrootadoptedstylesheets/shadowrootadoptedstylesheets-async-fetch-mutation-reinsert-swap.html",
-          "harness": "OK",
+          "harness": "TIMEOUT",
+          "harnessMessage": "runner timeout",
           "subtests": 1,
           "pass": 0,
           "failureCounts": {
@@ -42970,14 +42850,15 @@
             {
               "name": "Placeholders reinserted in swapped positions reflect new cascade order after fetch.",
               "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"TypeError: document.body.setHTMLUnsafe is not a function\"",
+              "message": "assert_equals: Before swap: expected 2 placeholder(s). expected 2 but got 0",
               "classification": "real-gap"
             }
           ]
         },
         {
           "file": "shadow-dom/declarative/tentative/shadowrootadoptedstylesheets/shadowrootadoptedstylesheets-async-fetch-mutation-remove-middle.html",
-          "harness": "OK",
+          "harness": "TIMEOUT",
+          "harnessMessage": "runner timeout",
           "subtests": 1,
           "pass": 0,
           "failureCounts": {
@@ -42987,14 +42868,15 @@
             {
               "name": "Removing middle placeholder before fetch excludes it from final adoptedStyleSheets.",
               "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"TypeError: document.body.setHTMLUnsafe is not a function\"",
+              "message": "assert_equals: Before mutation: expected 3 placeholder(s). expected 3 but got 0",
               "classification": "real-gap"
             }
           ]
         },
         {
           "file": "shadow-dom/declarative/tentative/shadowrootadoptedstylesheets/shadowrootadoptedstylesheets-async-fetch-mutation-replacesync.html",
-          "harness": "OK",
+          "harness": "TIMEOUT",
+          "harnessMessage": "runner timeout",
           "subtests": 1,
           "pass": 0,
           "failureCounts": {
@@ -43004,14 +42886,15 @@
             {
               "name": "Fetched sheet replaces placeholder including replaceSync content.",
               "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"TypeError: document.body.setHTMLUnsafe is not a function\"",
+              "message": "assert_equals: Before replaceSync: expected 1 placeholder(s). expected 1 but got 0",
               "classification": "real-gap"
             }
           ]
         },
         {
           "file": "shadow-dom/declarative/tentative/shadowrootadoptedstylesheets/shadowrootadoptedstylesheets-async-fetch-ordering.html",
-          "harness": "OK",
+          "harness": "TIMEOUT",
+          "harnessMessage": "runner timeout",
           "subtests": 1,
           "pass": 0,
           "failureCounts": {
@@ -43021,14 +42904,15 @@
             {
               "name": "Multiple async-fetched CSS modules maintain attribute order in adoptedStyleSheets.",
               "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"TypeError: document.body.setHTMLUnsafe is not a function\"",
+              "message": "assert_equals: Before fetch: expected 3 placeholder(s). expected 3 but got 0",
               "classification": "real-gap"
             }
           ]
         },
         {
           "file": "shadow-dom/declarative/tentative/shadowrootadoptedstylesheets/shadowrootadoptedstylesheets-async-fetch-shared.html",
-          "harness": "OK",
+          "harness": "TIMEOUT",
+          "harnessMessage": "runner timeout",
           "subtests": 1,
           "pass": 0,
           "failureCounts": {
@@ -43038,14 +42922,15 @@
             {
               "name": "Shared CSS module specifier across shadow roots produces the same CSSStyleSheet.",
               "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"TypeError: document.body.setHTMLUnsafe is not a function\"",
+              "message": "assert_equals: First shadow root: expected 1 placeholder(s). expected 1 but got 0",
               "classification": "real-gap"
             }
           ]
         },
         {
           "file": "shadow-dom/declarative/tentative/shadowrootadoptedstylesheets/shadowrootadoptedstylesheets-async-fetch.html",
-          "harness": "OK",
+          "harness": "TIMEOUT",
+          "harnessMessage": "runner timeout",
           "subtests": 1,
           "pass": 0,
           "failureCounts": {
@@ -43055,7 +42940,7 @@
             {
               "name": "Async-fetched CSS module replaces placeholder and applies styles.",
               "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"TypeError: document.body.setHTMLUnsafe is not a function\"",
+              "message": "assert_equals: Before fetch: expected 1 placeholder(s). expected 1 but got 0",
               "classification": "real-gap"
             }
           ]
@@ -43080,7 +42965,8 @@
         },
         {
           "file": "shadow-dom/declarative/tentative/shadowrootadoptedstylesheets/shadowrootadoptedstylesheets-clonenode-async-fetch.html",
-          "harness": "OK",
+          "harness": "TIMEOUT",
+          "harnessMessage": "runner timeout",
           "subtests": 1,
           "pass": 0,
           "failureCounts": {
@@ -43090,7 +42976,7 @@
             {
               "name": "cloneNode handles both placeholder and resolved async-fetched adoptedStyleSheets.",
               "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"TypeError: document.body.setHTMLUnsafe is not a function\"",
+              "message": "assert_equals: Original has 1 placeholder before fetch resolves. expected 1 but got 0",
               "classification": "real-gap"
             }
           ]
@@ -43191,31 +43077,26 @@
         },
         {
           "file": "shadow-dom/declarative/tentative/shadowrootadoptedstylesheets/shadowrootadoptedstylesheets-invalid-specifier.html",
-          "harness": "ERROR",
-          "harnessMessage": "Unexpected token ':'",
+          "harness": "TIMEOUT",
+          "harnessMessage": "runner timeout",
           "subtests": 2,
-          "pass": 0,
+          "pass": 1,
           "failureCounts": {
-            "real-gap": 2
+            "real-gap": 1
           },
           "failureSamples": [
             {
-              "name": "Unresolvable bare specifier produces no entry and applies no styles.",
-              "status": "FAIL",
-              "message": "document.body.setHTMLUnsafe is not a function",
-              "classification": "real-gap"
-            },
-            {
               "name": "Mixed valid/invalid specifiers: only valid ones produce entries and apply styles.",
               "status": "FAIL",
-              "message": "document.body.setHTMLUnsafe is not a function",
+              "message": "assert_equals: Only the resolvable specifier should create an entry. expected 1 but got 0",
               "classification": "real-gap"
             }
           ]
         },
         {
           "file": "shadow-dom/declarative/tentative/shadowrootadoptedstylesheets/shadowrootadoptedstylesheets-modulepreload-async.html",
-          "harness": "OK",
+          "harness": "TIMEOUT",
+          "harnessMessage": "runner timeout",
           "subtests": 1,
           "pass": 0,
           "failureCounts": {
@@ -43225,7 +43106,7 @@
             {
               "name": "Modulepreload after shadow root creation resolves the placeholder.",
               "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"TypeError: document.body.setHTMLUnsafe is not a function\"",
+              "message": "assert_equals: Before preload: expected 1 placeholder. expected 1 but got 0",
               "classification": "real-gap"
             }
           ]
@@ -43358,7 +43239,8 @@
         },
         {
           "file": "shadow-dom/declarative/tentative/shadowrootadoptedstylesheets/shadowrootadoptedstylesheets-nested-async.html",
-          "harness": "OK",
+          "harness": "TIMEOUT",
+          "harnessMessage": "runner timeout",
           "subtests": 1,
           "pass": 0,
           "failureCounts": {
@@ -43368,7 +43250,7 @@
             {
               "name": "Nested shadow roots independently resolve async adoptedStyleSheets.",
               "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"TypeError: document.body.setHTMLUnsafe is not a function\"",
+              "message": "assert_equals: Outer root: expected 1 placeholder(s). expected 1 but got 0",
               "classification": "real-gap"
             }
           ]
@@ -43393,7 +43275,8 @@
         },
         {
           "file": "shadow-dom/declarative/tentative/shadowrootadoptedstylesheets/shadowrootadoptedstylesheets-placeholder-identity.html",
-          "harness": "OK",
+          "harness": "TIMEOUT",
+          "harnessMessage": "runner timeout",
           "subtests": 1,
           "pass": 0,
           "failureCounts": {
@@ -43403,7 +43286,7 @@
             {
               "name": "Placeholder CSSStyleSheet is replaced by a different object after fetch.",
               "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: object \"TypeError: document.body.setHTMLUnsafe is not a function\"",
+              "message": "assert_equals: Before fetch: expected 1 placeholder(s). expected 1 but got 0",
               "classification": "real-gap"
             }
           ]

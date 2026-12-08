@@ -4,7 +4,7 @@
     "license": "MIT",
     "commit": "cd6f87ff6bcf9636294272e49c8265d12d8439ec"
   },
-  "generatedAt": "2026-12-04T05:34:01.722Z",
+  "generatedAt": "2026-12-08T04:25:33.109Z",
   "runner": {
     "command": "scripts/happy-dom-upstream-compat.mjs",
     "areas": [
@@ -327,7 +327,7 @@
         "area": "packages/happy-dom/test/nodes",
         "status": "expected-fail",
         "category": "behavior-mismatch",
-        "count": 138
+        "count": 137
       },
       {
         "area": "packages/happy-dom/test/dom",
@@ -372,15 +372,15 @@
         "count": 8
       },
       {
-        "area": "packages/happy-dom/test/dom",
-        "status": "expected-fail",
-        "category": "missing-api",
-        "count": 7
-      },
-      {
         "area": "packages/happy-dom/test/nodes",
         "status": "expected-fail",
         "category": "runtime-error",
+        "count": 8
+      },
+      {
+        "area": "packages/happy-dom/test/dom",
+        "status": "expected-fail",
+        "category": "missing-api",
         "count": 7
       },
       {
@@ -548,12 +548,6 @@
         "count": 6
       },
       {
-        "file": "packages/happy-dom/test/nodes/shadow-root/ShadowRoot.test.ts",
-        "status": "expected-fail",
-        "category": "behavior-mismatch",
-        "count": 6
-      },
-      {
         "file": "packages/happy-dom/test/nodes/element/Element.test.ts",
         "status": "expected-fail",
         "category": "behavior-mismatch",
@@ -569,6 +563,12 @@
         "file": "packages/happy-dom/test/nodes/html-element/HTMLElementUtility.test.ts",
         "status": "expected-fail",
         "category": "missing-api",
+        "count": 5
+      },
+      {
+        "file": "packages/happy-dom/test/nodes/shadow-root/ShadowRoot.test.ts",
+        "status": "expected-fail",
+        "category": "behavior-mismatch",
         "count": 5
       },
       {
@@ -1132,7 +1132,7 @@
           "fullName": "Event get timeStamp() Returns the value returned by performance.now() at the time it was created.",
           "status": "expected-fail",
           "category": "behavior-mismatch",
-          "message": "AssertionError: expected 268.105 to be 12345 // Object.is equality"
+          "message": "AssertionError: expected 307.97 to be 12345 // Object.is equality"
         }
       ]
     },
@@ -5808,7 +5808,7 @@
       "test": "Event get timeStamp() Returns the value returned by performance.now() at the time it was created.",
       "status": "expected-fail",
       "category": "behavior-mismatch",
-      "message": "AssertionError: expected 268.105 to be 12345 // Object.is equality"
+      "message": "AssertionError: expected 307.97 to be 12345 // Object.is equality"
     },
     {
       "area": "packages/happy-dom/test/event",
@@ -6991,8 +6991,8 @@
       "file": "packages/happy-dom/test/nodes/shadow-root/ShadowRoot.test.ts",
       "test": "ShadowRoot cloneNode() Clones the value of the \"mode\" property when cloned.",
       "status": "expected-fail",
-      "category": "behavior-mismatch",
-      "message": "AssertionError: expected false to be true // Object.is equality"
+      "category": "runtime-error",
+      "message": "NotSupportedError: Failed to execute 'cloneNode' on 'Node': ShadowRoot nodes are not clonable."
     },
     {
       "area": "packages/happy-dom/test/nodes",
