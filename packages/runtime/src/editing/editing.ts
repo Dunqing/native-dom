@@ -399,7 +399,9 @@ export function userEdit(
 
 /** The editing host execCommand's formatting commands work in (not a text control). */
 function formattingHost(document: Document): HTMLElement | null {
-  return editTarget(document)?.host ?? null;
+  const host = editTarget(document)?.host ?? null;
+  // A selection from outside the host isn't editable: the commands don't run (Chromium 158).
+  return host && host.contains(document.getSelection()!.anchorNode) ? host : null;
 }
 
 /** queryCommandEnabled of a formatting command: an editing host; unlink also needs a range. */

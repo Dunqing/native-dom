@@ -39,6 +39,50 @@ describe("execCommand formatting commands", () => {
     ).toBe(false);
   });
 
+  // Measured in Chromium 158 (t446 review).
+  it("handles selections ending in an element and links the selection holds whole", () => {
+    const window = new Window();
+    const document = window.document;
+    document.body.innerHTML = "<p>xy</p><div contenteditable>x</div>";
+    const host = document.body.lastChild as unknown as HTMLElement;
+    const selection = document.getSelection()!;
+    host.focus();
+    host.innerHTML = '<a href="u">abc</a>';
+    selection.selectAllChildren(host);
+    expect(document.execCommand("createLink", false, "v")).toBe(true);
+    expect(host.innerHTML).toBe('<a href="v">abc</a>');
+    host.innerHTML = "abcd";
+    selection.setBaseAndExtent(host.firstChild!, 1, host, 1);
+    expect(document.execCommand("bold")).toBe(true);
+    expect(host.innerHTML).toBe("a<b>bcd</b>");
+    host.innerHTML = "abcd<br>ef";
+    selection.setBaseAndExtent(host.firstChild!, 1, host, 2);
+    expect(document.execCommand("bold")).toBe(true);
+    expect(host.innerHTML).toBe("a<b>bcd<br></b>ef");
+    // A selection from outside the host isn't editable.
+    host.innerHTML = "<br>";
+    selection.setBaseAndExtent(document.body.firstChild!.firstChild!, 1, host, 0);
+    expect(document.execCommand("formatBlock", false, "h1")).toBe(false);
+    expect(host.innerHTML).toBe("<br>");
+  });
+
+  it("drops a typing style when the selection moves", () => {
+    const window = new Window();
+    const document = window.document;
+    document.body.innerHTML = "<div contenteditable>abcd</div>";
+    const host = document.body.firstChild as unknown as HTMLElement;
+    host.focus();
+    const selection = document.getSelection()!;
+    selection.collapse(host.firstChild!, 2);
+    document.execCommand("bold");
+    expect(document.queryCommandState("bold")).toBe(true);
+    selection.collapse(host.firstChild!, 0);
+    selection.collapse(host.firstChild!, 2);
+    expect(document.queryCommandState("bold")).toBe(false);
+    document.execCommand("insertText", false, "X");
+    expect(host.innerHTML).toBe("abXcd");
+  });
+
   it("runs none of them in a text control", () => {
     const window = new Window();
     const document = window.document;

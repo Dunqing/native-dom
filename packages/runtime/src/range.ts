@@ -5,6 +5,7 @@ import { fragmentFromHtml } from "./html-fragment.js";
 import { activeDocument, isTextNode, toUnsignedLong } from "./character-data-utils.js";
 import { ILLEGAL_CONSTRUCTOR_SYMBOL } from "./internal-symbols.js";
 import { isLeftToRight, modifyGranularity, moveCaret } from "./editing/selection-modify.js";
+import { clearTypingStyle } from "./editing/formatting.js";
 import type { Document, DocumentFragment, Node } from "./index.js";
 
 const ATTRIBUTE_NODE = 2;
@@ -462,6 +463,7 @@ export class Selection {
       composed = [startNode, startOffset, node, offset];
     }
     this.#setComposed(composed);
+    clearTypingStyle(this.#ownerDocument);
     // The live range moves after this returns, before the event's task runs.
     if (!pendingSelectionChanges.has(this.#ownerDocument)) {
       queueSelectionChange(this.#ownerDocument);
@@ -502,6 +504,8 @@ export class Selection {
     }
     this.#setComposed(composed.length === 4 ? (composed as RangePoints) : null);
     if (oldRange !== range) {
+      // A typing style (execCommand("bold") at a caret) lasts until the selection moves.
+      clearTypingStyle(this.#ownerDocument);
       if (oldRange) {
         setRangeSelection(oldRange, null);
       }

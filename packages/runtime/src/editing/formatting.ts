@@ -1,8 +1,8 @@
 // document.execCommand()'s formatting commands in an editing host: bold, italic, underline
 // and strikeThrough (with styleWithCSS), createLink and unlink, formatBlock, the list
 // commands and indent/outdent. Each produces the markup Chromium 158's editing commands
-// produce for the common cases (probe cases in html-interaction.test.ts); editing.ts
-// runs them with their undo step and input event. See docs/design/editing.md.
+// produce for the common cases (formatting.fixture.ts; Chromium's results are in
+// formatting.chromium.json); editing.ts runs them with their undo step and input event. See docs/design/editing.md.
 
 import type { Document, DocumentFragment, Element, HTMLElement, Node, Text } from "../index.js";
 
@@ -194,6 +194,9 @@ function selectedLeaves(host: Node, range: Range, split: boolean): Node[] {
       if (end === start) {
         end = rest;
         endOffset -= startOffset;
+      } else if (end === start.parentNode && endOffset > indexOf(start)) {
+        // The split added a child before the end point.
+        endOffset++;
       }
       start = rest;
       startOffset = 0;
@@ -426,7 +429,9 @@ function applyInline(host: Node, runs: readonly Node[][], style: InlineStyle, cs
   }
 }
 
-function removeInline(host: Node, runs: readonly Node[][], style: InlineStyle): void {
+/** Takes `style` off the runs; returns the nodes that hold them now (unwrapped units give their children). */
+function removeInline(host: Node, runs: readonly Node[][], style: InlineStyle): Node[] {
+  const result: Node[] = [];
   for (const run of runs) {
     let ancestor = run[0].parentNode;
     while (ancestor && ancestor !== host) {
@@ -437,8 +442,9 @@ function removeInline(host: Node, runs: readonly Node[][], style: InlineStyle): 
       }
       ancestor = parent;
     }
-    stripWithin(run, style);
+    result.push(...stripWithin(run, style));
   }
+  return result;
 }
 
 function selectLeaves(selection: Selection, leaves: readonly Node[]): void {
@@ -459,6 +465,11 @@ interface TypingStyle {
 }
 
 const typingStyles = new WeakMap<Document, TypingStyle>();
+
+/** The selection moved: a typing style goes, as in Chromium (range.ts calls this). */
+export function clearTypingStyle(document: Document): void {
+  typingStyles.delete(document);
+}
 
 function caretTypingStyle(document: Document, selection: Selection): TypingStyle | null {
   const pending = typingStyles.get(document);
@@ -628,9 +639,8 @@ export function runFormatting(
       }
       const leaves = selectedLeaves(host, range, true);
       if (leaves.length) {
-        const runs = selectedRuns(host, range, leaves);
-        removeInline(host, runs, LINK);
-        for (const run of runsOf(runs.flat())) {
+        const units = removeInline(host, selectedRuns(host, range, leaves), LINK);
+        for (const run of runsOf(units)) {
           wrap(run, document.createElement("a")).setAttribute("href", url);
         }
         selectLeaves(selection, leaves);
@@ -741,7 +751,8 @@ function paragraphsIn(host: Node, range: Range): Paragraph[] {
         node.childNodes.item(range.startOffset - 1) ??
         node;
     }
-    leaves.push(node);
+    // A selection starting outside the host: its paragraph is the host's first.
+    leaves.push(host.contains(node) ? node : (host.firstChild ?? host));
   }
   const paragraphs: Paragraph[] = [];
   const seen = new Set<Node>();

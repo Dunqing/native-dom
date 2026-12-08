@@ -111,15 +111,6 @@ import {
 } from "../editing/editing.js";
 import { setStyleWithCss, usesCss } from "../editing/formatting.js";
 
-// The commands queryCommandState and queryCommandValue answer for (besides styleWithCSS).
-const STATE_COMMANDS = new Set([
-  "bold",
-  "italic",
-  "underline",
-  "strikethrough",
-  "insertorderedlist",
-  "insertunorderedlist"
-]);
 import { sharedHTMLElementMember } from "../shared-html-element-members.js";
 import type { NodeId } from "../node-id.js";
 import { notifyIntersectionObservers } from "../layout/observers.js";
@@ -187,6 +178,16 @@ import {
   Text,
   Window
 } from "../index.js";
+
+// The commands queryCommandState and queryCommandValue answer for (besides styleWithCSS).
+const STATE_COMMANDS = new Set([
+  "bold",
+  "italic",
+  "underline",
+  "strikethrough",
+  "insertorderedlist",
+  "insertunorderedlist"
+]);
 
 // Read both slots into locals before constructing a wrapper or recursing.
 const wrapMetadata = new Float64Array(2);
