@@ -1,5 +1,6 @@
 // Helpers shared by the DOM core classes: name validation, pre-insertion checks, namespace
 // lookups, mutation records and the constants they use.
+import { ariaReferenceAttributeChanged } from "../aria-element-references.js";
 import { getAttributeOf } from "../attribute-access.js";
 import { createRequire } from "node:module";
 import { Attr } from "../attribute-nodes.js";
@@ -566,6 +567,9 @@ export function childListRecord(
 
 /** Steps that follow every attribute change: image requests and resize observers. */
 export function runAttributeChangeSteps(element: Element, name: string): void {
+  if (name.length > 5 && name.charCodeAt(0) === 97 && name.startsWith("aria-")) {
+    ariaReferenceAttributeChanged(element, name);
+  }
   // An img's relevant mutations restart its image request (html/image-loading.ts).
   if (
     name === "src" ||

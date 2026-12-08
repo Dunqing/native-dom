@@ -7,7 +7,10 @@
 import { getAttributeOf, removeAttributeOf, setAttributeOf } from "./attribute-access.js";
 import type { Element, Node } from "./index.js";
 
+// Chromium 158's properties (it has ariaActionsElements, for aria-actions) and
+// ariaOwnsElements, which the HTML Standard and WPT have and Chromium doesn't reflect yet.
 export const ariaElementReferencePropertyNames = [
+  "ariaActionsElements",
   "ariaActiveDescendantElement",
   "ariaControlsElements",
   "ariaDescribedByElements",
@@ -235,6 +238,28 @@ function elementAssociatedElements(
     }
   }
   return elements;
+}
+
+const ariaReferenceAttributeProperties = new Map<string, string>(
+  ariaElementReferencePropertyNames.map((property) => [
+    ariaElementReferenceAttribute(property),
+    property
+  ])
+);
+
+/**
+ * The attribute change steps for an element reference attribute: setting or removing the
+ * content attribute, even to its current value, drops the explicitly set elements.
+ */
+export function ariaReferenceAttributeChanged(element: Element, attribute: string): void {
+  const property = ariaReferenceAttributeProperties.get(attribute);
+  if (property === undefined) {
+    return;
+  }
+  const state = elementReferenceStates.get(element)?.get(property);
+  if (state) {
+    state.explicit = null;
+  }
 }
 
 /** Installs the element reference properties on Element.prototype. */

@@ -105,14 +105,15 @@ export class Text extends CharacterData {
   }
 
   get wholeText(): string {
+    // The contiguous Text nodes, which include CDATA sections (CDATASection is a Text).
     let text = this.data;
     let previous = this.previousSibling;
-    while (previous?.nodeType === Node.TEXT_NODE) {
+    while (isTextNode(previous)) {
       text = `${previous.textContent}${text}`;
       previous = previous.previousSibling;
     }
     let next = this.nextSibling;
-    while (next?.nodeType === Node.TEXT_NODE) {
+    while (isTextNode(next)) {
       text += next.textContent;
       next = next.nextSibling;
     }
@@ -319,4 +320,10 @@ export class ProcessingInstruction extends CharacterData {
     requireArguments(arguments.length, 2, "substringData", "CharacterData");
     return substringCharacterData(this.data, offset, count);
   }
+}
+
+/** Whether `node` is a Text node, a CDATA section included. */
+function isTextNode(node: Node | null): node is Node {
+  const type = node?.nodeType;
+  return type === Node.TEXT_NODE || type === Node.CDATA_SECTION_NODE;
 }

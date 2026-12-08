@@ -111,3 +111,12 @@ it("keeps processing instructions through clones, serialization and the XML pars
     "<?top a b ?><r><?t d?><?e ?></r>"
   );
 });
+
+it("counts CDATA sections in wholeText, as they are Text nodes", () => {
+  const window = new Window();
+  const xml = new window.DOMParser().parseFromString("<r>a<![CDATA[b]]>c<i/>d</r>", "text/xml");
+  const [text, cdata] = [...xml.documentElement!.childNodes] as unknown as Text[];
+  // Chromium 158: "abc" for both.
+  expect([text!.wholeText, cdata!.wholeText]).toEqual(["abc", "abc"]);
+  window.close();
+});
