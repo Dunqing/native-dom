@@ -1,0 +1,35 @@
+{
+ "task": "t423",
+ "attempt": 1,
+ "status": "done",
+ "sha": "c9a4b85",
+ "commits": [
+  "b919589 fix(native-core): restyle the siblings an :nth-child(of) index moves",
+  "c9a4b85 fix(native-core): invalidate a removal against the tree as last styled"
+ ],
+ "gate": "pass on c537a38+2 (AGENTS.md gate, native-core-layout and native-core-package jobs, release:packages:pack); clippy first failed on an unused import, fixed and rechecked (clippy, fmt) before landing; main did not move after the gate",
+ "wpt": "css/selectors 4608/5988, 0 unexpected (same as main's report); the manifest has no css/css-cascade folder",
+ "fuzz": "150 steps, seeds 1-200, with and without moves, one process per seed: 398/400 pass; seeds 7 and 77 pass. Seeds 139 (no moves) and 191 (moves) fail identically on main's code, see fix_questions",
+ "screen": "style rows unchanged on c9a4b85 vs c537a38 (alloc-counter release bindings): rustCallsPerOp 31 -> 31, jsBytesPerOp 1259 -> 1259, nsPerOp within spread; no CHANGED row",
+ "cases": {
+  "seed 7, :nth-child(of .a)": "Not specific to display:none: no class, id, attribute or state change restyled the siblings an nth-of index moves (Gecko's RestyleManager::MaybeRestyleForNthOf* has no equivalent here). Each flush now checks changed elements under a HAS_SLOW_SELECTOR_NTH_OF parent against Stylo's nth_of_* sets (class/id also as attributes; any class/id change in quirks mode) and restyles the parent's children with their subtrees. Shadow-root children count once Stylo counted any.",
+  "seed 77, .a:has(.b) on #root": "A child inserted into a tree that then left in the same batch has no style entry, and SN::first_child/next_sibling stopped at it, so the removal walk never reached .b. The walks skip entry-less nodes; :empty reads the synced bit while removals are invalidated (the same issue made seed 139 miss section:has(p:empty)).",
+  ":has() inside :nth-child(of)": "Stylo restyles a :has() anchor only when the rule can style it (a div.a among li's it can't). Anchors reached by :has() invalidation under an nth-of-flagged parent record it, and the flush restyles that parent's children once. The rule is back in the fuzz CSS.",
+  "chromium": "Chromium 158 (Playwright) gives the full-restyle result in each case."
+ },
+ "fix_questions": [
+  "Pre-existing, not nth-of: the Rust style fuzzer (150 steps, no moves) seed 139 misses .a:has(.b) on p.a/div.h.a after elements with .b are inserted under a display:none element (b inside div.h); same on main c537a38 once its first failure (fixed here) is out of the way. Not reproducible from the end-state tree alone; depends on history.",
+  "Pre-existing: fuzzer seed 191 with moves misses `div:has(slot) i` (shadow CSS) on an i inside a shadow tree after moves; same on main c537a38."
+ ],
+ "gotchas": [
+  "Parsed HTML in Rust style tests silently restructures invalid nesting (<p><section>, <p><div>): build such trees with the DOM API, or a 'passing' repro tests nothing.",
+  "A cargo test run (or a stash plus rebuild) replaces the test binary a background seed sweep is using: copy the binary for sweeps.",
+  "The auto-mode classifier refused force-pushing a wip branch after a squash; the clean commits went to new wip branches instead."
+ ],
+ "wip_branch": "wip/perf-2-t423-c",
+ "branches_to_delete": [
+  "wip/perf-2-t423",
+  "wip/perf-2-t423-b",
+  "wip/perf-2-t423-c"
+ ]
+}
