@@ -1,0 +1,59 @@
+{
+  "task": "t472",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "ca1d4e5",
+  "reviewed": {
+    "t340": "05a64b0..844d959",
+    "t341": "e8c6298",
+    "t342": "1bb0ee3, e0f149a, 49ae31e"
+  },
+  "gate": "passed on ca1d4e5: cargo fmt --check, pnpm -w check/typecheck/build/test, pack:js:check, test:consumer, release:packages:pack, then the native-core-layout job (cargo test --features layout, clippy -D warnings, release layout napi build, runtime build+test), layout-gated package tests (vp run --filter ./packages/* after a layout build), and the native-core-package job (build, typecheck:dts, pack --dry-run). All exit 0.",
+  "finding": "4 minor (2 new, 2 pre-existing), 0 must-fix",
+  "summary": [
+    "Method: about 45 differential probes (native-dom Window with layout vs Playwright's Chromium 158.0.8127.88, 1024x768) run at 05a64b0^ (7147f20, before all three fixes), at 1bb0ee3^ (cf349bf, after t340 and t341, before t342) and at main ca1d4e5; release layout bindings, separate target dirs. Scripts: probes*.js, run.mjs, settings.mjs (not committed; recreate from the repros below).",
+    "t340: CSS.supports for pointer-events/resize/contain-intrinsic-size, @supports matching, nested selectorText ('.c' -> '& .c', '> .c', lists, :is()), live CSSRuleList/StyleSheetList (identity, length after insert/delete, own keys, item/out-of-range), insertRule/deleteRule errors and WebIDL index conversion, CSSStyleRule.insertRule/deleteRule incl. CSSNestedDeclarations, illegal constructors, CSSRule constants, getComputedStyle(null), E:CS12 layout-resolved margin/padding/inset/logical/transform-origin/perspective-origin all match Chromium on main and differed at 05a64b0^. The lazy rule.style unshare was checked with two identical sheets: reads then writes through style rules, nested rules, rules inside @media/@supports/@layer and keyframes, with an insertRule unsharing in between: writes land only in the edited sheet and cascade, as in Chromium.",
+    "t341: 68 matchMedia queries (the carried features, ranges, min/max, not/only/or, unknown features, invalid lists) give Chromium's matches and media except the 2 recorded follow-ups ((min-width: 0) serializes 0px) and (color: calc(8)) (false vs true, same before t341). @media/@import/<style media> preludes, nested @media inside style rules and @supports, MediaList mutation and custom properties/strings/selectors/comments holding feature text match Chromium. Device settings (forcedColors, prefersColorScheme, prefersReducedMotion) apply to both sheets and matchMedia.",
+    "t342: carried declarations (case, '! important', comments, CSS-wide keywords), !important ordering incl. the 2-declaration fast path and the cssText setter, quoted generic family names, contain-intrinsic-size, stop-opacity, scale/translate/skew second arguments and unitless stroke lengths match Chromium on main and differed at cf349bf.",
+    "New bugs found: F1 and F2 below (both minor, CSSOM text of rare constructs). Known limits seen but already recorded by the fixes and not reported again: rule blocks drop an authored zero transform-origin z (stylo-servo-gaps.md), CSSKeyframesRule indexed getter, CSSScopeRule start/end, insertRule('@namespace') error name, MediaList extends Array, text-wrap/-webkit-font-smoothing unsupported, empty group rules serialize '{\\n\\n}' (pre-existing)."
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "title": "CSSImportRule.supportsText is empty when the condition tests a carried property value",
+      "severity": "minor (new: correct before t340; t340 leaked the carrier name, t342 turned that into an empty string)",
+      "file": "packages/native-core/src/stylo/sheets.rs:961-964 (import_info: uncarry_unsupported(supports.condition.to_css_string())) -> packages/native-core/src/stylo/carried.rs:1086 (uncarry: a bare top-level declaration, not inside '(' or '{', is dropped)",
+      "repro": "<style>@import url(\"data:text/css,a{}\") supports(pointer-events: all);</style> then document.styleSheets[0].cssRules[0].supportsText -> '' on main (cf349bf: '--_nd-pointer-events: all'; 7147f20: 'pointer-events: all'). Same for supports(pointer-events: bounding-box) and supports(POINTER-EVENTS: ALL). supports(pointer-events: none), supports(display: flex) and supports(not (pointer-events: all)) are fine. The rule's cssText and whether the import applies are correct.",
+      "chromium": "supportsText 'pointer-events: all' (author text, original case: 'POINTER-EVENTS: ALL')"
+    },
+    {
+      "id": "F2",
+      "title": "Carried property names in @supports / @import supports() conditions serialize lowercased",
+      "severity": "minor (new in t342; cf349bf kept the author's case)",
+      "file": "packages/native-core/src/stylo/carried.rs:1086 (uncarry writes the canonical property name back)",
+      "repro": "<style>@supports (POINTER-EVENTS: all) {}</style>: cssRules[0].conditionText -> '(pointer-events: all)' and cssText '@supports (pointer-events: all) {...}' on main; @import url(...) supports(POINTER-EVENTS: ALL) cssText -> 'supports(pointer-events: ALL)'. Non-carried properties keep case: @supports (DISPLAY: Flex) -> '(DISPLAY: Flex)'.",
+      "chromium": "conditionText '(POINTER-EVENTS: all)', cssText keeps 'supports(POINTER-EVENTS: ALL)'"
+    },
+    {
+      "id": "F3",
+      "title": "insertRule parses media features with the last-synced window's device settings",
+      "severity": "minor, pre-existing (for prefers-reduced-motion; recorded by t341 as a follow-up), widened by t341 to forced-colors and prefers-color-scheme",
+      "file": "packages/native-core/src/stylo/media.rs:47 (set_media_settings: one thread-local, synced per style flush and window creation; carriers bake the match result at parse time)",
+      "repro": "Window A with settings.device {forcedColors:'active'} and window B with defaults, both with a <style>; read getComputedStyle in B, then A.document.styleSheets[0].insertRule('@media (forced-colors: active) { #a { min-width: 9px } }', 0) and read A's #a minWidth -> '0px' (A's own sheets and matchMedia say forced-colors active; appending a <style> to A works: height 7px).",
+      "chromium": "per-document: '9px'"
+    },
+    {
+      "id": "F4",
+      "title": "@import with layer() doesn't apply and reports layer() as its media",
+      "severity": "minor, pre-existing (same at 7147f20, before these fixes); out of these fixes' scope, not in stylo-servo-gaps.md",
+      "file": "packages/native-core/src/stylo/sheets.rs:947 (import_info; Stylo's @import layer() parsing)",
+      "repro": "<style>@import url(\"data:text/css,%23a{color:rgb(7,7,7)}\") layer(grid);</style><div id=a>: color rgb(0, 0, 0), rule.layerName null, media.mediaText 'layer(grid)'; with a media list after it, layer(color) (min-width: 1px) -> cssText '... not all;'.",
+      "chromium": "the import applies (rgb(7, 7, 7)), layerName 'grid', mediaText '' ('(min-width: 1px)' in the second case)"
+    }
+  ],
+  "not_run": "No timing (t340's rule.style claim was checked for correctness only; no reason to doubt it). No WPT or real-world suites (the fixes ran their own; nothing found that needs them).",
+  "gotchas": [
+    "@import rules placed after other rules in a probe sheet are dropped by both engines; keep them first or the probe compares nothing.",
+    "Reviewer worktree /home/user/nd-pre and target dir /home/user/target-pre are local to this container (can be ignored)."
+  ]
+}
