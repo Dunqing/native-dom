@@ -36,6 +36,6 @@
   "wip_branch": "wip/perf-2-t431-r6",
   "approval": null,
   "blocked_by": null,
-  "archived": false,
+  "archived": true,
   "batch_review": "t434"
 }
