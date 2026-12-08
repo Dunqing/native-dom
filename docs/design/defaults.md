@@ -480,6 +480,27 @@ assigning it navigates (`[PutForwards=href]`).
 Mantine, the only Jest suite in the real-world harness, never replaces `location`; no
 real-world suite uses `register`.
 
+## Window members on the global
+
+A window's operations (`setTimeout`, `matchMedia`, `requestIdleCallback`, ...) are its own
+configurable properties, as WebIDL's `[Global]` and Chromium have them, so
+`delete window.requestIdleCallback` removes one; `EventTarget`'s methods stay on
+`EventTarget.prototype`. Every window defines them, and its other own accessors
+(`scrollX`, `origin`, the bar props, ...), from one shared descriptor map: the same
+functions keep windows on one hidden class, and accessor pairs live in that class, so they
+cost a window no bytes.
+
+`register()` installs the rest of the window's own and inherited members after its fixed
+list, as `@native-dom/jest-environment` does: operations bound to the window, interfaces as
+themselves, other members forwarded to it. Node's own globals that the window doesn't
+replace (`fetch`, `URL`, `console`) stay. Two choices from the t258 audit (D8) keep
+`register()` as it was: it still saves the Node lazy globals it replaces (`Event`,
+`Headers`, ...) by reading them, which loads undici once per process (about 14 ms and
+4 MB), as the Vitest environment's call-site guard isn't worth it for a runner without
+per-file setup; and `unregister()` doesn't close the window, so the caller closes it to
+stop its timers (README). indexedDB stays out of scope: jsdom and happy-dom ship none, and
+suites bring fake-indexeddb.
+
 ## The global of shared interfaces
 
 Every window shares the runtime's interface objects, where a browser makes them per

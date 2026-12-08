@@ -4,6 +4,34 @@ import { nativeDomGlobalNames, register, unregister } from "./register-globals.j
 describe("register", () => {
   afterEach(() => unregister());
 
+  it("installs every window member a browser global has, and removes them again", () => {
+    const global = globalThis as unknown as Record<string, unknown>;
+    const window = register();
+    expect(global.customElements).toBe(window.customElements);
+    expect(typeof global.addEventListener).toBe("function");
+    expect(typeof global.postMessage).toBe("function");
+    expect(global.HTMLDivElement).toBe(window.HTMLDivElement);
+    // A module that defines a custom element at import, as VS Code's dom.ts does.
+    (global.customElements as CustomElementRegistry).define(
+      "x-registered",
+      class extends (global.HTMLElement as typeof HTMLElement) {}
+    );
+    let received = "";
+    (global.addEventListener as Window["addEventListener"])("x", (event) => {
+      received = event.type;
+    });
+    window.dispatchEvent(new window.Event("x"));
+    expect(received).toBe("x");
+    global.onresize = null;
+    expect((window as unknown as Record<string, unknown>).onresize).toBeNull();
+    // Node's own globals stay.
+    expect(global.fetch).toBe(globalThis.fetch);
+    unregister();
+    for (const name of ["customElements", "addEventListener", "postMessage", "HTMLDivElement"]) {
+      expect(name in globalThis).toBe(false);
+    }
+  });
+
   it("lays documents out only with the layout option", () => {
     const hasLayoutBinding =
       typeof (register().document as unknown as { _native: { layoutBox?: unknown } })._native

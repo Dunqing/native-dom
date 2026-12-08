@@ -64,15 +64,17 @@ scrolling). It is off by default. Published bindings include layout; with layout
 (default `http://localhost:3000`) and `html` (default `<!DOCTYPE html>`) set the
 document's URL and markup.
 
-`register()` creates a new `Window` and installs common DOM globals onto `globalThis`, including:
+`register()` creates a new `Window` and installs its members onto `globalThis`, as a browser's global has them, including:
 
-- `window`, `document`, `self`, `location`, `history`, `navigator`, `screen`.
-- DOM constructors such as `Node`, `Element`, `HTMLElement`, `Document`, `Text`, `Comment`, and `DocumentFragment`.
-- Event constructors and `EventTarget`.
+- `window`, `document`, `self`, `location`, `history`, `navigator`, `screen`, `customElements`.
+- DOM constructors such as `Node`, `Element`, `HTMLElement`, `Document`, `Text`, `Comment`, and `DocumentFragment`, and every other interface the window has.
+- Event constructors and `EventTarget`, and the window's `addEventListener`, `postMessage` and event handler properties (`onload`, ...).
 - Observer, CSS, storage, selection, range, form, and collection globals.
 - Timer and animation-frame functions bound to the created window.
 
-`unregister()` restores values that existed before registration and removes globals that were created by `register()`, except `location`: as in Chromium, it is a non-configurable accessor (assigning it navigates), so it stays on the global, reading `undefined` until the next `register()`.
+Node's own globals that the window doesn't replace (`fetch`, `URL`, `console`, ...) stay as they are. Some that it does replace (`Event`, `EventTarget`, `MessageEvent`, `Headers`, ...) are lazy in Node: saving them for `unregister()` loads their module (undici, about 14 ms and 4 MB), once per process. The Vitest environment avoids that load; `register()` keeps the plain save and restore (decision D8 of the t258 audit).
+
+`unregister()` restores values that existed before registration and removes globals that were created by `register()`, except `location`: as in Chromium, it is a non-configurable accessor (assigning it navigates), so it stays on the global, reading `undefined` until the next `register()`. It doesn't close the window: call `window.close()` on the window `register()` returned to stop its timers (an interval set while registered otherwise keeps the process alive) and release its native memory without waiting for garbage collection.
 
 `createWindowGlobals()` creates the window and returns `{ window, globals }`, with the same globals as a `Map` by name in `globals`, without installing them, for environments with their own global object, as `@native-dom/jest-environment` uses.
 

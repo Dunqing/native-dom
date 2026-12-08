@@ -811,6 +811,7 @@ export function register(options: RegisterOptions = {}): Window {
       installGlobal(name, value);
     }
   }
+  installRemainingWindowMembers(window, globals);
   // Elements by id or name, as bare identifiers, looked up live through the global's
   // prototype chain.
   restoreNamedProperties?.();
@@ -820,7 +821,7 @@ export function register(options: RegisterOptions = {}): Window {
 
 export function unregister(): void {
   releaseUnforgeableLocation(globalThis);
-  for (const name of nativeDomGlobalNames) {
+  for (const name of [...nativeDomGlobalNames, ...installedWindowMemberNames]) {
     if (name === "location") {
       continue;
     }
@@ -836,8 +837,75 @@ export function unregister(): void {
     }
   }
   installedGlobals.clear();
+  installedWindowMemberNames.clear();
   restoreNamedProperties?.();
   restoreNamedProperties = null;
+}
+
+/** The window members `installRemainingWindowMembers` gave the global. */
+const installedWindowMemberNames = new Set<string>();
+
+/**
+ * Gives the global the rest of the window's members, as a browser's global has them
+ * (customElements, addEventListener, postMessage, the event handlers, every interface):
+ * methods bound to the window, other members forwarded to it. Node's own globals (fetch,
+ * URL, console, ...) stay; `in` doesn't run a lazy global's getter, so this loads none.
+ */
+function installRemainingWindowMembers(
+  window: Window,
+  globals: ReadonlyMap<string, unknown>
+): void {
+  const target = window as unknown as Record<string, unknown>;
+  for (
+    let proto: object | null = window;
+    proto !== null && proto !== Object.prototype;
+    proto = Object.getPrototypeOf(proto) as object | null
+  ) {
+    for (const name of Object.getOwnPropertyNames(proto)) {
+      if (
+        globals.has(name) ||
+        name === "constructor" ||
+        name.startsWith("_") ||
+        (name in globalThis && !installedWindowMemberNames.has(name))
+      ) {
+        continue;
+      }
+      const descriptor = Object.getOwnPropertyDescriptor(proto, name)!;
+      if (typeof descriptor.value === "function") {
+        // Interfaces as themselves, operations bound: a bare call has no window `this`.
+        const value = descriptor.value as (...args: unknown[]) => unknown;
+        recordOriginalGlobal(name);
+        Object.defineProperty(globalThis, name, {
+          configurable: true,
+          writable: true,
+          value: /^[A-Z]/.test(name) ? value : value.bind(window)
+        });
+      } else {
+        recordOriginalGlobal(name);
+        Object.defineProperty(globalThis, name, {
+          configurable: true,
+          get: () => target[name],
+          set(value: unknown) {
+            // A read-only member is replaced on the global, as a [Replaceable] one is.
+            if (!Reflect.set(target, name, value)) {
+              Object.defineProperty(globalThis, name, {
+                configurable: true,
+                writable: true,
+                value
+              });
+            }
+          }
+        });
+      }
+      installedWindowMemberNames.add(name);
+    }
+  }
+}
+
+function recordOriginalGlobal(name: string): void {
+  if (!installedGlobals.has(name)) {
+    installedGlobals.set(name, { exists: false, value: undefined });
+  }
 }
 
 function installGlobal(name: string, value: unknown): void {
