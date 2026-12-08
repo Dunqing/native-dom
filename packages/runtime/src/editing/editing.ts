@@ -475,6 +475,7 @@ function record(
     sameState(open.after, before)
   ) {
     open.after = after;
+    trimHistory(history);
     return;
   }
   // The previous step usually left what this one starts from: keep that text once.
@@ -487,15 +488,7 @@ function record(
   if (history.undo.length > MAX_UNDO_STEPS) {
     history.undo.shift();
   }
-  let length = retainedLength(history.undo);
-  while (history.undo.length > 1 && length > MAX_UNDO_CHARACTERS) {
-    const dropped = history.undo.shift()!;
-    length -= stateText(dropped.before).length;
-    // The next step's `before` is now the only holder of the text they shared.
-    if (stateText(history.undo[0].before) !== stateText(dropped.after)) {
-      length -= stateText(dropped.after).length;
-    }
-  }
+  trimHistory(history);
   // Steps of elements that left the document can't run (undo drops them): every so many
   // steps, drop them, so a page (a test file's window) doesn't keep their snapshots.
   if (history.undo.length % PRUNE_EVERY === 0) {
@@ -506,6 +499,19 @@ function record(
 }
 
 const PRUNE_EVERY = 32;
+
+/** Drops the oldest undo steps while the history keeps more than MAX_UNDO_CHARACTERS. */
+function trimHistory(history: History): void {
+  let length = retainedLength(history.undo);
+  while (history.undo.length > 1 && length > MAX_UNDO_CHARACTERS) {
+    const dropped = history.undo.shift()!;
+    length -= stateText(dropped.before).length;
+    // The next step's `before` is now the only holder of the text they shared.
+    if (stateText(history.undo[0].before) !== stateText(dropped.after)) {
+      length -= stateText(dropped.after).length;
+    }
+  }
+}
 
 function stateText(state: ControlState | EditableState): string {
   return "html" in state ? state.html : state.value;
