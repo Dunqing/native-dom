@@ -4,7 +4,7 @@
     "license": "MIT",
     "commit": "cd6f87ff6bcf9636294272e49c8265d12d8439ec"
   },
-  "generatedAt": "2026-12-08T04:25:33.109Z",
+  "generatedAt": "2026-12-08T06:35:56.544Z",
   "runner": {
     "command": "scripts/happy-dom-upstream-compat.mjs",
     "areas": [
@@ -40,8 +40,8 @@
     "areas": 21,
     "files": 211,
     "total": 5463,
-    "pass": 5102,
-    "expectedFail": 361,
+    "pass": 5094,
+    "expectedFail": 369,
     "outOfScope": 0,
     "unexpectedFail": 0,
     "skipped": 0
@@ -53,8 +53,8 @@
       "files": 167,
       "tests": {
         "total": 4020,
-        "pass": 3849,
-        "expectedFail": 171,
+        "pass": 3841,
+        "expectedFail": 179,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
@@ -327,7 +327,7 @@
         "area": "packages/happy-dom/test/nodes",
         "status": "expected-fail",
         "category": "behavior-mismatch",
-        "count": 137
+        "count": 145
       },
       {
         "area": "packages/happy-dom/test/dom",
@@ -476,6 +476,12 @@
         "count": 15
       },
       {
+        "file": "packages/happy-dom/test/nodes/document/Document.test.ts",
+        "status": "expected-fail",
+        "category": "behavior-mismatch",
+        "count": 12
+      },
+      {
         "file": "packages/happy-dom/test/query-selector/QuerySelector.test.ts",
         "status": "expected-fail",
         "category": "behavior-mismatch",
@@ -506,7 +512,7 @@
         "count": 8
       },
       {
-        "file": "packages/happy-dom/test/nodes/document/Document.test.ts",
+        "file": "packages/happy-dom/test/nodes/html-element/HTMLElement.test.ts",
         "status": "expected-fail",
         "category": "behavior-mismatch",
         "count": 8
@@ -585,12 +591,6 @@
       },
       {
         "file": "packages/happy-dom/test/nodes/html-button-element/HTMLButtonElement.test.ts",
-        "status": "expected-fail",
-        "category": "behavior-mismatch",
-        "count": 4
-      },
-      {
-        "file": "packages/happy-dom/test/nodes/html-element/HTMLElement.test.ts",
         "status": "expected-fail",
         "category": "behavior-mismatch",
         "count": 4
@@ -1132,7 +1132,7 @@
           "fullName": "Event get timeStamp() Returns the value returned by performance.now() at the time it was created.",
           "status": "expected-fail",
           "category": "behavior-mismatch",
-          "message": "AssertionError: expected 307.97 to be 12345 // Object.is equality"
+          "message": "AssertionError: expected 325.695 to be 12345 // Object.is equality"
         }
       ]
     },
@@ -1512,43 +1512,43 @@
       "status": "expected-fail",
       "tests": {
         "total": 345,
-        "pass": 337,
-        "expectedFail": 8,
+        "pass": 333,
+        "expectedFail": 12,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 8,
+      "failureCount": 12,
       "failureSamples": [
+        {
+          "fullName": "Document set onwebkitanimationend() Sets the event listener.",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected undefined to be 1 // Object.is equality"
+        },
+        {
+          "fullName": "Document set onwebkitanimationiteration() Sets the event listener.",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected undefined to be 1 // Object.is equality"
+        },
+        {
+          "fullName": "Document set onwebkitanimationstart() Sets the event listener.",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected undefined to be 1 // Object.is equality"
+        },
+        {
+          "fullName": "Document set onwebkittransitionend() Sets the event listener.",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected undefined to be 1 // Object.is equality"
+        },
         {
           "fullName": "Document get activeElement() Returns the currently active element.",
           "status": "expected-fail",
           "category": "behavior-mismatch",
           "message": "AssertionError: expected false to be true // Object.is equality"
-        },
-        {
-          "fullName": "Document get activeElement() Unsets the active element when it gets disconnected.",
-          "status": "expected-fail",
-          "category": "behavior-mismatch",
-          "message": "AssertionError: expected false to be true // Object.is equality"
-        },
-        {
-          "fullName": "Document createElementNS() Returns SVGElement when case doesn't match for an SVG element.",
-          "status": "expected-fail",
-          "category": "behavior-mismatch",
-          "message": "AssertionError: expected 'SVGClipPathElement' to be 'SVGElement' // Object.is equality"
-        },
-        {
-          "fullName": "Document createAttribute() Creates an Attr node.",
-          "status": "expected-fail",
-          "category": "behavior-mismatch",
-          "message": "AssertionError: expected '' to be null // Object.is equality"
-        },
-        {
-          "fullName": "Document createAttributeNS() Creates an Attr node with namespace set to HTML.",
-          "status": "expected-fail",
-          "category": "behavior-mismatch",
-          "message": "AssertionError: expected '' to be null // Object.is equality"
         }
       ]
     },
@@ -1963,13 +1963,13 @@
       "status": "expected-fail",
       "tests": {
         "total": 174,
-        "pass": 169,
-        "expectedFail": 5,
+        "pass": 165,
+        "expectedFail": 9,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 5,
+      "failureCount": 9,
       "failureSamples": [
         {
           "fullName": "HTMLElement get ontouchcancel() Returns the event listener.",
@@ -1978,28 +1978,28 @@
           "message": "AssertionError: expected undefined to be type of 'function'"
         },
         {
+          "fullName": "HTMLElement set ontouchcancel() Sets the event listener.",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected undefined to be 1 // Object.is equality"
+        },
+        {
           "fullName": "HTMLElement get ontouchend() Returns the event listener.",
           "status": "expected-fail",
           "category": "behavior-mismatch",
           "message": "AssertionError: expected undefined to be type of 'function'"
         },
         {
+          "fullName": "HTMLElement set ontouchend() Sets the event listener.",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected undefined to be 1 // Object.is equality"
+        },
+        {
           "fullName": "HTMLElement get ontouchmove() Returns the event listener.",
           "status": "expected-fail",
           "category": "behavior-mismatch",
           "message": "AssertionError: expected undefined to be type of 'function'"
-        },
-        {
-          "fullName": "HTMLElement get ontouchstart() Returns the event listener.",
-          "status": "expected-fail",
-          "category": "behavior-mismatch",
-          "message": "AssertionError: expected undefined to be type of 'function'"
-        },
-        {
-          "fullName": "HTMLElement [PropertySymbol.connectNode]() Waits for a custom element to be defined and replace it when it's connected to document",
-          "status": "expected-fail",
-          "category": "runtime-error",
-          "message": "TypeError: Cannot convert undefined or null to object"
         }
       ]
     },
@@ -5808,7 +5808,7 @@
       "test": "Event get timeStamp() Returns the value returned by performance.now() at the time it was created.",
       "status": "expected-fail",
       "category": "behavior-mismatch",
-      "message": "AssertionError: expected 307.97 to be 12345 // Object.is equality"
+      "message": "AssertionError: expected 325.695 to be 12345 // Object.is equality"
     },
     {
       "area": "packages/happy-dom/test/event",
@@ -5921,6 +5921,38 @@
       "status": "expected-fail",
       "category": "behavior-mismatch",
       "message": "AssertionError: expected [ MutationRecord{ …(9) } ] to deeply equal [ { addedNodes: [], …(8) } ]"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/document/Document.test.ts",
+      "test": "Document set onwebkitanimationend() Sets the event listener.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be 1 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/document/Document.test.ts",
+      "test": "Document set onwebkitanimationiteration() Sets the event listener.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be 1 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/document/Document.test.ts",
+      "test": "Document set onwebkitanimationstart() Sets the event listener.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be 1 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/document/Document.test.ts",
+      "test": "Document set onwebkittransitionend() Sets the event listener.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be 1 // Object.is equality"
     },
     {
       "area": "packages/happy-dom/test/nodes",
@@ -6173,10 +6205,26 @@
     {
       "area": "packages/happy-dom/test/nodes",
       "file": "packages/happy-dom/test/nodes/html-element/HTMLElement.test.ts",
+      "test": "HTMLElement set ontouchcancel() Sets the event listener.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be 1 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-element/HTMLElement.test.ts",
       "test": "HTMLElement get ontouchend() Returns the event listener.",
       "status": "expected-fail",
       "category": "behavior-mismatch",
       "message": "AssertionError: expected undefined to be type of 'function'"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-element/HTMLElement.test.ts",
+      "test": "HTMLElement set ontouchend() Sets the event listener.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be 1 // Object.is equality"
     },
     {
       "area": "packages/happy-dom/test/nodes",
@@ -6189,10 +6237,26 @@
     {
       "area": "packages/happy-dom/test/nodes",
       "file": "packages/happy-dom/test/nodes/html-element/HTMLElement.test.ts",
+      "test": "HTMLElement set ontouchmove() Sets the event listener.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be 1 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-element/HTMLElement.test.ts",
       "test": "HTMLElement get ontouchstart() Returns the event listener.",
       "status": "expected-fail",
       "category": "behavior-mismatch",
       "message": "AssertionError: expected undefined to be type of 'function'"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-element/HTMLElement.test.ts",
+      "test": "HTMLElement set ontouchstart() Sets the event listener.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected undefined to be 1 // Object.is equality"
     },
     {
       "area": "packages/happy-dom/test/nodes",
