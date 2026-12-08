@@ -887,3 +887,4 @@
 - 2026-12-08 19:27 r8 (dispatcher): started t459 (session_018ogydcWLLPuF2egHAy8vfz). Running t452, t458, t459 (3/3); next t460, t461, t423, reviews, t462.
 - 2026-12-08 19:30 r8 (dispatcher): review t452 done on 278c955 (reviewer's commit refused by a permission check; r8 wrote results/t452-a1.json from its message): 1 must-fix (scrollX/scrollY replaced values leak into pageXOffset/pageX/visualViewport, from 73611a6) -> fix task t463 (standing fix approval); 11 minor -> backlog.md. Claimed t460.
 - 2026-12-08 19:31 r8 (dispatcher): started t460 (session_018ogydb2bCTetMLy8Dvhdrq). Running t458, t459, t460 (3/3); next t461, t463, t423, reviews t457 t453 t455 t454 t456 t437, t462.
+- 2026-12-08 19:32 r8 (dispatcher; own 19:31Z check): archived workers t234 ($10.4), t445 ($10.0), t446 ($8.7), t424 ($6.2), t444 ($15.0), t450 ($3.5). r8 context 397k of 784k. Check trig_01Q3gzitcxqsmGvXqSCA36nC at 20:42Z. Running t458, t459, t460 (3/3).
