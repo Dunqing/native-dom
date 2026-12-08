@@ -1,0 +1,43 @@
+{
+  "task": "t456",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "c9a4b85",
+  "gate": "passed: full AGENTS.md gate on c9a4b85 (cargo fmt, check, typecheck, test, build, pack:js:check, test:consumer, layout binding + package tests), plus the native-core-layout and native-core-package commands and release:packages:pack (t449 touched native-core). WPT and happy-dom upstream not rerun (review; t448 ran both, t449 and t339 are behavior-preserving or input-layer).",
+  "summary": "Reviewed t448 (01a8a72), t449 (cdd1ed9) and t339 (e1b6a4d) on main c9a4b85. 0 must-fix, 3 minor (1 new, 2 pre-existing). t448: the _treeVersion consumers (styleSheets owners in document.ts/shadow-root.ts, rendering.ts sheet-owner/animation memos and the rendered-for-style bit, live ranges, mutation-record ancestor sets, treeOnly collections, the option-list cache) depend only on tree structure, and syncSelectorFormState still advances the mutation and style versions, so :checked restyles; a Chromium 158 differential (14 select/form/input cases: option insert/remove/move into optgroup, text-node value, disabled, size, multiple, input type cache incl. adoption, form.elements renames and form attribute, :checked + display:none, checkVisibility) shows the caches update on every real tree change. Versus t448's parent, t448 fixed 2 cases (setAttribute('selected') on a clean option, value setter + attribute) and regressed one step (finding F1); the other differences are pre-existing. Speed spot-check (release+layout binding from c9a4b85, both sides, gate running alongside, 2 rounds): React updateOptions shape, 250 options: 2271-2334 us at t448's parent -> 109-145 us on main (done <200 us holds); form.elements.length with 200 named inputs: 84-85 us -> 0.7-1.0 us. t449: Tab at 4,103 elements: 21.2-25.0 ms at 01a8a72 -> 1.6-2.5 ms on main (no layout); a 20-press Tab-order differential (svg:a via createElementNS prefix, nested contenteditable, plaintext-only, contenteditable=false parent, second summary, tabindex 2/-1, open shadow root with slot and light button, hidden input, display:none subtree, custom element) is identical at 01a8a72 and main; vs Chromium the only difference is Chromium's extra stop inside <audio controls> (pre-existing). t339: runtime capture state reviewed (one pending/current target per pointer id per document); the browser-mode fixture cases (pointer-events, input, forms) pass in the gate's package tests; API check vs Chromium only shows the documented leniency (no NotFoundError, no active-buttons requirement) and pre-existing gaps (F3).",
+  "findings": [
+    {
+      "id": "F1",
+      "title": "form.reset() makes the option it selects 'dirty', so a later selected attribute on another option no longer selects it",
+      "severity": "minor (new: regressed by t448's dirtiness rule; the step matched Chromium at t448's parent)",
+      "file": "packages/runtime/src/html/html-element.ts:1497 (#resetFormValue ends with this.selectedIndex = ..., which sets state.selected) with packages/runtime/src/select-options.ts:39 (optionSelectedAttributeChanged treats state.selected != null as dirtiness true)",
+      "repro": "<form id=f><select id=s><option id=a>A<option id=b>B</select></form>; b.selected = true; f.reset(); b.setAttribute('selected',''); a.setAttribute('selected',''); -> s.selectedIndex, a.selected, b.selected: native-dom 1,false,true (t448 parent 0,true,false).",
+      "chromium": "0,true,false: reset sets every option's dirtiness to false, so the selected attribute added to a selects it and unselects b. Fix: reset (and the selectedness setting algorithm) should set selectedness without marking dirtiness, e.g. clear state.selected and mirror the chosen option as not explicit."
+    },
+    {
+      "id": "F2",
+      "title": "Unselecting a sibling marks it dirty (pre-existing, same root as F1)",
+      "severity": "minor, pre-existing (same at t448's parent)",
+      "file": "packages/runtime/src/select-options.ts:23 and :49 (siblings get setSelectorFormState(sibling, 'selected', false), which the model reads as dirtiness true)",
+      "repro": "<select id=s><option id=a selected>A<option id=b>B</select>; b.selected = true; a.removeAttribute('selected'); a.setAttribute('selected',''); -> s.selectedIndex, a.selected, b.selected: native-dom 1,false,true.",
+      "chromium": "0,true,false: only the option set by script becomes dirty; one unselected by the 'ask for a reset'/deselect steps keeps dirtiness false. Needs a separate dirtiness bit instead of state.selected != null."
+    },
+    {
+      "id": "F3",
+      "title": "Pre-existing select/form/pointer-capture gaps seen in the probes (not caused by these fixes)",
+      "severity": "minor, pre-existing",
+      "file": "packages/runtime/src/html/html-element.ts (select size/multiple, parser), packages/runtime/src/forms.ts:879 (named-property removal), packages/runtime/src/events/pointer-capture.ts:38",
+      "repro": "(a) <select size=3><option>A<option>B</select>; removeAttribute('size') -> selectedIndex 0; s.size = 4 -> native-dom -1, Chromium 0 (keeps the option selected when it grows). (b) <form id=f><input name=a></form>; f.elements[0].name='z' -> typeof f.a: native-dom 'undefined', Chromium 'object' (past names map). (c) two parsed <option selected>: native-dom first wins, Chromium last (already in t448's follow-ups). (d) setPointerCapture on a disconnected element doesn't throw (Chromium InvalidStateError); a removed element keeps hasPointerCapture() true and is held by the per-document map until the next processed pointer event, which jsdom-style suites never send.",
+      "chromium": "as in each repro (Chromium 158.0.8127.88 via Playwright headless)"
+    }
+  ],
+  "finding": "minor findings only (0 must-fix)",
+  "gotchas": [
+    "A second worktree with its own CARGO_TARGET_DIR (nice -n 15) builds a release+layout binding while the gate runs in the main checkout; for runtime-only parents, copying that binding (index.js, index.d.ts, .node) into the parent worktree and building only @native-dom/runtime is enough, since main's binding is a superset.",
+    "The runtime's Tab can be driven without browser mode through window[Symbol.for('nativeDom.userInput')]({type:'tab', shift:false}).",
+    "Chromium's hasPointerCapture() is false after setPointerCapture(1) unless a mouse button is down, so synthetic capture probes need a real press to compare."
+  ],
+  "measured_on": {
+    "probes_and_timing": "c9a4b85 (main), ad0a582~1 (t448 parent), 01a8a72 (t449 parent); release --features layout binding built from c9a4b85 shared by all sides; Chromium 158.0.8127.88"
+  }
+}
