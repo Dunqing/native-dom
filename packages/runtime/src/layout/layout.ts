@@ -1077,21 +1077,6 @@ const replacedNames = new Set([
   "button"
 ]);
 
-function computedStyle(element: Element): {
-  display: string;
-  position: string;
-  overflowX: string;
-  overflowY: string;
-} {
-  const style = computedStyleFor(element);
-  return {
-    display: style.display,
-    position: style.position,
-    overflowX: style.getPropertyValue("overflow-x"),
-    overflowY: style.getPropertyValue("overflow-y")
-  };
-}
-
 // Input types that don't edit text; any other value (or none) is a text field: text,
 // search, url, tel, email, password, number, or an unknown type (the text state).
 const nonTextInputTypes = new Set([
@@ -1123,7 +1108,7 @@ function isTextField(element: Element): boolean {
 
 /** Whether `element` is a non-replaced inline box, whose client and scroll sizes are 0. */
 export function isInlineBox(element: Element): boolean {
-  return !replacedNames.has(element.localName) && computedStyle(element).display === "inline";
+  return !replacedNames.has(element.localName) && computedStyleFor(element).display === "inline";
 }
 
 function viewportSize(element: Element): { width: number; height: number } {
@@ -1204,8 +1189,9 @@ function clampScrollRange(element: Element, value: number, axis: "width" | "heig
       : 0;
     return Math.min(Math.max(value, 0), Math.max(max, 0));
   }
-  const style = computedStyle(element);
-  const overflow = axis === "width" ? style.overflowX : style.overflowY;
+  const overflow = computedStyleFor(element).getPropertyValue(
+    axis === "width" ? "overflow-x" : "overflow-y"
+  );
   // A single-line text field scrolls its value horizontally: Chromium's scrollLeft on the
   // input is its inner editor's, which clips and scrolls whatever the input's overflow.
   const textField = axis === "width" && isTextField(element);
