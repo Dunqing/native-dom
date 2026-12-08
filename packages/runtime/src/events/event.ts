@@ -862,6 +862,8 @@ type EventTargetWithPath = EventTarget & {
     index: number,
     localNames: ReadonlySet<string>
   ) => EventTarget | null;
+  /** False when no path from this target can contain a shadow root. */
+  _eventPathMayCrossShadowRoots?: () => boolean;
 };
 
 /**
@@ -1248,7 +1250,9 @@ function dispatchAlongPath(
   pathEnd: number,
   pathProvider: EventTargetWithPath
 ): boolean {
-  const retargeted = retargetedTargets(path);
+  // Without shadow roots in its document, a node's path has no shadow root to scan for.
+  const retargeted =
+    pathProvider._eventPathMayCrossShadowRoots?.() === false ? null : retargetedTargets(path);
   event._startDispatch(target, path);
   // window.event: the event being dispatched, except to listeners in a shadow tree.
   const previousWindowEvent = currentWindowEvent;

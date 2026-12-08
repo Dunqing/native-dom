@@ -1065,6 +1065,22 @@ it("finds a click's activation target among ancestors without wrappers", () => {
   expect(created).toBe(0);
 });
 
+it("dispatches composed events without wrapping ancestors when no shadow root exists", () => {
+  const window = new Window("<main></main>");
+  const main = window.document.querySelector("main")!;
+  main.innerHTML = "<div><div><div><div><span></span></div></div></div></div>";
+  const span = main.querySelector("span")!;
+  const seen: string[] = [];
+  main.addEventListener("x", (event) => seen.push(eventTargetNodeName(event)));
+  resetRuntimeStats(true);
+  span.dispatchEvent(new window.Event("x", { bubbles: true, composed: true }));
+  span.dispatchEvent(new window.Event("x", { bubbles: true, composed: true }));
+  const created = getRuntimeStats().wrappers.created;
+  resetRuntimeStats(false);
+  expect(seen).toEqual(["SPAN", "SPAN"]);
+  expect(created).toBe(0);
+});
+
 it("compiles a handler content attribute once per value, with Chromium's scope", () => {
   const window = new Window(
     "<form id=f><input id=txt name=txt value=v></form><button id=b onclick='return 1'>b</button>"

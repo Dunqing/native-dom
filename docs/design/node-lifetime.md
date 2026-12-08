@@ -228,7 +228,8 @@ stays pinned for good. Holders release their pins in two ways:
   the ids are unpinned at the next microtask checkpoint. No microtask runs while the
   runtime's call is on the stack, so the pins cover every constructor, handler and
   listener it runs. An event path is pinned again by each dispatch that reuses it from the
-  document's cache. Only dispatches resolve its skipped entries, and the cache is reused
+  document's cache (composed events share it while the document has no shadow root, the
+  path being the same). Only dispatches resolve its skipped entries, and the cache is reused
   only at the mutation version it was made at, when nothing in the target's tree can have
   been freed. Pinning the path while it lived made a cycle: the cache keeps the path, whose
   pins keep the tree, whose wrappers the document then holds strongly. The document drops

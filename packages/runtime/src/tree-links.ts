@@ -309,6 +309,24 @@ export class TreeLinks {
   }
 
   /**
+   * `id` and its ancestors, from `id` up to its root, without crossing a shadow root's host;
+   * undefined when native must answer (`ancestorPathIds`). A walk here costs a few
+   * nanoseconds per ancestor against the array a native call builds.
+   */
+  ancestorIds(id: number): number[] | undefined {
+    const ids = [id];
+    let current: number | null | undefined = this.read(id, LINK_PARENT);
+    while (current !== null) {
+      if (current === undefined) {
+        return undefined;
+      }
+      ids.push(current);
+      current = this.read(current, LINK_PARENT);
+    }
+    return ids;
+  }
+
+  /**
    * Whether `id`'s shadow-including root is the document; undefined when native must answer.
    * Each ancestor costs a few nanoseconds here, so past `MAX_CONNECTED_WALK` of them the
    * native walk, one call for any depth, is cheaper.

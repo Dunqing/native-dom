@@ -1645,8 +1645,10 @@ export class Node extends EventTarget {
    * created only if `_resolveEventPathEntry` finds it needed.
    */
   _eventPath(event?: Event): (EventTarget | null)[] {
-    const canUseCache = !event?.composed;
     const document = this._document;
+    // Without a shadow root in the document a composed event's path is the same, so it
+    // shares the cache and the native walk.
+    const canUseCache = !event?.composed || !document._hasShadowRoots();
     const cached = canUseCache ? document._cachedEventPath(this) : undefined;
     if (cached !== undefined) {
       const lazyPath = lazyEventPaths.get(cached);
@@ -1660,7 +1662,9 @@ export class Node extends EventTarget {
     // trees take the walk below, which follows each slottable to its slot.
     if (canUseCache && !document._hasShadowRoots()) {
       try {
-        const ids = document._native.ancestorPathIds(this._id);
+        // The parent links are in the tree-link mirror; the native walk answers when it can't.
+        const ids =
+          document._links.ancestorIds(this._id) ?? document._native.ancestorPathIds(this._id);
         const lastIndex = ids.length - 1;
         const skipUnwrapped =
           lastIndex > 1 &&
@@ -1781,6 +1785,10 @@ export class Node extends EventTarget {
     return localNames.has(name.toLowerCase())
       ? this._resolveEventPathEntry(path, index, true)
       : null;
+  }
+
+  _eventPathMayCrossShadowRoots(): boolean {
+    return this._document._hasShadowRoots();
   }
 
   get _nativeId(): NodeId {
