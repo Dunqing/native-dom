@@ -936,3 +936,4 @@
 - 2026-12-08 23:31 r8: user chose option 1 for test overwrites -> t477 queued first; starts at the next free slot.
 - 2026-12-08 23:32 r8: t478 queued after t477 (root-cause fix for Jest worker context retention; user rejects the V8 flag as the fix).
 - 2026-12-08 23:35 r8: ecosystem session started a harness worker (packages/bench: Jest peak PSS, --runner-arg, '(N times)' suffix, --json=<path>; also the AGENTS.md bench:real lines); no overlap with t477/t478. TODO for the report session: when t477 AND t478 have both landed, message the ecosystem session (session_018ogydcQFxvtkVBi6zVyGvw) so it starts the user-approved full confirmation run on main.
+- 2026-12-08 23:35 r8 (dispatcher): t476 landed on main 93ed56d..883379f (fix(runtime): clone DOMRect, DOMPoint, DOMQuad and DOMMatrix with their values; worker-reported). Started t477 (session_018ogydats6qDrASDECiCowg). Running t469, t462, t477 (3/3); next t478.
