@@ -1,0 +1,24 @@
+{
+  "task": "t441",
+  "status": "landed",
+  "sha": "5cefd8b",
+  "commits": [
+    "3877f6c fix(runtime): keep relatedTarget in an internal slot during dispatch",
+    "5cefd8b test(bench): record Ariakit's unitless stroke-width tests as Chromium's"
+  ],
+  "gate": "Full AGENTS.md gate passed on 5c27c12 (base 9bb42e1), including the layout build, layout-gated package tests and release:packages:pack. After rebasing onto f7f2d65 (t432's 4 commits, no shared files, new napi methods): pnpm -w build, cargo fmt --check, pnpm -w check, pnpm -w typecheck, runtime tests (743 passed, 69 skipped) and bench tests (74 passed) passed. compat:happy-dom:upstream 0 unexpected. Full WPT manifest on the fix: 110,610/120,439, 3 unexpected (see gotchas: the same 3 on main 9bb42e1). Ariakit real-world on the fix (release binding, 01c70c8 + known-failure entry): exit 0, 2155/2261 passed, only accepted known failures. element-plus not run: no timing change.",
+  "bisect": {
+    "reported_24_at_b46150b": "Only 7 were unexpected. The harness prints every failing test once any test fails unexpectedly, so the list included 17 accepted run-in-place known failures.",
+    "form_validation_8": "Already known (runInPlace): happy-dom's 'Constraints not satisfied' vs Chromium's validationMessage. They also fail at 699bd4b. No change.",
+    "solid_multiple_instances_9": "Already known (runInPlace): vite-plugin-solid treats only environments named jsdom/happy-dom as DOM runs, so solid-js loads twice. They also fail at 699bd4b. No change.",
+    "popover_arrow_7": "Culprit e0f149a (serialize declaration blocks as Chromium; parent 1bb0ee3 passes): an inline unitless stroke-width now stays '2'. The tests expect happy-dom's unresolved computed '2' (their comment says so), while getComputedStyle gives '2px'. Chromium 158 (Playwright) gives the same pair ('2' inline, '2px' computed), so they fail in Chromium too. Recorded as Ariakit known failures in 5cefd8b.",
+    "shadow_root_dialog_hovercard_11": "New on main after b46150b. Culprit 405d45b (t344, relatedTarget retargeting): dispatch assigned event.relatedTarget, and @ariakit/test defines an own getter-only relatedTarget, so dispatch threw 'Cannot set property relatedTarget ... which has only a getter' whenever a shadow tree was in the path. Fixed in 3877f6c: MouseEvent/FocusEvent keep relatedTarget in a private field behind a prototype getter, as Chromium does (checked: no throw, path follows the internal value, listeners see the own getter). Regression test in event.test.ts; note in docs/design/shadow-dom.md."
+  },
+  "summary": "Ariakit's 35 failing tests on main 9bb42e1 broke down as 17 accepted known failures, 7 Chromium-correct popover-arrow failures (e0f149a, now recorded as known) and 11 shadow-root dialog/hovercard failures from t344's 405d45b, fixed by keeping relatedTarget in an internal slot. Ariakit now exits 0 with only accepted known failures.",
+  "gotchas": [
+    "When a real-world run has any unexpected failure, bench:real prints every failing test, accepted runInPlace ones included. Subtract those before counting regressions (the 24 reported here were 7 new failures plus 17 known).",
+    "bench:real:install wipes .native-dom-install/suites/<suite>, which only a bench:real run recreates. To run single files of a suite directly (fast bisect), call linkNativeDomForSuite(suite, cwd, 'vitest') from packages/bench/src/realworld-native-dom.ts after installing, then run the suite's vitest command with NATIVE_DOM_REALWORLD_ENVIRONMENT pointing at the suite copy's @native-dom/vitest/dist/index.js.",
+    "WPT dom/nodes/NodeList-static-length-getter-tampered-{1,2,3}.html are recorded as fail '(harness)' (worker timeout) but finish and pass in a quiet container, on main 9bb42e1 as on the fix (dom/nodes 8522/10789 on both), so a WPT run reports them as 3 unexpected. They depend on load; I didn't record them."
+  ],
+  "wip_branch": "wip/perf-2-t441 (pre-rebase), wip/perf-2-t441-r2 (rebased; same commits as main 5cefd8b)"
+}
