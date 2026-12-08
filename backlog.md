@@ -322,3 +322,8 @@ Follow-ups reported by workers after the finishing rule (decisions.md 2026-12-01
 - (from t438, 2026-12-04) Outside rendering steps the document timeline follows the clock; Chromium keeps the last frame's time until the next frame.
 - (from t438, 2026-12-04) Style screen probe +47 JS bytes per op (2644 -> 2691, class toggle + getComputedStyle) across t209 + the timeline pin; cause not found; time within spread.
 - (from t438, 2026-12-04) Refresh base-ui-solid's recorded browser-mode baseline: main now fails the same 12 tests every run (CheckboxIndicator no longer flaky).
+- (from t337, 2026-12-08) CSS animations' and transitions' effect.getKeyframes() still return [] (needs a native API listing the @keyframes rule's or the transition's keyframes).
+- (from t337, 2026-12-08) native-core computes script keyframe values through the cascade, so clamped properties (opacity) clamp before compositing: WPT web-animations combining-effects/clamping-001.tentative.html fails 8 of 12 (6 -> 4 passing after t337, which now applies keyframe-level composite: add; the parent passed 2 by accident).
+- (from t337, 2026-12-08) Hold the document timeline between frames outside rendering steps (also t438's follow-up): needed for style reads with 1,000 running animations to stay ~1 us on the real clock (4 ms now).
+- (from t337, 2026-12-08) DocumentTimeline.duration is undefined (Chromium null); animate() with timeline: null plays as running (Chromium idle).
+- (from t337, 2026-12-08) Re-time el.animate().cancel() (20 -> 29 us measured under load; keyframes now go through a Stylo declaration block).
