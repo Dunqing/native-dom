@@ -369,7 +369,7 @@ With `test.projects`, put the plugin in the browser project's own `plugins`: Vit
 
 The plugin sets:
 
-- `test.environment`: this package's environment, also over one the project inherits (`jsdom`, `happy-dom`; Chromium mode ignores it), with `environmentOptions.nativeDom.layout: true` (layout stays on even if the project sets it off).
+- `test.environment`: this package's environment, also over one the project inherits (`jsdom`, `happy-dom`; Chromium mode ignores it), with `environmentOptions.nativeDom.layout: true` (layout stays on even if the project sets it off). A file's `@vitest-environment` docblock doesn't change it either, as in Chromium mode: the file runs on native-dom with the project's `environmentOptions`.
 - `test.testTimeout` and `test.hookTimeout`: browser mode's 15 s and 30 s, unless the project sets them (Vitest gives Node tests 5 s and 10 s).
 - `server.fs.allow`: adds this package's files and Vitest's browser client files, which Vite then serves from wherever they are installed (pnpm's global virtual store, an install above the workspace).
 - `test.pool`: `"threads"`, unless the project sets one. In browser-mode suites it was as fast as `forks` or faster, with less memory and the same pass counts.

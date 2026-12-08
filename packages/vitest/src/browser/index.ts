@@ -13,6 +13,7 @@ import {
 } from "./dependency-copies.js";
 import {
   type BrowserDist,
+  keepProjectEnvironment,
   resolveVitestDist,
   resolveVitestDistModule
 } from "./vitest-internals.js";
@@ -317,6 +318,9 @@ export function nativeDomBrowser(): Plugin {
     // main process, as in Chromium mode (commands/main.ts); commands registered in process
     // with registerCommands() take precedence. Also adds this install to the fsModuleCache key.
     configureVitest({ defineCacheKeyGenerator, project, vitest }) {
+      // Chromium mode ignores a file's `@vitest-environment` docblock; Vitest would let it
+      // replace native-dom for this project's pool.
+      keepProjectEnvironment(project);
       // Different install copies (or Vitest copies) sharing one fsModuleCache directory get
       // different keys (installIdentity above).
       const cacheKey = `native-dom:browser:${installIdentity()}:${dist?.browser}:${dist?.playwright}`;

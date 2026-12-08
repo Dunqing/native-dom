@@ -11,6 +11,7 @@ import { bindingHasLayout, checkBrowserLayout, checkLayoutBinding } from "./layo
 import { resetOwnModules, type RunnerModule } from "./reuse.js";
 import {
   checkVitestVersions,
+  keepProjectEnvironment,
   refreshWarmModulesAfterEntry,
   resolveVitestDist,
   resolveVitestDistModule,
@@ -69,6 +70,38 @@ describe("nativeDomBrowser()", () => {
     expect(configured({ environment: "@native-dom/vitest" }).environment).toBe(
       "@native-dom/vitest"
     );
+  });
+
+  it("keeps the project's environment over a file's docblock, and its tags", () => {
+    class Specification {
+      _docblock: unknown = undefined;
+      constructor(readonly moduleId: string) {}
+    }
+    const project = {
+      config: { environment: "native-dom" },
+      createSpecification: (moduleId: string) => new Specification(moduleId)
+    };
+    keepProjectEnvironment(project as any);
+    const specification = project.createSpecification("/a.test.ts");
+    expect(specification.moduleId).toBe("/a.test.ts");
+    // What getSpecificationDocblock() caches for a file whose docblock names happy-dom and options.
+    const read = (tag: string) => ({
+      environment: { name: "happy-dom", options: { happyDOM: { url: "http://x/" } } },
+      tags: [tag]
+    });
+    specification._docblock = read("db");
+    expect(specification._docblock).toEqual({
+      environment: { name: "native-dom", options: null },
+      tags: ["db"]
+    });
+    // Watch mode clears it when the file changes, and reads it again.
+    specification._docblock = undefined;
+    expect(specification._docblock).toBeUndefined();
+    specification._docblock = read("ui");
+    expect(specification._docblock).toEqual({
+      environment: { name: "native-dom", options: null },
+      tags: ["ui"]
+    });
   });
 
   it("emulates the browser of the instances it replaces, unless the option names one", () => {

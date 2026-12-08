@@ -22,6 +22,9 @@
 //   refreshWarmModulesAfterEntry(), and the format of the module files Vitest's
 //   fs module cache hands the worker (`tmp`: the code, "\n//# vitestSourceMap=",
 //   the map), which it reads (readCachedModule()).
+// - A test specification's `_docblock`, where Vitest's main process keeps the
+//   environment and tags it reads from a file's docblock (getSpecificationDocblock),
+//   overridden by keepProjectEnvironment().
 //
 // Everything else uses public exports: @vitest/browser/locators' Locator and
 // selectorEngine, and the `vitest/browser` API. They are checked against the
@@ -30,6 +33,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
+import type { TestProject } from "vitest/node";
 
 export const SUPPORTED_VITEST_MAJOR = 5;
 
@@ -295,6 +299,41 @@ const refreshedRpcs = new WeakSet<object>();
 // Vite's unwrapId: drops the "/@id/" prefix and turns "__x00__" back into a NUL.
 const unwrapId = (id: string) =>
   id.startsWith("/@id/") ? id.slice("/@id/".length).replace("__x00__", "\0") : id;
+
+// What Vitest's getSpecificationDocblock() caches on a specification.
+interface SpecificationDocblock {
+  environment: { name: string; options: Record<string, unknown> | null };
+  tags: string[];
+}
+
+/**
+ * Runs every test file of the project in its own environment, as Chromium mode runs them all
+ * in the browser: Vitest reads a file's `@vitest-environment` docblock for every pool but the
+ * browser's, and lets it replace the project's environment, so a suite moved from happy-dom
+ * or jsdom would run those files there. Their `@vitest-environment-options` go with them; the
+ * project's environmentOptions apply. The docblock's `@module-tag`s are kept.
+ */
+export function keepProjectEnvironment(project: TestProject): void {
+  const create = project.createSpecification;
+  project.createSpecification = function (this: TestProject, ...args) {
+    const specification = create.apply(this, args);
+    let docblock: SpecificationDocblock | undefined;
+    // An accessor, since Vitest clears and reads it again when the file changes in watch mode.
+    Object.defineProperty(specification, "_docblock", {
+      configurable: true,
+      enumerable: true,
+      get: () => docblock,
+      set(value: SpecificationDocblock | undefined) {
+        docblock = value && {
+          ...value,
+          // getSpecificationDocblock's default when the file names no environment.
+          environment: { name: project.config.environment || "node", options: null }
+        };
+      }
+    });
+    return specification;
+  } satisfies TestProject["createSpecification"];
+}
 
 /**
  * Asks Vitest's server for its warm-modules snapshot a second time, once this
