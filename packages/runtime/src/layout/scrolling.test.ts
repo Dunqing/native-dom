@@ -30,3 +30,18 @@ it("supports window scroll APIs through the document element", async () => {
   expect(window.scrollX).toBe(100);
   expect(window.scrollY).toBe(120);
 });
+
+it("reads page offsets from the scroll position, not a replaced scrollX or scrollY", () => {
+  // scrollX and scrollY are [Replaceable]: assigning them doesn't scroll, and Chromium's
+  // pageXOffset, MouseEvent.pageX and visualViewport.pageLeft keep the real position.
+  const window = new Window();
+  window.scroll(20, 40);
+  const record = window as unknown as Record<string, unknown>;
+  record.scrollX = 500;
+  record.scrollY = "abc";
+  expect([window.pageXOffset, window.pageYOffset]).toEqual([20, 40]);
+  const event = new window.MouseEvent("click", { view: window, clientX: 3, clientY: 5 });
+  expect([event.pageX, event.pageY, event.layerX, event.layerY]).toEqual([23, 45, 23, 45]);
+  const viewport = window.visualViewport!;
+  expect([viewport.pageLeft, viewport.pageTop]).toEqual([20, 40]);
+});

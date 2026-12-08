@@ -303,11 +303,11 @@ export class MouseEvent extends UIEvent {
   }
 
   get pageX(): number {
-    return this.clientX + (mouseEventView(this)?.scrollX ?? 0);
+    return this.clientX + (mouseEventViewRoot(this)?.scrollLeft ?? 0);
   }
 
   get pageY(): number {
-    return this.clientY + (mouseEventView(this)?.scrollY ?? 0);
+    return this.clientY + (mouseEventViewRoot(this)?.scrollTop ?? 0);
   }
 
   /** The offset from the target's padding edge, as Chromium computes it. */
@@ -332,7 +332,7 @@ interface GeometryElement {
   getBoundingClientRect(): { left: number; top: number };
   clientLeft: number;
   clientTop: number;
-  ownerDocument?: { defaultView?: { scrollX: number; scrollY: number } | null } | null;
+  ownerDocument?: { defaultView?: Window | null } | null;
 }
 
 function mouseEventTargetElement(event: MouseEvent): GeometryElement | null {
@@ -342,12 +342,14 @@ function mouseEventTargetElement(event: MouseEvent): GeometryElement | null {
     : null;
 }
 
-function mouseEventView(event: MouseEvent): { scrollX: number; scrollY: number } | null {
-  const view = (event as unknown as { view?: { scrollX?: unknown } | null }).view;
-  if (view && typeof view.scrollX === "number") {
-    return view as { scrollX: number; scrollY: number };
-  }
-  return mouseEventTargetElement(event)?.ownerDocument?.defaultView ?? null;
+/**
+ * The root element of the event's view, or of its target's window, whose scroll offsets are
+ * the viewport's scroll position. Not the view's scrollX and scrollY: they are
+ * [Replaceable], and a page assigning them doesn't scroll (Chromium).
+ */
+function mouseEventViewRoot(event: MouseEvent): { scrollLeft: number; scrollTop: number } | null {
+  const view = event.view ?? mouseEventTargetElement(event)?.ownerDocument?.defaultView;
+  return view?.document?.documentElement ?? null;
 }
 
 export class DragEvent extends MouseEvent {

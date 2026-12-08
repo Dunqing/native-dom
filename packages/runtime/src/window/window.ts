@@ -1680,8 +1680,9 @@ export class Window extends EventTarget {
     return this.document.documentElement.scrollLeft;
   }
 
+  // Not this.scrollX: scrollX is [Replaceable], and assigning it doesn't scroll (Chromium).
   get pageXOffset(): number {
-    return this.scrollX;
+    return this.document.documentElement.scrollLeft;
   }
 
   get scrollY(): number {
@@ -1689,7 +1690,7 @@ export class Window extends EventTarget {
   }
 
   get pageYOffset(): number {
-    return this.scrollY;
+    return this.document.documentElement.scrollTop;
   }
 
   scroll(options?: ScrollToOptions): void;

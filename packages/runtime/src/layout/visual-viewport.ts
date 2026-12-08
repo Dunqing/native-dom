@@ -2,10 +2,13 @@ import { defineEventHandlerAttributes, Event, EventTarget, trustedEvent } from "
 
 interface ViewportWindow {
   readonly document: {
-    readonly documentElement: { clientWidth: number; clientHeight: number } | null;
+    readonly documentElement: {
+      clientWidth: number;
+      clientHeight: number;
+      scrollLeft: number;
+      scrollTop: number;
+    } | null;
   };
-  readonly scrollX: number;
-  readonly scrollY: number;
   addEventListener(type: string, listener: (event: Event) => void): void;
 }
 
@@ -42,12 +45,14 @@ export class VisualViewport extends EventTarget {
     return 0;
   }
 
+  // The root's scroll offsets, not the window's scrollX and scrollY: those are
+  // [Replaceable], and a page assigning them doesn't scroll (Chromium).
   get pageLeft(): number {
-    return viewportWindowOf(this).scrollX;
+    return viewportWindowOf(this).document.documentElement?.scrollLeft ?? 0;
   }
 
   get pageTop(): number {
-    return viewportWindowOf(this).scrollY;
+    return viewportWindowOf(this).document.documentElement?.scrollTop ?? 0;
   }
 
   get width(): number {
