@@ -10,6 +10,11 @@ export function asciiLowercase(value: unknown): string {
   return string.toLowerCase();
 }
 
+/**
+ * Whether HTML element `nodeName` (uppercase) has an interface other than
+ * HTMLUnknownElement: the wrapper factory's default case and define()'s `extends`
+ * check read it.
+ */
 export function isKnownHTMLElementName(nodeName: string): boolean {
   return KNOWN_HTML_ELEMENT_NAMES.has(nodeName);
 }
@@ -82,6 +87,7 @@ const KNOWN_HTML_ELEMENT_NAMES = new Set([
   "LEGEND",
   "LI",
   "LINK",
+  "LISTING",
   "MAIN",
   "MAP",
   "MARK",
@@ -100,6 +106,7 @@ const KNOWN_HTML_ELEMENT_NAMES = new Set([
   "OPTION",
   "OUTPUT",
   "P",
+  "PARAM",
   "PICTURE",
   "PLAINTEXT",
   "PRE",
@@ -143,5 +150,6 @@ const KNOWN_HTML_ELEMENT_NAMES = new Set([
   "UL",
   "VAR",
   "VIDEO",
-  "WBR"
+  "WBR",
+  "XMP"
 ]);

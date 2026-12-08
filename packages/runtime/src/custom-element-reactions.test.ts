@@ -234,6 +234,31 @@ it("lists the labels of a form-associated custom element", () => {
   expect(detached.internals.labels!.length).toBe(0);
 });
 
+it("validates define()'s extends and getName()'s argument", () => {
+  const { window } = setup();
+  const name = (error: () => unknown) => {
+    try {
+      error();
+      return "ok";
+    } catch (thrown) {
+      return (thrown as Error).name;
+    }
+  };
+  const define = (extendsName: string) => () =>
+    window.customElements.define(
+      `x-${Math.random().toString(36).slice(2)}`,
+      class extends window.HTMLElement {},
+      { extends: extendsName }
+    );
+  expect(name(define("z-a"))).toBe("NotSupportedError");
+  expect(name(define("bgsound"))).toBe("NotSupportedError");
+  expect(name(define("nope"))).toBe("NotSupportedError");
+  expect(name(define("P"))).toBe("NotSupportedError");
+  expect(name(define("p"))).toBe("ok");
+  expect(name(() => window.customElements.getName(5 as never))).toBe("TypeError");
+  expect(name(() => (window.customElements.get as () => unknown)())).toBe("TypeError");
+});
+
 it("runs only the callbacks a definition was defined with", () => {
   const { window, document } = setup();
   const log: string[] = [];

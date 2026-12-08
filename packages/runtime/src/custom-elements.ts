@@ -1,5 +1,5 @@
 import { DOMException } from "./errors.js";
-import { asciiLowercase } from "./element-names.js";
+import { asciiLowercase, isKnownHTMLElementName } from "./element-names.js";
 import { setConstructorDefinition } from "./custom-element-definitions.js";
 import {
   queueCustomElementUpgradesForDefinition,
@@ -157,7 +157,26 @@ export class CustomElementRegistry {
     const extendsName =
       options?.extends === undefined || options.extends === null
         ? undefined
-        : asciiLowercase(String(options.extends));
+        : String(options.extends);
+    if (extendsName !== undefined) {
+      // A customized built-in extends an HTML element whose interface isn't
+      // HTMLUnknownElement; the name is a local name, so it is not lowercased.
+      if (isValidCustomElementName(extendsName)) {
+        throw new DOMException(
+          `Failed to execute 'define' on 'CustomElementRegistry': "${extendsName}" is a valid custom element name`,
+          "NotSupportedError"
+        );
+      }
+      if (
+        extendsName !== asciiLowercase(extendsName) ||
+        !isKnownHTMLElementName(extendsName.toUpperCase())
+      ) {
+        throw new DOMException(
+          `Failed to execute 'define' on 'CustomElementRegistry': "${extendsName}" is an HTMLUnknownElement`,
+          "NotSupportedError"
+        );
+      }
+    }
     if (this.#definitionRunning) {
       throw new DOMException(
         "Failed to execute 'define' on 'CustomElementRegistry': This registry is already defining an element.",
@@ -244,10 +263,21 @@ export class CustomElementRegistry {
   }
 
   get(name: string): CustomElementConstructor | undefined {
+    if (arguments.length < 1) {
+      throw new TypeError(
+        "Failed to execute 'get' on 'CustomElementRegistry': 1 argument required, but only 0 present."
+      );
+    }
     return this.#definitions.get(String(name))?.constructor;
   }
 
   getName(constructor: CustomElementConstructor): string | null {
+    // Web IDL's CustomElementConstructor is a callback function type.
+    if (typeof constructor !== "function") {
+      throw new TypeError(
+        "Failed to execute 'getName' on 'CustomElementRegistry': parameter 1 is not of type 'Function'."
+      );
+    }
     return this.#constructorNames.get(constructor) ?? null;
   }
 
