@@ -1560,3 +1560,37 @@ describe.skipIf(!hasLayout)("animation frames and hit testing as in Chromium", (
     expect(log).toEqual(["a true", "m", "p", "b"]);
   });
 });
+
+describe.skipIf(!hasLayout)("CSS animations a layout read starts", () => {
+  // t232 cause A: a layout read's style flush started animations at the time of the last
+  // style read, so one that read lay further back than the animation's duration was listed
+  // as finished. Chromium 158 lists each as running from its start (probes AN10-AN13).
+  it("start at the current time, whichever read flushes styles", async () => {
+    const reads: Record<string, (window: Window, element: HTMLElement) => unknown> = {
+      getBoundingClientRect: (_, element) => element.getBoundingClientRect(),
+      offsetWidth: (_, element) => element.offsetWidth,
+      elementFromPoint: (window) => window.document.elementFromPoint(1, 1),
+      "getComputedStyle().width": (window, element) => window.getComputedStyle(element).width
+    };
+    const pages = Object.keys(reads).map((name) => {
+      const window = page(
+        "@keyframes fade { to { opacity: 0 } } [data-x] { animation: fade 200ms linear forwards }",
+        "<div style='position: fixed; width: 50px; height: 50px'></div>"
+      );
+      const element = window.document.querySelector("div") as HTMLElement;
+      // The last time a read sets the animation clock to.
+      window.getComputedStyle(element).opacity;
+      return { name, window, element };
+    });
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    const states = pages.map(({ name, window, element }) => {
+      element.setAttribute("data-x", "");
+      reads[name](window, element);
+      return `${name}: ${element
+        .getAnimations()
+        .map((animation) => animation.playState)
+        .join()}`;
+    });
+    expect(states).toEqual(Object.keys(reads).map((name) => `${name}: running`));
+  });
+});

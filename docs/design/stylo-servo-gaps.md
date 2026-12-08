@@ -485,6 +485,14 @@ animation frame callback and the observer steps, however long they run
 task): animations that several callbacks of one frame start all start pending at that
 time, so they end in the same frame. Outside a rendering step the timeline follows the
 clock, keeping one time per microtask checkpoint while the clock moves less than 1 ms.
+Every read that flushes styles sets Stylo's clock to that time first: computed-style
+reads, `getAnimations()`, and, in a document whose CSS may animate, layout reads
+(`getBoundingClientRect()`, `offsetWidth`, `elementFromPoint()`, used values) once
+styles changed since a layout read last set it (`syncAnimationClockForFlush`). A
+transition or animation a read starts then starts at the current time, as in
+Chromium 158, rather than at the last time the clock was set, which could list it as
+finished while it runs (t232 cause A). A layout read with styles unchanged leaves the
+clock where frames and style reads put it.
 
 Stylo's clock and `document.timeline` share one per-document monotonic clock,
 which advances with the window's `performance.now()` but never moves back: a

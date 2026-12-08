@@ -10,6 +10,7 @@ import {
   flushStyloControls,
   renderInputsVersion,
   styloBindingFor,
+  syncAnimationClockForFlush,
   type StyloBinding
 } from "./rendering.js";
 import { styloDirtyControls } from "../html-state.js";
@@ -149,6 +150,11 @@ function layoutBindingFor(element: Element): LayoutBinding | null {
   const binding = styloBindingFor(element) as Partial<LayoutBinding> | null;
   if (!binding || typeof binding.layoutBox !== "function") {
     return null;
+  }
+  // Transitions and animations the read's style flush starts, start now.
+  const document = element.ownerDocument;
+  if (document !== null) {
+    syncAnimationClockForFlush(document);
   }
   return binding as LayoutBinding;
 }

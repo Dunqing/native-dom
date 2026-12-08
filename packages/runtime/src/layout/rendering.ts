@@ -1259,6 +1259,39 @@ function styloAnimationTime(document: Document): number {
   return time;
 }
 
+/**
+ * Before a layout read flushes styles (layout.ts): when the document's CSS may animate
+ * and its styles changed since a layout read last set the Stylo animation clock, sets the
+ * clock to now, so the transitions and animations the flush starts start now, as those a
+ * computed-style read starts do (styloAnimationTime). Otherwise they started at the
+ * clock's last time and `getAnimations()` could drop them as finished while they run
+ * (t232 cause A). With styles unchanged, a flush starts nothing and the clock is left
+ * where frames and style reads put it. Cached computed styles and boxes key on the style
+ * version, which changed, so moving the clock needs no other invalidation.
+ */
+export function syncAnimationClockForFlush(document: Document): void {
+  if (!document._mayAnimate && !cssomMayAnimate()) {
+    return;
+  }
+  const styleVersion = document._styleVersion();
+  const cssVersion = cssMutationVersion();
+  let synced = flushClockSyncs.get(document);
+  if (synced === undefined) {
+    synced = { styleVersion, cssVersion };
+    flushClockSyncs.set(document, synced);
+  } else if (synced.styleVersion === styleVersion && synced.cssVersion === cssVersion) {
+    return;
+  } else {
+    synced.styleVersion = styleVersion;
+    synced.cssVersion = cssVersion;
+  }
+  (document._native as unknown as StyloBinding).styloSetAnimationTime(documentTime(document));
+}
+
+// Per document, the style and CSS versions at which syncAnimationClockForFlush last set the
+// clock.
+const flushClockSyncs = new WeakMap<object, { styleVersion: number; cssVersion: number }>();
+
 // styloAnimationTime's last answer and its inputs, for the one document read most.
 const animationTimeMemo: {
   document: Document | null;
