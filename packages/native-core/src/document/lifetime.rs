@@ -567,6 +567,9 @@ impl DocumentStore {
             self.parser_form_owners.remove(&id);
         }
         self.cdata_sections.remove(&id);
+        if !self.processing_instructions.is_empty() {
+            self.processing_instructions.remove(&id);
+        }
         self.namespaced_xml_lang.remove(&id);
         self.children_stamps.remove(&id);
     }

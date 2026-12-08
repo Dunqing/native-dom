@@ -1080,7 +1080,7 @@ export class Document extends Node {
         "InvalidCharacterError"
       );
     }
-    const id = this._native.createComment(normalizedData);
+    const id = this._native.createProcessingInstruction(normalizedTarget, normalizedData);
     const node = new ProcessingInstruction(this, id, normalizedTarget);
     this.#remember(id, node);
     if (runtimeStats.enabled) {
@@ -3396,18 +3396,20 @@ export class Document extends Node {
           ? new CDATASection(this, id, nodeName)
           : nodeType === Node.COMMENT_NODE
             ? new Comment(this, id, nodeName)
-            : nodeType === Node.DOCUMENT_TYPE_NODE
-              ? new DocumentType(this, id, nodeName)
-              : nodeType === Node.DOCUMENT_FRAGMENT_NODE
-                ? new DocumentFragment(this, id, nodeName)
-                : this.#createElementWrapper(
-                    id,
-                    nodeName,
-                    // Same as `_namespaceFor(id)`, reusing the namespace code read above.
-                    this.#namespaces.has(id)
-                      ? (this.#namespaces.get(id) ?? null)
-                      : this.#storeNamespace(wrapMetadata[1])
-                  );
+            : nodeType === Node.PROCESSING_INSTRUCTION_NODE
+              ? new ProcessingInstruction(this, id, nodeName)
+              : nodeType === Node.DOCUMENT_TYPE_NODE
+                ? new DocumentType(this, id, nodeName)
+                : nodeType === Node.DOCUMENT_FRAGMENT_NODE
+                  ? new DocumentFragment(this, id, nodeName)
+                  : this.#createElementWrapper(
+                      id,
+                      nodeName,
+                      // Same as `_namespaceFor(id)`, reusing the namespace code read above.
+                      this.#namespaces.has(id)
+                        ? (this.#namespaces.get(id) ?? null)
+                        : this.#storeNamespace(wrapMetadata[1])
+                    );
     this.#rememberFound(id, wrapper);
     if (runtimeStats.enabled) {
       recordWrapperCreated(nodeName);

@@ -342,15 +342,6 @@ impl NodeKind {
         }
     }
 
-    pub(crate) fn node_name(&self) -> String {
-        let (name, uppercase) = self.node_name_parts();
-        if uppercase {
-            name.to_ascii_uppercase()
-        } else {
-            name.to_owned()
-        }
-    }
-
     /// The node name as a borrowed string and whether it is to be ASCII-uppercased, so a
     /// caller can build it without allocating.
     pub(crate) fn node_name_parts(&self) -> (&str, bool) {

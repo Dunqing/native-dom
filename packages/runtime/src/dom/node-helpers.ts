@@ -347,7 +347,6 @@ export const NATIVE_NAMESPACE_URIS: readonly (string | undefined)[] = [
   MATHML_NAMESPACE
 ];
 const elementIsValueSymbol = Symbol.for("isValue");
-export const processingInstructionDataSymbol = Symbol.for("nativeDom.processingInstructionData");
 
 /** Splits a qualified name into its prefix (null when unprefixed) and local name. */
 /**

@@ -123,8 +123,7 @@ impl DocumentStore {
     /// One step of the DOM Standard's traverse, skipping nodes `what_to_show`
     /// rejects: from the reference, or from the candidate of the traversal in
     /// progress, to the next node shown, which becomes the candidate, and the
-    /// reference too when `accept`. Comment nodes count as shown for
-    /// processing instructions too; the runtime tells the two apart.
+    /// reference too when `accept`.
     pub fn node_iterator_step(
         &mut self,
         handle: u32,
@@ -133,7 +132,6 @@ impl DocumentStore {
         from_candidate: bool,
         accept: bool,
     ) -> Result<Option<NodeId>, StoreError> {
-        const SHOW_PROCESSING_INSTRUCTION: u32 = 0x40;
         let state = match self.node_iterators.slots.get(handle as usize) {
             Some(Some(state)) => *state,
             _ => return Err(StoreError::InvalidNodeIterator(handle)),
@@ -162,8 +160,7 @@ impl DocumentStore {
                 before = true;
             }
             let node_type = self.node_type(node)? as u32;
-            let shown = (what_to_show >> (node_type - 1)) & 1 == 1
-                || (node_type == 8 && what_to_show & SHOW_PROCESSING_INSTRUCTION != 0);
+            let shown = (what_to_show >> (node_type - 1)) & 1 == 1;
             if shown {
                 let pointer = IteratorPointer { node, before };
                 let state = self.node_iterator_state(handle)?;

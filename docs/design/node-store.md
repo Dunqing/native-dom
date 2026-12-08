@@ -65,6 +65,12 @@ decision.
   alone (1 MB) let it keep about 22 MB per thread, 74 MB for node-dense markup.
 - **Rare data is boxed.** Doctype data is boxed so it does not size every
   record.
+- **Rare node kinds are side tables.** A CDATA section is a text record listed in a
+  set, and a processing instruction a comment record with its target in a map, so
+  neither widens `NodeKind`; both keep their kind through clones and serialization.
+  A processing instruction serializes as `<?target data?>` in HTML too, as Chromium
+  does, where the HTML Standard writes `<?target data>` (Chromium-specific, in
+  `serializer.rs`).
 
 The record (`NodeSlot`) is 80 bytes, from 208; `document::tests` asserts the
 sizes and `zero_alloc_tests` that creating elements and short text and setting

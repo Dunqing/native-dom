@@ -1,5 +1,5 @@
 import { expect, it } from "vite-plus/test";
-import { CharacterData, ProcessingInstruction, Window } from "../index.js";
+import { CharacterData, type Element, ProcessingInstruction, Window } from "../index.js";
 
 it("exposes CharacterData as the text-like node base class", () => {
   const window = new Window();
@@ -65,5 +65,49 @@ it("supports CharacterData and Text mutation helpers", () => {
   );
   expect(() => window.document.createProcessingInstruction("ok", "bad?>")).toThrow(
     window.DOMException
+  );
+});
+
+it("keeps processing instructions through clones, serialization and the XML parser, as Chromium does", () => {
+  const window = new Window();
+  const { document } = window;
+  const div = document.createElement("div");
+  div.append(
+    document.createProcessingInstruction("a", ""),
+    document.createProcessingInstruction("b", "x y")
+  );
+  // The native node is a processing instruction, so a clone and the parent's markup keep it.
+  expect(div.innerHTML).toBe("<?a ?><?b x y?>");
+  const clone = div.cloneNode(true) as Element;
+  expect(clone.lastChild?.nodeType).toBe(7);
+  expect((clone.lastChild as ProcessingInstruction).target).toBe("b");
+  expect(clone.lastChild?.nodeValue).toBe("x y");
+  expect(clone.innerHTML).toBe("<?a ?><?b x y?>");
+  expect(div.isEqualNode(clone)).toBe(true);
+  // A TreeWalker shows it for SHOW_PROCESSING_INSTRUCTION and not for SHOW_COMMENT.
+  div.prepend(document.createComment("c"));
+  const iterator = document.createNodeIterator(div, window.NodeFilter.SHOW_COMMENT);
+  expect(iterator.nextNode()?.nodeName).toBe("#comment");
+  expect(iterator.nextNode()).toBeNull();
+  const instructions = document.createNodeIterator(
+    div,
+    window.NodeFilter.SHOW_PROCESSING_INSTRUCTION
+  );
+  expect(instructions.nextNode()?.nodeName).toBe("a");
+
+  const xml = new window.DOMParser().parseFromString(
+    "<?top  a b ?><r><?t d?><?e?></r>",
+    "application/xml"
+  );
+  const top = xml.firstChild as ProcessingInstruction;
+  expect([top.nodeType, top.target, top.data]).toEqual([7, "top", "a b "]);
+  expect(
+    [...xml.documentElement!.childNodes].map((node) => [node.nodeType, node.nodeName])
+  ).toEqual([
+    [7, "t"],
+    [7, "e"]
+  ]);
+  expect(new window.XMLSerializer().serializeToString(xml)).toBe(
+    "<?top a b ?><r><?t d?><?e ?></r>"
   );
 });

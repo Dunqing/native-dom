@@ -159,6 +159,10 @@ pub struct DocumentStore {
     /// Text nodes that are CDATA sections. They are text in every algorithm
     /// but report node type 4 and the name `#cdata-section`.
     pub(crate) cdata_sections: FxHashSet<NodeId>,
+    /// Comment nodes that are processing instructions, with their targets. They hold
+    /// their data as comments do, but report node type 7, their target as their name,
+    /// and serialize as `<?target data?>`.
+    pub(crate) processing_instructions: FxHashMap<NodeId, CompactString>,
     /// HTML elements of an HTML document whose `xml:lang` attribute is in the
     /// XML namespace (`setAttributeNS`), which `:lang()` reads; see
     /// `xml_lang_is_namespaced`. Empty unless a script sets one.
@@ -357,6 +361,7 @@ impl DocumentStore {
             constructed_custom_elements: FxHashSet::default(),
             is_values: FxHashMap::default(),
             cdata_sections: FxHashSet::default(),
+            processing_instructions: FxHashMap::default(),
             namespaced_xml_lang: FxHashSet::default(),
             is_html_document: true,
             quirks_mode: false,
@@ -433,6 +438,7 @@ impl DocumentStore {
             constructed_custom_elements: FxHashSet::default(),
             is_values: FxHashMap::default(),
             cdata_sections: FxHashSet::default(),
+            processing_instructions: FxHashMap::default(),
             namespaced_xml_lang: FxHashSet::default(),
             is_html_document: true,
             quirks_mode: false,
@@ -1056,11 +1062,12 @@ impl DocumentStore {
     }
 
     pub fn node_name(&self, id: NodeId) -> Result<String, StoreError> {
-        let kind = &self.node(id)?.kind;
-        if self.is_cdata_section(id) {
-            return Ok("#cdata-section".to_owned());
-        }
-        Ok(kind.node_name())
+        let (name, uppercase) = self.node_name_parts(id)?;
+        Ok(if uppercase {
+            name.to_ascii_uppercase()
+        } else {
+            name.to_owned()
+        })
     }
 
     /// [`Self::node_name`] as a borrowed string and whether it is to be ASCII-uppercased.
@@ -1069,17 +1076,43 @@ impl DocumentStore {
         if self.is_cdata_section(id) {
             return Ok(("#cdata-section", false));
         }
+        if let Some(target) = self.processing_instruction_target(id) {
+            return Ok((target, false));
+        }
         Ok(kind.node_name_parts())
     }
 
-    /// The DOM node type, which is 4 for a CDATA section.
+    /// The DOM node type, which is 4 for a CDATA section and 7 for a processing
+    /// instruction.
     pub fn node_type(&self, id: NodeId) -> Result<i32, StoreError> {
         let kind = &self.node(id)?.kind;
         Ok(if self.is_cdata_section(id) {
             4
+        } else if self.processing_instruction_target(id).is_some() {
+            7
         } else {
             kind.node_type()
         })
+    }
+
+    pub fn create_processing_instruction(
+        &mut self,
+        target: impl Into<CompactString>,
+        data: impl Into<CompactString>,
+    ) -> NodeId {
+        let id = self.create_comment(data);
+        self.processing_instructions.insert(id, target.into());
+        id
+    }
+
+    /// The target of `id` when it is a processing instruction.
+    pub(crate) fn processing_instruction_target(&self, id: NodeId) -> Option<&str> {
+        if self.processing_instructions.is_empty() {
+            return None;
+        }
+        self.processing_instructions
+            .get(&id)
+            .map(CompactString::as_str)
     }
 
     pub fn create_cdata_section(&mut self, data: impl Into<CompactString>) -> NodeId {

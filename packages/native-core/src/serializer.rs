@@ -118,10 +118,19 @@ fn serialize_node_into(
                 push_escaped(output, text, false);
             }
         }
-        NodeKind::Comment(comment) => {
-            output.push_str("<!--");
-            output.push_str(comment);
-            output.push_str("-->");
+        NodeKind::Comment(data) => {
+            if let Some(target) = store.processing_instruction_target(node_id) {
+                // As Chromium serializes one, in HTML too: `<?target data?>`.
+                output.push_str("<?");
+                output.push_str(target);
+                output.push(' ');
+                output.push_str(data);
+                output.push_str("?>");
+            } else {
+                output.push_str("<!--");
+                output.push_str(data);
+                output.push_str("-->");
+            }
         }
     }
     Ok(())

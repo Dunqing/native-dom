@@ -4,7 +4,6 @@ import { Document, DocumentType, Element, Window, type Node } from "./index.js";
 const HTML_NAMESPACE = "http://www.w3.org/1999/xhtml";
 const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
 const XML_NAMESPACE = "http://www.w3.org/XML/1998/namespace";
-const processingInstructionDataSymbol = Symbol.for("nativeDom.processingInstructionData");
 const HTML_VOID_ELEMENTS = new Set([
   "area",
   "base",
@@ -150,13 +149,8 @@ function serializeXmlNode(
   if (node.nodeType === 4) {
     return `<![CDATA[${node.nodeValue ?? ""}]]>`;
   }
-  if (node.nodeType === 8) {
-    const processingInstruction = (node as unknown as Record<symbol, unknown>)[
-      processingInstructionDataSymbol
-    ];
-    if (typeof processingInstruction === "string") {
-      return `<?${processingInstruction}?>`;
-    }
+  if (node.nodeType === 7) {
+    return `<?${node.nodeName} ${node.nodeValue ?? ""}?>`;
   }
   const document = node.ownerDocument;
   return document?._native.serializeNode(node._nativeId) ?? "";

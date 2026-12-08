@@ -335,6 +335,10 @@ impl DocumentStore {
         if self.is_cdata_section(source) {
             self.cdata_sections.insert(clone);
         }
+        if let Some(target) = self.processing_instruction_target(source) {
+            let target = CompactString::from(target);
+            self.processing_instructions.insert(clone, target);
+        }
         if self.namespaced_xml_lang.contains(&source) {
             self.namespaced_xml_lang.insert(clone);
         }

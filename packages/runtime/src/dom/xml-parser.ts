@@ -1,12 +1,7 @@
 // The XML parser behind DOMParser and XMLHttpRequest's XML documents.
 import { setAttributeOf } from "../attribute-access.js";
 import { HTMLTemplateElement } from "../index.js";
-import {
-  processingInstructionDataSymbol,
-  splitQualifiedName,
-  XML_NAMESPACE,
-  XMLNS_NAMESPACE
-} from "./node-helpers.js";
+import { splitQualifiedName, XML_NAMESPACE, XMLNS_NAMESPACE } from "./node-helpers.js";
 import type { Node } from "./node.js";
 import type { Document } from "./document.js";
 import type { Element } from "./element.js";
@@ -61,10 +56,12 @@ export function parseXmlIntoDocument(document: Document, markup: string): Elemen
       if (!root && /^<\?xml\s/.test(token)) {
         continue;
       }
-      const instruction = document.createComment(token.slice(2, -2).trim());
-      (instruction as unknown as Record<symbol, string>)[processingInstructionDataSymbol] =
-        instruction.textContent;
-      appendNode(instruction);
+      // The target runs to the first whitespace; the data starts after the whitespace
+      // that follows it and keeps trailing whitespace, as in Chromium.
+      const content = token.slice(2, -2);
+      const target = /^[^\s]*/.exec(content)![0];
+      const data = content.slice(target.length).replace(/^\s+/, "");
+      appendNode(document._wrap(document._native.createProcessingInstruction(target, data)));
       continue;
     }
     if (/^<!DOCTYPE/i.test(token)) {

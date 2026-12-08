@@ -303,8 +303,6 @@ interface IteratorSlot {
 }
 
 const REFERENCE = 0;
-const SHOW_COMMENT = NodeFilter.SHOW_COMMENT;
-const SHOW_PROCESSING_INSTRUCTION = NodeFilter.SHOW_PROCESSING_INSTRUCTION;
 
 const iteratorFinalizer = new FinalizationRegistry<IteratorSlot>(({ store, handle }) =>
   store._native.releaseNodeIterator(handle)
@@ -370,13 +368,7 @@ export class NodeIterator {
     const { store, handle } = this.#slot;
     const state = this.#state;
     const whatToShow = state.whatToShow;
-    // The store shows comments for SHOW_PROCESSING_INSTRUCTION too, so with
-    // only one of the two shown the runtime checks the node type.
-    const commentOrInstruction = whatToShow & (SHOW_COMMENT | SHOW_PROCESSING_INSTRUCTION);
-    const accept =
-      state.filter === null &&
-      (commentOrInstruction === 0 ||
-        commentOrInstruction === (SHOW_COMMENT | SHOW_PROCESSING_INSTRUCTION));
+    const accept = state.filter === null;
     const method = next ? "nextNode" : "previousNode";
     let fromCandidate = false;
     for (;;) {

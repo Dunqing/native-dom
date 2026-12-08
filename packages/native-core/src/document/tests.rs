@@ -1774,3 +1774,26 @@ fn class_writes_match_the_tokens_for_random_values() {
         value = next_value;
     }
 }
+
+#[test]
+fn processing_instructions_keep_their_kind_through_clones_and_serialization() {
+    let mut store = DocumentStore::new();
+    let parent = store.create_element("div");
+    let instruction = store.create_processing_instruction("x", "y z");
+    store.append_child(parent, instruction).unwrap();
+    assert_eq!(store.node_type(instruction).unwrap(), 7);
+    assert_eq!(store.node_name(instruction).unwrap(), "x");
+    assert_eq!(
+        store.node_value(instruction).unwrap().as_deref(),
+        Some("y z")
+    );
+
+    let clone = store.clone_node(parent, true).unwrap();
+    let cloned = store.node(clone).unwrap().first_child.unwrap();
+    assert_eq!(store.node_type(cloned).unwrap(), 7);
+    assert_eq!(store.node_name(cloned).unwrap(), "x");
+    assert_eq!(
+        crate::serializer::serialize_children(&store, clone).unwrap(),
+        "<?x y z?>"
+    );
+}

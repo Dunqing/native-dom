@@ -311,7 +311,7 @@ impl DocumentStore {
 
         while let Some(id) = stack.pop() {
             let node = self.node(id)?;
-            if node_filter_mask(&node.kind) & what_to_show != 0 {
+            if self.node_filter_mask(id, &node.kind) & what_to_show != 0 {
                 nodes.push(id);
             }
             let mut child = node.last_child;
@@ -1239,7 +1239,17 @@ impl DocumentStore {
     }
 }
 
-fn node_filter_mask(kind: &NodeKind) -> u32 {
+impl DocumentStore {
+    /// The `NodeFilter.SHOW_*` bit of `id`, whose kind is `kind`.
+    fn node_filter_mask(&self, id: NodeId, kind: &NodeKind) -> u32 {
+        match kind {
+            NodeKind::Comment(_) if self.processing_instruction_target(id).is_some() => 0x40,
+            _ => node_filter_mask_of(kind),
+        }
+    }
+}
+
+fn node_filter_mask_of(kind: &NodeKind) -> u32 {
     match kind {
         NodeKind::Element(_) => 0x1,
         NodeKind::Text(_) => 0x4,

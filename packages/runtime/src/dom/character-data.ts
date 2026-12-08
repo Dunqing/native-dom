@@ -269,7 +269,7 @@ export class ProcessingInstruction extends CharacterData {
         "InvalidCharacterError"
       );
     }
-    const nodeId = document._native.createComment(data);
+    const nodeId = document._native.createProcessingInstruction(target, data);
     super(document, nodeId, target);
     document._storeWrapper(nodeId, this);
   }
@@ -318,9 +318,5 @@ export class ProcessingInstruction extends CharacterData {
   substringData(offset: number, count: number): string {
     requireArguments(arguments.length, 2, "substringData", "CharacterData");
     return substringCharacterData(this.data, offset, count);
-  }
-
-  cloneNode(): ProcessingInstruction {
-    return this._document.createProcessingInstruction(this.target, this.data);
   }
 }

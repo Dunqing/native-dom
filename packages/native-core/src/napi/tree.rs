@@ -106,6 +106,22 @@ impl NativeDocument {
         encode_node_id(id)
     }
 
+    /// A processing instruction: a comment node with a target (`DocumentStore::node_type`).
+    #[napi]
+    pub fn create_processing_instruction(
+        &mut self,
+        env: Env,
+        #[napi(ts_arg_type = "string")] target: StrArg,
+        #[napi(ts_arg_type = "string")] data: StrArg,
+    ) -> i64 {
+        self.reclaim_detached(&env);
+        let id = self
+            .store
+            .create_processing_instruction(target.as_str(), data.as_str());
+        self.store.note_created(id);
+        encode_node_id(id)
+    }
+
     #[napi]
     pub fn create_comment(
         &mut self,
