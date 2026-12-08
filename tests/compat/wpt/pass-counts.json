@@ -7035,44 +7035,7 @@
       "In window.document with click event"
     ]
   },
-  "dom/events/Event-dispatch-click.html": {
-    "pass": [
-      "basic with click()",
-      "basic with dispatchEvent()",
-      "basic with wrong event class",
-      "disabled checkbox should be checked from dispatchEvent(new MouseEvent(\"click\"))",
-      "disabled checkbox should fire onclick",
-      "disabled checkbox should get legacy-canceled-activation behavior",
-      "disabled checkbox should get legacy-canceled-activation behavior 2",
-      "disabled checkbox still has activation behavior",
-      "disabled checkbox still has activation behavior, part 2",
-      "disabled radio should be checked from dispatchEvent(new MouseEvent(\"click\"))",
-      "disabled radio should fire onclick",
-      "disabled radio should get legacy-canceled-activation behavior",
-      "disabled radio should get legacy-canceled-activation behavior 2",
-      "disabled radio still has activation behavior",
-      "disabled submit button should not activate",
-      "disabling checkbox in onclick listener shouldn't suppress onchange",
-      "disabling checkbox in onclick listener shouldn't suppress oninput",
-      "disabling radio in onclick listener shouldn't suppress onchange",
-      "disabling radio in onclick listener shouldn't suppress oninput",
-      "disconnected checkbox should be checked",
-      "disconnected checkbox should be checked from dispatchEvent(new MouseEvent('click'))",
-      "disconnected form should not submit",
-      "disconnected radio should be checked",
-      "disconnected radio should be checked from dispatchEvent(new MouseEvent('click'))",
-      "event state during post-click handling",
-      "look at parents only when event bubbles",
-      "pick the first with activation behavior <input type=checkbox>",
-      "pick the first with activation behavior <input type=radio>",
-      "redispatch during post-click handling",
-      "submit button should not activate if the event listener disables it",
-      "submit button that morphed from checkbox should not activate"
-    ],
-    "fail": [
-      "look at parents when event bubbles"
-    ]
-  },
+  "dom/events/Event-dispatch-click.html": 32,
   "dom/events/Event-dispatch-click.tentative.html": 6,
   "dom/events/Event-dispatch-detached-click.html": 2,
   "dom/events/Event-dispatch-detached-input-and-change.html": 12,
@@ -20091,6 +20054,7 @@
       "noninteractive unlabelable content <object></object> as second child under <label>",
       "noninteractive unlabelable content <object></object> deeply nested under <label>",
       "noninteractive unlabelable content <svg></svg> as first child of <label>",
+      "noninteractive unlabelable content <svg></svg> as second child under <label>",
       "noninteractive unlabelable content <svg></svg> deeply nested under <label>",
       "noninteractive unlabelable content <video tabindex=\"\"></video> as first child of <label>",
       "noninteractive unlabelable content <video tabindex=\"\"></video> as second child under <label>",
@@ -20100,8 +20064,7 @@
       "noninteractive unlabelable content <video></video> deeply nested under <label>"
     ],
     "fail": [
-      "noninteractive unlabelable content <details></details> as second child under <label>",
-      "noninteractive unlabelable content <svg></svg> as second child under <label>"
+      "noninteractive unlabelable content <details></details> as second child under <label>"
     ]
   },
   "html/semantics/forms/the-label-element/control-active-with-multiple-clicks.html": {

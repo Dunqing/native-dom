@@ -3,7 +3,7 @@
     "repository": "https://github.com/web-platform-tests/wpt",
     "commit": "9b7a0c053ee44a9dac18000b6872596e5ff024ca"
   },
-  "generatedAt": "2026-12-08T03:55:04.127Z",
+  "generatedAt": "2026-12-08T06:05:56.115Z",
   "skippedFiles": {
     "reason": "XHTML tests need an XML parser for the test page",
     "count": 58
@@ -11,17 +11,17 @@
   "environments": {
     "native-dom": {
       "dom": "native-dom",
-      "durationMs": 1737788,
+      "durationMs": 1711010,
       "totals": {
         "files": 3011,
-        "subtests": 120440,
-        "pass": 110557,
+        "subtests": 120439,
+        "pass": 110559,
         "needs-layout": 387,
-        "needs-navigation": 1274,
-        "real-gap": 7434,
+        "needs-navigation": 1273,
+        "real-gap": 7432,
         "harness-limitation": 788,
-        "unexpected": 1,
-        "pass-record": 1,
+        "unexpected": 0,
+        "pass-record": 0,
         "unclassified": 0
       },
       "folders": {
@@ -64,10 +64,10 @@
         "dom/events": {
           "files": 182,
           "subtests": 829,
-          "pass": 653,
+          "pass": 654,
           "needs-layout": 19,
           "needs-navigation": 35,
-          "real-gap": 93,
+          "real-gap": 92,
           "harness-limitation": 29,
           "unexpected": 0,
           "pass-record": 0,
@@ -75,14 +75,14 @@
         },
         "dom/nodes": {
           "files": 369,
-          "subtests": 10790,
+          "subtests": 10789,
           "pass": 8483,
           "needs-layout": 10,
           "needs-navigation": 596,
-          "real-gap": 1690,
+          "real-gap": 1689,
           "harness-limitation": 11,
-          "unexpected": 1,
-          "pass-record": 1,
+          "unexpected": 0,
+          "pass-record": 0,
           "unclassified": 0
         },
         "dom/ranges": {
@@ -160,9 +160,9 @@
         "html/semantics/forms": {
           "files": 522,
           "subtests": 4717,
-          "pass": 3870,
+          "pass": 3871,
           "needs-layout": 23,
-          "needs-navigation": 56,
+          "needs-navigation": 55,
           "real-gap": 515,
           "harness-limitation": 253,
           "unexpected": 0,
@@ -10600,18 +10600,7 @@
           "harness": "TIMEOUT",
           "harnessMessage": "runner timeout",
           "subtests": 32,
-          "pass": 31,
-          "failureCounts": {
-            "real-gap": 1
-          },
-          "failureSamples": [
-            {
-              "name": "look at parents when event bubbles",
-              "status": "FAIL",
-              "message": "assert_true: expected true got false",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 32
         },
         {
           "file": "dom/events/Event-dispatch-click.tentative.html",
@@ -15650,14 +15639,10 @@
           "file": "dom/nodes/moveBefore/moveBefore-shadow-root.html",
           "harness": "TIMEOUT",
           "harnessMessage": "runner timeout",
-          "subtests": 5,
+          "subtests": 4,
           "pass": 1,
-          "expectedPass": 1,
-          "dropped": [
-            "moveBefore() of <slot> within the same shadow tree preserves state on the slot, fallback content, and assigned nodes"
-          ],
           "failureCounts": {
-            "real-gap": 4
+            "real-gap": 3
           },
           "failureSamples": [
             {
@@ -29675,17 +29660,11 @@
           "file": "html/semantics/forms/the-label-element/clicking-noninteractive-unlabelable-content.html",
           "harness": "OK",
           "subtests": 51,
-          "pass": 49,
+          "pass": 50,
           "failureCounts": {
-            "needs-navigation": 2
+            "needs-navigation": 1
           },
           "failureSamples": [
-            {
-              "name": "noninteractive unlabelable content <svg></svg> as second child under <label>",
-              "status": "FAIL",
-              "message": "assert_equals: clicking noninteractive unlabelable content should click button expected 1 but got 0",
-              "classification": "needs-navigation"
-            },
             {
               "name": "noninteractive unlabelable content <details></details> as second child under <label>",
               "status": "FAIL",
