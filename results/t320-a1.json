@@ -1,0 +1,27 @@
+{
+  "task": "t320",
+  "status": "landed",
+  "sha": "93532ee",
+  "main_sha": "93532ee",
+  "wip_branch": "wip/perf-2-t320",
+  "gate": "pass: cargo fmt check, pnpm -w check, typecheck, test, build, pack:js:check, test:consumer, layout debug build + package tests, native-core layout cargo test (363 passed) and clippy -D warnings, release layout build + runtime build/test, native-core build, typecheck:dts, pack --dry-run, release:packages:pack (first run's check/typecheck failed on a test helper type; fixed, both rerun green). Main had not moved (a8f033e), so no rebase.",
+  "summary": "F20 (C4 + CS03/X1), measured win. native-core tracks sheet owners (style/link/base/meta): an attribute counter, and after a tree change a check over the tag index (owners x depth, not document size) that reports the trees whose owners were inserted, removed, moved or whose <style> text changed. The runtime collects only those trees (all when CSS version, viewport or an owner attribute changed) and caches each shadow root's owner elements; set_shadow_stylesheets returns early for the same sheets; slot assignment runs only when a flush can move a node (host/shadow child list, slot or name attribute via a store counter, host connect/disconnect). t251 bench2, medians of 3 alternating runs vs a8f033e (release layout binding): 200 shadow hosts class toggle+read 1019 -> 14 us, append/remove+read 3311 -> 26 us; 800 <style> class toggle 357 -> 17 us; 200 -> 9 us; plain 8000-element append/remove 140 -> 89 us (an O(N) native walk regressed this to 424 us in a first version; replaced by the tag index). Done conditions (740->~85 us, 2.0 ms->~0.12 ms, 500 styles near 1-sheet cost) met.",
+  "measurements": {
+    "screen": "head d38671b vs a8f033e, release layout, 3 runs: style jsBytesPerOp -32.8% (1968 -> 1322), layout jsBytesPerOp -19.2% (3592 -> 2903), no other count changed. layout nsPerOp showed +43% CHANGED while suite setup ran concurrently; 4 alternating standalone runs of the same probe: base 180/112/90/88 us, head 124/89/92/89 us (no change).",
+    "realworld": "release binding (stylo, no layout), packed both sides, 1 warmup + alternating rounds, peak PSS sampled from /proc (process tree, 250 ms). tanstack-lit-query (3 rounds): wall median base 4.02 s, head 4.18 s (base spread 3.80-4.28); PSS base 723-741 MB, head 732-757 MB; 307/308 both. mui-material (6 rounds): wall median base 67.6 s, head 67.1 s; peak PSS median base 1091 MB (range 1072-1138), head 1111 MB (range 1069-1201, one outlier); 5353/6264 both. Within the parent's own spread; no regression shown.",
+    "wpt": "full manifest on release binding (head d38671b): 110614/120439, 2 unexpected = dom/nodes/NodeList-static-length-getter-tampered-2/-3 now passing their real subtest instead of the recorded '(harness)' timeout (load-dependent); a dom/nodes rerun gives head 8519/10789, 0 unexpected, the same as base a8f033e (8519/10789, 0 unexpected). pass-counts.json unchanged."
+  },
+  "not_run": "happy-dom upstream (no runtime DOM API change: internal sheet collection only); element-plus (no frame/event-loop timing change).",
+  "review": "/code-review medium on the diff: 1 must-fix (store's owner diff consumed before a push that could throw -> stale sheets) fixed by dropping the document's inputs and the changed roots' cached owners before pushing; nits fixed: slot/name attribute counter instead of any attribute on a host child, owner diff grouped by tree (was quadratic), doc placeholder. Nit not fixed (follow-up): any child-list change inside a shadow tree still runs assign_slots, as on main.",
+  "gotchas": [
+    "document.querySelectorAll('style,link') on main is answered from the native tag index, so a native full-document walk is slower than it on large plain documents; use the tag index for element-name lookups.",
+    "The screen's time rows are unreliable while anything else runs (suite setup made layout nsPerOp +43%); recheck flagged time rows with alternating standalone processes.",
+    "The full WPT manifest can flip NodeList-static-length-getter-tampered-2/-3 between '(harness)' timeout and pass depending on load; confirm with a dom/nodes rerun on both sides.",
+    "bench:real has no peak-PSS measurement; scratch script sampled /proc/<pid>/smaps_rollup over the process tree."
+  ],
+  "follow_ups": [
+    "assign_slots still runs for any child-list change inside a shadow tree (Lit/Vue renders inside shadow roots); narrowing it needs to know whether a slot was inserted or removed (the store's note_slots_moved already detects that).",
+    "A CSS version change (any insertRule) still re-derives every shadow root's active sheets in JS (cached owners, about 1 us per root); the engine could instead detect generation changes of pushed shadow sheets at flush."
+  ],
+  "finding": "positive"
+}
