@@ -306,11 +306,14 @@ impl DocumentStore {
         self.node(root)?;
         let name = name.as_ref();
         let mut result = Vec::new();
+        // The HTML Standard's getElementsByName() lists HTML elements only, not SVG or
+        // MathML elements with a name attribute.
         self.collect_descendant_elements_matching(root, &mut result, &mut |_id, element| {
-            element
-                .attributes
-                .get("name")
-                .is_some_and(|value| value == name)
+            element.namespace == ElementNamespace::Html
+                && element
+                    .attributes
+                    .get("name")
+                    .is_some_and(|value| value == name)
         })?;
         Ok(result)
     }
