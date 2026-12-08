@@ -208,7 +208,7 @@ Own cost is the median `environmentMs` of the timed runs plus the median `domCpu
 `bench:real:guard` prints an own-cost table for reports that have it: each suite's own cost per environment, the happy/native and jsdom/native ratios, and the gap to `ownCostTarget.minHappyNativeRatio` in `realworld-baselines.json` (4x): how much native-dom's own cost must fall to meet it. The target is aspirational and the guard does not fail on it; the wall budgets remain the regression gate.
 
 ```sh
-pnpm --filter @native-dom/bench bench:real:raw -- --suite=tanstack-solid-query --compare --runs=3 --warmup=1 --own-cost --json > /tmp/realworld.json
+pnpm --filter @native-dom/bench bench:real:raw -- --suite=tanstack-solid-query --compare --runs=3 --warmup=1 --own-cost --json=/tmp/realworld.json
 pnpm bench:real:guard -- --report /tmp/realworld.json --suite tanstack-solid-query
 ```
 
@@ -224,7 +224,7 @@ pnpm --filter @native-dom/bench bench:real:setup tldraw
 - `tldraw-ui` runs `packages/tldraw` scoped to `src/test/ui`. One `menuPaste.test.tsx` test expects `navigator.clipboard.read` to be undefined, as in jsdom, and is a known failure. Four test files assign `navigator.clipboard`, which happy-dom defines with a getter only, and fail to load on happy-dom, so runs that include happy-dom leave them out.
 
 ```sh
-pnpm --filter @native-dom/bench bench:real:raw -- --suite=tldraw-editor,tldraw-ui --compare --runs=3 --warmup=1 --json > /tmp/native-dom-realworld.json
+pnpm --filter @native-dom/bench bench:real:raw -- --suite=tldraw-editor,tldraw-ui --compare --runs=3 --warmup=1 --json=/tmp/native-dom-realworld.json
 pnpm bench:real:guard -- --report /tmp/native-dom-realworld.json --suite tldraw-editor,tldraw-ui
 ```
 
@@ -304,16 +304,28 @@ The known-failure files group each app's native-dom failures into native-dom gap
 
 One candidate was not wired up: Apache Superset's frontend (React, Jest 30, about 1675 files at `8a993124`) installs, but its Jest workers grow to 4-6 GB under jsdom as well as native-dom, and the kernel killed them in a 16 GB container; it would need sharding or `--workerIdleMemoryLimit`, and a wrapper for its jsdom subclass, which adds `fetch` and a `MessageChannel` polyfill.
 
+### JSON reports
+
+`--json=<path>` writes the JSON report to that file, resolved against the directory the command started in, and prints only where it went. Bare `--json` prints the report on stdout, but under `pnpm --filter` the output also carries pnpm's banner and any error lines, so a redirected file isn't valid JSON; use `--json=<path>`. The report holds each run (`results`), per-suite summaries, the binding, the checkouts and, when given, `runnerArgs`.
+
+### Runner arguments
+
+`--runner-arg=<argument>` passes one extra argument to the suite's runner, Vitest or Jest, in every run of the invocation (warmups, timed and `--own-cost` runs). Repeat it for several, as in `--runner-arg=--maxWorkers=2 --runner-arg=--logHeapUsage`. The report records them under `runnerArgs`, at the top and on each run.
+
+### Peak memory
+
+Each run records `peakPssMB`, the largest sum of PSS over its process tree (the runner and every worker process it starts), and `peakProcessPssMB`, the largest PSS of one process; the run line prints them as `peakPss=` and `peakProcPss=`, and the summary table the largest over the runs. A separate sampler process (`src/realworld-pss-sampler.mjs`) reads `/proc/<pid>/smaps_rollup` of the harness's descendants every 500 ms (`pssIntervalMs` in the report), from outside the measured processes. It walks `/proc`, which lists processes and not threads, so a process's threads are counted once. Peaks shorter than the interval can be missed. Off Linux the fields are absent.
+
 ### Regression guard
 
 Use JSON output with the root guard before treating a result as a regression signal:
 
 ```sh
-pnpm --filter @native-dom/bench bench:real:raw -- --suite=nuxt-ui,tanstack-react-query --compare --runs=3 --warmup=1 --json > /tmp/native-dom-realworld.json
+pnpm --filter @native-dom/bench bench:real:raw -- --suite=nuxt-ui,tanstack-react-query --compare --runs=3 --warmup=1 --json=/tmp/native-dom-realworld.json
 pnpm bench:real:guard -- --report /tmp/native-dom-realworld.json
 ```
 
-Budgets are stored in [`../../benchmarks/realworld-baselines.json`](../../benchmarks/realworld-baselines.json). They are intentionally broad enough for local machine variance and narrow enough to catch obvious regressions. Each suite has `maxNativeWallMedianMs`, and optionally `minHappyNativeRatio` and `minJsdomNativeRatio`, which fail when happy-dom or jsdom is no longer that many times slower than native-dom. The `baseline*WallMedianMs` fields record the measured medians the budgets came from.
+Budgets are stored in [`../../benchmarks/realworld-baselines.json`](../../benchmarks/realworld-baselines.json). They are intentionally broad enough for local machine variance and narrow enough to catch obvious regressions. Each suite has `maxNativeWallMedianMs`, and optionally `minHappyNativeRatio` and `minJsdomNativeRatio`, which fail when happy-dom or jsdom is no longer that many times slower than native-dom. The `baseline*WallMedianMs` fields record the measured medians the budgets came from. The guard also prints each environment's peak PSS (median and largest tree, and the largest process); it fails on memory only for a suite whose budget sets `maxNativePeakPssMB`, against native-dom's median.
 
 ### Shared baselines
 

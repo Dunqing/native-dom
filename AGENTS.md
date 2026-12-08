@@ -78,7 +78,7 @@ related fixes, and before pushing, not after:
   timings against `benchmarks/realworld-baselines.json`:
 
   ```sh
-  pnpm --filter @native-dom/bench bench:real:raw -- --suite=<suites> --compare --runs=3 --warmup=1 --json > /tmp/realworld.json
+  pnpm --filter @native-dom/bench bench:real:raw -- --suite=<suites> --compare --runs=3 --warmup=1 --json=/tmp/realworld.json
   pnpm bench:real:guard -- --report /tmp/realworld.json
   ```
 

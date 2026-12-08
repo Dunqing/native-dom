@@ -90,7 +90,7 @@ checks a JSON report against the budgets in
 [`benchmarks/realworld-baselines.json`](../benchmarks/realworld-baselines.json):
 
 ```sh
-pnpm --filter @native-dom/bench bench:real:raw -- --suite=nuxt-ui,tanstack-react-query --compare --runs=3 --warmup=1 --json > /tmp/realworld.json
+pnpm --filter @native-dom/bench bench:real:raw -- --suite=nuxt-ui,tanstack-react-query --compare --runs=3 --warmup=1 --json=/tmp/realworld.json
 pnpm bench:real:guard -- --report /tmp/realworld.json
 ```
 
