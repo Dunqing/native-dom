@@ -121,6 +121,15 @@ fixtures in `packages/vitest/test/browser-fixture/`: `keyboard.test.ts`,
   commits `change`, then the default button's click or, with at most one blocking field,
   `requestSubmit()`. Enter on a checkbox, radio or range input submits the same way (a
   color input or select doesn't).
+- `:active` (`runtime/src/events/active-state.ts`): a press of any mouse button makes
+  the hit element active with its flat-tree ancestors and the control of a label among
+  them, before `pointerdown` (cancelled or not, disabled controls too); any release
+  clears every active element before `pointerup`. Space's uncancelled keydown makes a
+  focused button, summary or button-like input (button, submit, reset, image, checkbox,
+  radio, file, color) active alone; its keyup's default action clears it before the
+  click (a cancelled keyup leaves it active). Blur clears it on a `<button>`, checkbox or
+  radio only, even during a press. Removing or moving an active element drops it and its
+  subtree; its old ancestors stay active until release. Touch input sets none.
 - `which` is on `UIEvent.prototype`: a key's `keyCode`, a mouse button plus one, else 0;
   an init's `which` is ignored.
 - Ctrl+C, Ctrl+X, Ctrl+V: `copy`, `cut` or `paste` (a `ClipboardEvent`, bubbling,
@@ -161,7 +170,8 @@ fixtures in `packages/vitest/test/browser-fixture/`: `keyboard.test.ts`,
 - A click into a text control puts the caret at the end of its value (a second click
   selects the last word); Chromium puts it at the click point, which differs for a value
   wider than the control.
-- `:active` while Space is held (native-dom has no `:active` state for keys or pointers).
+- `:hover` never matches: the input layer tracks the hovered element but doesn't
+  mirror it into selector matching. Touch presses don't set `:active`.
 - Contenteditable typing covers text, `<br>` and `<div>` paragraphs (not tables), and undo
   restores the host's markup (new nodes).
 - Formatting commands: inline style state comes from the markup (`b`, `strong`, `i`, `em`,

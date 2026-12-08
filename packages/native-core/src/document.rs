@@ -13,6 +13,7 @@ use std::fmt;
 pub(crate) type NodeIndex = FxHashMap<CompactString, IndexList>;
 pub(crate) type IndexList = smallvec::SmallVec<[NodeId; 2]>;
 
+mod active;
 mod attributes;
 mod focus;
 mod language;
@@ -128,6 +129,8 @@ pub struct DocumentStore {
     selector_form_states: FxHashMap<NodeId, SelectorFormState>,
     control_states: FxHashMap<NodeId, ControlState>,
     selector_focus: Vec<NodeId>,
+    /// The elements `:active` matches, as the runtime sets them (document/active.rs).
+    selector_active: Vec<NodeId>,
     /// Whether the focused element matches `:focus-visible` (the runtime decides, as
     /// Chromium's heuristics do).
     selector_focus_visible: bool,
@@ -377,6 +380,7 @@ impl DocumentStore {
             selector_form_states: FxHashMap::default(),
             control_states: FxHashMap::default(),
             selector_focus: Vec::new(),
+            selector_active: Vec::new(),
             selector_focus_visible: true,
             selector_target: None,
             design_mode: false,
@@ -462,6 +466,7 @@ impl DocumentStore {
             selector_form_states: FxHashMap::default(),
             control_states: FxHashMap::default(),
             selector_focus: Vec::new(),
+            selector_active: Vec::new(),
             selector_focus_visible: true,
             selector_target: None,
             design_mode: false,

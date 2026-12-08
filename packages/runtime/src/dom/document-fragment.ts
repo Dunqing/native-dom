@@ -20,6 +20,7 @@ import { installNodeMixins, parentNodeMembers, Node } from "./node.js";
 import type { Element } from "./element.js";
 import { liveElementChildren } from "../html/script-running.js";
 import { Document } from "../index.js";
+import { removeActiveChildren } from "../events/active-state.js";
 
 export class DocumentFragment extends Node {
   #children: HTMLCollection<Element> | null = null;
@@ -78,6 +79,8 @@ export class DocumentFragment extends Node {
   }
 
   #setInnerHTMLWithContext(html: string, contextId: NodeId | null): void {
+    // A pressed element among the old children stops being :active.
+    removeActiveChildren(this);
     const namespace =
       contextId === null ? undefined : this._document._fragmentContextNamespace(contextId);
     if (!hasMutationObservers(this._document)) {

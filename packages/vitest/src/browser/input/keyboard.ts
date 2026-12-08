@@ -367,8 +367,10 @@ export class Keyboard {
     );
     if (!target.dispatchEvent(keydown)) return;
     // Space activates with modifiers held too (Chromium 158: Shift, Control, Alt, Meta).
-    if (description.key === " " && isButtonLike(target)) {
-      this.#spaceActive = target;
+    if (description.key === " ") {
+      // Its default action makes a button-like control :active until the keyup's.
+      hook?.({ type: "keyActive", target, active: true });
+      if (isButtonLike(target)) this.#spaceActive = target;
     }
     if (!MODIFIERS.includes(description.key) && !NAVIGATION_KEYS.has(description.key)) {
       this.#hooks.otherKey();
@@ -400,9 +402,10 @@ export class Keyboard {
     // Space activates a button, checkbox or radio button on release.
     const armed = description.key === " " ? this.#spaceActive : null;
     if (description.key === " ") this.#spaceActive = null;
-    if (target.dispatchEvent(keyup) && armed === target) {
-      (target as HTMLElement).click();
-    }
+    if (!target.dispatchEvent(keyup)) return;
+    // The keyup's default action ends :active before the click (a cancelled keyup keeps it).
+    if (description.key === " ") userInputHook()?.({ type: "keyActive", target, active: false });
+    if (armed === target) (target as HTMLElement).click();
   }
 
   /** Playwright's keyboard.insertText: an insertText edit with no key events. */

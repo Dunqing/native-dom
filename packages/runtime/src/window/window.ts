@@ -117,6 +117,12 @@ import {
   trustedEvent,
   type WheelEventInit as RuntimeWheelEventInit
 } from "../events/event.js";
+import {
+  keyboardActive,
+  pointerActivePress,
+  pointerActiveRelease,
+  spaceActivates
+} from "../events/active-state.js";
 import { MediaQueryList, MediaQueryListEvent } from "../events/media-query-list.js";
 import { pointerCaptureChange, type PointerCaptureChange } from "../events/pointer-capture.js";
 import { VisualViewport } from "../layout/visual-viewport.js";
@@ -1338,6 +1344,9 @@ export class Window extends EventTarget {
    * Ctrl+V ("clipboard", with the window's own clipboard; resolves when done). And a
    * pointer's pending capture before each of its events ("pointerCapture", with `release`
    * after pointerup), returning which capture events to fire (events/pointer-capture.ts).
+   * And `:active` (events/active-state.ts): a pointer button pressed over `target`
+   * ("pointerActive"; `target` null for a release), and Space's keydown and keyup default
+   * actions on the focused element ("keyActive", returning whether Space activates it).
    */
   [USER_INPUT_SYMBOL](
     input:
@@ -1352,8 +1361,20 @@ export class Window extends EventTarget {
       | { type: "tab"; shift: boolean }
       | { type: "clipboard"; command: ClipboardCommand }
       | { type: "pointerCapture"; pointerId: number; release?: boolean }
+      | { type: "pointerActive"; target: Element | null }
+      | { type: "keyActive"; target: Element; active: boolean }
   ): boolean | "canceled" | void | Promise<void> | PointerCaptureChange {
     const document = this.document;
+    if (input.type === "pointerActive") {
+      if (input.target) pointerActivePress(input.target);
+      else pointerActiveRelease(document);
+      return;
+    }
+    if (input.type === "keyActive") {
+      if (!spaceActivates(input.target)) return false;
+      keyboardActive(input.target, input.active);
+      return true;
+    }
     if (input.type === "pointerCapture") {
       return pointerCaptureChange(document, input.pointerId, input.release);
     }

@@ -1,6 +1,7 @@
 import { getAttributeOf, hasAttributeOf } from "./attribute-access.js";
 import { isShadowIncludingInclusiveAncestor } from "./dom-utils.js";
 import { designModeDocuments, isContentEditableElement } from "./html-helpers.js";
+import { blurActive, removeActive, removeActiveChildren } from "./events/active-state.js";
 import { Event, trustedEvent } from "./events/event.js";
 import { FocusEvent } from "./events/ui-events.js";
 import { HAPPY_DOM_API } from "./internal-symbols.js";
@@ -421,6 +422,7 @@ function retargetToTreeOf(node: Element, scope: Node): Element | null {
 export function blurRemovedFocus(node: Node): boolean {
   // This runs before every removal of `node`, so the removal resets scroll offsets here too.
   resetRemovedScrollOffsets(node, false);
+  removeActive(node);
   const document = node.ownerDocument;
   const focused = document?._activeElementRaw();
   if (!focused || !node.isConnected || !isShadowIncludingInclusiveAncestor(node, focused)) {
@@ -510,6 +512,7 @@ export function blurFocusInDisabledFieldset(fieldset: Element): void {
 export function blurRemovedFocusInChildren(parent: Node): void {
   // This runs before removing every child of `parent`: their scroll offsets go too.
   resetRemovedScrollOffsets(parent, true);
+  removeActiveChildren(parent);
   const focused = parent.ownerDocument?._activeElementRaw();
   if (!focused || !parent.isConnected) {
     return;
@@ -528,6 +531,8 @@ function blurFocusedElement(element: Element, relatedTarget: Element | null): vo
   // A text control the user edited fires change as it loses focus, before blur.
   commitPendingChange(element);
   element.ownerDocument?._setActiveElement(null);
+  // Chromium's <button>, checkbox and radio stop being :active as they lose focus.
+  blurActive(element);
   element.dispatchEvent(trustedEvent(new FocusEvent("blur", { composed: true, relatedTarget })));
   // When a blur handler moved focus, focusout has no relatedTarget (Chromium).
   if (relatedTarget && element.ownerDocument?._activeElementRaw()) {

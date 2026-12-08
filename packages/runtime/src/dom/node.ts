@@ -37,6 +37,7 @@ import { DOMException } from "../errors.js";
 import { addFormNamedProperties } from "../forms.js";
 import { type Event, EventTarget } from "../events/event.js";
 import { getAttributeOf } from "../attribute-access.js";
+import { removeActive } from "../events/active-state.js";
 import { blurRemovedFocus, blurRemovedFocusInChildren } from "../html-interaction.js";
 import type { NodeId } from "../node-id.js";
 import { hasMutationObservers, notifyMutation } from "../mutation.js";
@@ -109,6 +110,8 @@ let nodeMovingWithFocus: Node | null = null;
  * moveBefore(). Returns whether it did, since the listeners can change the tree.
  */
 function blurMovedFocus(node: Node): boolean {
+  // A moved active element stops being :active as a removed one does.
+  if (node !== nodeMovingWithFocus && node.parentNode !== null) removeActive(node);
   return (
     (node.ownerDocument?._activeElementRaw() ?? null) !== null &&
     node !== nodeMovingWithFocus &&
@@ -1036,6 +1039,7 @@ export class Node extends EventTarget {
   _replaceChild<T extends Node>(newChild: Node, oldChild: T): T {
     this.#assertInsertable(newChild, "replaceChild", oldChild, oldChild);
     // The focused element loses focus when it, or an ancestor, is replaced or moved here.
+    if (newChild !== oldChild && oldChild instanceof Node) removeActive(oldChild);
     if (
       newChild !== oldChild &&
       (blurMovedFocus(newChild) || (oldChild instanceof Node && blurRemovedFocus(oldChild)))

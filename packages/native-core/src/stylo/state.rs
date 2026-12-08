@@ -175,6 +175,10 @@ pub(super) fn element_state(
     if focus_within.contains(&id) {
         state |= ElementState::FOCUS_WITHIN;
     }
+    // `:active` is a state, so pressing and releasing restyle the active chain.
+    if store.selector_active_matches(id) {
+        state |= ElementState::ACTIVE;
+    }
     // `:target` is a state, so a fragment change restyles the old and new targets.
     if store.selector_target_matches(id) {
         state |= ElementState::URLTARGET;

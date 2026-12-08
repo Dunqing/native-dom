@@ -332,6 +332,14 @@ impl NativeDocument {
         Ok(())
     }
 
+    /// The elements `:active` matches: the active chain the runtime computed.
+    #[napi]
+    pub fn set_selector_active(&mut self, ids: Vec<i64>) -> Result<()> {
+        let active = ids.into_iter().map(decode_node_id).collect::<Result<_>>()?;
+        self.store.set_selector_active(active);
+        Ok(())
+    }
+
     /// Sets the is value of a customized built-in element, which serialization
     /// writes as an `is` attribute when the element has none.
     #[napi]

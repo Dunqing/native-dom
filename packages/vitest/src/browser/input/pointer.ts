@@ -470,6 +470,8 @@ export function press(target: Element, point: Point, button = 0, clickCount = 1)
   buttonsDown |= buttonBit(button);
   pressedTarget = target;
   const chain = ancestors(target);
+  // The press makes the target's chain :active before pointerdown, as in Chromium.
+  userInputHook()?.({ type: "pointerActive", target });
   const allowed = fire(target, "pointerdown", pointerInit(point, { button }), true);
   mouseHeldBack = !allowed;
   // Popover and dialog light dismiss follow the user's primary pointerdown and pointerup.
@@ -527,6 +529,8 @@ export function release(target: Element, point: Point, button = 0, clickCount = 
   pressedTarget = null;
   const captured = captureTarget;
   const chain = ancestors(target);
+  // Any release clears :active before pointerup, as in Chromium.
+  userInputHook()?.({ type: "pointerActive", target: null });
   fire(target, "pointerup", pointerInit(point, { button }), true);
   if (button === 0) userInputHook()?.({ type: "pointerup", target });
   const heldBack = mouseHeldBack;
