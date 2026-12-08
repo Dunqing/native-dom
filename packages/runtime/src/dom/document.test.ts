@@ -226,7 +226,7 @@ describe("document.title, head and body (HTML, as Chromium)", () => {
     expect(document.title).toBe("");
     const svg = document.implementation.createDocument("http://www.w3.org/2000/svg", "svg");
     svg.title = "hello";
-    expect([svg.title, svg.documentElement.firstChild?.namespaceURI]).toEqual([
+    expect([svg.title, (svg.documentElement.firstChild as Element | null)?.namespaceURI]).toEqual([
       "hello",
       "http://www.w3.org/2000/svg"
     ]);
@@ -281,4 +281,28 @@ describe("document.title, head and body (HTML, as Chromium)", () => {
     const xml = document.implementation.createDocument(null, "root", null);
     expect([xml.body, xml.head]).toEqual([null, null]);
   });
+});
+
+it("has anchors, embeds, plugins, applets and the other Document members Chromium has", () => {
+  const { document } = new Window({
+    html: "<!DOCTYPE html><html><head></head><body></body></html>"
+  });
+  document.body.innerHTML =
+    "<a href=x name=an>1</a><a name=bn>2</a><a href=z>3</a><area href=y><embed><embed name=e>";
+  expect(document.anchors.length).toBe(2);
+  expect(document.anchors).toBe(document.anchors);
+  expect([document.embeds.length, document.plugins === document.embeds]).toEqual([2, true]);
+  expect(document.applets.length).toBe(0);
+  document.body.append(document.createElement("embed"));
+  expect(document.plugins.length).toBe(3);
+  expect(document.lastModified).toMatch(/^\d\d\/\d\d\/\d{4} \d\d:\d\d:\d\d$/);
+  expect([document.fullscreenElement, document.pictureInPictureElement]).toEqual([null, null]);
+  expect([document.rootElement, document.xmlEncoding, document.xmlStandalone]).toEqual([
+    null,
+    null,
+    false
+  ]);
+  expect([document.wasDiscarded, document.prerendering]).toEqual([false, false]);
+  const svg = document.implementation.createDocument("http://www.w3.org/2000/svg", "svg");
+  expect(svg.rootElement).toBe(svg.documentElement);
 });

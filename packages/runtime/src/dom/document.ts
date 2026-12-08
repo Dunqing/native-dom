@@ -642,6 +642,70 @@ export class Document extends Node {
     return "";
   }
 
+  /**
+   * The document's last modification, which a document without a Last-Modified header takes
+   * as now: "MM/DD/YYYY hh:mm:ss" in local time.
+   */
+  get lastModified(): string {
+    const now = new Date();
+    const pad = (value: number) => String(value).padStart(2, "0");
+    return `${pad(now.getMonth() + 1)}/${pad(now.getDate())}/${now.getFullYear()} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+  }
+
+  /** No element is ever shown full screen or picture-in-picture here. */
+  get fullscreenElement(): Element | null {
+    return null;
+  }
+
+  exitFullscreen(): Promise<void> {
+    return Promise.reject(
+      new TypeError("Failed to execute 'exitFullscreen' on 'Document': Not in fullscreen mode")
+    );
+  }
+
+  get pictureInPictureElement(): Element | null {
+    return null;
+  }
+
+  /** The root svg element of an SVG document, else null. */
+  get rootElement(): Element | null {
+    const root = this.documentElement;
+    return root !== null && root.namespaceURI === SVG_NAMESPACE && root.localName === "svg"
+      ? root
+      : null;
+  }
+
+  get xmlEncoding(): string | null {
+    return null;
+  }
+
+  get xmlVersion(): string | null {
+    return this.#contentType === "text/html" ? null : "1.0";
+  }
+
+  get xmlStandalone(): boolean {
+    return false;
+  }
+
+  get wasDiscarded(): boolean {
+    return false;
+  }
+
+  get prerendering(): boolean {
+    return false;
+  }
+
+  hasStorageAccess(): Promise<boolean> {
+    return Promise.resolve(true);
+  }
+
+  // Legacy no-ops HTML keeps.
+  captureEvents(): void {}
+
+  releaseEvents(): void {}
+
+  clear(): void {}
+
   get readyState(): string {
     return this.#readyState;
   }
@@ -775,6 +839,25 @@ export class Document extends Node {
   // from the version-tagged selector cache, so a read after no change costs no native call.
   get links(): HTMLCollection<Element> {
     return this.#selectorCollection("a[href],area[href]", false);
+  }
+
+  /** The a elements with a name attribute. */
+  get anchors(): HTMLCollection<Element> {
+    return this.#selectorCollection("a[name]", false);
+  }
+
+  get embeds(): HTMLCollection<Element> {
+    return this.#selectorCollection("embed", true);
+  }
+
+  /** The same collection as embeds, as in HTML. */
+  get plugins(): HTMLCollection<Element> {
+    return this.embeds;
+  }
+
+  /** Always empty: no element is an applet any more. */
+  get applets(): HTMLCollection<Element> {
+    return this.#selectorCollection(":not(*)", true);
   }
 
   get forms(): HTMLCollection<HTMLFormElement> {
