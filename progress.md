@@ -912,3 +912,4 @@
 - 2026-12-08 22:03 r8 (dispatcher): started review t470 (session_018ogydY6v4vG6Z9hVW9dEiH). Running t464, t456, t470 (3/3); next t471-t473, t466-t469, t462.
 - 2026-12-08 22:12 r8 (dispatcher): review t456 done (0 must-fix, 3 minor -> backlog.md). Claimed review t471.
 - 2026-12-08 22:13 r8 (dispatcher): started review t471 (session_018ogydbUwiKDVmCqaxQr6BT). Running t464, t470, t471 (3/3).
+- 2026-12-08 22:17 r8 (dispatcher): review t470 done (0 must-fix, 5 minor -> backlog.md). Claimed review t472.
