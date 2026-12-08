@@ -20,6 +20,7 @@ use link_mirror::LinkMirror;
 mod mutation;
 mod node_iterators;
 mod ranges;
+mod sheet_owners;
 mod slots;
 mod traversal;
 pub(crate) use traversal::TreeOrder;
@@ -226,6 +227,10 @@ pub struct DocumentStore {
     /// changed. Style elements use it to skip re-reading their text.
     children_stamps: FxHashMap<NodeId, u64>,
     children_stamp_counter: u64,
+    /// Sheet owners as the runtime's sheet collection last saw them (`sheet_owners`).
+    sheet_owners: sheet_owners::SheetOwners,
+    /// How many times a `slot` or `name` attribute changed, which slot assignment reads.
+    slot_attribute_changes: u64,
     /// Advances on changes layout reads outside computed styles: child lists, text
     /// data, control values, element namespaces and the attributes in
     /// `layout_reads_attribute`. Attribute writes no style or layout reads (`aria-*`,
@@ -391,6 +396,8 @@ impl DocumentStore {
             node_iterators: NodeIterators::default(),
             children_stamps: FxHashMap::default(),
             children_stamp_counter: 0,
+            sheet_owners: sheet_owners::SheetOwners::default(),
+            slot_attribute_changes: 0,
             layout_version: 0,
             #[cfg(feature = "stylo")]
             style_log: StyleLog::new(),
@@ -471,6 +478,8 @@ impl DocumentStore {
             node_iterators: NodeIterators::default(),
             children_stamps: FxHashMap::default(),
             children_stamp_counter: 0,
+            sheet_owners: sheet_owners::SheetOwners::default(),
+            slot_attribute_changes: 0,
             layout_version: 0,
             #[cfg(feature = "stylo")]
             style_log: StyleLog::new(),
@@ -988,6 +997,11 @@ impl DocumentStore {
             return None;
         }
         self.shadow_hosts.get(&root).copied()
+    }
+
+    /// A value that changes whenever a `slot` or `name` attribute changes.
+    pub(crate) fn slot_attribute_changes(&self) -> u64 {
+        self.slot_attribute_changes
     }
 
     #[cfg(feature = "stylo")]

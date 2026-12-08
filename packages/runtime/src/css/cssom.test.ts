@@ -1104,3 +1104,103 @@ describe("CSSOM rule lists and rule interfaces as in Chromium", () => {
     expect(CSS.supports("--x", "")).toBe(false);
   });
 });
+
+describe("style sheets after mutations that leave their owners alone", () => {
+  // The runtime collects sheets again only when a style, link, base or meta element
+  // connects, disconnects, moves or changes (native-core's sheet owners), not after
+  // every mutation.
+  const color = (window: Window, element: Parameters<Window["getComputedStyle"]>[0]) =>
+    window.getComputedStyle(element).color;
+  const stats = (window: Window) =>
+    (window.document as unknown as { _native: { styloStats(): number[] } })._native.styloStats();
+
+  it("sees style changes in the document and in shadow trees", () => {
+    const window = new Window({
+      html: `<style id=s>p { color: rgb(1, 1, 1) }</style><p id=t>x</p><div id=light></div><div id=host></div>`
+    });
+    const document = window.document;
+    const t = document.getElementById("t")!;
+    const light = document.getElementById("light")!;
+    const host = document.getElementById("host")!;
+    const root = host.attachShadow({ mode: "open" });
+    root.innerHTML = `<style>p { color: rgb(2, 2, 2) }</style><p>in</p>`;
+    const inner = root.querySelector("p")!;
+    expect(color(window, t)).toBe("rgb(1, 1, 1)");
+    expect(color(window, inner)).toBe("rgb(2, 2, 2)");
+
+    // Unrelated mutations, then a style's text in each tree.
+    t.className = "a";
+    light.append(document.createElement("b"));
+    expect(color(window, t)).toBe("rgb(1, 1, 1)");
+    document.getElementById("s")!.textContent = "p { color: rgb(3, 3, 3) }";
+    root.querySelector("style")!.firstChild!.textContent = "p { color: rgb(4, 4, 4) }";
+    expect(color(window, t)).toBe("rgb(3, 3, 3)");
+    expect(color(window, inner)).toBe("rgb(4, 4, 4)");
+
+    // A style inside an inserted subtree, then moved into the shadow tree before the
+    // other one, which now wins.
+    const wrapper = document.createElement("section");
+    wrapper.innerHTML = "<style>p { color: rgb(5, 5, 5) }</style>";
+    light.append(wrapper);
+    expect(color(window, t)).toBe("rgb(5, 5, 5)");
+    root.prepend(wrapper.firstChild!);
+    expect(color(window, t)).toBe("rgb(3, 3, 3)");
+    expect(color(window, inner)).toBe("rgb(4, 4, 4)");
+    root.append(root.querySelector("style")!);
+    expect(color(window, inner)).toBe("rgb(5, 5, 5)");
+
+    // An owner's attribute; a host leaving and coming back.
+    document.getElementById("s")!.setAttribute("media", "print");
+    expect(color(window, t)).toBe("rgb(0, 0, 0)");
+    host.remove();
+    root.querySelectorAll("style")[1].remove();
+    light.append(host);
+    expect(color(window, inner)).toBe("rgb(4, 4, 4)");
+    window.close();
+  });
+
+  it("follows a meta color scheme changed after a style read", () => {
+    const window = new Window({
+      html: `<meta name=color-scheme content=light><style>p { color: CanvasText }</style><p id=t>x</p>`
+    });
+    const t = window.document.getElementById("t")!;
+    expect(color(window, t)).toBe("rgb(0, 0, 0)");
+    t.className = "a";
+    window.document.querySelector("meta")!.setAttribute("content", "dark");
+    const dark = new Window({
+      html: `<meta name=color-scheme content=dark><style>p { color: CanvasText }</style><p id=t>x</p>`
+    });
+    expect(color(window, t)).toBe(color(dark, dark.document.getElementById("t")!));
+    expect(color(window, t)).not.toBe("rgb(0, 0, 0)");
+    dark.close();
+    window.close();
+  });
+
+  it("doesn't restyle shadow trees or assign slots after an unrelated change", () => {
+    const window = new Window({ html: `<p id=t>x</p><div id=light></div><div id=hosts></div>` });
+    const document = window.document;
+    for (let index = 0; index < 20; index++) {
+      const host = document.createElement("x-card");
+      host.attachShadow({ mode: "open" }).innerHTML =
+        "<style>:host { display: block }</style><div><slot></slot></div>";
+      host.append(document.createElement("i"));
+      document.getElementById("hosts")!.append(host);
+    }
+    const t = document.getElementById("t")!;
+    const light = document.getElementById("light")!;
+    color(window, t);
+    const before = stats(window);
+    for (let index = 0; index < 4; index++) {
+      t.className = index & 1 ? "a" : "b";
+      color(window, t);
+      light.append(document.createElement("b"));
+      color(window, t);
+    }
+    const after = stats(window);
+    // [flushes, sync ms, traversal ms, restyles, slot assignments]
+    expect(after[0] - before[0]).toBe(8);
+    expect(after[3]).toBe(before[3]);
+    expect(after[4]).toBe(before[4]);
+    window.close();
+  });
+});

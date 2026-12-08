@@ -1,5 +1,6 @@
 //! Syncing the engine's per-element side table with the store, and slot assignment.
 
+use crate::document::StyleChange;
 use crate::stylo::dom::{Entry, StyNode};
 use crate::stylo::state::{
     apply_attrs, changed_attr_names, derive_from_attrs, element_state, snapshot_attrs,
@@ -735,10 +736,62 @@ impl StyleEngine {
         self.mark_ancestors_dirty(store, id);
     }
 
+    /// Whether this flush's changes can change slot assignment: a host's or shadow tree's
+    /// child list (attaching a shadow root counts as the host's), any `slot` or `name`
+    /// attribute (the style log doesn't name attributes), or a host connected or
+    /// disconnected. Other changes
+    /// keep last flush's assignment, which `assign_slots` would rebuild walking every
+    /// shadow tree.
+    pub(super) fn slots_may_have_changed(
+        &mut self,
+        store: &DocumentStore,
+        changes: &[StyleChange],
+        full: bool,
+    ) -> bool {
+        if store.shadow_hosts().next().is_none() {
+            // Nothing to assign; an assignment from before (hosts freed) stays harmless
+            // until a host exists again, which a child list change then signals.
+            return !self.shadow.assigned.is_empty() || !self.shadow.slots.is_empty();
+        }
+        if full || store.slot_attribute_changes() != self.shadow_slot_attributes {
+            return true;
+        }
+        let mut light_tree_changed = false;
+        for change in changes {
+            match *change {
+                StyleChange::Children(parent) => {
+                    if store.shadow_root_of(parent).is_some() || in_shadow_tree(store, parent) {
+                        return true;
+                    }
+                    light_tree_changed = true;
+                }
+                // `slot` and `name` attributes are checked above.
+                StyleChange::Attributes(_) | StyleChange::State(_) => {}
+            }
+        }
+        light_tree_changed && self.connected_hosts(store) != self.shadow_connected_hosts
+    }
+
+    /// The connected shadow hosts as a count and a wrapping sum of their hashed ids.
+    pub(super) fn connected_hosts(&self, store: &DocumentStore) -> (usize, u64) {
+        let mut count = 0;
+        let mut sum = 0u64;
+        for (host, _) in store.shadow_hosts() {
+            if is_connected(store, host) {
+                count += 1;
+                let mut hasher = rustc_hash::FxHasher::default();
+                std::hash::Hash::hash(&host, &mut hasher);
+                sum = sum.wrapping_add(std::hash::Hasher::finish(&hasher));
+            }
+        }
+        (count, sum)
+    }
+
     /// Assigns each host's children to its shadow tree's slots by name, and returns the
     /// nodes whose slot changed and the slots whose nodes changed, for the caller to
     /// restyle once the sync is done. Manual slot assignment is not supported.
     pub(super) fn assign_slots(&mut self, store: &DocumentStore) -> Vec<NodeId> {
+        self.stats.slot_assignments += 1;
         let mut assigned = rustc_hash::FxHashMap::default();
         let mut slots: rustc_hash::FxHashMap<NodeId, Vec<NodeId>> =
             rustc_hash::FxHashMap::default();
@@ -819,9 +872,20 @@ impl StyleEngine {
             .collect();
         self.shadow.assigned = assigned;
         self.shadow.slots = slots;
+        self.shadow_connected_hosts = self.connected_hosts(store);
+        self.shadow_slot_attributes = store.slot_attribute_changes();
         moved.extend(changed_slots);
         moved
     }
+}
+
+/// Whether `id` is in a shadow tree (its root is a shadow root).
+fn in_shadow_tree(store: &DocumentStore, id: NodeId) -> bool {
+    let mut root = id;
+    while let Some(parent) = store.node(root).ok().and_then(|node| node.parent) {
+        root = parent;
+    }
+    store.shadow_host_of(root).is_some()
 }
 
 /// Whether `node` has no element children and no child text with data, which `:empty`

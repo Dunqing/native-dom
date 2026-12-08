@@ -107,6 +107,13 @@ pub struct StyleEngine {
     /// How many flushes recomputed every form state, which tests check.
     form_sweeps: u64,
     shadow_sources: rustc_hash::FxHashMap<NodeId, Vec<String>>,
+    /// The sheets last given to each shadow root, with the generations they had, so the
+    /// same sheets given again change nothing (`set_shadow_stylesheets`).
+    shadow_sheets: rustc_hash::FxHashMap<NodeId, Vec<EngineSheet>>,
+    /// The connected shadow hosts at the last slot assignment (`connected_hosts`).
+    shadow_connected_hosts: (usize, u64),
+    /// The store's `slot_attribute_changes` at the last slot assignment.
+    shadow_slot_attributes: u64,
     /// Shadow roots whose stylesheets changed since the last flush.
     shadow_sheets_changed: Vec<NodeId>,
     /// How many syncs found an element's inputs changed, which the verify mode checks.
@@ -131,6 +138,8 @@ pub struct EngineStats {
     pub restyles: u64,
     pub sync_ns: u64,
     pub traverse_ns: u64,
+    /// Flushes that rebuilt slot assignment (`assign_slots`).
+    pub slot_assignments: u64,
 }
 
 impl StyleEngine {
@@ -176,6 +185,7 @@ impl StyleEngine {
             let is_freed = |root: &NodeId| freed.contains(&(root.index() as u32));
             self.shadow.styles.retain(|root, _| !is_freed(root));
             self.shadow_sources.retain(|root, _| !is_freed(root));
+            self.shadow_sheets.retain(|root, _| !is_freed(root));
         }
     }
 
@@ -246,6 +256,9 @@ impl StyleEngine {
             form_sweeps: 0,
             focus_within: Vec::new(),
             shadow_sources: rustc_hash::FxHashMap::default(),
+            shadow_sheets: rustc_hash::FxHashMap::default(),
+            shadow_connected_hosts: (0, 0),
+            shadow_slot_attributes: 0,
             shadow_sheets_changed: Vec::new(),
             sync_changes: 0,
             verify_changed: None,
@@ -411,8 +424,29 @@ impl StyleEngine {
         self.shadow_sources.insert(root, sources);
     }
 
-    /// Replaces the stylesheets of the shadow root `root` with CSSOM sheets.
+    /// Replaces the stylesheets of the shadow root `root` with CSSOM sheets. The same
+    /// sheets as last time, unchanged since, change nothing: the runtime gives a root its
+    /// sheets again whenever it can't tell they are the same.
     pub fn set_shadow_stylesheets(&mut self, root: NodeId, sheets: Vec<SheetHandle>) {
+        let unchanged = self.shadow_sheets.get(&root).is_some_and(|have| {
+            have.len() == sheets.len()
+                && have.iter().zip(&sheets).all(|(have, state)| {
+                    std::rc::Rc::ptr_eq(&have.state, state)
+                        && have.seen == state.generation.get()
+                        && have.seen_declarations == state.declarations.get()
+                        && have.segments.len() == state.segments.borrow().len()
+                        && have
+                            .segments
+                            .iter()
+                            .zip(state.segments.borrow().iter())
+                            .all(|(a, b)| Arc::ptr_eq(a, b))
+                })
+        });
+        if unchanged && self.shadow.styles.contains_key(&root) {
+            return;
+        }
+        self.shadow_sheets
+            .insert(root, sheets.iter().cloned().map(EngineSheet::of).collect());
         let guard = self.shared.lock.read();
         let mut styles = style::author_styles::AuthorStyles::new();
         for state in sheets {
@@ -500,7 +534,11 @@ impl StyleEngine {
         // Slots first: the sync walks flat parents (`mark_ancestors_dirty`), and last
         // flush's assignment can make them a cycle once a slotted node moved (it can
         // now wrap its former host).
-        let slots_moved = self.assign_slots(store);
+        let slots_moved = if self.slots_may_have_changed(store, &changes, full) {
+            self.assign_slots(store)
+        } else {
+            Vec::new()
+        };
         // The lookups shared by form states are made afresh for this flush's store.
         self.form_cache = forms::FormCache::default();
         let mut form_changed = false;

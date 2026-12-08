@@ -71,6 +71,9 @@ export interface StyloBinding {
   styloQueueSheet(sheet: NativeStyleSheet): void;
   styloApplySheets(width: number, height: number, keep: number): void;
   styloApplyShadowSheets(rootId: number): void;
+  // Which elements sheets come from (see `sheetOwnerChanges`).
+  styloSheetOwnerAttributes(): number;
+  styloSheetOwnerChanges(): number[];
   // `pseudo` names a pseudo-element of the element, as getComputedStyle's pseudoElt does.
   styloComputedValue(id: number, property: string, version: number, pseudo?: string): string | null;
   styloComputedAll(id: number, version: number, pseudo?: string): string[] | null;
@@ -246,7 +249,12 @@ interface DocumentShadowRoots {
   attached: number;
 }
 const styloShadowRoots = new WeakMap<object, DocumentShadowRoots>();
-const styloPushedShadowSheets = new WeakMap<ShadowRoot, { key: string; sheets: CSSStyleSheet[] }>();
+// Per shadow root: its style and link elements, and the sheets last pushed with the CSS
+// version and media settings they were read under.
+const styloPushedShadowSheets = new WeakMap<
+  ShadowRoot,
+  { key: string; owners: Element[]; sheets: CSSStyleSheet[] }
+>();
 
 /**
  * Hands `sheets` to the engine. It keeps the first `keep` sheets it has (the caller
@@ -293,15 +301,33 @@ interface AdoptedSheetsOwner {
   _adoptedSheets(): readonly CSSStyleSheet[];
 }
 
+/**
+ * Pushes the sheets of the document's shadow roots that may have changed: with `all`,
+ * every root's (the CSS version, the media or a sheet owner's attributes changed);
+ * otherwise the roots never pushed and those whose sheet owners changed (`changedTrees`,
+ * native ids). A root's style and link elements are kept until its owners change.
+ */
 function pushShadowSheets(
   binding: StyloBinding,
   document: object,
-  treeVersion: number,
-  view: MediaView | null
+  view: MediaView | null,
+  all: boolean,
+  changedTrees: readonly number[]
 ): void {
   const shadowRoots = styloShadowRoots.get(document);
   if (!shadowRoots) {
     return;
+  }
+  if (changedTrees.length > 0) {
+    // Forget the changed roots' elements first, so a push that throws can't leave one
+    // with elements the store no longer reports as changed.
+    const changed = new Set(changedTrees);
+    for (const reference of shadowRoots.roots) {
+      const root = reference.deref();
+      if (root && changed.has((root as unknown as { _nativeId: number })._nativeId)) {
+        styloPushedShadowSheets.delete(root);
+      }
+    }
   }
   for (const reference of shadowRoots.roots) {
     const root = reference.deref();
@@ -310,8 +336,15 @@ function pushShadowSheets(
       shadowRoots.roots.delete(reference);
       continue;
     }
+    const rootId = (root as unknown as { _nativeId: number })._nativeId;
+    const pushed = styloPushedShadowSheets.get(root);
+    const ownersChanged = pushed === undefined;
+    if (!all && !ownersChanged) {
+      continue;
+    }
+    const owners = ownersChanged ? [...root.querySelectorAll("style,link")] : pushed.owners;
     const candidates: CSSStyleSheet[] = [];
-    for (const element of root.querySelectorAll("style,link")) {
+    for (const element of owners) {
       const sheet = styleSheetForElement(element);
       if (sheet) {
         candidates.push(sheet);
@@ -320,14 +353,14 @@ function pushShadowSheets(
     const adopted = (root as unknown as AdoptedSheetsOwner)._adoptedSheets();
     const sheets = activeSheets(candidates, adopted, view, null);
     // Take the key after reading the sheets: reading a <style> element's sheet can
-    // reparse it, which changes the CSS version.
-    const key = `${cssMutationVersion()}:${treeVersion}:${styloMediaSettings}`;
-    const pushed = styloPushedShadowSheets.get(root);
+    // reparse it, which changes the CSS version. A changed text gives a new sheet.
+    const key = `${cssMutationVersion()}:${styloMediaSettings}`;
     if (
       pushed?.key === key &&
       pushed.sheets.length === sheets.length &&
       pushed.sheets.every((sheet, index) => sheet === sheets[index])
     ) {
+      pushed.owners = owners;
       continue;
     }
     // Sheets parsed under other device settings evaluate their media again, which
@@ -335,10 +368,10 @@ function pushShadowSheets(
     for (const sheet of sheets) {
       sheet._applyMediaSettings();
     }
-    const rootId = (root as unknown as { _nativeId: number })._nativeId;
     pushSheetsTo(binding, sheets, 0, () => binding.styloApplyShadowSheets(rootId));
     styloPushedShadowSheets.set(root, {
-      key: `${cssMutationVersion()}:${treeVersion}:${styloMediaSettings}`,
+      key: `${cssMutationVersion()}:${styloMediaSettings}`,
+      owners,
       sheets
     });
     bumpRenderInputs();
@@ -435,37 +468,25 @@ function sheetApplies(sheet: CSSStyleSheet, view: MediaView | null): boolean {
 /**
  * What the sheets last pushed for a document were read from. Until one of these changes,
  * the document and its shadow roots have the same sheets, so styloBindingFor skips
- * collecting them: owner elements change only with a mutation, sheet contents and whether
- * a sheet applies (`disabled`, media, title) with the CSS version, media queries with the
- * viewport. Assigning or changing an adoptedStyleSheets list also bumps the CSS version.
+ * collecting them: sheet contents and whether a sheet applies (`disabled`, media, title)
+ * change with the CSS version or a sheet owner's attributes, media queries with the
+ * viewport, and owner elements and a <style>'s text only with the tree, which the store
+ * then checks (`styloSheetOwnerChanges`), so other mutations collect nothing. Assigning or
+ * changing an adoptedStyleSheets list also bumps the CSS version.
  */
 interface StyloSheetInputs {
   binding: StyloBinding;
   mutationVersion: number;
+  // The tree version the store last checked the sheet owners at.
+  treeVersion: number;
+  ownerAttributes: number;
   cssVersion: number;
   viewport: string;
   shadowRoots: number;
 }
 
 const styloSheetInputs = new WeakMap<object, StyloSheetInputs>();
-
-function sheetInputsCurrent(
-  inputs: StyloSheetInputs,
-  binding: StyloBinding,
-  document: Document,
-  viewport: string
-): boolean {
-  if (
-    inputs.mutationVersion !== document._mutationVersion() ||
-    inputs.cssVersion !== cssMutationVersion() ||
-    inputs.viewport !== viewport ||
-    inputs.binding !== binding ||
-    inputs.shadowRoots !== (styloShadowRoots.get(document)?.attached ?? 0)
-  ) {
-    return false;
-  }
-  return true;
-}
+const noTrees: readonly number[] = [];
 
 // Advances whenever the engine is given something besides the document's tree that can
 // change styles or layout: stylesheets, the animation timeline, Web Animations effects
@@ -658,25 +679,77 @@ export function styloBindingFor(element: Element): StyloBinding | null {
   // The inputs' key: a device settings change evaluates the sheets' media again (below).
   const viewport = styloMediaSettings === 0 ? size : `${size}:${styloMediaSettings}`;
   const known = styloSheetInputs.get(document);
-  if (known && sheetInputsCurrent(known, binding, document, viewport)) {
+  const mutationVersion = document._mutationVersion();
+  const attached = styloShadowRoots.get(document)?.attached ?? 0;
+  // Whether every tree's sheets may have changed, not just those whose owners did.
+  const all =
+    known === undefined ||
+    known.binding !== binding ||
+    known.cssVersion !== cssMutationVersion() ||
+    known.viewport !== viewport;
+  if (!all && known.mutationVersion === mutationVersion && known.shadowRoots === attached) {
     syncWebAnimations(document, binding);
     return binding;
   }
+  // A mutation: only one to a sheet owner or the tree can change the sheets.
+  const treeVersion = document._treeVersion();
+  const ownerAttributes = binding.styloSheetOwnerAttributes();
+  const allTrees = all || known.ownerAttributes !== ownerAttributes;
   if (renderingDisposed.has(document)) {
     return null;
   }
+  // The trees whose style and link elements (or a <style>'s text) changed. The store
+  // compares with its last check, so check whenever the tree changed, also when every
+  // tree is collected anyway.
+  const changedTrees =
+    known?.binding === binding && known.treeVersion === treeVersion
+      ? noTrees
+      : binding.styloSheetOwnerChanges();
+  if (!allTrees && changedTrees.length === 0 && known.shadowRoots === attached) {
+    known.mutationVersion = mutationVersion;
+    known.treeVersion = treeVersion;
+    syncWebAnimations(document, binding);
+    return binding;
+  }
   const inputs: StyloSheetInputs = {
     binding,
-    mutationVersion: 0,
+    mutationVersion,
+    treeVersion,
+    ownerAttributes,
     cssVersion: 0,
     viewport,
-    shadowRoots: styloShadowRoots.get(document)?.attached ?? 0
+    shadowRoots: attached
   };
+  // The store reported these changes once: if a push below throws, the next read
+  // collects every tree, and the changed roots' elements again.
+  styloSheetInputs.delete(document);
+  const mediaView = mediaViewOf(document);
+  if (allTrees || changedTrees.includes(document._documentNodeId())) {
+    pushDocumentSheets(binding, document, mediaView, viewport, size, width, height);
+  }
+  pushShadowSheets(binding, document, mediaView, allTrees, changedTrees);
+  // Reading the sheets can reparse a <style> element's text, so take the versions after.
+  inputs.mutationVersion = document._mutationVersion();
+  inputs.cssVersion = cssMutationVersion();
+  styloSheetInputs.set(document, inputs);
+  syncWebAnimations(document, binding);
+  return binding;
+}
+
+/** Pushes the document's own sheets (its style and link elements and adopted sheets). */
+function pushDocumentSheets(
+  binding: StyloBinding,
+  document: Document,
+  mediaView: MediaView | null,
+  viewport: string,
+  size: string,
+  width: number,
+  height: number
+): void {
   // The sheets as the document owns them, not through `document.styleSheets`, which a
   // test can replace.
   const owned = document._ownedStyleSheets();
   const adopted = (document as unknown as AdoptedSheetsOwner)._adoptedSheets();
-  const mediaView = mediaViewOf(document);
   const sheets = activeSheets(owned, adopted, mediaView, document);
   const sheetsKey = `${cssMutationVersion()}:${viewport}`;
   const pushed = styloPushedSheets.get(document);
@@ -724,18 +797,6 @@ export function styloBindingFor(element: Element): StyloBinding | null {
       }
     }
   }
-  pushShadowSheets(
-    binding,
-    document,
-    (document as unknown as { _treeVersion(): number })._treeVersion(),
-    mediaView
-  );
-  // Reading the sheets can reparse a <style> element's text, so take the versions after.
-  inputs.mutationVersion = document._mutationVersion();
-  inputs.cssVersion = cssMutationVersion();
-  styloSheetInputs.set(document, inputs);
-  syncWebAnimations(document, binding);
-  return binding;
 }
 
 // Per document: the effects native-core has registered (id to native version, and the

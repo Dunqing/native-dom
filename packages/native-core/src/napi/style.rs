@@ -47,6 +47,24 @@ impl NativeDocument {
         Ok(())
     }
 
+    /// A value that changes whenever an attribute of a sheet owner (style, link, base or
+    /// meta element) changes.
+    #[napi]
+    pub fn stylo_sheet_owner_attributes(&self) -> f64 {
+        self.store.sheet_owner_attributes() as f64
+    }
+
+    /// The trees (the document or shadow roots, by node id) whose sheet owners changed
+    /// since the last call; empty when none did.
+    #[napi]
+    pub fn stylo_sheet_owner_changes(&mut self) -> Vec<f64> {
+        self.store
+            .sheet_owner_changes()
+            .into_iter()
+            .map(|root| encode_node_id(root) as f64)
+            .collect()
+    }
+
     /// Sets the document timeline's time, in milliseconds, that CSS animations and
     /// transitions run on. The next computed-style read or animation tick applies it.
     #[napi]
@@ -451,7 +469,7 @@ impl NativeDocument {
         })
     }
 
-    /// Spike: `[flushes, sync ms, traversal ms]`.
+    /// Spike: `[flushes, sync ms, traversal ms, restyles, slot assignments]`.
     #[napi]
     pub fn stylo_stats(&self) -> Vec<f64> {
         self.stylo.as_ref().map_or_else(Vec::new, |e| {
@@ -459,6 +477,8 @@ impl NativeDocument {
                 e.stats.flushes as f64,
                 e.stats.sync_ns as f64 / 1e6,
                 e.stats.traverse_ns as f64 / 1e6,
+                e.stats.restyles as f64,
+                e.stats.slot_assignments as f64,
             ]
         })
     }

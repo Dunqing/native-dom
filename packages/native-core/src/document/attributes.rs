@@ -74,6 +74,10 @@ impl DocumentStore {
 
         self.bump_mutation();
         self.note_attribute_changed(name);
+        self.note_sheet_owner_attribute(element_id);
+        if name == "slot" || name == "name" {
+            self.slot_attribute_changes += 1;
+        }
         #[cfg(feature = "stylo")]
         self.note_style_attributes(element_id);
         if let Some(old) = slot_attribute {
@@ -170,6 +174,10 @@ impl DocumentStore {
 
         self.bump_mutation();
         self.note_attribute_changed(name);
+        self.note_sheet_owner_attribute(element_id);
+        if name == "slot" || name == "name" {
+            self.slot_attribute_changes += 1;
+        }
         #[cfg(feature = "stylo")]
         self.note_style_attributes(element_id);
         if let Some(old) = slot_attribute {

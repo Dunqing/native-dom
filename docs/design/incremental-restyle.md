@@ -157,6 +157,28 @@ the flush free would not move browser-mode wall time measurably.
   An incremental flush after one attribute change fell from 35.5 to 20
   allocator calls (verify off; the rest is the snapshot and Stylo's traversal
   context).
+- **Sheets are collected again only when their owners change.** A style read
+  used to collect the document's sheets after any mutation, walking every
+  `<style>` and `<link>`, and after a tree change pushed every shadow root's
+  sheets again, which restyled every host's subtree and rebuilt slot
+  assignment. Now the store tracks sheet owners (`style`, `link`, `base` and
+  `meta` elements, `document/sheet_owners.rs`): a counter moves when an owner's
+  attribute changes, and after a tree change a native check reports the trees
+  (the document or shadow roots) whose owners were inserted, removed or moved,
+  or whose `<style>` text changed. It reads the tag index, and an owner's
+  signature includes its ancestors' child-list stamps (a move that reorders
+  owners changes one), so it costs the owners and their depth, not the
+  document's size. The runtime collects only those trees, or every tree
+  when the CSS version, the viewport or an owner's attributes changed. The
+  engine ignores the same sheets pushed again to a shadow root, and assigns
+  slots only when a flush's changes can move a node (a host's or shadow tree's
+  child list, a `slot` or `name` attribute, a host connecting or
+  disconnecting). With 200 shadow hosts, a class toggle and a read fell from
+  about 1000 to 14 µs, and an unrelated append or remove and a read from 3.3 ms
+  to 26 µs; with 800 `<style>` elements a class toggle and a read fell from 360
+  to 17 µs (t251's `bench/bench2.mjs` on the research branch, medians of 3
+  alternating runs against a8f033e, release binding). mui-material and
+  tanstack-lit-query wall times didn't change.
 - **getComputedStyle of a running pseudo-element transition.** For `::before`
   and `::after`, `getComputedStyle` reads the style the traversal stored, which
   holds the transition's current value, as Chromium reports; it resolves on

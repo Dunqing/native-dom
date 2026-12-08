@@ -2942,3 +2942,110 @@ fn firefox_profile_styles() {
     assert!(!supports("(corner-shape: round)", None));
     assert!(supports("(text-box-trim: trim-both)", None));
 }
+
+#[test]
+fn the_same_shadow_sheets_again_restyle_nothing() {
+    let mut store = parse_html_document("<div id=host></div>").unwrap();
+    let host = elements(&store)
+        .into_iter()
+        .find(|n| {
+            matches!(&store.node(*n).unwrap().kind, NodeKind::Element(e)
+                if e.attributes.get("id") == Some("host"))
+        })
+        .unwrap();
+    let root = store.create_document_fragment();
+    let inner = store.create_element("p");
+    store.append_child(root, inner).unwrap();
+    store.attach_shadow_root(host, root).unwrap();
+    let mut engine = StyleEngine::new(1024, 768);
+    let mut sheet = super::sheets::CssomSheet::new("p { height: 4px }");
+    engine.set_shadow_stylesheets(root, vec![super::sheet_handle(&sheet)]);
+    engine.flush(&mut store, 0.0);
+    assert_eq!(
+        engine.value(&store, inner, "height").as_deref(),
+        Some("4px")
+    );
+    let restyles = engine.stats.restyles;
+
+    // The runtime gives every root its sheets again after a change it can't see into.
+    engine.set_shadow_stylesheets(root, vec![super::sheet_handle(&sheet)]);
+    engine.flush(&mut store, 0.0);
+    assert_eq!(engine.stats.restyles, restyles);
+
+    // A rule inserted since is a change.
+    sheet.insert_rule(&[], 1, "p { width: 5px }").unwrap();
+    engine.set_shadow_stylesheets(root, vec![super::sheet_handle(&sheet)]);
+    engine.flush(&mut store, 0.0);
+    assert_eq!(engine.value(&store, inner, "width").as_deref(), Some("5px"));
+    assert!(engine.stats.restyles > restyles);
+
+    // So are other sheets, and none.
+    engine.set_shadow_stylesheets(root, Vec::new());
+    engine.flush(&mut store, 0.0);
+    assert_eq!(
+        engine.value(&store, inner, "height").as_deref(),
+        Some("auto")
+    );
+}
+
+#[test]
+fn slot_assignment_waits_for_changes_that_can_move_nodes() {
+    let mut store =
+        parse_html_document("<div id=light class=a></div><div id=host><b slot=x></b></div>")
+            .unwrap();
+    let by_id = |store: &DocumentStore, id: &str| {
+        elements(store)
+            .into_iter()
+            .find(|n| {
+                matches!(&store.node(*n).unwrap().kind, NodeKind::Element(e)
+                    if e.attributes.get("id") == Some(id))
+            })
+            .unwrap()
+    };
+    let (light, host) = (by_id(&store, "light"), by_id(&store, "host"));
+    let b = store.node(host).unwrap().first_child.unwrap();
+    let root = store.create_document_fragment();
+    let slot = store.create_element("slot");
+    store.set_attribute(slot, "name", "x").unwrap();
+    store.append_child(root, slot).unwrap();
+    store.attach_shadow_root(host, root).unwrap();
+    let mut engine = StyleEngine::new(1024, 768);
+    engine.flush(&mut store, 0.0);
+    assert_eq!(engine.shadow.assigned.get(&b), Some(&slot));
+    let assignments = engine.stats.slot_assignments;
+
+    // A class elsewhere, a node appended and removed outside any host: nothing moves.
+    store.set_attribute(light, "class", "b").unwrap();
+    engine.flush(&mut store, 0.0);
+    let extra = store.create_element("i");
+    store.append_child(light, extra).unwrap();
+    engine.flush(&mut store, 0.0);
+    store.remove_child(light, extra).unwrap();
+    engine.flush(&mut store, 0.0);
+    // Nor does a class on a slotted node.
+    store.set_attribute(b, "class", "c").unwrap();
+    engine.flush(&mut store, 0.0);
+    assert_eq!(engine.stats.slot_assignments, assignments);
+
+    // A host's child's slot attribute, a slot's name, a shadow tree's child list and a
+    // host leaving the document each assign again.
+    store.set_attribute(b, "slot", "y").unwrap();
+    engine.flush(&mut store, 0.0);
+    assert_eq!(engine.shadow.assigned.get(&b), None);
+    store.set_attribute(slot, "name", "y").unwrap();
+    engine.flush(&mut store, 0.0);
+    assert_eq!(engine.shadow.assigned.get(&b), Some(&slot));
+    let other = store.create_element("slot");
+    store.set_attribute(other, "name", "y").unwrap();
+    store.insert_before(root, other, Some(slot)).unwrap();
+    engine.flush(&mut store, 0.0);
+    assert_eq!(engine.shadow.assigned.get(&b), Some(&other));
+    let parent = store.node(host).unwrap().parent.unwrap();
+    store.remove_child(parent, host).unwrap();
+    engine.flush(&mut store, 0.0);
+    assert_eq!(engine.shadow.assigned.get(&b), None);
+    store.append_child(light, host).unwrap();
+    engine.flush(&mut store, 0.0);
+    assert_eq!(engine.shadow.assigned.get(&b), Some(&other));
+    assert_eq!(engine.stats.slot_assignments, assignments + 5);
+}
