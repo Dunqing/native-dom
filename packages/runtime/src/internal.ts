@@ -8,6 +8,8 @@ export { checkLayoutBinding } from "./layout/layout.js";
 export { hostLazyGlobalNames, isUntouchedHostGlobal } from "./host-globals.js";
 export { inputDateIsoWeek, inputIsoWeekDate, sanitizeInputValue } from "./input-values.js";
 export {
+  allowTestAssignments,
+  clearTestAssignments,
   installUnforgeableLocation,
   nativeDomGlobalNames,
   releaseUnforgeableLocation

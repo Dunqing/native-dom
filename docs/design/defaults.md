@@ -510,6 +510,49 @@ per-file setup; and `unregister()` doesn't close the window, so the caller close
 stop its timers (README). indexedDB stays out of scope: jsdom and happy-dom ship none, and
 suites bring fake-indexeddb.
 
+## Test assignments to read-only members
+
+Chromium makes some members test setups mock by assignment getter-only, or has no
+constructor for them, so strict code that assigns to them throws. jsdom and happy-dom lack
+these members or define them as plain properties, so the assignment works there. The
+Vitest and Jest environments (`@native-dom/vitest`, `vitest-environment-native-dom`,
+`@native-dom/jest-environment`, and `nativeDomBrowser()`, which runs the Vitest
+environment) let tests do it; `register()`, the web-platform-tests runner and code that
+makes its own `Window` outside them keep Chromium's behavior. The user chose this over
+strict Chromium with known failures (2026-12-08, t477). `navigator`'s attributes are
+writable everywhere for the same reason (migration.md, "Assigning navigator properties").
+
+The members are an explicit list in `register-globals.ts` (`testAssignableMembers`), each
+found in a real suite:
+
+- `document.fonts`: tldraw's `setupVitest.js` assigns a mock font set (every file of
+  tldraw-editor and tldraw-ui).
+- `document.fullscreenElement`: Element Web's `LegacyCallView` test.
+- `InputEvent.prototype.dataTransfer`: Element Web's wysiwyg composer test assigns it with
+  `Object.assign`.
+
+`allowTestAssignments()` gives each of these accessors a setter: the assignment defines the
+value as an own data property of the object assigned to (writable, enumerable,
+configurable, as a plain assignment makes), so later reads of that object return it and
+other objects read the runtime's value. The getter is unchanged; assigning on the
+interface's prototype itself, or to a member not on the list, still throws. The prototypes
+are shared, so the setters go on once per process and stay for every window in the worker,
+including one a test makes with `new Window()`. Under Jest they go on before the interface
+baseline is recorded, so teardown keeps them; under reused Vitest workers the file reset
+removes the values a file assigned on the document.
+
+`CanvasRenderingContext2D` is constructible in the environments: `new
+CanvasRenderingContext2D(canvas)` makes a context for `canvas`. vitest-canvas-mock and
+jest-canvas-mock install their own class only when the window has none, and their
+`getContext` constructs whichever global `CanvasRenderingContext2D` there is, which is
+theirs under jsdom and happy-dom; Element Web's tests that import vitest-canvas-mock (28)
+failed with Illegal constructor. The environment's window and global name one shared
+function whose fixed `prototype` is the runtime's, and contexts' `constructor` names it, so
+contexts from `getContext` are instances of it and subclasses work; calling it without
+`new` throws, as Chromium's does. The mocks' own class still isn't installed, so tests that
+read its recorded draw calls (`__getDrawCalls`) stay known failures, as in Chromium. Windows
+the runtime makes for frames keep the runtime's class.
+
 ## The global of shared interfaces
 
 Every window shares the runtime's interface objects, where a browser makes them per

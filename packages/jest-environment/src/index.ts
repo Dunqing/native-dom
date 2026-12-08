@@ -1,6 +1,7 @@
 import { setFlagsFromString } from "node:v8";
 import { TestEnvironment } from "jest-environment-node";
 import {
+  allowTestAssignments,
   checkBooleanOption,
   checkBrowserOption,
   checkOptionNames
@@ -123,6 +124,9 @@ export default class NativeDomEnvironment extends TestEnvironment {
       subject: "@native-dom/jest-environment: testEnvironmentOptions.nativeDom.layout",
       option: "nativeDom.layout"
     });
+    // Tests may mock members Chromium makes read-only (docs/design/defaults.md, "Test
+    // assignments to read-only members"). Before the baseline, which keeps the setters.
+    allowTestAssignments(window, globals);
     this.#window = window;
     this.#restoreInterfaces = recordInterfaces(this.global, globals);
     installWindow(

@@ -354,6 +354,36 @@ describe("@native-dom/jest-environment", () => {
     await environment.teardown();
   });
 
+  it("lets a test assign to members Chromium makes read-only, as jsdom and happy-dom do", async () => {
+    const environment = createEnvironment();
+    await environment.setup();
+    expect(
+      run(
+        environment,
+        `"use strict";
+         const fonts = { add() {} };
+         document.fonts = fonts;
+         const element = document.createElement("div");
+         document.fullscreenElement = element;
+         const input = Object.assign(new InputEvent("insertFromPaste"), { dataTransfer: "x" });
+         const other = document.implementation.createHTMLDocument();
+         const canvas = document.createElement("canvas");
+         const context = new CanvasRenderingContext2D(canvas);
+         [
+           document.fonts === fonts,
+           document.fullscreenElement === element,
+           input.dataTransfer,
+           other.fullscreenElement,
+           new InputEvent("input").dataTransfer,
+           context.canvas === canvas,
+           canvas.getContext("2d") instanceof CanvasRenderingContext2D,
+           window.CanvasRenderingContext2D === CanvasRenderingContext2D
+         ]`
+      )
+    ).toEqual([true, true, "x", null, null, true, true, true]);
+    await environment.teardown();
+  });
+
   it("keeps window and document defined for tasks that run after teardown", async () => {
     const environment = createEnvironment();
     await environment.setup();

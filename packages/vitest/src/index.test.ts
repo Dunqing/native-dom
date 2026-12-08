@@ -644,6 +644,65 @@ describe("native-dom Vitest environment", () => {
     }
   });
 
+  it("lets a test assign to members Chromium makes read-only, as jsdom and happy-dom do", async () => {
+    const { global, teardown } = await setupEnvironment();
+
+    try {
+      const document = global.document;
+      // Getter-only in Chromium and native-dom's types.
+      const mocked = document as unknown as { fonts: unknown; fullscreenElement: unknown };
+      // tldraw's setupVitest.js mocks the font loading API.
+      const fonts = { add() {}, delete() {}, forEach() {} };
+      mocked.fonts = fonts;
+      expect(document.fonts).toBe(fonts);
+      // Element Web's LegacyCallView test.
+      const element = document.createElement("div");
+      mocked.fullscreenElement = element;
+      expect(document.fullscreenElement).toBe(element);
+      // Element Web's wysiwyg composer utils test.
+      const input = Object.assign(new global.InputEvent("insertFromPaste"), {
+        dataTransfer: "not null"
+      });
+      expect(input.dataTransfer).toBe("not null");
+      // Objects no test assigned to keep the runtime's values.
+      const other = document.implementation.createHTMLDocument();
+      expect(other.fullscreenElement).toBeNull();
+      expect(other.fonts).not.toBe(fonts);
+      expect(new global.InputEvent("input").dataTransfer).toBeNull();
+      // The interface's prototype isn't an instance: assigning there throws, as in Chromium.
+      expect(() => {
+        (global.Document.prototype as unknown as Record<string, unknown>).fonts = fonts;
+      }).toThrow(TypeError);
+      // A file that reuses the window reads the runtime's values again.
+      (global as unknown as Record<symbol, FileReset>)[fileResetKey].end("a.test.ts");
+      expect(document.fullscreenElement).toBeNull();
+      expect(document.fonts).not.toBe(fonts);
+    } finally {
+      await teardown();
+    }
+  });
+
+  it("lets canvas mocks construct the global CanvasRenderingContext2D", async () => {
+    const { global, teardown } = await setupEnvironment();
+
+    try {
+      // vitest-canvas-mock's getContext does `new CanvasRenderingContext2D(this)`.
+      const canvas = global.document.createElement("canvas");
+      const Context = global.CanvasRenderingContext2D as unknown as new (
+        canvas: unknown
+      ) => CanvasRenderingContext2D;
+      const context = new Context(canvas);
+      expect(context.canvas).toBe(canvas);
+      expect(context).toBeInstanceOf(global.CanvasRenderingContext2D);
+      expect(canvas.getContext("2d")).toBeInstanceOf(global.CanvasRenderingContext2D);
+      expect(global.window.CanvasRenderingContext2D).toBe(global.CanvasRenderingContext2D);
+      expect(context.constructor).toBe(global.CanvasRenderingContext2D);
+      expect(() => (global.CanvasRenderingContext2D as unknown as () => void)()).toThrow(TypeError);
+    } finally {
+      await teardown();
+    }
+  });
+
   it("installs extended DOM constructors on the Vitest global", async () => {
     const { global, teardown } = await setupEnvironment();
     const globalRecord = global as typeof globalThis & Record<string, unknown>;

@@ -3,6 +3,8 @@ import { populateGlobal } from "vitest/runtime";
 import { fileResetKey, type FileReset } from "./file-reset.js";
 import { Window, type WindowOptions } from "@native-dom/runtime";
 import {
+  allowTestAssignments,
+  clearTestAssignments,
   checkBooleanOption,
   checkBrowserOption,
   checkLayoutBinding,
@@ -531,6 +533,9 @@ export const environment: Environment = {
       "nativeDom.layout"
     );
     profileRecord(profile, "createWindowMs", createWindowStart);
+    // Tests may mock members Chromium makes read-only (docs/design/defaults.md, "Test
+    // assignments to read-only members").
+    allowTestAssignments(window);
 
     // The descriptors of the globals setup replaces, which teardown restores.
     const globalDescriptors = new Map<string | symbol, PropertyDescriptor | undefined>();
@@ -612,6 +617,8 @@ function createFileReset(window: Window, html: string): FileReset {
         removeModuleStyles(window.document);
       }
       const pending = resetWindow(window);
+      // A file's mocks of read-only members (`document.fonts = …`) don't reach the next.
+      clearTestAssignments(window.document);
       if (html !== DEFAULT_HTML) {
         initial ??= new window.DOMParser().parseFromString(html, "text/html");
         applyInitialMarkup(window.document, initial);

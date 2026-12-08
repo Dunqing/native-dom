@@ -145,6 +145,7 @@ import {
 import { checkLayoutBinding } from "./layout/layout.js";
 import { noteWindowInstalled } from "./character-data-utils.js";
 import { checkBooleanOption, checkBrowserOption, checkOptionNames } from "./errors.js";
+import { ILLEGAL_CONSTRUCTOR_SYMBOL } from "./internal-symbols.js";
 
 const installedGlobals = new Map<string, { exists: boolean; value: unknown }>();
 
@@ -794,6 +795,125 @@ export function createWindowGlobals(
   }
   globals.set("XMLSerializer", XMLSerializer);
   return { window, globals };
+}
+
+/**
+ * Members a test may assign to under the Vitest and Jest environments, though they are
+ * getter-only in Chromium, where the assignment throws in strict code. Test setups mock them
+ * by assignment, as jsdom and happy-dom allow: tldraw's `document.fonts = {…}`, Element Web's
+ * `document.fullscreenElement = el` and `Object.assign(new InputEvent(…), { dataTransfer })`.
+ * The assignment defines the test's value as an own data property of the object assigned to;
+ * reads of objects nothing assigned to are unchanged. See docs/design/defaults.md, "Test
+ * assignments to read-only members".
+ */
+const testAssignableMembers: readonly (readonly [object, string])[] = [
+  [Document.prototype, "fonts"],
+  [Document.prototype, "fullscreenElement"],
+  [InputEvent.prototype, "dataTransfer"]
+];
+
+let testAssignmentsAllowed = false;
+
+/**
+ * Lets `new CanvasRenderingContext2D(canvas)` make a context for `canvas` under the test
+ * environments, where Chromium throws Illegal constructor: canvas mocks that patch
+ * `getContext` (vitest-canvas-mock, jest-canvas-mock) construct the global
+ * `CanvasRenderingContext2D`, which is theirs under jsdom and happy-dom. One function for
+ * every window, sharing the runtime's prototype: contexts from `getContext` are instances.
+ */
+const RuntimeCanvasRenderingContext2D = CanvasRenderingContext2D;
+const TestCanvasRenderingContext2D = function CanvasRenderingContext2D(
+  this: unknown,
+  ...args: unknown[]
+): CanvasRenderingContext2D {
+  if (new.target === undefined) {
+    throw new TypeError(
+      "Failed to construct 'CanvasRenderingContext2D': Please use the 'new' operator, this DOM object constructor cannot be called as a function."
+    );
+  }
+  // The function's own name shadows the runtime's class in here.
+  return Reflect.construct(
+    RuntimeCanvasRenderingContext2D,
+    [ILLEGAL_CONSTRUCTOR_SYMBOL, args[0]],
+    (new.target as unknown) === TestCanvasRenderingContext2D
+      ? RuntimeCanvasRenderingContext2D
+      : new.target
+  ) as CanvasRenderingContext2D;
+} as unknown as typeof CanvasRenderingContext2D;
+// As an interface object's: a fixed prototype, which every window's function shares.
+Object.defineProperty(TestCanvasRenderingContext2D, "prototype", {
+  value: RuntimeCanvasRenderingContext2D.prototype,
+  writable: false
+});
+
+function testAssignmentSetter(prototype: object, key: string): (value: unknown) => void {
+  const name = (prototype as { constructor: { name: string } }).constructor.name;
+  return {
+    [`set ${key}`](this: unknown, value: unknown) {
+      if (this === prototype) {
+        // As Chromium: the interface's own prototype isn't an instance.
+        throw new TypeError(`Cannot set property ${key} of #<${name}> which has only a getter`);
+      }
+      if ((typeof this === "object" && this !== null) || typeof this === "function") {
+        Object.defineProperty(this, key, {
+          value,
+          writable: true,
+          enumerable: true,
+          configurable: true
+        });
+      }
+    }
+  }[`set ${key}`];
+}
+
+/**
+ * For the Vitest and Jest environments only: lets tests assign to the members in
+ * {@link testAssignableMembers} and construct `CanvasRenderingContext2D`, as they can under
+ * jsdom and happy-dom; `register` and the runtime itself never call it. The setters go on the
+ * runtime's shared prototypes, once per process, so every window in the worker takes the
+ * assignments from then on. `window` (and `globals`, for an environment that installs those)
+ * get the constructible `CanvasRenderingContext2D`, which contexts' `constructor` names too;
+ * windows the runtime makes for frames keep the runtime's class.
+ */
+export function allowTestAssignments(window: Window, globals?: Map<string, unknown>): void {
+  if (!testAssignmentsAllowed) {
+    const descriptors = testAssignableMembers.map(([prototype, key]) => {
+      const descriptor = Object.getOwnPropertyDescriptor(prototype, key);
+      if (!descriptor?.get || descriptor.set) {
+        throw new Error(`allowTestAssignments: ${key} is not a getter-only accessor`);
+      }
+      return descriptor;
+    });
+    testAssignableMembers.forEach(([prototype, key], index) => {
+      Object.defineProperty(prototype, key, {
+        ...descriptors[index],
+        set: testAssignmentSetter(prototype, key)
+      });
+    });
+    Object.defineProperty(RuntimeCanvasRenderingContext2D.prototype, "constructor", {
+      value: TestCanvasRenderingContext2D
+    });
+    testAssignmentsAllowed = true;
+  }
+  Object.defineProperty(window, "CanvasRenderingContext2D", {
+    ...Object.getOwnPropertyDescriptor(window, "CanvasRenderingContext2D"),
+    value: TestCanvasRenderingContext2D
+  });
+  if (globals?.has("CanvasRenderingContext2D")) {
+    globals.set("CanvasRenderingContext2D", TestCanvasRenderingContext2D);
+  }
+}
+
+/**
+ * Removes the values tests assigned to {@link testAssignableMembers} on `document`, for a
+ * window the next test file reuses, so it reads the runtime's values again.
+ */
+export function clearTestAssignments(document: object): void {
+  for (const [prototype, key] of testAssignableMembers) {
+    if (prototype.isPrototypeOf(document) && Object.hasOwn(document, key)) {
+      delete (document as Record<string, unknown>)[key];
+    }
+  }
 }
 
 /** Undoes the named properties object the last `register` gave the global. */
