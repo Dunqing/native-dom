@@ -20,9 +20,9 @@
     "t345"
   ],
   "review_task": null,
-  "status": "todo",
+  "status": "running",
   "session": null,
-  "attempts": 0,
+  "attempts": 1,
   "wip_branch": null,
   "approval": null,
   "blocked_by": null,
