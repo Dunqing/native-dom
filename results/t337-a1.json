@@ -1,0 +1,53 @@
+{
+  "task": "t337",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "9c0c4e2f",
+  "commits": [
+    "9c0c4e2f fix(runtime): run Web Animations as Chromium 158 does (one commit, squashed from wip/perf-2-t337)"
+  ],
+  "base": "05d9df07 (main when started and when landed; no rebase needed)",
+  "wip_branch": "wip/perf-2-t337 @ 68c9a05a (history), wip/perf-2-t337-r1 @ 9c0c4e2f (the landed commit)",
+  "gate": "Full AGENTS.md gate on 9c0c4e2f: cargo fmt, check, typecheck, test, build, pack:js:check, test:consumer, layout build + package tests; native-core-layout (cargo test, clippy -D warnings) and native-core-package jobs (release layout build, runtime build+test 737/737, default build, typecheck:dts, pack --dry-run); release:packages:pack: all pass.",
+  "findings": {
+    "reproduced_on_main_05d9df0": "All 8 (E:AN02, E:AN04, E:AN05, E:AN06, E:AN07, E:AN09, A:anim-M3, A:anim-L7) and the duplicates M7, L4, L5.",
+    "chromium_check": "Playwright Chromium 158 via t255's repro/diff.mjs and t251's common/compare.mjs. anim1.mjs: 14 of 23 probes differed on main, 2 on head: getKeyframesFormats differs only in key order inside a keyframe (Chromium lists properties in hash order; same objects ignoring order), and `timeline` (DocumentTimeline.duration, animate({timeline: null}) play state), which no F37 finding covers. anim2.mjs: finishedAfterSeek and restartFinished now match; transitionEvents, transitionObjects and animationObjects differ identically on the parent (CSS getKeyframes() empty, transitionend order), apart from getTiming() key order, which now matches. t251 cases: c14/c15 (M3) all match; c09 property-indexed, offsets, easings, composite, commitStyles, TypeErrors and shorthand/longhand (M7, L4, L7) match; c12 replaced (L5) matches. Remaining c09/c12 diffs are other tasks' findings (display in keyframes L6/F57, infinite-gap L3/F12)."
+  },
+  "summary": [
+    "Keyframes follow 'process a keyframes argument': property-indexed per-property spacing, offset/easing/composite lists (easings and composites repeat), CSSOM member names, values parsed/serialized by Stylo (native-core still gets the text as given: serializing rounds a color's alpha), TypeErrors for bad offsets, easings, composites and timing; a longhand wins over its shorthand; KeyframeEffect copies keep composite, invalid composite assignments are ignored, the constructor checks its arguments.",
+    "The timing model follows the spec: update-the-finished-state with did-seek and synchronous notification (seeking or replaying a finished animation settles a new finished promise; finish() resolves it before returning), pending playback rates for updatePlaybackRate()/reverse(), getComputedTiming() with iterationStart, direction, easing and Chromium's key order; finish/cancel/remove events are trusted.",
+    "'Remove replaced animations' removes replaced fill-forwards script animations (by longhand, per target and pseudo-element) and fires remove: at a finish timer before the finished reactions, else in a task; persist() keeps or restores one. Removed animations are untracked.",
+    "commitStyles() writes the effect stack's values up to the animation (its own included when removed) to the inline style in one attribute change (new napi stylo_web_effect_values); InvalidStateError when not rendered, NoModificationAllowedError on a pseudo-element.",
+    "native-core: apply_effect_values gives the element's current style the effects' new values before the restyle, so script animation values never start, cancel or end CSS transitions (A:anim-M3); a changed base value still transitions.",
+    "syncWebAnimations resends the effect list only when an animation, the tree, the timeline time or the engine changed, through one reused Float64Array (stylo_set_web_animations takes a Float64Array and a length); documents without script animations skip the memo key entirely.",
+    "docs/design/stylo-servo-gaps.md 'Web Animations' records all of it."
+  ],
+  "tests": "6 new runtime tests in animations.test.ts (keyframes and timing, computed timing, seek/replay/finish, playback rate updates, replaced animations + commitStyles, no transitions from script values): all 6 fail on 05d9df0, pass on head.",
+  "wpt": "Full manifest on ccc6afce (release binding without layout): 104756/120440 subtests, 0 unexpected (main's record 104754); +2 in custom-elements/reactions/Animation.html (commitStyles reactions), recorded in pass-counts.json, its realGaps entry removed. After the last change (keyframe text to native), custom-elements + css/cssom on 9c0c4e2f: 5779/6854, 0 unexpected. web-animations (not in the manifest; folder added locally, not committed): parent 2805/4148 (67.6%) -> head 3365-3368/4166 (80.8%); 40 files gain, 1 loses: combining-effects/clamping-001.tentative.html 6 -> 4, because keyframe-level composite: add now applies (the parent ignored it and passed '1 + -1 = 0' by accident) and native-core computes keyframe values clamped (opacity to [0, 1]) before compositing, which Chromium doesn't. Four timing-sensitive files flip by one subtest between head runs (updateTiming, finishing-an-animation, updating-the-finished-state, timelines), never below the parent.",
+  "happy_dom_upstream": "Identical to main's recorded upstream-report.json apart from one timing number inside an expected-fail message (not committed).",
+  "element_plus": "bench:real --suite=element-plus on 68c9a05a (same tree as 9c0c4e2f): 2444/2611 passed in warmup + 5 runs, exit 0, wall 51.5-54.0 s (t438 on 05d9df0: 2444/2611, median 60.69 s).",
+  "screen": "pnpm --filter @native-dom/bench screen, base 05d9df0 vs head, runs 5 (after the no-animation fast path): style jsBytesPerOp 2691 -> 2595 (-3.6%), layout 3987 -> 3575 (-10.3%), times within spread; dist runtime +2.1% (added code); import-runtime externalBytes +1.7%, retainedBytes -1.9%.",
+  "microbench": "t255 nd-bench2.mjs, release+layout binding, head 68c9a05a-equivalent build vs main 05d9df0 (head numbers taken while a build ran in the background, so noisy): getComputedStyle with N running animate() elsewhere: 1: 2.43 -> 1.28 us; 10: 10.1 -> 0.8 us; 100: 268 -> 3.4 us; 1000: 6.9 ms -> 4.3 ms with the real clock (see gotchas), 1.1 us with the timeline time unchanged (performance.now held). 1000 finished fill-forwards animations on another element: 447 -> 0.5 us (getAnimations().length 1000 -> 1, as Chromium). el.animate().cancel() 20 -> 29 us (keyframes now parsed by Stylo; measured under load, not re-timed).",
+  "timing": "bench:real:raw --suite=tldraw-ui,nuxt-ui (nuxt-ui depends on motion-v, Motion's Vue WAAPI path) --dom=native-dom --runs=3 --warmup=1, release binding without layout, alternating installs head (68c9a05a) / parent worktree (05d9df0), 3 rounds (third reversed) + a head A/A install. nuxt-ui wall medians: head 72.0, 71.9, 70.1 s, A/A 65.8 s; parent 70.3, 73.2, 69.8 s. tldraw-ui: head 35.7, 37.1, 34.8, A/A 34.4 s; parent 35.4, 36.6, 34.0 s. Pass counts identical (nuxt-ui 3485/4498, tldraw-ui 395/396). Within the A/A spread. Peak tree PSS (sampled every 250 ms over each 2-suite invocation): head 1725, 1593, 1478, A/A 1541 MB; parent 1679, 1543, 1616 MB: it follows run order (whichever side runs first in a round peaks higher), no increase.",
+  "gotchas": [
+    "With 1,000 running animate() and a tight loop of style reads on the real clock, each read still restyles them (~4 ms): the timeline moves by >=1 ms within a task outside rendering steps, and one restyle of 1,000 animated elements takes longer than that, so every read sees a new time. The memo meets the <5 us target only when the time is unchanged; holding the timeline between frames as Chromium does is t438's open follow-up (documentTime in rendering.ts, outside this task's files).",
+    "t255's diff.mjs probe harness with anim2 finishedAfterSeek on the parent hangs even under `timeout`: the Playwright child outlives it; pkill chromium afterwards.",
+    "The WPT runner refuses folders that aren't in tests/compat/wpt/manifest.json ('Unknown WPT folders'); to A/B web-animations, add it to `folders` locally on both sides and revert before committing.",
+    "`--reclassify` takes the raw report path relative to packages/bench: the full run writes it to the repository's tmp/, so pass `--reclassify=../../tmp/wpt-raw-report.json`.",
+    "The runtime bundle must stay ASCII (runtime-compile-cache.test.ts): no `é` or `§` in comments.",
+    "A Window's performance object is the global one in Node: overriding w.performance.now to freeze the timeline also freezes a loop timed with performance.now (use process.hrtime).",
+    "Peak PSS of real-world A/B runs follows run order within a round; reverse the order for one round before reading a gap."
+  ],
+  "follow_ups": [
+    "CSS animations' and transitions' effect.getKeyframes() still return [] (part of E:AN09; needs a native API listing the @keyframes rule's or the transition's keyframes).",
+    "native-core computes script keyframe values through the cascade, so opacity (and other clamped properties) clamp before compositing; WPT combining-effects/clamping-001.tentative.html fails 8 of 12 (Chromium passes).",
+    "Hold the document timeline between frames outside rendering steps (t438 follow-up): needed for the 1,000-running-animations read cost to stay at ~1 us on the real clock.",
+    "Add web-animations to the WPT manifest (head passes 3365/4166) with its classifications and pass counts (also a t438 follow-up).",
+    "Animation timeline probe gaps (anim1 `timeline`): DocumentTimeline.duration is undefined (Chromium null); animate() with timeline: null plays as running (Chromium idle).",
+    "Re-time el.animate().cancel() (measured 20 -> 29 us under load): keyframe values and easings now go through a Stylo declaration block."
+  ],
+  "not_run": [
+    "web-animations WPT pass counts not recorded (folder not in the manifest).",
+    "No separate screen probe for script animations (the screen has none); covered by nd-bench2 microbenchmarks above."
+  ]
+}
