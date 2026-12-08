@@ -230,6 +230,11 @@ today. The screen stays in native-dom, which is where it compares two checkouts.
 5. **Triggers:** manual dispatch, and every push to native-dom's `main`. The push trigger
    waits for native-dom's CI to be turned back on and for a credential.
 
+6. **No Actions runs while native-dom is private** (2026-12-08): monitor-native-dom's
+   workflow can't check out a private native-dom without a token, and its public runs would
+   publish native-dom builds and logs before the release. It runs locally until native-dom
+   is public; then the workflow needs no token to read it.
+
 Still open:
 
 1. **Credential** for the push trigger and the commit status:
