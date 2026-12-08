@@ -1,0 +1,10 @@
+{
+  "task": "t440",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "5901ba854a77522f08041804ccf79ea073046559",
+  "gate": "pnpm -w fmt: pass (docs only)",
+  "summary": "packages/vitest/README.md: the Recommended settings bullet now says per-file isolation dominates small browser-mode suites (default slower than Chromium) and points to reuseWorkers on the existing terms; 'Reused workers in browser mode' opens with the fate trial (2 runs, 4 cores, fate 8b56e25, main be2f490): Chromium 4.3/4.2 s, default 5.2/5.5 s, reuseWorkers 2.1/2.1 s, isolate:false 1.7/1.8 s, and the profile split (~50% module RPC wait, ~20% module reload, 3-4% native-dom). docs/design/defaults.md: a browser-mode decision bullet records that reuse stays opt-in and why, citing the trial on wip/athena-crisis-trial @ 3d2eb7fc. t439 did not touch the README.",
+  "gotchas": ["git reset --hard on the main checkout was refused by the auto-mode classifier; the checkout was already clean at origin/main, so it wasn't needed."],
+  "wip_branch": null
+}
