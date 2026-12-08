@@ -1,0 +1,11 @@
+{
+  "status": "landed",
+  "sha": "596099e",
+  "wip_branch": "wip/perf-2-t458",
+  "gate": "passed: full AGENTS.md gate + native-core-layout/native-core-package jobs + release:packages:pack on fa024d8 (same tree as 596099e minus main 78e546a/bb842ee, which touch none of these files); after squashing onto 78e546a: pnpm -w check, typecheck, build, runtime tests (892 passed, 71 skipped). happy-dom upstream: exit 0, only expected failures (report diff was timing noise, not committed). WPT not run: no WPT folder in the manifest covers window indexed frames.",
+  "summary": "Cause: not a frames cycle. 3cd84a0 (t431) made window.length count the document iframes, but window[i] had no indexed access, so Array.from(window.frames) gave undefineds; Ariakit addGlobalEventListener(scope = window) then recursed into the default window for each undefined frame until the stack overflowed. Fix: window[i] reads the i-th document-tree iframe window (not shadow trees/templates), before a same-named element, as in Chromium. An inserted iframe gives the window own index accessors: native-core window_named_properties now reports has_frames (NamedSubtree became a struct); the environment global reads indices live through its named-properties proxy (in counts without creating windows). length no longer counts <frame> (no browsing context here); iframes in documents without a browsing context have no contentWindow (also _navigate). Regression tests: window.test.ts (frames walk, parsed frames, defaultView replaced by the global as in Vitest, DOMParser/createHTMLDocument) and native-core tests.rs. /code-review medium: fixed both important findings (lazy indices, shared prototype accessors) and the _navigate and in-check nits. Ariakit (release stylo+layout, native-dom, fa024d8): exit 0, 2155/2261 passed, 17 accepted known failures, no RangeError; no new known failures recorded.",
+  "gotchas": [
+    "Under Vitest, document.defaultView is the environment global, not the Window: runtime code calling underscored Window methods must go through document._associatedWindow (a first version passed unit tests but failed 37 Ariakit tests).",
+    "bench:real has no per-file filter; reproducing one file means a whole-suite run (ariakit ~9 min)."
+  ]
+}
