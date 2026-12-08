@@ -25,6 +25,6 @@
   "wip_branch": null,
   "approval": null,
   "blocked_by": null,
-  "archived": false,
+  "archived": true,
   "batch_review": "t435"
 }
