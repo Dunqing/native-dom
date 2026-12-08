@@ -265,6 +265,12 @@ Chromium-only check. A Chromium profile could add them later.
 - `input.labels` in a detached tree finds the label around it; Chromium returns an empty
   list.
 
+The third case of D9 goes the other way: `classList.add()` (any DOMTokenList's `add()`)
+with no tokens sets the attribute to `""` on an element that has none, as Chromium does; the
+standard's update steps, which WPT follows, leave it absent. `remove()` and
+`toggle(token, false)` leave it absent in both. The Chromium behavior is labeled in
+`attributes.ts`.
+
 The rest of the live range and NodeIterator steps match Chromium and the standard: replacing
 a node (`replaceChild()`, `replaceWith()`, the `outerHTML` setter) removes it before
 inserting, and `insertBefore(node, node)` removes and reinserts the node.

@@ -170,7 +170,25 @@ export class HTMLLinkElement extends HTMLElement {
   }
 
   get relList(): DOMTokenList {
-    this.#relList ??= new DOMTokenList(this, "rel", ["stylesheet", "modulepreload", "preload"]);
+    // The link types Chromium 158 supports (relList.supports()).
+    this.#relList ??= new DOMTokenList(this, "rel", [
+      "alternate",
+      "allowed-alt-sxg",
+      "apple-touch-icon",
+      "apple-touch-icon-precomposed",
+      "canonical",
+      "compression-dictionary",
+      "dns-prefetch",
+      "icon",
+      "manifest",
+      "modulepreload",
+      "next",
+      "prefetch",
+      "preconnect",
+      "preload",
+      "prerender",
+      "stylesheet"
+    ]);
     return this.#relList;
   }
 

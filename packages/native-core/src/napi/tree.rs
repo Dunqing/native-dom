@@ -667,6 +667,27 @@ impl NativeDocument {
             .is_some())
     }
 
+    /// The element's attribute names in order, joined by NUL: one string, where the array
+    /// `attributeNames` returns costs a JavaScript string and slot per name. A live
+    /// NamedNodeMap compares it with the names it was filled from to tell whether a
+    /// mutation elsewhere in the document left this element's attributes alone.
+    #[napi]
+    pub fn attribute_names_key(&self, element_id: i64) -> Result<String> {
+        let mut key = String::new();
+        for (index, name) in self
+            .store
+            .attribute_name_strs(decode_node_id(element_id)?)
+            .map_err(to_napi_error)?
+            .enumerate()
+        {
+            if index > 0 {
+                key.push('\0');
+            }
+            key.push_str(name);
+        }
+        Ok(key)
+    }
+
     #[napi]
     pub fn attribute_names(&self, element_id: i64) -> Result<Vec<&str>> {
         Ok(self

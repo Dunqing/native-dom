@@ -16,7 +16,9 @@ import {
   setStoredAttributeNode,
   storedAttributeNode,
   storedAttributeNodesFor,
-  suppressedAttributeNodeSync
+  installAttrNodeMembers,
+  suppressedAttributeNodeSync,
+  validateAndExtractAttributeName
 } from "../attribute-nodes.js";
 import { createDataset, type DOMStringMap, DOMTokenList } from "../attributes.js";
 import {
@@ -166,11 +168,30 @@ import { HTMLElement, ShadowRoot } from "../index.js";
 // namespace, for its mutation record; null otherwise.
 let removedAttributeIdentity: { localName: string; namespace: string } | null = null;
 
+/**
+ * Set by the *NS methods around a call to the name-based method they reuse: the next
+ * attribute name normalization (which takes the flag) keeps the name as it is, as the
+ * *NS methods match names exactly, without HTML's lowercasing. setAttributeNS(null,
+ * "viewBox") on an HTML element sets viewBox, which getAttribute("viewBox") then misses.
+ */
+let exactAttributeName = false;
+
+/** Runs `action` with the next attribute name normalization keeping the name as given. */
+function withExactAttributeName<T>(action: () => T): T {
+  exactAttributeName = true;
+  try {
+    return action();
+  } finally {
+    exactAttributeName = false;
+  }
+}
+
 export class Element extends Node {
   #attributes: NamedNodeMap | null = null;
   #children: HTMLCollection<Element> | null = null;
   #classList: DOMTokenList | null = null;
   #dataset: DOMStringMap | null = null;
+  #part: DOMTokenList | null = null;
   #localName: string | null = null;
   /**
    * The namespace of an element made by createElement, which keeps it here rather than in
@@ -569,9 +590,21 @@ export class Element extends Node {
     setAttributeOf(this, "role", String(value));
   }
 
+  // HTMLElement, SVGElement and MathMLElement take this getter (html-element.ts); a plain
+  // Element has no dataset.
   get dataset(): DOMStringMap {
     this.#dataset ??= createDataset(this);
     return this.#dataset;
+  }
+
+  /** The element's part names, for ::part() (CSS Shadow Parts). */
+  get part(): DOMTokenList {
+    this.#part ??= new DOMTokenList(this, "part");
+    return this.#part;
+  }
+
+  set part(value: string | DOMTokenList) {
+    setAttributeOf(this, "part", String(value));
   }
 
   get style(): CSSStyleDeclaration {
@@ -1071,10 +1104,21 @@ export class Element extends Node {
         }
       }
     }
-    return getAttributeOf(this, normalizedLocalName);
+    return withExactAttributeName(() => getAttributeOf(this, normalizedLocalName));
   }
 
   setAttributeNS(namespaceURI: string | null, qualifiedName: string, value: string): void {
+    // Validate and extract first: a prefix without a namespace, xmlns outside the XMLNS
+    // namespace or an invalid name throws before anything changes.
+    validateAndExtractAttributeName(namespaceURI, String(qualifiedName), "setAttributeNS");
+    this.#setAttributeNS(namespaceURI, qualifiedName, value);
+  }
+
+  /**
+   * setAttributeNS() without its name checks, for setAttributeNode(): an Attr is valid
+   * as it is, such as createAttribute("p:id"), which has a colon and no namespace.
+   */
+  #setAttributeNS(namespaceURI: string | null, qualifiedName: string, value: string): void {
     recordParsedAttributeNamespaces(this);
     const normalizedNamespace = normalizeAttributeNamespace(namespaceURI);
     const normalizedName = String(qualifiedName);
@@ -1144,9 +1188,11 @@ export class Element extends Node {
     }
     suppressedAttributeNodeSync.add(this);
     try {
-      setAttributeOf(this, normalizedName, value);
+      withExactAttributeName(() => setAttributeOf(this, normalizedName, value));
       if (shouldPreserveNullNamespaceAttribute && previousNullNamespaceValue !== null) {
-        setAttributeOf(this, normalizedName, previousNullNamespaceValue);
+        withExactAttributeName(() =>
+          setAttributeOf(this, normalizedName, previousNullNamespaceValue)
+        );
       }
     } finally {
       suppressedAttributeNodeSync.delete(this);
@@ -1171,7 +1217,7 @@ export class Element extends Node {
           ? null
           : { localName: normalizedLocalName, namespace: normalizedNamespace };
       try {
-        removeAttributeOf(this, stored.name);
+        withExactAttributeName(() => removeAttributeOf(this, stored.name));
       } finally {
         removedAttributeIdentity = outerIdentity;
         suppressedAttributeNodeSync.delete(this);
@@ -1179,7 +1225,7 @@ export class Element extends Node {
       return;
     }
     if (normalizedNamespace === null) {
-      removeAttributeOf(this, normalizedLocalName);
+      withExactAttributeName(() => removeAttributeOf(this, normalizedLocalName));
     }
   }
 
@@ -1206,21 +1252,28 @@ export class Element extends Node {
         "Failed to execute 'setAttributeNode' on 'Element': parameter 1 is not of type 'Attr'."
       );
     }
+    // The DOM Standard's "set an attribute": an Attr another element has is in use.
+    if (attribute.ownerElement && attribute.ownerElement !== this) {
+      throw new DOMException(
+        "Failed to execute 'setAttributeNode' on 'Element': The node provided is an attribute node that is already an attribute of another Element; attribute nodes must be explicitly cloned.",
+        "InUseAttributeError"
+      );
+    }
     const previous = this.getAttributeNodeNS(attribute.namespaceURI, attribute.localName);
+    if (previous === attribute) {
+      return attribute;
+    }
     const key = attributeNodeKey(attribute.namespaceURI, attribute.localName);
     const nextValue = attribute.value ?? "";
-    if (attribute.ownerElement && attribute.ownerElement !== this) {
-      attribute.ownerElement.removeAttributeNode(attribute);
-    }
     attribute[attrValueSymbol] = nextValue;
     attribute[attrOwnerElementSymbol] = this;
     storedAttributeNodesFor(this).set(key, attribute);
     noteAttributeNodesChanged();
-    this.setAttributeNS(attribute.namespaceURI, attribute.name, nextValue);
-    if (previous && previous !== attribute) {
+    this.#setAttributeNS(attribute.namespaceURI, attribute.name, nextValue);
+    if (previous) {
       previous[attrOwnerElementSymbol] = null;
     }
-    return previous === attribute ? null : previous;
+    return previous;
   }
 
   removeAttributeNode(attribute: Attr): Attr {
@@ -1278,9 +1331,8 @@ export class Element extends Node {
     const orderedNames: string[] = [];
     const emittedStoredAttributes = new Set<Attr>();
     for (const name of nextNames) {
-      const stored =
-        storedByName.get(name) ??
-        (this.namespaceURI === HTML_NAMESPACE ? storedByName.get(name.toLowerCase()) : undefined);
+      // The store keeps names exactly as the Attr records do (setAttributeNS keeps case).
+      const stored = storedByName.get(name);
       if (!stored) {
         orderedNames.push(name);
         continue;
@@ -1302,6 +1354,15 @@ export class Element extends Node {
     // One live map per element, as the DOM Standard requires: el.attributes === el.attributes.
     this.#attributes ??= new NamedNodeMap(this._attributeNodes(), this, true);
     return this.#attributes;
+  }
+
+  /**
+   * The element's attribute names as one string, which changes when its attributes are
+   * added, removed or reordered, or null while it has deferred attributes: its live
+   * NamedNodeMap refills only when this changes (or an Attr record does).
+   */
+  _attributeNamesKey(): string | null {
+    return this._pendingInit === null ? this._document._native.attributeNamesKey(this._id) : null;
   }
 
   /** The element's attributes as Attr nodes, in order, which its live NamedNodeMap holds. */
@@ -1764,6 +1825,10 @@ export class Element extends Node {
 
   #normalizeAttributeName(name: string): string {
     const value = typeof name === "string" ? name : String(name);
+    if (exactAttributeName) {
+      exactAttributeName = false;
+      return value;
+    }
     // Most names have no uppercase, so lowercasing would not change them.
     if (lowercaseAttributeNames.has(value)) {
       return value;
@@ -1858,3 +1923,10 @@ export interface ScrollIntoViewOptions {
   block?: "start" | "center" | "end" | "nearest";
   inline?: "start" | "center" | "end" | "nearest";
 }
+
+// Attr is a Node: Node.prototype goes on its chain once both exist.
+installAttrNodeMembers(Node.prototype, (attribute) =>
+  attribute.ownerDocument === null
+    ? Object.freeze([])
+    : new NativeNodeList(attribute.ownerDocument, [])
+);

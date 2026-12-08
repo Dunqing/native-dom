@@ -4,10 +4,12 @@ import {
   removeAttributeOf,
   setAttributeOf
 } from "./attribute-access.js";
+import { elementAttributeNodes } from "./attribute-nodes.js";
 import { DOMException } from "./errors.js";
 import type { Element } from "./index.js";
 
-export type DOMStringMap = Record<string, string>;
+// oxlint-disable-next-line prefer-const
+let domStringMapHandler: ProxyHandler<DOMStringMap>;
 
 const tokenListTargets = new WeakMap<object, DOMTokenList>();
 
@@ -17,9 +19,13 @@ export class DOMTokenList {
   readonly #element: Element;
   readonly #attributeName: string;
   readonly #supportedTokens: Set<string> | null;
-  // The ordered set parsed from the attribute value last read.
+  // The ordered set parsed from the attribute value last read or written, and the owner's
+  // document version then: while the version stands, the attribute can't have changed, so
+  // a read needs no native call.
   #parsedValue: string | null = null;
   #parsedTokens: string[] = [];
+  #parsedVersion = -1;
+  #parsedDocument: OwnerDocument | null = null;
 
   constructor(element: Element, attributeName: string, supportedTokens?: string[]);
   constructor(
@@ -135,7 +141,10 @@ export class DOMTokenList {
         next.push(token);
       }
     }
-    self.#update(next);
+    // Chromium: add() sets the attribute even when the set stays empty, so classList.add()
+    // on an element without a class attribute creates class="". The DOM Standard's update
+    // steps (and WPT) leave the attribute absent; decision D9 follows Chromium here.
+    self.#update(next, true);
   }
 
   remove(...tokens: string[]): void {
@@ -235,23 +244,76 @@ export class DOMTokenList {
 
   // The tokens are shared until the attribute value changes: callers must not modify them.
   #tokens(): string[] {
+    const document = ownerDocument(this.#element);
+    const version = document._mutationVersion();
+    if (version === this.#parsedVersion && document === this.#parsedDocument) {
+      return this.#parsedTokens;
+    }
     const value = getAttributeOf(this.#element, this.#attributeName) ?? "";
     if (value !== this.#parsedValue) {
       this.#parsedValue = value;
-      const trimmed = value.trim();
-      this.#parsedTokens = trimmed === "" ? [] : [...new Set(trimmed.split(/[\t\n\f\r ]+/))];
+      this.#parsedTokens = parseOrderedSet(value);
     }
+    // Reading can flush deferred attributes, which advances the version.
+    this.#parsedVersion = document._mutationVersion();
+    this.#parsedDocument = document;
     return this.#parsedTokens;
   }
 
-  // The DOM Standard's update steps: an element without the attribute keeps
-  // none while the set is empty.
-  #update(tokens: string[]): void {
-    if (tokens.length === 0 && !hasAttributeOf(this.#element, this.#attributeName)) {
+  // The DOM Standard's update steps: an element without the attribute keeps none while the
+  // set is empty (unless `always`, Chromium's add()). The list keeps the tokens it wrote, so
+  // the next call neither reads nor parses the attribute.
+  #update(tokens: string[], always = false): void {
+    if (!always && tokens.length === 0 && !hasAttributeOf(this.#element, this.#attributeName)) {
       return;
     }
-    setAttributeOf(this.#element, this.#attributeName, tokens.join(" "));
+    const value = tokens.join(" ");
+    const document = ownerDocument(this.#element);
+    const before = document._mutationVersion();
+    setAttributeOf(this.#element, this.#attributeName, value);
+    const after = document._mutationVersion();
+    // One version step is this write alone; more means a reaction (a custom element's
+    // attributeChangedCallback) may have changed the attribute again, so read it next time.
+    this.#parsedValue = value;
+    this.#parsedTokens = tokens;
+    this.#parsedVersion = after === before + 1 ? after : -1;
+    this.#parsedDocument = document;
   }
+}
+
+/** An element's document, which `Node` keeps protected; adoption changes it. */
+interface OwnerDocument {
+  _mutationVersion(): number;
+}
+
+function ownerDocument(element: Element): OwnerDocument {
+  return (element as unknown as { readonly _document: OwnerDocument })._document;
+}
+
+/**
+ * The DOM Standard's ordered set parser: tokens split on ASCII whitespace only, so a
+ * no-break space stays inside a token, as in Chromium; duplicates after the first go.
+ */
+function parseOrderedSet(value: string): string[] {
+  const tokens: string[] = [];
+  const length = value.length;
+  let start = -1;
+  for (let index = 0; index <= length; index++) {
+    const code = index < length ? value.charCodeAt(index) : 32;
+    const space = code === 32 || code === 9 || code === 10 || code === 12 || code === 13;
+    if (space) {
+      if (start !== -1) {
+        const token = value.slice(start, index);
+        if (!tokens.includes(token)) {
+          tokens.push(token);
+        }
+        start = -1;
+      }
+    } else if (start === -1) {
+      start = index;
+    }
+  }
+  return tokens;
 }
 
 /** A canonical array index, which DOMTokenList's indexed getter handles. */
@@ -281,53 +343,187 @@ function validatedToken(token: unknown): string {
   return value;
 }
 
-export function createDataset(element: Element): DOMStringMap {
-  return new Proxy(Object.create(null) as DOMStringMap, {
-    deleteProperty(_target, property): boolean {
-      if (typeof property !== "string") {
-        return false;
-      }
-      removeAttributeOf(element, datasetPropertyToAttribute(property));
-      return true;
-    },
-    get(_target, property): string | undefined {
-      if (typeof property !== "string") {
-        return undefined;
-      }
-      const value = getAttributeOf(element, datasetPropertyToAttribute(property));
-      return value ?? undefined;
-    },
-    getOwnPropertyDescriptor(_target, property): PropertyDescriptor | undefined {
-      if (typeof property !== "string" || !(property in element.dataset)) {
-        return undefined;
-      }
-      return {
-        configurable: true,
-        enumerable: true,
-        value: element.dataset[property],
-        writable: true
-      };
-    },
-    has(_target, property): boolean {
-      return (
-        typeof property === "string" &&
-        hasAttributeOf(element, datasetPropertyToAttribute(property))
-      );
-    },
-    ownKeys(): string[] {
-      return element
-        .getAttributeNames()
-        .map(datasetAttributeToProperty)
-        .filter((property): property is string => property != null);
-    },
-    set(_target, property, value): boolean {
-      if (typeof property !== "string") {
-        return false;
-      }
-      setAttributeOf(element, datasetPropertyToAttribute(property), String(value));
-      return true;
+/**
+ * HTML's DOMStringMap, which `dataset` returns: a [LegacyOverrideBuiltIns] named-property
+ * object over the element's data-* attributes. A property name maps to an attribute by
+ * putting "-" before each ASCII uppercase letter and lowercasing it after "data-"; an
+ * attribute maps back to a property name only when it has no ASCII uppercase, by removing
+ * each "-" before an ASCII lowercase letter and uppercasing the letter.
+ */
+export class DOMStringMap {
+  [name: string]: string | undefined;
+
+  readonly #element: Element;
+
+  constructor(token: unknown, element: Element) {
+    if (token !== domStringMapToken) {
+      throw new TypeError("Failed to construct 'DOMStringMap': Illegal constructor");
     }
-  });
+    this.#element = element;
+    const proxy = new Proxy(this, domStringMapHandler);
+    return proxy;
+  }
+
+  static {
+    const element = (map: DOMStringMap): Element => map.#element;
+    domStringMapHandler = {
+      get(target, property, receiver): unknown {
+        if (typeof property === "string") {
+          const value = datasetValue(element(target), property);
+          if (value !== null) {
+            return value;
+          }
+        }
+        return Reflect.get(target, property, receiver);
+      },
+      has(target, property): boolean {
+        return (
+          (typeof property === "string" && datasetValue(element(target), property) !== null) ||
+          Reflect.has(target, property)
+        );
+      },
+      set(target, property, value, receiver): boolean {
+        if (typeof property !== "string") {
+          return Reflect.set(target, property, value, receiver);
+        }
+        setDatasetValue(element(target), property, value);
+        return true;
+      },
+      defineProperty(target, property, descriptor): boolean {
+        if (typeof property !== "string") {
+          return Reflect.defineProperty(target, property, descriptor);
+        }
+        // A named setter takes a data property's value; an accessor can't be defined.
+        if (!("value" in descriptor) || "get" in descriptor || "set" in descriptor) {
+          return false;
+        }
+        setDatasetValue(element(target), property, descriptor.value);
+        return true;
+      },
+      deleteProperty(target, property): boolean {
+        if (typeof property === "string" && datasetValue(element(target), property) !== null) {
+          removeAttributeOf(element(target), datasetPropertyToAttribute(property));
+          return true;
+        }
+        return Reflect.deleteProperty(target, property);
+      },
+      getOwnPropertyDescriptor(target, property): PropertyDescriptor | undefined {
+        if (typeof property === "string") {
+          const value = datasetValue(element(target), property);
+          if (value !== null) {
+            return { configurable: true, enumerable: true, value, writable: true };
+          }
+        }
+        return Reflect.getOwnPropertyDescriptor(target, property);
+      },
+      ownKeys(target): (string | symbol)[] {
+        const keys: (string | symbol)[] = [];
+        for (const name of element(target).getAttributeNames()) {
+          const property = datasetAttributeToProperty(name);
+          if (property !== null && !keys.includes(property)) {
+            keys.push(property);
+          }
+        }
+        for (const key of Reflect.ownKeys(target)) {
+          if (!keys.includes(key)) {
+            keys.push(key);
+          }
+        }
+        return keys;
+      },
+      preventExtensions(): boolean {
+        return false;
+      }
+    };
+  }
+}
+
+Object.defineProperty(DOMStringMap.prototype, Symbol.toStringTag, {
+  configurable: true,
+  value: "DOMStringMap"
+});
+
+const domStringMapToken = Symbol("DOMStringMap");
+
+export function createDataset(element: Element): DOMStringMap {
+  return new DOMStringMap(domStringMapToken, element);
+}
+
+/** The value of the data-* attribute `property` names, or null when it names none. */
+function datasetValue(element: Element, property: string): string | null {
+  if (isPlainDatasetName(property)) {
+    // No uppercase letter or "-": data-<property>, which maps back to the same name.
+    return getAttributeOf(element, `data-${property}`);
+  }
+  const attributeName = datasetPropertyToAttribute(property);
+  const value = getAttributeOf(element, attributeName);
+  // "a-b" maps to data-a-b, which maps back to "aB": not a supported name.
+  if (value !== null && datasetAttributeToProperty(attributeName) === property) {
+    return value;
+  }
+  // Chromium's getter also matches an attribute with uppercase letters (data-UP for "UP"),
+  // which only setAttributeNS (it keeps a record) or a non-HTML element can make.
+  if (
+    /[A-Z]/.test(property) &&
+    (element.namespaceURI !== HTML_NAMESPACE || elementAttributeNodes.has(element))
+  ) {
+    for (const name of element.getAttributeNames()) {
+      if (chromiumDatasetNameMatches(property, name)) {
+        return element.getAttributeNS(null, name);
+      }
+    }
+  }
+  return null;
+}
+
+/** Chromium's PropertyNameMatchesAttributeName, which keeps uppercase letters as they are. */
+function chromiumDatasetNameMatches(property: string, attributeName: string): boolean {
+  if (!attributeName.startsWith("data-")) {
+    return false;
+  }
+  let a = 5;
+  let p = 0;
+  let wordBoundary = false;
+  while (a < attributeName.length && p < property.length) {
+    const code = attributeName.charCodeAt(a);
+    const next = attributeName.charCodeAt(a + 1);
+    if (code === 45 && next >= 97 && next <= 122) {
+      wordBoundary = true;
+    } else {
+      const char = wordBoundary ? attributeName[a]!.toUpperCase() : attributeName[a];
+      if (char !== property[p]) {
+        return false;
+      }
+      p++;
+      wordBoundary = false;
+    }
+    a++;
+  }
+  return a === attributeName.length && p === property.length;
+}
+
+const HTML_NAMESPACE = "http://www.w3.org/1999/xhtml";
+
+/** Whether `property` has no ASCII uppercase letter or "-", the usual dataset name. */
+function isPlainDatasetName(property: string): boolean {
+  for (let index = 0; index < property.length; index++) {
+    const code = property.charCodeAt(index);
+    if (code === 45 || (code >= 65 && code <= 90)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+/** HTML's DOMStringMap setter steps. */
+function setDatasetValue(element: Element, property: string, value: unknown): void {
+  if (/-[a-z]/.test(property)) {
+    throw new DOMException(
+      `Failed to set the '${property}' property on 'DOMStringMap': '${property}' is not a valid property name.`,
+      "SyntaxError"
+    );
+  }
+  setAttributeOf(element, datasetPropertyToAttribute(property), String(value));
 }
 
 function datasetPropertyToAttribute(property: string): string {
@@ -335,7 +531,7 @@ function datasetPropertyToAttribute(property: string): string {
 }
 
 function datasetAttributeToProperty(attributeName: string): string | null {
-  if (!attributeName.startsWith("data-") || attributeName.length === 5) {
+  if (!attributeName.startsWith("data-") || /[A-Z]/.test(attributeName)) {
     return null;
   }
   return attributeName.slice(5).replace(/-([a-z])/g, (_match, char: string) => char.toUpperCase());

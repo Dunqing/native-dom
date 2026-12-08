@@ -438,6 +438,7 @@ export class NodeCollection<T extends Node = Node> {
 }
 
 export class NativeNodeList<T extends Node = Node> extends NodeCollection<T> {
+  [index: number]: T;
   declare readonly length: number;
   declare item: (index: number) => T | null;
   declare forEach: (
@@ -451,6 +452,7 @@ export class NativeNodeList<T extends Node = Node> extends NodeCollection<T> {
 }
 
 export class HTMLCollection<T extends Node = Node> extends NodeCollection<T> {
+  [index: number]: T;
   declare readonly length: number;
   declare item: (index: number) => T | null;
   declare namedItem: (name: string) => T | T[] | null;

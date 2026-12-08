@@ -8,7 +8,7 @@ import type {
 } from "@native-dom/native-core";
 import { LINK_FIRST_CHILD, TreeLinks } from "../tree-links.js";
 import { WrapperGroup } from "../wrapper-groups.js";
-import { Attr } from "../attribute-nodes.js";
+import { adoptAttr, Attr } from "../attribute-nodes.js";
 import { activeDocument, isValidXmlName } from "../character-data-utils.js";
 import {
   cachedCollection,
@@ -1255,6 +1255,9 @@ export class Document extends Node {
   #adoptNode<T extends Node>(node: T): T {
     if (node instanceof Document) {
       throw new DOMException("Document nodes cannot be adopted.", "NotSupportedError");
+    }
+    if (node instanceof Attr) {
+      return adoptAttr(this, node) as unknown as T;
     }
     if (node.ownerDocument === this) {
       node.parentNode?._removeChild(node);

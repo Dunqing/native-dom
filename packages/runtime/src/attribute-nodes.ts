@@ -150,6 +150,230 @@ export class Attr {
     clone[attrSpecifiedSymbol] = this.specified;
     return clone;
   }
+
+  // Attr is a Node with no parent and no children (`installAttrNodeMembers` puts
+  // Node.prototype on its chain); these are the Node members that would otherwise read a
+  // tree position it doesn't have.
+  get parentNode(): null {
+    return null;
+  }
+
+  get parentElement(): null {
+    return null;
+  }
+
+  get firstChild(): null {
+    return null;
+  }
+
+  get lastChild(): null {
+    return null;
+  }
+
+  get previousSibling(): null {
+    return null;
+  }
+
+  get nextSibling(): null {
+    return null;
+  }
+
+  get isConnected(): boolean {
+    return false;
+  }
+
+  hasChildNodes(): boolean {
+    return false;
+  }
+
+  getRootNode(): Attr {
+    return this;
+  }
+
+  contains(other: unknown): boolean {
+    return other === this;
+  }
+
+  normalize(): void {}
+
+  isEqualNode(other: unknown): boolean {
+    return (
+      other instanceof Attr &&
+      other.namespaceURI === this.namespaceURI &&
+      other.localName === this.localName &&
+      other.value === this.value
+    );
+  }
+
+  compareDocumentPosition(other: unknown): number {
+    return compareDocumentPositionWithAttributes(this, other as AttrOrNode);
+  }
+
+  /** An event dispatched at an Attr has a path of the Attr alone. */
+  _eventPath(): Attr[] {
+    return [this];
+  }
+}
+
+/** A node compareDocumentPosition() takes: an Attr or a Node of the tree. */
+type AttrOrNode = Attr | (Element & { compareDocumentPosition(other: unknown): number });
+
+const DOCUMENT_POSITION_DISCONNECTED = 0x01;
+const DOCUMENT_POSITION_PRECEDING = 0x02;
+const DOCUMENT_POSITION_FOLLOWING = 0x04;
+const DOCUMENT_POSITION_CONTAINS = 0x08;
+const DOCUMENT_POSITION_CONTAINED_BY = 0x10;
+const DOCUMENT_POSITION_IMPLEMENTATION_SPECIFIC = 0x20;
+
+let nextDisconnectedSerial = 0;
+const disconnectedSerials = new WeakMap<object, number>();
+
+/** A per-object number that orders nodes of different trees the same way every time. */
+function disconnectedSerial(node: object): number {
+  let serial = disconnectedSerials.get(node);
+  if (serial === undefined) {
+    serial = ++nextDisconnectedSerial;
+    disconnectedSerials.set(node, serial);
+  }
+  return serial;
+}
+
+/**
+ * The DOM Standard's compareDocumentPosition(other) when `reference` or `other` is an Attr:
+ * an attribute sits right after its element, before the element's children, and attributes
+ * of one element are in the element's attribute order (implementation-specific).
+ */
+export function compareDocumentPositionWithAttributes(
+  reference: AttrOrNode,
+  other: AttrOrNode
+): number {
+  if (reference === other) {
+    return 0;
+  }
+  let node1: AttrOrNode | null = other;
+  let node2: AttrOrNode | null = reference;
+  let attr1: Attr | null = null;
+  let attr2: Attr | null = null;
+  if (node1 instanceof Attr) {
+    attr1 = node1;
+    node1 = attr1.ownerElement as AttrOrNode | null;
+  }
+  if (node2 instanceof Attr) {
+    attr2 = node2;
+    node2 = attr2.ownerElement as AttrOrNode | null;
+    if (attr1 !== null && node1 !== null && node2 === node1) {
+      for (const attribute of (node2 as Element).attributes) {
+        if (attribute === attr1) {
+          return DOCUMENT_POSITION_IMPLEMENTATION_SPECIFIC | DOCUMENT_POSITION_PRECEDING;
+        }
+        if (attribute === attr2) {
+          return DOCUMENT_POSITION_IMPLEMENTATION_SPECIFIC | DOCUMENT_POSITION_FOLLOWING;
+        }
+      }
+    }
+  }
+  if (node1 === null || node2 === null) {
+    return (
+      DOCUMENT_POSITION_DISCONNECTED |
+      DOCUMENT_POSITION_IMPLEMENTATION_SPECIFIC |
+      (disconnectedSerial(reference) < disconnectedSerial(other)
+        ? DOCUMENT_POSITION_FOLLOWING
+        : DOCUMENT_POSITION_PRECEDING)
+    );
+  }
+  if (node1 === node2) {
+    // An element contains its attributes and comes before them.
+    return attr2 !== null
+      ? DOCUMENT_POSITION_CONTAINS | DOCUMENT_POSITION_PRECEDING
+      : DOCUMENT_POSITION_CONTAINED_BY | DOCUMENT_POSITION_FOLLOWING;
+  }
+  const position = node2.compareDocumentPosition(node1);
+  if (position & DOCUMENT_POSITION_CONTAINS && attr1 !== null) {
+    // node1 is an ancestor of node2, but the attribute isn't: it comes before.
+    return DOCUMENT_POSITION_PRECEDING;
+  }
+  if (position & DOCUMENT_POSITION_CONTAINED_BY && attr2 !== null) {
+    return DOCUMENT_POSITION_FOLLOWING;
+  }
+  return position;
+}
+
+/** Adopts `attribute` into `document`: it leaves its element and takes the document. */
+export function adoptAttr(document: Document, attribute: Attr): Attr {
+  attribute.ownerElement?.removeAttributeNode(attribute);
+  attribute[attrOwnerDocumentSymbol] = document;
+  return attribute;
+}
+
+/**
+ * Puts Node.prototype on Attr's chain, as Attr is a Node, and the members that have no
+ * meaning for one. Called once from element.ts, which can import Node: this module can't,
+ * as node.ts imports it.
+ */
+export function installAttrNodeMembers(
+  nodePrototype: object,
+  emptyNodeList: (attribute: Attr) => object
+): void {
+  Object.setPrototypeOf(Attr.prototype, nodePrototype);
+  const childNodeLists = new WeakMap<Attr, object>();
+  const hierarchyError = (method: string): DOMException =>
+    new DOMException(
+      `Failed to execute '${method}' on 'Node': This node type does not support this method.`,
+      "HierarchyRequestError"
+    );
+  const members: PropertyDescriptorMap = {
+    childNodes: {
+      configurable: true,
+      enumerable: true,
+      get(this: Attr): object {
+        let list = childNodeLists.get(this);
+        if (list === undefined) {
+          list = emptyNodeList(this);
+          childNodeLists.set(this, list);
+        }
+        return list;
+      }
+    },
+    removeChild: {
+      configurable: true,
+      writable: true,
+      value(): never {
+        throw new DOMException(
+          "Failed to execute 'removeChild' on 'Node': The node to be removed is not a child of this node.",
+          "NotFoundError"
+        );
+      }
+    }
+  };
+  for (const method of [
+    "appendChild",
+    "insertBefore",
+    "replaceChild",
+    "append",
+    "prepend",
+    "replaceChildren",
+    "moveBefore"
+  ]) {
+    members[method] = {
+      configurable: true,
+      writable: true,
+      value(): never {
+        throw hierarchyError(method);
+      }
+    };
+  }
+  // Element-only and ChildNode members Node.prototype carries here; Attr has none of them.
+  for (const name of [
+    "previousElementSibling",
+    "nextElementSibling",
+    "remove",
+    "before",
+    "after",
+    "replaceWith"
+  ]) {
+    members[name] = { configurable: true, writable: true, value: undefined };
+  }
+  Object.defineProperties(Attr.prototype, members);
 }
 
 function parseQualifiedAttributeName(name: string): { localName: string; prefix: string | null } {
@@ -164,101 +388,143 @@ function parseQualifiedAttributeName(name: string): { localName: string; prefix:
   };
 }
 
-export class NamedNodeMap extends Array<Attr> {
-  static get [Symbol.species](): ArrayConstructor {
-    return Array;
-  }
+// One handler for every map; NamedNodeMap's static block sets it.
+// oxlint-disable-next-line prefer-const
+let namedNodeMapHandler: ProxyHandler<NamedNodeMap>;
+
+export class NamedNodeMap {
+  [index: number]: Attr;
 
   readonly #ownerElement: Element | null;
+  readonly #items: Attr[] = [];
   // The first attribute with each name, which named lookups return.
   readonly #byName = new Map<string, Attr>();
   readonly #lowercaseNames: boolean;
-  #namedPropertiesDefined = false;
-  // The named properties #defineNamedProperties defined, which a refill removes.
-  #definedNames: string[] | null = null;
-  #boundMethods: Map<Function, Function> | null = null;
   // The owner's document and its mutation version when the map was last filled. The map is
-  // live: every access through the proxy refills it when an attribute has changed since.
+  // live: every access refills it when an attribute has changed since.
   #filledDocument: OwnerDocumentVersion | null = null;
   #filledVersion = -1;
   #filledNodesVersion = -1;
+  // The owner's attribute names when the map was filled (`_attributeNamesKey`): a mutation
+  // elsewhere in the document costs one native call that finds them unchanged, not a refill.
+  #filledNamesKey: string | null = null;
 
   /**
    * A static map of `attributes`, or with `live`, the live map of `ownerElement`'s attributes,
    * which reads them through `_attributeNodes()`; an element keeps one for its lifetime.
    */
   constructor(attributes: Iterable<Attr> = [], ownerElement: Element | null = null, live = false) {
-    super();
     this.#ownerElement = ownerElement;
-    this.#lowercaseNames = ownerElement?.namespaceURI === HTML_NAMESPACE;
+    // Named lookups lowercase only for an HTML element in an HTML document.
+    this.#lowercaseNames =
+      ownerElement?.namespaceURI === HTML_NAMESPACE &&
+      ownerElement.ownerDocument?.contentType === "text/html";
     if (live && ownerElement) {
       this.#filledDocument = ownerDocumentVersion(ownerElement);
       this.#filledVersion = this.#filledDocument._mutationVersion();
       this.#filledNodesVersion = attributeNodesVersion;
+      this.#filledNamesKey = ownerElement._attributeNamesKey();
     }
     this.#fill(attributes);
-    // Named properties are defined only when something inspects own
-    // properties; reads go through the get trap. Most maps are only indexed.
-    const defineNamedProperties = (target: NamedNodeMap): void => {
-      if (!target.#namedPropertiesDefined) {
-        target.#namedPropertiesDefined = true;
-        target.#defineNamedProperties();
-      }
-    };
-    return new Proxy(this, {
-      get(target, property, receiver) {
-        target.#sync();
-        // As WebIDL's named property visibility has it, an attribute never shadows a
-        // property of the map or its prototypes, such as item() or length.
-        if (
-          typeof property === "string" &&
-          !isArrayIndex(property) &&
-          !namedNodeMapVisibleNames.has(property) &&
-          !Object.hasOwn(target, property)
-        ) {
-          const attribute = target.getNamedItem(property);
-          if (attribute) {
-            return attribute;
-          }
-        }
-        const value = Reflect.get(target, property, receiver);
-        // Methods are bound for the private fields; the constructor stays itself.
-        return typeof value === "function" && property !== "constructor"
-          ? target.#bound(value)
-          : value;
-      },
-      has(target, property) {
-        target.#sync();
-        return (
-          (typeof property === "string" && target.getNamedItem(property) !== null) ||
-          Reflect.has(target, property)
-        );
-      },
-      ownKeys(target) {
-        target.#sync();
-        defineNamedProperties(target);
-        return Reflect.ownKeys(target);
-      },
-      getOwnPropertyDescriptor(target, property) {
-        target.#sync();
-        defineNamedProperties(target);
-        return Reflect.getOwnPropertyDescriptor(target, property);
-      },
-      defineProperty(target, property, descriptor) {
-        target.#sync();
-        defineNamedProperties(target);
-        return Reflect.defineProperty(target, property, descriptor);
-      },
-      deleteProperty(target, property) {
-        target.#sync();
-        defineNamedProperties(target);
-        return Reflect.deleteProperty(target, property);
-      }
-    });
+    const proxy = new Proxy(this, namedNodeMapHandler);
+    namedNodeMapTargets.set(proxy, this);
+    return proxy;
+  }
+
+  static #target(value: NamedNodeMap): NamedNodeMap {
+    if (value !== null && typeof value === "object" && #items in value) {
+      return value;
+    }
+    const target = namedNodeMapTargets.get(value);
+    if (target === undefined) {
+      throw new TypeError("Illegal invocation");
+    }
+    return target;
   }
 
   get [Symbol.toStringTag](): string {
     return "NamedNodeMap";
+  }
+
+  get length(): number {
+    const self = NamedNodeMap.#target(this);
+    self.#sync();
+    return self.#items.length;
+  }
+
+  item(index: number): Attr | null {
+    const self = NamedNodeMap.#target(this);
+    self.#sync();
+    // WebIDL's unsigned long conversion.
+    return self.#items[Number(index) >>> 0] ?? null;
+  }
+
+  getNamedItem(name: string): Attr | null {
+    const self = NamedNodeMap.#target(this);
+    self.#sync();
+    return self.#byName.get(self.#normalizeName(String(name))) ?? null;
+  }
+
+  getNamedItemNS(namespaceURI: string | null, localName: string): Attr | null {
+    const self = NamedNodeMap.#target(this);
+    self.#sync();
+    // The *NS lookups match the local name exactly, without HTML's lowercasing.
+    const normalizedNamespace = normalizeAttributeNamespace(namespaceURI);
+    const normalizedName = String(localName);
+    for (const attribute of self.#items) {
+      if (
+        attribute.localName === normalizedName &&
+        attribute.namespaceURI === normalizedNamespace
+      ) {
+        return attribute;
+      }
+    }
+    return null;
+  }
+
+  setNamedItem(attribute: Attr): Attr | null {
+    return NamedNodeMap.#target(this).#setNamedItem(attribute);
+  }
+
+  setNamedItemNS(attribute: Attr): Attr | null {
+    return NamedNodeMap.#target(this).#setNamedItem(attribute);
+  }
+
+  removeNamedItem(name: string): Attr {
+    const self = NamedNodeMap.#target(this);
+    const attribute = self.getNamedItem(name);
+    if (!attribute || !self.#ownerElement) {
+      throw new DOMException(
+        `Failed to execute 'removeNamedItem' on 'NamedNodeMap': No item with name '${String(
+          name
+        )}' was found.`,
+        "NotFoundError"
+      );
+    }
+    self.#ownerElement.removeAttributeNode(attribute);
+    return attribute;
+  }
+
+  removeNamedItemNS(namespaceURI: string | null, localName: string): Attr {
+    const self = NamedNodeMap.#target(this);
+    const attribute = self.getNamedItemNS(namespaceURI, localName);
+    if (!attribute || !self.#ownerElement) {
+      throw new DOMException(
+        `Failed to execute 'removeNamedItemNS' on 'NamedNodeMap': No item with namespace '${String(
+          namespaceURI
+        )}' and local name '${String(localName)}' was found.`,
+        "NotFoundError"
+      );
+    }
+    self.#ownerElement.removeAttributeNode(attribute);
+    return attribute;
+  }
+
+  [Symbol.iterator](): IterableIterator<Attr> {
+    const self = NamedNodeMap.#target(this);
+    self.#sync();
+    // A refill changes the array in place, so the iterator sees it.
+    return self.#items.values();
   }
 
   /** Refills a live map whose owner's attributes changed since it was last filled. */
@@ -276,92 +542,33 @@ export class NamedNodeMap extends Array<Attr> {
     ) {
       return;
     }
+    if (attributeNodesVersion === this.#filledNodesVersion && document === filledDocument) {
+      // Only the document's version moved: refill only if this element's names changed.
+      const namesKey = owner._attributeNamesKey();
+      if (namesKey !== null && namesKey === this.#filledNamesKey) {
+        this.#filledVersion = document._mutationVersion();
+        return;
+      }
+    }
     // Reading them can flush the owner's deferred attributes, which advances the version.
     const attributes = owner._attributeNodes();
     this.#filledDocument = ownerDocumentVersion(owner);
     this.#filledVersion = this.#filledDocument._mutationVersion();
     this.#filledNodesVersion = attributeNodesVersion;
     this.#fill(attributes);
+    this.#filledNamesKey = owner._pendingInit === null ? namesKeyOf(this.#items) : null;
   }
 
   #fill(attributes: Iterable<Attr>): void {
-    this.length = 0;
+    const items = this.#items;
+    items.length = 0;
     this.#byName.clear();
     for (const attribute of attributes) {
-      this.push(attribute);
+      items.push(attribute);
       if (!this.#byName.has(attribute.name)) {
         this.#byName.set(attribute.name, attribute);
       }
     }
-    const definedNames = this.#definedNames;
-    if (definedNames !== null) {
-      // Named properties come back on the next own-property inspection.
-      for (const name of definedNames) {
-        delete this[name as keyof this];
-      }
-      this.#definedNames = null;
-      this.#namedPropertiesDefined = false;
-    }
-  }
-
-  toString(): string {
-    return "[object NamedNodeMap]";
-  }
-
-  item(index: number): Attr | null {
-    return this[index] ?? null;
-  }
-
-  getNamedItem(name: string): Attr | null {
-    return this.#byName.get(this.#normalizeName(String(name))) ?? null;
-  }
-
-  getNamedItemNS(namespaceURI: string | null, localName: string): Attr | null {
-    const normalizedNamespace = normalizeAttributeNamespace(namespaceURI);
-    const normalizedName =
-      normalizedNamespace === null ? this.#normalizeName(String(localName)) : String(localName);
-    return (
-      this.find(
-        (attribute) =>
-          attribute.localName === normalizedName && attribute.namespaceURI === normalizedNamespace
-      ) ?? null
-    );
-  }
-
-  setNamedItem(attribute: Attr): Attr | null {
-    return this.#setNamedItem(attribute);
-  }
-
-  setNamedItemNS(attribute: Attr): Attr | null {
-    return this.#setNamedItem(attribute);
-  }
-
-  removeNamedItem(name: string): Attr {
-    const attribute = this.getNamedItem(name);
-    if (!attribute || !this.#ownerElement) {
-      throw new DOMException(
-        `Failed to execute 'removeNamedItem' on 'NamedNodeMap': No item with name '${String(
-          name
-        )}' was found.`,
-        "NotFoundError"
-      );
-    }
-    this.#ownerElement.removeAttributeNode(attribute);
-    return attribute;
-  }
-
-  removeNamedItemNS(namespaceURI: string | null, localName: string): Attr {
-    const attribute = this.getNamedItemNS(namespaceURI, localName);
-    if (!attribute || !this.#ownerElement) {
-      throw new DOMException(
-        `Failed to execute 'removeNamedItemNS' on 'NamedNodeMap': No item with namespace '${String(
-          namespaceURI
-        )}' and local name '${String(localName)}' was found.`,
-        "NotFoundError"
-      );
-    }
-    this.#ownerElement.removeAttributeNode(attribute);
-    return attribute;
   }
 
   #setNamedItem(attribute: Attr): Attr | null {
@@ -375,41 +582,161 @@ export class NamedNodeMap extends Array<Attr> {
     return this.#lowercaseNames ? name.toLowerCase() : name;
   }
 
-  #defineNamedProperties(): void {
-    for (const attribute of this) {
-      if (this.getNamedItem(attribute.name) !== attribute || attribute.name in this) {
+  /**
+   * The supported property names: each attribute's qualified name once, in order, leaving
+   * out, on an HTML element, names with ASCII uppercase, which a lookup can't reach.
+   */
+  #supportedNames(): string[] {
+    const names: string[] = [];
+    for (const attribute of this.#items) {
+      const name = attribute.name;
+      if (this.#lowercaseNames && /[A-Z]/.test(name)) {
         continue;
       }
-      Object.defineProperty(this, attribute.name, {
-        configurable: true,
-        enumerable: false,
-        get: () => this.getNamedItem(attribute.name)
-      });
-      (this.#definedNames ??= []).push(attribute.name);
+      if (!names.includes(name)) {
+        names.push(name);
+      }
     }
+    return names;
   }
 
-  #bound(method: Function): Function {
-    this.#boundMethods ??= new Map();
-    let bound = this.#boundMethods.get(method);
-    if (!bound) {
-      bound = method.bind(this);
-      this.#boundMethods.set(method, bound!);
+  /** The attribute `property` names through the proxy, or null when it isn't one. */
+  #namedProperty(property: string): Attr | null {
+    // As WebIDL's named property visibility has it, an attribute never shadows a property
+    // of the map or its prototypes, such as item() or length.
+    if (
+      isArrayIndex(property) ||
+      namedNodeMapVisibleNames.has(property) ||
+      Object.hasOwn(this, property)
+    ) {
+      return null;
     }
-    return bound!;
+    return this.getNamedItem(property);
+  }
+
+  static {
+    namedNodeMapHandler = {
+      get(target, property): unknown {
+        if (typeof property === "string") {
+          if (isArrayIndex(property)) {
+            target.#sync();
+            const attribute = target.#items[Number(property)];
+            if (attribute !== undefined) {
+              return attribute;
+            }
+          } else {
+            const attribute = target.#namedProperty(property);
+            if (attribute !== null) {
+              return attribute;
+            }
+          }
+        }
+        // Methods come back unbound; they find the map behind the proxy themselves.
+        return Reflect.get(target, property, target);
+      },
+      has(target, property): boolean {
+        if (typeof property === "string") {
+          if (isArrayIndex(property)) {
+            target.#sync();
+            return Number(property) < target.#items.length;
+          }
+          if (target.#namedProperty(property) !== null) {
+            return true;
+          }
+        }
+        return Reflect.has(target, property);
+      },
+      getOwnPropertyDescriptor(target, property): PropertyDescriptor | undefined {
+        if (typeof property === "string") {
+          if (isArrayIndex(property)) {
+            target.#sync();
+            const attribute = target.#items[Number(property)];
+            return attribute === undefined
+              ? undefined
+              : { configurable: true, enumerable: true, value: attribute, writable: false };
+          }
+          const attribute = target.#namedProperty(property);
+          if (attribute !== null) {
+            return { configurable: true, enumerable: false, value: attribute, writable: false };
+          }
+        }
+        return Reflect.getOwnPropertyDescriptor(target, property);
+      },
+      ownKeys(target): (string | symbol)[] {
+        target.#sync();
+        const keys: (string | symbol)[] = [];
+        for (let index = 0; index < target.#items.length; index++) {
+          keys.push(String(index));
+        }
+        const own = Reflect.ownKeys(target);
+        for (const name of target.#supportedNames()) {
+          if (!keys.includes(name) && !own.includes(name)) {
+            keys.push(name);
+          }
+        }
+        return keys.concat(own);
+      },
+      set(target, property, value): boolean {
+        if (typeof property === "string") {
+          if (isArrayIndex(property)) {
+            return false;
+          }
+          if (target.#namedProperty(property) !== null) {
+            return false;
+          }
+        }
+        return Reflect.set(target, property, value);
+      },
+      defineProperty(target, property, descriptor): boolean {
+        if (typeof property === "string") {
+          if (isArrayIndex(property) || target.#namedProperty(property) !== null) {
+            return false;
+          }
+        }
+        return Reflect.defineProperty(target, property, descriptor);
+      },
+      deleteProperty(target, property): boolean {
+        if (typeof property === "string") {
+          if (isArrayIndex(property)) {
+            target.#sync();
+            return Number(property) >= target.#items.length;
+          }
+          if (target.#namedProperty(property) !== null) {
+            return false;
+          }
+        }
+        return Reflect.deleteProperty(target, property);
+      },
+      preventExtensions(): boolean {
+        return false;
+      }
+    };
   }
 }
 
+const namedNodeMapTargets = new WeakMap<object, NamedNodeMap>();
+
 /**
  * The names an attribute cannot shadow: those of NamedNodeMap's prototype and
- * Object.prototype, which is its chain in browsers. Array.prototype, which this
- * implementation inherits from, is left out, so `attributes.fill` is an attribute.
+ * Object.prototype, which is its chain.
  */
 const namedNodeMapVisibleNames = new Set<string>([
   ...Object.getOwnPropertyNames(NamedNodeMap.prototype),
-  ...Object.getOwnPropertyNames(Object.prototype),
-  "length"
+  ...Object.getOwnPropertyNames(Object.prototype)
 ]);
+
+/**
+ * The key `_attributeNamesKey()` gives for these attributes, made without a native call:
+ * the store lists each qualified name once, as these do unless two namespaces share one,
+ * when the keys differ and the next check refills, as it must.
+ */
+function namesKeyOf(attributes: readonly Attr[]): string {
+  let key = "";
+  for (let index = 0; index < attributes.length; index++) {
+    key = index === 0 ? attributes[index]!.name : `${key}\0${attributes[index]!.name}`;
+  }
+  return key;
+}
 
 /** The document whose mutation version says when a live map's attributes changed. */
 interface OwnerDocumentVersion {
@@ -478,6 +805,86 @@ export function recordParsedAttributeNamespaces(element: Element): void {
       setStoredAttributeNode(element, name, attributeNamespace, value);
     }
   }
+}
+
+/**
+ * The DOM Standard's "validate and extract" for an attribute: throws InvalidCharacterError
+ * for an invalid prefix or local name and NamespaceError for a prefix without a namespace,
+ * xml outside the XML namespace, or xmlns outside (or another name inside) the XMLNS one.
+ */
+export function validateAndExtractAttributeName(
+  namespaceURI: string | null | undefined,
+  qualifiedName: string,
+  method: string
+): void {
+  const namespace = normalizeAttributeNamespace(namespaceURI ?? null);
+  const colon = qualifiedName.indexOf(":");
+  const prefix = colon === -1 ? null : qualifiedName.slice(0, colon);
+  if (prefix !== null && (prefix === "" || !validNameCharacters(prefix, false))) {
+    throw nameError(method, "InvalidCharacterError", `The prefix '${prefix}' is not valid.`);
+  }
+  // A valid attribute local name: not empty, without ASCII whitespace, NUL, "/", "=" or ">".
+  if (colon === qualifiedName.length - 1 || !validNameCharacters(qualifiedName, true, colon + 1)) {
+    throw nameError(
+      method,
+      "InvalidCharacterError",
+      `The qualified name '${qualifiedName}' is not valid.`
+    );
+  }
+  if (prefix !== null && namespace === null) {
+    throw nameError(method, "NamespaceError", "A prefix requires a namespace.");
+  }
+  if (prefix === "xml" && namespace !== XML_NAMESPACE) {
+    throw nameError(method, "NamespaceError", "The 'xml' prefix requires the XML namespace.");
+  }
+  const xmlns = qualifiedName === "xmlns" || prefix === "xmlns";
+  if (xmlns !== (namespace === XMLNS_NAMESPACE)) {
+    throw nameError(
+      method,
+      "NamespaceError",
+      xmlns
+        ? "The 'xmlns' name or prefix requires the XMLNS namespace."
+        : "The XMLNS namespace requires the 'xmlns' name or prefix."
+    );
+  }
+}
+
+function nameError(
+  method: string,
+  name: "InvalidCharacterError" | "NamespaceError",
+  detail: string
+): DOMException {
+  return new DOMException(`Failed to execute '${method}' on 'Element': ${detail}`, name);
+}
+
+/**
+ * Whether `value` from `start` has no ASCII whitespace, NUL, "/" or ">" (nor "=" with
+ * `equals`), and isn't empty.
+ */
+function validNameCharacters(value: string, equals: boolean, start = 0): boolean {
+  if (start >= value.length) {
+    return false;
+  }
+  for (let index = start; index < value.length; index++) {
+    const code = value.charCodeAt(index);
+    if (code > 0x3e) {
+      continue;
+    }
+    if (
+      code === 0x20 ||
+      code === 0x09 ||
+      code === 0x0a ||
+      code === 0x0c ||
+      code === 0x0d ||
+      code === 0x00 ||
+      code === 0x2f ||
+      code === 0x3e ||
+      (equals && code === 0x3d)
+    ) {
+      return false;
+    }
+  }
+  return true;
 }
 
 export function normalizeAttributeNamespace(namespaceURI: string | null): string | null {

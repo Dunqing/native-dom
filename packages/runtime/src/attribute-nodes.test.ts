@@ -1,5 +1,5 @@
 import { expect, it } from "vite-plus/test";
-import { Attr, Element, NamedNodeMap, Window } from "./index.js";
+import { Attr, Element, NamedNodeMap, type Node as RuntimeNode, Window } from "./index.js";
 
 it("keeps the prefixes of parsed xlink, xml, and xmlns attributes", () => {
   const window = new Window();
@@ -178,11 +178,10 @@ it("exposes NamedNodeMap named properties as unenumerable own properties", () =>
   expect(attributes.ID).toBe(attributes[0]);
   expect("data-kind" in attributes).toBe(true);
   expect(Object.keys(attributes)).toEqual(["0", "1"]);
-  expect(Object.getOwnPropertyNames(attributes)).toEqual(
-    expect.arrayContaining(["0", "1", "length", "id", "data-kind"])
-  );
+  // As in Chromium: no own length (NamedNodeMap isn't an Array), names after the indices.
+  expect(Object.getOwnPropertyNames(attributes)).toEqual(["0", "1", "id", "data-kind"]);
   expect(Object.getOwnPropertyDescriptor(attributes, "id")?.enumerable).toBe(false);
-  expect(Object.getOwnPropertyDescriptor(attributes, "data-kind")?.get?.()).toBe(attributes[1]);
+  expect(Object.getOwnPropertyDescriptor(attributes, "data-kind")?.value).toBe(attributes[1]);
   expect([...attributes].map((attribute) => attribute.value)).toEqual(["card", "panel"]);
   expect(attributes.item(1)).toBe(attributes[1]);
 });
@@ -347,5 +346,138 @@ it("lets :lang() read xml:lang only in the XML namespace, as Chromium does", () 
   expect((p.cloneNode() as Element).matches(":lang(ru)")).toBe(true);
   p.removeAttributeNS(XML, "lang");
   expect([p.matches(":lang(ru)"), p.matches(":lang(it)")]).toEqual([false, true]);
+  window.close();
+});
+
+// Expected values below were read from Chromium 158.
+
+it("keeps setAttributeNS names exact and validates them", () => {
+  const window = new Window();
+  const { document } = window;
+  const element = document.createElement("div");
+  element.setAttributeNS(null, "viewBox", "1");
+  expect(element.attributes.length).toBe(1);
+  expect(element.getAttributeNames()).toEqual(["viewBox"]);
+  expect(element.outerHTML).toBe('<div viewBox="1"></div>');
+  // getAttribute() lowercases the name on an HTML element, so it misses viewBox.
+  expect([element.getAttribute("viewBox"), element.getAttributeNS(null, "viewBox")]).toEqual([
+    null,
+    "1"
+  ]);
+  expect((element.cloneNode() as Element).getAttributeNS(null, "viewBox")).toBe("1");
+  element.setAttribute("viewbox", "2");
+  expect(element.getAttributeNames()).toEqual(["viewBox", "viewbox"]);
+  expect(element.attributes.getNamedItemNS(null, "viewBox")?.value).toBe("1");
+  element.removeAttributeNS(null, "viewBox");
+  expect(element.getAttributeNames()).toEqual(["viewbox"]);
+
+  const errors = (
+    [
+      [null, "a:b"],
+      ["http://x", "xmlns"],
+      [null, "xmlns:a"],
+      ["http://x", "a b"],
+      ["http://x", ""]
+    ] as const
+  ).map(([namespace, name]) => {
+    try {
+      element.setAttributeNS(namespace, name, "v");
+      return "ok";
+    } catch (error) {
+      return (error as DOMException).name;
+    }
+  });
+  expect(errors).toEqual([
+    "NamespaceError",
+    "NamespaceError",
+    "NamespaceError",
+    "InvalidCharacterError",
+    "InvalidCharacterError"
+  ]);
+  expect(element.attributes.length).toBe(1);
+  window.close();
+});
+
+it("gives NamedNodeMap WebIDL's shape and refills it only when its element changes", () => {
+  const window = new Window();
+  const { document } = window;
+  const element = document.body.appendChild(document.createElement("div"));
+  element.setAttribute("a", "1");
+  element.setAttributeNS(null, "UP", "2");
+  const attributes = element.attributes as NamedNodeMap & Record<string, unknown>;
+  expect(Array.isArray(attributes)).toBe(false);
+  expect(Object.getPrototypeOf(window.NamedNodeMap.prototype)).toBe(Object.prototype);
+  // Names with uppercase aren't supported names on an HTML element.
+  expect(Object.getOwnPropertyNames(attributes)).toEqual(["0", "1", "a"]);
+  expect(attributes.getNamedItemNS(null, "UP")?.value).toBe("2");
+  expect(Reflect.set(attributes, "a", 1)).toBe(false);
+  expect(Reflect.deleteProperty(attributes, "0")).toBe(false);
+
+  const first = attributes[0];
+  document.body.appendChild(document.createElement("p")).setAttribute("x", "1");
+  expect(attributes[0]).toBe(first);
+  element.setAttribute("b", "3");
+  expect(attributes.length).toBe(3);
+  expect((attributes[2] as Attr).name).toBe("b");
+  window.close();
+});
+
+it("throws InUseAttributeError for an Attr another element has", () => {
+  const window = new Window();
+  const { document } = window;
+  const first = document.createElement("x");
+  const second = document.createElement("y");
+  first.setAttribute("a", "1");
+  const attribute = first.getAttributeNode("a")!;
+  expect(() => second.setAttributeNode(attribute)).toThrow(
+    expect.objectContaining({ name: "InUseAttributeError" })
+  );
+  expect(first.setAttributeNode(attribute)).toBe(attribute);
+  // An Attr's name isn't checked as setAttributeNS() checks one: p:id without a namespace.
+  const prefixed = document.createAttribute("p:id");
+  expect(second.setAttributeNode(prefixed)).toBeNull();
+  expect(second.getAttribute("p:id")).toBe("");
+  expect([first.hasAttribute("a"), second.hasAttribute("a")]).toEqual([true, false]);
+  window.close();
+});
+
+it("makes Attr a Node without a parent or children", () => {
+  const window = new Window();
+  const { document, Node } = window;
+  document.body.innerHTML = "<div id=a class=x><span id=b></span></div>";
+  const a = document.getElementById("a")!;
+  const b = document.getElementById("b")!;
+  // Attr's TypeScript type isn't a Node's; the object is one.
+  const id = a.getAttributeNode("id")! as unknown as RuntimeNode & Attr;
+  const className = a.getAttributeNode("class")! as unknown as RuntimeNode;
+  expect(id instanceof Node).toBe(true);
+  expect([id.parentNode, id.firstChild, id.childNodes.length, id.hasChildNodes()]).toEqual([
+    null,
+    null,
+    0,
+    false
+  ]);
+  expect([id.isConnected, id.getRootNode() === id, id.contains(id)]).toEqual([false, true, true]);
+  expect(id.isEqualNode(id.cloneNode())).toBe(true);
+  expect(() => id.appendChild(document.createTextNode("x"))).toThrow(
+    expect.objectContaining({ name: "HierarchyRequestError" })
+  );
+  expect(typeof (id as unknown as { remove: unknown }).remove).toBe("undefined");
+  expect([id.compareDocumentPosition(className), className.compareDocumentPosition(id)]).toEqual([
+    36, 34
+  ]);
+  expect([id.compareDocumentPosition(a), a.compareDocumentPosition(id)]).toEqual([10, 20]);
+  expect([id.compareDocumentPosition(b), b.compareDocumentPosition(id)]).toEqual([4, 2]);
+
+  const other = document.implementation.createHTMLDocument("");
+  const owned = other.createElement("e");
+  owned.setAttribute("y", "1");
+  const adopted = owned.getAttributeNode("y")!;
+  expect(document.adoptNode(adopted as unknown as RuntimeNode)).toBe(adopted);
+  expect([
+    adopted.ownerDocument === document,
+    adopted.ownerElement,
+    owned.hasAttribute("y")
+  ]).toEqual([true, null, false]);
   window.close();
 });

@@ -1738,3 +1738,7 @@ setClickActivation({
     return result;
   }
 });
+// So does dataset, which an element outside HTML, SVG and MathML doesn't have.
+export const datasetDescriptor = Object.getOwnPropertyDescriptor(Element.prototype, "dataset")!;
+Reflect.deleteProperty(Element.prototype, "dataset");
+Object.defineProperty(HTMLElement.prototype, "dataset", datasetDescriptor);

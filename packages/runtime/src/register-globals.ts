@@ -424,6 +424,7 @@ export const nativeDomGlobalNames = [
   "DOMRect",
   "DOMRectList",
   "DOMRectReadOnly",
+  "DOMStringMap",
   "DOMTokenList",
   "MutationObserver",
   "MutationRecord",
@@ -672,6 +673,7 @@ export function createWindowGlobals(
   globals.set("DOMRectReadOnly", DOMRectReadOnly);
   globals.set("MutationObserver", MutationObserver);
   globals.set("MutationRecord", MutationRecord);
+  globals.set("DOMStringMap", window.DOMStringMap);
   globals.set("DOMTokenList", DOMTokenList);
   globals.set("CSS", CSS);
   globals.set("CSSConditionRule", CSSConditionRule);

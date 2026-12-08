@@ -1,7 +1,7 @@
 // Window.
 import { abortImageLoads, loadParsedImages } from "../html/image-loading.js";
 import { Attr, NamedNodeMap } from "../attribute-nodes.js";
-import { DOMTokenList } from "../attributes.js";
+import { DOMStringMap, DOMTokenList } from "../attributes.js";
 import { HTMLCollection, NativeNodeList, RadioNodeList } from "../collections.js";
 import { CSS } from "../css/css-namespace.js";
 import {
@@ -966,6 +966,7 @@ export class Window extends EventTarget {
   readonly MediaQueryList = MediaQueryList;
   readonly MediaQueryListEvent = MediaQueryListEvent;
   readonly NamedNodeMap = NamedNodeMap;
+  readonly DOMStringMap = DOMStringMap;
   readonly DOMTokenList = DOMTokenList;
   readonly XMLSerializer = XMLSerializer;
   readonly CSSStyleDeclaration = CSSStyleDeclaration;

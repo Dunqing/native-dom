@@ -7,7 +7,11 @@ import {
   LINK_PREVIOUS_SIBLING
 } from "../tree-links.js";
 import type { WrapperGroup } from "../wrapper-groups.js";
-import { elementAttributeNodes } from "../attribute-nodes.js";
+import {
+  Attr,
+  compareDocumentPositionWithAttributes,
+  elementAttributeNodes
+} from "../attribute-nodes.js";
 import { copyCloneState } from "../clone-state.js";
 import { NativeNodeList } from "../collections.js";
 import {
@@ -1453,6 +1457,9 @@ export class Node extends EventTarget {
   compareDocumentPosition(other: Node): number {
     if (this === other) {
       return 0;
+    }
+    if (other instanceof Attr) {
+      return compareDocumentPositionWithAttributes(this as unknown as Element, other);
     }
     if (other._document !== this._document) {
       // Nodes of different documents are in different trees, ordered by

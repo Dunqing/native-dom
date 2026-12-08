@@ -1,6 +1,7 @@
 // Form elements: form, fieldset, legend, label, input, button, select and its options,
 // datalist, textarea, output, meter and progress.
 import { getAttributeOf, hasAttributeOf, setAttributeOf } from "../attribute-access.js";
+import { DOMTokenList } from "../attributes.js";
 import { cachedCollection, HTMLCollection } from "../collections.js";
 import { optionText, outputDefaultValueOverrides, setOptionAtIndex } from "./form-controls.js";
 import { Node, removeNode } from "../dom/node.js";
@@ -536,10 +537,27 @@ export class HTMLOutputElement extends HTMLElement {
   }
 }
 
+// output.htmlFor is a DOMTokenList over `for`; label's and script's are strings.
+const outputHtmlForLists = new WeakMap<HTMLOutputElement, DOMTokenList>();
+Object.defineProperty(HTMLOutputElement.prototype, "htmlFor", {
+  configurable: true,
+  enumerable: true,
+  get(this: HTMLOutputElement): DOMTokenList {
+    let list = outputHtmlForLists.get(this);
+    if (!list) {
+      list = new DOMTokenList(this, "for");
+      outputHtmlForLists.set(this, list);
+    }
+    return list;
+  },
+  set(this: HTMLOutputElement, value: unknown) {
+    setAttributeOf(this, "for", String(value));
+  }
+});
+
 defineHTMLElementForwarders(HTMLOutputElement.prototype, [
   "checkValidity",
   "form",
-  "htmlFor",
   "labels",
   "name",
   "reportValidity",

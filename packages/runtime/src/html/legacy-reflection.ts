@@ -47,7 +47,7 @@ import {
   HTMLTableRowElement,
   HTMLTableSectionElement
 } from "./table.js";
-import { HTMLAnchorElement, HTMLBRElement } from "./text-level.js";
+import { HTMLAnchorElement, HTMLBRElement, HYPERLINK_REL_TOKENS } from "./text-level.js";
 
 const legacyReflectingInterfaces: Record<
   keyof typeof LEGACY_REFLECTED_ATTRIBUTES,
@@ -106,7 +106,7 @@ Object.defineProperty(HTMLFormElement.prototype, "relList", {
   get(this: HTMLFormElement): DOMTokenList {
     let list = formRelLists.get(this);
     if (!list) {
-      list = new DOMTokenList(this, "rel", ["noreferrer", "noopener", "opener"]);
+      list = new DOMTokenList(this, "rel", HYPERLINK_REL_TOKENS);
       formRelLists.set(this, list);
     }
     return list;

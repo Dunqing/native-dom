@@ -271,7 +271,23 @@ export class HTMLIFrameElement extends HTMLElement {
   }
 
   get sandbox(): DOMTokenList {
-    this.#sandbox ??= new DOMTokenList(this, "sandbox");
+    // The sandbox keywords Chromium 158 supports (sandbox.supports()).
+    this.#sandbox ??= new DOMTokenList(this, "sandbox", [
+      "allow-downloads",
+      "allow-forms",
+      "allow-modals",
+      "allow-orientation-lock",
+      "allow-pointer-lock",
+      "allow-popups",
+      "allow-popups-to-escape-sandbox",
+      "allow-presentation",
+      "allow-same-origin",
+      "allow-same-site-none-cookies",
+      "allow-scripts",
+      "allow-storage-access-by-user-activation",
+      "allow-top-navigation",
+      "allow-top-navigation-by-user-activation"
+    ]);
     return this.#sandbox;
   }
 

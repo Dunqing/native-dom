@@ -1,5 +1,6 @@
 import { expect, it } from "vite-plus/test";
-import { Window } from "./index.js";
+import { type HTMLCollection, type Node, Window } from "./index.js";
+import type { Element } from "./index.js";
 
 // Expected values were read from Chromium 158.
 
@@ -11,7 +12,13 @@ it("returns the same live collection from each collection getter", () => {
     "<table><thead><tr><th></th></tr></thead><tbody><tr id=r1><td></td></tr></tbody>" +
     "<tr><td></td></tr><tfoot><tr><td></td></tr></tfoot></table>" +
     "<datalist><option></option></datalist><fieldset><input></fieldset>";
-  const table = document.querySelector("table")!;
+  const table = document.querySelector("table") as unknown as {
+    rows: HTMLCollection<Element>;
+    tBodies: HTMLCollection<Element>;
+    getElementsByTagName(name: string): HTMLCollection<Element>;
+    querySelector(selector: string): Element | null;
+    appendChild(node: Node): Node;
+  };
   const row = table.querySelector("#r1")!;
   const map = document.querySelector("map")!;
   const datalist = document.querySelector("datalist")!;
@@ -38,7 +45,7 @@ it("returns the same live collection from each collection getter", () => {
     expect(read()).toBe(read());
   }
 
-  const rows = (table as unknown as { rows: HTMLCollectionOf<Element> }).rows;
+  const rows = table.rows;
   expect([...rows].map((element) => element.parentElement!.localName)).toEqual([
     "thead",
     "tbody",
@@ -48,7 +55,7 @@ it("returns the same live collection from each collection getter", () => {
   table.appendChild(document.createElement("tr"));
   // A row added to the table after tfoot still comes before tfoot's rows.
   expect(rows.length).toBe(5);
-  expect(rows[3]!.parentElement).toBe(table);
+  expect(rows[3]!.parentElement as unknown).toBe(table);
 
   const forms = document.forms;
   document.body.appendChild(document.createElement("form"));

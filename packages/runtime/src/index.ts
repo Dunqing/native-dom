@@ -4,7 +4,7 @@
 // inside functions, so a base class always loads before its subclasses
 // (docs/design/code-structure.md, "Migration").
 export { Attr, NamedNodeMap } from "./attribute-nodes.js";
-export { type DOMStringMap, DOMTokenList } from "./attributes.js";
+export { DOMStringMap, DOMTokenList } from "./attributes.js";
 export { HTMLCollection, NativeNodeList, RadioNodeList } from "./collections.js";
 export { CSS } from "./css/css-namespace.js";
 export {

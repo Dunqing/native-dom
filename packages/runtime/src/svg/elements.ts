@@ -3,7 +3,7 @@ import type { NativeDocument as NativeDocumentBinding } from "@native-dom/native
 import { getAttributeOf, setAttributeOf } from "../attribute-access.js";
 import { DOMTokenList } from "../attributes.js";
 import { Element } from "../dom/element.js";
-import { nonceDescriptor } from "../html/html-element.js";
+import { datasetDescriptor, nonceDescriptor } from "../html/html-element.js";
 import { createOwnedStyleSheet, type CSSStyleSheet } from "../css/cssom.js";
 import { nextStyleOwnerOrder } from "../html/document-metadata.js";
 import { VALID_REFERRER_POLICIES } from "../html-constants.js";
@@ -353,3 +353,4 @@ function cachedSVGRelList(element: SVGAElement): DOMTokenList {
 }
 
 Object.defineProperty(SVGElement.prototype, "nonce", nonceDescriptor);
+Object.defineProperty(SVGElement.prototype, "dataset", datasetDescriptor);

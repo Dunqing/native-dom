@@ -1,0 +1,100 @@
+import { expect, it } from "vite-plus/test";
+import { type Element, Window } from "./index.js";
+
+// Expected values were read from Chromium 158.
+
+it("keeps DOMTokenList's tokens as Chromium parses and writes them", () => {
+  const window = new Window();
+  const { document } = window;
+  const element = document.createElement("x");
+  element.classList.remove("a");
+  expect(element.hasAttribute("class")).toBe(false);
+  element.classList.toggle("a", false);
+  expect(element.hasAttribute("class")).toBe(false);
+  // Chromium (decision D9): add() creates the attribute even with no tokens.
+  element.classList.add();
+  expect(element.getAttribute("class")).toBe("");
+
+  // Only ASCII whitespace separates tokens; a no-break space stays inside one.
+  element.setAttribute("class", " a  b a");
+  expect([...element.classList]).toEqual([" a ", "b", "a"]);
+
+  element.className = "p q";
+  element.classList.add("r");
+  expect([element.classList.length, element.className]).toEqual([3, "p q r"]);
+  element.setAttribute("class", "s");
+  expect([...element.classList]).toEqual(["s"]);
+  window.close();
+});
+
+it("gives relList, sandbox, output.htmlFor and part Chromium's token lists", () => {
+  const window = new Window();
+  const { document } = window;
+  type WithRelList = Element & { relList: { length: number; supports(token: string): boolean } };
+  const anchor = document.createElement("a") as unknown as WithRelList;
+  anchor.setAttribute("rel", "noopener x");
+  expect([
+    anchor.relList.length,
+    anchor.relList.supports("noopener"),
+    anchor.relList.supports("x")
+  ]).toEqual([2, true, false]);
+  const link = document.createElement("link") as unknown as WithRelList;
+  expect([link.relList.supports("stylesheet"), link.relList.supports("nope")]).toEqual([
+    true,
+    false
+  ]);
+  const iframe = document.createElement("iframe") as unknown as {
+    sandbox: { supports(token: string): boolean };
+  };
+  expect(iframe.sandbox.supports("allow-scripts")).toBe(true);
+  const output = document.createElement("output") as unknown as {
+    htmlFor: { constructor: { name: string } };
+  };
+  expect(output.htmlFor.constructor.name).toBe("DOMTokenList");
+  const div = document.createElement("div");
+  div.part.add("p");
+  expect(div.getAttribute("part")).toBe("p");
+  window.close();
+});
+
+it("implements DOMStringMap's named properties", () => {
+  const window = new Window();
+  const { document, DOMStringMap } = window;
+  const element = document.createElement("div");
+  for (const [name, value] of [
+    ["data-foo-bar", "1"],
+    ["data-", "2"],
+    ["data-x-", "3"],
+    ["data--y", "4"],
+    ["data-1a", "7"]
+  ]) {
+    element.setAttribute(name!, value!);
+  }
+  const dataset = element.dataset;
+  expect(Object.getPrototypeOf(dataset)).toBe(DOMStringMap.prototype);
+  expect(String(dataset)).toBe("[object DOMStringMap]");
+  expect(Object.keys(dataset)).toEqual(["fooBar", "", "x-", "Y", "1a"]);
+  expect([dataset.fooBar, dataset[""], dataset["x-"], dataset.Y]).toEqual(["1", "2", "3", "4"]);
+  expect(() => {
+    dataset["a-b"] = "1";
+  }).toThrow(expect.objectContaining({ name: "SyntaxError" }));
+  (dataset as Record<string, unknown>).undef = undefined;
+  expect(element.getAttribute("data-undef")).toBe("undefined");
+  expect(delete dataset.fooBar).toBe(true);
+  expect(element.hasAttribute("data-foo-bar")).toBe(false);
+  expect(dataset.toString).toBe(Object.prototype.toString);
+  expect(() => Object.defineProperty(dataset, "z", { get: () => "1" })).toThrow(TypeError);
+  expect(() => new (DOMStringMap as unknown as new () => object)()).toThrow(TypeError);
+
+  element.setAttributeNS(null, "data-UP", "6");
+  expect([Object.keys(dataset).includes("UP"), dataset.UP]).toEqual([false, "6"]);
+
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "g") as unknown as {
+    dataset: Record<string, string>;
+    getAttribute(name: string): string | null;
+  };
+  svg.dataset.a = "1";
+  expect(svg.getAttribute("data-a")).toBe("1");
+  expect("dataset" in window.Element.prototype).toBe(false);
+  window.close();
+});
