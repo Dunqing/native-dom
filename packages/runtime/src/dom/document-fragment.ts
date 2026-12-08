@@ -11,7 +11,6 @@ import {
 import { customElementsDefined } from "../custom-element-definitions.js";
 import type { NodeId } from "../node-id.js";
 import { hasMutationObservers } from "../mutation.js";
-import { markupFromNullable } from "../html-fragment.js";
 import {
   invalidSelectorError,
   normalizeSelectorForMethod,
@@ -57,12 +56,12 @@ export class DocumentFragment extends Node {
     return id == null ? null : (this._document._wrap(id) as Element);
   }
 
-  get innerHTML(): string {
+  /**
+   * The children's markup. A DocumentFragment has no innerHTML (Chromium); ShadowRoot's
+   * and a template's read this.
+   */
+  _serializeChildren(): string {
     return this._document._native.serializeChildren(this._id);
-  }
-
-  set innerHTML(html: string) {
-    this._setInnerHTMLWithContext(markupFromNullable(html), null);
   }
 
   /**

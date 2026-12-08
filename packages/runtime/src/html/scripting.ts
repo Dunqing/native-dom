@@ -280,7 +280,7 @@ export class HTMLTemplateElement extends HTMLElement {
   }
 
   get innerHTML(): string {
-    return this.#content.innerHTML;
+    return this.#content._serializeChildren();
   }
 
   set innerHTML(html: string) {

@@ -152,7 +152,8 @@ it("stores template markup in a document fragment", () => {
   expect(template).toBeInstanceOf(HTMLTemplateElement);
   expect(template.childNodes.length).toBe(0);
   expect(template.content).toBeInstanceOf(DocumentFragment);
-  expect(template.content.innerHTML).toBe("<button>Save</button><span>Next</span>");
+  expect(template.innerHTML).toBe("<button>Save</button><span>Next</span>");
+  expect("innerHTML" in template.content).toBe(false);
   expect(template.content.firstChild).toBeInstanceOf(HTMLElement);
   expect((template.content.firstChild as HTMLElement).outerHTML).toBe("<button>Save</button>");
   expect(template.content.firstChild?.cloneNode(true).textContent).toBe("Save");

@@ -197,7 +197,7 @@ export class ShadowRoot extends DocumentFragment {
   }
 
   get innerHTML(): string {
-    return super.innerHTML;
+    return this._serializeChildren();
   }
 
   set innerHTML(html: string) {

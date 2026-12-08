@@ -230,14 +230,9 @@ function serializeXmlElement(
     namespace === HTML_NAMESPACE && element.localName === "template" && templateContent
       ? templateContent.childNodes
       : element.childNodes;
+  // XML serialization escapes text everywhere, script and style included (DOM Parsing).
   const children = Array.from(childSource)
-    .map((child) =>
-      namespace === HTML_NAMESPACE &&
-      (element.localName === "script" || element.localName === "style") &&
-      child.nodeType === 3
-        ? (child.nodeValue ?? "")
-        : serializeXmlNode(child, defaultNamespace, false, prefixes ?? inheritedPrefixes)
-    )
+    .map((child) => serializeXmlNode(child, defaultNamespace, false, prefixes ?? inheritedPrefixes))
     .join("");
   if (
     namespace === HTML_NAMESPACE &&
@@ -259,12 +254,9 @@ function serializedXmlTagName(element: Element): string {
   return element.localName;
 }
 
+// XML has no &nbsp;: a no-break space is written as itself, as Chromium does.
 function escapeXmlText(value: string): string {
-  return String(value)
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll("\u00a0", "&nbsp;");
+  return String(value).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 }
 
 function escapeXmlAttribute(value: string): string {

@@ -64,3 +64,15 @@ it("replaces element children through innerHTML without replacing the document",
   expect(window.document.getElementById("copy")?.textContent).toBe("Copy");
   expect(app.innerHTML).toBe('<section><h1>New</h1><p id="copy">Copy</p></section>');
 });
+
+it("serializes HTML as XML with escaped script text and a raw no-break space, as Chromium", () => {
+  const window = new Window({ html: "<!DOCTYPE html><body></body>" });
+  const { document } = window;
+  const div = document.createElement("div");
+  div.innerHTML = "<p>x&nbsp;</p><script>a<b</script>";
+  expect(new window.XMLSerializer().serializeToString(div)).toBe(
+    '<div xmlns="http://www.w3.org/1999/xhtml"><p>x\u00a0</p><script>a&lt;b</script></div>'
+  );
+  expect("innerHTML" in document.createDocumentFragment()).toBe(false);
+  expect(div.attachShadow({ mode: "open" }).innerHTML).toBe("");
+});
