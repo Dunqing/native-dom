@@ -134,3 +134,10 @@ it("copies a clonable shadow tree in a shallow clone and refuses to clone a shad
     expect.objectContaining({ name: "NotSupportedError" })
   );
 });
+
+it("lets a clone of a document with a browsing context attach declarative shadow roots", () => {
+  const { document } = new Window({ html: "<!DOCTYPE html><body></body>" });
+  const clone = document.cloneNode(true);
+  clone.write("<div><template shadowrootmode=open>test</template></div>");
+  expect(clone.body.firstElementChild!.shadowRoot?.textContent).toBe("test");
+});

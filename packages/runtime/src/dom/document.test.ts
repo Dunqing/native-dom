@@ -306,3 +306,36 @@ it("has anchors, embeds, plugins, applets and the other Document members Chromiu
   const svg = document.implementation.createDocument("http://www.w3.org/2000/svg", "svg");
   expect(svg.rootElement).toBe(svg.documentElement);
 });
+
+it("gives DOMParser and created documents no browsing context, as Chromium", () => {
+  const window = new Window({ html: "<!DOCTYPE html><body></body>", url: "http://localhost/" });
+  const parsed = new window.DOMParser().parseFromString("<p id=parsedOnly>x", "text/html");
+  expect(parsed.defaultView).toBeNull();
+  expect(parsed.getElementById("parsedOnly")!.ownerDocument!.defaultView).toBeNull();
+  expect([parsed.hasFocus(), parsed.readyState, parsed.visibilityState]).toEqual([
+    false,
+    "complete",
+    "hidden"
+  ]);
+  expect(parsed.getSelection()).toBeNull();
+  expect(parsed.URL).toBe("http://localhost/");
+  // Its ids don't become the window's named properties.
+  expect("parsedOnly" in window).toBe(false);
+  const created = window.document.implementation.createHTMLDocument("t");
+  expect([created.defaultView, created.readyState, created.URL]).toEqual([
+    null,
+    "complete",
+    "about:blank"
+  ]);
+  expect(created.location).toBeNull();
+  const constructed = new window.Document();
+  expect([constructed.URL, constructed.readyState]).toEqual(["about:blank", "complete"]);
+  const clone = window.document.cloneNode(true);
+  expect([clone.defaultView, clone.URL, clone.readyState]).toEqual([
+    null,
+    "http://localhost/",
+    "complete"
+  ]);
+  const xml = new window.DOMParser().parseFromString("<r><a/></r>", "application/xml");
+  expect([xml.documentElement.nodeName, xml.defaultView]).toEqual(["r", null]);
+});

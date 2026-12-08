@@ -364,8 +364,13 @@ export class Document extends Node {
   #readyState: "interactive" | "complete" = "interactive";
   #contentType = "text/html";
 
-  /** `scripting` is the document's scripting flag: false for a document without a browsing context. */
-  constructor(defaultView?: Window, html = "", scripting = true) {
+  /**
+   * `scripting` is the document's scripting flag: false for a document without a browsing
+   * context. `browsingContext` false makes one (DOMParser's, createHTMLDocument()'s): it
+   * shares `defaultView`'s window for its settings, but has no defaultView, is complete
+   * and hidden from the start, and its events stop at the document.
+   */
+  constructor(defaultView?: Window, html = "", scripting = true, browsingContext = true) {
     // `new Document()` creates an empty XML document without a browsing
     // context, as in browsers.
     const constructed = !(defaultView instanceof Window);
@@ -379,7 +384,8 @@ export class Document extends Node {
     super(ownDocument, documentNodeId, "#document");
     Object.defineProperty(this, "location", documentLocationDescriptor);
     const window = constructed ? activeDocument()._associatedWindow : defaultView;
-    this.defaultView = constructed ? (null as unknown as Window) : window;
+    const withoutBrowsingContext = constructed || !browsingContext;
+    this.defaultView = withoutBrowsingContext ? (null as unknown as Window) : window;
     this._associatedWindow = window;
     this._native = native;
     this._links = new TreeLinks(native, documentNodeId);
@@ -392,8 +398,16 @@ export class Document extends Node {
     if (runtimeStats.enabled) {
       recordWrapperCreated("#document");
     }
+    if (withoutBrowsingContext) {
+      this._withoutBrowsingContext = true;
+      this._urlOverride = constructed ? "about:blank" : null;
+      this.#readyState = "complete";
+    }
     if (constructed) {
       this._replaceWithCreatedDocument(null, "", null);
+    }
+    if (withoutBrowsingContext) {
+      return;
     }
     hostSetTimeout(() => {
       if (this.#readyState === "complete") {
@@ -544,8 +558,11 @@ export class Document extends Node {
     }
   }
 
+  /** The URL of a document whose URL isn't its window's (about:blank for a created one). */
+  _urlOverride: string | null = null;
+
   get URL(): string {
-    return this._associatedWindow.location.href;
+    return this._urlOverride ?? this._associatedWindow.location.href;
   }
 
   get documentURI(): string {
@@ -711,7 +728,8 @@ export class Document extends Node {
   }
 
   get visibilityState(): string {
-    return "visible";
+    // A document without a browsing context is never shown.
+    return this._withoutBrowsingContext ? "hidden" : "visible";
   }
 
   get hidden(): boolean {
@@ -1445,8 +1463,9 @@ export class Document extends Node {
     return event._clearInitialized();
   }
 
-  getSelection(): Selection {
-    return this._associatedWindow.getSelection();
+  getSelection(): Selection | null {
+    // A document without a browsing context has no selection.
+    return this._withoutBrowsingContext ? null : this._associatedWindow.getSelection();
   }
 
   createTreeWalker(
@@ -1476,7 +1495,7 @@ export class Document extends Node {
         "Failed to execute 'parseHTMLUnsafe' on 'Document': 1 argument required, but only 0 present."
       );
     }
-    return parseHTMLUnsafeDocument(String(html));
+    return parseHTMLUnsafeDocument(String(html), activeDocument());
   }
 
   importNode<T extends Node>(node: T, subtree = false): T {
@@ -1735,10 +1754,13 @@ export class Document extends Node {
   cloneNode(deep = false): Document {
     // A shallow clone has no children, so it can be given its own document
     // element; a deep one copies every child, the doctype and comments too.
-    const clone = new Window("").document;
-    // A clone of a document without scripting (DOMParser's, XHR's) has none either.
-    if (!this._native.isScriptingEnabled()) {
-      clone._native.disableScripting();
+    // A clone has no browsing context; it shares this document's window rather than making one.
+    const clone = new Document(this._associatedWindow, "", false, false);
+    clone._urlOverride = this.URL;
+    // A clone keeps its source's allow declarative shadow roots, which a document with
+    // scripting has (the store allows them while scripting is on).
+    if (this._native.isScriptingEnabled()) {
+      clone._native.allowDeclarativeShadowRoots();
     }
     clone._replaceWithEmptyDocument(this.contentType);
     if (deep) {
@@ -1746,10 +1768,6 @@ export class Document extends Node {
         clone._appendChild(clone.importNode(child, true));
       }
     }
-    Object.defineProperty(clone, "defaultView", {
-      configurable: true,
-      value: null
-    });
     Object.defineProperty(clone, Symbol.for("window"), {
       configurable: true,
       value: this.defaultView
@@ -2024,7 +2042,8 @@ export class Document extends Node {
     this.#bodyId = this._native.body();
     this.#cacheHtmlDocumentNamespaces();
     this.#tagNameCache.clear();
-    this.#readyState = "interactive";
+    // A document without a browsing context has nothing to load.
+    this.#readyState = this._withoutBrowsingContext ? "complete" : "interactive";
     this.#mutationVersion++;
     this.#styleVersion++;
     this.#treeVersion++;
@@ -2088,9 +2107,9 @@ export class Document extends Node {
       const root = this.createElementNS(namespaceURI, qualifiedName);
       this._appendChild(root);
       this.#documentElementId = root._nativeId;
-      this.#headId = root._nativeId;
-      this.#bodyId = root._nativeId;
     }
+    // Head and body follow from the new root (#refreshTreeRoots).
+    this.#treeRootsVersion = -1;
   }
 
   #resetDocumentForReplacement(contentType: string): void {
@@ -2105,7 +2124,8 @@ export class Document extends Node {
     this.#localNames.clear();
     this.#prefixes.clear();
     this.#tagNameCache.clear();
-    this.#readyState = "interactive";
+    // A document without a browsing context has nothing to load.
+    this.#readyState = this._withoutBrowsingContext ? "complete" : "interactive";
     this.#mutationVersion++;
     this.#styleVersion++;
     this.#treeVersion++;
@@ -3060,7 +3080,8 @@ export class Document extends Node {
 
   _installWindowNamedProperty(name: string, fromNameAttribute = false): void {
     const property = String(name);
-    if (!property) {
+    // A document without a browsing context shares a window it isn't shown in.
+    if (!property || this._withoutBrowsingContext) {
       return;
     }
     if (fromNameAttribute) {

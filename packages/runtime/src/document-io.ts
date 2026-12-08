@@ -38,7 +38,7 @@ export class DOMImplementation {
         `Failed to execute 'createDocument' on 'DOMImplementation': 2 arguments required, but only ${arguments.length} present.`
       );
     }
-    const document = createDetachedDocument();
+    const document = createDetachedDocument(this.#document);
     // [LegacyNullToEmptyString]: a null name creates no document element.
     const name = qualifiedName === null ? "" : String(qualifiedName);
     document._replaceWithCreatedDocument(namespaceURI, name, docType);
@@ -53,10 +53,8 @@ export class DOMImplementation {
   // A doctype, then html with head and body, and a <title> when `title` is
   // given, as the DOM Standard creates them.
   createHTMLDocument(title?: string): Document {
-    const document = createDetachedDocument();
+    const document = createDetachedDocument(this.#document);
     document._native.setQuirksMode(false);
-    // No browsing context, so no scripting: noscript contents parse as markup.
-    document._native.disableScripting();
     if (!document.doctype) {
       document._insertBefore(
         document.implementation.createDocumentType("html", "", ""),
@@ -83,21 +81,21 @@ export class DOMImplementation {
  * `Document.parseHTMLUnsafe()`: a new HTML document without a browsing context, parsed
  * from `html` with declarative shadow roots attached and scripting disabled.
  */
-export function parseHTMLUnsafeDocument(html: string): Document {
-  const document = createDetachedDocument();
-  document._withoutBrowsingContext = true;
-  document._native.disableScripting();
+export function parseHTMLUnsafeDocument(html: string, creator: Document | null): Document {
+  const document = createDetachedDocument(creator);
   document._native.allowDeclarativeShadowRoots();
   document._replaceWithHtml(html);
   return document;
 }
 
-function createDetachedDocument(): Document {
-  const document = new Window().document;
-  Object.defineProperty(document, "defaultView", {
-    configurable: true,
-    value: null
-  });
+/**
+ * A document without a browsing context or scripting, at about:blank. It shares the
+ * creating document's window for its settings instead of making a Window of its own.
+ */
+function createDetachedDocument(creator: Document | null): Document {
+  const window = creator?._associatedWindow ?? new Window();
+  const document = new Document(window, "", false, false);
+  document._urlOverride = "about:blank";
   return document;
 }
 
@@ -112,11 +110,11 @@ export class DOMParser {
     const contentType = String(type);
     // A parsed document has no browsing context, so scripting is disabled for it.
     const window = this.#window ?? new Window();
-    const document = new Document(window, String(markup), false);
-    // A parsed document has no browsing context, so no custom element
-    // registry: its custom elements stay un-upgraded, as in Chromium.
-    document._withoutBrowsingContext = true;
-    if (isXmlContentType(contentType)) {
+    const xml = isXmlContentType(contentType);
+    // No browsing context, so no custom element registry: its custom elements stay
+    // un-upgraded, as in Chromium. XML markup isn't parsed as HTML first.
+    const document = new Document(window, xml ? "" : String(markup), false, false);
+    if (xml) {
       document._replaceWithXml(String(markup), contentType);
     }
     return document;

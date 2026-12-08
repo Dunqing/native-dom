@@ -83,8 +83,12 @@ function layoutEnabled(element: Element): boolean {
   }
   const document = element.ownerDocument as unknown as {
     _associatedWindow?: { _nativeLayout?: boolean };
+    _withoutBrowsingContext?: boolean;
   } | null;
-  return document?._associatedWindow?._nativeLayout === true;
+  // A document without a browsing context (DOMParser's) shares a window but isn't rendered.
+  return (
+    document?._associatedWindow?._nativeLayout === true && document._withoutBrowsingContext !== true
+  );
 }
 
 /** An element's principal box: the border box relative to the initial containing block. */
