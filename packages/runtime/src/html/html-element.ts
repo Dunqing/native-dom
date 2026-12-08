@@ -722,7 +722,7 @@ export class HTMLElement extends Element {
 
   set value(value: string) {
     if (this.localName === "select") {
-      const options = [...(this.options ?? [])];
+      const options = optionElementsFor(this);
       // A value no option has deselects every option (HTML, the select's value setter).
       const index = options.findIndex((option) => option.value === String(value));
       this.selectedIndex = index;
@@ -854,17 +854,18 @@ export class HTMLElement extends Element {
     if (!Number.isFinite(selectedIndex)) {
       return;
     }
-    const options = [...(this.options ?? [])];
-    if (selectedIndex < 0 || selectedIndex >= options.length) {
-      setSelectorFormState(this, "selectedIndex", -1);
-      options.forEach((option) => {
-        option.selected = false;
-      });
-      return;
-    }
-    setSelectorFormState(this, "selectedIndex", selectedIndex);
+    const options = optionElementsFor(this);
+    const inRange = selectedIndex >= 0 && selectedIndex < options.length;
+    setSelectorFormState(this, "selectedIndex", inRange ? selectedIndex : -1);
+    // Every other option's selectedness becomes false. One without state or a selected
+    // attribute already is, and stays free to follow a selected attribute set later, as an
+    // option whose dirtiness is false does.
     options.forEach((option, index) => {
-      option.selected = index === selectedIndex;
+      if (inRange && index === selectedIndex) {
+        setSelectorFormState(option, "selected", true);
+      } else if (optionExplicitSelected(option)) {
+        setSelectorFormState(option, "selected", false);
+      }
     });
   }
 
@@ -878,11 +879,12 @@ export class HTMLElement extends Element {
     if (cached) {
       return cached;
     }
+    // The list of options depends on the tree only: selectedness changes keep it.
     const list = new HTMLCollection(
       this._document,
       () => this._document._native.optionElementIds(this._id),
       undefined,
-      { setIndex: (index, value) => setOptionAtIndex(this, index, value) }
+      { setIndex: (index, value) => setOptionAtIndex(this, index, value), treeOnly: true }
     ) as HTMLCollection<HTMLElement> & { selectedIndex: number };
     optionsCollections.set(this, list);
     Object.defineProperty(list, "selectedIndex", {
@@ -910,7 +912,7 @@ export class HTMLElement extends Element {
     Object.defineProperty(list, "length", {
       configurable: true,
       enumerable: false,
-      get: () => this._document._native.optionElementIds(this._id).length,
+      get: () => optionElementsFor(this).length,
       set: (value: number) => {
         (this as unknown as HTMLSelectElement).length = value;
       }
@@ -1235,8 +1237,8 @@ export class HTMLElement extends Element {
       return undefined;
     }
     flushPendingElementInit(this);
-    const ids = this._document._formControlIds(this._id);
-    syncFormNamedProperties(this, ids);
+    // Skipped when nothing changed since the last sync (forms.ts).
+    syncFormNamedProperties(this);
     // Live and the same object on every read.
     return cachedCollection(
       this,
@@ -1245,7 +1247,7 @@ export class HTMLElement extends Element {
         new HTMLCollection<HTMLElement>(
           this._document,
           () => this._document._formControlIds(this._id),
-          ids,
+          undefined,
           { namedItemMode: "radio", owner: this }
         )
     );

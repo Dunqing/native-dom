@@ -2124,7 +2124,7 @@ it("reads a select's options once per tree change for option loops", () => {
     `<select id="s">${Array.from({ length: 50 }, (_, i) => `<option value="v${i}">o${i}</option>`).join("")}</select>`
   );
   const select = window.document.getElementById("s") as HTMLSelectElement;
-  const options = [...select.options] as HTMLOptionElement[];
+  const options = [...select.options!] as HTMLOptionElement[];
   resetRuntimeStats(true);
   try {
     // React's updateOptions and Testing Library's selected-option checks.
@@ -2175,7 +2175,7 @@ it("syncs a form's named properties once per mutation for repeated elements read
     `<form id="f">${Array.from({ length: 20 }, (_, i) => `<input name="n${i}">`).join("")}</form>`
   );
   const form = window.document.getElementById("f") as HTMLFormElement;
-  expect(form.elements.length).toBe(20);
+  expect(form.elements!.length).toBe(20);
   resetRuntimeStats(true);
   try {
     for (let i = 0; i < 10; i++) {
@@ -2185,9 +2185,9 @@ it("syncs a form's named properties once per mutation for repeated elements read
   } finally {
     resetRuntimeStats(false);
   }
-  const input = form.elements[3] as HTMLInputElement;
+  const input = form.elements![3] as HTMLInputElement;
   input.name = "renamed";
-  expect([form.elements.length, "renamed" in form, "n3" in form]).toEqual([20, true, false]);
+  expect([form.elements!.length, "renamed" in form, "n3" in form]).toEqual([20, true, false]);
   input.remove();
-  expect([form.elements.length, "renamed" in form]).toEqual([19, false]);
+  expect([form.elements!.length, "renamed" in form]).toEqual([19, false]);
 });

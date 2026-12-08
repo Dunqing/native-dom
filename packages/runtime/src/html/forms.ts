@@ -266,6 +266,11 @@ defineHTMLElementForwarders(HTMLProgressElement.prototype, ["labels"]);
 installNumericElementAccessors(HTMLMeterElement, HTMLProgressElement);
 
 export class HTMLInputElement extends HTMLElement {
+  // The type attribute's state, read again when the document's mutation version moves:
+  // value, checked and the selection APIs read it several times per call.
+  #typeCacheVersion = -1;
+  #typeCache = "text";
+
   get accept(): string {
     return getAttributeOf(this, "accept") ?? "";
   }
@@ -327,8 +332,14 @@ export class HTMLInputElement extends HTMLElement {
   }
 
   get type(): string {
+    const mutationVersion = this._document._mutationVersion();
+    if (this.#typeCacheVersion === mutationVersion) {
+      return this.#typeCache;
+    }
     const type = (getAttributeOf(this, "type") ?? "text").toLowerCase();
-    return VALID_INPUT_TYPES.has(type) ? type : "text";
+    this.#typeCache = VALID_INPUT_TYPES.has(type) ? type : "text";
+    this.#typeCacheVersion = mutationVersion;
+    return this.#typeCache;
   }
 
   set type(value: string) {
