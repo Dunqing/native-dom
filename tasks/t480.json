@@ -1,0 +1,22 @@
+{
+  "id": "t480",
+  "title": "t469-F1: release_free_tail gives every later slot the highest generation of the dropped tail, so one hot slot makes all",
+  "depends_on": [
+    "t479"
+  ],
+  "files": [
+    "packages/native-core/src/document/lifetime.rs:370-400 (release_free_tail)",
+    "packages/native-core/src/document/tests.rs"
+  ],
+  "brief": "Must-fix finding F1 of batch review t469 (results/t469-a1.json, main a4aeb6f). {\"id\": \"F1\", \"title\": \"release_free_tail gives every later slot the highest generation of the dropped tail, so one hot slot makes all new slots retire early and the arena grow\", \"severity\": \"must-fix\", \"pre_existing\": false, \"introduced_by\": \"t329 a2b40a68\", \"file\": \"packages/native-core/src/document/lifetime.rs:383-398 (release_free_tail sets new_slot_generation = max over the dropped slots)\", \"repro\": \"Rust test in document/tests.rs: DocumentStore with enable_node_freeing; a span in body; 120x { create_text, append to span, remove_child, reclaim_detached } (a counter re-rendered 120 times); then 12 rounds of { append 5,000 divs to body; clear_children(body); reclaim_detached }. arena_len - start per round: [0,0,0,0,0,0,5000,5000,10000,10000,15000,15000] and it keeps growing. Each tail release sets new_slot_generation to the hot slot's generation (121), so all 5,000 fresh slots start there and retire (generation 128) after about 7 frees. Retired slots then also stop later tail releases. Before t329, those slots kept their own generations and lasted about 127 cycles. With a hot slot at generation ~61 (set_text_content churn), the leak starts after 66 rounds.\", \"chromium\": \"n/a (memory). Expected: after a tail release, slot reuse life matches what it was before t329. For example, keep per-index generations for released indexes in a compact side table (u8 per index), or don't drop a tail whose max generation is high, or start fresh indexes past the old length at 1.\"} Memory is the selling point (memory-first): add a retention regression test and confirm with the screen's retention counters. Gate per AGENTS.md (plus native-core jobs if you touch native-core); happy-dom upstream for runtime DOM API changes; WPT only for the folders your behavior change reaches. Follow Chromium. Regression test required. Before landing run /code-review at medium effort on your diff; fix must-fix findings. One finding per worker; past ~350k context, push and write status failed with wip_branch and a handoff. fix_task_flow: land on main yourself after the gate, commit as Dunqing. Don't edit packages/bench harness code or benchmarks/realworld-repos.json (ecosystem session's area) except this suite's own known-failure entries.  Touches native-core: run the native-core-layout and native-core-package job commands; probe with NATIVE_DOM_LAYOUT=1.",
+  "model": "claude-opus-5-5",
+  "effort": "high",
+  "review_task": null,
+  "status": "todo",
+  "session": null,
+  "attempts": 0,
+  "wip_branch": null,
+  "approval": null,
+  "blocked_by": null,
+  "archived": false
+}
