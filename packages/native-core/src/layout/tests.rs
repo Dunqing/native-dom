@@ -1240,6 +1240,46 @@ fn the_document_scroll_size_reaches_all_its_overflow() {
     );
 }
 
+/// `overflow: clip` clips a transformed descendant's overflow on its clipped axes, so it
+/// doesn't reach the document's or a scroller's scroll size (Chromium 158).
+#[test]
+fn overflow_clip_contains_transformed_overflow() {
+    let size = |html: &str| {
+        layout(html, "body { margin: 0 }")
+            .layout
+            .document_scroll_size()
+    };
+    assert_eq!(
+        size(
+            "<div style='overflow:clip;height:100px'>\
+               <div style='height:10px;transform:translateY(5000px)'></div></div>"
+        ),
+        (800.0, 600.0)
+    );
+    // Only the clipped axis: the vertical overflow still reaches the document.
+    assert_eq!(
+        size(
+            "<div style='overflow-x:clip;height:100px'>\
+               <div style='height:10px;transform:translate(5000px,1000px)'></div></div>"
+        ),
+        (800.0, 1010.0)
+    );
+    let mut doc = layout(
+        "<div id=sc style='width:100px;height:100px;overflow:auto'>\
+           <div style='overflow:clip;height:50px'>\
+             <div style='height:50px;transform:translateY(500px)'></div></div>\
+           <div id=k style='height:120px'></div></div>",
+        "body { margin: 0 }",
+    );
+    doc.layout.set_scroll(doc.id("sc"), 0.0, 400.0);
+    doc.relayout(1.0);
+    // The scroller's range is its 170px of content, not the clipped box's 550px.
+    assert_eq!(
+        doc.layout.geometry(doc.id("k")).unwrap().transformed.top,
+        -20.0
+    );
+}
+
 /// A scroll offset clamps again when the transformed overflow that allowed it goes away.
 #[test]
 fn scroll_offsets_clamp_when_transformed_overflow_shrinks() {

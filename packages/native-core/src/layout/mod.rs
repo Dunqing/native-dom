@@ -512,8 +512,10 @@ impl LayoutEngine {
 
     /// Records a transformed box's bounds (`bounds`, unscrolled) in the overflow of its
     /// nearest scroll container, or in `viewport` when none clips it (a box in a fixed
-    /// subtree stays out of the document's overflow). `propagated` is the body when its
-    /// `overflow` applies to the viewport.
+    /// subtree stays out of the document's overflow). An `overflow: clip` box on the way
+    /// drops the axes it clips: its own box already counts in the overflow beyond it.
+    /// Like untransformed overflow, this ignores `overflow-clip-margin`.
+    /// `propagated` is the body when its `overflow` applies to the viewport.
     fn note_transform_overflow(
         &self,
         index: u32,
@@ -522,23 +524,34 @@ impl LayoutEngine {
         overflow: &mut rustc_hash::FxHashMap<u32, (f32, f32)>,
         viewport: &mut (f32, f32),
     ) {
+        let (mut right, mut bottom) = (bounds.right, bounds.bottom);
         let mut a = self.containing_box(index);
         while a != NONE && a != 0 {
             let c = &self.boxes[a as usize];
-            if Some(a) != propagated && is_scroll_container(&c.style) {
-                let o = self.origins[a as usize];
-                let right = bounds.right - (o.x + c.layout.border.left);
-                let bottom = bounds.bottom - (o.y + c.layout.border.top);
-                let entry = overflow.entry(a).or_insert((0.0, 0.0));
-                entry.0 = entry.0.max(right);
-                entry.1 = entry.1.max(bottom);
-                return;
+            if Some(a) != propagated {
+                if is_scroll_container(&c.style) {
+                    let o = self.origins[a as usize];
+                    let entry = overflow.entry(a).or_insert((0.0, 0.0));
+                    entry.0 = entry.0.max(right - (o.x + c.layout.border.left));
+                    entry.1 = entry.1.max(bottom - (o.y + c.layout.border.top));
+                    return;
+                }
+                let (clip_x, clip_y) = clip_axes(&c.style);
+                if clip_x {
+                    right = f32::NEG_INFINITY;
+                }
+                if clip_y {
+                    bottom = f32::NEG_INFINITY;
+                }
+                if right == f32::NEG_INFINITY && bottom == f32::NEG_INFINITY {
+                    return;
+                }
             }
             a = self.containing_box(a);
         }
         if !self.boxes[index as usize].fixed {
-            viewport.0 = viewport.0.max(bounds.right);
-            viewport.1 = viewport.1.max(bounds.bottom);
+            viewport.0 = viewport.0.max(right);
+            viewport.1 = viewport.1.max(bottom);
         }
     }
 
@@ -1243,6 +1256,16 @@ fn is_scroll_container(style: &ComputedValues) -> bool {
     use stylo_taffy::CopyStyleGetters as _;
     let scrolls = |o| matches!(o, Overflow::Hidden | Overflow::Auto | Overflow::Scroll);
     scrolls(style.clone_overflow_x()) || scrolls(style.clone_overflow_y())
+}
+
+/// The axes on which `overflow: clip` clips a box's descendants.
+fn clip_axes(style: &ComputedValues) -> (bool, bool) {
+    use style::computed_values::overflow_x::T as Overflow;
+    use stylo_taffy::CopyStyleGetters as _;
+    (
+        matches!(style.clone_overflow_x(), Overflow::Clip),
+        matches!(style.clone_overflow_y(), Overflow::Clip),
+    )
 }
 
 /// Whether a box with `style` clips its descendants to its padding box.
