@@ -16,15 +16,15 @@
   "files": [
     "review of t332, t333, t344, t430, t431, t286, t328, t348, t426 on main (read-only)"
   ],
-  "brief": "Batch review under the fix-task flow as changed by the user's \"A\" (decisions.md 2026-12-03 ~20:30; board.json fix_task_flow), area: runtime DOM, custom elements and shadow DOM. Model claude-opus-5-5, no effort. Independent fresh session (don't read the fix workers' transcripts). Covers fixes that land on main under the current flow: t441 (Ariakit regression), t332 (F32), t333 (F33), t344 (F44), t430 (F45), t431 (F46+F47); and fixes already landed earlier that no review has checked (decisions.md 2026-12-04 ~07:10 (the user's \"A\")): t286 (F10), t328 (F28), t348 (F48), t426 (fix). One of four batch reviews that replace t406-t421 (decisions.md 2026-12-04 ~07:05 (the user's \"Yes\" to the report session's reclassification)). A fix that landed with \"finding\": \"negative\" put nothing on main: skip it. With this many fixes, prioritize: for each fix, reproduce its main claim (at its parent and at main) and look for new bugs and interactions between fixes; run the AGENTS.md gate once on current main; skip exhaustive per-fix re-verification. Read each task file (scope, done condition, verification) and results/<id>-a<n>.json for its main SHAs. Check the combined diff of those commits on main against each task's done condition, reproduce each fixed bug (at the parent of its commits and at main), run their regression tests, run the AGENTS.md gate ONCE on current main (docs-only gate if only docs changed), and look for new bugs and interactions between the fixes. No timing unless a fix claims a speed-up (then a short screen/slice check of that claim only). Don't change main yourself: write findings in your result as status blocked with each finding (repro, file:line, severity) for the report session as fix questions (the user's standing delegation, decisions.md ~20:15); a failing test for a finding may go to wip/perf-2-<this id>. If clean: status landed with sha null and finding \"clean\". The release is paused: no tag, release, npm or workflow action. CI disabled until release; if a permission check refuses an action, report blocked.",
+  "brief": "Split 2026-12-08 into t450, t451, t452 (user: \"i think the large context now is due to we put too much tasks on single worker\"; \"can we let it finish current work and reoragnize tasks again?\"; decisions.md 2026-12-08 ~14:55). Batch review under the fix-task flow as changed by the user's \"A\" (decisions.md 2026-12-03 ~20:30; board.json fix_task_flow), area: runtime DOM, custom elements and shadow DOM. Model claude-opus-5-5, no effort. Independent fresh session (don't read the fix workers' transcripts). Covers fixes that land on main under the current flow: t441 (Ariakit regression), t332 (F32), t333 (F33), t344 (F44), t430 (F45), t431 (F46+F47); and fixes already landed earlier that no review has checked (decisions.md 2026-12-04 ~07:10 (the user's \"A\")): t286 (F10), t328 (F28), t348 (F48), t426 (fix). One of four batch reviews that replace t406-t421 (decisions.md 2026-12-04 ~07:05 (the user's \"Yes\" to the report session's reclassification)). A fix that landed with \"finding\": \"negative\" put nothing on main: skip it. With this many fixes, prioritize: for each fix, reproduce its main claim (at its parent and at main) and look for new bugs and interactions between fixes; run the AGENTS.md gate once on current main; skip exhaustive per-fix re-verification. Read each task file (scope, done condition, verification) and results/<id>-a<n>.json for its main SHAs. Check the combined diff of those commits on main against each task's done condition, reproduce each fixed bug (at the parent of its commits and at main), run their regression tests, run the AGENTS.md gate ONCE on current main (docs-only gate if only docs changed), and look for new bugs and interactions between the fixes. No timing unless a fix claims a speed-up (then a short screen/slice check of that claim only). Don't change main yourself: write findings in your result as status blocked with each finding (repro, file:line, severity) for the report session as fix questions (the user's standing delegation, decisions.md ~20:15); a failing test for a finding may go to wip/perf-2-<this id>. If clean: status landed with sha null and finding \"clean\". The release is paused: no tag, release, npm or workflow action. CI disabled until release; if a permission check refuses an action, report blocked.",
   "model": "claude-opus-5-5",
-  "status": "todo",
+  "status": "cancel",
   "session": null,
   "attempts": 0,
   "wip_branch": null,
   "approval": null,
   "blocked_by": null,
-  "archived": false,
+  "archived": true,
   "batch_of": [
     "t332",
     "t333",
@@ -36,5 +36,6 @@
     "t348",
     "t426",
     "t441"
-  ]
+  ],
+  "cancel_reason": "split into t450, t451, t452 (decisions.md 2026-12-08 ~14:55)"
 }
