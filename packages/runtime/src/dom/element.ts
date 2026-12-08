@@ -154,7 +154,13 @@ import { applyInputTypeChange, canonicalInputType } from "../html/form-controls.
 import { serializeChildHTMLWithShadowRoots } from "./serialization.js";
 import { exposesWindowName } from "../window/window-support.js";
 import type { Window } from "../window/window.js";
-import { Node } from "./node.js";
+import {
+  installNodeMixins,
+  childNodeMembers,
+  nonDocumentTypeChildNodeMembers,
+  parentNodeMembers,
+  Node
+} from "./node.js";
 import type { Document } from "./document.js";
 import { styleRelevantAttribute } from "../html/resource-loading.js";
 import { loadParsedImages } from "../html/image-loading.js";
@@ -1972,6 +1978,13 @@ export interface ScrollIntoViewOptions {
   block?: "start" | "center" | "end" | "nearest";
   inline?: "start" | "center" | "end" | "nearest";
 }
+
+installNodeMixins(
+  Element.prototype,
+  parentNodeMembers,
+  childNodeMembers,
+  nonDocumentTypeChildNodeMembers
+);
 
 // Attr is a Node: Node.prototype goes on its chain once both exist.
 installAttrNodeMembers(Node.prototype, (attribute) =>

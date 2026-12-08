@@ -2062,3 +2062,44 @@ function fragmentChildToInsert(fragment: Node, parent: Node, document: Document)
     ? withoutCustomElementConstruction(document, () => fragment.firstChild)
     : fragment.firstChild;
 }
+
+/**
+ * Takes the members of one of the DOM's mixins off Node.prototype: Node keeps their
+ * implementations (they use its private steps), and each interface that includes the mixin
+ * gets them from `installNodeMixins`, so `'append' in text` and `node.remove` are as in
+ * Chromium.
+ */
+function takeNodeMembers(names: readonly string[]): PropertyDescriptorMap {
+  const members: PropertyDescriptorMap = {};
+  for (const name of names) {
+    members[name] = Object.getOwnPropertyDescriptor(Node.prototype, name)!;
+    delete (Node.prototype as unknown as Record<string, unknown>)[name];
+  }
+  return members;
+}
+
+/** ParentNode: Document, DocumentFragment and Element. */
+export const parentNodeMembers = takeNodeMembers([
+  "append",
+  "prepend",
+  "replaceChildren",
+  "moveBefore"
+]);
+/** ChildNode: Element, CharacterData and DocumentType. */
+export const childNodeMembers = takeNodeMembers(["before", "after", "replaceWith", "remove"]);
+/** NonDocumentTypeChildNode: Element and CharacterData. */
+export const nonDocumentTypeChildNodeMembers = takeNodeMembers([
+  "previousElementSibling",
+  "nextElementSibling"
+]);
+
+/** Gives `prototype` the mixins' members it doesn't define itself. */
+export function installNodeMixins(prototype: object, ...mixins: PropertyDescriptorMap[]): void {
+  for (const members of mixins) {
+    for (const [name, descriptor] of Object.entries(members)) {
+      if (!Object.prototype.hasOwnProperty.call(prototype, name)) {
+        Object.defineProperty(prototype, name, descriptor);
+      }
+    }
+  }
+}

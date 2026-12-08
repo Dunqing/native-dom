@@ -349,15 +349,7 @@ export function installAttrNodeMembers(
       }
     }
   };
-  for (const method of [
-    "appendChild",
-    "insertBefore",
-    "replaceChild",
-    "append",
-    "prepend",
-    "replaceChildren",
-    "moveBefore"
-  ]) {
+  for (const method of ["appendChild", "insertBefore", "replaceChild"]) {
     members[method] = {
       configurable: true,
       writable: true,
@@ -365,17 +357,6 @@ export function installAttrNodeMembers(
         throw hierarchyError(method);
       }
     };
-  }
-  // Element-only and ChildNode members Node.prototype carries here; Attr has none of them.
-  for (const name of [
-    "previousElementSibling",
-    "nextElementSibling",
-    "remove",
-    "before",
-    "after",
-    "replaceWith"
-  ]) {
-    members[name] = { configurable: true, writable: true, value: undefined };
   }
   Object.defineProperties(Attr.prototype, members);
 }

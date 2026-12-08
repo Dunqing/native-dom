@@ -825,3 +825,22 @@ it("throws Illegal constructor for interfaces only the runtime makes, as Chromiu
   expect(new Defined().localName).toBe("x-defined");
   expect(new window.Text("x").data).toBe("x");
 });
+
+it("puts ParentNode and ChildNode members on the interfaces that include them, as Chromium", () => {
+  const window = new Window({ html: "<!DOCTYPE html><body></body>" });
+  const { document } = window;
+  const own = (prototype: object, name: string) => Object.hasOwn(prototype, name);
+  for (const name of ["append", "prepend", "replaceChildren", "moveBefore"]) {
+    expect(own(window.Node.prototype, name)).toBe(false);
+    expect([name in document, name in document.createDocumentFragment()]).toEqual([true, true]);
+    expect(name in document.createTextNode("x")).toBe(false);
+  }
+  for (const name of ["before", "after", "replaceWith", "remove"]) {
+    expect(own(window.Node.prototype, name)).toBe(false);
+    expect([name in document.createTextNode("x"), name in document.doctype!]).toEqual([true, true]);
+    expect([name in document, name in document.createDocumentFragment()]).toEqual([false, false]);
+  }
+  expect("nextElementSibling" in document.doctype!).toBe(false);
+  expect("previousElementSibling" in document.createComment("c")).toBe(true);
+  expect("append" in document.createAttribute("a")).toBe(false);
+});

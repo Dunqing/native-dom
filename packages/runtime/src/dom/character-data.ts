@@ -9,7 +9,12 @@ import type { NodeId } from "../node-id.js";
 import { characterDataRecordsFirst, hasMutationObservers } from "../mutation.js";
 import { type HTMLSlotElement, HTMLTextAreaElement } from "../index.js";
 import { assignedSlotFor, replaceCharacterData, requireArguments } from "./node-helpers.js";
-import { Node } from "./node.js";
+import {
+  installNodeMixins,
+  childNodeMembers,
+  nonDocumentTypeChildNodeMembers,
+  Node
+} from "./node.js";
 import { Document } from "../index.js";
 
 export class CharacterData extends Node {
@@ -309,3 +314,5 @@ function isTextNode(node: Node | null): node is Node {
   const type = node?.nodeType;
   return type === Node.TEXT_NODE || type === Node.CDATA_SECTION_NODE;
 }
+
+installNodeMixins(CharacterData.prototype, childNodeMembers, nonDocumentTypeChildNodeMembers);

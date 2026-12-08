@@ -17,7 +17,7 @@ import {
   normalizeSelectorForMethod,
   requireArguments
 } from "./node-helpers.js";
-import { Node } from "./node.js";
+import { installNodeMixins, parentNodeMembers, Node } from "./node.js";
 import type { Element } from "./element.js";
 import { liveElementChildren } from "../html/script-running.js";
 import { Document } from "../index.js";
@@ -159,3 +159,5 @@ export class DocumentFragment extends Node {
     return nativeId == null ? null : (this._document._wrap(nativeId) as Element);
   }
 }
+
+installNodeMixins(DocumentFragment.prototype, parentNodeMembers);

@@ -156,7 +156,7 @@ import {
 } from "./node-helpers.js";
 import { parseXmlIntoDocument } from "./xml-parser.js";
 import { chromiumEditingCommands, requireCommandArgument } from "../window/window-support.js";
-import { Node } from "./node.js";
+import { installNodeMixins, parentNodeMembers, Node } from "./node.js";
 import { liveElementChildren } from "../html/script-running.js";
 import { hitElements, ownedStyleSheets } from "./shadow-root.js";
 import {
@@ -3914,3 +3914,5 @@ defineEventHandlerAttributes(Document.prototype, [
   "readystatechange",
   "resume"
 ]);
+
+installNodeMixins(Document.prototype, parentNodeMembers);

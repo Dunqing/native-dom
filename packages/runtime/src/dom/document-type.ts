@@ -1,6 +1,6 @@
 // DocumentType.
 import type { NodeId } from "../node-id.js";
-import { Node } from "./node.js";
+import { installNodeMixins, childNodeMembers, Node } from "./node.js";
 import type { Document } from "./document.js";
 
 export class DocumentType extends Node {
@@ -45,3 +45,5 @@ export class DocumentType extends Node {
     return this._document._native.serializeNode(this._id);
   }
 }
+
+installNodeMixins(DocumentType.prototype, childNodeMembers);
