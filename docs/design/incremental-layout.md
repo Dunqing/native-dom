@@ -17,6 +17,21 @@ whose inputs changed (a new available width, for example).
   keeps Taffy's out-of-flow candidates (box indices inside cached outputs) valid.
   Skipping the build for unchanged subtrees would need per-node dirty tracking
   from the store and Stylo.
+
+  With reuse, the split has turned around for small changes: after one leaf's
+  style change in a 5,000-element flex list with a system font stack, the build
+  and the reuse matching (`LayoutStats::build_ns`) were about 90% of the
+  relayout (5.4 of 5.7-6.0 ms; release `--features layout` binding at 02939c3).
+  Resolving family names once per thread, font metrics only for the controls
+  that size to their text, and smaller boxes (rare fields behind one pointer,
+  placing states by index) bring that relayout to 2.5-2.7 ms in the commit that
+  adds this paragraph, and the build and matching are still about 80% of it. A
+  native profile of that loop, taken in the same change before the box-size
+  steps, splits a relayout into the build 45%, `reuse::carry_over` 29%, Taffy
+  11%, placing 9% and dropping the old boxes 6%. The decision stands (t258 D10,
+  default): skipping the build of clean subtrees is the next step if relayouts
+  of large documents matter, and it needs the dirty tracking above.
+
 - **A box is unchanged** when it has the same node (anonymous boxes: the same
   position among their parent's anonymous children), the same parent, the same
   computed style by pointer, the same replaced content, column span, control text

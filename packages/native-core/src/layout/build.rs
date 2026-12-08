@@ -9,7 +9,6 @@ use stylo_taffy::StyleFlags;
 
 use super::inline::ContentBuilder;
 use super::replaced;
-use super::text::FontMetrics;
 use super::{Kind, LBox, LayoutEngine, NONE};
 use crate::stylo::StyleEngine;
 use crate::{DocumentStore, ElementNamespace, NodeId, NodeKind};
@@ -28,13 +27,14 @@ pub(super) fn build(engine: &mut LayoutEngine, store: &DocumentStore, styles: &S
         store,
         styles,
         engine,
+        scratch: Default::default(),
     };
     builder.element_box(root, style, NONE);
 }
 
 enum Child {
-    /// A text node and its parent in the flat tree, whose style it inherits.
-    Text(NodeId, NodeId),
+    /// A text node and the style of its parent in the flat tree, which it inherits.
+    Text(NodeId, Arc<ComputedValues>),
     Element(NodeId, Arc<ComputedValues>),
 }
 
@@ -50,6 +50,9 @@ struct Builder<'a> {
     store: &'a DocumentStore,
     styles: &'a StyleEngine,
     engine: &'a mut LayoutEngine,
+    /// A spare buffer for [`Builder::collect`]'s flat-tree children, so each element
+    /// doesn't grow a new one.
+    scratch: std::cell::Cell<Vec<NodeId>>,
 }
 
 impl Builder<'_> {
@@ -83,51 +86,61 @@ impl Builder<'_> {
     fn replaced_kind(&self, id: NodeId, style: &ComputedValues) -> Option<replaced::Replaced> {
         let (local, ns) = self.local_name(id)?;
         match ns {
-            ElementNamespace::Html => {
-                replaced::classify(self.store, id, local, &FontMetrics::from_style(style))
-            }
+            ElementNamespace::Html => replaced::classify(self.store, id, local, style),
             // An `<svg>` in HTML content is a replaced element; any other foreign element
             // lays out as a box of its own.
             ElementNamespace::Svg if local == "svg" => {
-                replaced::classify(self.store, id, "svg", &FontMetrics::from_style(style))
+                replaced::classify(self.store, id, "svg", style)
             }
             _ => None,
         }
     }
 
-    /// The children of `id` that generate boxes, with `display: contents` elements replaced
-    /// by their children.
-    fn collect(&self, id: NodeId, out: &mut Vec<Child>) {
-        let mut children = Vec::new();
+    /// The children of `id`, whose style is `style`, that generate boxes, with
+    /// `display: contents` elements replaced by their children.
+    fn collect(&self, id: NodeId, style: &Arc<ComputedValues>, out: &mut Vec<Child>) {
+        // A `display: contents` child's own children take a buffer of their own.
+        let mut children = self.scratch.take();
         self.styles.flat_children(self.store, id, &mut children);
-        for c in children {
+        for &c in &children {
             let Ok(data) = self.store.node(c) else {
                 continue;
             };
             match &data.kind {
-                NodeKind::Text(text) if !text.is_empty() => out.push(Child::Text(c, id)),
+                NodeKind::Text(text) if !text.is_empty() => {
+                    out.push(Child::Text(c, style.clone()));
+                }
                 NodeKind::Element(_) => {
-                    if let Some(style) = self.styles.computed_values(self.store, c) {
-                        let display = style.clone_display();
+                    if let Some(child_style) = self.styles.computed_values(self.store, c) {
+                        let display = child_style.clone_display();
                         if display.is_contents() {
-                            self.collect(c, out);
+                            self.collect(c, &child_style, out);
                         } else if !display.is_none() {
-                            out.push(Child::Element(c, style));
+                            out.push(Child::Element(c, child_style));
                         }
                     }
                 }
                 _ => {}
             }
         }
+        children.clear();
+        // A nested call may have stored its buffer meanwhile: keep the larger one.
+        let stored = self.scratch.take();
+        self.scratch
+            .set(if stored.capacity() > children.capacity() {
+                stored
+            } else {
+                children
+            });
     }
 
-    fn children_of(&self, id: NodeId) -> Vec<Child> {
+    fn children_of(&self, id: NodeId, style: &Arc<ComputedValues>) -> Vec<Child> {
         let mut out = Vec::new();
-        self.collect(id, &mut out);
+        self.collect(id, style, &mut out);
         out
     }
 
-    fn level(&self, id: NodeId, style: &ComputedValues) -> Level {
+    fn level(&self, id: NodeId, style: &Arc<ComputedValues>) -> Level {
         if is_out_of_flow(style) {
             return Level::OutOfFlow;
         }
@@ -135,7 +148,7 @@ impl Builder<'_> {
         if display.outside() != DisplayOutside::Inline {
             return Level::Block;
         }
-        if self.is_span(id, style) && self.has_block_descendant(id) {
+        if self.is_span(id, style) && self.has_block_descendant(id, style) {
             // Block-in-inline: lay the inline out as a block (CSS splits it into anonymous
             // blocks around the block; the bounding box comes out close to this).
             return Level::Block;
@@ -154,8 +167,8 @@ impl Builder<'_> {
             )
     }
 
-    fn has_block_descendant(&self, id: NodeId) -> bool {
-        for child in self.children_of(id) {
+    fn has_block_descendant(&self, id: NodeId, style: &Arc<ComputedValues>) -> bool {
+        for child in self.children_of(id, style) {
             if let Child::Element(c, style) = child {
                 if is_out_of_flow(&style)
                     || style.clone_float() != style::computed_values::float::T::None
@@ -165,7 +178,7 @@ impl Builder<'_> {
                 if style.clone_display().outside() != DisplayOutside::Inline {
                     return true;
                 }
-                if self.is_span(c, &style) && self.has_block_descendant(c) {
+                if self.is_span(c, &style) && self.has_block_descendant(c, &style) {
                     return true;
                 }
             }
@@ -187,24 +200,30 @@ impl Builder<'_> {
         if is_button {
             b.flags |= StyleFlags::IS_BUTTON;
         }
-        b.replaced = replaced;
-        if replaced.is_some_and(|r| replaced::overrides_aspect_ratio(r, &b.style)) {
-            b.layout_style = Some(self.styles.without_aspect_ratio(&b.style));
-        }
-        if matches!(
-            replaced,
-            Some(replaced::Replaced::TextField { .. } | replaced::Replaced::TextArea { .. })
-        ) {
-            b.control_text = Some(replaced::control_text(self.store, id).into());
-            b.control_placeholder = self.attr(id, "placeholder").map(Into::into);
+        if let Some(r) = replaced {
+            let layout_style = replaced::overrides_aspect_ratio(r, &b.style)
+                .then(|| self.styles.without_aspect_ratio(&b.style));
+            let rare = b.rare_mut();
+            rare.replaced = replaced;
+            rare.layout_style = layout_style;
+            if matches!(
+                r,
+                replaced::Replaced::TextField { .. } | replaced::Replaced::TextArea { .. }
+            ) {
+                rare.control_text = Some(replaced::control_text(self.store, id).into());
+                rare.control_placeholder = self.attr(id, "placeholder").map(Into::into);
+            }
         }
         if inside == DisplayInside::TableCell {
-            b.col_span = self
+            let col_span = self
                 .attr(id, "colspan")
                 .and_then(parse_non_negative_integer)
                 .filter(|v| *v > 0)
                 .unwrap_or(1)
                 .min(1000) as u16;
+            if col_span != 1 {
+                b.rare_mut().col_span = Some(col_span);
+            }
         }
         b.line_if_empty = replaced.is_none()
             && !is_button
@@ -259,20 +278,29 @@ impl Builder<'_> {
     /// wrapped in anonymous blocks, or one inline formatting context when every child is
     /// inline-level.
     fn flow_children(&mut self, index: u32, id: NodeId) {
-        let children = self.children_of(id);
-        let all_inline = children.iter().all(|c| match c {
-            Child::Text(..) => true,
-            Child::Element(e, s) => self.level(*e, s) != Level::Block,
+        let children = self.children_of(id, &self.box_style(index));
+        let first_block = children.iter().position(|c| match c {
+            Child::Text(..) => false,
+            Child::Element(e, s) => self.level(*e, s) == Level::Block,
         });
-        if all_inline {
+        let Some(first_block) = first_block else {
             let content = self.inline_content(index, &children);
             self.engine.boxes[index as usize].inline = Some(Box::new(content));
             return;
-        }
+        };
         let mut run: Vec<Child> = Vec::new();
-        for child in children {
+        for (i, child) in children.into_iter().enumerate() {
             let level = match &child {
                 Child::Text(..) => Level::Inline,
+                // Not block-level, as the search above found: only out-of-flow or not.
+                Child::Element(_, s) if i < first_block => {
+                    if is_out_of_flow(s) {
+                        Level::OutOfFlow
+                    } else {
+                        Level::Inline
+                    }
+                }
+                Child::Element(..) if i == first_block => Level::Block,
                 Child::Element(e, s) => self.level(*e, s),
             };
             match (level, child) {
@@ -294,7 +322,7 @@ impl Builder<'_> {
     /// Children of a flex or grid container: every element is an item; runs of text are
     /// wrapped in anonymous items.
     fn item_children(&mut self, index: u32, id: NodeId) {
-        let children = self.children_of(id);
+        let children = self.children_of(id, &self.box_style(index));
         let mut run: Vec<Child> = Vec::new();
         for child in children {
             match child {
@@ -368,18 +396,14 @@ impl Builder<'_> {
     ) {
         for child in children {
             match child {
-                Child::Text(t, parent) => {
+                Child::Text(t, parent_style) => {
                     let Ok(node) = self.store.node(*t) else {
                         continue;
                     };
                     let NodeKind::Text(text) = &node.kind else {
                         continue;
                     };
-                    let parent_style = self
-                        .styles
-                        .computed_values(self.store, *parent)
-                        .unwrap_or_else(|| self.box_style(root));
-                    content.push_text(text, &parent_style);
+                    content.push_text(text, parent_style);
                 }
                 Child::Element(e, s) => {
                     if matches!(self.local_name(*e), Some(("br", ElementNamespace::Html))) {
@@ -400,7 +424,7 @@ impl Builder<'_> {
                         b.inline_root = root;
                         let span = self.push_box(b);
                         content.push_span_start(span);
-                        let kids = self.children_of(*e);
+                        let kids = self.children_of(*e, s);
                         self.inline_walk(root, content, &kids, wraps(s));
                         content.push_span_end(span);
                     } else {

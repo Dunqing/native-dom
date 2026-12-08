@@ -1354,3 +1354,83 @@ fn stretched_flex_items_take_a_definite_height_only_from_a_definite_line() {
     assert_eq!(size("a"), (300.0, 200.0));
     assert_eq!(size("d"), (200.0, 100.0));
 }
+
+/// Scrolling places the scrolled subtree again without a layout; the placing states it adds
+/// stay bounded, and the geometry stays that of a full placing.
+#[test]
+fn repeated_scrolls_keep_the_placing_states_bounded() {
+    let mut doc = layout(
+        "<div id=sc style='width:100px;height:100px;overflow:auto'>\
+           <div id=inner style='height:50px;overflow:hidden'><div id=k style='height:20px'></div></div>\
+           <div style='height:500px'></div></div>",
+        "body { margin: 0 }",
+    );
+    let top = |doc: &Doc| doc.layout.geometry(doc.id("k")).unwrap().transformed.top;
+    for i in 0..500 {
+        let y = (i % 300) as f32;
+        doc.layout.set_scroll(doc.id("sc"), 0.0, y);
+        doc.relayout(1.0);
+        assert_eq!(top(&doc), -y);
+        assert!(
+            doc.layout.states.len() <= doc.layout.placed_states + doc.layout.boxes.len() + 64 + 8
+        );
+    }
+}
+
+/// The bytes a box costs the layout engine: an `LBox` and its side arrays (origin, placing
+/// state, node index). Printed for the record (`--nocapture`); the bounds catch growth.
+#[test]
+fn box_sizes() {
+    use std::mem::size_of;
+    let lbox = size_of::<super::LBox>();
+    let rare = size_of::<super::Rare>();
+    let side = size_of::<taffy::Point<f32>>() + size_of::<u32>() + size_of::<u32>();
+    println!("LBox {lbox} B, Rare {rare} B, side arrays {side} B per box");
+    // A span is a whole LBox (t253 M3 would make it smaller).
+    println!("per span: {} B", lbox + side);
+    assert!(lbox <= 368, "LBox grew to {lbox} B");
+    assert!(side <= 16, "side arrays grew to {side} B per box");
+}
+
+/// A box measured once or twice reserves room for just those measurements (t253 M1: a
+/// first push reserved four 144 B entries).
+#[test]
+fn cached_measurements_reserve_room_for_one_then_two() {
+    let rows: String = (0..20)
+        .map(|_| {
+            "<div style='display:flex'><div style='flex:1'>a</div><div style='flex:1'></div></div>"
+        })
+        .collect();
+    let doc = layout(&rows, "body { margin: 0 }");
+    let mut measured = 0;
+    for b in &doc.layout.boxes {
+        let (len, room) = b.cache.measurement_room();
+        if len > 0 {
+            measured += 1;
+        }
+        // `reserve_exact` may round up, but not to the four a first push reserved.
+        if len <= 2 {
+            assert!(room <= 2, "{len} measurements, room for {room}");
+        }
+    }
+    assert!(measured >= 40, "{measured} boxes measured");
+}
+
+/// A font-family list resolves to its first generic or known family, also when the family
+/// names come from the memo.
+#[test]
+fn font_family_lists_resolve_to_their_first_known_face() {
+    let face = |family: &str| {
+        let doc = layout("<p id=p>x</p>", &format!("p {{ font-family: {family} }}"));
+        let style = doc.styles.computed_values(&doc.store, doc.id("p")).unwrap();
+        super::text::FontMetrics::from_style(&style).face
+    };
+    use super::text::Face;
+    for _ in 0..2 {
+        assert_eq!(face("-apple-system, BlinkMacSystemFont, serif"), Face::Sans);
+        assert_eq!(face("NoSuchFont, 'Courier New', sans-serif"), Face::Mono);
+        assert_eq!(face("NoSuchFont, Georgia"), Face::Serif);
+        assert_eq!(face("NoSuchFont, monospace"), Face::Mono);
+        assert_eq!(face("NoSuchFont"), Face::Serif);
+    }
+}

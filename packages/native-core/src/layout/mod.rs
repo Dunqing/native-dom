@@ -56,10 +56,6 @@ pub(crate) struct LBox {
     pub node: Option<NodeId>,
     pub kind: Kind,
     pub style: Arc<ComputedValues>,
-    /// The style Taffy lays the box out with when it differs from `style`: an image's
-    /// without the `aspect-ratio` its natural ratio overrides
-    /// ([`crate::stylo::StyleEngine::without_aspect_ratio`]).
-    pub layout_style: Option<Arc<ComputedValues>>,
     pub flags: StyleFlags,
     /// The box this box is a child of in the box tree.
     pub parent: u32,
@@ -67,24 +63,17 @@ pub(crate) struct LBox {
     /// inline formatting context root, its atomic inline boxes.
     pub children: Vec<u32>,
     pub inline: Option<Box<InlineContent>>,
-    pub replaced: Option<Replaced>,
     pub out_of_flow: bool,
     pub cache: cache::ExactCache,
     pub layout: Layout,
-    pub hoisted: Vec<u32>,
     /// For a hoisted out-of-flow box, the containing block box it is positioned against.
     pub containing_block: u32,
-    pub detailed: DetailedLayoutInfo<Atom>,
     /// For a span: its inline formatting context root, and its fragments' border boxes,
     /// relative to that root's border box.
     pub inline_root: u32,
     pub fragments: Vec<Rect<f32>>,
-    /// For a table cell: its `colspan`.
-    pub col_span: u16,
-    /// For a text field or textarea: its value, laid out as its scrollable content.
-    pub control_text: Option<Box<str>>,
-    /// A text control's placeholder, which `field-sizing: content` sizes an empty one to.
-    pub control_placeholder: Option<Box<str>>,
+    /// The fields few boxes use, allocated for the first one set.
+    pub rare: Option<Box<Rare>>,
     /// An editing host (Chromium's `LayoutBlock::HasLineIfEmpty`): with no lines of its
     /// own it is still one line tall, so the caret has somewhere to go.
     pub line_if_empty: bool,
@@ -98,7 +87,79 @@ pub(crate) struct LBox {
     pub fixed: bool,
 }
 
+/// The fields of an [`LBox`] that few boxes use, behind one pointer: a box without them
+/// stays about 100 B smaller.
+pub(crate) struct Rare {
+    /// The style Taffy lays the box out with when it differs from `style`: an image's
+    /// without the `aspect-ratio` its natural ratio overrides
+    /// ([`crate::stylo::StyleEngine::without_aspect_ratio`]).
+    pub layout_style: Option<Arc<ComputedValues>>,
+    pub replaced: Option<Replaced>,
+    /// The out-of-flow boxes this box is the containing block of.
+    pub hoisted: Vec<u32>,
+    pub detailed: DetailedLayoutInfo<Atom>,
+    /// For a table cell: its `colspan`, when not 1.
+    pub col_span: Option<u16>,
+    /// For a text field or textarea: its value, laid out as its scrollable content.
+    pub control_text: Option<Box<str>>,
+    /// A text control's placeholder, which `field-sizing: content` sizes an empty one to.
+    pub control_placeholder: Option<Box<str>>,
+}
+
+impl Default for Rare {
+    fn default() -> Self {
+        Self {
+            layout_style: None,
+            replaced: None,
+            hoisted: Vec::new(),
+            detailed: DetailedLayoutInfo::None,
+            col_span: None,
+            control_text: None,
+            control_placeholder: None,
+        }
+    }
+}
+
+static NO_DETAILED: DetailedLayoutInfo<Atom> = DetailedLayoutInfo::None;
+
 impl LBox {
+    pub(crate) fn rare_mut(&mut self) -> &mut Rare {
+        self.rare.get_or_insert_with(Default::default)
+    }
+
+    pub(crate) fn layout_style(&self) -> &ComputedValues {
+        self.rare
+            .as_ref()
+            .and_then(|r| r.layout_style.as_deref())
+            .unwrap_or(&self.style)
+    }
+
+    pub(crate) fn replaced(&self) -> Option<Replaced> {
+        self.rare.as_ref().and_then(|r| r.replaced)
+    }
+
+    pub(crate) fn hoisted(&self) -> &[u32] {
+        self.rare.as_ref().map_or(&[], |r| &r.hoisted)
+    }
+
+    pub(crate) fn detailed(&self) -> &DetailedLayoutInfo<Atom> {
+        self.rare.as_ref().map_or(&NO_DETAILED, |r| &r.detailed)
+    }
+
+    pub(crate) fn col_span(&self) -> u16 {
+        self.rare.as_ref().and_then(|r| r.col_span).unwrap_or(1)
+    }
+
+    pub(crate) fn control_text(&self) -> Option<&str> {
+        self.rare.as_ref().and_then(|r| r.control_text.as_deref())
+    }
+
+    pub(crate) fn control_placeholder(&self) -> Option<&str> {
+        self.rare
+            .as_ref()
+            .and_then(|r| r.control_placeholder.as_deref())
+    }
+
     fn new(node: Option<NodeId>, kind: Kind, style: Arc<ComputedValues>, parent: u32) -> Self {
         let out_of_flow = matches!(
             stylo_taffy::CopyStyleGetters::clone_position(&*style),
@@ -109,23 +170,17 @@ impl LBox {
             node,
             kind,
             style,
-            layout_style: None,
             flags: StyleFlags::empty(),
             parent,
             children: Vec::new(),
             inline: None,
-            replaced: None,
             out_of_flow,
             cache: cache::ExactCache::default(),
             layout: Layout::new(),
-            hoisted: Vec::new(),
             containing_block: NONE,
-            detailed: DetailedLayoutInfo::None,
             inline_root: NONE,
             fragments: Vec::new(),
-            col_span: 1,
-            control_text: None,
-            control_placeholder: None,
+            rare: None,
             line_if_empty: false,
             fieldset: false,
             rendered_legend: false,
@@ -180,12 +235,15 @@ pub struct LayoutEngine {
     node_box: Vec<u32>,
     /// Border-box origin of each box relative to the initial containing block.
     origins: Vec<Point<f32>>,
-    /// The accumulated transform of each box (its own and its ancestors').
-    transforms: Vec<Affine>,
-    /// The clip rect that applies to each box, in the space of its transformed rect:
-    /// the padding boxes of the scroll containers and `overflow: hidden|clip` boxes
-    /// around it.
-    clips: Vec<Rect<f32>>,
+    /// The placing state of each box, an index into `states`: most boxes share their
+    /// parent's, so a box costs 4 bytes here rather than a transform and a clip.
+    placed: Vec<u32>,
+    /// Placing states: an accumulated transform (a box's own and its ancestors') and the
+    /// clip rect that applies to a box, in the space of its transformed rect (the padding
+    /// boxes of the scroll containers and `overflow: hidden|clip` boxes around it).
+    states: Vec<(Affine, Rect<f32>)>,
+    /// How many states the last full placing left.
+    placed_states: usize,
     /// Scroll offsets of scroll containers, set by the runtime.
     scroll: rustc_hash::FxHashMap<NodeId, (f32, f32)>,
     /// For scroll containers with transformed descendants: how far those descendants'
@@ -249,8 +307,9 @@ impl LayoutEngine {
             boxes: Vec::new(),
             node_box: Vec::new(),
             origins: Vec::new(),
-            transforms: Vec::new(),
-            clips: Vec::new(),
+            placed: Vec::new(),
+            states: Vec::new(),
+            placed_states: 0,
             scroll: Default::default(),
             transform_overflow: Default::default(),
             viewport_transform_overflow: (0.0, 0.0),
@@ -366,12 +425,15 @@ impl LayoutEngine {
                 ("node", a.node == b.node),
                 ("layout", a.layout == b.layout),
                 ("fragments", a.fragments == b.fragments),
-                ("hoisted", a.hoisted == b.hoisted),
+                ("hoisted", a.hoisted() == b.hoisted()),
                 ("containing block", a.containing_block == b.containing_block),
-                ("detailed", a.detailed == b.detailed),
+                ("detailed", a.detailed() == b.detailed()),
                 ("origin", self.origins[i] == full.origins[i]),
-                ("transform", self.transforms[i] == full.transforms[i]),
-                ("clip", self.clips[i] == full.clips[i]),
+                (
+                    "transform",
+                    self.transform(i as u32) == full.transform(i as u32),
+                ),
+                ("clip", self.clip(i as u32) == full.clip(i as u32)),
             ];
             if let Some((field, _)) = fields.iter().find(|(_, same)| !same) {
                 use std::fmt::Write as _;
@@ -389,11 +451,11 @@ impl LayoutEngine {
                     clean.get(i).copied().unwrap_or(false),
                     a.layout,
                     a.fragments,
-                    a.hoisted,
+                    a.hoisted(),
                     self.origins[i],
                     b.layout,
                     b.fragments,
-                    b.hoisted,
+                    b.hoisted(),
                     full.origins[i],
                 );
             }
@@ -402,6 +464,25 @@ impl LayoutEngine {
             report.is_empty(),
             "incremental layout differs from a full one in\n{report}"
         );
+    }
+
+    /// The accumulated transform of placed box `index`.
+    fn transform(&self, index: u32) -> &Affine {
+        &self.states[self.placed[index as usize] as usize].0
+    }
+
+    /// The clip rect that applies to placed box `index`.
+    fn clip(&self, index: u32) -> &Rect<f32> {
+        &self.states[self.placed[index as usize] as usize].1
+    }
+
+    /// The index of a placing state, adding it unless it is `current`'s.
+    fn state(&mut self, current: u32, transform: Affine, clip: Rect<f32>) -> u32 {
+        if self.states[current as usize] == (transform, clip) {
+            return current;
+        }
+        self.states.push((transform, clip));
+        (self.states.len() - 1) as u32
     }
 
     fn compute_origins(&mut self) {
@@ -490,18 +571,19 @@ impl LayoutEngine {
         let mut overflow = rustc_hash::FxHashMap::default();
         self.origins.clear();
         self.origins.resize(self.boxes.len(), Point::ZERO);
-        self.transforms.clear();
-        self.transforms.resize(self.boxes.len(), Affine::IDENTITY);
-        self.clips.clear();
-        self.clips.resize(self.boxes.len(), UNCLIPPED);
+        self.placed.clear();
+        self.placed.resize(self.boxes.len(), 0);
+        self.states.clear();
+        self.states.push((Affine::IDENTITY, UNCLIPPED));
         self.origins_dirty = false;
         self.scrolled.clear();
         if self.boxes.is_empty() {
             return overflow;
         }
         let mut viewport_overflow = (0.0f32, 0.0f32);
-        let stack = vec![(0u32, Point::ZERO, Affine::IDENTITY, UNCLIPPED, false)];
+        let stack = vec![(0u32, Point::ZERO, 0, false)];
         self.place_from(stack, &mut overflow, &mut viewport_overflow, None);
+        self.placed_states = self.states.len();
         self.viewport_transform_overflow = viewport_overflow;
         overflow
     }
@@ -510,6 +592,12 @@ impl LayoutEngine {
     /// placing: only their descendants move. Places every box again when that changes
     /// the transformed overflow the scroll ranges were clamped with.
     fn place_scrolled(&mut self) {
+        // Placing a subtree again adds the states it changes; once those outnumber the
+        // boxes, a full placing starts the table afresh.
+        if self.states.len() > self.placed_states + self.boxes.len() + 64 {
+            self.compute_origins();
+            return;
+        }
         let scrolled = std::mem::take(&mut self.scrolled);
         let propagated = self.propagated_body();
         let mut visited = Vec::new();
@@ -524,16 +612,16 @@ impl LayoutEngine {
             }
             let origin = self.origins[index as usize];
             let fixed = b.fixed;
-            let (transform, clip) = self.child_state(index);
+            let state = self.child_state(index);
             let b = &self.boxes[index as usize];
-            let mut stack = Vec::with_capacity(b.children.len() + b.hoisted.len());
+            let mut stack = Vec::with_capacity(b.children.len() + b.hoisted().len());
             for &child in b.children.iter().rev() {
                 if !self.boxes[child as usize].out_of_flow {
-                    stack.push((child, origin, transform, clip, fixed));
+                    stack.push((child, origin, state, fixed));
                 }
             }
-            for &hoisted in b.hoisted.iter().rev() {
-                stack.push((hoisted, origin, transform, clip, fixed));
+            for &hoisted in b.hoisted().iter().rev() {
+                stack.push((hoisted, origin, state, fixed));
             }
             let mut overflow = rustc_hash::FxHashMap::default();
             let mut viewport = (0.0f32, 0.0f32);
@@ -573,7 +661,7 @@ impl LayoutEngine {
             })
             .and_then(|body| self.box_of(body));
         let propagated = body.filter(|_| root_propagates);
-        while let Some((index, parent_origin, parent_transform, clip, parent_fixed)) = stack.pop() {
+        while let Some((index, parent_origin, parent_state, parent_fixed)) = stack.pop() {
             if let Some(visited) = visited.as_deref_mut() {
                 visited.push(index);
             }
@@ -600,7 +688,7 @@ impl LayoutEngine {
                 right: origin.x + b.layout.size.width,
                 bottom: origin.y + b.layout.size.height,
             };
-            let transform = match transform::box_transform(&b.style, rect) {
+            let state = match transform::box_transform(&b.style, rect) {
                 Some(own) => {
                     self.note_transform_overflow(
                         index,
@@ -609,23 +697,23 @@ impl LayoutEngine {
                         overflow,
                         viewport_overflow,
                     );
-                    parent_transform.compose(&own)
+                    let (parent_transform, clip) = self.states[parent_state as usize];
+                    self.state(parent_state, parent_transform.compose(&own), clip)
                 }
-                None => parent_transform,
+                None => parent_state,
             };
-            self.transforms[index as usize] = transform;
-            self.clips[index as usize] = clip;
-            let (child_transform, child_clip) = self.child_state(index);
+            self.placed[index as usize] = state;
+            let child_state = self.child_state(index);
             // Out-of-flow boxes are positioned against the containing block that hoisted
             // them (the root claims every box no nearer containing block claimed).
             let b = &self.boxes[index as usize];
             for &child in b.children.iter().rev() {
                 if !self.boxes[child as usize].out_of_flow {
-                    stack.push((child, origin, child_transform, child_clip, fixed));
+                    stack.push((child, origin, child_state, fixed));
                 }
             }
-            for &hoisted in b.hoisted.iter().rev() {
-                stack.push((hoisted, origin, child_transform, child_clip, fixed));
+            for &hoisted in b.hoisted().iter().rev() {
+                stack.push((hoisted, origin, child_state, fixed));
             }
         }
     }
@@ -633,12 +721,12 @@ impl LayoutEngine {
     /// The transform and clip placed box `index` gives its descendants: they scroll with
     /// it and are clipped to its padding box, unless its `overflow` applies to the
     /// viewport.
-    fn child_state(&self, index: u32) -> (Affine, Rect<f32>) {
+    fn child_state(&mut self, index: u32) -> u32 {
         let b = &self.boxes[index as usize];
-        let transform = self.transforms[index as usize];
-        let clip = self.clips[index as usize];
+        let state = self.placed[index as usize];
+        let (transform, clip) = self.states[state as usize];
         if !clips_overflow(&b.style) || index == 0 || Some(index) == self.propagated_body() {
-            return (transform, clip);
+            return state;
         }
         let origin = self.origins[index as usize];
         let mut child_transform = transform;
@@ -669,7 +757,7 @@ impl LayoutEngine {
             child_transform =
                 transform.compose(&Affine([1.0, 0.0, 0.0, 1.0, -sx as f64, -sy as f64]));
         }
-        (child_transform, child_clip)
+        self.state(state, child_transform, child_clip)
     }
 
     /// Records the viewport's scroll offset, which sticky boxes against it follow.
@@ -867,7 +955,7 @@ impl LayoutEngine {
                 scroll_reversed_x: false,
                 scroll_reversed_y: false,
                 position_fixed: fixed,
-                transformed: self.transforms[root].bounds(rect),
+                transformed: self.transform(root as u32).bounds(rect),
                 margin: Rect::zero(),
                 inline: true,
                 zoom: b.style.effective_zoom.value(),
@@ -890,7 +978,7 @@ impl LayoutEngine {
             scroll_reversed_x: layout.scrollable_overflow_rect.is_reversed().x,
             scroll_reversed_y: layout.scrollable_overflow_rect.is_reversed().y,
             position_fixed: fixed,
-            transformed: self.transforms[index as usize].bounds(Rect {
+            transformed: self.transform(index).bounds(Rect {
                 left: origin.x,
                 top: origin.y,
                 right: origin.x + layout.size.width,
@@ -1038,7 +1126,7 @@ impl LayoutEngine {
         let b = &self.boxes[index as usize];
         if b.kind == Kind::Span {
             let origin = self.origins[b.inline_root as usize];
-            let transform = self.transforms[b.inline_root as usize];
+            let transform = *self.transform(b.inline_root);
             return Some(
                 b.fragments
                     .iter()
@@ -1077,7 +1165,7 @@ impl LayoutEngine {
         }
         // Absolutely positioned boxes the initial containing block contains (not fixed ones,
         // which the viewport does).
-        for &h in &root.hoisted {
+        for &h in root.hoisted() {
             let b = &self.boxes[h as usize];
             if stylo_taffy::CopyStyleGetters::clone_position(&*b.style)
                 == style::computed_values::position::T::Fixed
@@ -1115,9 +1203,9 @@ impl LayoutEngine {
     }
 }
 
-/// A box to place: its index, its containing box's origin, the transform and clip that box
-/// gives its children, and whether that box is in a fixed subtree.
-type PlaceEntry = (u32, Point<f32>, Affine, Rect<f32>, bool);
+/// A box to place: its index, its containing box's origin, the placing state (transform
+/// and clip) that box gives its children, and whether that box is in a fixed subtree.
+type PlaceEntry = (u32, Point<f32>, u32, bool);
 
 /// The clip of a box no ancestor clips.
 const UNCLIPPED: Rect<f32> = Rect {

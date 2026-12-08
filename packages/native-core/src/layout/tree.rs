@@ -71,7 +71,7 @@ impl LayoutPass<'_> {
     #[inline]
     pub(crate) fn style(&self, node: NodeId) -> BoxStyle<'_> {
         let b = &self.engine.boxes[usize::from(node)];
-        TaffyStyloStyle::new(b.layout_style.as_deref().unwrap_or(&*b.style), b.flags)
+        TaffyStyloStyle::new(b.layout_style(), b.flags)
     }
 
     #[inline]
@@ -112,7 +112,7 @@ impl LayoutPass<'_> {
         if b.kind == Kind::Span {
             return LayoutOutput::HIDDEN;
         }
-        if b.replaced.is_some() {
+        if b.replaced().is_some() {
             return super::replaced::compute(self, node, inputs);
         }
         if b.inline.is_some() {
@@ -186,7 +186,7 @@ fn end_margins_overflow(
     let b = pass.lbox(node);
     let scrolls = |o| matches!(o, Overflow::Hidden | Overflow::Auto | Overflow::Scroll);
     if b.inline.is_some()
-        || b.replaced.is_some()
+        || b.replaced().is_some()
         || !(scrolls(b.style.clone_overflow_x()) || scrolls(b.style.clone_overflow_y()))
         || !matches!(
             b.style.clone_display().inside(),
@@ -335,7 +335,10 @@ impl LayoutContainingBlock for LayoutPass<'_> {
     }
 
     fn clear_hoisted_children(&mut self, node: NodeId) {
-        let hoisted = std::mem::take(&mut self.lbox_mut(node).hoisted);
+        let Some(rare) = self.lbox_mut(node).rare.as_mut() else {
+            return;
+        };
+        let mut hoisted = std::mem::take(&mut rare.hoisted);
         let cb = usize::from(node) as u32;
         for h in &hoisted {
             let b = &mut self.engine.boxes[*h as usize];
@@ -343,9 +346,10 @@ impl LayoutContainingBlock for LayoutPass<'_> {
                 b.containing_block = NONE;
             }
         }
-        let mut hoisted = hoisted;
         hoisted.clear();
-        self.lbox_mut(node).hoisted = hoisted;
+        if let Some(rare) = self.lbox_mut(node).rare.as_mut() {
+            rare.hoisted = hoisted;
+        }
     }
 
     fn add_hoisted_children(&mut self, node: NodeId, hoisted: &[NodeId]) {
@@ -353,13 +357,17 @@ impl LayoutContainingBlock for LayoutPass<'_> {
         for &h in hoisted {
             self.engine.boxes[usize::from(h)].containing_block = cb;
         }
+        if hoisted.is_empty() {
+            return;
+        }
         self.lbox_mut(node)
+            .rare_mut()
             .hoisted
             .extend(hoisted.iter().map(|&h| usize::from(h) as u32));
     }
 
     fn get_detailed_layout_info(&self, node: NodeId) -> &DetailedLayoutInfo<Atom> {
-        &self.lbox(node).detailed
+        self.lbox(node).detailed()
     }
 }
 
@@ -548,6 +556,6 @@ impl taffy::LayoutGridContainer for LayoutPass<'_> {
     }
 
     fn set_detailed_grid_info(&mut self, node: NodeId, info: taffy::DetailedGridInfo<Atom>) {
-        self.lbox_mut(node).detailed = DetailedLayoutInfo::Grid(Box::new(info));
+        self.lbox_mut(node).rare_mut().detailed = DetailedLayoutInfo::Grid(Box::new(info));
     }
 }

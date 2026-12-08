@@ -29,6 +29,15 @@ pub(crate) enum Face {
 impl Face {
     /// The face a font-family list resolves to: the first generic or known family.
     pub(crate) fn of(family: &FontFamily) -> Face {
+        Self::of_with(family, |name| Self::of_name(name))
+    }
+
+    /// [`Face::of`], with `named` resolving a family name to the face it names (`None`
+    /// for an unknown family), so a caller can memoize it.
+    pub(crate) fn of_with(
+        family: &FontFamily,
+        mut named: impl FnMut(&Atom) -> Option<Face>,
+    ) -> Face {
         for single in family.families.iter() {
             match single {
                 SingleFontFamily::Generic(generic) => {
@@ -39,38 +48,46 @@ impl Face {
                     };
                 }
                 SingleFontFamily::FamilyName(name) => {
-                    let name = name.name.to_ascii_lowercase();
-                    if name.contains("mono")
-                        || name.contains("courier")
-                        || name.contains("consolas")
-                        || name.contains("menlo")
-                        || name.contains("monaco")
-                        || name.contains("code")
-                    {
-                        return Face::Mono;
-                    }
-                    if name.contains("times")
-                        || name.contains("georgia")
-                        || (name.contains("serif") && !name.contains("sans"))
-                    {
-                        return Face::Serif;
-                    }
-                    if name.contains("arial")
-                        || name.contains("helvetica")
-                        || name.contains("sans")
-                        || name.contains("roboto")
-                        || name.contains("inter")
-                        || name.contains("system")
-                        || name.contains("segoe")
-                    {
-                        return Face::Sans;
-                    }
                     // An unknown family is usually not installed; the next one is tried.
+                    if let Some(face) = named(&name.name) {
+                        return face;
+                    }
                 }
             }
         }
         // Chromium's default standard font is Times New Roman.
         Face::Serif
+    }
+
+    /// The face a family name stands for, by substrings of its name.
+    pub(crate) fn of_name(name: &str) -> Option<Face> {
+        let name = name.to_ascii_lowercase();
+        if name.contains("mono")
+            || name.contains("courier")
+            || name.contains("consolas")
+            || name.contains("menlo")
+            || name.contains("monaco")
+            || name.contains("code")
+        {
+            return Some(Face::Mono);
+        }
+        if name.contains("times")
+            || name.contains("georgia")
+            || (name.contains("serif") && !name.contains("sans"))
+        {
+            return Some(Face::Serif);
+        }
+        if name.contains("arial")
+            || name.contains("helvetica")
+            || name.contains("sans")
+            || name.contains("roboto")
+            || name.contains("inter")
+            || name.contains("system")
+            || name.contains("segoe")
+        {
+            return Some(Face::Sans);
+        }
+        None
     }
 
     /// The advance of `0`, the x-height, the cap height and the ascent, in font units

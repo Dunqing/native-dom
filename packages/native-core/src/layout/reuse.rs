@@ -105,11 +105,23 @@ pub(super) fn carry_over(new: &mut [LBox], old: &mut [LBox], old_node_box: &[u32
         let o = &mut old[matched[i] as usize];
         b.cache = std::mem::take(&mut o.cache);
         b.layout = o.layout;
-        b.detailed = std::mem::replace(&mut o.detailed, taffy::DetailedLayoutInfo::None);
         b.fragments = std::mem::take(&mut o.fragments);
-        // The boxes a clean box hoisted are in its subtree, so they are clean too.
-        b.hoisted = o.hoisted.iter().map(|&h| to_new[h as usize]).collect();
-        debug_assert!(!b.hoisted.contains(&NONE));
+        if let Some(old_rare) = o.rare.as_mut() {
+            let detailed =
+                std::mem::replace(&mut old_rare.detailed, taffy::DetailedLayoutInfo::None);
+            // The boxes a clean box hoisted are in its subtree, so they are clean too.
+            let hoisted: Vec<u32> = old_rare
+                .hoisted
+                .iter()
+                .map(|&h| to_new[h as usize])
+                .collect();
+            debug_assert!(!hoisted.contains(&NONE));
+            if !hoisted.is_empty() || !matches!(detailed, taffy::DetailedLayoutInfo::None) {
+                let rare = b.rare_mut();
+                rare.detailed = detailed;
+                rare.hoisted = hoisted;
+            }
+        }
         // Outside the subtree, the containing block lays the box out again and sets it.
         b.containing_block = if o.containing_block == NONE {
             NONE
@@ -174,10 +186,10 @@ fn same_inputs(new: &[LBox], old: &[LBox], i: usize, m: usize) -> bool {
         && b.kind == o.kind
         && b.flags == o.flags
         && b.out_of_flow == o.out_of_flow
-        && b.col_span == o.col_span
-        && b.replaced == o.replaced
-        && b.control_text == o.control_text
-        && b.control_placeholder == o.control_placeholder
+        && b.col_span() == o.col_span()
+        && b.replaced() == o.replaced()
+        && b.control_text() == o.control_text()
+        && b.control_placeholder() == o.control_placeholder()
 }
 
 fn same_atoms(a: &InlineContent, z: &InlineContent, matched: &[u32], clean: &[bool]) -> bool {
@@ -232,7 +244,7 @@ fn float_hazard(boxes: &[LBox]) -> Vec<bool> {
             && b.kind != Kind::Span
             && boxes[b.parent as usize].kind != Kind::Span
             && boxes[b.parent as usize].inline.is_none()
-            && boxes[b.parent as usize].replaced.is_none()
+            && boxes[b.parent as usize].replaced().is_none()
             && !matches!(
                 boxes[b.parent as usize].style.clone_display().inside(),
                 DisplayInside::Flex | DisplayInside::Grid | DisplayInside::Table

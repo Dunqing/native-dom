@@ -5,6 +5,7 @@
 
 use style::properties::ComputedValues;
 use style::values::computed::font::LineHeight;
+use style::Atom;
 
 #[path = "font_tables.rs"]
 mod font_tables;
@@ -154,8 +155,30 @@ pub(crate) fn line_height(style: &ComputedValues, font: &FontMetrics) -> f32 {
     }
 }
 
+/// The face of `style`'s font-family list. Text and controls measure with it for every
+/// box built, so family names are resolved once per thread: a list like
+/// `-apple-system, BlinkMacSystemFont, "Segoe UI", ...` would otherwise lowercase and
+/// substring-match its names each time.
 fn face_of(style: &ComputedValues) -> Face {
-    Face::of(&style.get_font().font_family)
+    thread_local! {
+        static NAMED: std::cell::RefCell<rustc_hash::FxHashMap<Atom, Option<Face>>> =
+            Default::default();
+    }
+    /// Distinct family names a page uses are few; this bounds a page that generates them.
+    const NAMES: usize = 256;
+    NAMED.with_borrow_mut(|named| {
+        Face::of_with(&style.get_font().font_family, |name| {
+            if let Some(&face) = named.get(name) {
+                return face;
+            }
+            if named.len() >= NAMES {
+                named.clear();
+            }
+            let face = Face::of_name(name);
+            named.insert(name.clone(), face);
+            face
+        })
+    })
 }
 
 fn is_wide(c: char) -> bool {

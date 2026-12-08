@@ -350,7 +350,7 @@ impl LayoutEngine {
             let b = &self.boxes[owner as usize];
             let p = self.document_point(owner, point, window_scroll);
             // Clip paths are defined in the box's own space, before its transform.
-            let Some(inverse) = self.transforms[owner as usize].invert() else {
+            let Some(inverse) = self.transform(owner).invert() else {
                 return false;
             };
             let local = inverse.apply(p);
@@ -407,18 +407,18 @@ impl LayoutEngine {
             return false;
         }
         let p = self.document_point(index, point, window_scroll);
-        let clip = &self.clips[if b.kind == Kind::Span {
-            b.inline_root as usize
+        let clip = self.clip(if b.kind == Kind::Span {
+            b.inline_root
         } else {
-            index as usize
-        }];
+            index
+        });
         if !contains(clip, p) {
             return false;
         }
         if b.kind == Kind::Span {
             // Fragments are in the root's space, before its transform.
             let root = b.inline_root as usize;
-            let Some(inverse) = self.transforms[root].invert() else {
+            let Some(inverse) = self.transform(root as u32).invert() else {
                 return false;
             };
             let local = inverse.apply(p);
@@ -431,7 +431,7 @@ impl LayoutEngine {
         }
         // The point in the box's own space, before its transform: a transformed box is
         // hit inside its quad, not its bounding box.
-        let Some(inverse) = self.transforms[index as usize].invert() else {
+        let Some(inverse) = self.transform(index).invert() else {
             return false;
         };
         let local = inverse.apply(p);

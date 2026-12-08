@@ -48,6 +48,11 @@ impl ExactCache {
                 {
                     entry.1 = output;
                 } else if self.measurements.len() < MEASUREMENTS {
+                    // Most boxes are measured once or twice: grow by one entry up to two,
+                    // where a first push would reserve four (576 B), then double.
+                    if self.measurements.len() < 2 {
+                        self.measurements.reserve_exact(1);
+                    }
                     self.measurements.push((*input, output));
                 } else {
                     self.measurements[self.next] = (*input, output);
@@ -56,6 +61,12 @@ impl ExactCache {
             }
             RunMode::PerformHiddenLayout => {}
         }
+    }
+
+    /// The stored measurements and the room reserved for them.
+    #[cfg(test)]
+    pub(crate) fn measurement_room(&self) -> (usize, usize) {
+        (self.measurements.len(), self.measurements.capacity())
     }
 
     pub(crate) fn clear(&mut self) {

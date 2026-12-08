@@ -38,7 +38,7 @@ pub(crate) fn compute(
         let mut col = 0;
         let mut cells = Vec::new();
         for &cell in &pass.lbox(node(row)).children {
-            let span = pass.lbox(node(cell)).col_span.max(1) as usize;
+            let span = pass.lbox(node(cell)).col_span().max(1) as usize;
             cells.push((cell, col, span));
             col += span;
         }

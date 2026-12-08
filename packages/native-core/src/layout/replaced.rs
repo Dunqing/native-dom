@@ -79,13 +79,15 @@ fn attr<'a>(store: &'a DocumentStore, id: DomId, name: &str) -> Option<&'a str> 
 }
 
 /// The replaced-content kind of element `id`, if it is a replaced element or a form
-/// control laid out as a leaf.
+/// control laid out as a leaf. Font metrics come from `style`, only for the controls
+/// whose size depends on their text.
 pub(crate) fn classify(
     store: &DocumentStore,
     id: DomId,
     local: &str,
-    font: &FontMetrics,
+    style: &style::properties::ComputedValues,
 ) -> Option<Replaced> {
+    let font = || FontMetrics::from_style(style);
     let image = |default_width, default_height| Replaced::Image {
         width: attr_px(store, id, "width"),
         height: attr_px(store, id, "height"),
@@ -132,6 +134,7 @@ pub(crate) fn classify(
         },
         "select" => {
             // Sized to the widest option.
+            let font = font();
             let mut widest: f32 = 0.0;
             let mut stack = vec![id];
             while let Some(node) = stack.pop() {
@@ -189,7 +192,7 @@ pub(crate) fn classify(
                 },
                 "color" => Replaced::Color,
                 "file" => Replaced::File {
-                    zero_width: zero_width(font),
+                    zero_width: zero_width(&font()),
                 },
                 "image" => image(0.0, 0.0),
                 // An input button has no child nodes; its label is its value, or the
@@ -207,7 +210,7 @@ pub(crate) fn classify(
                         _ => value.as_str(),
                     };
                     Replaced::Button {
-                        text_width: font.measure(label),
+                        text_width: font().measure(label),
                     }
                 }
                 _ => Replaced::TextField {
@@ -311,7 +314,7 @@ pub(crate) fn compute(
     inputs: LayoutInput,
 ) -> LayoutOutput {
     let b = pass.lbox(node);
-    let replaced = b.replaced.expect("replaced box");
+    let replaced = b.replaced().expect("replaced box");
     let font = FontMetrics::from_style(&b.style);
     let line = line_height(&b.style, &font);
     let style = pass.style(node);
@@ -342,7 +345,7 @@ pub(crate) fn compute(
     ) && field_sizing_content(&b.style);
     // `field-sizing: content` sizes a text control to its value, or to its placeholder
     // while the value is empty.
-    let sizing_text: &str = match (b.control_text.as_deref(), b.control_placeholder.as_deref()) {
+    let sizing_text: &str = match (b.control_text(), b.control_placeholder()) {
         (Some(text), _) if !text.is_empty() => text,
         (_, Some(placeholder)) => placeholder,
         _ => "",
@@ -401,7 +404,7 @@ pub(crate) fn compute(
         output.size = size;
     }
     // A text control's value is its scrollable content (scrollWidth, scrollHeight).
-    if let Some(text) = pass.lbox(node).control_text.as_deref() {
+    if let Some(text) = pass.lbox(node).control_text() {
         use taffy::{CoreStyle as _, ResolveOrZero as _};
         let style = pass.style(node);
         let padding = style
