@@ -1,0 +1,23 @@
+{
+  "id": "t440",
+  "title": "Browser-mode docs: point users to reuseWorkers for speed",
+  "depends_on": [
+    "t439"
+  ],
+  "files": [
+    "packages/vitest/README.md (browser-mode section; 'Reuse workers' advice near lines 101-107 and 415)",
+    "docs/design/defaults.md (only to cite the new data)"
+  ],
+  "brief": "Docs-only task (decisions.md 2026-12-08 ~06:21 (the user's \"add the docs task\", relayed by the report session r8)). The user decided to keep reuseWorkers opt-in: the default stays as is (the report session recommended keeping it opt-in and making the advice more prominent; the user said \"add the docs task\"). Make the browser-mode advice in packages/vitest/README.md prominent (browser-mode section; the 'Reuse workers' advice near lines 101-107 and 415): per-file isolation dominates small browser-mode suites, and reuseWorkers is the fix, on the existing terms (same pass counts over 6+ runs, isolatedFiles for leaks). Cite the fate trial, labelled as a 2-run trial (rough): wip/athena-crisis-trial @ 3d2eb7fc, research/athena-crisis/fate/README.md; fate 8b56e25, native-dom be2f490; 31 files: Chromium 4.3/4.2 s, nativeDomBrowser() default 5.2/5.5 s, reuseWorkers 2.1/2.1 s, isolate:false 1.7/1.8 s; profile: ~50% waiting on main-process module RPC, ~20% module reload per fresh worker, native-dom setup ~3-4%. docs/design/defaults.md only to cite the new data (and the opt-in decision). Runs after t439, which may touch the same README: rebase on it. Gate: docs only, `pnpm -w fmt` (fix with `pnpm -w fmt:fix`); no review; effort medium; model claude-opus-5-5. Land on main yourself after the gate (Dunqing as %an and %cn); push work in progress to wip/perf-2-t440. The release is paused: no tag, release, npm or workflow action. If a permission check refuses an action, stop and report blocked.",
+  "model": "claude-opus-5-5",
+  "effort": "medium",
+  "review_task": null,
+  "batch_review": null,
+  "status": "todo",
+  "session": null,
+  "attempts": 0,
+  "wip_branch": null,
+  "approval": null,
+  "blocked_by": null,
+  "archived": false
+}
