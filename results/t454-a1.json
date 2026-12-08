@@ -1,0 +1,32 @@
+{
+ "task": "t454",
+ "attempt": 1,
+ "status": "landed",
+ "finding": "clean",
+ "sha": "c9a4b85",
+ "reviewed": {
+  "t234": "f4ee240",
+  "t424": [
+   "cd00248",
+   "d01a2e3"
+  ],
+  "t429": "3f14cb8"
+ },
+ "gate": "Full AGENTS.md gate passed once on main c9a4b85: cargo fmt --check, pnpm -w check, typecheck, build, test, build, pack:js:check, test:consumer, release:packages:pack, layout debug build + every package test (runtime 964 passed with layout; 893 passed, 71 skipped without). native-core untouched by these fixes, so no native-core-layout/package jobs. CI disabled until release: not run.",
+ "findings": [],
+ "summary": [
+  "No must-fix and no minor findings. Each done condition holds on main for what this review checked; no interaction between the three fixes found (t234: layout/rendering.ts clock sync; t424: animation candidate cache and cdp collectGarbage; t429: only a runtime test and element-plus known failures).",
+  "t234: differential probe, 8 state changes x 2 layout reads (offsetWidth, getBoundingClientRect), last clock sync 300 ms earlier, 200 ms animation/transition. Chromium 158.0.8127.88: all 16 running. main c9a4b85 (debug layout binding): all 16 running. With syncAnimationClockForFlush disabled in the built dist (stand-in for the parent): the attribute, :checked, :placeholder-shown, :invalid and :target cases list finished (10/16 differ); focus-driven cases pass either way. State changes outside setAttribute are covered: flushStyloControls runs before the sync in layoutBindingFor, so control-state bumps are seen. Its regression test passes in the gate.",
+  "t424: retention probe (node --expose-gc; 500 elements with finished fill-forwards animations listed by one style read, then removed; one other animation paused; sweep, task boundary, gc): 1/500 alive on main, as t424 reported (the survivor is unrelated). Candidates hold the animation's persistent #trackedRef, so a collected entry is skipped safely and the list is rebuilt on the next tree change. Regression tests (animations.test.ts, browser-fixture/cdp.test.ts) pass in the gate.",
+  "t429: Chromium 158 gives A1,V1,A2,resumed,V2 for the helper-vs-Vue double-rAF order its window.test.ts pins; native-dom main passes that test in the gate. No runtime change, so element-plus was not rerun."
+ ],
+ "gotchas": [
+  "t234's bug shows only when the last clock sync is further back than the animation's duration; focus() already syncs the clock, so :focus/:focus-within cases pass even without the fix and don't test it.",
+  "Known follow-ups already recorded by the fix workers, not re-filed: t234's pre-existing after-flush frame checks for layout reads (t442 area); t424's cdp collectGarbage sweeps only globalThis.document (nit)."
+ ],
+ "measured_on": {
+  "main": "c9a4b85",
+  "binding": "debug --features layout (gate leftover)",
+  "chromium": "Playwright Chromium 158.0.8127.88"
+ }
+}
