@@ -1,0 +1,12 @@
+{
+  "task": "t475",
+  "status": "done",
+  "sha": "93ed56d",
+  "gate": "pass: full gate + native-core-layout + native-core-package jobs + release:packages:pack on 2c48435 (same tree as 93ed56d minus base a4aeb6f, which touches only stylo invalidation); after rebase onto a4aeb6f: cargo fmt, cargo test -p native_dom_native_core --features layout (379 pass), clippy -D warnings",
+  "summary": "note_transform_overflow now drops a transformed box's overflow on each axis an overflow:clip ancestor clips (returning once both are clipped), so it no longer reaches the next scroller or the document. Repro on 5f93e0a with NATIVE_DOM_LAYOUT=1: scrollHeight 5018 under overflow:clip; after: the viewport height; overflow-x:clip keeps the vertical overflow (Chromium). Regression test layout::tests::overflow_clip_contains_transformed_overflow (document, one-axis clip, clip box inside a scroller); fails without the fix. WPT not run: the manifest has no css-overflow or cssom-view folder and the runner uses the binding without layout, so no folder reaches this change. /code-review medium: round 1 flagged overflow-clip-margin; supporting it only for transformed overflow was tried (0d93c83 on the wip branch) and round 2 showed it inconsistent with untransformed overflow (Taffy clips at the padding box) and with the paint/hit-test clip, so it was reverted; the margin stays unsupported engine-wide, documented in the doc comment.",
+  "gotchas": [
+    "Follow-ups outside this task (not fixed): overflow-clip-margin is ignored by layout everywhere (Taffy scrollable overflow, child clip, this walk); contain: paint doesn't clip transformed overflow in note_transform_overflow (pre-existing).",
+    "/code-review on main..<branch> with a stale local main reviewed ~100 commits; it flagged two runtime window.ts items from other commits (596099e area): window.length/window[i] count a non-HTML <svg><iframe/> via querySelectorAll('iframe'), and the global Proxy has-trap returns false for '0' in window with an element id=0 and no frames. Unverified by this worker; may warrant a review task."
+  ],
+  "wip_branch": "wip/perf-2-t475"
+}
