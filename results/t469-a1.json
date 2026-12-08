@@ -1,0 +1,69 @@
+{
+  "task": "t469",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "a4aeb6f",
+  "reviewed": {
+    "t324": "11ffbd3..35e36c4",
+    "t329": "a2b40a68, dad542c9, 8356c7f6",
+    "t357": "59197429, b6d81cff, 7d730028"
+  },
+  "gate": "pass on main a4aeb6f: cargo fmt --check, check, typecheck, test (894 passed, 71 skipped), build, pack:js:check, test:consumer, debug layout build + packages tests (runtime 965 passed), cargo test --features layout (378 passed), clippy -D warnings, release layout build, runtime build+test, native-core build, typecheck:dts, pack --dry-run, release:packages:pack. CI disabled until release (not run).",
+  "summary": "t324: 52 of 56 differential layout probes match Chrome 158.0.8127.88 (release layout binding at a4aeb6f), including every done-condition probe (rel-span-abs-child, label-input-abs input position, rel-span hit, nowrap-inline-blocks, half-leading set, overflow-wrap anywhere, word-break break-all, wbr, sub/sup). The rest: kerning (documented), 0.86 px on a multi-line span's last fragment, a hit test between line fragments (F4) and a trailing space before an absolutely positioned child (F3); both are pre-existing. P3 speed-up was not re-timed (no reason to doubt it). t329: :has() churn past the 4,096-root bound still invalidates correctly (:has and + selectors re-match after overflow); an emptied 798k-node store parsed in one call returns to +2 MB RSS (ext 0). Two memory defects found: tail release spreads the highest dropped generation to every later slot (F1, new), and insertAdjacentHTML/outerHTML leak a fragment node per call (F2, pre-existing), which also defeats the tail release whenever a document was filled by more than one insertAdjacentHTML. t357: claims checked against code, data and Chrome probes. cdp() methods, the virtual console default, uncaught errors not reaching a custom console, createWindowGlobals' return value, the optimizer data (v04 README), the napi pin, @counter-style dropped, text-wrap: balance unsupported, :user-valid/:user-invalid never matching, and the not-laid-out list (vertical-rl, columns, subgrid, content-visibility, text-indent, img alt, details, table items) all hold at a4aeb6f. One sentence is wrong (F5).",
+  "findings": [
+    {
+      "id": "F1",
+      "title": "release_free_tail gives every later slot the highest generation of the dropped tail, so one hot slot makes all new slots retire early and the arena grow",
+      "severity": "must-fix",
+      "pre_existing": false,
+      "introduced_by": "t329 a2b40a68",
+      "file": "packages/native-core/src/document/lifetime.rs:383-398 (release_free_tail sets new_slot_generation = max over the dropped slots)",
+      "repro": "Rust test in document/tests.rs: DocumentStore with enable_node_freeing; a span in body; 120x { create_text, append to span, remove_child, reclaim_detached } (a counter re-rendered 120 times); then 12 rounds of { append 5,000 divs to body; clear_children(body); reclaim_detached }. arena_len - start per round: [0,0,0,0,0,0,5000,5000,10000,10000,15000,15000] and it keeps growing. Each tail release sets new_slot_generation to the hot slot's generation (121), so all 5,000 fresh slots start there and retire (generation 128) after about 7 frees. Retired slots then also stop later tail releases. Before t329, those slots kept their own generations and lasted about 127 cycles. With a hot slot at generation ~61 (set_text_content churn), the leak starts after 66 rounds.",
+      "chromium": "n/a (memory). Expected: after a tail release, slot reuse life matches what it was before t329. For example, keep per-index generations for released indexes in a compact side table (u8 per index), or don't drop a tail whose max generation is high, or start fresh indexes past the old length at 1."
+    },
+    {
+      "id": "F2",
+      "title": "insertAdjacentHTML and outerHTML leak their temporary DocumentFragment node, which also blocks t329's tail release",
+      "severity": "must-fix",
+      "pre_existing": true,
+      "file": "packages/native-core/src/parser.rs:162 (insert_html_fragment) and :184 (replace_with_html_fragment): the fragment is emptied into the parent but, having no parent and never being removed, is never a detached root and never freed",
+      "repro": "runtime dist + release binding at a4aeb6f: 100,000 x { c.insertAdjacentHTML('beforeend','<b></b>'); c.textContent='' } then gc + reclaimRemovedNodes(): reportedExternalMemory 27.0 MB (innerHTML on the same loop: 0.5 MB). Filling body with 798k nodes by N insertAdjacentHTML calls and emptying it: N=1 returns to +2 MB RSS and 0 MB reported; N=4 leaves 15 MB reported; N=10, 43 MB; N>=40, about 60 MB reported (the free slots) and +71 MB RSS, because each call's live empty fragment sits between batches and stops release_free_tail. So t329's R1-07 result (emptied store within 20 MB) holds only for a store filled without fragment parses.",
+      "chromium": "n/a (memory): a DocumentFragment nothing references is collected. Free the temporary fragment after insert_document_fragment (or mark it a detached root)."
+    },
+    {
+      "id": "F3",
+      "title": "A collapsible space before an out-of-flow child at the end of a line isn't trimmed",
+      "severity": "minor",
+      "pre_existing": true,
+      "file": "packages/native-core/src/layout/inline.rs:470 (trailing_space doesn't skip out-of-flow Atomic atoms; unchanged since before t324)",
+      "repro": "<div style='width:300px'><label id=s style='position:relative'>Name <input style='position:absolute;left:0;top:20px;width:50px'></label></div> (also a plain span with an absolutely positioned <i>): native-dom label width 42.2, Chromium 38.2. Without the absolute child both give 38.2. The input's own position matches (t324's label-input-abs done condition).",
+      "chromium": "Chromium trims the trailing space: the label's rect is 38.2 x 17."
+    },
+    {
+      "id": "F4",
+      "title": "elementFromPoint between two line fragments of an inline returns the block, not the inline",
+      "severity": "minor",
+      "pre_existing": true,
+      "file": "packages/native-core/src/layout/hit.rs:430 (inline hits test only the fragments' content rects, not the line box height)",
+      "repro": "<div style='width:120px'>aaa <span id=s>bbbb cccc dddd eeee ffff</span></div> at 800x600: elementFromPoint(52, 25.2 / 25.5 / 25.8), the 1 px between the fragments (y 8-25 and 26-43): native-dom DIV, Chromium span. Same with position: relative, so not from t324's C2.",
+      "chromium": "Chromium returns the span: inline hit testing covers the line box's height."
+    },
+    {
+      "id": "F5",
+      "title": "layout-precision.md says rotateY() is taken as a rotation about z; rotateX()/rotateY() match Chromium. Also, the rowspan item understates the gap",
+      "severity": "minor",
+      "pre_existing": false,
+      "introduced_by": "t357 7d730028",
+      "file": "docs/design/layout-precision.md:186 and :199",
+      "repro": "100x50 div, transform: rotateY(60deg): native-dom and Chromium both 50x50 at x=33; rotateX(60deg) matches too. Only the rotate property with an axis (rotate: x 60deg / y 60deg gives 93.3x111.6, a z rotation) and perspective (translateZ, rotateY under perspective) differ. rowspan: <tr><td rowspan=2 style='height:60px'>x</td><td>y</td></tr><tr><td>z</td></tr>: the second row's cell sits under the spanning cell (x 8, y 68) instead of beside it (Chromium x 18, y 39), so it's more than a height split.",
+      "chromium": "Correct statement: rotations about x or y written with the rotate property (rotate: x 60deg) are taken about z; rotateX()/rotateY() transform functions match without perspective; perspective and translateZ() are ignored. rowspan: cells in the spanned rows aren't shifted past the spanning cell, and the heights differ."
+    }
+  ],
+  "gotchas": [
+    "The insertAdjacentHTML fragment leak (F2) hides behind most memory probes that fill a document in one parse; fill with several insertAdjacentHTML calls to see it.",
+    "Removed trees whose nodes have wrappers wait for the next 4,096-wrapper sweep (no sweep runs if no new wrappers are made), so a sync probe that builds with createElement and then empties the body frees nothing (pre-existing design; not a finding).",
+    "Playwright's Chromium here is 158.0.8127.88. In an ESM probe script outside the repo, import /opt/node-tools/node_modules/playwright/index.js by path (default export).",
+    "The gate leaves untracked .napi-rs-* temporary files in packages/, and a Stop hook asks to commit them; they're build temporaries, not changes."
+  ],
+  "probes": "scratch scripts only (not committed): rects and hit tests of 56 inline-layout cases + 19 doc-claim cases + 7 transform cases vs Chromium; Rust generation tests added temporarily to document/tests.rs and reverted."
+}
