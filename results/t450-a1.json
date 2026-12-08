@@ -1,0 +1,62 @@
+{
+  "task": "t450",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "d01a2e3",
+  "finding": "minor only",
+  "gate": "Full AGENTS.md gate passed on main d01a2e3 (cargo fmt --check, pnpm -w build/check/typecheck/test, pack:js:check, test:consumer, layout binding + package tests: runtime 950/950 and the other packages green). native-core-layout/package jobs not rerun (review, no change).",
+  "summary": [
+    "Reviewed t286 (c0f2ce9b), t333 (be2f4901) and t332 (cb9ee669) on main d01a2e3 with 60 differential probes run in Chromium 158.0.8127.88 (Playwright) and native-dom side by side (scratch scripts, not committed). The fixed behaviors match Chromium: per-operation reaction order (fragment, append, insertAdjacentHTML, replaceChildren, Range extract/insert/delete, nested insertion from a callback, removal inside connectedCallback), throwing connected/disconnected/attributeChanged callbacks reported with the operation finished, textContent/replaceChildren disconnectedCallback, define() in shadow-including tree order, failed constructors (prototype kept, :defined false, no retry), importNode(template.content) upgrading at once while template.content.cloneNode leaves elements un-upgraded until inserted, clone/import/adopt of custom elements, DOMParser import/adopt, define() validation, is values, late prototype callbacks, formResetCallback, ElementInternals.labels, slotchange after reactions; PI node type/name/data/serialization/clone/import/adopt/iterators/Range; select/option/input/textarea clone state; namespaced attributes through clone and import; shadow host adoption (mode, delegatesFocus, slotAssignment, <style> applies after moving back); template adoption and import; listeners, id/class lookups and MutationObserver after adoption; setHTMLUnsafe and Document.parseHTMLUnsafe with declarative shadow roots; shadowRoot.cloneNode and importNode(document|shadowRoot) throw.",
+    "t286 leak claim still holds with t333's candidate wrapping: undefined custom elements removed by removeChild, innerHTML, textContent and replaceChildren are collected 49/50 after _sweepDetachedWrappers, the same as plain elements (control).",
+    "No must-fix: no regression from these three fixes found. Four minor findings, all pre-existing (below); also still present and already recorded: innerHTML/outerHTML run the old children's disconnectedCallback before the new ones' connectedCallback (t286 follow-up), createContextualFragment constructs on first wrap (t333 follow-up), XMLSerializer omits the XML declaration (t332 follow-up). Seen in passing: Chromium 158 parses '<?php echo 1 ?>' in innerHTML as a processing instruction (node type 7, serialized '<?php echo 1 ?>'); native-dom makes a bogus comment ('<!--?php echo 1 ?-->'), the HTML parser's behavior, outside these fixes."
+  ],
+  "findings": [
+    {
+      "id": "t450-m1",
+      "severity": "minor",
+      "pre_existing": true,
+      "title": "Adopted custom elements in a document without a browsing context miss connectedCallback on append()/prepend() and attributeChangedCallback",
+      "files": ["packages/runtime/src/dom/node.ts:645 (#append fast path checks _hasCustomElementDefinitions(), not _mayRunCustomElementReactions())", "packages/runtime/src/dom/element.ts:1011-1012 and 1497-1498 (setAttribute/removeAttribute gate customElementReacts on _hasCustomElementDefinitions())"],
+      "repro": "define x-a (observedAttributes ['a'], logging callbacks); e = createElement('x-a'); other = document.implementation.createHTMLDocument(''); other.body.append(e) -> disc, adopted, no connected. other.adoptNode(e); other.body.append(e) -> no connected. e.remove(); other.body.append(e) -> no connected (appendChild and prepend after appendChild do call it). other.body.appendChild(e); e.setAttribute('a','q') -> no attributeChangedCallback.",
+      "chromium": "connectedCallback on every insertion and attributeChangedCallback for observed attributes, in any document (the element keeps its definition).",
+      "note": "Line 645 came from b14bd05a (before t286); the attribute gate is the same at 330120a^. Contradicts t333's 'callbacks come from the definition in any document'. Fix: gate these paths on _mayRunCustomElementReactions() (or the element's own definition)."
+    },
+    {
+      "id": "t450-m2",
+      "severity": "minor",
+      "pre_existing": true,
+      "title": "adoptNode(shadowRoot) doesn't throw HierarchyRequestError; across documents it half-moves the shadow tree",
+      "files": ["packages/runtime/src/dom/document.ts:1556-1563 (#adoptNode checks Document and Attr only)"],
+      "repro": "h = createElement('div'); document.body.append(h); s = h.attachShadow({mode:'open'}); s.innerHTML='<p id=q>x</p><slot></slot>'; other = document.implementation.createHTMLDocument(''); other.adoptNode(s) -> no throw; then s.ownerDocument === other, s.firstChild.ownerDocument === other and s.firstChild.isConnected === false while h.shadowRoot === s and h is connected. document.adoptNode(s) also returns without throwing.",
+      "chromium": "Both throw HierarchyRequestError and leave the shadow root unchanged.",
+      "note": "Missing check predates t332; t332 added the matching NotSupportedError checks for cloneNode/importNode. One instanceof ShadowRoot check."
+    },
+    {
+      "id": "t450-m3",
+      "severity": "minor",
+      "pre_existing": true,
+      "title": "Adopting a shadow host keeps the shadow root's adoptedStyleSheets",
+      "files": ["packages/runtime/src/document-node-helpers.ts (adoptNodeIntoDocument)"],
+      "repro": "shadow root with adoptedStyleSheets=[sheet] ('p{color:rgb(4,5,6)}') and <p>; other.body.append(host) -> adoptedStyleSheets.length 1 (Chromium 0); document.body.append(host) -> length 1 and the p computes rgb(4, 5, 6) (Chromium 0 and rgb(0, 0, 0)).",
+      "chromium": "Adoption into another document clears the shadow root's adoptedStyleSheets (constructor document differs); they stay cleared when moved back.",
+      "note": "t332 listed this as unchecked in its follow-ups."
+    },
+    {
+      "id": "t450-m4",
+      "severity": "minor",
+      "pre_existing": true,
+      "title": "Elements parsed into a detached tree before define() are constructed on their first wrap after it",
+      "files": ["packages/runtime/src/custom-element-lifecycle.ts (wrapWithoutConstruction / first-wrap construction)"],
+      "repro": "div = createElement('div'); div.innerHTML = '<x-a id=1></x-a>'; define('x-a', C); div.firstChild instanceof C -> true, :defined true, constructor ran (Chromium: false, false, not run until customElements.upgrade(div) or insertion into the document). Same for customElements.upgrade's first check.",
+      "chromium": "A detached undefined element stays undefined after define(); only upgrade() or connecting it upgrades it.",
+      "note": "Lazy-wrap design; the innerHTML case with no definitions at parse time isn't covered by t333's 'wrapped un-upgraded' change."
+    }
+  ],
+  "gotchas": [
+    "Differential probes against Playwright's Chromium need a new page per probe: setContent keeps the window, so customElements.define of the same name throws in the next probe.",
+    "WeakRef collection checks of removed nodes need document._sweepDetachedWrappers() before gc(); without it even plain elements show 0/50 collected."
+  ],
+  "follow_ups": [],
+  "wip_branch": null,
+  "outward_actions": "Board result only. Nothing pushed to main."
+}
