@@ -1,0 +1,30 @@
+{
+  "task": "t457",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "c537a38",
+  "finding": "clean apart from one minor pre-existing finding",
+  "gate": "passed on main c537a38 (Node 22.23.5): cargo fmt --check, pnpm -w check, typecheck, build, test, pack:js:check, test:consumer, layout debug binding + package tests (vitest 187/187, runtime 964/964, jest-environment 26/26), release:packages:pack. Build ran before test (fresh container). No native-core change in the batch, so the native-core extra jobs weren't run. CI disabled until release: nothing ran in CI.",
+  "summary": [
+    "t439 (c1563a4): checked keepProjectEnvironment against Vitest 5.1.1. getSpecificationDocblock is the only reader of _docblock, every specification comes from project.createSpecification, watch mode resets _docblock to undefined (the accessor handles that), and options null makes the worker use config.environmentOptions. Fate repro (research/athena-crisis/fate/repro/docblock-env.test.ts @ 3d2eb7f, `@vitest-environment happy-dom`) run through startVitest with nativeDomBrowser() from dist and the project environment set to happy-dom: passes on c537a38. It fails ('not to contain HappyDOM') when the plugin's createSpecification wrap is suppressed, which emulates the parent. Added case: a jsdom docblock with @vitest-environment-options {url} runs on native-dom without the options (passes on main, fails without the wrap); a @module-tag is still applied (Vitest raised its 'tags not defined' error for it). Done condition met: regression fixture + unit test + README.",
+    "t350 (6c99843, 3429df7, 91f5b24, 6342743): calledFromUndici now captures one call site above the getter, which is the same frame the old 3-frame string check matched. Captured document stays read-only: the setter's win[key] write throws in strict mode before `current` changes, which a later commit (b67903c) also tests. The Testing Library cleanup cache holds because Vitest's resetModules and Vite invalidate ModuleNodes in place. With the parents' environment.ts and testing-library-cleanup.ts swapped in, 'scans the module graph again only when it grew' and the undici/lazy-globals test fail; they pass on main. dist/browser has no .map files and no sourceMappingURL; the Node entries keep theirs. F11 decision recorded in docs/design/vitest-integration.md. The speed-up wasn't re-timed: the mechanism (prepareStackTrace no longer called, which the test pins) is plausible.",
+    "t315 (699bd4b): GlobalProxy.defineProperty is a prototype method in jest-environment-node 30.4.1, so the own-property shadow and delete restore the trap correctly. With the parent's index.ts swapped in, the new own-properties test fails; it passes on main. Chromium shape checked: only location has a setter.",
+    "t356 (cbad236): ran oxlint 1.94.0 with both revisions' plugin source on probe files. The fix reports the object-key case that the parent missed and no longer reports a helper declared after the test (O01). One false negative remains, and the parent has it too (finding 1)."
+  ],
+  "findings": [
+    {
+      "id": "1",
+      "severity": "minor",
+      "pre_existing": true,
+      "file": "packages/oxlint-plugin/src/shared.ts:303 (isValueReference)",
+      "summary": "weak-assertions-only: a class method or field key (MethodDefinition/PropertyDefinition key, not computed) with a helper's name counts as a call of that helper, so a test with only weak assertions isn't reported.",
+      "repro": "import { test, expect } from \"vitest\";\nfunction check(r) { expect(r.id).toBe(1); }\ntest(\"method key\", () => { class C { check() { return 1; } } expect(new C()).toBeDefined(); });\n-> no weak-assertions-only report on main c537a38 or on cbad236^ (the same test with an object key { check: 1 } is reported on main).",
+      "expected": "Reported like the object-key case: a non-computed method/field key isn't a value reference. isValueReference should return false for MethodDefinition, PropertyDefinition and AccessorProperty keys unless computed (and arguably for labels and import/export specifier names)."
+    }
+  ],
+  "gotchas": [
+    "A suite file that mentions '@vitest-environment X' anywhere (comments included) switches environment under Vitest; the scratch repro used separate files.",
+    "Repro at the parent of a JS-only fix without a second worktree: `git checkout <sha>^ -- <file>`, run the package's tests, then `git checkout HEAD -- <file>`. Unrelated tests can fail when later commits changed the same file (DOMException in jest-environment; [Replaceable] and reportError in vitest), so only the fix's own test proves the repro.",
+    "oxlint loads a plugin's src/index.ts directly through `jsPlugins`, so two revisions can be compared with `git archive <rev> packages/oxlint-plugin/src` without building. Unset VP_VERSION when running oxlint outside vp."
+  ]
+}
