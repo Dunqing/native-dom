@@ -1,0 +1,20 @@
+{
+  "id": "t461",
+  "title": "F2 from review t451: Setting Attr.value/nodeValue/textContent throws NamespaceError for a prefixed or xmlns attribute with no namespace",
+  "depends_on": [],
+  "files": [
+    "packages/runtime/src/attribute-nodes.ts:109-114",
+    "packages/runtime/src/dom/element.ts (setAttributeNS validation path only)"
+  ],
+  "brief": "Must-fix finding F2 of batch review t451 (results/t451-a1.json, main 278c955), a regression from 74acac0 (t430). Where: packages/runtime/src/attribute-nodes.ts:109-114 (setter calls the public owner.setAttributeNS(namespaceURI, name, ...)) with the validation added at packages/runtime/src/dom/element.ts:1143. Repro: const d=document.createElement('div'); d.innerHTML='<p p:id=\"1\" xmlns:v=\"u\" xmlns=\"q\"></p>'; for (const a of d.firstChild.attributes) a.value='2'; // also createAttribute('q:x') + setAttributeNode + .value Chromium: values set: p:id=2, xmlns:v=2, xmlns=2; createAttribute('q:x').value works native-dom: NamespaceError for every one (also nodeValue/textContent); parent 5901ba8 matched Chromium. Inline SVG's parsed xmlns/xmlns:xlink attributes hit this. Fix: route the setter through the unchecked internal set as setAttributeNode already does Gate per AGENTS.md (plus native-core jobs if you touch native-core); happy-dom upstream for runtime DOM API changes; WPT only for the folders your behavior change reaches. Follow Chromium. Regression test required. Before landing run /code-review at medium effort on your diff; fix must-fix findings. One finding per worker; past ~350k context, push and write status failed with wip_branch and a handoff. fix_task_flow: land on main yourself after the gate, commit as Dunqing. Don't edit packages/bench harness code or benchmarks/realworld-repos.json (ecosystem session's area) except this suite's own known-failure entries. ",
+  "model": "claude-opus-5-5",
+  "effort": "high",
+  "review_task": null,
+  "status": "todo",
+  "session": null,
+  "attempts": 0,
+  "wip_branch": null,
+  "approval": null,
+  "blocked_by": null,
+  "archived": false
+}

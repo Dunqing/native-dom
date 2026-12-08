@@ -1,0 +1,20 @@
+{
+  "id": "t460",
+  "title": "F1 from review t451: select.options throws when an option's id or name is selectedIndex, add or remove",
+  "depends_on": [],
+  "files": [
+    "packages/runtime/src/html/html-element.ts:890-916 (options collection)",
+    "packages/runtime/src/collections.ts (defineProperty trap)"
+  ],
+  "brief": "Must-fix finding F1 of batch review t451 (results/t451-a1.json, main 278c955), a regression from 4341829 (t430). Where: packages/runtime/src/html/html-element.ts:890-916 (Object.defineProperty(list, 'selectedIndex'|'add'|'remove') on the collection proxy) with packages/runtime/src/collections.ts:359 (defineProperty trap returns false for a visible named property not own on the target). Repro: document.body.innerHTML='<select><option id=\"remove\">x</option><option name=\"add\">y</option><option id=selectedIndex>z</option></select>'; document.querySelector('select').options Chromium: returns the HTMLOptionsCollection (length 3, add/remove functions, selectedIndex 0) native-dom: TypeError: 'defineProperty' on proxy: trap returned falsish for property 'selectedIndex' (one id named remove is enough); parent 5901ba8 matched Chromium Gate per AGENTS.md (plus native-core jobs if you touch native-core); happy-dom upstream for runtime DOM API changes; WPT only for the folders your behavior change reaches. Follow Chromium. Regression test required. Before landing run /code-review at medium effort on your diff; fix must-fix findings. One finding per worker; past ~350k context, push and write status failed with wip_branch and a handoff. fix_task_flow: land on main yourself after the gate, commit as Dunqing. Don't edit packages/bench harness code or benchmarks/realworld-repos.json (ecosystem session's area) except this suite's own known-failure entries. ",
+  "model": "claude-opus-5-5",
+  "effort": "high",
+  "review_task": null,
+  "status": "todo",
+  "session": null,
+  "attempts": 0,
+  "wip_branch": null,
+  "approval": null,
+  "blocked_by": null,
+  "archived": false
+}
