@@ -176,7 +176,8 @@ throws a TypeError in strict code (every ES module). Stubs written for jsdom, wh
 `navigator.clipboard`, assign it this way and keep working here (tldraw's context menu
 tests do). For code that also runs in a browser, use
 `Object.defineProperty(navigator, "clipboard", { value: stub, configurable: true })`,
-which works in both.
+which works in both. Until one is assigned, `navigator` has no own properties, as in
+Chromium: its attributes are accessors on `Navigator.prototype`.
 
 ### Fix: ResizeObserver and IntersectionObserver deliver
 

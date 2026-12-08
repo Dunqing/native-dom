@@ -619,42 +619,64 @@ export class PluginArray {
   }
 }
 
-export class Navigator {
-  readonly appCodeName = "Mozilla";
-  readonly appName = "Netscape";
-  readonly appVersion: string;
+interface NavigatorState {
   readonly userAgent: string;
-  readonly cookieEnabled = true;
-  readonly credentials = null;
-  readonly doNotTrack = "unspecified";
-  readonly geolocation = null;
-  readonly hardwareConcurrency = 8;
-  readonly language = "en-US";
-  readonly languages = ["en-US", "en"];
-  readonly locks = null;
-  readonly maxTouchPoints = 0;
-  readonly mimeTypes = new MimeTypeArray();
-  readonly onLine = true;
   readonly permissions: Permissions;
   readonly clipboard: Clipboard;
-  readonly platform: string;
-  readonly plugins = new PluginArray();
-  readonly product = "Gecko";
-  readonly productSub = navigatorProfile.productSub;
-  readonly vendor = navigatorProfile.vendor;
-  readonly vendorSub = "";
-  readonly webdriver = true;
+  readonly mimeTypes: MimeTypeArray;
+  readonly plugins: PluginArray;
+}
+
+// The state behind a navigator's prototype accessors (Navigator's static block sets it).
+// oxlint-disable-next-line prefer-const
+let navigatorState: (navigator: Navigator) => NavigatorState;
+
+/**
+ * Every Navigator attribute is an accessor on Navigator.prototype, as in Chromium: a
+ * navigator has no own properties, so `{ ...navigator }` is empty. A test that defines an
+ * own property (Object.defineProperty(navigator, "userAgent", ...)) still overrides it.
+ */
+export class Navigator {
+  declare readonly appCodeName: string;
+  declare readonly appName: string;
+  declare readonly appVersion: string;
+  declare readonly userAgent: string;
+  declare readonly cookieEnabled: boolean;
+  declare readonly credentials: null;
+  declare readonly doNotTrack: string;
+  declare readonly geolocation: null;
+  declare readonly hardwareConcurrency: number;
+  declare readonly language: string;
+  declare readonly languages: readonly string[];
+  declare readonly locks: null;
+  declare readonly maxTouchPoints: number;
+  declare readonly mimeTypes: MimeTypeArray;
+  declare readonly onLine: boolean;
+  declare readonly permissions: Permissions;
+  declare readonly clipboard: Clipboard;
+  declare readonly platform: string;
+  declare readonly plugins: PluginArray;
+  declare readonly product: string;
+  declare readonly productSub: string;
+  declare readonly vendor: string;
+  declare readonly vendorSub: string;
+  declare readonly webdriver: boolean;
+  readonly #state: NavigatorState;
   readonly #sendBeacon: (url: string, data?: BodyInit | null) => boolean;
 
   constructor(
     init: { userAgent?: string; sendBeacon?: (url: string, data?: BodyInit | null) => boolean } = {}
   ) {
-    this.userAgent = init.userAgent ?? navigatorProfile.userAgent;
-    this.appVersion = navigatorProfile.appVersion(this.userAgent);
-    this.platform = navigatorProfile.platform(this.userAgent);
-    this.permissions = new Permissions();
-    this.clipboard = new Clipboard(this.permissions);
-    navigatorClipboards.set(this, this.clipboard);
+    const permissions = new Permissions();
+    const clipboard = new Clipboard(permissions);
+    this.#state = {
+      userAgent: init.userAgent ?? navigatorProfile.userAgent,
+      permissions,
+      clipboard,
+      mimeTypes: new MimeTypeArray(),
+      plugins: new PluginArray()
+    };
+    navigatorClipboards.set(this, clipboard);
     this.#sendBeacon =
       init.sendBeacon ??
       ((url, data) => {
@@ -669,6 +691,10 @@ export class Navigator {
 
   sendBeacon(url: string, data?: BodyInit | null): boolean {
     return this.#sendBeacon(String(url), data ?? null);
+  }
+
+  static {
+    navigatorState = (navigator) => navigator.#state;
   }
 }
 
@@ -699,7 +725,7 @@ Object.defineProperties(Navigator.prototype, {
   clipboard: {
     configurable: true,
     get(this: Navigator): Clipboard | null {
-      return navigatorOwnValue<Clipboard | null>(this, "clipboard", null);
+      return navigatorOwnValue<Clipboard | null>(this, "clipboard", navigatorState(this).clipboard);
     }
   },
   cookieEnabled: {
@@ -759,7 +785,7 @@ Object.defineProperties(Navigator.prototype, {
   mimeTypes: {
     configurable: true,
     get(this: Navigator): MimeTypeArray {
-      return navigatorOwnValue(this, "mimeTypes", new MimeTypeArray());
+      return navigatorOwnValue(this, "mimeTypes", navigatorState(this).mimeTypes);
     }
   },
   onLine: {
@@ -771,7 +797,7 @@ Object.defineProperties(Navigator.prototype, {
   permissions: {
     configurable: true,
     get(this: Navigator): Permissions {
-      return navigatorOwnValue(this, "permissions", new Permissions());
+      return navigatorOwnValue(this, "permissions", navigatorState(this).permissions);
     }
   },
   platform: {
@@ -783,7 +809,7 @@ Object.defineProperties(Navigator.prototype, {
   plugins: {
     configurable: true,
     get(this: Navigator): PluginArray {
-      return navigatorOwnValue(this, "plugins", new PluginArray());
+      return navigatorOwnValue(this, "plugins", navigatorState(this).plugins);
     }
   },
   product: {
@@ -807,7 +833,7 @@ Object.defineProperties(Navigator.prototype, {
   userAgent: {
     configurable: true,
     get(this: Navigator): string {
-      return navigatorOwnValue(this, "userAgent", navigatorProfile.userAgent);
+      return navigatorOwnValue(this, "userAgent", navigatorState(this).userAgent);
     }
   },
   vendor: {
@@ -829,6 +855,26 @@ Object.defineProperties(Navigator.prototype, {
     }
   }
 });
+
+// A leniency (docs/migration.md, "Assigning navigator properties"): assigning an attribute
+// gives the navigator an own data property with the value, which the getters above return,
+// where Chromium throws in strict code. Until then the navigator has no own properties.
+for (const name of Object.getOwnPropertyNames(Navigator.prototype)) {
+  const descriptor = Object.getOwnPropertyDescriptor(Navigator.prototype, name)!;
+  if (descriptor.get && !descriptor.set) {
+    Object.defineProperty(Navigator.prototype, name, {
+      ...descriptor,
+      set(this: Navigator, value: unknown) {
+        Object.defineProperty(this, name, {
+          configurable: true,
+          enumerable: true,
+          writable: true,
+          value
+        });
+      }
+    });
+  }
+}
 
 const ORIENTATION_LOCK_TYPES = new Set([
   "any",

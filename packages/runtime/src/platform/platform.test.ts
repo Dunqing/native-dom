@@ -256,3 +256,13 @@ describe("file inputs and DataTransfer", () => {
     expect(() => (input.files = [1])).toThrow(TypeError);
   });
 });
+
+it("gives navigator no own properties: its attributes are prototype accessors, as Chromium", () => {
+  const { navigator } = new Window();
+  expect(Object.keys(navigator)).toEqual([]);
+  expect({ ...navigator }.userAgent).toBeUndefined();
+  expect(typeof navigator.userAgent).toBe("string");
+  expect(
+    Object.getOwnPropertyDescriptor(Object.getPrototypeOf(navigator), "userAgent")?.get
+  ).toBeTypeOf("function");
+});
