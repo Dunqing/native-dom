@@ -1,0 +1,23 @@
+{
+ "task": "t445",
+ "attempt": 1,
+ "status": "landed",
+ "sha": "80f6f632",
+ "wip_branch": "wip/perf-2-t445",
+ "finding": "positive",
+ "gate": "passed: full AGENTS.md gate + native-core-layout and native-core-package job commands + release:packages:pack on 7a5f0a3-equivalent tree (pre-rebase 02939c3 base); rebase onto f4ee2406 brought 3 commits touching none of the changed files -> lighter recheck (cargo fmt --check, pnpm -w check, pnpm -w typecheck, cargo test -p native_dom_native_core --features layout 367 passed, clippy -D warnings) passed on 80f6f632",
+ "summary": "F36, one commit 80f6f632 (native-core layout only). M1: first cached measurement grows 1,2 then doubles (was 4 x 144 B). P2: family names resolve to a Face once per thread (memo by Atom, bounded 256), and FontMetrics only for select/file/button inputs in replaced::classify. P7: text children carry the parent style (no second computed_values lookup), one reused flat-children buffer, level computed once per child. M2: rare LBox fields (replaced, layout_style, control text/placeholder, colspan, hoisted, detailed) behind one Box<Rare>: LBox 456 -> 368 B (struct-size test box_sizes; per span 384 B incl. 16 B side arrays). M4: per-box placing state index into a (transform, clip) table instead of 48+16 B per box; table reset by a full placing once scrolls add more states than boxes. Measured, release --features layout bindings, base 02939c3 vs head (same tree as 80f6f632 before rebase), 3 runs each, interleaved: RSS per element after first layout flex-3 1095/1095/1096 -> 702/702/702 B (done: ~808), table 1158 -> 990, div 1547/1547/1531 -> 1312/1317/1312, div-span base bimodal 1170/814/1170 -> 980 x3, spans 626/589/626 -> 593/561/443. One-leaf relayout, 5,000 elements, system font stack: 5.67/6.02/6.03 -> 2.55/2.69/2.59 ms (done: near 2.6); sans-serif 3.17/3.16/2.94 -> 2.53/2.60/2.62 ms. Screen (base, base A/A, head; alloc-counter bindings, 3 runs): layout rustCallsPerOp 1355 -> 779 (-42.5% CHANGED), A/A identical; nothing else CHANGED (layout jsBytesPerOp bimodal 2368/2962 on both sides). incremental-layout.md records the new split (build+matching ~90% before, ~80% after) and keeps the full rebuild (D10 default). /code-review medium: 4 nits, all fixed (state-table reset threshold, reserve_exact test bound, commit for doc numbers, scratch buffer kept across display:contents recursion). Not done: M3 (compact span boxes; touches inline/hit/reuse broadly) and M5 (no inline content for empty elements; changes which algorithm lays out empty boxes, risky for baselines) -> follow-ups. C13 dropped: does not reproduce on 02939c3 (seeds 216 and 363 pass at --steps=80 with NATIVE_DOM_LAYOUT_VERIFY=1 on the base binding; three direct contenteditable sequences restyle the element, so the style pointer changes).",
+ "not_run": "browser-mode pass counts and peak PSS/timing on Vuetify and bits-ui (original t336 brief): per the dispatcher's rule (screen first, timing only per the 20% rule) the change shows an allocation change and a >50% microbenchmark change; every structure it touches shrinks, the only additions are a <=256-entry family-name memo and a state table bounded by boxes+64 beyond a full placing. WPT not run (behavior-preserving optimization, AGENTS.md).",
+ "follow_ups": [
+  "F36 M3: compact span boxes (a span is still a full 368 B LBox + 16 B side arrays; ~56 B needed).",
+  "F36 M5: no InlineContent for elements without children (needs a check that Taffy's block path gives the same baselines/line_if_empty as inline::compute for empty boxes).",
+  "C13: reuse::same_inputs doesn't compare line_if_empty although the build reads it; not reproducible on 02939c3 (element restyles whenever its editability changes). One-line defensive fix if a reproduction turns up.",
+  "Skipping the build of clean subtrees (D10): build + carry_over are still ~80% of a one-leaf relayout (profile: build 45%, carry_over 29%, Taffy 11%, placing 9%, drop 6%)."
+ ],
+ "gotchas": [
+  "The screen's delta/verdict columns compare the LAST side to the first: put the A/A side in the middle (base, base2, head), or the verdict is the A/A.",
+  "napi's binding file is native_dom_native_core.linux-x64-gnu.node, not native-core.*.node; NAPI_RS_NATIVE_LIBRARY_PATH lets one checkout A/B several saved bindings (runtime dist unchanged).",
+  "t253's fuzz seeds need --steps=80 (each.sh) to match the audit's runs.",
+  "RSS per element for div-span is bimodal on base (814 vs 1170 B); compare 3 runs a side."
+ ]
+}
