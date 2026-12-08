@@ -1,0 +1,12 @@
+{
+  "status": "landed",
+  "sha": "c537a38",
+  "wip_branch": "wip/perf-2-t463",
+  "gate": "passed: full AGENTS.md gate incl. layout build/tests and release:packages:pack on the wip branch (main 596099e + fix); after squashing onto 90effc1 (n8n known failures only, touches none of these files): cargo fmt, pnpm -w check, typecheck, runtime layout/events/window tests (138 passed). happy-dom upstream: exit 0, report diff timing noise only (not committed). WPT dom/events (the manifest has no cssom-view folder): 659/829, 2 unexpected failures, identical on main's runtime sources (see gotchas).",
+  "summary": "pageXOffset/pageYOffset (window.ts), MouseEvent pageX/pageY (and layerX/layerY through them; ui-events.ts) and visualViewport pageLeft/pageTop now read documentElement.scrollLeft/scrollTop instead of the [Replaceable] scrollX/scrollY. Repro before: scroll(20, 40); scrollX = 500; scrollY = \"abc\" gave pageXOffset 500 and pageY \"5abc\" (clientY 5); now 20 and 45, as in Chromium. Regression test in layout/scrolling.test.ts. /code-review medium: no must-fix; follow-ups in gotchas.",
+  "gotchas": [
+    "WPT dom/events EventListener-incumbent-global-1/-2.sub.html each lose 1 recorded subtest on main itself (same 659/829 with main's runtime sources at 596099e; both use frames[0].postMessage). Likely from 596099e (t458, window indexed access), which ran no WPT. Needs a follow-up task; report.json not updated.",
+    "Review follow-ups (pre-existing, not fixed, outside this task's files): (1) scrollX/scrollY, and now the page offsets, read the page-visible documentElement.scrollLeft/scrollTop, which tests can stub (reka-ui defines a read-only HTMLElement.prototype.scrollTop); Chromium reads the internal offset. Element._scrollPosition() is zoomed px and ignores display:none, so a CSS-px internal reader would be needed. (2) MouseEvent pageX/pageY are computed live and fall back to the target's window when view is null; Blink fixes them at construction from view only (not checked in Chromium here). (3) scrollX/pageXOffset throw when the document has no root element; Chromium returns 0. (4) packages/vitest/src/browser/input/touch.ts still reads w.scrollX/scrollY for touch page coordinates.",
+    "The WPT runner has no per-file filter option, and --report must be relative to packages/bench."
+  ]
+}
