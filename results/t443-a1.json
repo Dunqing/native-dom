@@ -1,0 +1,26 @@
+{
+  "task": "t443",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "02939c32",
+  "commits": ["fa6816be", "d3b18284", "0df674f4", "3f3ee8ad", "95d70227", "ee561f07", "2edf0442", "3653b4c9", "02939c32"],
+  "wip_branch": "wip/perf-2-t443",
+  "gate": "passed: full AGENTS.md gate plus release:packages:pack on 02939c32 after rebasing onto 8ad012f8 (also passed before the rebase on c630d98)",
+  "finding": "positive",
+  "summary": "F34 bytes per object, 5 of 6 items landed (9 commits, all TypeScript in packages/runtime). Retained heap per element, release binding, 20,000 elements (5,000 for layout), base b1d2663 -> head: classList 588 -> 148 B (one shared DOMTokenList Proxy handler, shared empty tokens array); first listener 441 -> 193 B, three listener types 953 -> 481 B, el.onclick = fn 700 -> 332 B (one-slot first list from t257's 409102a, plus a flat [type, value] table instead of a Map up to 8 types, for listener lists and on* handlers; new packages/runtime/src/type-table.ts); el.style.color = 'red' 511 -> 392 B and reading it 476 -> 356 B (the declaration's native-read cache in the flat table); getComputedStyle(el) 607 -> 517 B (StyloComputedStyle._styloValues in the flat table, rendering.ts:535-640 as the dispatcher approved, read and flush paths unchanged); first getBoundingClientRect 713 -> 547 B heap+external, RSS 1,064 -> 920 B (layout box in one Float64Array behind accessors). Undo: 200 insertText edits on a 119 KB host with the caret moved before each 48.5 -> 4.8 MB (steps share text; 4M-character cap, recorded in docs/design/editing.md as a native-dom limit; plain typing already merges into one step and kept 0.6 MB on main). Screen (3 runs per side, A/A clean): layout jsBytesPerOp -18.9% CHANGED, style -2.7% (within spread; an earlier +5.0% from concat growth was fixed in 2edf0442), everything else within spread. Real-world A/B with a head A/A (separate installs, 1 warmup round discarded, 3 rotating rounds, release stylo+layout binding, peak tree PSS sampled from /proc): wall medians base vs head vs A/A tanstack-react-query 7.38 / 7.87 / 7.31 s, vueuse 20.27 / 20.49 / 19.70 s, element-plus 45.51 / 46.36 / 45.08 s (base inside the A/A spread on all three); peak PSS 741 / 733 / 739, 656 / 650 / 655, 1308 / 1299 / 1291 MB; pass counts identical. Full WPT (before the user's WPT scope change): 3 unexpected, all NodeList-static-length-getter-tampered-1/2/3 '(harness)' flips, which a dom/nodes run on base b1d2663 shows too (timing-dependent). happy-dom upstream: no unexpected (only a timer value in an expected failure's message). /code-review medium: 5 nits, no must-fix; readonly LayoutBox and the cap on open-step typing fixed.",
+  "not_done": "low-11 (rarely used Element fields behind one pointer): not attempted. At best ~56 B per element on 64-bit Node, it adds an indirection on hot paths, and the brief allows it only if the timing holds; left as a follow-up.",
+  "follow_ups": [
+    "low-11: Element rare-data pointer (element.ts fields #attributes/#children/#classList/#dataset/#part/#shadowRoot/#style/#scrollLeft/#scrollTop), screen and time it.",
+    "Listener records: packing capture/once/passive/removed into one flags field would save ~24 B per listener (77 -> 53 B on 64-bit Node); 31 field accesses in event.ts.",
+    "StoredLayoutBox.transformed builds a 4-element tuple per read (dom/element.ts:861, layout.ts transformed reader); transformedLeft/Top/Right/Bottom getters would avoid it (review nit; the layout probe is still -18.9% bytes per op).",
+    "Undo cap accounting: retainedLength counts equal-valued neighbours once even when pruning made them adjacent without sharing, and recomputes O(steps) per record (bounded by the 4M-character cap); a running total on History would fix both (review nits).",
+    "CSSStyleDeclaration instances carry a 40 B out-of-object PropertyArray in the heap snapshot; cause not found."
+  ],
+  "gotchas": [
+    "Node here has no pointer compression: a Map is ~190 B, an array of two ~64 B, a 6-field object ~77 B; measure with used_heap_size + external_memory, and RSS for typed arrays (their backing store is off-heap).",
+    "Array.prototype.concat spreads array arguments: wrap a [key, value] pair whose value is an array, or copy by hand (2edf0442).",
+    "bench:real:raw --json output starts with pnpm's banner; parse from the first line starting with '{'.",
+    "NodeList-static-length-getter-tampered-1/2/3 flip between '(harness)' and passing between runs on the same build."
+  ],
+  "measured_on": "base b1d2663 (main at start), head c630d98 before the rebase (same diff as 02939c32), release binding --features layout built from b1d2663's native-core, Claude Code cloud container"
+}
