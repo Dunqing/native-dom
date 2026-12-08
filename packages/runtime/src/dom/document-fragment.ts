@@ -12,7 +12,11 @@ import { customElementsDefined } from "../custom-element-definitions.js";
 import type { NodeId } from "../node-id.js";
 import { hasMutationObservers } from "../mutation.js";
 import { markupFromNullable } from "../html-fragment.js";
-import { invalidSelectorError, normalizeSelectorForMethod } from "./node-helpers.js";
+import {
+  invalidSelectorError,
+  normalizeSelectorForMethod,
+  requireArguments
+} from "./node-helpers.js";
 import { Node } from "./node.js";
 import type { Element } from "./element.js";
 import { liveElementChildren } from "../html/script-running.js";
@@ -111,6 +115,9 @@ export class DocumentFragment extends Node {
   }
 
   querySelector(selector: string): Element | null {
+    if (arguments.length === 0) {
+      requireArguments(0, 1, "querySelector", "DocumentFragment");
+    }
     const normalizedSelector = normalizeSelectorForMethod(
       selector,
       "querySelector",
@@ -126,6 +133,9 @@ export class DocumentFragment extends Node {
   }
 
   querySelectorAll(selector: string): NativeNodeList<Element> {
+    if (arguments.length === 0) {
+      requireArguments(0, 1, "querySelectorAll", "DocumentFragment");
+    }
     const normalizedSelector = normalizeSelectorForMethod(
       selector,
       "querySelectorAll",

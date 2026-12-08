@@ -83,6 +83,28 @@ export function requireArguments(
   }
 }
 
+/** WebIDL's DOMString conversion, which throws for a Symbol as String() doesn't. */
+export function toDOMString(value: unknown): string {
+  if (typeof value === "symbol") {
+    throw new TypeError("Cannot convert a Symbol value to a string");
+  }
+  return String(value);
+}
+
+/** WebIDL's TypeError for an argument that isn't a Node (null and undefined pass as nullable). */
+export function requireNodeArgument(
+  value: unknown,
+  method: string,
+  interfaceName: string,
+  isNode: boolean
+): void {
+  if (!isNode && value != null) {
+    throw new TypeError(
+      `Failed to execute '${method}' on '${interfaceName}': parameter 1 is not of type 'Node'.`
+    );
+  }
+}
+
 /** The DOM Standard's "valid element local name". */
 export function isValidElementLocalName(name: string): boolean {
   return (

@@ -145,6 +145,8 @@ import {
   runAttributeChangeSteps,
   selectorReceiverName,
   validateAttributeName,
+  requireArguments,
+  toDOMString,
   XML_NAMESPACE,
   XMLNS_NAMESPACE
 } from "./node-helpers.js";
@@ -947,6 +949,9 @@ export class Element extends Node {
   }
 
   setAttribute(name: string, value: string): void {
+    if (arguments.length < 2) {
+      requireArguments(arguments.length, 2, "setAttribute", "Element");
+    }
     if (name?.length === 4 && this instanceof HTMLInputElement && asciiLowercase(name) === "type") {
       const previousType = canonicalInputType(this);
       this.#setAttribute(name, value);
@@ -981,7 +986,7 @@ export class Element extends Node {
       (normalizedName === "id" || normalizedName === "name") &&
       this instanceof HTMLElement &&
       isFormAssociatedElement(this);
-    const stringValue = String(value);
+    const stringValue = toDOMString(value);
     if (
       normalizedName === "sandbox" &&
       this instanceof HTMLElement &&
@@ -1073,6 +1078,9 @@ export class Element extends Node {
   }
 
   getAttribute(name: string): string | null {
+    if (arguments.length === 0) {
+      requireArguments(0, 1, "getAttribute", "Element");
+    }
     const normalizedName = this.#normalizeAttributeName(name);
     const pendingValue = pendingElementAttribute(this, normalizedName);
     return pendingValue === undefined
@@ -1415,6 +1423,9 @@ export class Element extends Node {
   }
 
   matches(selector: string): boolean {
+    if (arguments.length === 0) {
+      requireArguments(0, 1, "matches", "Element");
+    }
     const normalizedSelector = normalizeSelectorForMethod(selector, "matches", this);
     try {
       flushPendingElementInit(this);
@@ -1425,6 +1436,9 @@ export class Element extends Node {
   }
 
   webkitMatchesSelector(selector: string): boolean {
+    if (arguments.length === 0) {
+      requireArguments(0, 1, "webkitMatchesSelector", "Element");
+    }
     return this.matches(selector);
   }
 
@@ -1576,6 +1590,9 @@ export class Element extends Node {
   }
 
   querySelector(selector: string): Element | null {
+    if (arguments.length === 0) {
+      requireArguments(0, 1, "querySelector", "Element");
+    }
     const normalizedSelector = normalizeSelectorForMethod(selector, "querySelector", this);
     flushPendingElementInit(this);
     let id: NodeId | null;
@@ -1588,6 +1605,9 @@ export class Element extends Node {
   }
 
   querySelectorAll(selector: string): NativeNodeList<Element> {
+    if (arguments.length === 0) {
+      requireArguments(0, 1, "querySelectorAll", "Element");
+    }
     const normalizedSelector = normalizeSelectorForMethod(selector, "querySelectorAll", this);
     flushPendingElementInit(this);
     let result: NodeIdRange | readonly NodeId[];
@@ -1604,6 +1624,9 @@ export class Element extends Node {
   }
 
   closest(selector: string): Element | null {
+    if (arguments.length === 0) {
+      requireArguments(0, 1, "closest", "Element");
+    }
     flushPendingElementInit(this);
     const normalizedSelector = normalizeSelectorForMethod(selector, "closest", this);
     let id: NodeId | null;

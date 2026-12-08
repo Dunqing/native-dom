@@ -151,6 +151,7 @@ import {
   SVG_NAMESPACE,
   validateAndExtractElementName,
   validateAttributeName,
+  requireArguments,
   XML_NAMESPACE
 } from "./node-helpers.js";
 import { parseXmlIntoDocument } from "./xml-parser.js";
@@ -841,6 +842,9 @@ export class Document extends Node {
   }
 
   querySelector(selector: string): Element | null {
+    if (arguments.length === 0) {
+      requireArguments(0, 1, "querySelector", "Document");
+    }
     const normalizedSelector = normalizeSelectorForMethod(selector, "querySelector", "Document");
     let id: NodeId | null;
     try {
@@ -852,6 +856,9 @@ export class Document extends Node {
   }
 
   querySelectorAll(selector: string): NativeNodeList<Element> {
+    if (arguments.length === 0) {
+      requireArguments(0, 1, "querySelectorAll", "Document");
+    }
     const normalizedSelector = normalizeSelectorForMethod(selector, "querySelectorAll", "Document");
     let result: NodeIdRange | readonly NodeId[];
     try {

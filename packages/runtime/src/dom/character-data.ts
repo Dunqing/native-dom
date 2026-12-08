@@ -149,6 +149,7 @@ export class Text extends CharacterData {
   // the live range boundary points after `offset` into it, then delete the
   // moved data.
   splitText(offset: number): Text {
+    requireArguments(arguments.length, 1, "splitText", "Text");
     const data = this.data;
     const start = normalizeCharacterDataOffset(data, offset);
     const nextText = this._document.createTextNode(data.slice(start));

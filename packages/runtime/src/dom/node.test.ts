@@ -757,3 +757,47 @@ describe("prepend and replaceWith (DOM Standard: convert the nodes into a node f
     );
   });
 });
+
+describe("argument checks (WebIDL, as Chromium)", () => {
+  const typeError = expect.objectContaining({ name: "TypeError" });
+
+  it("throws TypeError for missing or non-Node arguments", () => {
+    const { document } = new Window({ html: "<div id=a><span id=b>one</span></div>" });
+    const body = document.body as unknown as Record<string, (...args: unknown[]) => unknown>;
+    expect(() => body.contains!()).toThrow(typeError);
+    expect(() => body.contains!({})).toThrow(typeError);
+    expect(document.body.contains(null)).toBe(false);
+    expect(document.body.contains(undefined as unknown as null)).toBe(false);
+    expect(() => body.isEqualNode!()).toThrow(typeError);
+    expect(() => body.isEqualNode!({})).toThrow(typeError);
+    expect(document.body.isEqualNode(null)).toBe(false);
+    expect(() => body.getRootNode!(5)).toThrow(typeError);
+    expect(document.body.getRootNode(undefined)).toBe(document);
+  });
+
+  it("throws TypeError for missing selectors, attribute arguments and a Symbol value", () => {
+    const { document } = new Window({ html: "<div id=a><span id=b>one</span></div>" });
+    const span = document.getElementById("b") as unknown as Record<
+      string,
+      (...args: unknown[]) => unknown
+    >;
+    const doc = document as unknown as Record<string, (...args: unknown[]) => unknown>;
+    for (const method of [
+      "matches",
+      "closest",
+      "querySelector",
+      "querySelectorAll",
+      "webkitMatchesSelector"
+    ]) {
+      expect(() => span[method]!()).toThrow(typeError);
+    }
+    expect(() => doc.querySelector!()).toThrow(typeError);
+    expect(() => doc.querySelectorAll!()).toThrow(typeError);
+    expect(document.querySelector(undefined as unknown as string)).toBeNull();
+    expect(() => span.getAttribute!()).toThrow(typeError);
+    expect(() => span.setAttribute!("a")).toThrow(typeError);
+    expect(() => span.setAttribute!("a", Symbol("s"))).toThrow(typeError);
+    const text = document.createTextNode("ab") as unknown as Record<string, () => unknown>;
+    expect(() => text.splitText!()).toThrow(typeError);
+  });
+});

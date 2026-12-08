@@ -73,6 +73,8 @@ import {
   ownDocument,
   removalRecordForMove,
   replaceCharacterData,
+  requireArguments,
+  requireNodeArgument,
   shadowIncludingRoot
 } from "./node-helpers.js";
 import {
@@ -1323,13 +1325,23 @@ export class Node extends EventTarget {
   }
 
   contains(other: Node | null): boolean {
-    if (!other || other._document !== this._document) {
+    if (!(other instanceof Node)) {
+      requireArguments(arguments.length, 1, "contains", "Node");
+      requireNodeArgument(other, "contains", "Node", false);
+      return false;
+    }
+    if (other._document !== this._document) {
       return false;
     }
     return this._document._contains(this._id, other._nativeId);
   }
 
   getRootNode(options?: { composed?: boolean }): Node {
+    if (options != null && typeof options !== "object" && typeof options !== "function") {
+      throw new TypeError(
+        "Failed to execute 'getRootNode' on 'Node': The provided value is not of type 'GetRootNodeOptions'."
+      );
+    }
     // One native call finds the root, instead of a wrapper per ancestor.
     const document = this._document;
     const rootId = document._native.rootNode(this._id);
@@ -1347,7 +1359,12 @@ export class Node extends EventTarget {
   }
 
   isEqualNode(other: Node | null): boolean {
-    if (!other || this.nodeType !== other.nodeType) {
+    if (!(other instanceof Node)) {
+      requireArguments(arguments.length, 1, "isEqualNode", "Node");
+      requireNodeArgument(other, "isEqualNode", "Node", false);
+      return false;
+    }
+    if (this.nodeType !== other.nodeType) {
       return false;
     }
     // The DOM standard's "equals": each node type compares its own fields.
