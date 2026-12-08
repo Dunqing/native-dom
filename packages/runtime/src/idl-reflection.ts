@@ -9,6 +9,7 @@ import {
   removeAttributeOf,
   setAttributeOf
 } from "./attribute-access.js";
+import { HTML_NAMESPACE } from "./dom/node-helpers.js";
 import { resolveUrlAgainst } from "./dom-utils.js";
 import { DOMException } from "./errors.js";
 import type { CharacterData, Document, DocumentFragment, Element, Node } from "./index.js";
@@ -560,7 +561,9 @@ export function renderedTextFragment(document: Document, value: string): Documen
   const lines = value.split(/\r\n|\r|\n/);
   for (let index = 0; index < lines.length; index++) {
     if (index > 0) {
-      fragment.appendChild(document.createElement("br"));
+      // An HTML br in any document (an XML one's createElement makes a null-namespace
+      // element), made without the page-visible createElement, as Chromium does.
+      fragment.appendChild(document._createElementNSUnchecked(HTML_NAMESPACE, null, "br"));
     }
     if (lines[index] !== "") {
       fragment.appendChild(document.createTextNode(lines[index]));

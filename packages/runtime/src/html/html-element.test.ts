@@ -690,3 +690,23 @@ it("supports reflected attributes on secondary HTML element wrappers", () => {
   item.value = "bad" as unknown as number;
   expect(item.getAttribute("value")).toBe("0");
 });
+
+it("sets innerText's line breaks as HTML br elements without calling createElement", () => {
+  const window = new Window({ html: "<!DOCTYPE html><body></body>" });
+  const xml = window.document.implementation.createDocument(
+    "http://www.w3.org/1999/xhtml",
+    "html",
+    null
+  );
+  const host = xml.documentElement as HTMLElement;
+  const calls: string[] = [];
+  const original = xml.createElement;
+  xml.createElement = ((name: string) => {
+    calls.push(name);
+    return original.call(xml, name);
+  }) as typeof xml.createElement;
+  host.innerText = "a\nb";
+  expect(calls).toEqual([]);
+  const br = host.childNodes[1] as Element;
+  expect([br.localName, br.namespaceURI]).toEqual(["br", "http://www.w3.org/1999/xhtml"]);
+});
