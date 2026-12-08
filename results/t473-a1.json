@@ -1,0 +1,54 @@
+{
+  "task": "t473",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "ca1d4e5",
+  "finding": "1 must-fix (t422 regression, debug-assert panic), 1 minor new (t354), 2 minor pre-existing",
+  "findings": [
+    {
+      "id": "t473-1",
+      "title": "Removal plus move in one flush trips Stylo's 'Should be siblings' debug assertion (panic, process abort) in debug bindings",
+      "severity": "must-fix (regression from t422: absent at 3b8a229 = t279's anchor commit, present at d95e31b2 and main ca1d4e5)",
+      "file": "packages/native-core/src/stylo/engine/invalidation.rs:310-337 and 462-507 (invalidate_relative_selectors_for_child_lists)",
+      "repro": "Debug binding (pnpm -w check/test build). Sheet `.b:has(+ .a) ~ * { margin-top: 5px }`. Use the DOM API, not the parser, to build #root > [div.b, div.a#d1 > p#l3 > span#s4, div#d6, div]. Read getComputedStyle(marginTop) for every element, then run root.append(d1); l3.insertBefore(d6, s4); and read again. Result: thread panic at stylo-0.24.0/invalidation/element/state_and_attributes.rs:202 `assertion left == right failed: Should be siblings` (invalidated_sibling via RelativeSelectorOuterInvalidationProcessor), and node aborts. The release binding gives Chromium's values for this case, and a 250-seed differential :has() move fuzz against Chromium was 250/250 SAME. The same fuzz on the debug binding panicked on seeds 241 and 243. Likely cause: ec756b0a keeps the normal removal pass for removed nodes that aren't moved. Here d1 is only reordered within root, so it walks its OldLinks, whose `next` (d6) is filtered only by `alive`. d6 has since moved under l3, so Stylo's sibling walk from d1 reaches a node with another parent. Before ec756b0a, every removed node walked consistent old links. Fix direction: drop or skip an OldLinks prev/next that is in `moved` (or whose parent changed), and add this case to the Rust tests. The committed fuzz runs in debug but its CSS has no `.b:has(+ .a) ~ *` shape.",
+      "chromium": "No crash; marginTop after the mutation is 0px,0px,0px,16px,0px,0px in tree order (the release binding matches)."
+    },
+    {
+      "id": "t473-2",
+      "title": "<slot dir=auto> in a manual-assignment shadow root reads host children by name",
+      "severity": "minor (new in t354 0157d40; before it the slot read its fallback, which matched Chromium for unassigned slots)",
+      "file": "packages/native-core/src/document/language.rs slot_assigned_nodes (added in 0157d40, ~line 312)",
+      "repro": "h = <div><span>\\u05D0</span><span>abc</span></div>; sr = h.attachShadow({mode:'open', slotAssignment:'manual'}); sr.innerHTML = '<slot dir=auto id=d>abc</slot>'; sr.getElementById('d').assign(h.children[1]); sr.getElementById('d').matches(':dir(rtl)') gives true on main. It is also true with no assign() call, because the slot reads the name-matched Hebrew span.",
+      "chromium": "false: a manual slot reads its manually assigned nodes, or its fallback when none are assigned. The store already knows manual roots (slot_changes_manual), so slot_assigned_nodes can at least return None (fallback) for them. The result documents manual assignment as unsupported."
+    },
+    {
+      "id": "t473-3",
+      "title": "A null-namespace and an XML-namespace xml:lang attribute can't coexist (store keys attributes by qualified name)",
+      "severity": "minor, pre-existing attribute model (t354 builds on it)",
+      "file": "packages/runtime/src/dom/element.ts:~982 (setAttributeNS) / native attribute store",
+      "repro": "a = <div id=a>; a.setAttribute('xml:lang','fr'); a.setAttributeNS('http://www.w3.org/XML/1998/namespace','xml:lang','de'); then a.attributes.length, then a.removeAttribute('xml:lang'). Main: [:lang(fr) false, :lang(de) true, 2 attrs]; after the removal :lang(de) is false with 1 attr.",
+      "chromium": "3 attributes; after removeAttribute (which removes the first, null-namespace one) :lang(de) stays true with 2 attributes. Rare in real code."
+    },
+    {
+      "id": "t473-4",
+      "title": "MediaQueryList 'change' doesn't fire when the device settings change",
+      "severity": "minor, pre-existing (same at 3b8a229, before t427); outside t427's scope",
+      "file": "packages/runtime/src/window (matchMedia) / layout/rendering.ts syncStyloMediaSettings",
+      "repro": "mq = matchMedia('(prefers-color-scheme: dark)'); mq.addEventListener('change', ...); set settings.device = {...device, prefersColorScheme: 'dark'}; wait 50 ms (setTimeout). Main: mq.matches is true, 0 change events.",
+      "chromium": "1 change event (page.emulateMedia colorScheme dark, same wait)."
+    }
+  ],
+  "gate": "pass on main ca1d4e5: full AGENTS.md gate (cargo fmt check, check, typecheck, test, build, pack:js:check, test:consumer, layout debug build + package tests) plus native-core-layout/native-core-package jobs (cargo test --features layout 375 passed, clippy -D warnings clean, release layout build, runtime build+test 965 passed, native-core build, typecheck:dts, pack --dry-run) and release:packages:pack. The binding left in packages/native-core is the release layout build. CI disabled until release (not run). No WPT and no timing (the fixes' speed-up claims weren't in doubt).",
+  "summary": [
+    "Reviewed t354 (0157d40 and 2 earlier commits), t422 (8 commits up to d95e31b2) and t427 (5 commits up to 858f07a) on main ca1d4e5, with differential probes against Playwright's Chromium (scripts in the session scratchpad, not committed).",
+    "t354: 22 :lang()/:dir() probes (:lang(\"\") invalid in matches and matches nothing in CSS, dir=auto bidi classes RLM/NKo/AL/Syriac/isolates, xml:lang namespace via setAttributeNS/setAttribute/clone/Attr move, SVG/MathML lang and dir, slot dir=auto named/default/second-slot/whitespace/bdi/outside-shadow). All match Chromium except t473-2 and t473-3, plus already-documented gaps: :dir() in stylesheets is a Stylo gap (stylo-servo-gaps.md), and Stylo's :lang ignores a setAttributeNS xml:lang on HTML elements (backlog follow-up).",
+    "t422: 14 :has() move probes (sibling-combinator anchors, nth-of, nested :has, shadow :host(:has()), fragments, moveBefore, the CSS animation cancel/restart on move) are all SAME. Differential fuzz (random DOM, 11 :has()/sibling rules, moves/reorders/class toggles, 250 seeds) with the release binding: 250/250 SAME. With the debug binding seeds 241 and 243 abort: t473-1, bisected to t422's own commits (clean at 3b8a229, panics at d95e31b2).",
+    "t427: 13 device-settings probes (held rules stay attached and editable, <style media>, sheet.media CSSOM, adoptedStyleSheets, shadow sheets, insertRule before and after a change, mediaText edit, not/boolean queries, @layer nesting, @keyframes identity, cached style after a layout read). All match Chromium. The only difference is the pre-existing t473-4."
+  ],
+  "gotchas": [
+    "The gate's Rust fuzz and cargo tests run debug builds but don't reach t473-1's shape. A JS differential fuzz under the debug binding (pnpm -w check leaves one) catches Stylo debug assertions that release builds hide.",
+    "A JS PRNG of the form (s*1103515245+12345)&0x7fffffff collapses to a constant in doubles; use Math.imul, or every seed runs the same case.",
+    "<li> nested in <li> can't come from the HTML parser; rebuild fuzz trees from the DOM API when minimizing.",
+    "To pin a binding while the gate rebuilds it, copy the .node and set NAPI_RS_NATIVE_LIBRARY_PATH."
+  ]
+}
