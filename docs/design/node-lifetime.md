@@ -69,6 +69,15 @@ next flush restyle the whole document without the removed entries, and frees the
 full restyle once per 4,096 removals at most, as when the log itself overflows at 16,384
 changes.
 
+A removed tree that script keeps isn't freed, but its style entries go at the end of the
+first flush that finds it out of the document (`forget_left_trees`): its computed
+styles, synced attributes and parsed `style` attributes. The runtime reads no styles of
+disconnected elements, and Chromium drops a removed element's computed style too. A
+flush skips a parent that left the document itself, so a child removed from it before
+then is found through the parent's entry, whose synced children still list it. Until
+then, VS Code's browser tests ended with 5,004 removed elements holding styles, about
+26 MB of native memory.
+
 A large batch gives back what freeing left unused. Scratch lists past 4,096 entries are
 dropped rather than kept for the next batch. A batch of 4,096 or more frees shrinks an
 index table that is less than a quarter full, and, when at least half the arena is free,

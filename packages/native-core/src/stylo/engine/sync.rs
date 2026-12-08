@@ -381,6 +381,11 @@ impl StyleEngine {
                     }
                 }
                 let old = std::mem::replace(&mut sty.children, children);
+                self.left_children.extend(
+                    old.iter()
+                        .copied()
+                        .filter(|c| store.node(*c).is_ok_and(|n| n.parent != Some(id))),
+                );
                 if !self.stateful.is_empty() {
                     // Children that left, for `forget_removed_stateful`.
                     self.removed_children
@@ -555,6 +560,54 @@ impl StyleEngine {
             }
         }
         left
+    }
+
+    /// Drops the entries of the trees in `left_children` that are still out of the
+    /// document at the end of the flush that saw them leave, which no longer needs them
+    /// (`:has()` invalidation compares the old child lists before the traversal). The
+    /// runtime reads no styles of disconnected elements, and Chromium drops a removed
+    /// element's computed style too; without this, the styles, attributes and parsed
+    /// `style` attributes of removed elements that script still holds stayed until the
+    /// nodes were freed. A tree inserted again syncs and styles as new, as after
+    /// `forget_styles`.
+    pub(in crate::stylo) fn forget_left_trees(&mut self, store: &DocumentStore) {
+        let mut roots = std::mem::take(&mut self.left_children);
+        let mut stack = Vec::new();
+        while let Some(root) = roots.pop() {
+            if store.node(root).is_err() || is_connected(store, root) {
+                continue;
+            }
+            // Its animation sets and marks go as when a styled tree is inserted again.
+            self.forget_styles(store, root);
+            stack.push(root);
+            while let Some(id) = stack.pop() {
+                let Ok(node) = store.node(id) else { continue };
+                let index = id.index();
+                if let Some(slot) = self.nodes.get_mut(index) {
+                    if slot.as_ref().is_some_and(|e| e.id == id) {
+                        // A child removed while this element was out of the document,
+                        // which no flush synced, left with no entry recording it.
+                        if let Some(sty) = slot.take().and_then(|e| e.el) {
+                            roots.extend(
+                                sty.children
+                                    .iter()
+                                    .copied()
+                                    .filter(|c| store.node(*c).is_ok_and(|n| n.parent != Some(id))),
+                            );
+                        }
+                    }
+                }
+                if let Some(synced) = self.synced_in.get_mut(index) {
+                    *synced = 0;
+                }
+                let mut child = node.first_child;
+                while let Some(c) = child {
+                    stack.push(c);
+                    child = store.node(c).ok().and_then(|n| n.next_sibling);
+                }
+                stack.extend(store.shadow_root_of(id));
+            }
+        }
     }
 
     /// Whether `id` is an element with styles.

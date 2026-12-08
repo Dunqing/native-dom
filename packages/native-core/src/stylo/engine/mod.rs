@@ -104,6 +104,9 @@ pub struct StyleEngine {
     /// Element children that syncs found removed while `stateful` was not empty, for
     /// `forget_removed_stateful`.
     pub(super) removed_children: Vec<NodeId>,
+    /// Children that syncs found had left their parent, whose entries the end of the
+    /// flush drops if they are still out of the document (`forget_left_trees`).
+    pub(super) left_children: Vec<NodeId>,
     /// How many flushes recomputed every form state, which tests check.
     form_sweeps: u64,
     shadow_sources: rustc_hash::FxHashMap<NodeId, Vec<String>>,
@@ -253,6 +256,7 @@ impl StyleEngine {
             form_cache: forms::FormCache::default(),
             group_members_synced: 0,
             removed_children: Vec::new(),
+            left_children: Vec::new(),
             form_sweeps: 0,
             focus_within: Vec::new(),
             shadow_sources: rustc_hash::FxHashMap::default(),
@@ -747,6 +751,9 @@ impl StyleEngine {
         self.apply_pseudo_web_effects();
         self.settle_animations();
         thread_state::exit(ThreadState::LAYOUT);
+        if !self.left_children.is_empty() {
+            self.forget_left_trees(store);
+        }
         self.stats.traverse_ns += synced.elapsed().as_nanos() as u64;
         if verify::enabled() {
             self.verify_full(store, root);

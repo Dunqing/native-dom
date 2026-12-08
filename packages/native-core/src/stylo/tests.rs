@@ -2490,6 +2490,42 @@ fn focus_within_follows_a_moved_focused_element() {
 }
 
 #[test]
+fn removed_trees_drop_their_entries_at_the_next_flush() {
+    // Script keeps removed trees (VS Code's tests kept 5,000 styled elements), so their
+    // nodes aren't freed; their styles, attributes and parsed `style` attributes went
+    // only when the nodes did.
+    let mut store = parse_html_document(
+        "<div id=c><div id=l><p id=p style='margin-left: 4px'>x</p></div></div>\
+         <div id=d><i id=i>y</i></div>",
+    )
+    .unwrap();
+    let mut engine = StyleEngine::new(1024, 768);
+    engine.set_author_sheets(vec!["p { color: rgb(255, 0, 0) }".to_owned()]);
+    engine.flush(&mut store, 0.0);
+    let [body, c, l, p, d, i] = ["", "c", "l", "p", "d", "i"].map(|name| {
+        if name.is_empty() {
+            store.body()
+        } else {
+            by_id(&store, name)
+        }
+    });
+    let has_entry = |engine: &StyleEngine, id: NodeId| matches!(engine.nodes.get(id.index()), Some(Some(e)) if e.id == id);
+    assert!([c, l, p, d, i].iter().all(|&id| has_entry(&engine, id)));
+    // A tree removed from the document.
+    store.remove_child(body, d).unwrap();
+    // A tree removed from one that left before the flush, which syncs neither.
+    store.remove_child(c, l).unwrap();
+    store.remove_child(body, c).unwrap();
+    engine.flush(&mut store, 0.0);
+    assert!(![c, l, p, d, i].iter().any(|&id| has_entry(&engine, id)));
+    // Inserted again, they are styled as new.
+    store.append_child(body, l).unwrap();
+    engine.flush(&mut store, 0.0);
+    assert_eq!(value_of(&engine, &store, p, "color"), "rgb(255, 0, 0)");
+    assert_eq!(value_of(&engine, &store, p, "margin-left"), "4px");
+}
+
+#[test]
 fn freed_slots_drop_their_animation_sets() {
     let mut store = parse_html_document("<div id=a></div>").unwrap();
     let mut engine = StyleEngine::new(1024, 768);
