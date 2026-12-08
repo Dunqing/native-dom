@@ -3875,11 +3875,15 @@ export class Document extends Node {
     if (namespace !== HTML_NAMESPACE && !this.#localNames.has(id)) {
       nodeName = nodeName.toLowerCase();
     }
-    return namespace === SVG_NAMESPACE
-      ? createSVGElementWrapper(this, id, nodeName)
-      : namespace === MATHML_NAMESPACE
-        ? new MathMLElement(this, id, nodeName)
-        : createHTMLElementWrapper(this, id, nodeName);
+    // An element in any other namespace, or in none, is a plain Element (DOM Standard,
+    // "create an element"), as in Chromium.
+    return namespace === HTML_NAMESPACE
+      ? createHTMLElementWrapper(this, id, nodeName)
+      : namespace === SVG_NAMESPACE
+        ? createSVGElementWrapper(this, id, nodeName)
+        : namespace === MATHML_NAMESPACE
+          ? new MathMLElement(this, id, nodeName)
+          : new Element(this, id, nodeName);
   }
 }
 

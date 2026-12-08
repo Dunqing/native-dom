@@ -357,3 +357,18 @@ it("uppercases only ASCII letters in tag names and validates doctype names", () 
     (implementation.createDocumentType as unknown as (name: string) => unknown)("html")
   ).toThrow(expect.objectContaining({ name: "TypeError" }));
 });
+
+it("makes elements outside HTML, SVG and MathML plain Elements", () => {
+  const { document } = new Window({ html: "<!DOCTYPE html><body></body>" });
+  for (const element of [
+    document.createElementNS("urn:x", "div"),
+    document.createElementNS(null, "div"),
+    document.implementation.createDocument(null, "root", null).createElement("item")
+  ]) {
+    expect(Object.getPrototypeOf(element)).toBe(Element.prototype);
+    expect(element instanceof HTMLElement).toBe(false);
+    expect(Object.prototype.toString.call(element)).toBe("[object Element]");
+  }
+  const xml = new new Window().DOMParser().parseFromString("<r><c/></r>", "application/xml");
+  expect(Object.getPrototypeOf(xml.documentElement.firstElementChild)).toBe(Element.prototype);
+});
