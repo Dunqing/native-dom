@@ -302,6 +302,22 @@ export function compareDocumentPositionWithAttributes(
   return position;
 }
 
+/**
+ * Gives the Attr nodes of `element`, adopted into `document`, their new node document, as
+ * the DOM's adopt steps do for an element's attributes. Their `ownerDocument` reads the
+ * element's document while they are attached; this is the document they keep once removed,
+ * and holding the old one kept it alive.
+ */
+export function adoptAttributeNodes(element: Element, document: Document): void {
+  const attributes = elementAttributeNodes.get(element);
+  if (attributes === undefined) {
+    return;
+  }
+  for (const attribute of attributes.values()) {
+    attribute[attrOwnerDocumentSymbol] = document;
+  }
+}
+
 /** Adopts `attribute` into `document`: it leaves its element and takes the document. */
 export function adoptAttr(document: Document, attribute: Attr): Attr {
   attribute.ownerElement?.removeAttributeNode(attribute);
@@ -385,9 +401,10 @@ export class NamedNodeMap {
   // The first attribute with each name, which named lookups return.
   readonly #byName = new Map<string, Attr>();
   readonly #lowercaseNames: boolean;
-  // The owner's document and its mutation version when the map was last filled. The map is
-  // live: every access refills it when an attribute has changed since.
-  #filledDocument: OwnerDocumentVersion | null = null;
+  // The owner's document (its `_serial`, -1 for a static map) and its mutation version when
+  // the map was last filled. The map is live: every access refills it when an attribute has
+  // changed since. A serial, not the document, so an adopted element doesn't keep its old one.
+  #filledDocumentSerial = -1;
   #filledVersion = -1;
   #filledNodesVersion = -1;
   // The owner's attribute names when the map was filled (`_attributeNamesKey`): a mutation
@@ -405,8 +422,9 @@ export class NamedNodeMap {
       ownerElement?.namespaceURI === HTML_NAMESPACE &&
       ownerElement.ownerDocument?.contentType === "text/html";
     if (live && ownerElement) {
-      this.#filledDocument = ownerDocumentVersion(ownerElement);
-      this.#filledVersion = this.#filledDocument._mutationVersion();
+      const document = ownerDocumentVersion(ownerElement);
+      this.#filledDocumentSerial = document._serial;
+      this.#filledVersion = document._mutationVersion();
       this.#filledNodesVersion = attributeNodesVersion;
       this.#filledNamesKey = ownerElement._attributeNamesKey();
     }
@@ -514,8 +532,8 @@ export class NamedNodeMap {
 
   /** Refills a live map whose owner's attributes changed since it was last filled. */
   #sync(): void {
-    const filledDocument = this.#filledDocument;
-    if (filledDocument === null) {
+    const filledDocument = this.#filledDocumentSerial;
+    if (filledDocument === -1) {
       return;
     }
     const owner = this.#ownerElement!;
@@ -523,11 +541,11 @@ export class NamedNodeMap {
     if (
       document._mutationVersion() === this.#filledVersion &&
       attributeNodesVersion === this.#filledNodesVersion &&
-      document === filledDocument
+      document._serial === filledDocument
     ) {
       return;
     }
-    if (attributeNodesVersion === this.#filledNodesVersion && document === filledDocument) {
+    if (attributeNodesVersion === this.#filledNodesVersion && document._serial === filledDocument) {
       // Only the document's version moved: refill only if this element's names changed.
       const namesKey = owner._attributeNamesKey();
       if (namesKey !== null && namesKey === this.#filledNamesKey) {
@@ -537,8 +555,9 @@ export class NamedNodeMap {
     }
     // Reading them can flush the owner's deferred attributes, which advances the version.
     const attributes = owner._attributeNodes();
-    this.#filledDocument = ownerDocumentVersion(owner);
-    this.#filledVersion = this.#filledDocument._mutationVersion();
+    const filled = ownerDocumentVersion(owner);
+    this.#filledDocumentSerial = filled._serial;
+    this.#filledVersion = filled._mutationVersion();
     this.#filledNodesVersion = attributeNodesVersion;
     this.#fill(attributes);
     this.#filledNamesKey = owner._pendingInit === null ? namesKeyOf(this.#items) : null;
@@ -725,6 +744,7 @@ function namesKeyOf(attributes: readonly Attr[]): string {
 
 /** The document whose mutation version says when a live map's attributes changed. */
 interface OwnerDocumentVersion {
+  readonly _serial: number;
   _mutationVersion(): number;
 }
 

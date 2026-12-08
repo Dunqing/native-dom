@@ -4,7 +4,14 @@ import { runInNewContext } from "node:vm";
 import { describe, expect, it } from "vite-plus/test";
 import { formNamedGetterCount } from "./forms.js";
 import { Window } from "./index.js";
-import type { Document, Element, Node } from "./index.js";
+import type {
+  Document,
+  Element,
+  HTMLInputElement,
+  HTMLLinkElement,
+  HTMLSelectElement,
+  Node
+} from "./index.js";
 
 setFlagsFromString("--expose-gc");
 const gc = runInNewContext("gc") as () => void;
@@ -100,6 +107,57 @@ describe("node lifetime", () => {
     });
     await collect();
     expect(documents.map((document) => document.deref() === undefined)).toEqual([true, true]);
+  });
+
+  it("collects a document whose node was adopted, after the node's lists were read", async () => {
+    // A node's cached lists (childNodes, children, getElementsByTagName) held the document
+    // they were made in, so the node they followed into another document kept its old
+    // document, tree and store alive: each DOMPurify sanitize leaked one (VS Code's
+    // markdown renderer).
+    // So did its tagName, classList, attributes and Attr nodes, a <link>'s sheet check, an
+    // <input>'s type and a <select>'s options.
+    const { document, DOMParser } = new Window();
+    const moved: Element[] = [];
+    const sources = ["append", "adoptNode"].map((how) => {
+      const source = new DOMParser().parseFromString(
+        "<div class='a b' title='t'><p>a</p><p>b</p><link rel=stylesheet href='data:text/css,'>" +
+          "<input type=checkbox><select><option>x</option><option selected>y</option></select></div>",
+        "text/html"
+      );
+      const node = source.body.firstElementChild!;
+      expect([node.childNodes.length, node.children.length]).toEqual([5, 5]);
+      expect(node.getElementsByTagName("p")).toHaveLength(2);
+      expect((node.querySelector("input") as HTMLInputElement).type).toBe("checkbox");
+      expect((node.querySelector("select") as HTMLSelectElement).selectedIndex).toBe(1);
+      expect([node.tagName, node.classList.length, node.attributes.length]).toEqual(["DIV", 2, 2]);
+      expect(node.getAttributeNode("title")!.ownerDocument).toBe(source);
+      expect((node.querySelector("link") as HTMLLinkElement).sheet).not.toBeUndefined();
+      if (how === "append") {
+        document.body.append(node);
+      } else {
+        document.adoptNode(node);
+      }
+      moved.push(node);
+      return new WeakRef(source);
+    });
+    await collect();
+    expect(sources.map((source) => source.deref() === undefined)).toEqual([true, true]);
+    // The adopted node's lists still read its new tree, and stay live, and its attributes
+    // belong to the new document, removed or not.
+    for (const node of moved) {
+      node.append(document.createElement("p"));
+      expect([node.childNodes.length, node.children.length]).toEqual([6, 6]);
+      expect((node.querySelector("input") as HTMLInputElement).type).toBe("checkbox");
+      expect((node.querySelector("select") as HTMLSelectElement).selectedIndex).toBe(1);
+      expect(node.getElementsByTagName("p")).toHaveLength(3);
+      expect(node.lastChild!.ownerDocument).toBe(document);
+      node.classList.add("c");
+      expect([node.tagName, node.classList.length, node.attributes.length]).toEqual(["DIV", 3, 2]);
+      const title = node.getAttributeNode("title")!;
+      expect(title.ownerDocument).toBe(document);
+      node.removeAttributeNode(title);
+      expect([title.ownerDocument, node.attributes.length]).toEqual([document, 1]);
+    }
   });
 
   it("reports the store's native memory to V8 as it grows and shrinks", () => {

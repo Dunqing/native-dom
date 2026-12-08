@@ -120,7 +120,8 @@ export class HTMLLinkElement extends HTMLElement {
   // mutation version last checked, and the disabled attribute then.
   #sheet: CSSStyleSheet | null = null;
   #sheetSource: string | null = null;
-  #sheetCheckedIn: Document | null = null;
+  /** The checked document's `_serial`, so an adopted link doesn't keep its old document. */
+  #sheetCheckedIn = -1;
   #sheetCheckedAt = -1;
   #sheetDisabledAttribute = false;
 
@@ -248,10 +249,10 @@ export class HTMLLinkElement extends HTMLElement {
   _processStylesheet(): void {
     const document = this._document;
     const version = document._mutationVersion();
-    if (document === this.#sheetCheckedIn && version === this.#sheetCheckedAt) {
+    if (document._serial === this.#sheetCheckedIn && version === this.#sheetCheckedAt) {
       return;
     }
-    this.#sheetCheckedIn = document;
+    this.#sheetCheckedIn = document._serial;
     this.#sheetCheckedAt = version;
     const disabledAttribute = hasAttributeOf(this, "disabled");
     let source = this.#stylesheetSource();

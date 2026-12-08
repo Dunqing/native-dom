@@ -268,9 +268,10 @@ installNumericElementAccessors(HTMLMeterElement, HTMLProgressElement);
 export class HTMLInputElement extends HTMLElement {
   // The type attribute's state, read again when the document's mutation version moves:
   // value, checked and the selection APIs read it several times per call. Versions count per
-  // document, so the cache names the document too (an adopted input keeps its wrapper).
+  // document, so the cache names the document too (an adopted input keeps its wrapper), by
+  // its `_serial`: holding the document kept it alive after the input was adopted out of it.
   #typeCacheVersion = -1;
-  #typeCacheDocument: Document | null = null;
+  #typeCacheDocumentSerial = -1;
   #typeCache = "text";
 
   get accept(): string {
@@ -336,13 +337,16 @@ export class HTMLInputElement extends HTMLElement {
   get type(): string {
     const document = this._document;
     const mutationVersion = document._mutationVersion();
-    if (this.#typeCacheVersion === mutationVersion && this.#typeCacheDocument === document) {
+    if (
+      this.#typeCacheVersion === mutationVersion &&
+      this.#typeCacheDocumentSerial === document._serial
+    ) {
       return this.#typeCache;
     }
     const type = (getAttributeOf(this, "type") ?? "text").toLowerCase();
     this.#typeCache = VALID_INPUT_TYPES.has(type) ? type : "text";
     this.#typeCacheVersion = mutationVersion;
-    this.#typeCacheDocument = document;
+    this.#typeCacheDocumentSerial = document._serial;
     return this.#typeCache;
   }
 

@@ -126,6 +126,13 @@ Two assumptions changed with slot reuse:
   (`_wrapperAdoptedAway`), so the old store frees that copy unless a pin, live range or
   iterator holds it. Its wrapper entry used to keep the copy, and the wrapper, for the
   old document's life.
+- Nothing an adopted node keeps may hold its old document: holding it kept every
+  document a node was moved out of alive, with its tree and store (one per DOMPurify
+  sanitize). Caches that check which document they were filled in (collections'
+  cached ids and named index, `tagName`, `DOMTokenList`, live `NamedNodeMap`s, a
+  `<link>`'s sheet check, an `<input>`'s type, a `<select>`'s options) compare `Document._serial`, a number no other document has,
+  and lists with an owner follow the owner's document. Adoption gives the element's
+  `Attr` nodes the new document (`adoptAttributeNodes`), as the DOM's adopt steps do.
 
 ## Wrappers of detached trees
 

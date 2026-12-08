@@ -205,7 +205,8 @@ export class Element extends Node {
    */
   _recordedNamespace: string | null | undefined = undefined;
   #tagName = "";
-  #tagNameDocument: Document | null = null;
+  /** The `_serial` of the document `#tagName` was computed in: a serial, so an adopted element doesn't keep its old document. */
+  #tagNameDocumentSerial = -1;
   // Whether this HTML document lowercases this element's attribute names, once known.
   #lowercasesAttributeNames: boolean | null = null;
   #shadowRoot: ShadowRoot | null = null;
@@ -264,7 +265,7 @@ export class Element extends Node {
       return tagName;
     }
     const document = this._document;
-    if (this.#tagNameDocument === document) {
+    if (this.#tagNameDocumentSerial === document._serial) {
       return this.#tagName;
     }
     const nativeName = this._nativeNodeName;
@@ -276,7 +277,7 @@ export class Element extends Node {
       name = prefix === null ? this.localName : `${prefix}:${this.localName}`;
     }
     this.#tagName = name;
-    this.#tagNameDocument = document;
+    this.#tagNameDocumentSerial = document._serial;
     return name;
   }
 

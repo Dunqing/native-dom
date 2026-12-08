@@ -4,7 +4,8 @@ import { captureLiveRanges, restoreLiveRanges } from "./range.js";
 import { adoptMutationRegistrations } from "./mutation.js";
 import { syncSelectorFormState } from "./html-state.js";
 import { flushPendingElementInit } from "./pending-element-init.js";
-import { HTMLElement, ShadowRoot, type Document, type Node } from "./index.js";
+import { adoptAttributeNodes } from "./attribute-nodes.js";
+import { Element, HTMLElement, ShadowRoot, type Document, type Node } from "./index.js";
 import type { NodeId } from "./node-id.js";
 
 /**
@@ -52,6 +53,9 @@ function moveWrapper(document: Document, oldDocument: Document, wrapper: Node, i
   mutable._document = document;
   mutable._id = id;
   document._storeWrapper(id, wrapper);
+  if (wrapper instanceof Element) {
+    adoptAttributeNodes(wrapper, document);
+  }
   if (wrapper instanceof HTMLElement) {
     syncSelectorFormState(wrapper);
   } else if (wrapper instanceof ShadowRoot) {

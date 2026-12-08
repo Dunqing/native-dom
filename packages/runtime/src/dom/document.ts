@@ -216,7 +216,16 @@ const documentLocationDescriptor: PropertyDescriptor = {
   }
 };
 
+/** The next `Document._serial`. */
+let nextDocumentSerial = 0;
+
 export class Document extends Node {
+  /**
+   * A number no other document of the process has, for caches that must tell documents
+   * apart without holding one: a list whose owner was adopted keeps its old document's
+   * serial, not the old document (collections.ts).
+   */
+  readonly _serial = nextDocumentSerial++;
   #children: HTMLCollection<Element> | null = null;
   readonly defaultView: Window;
   readonly _associatedWindow: Window;

@@ -53,7 +53,8 @@ export function optionSelectedAttributeChanged(option: Element): void {
 }
 
 interface OptionListCache {
-  readonly document: Document;
+  /** The `_serial` of the document the list was read in, so an adopted select doesn't keep it. */
+  readonly documentSerial: number;
   /** The tree version `options` was read at. */
   readonly treeVersion: number;
   readonly options: readonly HTMLElement[];
@@ -79,9 +80,13 @@ function optionListCacheFor(select: HTMLElement): OptionListCache | null {
   flushPendingElementInit(select);
   const treeVersion = document._treeVersion();
   let cache = optionListCaches.get(select);
-  if (cache === undefined || cache.treeVersion !== treeVersion || cache.document !== document) {
+  if (
+    cache === undefined ||
+    cache.treeVersion !== treeVersion ||
+    cache.documentSerial !== document._serial
+  ) {
     cache = {
-      document,
+      documentSerial: document._serial,
       treeVersion,
       options: document._native
         .optionElementIds(select._nativeId)
@@ -173,7 +178,8 @@ export function selectedIndexOfSingleSelect(
   if (options !== undefined && options !== cache.options) {
     return computeSelectedIndexOfSingleSelect(select, options);
   }
-  const mutationVersion = cache.document._mutationVersion();
+  // optionListCacheFor() returns a cache for the select's current document.
+  const mutationVersion = (select.ownerDocument as Document)._mutationVersion();
   if (cache.mutationVersion !== mutationVersion) {
     cache.selectedIndex = computeSelectedIndexOfSingleSelect(select, cache.options);
     cache.mutationVersion = mutationVersion;

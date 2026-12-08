@@ -42,7 +42,8 @@ type NodeWithDocument = { readonly _document: Document };
  * are copied onto each prototype below).
  */
 export class NodeCollection<T extends Node = Node> {
-  readonly #initialDocument: Document;
+  /** The list's document when it has no owner; a list with an owner follows its document. */
+  readonly #initialDocument: Document | null;
   readonly #owner: NodeWithDocument | null;
   readonly #ids: readonly NodeId[] | (() => readonly NodeId[]);
   /** A static list over a published query result range. */
@@ -53,7 +54,12 @@ export class NodeCollection<T extends Node = Node> {
   #proxy: NodeCollection<T> | null = null;
   #cachedIds: readonly NodeId[] | null = null;
   #cachedVersion = -1;
-  #cachedDocument: Document | null = null;
+  /**
+   * The `_serial` of the document `#cachedIds` were read from. A serial, not the document:
+   * a cached list of a node adopted into another document would otherwise keep the old
+   * document, its tree and its native store alive.
+   */
+  #cachedDocumentSerial = -1;
   /**
    * The first element with each id or name, made on the first named read and kept until
    * the ids or the document's version change, so a named miss (`list.then`, `"x" in list`)
@@ -62,7 +68,7 @@ export class NodeCollection<T extends Node = Node> {
   #namedIndex: Map<string, NodeId> | null = null;
   #namedIndexIds: readonly NodeId[] | null = null;
   #namedIndexVersion = -1;
-  #namedIndexDocument: Document | null = null;
+  #namedIndexDocumentSerial = -1;
   readonly #treeOnly: boolean;
   readonly #uncached: boolean;
   readonly #setIndex: ((index: number, value: unknown) => void) | null;
@@ -76,8 +82,8 @@ export class NodeCollection<T extends Node = Node> {
     initialIds?: readonly NodeId[],
     options?: NativeNodeListOptions
   ) {
-    this.#initialDocument = document;
     this.#owner = (options?.owner as NodeWithDocument | undefined) ?? null;
+    this.#initialDocument = this.#owner === null ? document : null;
     if (ids instanceof NodeIdRange) {
       this.#range = ids;
       this.#ids = EMPTY_IDS;
@@ -98,7 +104,7 @@ export class NodeCollection<T extends Node = Node> {
     this.#setIndex = options?.setIndex ?? null;
     if (typeof ids === "function" && initialIds) {
       this.#cachedIds = initialIds;
-      this.#cachedDocument = document;
+      this.#cachedDocumentSerial = document._serial;
       this.#cachedVersion = this.#version(document);
     }
     // One handler for every list: a handler per list was a closure and an object each.
@@ -229,7 +235,7 @@ export class NodeCollection<T extends Node = Node> {
     if (
       this.#namedIndex !== null &&
       this.#namedIndexVersion === version &&
-      this.#namedIndexDocument === document &&
+      this.#namedIndexDocumentSerial === document._serial &&
       (ids === null || ids === this.#namedIndexIds)
     ) {
       return this.#namedIndex;
@@ -267,7 +273,7 @@ export class NodeCollection<T extends Node = Node> {
     this.#namedIndex = index;
     this.#namedIndexIds = ids;
     this.#namedIndexVersion = document._mutationVersion();
-    this.#namedIndexDocument = document;
+    this.#namedIndexDocumentSerial = document._serial;
     return index;
   }
 
@@ -279,7 +285,7 @@ export class NodeCollection<T extends Node = Node> {
   }
 
   #document(): Document {
-    return this.#owner === null ? this.#initialDocument : this.#owner._document;
+    return this.#owner === null ? this.#initialDocument! : this.#owner._document;
   }
 
   #version(document: Document): number {
@@ -296,10 +302,10 @@ export class NodeCollection<T extends Node = Node> {
     // Versions count per document, so a list whose owner was adopted reads its ids again.
     const document = this.#document();
     const version = this.#version(document);
-    if (this.#cachedVersion !== version || this.#cachedDocument !== document) {
+    if (this.#cachedVersion !== version || this.#cachedDocumentSerial !== document._serial) {
       this.#cachedIds = this.#ids();
       this.#cachedVersion = version;
-      this.#cachedDocument = document;
+      this.#cachedDocumentSerial = document._serial;
     }
     return this.#cachedIds ?? EMPTY_IDS;
   }

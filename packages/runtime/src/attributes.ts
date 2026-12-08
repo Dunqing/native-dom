@@ -25,7 +25,8 @@ export class DOMTokenList {
   #parsedValue: string | null = null;
   #parsedTokens: string[] = [];
   #parsedVersion = -1;
-  #parsedDocument: OwnerDocument | null = null;
+  /** The `_serial` of the document last parsed in, not the document (adoption must not keep it). */
+  #parsedDocumentSerial = -1;
 
   constructor(element: Element, attributeName: string, supportedTokens?: string[]);
   constructor(
@@ -251,7 +252,7 @@ export class DOMTokenList {
   #tokens(): string[] {
     const document = ownerDocument(this.#element);
     const version = document._mutationVersion();
-    if (version === this.#parsedVersion && document === this.#parsedDocument) {
+    if (version === this.#parsedVersion && document._serial === this.#parsedDocumentSerial) {
       return this.#parsedTokens;
     }
     const value = getAttributeOf(this.#element, this.#attributeName) ?? "";
@@ -261,7 +262,7 @@ export class DOMTokenList {
     }
     // Reading can flush deferred attributes, which advances the version.
     this.#parsedVersion = document._mutationVersion();
-    this.#parsedDocument = document;
+    this.#parsedDocumentSerial = document._serial;
     return this.#parsedTokens;
   }
 
@@ -282,12 +283,13 @@ export class DOMTokenList {
     this.#parsedValue = value;
     this.#parsedTokens = tokens;
     this.#parsedVersion = after === before + 1 ? after : -1;
-    this.#parsedDocument = document;
+    this.#parsedDocumentSerial = document._serial;
   }
 }
 
 /** An element's document, which `Node` keeps protected; adoption changes it. */
 interface OwnerDocument {
+  readonly _serial: number;
   _mutationVersion(): number;
 }
 
