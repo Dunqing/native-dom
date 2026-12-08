@@ -1,0 +1,28 @@
+{
+  "task": "t468",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "5f93e0aa87388a664f91ca42026b74c892e059a3",
+  "finding": "clean apart from one minor pre-existing finding",
+  "reviewed": ["t444 b4f4c662 278c9554", "t445 80f6f632"],
+  "gate": "passed on 5f93e0a: cargo fmt --check, pnpm -w check, typecheck, build, test, pack:js:check, test:consumer, debug layout build + all package tests with layout; native-core-layout job: cargo test --features layout, clippy -D warnings, release layout build, runtime build + test. All rc=0.",
+  "summary": "t444 and t445 meet their done conditions; no must-fix. t444: layout_version and the new rendered_style_changes advance only for child-list/text changes in connected trees (is_connected walks through shadow hosts), and layout_flush keeps its last style version while rendered_style_changes holds. Every other runtime styleVersion bump (attributes, control/form/focus/active state, sheets, adoptedStyleSheets, CSSOM rule edits, color-scheme) either logs a style change that advances the counter or makes Stylo count a restyle, which the layout key also holds. Probes on a release layout binding, each compared with a page parsed from the final DOM: detached attribute/class/text/child-list changes then insertion, a removed subtree mutated and reinserted, detached and connected shadow trees, manual slot assign, template clone, detached and connected <style> text, CSSOM insertRule/declaration edit, inline style, focus-visible, popover, checkbox, input value with field-sizing, select/button/file font metrics, option text change in a detached select: all match. Random fuzz (3 seeds x 150 runs, 40 ops mixing connected and detached append/remove/class/text/style/scroll with interleaved reads): 0 mismatches. t445: Rare box fields, the state table (reset once states > placed + boxes + 64) and lazy FontMetrics (select/file/button only; the other branches of classify never read it) preserve geometry: 60 rounds of scrolling 30 transformed scrollers and 300 rounds of nested scrollers past the reset match a fresh page. Spot-check of t444's speed claim (release+layout, 9,000 boxes): detached appendChild + getBoundingClientRect 12.7 us with 0 layouts, against 8.8 ms and one layout per op for connected appends. t445's 368 B LBox is held by its box_sizes test, which passed.",
+  "findings": [
+    {
+      "id": "R1",
+      "title": "CSS animation finish()/cancel()/currentTime leave computed style and layout stale until another style change",
+      "severity": "minor, pre-existing (not caused by t444/t445: getComputedStyle is stale too, and t444's counter only gates layout)",
+      "file": "packages/native-core/src/stylo/css_animations.rs:164 (control_css_animation; hold_css_animation likewise), reached from packages/runtime/src/layout/rendering.ts:1848/1873",
+      "repro": "NATIVE_DOM_LAYOUT=1, Window({layout:true}); css '@keyframes g{from{width:10px}to{width:300px}} #a{height:5px;width:10px;animation:g 10s forwards paused}', <div id=a>; read a.getBoundingClientRect(); a.getAnimations()[0].finish(); getComputedStyle(a).width is '10px' and offsetWidth 10; after an unrelated data-* attribute still 10; after a class change on a sibling 300. Same for cancel() on a running animation (stays 300, want 10) and currentTime = 5000 on a paused 0->1000px linear animation (stays 0, want 500). Script: probe/anim.mjs in this worker's scratchpad (inline above).",
+      "chromium": "finish(), cancel() and currentTime setters update style immediately: getComputedStyle and offsetWidth read 300px / 10px / 500px right after the call.",
+      "note": "t444's result lists this as a layout-only follow-up; it is a style-flush problem, so a fix should make the next Stylo flush restyle the target (or log a state change for it), not only bump the layout counter. Not on the backlog."
+    }
+  ],
+  "not_findings": [
+    ":lang() from <meta http-equiv=content-language> doesn't match on fresh parse or on insertion (set_content_language logs nothing); unrelated to t444/t445, pre-existing, not investigated."
+  ],
+  "gotchas": [
+    "A fresh-parse oracle (outerHTML into a new Window) can't compare shadow trees, open dialogs or animation state: replay those steps or compare with expected numbers.",
+    "The gate's last step (release layout build + runtime build) leaves a binding ready for probes; no rebuild needed after it."
+  ]
+}
