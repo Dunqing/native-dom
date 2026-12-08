@@ -323,21 +323,36 @@ impl DocumentStore {
         Ok(nodes)
     }
 
+    /// The elements among `root`'s shadow-including inclusive descendants, in
+    /// shadow-including tree order, that could be custom elements: those
+    /// `has_custom_element_candidate` looks for (a `-` in the local name, or an
+    /// `is` value or attribute). Template contents are not descendants. The
+    /// runtime's connected, disconnected and upgrade walks visit only these,
+    /// instead of a wrapper for every node of the subtree.
     pub fn custom_element_candidates(&self, root: NodeId) -> Result<Vec<NodeId>, StoreError> {
         self.node(root)?;
         let mut nodes = Vec::new();
         let mut stack = vec![root];
         while let Some(id) = stack.pop() {
             let node = self.node(id)?;
+            let mut shadow = None;
             if let NodeKind::Element(element) = &node.kind {
-                if element.local_name.contains('-') {
+                if element.local_name.contains('-')
+                    || self.is_values.contains_key(&id)
+                    || element.attributes.get("is").is_some()
+                {
                     nodes.push(id);
                 }
+                shadow = self.shadow_roots.get(&id).copied();
             }
             let mut child = node.last_child;
             while let Some(child_id) = child {
                 stack.push(child_id);
                 child = self.node(child_id)?.previous_sibling;
+            }
+            // A host's shadow tree comes before its children.
+            if let Some(shadow) = shadow {
+                stack.push(shadow);
             }
         }
         Ok(nodes)
@@ -1083,7 +1098,7 @@ impl DocumentStore {
 
     pub fn label_ids_for_control(&self, control: NodeId) -> Result<Vec<NodeId>, StoreError> {
         let control_element = self.element_data(control)?;
-        if !is_labelable_element(control_element) {
+        if !self.is_labelable(control, control_element) {
             return Err(StoreError::InvalidNode(control));
         }
 
@@ -1197,7 +1212,7 @@ impl DocumentStore {
         while let Some(child_id) = child {
             let node = self.node(child_id)?;
             if let NodeKind::Element(element) = &node.kind {
-                if is_labelable_element(element) {
+                if self.is_labelable(child_id, element) {
                     return Ok(Some(child_id));
                 }
             }
@@ -1207,6 +1222,13 @@ impl DocumentStore {
             child = node.next_sibling;
         }
         Ok(None)
+    }
+
+    /// HTML's labelable elements: the built-in ones and form-associated custom elements.
+    fn is_labelable(&self, id: NodeId, element: &ElementData) -> bool {
+        is_labelable_element(element)
+            || (element.namespace == ElementNamespace::Html
+                && self.is_form_associated_custom_element(id, &element.local_name))
     }
 
     fn element_data(&self, id: NodeId) -> Result<&ElementData, StoreError> {

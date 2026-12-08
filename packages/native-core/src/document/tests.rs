@@ -336,6 +336,28 @@ fn collects_form_select_and_label_related_ids() {
 }
 
 #[test]
+fn labels_form_associated_custom_elements() {
+    let mut store = DocumentStore::new();
+    store.define_custom_element("x-field".to_owned(), true);
+    store.define_custom_element("x-plain".to_owned(), false);
+    let label = store.create_element("label");
+    let field = store.create_element("x-field");
+    let plain_label = store.create_element("label");
+    let plain = store.create_element("x-plain");
+    store.append_child(store.body(), label).unwrap();
+    store.append_child(label, field).unwrap();
+    store.append_child(store.body(), plain_label).unwrap();
+    store.append_child(plain_label, plain).unwrap();
+    store.set_custom_element_defined(field);
+    store.set_custom_element_defined(plain);
+    assert_eq!(store.label_control_id(label).unwrap(), Some(field));
+    assert_eq!(store.label_ids_for_control(field).unwrap(), vec![label]);
+    // A custom element that isn't form-associated isn't labelable.
+    assert_eq!(store.label_control_id(plain_label).unwrap(), None);
+    assert!(store.label_ids_for_control(plain).is_err());
+}
+
+#[test]
 fn appends_document_fragment_children_in_one_move() {
     let mut store = DocumentStore::new();
     let fragment = store.create_document_fragment();
@@ -1463,6 +1485,41 @@ fn finds_custom_element_candidates_in_shadow_including_subtree() {
     let other = store.create_element("button");
     store.set_is_value(other, "x-button".to_owned());
     assert!(store.has_custom_element_candidate(other).unwrap());
+}
+
+#[test]
+fn lists_custom_element_candidates_in_shadow_including_tree_order() {
+    let mut store = DocumentStore::new();
+    let host = store.create_element("x-host");
+    let light = store.create_element("div");
+    let light_custom = store.create_element("x-light");
+    let button = store.create_element("button");
+    let valued = store.create_element("p");
+    store.append_child(host, light).unwrap();
+    store.append_child(light, light_custom).unwrap();
+    store.append_child(host, button).unwrap();
+    store.append_child(host, valued).unwrap();
+    store.set_attribute(button, "is", "x-button").unwrap();
+    store.set_is_value(valued, "x-p".to_owned());
+    let shadow = store.create_document_fragment();
+    let shadowed = store.create_element("x-shadowed");
+    store.append_child(shadow, shadowed).unwrap();
+    store.attach_shadow_root(host, shadow).unwrap();
+    // Template contents are not descendants.
+    let template = store.create_element("template");
+    let contents = store.create_document_fragment();
+    let inert = store.create_element("x-inert");
+    store.append_child(contents, inert).unwrap();
+    store.set_template_content(template, contents).unwrap();
+    store.append_child(light, template).unwrap();
+    assert_eq!(
+        store.custom_element_candidates(host).unwrap(),
+        vec![host, shadowed, light_custom, button, valued]
+    );
+    assert_eq!(
+        store.custom_element_candidates(light).unwrap(),
+        vec![light_custom]
+    );
 }
 
 #[test]
