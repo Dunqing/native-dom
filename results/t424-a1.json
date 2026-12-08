@@ -1,0 +1,26 @@
+{
+  "task": "t424",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "d01a2e3",
+  "commits": [
+    "cd00248",
+    "d01a2e3"
+  ],
+  "main_base": "65bd700",
+  "gate": "pass: full AGENTS.md gate on 80a08b8/cde2c66 (base d460d22) apart from one pre-existing flake (gotchas); after the rebase onto 65bd700 (two native-core commits, none in these files) the lighter recheck passed: cargo fmt, pnpm -w build, layout debug build + package tests, release:packages:pack. native-core untouched, so its jobs don't apply.",
+  "summary": [
+    "Leak confirmed on main d460d22. Cause: the per-document candidate list forEachWebAnimationEffect caches across style reads held its animations, and through their effects the targets, strongly until the next style read. A removed element whose filling animation was listed stayed alive until then, and for good if no read followed (base-ui-solid: another animation stays paused, no read after the removal). Fix (cd00248): the cache holds the WeakRefs the tracked set already has. Regression test in animations.test.ts (fails before, passes after); node-lifetime.md records the rule.",
+    "Second cause, browser mode only: cdp HeapProfiler.collectGarbage was a bare gc(), but a document holds detached wrappers strongly until a periodic sweep, so one call never freed a just-removed node (Chromium does). Fix (d01a2e3, packages/vitest, outside the task's files but needed for the done condition): sweep the global document before the existing task boundary and gc. Fixture test in browser-fixture/cdp.test.ts (fails without the sweep).",
+    "Retention probe (node --expose-gc; 2,000 elements with finished fill-forwards animations listed by one style read, then removed; one other animation paused; 3 rounds): base main keeps 2000/2000 (~7.1 MB JS heap), head 1/2000 (~1.27 MB; the one survivor is unrelated and stays without any animation). Screen (base d460d22 vs head b675314): every counter within spread (no probe animates).",
+    "base-ui-solid browser mode (release layout binding, head 1a2d0b3): 10161 passed, 8 failed, 475 skipped; the ScrollArea 'releases a completed animation target while another animation is paused' test passes; the other 8 failed with the runtime fix alone too (9 failures then). element-plus bench:real: 2444/2611, 1 accepted known failure, exit 0, no new failures. WPT not run (GC-only change; 2026-12-08 WPT-scope rule); happy-dom upstream not run (no DOM API change)."
+  ],
+  "gotchas": [
+    "Pre-existing flake on main: animations.test.ts 'keeps the timeline's time through a frame's callbacks, as Chromium 158' (from f4ee240) sometimes gets currentTime 2.27e-13 instead of 0 (float residue). Base d460d22 failed it 1/20, head 0/20 on the same debug layout binding; it failed once in this task's layout gate step and passed on rerun.",
+    "In a GC test, a fresh WeakRef keeps its target until the job ends, and so does the document sweep's WeakRef to a just-grouped wrapper: free a removed node with sweep, a task boundary, then gc(). A deref() in a loop condition keeps the target alive for that job too.",
+    "cdp collectGarbage sweeps only globalThis.document: a node removed from an iframe's or a created document still waits for that document's periodic sweep (review nit, left as is)."
+  ],
+  "review": "/code-review medium: 4 nits, no must-fix. Fixed: --no-expose-gc reset in the test; node-lifetime.md updated for both rules. Measured: deref cost on 20k style reads over 200 filling animations, no difference beyond noise. Left: other documents not swept by collectGarbage (gotcha).",
+  "wip_branch": "wip/perf-2-t424",
+  "finding": "positive: leak reproduced and fixed (runtime candidate cache); cdp collectGarbage now sweeps detached wrappers"
+}
