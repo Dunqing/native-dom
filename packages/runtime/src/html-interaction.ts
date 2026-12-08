@@ -122,11 +122,12 @@ function focusVisibleFor(
     return requested;
   }
   const html = element as unknown as { type?: string };
+  // The name checks first: isContentEditableElement walks the ancestors.
   if (
     element.localName === "textarea" ||
-    isContentEditableElement(element) ||
     (element.localName === "input" &&
-      TEXT_ENTRY_INPUT_TYPES.has((html.type ?? "text").toLowerCase()))
+      TEXT_ENTRY_INPUT_TYPES.has((html.type ?? "text").toLowerCase())) ||
+    isContentEditableElement(element)
   ) {
     return true;
   }
