@@ -2456,7 +2456,17 @@ Object.defineProperty(Runtime.HTMLIFrameElement.prototype, "contentDocument", {
   }
 });
 
-const shimNativeWindowClose = Runtime.Window.prototype.close;
+// Window's operations are own properties of each window, defined from this map ([Global]).
+const shimWindowOperations = RuntimeInternal.windowOperations as Record<string, PropertyDescriptor>;
+function shimDefineWindowOperation(name: string, descriptor: { value?: unknown }): void {
+  shimWindowOperations[name] = {
+    configurable: true,
+    enumerable: true,
+    writable: true,
+    value: descriptor.value
+  };
+}
+const shimNativeWindowClose = shimWindowOperations.close.value as (this: Runtime.Window) => void;
 const shimNativeWindowAddEventListener = Runtime.Window.prototype.addEventListener;
 Runtime.Window.prototype.addEventListener = function addEventListener(
   this: Runtime.Window,
@@ -2476,7 +2486,7 @@ Object.defineProperty(Runtime.Window.prototype, "closed", {
     return shimClosedWindows.has(this);
   }
 });
-Runtime.Window.prototype.close = function close(this: Runtime.Window): void {
+shimWindowOperations.close.value = function close(this: Runtime.Window): void {
   if (!shimCloseableWindows.has(this)) {
     return;
   }
@@ -2484,7 +2494,7 @@ Runtime.Window.prototype.close = function close(this: Runtime.Window): void {
   shimNativeWindowClose.call(this);
 };
 
-Object.defineProperty(Runtime.Window.prototype, "open", {
+shimDefineWindowOperation("open", {
   configurable: true,
   value(this: Runtime.Window, url = "", target = "_blank", features = "") {
     const frame = shimBrowserFrameByWindow.get(this);
@@ -2545,7 +2555,7 @@ Object.defineProperty(Runtime.Window.prototype, "open", {
   }
 });
 
-Object.defineProperty(Runtime.Window.prototype, "resizeTo", {
+shimDefineWindowOperation("resizeTo", {
   configurable: true,
   value(this: Runtime.Window, width: number, height: number): void {
     if (!shimPopupWindows.has(this)) {
@@ -2564,7 +2574,7 @@ Object.defineProperty(Runtime.Window.prototype, "resizeTo", {
   }
 });
 
-Object.defineProperty(Runtime.Window.prototype, "resizeBy", {
+shimDefineWindowOperation("resizeBy", {
   configurable: true,
   value(this: Runtime.Window, width: number, height: number): void {
     if (!shimPopupWindows.has(this)) {
@@ -2579,7 +2589,7 @@ Object.defineProperty(Runtime.Window.prototype, "resizeBy", {
   }
 });
 
-Object.defineProperty(Runtime.Window.prototype, "postMessage", {
+shimDefineWindowOperation("postMessage", {
   configurable: true,
   value(this: Runtime.Window, message: unknown, _targetOrigin = "*"): void {
     const targetOrigin = String(_targetOrigin);
@@ -3301,7 +3311,7 @@ function shimSyntheticModuleDirectory(window: Runtime.Window): string {
   return settings?.fetch?.virtualServers?.[0]?.directory ?? "";
 }
 
-const shimNativeGetComputedStyle = Runtime.Window.prototype.getComputedStyle;
+const shimNativeGetComputedStyle = shimWindowOperations.getComputedStyle.value as Runtime.Window["getComputedStyle"];
 function shimIsConnectedForComputedStyle(element: Runtime.Element): boolean {
   if (element.isConnected) {
     return true;
@@ -3310,7 +3320,7 @@ function shimIsConnectedForComputedStyle(element: Runtime.Element): boolean {
   return root instanceof Runtime.ShadowRoot && root.host.isConnected;
 }
 
-Runtime.Window.prototype.getComputedStyle = function getComputedStyle(
+shimWindowOperations.getComputedStyle.value = function getComputedStyle(
   this: Runtime.Window,
   element: Runtime.Element,
   pseudoElement?: string
@@ -3758,7 +3768,10 @@ function serializeHTMLNode(node: Runtime.Node, options: Record<string, unknown> 
       ) {
         return "";
       }
-      return new Runtime.XMLSerializer().serializeToString(node);
+      // HTML's text escaping (&nbsp; included); XMLSerializer writes a no-break space as is.
+      return node.nodeType === Runtime.Node.TEXT_NODE
+        ? shimEscapeXmlText((node as Runtime.Text).data)
+        : new Runtime.XMLSerializer().serializeToString(node);
     case Runtime.Node.DOCUMENT_TYPE_NODE:
       return new Runtime.XMLSerializer().serializeToString(node);
     default:
@@ -4822,14 +4835,15 @@ const nativeDocumentFragmentQuerySelector = Runtime.DocumentFragment.prototype.q
 const nativeElementMatches = Runtime.Element.prototype.matches;
 const nativeElementBlur = Runtime.Element.prototype.blur;
 const nativeElementFocus = Runtime.Element.prototype.focus;
-const nativeNodeAppend = Runtime.Node.prototype.append;
-const nativeNodePrepend = Runtime.Node.prototype.prepend;
-const nativeNodeReplaceChildren = Runtime.Node.prototype.replaceChildren;
+// ParentNode and ChildNode members live on the interfaces that include the mixins.
+const nativeNodeAppend = Runtime.Element.prototype.append;
+const nativeNodePrepend = Runtime.Element.prototype.prepend;
+const nativeNodeReplaceChildren = Runtime.Element.prototype.replaceChildren;
 const nativeNodeAppendChild = Runtime.Node.prototype.appendChild;
-const nativeNodeRemove = Runtime.Node.prototype.remove;
-const nativeNodeReplaceWith = Runtime.Node.prototype.replaceWith;
-const nativeNodeBefore = Runtime.Node.prototype.before;
-const nativeNodeAfter = Runtime.Node.prototype.after;
+const nativeNodeRemove = Runtime.Element.prototype.remove;
+const nativeNodeReplaceWith = Runtime.Element.prototype.replaceWith;
+const nativeNodeBefore = Runtime.Element.prototype.before;
+const nativeNodeAfter = Runtime.Element.prototype.after;
 const nativeNodeParentNode = Object.getOwnPropertyDescriptor(Runtime.Node.prototype, "parentNode")?.get;
 const nativeTextAppendData = Runtime.Text.prototype.appendData;
 const nativeTextDeleteData = Runtime.Text.prototype.deleteData;
@@ -4849,11 +4863,11 @@ const nativeProcessingSubstringData = Runtime.ProcessingInstruction.prototype.su
 const shimParentNodes = new WeakMap<Runtime.Node, Runtime.Node>();
 const shimChildNodes = new WeakMap<Runtime.Node, Runtime.Node[]>();
 const nativeNodePreviousElementSibling = Object.getOwnPropertyDescriptor(
-  Runtime.Node.prototype,
+  Runtime.CharacterData.prototype,
   "previousElementSibling"
 )?.get;
 const nativeNodeNextElementSibling = Object.getOwnPropertyDescriptor(
-  Runtime.Node.prototype,
+  Runtime.CharacterData.prototype,
   "nextElementSibling"
 )?.get;
 const nativeElementPreviousElementSibling = Object.getOwnPropertyDescriptor(
@@ -8205,15 +8219,31 @@ export const NonDocumentChildNodeUtility = {
   }
 };
 
-Runtime.Node.prototype.append = function append(...nodes: Array<Runtime.Node | string>) {
+// The ParentNode and ChildNode members live on the interfaces that include the mixins.
+const shimParentNodePrototypes = [
+  Runtime.Element.prototype,
+  Runtime.Document.prototype,
+  Runtime.DocumentFragment.prototype
+];
+const shimChildNodePrototypes = [
+  Runtime.Element.prototype,
+  Runtime.CharacterData.prototype,
+  Runtime.DocumentType.prototype
+];
+function shimPatchMixin(prototypes: object[], name: string, value: Function): void {
+  for (const prototype of prototypes) {
+    (prototype as Record<string, unknown>)[name] = value;
+  }
+}
+shimPatchMixin(shimParentNodePrototypes, "append", function append(this: Runtime.Node, ...nodes: Array<Runtime.Node | string>) {
   return ParentNodeUtility.append(this, ...nodes);
-};
-Runtime.Node.prototype.prepend = function prepend(...nodes: Array<Runtime.Node | string>) {
+});
+shimPatchMixin(shimParentNodePrototypes, "prepend", function prepend(this: Runtime.Node, ...nodes: Array<Runtime.Node | string>) {
   return ParentNodeUtility.prepend(this, ...nodes);
-};
-Runtime.Node.prototype.replaceChildren = function replaceChildren(...nodes: Array<Runtime.Node | string>) {
+});
+shimPatchMixin(shimParentNodePrototypes, "replaceChildren", function replaceChildren(this: Runtime.Node, ...nodes: Array<Runtime.Node | string>) {
   return ParentNodeUtility.replaceChildren(this, ...nodes);
-};
+});
 Runtime.Node.prototype.appendChild = function appendChild(child: Runtime.Node) {
   if (usesShimChildNodes(this)) {
     const node = shimNodeFromInput(this, child) as Runtime.Node;
@@ -8233,18 +8263,18 @@ Runtime.Node.prototype.appendChild = function appendChild(child: Runtime.Node) {
   }
   return nativeNodeAppendChild.call(this, child);
 };
-Runtime.Node.prototype.remove = function remove() {
+shimPatchMixin(shimChildNodePrototypes, "remove", function remove(this: Runtime.Node) {
   return ChildNodeUtility.remove(this);
-};
-Runtime.Node.prototype.replaceWith = function replaceWith(...nodes: Array<Runtime.Node | string>) {
+});
+shimPatchMixin(shimChildNodePrototypes, "replaceWith", function replaceWith(this: Runtime.Node, ...nodes: Array<Runtime.Node | string>) {
   return ChildNodeUtility.replaceWith(this, ...nodes);
-};
-Runtime.Node.prototype.before = function before(...nodes: Array<Runtime.Node | string>) {
+});
+shimPatchMixin(shimChildNodePrototypes, "before", function before(this: Runtime.Node, ...nodes: Array<Runtime.Node | string>) {
   return ChildNodeUtility.before(this, ...nodes);
-};
-Runtime.Node.prototype.after = function after(...nodes: Array<Runtime.Node | string>) {
+});
+shimPatchMixin(shimChildNodePrototypes, "after", function after(this: Runtime.Node, ...nodes: Array<Runtime.Node | string>) {
   return ChildNodeUtility.after(this, ...nodes);
-};
+});
 Runtime.Document.prototype.querySelectorAll = function querySelectorAll(selector: string) {
   return QuerySelector.querySelectorAll(this, selector);
 };
@@ -8331,13 +8361,13 @@ Runtime.Element.prototype.getElementsByTagNameNS = function getElementsByTagName
 Runtime.SVGSVGElement.prototype.getElementById = function getElementById(id: string) {
   return ParentNodeUtility.getElementById(this, id);
 };
-Object.defineProperty(Runtime.Node.prototype, "previousElementSibling", {
+Object.defineProperty(Runtime.CharacterData.prototype, "previousElementSibling", {
   configurable: true,
   get() {
     return NonDocumentChildNodeUtility.previousElementSibling(this);
   }
 });
-Object.defineProperty(Runtime.Node.prototype, "nextElementSibling", {
+Object.defineProperty(Runtime.CharacterData.prototype, "nextElementSibling", {
   configurable: true,
   get() {
     return NonDocumentChildNodeUtility.nextElementSibling(this);

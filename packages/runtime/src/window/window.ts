@@ -2138,7 +2138,7 @@ const windowMemberDescriptors: PropertyDescriptorMap = {
 // writable, enumerable), not Window.prototype's, as in Chromium. EventTarget's methods stay
 // on EventTarget.prototype. One map of the same functions for every window keeps windows
 // on a shared hidden class.
-const windowOperations: PropertyDescriptorMap = Object.fromEntries(
+export const windowOperations: PropertyDescriptorMap = Object.fromEntries(
   Object.getOwnPropertyNames(Window.prototype)
     .filter(
       (name) =>

@@ -19,3 +19,9 @@ export {
   type RuntimeStatsSnapshot
 } from "./stats.js";
 export { resetWindow, type WindowPendingTasks } from "./window-reset.js";
+/**
+ * The descriptors each window defines its operations from ([Global]); a harness that
+ * replaces an operation for every window (the happy-dom compatibility shim) edits this map
+ * before it makes windows.
+ */
+export { windowOperations } from "./window/window.js";
