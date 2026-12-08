@@ -1,5 +1,5 @@
 import type { Window } from "../index.js";
-import { Event, EventTarget, eventListenersFor, ErrorEvent } from "./event.js";
+import { Event, EventTarget, eventListenersFor, ErrorEvent, typeTableGet } from "./event.js";
 import type { EventListenerCallback, EventListenerOptions } from "./event.js";
 import {
   CustomEvent,
@@ -147,7 +147,7 @@ export class MediaQueryList extends EventTarget {
       return;
     }
     const observed =
-      this.#onchange !== null || (eventListenersFor(this, false)?.get("change")?.length ?? 0) > 0;
+      this.#onchange !== null || (typeTableGet(eventListenersFor(this), "change")?.length ?? 0) > 0;
     if (observed === (this.#resizeListener !== undefined)) {
       return;
     }

@@ -32,6 +32,69 @@ it("keeps a node's own listeners and those its proxy adds later", () => {
   expect(calls).toEqual(["own", "proxied", "own", "proxied", "proxied again"]);
 });
 
+it("keeps listeners and on* handlers of many types on one target", () => {
+  // A target's first types share a flat table, which becomes a Map past eight types.
+  const window = new Window();
+  const element = window.document.createElement("div");
+  const calls: string[] = [];
+  const types = Array.from({ length: 12 }, (_value, index) => `t${index}`);
+  for (const type of types) {
+    element.addEventListener(type, () => calls.push(`${type} first`));
+    element.addEventListener(type, () => calls.push(`${type} second`));
+  }
+  element.removeEventListener("t3", () => {});
+  for (const type of types) {
+    element.dispatchEvent(new window.Event(type));
+  }
+  expect(calls).toEqual(types.flatMap((type) => [`${type} first`, `${type} second`]));
+
+  const handlers = [
+    "click",
+    "input",
+    "focus",
+    "blur",
+    "keydown",
+    "keyup",
+    "change",
+    "submit",
+    "reset",
+    "scroll"
+  ];
+  const target = element as unknown as Record<string, unknown>;
+  for (const name of handlers) {
+    target[`on${name}`] = () => calls.push(name);
+  }
+  target.onfocus = null;
+  calls.length = 0;
+  for (const name of handlers) {
+    element.dispatchEvent(new window.Event(name));
+  }
+  expect(calls).toEqual(handlers.filter((name) => name !== "focus"));
+  expect([typeof target.onclick, target.onfocus, typeof target.onscroll]).toEqual([
+    "function",
+    null,
+    "function"
+  ]);
+});
+
+it("keeps a proxy's listeners when the node's own types outgrow the flat table", () => {
+  const window = new Window();
+  const element = window.document.createElement("button");
+  const proxy = new Proxy(element, {});
+  const calls: string[] = [];
+  element.addEventListener("a", () => calls.push("own a"));
+  proxy.addEventListener("b", () => calls.push("proxied b"));
+  element.dispatchEvent(new window.Event("a"));
+  element.dispatchEvent(new window.Event("b"));
+  for (let index = 0; index < 10; index++) {
+    element.addEventListener(`more${index}`, () => {});
+  }
+  proxy.addEventListener("b", () => calls.push("proxied b again"));
+  element.addEventListener("b", () => calls.push("own b"));
+  element.dispatchEvent(new window.Event("b"));
+  expect(calls).toEqual(["own a", "proxied b", "proxied b", "proxied b again", "own b"]);
+});
+
 it("routes events from slotted nodes through their slot, as Chromium does", () => {
   // Expected paths were read from Chromium.
   const names = (path: readonly unknown[]) =>

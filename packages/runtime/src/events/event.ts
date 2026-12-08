@@ -662,11 +662,91 @@ function listenerSignal(signal: unknown): AbortSignal {
 // The callback of an event handler's slot. It is never called; the slot runs the handler.
 const eventHandlerSlotCallback: EventListenerCallback = () => {};
 
+/**
+ * Values by event type: a flat `[type, value, type, value, ...]` array while there are few
+ * types, a Map past that. Most targets listen for one or two types, and an array of two
+ * costs about a third of a Map (64 against 190 B on 64-bit Node).
+ */
+export type TypeTable<V> = (string | V)[] | Map<string, V>;
+const FLAT_TABLE_TYPES = 8;
+
+export function typeTableGet<V>(
+  table: TypeTable<V> | null | undefined,
+  type: string
+): V | undefined {
+  if (table == null) {
+    return undefined;
+  }
+  if (Array.isArray(table)) {
+    for (let index = 0; index < table.length; index += 2) {
+      if (table[index] === type) {
+        return table[index + 1] as V;
+      }
+    }
+    return undefined;
+  }
+  return table.get(type);
+}
+
+/**
+ * Sets `type`'s value in `table`, and returns the table: a new one when `type` was added to
+ * a flat table (or none), so the caller stores it back.
+ */
+function typeTableWith<V>(
+  table: TypeTable<V> | null | undefined,
+  type: string,
+  value: V
+): TypeTable<V> {
+  if (table == null) {
+    return [type, value];
+  }
+  if (!Array.isArray(table)) {
+    return table.set(type, value);
+  }
+  for (let index = 0; index < table.length; index += 2) {
+    if (table[index] === type) {
+      table[index + 1] = value;
+      return table;
+    }
+  }
+  if (table.length < FLAT_TABLE_TYPES * 2) {
+    // concat() allocates the exact length, where push() would make room for 17 more. The
+    // pair goes in an array, as concat() would spread a value that is an array.
+    return table.concat([type, value]);
+  }
+  return typeTableAsMap(table).set(type, value);
+}
+
+function typeTableDelete<V>(table: TypeTable<V>, type: string): void {
+  if (!Array.isArray(table)) {
+    table.delete(type);
+    return;
+  }
+  for (let index = 0; index < table.length; index += 2) {
+    if (table[index] === type) {
+      table.splice(index, 2);
+      return;
+    }
+  }
+}
+
+function typeTableAsMap<V>(table: TypeTable<V>): Map<string, V> {
+  if (!Array.isArray(table)) {
+    return table;
+  }
+  const map = new Map<string, V>();
+  for (let index = 0; index < table.length; index += 2) {
+    map.set(table[index] as string, table[index + 1] as V);
+  }
+  return map;
+}
+
+type ListenerTable = TypeTable<ListenerRecord[]>;
+
 // Set by EventTarget's static block, which can read its private field.
-export let eventListenersFor: (
-  target: EventTarget,
-  create?: boolean
-) => Map<string, ListenerRecord[]> | undefined;
+export let eventListenersFor: (target: EventTarget) => ListenerTable | undefined;
+// Stores `type`'s first listener list on `target`.
+let addListenerList: (target: EventTarget, type: string, list: ListenerRecord[]) => void;
 
 // Listener maps of objects that borrow EventTarget's methods without being constructed as one,
 // such as a global object the methods were copied onto, or a Proxy of a target, which defines
@@ -845,7 +925,7 @@ const eventHandlerAttributes = [
  */
 const eventHandlers = new WeakMap<
   EventTarget,
-  Map<string, { handler: EventHandler | null; attribute: string | null; version: number }>
+  TypeTable<{ handler: EventHandler | null; attribute: string | null; version: number }>
 >();
 /** The event types some interface has an `on*` handler for (`defineEventHandlerAttributes`). */
 const eventHandlerTypes = new Set<string>();
@@ -982,23 +1062,26 @@ export function noteExposedInterface(name: string): void {
 export class EventTarget {
   // Set in the constructor, so every target has the same shape whether or not it has
   // listeners; adding a property to the first target that gets one changed its hidden class.
-  #listeners: Map<string, ListenerRecord[]> | null = null;
+  #listeners: ListenerTable | null = null;
 
   static {
-    eventListenersFor = (target, create = true) => {
+    eventListenersFor = (target) => {
       if (!(#listeners in target)) {
-        return foreignEventListenersFor(target, create);
+        return foreignEventListenersFor(target, false);
       }
       let listeners = target.#listeners;
       if (hasForeignEventListeners) {
         listeners = adoptForeignEventListeners(target, listeners);
         target.#listeners = listeners;
       }
-      if (listeners === null && create) {
-        listeners = new Map();
-        target.#listeners = listeners;
-      }
       return listeners ?? undefined;
+    };
+    addListenerList = (target, type, list) => {
+      if (!(#listeners in target)) {
+        foreignEventListenersFor(target, true)!.set(type, list);
+        return;
+      }
+      target.#listeners = typeTableWith(eventListenersFor(target), type, list);
     };
   }
 
@@ -1052,51 +1135,62 @@ export class EventTarget {
     if (!listener || signal?.aborted) {
       return;
     }
-    const listenerMap = eventListenersFor(this)!;
-    let listeners = listenerMap.get(type);
+    let listeners = typeTableGet(eventListenersFor(this), type);
+    let record: ListenerRecord;
     if (!listeners) {
-      listeners = [];
-      listenerMap.set(type, listeners);
+      // The first listener of a type: a list literal has a one-slot backing store, where
+      // `[]` followed by push() allocates room for 17, and nothing can be a duplicate.
+      record = {
+        callback: listener,
+        capture,
+        once,
+        passive: passive ?? defaultPassive(this, type),
+        removed: false,
+        handler: null
+      };
+      listeners = [record];
+      addListenerList(this, type, listeners);
       if (animationEventTypes.has(type)) {
         animationListenerHook?.(this);
       }
-    }
-    // On a long list, a callback never added to a long list (such as the
-    // fresh closure each MediaQueryList adds to its window) cannot be a
-    // duplicate, so skip the scan that made long lists quadratic to build.
-    // Every callback of a list marked long is in longListCallbacks.
-    const isObject = typeof listener === "function" || typeof listener === "object";
-    let long = false;
-    if (listeners.length >= LONG_LISTENER_LIST) {
-      long = true;
-      if (!longListenerLists.has(listeners)) {
-        markLongListenerList(listeners);
-      }
-      if (
-        (!isObject || longListCallbacks.has(listener)) &&
-        indexOfListener(listeners, listener, capture) !== -1
-      ) {
-        return;
-      }
     } else {
-      if (indexOfListener(listeners, listener, capture) !== -1) {
-        return;
+      // On a long list, a callback never added to a long list (such as the
+      // fresh closure each MediaQueryList adds to its window) cannot be a
+      // duplicate, so skip the scan that made long lists quadratic to build.
+      // Every callback of a list marked long is in longListCallbacks.
+      const isObject = typeof listener === "function" || typeof listener === "object";
+      let long = false;
+      if (listeners.length >= LONG_LISTENER_LIST) {
+        long = true;
+        if (!longListenerLists.has(listeners)) {
+          markLongListenerList(listeners);
+        }
+        if (
+          (!isObject || longListCallbacks.has(listener)) &&
+          indexOfListener(listeners, listener, capture) !== -1
+        ) {
+          return;
+        }
+      } else {
+        if (indexOfListener(listeners, listener, capture) !== -1) {
+          return;
+        }
+        // A list marked long that shrank keeps its mark, so its callbacks still go in the set.
+        long = isObject && longListenerLists.has(listeners);
       }
-      // A list marked long that shrank keeps its mark, so its callbacks still go in the set.
-      long = isObject && longListenerLists.has(listeners);
+      if (long && isObject) {
+        longListCallbacks.add(listener);
+      }
+      record = {
+        callback: listener,
+        capture,
+        once,
+        passive: passive ?? defaultPassive(this, type),
+        removed: false,
+        handler: null
+      };
+      listeners.push(record);
     }
-    if (long && isObject) {
-      longListCallbacks.add(listener);
-    }
-    const record: ListenerRecord = {
-      callback: listener,
-      capture,
-      once,
-      passive: passive ?? defaultPassive(this, type),
-      removed: false,
-      handler: null
-    };
-    listeners.push(record);
     if (signal !== undefined) {
       // The signal's abort removes this registration only, not one the same callback made
       // again after a removeEventListener (DOM "add an event listener", step 6). The
@@ -1140,7 +1234,7 @@ export class EventTarget {
     if (!listener) {
       return;
     }
-    const listeners = eventListenersFor(this, false)?.get(type);
+    const listeners = typeTableGet(eventListenersFor(this), type);
     if (!listeners) {
       return;
     }
@@ -1201,7 +1295,7 @@ export class EventTarget {
   }
 
   _invoke(event: Event, capture: boolean): void {
-    const listeners = eventListenersFor(this, false)?.get(event._internalType);
+    const listeners = typeTableGet(eventListenersFor(this), event._internalType);
     // A handler set through its property runs from its slot among the listeners, as in
     // Chromium; one that only a content attribute set runs after them.
     let ranHandlerSlot = false;
@@ -1271,7 +1365,12 @@ export class EventTarget {
   }
 
   [eventTargetDestroySymbol](): void {
-    eventListenersFor(this, false)?.clear();
+    const listeners = eventListenersFor(this);
+    if (Array.isArray(listeners)) {
+      listeners.length = 0;
+    } else {
+      listeners?.clear();
+    }
     eventHandlers.delete(this);
   }
 }
@@ -1968,12 +2067,14 @@ function foreignEventListenersFor(
  */
 function adoptForeignEventListeners(
   target: EventTarget,
-  own: Map<string, ListenerRecord[]> | null
-): Map<string, ListenerRecord[]> | null {
+  table: ListenerTable | null
+): ListenerTable | null {
   const foreign = foreignEventListenersFor(target, false);
-  if (foreign === undefined || foreign === own) {
-    return own;
+  if (foreign === undefined || foreign === table) {
+    return table;
   }
+  // The table both share is a Map, which stays the same object as types are added.
+  const own = table === null ? null : typeTableAsMap(table);
   if (own !== null) {
     for (const [type, records] of foreign) {
       const ownRecords = own.get(type);
@@ -2078,18 +2179,17 @@ export function defineEventHandlerAttributes(
         return eventHandlerOf(this, type);
       },
       set(this: EventTarget, value: unknown): void {
-        let ownHandlers = eventHandlers.get(this);
-        if (!ownHandlers) {
-          ownHandlers = new Map();
-          eventHandlers.set(this, ownHandlers);
-        }
+        const ownHandlers = eventHandlers.get(this);
         const handler = typeof value === "function" ? (value as EventHandler) : null;
         const target = this as EventTargetWithAttributeHandler;
-        ownHandlers.set(type, {
+        const table = typeTableWith(ownHandlers, type, {
           handler,
           attribute: eventHandlerAttributeValue(target, type),
           version: mutationVersionForAttributeEventTarget(target)
         });
+        if (table !== ownHandlers) {
+          eventHandlers.set(this, table);
+        }
         if (this.constructor !== EventTarget) {
           updateEventHandlerSlot(this, type, handler !== null);
         }
@@ -2104,7 +2204,7 @@ export function defineEventHandlerAttributes(
  */
 function eventHandlerOf(target: EventTarget, type: string): EventHandler | null {
   const ownHandlers = eventHandlers.get(target);
-  const own = ownHandlers?.get(type);
+  const own = typeTableGet(ownHandlers, type);
   if (own === undefined) {
     return attributeEventHandlerFor(target, type);
   }
@@ -2120,7 +2220,7 @@ function eventHandlerOf(target: EventTarget, type: string): EventHandler | null 
   }
   // The HTML Standard's attribute change steps: setting or removing the content attribute
   // after the property replaces the handler (a removal deactivates it).
-  ownHandlers!.delete(type);
+  typeTableDelete(ownHandlers!, type);
   if (attribute === null && target.constructor !== EventTarget) {
     updateEventHandlerSlot(target, type, false);
   }
@@ -2150,11 +2250,7 @@ function eventHandlerAttributeValue(
  */
 function updateEventHandlerSlot(target: EventTarget, type: string, active: boolean): void {
   const name = eventHandlerPropertyName(type);
-  const listenerMap = eventListenersFor(target, active);
-  if (listenerMap === undefined) {
-    return;
-  }
-  let listeners = listenerMap.get(type);
+  const listeners = typeTableGet(eventListenersFor(target), type);
   if (listeners !== undefined) {
     for (let index = 0; index < listeners.length; index++) {
       const record = listeners[index];
@@ -2170,14 +2266,7 @@ function updateEventHandlerSlot(target: EventTarget, type: string, active: boole
   if (!active) {
     return;
   }
-  if (listeners === undefined) {
-    listeners = [];
-    listenerMap.set(type, listeners);
-    if (animationEventTypes.has(type)) {
-      animationListenerHook?.(target);
-    }
-  }
-  listeners.push({
+  const record: ListenerRecord = {
     callback: eventHandlerSlotCallback,
     capture: false,
     once: false,
@@ -2185,7 +2274,16 @@ function updateEventHandlerSlot(target: EventTarget, type: string, active: boole
     passive: false,
     removed: false,
     handler: name
-  });
+  };
+  if (listeners === undefined) {
+    // A one-slot list, as addEventListener gives the first listener of a type.
+    addListenerList(target, type, [record]);
+    if (animationEventTypes.has(type)) {
+      animationListenerHook?.(target);
+    }
+  } else {
+    listeners.push(record);
+  }
 }
 
 defineEventHandlerAttributes(EventTarget.prototype, eventHandlerAttributes);
