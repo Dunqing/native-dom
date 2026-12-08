@@ -40,11 +40,6 @@ import { getAttributeOf } from "../attribute-access.js";
 import { blurRemovedFocus, blurRemovedFocusInChildren } from "../html-interaction.js";
 import type { NodeId } from "../node-id.js";
 import { hasMutationObservers, notifyMutation } from "../mutation.js";
-import {
-  notifyConnectedSlotChanges,
-  notifySlotChanges,
-  slotChangeSnapshotForHost
-} from "../slots.js";
 import { recordOperation, runtimeStats } from "../stats.js";
 import {
   appendPendingElementInit,
@@ -492,7 +487,6 @@ export class Node extends EventTarget {
     flushPendingElementInit(this);
     child = this.#adoptForMutation(child);
     const childMayHaveCustomElementCandidates = customElementSubtreeMayHaveCandidates(child);
-    const slotSnapshot = slotChangeSnapshotForHost(this, child);
     const hasObservers = hasMutationObservers(this._document);
     const hasCustomElements =
       this._document._mayRunCustomElementReactions() ||
@@ -530,7 +524,6 @@ export class Node extends EventTarget {
           }
           runConnectedScripts(scripts);
         }
-        notifySlotChanges(slotSnapshot);
         return child;
       }
       if (hasObservers) {
@@ -570,8 +563,6 @@ export class Node extends EventTarget {
       } else if (uncheckedRadios !== null) {
         this._document._uncheckRadios(uncheckedRadios);
       }
-      notifySlotChanges(slotSnapshot);
-      notifyConnectedSlotChanges(child);
       if (childMayHaveCustomElementCandidates) {
         markCustomElementCandidateSubtree(this);
       }
@@ -633,8 +624,6 @@ export class Node extends EventTarget {
         nextSibling: null
       });
     }
-    notifySlotChanges(slotSnapshot);
-    notifyConnectedSlotChanges(child);
     queueCustomElementUpgradesInSubtree(child);
     return child;
   }
@@ -990,7 +979,6 @@ export class Node extends EventTarget {
     if (child.parentNode !== this) {
       return false;
     }
-    const slotSnapshot = slotChangeSnapshotForHost(this, child);
     const hasCustomElements = this._document._mayRunCustomElementReactions();
     const wasConnected = hasCustomElements && child.isConnected;
     if (suppressObservers || !hasMutationObservers(this._document)) {
@@ -999,7 +987,6 @@ export class Node extends EventTarget {
       if (hasCustomElements && wasConnected) {
         notifyCustomElementDisconnected(child);
       }
-      notifySlotChanges(slotSnapshot);
       return true;
     }
 
@@ -1020,7 +1007,6 @@ export class Node extends EventTarget {
       previousSibling,
       nextSibling
     });
-    notifySlotChanges(slotSnapshot);
     return true;
   }
 

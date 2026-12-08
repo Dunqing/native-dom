@@ -301,16 +301,16 @@ export function enterCustomElementReactions(): number {
   return reactionStack.push(null);
 }
 
-/** Ends the [CEReactions] operation at `level`: runs the reactions it enqueued. */
-export function leaveCustomElementReactions(level: number): void {
+/**
+ * Ends the [CEReactions] operation that enterCustomElementReactions() returned `_level` for:
+ * runs the reactions it enqueued.
+ */
+export function leaveCustomElementReactions(_level: number): void {
   const queue = reactionStack.pop();
   if (queue) {
     for (let index = 0; index < queue.length; index++) {
       invokeElementReactions(queue[index]!);
     }
-  }
-  if (afterReactions !== null) {
-    runAfterReactions(level);
   }
 }
 
@@ -324,40 +324,6 @@ export function withCustomElementReactions<T>(operation: () => T): T {
     return operation();
   } finally {
     leaveCustomElementReactions(level);
-  }
-}
-
-/** Work an operation held back until its reactions have run, by reactions stack level. */
-let afterReactions: { level: number; run: () => void }[] | null = null;
-
-/**
- * Runs `run` once the reactions of the operation running now have run, or at once outside
- * one. slotchange uses it: Chromium dispatches it from a microtask, after the operation's
- * connectedCallback, and the runtime dispatches it as the operation ends.
- */
-export function afterCustomElementReactions(run: () => void): void {
-  const top = reactionStack.length - 1;
-  if (top < 0 || reactionStack[top] === BARRIER) {
-    run();
-    return;
-  }
-  (afterReactions ??= []).push({ level: top + 1, run });
-}
-
-function runAfterReactions(level: number): void {
-  if (afterReactions === null) {
-    return;
-  }
-  const ready = afterReactions.filter((entry) => entry.level === level);
-  if (ready.length === 0) {
-    return;
-  }
-  afterReactions = afterReactions.filter((entry) => entry.level !== level);
-  if (afterReactions.length === 0) {
-    afterReactions = null;
-  }
-  for (const entry of ready) {
-    entry.run();
   }
 }
 

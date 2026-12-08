@@ -15,6 +15,8 @@ Behavior and API:
 - [Image loading](image-loading.md): what `img` and `Image` load, when, and what they keep.
 - [Custom elements](custom-elements.md): reactions per operation, the definition kept on
   the element, candidate walks, and template contents.
+- [Shadow DOM](shadow-dom.md): slotchange signaled by the store, event retargeting and
+  shadow host rules.
 - [Internal state](internal-state.md): the runtime reads internal state, not properties
   pages can shadow or replace.
 - [Browser profiles](browser-profiles.md): the `browser: "chromium" | "firefox"` option

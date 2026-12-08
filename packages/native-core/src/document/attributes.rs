@@ -10,6 +10,7 @@ impl DocumentStore {
         value: impl AsRef<str>,
     ) -> Result<(), StoreError> {
         let (name, value) = (name.as_ref(), value.as_ref());
+        let slot_attribute = self.slot_attribute_before(element_id, name)?;
         // Exactly `id` and `class`, as indexing and freeing read them: an `ID` attribute
         // (on an SVG element, say) isn't the element's id.
         let is_id = name == "id";
@@ -75,7 +76,25 @@ impl DocumentStore {
         self.note_attribute_changed(name);
         #[cfg(feature = "stylo")]
         self.note_style_attributes(element_id);
+        if let Some(old) = slot_attribute {
+            self.note_slot_attribute_changed(element_id, name, old.as_deref(), Some(value));
+        }
         Ok(())
+    }
+
+    /// The old value of `name` when changing it may signal a slot change: a `slot` or
+    /// `name` attribute in a store with shadow roots.
+    fn slot_attribute_before(
+        &self,
+        element_id: NodeId,
+        name: &str,
+    ) -> Result<Option<Option<CompactString>>, StoreError> {
+        if self.shadow_hosts.is_empty() || (name != "slot" && name != "name") {
+            return Ok(None);
+        }
+        Ok(Some(
+            self.attribute(element_id, name)?.map(CompactString::from),
+        ))
     }
 
     pub fn get_attribute(
@@ -120,6 +139,7 @@ impl DocumentStore {
         name: impl AsRef<str>,
     ) -> Result<(), StoreError> {
         let name = name.as_ref();
+        let slot_attribute = self.slot_attribute_before(element_id, name)?;
         let old_value = match &mut self.node_mut(element_id)?.kind {
             NodeKind::Element(element) => element.attributes.remove(name),
             _ => return Err(StoreError::InvalidNode(element_id)),
@@ -152,6 +172,9 @@ impl DocumentStore {
         self.note_attribute_changed(name);
         #[cfg(feature = "stylo")]
         self.note_style_attributes(element_id);
+        if let Some(old) = slot_attribute {
+            self.note_slot_attribute_changed(element_id, name, old.as_deref(), None);
+        }
         Ok(())
     }
 

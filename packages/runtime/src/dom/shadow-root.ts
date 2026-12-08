@@ -175,6 +175,8 @@ export class ShadowRoot extends DocumentFragment {
   /** Drops what the root cached against its old document, which its host was adopted from. */
   _adopted(): void {
     this.#styleSheetOwnersVersion = -1;
+    // The new document now holds a shadow tree: event paths retarget, slots signal.
+    this._document._noteShadowRoot();
   }
 
   /** Points the root at a new wrapper for its host, which an upgrade creates. */

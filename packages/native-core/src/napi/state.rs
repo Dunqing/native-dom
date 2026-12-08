@@ -194,6 +194,35 @@ impl NativeDocument {
             .map_err(to_napi_error)
     }
 
+    /// Records that the shadow root `root_id` assigns its slots manually.
+    #[napi]
+    pub fn set_manual_slot_assignment(&mut self, root_id: i64) -> Result<()> {
+        let root = decode_node_id(root_id)?;
+        self.store.node(root).map_err(to_napi_error)?;
+        self.store.set_manual_slot_assignment(root);
+        Ok(())
+    }
+
+    /// Takes the signal slots list (`slotchange`) as kind and id pairs, or `null` when it is
+    /// empty: kind 0 and a slot to signal; kind 1 and a slot, of a shadow tree with manual
+    /// assignment, whose children changed (signaled if its assigned nodes are empty); kind 2
+    /// and a child inserted into or removed from a host whose shadow root, in the next
+    /// pair, assigns manually; kind 3 and a slot inserted into or removed from the tree of
+    /// such a shadow root, in the next pair.
+    #[napi]
+    pub fn take_slot_changes(&mut self) -> Option<Vec<i64>> {
+        let changes = self.store.take_slot_changes();
+        if changes.is_empty() {
+            return None;
+        }
+        let mut result = Vec::with_capacity(changes.len() * 2);
+        for (kind, id) in changes {
+            result.push(i64::from(kind));
+            result.push(encode_node_id(id));
+        }
+        Some(result)
+    }
+
     /// The shadow roots the parser attached since the last call (declarative shadow DOM),
     /// as host, root and flags triples: closed 1, clonable 2, serializable 4,
     /// delegatesFocus 8, manual slot assignment 16. Empty for most documents.

@@ -860,6 +860,9 @@ impl TreeSink for HtmlSink<'_> {
         let root = store.create_document_fragment();
         let result = store.attach_shadow_root(*host, root);
         if result.is_ok() {
+            if flags & DECLARATIVE_SHADOW_MANUAL_SLOTS != 0 {
+                store.set_manual_slot_assignment(root);
+            }
             store.declarative_shadow_roots.push((*host, root, flags));
         }
         drop(store);

@@ -282,7 +282,7 @@ it("keeps form.elements' custom controls without wrapping the document", () => {
   expect([...form.elements].map((element) => element.localName)).toEqual(["input", "f-b"]);
 });
 
-it("dispatches slotchange after the operation's connectedCallback", () => {
+it("dispatches slotchange after the operation's connectedCallback", async () => {
   const { window, document } = setup();
   const lifecycle: string[] = [];
   class Host extends window.HTMLElement {
@@ -302,5 +302,8 @@ it("dispatches slotchange after the operation's connectedCallback", () => {
   const host = document.createElement("s-host");
   host.innerHTML = '<img slot="image">';
   document.body.appendChild(host);
+  // At the mutation observer microtask, as in Chromium.
+  expect(lifecycle).toEqual(["connected"]);
+  await Promise.resolve();
   expect(lifecycle).toEqual(["connected", "slotchange.true"]);
 });

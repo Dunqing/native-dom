@@ -29,6 +29,7 @@ impl DocumentStore {
         self.live_ranges.children_inserted(parent, 1);
         self.bump_mutation();
         self.note_children_changed(parent);
+        self.note_child_inserted(parent, child);
         Ok(child)
     }
 
@@ -70,6 +71,9 @@ impl DocumentStore {
 
         self.bump_mutation();
         self.note_children_changed(parent);
+        for child in children {
+            self.note_child_inserted(parent, *child);
+        }
         Ok(true)
     }
 
@@ -210,6 +214,17 @@ impl DocumentStore {
 
         self.bump_mutation();
         self.note_children_changed(parent);
+        if !self.shadow_hosts.is_empty() {
+            let mut child = Some(first_child);
+            while let Some(id) = child {
+                self.note_child_inserted(parent, id);
+                child = if id == last_child {
+                    None
+                } else {
+                    self.node(id)?.next_sibling
+                };
+            }
+        }
         Ok(true)
     }
 
@@ -261,6 +276,7 @@ impl DocumentStore {
         self.live_ranges.children_inserted(parent, 1);
         self.bump_mutation();
         self.note_children_changed(parent);
+        self.note_child_inserted(parent, child);
         Ok(child)
     }
 
@@ -397,8 +413,13 @@ impl DocumentStore {
             adopt,
             all_pairs,
             pairs,
+            shadow_roots: Vec::new(),
         };
-        self.import_subtree(&mut import, source_id, deep || adopt)
+        // An adopted subtree's slots keep their assigned nodes: nothing signals.
+        let paused = self.pause_slot_changes();
+        let result = self.import_subtree(&mut import, source_id, deep || adopt);
+        self.resume_slot_changes(paused, &import.shadow_roots);
+        result
     }
 
     fn import_subtree(
@@ -463,6 +484,10 @@ impl DocumentStore {
                 import.pairs.push((source_root, root));
             }
             self.attach_shadow_root(id, root)?;
+            if source.slot_changes_manual(source_root) {
+                self.set_manual_slot_assignment(root);
+            }
+            import.shadow_roots.push(root);
             self.import_children(import, root, source_root)?;
         }
         if deep {
@@ -536,7 +561,7 @@ impl DocumentStore {
             self.adjust_string_bytes(before, after);
             self.bump_mutation();
             if let Some(parent) = self.node(node_id)?.parent {
-                self.note_children_changed(parent);
+                self.note_child_data_changed(parent);
             }
             return Ok(());
         }
@@ -771,6 +796,7 @@ impl DocumentStore {
             child_node.next_sibling = None;
         }
         self.note_children_changed(parent);
+        self.note_child_removed(parent, child);
         self.note_detached(child);
         if !self.parser_form_owners.is_empty() {
             self.parser_form_owners_after_remove(child);
@@ -864,4 +890,6 @@ struct Import<'a> {
     adopt: bool,
     all_pairs: bool,
     pairs: &'a mut Vec<(NodeId, NodeId)>,
+    /// The shadow roots the import attached.
+    shadow_roots: Vec<NodeId>,
 }

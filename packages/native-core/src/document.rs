@@ -20,6 +20,7 @@ use link_mirror::LinkMirror;
 mod mutation;
 mod node_iterators;
 mod ranges;
+mod slots;
 mod traversal;
 pub(crate) use traversal::TreeOrder;
 
@@ -133,6 +134,8 @@ pub struct DocumentStore {
     /// fragment the runtime attached with `attach_shadow_root`.
     shadow_roots: FxHashMap<NodeId, NodeId>,
     shadow_hosts: FxHashMap<NodeId, NodeId>,
+    /// The signal slots list for `slotchange` and what it keeps of shadow trees' slots.
+    slot_changes: slots::SlotChanges,
     /// Custom element names defined in the registry of this document's window.
     defined_custom_elements: FxHashSet<String>,
     /// The defined names whose definition is form-associated (`static formAssociated`).
@@ -355,6 +358,7 @@ impl DocumentStore {
             selector_target: None,
             shadow_roots: FxHashMap::default(),
             shadow_hosts: FxHashMap::default(),
+            slot_changes: slots::SlotChanges::default(),
             defined_custom_elements: FxHashSet::default(),
             form_associated_custom_elements: FxHashSet::default(),
             undefined_custom_elements: FxHashSet::default(),
@@ -433,6 +437,7 @@ impl DocumentStore {
             selector_target: None,
             shadow_roots: FxHashMap::default(),
             shadow_hosts: FxHashMap::default(),
+            slot_changes: slots::SlotChanges::default(),
             defined_custom_elements: FxHashSet::default(),
             form_associated_custom_elements: FxHashSet::default(),
             undefined_custom_elements: FxHashSet::default(),
@@ -743,8 +748,15 @@ impl DocumentStore {
         self.style_log.push(StyleChange::State(id));
     }
 
-    /// Records that `parent`'s child list, or the data of one of its child texts, changed.
+    /// Records that `parent`'s child list changed.
     pub(crate) fn note_children_changed(&mut self, parent: NodeId) {
+        self.note_child_data_changed(parent);
+        self.note_slot_fallback_changed(parent);
+    }
+
+    /// Records that the data of one of `parent`'s child texts changed, which `:empty`,
+    /// style elements and layout read as they read its child list.
+    pub(crate) fn note_child_data_changed(&mut self, parent: NodeId) {
         if parent == self.document_node || parent == self.document_element {
             self.refresh_document_pointers();
         }
@@ -1165,7 +1177,7 @@ impl DocumentStore {
         }
         self.bump_mutation();
         if let Some(parent) = self.node(id)?.parent {
-            self.note_children_changed(parent);
+            self.note_child_data_changed(parent);
         }
         Ok(())
     }
@@ -1198,7 +1210,7 @@ impl DocumentStore {
                 self.bump_mutation();
                 // :empty and style elements read child text.
                 if let Some(parent) = self.node(id)?.parent {
-                    self.note_children_changed(parent);
+                    self.note_child_data_changed(parent);
                 }
                 Ok(())
             }

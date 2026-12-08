@@ -562,6 +562,7 @@ impl DocumentStore {
         self.selector_focus.retain(|&focus| focus != id);
         if let Some(shadow) = self.shadow_roots.remove(&id) {
             self.shadow_hosts.remove(&shadow);
+            self.forget_slot_tree(shadow);
         }
         self.undefined_custom_elements.remove(&id);
         self.custom_states.remove(&id);

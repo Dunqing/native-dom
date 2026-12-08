@@ -385,15 +385,21 @@ fn parse_fragment_into(
     // tokenizer's state in a `noscript` context.
     let scripting = context.scripting && store.scripting;
     let options = parse_options(scripting, store.quirks_mode);
+    // The parse builds under an `html` wrapper in `parent`, which isn't a slottable of a host
+    // `parent`: slots are signaled for the children it leaves behind (see slots.rs).
+    let paused = store.pause_slot_changes();
+    let declarative_roots = store.declarative_shadow_roots.len();
     let sink = HtmlSink::for_fragment(store, parent, context.declarative_shadow_roots);
     let context_element = create_element(&sink, context.name, context.attributes);
     let output =
         parse_fragment_for_element(sink, options, context_element, scripting, context.form)
             .one(html);
-    if let Some(error) = output.error {
-        return Err(error);
-    }
-    unwrap_fragment_document_element(store, parent)
+    let result = match output.error {
+        Some(error) => Err(error),
+        None => unwrap_fragment_document_element(store, parent),
+    };
+    store.resume_slot_changes_after_parse(paused, parent, declarative_roots);
+    result
 }
 
 fn unwrap_fragment_document_element(
@@ -414,8 +420,7 @@ fn unwrap_fragment_document_element(
         child = next_child;
     }
 
-    store.remove_child(parent, wrapper)?;
-    Ok(())
+    store.remove_child(parent, wrapper).map(|_| ())
 }
 
 #[cfg(test)]

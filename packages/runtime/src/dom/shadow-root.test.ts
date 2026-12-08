@@ -3,6 +3,7 @@ import {
   type Document,
   type Element,
   HTMLElement,
+  type HTMLSlotElement,
   ShadowRoot,
   Window,
   type ShadowRootInit
@@ -185,6 +186,296 @@ it("parses declarative shadow roots in setHTMLUnsafe and parseHTMLUnsafe, and se
   expect(parsed.getElementById("h")?.shadowRoot?.innerHTML).toBe("<b>s</b>");
   expect(parsed.querySelector("noscript")?.innerHTML).toBe("<i>n</i>");
   expect(parsed.defaultView).toBeNull();
+});
+
+describe("slotchange", () => {
+  const nextTask = () => new Promise((resolve) => setTimeout(resolve, 0));
+
+  function slottedHost(html = "<u></u>", init: ShadowRootInit = { mode: "open" }) {
+    const window = new Window();
+    const { document } = window;
+    const host = document.createElement("div");
+    host.innerHTML = html;
+    document.body.appendChild(host);
+    const root = host.attachShadow(init);
+    root.innerHTML = "<slot></slot>";
+    return { window, document, host, root, slot: root.firstChild as HTMLSlotElement };
+  }
+
+  it("fires once per slot at the mutation observer microtask, after the observers", async () => {
+    const { window, document, host, slot } = slottedHost("");
+    await nextTask();
+    const log: string[] = [];
+    slot.addEventListener("slotchange", (event) => {
+      log.push(`slotchange:${event.isTrusted}:${event.bubbles}`);
+    });
+    new window.MutationObserver(() => log.push("observer")).observe(host, { childList: true });
+    host.appendChild(document.createElement("a"));
+    host.appendChild(document.createElement("b"));
+    host.append("text");
+    expect(log).toEqual([]);
+    await Promise.resolve();
+    expect(log).toEqual(["observer", "slotchange:true:true"]);
+  });
+
+  it("fires for every mutation method that changes a slot's assigned nodes", async () => {
+    const { document, host, slot } = slottedHost();
+    const u = host.firstChild as Element;
+    await nextTask();
+    let count = 0;
+    slot.addEventListener("slotchange", () => count++);
+    const counts: Record<string, number> = {};
+    const step = async (name: string, mutate: () => void) => {
+      count = 0;
+      mutate();
+      await nextTask();
+      counts[name] = count;
+    };
+    const el = (name = "a") => document.createElement(name);
+    await step("appendChild", () => host.appendChild(el()));
+    await step("insertBefore", () => host.insertBefore(el(), u));
+    await step("append", () => host.append(el()));
+    await step("appendText", () => host.append("x"));
+    await step("prepend", () => host.prepend(el()));
+    await step("before", () => u.before(el()));
+    await step("after", () => u.after(el()));
+    await step("replaceChild", () => host.replaceChild(el(), host.lastChild!));
+    await step("removeChild", () => host.removeChild(host.lastChild!));
+    await step("remove", () => (host.lastChild as Element).remove());
+    await step("fragment", () => {
+      const fragment = document.createDocumentFragment();
+      fragment.append(el(), el("b"));
+      host.insertBefore(fragment, u);
+    });
+    await step("replaceWith", () => u.replaceWith(el()));
+    await step("replaceChildren", () => host.replaceChildren(el()));
+    await step("textContent", () => {
+      host.textContent = "zz";
+    });
+    await step("innerHTML", () => {
+      host.innerHTML = "<b></b>";
+    });
+    await step("slotAttribute", () => (host.firstChild as Element).setAttribute("slot", "x"));
+    await step("insertAdjacentHTML", () => host.insertAdjacentHTML("beforeend", "<b></b>"));
+    await step("insertAdjacentElement", () => host.insertAdjacentElement("beforeend", el()));
+    await step("comment", () => host.append(document.createComment("c")));
+    await step("unmatchedName", () => host.append(Object.assign(el(), { slot: "none" })));
+    expect(counts).toEqual({
+      appendChild: 1,
+      insertBefore: 1,
+      append: 1,
+      appendText: 1,
+      prepend: 1,
+      before: 1,
+      after: 1,
+      replaceChild: 1,
+      removeChild: 1,
+      remove: 1,
+      fragment: 1,
+      replaceWith: 1,
+      replaceChildren: 1,
+      textContent: 1,
+      innerHTML: 1,
+      slotAttribute: 1,
+      insertAdjacentHTML: 1,
+      insertAdjacentElement: 1,
+      comment: 0,
+      unmatchedName: 0
+    });
+  });
+
+  it("fires for detached hosts and changes undone in the same task, as Chromium does", async () => {
+    const window = new Window();
+    const { document } = window;
+    const host = document.createElement("div");
+    const root = host.attachShadow({ mode: "open" });
+    root.innerHTML = '<slot name="a"></slot><slot name="b"></slot>';
+    const log: string[] = [];
+    root.addEventListener("slotchange", (event) =>
+      log.push((event.target as HTMLSlotElement).name)
+    );
+    // Signals keep mutation order, not tree order.
+    host.append(Object.assign(document.createElement("i"), { slot: "b" }));
+    host.append(Object.assign(document.createElement("i"), { slot: "a" }));
+    await nextTask();
+    expect(log).toEqual(["b", "a"]);
+
+    log.length = 0;
+    document.body.appendChild(host);
+    await nextTask();
+    expect(log).toEqual([]);
+
+    const child = host.appendChild(Object.assign(document.createElement("b"), { slot: "a" }));
+    child.remove();
+    child.slot = "b";
+    child.slot = "a";
+    await nextTask();
+    expect(log).toEqual(["a"]);
+  });
+
+  it("fires when slots are inserted, removed or renamed and when fallback content changes", async () => {
+    const { document, host, root, slot } = slottedHost();
+    await nextTask();
+    const log: string[] = [];
+    root.addEventListener("slotchange", (event) => {
+      const target = event.target as HTMLSlotElement;
+      log.push(target.name || target.id || "default");
+    });
+    const named = document.createElement("slot") as HTMLSlotElement;
+    named.name = "n";
+    root.append(named);
+    named.append("fallback");
+    await nextTask();
+    expect(log).toEqual(["n"]);
+
+    log.length = 0;
+    // Character data, not the child list.
+    named.firstChild!.textContent = "changed";
+    await nextTask();
+    expect(log).toEqual([]);
+
+    // A removed slot loses its assigned nodes; its event no longer reaches the root.
+    slot.addEventListener("slotchange", () => log.push("removed"));
+    slot.remove();
+    await nextTask();
+    expect(log).toEqual(["removed"]);
+
+    log.length = 0;
+    named.name = "";
+    await nextTask();
+    // The renamed slot gets the host's children.
+    expect(log).toEqual(["default"]);
+    expect(named.assignedNodes()).toEqual([host.firstChild]);
+
+    log.length = 0;
+    const outside = document.body.appendChild(document.createElement("slot"));
+    outside.addEventListener("slotchange", () => log.push("outside"));
+    outside.append("x");
+    await nextTask();
+    expect(log).toEqual([]);
+  });
+
+  it("fires for manual assignment", async () => {
+    const window = new Window();
+    const { document } = window;
+    const host = document.createElement("div");
+    const child = host.appendChild(document.createElement("b"));
+    const root = host.attachShadow({ mode: "open", slotAssignment: "manual" });
+    root.innerHTML = "<slot></slot>";
+    const slot = root.firstChild as HTMLSlotElement;
+    await nextTask();
+    let count = 0;
+    slot.addEventListener("slotchange", () => count++);
+    const counts: number[] = [];
+    for (const mutate of [
+      () => slot.assign(child),
+      () => host.appendChild(document.createElement("i")),
+      () => child.remove(),
+      () => host.appendChild(child),
+      () => slot.assign()
+    ]) {
+      mutate();
+      await nextTask();
+      counts.push(count);
+    }
+    expect(counts).toEqual([1, 1, 2, 3, 4]);
+  });
+
+  it("signals manual slots that move or whose list changes, in tree order", async () => {
+    const window = new Window();
+    const { document } = window;
+    const host = document.body.appendChild(document.createElement("div"));
+    const [c1, c2] = [
+      host.appendChild(document.createElement("b")),
+      host.appendChild(document.createElement("i"))
+    ];
+    const root = host.attachShadow({ mode: "open", slotAssignment: "manual" });
+    root.innerHTML = '<slot id="s1"></slot><div><slot id="s2"></slot></div><slot id="s3"></slot>';
+    const [s1, s2, s3] = ["s1", "s2", "s3"].map((id) => root.getElementById(id) as HTMLSlotElement);
+    s1.assign(c1);
+    s2.assign(c2);
+    await nextTask();
+    const log: string[] = [];
+    root.addEventListener("slotchange", (event) => log.push((event.target as Element).id));
+    s3.assign(c2, c1);
+    await nextTask();
+    expect(log).toEqual(["s1", "s2", "s3"]);
+
+    // A removed slot loses its manually assigned nodes.
+    let removed = 0;
+    s3.addEventListener("slotchange", () => removed++);
+    s3.remove();
+    await nextTask();
+    expect(removed).toBe(1);
+
+    // Chromium signals a slot whose list changes even with another host's node.
+    const other = document.createElement("div").attachShadow({
+      mode: "open",
+      slotAssignment: "manual"
+    });
+    const otherSlot = other.appendChild(document.createElement("slot")) as HTMLSlotElement;
+    let otherCount = 0;
+    otherSlot.addEventListener("slotchange", () => otherCount++);
+    otherSlot.assign(c1);
+    await nextTask();
+    expect(otherCount).toBe(1);
+    otherSlot.assign(c1);
+    await nextTask();
+    expect(otherCount).toBe(1);
+  });
+
+  it("signals markup setters' children only, and nested slots in mutation order", async () => {
+    const { document, host, root, slot } = slottedHost("");
+    const named = root.appendChild(document.createElement("slot")) as HTMLSlotElement;
+    named.name = "x";
+    await nextTask();
+    const log: string[] = [];
+    root.addEventListener("slotchange", (event) => {
+      log.push((event.target as HTMLSlotElement).name || "default");
+    });
+    // The parse's own wrapper isn't a slottable.
+    host.innerHTML = '<b slot="x"></b>';
+    await nextTask();
+    expect(log).toEqual(["x"]);
+
+    // A slot inserted then renamed in one task still fires, as does the slot it displaced.
+    log.length = 0;
+    host.innerHTML = "<i></i>";
+    await nextTask();
+    log.length = 0;
+    const added = document.createElement("slot");
+    root.insertBefore(added, slot);
+    added.name = "none";
+    await nextTask();
+    expect(log).toEqual(["none", "default"]);
+  });
+
+  it("doesn't fire when an adoption moves a host to another document", async () => {
+    const { window, document, host, slot } = slottedHost();
+    await nextTask();
+    let count = 0;
+    slot.addEventListener("slotchange", () => count++);
+    const other = document.implementation.createHTMLDocument("");
+    other.body.appendChild(host);
+    await nextTask();
+    expect(count).toBe(0);
+    host.appendChild(other.createElement("b"));
+    await nextTask();
+    expect(count).toBe(1);
+    expect(window).toBeDefined();
+  });
+
+  it("fires for declarative shadow roots", async () => {
+    const window = new Window();
+    const container = window.document.createElement("div");
+    container.setHTMLUnsafe(
+      "<div><template shadowrootmode=open><slot></slot></template><b>x</b></div>"
+    );
+    let count = 0;
+    (container.firstChild as Element).shadowRoot!.addEventListener("slotchange", () => count++);
+    await nextTask();
+    expect(count).toBe(1);
+  });
 });
 
 it("attaches shadow roots only to valid shadow hosts, as Chromium does", () => {

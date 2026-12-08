@@ -119,11 +119,6 @@ import {
   noteShadowRootForStyle,
   styloCheckVisibility
 } from "../layout/rendering.js";
-import {
-  notifySlotChanges,
-  slotChangeSnapshotForSlot,
-  slotChangeSnapshotForSlottable
-} from "../slots.js";
 import { recordOperation, runtimeStats } from "../stats.js";
 import {
   canDeferElementInit,
@@ -348,6 +343,9 @@ export class Element extends Node {
       init
     );
     this.#installShadowRoot(root, true);
+    if (root.slotAssignment === "manual") {
+      this._document._native.setManualSlotAssignment(root._nativeId);
+    }
     return root;
   }
 
@@ -991,12 +989,6 @@ export class Element extends Node {
     ) {
       reportInvalidIframeSandboxFlags(this, stringValue);
     }
-    const slotSnapshot =
-      normalizedName === "slot"
-        ? slotChangeSnapshotForSlottable(this)
-        : this instanceof HTMLSlotElement && normalizedName === "name"
-          ? slotChangeSnapshotForSlot(this)
-          : null;
     const windowNameFromAttribute = normalizedName === "name" && exposesWindowName(this);
     const shouldSyncWindowName =
       (normalizedName === "id" || windowNameFromAttribute) && stringValue !== "";
@@ -1028,7 +1020,6 @@ export class Element extends Node {
         // A deferred element has no parent, so it is not rendered and asking costs a napi call.
         this._document._bumpMutationVersion(false, false);
         runAttributeChangeSteps(this, normalizedName);
-        notifySlotChanges(slotSnapshot);
         return;
       }
       flushPendingElementInit(this);
@@ -1048,7 +1039,6 @@ export class Element extends Node {
       if (shouldSyncFormNames) {
         syncAssociatedFormNamedProperties(this);
       }
-      notifySlotChanges(slotSnapshot);
       return;
     }
 
@@ -1080,7 +1070,6 @@ export class Element extends Node {
     if (mutationPlan) {
       deliverAttributeMutation(mutationPlan, this, normalizedName, oldValue);
     }
-    notifySlotChanges(slotSnapshot);
   }
 
   getAttribute(name: string): string | null {
@@ -1494,12 +1483,6 @@ export class Element extends Node {
     ) {
       return;
     }
-    const slotSnapshot =
-      normalizedName === "slot"
-        ? slotChangeSnapshotForSlottable(this)
-        : this instanceof HTMLSlotElement && normalizedName === "name"
-          ? slotChangeSnapshotForSlot(this)
-          : null;
     if (!suppressedAttributeNodeSync.has(this)) {
       detachStoredAttributeNodesByName(this, normalizedName);
     }
@@ -1517,7 +1500,6 @@ export class Element extends Node {
         if (shouldSyncFormNames) {
           syncAssociatedFormNamedProperties(this);
         }
-        notifySlotChanges(slotSnapshot);
         return;
       }
       flushPendingElementInit(this);
@@ -1532,7 +1514,6 @@ export class Element extends Node {
         syncAssociatedFormNamedProperties(this);
       }
       notifyCustomElementAttributeChanged(this, normalizedName, oldValue, null);
-      notifySlotChanges(slotSnapshot);
       return;
     }
     flushPendingElementInit(this);
@@ -1548,7 +1529,6 @@ export class Element extends Node {
         syncAssociatedFormNamedProperties(this);
       }
       notifyCustomElementAttributeChanged(this, normalizedName, oldValue, null);
-      notifySlotChanges(slotSnapshot);
       return;
     }
 
@@ -1573,7 +1553,6 @@ export class Element extends Node {
       attributeNamespace: identity?.namespace ?? null,
       oldValue
     });
-    notifySlotChanges(slotSnapshot);
   }
 
   toggleAttribute(name: string, forced?: boolean): boolean {

@@ -1,7 +1,8 @@
 // Document: element creation, wrappers and their lifetime, query caches, focus and the
 // document's own state. HTMLDocument and XMLDocument are Document itself.
 import type { DocumentImages } from "../html/image-loading.js";
-import type { Registration } from "../mutation.js";
+import { queueSlotChangeSteps, type Registration } from "../mutation.js";
+import { takeSlotChanges } from "../slots.js";
 import type {
   NativeDocument as NativeDocumentBinding,
   WindowNamedProperties
@@ -745,10 +746,28 @@ export class Document extends Node {
   }
 
   #shadowRootCount = 0;
+  #slotChangesQueued = false;
+  readonly #takeSlotChanges = (): (() => void) | null => {
+    this.#slotChangesQueued = false;
+    return takeSlotChanges(this);
+  };
 
   /** @internal Records that a shadow root was created in this document. */
   _noteShadowRoot(): void {
     this.#shadowRootCount++;
+    // The parser's declarative shadow roots signal their slots without a later mutation.
+    this._queueSlotChanges();
+  }
+
+  /**
+   * @internal Queues the mutation observer microtask that takes this document's signal
+   * slots, which the store fills as the tree changes (docs/design/shadow-dom.md).
+   */
+  _queueSlotChanges(): void {
+    if (!this.#slotChangesQueued) {
+      this.#slotChangesQueued = true;
+      queueSlotChangeSteps(this.#takeSlotChanges);
+    }
   }
 
   /** @internal Whether any shadow root was ever created in this document. */
@@ -2906,6 +2925,10 @@ export class Document extends Node {
       this.#styleVersion++;
       notifyIntersectionObservers();
       noteStyleMutation(this);
+    }
+    // A change in a document with shadow trees can signal slots (slotchange).
+    if (this.#shadowRootCount !== 0 && !this.#slotChangesQueued) {
+      this._queueSlotChanges();
     }
     // A change can leave the focused element unfocusable (focus fixup).
     if (this.#activeElement !== null && !this.#focusFixupQueued) {

@@ -221,6 +221,9 @@ function deleteTransients(document: Document, id: number): void {
 let pendingObservers: MutationObserver[] = [];
 let deliveryQueued = false;
 let observersCreated = 0;
+// The DOM Standard's signal slots: per document with signaled slots, a step that takes them
+// before the observers are called back and returns what fires their slotchange events after.
+let slotChangeSteps: (() => (() => void) | null)[] = [];
 // Records an operation holds back to queue in another order (see characterDataRecordsFirst).
 let heldRecords: { observer: MutationObserver; record: MutationRecord }[] | null = null;
 
@@ -442,10 +445,34 @@ export class MutationObserver {
   }
 }
 
+/**
+ * Queues a mutation observer microtask that runs `take`, a document's signal slots step (see
+ * slotChangeSteps), unless one is queued.
+ */
+export function queueSlotChangeSteps(take: () => (() => void) | null): void {
+  slotChangeSteps.push(take);
+  if (!deliveryQueued) {
+    deliveryQueued = true;
+    queueMicrotask(notifyMutationObservers);
+  }
+}
+
 function notifyMutationObservers(): void {
   deliveryQueued = false;
   const observers = pendingObservers;
   pendingObservers = [];
+  // Slots signaled from here on, by the callbacks, fire at the next checkpoint.
+  let fireSlotChanges: (() => void)[] | null = null;
+  if (slotChangeSteps.length > 0) {
+    const steps = slotChangeSteps;
+    slotChangeSteps = [];
+    for (const step of steps) {
+      const fire = step();
+      if (fire !== null) {
+        (fireSlotChanges ??= []).push(fire);
+      }
+    }
+  }
   // A record queued during a callback makes its observer pending again, for the next
   // checkpoint, even one still to be called back in this one.
   for (const observer of observers) {
@@ -453,6 +480,11 @@ function notifyMutationObservers(): void {
   }
   for (const observer of observers) {
     observer._deliver();
+  }
+  if (fireSlotChanges !== null) {
+    for (const fire of fireSlotChanges) {
+      fire();
+    }
   }
 }
 

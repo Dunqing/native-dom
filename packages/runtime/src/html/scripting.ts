@@ -15,7 +15,12 @@ import { VALID_REFERRER_POLICIES } from "../html-constants.js";
 import { toggleBooleanAttribute } from "../html-helpers.js";
 import { fragmentFromHtml, markupFromNullable } from "../html-fragment.js";
 import type { NodeId } from "../node-id.js";
-import { clearManualSlotAssignment, manualSlotForNode, setManualSlotAssignment } from "../slots.js";
+import {
+  clearManualSlotAssignment,
+  manualSlotForNode,
+  setManualSlotAssignment,
+  signalSlotChanges
+} from "../slots.js";
 
 export class HTMLSlotElement extends HTMLElement {
   declare onslotchange: ((event: Event) => unknown) | null;
@@ -30,7 +35,20 @@ export class HTMLSlotElement extends HTMLElement {
     setAttributeOf(this, "name", String(value));
   }
 
-  assign(...nodes: Node[]): void {
+  assign(...assigned: Node[]): void {
+    // An ordered set: the first of repeated nodes wins.
+    const nodes = assigned.length > 1 ? [...new Set(assigned)] : assigned;
+    // The slots whose assigned nodes this call can change, which then get slotchange: this
+    // one and those the nodes were assigned to.
+    const slots: HTMLSlotElement[] = [this];
+    for (const node of nodes) {
+      const previous = manualSlotForNode(node);
+      if (previous !== undefined && !slots.includes(previous)) {
+        slots.push(previous);
+      }
+    }
+    const before = slots.map((slot) => slot.assignedNodes());
+    const previousList = this.#manualAssignedNodes;
     for (const node of this.#manualAssignedNodes) {
       clearManualSlotAssignment(node, this);
     }
@@ -38,6 +56,21 @@ export class HTMLSlotElement extends HTMLElement {
     for (const node of nodes) {
       setManualSlotAssignment(node, this);
     }
+    const differ = (left: readonly Node[], right: readonly Node[]) =>
+      left.length !== right.length || left.some((node, at) => node !== right[at]);
+    // Chromium (158) also signals this slot when its list of manually assigned nodes
+    // changes, even with nodes another host holds; the DOM Standard compares assigned nodes.
+    const changed = slots.filter(
+      (slot, index) =>
+        (slot === this && differ(previousList, nodes)) ||
+        differ(before[index]!, slot.assignedNodes())
+    );
+    // In tree order, as the DOM Standard's assign slottables for a tree signals them.
+    if (changed.length > 1) {
+      // Node.DOCUMENT_POSITION_FOLLOWING
+      changed.sort((a, b) => (a.compareDocumentPosition(b) & 4 ? -1 : 1));
+    }
+    signalSlotChanges(this._document, changed);
   }
 
   assignedNodes(options: { flatten?: boolean } = {}): Node[] {
@@ -47,6 +80,13 @@ export class HTMLSlotElement extends HTMLElement {
     }
     return nodes.flatMap((node) =>
       node instanceof HTMLSlotElement ? node.assignedNodes({ flatten: true }) : [node]
+    );
+  }
+
+  /** @internal Whether children of `host` are manually assigned to this slot. */
+  _hasManualNodesOf(host: Element): boolean {
+    return this.#manualAssignedNodes.some(
+      (node) => node.parentNode === host && manualSlotForNode(node) === this
     );
   }
 
