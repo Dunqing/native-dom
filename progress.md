@@ -929,3 +929,4 @@
 - 2026-12-08 23:07 r8 (dispatcher): started t475 (session_018ogydZa6ikKBkjLydDdxLw). Running t474, t468, t475 (3/3); next t476, t469, t462.
 - 2026-12-08 23:12 r8 (dispatcher): review t468 done (0 must-fix, 1 minor -> backlog.md). Claimed t476.
 - 2026-12-08 23:13 r8 (dispatcher): started t476 (session_018ogydYHXYFRSbfKnKtdNGi). Running t474, t475, t476 (3/3); next t469, t462.
+- 2026-12-08 23:23 r8 (dispatcher): t474 landed (see result; main log above). Claimed review t469.
