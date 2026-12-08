@@ -1,0 +1,19 @@
+{
+  "task": "t474",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "a4aeb6f fix(native-core): skip moved siblings in a removal's old links (on 5f93e0a)",
+  "gate": "pass on ca1d4e5+fix: full AGENTS.md gate (incl. layout build + package tests), native-core-layout and native-core-package jobs, release:packages:pack. One flake in the layout package tests (runtime animations.test.ts 'keeps the timeline's time through a frame's callbacks': 2.27e-13 vs 0), passed 5/5 rerun alone, unrelated. Rebased onto 5f93e0a (jest-environment only): fmt + stylo Rust tests (134 pass) rechecked.",
+  "wpt": "css/selectors on the release binding: 4608/5988 subtests, 0 unexpected failures.",
+  "summary": "Cause as the brief said: a node removed (or reordered) without moving walks OldLinks whose prev/next could be a sibling that moved to another parent in the same flush, so Stylo's sibling walk reached a node under another parent ('Should be siblings'). OldLinks are now built after the moved set and point to the nearest old siblings that neither moved nor were freed (a freed neighbour used to end the walk). Brief repro via the runtime: debug layout binding no longer panics; debug and release both give before 0,0,5,16,0,5,5 / after 0,0,0,16,0,0,0 (root,b,d1,p,span,d6,last; p is its UA 16px), Chromium's values. Regression tests: has_removal_skips_old_siblings_that_moved (the brief's case), has_removal_skips_earlier_and_adjacent_old_siblings_that_moved (moved sibling right after the anchor; two adjacent moved siblings; both panic on main), has_removal_skips_freed_old_siblings. /code-review medium: 4 nits, all addressed (comment, skip lists without removals, extra cases, freed-neighbour test).",
+  "fuzz": "Committed Rust style fuzz passes. Probe (not committed): fuzz CSS plus `.b:has(+ .a) ~ *`, one process per seed 1..300, moves and mutations, main vs fix: identical results; the fuzz doesn't reach this shape on either side.",
+  "new_findings": [
+    "Pre-existing on main ca1d4e5 (same with and without this fix; one process per seed, 60 steps, FUZZ_SEED=N FUZZ_STEPS=60 FUZZ_MOVES=1 fuzz_one_seed --ignored): moves seed 191 keeps `div:has(slot) i` font-size 8px on a moved <i class=a> (reproduces with the committed fuzz CSS unchanged); moves seed 239 keeps `.a:has(.b)` underline on #root; mutations seed 273 misses `section:has(p:empty)` column-count 2 (239/273 seen with the probe rule added; not checked without it). Incremental vs full restyle mismatches, not panics."
+  ],
+  "gotchas": [
+    "A fresh container's pnpm -w test fails in jest-environment until pnpm -w build runs (known AGENTS.md gotcha).",
+    "The auto-mode classifier refused a force-push of the worker's own wip branch; I used follow-up wip commits and squashed when landing."
+  ],
+  "wip_branch": "wip/perf-2-t474",
+  "branches_to_delete": ["wip/perf-2-t474"]
+}
