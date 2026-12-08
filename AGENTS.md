@@ -57,11 +57,13 @@ configuration files, the `workspace` job also runs `pnpm -w release:packages:pac
 Not part of the gate. Run one only when the change can affect it, once per batch of
 related fixes, and before pushing, not after:
 
-- WPT: `pnpm --filter @native-dom/bench wpt`, for changes to spec-defined DOM or CSS
-  behavior. Before landing, run the full manifest, or every folder the change can reach (a
-  runtime change to elements, events or custom elements reaches most of them): a
-  per-folder run misses regressions elsewhere, and `report.json` mixes folders from
-  different runs, so a file can stay green in it long after it broke.
+- WPT: `pnpm --filter @native-dom/bench wpt`, for changes meant to change spec-defined DOM
+  or CSS behavior. A change that keeps behavior (an optimization, a refactor, a different
+  internal storage) doesn't need it: the gate's tests cover it. Choose the folders by what
+  the change touches: the full manifest only when a behavior change reaches most folders (a
+  runtime change to elements, events or custom elements does), otherwise every folder it
+  can reach. `report.json` mixes folders from different runs, so a file can stay green in
+  it long after it broke.
 - happy-dom upstream compatibility: `pnpm -w compat:happy-dom:upstream`, for changes to
   runtime DOM APIs.
 - Frame and event-loop timing: changes to `requestAnimationFrame`, microtask
