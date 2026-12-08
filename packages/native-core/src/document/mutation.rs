@@ -370,6 +370,139 @@ impl DocumentStore {
         Ok(clone)
     }
 
+    /// Copies `source_id` from another store into this one, unattached, for `importNode`
+    /// (a clone) or `adoptNode` (`adopt`). A clone copies what [`Self::clone_node`] does:
+    /// the node, and with `deep` its descendants and template contents, each element
+    /// starting undefined when its name has no definition here. An adoption moves the whole
+    /// subtree: template contents and shadow roots always, and each node's custom element,
+    /// custom state and form control state as they were.
+    ///
+    /// Pairs each source node that JavaScript may hold (a wrapper, or a node `all_pairs`
+    /// asks for) with its copy in `pairs`, in tree order, so the runtime can move or copy
+    /// what it keeps on wrappers. Returns the copy of `source_id`.
+    pub fn import_node_from(
+        &mut self,
+        source: &DocumentStore,
+        source_id: NodeId,
+        deep: bool,
+        adopt: bool,
+        all_pairs: bool,
+        pairs: &mut Vec<(NodeId, NodeId)>,
+    ) -> Result<NodeId, StoreError> {
+        if matches!(source.node(source_id)?.kind, NodeKind::Document) {
+            return Err(StoreError::InvalidNode(source_id));
+        }
+        let mut import = Import {
+            source,
+            adopt,
+            all_pairs,
+            pairs,
+        };
+        self.import_subtree(&mut import, source_id, deep || adopt)
+    }
+
+    fn import_subtree(
+        &mut self,
+        import: &mut Import<'_>,
+        source_id: NodeId,
+        deep: bool,
+    ) -> Result<NodeId, StoreError> {
+        let source = import.source;
+        let (kind, source_template_content) = cloneable_kind(&source.node(source_id)?.kind);
+        let id = self.insert_node(kind);
+        if import.all_pairs || source.may_be_held(source_id) {
+            import.pairs.push((source_id, id));
+        }
+        if source.is_cdata_section(source_id) {
+            self.cdata_sections.insert(id);
+        }
+        if let Some(target) = source.processing_instruction_target(source_id) {
+            self.processing_instructions
+                .insert(id, CompactString::from(target));
+        }
+        if let NodeKind::Element(element) = &self.node(id)?.kind {
+            let is_value = source.is_value(source_id);
+            let undefined = if import.adopt {
+                source.undefined_custom_elements.contains(&source_id)
+            } else {
+                element.namespace == ElementNamespace::Html
+                    && self.starts_undefined(&element.local_name, is_value)
+            };
+            if undefined {
+                self.undefined_custom_elements.insert(id);
+            }
+            if let Some(value) = is_value {
+                self.is_values.insert(id, value.to_owned());
+            }
+            if source.namespaced_xml_lang.contains(&source_id) {
+                self.namespaced_xml_lang.insert(id);
+            }
+            self.index_node(id);
+            if import.adopt {
+                self.adopt_element_state(source, source_id, id);
+            }
+        }
+        if let Some(source_content) = source_template_content {
+            let content = self.create_document_fragment();
+            if import.all_pairs || source.may_be_held(source_content) {
+                import.pairs.push((source_content, content));
+            }
+            self.set_template_content(id, content)?;
+            if deep {
+                self.import_children(import, content, source_content)?;
+            }
+        }
+        let source_root = if import.adopt {
+            source.shadow_root_of(source_id)
+        } else {
+            None
+        };
+        if let Some(source_root) = source_root {
+            let root = self.create_document_fragment();
+            if import.all_pairs || source.may_be_held(source_root) {
+                import.pairs.push((source_root, root));
+            }
+            self.attach_shadow_root(id, root)?;
+            self.import_children(import, root, source_root)?;
+        }
+        if deep {
+            self.import_children(import, id, source_id)?;
+        }
+        Ok(id)
+    }
+
+    fn import_children(
+        &mut self,
+        import: &mut Import<'_>,
+        parent: NodeId,
+        source_parent: NodeId,
+    ) -> Result<(), StoreError> {
+        let mut child = import.source.node(source_parent)?.first_child;
+        while let Some(source_child) = child {
+            let copy = self.import_subtree(import, source_child, true)?;
+            self.append_child(parent, copy)?;
+            child = import.source.node(source_child)?.next_sibling;
+        }
+        Ok(())
+    }
+
+    /// Copies what an adopted element keeps of its state in the store: its custom element
+    /// state, custom states (`:state()`) and form control state.
+    fn adopt_element_state(&mut self, source: &DocumentStore, source_id: NodeId, id: NodeId) {
+        if source.constructed_custom_elements.contains(&source_id) {
+            self.constructed_custom_elements.insert(id);
+        }
+        if let Some(states) = source.custom_states.get(&source_id) {
+            self.custom_states.insert(id, states.clone());
+        }
+        if let Some(state) = source.selector_form_states.get(&source_id) {
+            self.selector_form_states.insert(id, *state);
+        }
+        if let Some(state) = source.control_states.get(&source_id) {
+            self.control_states.insert(id, state.clone());
+        }
+    }
+
     pub fn replace_children_from(
         &mut self,
         parent: NodeId,
@@ -723,4 +856,12 @@ fn cloneable_kind(kind: &NodeKind) -> (NodeKind, Option<NodeId>) {
         }
         _ => (kind.clone(), None),
     }
+}
+
+/// The state of one [`DocumentStore::import_node_from`] call.
+struct Import<'a> {
+    source: &'a DocumentStore,
+    adopt: bool,
+    all_pairs: bool,
+    pairs: &'a mut Vec<(NodeId, NodeId)>,
 }

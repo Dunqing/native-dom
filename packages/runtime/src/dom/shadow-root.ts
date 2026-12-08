@@ -10,6 +10,7 @@ import { defineEventHandlerAttributes, type Event } from "../events/event.js";
 import { svgHitTest } from "../svg/geometry.js";
 import { type Animation, animationsOf } from "../animations/animations.js";
 import { isConnectedForFocus } from "../html-interaction.js";
+import { DOMException } from "../errors.js";
 import type { NodeId } from "../node-id.js";
 import { layoutHitTest } from "../layout/layout.js";
 import { HTMLLinkElement, HTMLStyleElement, SVGStyleElement } from "../index.js";
@@ -170,6 +171,11 @@ export class ShadowRoot extends DocumentFragment {
     return this.#host;
   }
 
+  /** Drops what the root cached against its old document, which its host was adopted from. */
+  _adopted(): void {
+    this.#styleSheetOwnersVersion = -1;
+  }
+
   /** Points the root at a new wrapper for its host, which an upgrade creates. */
   _setHost(host: Element): void {
     this.#host = host;
@@ -273,31 +279,12 @@ export class ShadowRoot extends DocumentFragment {
     this.innerHTML = String(html);
   }
 
-  cloneNode(deep = false): ShadowRoot {
-    const clone = new ShadowRoot(
-      this._document,
-      this._document._native.createDocumentFragment(),
-      this.host,
-      {
-        mode: this.mode,
-        clonable: this.clonable,
-        delegatesFocus: this.delegatesFocus,
-        serializable: this.serializable,
-        slotAssignment: this.slotAssignment
-      } as ShadowRootInit & {
-        clonable?: boolean;
-        delegatesFocus?: boolean;
-        serializable?: boolean;
-        slotAssignment?: "manual" | "named";
-      }
+  cloneNode(_subtree?: boolean): never {
+    // The DOM Standard's clone steps refuse a shadow root, as Chromium does.
+    throw new DOMException(
+      "Failed to execute 'cloneNode' on 'Node': ShadowRoot nodes are not clonable.",
+      "NotSupportedError"
     );
-    this._document._storeWrapper(clone._nativeId, clone);
-    if (deep) {
-      for (const child of this.childNodes) {
-        clone._appendChild(child.cloneNode(true));
-      }
-    }
-    return clone;
   }
 }
 

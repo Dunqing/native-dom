@@ -402,6 +402,12 @@ impl DocumentStore {
         self.free_slots.shrink_to_fit();
     }
 
+    /// Whether JavaScript may hold `id`: it is marked held in the link mirror, past the
+    /// mirrored range, or node freeing is off, when the runtime marks nothing.
+    pub(crate) fn may_be_held(&self, id: NodeId) -> bool {
+        !*self.node_freeing || id.index() >= SMALL_SLOTS || self.link_mirror.is_held(id.index())
+    }
+
     /// Whether JavaScript holds `id` (a wrapper or a kept id), or the store must keep it.
     fn is_held(&self, id: NodeId) -> bool {
         // Ids past the Smi range aren't mirrored, so the runtime can't mark them.

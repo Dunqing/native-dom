@@ -36,7 +36,7 @@ import { markCustomElementCandidateSubtree } from "../custom-element-candidates.
 import { type CookieEntry, cookieKey, parseDocumentCookie } from "../platform/cookies.js";
 import { DOMImplementation } from "../document-io.js";
 import { resolveUrlAgainst } from "../dom-utils.js";
-import { adoptNodeIntoDocument, importNodeIntoDocument } from "../document-node-helpers.js";
+import { adoptNodeIntoDocument } from "../document-node-helpers.js";
 import { DOMException } from "../errors.js";
 import {
   addFormNamedProperties,
@@ -1207,13 +1207,15 @@ export class Document extends Node {
       // An Attr is cloned with its namespace, prefix and value, as the DOM standard has it.
       return new Attr(node.name, node.namespaceURI, node.value, this) as unknown as T;
     }
-    const imported = importNodeIntoDocument(this, node, deep);
-    if (!this._hasCustomElementDefinitions()) {
-      return imported as T;
+    if (node instanceof Document || node instanceof ShadowRoot) {
+      throw new DOMException(
+        `Failed to execute 'importNode' on 'Document': The node provided is a ${node instanceof Document ? "document" : "shadow root"}, which may not be imported.`,
+        "NotSupportedError"
+      );
     }
-    // Clone's upgrade reactions: the copy's custom elements, in tree order.
-    withCustomElementReactions(() => upgradeCustomElementsInSubtree(imported));
-    return this._wrap(imported._nativeId) as T;
+    // The DOM Standard's clone into this document: one native copy, from another
+    // document's store too, with the copy's upgrade reactions.
+    return node._cloneInto(this, deep, false) as T;
   }
 
   adoptNode<T extends Node>(node: T): T {
@@ -3002,6 +3004,41 @@ export class Document extends Node {
 
   _prefixFor(id: NodeId): string | null {
     return this.#prefixes.get(id) ?? null;
+  }
+
+  /** Whether any element has a name recorded here (`createElementNS` and the like). */
+  _hasRecordedElementNames(): boolean {
+    return this.#localNames.size > 0;
+  }
+
+  /**
+   * Records, for the copies `importNodeFrom` made from `source`'s store, the names `source`
+   * recorded for the originals. `pairs` holds every copied node's ids, after the root copy's.
+   */
+  _copyImportedElementNames(source: Document, pairs: readonly NodeId[]): void {
+    for (let index = 1; index < pairs.length; index += 2) {
+      const names = source._recordedElementName(pairs[index]);
+      if (names === undefined) {
+        continue;
+      }
+      const copy = pairs[index + 1];
+      this.#localNames.set(copy, names.localName);
+      this.#namespaces.set(copy, names.namespaceURI);
+      if (names.prefix !== null) this.#prefixes.set(copy, names.prefix);
+    }
+  }
+
+  _recordedElementName(
+    id: NodeId
+  ): { localName: string; namespaceURI: string | null; prefix: string | null } | undefined {
+    const localName = this.#localNames.get(id);
+    return localName === undefined
+      ? undefined
+      : {
+          localName,
+          namespaceURI: this.#namespaces.get(id) ?? null,
+          prefix: this.#prefixes.get(id) ?? null
+        };
   }
 
   _copyClonedElementNames(source: NodeId, clone: NodeId, deep: boolean): void {

@@ -71,6 +71,16 @@ decision.
   A processing instruction serializes as `<?target data?>` in HTML too, as Chromium
   does, where the HTML Standard writes `<?target data>` (Chromium-specific, in
   `serializer.rs`).
+- **Copies across documents are native.** Each document has its own store.
+  `importNode` and `adoptNode` from another document copy the subtree with one call
+  (`importNodeFrom`), which returns the ids of the source nodes JavaScript may hold
+  with their copies', so the runtime copies clone state, or moves wrappers on
+  adoption, for wrapped nodes only. Adoption copies shadow trees, template contents
+  and per-node state (custom element and custom states, form control state); the
+  old copy is freed with the old document's wrappers (`node-lifetime.md`). Within a
+  document, `importNode` is `cloneNode`. 2026-12-08 (t332): the JavaScript
+  node-by-node copy this replaces took about 18 µs per node and kept 200-260 B of JS
+  heap per imported node.
 
 The record (`NodeSlot`) is 80 bytes, from 208; `document::tests` asserts the
 sizes and `zero_alloc_tests` that creating elements and short text and setting

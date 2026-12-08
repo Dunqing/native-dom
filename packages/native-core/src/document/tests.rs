@@ -1797,3 +1797,53 @@ fn processing_instructions_keep_their_kind_through_clones_and_serialization() {
         "<?x y z?>"
     );
 }
+
+#[test]
+fn import_node_from_copies_a_subtree_from_another_store() {
+    let mut source = DocumentStore::new();
+    let host = source.create_element("x-host");
+    source.set_attribute(host, "id", "h").unwrap();
+    let root = source.create_document_fragment();
+    source.attach_shadow_root(host, root).unwrap();
+    let inner = source.create_element("b");
+    source.append_child(root, inner).unwrap();
+    let instruction = source.create_processing_instruction("t", "d");
+    source.append_child(host, instruction).unwrap();
+    let template = source.create_element("template");
+    source.ensure_template_content(template);
+    let content = source.template_content(template).unwrap().unwrap();
+    let in_content = source.create_text("in");
+    source.append_child(content, in_content).unwrap();
+    source.append_child(host, template).unwrap();
+
+    // A clone leaves the shadow root behind and pairs only what `all_pairs` asks for.
+    let mut target = DocumentStore::new();
+    let mut pairs = Vec::new();
+    let clone = target
+        .import_node_from(&source, host, true, false, true, &mut pairs)
+        .unwrap();
+    assert_eq!(target.shadow_root_of(clone), None);
+    assert_eq!(target.elements_by_id("h"), vec![clone]);
+    let children = target.children(clone).unwrap();
+    assert_eq!(target.node_type(children[0]).unwrap(), 7);
+    let cloned_content = target.template_content(children[1]).unwrap().unwrap();
+    assert_eq!(target.children(cloned_content).unwrap().len(), 1);
+    assert_eq!(pairs.first(), Some(&(host, clone)));
+    assert_eq!(pairs.len(), 5);
+
+    // A shallow clone copies the node alone, and its template's contents stay empty.
+    let shallow = target
+        .import_node_from(&source, template, false, false, false, &mut Vec::new())
+        .unwrap();
+    let shallow_content = target.template_content(shallow).unwrap().unwrap();
+    assert!(target.children(shallow_content).unwrap().is_empty());
+
+    // An adoption takes the shadow tree along.
+    let adopted = target
+        .import_node_from(&source, host, false, true, false, &mut Vec::new())
+        .unwrap();
+    let adopted_root = target.shadow_root_of(adopted).unwrap();
+    assert_eq!(target.shadow_host_of(adopted_root), Some(adopted));
+    assert_eq!(target.children(adopted_root).unwrap().len(), 1);
+    assert_eq!(target.children(adopted).unwrap().len(), 2);
+}

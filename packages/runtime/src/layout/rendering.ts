@@ -275,6 +275,15 @@ export function noteShadowRootForStyle(root: ShadowRoot): void {
   shadowRoots.attached++;
 }
 
+/**
+ * Registers `root`, whose host was just adopted into another document, with its new
+ * document's style engine; the old document drops it at its next push.
+ */
+export function noteShadowRootAdopted(root: ShadowRoot): void {
+  styloPushedShadowSheets.delete(root);
+  noteShadowRootForStyle(root);
+}
+
 /** A Document or ShadowRoot: its adopted sheets, without the Proxy scripts see. */
 interface AdoptedSheetsOwner {
   _adoptedSheets(): readonly CSSStyleSheet[];
@@ -292,7 +301,8 @@ function pushShadowSheets(
   }
   for (const reference of shadowRoots.roots) {
     const root = reference.deref();
-    if (root === undefined) {
+    if (root === undefined || root.ownerDocument !== document) {
+      // Collected, or adopted into another document with its host.
       shadowRoots.roots.delete(reference);
       continue;
     }

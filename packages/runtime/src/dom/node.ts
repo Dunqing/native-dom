@@ -1266,18 +1266,46 @@ export class Node extends EventTarget {
 
   cloneNode(subtree = false): Node {
     // IDL boolean: cloneNode(1) and cloneNode("") convert, as in browsers.
-    const deep = Boolean(subtree);
+    return this._cloneInto(this._document, Boolean(subtree), true);
+  }
+
+  /**
+   * The DOM Standard's clone of this node into `document`: cloneNode() and importNode().
+   * The store copies the tree, in one native call across documents too; the clone steps
+   * then copy what only wrappers keep, for wrapped source nodes alone. `cloneNode` says
+   * whether a copy made in template contents stays un-upgraded, as cloneNode()'s does.
+   */
+  _cloneInto(document: Document, deep: boolean, cloneNode: boolean): Node {
     flushPendingElementInit(this);
-    const cloneId = this._document._native.cloneNode(this._id, deep);
-    this._document._copyClonedElementNames(this._id, cloneId, deep);
-    const document = this._document;
+    const source = this._document;
+    let cloneId: NodeId;
+    // Source and copy ids of the wrapped source nodes, after the copy's id, across documents.
+    let pairs: readonly NodeId[] | null = null;
+    if (document === source) {
+      cloneId = source._native.cloneNode(this._id, deep);
+      source._copyClonedElementNames(this._id, cloneId, deep);
+    } else {
+      const allPairs = source._hasRecordedElementNames();
+      const imported = document._native.importNodeFrom(
+        source._native,
+        this._id,
+        deep,
+        false,
+        allPairs
+      );
+      cloneId = imported[0];
+      if (allPairs) {
+        document._copyImportedElementNames(source, imported);
+      }
+      pairs = imported;
+    }
     // The copy's custom elements are created un-upgraded, then upgraded by
     // clone's upgrade reactions before cloneNode() returns.
     document._customElementConstructionSuppressed++;
     let clone: Node;
     try {
       clone = document._wrap(cloneId);
-      copyCloneState(this, clone, Boolean(deep));
+      copyCloneState(this, clone, deep, pairs);
     } finally {
       document._customElementConstructionSuppressed--;
     }
@@ -1287,11 +1315,11 @@ export class Node extends EventTarget {
     if (!document._hasCustomElementDefinitions()) {
       return clone;
     }
-    if (document._native.isInTemplateContents(this._id)) {
+    if (cloneNode && source._native.isInTemplateContents(this._id)) {
       // A copy made in template contents belongs to its inert document, which has no
       // registry: its elements stay un-upgraded until inserted where one applies, as in
       // Chromium (the store keeps template contents in the main document; design note in
-      // docs/design/custom-elements.md).
+      // docs/design/custom-elements.md). importNode() copies into its own document.
       wrapCustomElementCandidatesUnupgraded(clone);
       return clone;
     }

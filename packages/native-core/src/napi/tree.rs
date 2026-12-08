@@ -428,6 +428,49 @@ impl NativeDocument {
         Ok(encode_node_id(clone))
     }
 
+    /// Copies `node_id` of `source`, another document's store, into this one for
+    /// `importNode` (`adopt` false: a clone, descendants with `deep`) or `adoptNode`
+    /// (`adopt` true: the whole subtree, shadow roots included). Returns the copy's id,
+    /// then a source id and its copy's id for each node JavaScript may hold (every node
+    /// with `all_pairs`), in tree order.
+    #[napi]
+    pub fn import_node_from(
+        &mut self,
+        env: Env,
+        source: &NativeDocument,
+        node_id: i64,
+        deep: bool,
+        adopt: bool,
+        all_pairs: bool,
+    ) -> Result<Vec<i64>> {
+        if std::ptr::eq(&self.store, &source.store) {
+            return Err(napi::Error::from_reason(
+                "importNodeFrom needs another document's store",
+            ));
+        }
+        self.reclaim_detached(&env);
+        let mut pairs = Vec::new();
+        let copy = self
+            .store
+            .import_node_from(
+                &source.store,
+                decode_node_id(node_id)?,
+                deep,
+                adopt,
+                all_pairs,
+                &mut pairs,
+            )
+            .map_err(to_napi_error)?;
+        self.store.note_created(copy);
+        let mut result = Vec::with_capacity(1 + pairs.len() * 2);
+        result.push(encode_node_id(copy));
+        for (source_id, id) in pairs {
+            result.push(encode_node_id(source_id));
+            result.push(encode_node_id(id));
+        }
+        Ok(result)
+    }
+
     #[napi]
     pub fn clear_children(&mut self, node_id: i64) -> Result<()> {
         self.store
