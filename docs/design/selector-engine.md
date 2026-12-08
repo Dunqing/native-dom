@@ -92,7 +92,13 @@ Chromium keeps the most recently inserted selected option, which needs the inser
 steps: of two parsed `<option selected>` Chromium selects the second, and disabling the
 selected option or inserting one before it moves the selection here and not in Chromium
 (t251 M2). The first is right for a selected option inserted before the others, which
-WPT's `option-selectedness-wrapper.html` checks. `:target` is set when the fragment changes or a style read
+WPT's `option-selectedness-wrapper.html` checks. Selecting an option (the `selected`,
+`selectedIndex` and `value` setters) unselects only the options whose selectedness is set
+now; an option left untouched keeps following its `selected` attribute, as an option whose
+dirtiness is false does. Each select's option list is cached per tree version and its
+selected index per mutation version: a selectedness or checkedness change advances the
+mutation and style versions (`:checked`), not the tree version, so tree-keyed caches
+(option lists, `treeOnly` collections, text contents) survive it. `:target` is set when the fragment changes or a style read
 finds it stale (`Document._syncSelectorTargetForStyle`). `:user-valid` and `:user-invalid`
 never match (`stylo-servo-gaps.md`).
 

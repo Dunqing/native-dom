@@ -103,7 +103,9 @@ export function syncSelectorFormState(element: HTMLElement): void {
       state.selected
     )
   ) {
-    document._bumpMutationVersion();
+    // Style-relevant (:checked), but not a tree change: tree-keyed caches (option lists,
+    // treeOnly collections, text contents) stay valid.
+    document._bumpMutationVersion(true, false);
   }
 }
 

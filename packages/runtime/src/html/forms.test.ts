@@ -1,10 +1,11 @@
-import { describe, expect, it } from "vite-plus/test";
+import { describe, expect, it, onTestFinished } from "vite-plus/test";
 import {
   Element,
   Event,
   HTMLButtonElement,
   HTMLDataListElement,
   HTMLElement,
+  HTMLFieldSetElement,
   HTMLFormElement,
   HTMLIFrameElement,
   HTMLInputElement,
@@ -2120,22 +2121,23 @@ it("matches Chromium on stepping, valueAs setters, color, reset and readonly edg
 });
 
 it("reads a select's options once per tree change for option loops", () => {
+  // Native calls are counted only for documents made while stats are on.
+  resetRuntimeStats(true);
+  onTestFinished(() => {
+    resetRuntimeStats(false);
+  });
   const window = new Window(
     `<select id="s">${Array.from({ length: 50 }, (_, i) => `<option value="v${i}">o${i}</option>`).join("")}</select>`
   );
   const select = window.document.getElementById("s") as HTMLSelectElement;
   const options = [...select.options!] as HTMLOptionElement[];
   resetRuntimeStats(true);
-  try {
-    // React's updateOptions and Testing Library's selected-option checks.
-    expect(options.filter((option) => option.selected)).toEqual([options[0]]);
-    expect(options.map((option) => option.index)).toEqual(options.map((_, i) => i));
-    expect(select.selectedIndex).toBe(0);
-    expect(select.value).toBe("v0");
-    expect(getRuntimeStats().nativeCalls.optionElementIds ?? 0).toBeLessThanOrEqual(1);
-  } finally {
-    resetRuntimeStats(false);
-  }
+  // React's updateOptions and Testing Library's selected-option checks.
+  expect(options.filter((option) => option.selected)).toEqual([options[0]]);
+  expect(options.map((option) => option.index)).toEqual(options.map((_, i) => i));
+  expect(select.selectedIndex).toBe(0);
+  expect(select.value).toBe("v0");
+  expect(getRuntimeStats().nativeCalls.optionElementIds ?? 0).toBeLessThanOrEqual(1);
 
   // Each kind of change is seen by the next read.
   options[3].selected = true;
@@ -2171,23 +2173,70 @@ it("leaves unselected siblings free to follow a later selected attribute", () =>
 });
 
 it("syncs a form's named properties once per mutation for repeated elements reads", () => {
+  // Native calls are counted only for documents made while stats are on.
+  resetRuntimeStats(true);
+  onTestFinished(() => {
+    resetRuntimeStats(false);
+  });
   const window = new Window(
     `<form id="f">${Array.from({ length: 20 }, (_, i) => `<input name="n${i}">`).join("")}</form>`
   );
   const form = window.document.getElementById("f") as HTMLFormElement;
   expect(form.elements!.length).toBe(20);
   resetRuntimeStats(true);
-  try {
-    for (let i = 0; i < 10; i++) {
-      expect(form.length).toBe(20);
-    }
-    expect(getRuntimeStats().nativeCalls.formControlNames ?? 0).toBe(0);
-  } finally {
-    resetRuntimeStats(false);
+  for (let i = 0; i < 10; i++) {
+    expect(form.length).toBe(20);
   }
+  expect(getRuntimeStats().nativeCalls.formControlNames ?? 0).toBe(0);
   const input = form.elements![3] as HTMLInputElement;
   input.name = "renamed";
   expect([form.elements!.length, "renamed" in form, "n3" in form]).toEqual([20, true, false]);
   input.remove();
   expect([form.elements!.length, "renamed" in form]).toEqual([19, false]);
+});
+
+it("keeps tree-keyed lists across selectedness changes and updates them on tree changes", () => {
+  // Native calls are counted only for documents made while stats are on.
+  resetRuntimeStats(true);
+  onTestFinished(() => {
+    resetRuntimeStats(false);
+  });
+  const window = new Window(
+    '<fieldset id="f"><input id="c" type="checkbox"><select id="s"><option id="a">A<option id="b">B</select></fieldset>'
+  );
+  const { document } = window;
+  const fieldset = document.getElementById("f") as HTMLFieldSetElement;
+  const select = document.getElementById("s") as HTMLSelectElement;
+  const checkbox = document.getElementById("c") as HTMLInputElement;
+  const elements = fieldset.elements;
+  const options = select.options!;
+  expect([elements.length, options.length]).toEqual([2, 2]);
+  resetRuntimeStats(true);
+  // checked and selected change :checked, not the tree: the lists aren't read again.
+  checkbox.checked = true;
+  (options[1] as HTMLOptionElement).selected = true;
+  expect([
+    elements.length,
+    options.length,
+    select.selectedIndex,
+    document.body.textContent
+  ]).toEqual([2, 2, 1, "AB"]);
+  expect(getRuntimeStats().nativeCalls.optionElementIds ?? 0).toBe(0);
+  const option = document.createElement("option");
+  option.textContent = "C";
+  select.append(option);
+  fieldset.append(document.createElement("textarea"));
+  expect([elements.length, options.length, options[2], select.selectedIndex]).toEqual([
+    3,
+    3,
+    option,
+    1
+  ]);
+  option.selected = true;
+  checkbox.checked = false;
+  expect([
+    select.selectedIndex,
+    document.body.textContent,
+    document.querySelectorAll(":checked").length
+  ]).toEqual([2, "ABC", 1]);
 });
