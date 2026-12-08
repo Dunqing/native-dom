@@ -1,0 +1,25 @@
+{
+  "task": "t444",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "278c9554",
+  "commits": [
+    "b4f4c662 perf(native-core): keep the layout across child-list changes in detached trees",
+    "278c9554 perf(runtime): read only display when checking for an inline box"
+  ],
+  "wip_branch": "wip/perf-2-t444",
+  "finding": "positive",
+  "gate": "Full AGENTS.md gate plus the native-core-layout and native-core-package job commands and release:packages:pack passed on 661a5b24 (rebased on d460d228, which brought in t445's layout changes). The rebase onto d01a2e38 brought 4 commits touching none of the changed files; the lighter recheck passed (fmt, check, typecheck, build, runtime tests 880 passed + 71 skipped without layout and 951/951 with a layout binding, cargo test --features layout 369 passed). /code-review medium on the diff: no must-fix; nits fixed (layout_version field doc, design note in docs/design/incremental-layout.md, clock-sync comment).",
+  "summary": "B:R1-11 fixed: a child-list or text change in a detached tree no longer re-lays out the document. native-core's layout_version advances only for connected trees, and layout_flush keeps the style version it last laid out with while the store logged no other style change (new rendered_style_changes counter; read flags skip the connectedness walk). Detached appendChild then getBoundingClientRect on a 9,000-box page: 3.6-4.5 ms to 9.6 us (release+layout, against d460d228; 8.4 ms to 9.6 us against f4ee240). E:LY06 in part: isInlineBox and clampScrollRange read only the values they need: clientWidth 540-554 to 401-432 ns, scrollHeight 477-535 to 378-424 ns. Screen (base f4ee240 vs head, 3 runs): no row changed. Child-list paths that gained the walk (9k-node detached build, connected innerHTML + read, 2k connected appends): within noise. Browser mode, base d460d228 vs head 661a5b24, 2 rotated single runs: Vuetify 1433/1491 on both sides, wall 111.3/113.7 s vs 112.5/114.5 s; bits-ui head 1610/1620 in both runs, base 1609 and 1610, wall 29.9/29.3 s vs 33.1 (first run in a fresh root)/30.0 s. Peak PSS not measured with the tree-PSS scripts: the change adds two u64s and two Cell<bool>s per store and one Option<(f64, u64)> per NativeDocument. WPT not run (behavior-preserving, decisions 2026-12-08 ~17:25); element-plus not run (no rAF, timer, observer or scroll-step change).",
+  "not_done": "Left for follow-up tasks (one finding per worker): E:LY08 (cached geometry reads redo layoutBindingFor's flush checks; offsetWidth 164-181 ns against the 60 ns target; renderInputs still process-wide); E:LY06 remainder (offsetTop and offsetParent 800-900 ns, computedStyleFor per ancestor); E:LY07 (the scrollTop read is already 16-19 ns on main, so its done condition holds; scrollTo and scrollIntoView reclamping through layoutDocumentSize not re-measured); E:LY22 (IntersectionObserver recomputes every target after each style-relevant mutation in any window).",
+  "follow_ups": [
+    "Pre-existing: CSS animation controls (finish, cancel, pause, seek through stylo_control_css_animation and stylo_hold_css_animation) restyle with RESTYLE_SELF and time_dirty but log nothing and count no restyle once the animation no longer ticks, so the native layout key doesn't change and geometry can stay stale until another rendered change (the runtime bumps only its JS renderInputs). Fix: count those in stats.restyles or in the store's rendered_style_changes.",
+    "From the first /code-review run, which reviewed main's recent commits instead of this diff (not verified by this worker): forms.ts:812 formNamedPropertiesSynced keeps {document} and leaks an adopted form's old document (8ad012f8 moved the other caches to document._serial); select-options.ts:47 an option unselected by a sibling is marked dirty, so a later selected attribute is ignored; select-options.ts:8 uses closest('select') instead of ownerSelectOf (pre-existing); editing.ts:504 trimHistory rescans the whole undo stack per keystroke (nit).",
+    "Vuetify browser mode fails 58 of 1491 tests on both d460d228 and 661a5b24 in this container; not investigated."
+  ],
+  "gotchas": [
+    "pnpm -w build replaces the release layout binding with a release build without layout; rebuild with napi build --release --features layout before microbenchmarks.",
+    "A base worktree with its own CARGO_TARGET_DIR took about 6 minutes cold, pnpm install included.",
+    "The screen has no probe for detached-tree mutations, so this win shows only in the t252 repro (research/audit/2026-12-03-t252/r1/p33-detached-invalidates.mjs)."
+  ]
+}
