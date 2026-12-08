@@ -1,3 +1,5 @@
+import { setFlagsFromString } from "node:v8";
+import { runInNewContext } from "node:vm";
 import { expect, it, vi } from "vite-plus/test";
 import {
   Event,
@@ -1296,5 +1298,37 @@ it("starts no CSS transitions for script animations' values, as Chromium 158", a
   await sleep(50);
   expect(style.opacity).toBe("1");
   expect(events).toEqual([]);
+  window.close();
+});
+
+it("collects a removed element whose finished fill-forwards animation was listed", async () => {
+  // base-ui-solid's ScrollArea test (Chromium 158 collects the target): another animation
+  // stays paused, a style read lists both, and no style read follows the removal.
+  setFlagsFromString("--expose-gc");
+  const gc = runInNewContext("gc") as () => void;
+  setFlagsFromString("--no-expose-gc");
+  const window = new Window();
+  const { document } = window;
+  function animateAndRemove(): WeakRef<HTMLElement> {
+    const target = document.createElement("div");
+    const pausedTarget = document.createElement("div");
+    document.body.append(target, pausedTarget);
+    for (const element of [target, pausedTarget]) {
+      element.animate({ opacity: [0, 1] }, { duration: 1000, fill: "forwards" }).pause();
+    }
+    expect(window.getComputedStyle(target).opacity).toBe("0");
+    target.getAnimations()[0].finish();
+    expect(window.getComputedStyle(target).opacity).toBe("1");
+    target.remove();
+    return new WeakRef(target);
+  }
+  const reference = animateAndRemove();
+  for (let round = 0; round < 6; round++) {
+    document._sweepDetachedWrappers();
+    gc();
+    await new Promise((resolve) => setTimeout(resolve, 1));
+  }
+  expect(reference.deref()).toBeUndefined();
+  expect(document.body.firstElementChild?.getAnimations()[0].playState).toBe("paused");
   window.close();
 });

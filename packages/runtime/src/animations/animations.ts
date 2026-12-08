@@ -1183,9 +1183,11 @@ interface TrackedAnimations {
   last: number;
   /**
    * The animations whose keyframe effects target a connected element and no
-   * pseudo-element, in composite order, as of `treeVersion` and `version`.
+   * pseudo-element, in composite order, as of `treeVersion` and `version`. Held weakly
+   * like `set`: the list outlives the tree it was made for until the next style read,
+   * and a removed element must not wait for that read to be collected.
    */
-  candidates: Animation[] | null;
+  candidates: WeakRef<Animation>[] | null;
   treeVersion: number;
   version: number;
 }
@@ -2282,7 +2284,7 @@ export function forEachWebAnimationEffect(
     candidates = [];
     for (const animation of liveAnimations(tracked)) {
       if (isCandidate(animation)) {
-        candidates.push(animation);
+        candidates.push(animation._trackedRef as WeakRef<Animation>);
       }
     }
     tracked.candidates = candidates;
@@ -2290,7 +2292,13 @@ export function forEachWebAnimationEffect(
     tracked.version = trackedVersion;
   }
   let untracked = false;
-  for (const animation of candidates) {
+  for (const reference of candidates) {
+    const animation = reference.deref();
+    if (animation === undefined) {
+      // Collected with its removed target; the tree changed since, so the list is
+      // made again on the next read.
+      continue;
+    }
     if (!isRelevant(animation)) {
       // Idle, or finished without fill: it applies again only after a play or a
       // timing change, which tracks it again.
