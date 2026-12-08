@@ -1,0 +1,34 @@
+{
+ "task": "t333",
+ "attempt": 1,
+ "status": "landed",
+ "sha": "be2f4901",
+ "commits": [
+  "3f624b02 fix(native-core): list shadow-including custom element candidates; label FACEs",
+  "330120a8 fix(runtime): run custom element reactions per operation, as Chromium does",
+  "0e017bbf fix(runtime): validate define()'s extends, get() and getName() arguments",
+  "be2f4901 test(wpt): record the custom element reaction passes"
+ ],
+ "wip_branch": "wip/perf-2-t333-r2 (final, pre-squash of the two WPT commits); wip/perf-2-t333 holds earlier WIP commits (force-push refused); both for cleanup",
+ "gate": "Full AGENTS.md gate plus native-core-layout and native-core-package commands and release:packages:pack passed on the landed tree (main was 9c0c4e2 throughout, no rebase needed). WPT full manifest (release binding, no layout): 104788/120440, 0 unexpected, +33 subtests, no drops; pass-counts.json and report.json updated, 7 files left realGaps. happy-dom upstream: 0 unexpected, counts equal to main. element-plus not run: no rAF/microtask/timer/observer/scroll change. CI disabled until release, not run.",
+ "summary": [
+  "Findings reproduced on main 9c0c4e2 first. C5: p6b conn* probes now match Chromium 158 (36 probes, only fa5 differs, which is formAssociatedCallback, see follow-ups). Custom element reactions now run per [CEReactions] operation: reaction queue per element, element queue per operation (insertions, removals, markup setters, cloneNode/importNode/adoptNode, define/upgrade, form.reset), a barrier for script run as reactions/constructors; slotchange held until the operation's reactions (fixed a happy-dom ordering regression this introduced).",
+  "S2: walks use native customElementCandidateIds (now shadow-including, with is values/attributes) instead of wrapper walks; the definition is kept on the element (callbacks from it, late prototype callbacks not called), so attribute setters on non-observing elements take the fast path. Release layout bindings, base 9c0c4e2 vs head, 3 rotating rounds: 451-element subtree under one custom element append+remove 2856-3156 us -> 31-44 us (done: <50 us); setAttribute with a definition 582-762 ns -> 326-337 ns (no definition: 325-385 ns both); form.elements+FormData with a definition 3155-3208 us -> 265-296 us (med-s8).",
+  "med-c11: a clone made in template contents leaves custom elements un-upgraded (D12 default 'no' kept: no separate inert document; recorded in docs/design/custom-elements.md). Parsed elements in markup setters and connected insertions are upgraded by reactions (failed ctor keeps the prototype and reports, low-4 third item).",
+  "med-c15: formDisabled/formReset callbacks already ran on main (t214); ElementInternals.labels fixed (native-core counts form-associated custom elements as labelable); form.reset() now runs formResetCallback after built-in resets. low-4: define() validates extends (valid custom name / HTMLUnknownElement -> NotSupportedError, no lowercasing), get()/getName() argument TypeErrors.",
+  "Umbraco.UI browser mode (web-component suite), whole project, 1 warmup + 4 rotating rounds, tree peak PSS via mem-run2: pass counts 1086/1122 on all 15 runs; wall median head 22.08 s (21.8-23.0) vs base 22.50 (22.0-23.2), A/A base2 22.34 (22.1-22.4); peak PSS head 533 MB (527-536) vs base 553 (541-565), A/A 547 (537-550). Screen: only runtime dist JS +1.0% (added code)."
+ ],
+ "done_condition": "p6b conn* match Chromium: yes. 451-element subtree <50 us: yes (31-44 us). setAttribute near 251 ns: 326-337 ns (from 582-762; the no-definition baseline itself is 325-385 ns on this machine). connected-callbacks-html-fragment-parsing.html: 7/8, remaining subtest needs an XHR-fetched document the runner doesn't serve (realGap reason updated). Form-associated callback files: ElementInternals-labels passes and leaves realGaps; form-reset-callback 2/3; form-associated-callback*.html still fail because formAssociatedCallback is never called (pre-existing backlog item from t214, not in this task's findings).",
+ "gotchas": [
+  "Research mem-run2.mjs (t198/t75) samples only descendants of the command, not the command itself; with Vitest's threads pool (Umbraco.UI browser mode) it reports 0 MB. Include the root pid (one-line fix) before using it on a single-process run.",
+  "bench:browser --runs=0 doesn't create the per-suite install copy; for an A/B with copied installs, build suites/browser-<project>/node_modules by hand (copy @native-dom, link vitest, @vitest/browser-playwright, @vitest/browser) or run one real bench:browser per install.",
+  "perf-ce2's 'a definition exists' slice is bimodal depending on earlier windows in the same process (22-56 us on either side); put gc() before it or run it alone before calling a regression.",
+  "The custom element reaction scopes are entered once any registry anywhere has a definition (module flag), so a worker that defined one custom element pays a push/pop per DOM mutation afterwards; measured within noise."
+ ],
+ "follow_ups": [
+  "formAssociatedCallback (and formStateRestoreCallback) are never called: form-associated-callback*.html, form-upgrade-reactions.html, fa5 probe. Needs form owner change tracking for form-associated custom elements (insertion/removal walks now visit them as candidates; form attribute and form id changes remain).",
+  "Event listeners and scripts run during an operation (focusout during a removal) have no reaction barrier: their attribute changes' reactions run when the operation ends, not on return (recorded in docs/design/custom-elements.md).",
+  "Markup parsed into detached trees other than innerHTML (insertAdjacentHTML/outerHTML on detached elements, createContextualFragment) is still constructed when first wrapped rather than upgraded at the setter's end.",
+  "Pre-existing probe diffs left: upgrade of a clone misses attributeChangedCallback for a namespaced observed attribute (p6-ce ceLifecycle); createElement keeps attributes a failing constructor set (ceCtorReturnsOther); new HTMLElement()/undefined subclass constructors don't throw (HTMLElement-constructor.html); disabledFeatures belongs to F44 (t344)."
+ ]
+}
