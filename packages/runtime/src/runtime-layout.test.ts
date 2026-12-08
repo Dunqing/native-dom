@@ -88,6 +88,39 @@ describe.skipIf(!hasLayout)("native layout", () => {
     expect(box.offsetParent).toBe(null);
   });
 
+  it("keeps the layout across child-list changes in detached trees", () => {
+    const window = page(
+      "body { margin: 0 } p { margin: 0; height: 10px }",
+      `<div id=box style="height: 5px"></div><div id=last><p></p></div>`
+    );
+    const document = window.document;
+    const box = document.getElementById("box") as HTMLElement;
+    const last = document.getElementById("last") as HTMLElement;
+    const layouts = () =>
+      (document._native as unknown as { layoutStats(): number[] }).layoutStats()[0];
+    expect(box.offsetTop).toBe(0);
+    const before = layouts();
+    // Child lists change in trees outside the document: one never inserted, one removed.
+    const detached = document.createElement("div");
+    const kept = last.firstElementChild as HTMLElement;
+    last.remove();
+    expect([last.offsetHeight, box.offsetTop]).toEqual([0, 0]);
+    const removed = layouts();
+    expect(removed).toBeGreaterThan(before);
+    for (let i = 0; i < 3; i++) {
+      detached.appendChild(document.createElement("p"));
+      kept.append(document.createElement("p"));
+      last.append(document.createElement("p"));
+      expect(box.getBoundingClientRect().top).toBe(0);
+    }
+    expect(layouts()).toBe(removed);
+    // Inserting the trees lays out what they hold now.
+    document.body.append(detached, last);
+    expect([detached.offsetHeight, last.offsetTop, last.offsetHeight]).toEqual([30, 35, 40]);
+    expect(kept.offsetHeight).toBe(10);
+    expect(layouts()).toBeGreaterThan(removed);
+  });
+
   it("keeps each element's box apart from the next read's", () => {
     const window = page(
       "body { margin: 0 }",

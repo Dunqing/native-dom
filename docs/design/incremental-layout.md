@@ -62,6 +62,18 @@ whose inputs changed (a new available width, for example).
   viewport. `ResizeObserver` checks after mutations skip targets whose
   document's generation (and `devicePixelRatio`) is the one their size was last
   checked at, when that size came from native layout.
+- **Changes in detached trees keep the layout.** Layout lays out again when its
+  key changes: the style version the runtime passes, Stylo's full restyles, the
+  store's `layout_version` and the viewport. The runtime advances its style
+  version for every child-list change, also in a tree outside the document, and a
+  new key rebuilds the whole box tree (3.6-4.5 ms on a 9,000-box page). So
+  `layout_version` advances only for child-list and text changes in connected
+  trees, and `layout_flush` keeps the style version it last laid out with while
+  the store logged no other style change (`rendered_style_changes`). A recycled
+  row built off the document and a measuring read then cost about 10 us instead
+  of a layout; inserting the tree lays out what it holds then. Attribute changes
+  layout reads (`layout_reads_attribute`) still advance `layout_version` in a
+  detached tree.
 - **A scroll write places only the scroller's subtree.** Setting a scroll offset
   moves only the scroller's descendants (its children and the boxes it hoists):
   the next read places them again from the transform and clip the scroller's

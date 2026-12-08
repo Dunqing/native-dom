@@ -4,6 +4,7 @@ use crate::node::{
 use compact_str::CompactString;
 use html5ever::LocalName;
 use rustc_hash::{FxHashMap, FxHashSet};
+use std::cell::Cell;
 use std::fmt;
 
 /// Element ids per key (an `id`, class name, or lowercase tag name), in insertion order.
@@ -232,11 +233,25 @@ pub struct DocumentStore {
     sheet_owners: sheet_owners::SheetOwners,
     /// How many times a `slot` or `name` attribute changed, which slot assignment reads.
     slot_attribute_changes: u64,
-    /// Advances on changes layout reads outside computed styles: child lists, text
-    /// data, control values, element namespaces and the attributes in
+    /// Advances on changes layout reads outside computed styles: child lists and text
+    /// data in connected trees, control values, element namespaces and the attributes in
     /// `layout_reads_attribute`. Attribute writes no style or layout reads (`aria-*`,
-    /// `data-*`) leave it, so they keep the last layout.
+    /// `data-*`) and child-list changes in detached trees leave it, so they keep the
+    /// last layout; so does any change while layout hasn't read it since it last
+    /// advanced (`layout_version_read`).
     layout_version: u64,
+    /// Whether layout read `layout_version` since it last advanced. Until it does, the
+    /// version already differs from the one layout keyed its last layout on, so a child-list
+    /// change needs neither another advance nor the connectedness walk.
+    layout_version_read: Cell<bool>,
+    /// Advances on the style log's changes except child-list changes in detached trees,
+    /// which change no rendered style: while it stays, layout keeps the style version it
+    /// last laid out with (`NativeDocument::layout_flush`), although the runtime's style
+    /// version also advances for those changes.
+    rendered_style_changes: u64,
+    /// Whether layout read `rendered_style_changes` since it last advanced (see
+    /// `layout_version_read`).
+    rendered_style_changes_read: Cell<bool>,
     /// Style-relevant changes since Stylo last flushed.
     #[cfg(feature = "stylo")]
     pub(crate) style_log: StyleLog,
@@ -400,6 +415,9 @@ impl DocumentStore {
             sheet_owners: sheet_owners::SheetOwners::default(),
             slot_attribute_changes: 0,
             layout_version: 0,
+            layout_version_read: Cell::new(false),
+            rendered_style_changes: 0,
+            rendered_style_changes_read: Cell::new(false),
             #[cfg(feature = "stylo")]
             style_log: StyleLog::new(),
             free_slots: Vec::new(),
@@ -482,6 +500,9 @@ impl DocumentStore {
             sheet_owners: sheet_owners::SheetOwners::default(),
             slot_attribute_changes: 0,
             layout_version: 0,
+            layout_version_read: Cell::new(false),
+            rendered_style_changes: 0,
+            rendered_style_changes_read: Cell::new(false),
             #[cfg(feature = "stylo")]
             style_log: StyleLog::new(),
             free_slots: Vec::new(),
@@ -665,7 +686,7 @@ impl DocumentStore {
         } else {
             self.control_states.insert(id, state);
         }
-        self.layout_version += 1;
+        self.advance_layout_version();
         #[cfg(feature = "stylo")]
         self.note_style_state(id);
         Ok(true)
@@ -759,6 +780,7 @@ impl DocumentStore {
 
     #[cfg(feature = "stylo")]
     pub(crate) fn note_style_state(&mut self, id: NodeId) {
+        self.advance_rendered_style_changes();
         self.style_log.push(StyleChange::State(id));
     }
 
@@ -774,7 +796,19 @@ impl DocumentStore {
         if parent == self.document_node || parent == self.document_element {
             self.refresh_document_pointers();
         }
-        self.layout_version += 1;
+        // Layout and styles read only the document's trees, so a change in a detached tree
+        // keeps the last layout; inserting that tree advances the versions then. A version
+        // layout hasn't read since it last advanced needs no walk.
+        let layout_read = self.layout_version_read.get();
+        let styles_read = self.rendered_style_changes_read.get();
+        if (layout_read || styles_read) && self.is_connected(parent).unwrap_or(true) {
+            if layout_read {
+                self.advance_layout_version();
+            }
+            if styles_read {
+                self.advance_rendered_style_changes();
+            }
+        }
         #[cfg(feature = "stylo")]
         self.note_style_children(parent);
         if !self.children_stamps.is_empty() {
@@ -785,16 +819,34 @@ impl DocumentStore {
         }
     }
 
-    /// The version layout keys its cache on, with the style version (see the field).
+    /// The version layout keys its cache on, with the style version (see the field). Only
+    /// layout reads it: the read is what `layout_version_read` records.
     pub fn layout_version(&self) -> u64 {
+        self.layout_version_read.set(true);
         self.layout_version
+    }
+
+    fn advance_layout_version(&mut self) {
+        self.layout_version += 1;
+        self.layout_version_read.set(false);
+    }
+
+    /// See the field. Only layout reads it, as it reads `layout_version`.
+    pub fn rendered_style_changes(&self) -> u64 {
+        self.rendered_style_changes_read.set(true);
+        self.rendered_style_changes
+    }
+
+    fn advance_rendered_style_changes(&mut self) {
+        self.rendered_style_changes += 1;
+        self.rendered_style_changes_read.set(false);
     }
 
     /// Records an attribute change, which layout sees only through styles unless it
     /// reads the attribute itself.
     pub(crate) fn note_attribute_changed(&mut self, name: &str) {
         if layout_reads_attribute(name) {
-            self.layout_version += 1;
+            self.advance_layout_version();
         }
     }
 
@@ -816,6 +868,7 @@ impl DocumentStore {
 
     #[cfg(feature = "stylo")]
     pub(crate) fn note_style_attributes(&mut self, id: NodeId) {
+        self.advance_rendered_style_changes();
         self.style_log.push(StyleChange::Attributes(id));
     }
 
@@ -1318,7 +1371,7 @@ impl DocumentStore {
                 } else {
                     None
                 };
-                self.layout_version += 1;
+                self.advance_layout_version();
                 if namespace != ElementNamespace::Html {
                     self.undefined_custom_elements.remove(&id);
                 }

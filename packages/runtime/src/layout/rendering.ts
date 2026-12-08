@@ -1266,8 +1266,10 @@ function styloAnimationTime(document: Document): number {
  * computed-style read starts do (styloAnimationTime). Otherwise they started at the
  * clock's last time and `getAnimations()` could drop them as finished while they run
  * (t232 cause A). With styles unchanged, a flush starts nothing and the clock is left
- * where frames and style reads put it. Cached computed styles and boxes key on the style
- * version, which changed, so moving the clock needs no other invalidation.
+ * where frames and style reads put it. Cached computed styles key on the style version,
+ * which changed, and native layout counts a flush after the clock moved as a restyle
+ * while an animation moves layout (`animating_layout`), so moving the clock needs no
+ * other invalidation.
  */
 export function syncAnimationClockForFlush(document: Document): void {
   if (!document._mayAnimate && !cssomMayAnimate()) {

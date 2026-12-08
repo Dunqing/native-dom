@@ -283,6 +283,17 @@ impl NativeDocument {
             return false;
         };
         styles.flush(&mut self.store, version);
+        // The runtime's style version also advances for child-list changes in detached
+        // trees, which change no rendered style: while the store logged no other change,
+        // layout keeps the version it last laid out with.
+        let rendered = self.store.rendered_style_changes();
+        let version = match self.layout_style_version {
+            Some((last, changes)) if changes == rendered => last,
+            _ => {
+                self.layout_style_version = Some((version, rendered));
+                version
+            }
+        };
         let viewport = styles.viewport();
         self.layout
             .get_or_insert_with(|| Box::new(layout::LayoutEngine::new()))

@@ -53,6 +53,10 @@ pub struct NativeDocument {
     /// (`layout_geometry_buffer`), so a geometry read allocates nothing on either side.
     #[cfg(feature = "layout")]
     pub(super) geometry: std::rc::Rc<super::layout::GeometryBuffer>,
+    /// The style version layout last laid out with and the store's
+    /// `rendered_style_changes` then (`layout_flush`).
+    #[cfg(feature = "layout")]
+    pub(super) layout_style_version: Option<(f64, u64)>,
 }
 
 #[napi]
@@ -72,6 +76,8 @@ impl NativeDocument {
             layout: None,
             #[cfg(feature = "layout")]
             geometry: Default::default(),
+            #[cfg(feature = "layout")]
+            layout_style_version: None,
         }
     }
 
@@ -684,6 +690,8 @@ pub fn parse_html_document_native(
         layout: None,
         #[cfg(feature = "layout")]
         geometry: Default::default(),
+        #[cfg(feature = "layout")]
+        layout_style_version: None,
     };
     document.report_external_memory(&env);
     Ok(document)
