@@ -934,10 +934,6 @@
       "reason": "2 of 2 subtests fail; first: not run: harness TIMEOUT (runner timeout)"
     },
     {
-      "file": "custom-elements/reactions/Animation.html",
-      "reason": "2 of 3 subtests fail; first: assert_array_equals: lengths differ, expected array [\"attributeChanged\"] length 1, got [] length 0"
-    },
-    {
       "file": "custom-elements/reactions/CSSStyleDeclaration.html",
       "reason": "8 of 30 subtests fail; first: assert_equals: expected (string) \"border-width: 1px;\" but got (object) null"
     },

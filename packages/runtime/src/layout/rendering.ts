@@ -1,4 +1,5 @@
 import { hasAttributeOf } from "../attribute-access.js";
+import { DOMException } from "../errors.js";
 import {
   CSSStyleDeclaration,
   type NativeDeclarations,
@@ -42,9 +43,15 @@ import { afterMicrotaskCheckpoint, hostSetImmediate } from "../window/host-timer
 import {
   cssFrameSettledFinished,
   dispatchCssFinishEvents,
+  forEachWebAnimationEffect,
+  forEachWebAnimationEffectUpTo,
+  hasWebAnimations,
   setCssAnimationHost,
+  setScriptAnimationHost,
   syncCssAnimations,
-  webAnimationEffects,
+  webAnimationsVersion,
+  type Animation,
+  type KeyframeEffect,
   type NativeCssAnimation
 } from "../animations/animations.js";
 
@@ -109,11 +116,14 @@ export interface StyloBinding {
     rate: number
   ): boolean;
   // Web Animations effects: register one's easing, composite and keyframes ([offset,
-  // easing, composite, declarations, ...]), then set those in effect as [element id,
-  // effect id, directed progress, before flag, pseudo-element code, ...] (0: unchanged, 1: changed, 2: an
-  // effect is not registered).
+  // easing, composite, declarations, ...]), then set those in effect as the first
+  // `length` numbers of `effects`, [element id, effect id, directed progress, before flag,
+  // pseudo-element code, ...] (0: unchanged, 1: changed, 2: an effect is not registered).
   styloSetWebEffect(id: number, easing: string, composite: string, keyframes: string[]): boolean;
-  styloSetWebAnimations(effects: number[]): number;
+  styloSetWebAnimations(effects: Float64Array, length: number): number;
+  // The values effect `effect` gives element `id` after a flush, as declarations
+  // (commitStyles()): null when the element has no style.
+  styloWebEffectValues(id: number, effect: number, version: number): string | null;
 }
 {
   const { StyloDeclarations, StyloStyleSheet, styloSupports } = nativeCore as unknown as {
@@ -130,6 +140,7 @@ export interface StyloBinding {
   enableStyloControlTracking(() => queueMicrotask(flushStyloControls));
   enablePresentationalHintAttributes();
   enableStyloDeclarations(() => new StyloDeclarations());
+  setScriptAnimationHost(scriptAnimationHost(() => new StyloDeclarations()));
   enableStyloStyleSheets(() => new StyloStyleSheet(""));
   enableStyloSupports(styloSupports);
 }
@@ -711,57 +722,116 @@ export function styloBindingFor(element: Element): StyloBinding | null {
   return binding;
 }
 
-// Per document: the effects native-core has registered (id to signature), whether the
-// last effects it was given were none, and a version that changes with them.
-const webAnimationState = new WeakMap<
-  object,
-  { registered: Map<number, string>; empty: boolean; version: number }
->();
+// Per document: the effects native-core has registered (id to native version, and the
+// sync that last listed them), whether the last effects it was given were none, a
+// version that changes with them, and what the last sync was keyed on: when none of
+// those changed, the effects and their progress are the same and nothing is redone.
+interface WebAnimationState {
+  registered: Map<number, { version: number; listed: number }>;
+  empty: boolean;
+  version: number;
+  syncs: number;
+  buffer: Float64Array;
+  memoAnimations: number;
+  memoTree: number;
+  memoTime: number;
+  memoSheets: object | undefined;
+}
+const webAnimationState = new WeakMap<object, WebAnimationState>();
 
 /**
  * Gives native-core the Web Animations effects in effect at the animations' current
  * times, so computed styles and layout apply them. Returns a version that changes
- * whenever they change.
+ * whenever they change. With nothing changed since the last call (no animation or effect
+ * changed, no tree change, the same timeline time, the same engine), it returns at once.
  */
 function syncWebAnimations(document: Document, binding: StyloBinding): number {
   let state = webAnimationState.get(document);
-  const effects = webAnimationEffects(document);
-  if (!state) {
-    if (effects.length === 0) {
-      return 0;
-    }
-    state = { registered: new Map(), empty: true, version: 0 };
-    webAnimationState.set(document, state);
+  if (!state && !hasWebAnimations(document)) {
+    return 0;
   }
-  if (effects.length === 0 && state.empty) {
+  const animations = webAnimationsVersion();
+  const tree = (document as unknown as { _treeVersion(): number })._treeVersion();
+  const time = documentTime(document);
+  const sheets = styloPushedSheets.get(document);
+  if (
+    state !== undefined &&
+    state.memoAnimations === animations &&
+    state.memoTree === tree &&
+    state.memoTime === time &&
+    state.memoSheets === sheets
+  ) {
     return state.version;
   }
+  if (!state) {
+    state = {
+      registered: new Map(),
+      empty: true,
+      version: 0,
+      syncs: 0,
+      buffer: new Float64Array(40),
+      memoAnimations: -1,
+      memoTree: -1,
+      memoTime: Number.NaN,
+      memoSheets: undefined
+    };
+    webAnimationState.set(document, state);
+  }
+  sendWebAnimations(state, binding, (visit) => forEachWebAnimationEffect(document, visit));
+  state.memoAnimations = animations;
+  state.memoTree = tree;
+  state.memoTime = time;
+  state.memoSheets = sheets;
+  return state.version;
+}
+
+/** Registers the effects `list` visits that native-core lacks and sets them in effect. */
+function sendWebAnimations(
+  state: WebAnimationState,
+  binding: StyloBinding,
+  list: (visit: Parameters<typeof forEachWebAnimationEffect>[1]) => void
+): void {
   for (let attempt = 0; attempt < 2; attempt++) {
-    const list: number[] = [];
-    const listed = new Set<number>();
-    for (const { effect, target, progress, before, pseudo } of effects) {
+    const sync = ++state.syncs;
+    let length = 0;
+    list((effect, target, pseudo, progress, before) => {
       const id = effect._nativeId;
-      const signature = effect._nativeSignature;
-      if (state.registered.get(id) !== signature) {
-        const easing = String(effect.getTiming().easing ?? "linear");
-        if (!binding.styloSetWebEffect(id, easing, effect.composite, effect._nativeKeyframes())) {
-          continue;
+      let registered = state.registered.get(id);
+      if (registered === undefined || registered.version !== effect._nativeVersion) {
+        if (
+          !binding.styloSetWebEffect(
+            id,
+            effect._easing,
+            effect.composite,
+            effect._nativeKeyframes()
+          )
+        ) {
+          return;
         }
-        state.registered.set(id, signature);
+        registered = { version: effect._nativeVersion, listed: sync };
+        state.registered.set(id, registered);
       }
-      listed.add(id);
-      list.push(
-        (target as unknown as { _nativeId: number })._nativeId,
-        id,
-        progress,
-        before ? 1 : 0,
-        pseudo
-      );
+      registered.listed = sync;
+      if (length + 5 > state.buffer.length) {
+        const grown = new Float64Array(state.buffer.length * 2);
+        grown.set(state.buffer);
+        state.buffer = grown;
+      }
+      const buffer = state.buffer;
+      buffer[length] = (target as unknown as { _nativeId: number })._nativeId;
+      buffer[length + 1] = id;
+      buffer[length + 2] = progress;
+      buffer[length + 3] = before ? 1 : 0;
+      buffer[length + 4] = pseudo;
+      length += 5;
+    });
+    if (length === 0 && state.empty) {
+      return;
     }
-    const result = binding.styloSetWebAnimations(list);
+    const result = binding.styloSetWebAnimations(state.buffer, length);
     // native-core forgets the effects it is not given.
-    for (const id of state.registered.keys()) {
-      if (!listed.has(id)) {
+    for (const [id, registered] of state.registered) {
+      if (registered.listed !== sync) {
         state.registered.delete(id);
       }
     }
@@ -774,10 +844,138 @@ function syncWebAnimations(document: Document, binding: StyloBinding): number {
       state.version++;
       bumpRenderInputs();
     }
-    state.empty = list.length === 0;
-    break;
+    state.empty = length === 0;
+    return;
   }
-  return state.version;
+}
+
+/**
+ * Parses keyframe values and easings with Stylo, and commits animations' values to
+ * inline styles (Animation.commitStyles()).
+ */
+function scriptAnimationHost(create: () => NativeDeclarations) {
+  let scratch: NativeDeclarations | null = null;
+  const declarations = (): NativeDeclarations => {
+    scratch ??= create();
+    scratch.setCssText("");
+    return scratch;
+  };
+  return {
+    property(property: string, value: string): { value: string; longhands: string[] } | null {
+      const block = declarations();
+      if (block.setProperty(property, value, false) < 0) {
+        return null;
+      }
+      const longhands: string[] = [];
+      for (let index = 0; index < block.length(); index++) {
+        longhands.push(block.item(index));
+      }
+      return { value: block.getPropertyValue(property), longhands };
+    },
+    easing(text: string): string | null {
+      // A single easing function: no list, CSS-wide keyword or var().
+      if (
+        /^\s*(initial|inherit|unset|revert|revert-layer|default)\s*$/i.test(text) ||
+        /var\(/i.test(text) ||
+        hasTopLevelComma(text)
+      ) {
+        return null;
+      }
+      const block = declarations();
+      if (block.setProperty("animation-timing-function", text, false) < 0) {
+        return null;
+      }
+      return block.getPropertyValue("animation-timing-function") || null;
+    },
+    commitStyles(animation: Animation, effect: KeyframeEffect, target: object): void {
+      const element = target as Element;
+      const binding = styloBindingFor(element);
+      if (!binding || !isRendered(element, binding)) {
+        throw new DOMException("Target element is not rendered.", "InvalidStateError");
+      }
+      const document = element.ownerDocument as Document;
+      let state = webAnimationState.get(document);
+      if (!state) {
+        state = {
+          registered: new Map(),
+          empty: true,
+          version: 0,
+          syncs: 0,
+          buffer: new Float64Array(40),
+          memoAnimations: -1,
+          memoTree: -1,
+          memoTime: Number.NaN,
+          memoSheets: undefined
+        };
+        webAnimationState.set(document, state);
+      }
+      // The effect stack up to this animation, its own effect included even when it was
+      // removed; the next sync gives native-core the whole stack again.
+      sendWebAnimations(state, binding, (visit) =>
+        forEachWebAnimationEffectUpTo(document, animation, visit)
+      );
+      state.memoAnimations = -1;
+      state.version++;
+      bumpRenderInputs();
+      const css = binding.styloWebEffectValues(
+        (element as unknown as { _nativeId: number })._nativeId,
+        effect._nativeId,
+        document._styleVersion()
+      );
+      // Properties the effect doesn't apply now (it isn't in effect) commit their base
+      // values, the stack below it, as computed.
+      const values = create();
+      values.setCssText(css ?? "");
+      const committed = new Set<string>();
+      for (let index = 0; index < values.length(); index++) {
+        committed.add(values.item(index));
+      }
+      const style = create();
+      style.setCssText(element.getAttribute("style") ?? "");
+      const id = (element as unknown as { _nativeId: number })._nativeId;
+      // Chromium writes them in its own order: these are written by name, last first.
+      const longhands = [...effect._longhands()].sort((a, b) => (a < b ? 1 : a > b ? -1 : 0));
+      for (const longhand of longhands) {
+        const value = committed.has(longhand)
+          ? values.getPropertyValue(longhand)
+          : binding.styloComputedValue(id, longhand, document._styleVersion());
+        if (value) {
+          style.setProperty(longhand, value, false);
+        }
+      }
+      element.setAttribute("style", style.cssText());
+    }
+  };
+}
+
+function hasTopLevelComma(text: string): boolean {
+  let depth = 0;
+  for (const char of text) {
+    if (char === "(") {
+      depth++;
+    } else if (char === ")") {
+      depth--;
+    } else if (char === "," && depth === 0) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/** Whether `element` is being rendered: it and its ancestors have a display. */
+function isRendered(element: Element, binding: StyloBinding): boolean {
+  const version = (element.ownerDocument as Document)._styleVersion();
+  for (let current: Element | null = element; current; current = current.parentElement) {
+    const display = binding.styloComputedValue(
+      (current as unknown as { _nativeId: number })._nativeId,
+      "display",
+      version
+    );
+    if (display === null || display === "none") {
+      return false;
+    }
+  }
+  return true;
 }
 
 function styloComputedStyleFor(

@@ -3,7 +3,7 @@
     "repository": "https://github.com/web-platform-tests/wpt",
     "commit": "9b7a0c053ee44a9dac18000b6872596e5ff024ca"
   },
-  "generatedAt": "2026-12-04T06:20:47.399Z",
+  "generatedAt": "2026-12-04T11:35:05.848Z",
   "skippedFiles": {
     "reason": "XHTML tests need an XML parser for the test page",
     "count": 58
@@ -11,14 +11,14 @@
   "environments": {
     "native-dom": {
       "dom": "native-dom",
-      "durationMs": 1671583,
+      "durationMs": 1632428,
       "totals": {
         "files": 3011,
         "subtests": 120440,
-        "pass": 104754,
+        "pass": 104756,
         "needs-layout": 387,
         "needs-navigation": 1274,
-        "real-gap": 13237,
+        "real-gap": 13235,
         "harness-limitation": 788,
         "unexpected": 0,
         "pass-record": 0,
@@ -52,10 +52,10 @@
         "custom-elements": {
           "files": 204,
           "subtests": 4728,
-          "pass": 3973,
+          "pass": 3975,
           "needs-layout": 0,
           "needs-navigation": 31,
-          "real-gap": 652,
+          "real-gap": 650,
           "harness-limitation": 72,
           "unexpected": 0,
           "pass-record": 0,
@@ -8607,24 +8607,7 @@
           "file": "custom-elements/reactions/Animation.html",
           "harness": "OK",
           "subtests": 3,
-          "pass": 1,
-          "failureCounts": {
-            "real-gap": 2
-          },
-          "failureSamples": [
-            {
-              "name": "Animation.animate must enqueue an attributeChanged reaction when it adds the observed style attribute",
-              "status": "FAIL",
-              "message": "assert_array_equals: lengths differ, expected array [\"attributeChanged\"] length 1, got [] length 0",
-              "classification": "real-gap"
-            },
-            {
-              "name": "Animation.animate must enqueue an attributeChanged reaction when it mutates the observed style attribute",
-              "status": "FAIL",
-              "message": "assert_array_equals: lengths differ, expected array [\"constructed\", \"connected\", \"attributeChanged\"] length 3, got [\"constructed\", \"connected\"] length 2",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 3
         },
         {
           "file": "custom-elements/reactions/AriaMixin-element-attributes.html",

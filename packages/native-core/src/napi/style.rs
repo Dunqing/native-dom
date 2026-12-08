@@ -3,7 +3,7 @@
 use napi::bindgen_prelude::Result;
 use napi_derive::napi;
 
-use crate::napi_helpers::{decode_node_id, encode_node_id, StrArg};
+use crate::napi_helpers::{decode_node_id, encode_node_id, NodeIdBuffer, StrArg};
 #[cfg(feature = "stylo")]
 use crate::stylo;
 
@@ -111,16 +111,23 @@ impl NativeDocument {
         engine.set_web_effect(id, &easing, &composite, keyframes)
     }
 
-    /// Sets the Web Animations effects in effect, in composite order, as `[element id,
-    /// effect id, directed progress, before phase (0 or 1), pseudo-element (0 none,
-    /// 1 ::before, 2 ::after, 3 ::marker), ...]`, forgetting the
-    /// registered effects not among them. Returns 0 when nothing changed, 1 when
-    /// something did, and 2 when an effect is not registered (nothing changes then).
+    /// Sets the Web Animations effects in effect, in composite order, as the first
+    /// `length` numbers of `effects`: `[element id, effect id, directed progress, before
+    /// phase (0 or 1), pseudo-element (0 none, 1 ::before, 2 ::after, 3 ::marker), ...]`,
+    /// forgetting the registered effects not among them. The runtime reuses one
+    /// `Float64Array` for them, so a sync allocates no array. Returns 0 when nothing
+    /// changed, 1 when something did, and 2 when an effect is not registered (nothing
+    /// changes then).
     #[napi]
-    pub fn stylo_set_web_animations(&mut self, effects: Vec<f64>) -> Result<u32> {
+    pub fn stylo_set_web_animations(
+        &mut self,
+        #[napi(ts_arg_type = "Float64Array")] mut effects: NodeIdBuffer,
+        length: u32,
+    ) -> Result<u32> {
         let Some(engine) = self.stylo.as_mut() else {
             return Ok(0);
         };
+        let effects = effects.slots(0, length)?;
         let mut active = Vec::with_capacity(effects.len() / 5);
         for e in effects.chunks_exact(5) {
             active.push(stylo::ActiveEffect {
@@ -137,6 +144,24 @@ impl NativeDocument {
             });
         }
         Ok(engine.set_web_animations(active))
+    }
+
+    /// The values Web Animations effect `effect` gives `element_id`, composited over the
+    /// effects below it, as declarations, after a flush (`Animation.commitStyles()`).
+    /// `null` when the element is not in the styled document tree.
+    #[napi]
+    pub fn stylo_web_effect_values(
+        &mut self,
+        element_id: i64,
+        effect: u32,
+        version: f64,
+    ) -> Result<Option<String>> {
+        let id = decode_node_id(element_id)?;
+        let Some(engine) = self.stylo.as_mut() else {
+            return Ok(None);
+        };
+        engine.flush(&mut self.store, version);
+        Ok(Some(engine.web_effect_values(id, effect)))
     }
 
     /// Whether CSS animations or transitions are running or waiting to start.

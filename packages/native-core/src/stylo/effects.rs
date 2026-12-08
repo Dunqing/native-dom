@@ -319,11 +319,18 @@ impl StyleEngine {
     }
 
     /// Gives `id` the animation values `map` (none for `None`) and marks it for restyle.
+    ///
+    /// Script animations don't start CSS transitions, as in Chromium, which compares base
+    /// values: the element's current style, which the restyle takes as the transitions'
+    /// before-change style, is given `before_change` (the effects' new values, and the
+    /// base values of properties they stop animating), so the effects' own changes don't
+    /// count as style changes. A base value that changed still transitions.
     fn apply_effect_values(
         &mut self,
         store: &DocumentStore,
         id: NodeId,
         map: Option<&AnimationValueMap>,
+        before_change: &AnimationValueMap,
     ) {
         let block = map.map(|map| {
             Arc::new(
@@ -344,8 +351,73 @@ impl StyleEngine {
         sty.web_effects = block;
         if let Some(mut data) = sty.element_data_mut() {
             data.hint.insert(RestyleHint::RESTYLE_SELF);
+            let transitions = data
+                .styles
+                .primary
+                .as_ref()
+                .is_some_and(|style| style.get_ui().specifies_transitions());
+            if transitions && !before_change.is_empty() {
+                let guard = self.shared.lock.read();
+                let shared = SharedStyleContext {
+                    traversal_flags: style::traversal_flags::TraversalFlags::empty(),
+                    stylist: &self.stylist,
+                    options: style::global_style_data::GLOBAL_STYLE_DATA.options.clone(),
+                    guards: StylesheetGuards::same(&guard),
+                    visited_styles_enabled: false,
+                    animations: self.animations.clone(),
+                    current_time_for_animations: self.now,
+                    snapshot_map: &self.snapshots,
+                    registered_speculative_painters: &super::NoPainters,
+                };
+                if let Some(primary) = data.styles.primary.as_mut() {
+                    let style = Arc::make_mut(primary);
+                    for value in before_change.values() {
+                        value.set_in_style_for_servo(style, &shared);
+                    }
+                }
+            }
         }
         self.mark_ancestors_dirty(store, id);
+    }
+
+    /// The values `computed`'s element is given as its before-change style when its
+    /// effects' values become `map` (`apply_effect_values`).
+    fn before_change_values(
+        computed: &Computed,
+        map: Option<&AnimationValueMap>,
+    ) -> AnimationValueMap {
+        let mut values = map.cloned().unwrap_or_default();
+        for id in computed.applied.iter().flat_map(|applied| applied.keys()) {
+            if !values.contains_key(id) {
+                if let Some(base) = computed.underlying.get(id) {
+                    values.insert(id.clone(), base.clone());
+                }
+            }
+        }
+        values
+    }
+
+    /// The values effect `effect` gives element `id` at the last flush, composited over
+    /// the effects below it and the base value, as declarations (`width: 200px;
+    /// opacity: 0.5;`): `Animation.commitStyles()` writes them to the inline style.
+    pub fn web_effect_values(&self, id: NodeId, effect: u32) -> String {
+        let mut css = String::new();
+        let Some(computed) = self.web_effects.computed.get(&id) else {
+            return css;
+        };
+        let Some(applied) = computed.applied.as_ref() else {
+            return css;
+        };
+        let mut map = AnimationValueMap::default();
+        for (_, properties) in computed.effects.iter().filter(|(e, _)| *e == effect) {
+            for property in properties {
+                if let Some(value) = applied.get(&property.id) {
+                    map.insert(property.id.clone(), value.clone());
+                }
+            }
+        }
+        let _ = PropertyDeclarationBlock::from_animation_value_map(&map).to_css(&mut css);
+        css
     }
 
     /// The values of `id`'s effects at their current progress, from its computed
@@ -404,8 +476,13 @@ impl StyleEngine {
             if targets.iter().any(|(target, _)| *target == id) {
                 continue;
             }
-            self.web_effects.computed.remove(&id);
-            self.apply_effect_values(store, id, None);
+            let before_change = self
+                .web_effects
+                .computed
+                .remove(&id)
+                .map(|computed| Self::before_change_values(&computed, None))
+                .unwrap_or_default();
+            self.apply_effect_values(store, id, None, &before_change);
         }
         for (id, active) in targets {
             if !is_connected(store, id) {
@@ -424,7 +501,8 @@ impl StyleEngine {
             }
             let map = self.effect_values(computed, &active);
             if computed.applied.as_ref() != Some(&map) {
-                self.apply_effect_values(store, id, Some(&map));
+                let before_change = Self::before_change_values(computed, Some(&map));
+                self.apply_effect_values(store, id, Some(&map), &before_change);
                 if let Some(computed) = self.web_effects.computed.get_mut(&id) {
                     computed.applied = Some(map);
                 }
@@ -507,7 +585,8 @@ impl StyleEngine {
             let computed = &self.web_effects.computed[&id];
             let map = self.effect_values(computed, &active);
             if computed.applied.as_ref() != Some(&map) {
-                self.apply_effect_values(store, id, Some(&map));
+                let before_change = Self::before_change_values(computed, Some(&map));
+                self.apply_effect_values(store, id, Some(&map), &before_change);
                 if let Some(computed) = self.web_effects.computed.get_mut(&id) {
                     computed.applied = Some(map);
                 }

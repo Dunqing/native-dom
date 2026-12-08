@@ -378,6 +378,46 @@ Chromium. `pseudoElement` takes the names Chromium 158 accepts, lowercased, and
 the legacy one-colon form of `:before`, `:after`, `:first-letter` and
 `:first-line`; anything else throws `SyntaxError`.
 
+The rest follows Chromium 158 (t337):
+
+- Keyframes go through the spec's "process a keyframes argument": the
+  property-indexed form spaces each property's values on its own and takes
+  `offset`, `easing` and `composite` lists (easings and composites repeat);
+  members name properties by their CSSOM names (`marginTop`, `cssFloat`,
+  `--x`) and values are parsed and serialized by Stylo (`ScriptAnimationHost`
+  in `rendering.ts`), dropping invalid ones. Bad offsets, easings, composite
+  operations and timing members throw `TypeError`. Within a keyframe a longhand
+  wins over its shorthand whatever the member order. `getKeyframes()` lists a
+  keyframe's properties in code point order; Chromium lists them in its own
+  hash order, which differs for some sets (`transform` before `opacity`).
+- Transitions compare base values: a script animation's own value changes
+  never start, cancel or end a CSS transition of the property
+  (`apply_effect_values` gives the element's current style the effects' new
+  values before the restyle that takes it as the before-change style). A base
+  value that changes still transitions.
+- The "remove replaced animations" step removes a finished, filling script
+  animation each of whose longhands a later one of the same target and
+  pseudo-element also animates: its effect stops applying, `getAnimations()`
+  stops listing it, and it fires `remove`. It runs when a finish timer ends an
+  animation, before the `finished` reactions (the frame's step), and in a task
+  after `finish()` or a seek to the end, as the next frame would. `persist()`
+  keeps an animation, and restores a removed one.
+- `commitStyles()` sends native-core the effect stack up to the animation (its
+  own effect included when removed), flushes, and writes the values of the
+  effect's longhands to the inline style in one attribute change; a property it
+  doesn't animate at that time commits its computed value. Chromium writes the
+  declarations in its hash order; these go by name, last first, which matches
+  it for the common sets (`width` before `opacity`, `transform` before
+  `opacity`).
+- Playback rate updates (`updatePlaybackRate()`, `reverse()`) wait for the
+  pending play, as do Chromium's; `finish()` resolves `finished` before it
+  returns; `finish`, `cancel` and `remove` events are trusted.
+- The effect list native-core gets is resent only when an animation, an effect,
+  the tree, the timeline time or the engine changed (`syncWebAnimations`), and
+  travels in one reused `Float64Array`. Outside rendering steps the timeline
+  follows the clock (by milliseconds within a task), so a loop of style reads
+  with many running animations still restyles them about once a millisecond.
+
 Limits:
 
 - Effects on other pseudo-elements (`::first-line`, `::selection`, ...) are not

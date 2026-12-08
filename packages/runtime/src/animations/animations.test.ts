@@ -857,3 +857,379 @@ it("keeps the timeline's time through a frame's callbacks, as Chromium 158", asy
   ]);
   window.close();
 });
+
+// Web Animations (expected values recorded from Chromium 158).
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+it("processes keyframes and timing as Chromium 158", () => {
+  const window = new Window();
+  const { document } = window;
+  document.body.innerHTML = "<div style='width: 40px; opacity: 1; margin: 0'></div>";
+  const div = document.querySelector("div")!;
+  const at = (keyframes: unknown, time: number, properties: string[]) => {
+    const animation = div.animate(keyframes as Keyframe[], 1000);
+    animation.pause();
+    animation.currentTime = time;
+    const style = window.getComputedStyle(div);
+    const values = properties.map((property) => style.getPropertyValue(property));
+    animation.cancel();
+    return values;
+  };
+  const keyframes = (input: unknown, options: unknown = 100) => {
+    const animation = div.animate(input as Keyframe[], options as number);
+    animation.cancel();
+    return (animation.effect as unknown as KeyframeEffect).getKeyframes();
+  };
+  // The property-indexed form spaces each property's values on their own.
+  expect(at({ width: ["0px", "100px"], opacity: [0, 0.5, 1] }, 250, ["width", "opacity"])).toEqual([
+    "25px",
+    "0.25"
+  ]);
+  expect(at({ width: ["0px", "100px", "200px"], offset: [0, 0.2] }, 600, ["width"])).toEqual([
+    "150px"
+  ]);
+  expect(
+    at({ width: ["0px", "100px", "200px"], easing: ["steps(1, jump-end)", "linear"] }, 250, [
+      "width"
+    ])
+  ).toEqual(["0px"]);
+  expect(at({ width: ["0px", "100px"], easing: "steps(2, jump-start)" }, 250, ["width"])).toEqual([
+    "50px"
+  ]);
+  expect(at({ width: ["10px", "20px"], composite: "add" }, 500, ["width"])).toEqual(["55px"]);
+  // A longhand wins over its shorthand in one keyframe, whatever the member order.
+  expect(
+    at(
+      [
+        { margin: "0px", marginTop: "100px" },
+        { marginTop: "0px", margin: "10px" }
+      ],
+      500,
+      ["margin-top", "margin-left"]
+    )
+  ).toEqual(["50px", "5px"]);
+  // getKeyframes(): serialized values, offset/easing/composite lists (easings repeat),
+  // CSSOM names only.
+  expect(
+    keyframes({ opacity: [0, 0.5, 1], offset: [0, 0.8], easing: ["ease-in", "ease-out"] })
+  ).toEqual([
+    { offset: 0, easing: "ease-in", composite: "auto", opacity: "0", computedOffset: 0 },
+    { offset: 0.8, easing: "ease-out", composite: "auto", opacity: "0.5", computedOffset: 0.8 },
+    { offset: null, easing: "ease-in", composite: "auto", opacity: "1", computedOffset: 1 }
+  ]);
+  expect(
+    keyframes([
+      {
+        marginTop: "1PX",
+        cssFloat: "left",
+        "--x": "a",
+        backgroundColor: "RED",
+        composite: "add",
+        easing: "EASE"
+      },
+      { margin: "2px", "margin-top": "1px", MarginLeft: "2px", bogusProp: 1, opacity: "x" }
+    ])
+  ).toEqual([
+    {
+      offset: null,
+      easing: "ease",
+      composite: "add",
+      "--x": "a",
+      backgroundColor: "red",
+      cssFloat: "left",
+      marginTop: "1px",
+      computedOffset: 0
+    },
+    { offset: null, easing: "linear", composite: "auto", margin: "2px", computedOffset: 1 }
+  ]);
+  expect(keyframes([null, { opacity: 1 }])).toEqual([
+    { offset: null, easing: "linear", composite: "auto", computedOffset: 0 },
+    { offset: null, easing: "linear", composite: "auto", opacity: "1", computedOffset: 1 }
+  ]);
+  expect(keyframes({ offset: [0, 1] })).toEqual([]);
+  // Invalid keyframes and timing throw TypeError.
+  const throws = (input: unknown, options: unknown = 100) => {
+    try {
+      div.animate(input as Keyframe[], options as number).cancel();
+      return "ok";
+    } catch (error) {
+      return (error as Error).name;
+    }
+  };
+  expect(
+    [
+      [
+        { opacity: 0, offset: 0.8 },
+        { opacity: 1, offset: 0.2 }
+      ],
+      [{ opacity: 0, offset: 2 }],
+      [{ opacity: 0, easing: "bogus" }],
+      { opacity: [0, 1], easing: "bogus" },
+      [{ opacity: 0, composite: "bogus" }],
+      5,
+      "x",
+      [{ opacity: 0 }, 5]
+    ].map((input) => throws(input))
+  ).toEqual(Array(8).fill("TypeError"));
+  expect(
+    [
+      { easing: "bogus" },
+      { easing: "ease, linear" },
+      { direction: "bogus" },
+      { fill: "bogus" },
+      { iterationStart: -1 },
+      { composite: "bogus" },
+      { duration: null },
+      { duration: "1s" },
+      -5,
+      "100",
+      { iterations: "2" }
+    ].map((options) => throws([{ opacity: 0 }], options))
+  ).toEqual([...Array(9).fill("TypeError"), "ok", "ok"]);
+  expect(keyframes([{ opacity: 0 }], "100").length).toBe(1);
+  // KeyframeEffect: the copy keeps the composite operation; an invalid one is ignored.
+  const effect = new window.KeyframeEffect(div, { opacity: [0, 1] }, { composite: "add" });
+  expect(new window.KeyframeEffect(effect).composite).toBe("add");
+  effect.composite = "bogus" as CompositeOperation;
+  expect(effect.composite).toBe("add");
+  expect(() => new (window.KeyframeEffect as unknown as new () => unknown)()).toThrow(TypeError);
+  expect(() => new window.KeyframeEffect({} as Element, [])).toThrow(TypeError);
+  window.close();
+});
+
+it("computes timing with iterationStart, direction and fill as Chromium 158", () => {
+  const window = new Window();
+  const { document } = window;
+  document.body.innerHTML = "<div></div>";
+  const div = document.querySelector("div")!;
+  const animation = div.animate([{ width: "0px" }, { width: "100px" }], {
+    duration: 1000,
+    delay: 500,
+    endDelay: 100,
+    iterations: 2,
+    direction: "alternate",
+    fill: "both",
+    iterationStart: 0.25
+  });
+  animation.pause();
+  const sampled = [0, 750, 1500, 2500, 5000].map((time) => {
+    animation.currentTime = time;
+    const timing = animation.effect!.getComputedTiming();
+    return [window.getComputedStyle(div).width, timing.progress, timing.currentIteration];
+  });
+  expect(sampled).toEqual([
+    ["25px", 0.25, 0],
+    ["50px", 0.5, 0],
+    ["75px", 0.75, 1],
+    ["25px", 0.25, 2],
+    ["25px", 0.25, 2]
+  ]);
+  expect(Object.keys(animation.effect!.getTiming())).toEqual([
+    "delay",
+    "direction",
+    "duration",
+    "easing",
+    "endDelay",
+    "fill",
+    "iterationStart",
+    "iterations"
+  ]);
+  // Not in effect: no progress or iteration; "auto" fill computes as "none".
+  const empty = div.animate(null);
+  expect(empty.effect!.getComputedTiming()).toMatchObject({
+    fill: "none",
+    duration: 0,
+    localTime: 0,
+    progress: null,
+    currentIteration: null
+  });
+  // The progress is eased.
+  const eased = div.animate({ opacity: [0, 1] }, { duration: 100, easing: "steps(4)" });
+  eased.pause();
+  eased.currentTime = 60;
+  expect(eased.effect!.getComputedTiming().progress).toBe(0.5);
+  window.close();
+});
+
+it("seeks, replays and finishes animations as Chromium 158", async () => {
+  const window = new Window();
+  const { document } = window;
+  document.body.innerHTML = "<div></div>";
+  const div = document.querySelector("div")!;
+  // Seeking a finished animation back runs it again, and `finished` settles anew.
+  const seeked = div.animate({ opacity: [0, 1] }, 40);
+  await seeked.finished;
+  seeked.currentTime = 0;
+  expect(seeked.playState).toBe("running");
+  const start = performance.now();
+  await seeked.finished;
+  expect(performance.now() - start).toBeGreaterThan(30);
+  // play() after finish() replays it on a new promise.
+  const replayed = div.animate({ opacity: [0, 1] }, 40);
+  replayed.finish();
+  const first = replayed.finished;
+  await first;
+  replayed.play();
+  expect(replayed.finished).not.toBe(first);
+  expect(replayed.playState).toBe("running");
+  await replayed.finished;
+  expect(replayed.playState).toBe("finished");
+  // finish() resolves `finished` at once; the events are trusted.
+  const log: string[] = [];
+  const finishing = div.animate({ opacity: [0, 1] }, 1000);
+  finishing.onfinish = (event) => log.push(`finish ${event.isTrusted}`);
+  finishing.oncancel = (event) => log.push(`cancel ${event.isTrusted}`);
+  void finishing.finished.then(() => log.push("finished"));
+  finishing.finish();
+  await Promise.resolve();
+  log.push("microtask");
+  await sleep(0);
+  finishing.play();
+  finishing.cancel();
+  await sleep(0);
+  expect(log).toEqual(["finished", "microtask", "finish true", "cancel true"]);
+  window.close();
+});
+
+it("applies playback rate updates as the pending task completes, as Chromium 158", async () => {
+  const window = new Window();
+  const { document } = window;
+  document.body.innerHTML = "<div></div>";
+  const div = document.querySelector("div")!;
+  const animation = div.animate({ width: ["0px", "100px"] }, 1000);
+  await animation.ready;
+  animation.currentTime = 200;
+  animation.reverse();
+  expect([animation.playbackRate, animation.playState, animation.pending]).toEqual([
+    1,
+    "running",
+    true
+  ]);
+  await animation.ready;
+  expect(animation.playbackRate).toBe(-1);
+  const reversedAt = animation.currentTime!;
+  expect(reversedAt).toBeGreaterThan(100);
+  await sleep(20);
+  expect(animation.currentTime).toBeLessThan(reversedAt);
+  animation.updatePlaybackRate(2);
+  expect([animation.playbackRate, animation.pending]).toEqual([-1, true]);
+  await animation.ready;
+  expect(animation.playbackRate).toBe(2);
+  // Paused: the rate applies at once.
+  animation.pause();
+  await animation.ready;
+  animation.updatePlaybackRate(3);
+  expect([animation.playbackRate, animation.pending]).toEqual([3, false]);
+  animation.cancel();
+  window.close();
+});
+
+it("removes replaced animations and commits styles as Chromium 158", async () => {
+  const window = new Window();
+  const { document } = window;
+  document.head.innerHTML = "<style>#a { opacity: 1; width: 100px }</style>";
+  document.body.innerHTML = "<div id=a></div>";
+  const div = document.getElementById("a")!;
+  const removed: string[] = [];
+  const replaced = [0, 1, 2, 3, 4].map((index) => {
+    const animation = div.animate(
+      { opacity: [0, (index + 1) / 10] },
+      { duration: 10, fill: "forwards", id: `r${index}` }
+    );
+    animation.onremove = (event) => removed.push(`${animation.id} ${event.isTrusted}`);
+    return animation;
+  });
+  div.animate({ width: ["0px", "5px"] }, { duration: 10, fill: "forwards", id: "w" });
+  await Promise.all(replaced.map((animation) => animation.finished));
+  // Removed before the finished promises' reactions, as the frame's step does.
+  expect(replaced.map((animation) => animation.replaceState)).toEqual([
+    "removed",
+    "removed",
+    "removed",
+    "removed",
+    "active"
+  ]);
+  await sleep(10);
+  expect(div.getAnimations().map((animation) => animation.id)).toEqual(["r4", "w"]);
+  expect(removed.sort()).toEqual(["r0 true", "r1 true", "r2 true", "r3 true"]);
+  expect(window.getComputedStyle(div).opacity).toBe("0.5");
+  replaced[0].persist();
+  expect(replaced[0].replaceState).toBe("persisted");
+  expect(div.getAnimations().map((animation) => animation.id)).toEqual(["r0", "r4", "w"]);
+
+  // commitStyles(): the values over the animations below it, in the inline style.
+  for (const animation of div.getAnimations()) {
+    animation.cancel();
+  }
+  const filling = div.animate([{ opacity: 0 }, { opacity: 0.5, width: "200px" }], {
+    duration: 10,
+    fill: "forwards"
+  });
+  await filling.finished;
+  filling.commitStyles();
+  filling.cancel();
+  expect(div.getAttribute("style")).toBe("width: 200px; opacity: 0.5;");
+  expect(window.getComputedStyle(div).width).toBe("200px");
+  const paused = div.animate(
+    { opacity: [0, 1], transform: ["translateX(0px)", "translateX(100px)"] },
+    1000
+  );
+  paused.pause();
+  paused.currentTime = 500;
+  paused.commitStyles();
+  paused.cancel();
+  expect(div.style.transform).toBe("translateX(50px)");
+  expect(div.style.opacity).toBe("0.5");
+  // A removed animation still commits its values (Motion commits, then cancels).
+  const below = div.animate({ width: ["0px", "30px"] }, { duration: 10, fill: "forwards" });
+  const above = div.animate({ width: ["0px", "60px"] }, { duration: 10, fill: "forwards" });
+  await above.finished;
+  await sleep(0);
+  expect(below.replaceState).toBe("removed");
+  below.commitStyles();
+  expect(div.style.width).toBe("30px");
+  above.cancel();
+  // A target that isn't rendered, or a pseudo-element, can't commit.
+  const detached = document.createElement("div").animate({ opacity: [0, 1] }, 100);
+  expect(() => detached.commitStyles()).toThrow(
+    expect.objectContaining({ name: "InvalidStateError" })
+  );
+  const pseudo = div.animate({ opacity: [0, 1] }, { duration: 100, pseudoElement: "::before" });
+  expect(() => pseudo.commitStyles()).toThrow(
+    expect.objectContaining({ name: "NoModificationAllowedError" })
+  );
+  window.close();
+});
+
+it("starts no CSS transitions for script animations' values, as Chromium 158", async () => {
+  const window = new Window();
+  const { document } = window;
+  document.head.innerHTML =
+    "<style>div { width: 40px; height: 10px; opacity: 1 } #a { transition: width 10s linear, opacity 300ms linear }</style>";
+  document.body.innerHTML = "<div id=a></div>";
+  const div = document.getElementById("a")!;
+  const events: string[] = [];
+  for (const type of ["transitionrun", "transitionstart", "transitionend", "transitioncancel"]) {
+    document.addEventListener(type, (event) => {
+      events.push(`${type} ${(event as Event & { propertyName: string }).propertyName}`);
+    });
+  }
+  const style = window.getComputedStyle(div);
+  expect(style.width).toBe("40px");
+  const animation = div.animate([{ width: "0px" }, { width: "100px" }], 1000);
+  animation.pause();
+  animation.currentTime = 500;
+  expect(style.width).toBe("50px");
+  animation.currentTime = 800;
+  expect(style.width).toBe("80px");
+  animation.cancel();
+  expect(style.width).toBe("40px");
+  // Running, with frames.
+  const fade = div.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 60, fill: "both" });
+  await fade.finished;
+  await sleep(50);
+  expect(style.opacity).toBe("1");
+  expect(events).toEqual([]);
+  window.close();
+});
