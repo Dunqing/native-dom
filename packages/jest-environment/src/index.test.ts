@@ -1,5 +1,5 @@
 import { setFlagsFromString } from "node:v8";
-import { runInContext, runInNewContext } from "node:vm";
+import { createContext, runInContext, runInNewContext } from "node:vm";
 import { describe, expect, it, vi } from "vite-plus/test";
 import NativeDomEnvironment from "./index.js";
 
@@ -539,11 +539,53 @@ describe("@native-dom/jest-environment", () => {
     }
     expect(document.deref()).toBeUndefined();
   });
+
+  // The environment leaves a value chosen on the command line alone.
+  const retentionChosen = [...process.execArgv, process.env.NODE_OPTIONS ?? ""].some((arg) =>
+    /retain[-_]maps[-_]for[-_]n[-_]gc|jitless/.test(arg)
+  );
+
+  it.skipIf(retentionChosen)(
+    "lets a finished file's context go at the next major collection",
+    async () => {
+      // V8 keeps a map that optimized code embeds for a few major collections while the map's
+      // constructor lives; Mattermost's workers held 25-30 finished files that way. The
+      // environment turns map retention off for the worker.
+      createEnvironment();
+      setFlagsFromString("--allow-natives-syntax");
+      const optimize = new Function(
+        "read",
+        "object",
+        `%PrepareFunctionForOptimization(read); read(object); read(object);
+       %OptimizeFunctionOnNextCall(read); read(object);`
+      ) as (read: (object: { x?: number }) => unknown, object: object) => void;
+      setFlagsFromString("--no-allow-natives-syntax");
+      const read = (object: { x?: number }) => object.x;
+      const context = new WeakRef(
+        ((): object => {
+          const context = createContext({});
+          // The map Object.create makes here has the worker's Object as its constructor,
+          // which outlives the context, and the context's object as its prototype.
+          optimize(read, Object.create(runInContext("({ x: 1 })", context) as object) as object);
+          return context;
+        })()
+      );
+      await new Promise((resolve) => setImmediate(resolve));
+      collectGarbage({ type: "major" });
+      expect(context.deref()).toBeUndefined();
+    }
+  );
 });
 
-function collectGarbage(): void {
+/** All available garbage by default, or one collection of `options.type`. */
+function collectGarbage(options?: { type: "major" }): void {
   setFlagsFromString("--expose-gc");
-  (runInNewContext("gc") as () => void)();
+  const gc = runInNewContext("gc") as (options?: { type: "major" }) => void;
+  if (options === undefined) {
+    gc();
+  } else {
+    gc(options);
+  }
 }
 
 /**

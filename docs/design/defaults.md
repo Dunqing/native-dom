@@ -535,6 +535,27 @@ Vitest's browser mode in Chromium 158. The Jest environment and `register()` ins
 window member, `reportError` included; the Jest environment has done so since before the
 operations became own properties.
 
+## Jest map retention
+
+`@native-dom/jest-environment` sets V8's `--retain-maps-for-n-gc=0` in the process that
+loads it (each worker, or Jest's own process in band), once, unless the command line or
+`NODE_OPTIONS` names that flag; a value set earlier with `v8.setFlagsFromString()` is
+replaced. V8 keeps a map that optimized
+code embeds alive for a few major collections (two by default) while the map's
+constructor lives, so that new objects can reuse its transitions. In a Jest worker the
+runtime and Jest's modules outlive every test file, and a map they optimized for can have
+a constructor that lives (the worker's `Object`, for `Object.create()`) and a prototype
+from a finished file, so it keeps that file's whole context alive; a map retained again
+keeps it longer. A full `gc()` and a heap snapshot don't retain maps, so neither shows it.
+
+Found on Mattermost (t464), after 3c1c32e changed the shape of event dispatch: workers
+kept 25-30 finished files' contexts across major collections, live heap after a major
+collection reached 1.5-1.7 GB per worker on a 300-file slice (1.0 GB before it), major
+collections took 3-4 times as long, and the full suite's workers were killed for memory.
+With the flag the slice's live heap stays at or below b46150b9's. Jest's workers have no
+`execArgv` an environment could set, so the environment sets the flag at run time; V8
+reads it at each collection.
+
 ## Jest export conditions
 
 `@native-dom/jest-environment` resolves packages with `customExportConditions`

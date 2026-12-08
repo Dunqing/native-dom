@@ -1,3 +1,4 @@
+import { setFlagsFromString } from "node:v8";
 import { TestEnvironment } from "jest-environment-node";
 import {
   checkBooleanOption,
@@ -24,6 +25,31 @@ const unforgeableNames = ["window", "document", "location", "top"];
 
 // Node's deprecated aliases for the global, which Jest leaves out.
 const skippedNames = new Set(["GLOBAL", "root", ...windowSelfNames, ...unforgeableNames]);
+
+let mapRetentionStopped = false;
+
+/**
+ * Turns off V8's map retention (`--retain-maps-for-n-gc=0`) for the process that loads the
+ * environment (each worker, or Jest's own process in band), once, unless the command line
+ * or `NODE_OPTIONS` chose a value. V8 keeps a map that optimized code
+ * embeds alive for a few major collections while the map's constructor lives. A worker's
+ * runtime and Jest modules outlive every test file, so a map they optimized for whose
+ * prototype belongs to a finished file, with a constructor that doesn't, keeps that file's
+ * whole context alive, and a map retained again keeps it longer. See
+ * docs/design/defaults.md, "Jest map retention".
+ */
+function stopMapRetention(): void {
+  if (mapRetentionStopped) {
+    return;
+  }
+  mapRetentionStopped = true;
+  const chosen = [...process.execArgv, process.env.NODE_OPTIONS ?? ""].some((argument) =>
+    /retain[-_]maps[-_]for[-_]n[-_]gc/.test(argument)
+  );
+  if (!chosen) {
+    setFlagsFromString("--retain-maps-for-n-gc=0");
+  }
+}
 
 /**
  * A Jest environment whose global is the window, as with jest-environment-jsdom:
@@ -88,6 +114,7 @@ export default class NativeDomEnvironment extends TestEnvironment {
       html: nativeDom?.html === undefined ? undefined : String(nativeDom.html)
     };
     this.#projectConfig = config.projectConfig;
+    stopMapRetention();
   }
 
   async setup(): Promise<void> {
