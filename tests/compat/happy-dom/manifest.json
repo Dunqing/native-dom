@@ -485,6 +485,21 @@
   "outOfScope": [],
   "deliberateDifferences": [
     {
+      "file": "packages/happy-dom/test/event/events/TouchEvent.test.ts",
+      "test": "TouchEvent constructor() Initializes properties",
+      "reason": "A TouchEvent's touches, targetTouches and changedTouches are TouchLists, and its attributes are prototype accessors, as in Chromium 158; happy-dom gives arrays, which toMatchObject compares against."
+    },
+    {
+      "file": "packages/happy-dom/test/event/events/TouchEvent.test.ts",
+      "test": "TouchEvent constructor() Properties have correct defaults",
+      "reason": "A TouchEvent's touches, targetTouches and changedTouches are TouchLists, and its attributes are prototype accessors, as in Chromium 158; happy-dom gives arrays, which toMatchObject compares against."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/document/Document.test.ts",
+      "test": "Document get title() Should only return the data of Text nodes inside the HTMLTitleElement",
+      "reason": "title is RCDATA: markup set through innerHTML stays text, so document.title returns it, collapsed, as Chromium 158 does (HTML: the title element's child text content); happy-dom strips the tags."
+    },
+    {
       "file": "packages/happy-dom/test/nodes/html-element/HTMLElement.test.ts",
       "test": "HTMLElement get ontouchcancel() Returns the event listener.",
       "reason": "Desktop Chromium exposes no ontouch* handlers (checked in Chromium 158); happy-dom does."
@@ -2353,6 +2368,11 @@
       "file": "packages/happy-dom/test/nodes/document/Document.test.ts",
       "test": "Document createElementNS() Creates a custom element that has been extended from an \"li\" element.",
       "reason": "The test's custom element constructor calls attachShadow(), which an li can't host (not a valid shadow host name), so construction throws NotSupportedError, as in Chromium 158 and the DOM Standard; happy-dom lets any element host a shadow root."
+    },
+    {
+      "file": "packages/happy-dom/test/xml-serializer/XMLSerializer.test.ts",
+      "test": "XMLSerializer serializeToString() Doesn't escape text in <script> and <style> elements for #1564.",
+      "reason": "XMLSerializer escapes the text of an HTML script or style element, as XML serialization requires and Chromium 158 does; happy-dom writes it raw."
     }
   ],
   "knownGaps": [

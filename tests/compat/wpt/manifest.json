@@ -234,6 +234,10 @@
       "reason": "Missing API: document.caretPositionFromPoint() and caretRangeFromPoint() are undefined; Chromium has both. Their results also need layout."
     },
     {
+      "file": "css/cssom/caretPositionFromPoint-svg-text-scaled.html",
+      "reason": "Missing API: document.caretPositionFromPoint() and caretRangeFromPoint() are undefined; Chromium has both. Their results also need layout."
+    },
+    {
       "file": "css/cssom/caretPositionFromPoint-textarea.html",
       "reason": "Missing API: document.caretPositionFromPoint() and caretRangeFromPoint() are undefined; Chromium has both. Their results also need layout."
     },
