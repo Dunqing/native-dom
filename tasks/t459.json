@@ -1,0 +1,20 @@
+{
+  "id": "t459",
+  "title": "n8n: AG Grid header add-column button and row checkboxes not rendered (regression in b46150b9..02939c3)",
+  "depends_on": [],
+  "files": [
+    "decided by the bisect; runtime only expected",
+    "benchmarks/realworld-known-failures/n8n.json only for Chromium-correct remainders"
+  ],
+  "brief": "Found by the full real-world run on main 02939c3 (ecosystem harness session, worker session_018ogydc22F3Q4XZksh2VzvY; data wip/eco-full-run-02939c3 @ bfe0f64, eco-full-run-02939c3/). n8n src/features/ai/instanceAi/__tests__/InstanceAiDataTablePreview.test.ts fails 4 tests (5 of 22 alone, one flaky) on native-dom; 22/22 on jsdom; it passed on native-dom at b46150b9 with the same pin. AG Grid doesn't render data-test-id=data-table-add-column-trigger-button or the row checkbox inputs. Bisect native-dom b46150b9..02939c3 (most likely in t431's Document/Node/Window commits or t430/t448), find the member AG Grid detects, fix as Chromium behaves. Gate per AGENTS.md (plus native-core jobs if you touch native-core); happy-dom upstream for runtime DOM API changes; WPT only for the folders your behavior change reaches. Follow Chromium. Regression test required. Confirm the suite with bench:real --suite=<suite> (native-dom, release stylo+layout binding) before landing; record a remaining Chromium-correct failure as a known failure with evidence. Before landing run /code-review at medium effort on your diff; fix must-fix findings. One finding per worker; past ~350k context, push and write status failed with wip_branch and a handoff. fix_task_flow: land on main yourself after the gate, commit as Dunqing. Don't edit packages/bench harness code or benchmarks/realworld-repos.json (ecosystem session's area) except this suite's own known-failure entries. ",
+  "model": "claude-opus-5-5",
+  "effort": "high",
+  "review_task": null,
+  "status": "todo",
+  "session": null,
+  "attempts": 0,
+  "wip_branch": null,
+  "approval": null,
+  "blocked_by": null,
+  "archived": false
+}
