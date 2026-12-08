@@ -84,6 +84,32 @@ fixtures in `packages/vitest/test/browser-fixture/`: `keyboard.test.ts`,
   selection with content; cut also needs it editable). `selectAll` with a focused editing
   host selects the host's content. A deletion that empties a host leaves a `<br>`, or
   keeps the first paragraph, emptied, holding one.
+- Formatting commands in an editing host (`editing/formatting.ts`; the cases and Chromium's
+  results are in `formatting.chromium.json`): `bold`, `italic`, `underline` and
+  `strikeThrough` wrap the selection's runs in `<b>`, `<i>`, `<u>` or `<strike>` (with
+  `styleWithCSS`, a `<span>` with the property, or the property added to a span holding
+  just the run), unwrapping the same style inside and joining a bare neighbour of the
+  same name; when all the selected text has the style they take it off, splitting the
+  elements around the selection. At a caret they set a typing style (no change, no
+  `input`) for the text typed there next. `createLink` wraps each run in `<a href>`
+  (replacing links there; at a caret it inserts the URL as a link, selected; an empty URL
+  returns false), `unlink` removes links from a range (false at a caret). `formatBlock`
+  takes Chromium's block names (with or without `<>`), replaces the paragraph's block or
+  wraps its line (dropping its `<br>`), joins several paragraphs with `<br>`, wraps a list
+  item's list; another name returns false yet still fires `input`. The list commands make
+  one list per run of adjacent paragraphs (inside the first one's block, or where its
+  line was; joining a list of that kind beside it), switch selected items to the other
+  kind (renaming a list whose items are all selected), and take items out as lines
+  (a nested list's items move up instead). `indent` nests list items in a list of their
+  kind and wraps other paragraphs in `<blockquote style="margin: 0 0 0 40px; border:
+  none; padding: 0px;">`; `outdent` moves nested items up, takes top-level items out of
+  their list and unwraps or splits the nearest blockquote. Each is an undo step, and
+  `input` carries Chromium's `inputType` (`formatBold`, `formatItalic`,
+  `formatUnderline`, `formatStrikeThrough`, `insertLink` with the URL as `data`,
+  `insertOrderedList`, `insertUnorderedList`, `formatIndent`, `formatOutdent`; empty for
+  `unlink` and `formatBlock`). `queryCommandState()` and `queryCommandValue()` ("true" or
+  "false", or `formatBlock`'s element) answer for the style and list commands and
+  `styleWithCSS`; in a text control none of them runs.
 - `fill()`: Enter after it commits `change` before the form submits; a color is
   lowercased; `clear()` selects the content and presses Delete (key events and
   `deleteContentForward`); in an editing host that starts with a paragraph the lines go
@@ -136,10 +162,14 @@ fixtures in `packages/vitest/test/browser-fixture/`: `keyboard.test.ts`,
   selects the last word); Chromium puts it at the click point, which differs for a value
   wider than the control.
 - `:active` while Space is held (native-dom has no `:active` state for keys or pointers).
-- Contenteditable editing covers text, `<br>` and `<div>` paragraphs; lists, tables and
-  formatting commands (`bold`, `italic`, `createLink`, `formatBlock`, `styleWithCSS`:
-  `execCommand()` returns false and `queryCommandEnabled()` false; Chromium runs them)
-  aren't modelled, and undo restores the host's markup (new nodes).
+- Contenteditable typing covers text, `<br>` and `<div>` paragraphs (not tables), and undo
+  restores the host's markup (new nodes).
+- Formatting commands: inline style state comes from the markup (`b`, `strong`, `i`, `em`,
+  `u`, `s`, `strike` and inline `style`), not computed style, so text in an `<h1>` isn't
+  bold (Chromium unbolds it with `<span style="font-weight: normal;">`). `removeFormat`
+  isn't run (false). Chromium's quirks aren't copied: converting list items selected
+  part-way to another list type gives each its own list, a list made from lines inside a
+  `<div>` drops the `<div>`, and removing CSS from a `<strike>` leaves `style=""`.
 - `focus()` on an editing host doesn't move the selection; edits and `selectAll` put the
   caret at the host's start when it is elsewhere, so `selectAll` after
   `removeAllRanges()` selects the host where Chromium selects the document.
@@ -167,4 +197,6 @@ Nothing is allocated until a page edits: the undo history (`WeakMap` per documen
 holding their element through a `WeakRef`), raw number/email text, the pending-change map
 and the Tab starting point (one plain position per document, no live range) are created
 on first use and go with their element or window. The clipboard holds one
-`ClipboardItem` of strings once something is copied, on the window's `Clipboard`.
+`ClipboardItem` of strings once something is copied, on the window's `Clipboard`. A
+typing style (one caret position and its styles per document) and `styleWithCSS` (a
+`WeakSet` of documents) exist only after their commands run.

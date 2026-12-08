@@ -99,12 +99,27 @@ import {
 import {
   canCopy,
   canEdit,
+  canFormat,
   canRedo,
   canUndo,
+  formatBlockOf,
+  formatCommand,
+  formatState,
   selectAll,
   userEdit,
   userHistory
 } from "../editing/editing.js";
+import { setStyleWithCss, usesCss } from "../editing/formatting.js";
+
+// The commands queryCommandState and queryCommandValue answer for (besides styleWithCSS).
+const STATE_COMMANDS = new Set([
+  "bold",
+  "italic",
+  "underline",
+  "strikethrough",
+  "insertorderedlist",
+  "insertunorderedlist"
+]);
 import { sharedHTMLElementMember } from "../shared-html-element-members.js";
 import type { NodeId } from "../node-id.js";
 import { notifyIntersectionObservers } from "../layout/observers.js";
@@ -1590,12 +1605,13 @@ export class Document extends Node {
     );
   }
 
-  // The plain-text editing commands run as in Chromium: insertText, delete,
-  // forwardDelete, insertParagraph, insertLineBreak and insertHTML in the focused text
-  // control or editing host (input fires, beforeinput doesn't), undo and redo over the
-  // user's edits (editing/editing.ts), selectAll, and copy and cut of the selection
+  // The editing commands run as in Chromium: insertText, delete, forwardDelete,
+  // insertParagraph, insertLineBreak and insertHTML in the focused text control or
+  // editing host (input fires, beforeinput doesn't), the formatting, link, block, list
+  // and indent commands in an editing host (editing/formatting.ts), undo and redo over
+  // the user's edits (editing/editing.ts), selectAll, and copy and cut of the selection
   // (the clipboard events fire and the window's clipboard takes the content). The others
-  // (formatting, paste) run none and return false; queryCommandSupported() gives
+  // (paste, removeFormat, ...) run none and return false; queryCommandSupported() gives
   // Chromium's answers, so feature checks see the commands Chrome has and then take the
   // fallback that false leads to.
   execCommand(commandId: string, showUI?: boolean, value?: string): boolean {
@@ -1635,6 +1651,21 @@ export class Document extends Node {
         void hook.call(view, { type: "clipboard", command });
         return true;
       }
+      case "bold":
+      case "italic":
+      case "underline":
+      case "strikethrough":
+      case "createlink":
+      case "unlink":
+      case "formatblock":
+      case "insertorderedlist":
+      case "insertunorderedlist":
+      case "indent":
+      case "outdent":
+        return formatCommand(this, String(commandId).toLowerCase(), value);
+      case "stylewithcss":
+        setStyleWithCss(this, value);
+        return true;
       case "undo":
         return userHistory(this, false, true);
       case "redo":
@@ -1661,6 +1692,20 @@ export class Document extends Node {
         return canCopy(this, false);
       case "cut":
         return canCopy(this, true);
+      case "bold":
+      case "italic":
+      case "underline":
+      case "strikethrough":
+      case "createlink":
+      case "unlink":
+      case "formatblock":
+      case "insertorderedlist":
+      case "insertunorderedlist":
+      case "indent":
+      case "outdent":
+        return canFormat(this, String(commandId).toLowerCase());
+      case "stylewithcss":
+        return true;
       case "undo":
         return canUndo(this);
       case "redo":
@@ -1680,8 +1725,11 @@ export class Document extends Node {
 
   queryCommandState(commandId: string): boolean {
     requireCommandArgument("queryCommandState", arguments.length);
-    void commandId;
-    return false;
+    const command = String(commandId).toLowerCase();
+    if (command === "stylewithcss") {
+      return usesCss(this);
+    }
+    return STATE_COMMANDS.has(command) && formatState(this, command);
   }
 
   queryCommandSupported(commandId: string): boolean {
@@ -1689,10 +1737,14 @@ export class Document extends Node {
     return chromiumEditingCommands.has(String(commandId).toLowerCase());
   }
 
+  // Chromium gives a state command's state as "true" or "false", and formatBlock's element.
   queryCommandValue(commandId: string): string {
     requireCommandArgument("queryCommandValue", arguments.length);
-    void commandId;
-    return "";
+    const command = String(commandId).toLowerCase();
+    if (command === "formatblock") {
+      return formatBlockOf(this);
+    }
+    return STATE_COMMANDS.has(command) ? String(formatState(this, command)) : "";
   }
 
   elementFromPoint(x: number, y: number): Element | null {

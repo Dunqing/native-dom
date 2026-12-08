@@ -1,0 +1,1765 @@
+{
+  "chromium": "158.0.8127.88",
+  "cases": {
+    "bold p": {
+      "name": "bold p",
+      "html": "<p>a[b</p><p>c]d</p>",
+      "commands": [["bold"], ["bold"]],
+      "steps": [
+        {
+          "ret": true,
+          "state": [false, true],
+          "html": "<p>a<b>b</b></p><p><b>c</b>d</p>",
+          "selection": "\"b\"@0-\"c\"@1",
+          "value": "true/true"
+        },
+        {
+          "ret": true,
+          "state": [true, false],
+          "html": "<p>ab</p><p>cd</p>",
+          "selection": "\"b\"@0-\"c\"@1",
+          "value": "false/true"
+        }
+      ],
+      "events": ["input:formatBold:null:false", "input:formatBold:null:false"]
+    },
+    "italic over b": {
+      "name": "italic over b",
+      "html": "a[b<b>cd</b>e]f",
+      "commands": [["italic"]],
+      "steps": [
+        {
+          "ret": true,
+          "state": [false, true],
+          "html": "a<i>b<b>cd</b>e</i>f",
+          "selection": "\"b\"@0-\"e\"@1",
+          "value": "true/true"
+        }
+      ],
+      "events": ["input:formatItalic:null:false"]
+    },
+    "italic all": {
+      "name": "italic all",
+      "html": "[abc]",
+      "commands": [["italic"]],
+      "steps": [
+        {
+          "ret": true,
+          "state": [false, true],
+          "html": "<i>abc</i>",
+          "selection": "\"abc\"@0-\"abc\"@3",
+          "value": "true/true"
+        }
+      ],
+      "events": ["input:formatItalic:null:false"]
+    },
+    "bold over i": {
+      "name": "bold over i",
+      "html": "a[b<i>cd</i>e]f",
+      "commands": [["bold"]],
+      "steps": [
+        {
+          "ret": true,
+          "state": [false, true],
+          "html": "a<b>b<i>cd</i>e</b>f",
+          "selection": "\"b\"@0-\"e\"@1",
+          "value": "true/true"
+        }
+      ],
+      "events": ["input:formatBold:null:false"]
+    },
+    "bold over a": {
+      "name": "bold over a",
+      "html": "a[b<a href=\"u\">cd</a>e]f",
+      "commands": [["bold"]],
+      "steps": [
+        {
+          "ret": true,
+          "state": [false, true],
+          "html": "a<b>b<a href=\"u\">cd</a>e</b>f",
+          "selection": "\"b\"@0-\"e\"@1",
+          "value": "true/true"
+        }
+      ],
+      "events": ["input:formatBold:null:false"]
+    },
+    "bold adjacent b": {
+      "name": "bold adjacent b",
+      "html": "<b>ab</b>[cd]ef",
+      "commands": [["bold"]],
+      "steps": [
+        {
+          "ret": true,
+          "state": [false, true],
+          "html": "<b>abcd</b>ef",
+          "selection": "\"cd\"@0-\"cd\"@2",
+          "value": "true/true"
+        }
+      ],
+      "events": ["input:formatBold:null:false"]
+    },
+    "bold partial in b span": {
+      "name": "bold partial in b span",
+      "html": "a[b<b>c]d</b>",
+      "commands": [["bold"]],
+      "steps": [
+        {
+          "ret": true,
+          "state": [false, true],
+          "html": "a<b>bcd</b>",
+          "selection": "\"b\"@0-\"c\"@1",
+          "value": "true/true"
+        }
+      ],
+      "events": ["input:formatBold:null:false"]
+    },
+    "unbold partial b": {
+      "name": "unbold partial b",
+      "html": "<b>a[b</b>c]d",
+      "commands": [["bold"]],
+      "steps": [
+        {
+          "ret": true,
+          "state": [false, true],
+          "html": "<b>abc</b>d",
+          "selection": "\"b\"@0-\"c\"@1",
+          "value": "true/true"
+        }
+      ],
+      "events": ["input:formatBold:null:false"]
+    },
+    "bold whole host div": {
+      "name": "bold whole host div",
+      "html": "<div>[ab</div><div>cd]</div>",
+      "commands": [["bold"]],
+      "steps": [
+        {
+          "ret": true,
+          "state": [false, true],
+          "html": "<div><b>ab</b></div><div><b>cd</b></div>",
+          "selection": "\"ab\"@0-\"cd\"@2",
+          "value": "true/true"
+        }
+      ],
+      "events": ["input:formatBold:null:false"]
+    },
+    "css italic": {
+      "name": "css italic",
+      "html": "ab[cd]ef",
+      "commands": [["styleWithCSS", true], ["italic"], ["underline"], ["strikeThrough"]],
+      "steps": [
+        {
+          "ret": true,
+          "state": [false, true],
+          "html": "abcdef",
+          "selection": "\"abcdef\"@2-\"abcdef\"@4",
+          "value": null
+        },
+        {
+          "ret": true,
+          "state": [false, true],
+          "html": "ab<span style=\"font-style: italic;\">cd</span>ef",
+          "selection": "\"cd\"@0-\"cd\"@2",
+          "value": "true/true"
+        },
+        {
+          "ret": true,
+          "state": [false, true],
+          "html": "ab<span style=\"font-style: italic; text-decoration-line: underline;\">cd</span>ef",
+          "selection": "\"cd\"@0-\"cd\"@2",
+          "value": "true/true"
+        },
+        {
+          "ret": true,
+          "state": [false, true],
+          "html": "ab<span style=\"font-style: italic; text-decoration-line: underline line-through;\">cd</span>ef",
+          "selection": "\"cd\"@0-\"cd\"@2",
+          "value": "true/true"
+        }
+      ],
+      "events": [
+        "input:formatItalic:null:false",
+        "input:formatUnderline:null:false",
+        "input:formatStrikeThrough:null:false"
+      ]
+    },
+    "css unbold": {
+      "name": "css unbold",
+      "html": "<b>ab[cd]ef</b>",
+      "commands": [["styleWithCSS", true], ["bold"]],
+      "steps": [
+        {
+          "ret": true,
+          "state": [false, true],
+          "html": "<b>abcdef</b>",
+          "selection": "\"abcdef\"@2-\"abcdef\"@4",
+          "value": null
+        },
+        {
+          "ret": true,
+          "state": [true, false],
+          "html": "<b>ab</b>cd<b>ef</b>",
+          "selection": "\"cd\"@0-\"cd\"@2",
+          "value": "false/true"
+        }
+      ],
+      "events": ["input:formatBold:null:false"]
+    },
+    "state": {
+      "name": "state",
+      "html": "<b>a|b</b>c",
+      "commands": [["bold"]],
+      "steps": [
+        {
+          "ret": true,
+          "state": [true, false],
+          "html": "<b>ab</b>c",
+          "selection": "\"ab\"@1-\"ab\"@1",
+          "value": "false/true"
+        }
+      ],
+      "events": []
+    },
+    "collapsed twice": {
+      "name": "collapsed twice",
+      "html": "ab|cd",
+      "commands": [["bold"], ["bold"], ["insertText", "X"]],
+      "steps": [
+        {
+          "ret": true,
+          "state": [false, true],
+          "html": "abcd",
+          "selection": "\"abcd\"@2-\"abcd\"@2",
+          "value": "true/true"
+        },
+        {
+          "ret": true,
+          "state": [true, false],
+          "html": "abcd",
+          "selection": "\"abcd\"@2-\"abcd\"@2",
+          "value": "false/true"
+        },
+        {
+          "ret": true,
+          "state": [null, null],
+          "html": "abXcd",
+          "selection": "\"X\"@1-\"X\"@1",
+          "value": null
+        }
+      ],
+      "events": ["input:insertText:X:false"]
+    },
+    "collapsed in b": {
+      "name": "collapsed in b",
+      "html": "<b>ab|cd</b>",
+      "commands": [["bold"], ["insertText", "X"], ["insertText", "Y"]],
+      "steps": [
+        {
+          "ret": true,
+          "state": [true, false],
+          "html": "<b>abcd</b>",
+          "selection": "\"abcd\"@2-\"abcd\"@2",
+          "value": "false/true"
+        },
+        {
+          "ret": true,
+          "state": [null, null],
+          "html": "<b>ab</b>X<b>cd</b>",
+          "selection": "\"X\"@1-\"X\"@1",
+          "value": null
+        },
+        {
+          "ret": true,
+          "state": [null, null],
+          "html": "<b>ab</b>XY<b>cd</b>",
+          "selection": "\"XY\"@2-\"XY\"@2",
+          "value": null
+        }
+      ],
+      "events": ["input:insertText:X:false", "input:insertText:Y:false"]
+    },
+    "collapsed bold italic": {
+      "name": "collapsed bold italic",
+      "html": "ab|cd",
+      "commands": [["bold"], ["italic"], ["insertText", "X"]],
+      "steps": [
+        {
+          "ret": true,
+          "state": [false, true],
+          "html": "abcd",
+          "selection": "\"abcd\"@2-\"abcd\"@2",
+          "value": "true/true"
+        },
+        {
+          "ret": true,
+          "state": [false, true],
+          "html": "abcd",
+          "selection": "\"abcd\"@2-\"abcd\"@2",
+          "value": "true/true"
+        },
+        {
+          "ret": true,
+          "state": [null, null],
+          "html": "ab<b><i>X</i></b>cd",
+          "selection": "\"X\"@1-\"X\"@1",
+          "value": null
+        }
+      ],
+      "events": ["input:insertText:X:false"]
+    },
+    "formatBlock bad fresh": {
+      "name": "formatBlock bad fresh",
+      "html": "ab|cd",
+      "commands": [["formatBlock", "span"]],
+      "steps": [
+        {
+          "ret": false,
+          "state": [false, false],
+          "html": "abcd",
+          "selection": "\"abcd\"@2-\"abcd\"@2",
+          "value": "/true"
+        }
+      ],
+      "events": ["input::null:false"]
+    },
+    "formatBlock in div": {
+      "name": "formatBlock in div",
+      "html": "<div>ab|cd</div><div>ef</div>",
+      "commands": [
+        ["formatBlock", "p"],
+        ["formatBlock", "div"]
+      ],
+      "steps": [
+        {
+          "ret": true,
+          "state": [false, false],
+          "html": "<p>abcd</p><div>ef</div>",
+          "selection": "\"abcd\"@2-\"abcd\"@2",
+          "value": "p/true"
+        },
+        {
+          "ret": true,
+          "state": [false, false],
+          "html": "<div>abcd</div><div>ef</div>",
+          "selection": "\"abcd\"@2-\"abcd\"@2",
+          "value": "div/true"
+        }
+      ],
+      "events": ["input::null:false", "input::null:false"]
+    },
+    "formatBlock br line": {
+      "name": "formatBlock br line",
+      "html": "ab<br>c|d<br>ef",
+      "commands": [["formatBlock", "h3"]],
+      "steps": [
+        {
+          "ret": true,
+          "state": [false, false],
+          "html": "ab<br><h3>cd</h3>ef",
+          "selection": "\"cd\"@1-\"cd\"@1",
+          "value": "h3/true"
+        }
+      ],
+      "events": ["input::null:false"]
+    },
+    "formatBlock value div": {
+      "name": "formatBlock value div",
+      "html": "<div>ab|cd</div>",
+      "commands": [["formatBlock", "H1"]],
+      "steps": [
+        {
+          "ret": true,
+          "state": [false, false],
+          "html": "<h1>abcd</h1>",
+          "selection": "\"abcd\"@2-\"abcd\"@2",
+          "value": "h1/true"
+        }
+      ],
+      "events": ["input::null:false"]
+    },
+    "ol in div": {
+      "name": "ol in div",
+      "html": "<div>ab|cd</div><div>ef</div>",
+      "commands": [["insertOrderedList"], ["insertOrderedList"]],
+      "steps": [
+        {
+          "ret": true,
+          "state": [false, true],
+          "html": "<div><ol><li>abcd</li></ol></div><div>ef</div>",
+          "selection": "\"abcd\"@0-\"abcd\"@0",
+          "value": "true/true"
+        },
+        {
+          "ret": true,
+          "state": [true, false],
+          "html": "<div>abcd</div><div>ef</div>",
+          "selection": "\"abcd\"@0-\"abcd\"@0",
+          "value": "false/true"
+        }
+      ],
+      "events": ["input:insertOrderedList:null:false", "input:insertOrderedList:null:false"]
+    },
+    "ol br line": {
+      "name": "ol br line",
+      "html": "ab<br>c|d<br>ef",
+      "commands": [["insertOrderedList"], ["insertUnorderedList"]],
+      "steps": [
+        {
+          "ret": true,
+          "state": [false, true],
+          "html": "ab<br><ol><li>cd</li></ol>ef",
+          "selection": "\"cd\"@0-\"cd\"@0",
+          "value": "true/true"
+        },
+        {
+          "ret": true,
+          "state": [false, true],
+          "html": "ab<br><ul><li>cd</li></ul>ef",
+          "selection": "\"cd\"@0-\"cd\"@0",
+          "value": "true/true"
+        }
+      ],
+      "events": ["input:insertOrderedList:null:false", "input:insertUnorderedList:null:false"]
+    },
+    "ol in p": {
+      "name": "ol in p",
+      "html": "<p>ab|cd</p>",
+      "commands": [["insertOrderedList"]],
+      "steps": [
+        {
+          "ret": true,
+          "state": [false, true],
+          "html": "<p><ol><li>abcd</li></ol></p>",
+          "selection": "\"abcd\"@0-\"abcd\"@0",
+          "value": "true/true"
+        }
+      ],
+      "events": ["input:insertOrderedList:null:false"]
+    },
+    "ul li toggle": {
+      "name": "ul li toggle",
+      "html": "<ul><li>a</li><li>b|c</li><li>d</li></ul>",
+      "commands": [["insertUnorderedList"]],
+      "steps": [
+        {
+          "ret": true,
+          "state": [true, false],
+          "html": "<ul><li>a</li></ul>bc<br><ul><li>d</li></ul>",
+          "selection": "\"bc\"@1-\"bc\"@1",
+          "value": "false/true"
+        }
+      ],
+      "events": ["input:insertUnorderedList:null:false"]
+    },
+    "ul li to ol": {
+      "name": "ul li to ol",
+      "html": "<ul><li>a</li><li>b|c</li><li>d</li></ul>",
+      "commands": [["insertOrderedList"]],
+      "steps": [
+        {
+          "ret": true,
+          "state": [false, true],
+          "html": "<ul><li>a</li></ul><ol><li>bc</li></ol><ul><li>d</li></ul>",
+          "selection": "\"bc\"@1-\"bc\"@1",
+          "value": "true/true"
+        }
+      ],
+      "events": ["input:insertOrderedList:null:false"]
+    },
+    "ul all to ol": {
+      "name": "ul all to ol",
+      "html": "<ul><li>[a</li><li>b]</li></ul>",
+      "commands": [["insertOrderedList"]],
+      "steps": [
+        {
+          "ret": true,
+          "state": [false, true],
+          "html": "<ol><li>a</li><li>b</li></ol>",
+          "selection": "\"a\"@0-\"b\"@1",
+          "value": "true/true"
+        }
+      ],
+      "events": ["input:insertOrderedList:null:false"]
+    },
+    "empty host ol": {
+      "name": "empty host ol",
+      "html": "",
+      "commands": [["insertOrderedList"], ["insertText", "X"]],
+      "steps": [
+        {
+          "ret": true,
+          "state": [false, true],
+          "html": "<ol><li><br></li></ol>",
+          "selection": "li@0-li@0",
+          "value": "true/true"
+        },
+        {
+          "ret": true,
+          "state": [null, null],
+          "html": "<ol><li>X</li></ol>",
+          "selection": "\"X\"@1-\"X\"@1",
+          "value": null
+        }
+      ],
+      "events": ["input:insertOrderedList:null:false", "input:insertText:X:false"]
+    },
+    "outdent nothing": {
+      "name": "outdent nothing",
+      "html": "ab|cd",
+      "commands": [["outdent"]],
+      "steps": [
+        {
+          "ret": true,
+          "state": [false, false],
+          "html": "abcd",
+          "selection": "\"abcd\"@2-\"abcd\"@2",
+          "value": "/true"
+        }
+      ],
+      "events": ["input:formatOutdent:null:false"]
+    },
+    "indent in div": {
+      "name": "indent in div",
+      "html": "<div>ab|cd</div><div>ef</div>",
+      "commands": [["indent"], ["outdent"]],
+      "steps": [
+        {
+          "ret": true,
+          "state": [false, false],
+          "html": "<blockquote style=\"margin: 0 0 0 40px; border: none; padding: 0px;\"><div>abcd</div></blockquote><div>ef</div>",
+          "selection": "\"abcd\"@2-\"abcd\"@2",
+          "value": "/true"
+        },
+        {
+          "ret": true,
+          "state": [false, false],
+          "html": "<div>abcd</div><div>ef</div>",
+          "selection": "\"abcd\"@2-\"abcd\"@2",
+          "value": "/true"
+        }
+      ],
+      "events": ["input:formatIndent:null:false", "input:formatOutdent:null:false"]
+    },
+    "indent br line": {
+      "name": "indent br line",
+      "html": "ab<br>c|d<br>ef",
+      "commands": [["indent"]],
+      "steps": [
+        {
+          "ret": true,
+          "state": [false, false],
+          "html": "ab<br><blockquote style=\"margin: 0 0 0 40px; border: none; padding: 0px;\">cd</blockquote>ef",
+          "selection": "\"cd\"@1-\"cd\"@1",
+          "value": "/true"
+        }
+      ],
+      "events": ["input:formatIndent:null:false"]
+    },
+    "outdent bq style": {
+      "name": "outdent bq style",
+      "html": "<blockquote>ab|cd</blockquote>",
+      "commands": [["outdent"]],
+      "steps": [
+        {
+          "ret": true,
+          "state": [false, false],
+          "html": "abcd",
+          "selection": "\"abcd\"@2-\"abcd\"@2",
+          "value": "/true"
+        }
+      ],
+      "events": ["input:formatOutdent:null:false"]
+    },
+    "indent ol": {
+      "name": "indent ol",
+      "html": "<ol><li>a</li><li>b|c</li></ol>",
+      "commands": [["indent"]],
+      "steps": [
+        {
+          "ret": true,
+          "state": [false, false],
+          "html": "<ol><li>a</li><ol><li>bc</li></ol></ol>",
+          "selection": "\"bc\"@1-\"bc\"@1",
+          "value": "/true"
+        }
+      ],
+      "events": ["input:formatIndent:null:false"]
+    },
+    "createLink over link": {
+      "name": "createLink over link",
+      "html": "<a href=\"u\">a[b</a>c]d",
+      "commands": [["createLink", "v"]],
+      "steps": [
+        {
+          "ret": true,
+          "state": [false, false],
+          "html": "<a href=\"u\">a</a><a href=\"v\">bc</a>d",
+          "selection": "\"b\"@0-\"c\"@1",
+          "value": "/true"
+        }
+      ],
+      "events": ["input:insertLink:v:false"]
+    },
+    "createLink empty": {
+      "name": "createLink empty",
+      "html": "a[b]c",
+      "commands": [["createLink", ""]],
+      "steps": [
+        {
+          "ret": false,
+          "state": [false, false],
+          "html": "abc",
+          "selection": "\"abc\"@1-\"abc\"@2",
+          "value": "/true"
+        }
+      ],
+      "events": []
+    },
+    "enabled": {
+      "name": "enabled",
+      "html": "a[b]c",
+      "commands": [["bold"]],
+      "steps": [
+        {
+          "ret": true,
+          "state": [false, true],
+          "html": "a<b>b</b>c",
+          "selection": "\"b\"@0-\"b\"@1",
+          "value": "true/true"
+        }
+      ],
+      "events": ["input:formatBold:null:false"]
+    },
+    "unlink collapsed": {
+      "name": "unlink collapsed",
+      "html": "<a href=\"u\">ab|cd</a>ef",
+      "commands": [["unlink"]],
+      "steps": [
+        {
+          "ret": false,
+          "state": [false, false],
+          "html": "<a href=\"u\">abcd</a>ef",
+          "selection": "\"abcd\"@2-\"abcd\"@2",
+          "value": "/false"
+        }
+      ],
+      "events": []
+    },
+    "formatBlock li": {
+      "name": "formatBlock li",
+      "html": "<ul><li>ab|cd</li></ul>",
+      "commands": [["formatBlock", "h1"]],
+      "steps": [
+        {
+          "ret": true,
+          "state": [false, false],
+          "html": "<h1><ul><li>abcd</li></ul></h1>",
+          "selection": "\"abcd\"@2-\"abcd\"@2",
+          "value": "h1/true"
+        }
+      ],
+      "events": ["input::null:false"]
+    },
+    "indent lines": {
+      "name": "indent lines",
+      "html": "a[b<br>c]d<br>ef",
+      "commands": [["indent"]],
+      "steps": [
+        {
+          "ret": true,
+          "state": [false, false],
+          "html": "<blockquote style=\"margin: 0 0 0 40px; border: none; padding: 0px;\">ab<br>cd</blockquote>ef",
+          "selection": "\"ab\"@1-\"cd\"@1",
+          "value": "/true"
+        }
+      ],
+      "events": ["input:formatIndent:null:false"]
+    },
+    "outdent partial bq": {
+      "name": "outdent partial bq",
+      "html": "<blockquote><div>ab</div><div>c|d</div><div>ef</div></blockquote>",
+      "commands": [["outdent"]],
+      "steps": [
+        {
+          "ret": true,
+          "state": [false, false],
+          "html": "<blockquote><div>ab</div></blockquote>cd<br><blockquote><div>ef</div></blockquote>",
+          "selection": "\"cd\"@1-\"cd\"@1",
+          "value": "/true"
+        }
+      ],
+      "events": ["input:formatOutdent:null:false"]
+    },
+    "ol middle li remove": {
+      "name": "ol middle li remove",
+      "html": "<ol><li>a</li><li>[b</li><li>c]</li><li>d</li></ol>",
+      "commands": [["insertOrderedList"]],
+      "steps": [
+        {
+          "ret": true,
+          "state": [true, false],
+          "html": "<ol><li>a</li></ol>b<br>c<br><ol><li>d</li></ol>",
+          "selection": "\"b\"@0-\"c\"@1",
+          "value": "false/true"
+        }
+      ],
+      "events": ["input:insertOrderedList:null:false"]
+    },
+    "ol last li remove": {
+      "name": "ol last li remove",
+      "html": "<ol><li>a</li><li>b|</li></ol>",
+      "commands": [["insertOrderedList"]],
+      "steps": [
+        {
+          "ret": true,
+          "state": [true, false],
+          "html": "<ol><li>a</li></ol>b",
+          "selection": "\"b\"@1-\"b\"@1",
+          "value": "false/true"
+        }
+      ],
+      "events": ["input:insertOrderedList:null:false"]
+    },
+    "ul p list": {
+      "name": "ul p list",
+      "html": "<p>a[b</p><p>c]d</p>",
+      "commands": [["insertUnorderedList"]],
+      "steps": [
+        {
+          "ret": true,
+          "state": [false, true],
+          "html": "<p><ul><li>ab</li><li>cd</li></ul></p>",
+          "selection": "\"ab\"@1-\"cd\"@1",
+          "value": "true/true"
+        }
+      ],
+      "events": ["input:insertUnorderedList:null:false"]
+    },
+    "bold value": {
+      "name": "bold value",
+      "html": "<b>a[b]</b>c",
+      "commands": [["bold"], ["bold"]],
+      "steps": [
+        {
+          "ret": true,
+          "state": [true, false],
+          "html": "<b>a</b>bc",
+          "selection": "\"b\"@0-\"b\"@1",
+          "value": "false/true"
+        },
+        {
+          "ret": true,
+          "state": [false, true],
+          "html": "<b>ab</b>c",
+          "selection": "\"b\"@0-\"b\"@1",
+          "value": "true/true"
+        }
+      ],
+      "events": ["input:formatBold:null:false", "input:formatBold:null:false"]
+    },
+    "bold br range": {
+      "name": "bold br range",
+      "html": "a[b<br>c]d",
+      "commands": [["bold"]],
+      "steps": [
+        {
+          "ret": true,
+          "state": [false, true],
+          "html": "a<b>b<br>c</b>d",
+          "selection": "\"b\"@0-\"c\"@1",
+          "value": "true/true"
+        }
+      ],
+      "events": ["input:formatBold:null:false"]
+    },
+    "createLink partial in b": {
+      "name": "createLink partial in b",
+      "html": "<b>a[b</b>c]d",
+      "commands": [["createLink", "v"]],
+      "steps": [
+        {
+          "ret": true,
+          "state": [false, false],
+          "html": "<b>a<a href=\"v\">b</a></b><a href=\"v\">c</a>d",
+          "selection": "\"b\"@0-\"c\"@1",
+          "value": "/true"
+        }
+      ],
+      "events": ["input:insertLink:v:false"]
+    },
+    "outdent nested li in li": {
+      "name": "outdent nested li in li",
+      "html": "<ul><li>a<ul><li>b|c</li></ul></li></ul>",
+      "commands": [["outdent"]],
+      "steps": [
+        {
+          "ret": true,
+          "state": [false, false],
+          "html": "<ul><li>a<li>bc</li></li></ul>",
+          "selection": "\"bc\"@1-\"bc\"@1",
+          "value": "/true"
+        }
+      ],
+      "events": ["input:formatOutdent:null:false"]
+    },
+    "indent li two": {
+      "name": "indent li two",
+      "html": "<ul><li>a</li><li>[b</li><li>c]</li></ul>",
+      "commands": [["indent"]],
+      "steps": [
+        {
+          "ret": true,
+          "state": [false, false],
+          "html": "<ul><li>a</li><ul><li>b</li><li>c</li></ul></ul>",
+          "selection": "\"b\"@0-\"c\"@1",
+          "value": "/true"
+        }
+      ],
+      "events": ["input:formatIndent:null:false"]
+    },
+    "indent after nested": {
+      "name": "indent after nested",
+      "html": "<ul><li>a</li><ul><li>b</li></ul><li>c|</li></ul>",
+      "commands": [["indent"]],
+      "steps": [
+        {
+          "ret": true,
+          "state": [false, false],
+          "html": "<ul><li>a</li><ul><li>b</li><li>c</li></ul></ul>",
+          "selection": "\"c\"@1-\"c\"@1",
+          "value": "/true"
+        }
+      ],
+      "events": ["input:formatIndent:null:false"]
+    },
+    "strike css off": {
+      "name": "strike css off",
+      "html": "<span style=\"text-decoration-line: line-through;\">a[b]c</span>",
+      "commands": [["strikeThrough"]],
+      "steps": [
+        {
+          "ret": true,
+          "state": [true, false],
+          "html": "<span style=\"text-decoration-line: line-through;\">a</span>b<span style=\"text-decoration-line: line-through;\">c</span>",
+          "selection": "\"b\"@0-\"b\"@1",
+          "value": "false/true"
+        }
+      ],
+      "events": ["input:formatStrikeThrough:null:false"]
+    },
+    "ws": {
+      "name": "ws",
+      "html": "<div>a[b</div>\n<div>c]d</div>",
+      "commands": [["bold"]],
+      "steps": [
+        {
+          "ret": true,
+          "state": [false, true],
+          "html": "<div>a<b>b</b></div>\n<div><b>c</b>d</div>",
+          "selection": "\"b\"@0-\"c\"@1",
+          "value": "true/true"
+        }
+      ],
+      "events": ["input:formatBold:null:false"]
+    },
+    "bold li items": {
+      "name": "bold li items",
+      "html": "<ul><li>a[b</li><li>c]d</li></ul>",
+      "commands": [["bold"], ["undo"], ["redo"]],
+      "steps": [
+        {
+          "ret": true,
+          "state": [false, true],
+          "html": "<ul><li>a<b>b</b></li><li><b>c</b>d</li></ul>",
+          "selection": "\"b\"@0-\"c\"@1",
+          "value": "true/true"
+        },
+        {
+          "ret": true,
+          "state": [null, null],
+          "html": "<ul><li>ab</li><li>cd</li></ul>",
+          "selection": "\"ab\"@1-\"cd\"@1",
+          "value": null
+        },
+        {
+          "ret": true,
+          "state": [null, null],
+          "html": "<ul><li>a<b>b</b></li><li><b>c</b>d</li></ul>",
+          "selection": "\"b\"@0-\"c\"@1",
+          "value": null
+        }
+      ],
+      "events": [
+        "input:formatBold:null:false",
+        "input:historyUndo:null:false",
+        "input:historyRedo:null:false"
+      ]
+    },
+    "link across divs": {
+      "name": "link across divs",
+      "html": "<div>a[b</div><div>c]d</div>",
+      "commands": [["createLink", "u"], ["undo"]],
+      "steps": [
+        {
+          "ret": true,
+          "state": [false, false],
+          "html": "<div>a<a href=\"u\">b</a></div><div><a href=\"u\">c</a>d</div>",
+          "selection": "\"b\"@0-\"c\"@1",
+          "value": "/true"
+        },
+        {
+          "ret": true,
+          "state": [null, null],
+          "html": "<div>ab</div><div>cd</div>",
+          "selection": "\"ab\"@1-\"cd\"@1",
+          "value": null
+        }
+      ],
+      "events": ["input:insertLink:u:false", "input:historyUndo:null:false"]
+    },
+    "list mixed": {
+      "name": "list mixed",
+      "html": "a[b<ul><li>cd</li></ul>e]f",
+      "commands": [["insertUnorderedList"]],
+      "steps": [
+        {
+          "ret": true,
+          "state": [false, true],
+          "html": "<ul><li>ab</li><li>cd</li><li>ef</li></ul>",
+          "selection": "\"ab\"@1-\"ef\"@1",
+          "value": "true/true"
+        }
+      ],
+      "events": ["input:insertUnorderedList:null:false"]
+    },
+    "indent mixed": {
+      "name": "indent mixed",
+      "html": "a[b<ul><li>cd</li></ul>e]f",
+      "commands": [["indent"]],
+      "steps": [
+        {
+          "ret": true,
+          "state": [false, false],
+          "html": "<blockquote style=\"margin: 0 0 0 40px; border: none; padding: 0px;\">ab</blockquote><ul><ul><li>cd</li></ul></ul><blockquote style=\"margin: 0 0 0 40px; border: none; padding: 0px;\">ef</blockquote>",
+          "selection": "\"ab\"@1-\"ef\"@1",
+          "value": "/true"
+        }
+      ],
+      "events": ["input:formatIndent:null:false"]
+    },
+    "outdent mixed": {
+      "name": "outdent mixed",
+      "html": "<blockquote>a[b</blockquote>c]d",
+      "commands": [["outdent"]],
+      "steps": [
+        {
+          "ret": true,
+          "state": [false, false],
+          "html": "ab<br>cd",
+          "selection": "\"ab\"@1-\"cd\"@1",
+          "value": "/true"
+        }
+      ],
+      "events": ["input:formatOutdent:null:false"]
+    },
+    "formatBlock lines": {
+      "name": "formatBlock lines",
+      "html": "a[b<br>c]d<br>ef",
+      "commands": [["formatBlock", "p"], ["undo"], ["redo"]],
+      "steps": [
+        {
+          "ret": true,
+          "state": [false, false],
+          "html": "<p>ab<br>cd</p>ef",
+          "selection": "\"ab\"@1-\"cd\"@1",
+          "value": "p/true"
+        },
+        {
+          "ret": true,
+          "state": [null, null],
+          "html": "ab<br>cd<br>ef",
+          "selection": "\"ab\"@1-\"cd\"@1",
+          "value": null
+        },
+        {
+          "ret": true,
+          "state": [null, null],
+          "html": "<p>ab<br>cd</p>ef",
+          "selection": "\"ab\"@1-\"cd\"@1",
+          "value": null
+        }
+      ],
+      "events": [
+        "input::null:false",
+        "input:historyUndo:null:false",
+        "input:historyRedo:null:false"
+      ]
+    },
+    "empty host bold": {
+      "name": "empty host bold",
+      "html": "",
+      "commands": [["bold"], ["insertText", "X"]],
+      "steps": [
+        {
+          "ret": true,
+          "state": [false, true],
+          "html": "",
+          "selection": "host@0-host@0",
+          "value": "true/true"
+        },
+        {
+          "ret": true,
+          "state": [null, null],
+          "html": "<b>X</b>",
+          "selection": "\"X\"@1-\"X\"@1",
+          "value": null
+        }
+      ],
+      "events": ["input:insertText:X:false"]
+    },
+    "empty host indent": {
+      "name": "empty host indent",
+      "html": "",
+      "commands": [["indent"]],
+      "steps": [
+        {
+          "ret": true,
+          "state": [false, false],
+          "html": "<blockquote style=\"margin: 0 0 0 40px; border: none; padding: 0px;\"><br></blockquote>",
+          "selection": "blockquote@0-blockquote@0",
+          "value": "/true"
+        }
+      ],
+      "events": ["input:formatIndent:null:false"]
+    },
+    "empty host formatBlock": {
+      "name": "empty host formatBlock",
+      "html": "",
+      "commands": [["formatBlock", "h1"]],
+      "steps": [
+        {
+          "ret": true,
+          "state": [false, false],
+          "html": "<h1><br></h1>",
+          "selection": "h1@0-h1@0",
+          "value": "h1/true"
+        }
+      ],
+      "events": ["input::null:false"]
+    },
+    "bold nested inline": {
+      "name": "bold nested inline",
+      "html": "<span>a[b<i>c</i></span>d]e",
+      "commands": [["bold"]],
+      "steps": [
+        {
+          "ret": true,
+          "state": [false, true],
+          "html": "<span>a<b>b<i>c</i></b></span><b>d</b>e",
+          "selection": "\"b\"@0-\"d\"@1",
+          "value": "true/true"
+        }
+      ],
+      "events": ["input:formatBold:null:false"]
+    },
+    "unbold across b": {
+      "name": "unbold across b",
+      "html": "<b>a[b</b><b>c]d</b>",
+      "commands": [["bold"]],
+      "steps": [
+        {
+          "ret": true,
+          "state": [true, false],
+          "html": "<b>a</b>bc<b>d</b>",
+          "selection": "\"b\"@0-\"c\"@1",
+          "value": "false/true"
+        }
+      ],
+      "events": ["input:formatBold:null:false"]
+    },
+    "italic em": {
+      "name": "italic em",
+      "html": "<em>a[b]c</em>",
+      "commands": [["italic"]],
+      "steps": [
+        {
+          "ret": true,
+          "state": [true, false],
+          "html": "<em>a</em>b<em>c</em>",
+          "selection": "\"b\"@0-\"b\"@1",
+          "value": "false/true"
+        }
+      ],
+      "events": ["input:formatItalic:null:false"]
+    },
+    "list undo": {
+      "name": "list undo",
+      "html": "ab|cd",
+      "commands": [["insertOrderedList"], ["undo"], ["redo"], ["undo"]],
+      "steps": [
+        {
+          "ret": true,
+          "state": [false, true],
+          "html": "<ol><li>abcd</li></ol>",
+          "selection": "\"abcd\"@0-\"abcd\"@0",
+          "value": "true/true"
+        },
+        {
+          "ret": true,
+          "state": [null, null],
+          "html": "abcd",
+          "selection": "\"abcd\"@2-\"abcd\"@2",
+          "value": null
+        },
+        {
+          "ret": true,
+          "state": [null, null],
+          "html": "<ol><li>abcd</li></ol>",
+          "selection": "\"abcd\"@0-\"abcd\"@0",
+          "value": null
+        },
+        {
+          "ret": true,
+          "state": [null, null],
+          "html": "abcd",
+          "selection": "\"abcd\"@2-\"abcd\"@2",
+          "value": null
+        }
+      ],
+      "events": [
+        "input:insertOrderedList:null:false",
+        "input:historyUndo:null:false",
+        "input:historyRedo:null:false",
+        "input:historyUndo:null:false"
+      ]
+    },
+    "indent li nested toggle": {
+      "name": "indent li nested toggle",
+      "html": "<ol><li>a</li><li>b|</li><li>c</li></ol>",
+      "commands": [["indent"], ["insertOrderedList"]],
+      "steps": [
+        {
+          "ret": true,
+          "state": [false, false],
+          "html": "<ol><li>a</li><ol><li>b</li></ol><li>c</li></ol>",
+          "selection": "\"b\"@1-\"b\"@1",
+          "value": "/true"
+        },
+        {
+          "ret": true,
+          "state": [true, true],
+          "html": "<ol><li>a</li><li>b</li><li>c</li></ol>",
+          "selection": "\"b\"@1-\"b\"@1",
+          "value": "true/true"
+        }
+      ],
+      "events": ["input:formatIndent:null:false", "input:insertOrderedList:null:false"]
+    },
+    "typing style moved": {
+      "name": "typing style moved",
+      "html": "ab|cd",
+      "commands": [["bold"], ["insertText", "X"], ["insertText", "Y"]],
+      "steps": [
+        {
+          "ret": true,
+          "state": [false, true],
+          "html": "abcd",
+          "selection": "\"abcd\"@2-\"abcd\"@2",
+          "value": "true/true"
+        },
+        {
+          "ret": true,
+          "state": [null, null],
+          "html": "ab<b>X</b>cd",
+          "selection": "\"X\"@1-\"X\"@1",
+          "value": null
+        },
+        {
+          "ret": true,
+          "state": [null, null],
+          "html": "ab<b>XY</b>cd",
+          "selection": "\"XY\"@2-\"XY\"@2",
+          "value": null
+        }
+      ],
+      "events": ["input:insertText:X:false", "input:insertText:Y:false"]
+    },
+    "select whole li": {
+      "name": "select whole li",
+      "html": "<ul><li>[ab]</li></ul>",
+      "commands": [["insertUnorderedList"]],
+      "steps": [
+        {
+          "ret": true,
+          "state": [true, false],
+          "html": "ab",
+          "selection": "\"ab\"@0-\"ab\"@2",
+          "value": "false/true"
+        }
+      ],
+      "events": ["input:insertUnorderedList:null:false"]
+    },
+    "createLink whole": {
+      "name": "createLink whole",
+      "html": "[abc]",
+      "commands": [
+        ["createLink", "u"],
+        ["createLink", "v"]
+      ],
+      "steps": [
+        {
+          "ret": true,
+          "state": [false, false],
+          "html": "<a href=\"u\">abc</a>",
+          "selection": "\"abc\"@0-\"abc\"@3",
+          "value": "/true"
+        },
+        {
+          "ret": true,
+          "state": [false, false],
+          "html": "<a href=\"v\">abc</a>",
+          "selection": "\"abc\"@0-\"abc\"@3",
+          "value": "/true"
+        }
+      ],
+      "events": ["input:insertLink:u:false", "input:insertLink:v:false"]
+    },
+    "bold img": {
+      "name": "bold img",
+      "html": "a[b<img>c]d",
+      "commands": [["bold"]],
+      "steps": [
+        {
+          "ret": true,
+          "state": [false, true],
+          "html": "a<b>b<img>c</b>d",
+          "selection": "\"b\"@0-\"c\"@1",
+          "value": "true/true"
+        }
+      ],
+      "events": ["input:formatBold:null:false"]
+    },
+    "bold partial": {
+      "name": "bold partial",
+      "html": "ab[cd]ef",
+      "commands": [["bold"], ["undo"], ["redo"]],
+      "steps": [
+        {
+          "ret": true,
+          "state": [false, true],
+          "html": "ab<b>cd</b>ef",
+          "selection": "\"cd\"@0-\"cd\"@2",
+          "value": "true/true"
+        },
+        {
+          "ret": true,
+          "state": [null, null],
+          "html": "abcdef",
+          "selection": "\"abcdef\"@2-\"abcdef\"@4",
+          "value": null
+        },
+        {
+          "ret": true,
+          "state": [null, null],
+          "html": "ab<b>cd</b>ef",
+          "selection": "\"cd\"@0-\"cd\"@2",
+          "value": null
+        }
+      ],
+      "events": [
+        "input:formatBold:null:false",
+        "input:historyUndo:null:false",
+        "input:historyRedo:null:false"
+      ]
+    },
+    "bold toggle off": {
+      "name": "bold toggle off",
+      "html": "<b>ab[cd]ef</b>",
+      "commands": [["bold"]],
+      "steps": [
+        {
+          "ret": true,
+          "state": [true, false],
+          "html": "<b>ab</b>cd<b>ef</b>",
+          "selection": "\"cd\"@0-\"cd\"@2",
+          "value": "false/true"
+        }
+      ],
+      "events": ["input:formatBold:null:false"]
+    },
+    "bold whole b": {
+      "name": "bold whole b",
+      "html": "<b>[abcd]</b>",
+      "commands": [["bold"]],
+      "steps": [
+        {
+          "ret": true,
+          "state": [true, false],
+          "html": "abcd",
+          "selection": "\"abcd\"@0-\"abcd\"@4",
+          "value": "false/true"
+        }
+      ],
+      "events": ["input:formatBold:null:false"]
+    },
+    "bold mixed": {
+      "name": "bold mixed",
+      "html": "a[b<b>cd</b>e]f",
+      "commands": [["bold"]],
+      "steps": [
+        {
+          "ret": true,
+          "state": [false, true],
+          "html": "a<b>bcde</b>f",
+          "selection": "\"b\"@0-\"e\"@1",
+          "value": "true/true"
+        }
+      ],
+      "events": ["input:formatBold:null:false"]
+    },
+    "bold across divs": {
+      "name": "bold across divs",
+      "html": "<div>a[b</div><div>c]d</div>",
+      "commands": [["bold"]],
+      "steps": [
+        {
+          "ret": true,
+          "state": [false, true],
+          "html": "<div>a<b>b</b></div><div><b>c</b>d</div>",
+          "selection": "\"b\"@0-\"c\"@1",
+          "value": "true/true"
+        }
+      ],
+      "events": ["input:formatBold:null:false"]
+    },
+    "bold collapsed": {
+      "name": "bold collapsed",
+      "html": "ab|cd",
+      "commands": [["bold"], ["insertText", "X"]],
+      "steps": [
+        {
+          "ret": true,
+          "state": [false, true],
+          "html": "abcd",
+          "selection": "\"abcd\"@2-\"abcd\"@2",
+          "value": "true/true"
+        },
+        {
+          "ret": true,
+          "state": [null, null],
+          "html": "ab<b>X</b>cd",
+          "selection": "\"X\"@1-\"X\"@1",
+          "value": null
+        }
+      ],
+      "events": ["input:insertText:X:false"]
+    },
+    "italic": {
+      "name": "italic",
+      "html": "ab[cd]ef",
+      "commands": [["italic"], ["italic"]],
+      "steps": [
+        {
+          "ret": true,
+          "state": [false, true],
+          "html": "ab<i>cd</i>ef",
+          "selection": "\"cd\"@0-\"cd\"@2",
+          "value": "true/true"
+        },
+        {
+          "ret": true,
+          "state": [true, false],
+          "html": "abcdef",
+          "selection": "\"cd\"@0-\"cd\"@2",
+          "value": "false/true"
+        }
+      ],
+      "events": ["input:formatItalic:null:false", "input:formatItalic:null:false"]
+    },
+    "underline": {
+      "name": "underline",
+      "html": "ab[cd]ef",
+      "commands": [["underline"]],
+      "steps": [
+        {
+          "ret": true,
+          "state": [false, true],
+          "html": "ab<u>cd</u>ef",
+          "selection": "\"cd\"@0-\"cd\"@2",
+          "value": "true/true"
+        }
+      ],
+      "events": ["input:formatUnderline:null:false"]
+    },
+    "strike": {
+      "name": "strike",
+      "html": "ab[cd]ef",
+      "commands": [["strikeThrough"]],
+      "steps": [
+        {
+          "ret": true,
+          "state": [false, true],
+          "html": "ab<strike>cd</strike>ef",
+          "selection": "\"cd\"@0-\"cd\"@2",
+          "value": "true/true"
+        }
+      ],
+      "events": ["input:formatStrikeThrough:null:false"]
+    },
+    "bold strong": {
+      "name": "bold strong",
+      "html": "<strong>ab[cd]ef</strong>",
+      "commands": [["bold"]],
+      "steps": [
+        {
+          "ret": true,
+          "state": [true, false],
+          "html": "<strong>ab</strong>cd<strong>ef</strong>",
+          "selection": "\"cd\"@0-\"cd\"@2",
+          "value": "false/true"
+        }
+      ],
+      "events": ["input:formatBold:null:false"]
+    },
+    "bold+italic": {
+      "name": "bold+italic",
+      "html": "ab[cd]ef",
+      "commands": [["bold"], ["italic"]],
+      "steps": [
+        {
+          "ret": true,
+          "state": [false, true],
+          "html": "ab<b>cd</b>ef",
+          "selection": "\"cd\"@0-\"cd\"@2",
+          "value": "true/true"
+        },
+        {
+          "ret": true,
+          "state": [false, true],
+          "html": "ab<b><i>cd</i></b>ef",
+          "selection": "\"cd\"@0-\"cd\"@2",
+          "value": "true/true"
+        }
+      ],
+      "events": ["input:formatBold:null:false", "input:formatItalic:null:false"]
+    },
+    "styleWithCSS bold": {
+      "name": "styleWithCSS bold",
+      "html": "ab[cd]ef",
+      "commands": [["styleWithCSS", true], ["bold"]],
+      "steps": [
+        {
+          "ret": true,
+          "state": [false, true],
+          "html": "abcdef",
+          "selection": "\"abcdef\"@2-\"abcdef\"@4",
+          "value": null
+        },
+        {
+          "ret": true,
+          "state": [false, true],
+          "html": "ab<span style=\"font-weight: bold;\">cd</span>ef",
+          "selection": "\"cd\"@0-\"cd\"@2",
+          "value": "true/true"
+        }
+      ],
+      "events": ["input:formatBold:null:false"]
+    },
+    "createLink": {
+      "name": "createLink",
+      "html": "ab[cd]ef",
+      "commands": [["createLink", "http://x/"], ["unlink"]],
+      "steps": [
+        {
+          "ret": true,
+          "state": [false, false],
+          "html": "ab<a href=\"http://x/\">cd</a>ef",
+          "selection": "\"cd\"@0-\"cd\"@2",
+          "value": "/true"
+        },
+        {
+          "ret": true,
+          "state": [false, false],
+          "html": "abcdef",
+          "selection": "\"cd\"@0-\"cd\"@2",
+          "value": "/true"
+        }
+      ],
+      "events": ["input:insertLink:http://x/:false", "input::null:false"]
+    },
+    "createLink collapsed": {
+      "name": "createLink collapsed",
+      "html": "ab|cd",
+      "commands": [["createLink", "http://x/"]],
+      "steps": [
+        {
+          "ret": true,
+          "state": [false, false],
+          "html": "ab<a href=\"http://x/\">http://x/</a>cd",
+          "selection": "\"http://x/\"@0-\"http://x/\"@9",
+          "value": "/true"
+        }
+      ],
+      "events": ["input:insertLink:http://x/:false"]
+    },
+    "unlink partial": {
+      "name": "unlink partial",
+      "html": "<a href=\"u\">ab[cd]ef</a>",
+      "commands": [["unlink"]],
+      "steps": [
+        {
+          "ret": true,
+          "state": [false, false],
+          "html": "<a href=\"u\">ab</a>cd<a href=\"u\">ef</a>",
+          "selection": "\"cd\"@0-\"cd\"@2",
+          "value": "/true"
+        }
+      ],
+      "events": ["input::null:false"]
+    },
+    "formatBlock h1": {
+      "name": "formatBlock h1",
+      "html": "ab|cd",
+      "commands": [
+        ["formatBlock", "h1"],
+        ["formatBlock", "<p>"],
+        ["formatBlock", "blockquote"],
+        ["formatBlock", "pre"],
+        ["undo"]
+      ],
+      "steps": [
+        {
+          "ret": true,
+          "state": [false, false],
+          "html": "<h1>abcd</h1>",
+          "selection": "\"abcd\"@2-\"abcd\"@2",
+          "value": "h1/true"
+        },
+        {
+          "ret": true,
+          "state": [false, false],
+          "html": "<p>abcd</p>",
+          "selection": "\"abcd\"@2-\"abcd\"@2",
+          "value": "p/true"
+        },
+        {
+          "ret": true,
+          "state": [false, false],
+          "html": "<blockquote>abcd</blockquote>",
+          "selection": "\"abcd\"@2-\"abcd\"@2",
+          "value": "blockquote/true"
+        },
+        {
+          "ret": true,
+          "state": [false, false],
+          "html": "<pre>abcd</pre>",
+          "selection": "\"abcd\"@2-\"abcd\"@2",
+          "value": "pre/true"
+        },
+        {
+          "ret": true,
+          "state": [null, null],
+          "html": "<blockquote>abcd</blockquote>",
+          "selection": "\"abcd\"@2-\"abcd\"@2",
+          "value": null
+        }
+      ],
+      "events": [
+        "input::null:false",
+        "input::null:false",
+        "input::null:false",
+        "input::null:false",
+        "input:historyUndo:null:false"
+      ]
+    },
+    "formatBlock divs": {
+      "name": "formatBlock divs",
+      "html": "<div>a[b</div><div>c]d</div><div>ef</div>",
+      "commands": [["formatBlock", "h2"]],
+      "steps": [
+        {
+          "ret": true,
+          "state": [false, false],
+          "html": "<h2>ab<br>cd</h2><div>ef</div>",
+          "selection": "\"ab\"@1-\"cd\"@1",
+          "value": "h2/true"
+        }
+      ],
+      "events": ["input::null:false"]
+    },
+    "formatBlock bad": {
+      "name": "formatBlock bad",
+      "html": "ab|cd",
+      "commands": [
+        ["formatBlock", "span"],
+        ["formatBlock", "x"]
+      ],
+      "steps": [
+        {
+          "ret": false,
+          "state": [false, false],
+          "html": "abcd",
+          "selection": "\"abcd\"@2-\"abcd\"@2",
+          "value": "/true"
+        },
+        {
+          "ret": false,
+          "state": [false, false],
+          "html": "abcd",
+          "selection": "\"abcd\"@2-\"abcd\"@2",
+          "value": "/true"
+        }
+      ],
+      "events": ["input::null:false", "input::null:false"]
+    },
+    "ol text": {
+      "name": "ol text",
+      "html": "ab|cd",
+      "commands": [["insertOrderedList"], ["insertOrderedList"]],
+      "steps": [
+        {
+          "ret": true,
+          "state": [false, true],
+          "html": "<ol><li>abcd</li></ol>",
+          "selection": "\"abcd\"@0-\"abcd\"@0",
+          "value": "true/true"
+        },
+        {
+          "ret": true,
+          "state": [true, false],
+          "html": "abcd",
+          "selection": "\"abcd\"@0-\"abcd\"@0",
+          "value": "false/true"
+        }
+      ],
+      "events": ["input:insertOrderedList:null:false", "input:insertOrderedList:null:false"]
+    },
+    "ul text br": {
+      "name": "ul text br",
+      "html": "a[b<br>c]d<br>ef",
+      "commands": [["insertUnorderedList"]],
+      "steps": [
+        {
+          "ret": true,
+          "state": [false, true],
+          "html": "<ul><li>ab</li><li>cd</li></ul>ef",
+          "selection": "\"ab\"@1-\"cd\"@1",
+          "value": "true/true"
+        }
+      ],
+      "events": ["input:insertUnorderedList:null:false"]
+    },
+    "indent text": {
+      "name": "indent text",
+      "html": "ab|cd",
+      "commands": [["indent"], ["indent"], ["outdent"], ["outdent"], ["outdent"]],
+      "steps": [
+        {
+          "ret": true,
+          "state": [false, false],
+          "html": "<blockquote style=\"margin: 0 0 0 40px; border: none; padding: 0px;\">abcd</blockquote>",
+          "selection": "\"abcd\"@2-\"abcd\"@2",
+          "value": "/true"
+        },
+        {
+          "ret": true,
+          "state": [false, false],
+          "html": "<blockquote style=\"margin: 0 0 0 40px; border: none; padding: 0px;\"><blockquote style=\"margin: 0 0 0 40px; border: none; padding: 0px;\">abcd</blockquote></blockquote>",
+          "selection": "\"abcd\"@2-\"abcd\"@2",
+          "value": "/true"
+        },
+        {
+          "ret": true,
+          "state": [false, false],
+          "html": "<blockquote style=\"margin: 0 0 0 40px; border: none; padding: 0px;\">abcd</blockquote>",
+          "selection": "\"abcd\"@2-\"abcd\"@2",
+          "value": "/true"
+        },
+        {
+          "ret": true,
+          "state": [false, false],
+          "html": "abcd",
+          "selection": "\"abcd\"@2-\"abcd\"@2",
+          "value": "/true"
+        },
+        {
+          "ret": true,
+          "state": [false, false],
+          "html": "abcd",
+          "selection": "\"abcd\"@2-\"abcd\"@2",
+          "value": "/true"
+        }
+      ],
+      "events": [
+        "input:formatIndent:null:false",
+        "input:formatIndent:null:false",
+        "input:formatOutdent:null:false",
+        "input:formatOutdent:null:false",
+        "input:formatOutdent:null:false"
+      ]
+    },
+    "indent divs": {
+      "name": "indent divs",
+      "html": "<div>a[b</div><div>c]d</div>",
+      "commands": [["indent"]],
+      "steps": [
+        {
+          "ret": true,
+          "state": [false, false],
+          "html": "<blockquote style=\"margin: 0 0 0 40px; border: none; padding: 0px;\"><div>ab</div><div>cd</div></blockquote>",
+          "selection": "\"ab\"@1-\"cd\"@1",
+          "value": "/true"
+        }
+      ],
+      "events": ["input:formatIndent:null:false"]
+    },
+    "indent list": {
+      "name": "indent list",
+      "html": "<ul><li>a</li><li>b|c</li></ul>",
+      "commands": [["indent"], ["outdent"], ["outdent"]],
+      "steps": [
+        {
+          "ret": true,
+          "state": [false, false],
+          "html": "<ul><li>a</li><ul><li>bc</li></ul></ul>",
+          "selection": "\"bc\"@1-\"bc\"@1",
+          "value": "/true"
+        },
+        {
+          "ret": true,
+          "state": [false, false],
+          "html": "<ul><li>a</li><li>bc</li></ul>",
+          "selection": "\"bc\"@1-\"bc\"@1",
+          "value": "/true"
+        },
+        {
+          "ret": true,
+          "state": [false, false],
+          "html": "<ul><li>a</li></ul>bc",
+          "selection": "\"bc\"@1-\"bc\"@1",
+          "value": "/true"
+        }
+      ],
+      "events": [
+        "input:formatIndent:null:false",
+        "input:formatOutdent:null:false",
+        "input:formatOutdent:null:false"
+      ]
+    },
+    "indent first li": {
+      "name": "indent first li",
+      "html": "<ul><li>a|b</li><li>c</li></ul>",
+      "commands": [["indent"]],
+      "steps": [
+        {
+          "ret": true,
+          "state": [false, false],
+          "html": "<ul><ul><li>ab</li></ul><li>c</li></ul>",
+          "selection": "\"ab\"@1-\"ab\"@1",
+          "value": "/true"
+        }
+      ],
+      "events": ["input:formatIndent:null:false"]
+    }
+  }
+}

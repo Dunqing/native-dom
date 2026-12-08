@@ -17,6 +17,13 @@ import {
 import { isContentEditableElement } from "../html-helpers.js";
 import { sanitizeInputValue } from "../input-values.js";
 import { DataTransfer } from "../platform/platform.js";
+import {
+  applyTypingStyle,
+  formatBlockValue,
+  formattingState,
+  runFormatting,
+  takeTypingStyle
+} from "./formatting.js";
 import type {
   Document,
   DocumentFragment,
@@ -335,9 +342,23 @@ export function userEdit(
   editing = true;
   let inserted: string | null | undefined;
   try {
+    // A style bold() and the like set at the caret goes to the text typed there next.
+    const typingStyle = now.host ? takeTypingStyle(document) : null;
     inserted = now.control
       ? editControl(now.control, inputType, data)
       : editEditable(now.host, inputType, data, paste);
+    if (typingStyle && inputType === "insertText" && inserted) {
+      const caret = document.getSelection();
+      if (caret?.focusNode?.nodeType === 3 && caret.focusOffset >= inserted.length) {
+        applyTypingStyle(
+          now.host!,
+          typingStyle,
+          caret.focusNode as Text,
+          caret.focusOffset - inserted.length,
+          caret.focusOffset
+        );
+      }
+    }
     // A deletion that empties an editing host leaves the placeholder <br> Chromium keeps
     // the empty line with.
     if (
@@ -374,6 +395,58 @@ export function userEdit(
   }
   fireInput(element, "input", eventInputType, eventInputType ? inserted : null, paste);
   return true;
+}
+
+/** The editing host execCommand's formatting commands work in (not a text control). */
+function formattingHost(document: Document): HTMLElement | null {
+  return editTarget(document)?.host ?? null;
+}
+
+/** queryCommandEnabled of a formatting command: an editing host; unlink also needs a range. */
+export function canFormat(document: Document, command: string): boolean {
+  return (
+    formattingHost(document) !== null &&
+    (command !== "unlink" || !document.getSelection()!.isCollapsed)
+  );
+}
+
+/**
+ * execCommand's formatting commands (formatting.ts) in the editing host with the
+ * selection: the change, an undo step, and input (no beforeinput, as in Chromium).
+ */
+export function formatCommand(document: Document, command: string, value?: string): boolean {
+  const host = formattingHost(document);
+  if (!host) {
+    return false;
+  }
+  const before = snapshot({ host });
+  editing = true;
+  let outcome;
+  try {
+    outcome = runFormatting(host, command, value);
+  } finally {
+    editing = false;
+  }
+  if (outcome.inputType !== null) {
+    const after = snapshot({ host });
+    if (!sameState(before, after)) {
+      record(document, host, "other", before, after);
+    }
+    fireInput(host, "input", outcome.inputType, outcome.data);
+  }
+  return outcome.result;
+}
+
+/** queryCommandState of a formatting command. */
+export function formatState(document: Document, command: string): boolean {
+  const host = formattingHost(document);
+  return host !== null && formattingState(document, host, command);
+}
+
+/** queryCommandValue("formatBlock"). */
+export function formatBlockOf(document: Document): string {
+  const host = formattingHost(document);
+  return host ? formatBlockValue(document, host) : "";
 }
 
 /** The text of `html` parsed as a fragment, as a text control takes insertHTML. */
