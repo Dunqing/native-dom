@@ -1,0 +1,14 @@
+{
+  "task": "t459",
+  "status": "landed",
+  "sha": "90effc1",
+  "gate": "passed (full AGENTS.md gate incl. layout build and package tests, GATE_EXIT=0, on 3f8353e = bb842ee + the entry); after review fix and rebase onto 596099e (two runtime commits, not touching the file): JSON parse, pnpm -w fmt, @native-dom/bench test 75/75",
+  "wip_branch": "wip/perf-2-t459 (ced1750, option A prototype, kept for the user); wip/perf-2-t459-b (= 90effc1, can be deleted)",
+  "summary": "Option B, as the dispatcher decided. Culprit 3cd84a0 (document.fonts): AG Grid 34's IS_SSR check (!document.fonts.forEach) no longer holds, so AG Grid injects its theme CSS as in Chromium. Without layout, getComputedStyle(.ag-center-cols-viewport).width reports the computed '100%'; AG Grid parses it as a 100px viewport and virtualises away the stock and add-column columns. The file passes 22/22 with NATIVE_DOM_LAYOUT=1. Recorded the 4 InstanceAiDataTablePreview tests (column popover; protected instance; readOnly=false/true) as a 'needs layout' group in benchmarks/realworld-known-failures/n8n.json, scoped with withoutBindingFeatures ['layout'] (a /code-review medium finding) so layout runs still execute them. n8n confirmation: bench:real:raw --suite=n8n --dom=native-dom on 3f8353e, release stylo+layout binding, layout off: exit 0, 27737/27939 passed, 8 accepted in-place known failures, wall 1932 s. Option A (no-layout '0px' for layout-relative width/height; breaks 5 runtime tests asserting 'auto') is left for the user.",
+  "gotchas": [
+    "Pre-existing (from /code-review, not fixed, outside t459's files): these 'needs layout' known-failure groups say they pass with layout but lack withoutBindingFeatures ['layout'], so layout runs skip them too: element-web.json ~l.121, ariakit.json ~l.29, mui-material.json ~l.779 and ~l.783.",
+    "InstanceAiDataTablePreview's 'cancels an active cell edit on lock…' was already a known failure (unclassified group). It also passes with NATIVE_DOM_LAYOUT=1, so it probably needs layout too (AG Grid's popup reads getBoundingClientRect of an undefined parent).",
+    "A bisect predicate of '22 passed' marks every commit bad when the file has a known failure: treat only failures outside the known list as bad.",
+    "Running one n8n file: link the install with linkNativeDomForSuite('n8n', <editor-ui>) from packages/bench/src/realworld-native-dom.ts, then run pnpm exec vitest run --environment <suite install>/@native-dom/vitest/dist/index.js <file> in packages/frontend/editor-ui. n8n's setup silences console output, so dump debug state to a file."
+  ]
+}
