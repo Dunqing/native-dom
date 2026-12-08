@@ -1304,7 +1304,7 @@ export class Node extends EventTarget {
     document._customElementConstructionSuppressed++;
     let clone: Node;
     try {
-      clone = document._wrap(cloneId);
+      clone = document._wrapNewTree(cloneId);
       copyCloneState(this, clone, deep, pairs);
     } finally {
       document._customElementConstructionSuppressed--;

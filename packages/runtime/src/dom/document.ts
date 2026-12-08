@@ -1970,7 +1970,12 @@ export class Document extends Node {
    */
   #rememberFound(id: NodeId, node: Node): void {
     this.#remember(id, node);
-    if (this.#weakCount !== 0 && id <= MAX_DENSE_NODE_ID && node._lifetimeGroup === null) {
+    if (
+      this.#weakCount !== 0 &&
+      !this.#wrappingNewTree &&
+      id <= MAX_DENSE_NODE_ID &&
+      node._lifetimeGroup === null
+    ) {
       const group = this.#groupOfTree(id);
       if (group !== null) {
         this.#joinGroup(group, id, node);
@@ -3057,7 +3062,11 @@ export class Document extends Node {
 
   _copyClonedElementNames(source: NodeId, clone: NodeId, deep: boolean): void {
     // Native cloneNode copies the native node data, not the explicit names and
-    // namespace URIs stored here. Copy them before creating any clone wrappers.
+    // namespace URIs stored here. Copy them before creating any clone wrappers. Most
+    // documents record none, and skip the two id lists.
+    if (this.#localNames.size === 0) {
+      return;
+    }
     const copy = (sourceId: NodeId, cloneId: NodeId): void => {
       const localName = this.#localNames.get(sourceId);
       if (localName !== undefined) {
@@ -3399,6 +3408,22 @@ export class Document extends Node {
       recordWrapperCreated(nodeName);
     }
     return wrapper;
+  }
+
+  /** Set while `_wrapNewTree` wraps a node no other wrapper shares a tree with. */
+  #wrappingNewTree = false;
+
+  /**
+   * Wraps `id`, the root of a tree the store just made (a clone), which holds no wrapped node:
+   * no wrapper group can hold the tree, so there is none to look up.
+   */
+  _wrapNewTree(id: NodeId): Node {
+    this.#wrappingNewTree = true;
+    try {
+      return this._wrap(id);
+    } finally {
+      this.#wrappingNewTree = false;
+    }
   }
 
   _wrap(id: NodeId, knownNodeName: string | null = null): Node {
