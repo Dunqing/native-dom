@@ -1,0 +1,12 @@
+{
+  "status": "landed",
+  "sha": "bb842ee",
+  "gate": "pass on bb842ee (full AGENTS.md gate incl. layout build: runtime 961/961, release:packages:pack); WPT html/semantics/forms 3879/4717 subtests, 0 unexpected; happy-dom upstream unchanged",
+  "summary": "select.options defined selectedIndex/add/remove/length through the collection proxy, whose defineProperty trap refuses a supported name not yet own, so an option with id or name remove/add/selectedIndex made select.options throw. New defineCollectionMembers() in collections.ts defines them on the proxy target; members win over names as in Chromium, namedItem() still finds the option. Regression test in forms.test.ts (fails on 7da0ff6 with the TypeError). /code-review medium: no must-fix findings.",
+  "gotchas": [
+    "Defining through the proxy had a side effect: #isVisibleName built the name index (one optionElementIds call) at creation. The test \"keeps tree-keyed lists across selectedness changes\" relied on it; its setup now reads options[0] before resetting the counters.",
+    "Pre-existing, not fixed (review note): Chromium has selectedIndex/add/remove/length only on HTMLOptionsCollection.prototype; native-dom keeps them as own non-enumerable properties of each options collection, so getOwnPropertyDescriptor(select.options, \"remove\") and Reflect.ownKeys differ from Chromium. window.HTMLOptionsCollection is still HTMLCollection.",
+    "The repo clone had a stale local main branch; compare against origin/main."
+  ],
+  "wip_branch": "wip/perf-2-t460"
+}
