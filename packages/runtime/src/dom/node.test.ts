@@ -722,3 +722,38 @@ describe("template contents and host-including ancestors", () => {
     expect(t.innerHTML).toBe('<p id="p"><template id="u"><i></i></template></p>');
   });
 });
+
+describe("prepend and replaceWith (DOM Standard: convert the nodes into a node first)", () => {
+  it("prepend() inserts before the first child that isn't one of the nodes", () => {
+    const { document } = new Window({ html: "<div id=p><a></a><b></b><i></i></div>" });
+    const parent = document.getElementById("p")!;
+    const [a, b, i] = [...parent.children];
+    parent.prepend(a!, i!);
+    expect([...parent.children].map((child) => child.localName)).toEqual(["a", "i", "b"]);
+    parent.prepend(a!, "x", b!);
+    expect([...parent.childNodes].map((child) => child.nodeName)).toEqual(["A", "#text", "B", "I"]);
+  });
+
+  it("replaceWith() replaces a document's element or doctype", () => {
+    const { document } = new Window({ html: "<!DOCTYPE html><html><body></body></html>" });
+    const html = document.createElement("html");
+    document.documentElement.replaceWith(html);
+    expect(document.documentElement).toBe(html);
+    const doctype = document.implementation.createDocumentType("x", "", "");
+    document.doctype!.replaceWith(doctype);
+    expect(document.doctype).toBe(doctype);
+    const fragment = document.createDocumentFragment();
+    const other = fragment.appendChild(document.createElement("html"));
+    document.documentElement.replaceWith(fragment);
+    expect(document.documentElement).toBe(other);
+    expect(() =>
+      document.documentElement.replaceWith(
+        document.createElement("html"),
+        document.createElement("b")
+      )
+    ).toThrow(expect.objectContaining({ name: "HierarchyRequestError" }));
+    expect(() => document.documentElement.replaceWith("x")).toThrow(
+      expect.objectContaining({ name: "HierarchyRequestError" })
+    );
+  });
+});

@@ -690,7 +690,12 @@ export class Node extends EventTarget {
       this._insertBefore(node, this.firstChild);
       return;
     }
-    const reference = this.firstChild;
+    // The DOM Standard converts the nodes into a fragment first, which takes them out of
+    // this node, so they go before the first child that isn't one of them.
+    let reference = this.firstChild;
+    while (reference !== null && nodes.includes(reference)) {
+      reference = reference.nextSibling;
+    }
     for (const node of nodes) {
       this._insertBefore(this.#toNode(node), reference);
     }
@@ -1600,7 +1605,9 @@ export class Node extends EventTarget {
     if (!parent) {
       return;
     }
-    parent.#assertAllInsertable(nodes, "replaceWith");
+    // Checked as a replacement of this node, so a document's element or doctype can be
+    // replaced by another (the replace-child checks of the DOM Standard).
+    parent.#assertAllInsertable(nodes, "replaceWith", this);
     const next = this.#viableNextSibling(nodes);
     const node = parent.#convertNodesIntoNode(nodes);
     if (this.parentNode === parent) {
@@ -1813,13 +1820,17 @@ export class Node extends EventTarget {
     }
   }
 
-  #assertAllInsertable(nodes: readonly NodeInput[], method: string): void {
+  #assertAllInsertable(
+    nodes: readonly NodeInput[],
+    method: string,
+    replaced: Node | null = null
+  ): void {
     if (nodes.length === 1) {
-      this.#assertInsertable(nodes[0], method);
+      this.#assertInsertable(nodes[0], method, replaced, replaced);
       return;
     }
     try {
-      this.#assertFragmentInsertable(nodes, method);
+      this.#assertFragmentInsertable(nodes, method, replaced);
     } catch (error) {
       // The nodes leave their parents before the insertion is checked, so a failed
       // one still removed them, with the removal's reactions (disconnectedCallback)
@@ -1835,18 +1846,23 @@ export class Node extends EventTarget {
     }
   }
 
-  #assertFragmentInsertable(nodes: readonly NodeInput[], method: string): void {
+  #assertFragmentInsertable(
+    nodes: readonly NodeInput[],
+    method: string,
+    replaced: Node | null
+  ): void {
     // Several nodes are inserted as one fragment, which a document accepts
     // only with at most one element and no text.
     for (const node of nodes) {
-      this.#assertInsertable(node, method);
+      this.#assertInsertable(node, method, replaced, replaced);
     }
     if (this instanceof Document) {
       const elements = nodes.filter((node) => node instanceof Element).length;
+      const documentElement = this.documentElement;
       if (
         elements > 1 ||
         nodes.some((node) => typeof node === "string" || node instanceof Text) ||
-        (elements === 1 && this.documentElement)
+        (elements === 1 && documentElement && documentElement !== replaced)
       ) {
         throw hierarchyRequestError(
           method,
