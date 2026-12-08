@@ -25,6 +25,7 @@ const CSS: &str = "
     :focus { outline-offset: 1px } :focus-within { scroll-margin-top: 1px }
     .h { display: none } .h2 { display: contents }
     .x::before { content: 'x'; color: blue } .a.x::after { content: 'y' }
+    li:nth-last-child(2 of .a:has(> .c), li) { max-width: 5px }
 ";
 
 const EXTRA_CSS: [&str; 3] = [
@@ -398,4 +399,16 @@ fn incremental_restyle_matches_full_restyle_on_random_mutations() {
 #[test]
 fn incremental_restyle_matches_full_restyle_on_random_moves() {
     fuzz(1..=12, 60, true);
+}
+
+/// One seed per process, set by `FUZZ_SEED` (and `FUZZ_STEPS`, `FUZZ_MOVES`): state can
+/// carry between seeds run in one process, so sweeps judge each seed alone.
+#[test]
+#[ignore = "run by hand: FUZZ_SEED=7 cargo test -p native_dom_native_core fuzz_one_seed -- --ignored"]
+fn fuzz_one_seed() {
+    let env = |name: &str| std::env::var(name).ok();
+    let seed = env("FUZZ_SEED").map_or(1, |s| s.parse().unwrap());
+    let steps = env("FUZZ_STEPS").map_or(150, |s| s.parse().unwrap());
+    let moves = env("FUZZ_MOVES").is_some_and(|s| s == "1");
+    fuzz(seed..=seed, steps, moves);
 }

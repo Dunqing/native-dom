@@ -5,6 +5,7 @@ use crate::stylo::dom::StyNode;
 use crate::stylo::StyleEngine;
 use crate::{DocumentStore, NodeId};
 use style::attr::AttrValue;
+use style::context::QuirksMode;
 use style::dom::{TElement, TNode};
 use style::values::AtomIdent;
 use style::Atom;
@@ -102,6 +103,126 @@ impl StyleEngine {
                     }
                 },
             );
+        }
+    }
+
+    /// Restyles the siblings of elements whose changed class, id, attribute or state can
+    /// change which children a parent's `:nth-child(of S)` counts, as Gecko's
+    /// `RestyleManager::MaybeRestyleForNthOf*` does: snapshot invalidation reaches the
+    /// changed element alone, while `S` matching it or not moves every sibling's index.
+    /// Also the siblings of the `:has()` anchors in `S` that this flush's `:has()`
+    /// invalidation reached (`dom::relative_selector_invalidated`). Custom states take
+    /// the coarser path in `sync_node`. Runs after the stylist's flush, so its
+    /// dependency sets are this flush's.
+    pub(super) fn invalidate_nth_of_siblings(&self, store: &DocumentStore) {
+        use selectors::matching::ElementSelectorFlags as Flags;
+        let mut parents: rustc_hash::FxHashSet<NodeId> =
+            self.shared.counted_parents.take().into_iter().collect();
+        // Quirks mode matches classes and ids ignoring case, which the dependency sets
+        // don't: any class or id change counts there.
+        let quirks = self.stylist.quirks_mode() == QuirksMode::Quirks;
+        for opaque in self.snapshots.keys() {
+            let Some(Some(entry)) = self.nodes.get(opaque.0 - 1).map(|e| e.as_deref()) else {
+                continue;
+            };
+            let Some(sty) = entry.el.as_deref().filter(|sty| sty.is_styled()) else {
+                continue;
+            };
+            let Some(parent) = store.node(entry.id).ok().and_then(|n| n.parent) else {
+                continue;
+            };
+            let parent_sty = self
+                .nodes
+                .get(parent.index())
+                .and_then(|e| e.as_deref())
+                .filter(|e| e.id == parent)
+                .and_then(|e| e.el.as_deref());
+            // Stylo flags an element parent; a shadow root's children have none.
+            let counted = match parent_sty {
+                Some(p) => p.selector_flags().contains(Flags::HAS_SLOW_SELECTOR_NTH_OF),
+                None => {
+                    store.shadow_host_of(parent).is_some()
+                        && self.shared.shadow_children_counted.get()
+                }
+            };
+            if !counted || parents.contains(&parent) {
+                continue;
+            }
+            let element = dom::SN(entry);
+            let Some(snapshot) = self.snapshots.get(&element) else {
+                continue;
+            };
+            let old = |name: &str| {
+                snapshot
+                    .attrs
+                    .iter()
+                    .flatten()
+                    .find_map(|(ident, value)| (&*ident.local_name.0 == name).then_some(value))
+            };
+            let mut classes: Vec<Atom> = Vec::new();
+            let mut ids: Vec<Atom> = Vec::new();
+            // `[class~=a]` and `[id=b]` are attribute dependencies, so `class` and `id`
+            // are looked up there too.
+            let attrs = &snapshot.changed_attrs;
+            for name in attrs {
+                match &*name.0 {
+                    "class" => {
+                        let mut old_classes: &[Atom] = &[];
+                        if let Some(AttrValue::TokenList(_, list)) = old("class") {
+                            old_classes = list;
+                        }
+                        // The classes added or removed.
+                        classes.extend(
+                            old_classes
+                                .iter()
+                                .filter(|c| !sty.classes.contains(c))
+                                .chain(sty.classes.iter().filter(|c| !old_classes.contains(c)))
+                                .cloned(),
+                        );
+                    }
+                    "id" => {
+                        if let Some(AttrValue::Atom(id)) = old("id") {
+                            ids.push(id.clone());
+                        }
+                        ids.extend(sty.id.clone());
+                    }
+                    _ => {}
+                }
+            }
+            let changed_state = snapshot
+                .state
+                .map_or(ElementState::empty(), |old| old ^ sty.state);
+            if attrs.is_empty() && changed_state.is_empty() {
+                continue;
+            }
+            let depends = (quirks && (!classes.is_empty() || !ids.is_empty()))
+                || self.stylist.any_applicable_rule_data(element, |data| {
+                    classes
+                        .iter()
+                        .any(|c| data.might_have_nth_of_class_dependency(c))
+                        || ids
+                            .iter()
+                            .any(|id| data.might_have_nth_of_id_dependency(id))
+                        || attrs
+                            .iter()
+                            .any(|a| data.might_have_nth_of_attribute_dependency(a))
+                        || data.has_nth_of_state_dependency(changed_state)
+                });
+            if depends {
+                parents.insert(parent);
+            }
+        }
+        for parent in parents {
+            // Every child, as Gecko's `StyleSiblings` for a parent counting `of S`:
+            // `:nth-last-child(of)` counts from the end.
+            let mut child = store.node(parent).ok().and_then(|n| n.first_child);
+            while let Some(c) = child {
+                let Ok(node) = store.node(c) else { break };
+                if matches!(node.kind, crate::NodeKind::Element(_)) {
+                    self.restyle_subtree(store, c);
+                }
+                child = node.next_sibling;
+            }
         }
     }
 

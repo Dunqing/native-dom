@@ -98,6 +98,33 @@ pub(crate) fn relative_selector_invalidated(
         unsafe { parent.set_dirty_descendants() };
         ancestor = TElement::traversal_parent(&parent);
     }
+    restyle_siblings_counting_anchor(element);
+}
+
+/// A `:has()` anchor whose parent counts its children `of S` (`:nth-child(2 of
+/// .a:has(> .b))`) can start or stop matching `S`, which moves every sibling's index;
+/// Stylo's invalidation reaches the anchor alone, and only when the anchor itself can
+/// match the subject (`li:nth-child(of .a:has(> .b))` on a `div.a` doesn't). So the
+/// parent is recorded, and `StyleEngine::invalidate_nth_of_siblings` restyles all its
+/// children, as for an anchor that moved (`invalidate_relative_selectors_for_child_lists`).
+fn restyle_siblings_counting_anchor(element: SN<'_>) {
+    let Some(parent) = TNode::parent_node(&element) else {
+        return;
+    };
+    let counted = match parent.as_element() {
+        Some(p) => p
+            .sty()
+            .selector_flags()
+            .contains(ElementSelectorFlags::HAS_SLOW_SELECTOR_NTH_OF),
+        None => parent.as_shadow_root().is_some() && element.shared().shadow_children_counted.get(),
+    };
+    if counted {
+        element
+            .shared()
+            .counted_parents
+            .borrow_mut()
+            .push(parent.0.id);
+    }
 }
 
 impl StyNode {
@@ -182,6 +209,13 @@ pub(crate) struct Shared {
     /// While `:has()` invalidation for removals runs, where each removed node used to
     /// be; null otherwise (`StyleEngine::invalidate_relative_selectors_for_child_lists`).
     pub(crate) removed: Cell<*const rustc_hash::FxHashMap<NodeId, OldLinks>>,
+    /// The parents of the `:has()` anchors this flush's invalidation reached whose
+    /// children are counted `of S`, for `StyleEngine::invalidate_nth_of_siblings`.
+    pub(crate) counted_parents: std::cell::RefCell<Vec<NodeId>>,
+    /// Whether Stylo counted a shadow root's children `of S` (`:nth-child(of)`), which
+    /// it can't flag on the shadow root, having no parent element. Never reset, as
+    /// selector flags.
+    pub(crate) shadow_children_counted: Cell<bool>,
 }
 
 /// A removed node's parent and siblings before the removal, which Gecko still has when
@@ -524,6 +558,8 @@ impl selectors::Element for SN<'_> {
                     .sty()
                     .selector_flags
                     .fetch_or(parent_flags.bits(), Ordering::Relaxed);
+            } else if parent_flags.contains(ElementSelectorFlags::HAS_SLOW_SELECTOR_NTH_OF) {
+                self.shared().shadow_children_counted.set(true);
             }
         }
     }

@@ -67,6 +67,17 @@ the flush free would not move browser-mode wall time measurably.
   that are anchors too, costs 0.08 ms per move against 0.09 ms before the move
   fixes, and 0.6 ms when every flagged sibling of the old ancestors restyled
   (microbenchmark, release binding).
+- **`:nth-child(of S)` restyles the siblings an index moves.** Snapshot
+  invalidation reaches only the element whose class, id, attribute or state
+  changed, while `S` starting or stopping to match it moves every sibling's index.
+  So, as Gecko's `RestyleManager::MaybeRestyleForNthOf*`, a change Stylo's
+  `nth_of_*` dependency sets name, under a parent Stylo flagged
+  `HAS_SLOW_SELECTOR_NTH_OF`, restyles all the parent's children with their
+  subtrees. A `:has()` in `S` (`:nth-child(2 of .a:has(> .b))`) is the same through
+  its anchor: Stylo's invalidation restyles the anchor only when the rule can style
+  the anchor itself, so every anchor it reaches under such a parent restyles its
+  siblings too. A shadow root's children have no parent element to flag, so there
+  every child counts.
 - **Slots are assigned before the sync.** The sync marks flat-tree ancestors
   dirty, and the previous flush's assignment could make a slotted node that moved
   around its host its host's ancestor, a cycle.

@@ -3110,3 +3110,108 @@ fn slot_assignment_waits_for_changes_that_can_move_nodes() {
     assert_eq!(engine.shadow.assigned.get(&b), Some(&other));
     assert_eq!(engine.stats.slot_assignments, assignments + 5);
 }
+
+/// A class, attribute or state change on one child moves the `:nth-child(of S)` index
+/// of its siblings, displayed or not, as Chromium restyles them.
+#[test]
+fn nth_child_of_restyles_siblings_when_an_argument_changes() {
+    const CSS: &str = "div:nth-child(odd of .a) { flex-grow: 2 } .h { display: none }
+        b:nth-last-child(1 of [data-k]) { order: 3 } u:nth-child(1 of :focus, #f) { order: 4 }";
+    let html = "<section><i id=i></i><div class=a id=d></div><div class='a h' id=h></div></section>        <p><b data-k id=b1></b><b id=b2></b></p><p><u id=u1 tabindex=0></u><u id=u2></u></p>";
+    let mut store = parse_html_document(html).unwrap();
+    let mut engine = StyleEngine::new(1024, 768);
+    engine.set_author_sheets(vec![CSS.to_owned()]);
+    assert_matches_fresh_with(&mut store, &mut engine, CSS, "initial");
+    let (i, d, h) = (by_id(&store, "i"), by_id(&store, "d"), by_id(&store, "h"));
+    assert_eq!(engine.value(&store, d, "flex-grow").as_deref(), Some("2"));
+    store.set_attribute(i, "class", "a").unwrap();
+    assert_matches_fresh_with(&mut store, &mut engine, CSS, "class");
+    assert_eq!(engine.value(&store, d, "flex-grow").as_deref(), Some("0"));
+    assert_eq!(engine.value(&store, h, "flex-grow").as_deref(), Some("2"));
+    let (b1, b2) = (by_id(&store, "b1"), by_id(&store, "b2"));
+    store.set_attribute(b2, "data-k", "").unwrap();
+    assert_matches_fresh_with(&mut store, &mut engine, CSS, "attribute");
+    assert_eq!(engine.value(&store, b1, "order").as_deref(), Some("0"));
+    let (u1, u2) = (by_id(&store, "u1"), by_id(&store, "u2"));
+    store.set_attribute(u2, "id", "f").unwrap();
+    assert_matches_fresh_with(&mut store, &mut engine, CSS, "id");
+    assert_eq!(engine.value(&store, u2, "order").as_deref(), Some("4"));
+    store.set_selector_focus(vec![u1]);
+    assert_matches_fresh_with(&mut store, &mut engine, CSS, "focus");
+    assert_eq!(engine.value(&store, u1, "order").as_deref(), Some("4"));
+    assert_eq!(engine.value(&store, u2, "order").as_deref(), Some("0"));
+}
+
+/// The same for `class` and `id` in attribute selectors, case-insensitive classes in
+/// quirks mode, and a shadow root's children, which Stylo can't flag a parent for.
+#[test]
+fn nth_child_of_restyles_siblings_in_quirks_mode_and_shadow_roots() {
+    const CSS: &str = "em:nth-child(1 of [class~=k]) { order: 5 }
+        div:nth-child(odd of .a) { flex-grow: 2 }";
+    let html = "<p><em id=e1></em><em class=k id=e2></em></p>        <section><i id=i></i><div class=a id=d></div></section><span id=host></span>";
+    for quirks in [false, true] {
+        let doctype = if quirks { "" } else { "<!doctype html>" };
+        let mut store = parse_html_document(&format!("{doctype}{html}")).unwrap();
+        let mut engine = StyleEngine::new(1024, 768);
+        engine.set_author_sheets(vec![CSS.to_owned()]);
+        let host = by_id(&store, "host");
+        let root = store.create_document_fragment();
+        let (si, sd) = (store.create_element("i"), store.create_element("div"));
+        store.set_attribute(sd, "class", "a").unwrap();
+        store.append_child(root, si).unwrap();
+        store.append_child(root, sd).unwrap();
+        store.attach_shadow_root(host, root).unwrap();
+        engine.set_shadow_sheets(root, vec![CSS.to_owned()]);
+        assert_matches_fresh_with(&mut store, &mut engine, CSS, "initial");
+        let (e1, e2) = (by_id(&store, "e1"), by_id(&store, "e2"));
+        store.set_attribute(e1, "class", "k").unwrap();
+        assert_matches_fresh_with(&mut store, &mut engine, CSS, "attribute selector");
+        assert_eq!(engine.value(&store, e2, "order").as_deref(), Some("0"));
+        let (i, d) = (by_id(&store, "i"), by_id(&store, "d"));
+        let class = if quirks { "A" } else { "a" };
+        store.set_attribute(i, "class", class).unwrap();
+        assert_matches_fresh_with(&mut store, &mut engine, CSS, "class");
+        assert_eq!(engine.value(&store, d, "flex-grow").as_deref(), Some("0"));
+        assert_eq!(engine.value(&store, sd, "flex-grow").as_deref(), Some("2"));
+        store.set_attribute(si, "class", class).unwrap();
+        engine.flush(&mut store, 0.0);
+        assert_eq!(
+            engine.value(&store, sd, "flex-grow").as_deref(),
+            Some("0"),
+            "shadow root's children, quirks: {quirks}"
+        );
+    }
+}
+
+/// A `:has()` in `:nth-last-child(of)` that starts matching on an element the rule
+/// can't style (a `div` among `li`s) moves its siblings' indices.
+#[test]
+fn has_inside_nth_child_of_restyles_the_counted_siblings() {
+    const CSS: &str = "li:nth-last-child(2 of .a:has(> .c), li) { max-width: 5px }";
+    let html = "<ul><li id=l1></li><li id=l2></li><div class=a><b id=x></b></div></ul>";
+    let mut store = parse_html_document(html).unwrap();
+    let mut engine = StyleEngine::new(1024, 768);
+    engine.set_author_sheets(vec![CSS.to_owned()]);
+    assert_matches_fresh_with(&mut store, &mut engine, CSS, "initial");
+    let (l1, l2, x) = (by_id(&store, "l1"), by_id(&store, "l2"), by_id(&store, "x"));
+    assert_eq!(
+        engine.value(&store, l1, "max-width").as_deref(),
+        Some("5px")
+    );
+    store.set_attribute(x, "class", "c").unwrap();
+    assert_matches_fresh_with(&mut store, &mut engine, CSS, "class");
+    assert_eq!(
+        engine.value(&store, l1, "max-width").as_deref(),
+        Some("none")
+    );
+    assert_eq!(
+        engine.value(&store, l2, "max-width").as_deref(),
+        Some("5px")
+    );
+    store.set_attribute(x, "class", "").unwrap();
+    assert_matches_fresh_with(&mut store, &mut engine, CSS, "class removed");
+    assert_eq!(
+        engine.value(&store, l1, "max-width").as_deref(),
+        Some("5px")
+    );
+}

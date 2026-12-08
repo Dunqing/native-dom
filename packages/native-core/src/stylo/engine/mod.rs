@@ -220,6 +220,8 @@ impl StyleEngine {
                 shadow: std::cell::Cell::new(std::ptr::null()),
                 lock,
                 removed: std::cell::Cell::new(std::ptr::null()),
+                counted_parents: Default::default(),
+                shadow_children_counted: std::cell::Cell::new(false),
             }),
             stylist,
             url,
@@ -713,6 +715,9 @@ impl StyleEngine {
                 self.invalidate_relative_selectors_for_child_lists(store, &child_lists);
                 self.invalidate_relative_selectors_for_custom_states(&custom_states_changed);
                 self.invalidate_relative_selectors();
+            }
+            if pass == 0 {
+                self.invalidate_nth_of_siblings(store);
             }
             let context = SharedStyleContext {
                 // The second pass restyles elements whose animations the first one
