@@ -244,7 +244,7 @@ interface LayoutBoxCacheEntry {
   inputs: number;
   box: LayoutBox | null | undefined;
   /** The element's box object, refilled in place when its geometry is read again. */
-  storage: LayoutBox | null;
+  storage: StoredLayoutBox | null;
 }
 
 const layoutBoxCache = new WeakMap<Element, LayoutBoxCacheEntry>();
@@ -297,65 +297,106 @@ function readLayoutBox(
     }
     values = array;
   }
-  const box = entry.storage;
+  let box = entry.storage;
   if (box === null) {
-    entry.storage = {
-      x: values[0],
-      y: values[1],
-      width: values[2],
-      height: values[3],
-      borderLeft: values[4],
-      borderTop: values[5],
-      borderRight: values[6],
-      borderBottom: values[7],
-      paddingLeft: values[8],
-      paddingTop: values[9],
-      paddingRight: values[10],
-      paddingBottom: values[11],
-      scrollWidth: values[12],
-      scrollHeight: values[13],
-      scrollReversedX: values[19] === 1,
-      scrollReversedY: values[20] === 1,
-      fixed: values[14] === 1,
-      transformed: [values[15], values[16], values[17], values[18]],
-      marginLeft: values[21],
-      marginTop: values[22],
-      marginRight: values[23],
-      marginBottom: values[24],
-      inline: values[25] === 1,
-      zoom: values[26]
-    };
-    return entry.storage;
+    box = new StoredLayoutBox();
+    entry.storage = box;
   }
-  box.x = values[0];
-  box.y = values[1];
-  box.width = values[2];
-  box.height = values[3];
-  box.borderLeft = values[4];
-  box.borderTop = values[5];
-  box.borderRight = values[6];
-  box.borderBottom = values[7];
-  box.paddingLeft = values[8];
-  box.paddingTop = values[9];
-  box.paddingRight = values[10];
-  box.paddingBottom = values[11];
-  box.scrollWidth = values[12];
-  box.scrollHeight = values[13];
-  box.scrollReversedX = values[19] === 1;
-  box.scrollReversedY = values[20] === 1;
-  box.fixed = values[14] === 1;
-  const transformed = box.transformed;
-  transformed[0] = values[15];
-  transformed[1] = values[16];
-  transformed[2] = values[17];
-  transformed[3] = values[18];
-  box.marginLeft = values[21];
-  box.marginTop = values[22];
-  box.marginRight = values[23];
-  box.marginBottom = values[24];
-  box.inline = values[25] === 1;
-  box.zoom = values[26];
+  box._fill(values);
   return box;
+}
+
+// The values `layoutBox` and the geometry buffer give, in this order.
+const LAYOUT_BOX_VALUES = 27;
+
+/**
+ * An element's box object, refilled in place: its values in one Float64Array, read through
+ * accessors. An object with these fields boxes each fractional double (about 590 B on 64-bit
+ * Node); the array costs about 400 B.
+ */
+class StoredLayoutBox implements LayoutBox {
+  readonly #values = new Float64Array(LAYOUT_BOX_VALUES);
+
+  _fill(values: ArrayLike<number>): void {
+    const own = this.#values;
+    for (let index = 0; index < LAYOUT_BOX_VALUES; index++) {
+      own[index] = values[index];
+    }
+  }
+
+  get x(): number {
+    return this.#values[0];
+  }
+  get y(): number {
+    return this.#values[1];
+  }
+  get width(): number {
+    return this.#values[2];
+  }
+  get height(): number {
+    return this.#values[3];
+  }
+  get borderLeft(): number {
+    return this.#values[4];
+  }
+  get borderTop(): number {
+    return this.#values[5];
+  }
+  get borderRight(): number {
+    return this.#values[6];
+  }
+  get borderBottom(): number {
+    return this.#values[7];
+  }
+  get paddingLeft(): number {
+    return this.#values[8];
+  }
+  get paddingTop(): number {
+    return this.#values[9];
+  }
+  get paddingRight(): number {
+    return this.#values[10];
+  }
+  get paddingBottom(): number {
+    return this.#values[11];
+  }
+  get scrollWidth(): number {
+    return this.#values[12];
+  }
+  get scrollHeight(): number {
+    return this.#values[13];
+  }
+  get fixed(): boolean {
+    return this.#values[14] === 1;
+  }
+  get transformed(): [number, number, number, number] {
+    const values = this.#values;
+    return [values[15], values[16], values[17], values[18]];
+  }
+  get scrollReversedX(): boolean {
+    return this.#values[19] === 1;
+  }
+  get scrollReversedY(): boolean {
+    return this.#values[20] === 1;
+  }
+  get marginLeft(): number {
+    return this.#values[21];
+  }
+  get marginTop(): number {
+    return this.#values[22];
+  }
+  get marginRight(): number {
+    return this.#values[23];
+  }
+  get marginBottom(): number {
+    return this.#values[24];
+  }
+  get inline(): boolean {
+    return this.#values[25] === 1;
+  }
+  get zoom(): number {
+    return this.#values[26];
+  }
 }
 
 const fixedLength = /^-?[\d.]+(?:e[+-]?\d+)?px$/;
