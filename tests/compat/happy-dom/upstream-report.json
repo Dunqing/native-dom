@@ -4,7 +4,7 @@
     "license": "MIT",
     "commit": "cd6f87ff6bcf9636294272e49c8265d12d8439ec"
   },
-  "generatedAt": "2026-12-08T08:53:35.773Z",
+  "generatedAt": "2026-12-08T10:20:25.904Z",
   "runner": {
     "command": "scripts/happy-dom-upstream-compat.mjs",
     "areas": [
@@ -40,8 +40,8 @@
     "areas": 21,
     "files": 211,
     "total": 5463,
-    "pass": 5092,
-    "expectedFail": 371,
+    "pass": 5083,
+    "expectedFail": 380,
     "outOfScope": 0,
     "unexpectedFail": 0,
     "skipped": 0
@@ -53,8 +53,8 @@
       "files": 167,
       "tests": {
         "total": 4020,
-        "pass": 3839,
-        "expectedFail": 181,
+        "pass": 3830,
+        "expectedFail": 190,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
@@ -327,7 +327,7 @@
         "area": "packages/happy-dom/test/nodes",
         "status": "expected-fail",
         "category": "behavior-mismatch",
-        "count": 147
+        "count": 151
       },
       {
         "area": "packages/happy-dom/test/dom",
@@ -336,16 +336,16 @@
         "count": 87
       },
       {
+        "area": "packages/happy-dom/test/nodes",
+        "status": "expected-fail",
+        "category": "missing-api",
+        "count": 31
+      },
+      {
         "area": "packages/happy-dom/test/window",
         "status": "expected-fail",
         "category": "behavior-mismatch",
         "count": 27
-      },
-      {
-        "area": "packages/happy-dom/test/nodes",
-        "status": "expected-fail",
-        "category": "missing-api",
-        "count": 26
       },
       {
         "area": "packages/happy-dom/test/query-selector",
@@ -479,7 +479,7 @@
         "file": "packages/happy-dom/test/nodes/document/Document.test.ts",
         "status": "expected-fail",
         "category": "behavior-mismatch",
-        "count": 12
+        "count": 14
       },
       {
         "file": "packages/happy-dom/test/query-selector/QuerySelector.test.ts",
@@ -572,6 +572,12 @@
         "count": 5
       },
       {
+        "file": "packages/happy-dom/test/nodes/html-slot-element/HTMLSlotElement.test.ts",
+        "status": "expected-fail",
+        "category": "missing-api",
+        "count": 5
+      },
+      {
         "file": "packages/happy-dom/test/nodes/shadow-root/ShadowRoot.test.ts",
         "status": "expected-fail",
         "category": "behavior-mismatch",
@@ -615,6 +621,12 @@
       },
       {
         "file": "packages/happy-dom/test/nodes/html-meter-element/HTMLMeterElement.test.ts",
+        "status": "expected-fail",
+        "category": "behavior-mismatch",
+        "count": 3
+      },
+      {
+        "file": "packages/happy-dom/test/nodes/node/Node.test.ts",
         "status": "expected-fail",
         "category": "behavior-mismatch",
         "count": 3
@@ -680,6 +692,12 @@
         "count": 2
       },
       {
+        "file": "packages/happy-dom/test/nodes/html-slot-element/HTMLSlotElement.test.ts",
+        "status": "expected-fail",
+        "category": "behavior-mismatch",
+        "count": 2
+      },
+      {
         "file": "packages/happy-dom/test/nodes/html-style-element/HTMLStyleElement.test.ts",
         "status": "expected-fail",
         "category": "behavior-mismatch",
@@ -689,12 +707,6 @@
         "file": "packages/happy-dom/test/nodes/html-text-area-element/HTMLTextAreaElement.test.ts",
         "status": "expected-fail",
         "category": "missing-api",
-        "count": 2
-      },
-      {
-        "file": "packages/happy-dom/test/nodes/node/Node.test.ts",
-        "status": "expected-fail",
-        "category": "behavior-mismatch",
         "count": 2
       },
       {
@@ -731,18 +743,6 @@
         "file": "packages/happy-dom/test/dom/DOMRectList.test.ts",
         "status": "expected-fail",
         "category": "behavior-mismatch",
-        "count": 1
-      },
-      {
-        "file": "packages/happy-dom/test/dom/DOMRectList.test.ts",
-        "status": "expected-fail",
-        "category": "missing-api",
-        "count": 1
-      },
-      {
-        "file": "packages/happy-dom/test/dom/dom-matrix/DOMMatrix.test.ts",
-        "status": "expected-fail",
-        "category": "runtime-error",
         "count": 1
       }
     ]
@@ -1132,7 +1132,7 @@
           "fullName": "Event get timeStamp() Returns the value returned by performance.now() at the time it was created.",
           "status": "expected-fail",
           "category": "behavior-mismatch",
-          "message": "AssertionError: expected 369.055 to be 12345 // Object.is equality"
+          "message": "AssertionError: expected 348.52 to be 12345 // Object.is equality"
         }
       ]
     },
@@ -1512,13 +1512,13 @@
       "status": "expected-fail",
       "tests": {
         "total": 345,
-        "pass": 333,
-        "expectedFail": 12,
+        "pass": 331,
+        "expectedFail": 14,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 12,
+      "failureCount": 14,
       "failureSamples": [
         {
           "fullName": "Document set onwebkitanimationend() Sets the event listener.",
@@ -2956,19 +2956,43 @@
       "status": "expected-fail",
       "tests": {
         "total": 16,
-        "pass": 15,
-        "expectedFail": 1,
+        "pass": 9,
+        "expectedFail": 7,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 1,
+      "failureCount": 7,
       "failureSamples": [
         {
           "fullName": "HTMLSlotElement assignedNodes() Returns assigned nodes.",
           "status": "expected-fail",
           "category": "behavior-mismatch",
           "message": "AssertionError: expected [ Text{ …(4) }, …(1) ] to deeply equal [ Text{ …(4) }, Comment{ …(4) }, …(1) ]"
+        },
+        {
+          "fullName": "HTMLSlotElement dispatchEvent() Dispatches \"slotchange\" event when changing \"name\" attribute if assigned nodes are changed.",
+          "status": "expected-fail",
+          "category": "missing-api",
+          "message": "TypeError: Cannot read properties of null (reading 'type')"
+        },
+        {
+          "fullName": "HTMLSlotElement dispatchEvent() Dispatches \"slotchange\" event when changing \"slot\" attribute of slotted element if assigned nodes are changed.",
+          "status": "expected-fail",
+          "category": "missing-api",
+          "message": "TypeError: Cannot read properties of null (reading 'type')"
+        },
+        {
+          "fullName": "HTMLSlotElement dispatchEvent() Dispatches \"slotchange\" event adding an element to a named slot",
+          "status": "expected-fail",
+          "category": "missing-api",
+          "message": "TypeError: Cannot read properties of null (reading 'type')"
+        },
+        {
+          "fullName": "HTMLSlotElement dispatchEvent() Dispatches \"slotchange\" event adding an element to a default slot",
+          "status": "expected-fail",
+          "category": "missing-api",
+          "message": "TypeError: Cannot read properties of null (reading 'type')"
         }
       ]
     },
@@ -3309,14 +3333,20 @@
       "status": "expected-fail",
       "tests": {
         "total": 81,
-        "pass": 78,
-        "expectedFail": 3,
+        "pass": 77,
+        "expectedFail": 4,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 3,
+      "failureCount": 4,
       "failureSamples": [
+        {
+          "fullName": "Node getRootNode() Returns ShadowRoot when composed is true and ShadowRoot is detached.",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected false to be true // Object.is equality"
+        },
         {
           "fullName": "Node appendChild() Throws an error if the node to append is the parent of the current node.",
           "status": "expected-fail",
@@ -5820,7 +5850,7 @@
       "test": "Event get timeStamp() Returns the value returned by performance.now() at the time it was created.",
       "status": "expected-fail",
       "category": "behavior-mismatch",
-      "message": "AssertionError: expected 369.055 to be 12345 // Object.is equality"
+      "message": "AssertionError: expected 348.52 to be 12345 // Object.is equality"
     },
     {
       "area": "packages/happy-dom/test/event",
@@ -5978,6 +6008,22 @@
       "area": "packages/happy-dom/test/nodes",
       "file": "packages/happy-dom/test/nodes/document/Document.test.ts",
       "test": "Document get activeElement() Unsets the active element when it gets disconnected.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected false to be true // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/document/Document.test.ts",
+      "test": "Document createElement() Creates a custom element that has been extended from an \"li\" element.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected false to be true // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/document/Document.test.ts",
+      "test": "Document createElementNS() Creates a custom element that has been extended from an \"li\" element.",
       "status": "expected-fail",
       "category": "behavior-mismatch",
       "message": "AssertionError: expected false to be true // Object.is equality"
@@ -6816,6 +6862,54 @@
     },
     {
       "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-slot-element/HTMLSlotElement.test.ts",
+      "test": "HTMLSlotElement dispatchEvent() Dispatches \"slotchange\" event when changing \"name\" attribute if assigned nodes are changed.",
+      "status": "expected-fail",
+      "category": "missing-api",
+      "message": "TypeError: Cannot read properties of null (reading 'type')"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-slot-element/HTMLSlotElement.test.ts",
+      "test": "HTMLSlotElement dispatchEvent() Dispatches \"slotchange\" event when changing \"slot\" attribute of slotted element if assigned nodes are changed.",
+      "status": "expected-fail",
+      "category": "missing-api",
+      "message": "TypeError: Cannot read properties of null (reading 'type')"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-slot-element/HTMLSlotElement.test.ts",
+      "test": "HTMLSlotElement dispatchEvent() Dispatches \"slotchange\" event adding an element to a named slot",
+      "status": "expected-fail",
+      "category": "missing-api",
+      "message": "TypeError: Cannot read properties of null (reading 'type')"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-slot-element/HTMLSlotElement.test.ts",
+      "test": "HTMLSlotElement dispatchEvent() Dispatches \"slotchange\" event adding an element to a default slot",
+      "status": "expected-fail",
+      "category": "missing-api",
+      "message": "TypeError: Cannot read properties of null (reading 'type')"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-slot-element/HTMLSlotElement.test.ts",
+      "test": "HTMLSlotElement dispatchEvent() Dispatches \"slotchange\" event adding a text node to a default slot",
+      "status": "expected-fail",
+      "category": "missing-api",
+      "message": "TypeError: Cannot read properties of null (reading 'type')"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-slot-element/HTMLSlotElement.test.ts",
+      "test": "HTMLSlotElement dispatchEvent() Fires slotchange after the element is connected to the document",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected [ 'connected' ] to deeply equal [ 'connected', 'slotchange.true' ]"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
       "file": "packages/happy-dom/test/nodes/html-style-element/HTMLStyleElement.test.ts",
       "test": "HTMLStyleElement get disabled() Returns disabled state.",
       "status": "expected-fail",
@@ -7013,6 +7107,14 @@
       "status": "expected-fail",
       "category": "behavior-mismatch",
       "message": "AssertionError: expected +0 to be 4 // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/node/Node.test.ts",
+      "test": "Node getRootNode() Returns ShadowRoot when composed is true and ShadowRoot is detached.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected false to be true // Object.is equality"
     },
     {
       "area": "packages/happy-dom/test/nodes",

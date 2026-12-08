@@ -2308,6 +2308,51 @@
       "file": "packages/happy-dom/test/nodes/document/Document.test.ts",
       "test": "Document set onwebkittransitionend() Sets the event listener.",
       "reason": "The handler listens for the camel-cased type (webkitTransitionEnd), not the lowercase type the test dispatches, as in Chromium 158; happy-dom runs it for the lowercase type."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-slot-element/HTMLSlotElement.test.ts",
+      "test": "HTMLSlotElement dispatchEvent() Dispatches \"slotchange\" event when changing \"name\" attribute if assigned nodes are changed.",
+      "reason": "slotchange fires at the mutation observer microtask, as the DOM Standard and Chromium 158 fire it (WPT shadow-dom/slotchange-event.html \"must not fire synchronously\"); happy-dom dispatches it synchronously during the mutation, which the test reads before a microtask."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-slot-element/HTMLSlotElement.test.ts",
+      "test": "HTMLSlotElement dispatchEvent() Dispatches \"slotchange\" event when changing \"slot\" attribute of slotted element if assigned nodes are changed.",
+      "reason": "slotchange fires at the mutation observer microtask, as the DOM Standard and Chromium 158 fire it (WPT shadow-dom/slotchange-event.html \"must not fire synchronously\"); happy-dom dispatches it synchronously during the mutation, which the test reads before a microtask."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-slot-element/HTMLSlotElement.test.ts",
+      "test": "HTMLSlotElement dispatchEvent() Dispatches \"slotchange\" event adding an element to a named slot",
+      "reason": "slotchange fires at the mutation observer microtask, as the DOM Standard and Chromium 158 fire it (WPT shadow-dom/slotchange-event.html \"must not fire synchronously\"); happy-dom dispatches it synchronously during the mutation, which the test reads before a microtask."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-slot-element/HTMLSlotElement.test.ts",
+      "test": "HTMLSlotElement dispatchEvent() Dispatches \"slotchange\" event adding an element to a default slot",
+      "reason": "slotchange fires at the mutation observer microtask, as the DOM Standard and Chromium 158 fire it (WPT shadow-dom/slotchange-event.html \"must not fire synchronously\"); happy-dom dispatches it synchronously during the mutation, which the test reads before a microtask."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-slot-element/HTMLSlotElement.test.ts",
+      "test": "HTMLSlotElement dispatchEvent() Dispatches \"slotchange\" event adding a text node to a default slot",
+      "reason": "slotchange fires at the mutation observer microtask, as the DOM Standard and Chromium 158 fire it (WPT shadow-dom/slotchange-event.html \"must not fire synchronously\"); happy-dom dispatches it synchronously during the mutation, which the test reads before a microtask."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-slot-element/HTMLSlotElement.test.ts",
+      "test": "HTMLSlotElement dispatchEvent() Fires slotchange after the element is connected to the document",
+      "reason": "slotchange fires at the mutation observer microtask, as the DOM Standard and Chromium 158 fire it (WPT shadow-dom/slotchange-event.html \"must not fire synchronously\"); happy-dom dispatches it synchronously during the mutation, which the test reads before a microtask."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/node/Node.test.ts",
+      "test": "Node getRootNode() Returns ShadowRoot when composed is true and ShadowRoot is detached.",
+      "reason": "getRootNode({ composed: true }) returns the shadow-including root, through a detached host to its own root, per the DOM Standard and Chromium 158; happy-dom stops at the shadow root of a detached host."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/document/Document.test.ts",
+      "test": "Document createElement() Creates a custom element that has been extended from an \"li\" element.",
+      "reason": "The test's custom element constructor calls attachShadow(), which an li can't host (not a valid shadow host name), so construction throws NotSupportedError, as in Chromium 158 and the DOM Standard; happy-dom lets any element host a shadow root."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/document/Document.test.ts",
+      "test": "Document createElementNS() Creates a custom element that has been extended from an \"li\" element.",
+      "reason": "The test's custom element constructor calls attachShadow(), which an li can't host (not a valid shadow host name), so construction throws NotSupportedError, as in Chromium 158 and the DOM Standard; happy-dom lets any element host a shadow root."
     }
   ],
   "knownGaps": [
