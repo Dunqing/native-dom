@@ -3,7 +3,8 @@
   "title": "Removed element with a finished fill-forwards animation stays alive (t231's ScrollArea GC finding)",
   "depends_on": [
     "t287",
-    "t427"
+    "t427",
+    "t442"
   ],
   "files": [
     "packages/runtime/src/animations/",

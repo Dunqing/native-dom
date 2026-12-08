@@ -1,0 +1,24 @@
+{
+  "id": "t442",
+  "title": "Mutation-only animation frames must not show up on Vitest fake timers",
+  "depends_on": [],
+  "files": [
+    "packages/runtime/src/layout/rendering.ts (scheduleAnimationTick, noteStyleMutation) and the animation frame scheduling it calls",
+    "packages/runtime/src/dom/document.ts (_bumpMutationVersion call site only if needed)",
+    "its runtime tests",
+    "docs/design/stylo-servo-gaps.md (D3)",
+    "benchmarks/realworld-known-failures/element-web.json (useLatestResult entries only)"
+  ],
+  "brief": "Fix task (decisions.md 2026-12-08 ~09:43 (the user's \"do 1 via perf board, and 2 meanwhile\", said in the ecosystem harness session, relayed by the report session r8)). Finding (ecosystem worker-reported, main ~f2581541; notes wip/eco-known-failures @ 97ec222, eco-known-failures/NOTES.md): Element Web apps/web useLatestResult.test.ts fails 3/4 on native-dom, passes on jsdom and happy-dom. renderHook appends to body -> Document._bumpMutationVersion -> noteStyleMutation -> scheduleAnimationTick, which schedules a 16 ms frame on the global setTimeout (fea1a61; D3 'Animation frames' in docs/design/stylo-servo-gaps.md). With module-level vi.useFakeTimers(), vi.getTimerCount() is 1 after renderHook (0 on jsdom), so advanceTimersToNextTimer() fires the frame instead of the test's 100 ms timer. Chromium: a fake clock never sees rendering frames. Fix: frames scheduled only because of a DOM/style mutation, with no CSS animation or transition actually running, stay off the (possibly faked) timer; keep D3's behavior where fake timers drive running transitions/animations. Record the changed decision in docs/design/stylo-servo-gaps.md D3. Regression tests: fake timers + DOM append -> timer count 0; a running transition is still advanced by fake timers. Done condition includes: drop the native-dom-only known failures for useLatestResult.test.ts from benchmarks/realworld-known-failures/element-web.json (the ecosystem worker session_018ogydZhsHEJuhPfw7DLVHL is adding them now; rebase on them) and confirm Element Web passes with `bench:real --suite=element-web`. Note t438 (main 05d9df0) pinned the timeline's time through a rendering step and t337 (9c0c4e2) reworked Web Animations: read results/t438-a1.json and t337-a1.json. Gate per AGENTS.md plus the element-plus real-world suite (frame/event-loop timing) and `pnpm -w compat:happy-dom:upstream`; WPT for the folders it can reach (css animations/transitions, web-animations: not in the manifest; run them locally as t337 did and report counts). Model claude-opus-5-5, effort high; lands on main itself under board.json fix_task_flow. Push work in progress to wip/perf-2-t442. Batch review t435. Follow Chromium; Stylo only; only Vitest 5; no regressions. The release is paused: no tag, release, npm or workflow action; CI disabled until release. If a permission check refuses an action, stop and report blocked.",
+  "model": "claude-opus-5-5",
+  "effort": "high",
+  "review_task": null,
+  "batch_review": "t435",
+  "status": "todo",
+  "session": null,
+  "attempts": 0,
+  "wip_branch": null,
+  "approval": null,
+  "blocked_by": null,
+  "archived": false
+}

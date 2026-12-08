@@ -14,7 +14,8 @@
     "t338",
     "t430",
     "t431",
-    "t432"
+    "t432",
+    "t442"
   ],
   "files": [
     "packages/runtime/src/events/event.ts:754,802-843 (listener records)",
