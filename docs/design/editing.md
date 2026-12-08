@@ -42,7 +42,11 @@ fixtures in `packages/vitest/test/browser-fixture/`: `keyboard.test.ts`,
   focuses the step's element after the change and before `input`; a step whose element
   holds something else (script set the value) changes nothing but still fires the events;
   a step whose element left the document is dropped silently; with nothing to undo no
-  event fires. At most 1000 steps.
+  event fires. At most 1000 steps. Steps keep snapshots of the element's value or markup
+  (Chromium keeps the edits), a step sharing the text the previous one left; past 4M
+  characters of snapshots per document the oldest steps go, so a large editing host
+  keeps a few steps rather than 1000 copies of itself (a native-dom memory limit, not
+  Chromium's).
 - Tab: positive `tabindex` ascending, then tree order, per focus scope (shadow roots in
   their host's place, slots with their assigned nodes, a host that delegates focus skipped
   for its contents), rendered, enabled, non-inert elements only, one stop per radio group,

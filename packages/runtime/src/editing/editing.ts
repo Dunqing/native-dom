@@ -82,6 +82,10 @@ interface History {
 
 // Chromium's UndoStack keeps at most 1000 steps.
 const MAX_UNDO_STEPS = 1000;
+// Steps keep whole snapshots, where Chromium keeps the edits: past this many characters
+// (about 4 MB of one-byte text) the oldest steps go, so a large editing host keeps tens of
+// steps rather than 1000 copies of itself. Not Chromium's: a native-dom memory limit.
+const MAX_UNDO_CHARACTERS = 1 << 22;
 
 const histories = new WeakMap<Document, History>();
 
@@ -473,10 +477,24 @@ function record(
     open.after = after;
     return;
   }
+  // The previous step usually left what this one starts from: keep that text once.
+  const previous = history.undo.at(-1);
+  if (previous) {
+    shareText(previous.after, before);
+  }
   const step: UndoStep = { target: new WeakRef(element), kind, before, after };
   history.undo.push(step);
   if (history.undo.length > MAX_UNDO_STEPS) {
     history.undo.shift();
+  }
+  let length = retainedLength(history.undo);
+  while (history.undo.length > 1 && length > MAX_UNDO_CHARACTERS) {
+    const dropped = history.undo.shift()!;
+    length -= stateText(dropped.before).length;
+    // The next step's `before` is now the only holder of the text they shared.
+    if (stateText(history.undo[0].before) !== stateText(dropped.after)) {
+      length -= stateText(dropped.after).length;
+    }
   }
   // Steps of elements that left the document can't run (undo drops them): every so many
   // steps, drop them, so a page (a test file's window) doesn't keep their snapshots.
@@ -488,6 +506,39 @@ function record(
 }
 
 const PRUNE_EVERY = 32;
+
+function stateText(state: ControlState | EditableState): string {
+  return "html" in state ? state.html : state.value;
+}
+
+/** Makes `next` hold `previous`'s string when they are equal, so the history keeps one copy. */
+function shareText(
+  previous: ControlState | EditableState,
+  next: ControlState | EditableState
+): void {
+  if ("html" in previous && "html" in next) {
+    if (previous.html === next.html) {
+      next.html = previous.html;
+    }
+  } else if ("value" in previous && "value" in next && previous.value === next.value) {
+    next.value = previous.value;
+  }
+}
+
+/** The characters `steps` keep, counting the text neighbouring steps share once. */
+function retainedLength(steps: readonly UndoStep[]): number {
+  let length = 0;
+  let previous: string | null = null;
+  for (const step of steps) {
+    const before = stateText(step.before);
+    if (before !== previous) {
+      length += before.length;
+    }
+    previous = stateText(step.after);
+    length += previous.length;
+  }
+  return length;
+}
 
 /**
  * Undo or redo, as Chromium's history commands: the latest step whose element is still

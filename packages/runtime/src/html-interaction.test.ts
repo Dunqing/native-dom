@@ -1212,6 +1212,43 @@ describe("focusing elements that are not rendered", () => {
     expect(input.value).toBe("hello");
   });
 
+  it("undoes separate steps in an editing host, keeping the newest when the history outgrows its limit", () => {
+    const window = new Window();
+    const { document } = window;
+    document.body.innerHTML = `<div id=ce contenteditable><p>a</p><p>b</p></div>`;
+    const ce = document.getElementById("ce")!;
+    ce.focus();
+    const selection = document.getSelection()!;
+    // Moving the caret between edits makes each its own step; neighbours share their text.
+    for (const index of [0, 1, 0]) {
+      selection.collapse(ce.children[index].firstChild!, 1);
+      document.execCommand("insertText", false, "x");
+    }
+    expect(ce.innerHTML).toBe("<p>axx</p><p>bx</p>");
+    document.execCommand("undo");
+    expect(ce.innerHTML).toBe("<p>ax</p><p>bx</p>");
+    document.execCommand("undo");
+    document.execCommand("undo");
+    expect([ce.innerHTML, document.execCommand("undo")]).toEqual(["<p>a</p><p>b</p>", false]);
+    document.execCommand("redo");
+    expect(ce.innerHTML).toBe("<p>ax</p><p>b</p>");
+
+    // A host of about 1 MB: the history keeps a few of its steps (native-dom's limit of
+    // 4M characters; Chromium keeps 1000 steps).
+    ce.innerHTML = `<p>${"y".repeat(1 << 20)}</p><p>z</p>`;
+    for (let index = 0; index < 8; index++) {
+      selection.collapse(ce.children[index & 1].firstChild!, 0);
+      document.execCommand("insertText", false, String(index));
+    }
+    let undone = 0;
+    while (document.execCommand("undo")) {
+      undone++;
+    }
+    // Two steps fit: the oldest's text before it, and each step's text after it.
+    expect(undone).toBe(2);
+    expect(ce.textContent!.slice(0, 4)).toBe("420y");
+  });
+
   it("copies and cuts the selection through execCommand", () => {
     const window = new Window();
     const { document } = window;
