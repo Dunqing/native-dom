@@ -13,6 +13,8 @@ Behavior and API:
 - [Editing, keyboard input and focus navigation](editing.md).
 - [Dialogs and popovers](dialog-popover.md).
 - [Image loading](image-loading.md): what `img` and `Image` load, when, and what they keep.
+- [Custom elements](custom-elements.md): reactions per operation, the definition kept on
+  the element, candidate walks, and template contents.
 - [Internal state](internal-state.md): the runtime reads internal state, not properties
   pages can shadow or replace.
 - [Browser profiles](browser-profiles.md): the `browser: "chromium" | "firefox"` option

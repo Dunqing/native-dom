@@ -3,7 +3,8 @@ import { asciiLowercase } from "./element-names.js";
 import { setConstructorDefinition } from "./custom-element-definitions.js";
 import {
   queueCustomElementUpgradesForDefinition,
-  upgradeCustomElementsInSubtree
+  upgradeCustomElementsInSubtree,
+  withCustomElementReactions
 } from "./custom-element-lifecycle.js";
 import type { Document, HTMLElement, Node } from "./index.js";
 
@@ -234,8 +235,11 @@ export class CustomElementRegistry {
     this.#whenDefined.delete(normalizedName);
     // The document's upgrade candidates for this name, from the store: nothing
     // keeps a list of undefined elements waiting for their definition.
-    if (this.#document) {
-      queueCustomElementUpgradesForDefinition(this.#document, normalizedName);
+    const document = this.#document;
+    if (document) {
+      withCustomElementReactions(() =>
+        queueCustomElementUpgradesForDefinition(document, normalizedName)
+      );
     }
   }
 
@@ -271,7 +275,7 @@ export class CustomElementRegistry {
   }
 
   upgrade(root: Node): void {
-    upgradeCustomElementsInSubtree(root);
+    withCustomElementReactions(() => upgradeCustomElementsInSubtree(root));
   }
 
   _setDocument(document: Document): void {

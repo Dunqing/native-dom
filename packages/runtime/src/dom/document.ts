@@ -28,8 +28,10 @@ import {
 import type { CustomElementDefinition } from "../custom-elements.js";
 import {
   constructCustomElementOrReport,
-  upgradeCustomElementsInSubtree
+  upgradeCustomElementsInSubtree,
+  withCustomElementReactions
 } from "../custom-element-lifecycle.js";
+import { customElementsDefined } from "../custom-element-definitions.js";
 import { markCustomElementCandidateSubtree } from "../custom-element-candidates.js";
 import { type CookieEntry, cookieKey, parseDocumentCookie } from "../platform/cookies.js";
 import { DOMImplementation } from "../document-io.js";
@@ -1210,11 +1212,18 @@ export class Document extends Node {
       return imported as T;
     }
     // Clone's upgrade reactions: the copy's custom elements, in tree order.
-    upgradeCustomElementsInSubtree(imported);
+    withCustomElementReactions(() => upgradeCustomElementsInSubtree(imported));
     return this._wrap(imported._nativeId) as T;
   }
 
   adoptNode<T extends Node>(node: T): T {
+    if (customElementsDefined()) {
+      return withCustomElementReactions(() => this.#adoptNode(node));
+    }
+    return this.#adoptNode(node);
+  }
+
+  #adoptNode<T extends Node>(node: T): T {
     if (node instanceof Document) {
       throw new DOMException("Document nodes cannot be adopted.", "NotSupportedError");
     }
@@ -3188,11 +3197,16 @@ export class Document extends Node {
     const rootId = form.isConnected ? this.#documentNodeId : formId;
     const nativeIdSet = new Set(nativeIds);
     const customIds = new Set<NodeId>();
-    const orderIds = this._native.documentOrderIds(rootId);
+    // Only custom element candidates can be form-associated custom elements: the store
+    // lists them without a wrapper for every element of the document.
+    const candidateIds = this._native.customElementCandidateIds(rootId) ?? [];
+    if (candidateIds.length === 0) {
+      return nativeIds;
+    }
     // Wrapping may run constructors that remove later ones.
-    this._holdIds(orderIds);
-    for (const id of orderIds) {
-      if (nativeIdSet.has(id) || this._native.nodeType(id) !== Node.ELEMENT_NODE) {
+    this._holdIds(candidateIds);
+    for (const id of candidateIds) {
+      if (nativeIdSet.has(id)) {
         continue;
       }
       const element = this._wrap(id);

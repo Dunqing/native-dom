@@ -5,8 +5,10 @@ import { type HTMLCollection, NativeNodeList } from "../collections.js";
 import type { NodeIdRange } from "../query-results.js";
 import {
   notifyCustomElementConnected,
-  notifyCustomElementDisconnected
+  notifyCustomElementDisconnected,
+  withCustomElementReactions
 } from "../custom-element-lifecycle.js";
+import { customElementsDefined } from "../custom-element-definitions.js";
 import type { NodeId } from "../node-id.js";
 import { hasMutationObservers } from "../mutation.js";
 import { markupFromNullable } from "../html-fragment.js";
@@ -65,6 +67,14 @@ export class DocumentFragment extends Node {
    * when null.
    */
   _setInnerHTMLWithContext(html: string, contextId: NodeId | null): void {
+    if (customElementsDefined()) {
+      withCustomElementReactions(() => this.#setInnerHTMLWithContext(html, contextId));
+      return;
+    }
+    this.#setInnerHTMLWithContext(html, contextId);
+  }
+
+  #setInnerHTMLWithContext(html: string, contextId: NodeId | null): void {
     const namespace =
       contextId === null ? undefined : this._document._fragmentContextNamespace(contextId);
     if (!hasMutationObservers(this._document)) {

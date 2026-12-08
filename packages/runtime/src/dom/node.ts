@@ -14,9 +14,16 @@ import {
   notifyCustomElementDisconnected,
   notifyCustomElementReparented,
   queueCustomElementUpgradesInSubtree,
+  customElementsBelow,
+  enterCustomElementReactions,
+  leaveCustomElementReactions,
+  notifyCustomElementsDisconnected,
   runAsMove,
-  upgradeCustomElementsInSubtree
+  upgradeCustomElementsInSubtree,
+  withCustomElementReactions,
+  wrapCustomElementCandidatesUnupgraded
 } from "../custom-element-lifecycle.js";
+import { customElementsDefined } from "../custom-element-definitions.js";
 import {
   customElementSubtreeMayHaveCandidates,
   markCustomElementCandidateSubtree
@@ -270,6 +277,15 @@ export class Node extends EventTarget {
     if (runtimeStats.enabled) {
       recordOperation("textContentSet");
     }
+    if (customElementsDefined()) {
+      withCustomElementReactions(() => this._setTextContent(value));
+      return;
+    }
+    this._setTextContent(value);
+  }
+
+  /** The textContent setter's steps. */
+  _setTextContent(value: string): void {
     // Documents and doctypes have no text content to set.
     if (this.nodeType === 9 || this.nodeType === 10) {
       return;
@@ -320,7 +336,7 @@ export class Node extends EventTarget {
     this._document._native.setTextContent(this._id, nextValue);
     this._document._bumpMutationVersion();
     if (disconnected) {
-      notifyDisconnectedChildren(disconnected);
+      notifyCustomElementsDisconnected(disconnected);
     }
   }
 
@@ -452,6 +468,14 @@ export class Node extends EventTarget {
     if (runtimeStats.enabled) {
       recordOperation("appendChild");
     }
+    if (customElementsDefined()) {
+      const level = enterCustomElementReactions();
+      try {
+        return this._appendChild(child);
+      } finally {
+        leaveCustomElementReactions(level);
+      }
+    }
     return this._appendChild(child);
   }
 
@@ -513,8 +537,12 @@ export class Node extends EventTarget {
         }
         return child;
       }
-      while (child.firstChild) {
-        this._appendChild(child.firstChild);
+      for (
+        let next = fragmentChildToInsert(child, this, this._document);
+        next !== null;
+        next = fragmentChildToInsert(child, this, this._document)
+      ) {
+        this._appendChild(next);
       }
       return child;
     }
@@ -608,6 +636,10 @@ export class Node extends EventTarget {
   }
 
   append(...nodes: NodeInput[]): void {
+    if (customElementsDefined()) {
+      withCustomElementReactions(() => this.#append(nodes));
+      return;
+    }
     this.#append(nodes);
   }
 
@@ -650,6 +682,14 @@ export class Node extends EventTarget {
   }
 
   prepend(...nodes: NodeInput[]): void {
+    if (customElementsDefined()) {
+      withCustomElementReactions(() => this.#prepend(nodes));
+      return;
+    }
+    this.#prepend(nodes);
+  }
+
+  #prepend(nodes: NodeInput[]): void {
     nodes = nodesOrStrings(nodes);
     this.#assertAllInsertable(nodes, "prepend");
     if (nodes.length > 1 && hasMutationObservers(this._document)) {
@@ -728,7 +768,11 @@ export class Node extends EventTarget {
     const previousMove = nodeMovingWithFocus;
     nodeMovingWithFocus = node;
     try {
-      runAsMove(node, () => this._insertBefore(node, reference));
+      runAsMove(node, () =>
+        customElementsDefined()
+          ? withCustomElementReactions(() => this._insertBefore(node, reference))
+          : this._insertBefore(node, reference)
+      );
     } finally {
       nodeMovingWithFocus = previousMove;
     }
@@ -752,6 +796,14 @@ export class Node extends EventTarget {
       throw new TypeError(
         "Failed to execute 'insertBefore' on 'Node': parameter 2 is not of type 'Node'."
       );
+    }
+    if (customElementsDefined()) {
+      const level = enterCustomElementReactions();
+      try {
+        return this._insertBefore(child, referenceNode);
+      } finally {
+        leaveCustomElementReactions(level);
+      }
     }
     return this._insertBefore(child, referenceNode);
   }
@@ -825,8 +877,12 @@ export class Node extends EventTarget {
         }
         return child;
       }
-      while (child.firstChild) {
-        this._insertBefore(child.firstChild, referenceNode);
+      for (
+        let next = fragmentChildToInsert(child, this, this._document);
+        next !== null;
+        next = fragmentChildToInsert(child, this, this._document)
+      ) {
+        this._insertBefore(next, referenceNode);
       }
       return child;
     }
@@ -891,7 +947,20 @@ export class Node extends EventTarget {
       );
     }
     // A blur or focusout listener may have moved the child already.
-    if (child.parentNode !== this || !this._removeChild(child)) {
+    let removed = false;
+    if (child.parentNode === this) {
+      if (customElementsDefined()) {
+        const level = enterCustomElementReactions();
+        try {
+          removed = this._removeChild(child);
+        } finally {
+          leaveCustomElementReactions(level);
+        }
+      } else {
+        removed = this._removeChild(child);
+      }
+    }
+    if (!removed) {
       throw new DOMException(
         "Failed to execute 'removeChild' on 'Node': The node to be removed is not a child of this node.",
         "NotFoundError"
@@ -959,6 +1028,9 @@ export class Node extends EventTarget {
       throw new TypeError(
         `Failed to execute 'replaceChild' on 'Node': 2 arguments required, but only ${arguments.length} present.`
       );
+    }
+    if (customElementsDefined()) {
+      return withCustomElementReactions(() => this._replaceChild(newChild, oldChild));
     }
     return this._replaceChild(newChild, oldChild);
   }
@@ -1100,7 +1172,9 @@ export class Node extends EventTarget {
    * nodes.
    */
   #insertFragmentChildren(fragment: DocumentFragment, reference: Node | null): Node[] {
-    const nodes = Array.from(fragment.childNodes);
+    const nodes = this.isConnected
+      ? withoutCustomElementConstruction(this._document, () => Array.from(fragment.childNodes))
+      : Array.from(fragment.childNodes);
     if (nodes.length === 0) {
       return nodes;
     }
@@ -1120,6 +1194,14 @@ export class Node extends EventTarget {
   }
 
   replaceChildren(...nodes: NodeInput[]): void {
+    if (customElementsDefined()) {
+      withCustomElementReactions(() => this.#replaceChildren(nodes));
+      return;
+    }
+    this.#replaceChildren(nodes);
+  }
+
+  #replaceChildren(nodes: NodeInput[]): void {
     nodes = nodesOrStrings(nodes);
     if (runtimeStats.enabled) {
       recordOperation("replaceChildren");
@@ -1162,30 +1244,24 @@ export class Node extends EventTarget {
     this._document._native.clearChildren(this._id);
     this._document._bumpMutationVersion();
     if (disconnected) {
-      notifyDisconnectedChildren(disconnected);
+      notifyCustomElementsDisconnected(disconnected);
     }
     this.#append(nodes);
   }
 
   /**
-   * The children a replace-all without observers (textContent, replaceChildren())
-   * is about to remove, when one of them may hold a connected custom element:
-   * each runs disconnectedCallback after the removal, as `_removeChild` does.
-   * Null when there is nothing to notify, the common case, without wrapping the
-   * children.
+   * The custom elements a replace-all without observers (textContent, replaceChildren())
+   * is about to disconnect: each runs disconnectedCallback after the removal, as
+   * `_removeChild` does. Null when there is nothing to notify, the common case, without
+   * wrapping the children: the store lists the candidates.
    */
-  #childrenToDisconnect(): Node[] | null {
+  #childrenToDisconnect(): Element[] | null {
     const document = this._document;
-    if (!document._mayRunCustomElementReactions() || this.firstChild === null) {
+    if (!document._mayRunCustomElementReactions() || !this.isConnected) {
       return null;
     }
-    if (
-      !document._hasAdoptedCustomElements &&
-      !document._native.hasCustomElementCandidate(this._id)
-    ) {
-      return null;
-    }
-    return this.isConnected ? Array.from(this.childNodes) : null;
+    const elements = customElementsBelow(this);
+    return elements.length === 0 ? null : elements;
   }
 
   cloneNode(subtree = false): Node {
@@ -1211,7 +1287,15 @@ export class Node extends EventTarget {
     if (!document._hasCustomElementDefinitions()) {
       return clone;
     }
-    upgradeCustomElementsInSubtree(clone);
+    if (document._native.isInTemplateContents(this._id)) {
+      // A copy made in template contents belongs to its inert document, which has no
+      // registry: its elements stay un-upgraded until inserted where one applies, as in
+      // Chromium (the store keeps template contents in the main document; design note in
+      // docs/design/custom-elements.md).
+      wrapCustomElementCandidatesUnupgraded(clone);
+      return clone;
+    }
+    withCustomElementReactions(() => upgradeCustomElementsInSubtree(clone));
     return document._wrap(cloneId);
   }
 
@@ -1403,13 +1487,34 @@ export class Node extends EventTarget {
   }
 
   remove(): void {
-    this.parentNode?._removeChild(this);
+    const parent = this.parentNode;
+    if (parent === null) {
+      return;
+    }
+    if (customElementsDefined()) {
+      const level = enterCustomElementReactions();
+      try {
+        parent._removeChild(this);
+      } finally {
+        leaveCustomElementReactions(level);
+      }
+      return;
+    }
+    parent._removeChild(this);
   }
 
   // before(), after() and replaceWith() insert next to the first sibling that
   // is not among the nodes, as the DOM Standard has it, so passing the
   // context node's own siblings works.
   before(...nodes: NodeInput[]): void {
+    if (customElementsDefined()) {
+      withCustomElementReactions(() => this.#before(nodes));
+      return;
+    }
+    this.#before(nodes);
+  }
+
+  #before(nodes: NodeInput[]): void {
     const only = nodes.length === 1 ? nodes[0] : undefined;
     if (only instanceof Node) {
       // One node, the common case: its viable previous sibling is this node's previous
@@ -1440,6 +1545,14 @@ export class Node extends EventTarget {
   }
 
   after(...nodes: NodeInput[]): void {
+    if (customElementsDefined()) {
+      withCustomElementReactions(() => this.#after(nodes));
+      return;
+    }
+    this.#after(nodes);
+  }
+
+  #after(nodes: NodeInput[]): void {
     nodes = nodesOrStrings(nodes);
     const parent = this.parentNode;
     if (!parent) {
@@ -1451,6 +1564,14 @@ export class Node extends EventTarget {
   }
 
   replaceWith(...nodes: NodeInput[]): void {
+    if (customElementsDefined()) {
+      withCustomElementReactions(() => this.#replaceWith(nodes));
+      return;
+    }
+    this.#replaceWith(nodes);
+  }
+
+  #replaceWith(nodes: NodeInput[]): void {
     nodes = nodesOrStrings(nodes);
     const parent = this.parentNode;
     if (!parent) {
@@ -1830,8 +1951,25 @@ Object.defineProperties(Node.prototype, {
 });
 
 /** Runs disconnectedCallback for the custom elements in `children`' subtrees, now removed. */
-function notifyDisconnectedChildren(children: readonly Node[]): void {
-  for (const child of children) {
-    notifyCustomElementDisconnected(child);
+
+/**
+ * Runs `read` with first wraps creating un-upgraded elements: elements the parser made for
+ * markup going into a connected tree (insertAdjacentHTML(), a parsed fragment) are then
+ * upgraded by insertion's reactions, as Chromium upgrades what its fragment parser creates,
+ * instead of being constructed in the fragment when first wrapped.
+ */
+function withoutCustomElementConstruction<T>(document: Document, read: () => T): T {
+  document._customElementConstructionSuppressed++;
+  try {
+    return read();
+  } finally {
+    document._customElementConstructionSuppressed--;
   }
+}
+
+/** The next child of `fragment` to insert into `parent` one by one. */
+function fragmentChildToInsert(fragment: Node, parent: Node, document: Document): Node | null {
+  return parent.isConnected
+    ? withoutCustomElementConstruction(document, () => fragment.firstChild)
+    : fragment.firstChild;
 }

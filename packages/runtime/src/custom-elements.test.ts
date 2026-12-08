@@ -583,11 +583,13 @@ it("runs callbacks for custom elements deep in shadow trees and plain markup onl
     "connected a",
     "connected b",
     "connected c",
+    // A move enqueues each element's disconnectedCallback and connectedCallback; each
+    // element's queue runs in turn, as in Chromium.
     "disconnected a",
-    "disconnected b",
-    "disconnected c",
     "connected a",
+    "disconnected b",
     "connected b",
+    "disconnected c",
     "connected c",
     "disconnected a",
     "disconnected b",

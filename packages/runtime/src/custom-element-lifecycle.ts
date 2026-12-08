@@ -1,6 +1,9 @@
 import { getAttributeOf } from "./attribute-access.js";
 import { DOMException } from "./errors.js";
-import { definitionForConstructor } from "./custom-element-definitions.js";
+import {
+  customElementDefinitionOf,
+  setCustomElementDefinition
+} from "./custom-element-definitions.js";
 import type { CustomElementConstructor, CustomElementDefinition } from "./custom-elements.js";
 import { elementShadowRootSymbol } from "./element-symbols.js";
 import {
@@ -70,6 +73,9 @@ export function constructCustomElement(
   // The constructor runs before super() stores the wrapper, and may remove the element.
   document._links.pinBriefly([id]);
   const restoreChain = previous ? skipNativeConstructors(definition.constructor, previous) : null;
+  // The constructor is script run as a reaction: its own DOM calls run their reactions,
+  // not the operation's that wrapped a parsed element and so ran it.
+  enterReactionBarrier();
   try {
     const result: unknown = new definition.constructor();
     if (construction.upgrade) {
@@ -87,6 +93,7 @@ export function constructCustomElement(
     }
     const element = construction.element ?? (result as HTMLElement);
     document._storeWrapper(id, element);
+    setCustomElementDefinition(element, definition);
     // The element is now in the "custom" state, which :defined matches. A
     // constructor that throws leaves it undefined, as a failed upgrade does.
     if (document._native.setCustomElementDefined(id)) {
@@ -94,6 +101,7 @@ export function constructCustomElement(
     }
     return element;
   } finally {
+    leaveReactionBarrier();
     restoreChain?.();
     customElementConstruction = previousConstruction;
   }
@@ -256,6 +264,222 @@ function customElementDefinitionNameFor(element: Element): string | null {
 
 const elementIsValueSymbol = Symbol.for("isValue");
 
+// Custom element reactions (HTML Standard, "custom element reactions").
+//
+// Each element has a reaction queue; a running [CEReactions] operation has an element
+// queue on the reactions stack. A reaction goes to its element's queue, and the element to
+// the element queue on top of the stack; when the operation ends, it pops its element queue
+// and runs each element's reactions in turn. So an operation inserts or removes every node
+// first and runs the callbacks after, as in Chromium: connectedCallback of the first of
+// several inserted nodes sees its siblings.
+//
+// Only some operations have a scope (insertions, removals, markup setters, cloning,
+// adoption, define(), upgrade()); a reaction enqueued with no operation scope on top of the
+// stack runs at once, after the ones already in its element's queue, where Chromium's own
+// scope around that call would run it on return. Script run as a reaction or a constructor
+// sits behind a barrier, so its own DOM calls run their reactions as they return.
+
+type CustomElementReaction = () => void;
+
+/** A reactions stack level whose reactions run as they are enqueued. */
+const BARRIER = 0;
+
+/** The reactions stack: an operation's element queue (null until it has one) or a barrier. */
+const reactionStack: (Element[] | null | typeof BARRIER)[] = [];
+
+/** The reaction queue of each element that has one. */
+const reactionQueues = new Map<Element, CustomElementReaction[]>();
+
+/**
+ * Starts a [CEReactions] operation and returns its level. Pair with
+ * leaveCustomElementReactions(level) in a `finally`: the reactions run even when the
+ * operation throws, as the HTML Standard's do. Hot paths use these instead of
+ * withCustomElementReactions(), which takes a closure.
+ */
+export function enterCustomElementReactions(): number {
+  return reactionStack.push(null);
+}
+
+/** Ends the [CEReactions] operation at `level`: runs the reactions it enqueued. */
+export function leaveCustomElementReactions(level: number): void {
+  const queue = reactionStack.pop();
+  if (queue) {
+    for (let index = 0; index < queue.length; index++) {
+      invokeElementReactions(queue[index]!);
+    }
+  }
+  if (afterReactions !== null) {
+    runAfterReactions(level);
+  }
+}
+
+/**
+ * Runs `operation` as a [CEReactions] operation: the reactions it enqueues run when it
+ * returns or throws. Callers skip it while customElementsDefined() is false.
+ */
+export function withCustomElementReactions<T>(operation: () => T): T {
+  const level = enterCustomElementReactions();
+  try {
+    return operation();
+  } finally {
+    leaveCustomElementReactions(level);
+  }
+}
+
+/** Work an operation held back until its reactions have run, by reactions stack level. */
+let afterReactions: { level: number; run: () => void }[] | null = null;
+
+/**
+ * Runs `run` once the reactions of the operation running now have run, or at once outside
+ * one. slotchange uses it: Chromium dispatches it from a microtask, after the operation's
+ * connectedCallback, and the runtime dispatches it as the operation ends.
+ */
+export function afterCustomElementReactions(run: () => void): void {
+  const top = reactionStack.length - 1;
+  if (top < 0 || reactionStack[top] === BARRIER) {
+    run();
+    return;
+  }
+  (afterReactions ??= []).push({ level: top + 1, run });
+}
+
+function runAfterReactions(level: number): void {
+  if (afterReactions === null) {
+    return;
+  }
+  const ready = afterReactions.filter((entry) => entry.level === level);
+  if (ready.length === 0) {
+    return;
+  }
+  afterReactions = afterReactions.filter((entry) => entry.level !== level);
+  if (afterReactions.length === 0) {
+    afterReactions = null;
+  }
+  for (const entry of ready) {
+    entry.run();
+  }
+}
+
+function enterReactionBarrier(): void {
+  reactionStack.push(BARRIER);
+}
+
+function leaveReactionBarrier(): void {
+  reactionStack.pop();
+}
+
+function enqueueReaction(element: Element, reaction: CustomElementReaction): void {
+  let reactions = reactionQueues.get(element);
+  if (reactions === undefined) {
+    reactions = [];
+    reactionQueues.set(element, reactions);
+  }
+  reactions.push(reaction);
+  const top = reactionStack.length - 1;
+  const queue = top < 0 ? BARRIER : reactionStack[top]!;
+  if (queue === BARRIER) {
+    invokeElementReactions(element);
+  } else if (queue === null) {
+    reactionStack[top] = [element];
+  } else {
+    queue.push(element);
+  }
+}
+
+/** Runs `element`'s queued reactions, including those they enqueue for it. */
+function invokeElementReactions(element: Element): void {
+  const reactions = reactionQueues.get(element);
+  if (reactions === undefined) {
+    return;
+  }
+  enterReactionBarrier();
+  try {
+    while (reactions.length > 0) {
+      reactions.shift()!();
+    }
+  } finally {
+    leaveReactionBarrier();
+  }
+  if (reactionQueues.get(element) === reactions) {
+    reactionQueues.delete(element);
+  }
+}
+
+/** Queues `element`'s upgrade, which looks up its definition when it runs. */
+function enqueueUpgradeReaction(element: HTMLElement): void {
+  enqueueReaction(element, () => upgradeCustomElement(element));
+}
+
+/**
+ * The upgrade candidates and custom elements among `node`'s shadow-including inclusive
+ * descendants, in shadow-including tree order, from the store: only elements whose local
+ * name has a `-` or that have an `is` value. Empty for a node that holds none.
+ */
+function customElementCandidateIds(document: Document, node: Node): readonly NodeId[] {
+  const nodeType = node.nodeType;
+  // Only these can hold elements. (Not `firstChild`: wrapping a child could construct it.)
+  if (
+    nodeType !== Node.ELEMENT_NODE &&
+    nodeType !== Node.DOCUMENT_FRAGMENT_NODE &&
+    nodeType !== Node.DOCUMENT_NODE
+  ) {
+    return [];
+  }
+  return document._native.customElementCandidateIds(node._nativeId) ?? [];
+}
+
+function nodeDocument(node: Node): Document {
+  return node.nodeType === Node.DOCUMENT_NODE
+    ? (node as unknown as Document)
+    : (node.ownerDocument as Document);
+}
+
+/**
+ * Wraps the candidates `ids` names that have no wrapper as un-upgraded elements, and
+ * returns every candidate's wrapper. The ids are held while reactions that may remove them
+ * run.
+ */
+function wrapCandidates(document: Document, ids: readonly NodeId[]): Node[] {
+  if (ids.length > 1) {
+    document._holdIds(ids);
+  }
+  const candidates: Node[] = [];
+  for (const id of ids) {
+    candidates.push(document._existingWrapper(id) ?? wrapWithoutConstruction(document, id));
+  }
+  return candidates;
+}
+
+/**
+ * Enqueues the upgrade of each element among `node`'s shadow-including inclusive
+ * descendants that is not yet custom, in shadow-including tree order: clone's and import's
+ * upgrades, and customElements.upgrade().
+ */
+export function upgradeCustomElementsInSubtree(node: Node): void {
+  const document = nodeDocument(node);
+  if (!document) {
+    return;
+  }
+  for (const candidate of wrapCandidates(document, customElementCandidateIds(document, node))) {
+    if (candidate instanceof HTMLElement && customElementDefinitionOf(candidate) === undefined) {
+      enqueueUpgradeReaction(candidate);
+    }
+  }
+}
+
+/**
+ * Wraps the custom element candidates in `node`'s subtree as un-upgraded elements without
+ * upgrading them: a clone made in template contents, whose document has no registry. Its
+ * elements are upgraded once inserted where a registry applies, as in Chromium.
+ */
+export function wrapCustomElementCandidatesUnupgraded(node: Node): void {
+  const document = nodeDocument(node);
+  if (document) {
+    wrapCandidates(document, customElementCandidateIds(document, node));
+  }
+}
+
+/** Insertion's upgrade reactions for `node`'s subtree, where no reaction walk ran. */
 export function queueCustomElementUpgradesInSubtree(node: Node): void {
   if (!(node instanceof Element) && !(node instanceof DocumentFragment)) {
     return;
@@ -267,9 +491,13 @@ export function queueCustomElementUpgradesInSubtree(node: Node): void {
   if (!document) {
     return;
   }
-  const candidateIds = document._native.customElementCandidateIds(node._nativeId) ?? [];
-  for (const id of candidateIds) {
-    queueCustomElementUpgrade(wrapWithoutConstruction(document, id));
+  const ids = customElementCandidateIds(document, node);
+  if (node.isConnected && document._hasCustomElementDefinitions()) {
+    connectOrUpgradeCandidates(document, ids, false);
+  } else {
+    // Wrapped un-upgraded now, so a later first wrap doesn't construct them: they are
+    // upgraded when inserted into a document whose registry defines them.
+    wrapCandidates(document, ids);
   }
 }
 
@@ -284,13 +512,8 @@ export function queueCustomElementUpgradesForDefinition(document: Document, name
   if (candidateIds.length === 0) {
     return;
   }
-  // Each is wrapped in turn, after constructors that may remove the others have run.
-  document._holdIds(candidateIds);
-  for (const id of candidateIds) {
-    const candidate = wrapWithoutConstruction(document, id);
-    if (!document._hasScopedShadowRoots || !inScopedShadowTree(candidate)) {
-      queueCustomElementUpgrade(candidate);
-    }
+  for (const candidate of wrapCandidates(document, candidateIds)) {
+    tryToUpgrade(candidate);
   }
 }
 
@@ -319,56 +542,35 @@ function wrapWithoutConstruction(document: Document, id: NodeId): Node {
   }
 }
 
-function queueCustomElementUpgrade(node: Node): void {
-  if (!(node instanceof HTMLElement) || !node.isConnected) {
+/**
+ * The HTML Standard's "try to upgrade an element" for a connected candidate: enqueues the
+ * upgrade when its document's registry has a definition for it.
+ */
+function tryToUpgrade(node: Node): void {
+  if (!(node instanceof HTMLElement) || customElementDefinitionOf(node) !== undefined) {
+    return;
+  }
+  if (!node.isConnected) {
     return;
   }
   const document = node.ownerDocument;
   if (
     !document ||
     document._withoutBrowsingContext ||
-    customElementFailed(document, node._nativeId)
+    customElementFailed(document, node._nativeId) ||
+    (document._hasScopedShadowRoots && inScopedShadowTree(node))
   ) {
     return;
   }
   // An element without a definition yet waits for define(), which finds it in the store.
-  const definition = customElementDefinitionFor(node);
-  if (!definition || node instanceof definition.constructor) {
+  if (customElementDefinitionFor(node) === undefined) {
     return;
   }
-  upgradeCustomElement(node);
+  enqueueUpgradeReaction(node);
 }
 
-export function upgradeCustomElementsInSubtree(node: Node): void {
-  const document = ownerDocumentForCustomElementScan(node);
-  if (!document) {
-    return;
-  }
-  const ids =
-    node instanceof Element || node instanceof DocumentFragment
-      ? document._native
-          .documentOrderIds(node._nativeId)
-          .filter((id) => document._native.nodeType(id) === Node.ELEMENT_NODE)
-      : [];
-  // Each is wrapped in turn, after constructors that may remove the others have run.
-  document._holdIds(ids);
-  if (node instanceof HTMLElement) {
-    upgradeCustomElement(node, false);
-  }
-  for (const id of ids) {
-    const candidate = wrapWithoutConstruction(document, id);
-    if (candidate instanceof HTMLElement) {
-      upgradeCustomElement(candidate, false);
-    }
-  }
-}
-
-function ownerDocumentForCustomElementScan(node: Node): Document | null {
-  return node.nodeType === Node.DOCUMENT_NODE ? (node as unknown as Document) : node.ownerDocument;
-}
-
-function upgradeCustomElement(element: HTMLElement, requireConnected = true): void {
-  if (requireConnected && !element.isConnected) {
+function upgradeCustomElement(element: HTMLElement): void {
+  if (customElementDefinitionOf(element) !== undefined) {
     return;
   }
   if (element.ownerDocument && customElementFailed(element.ownerDocument, element._nativeId)) {
@@ -408,7 +610,7 @@ function upgradeCustomElement(element: HTMLElement, requireConnected = true): vo
   if (upgraded.isConnected) {
     // Only the upgraded element's own callback: its descendants are upgraded
     // as candidates in their own turn, in shadow-including tree order.
-    notifyElementCallback(upgraded, "connected");
+    enqueueConnected(upgraded);
   } else {
     // A connected upgrade checks the disabled state through its connectedCallback.
     syncFormDisabledState(upgraded);
@@ -416,12 +618,12 @@ function upgradeCustomElement(element: HTMLElement, requireConnected = true): vo
 }
 
 /**
- * Runs attributeChangedCallback for each observed attribute `element` already
+ * Enqueues attributeChangedCallback for each observed attribute `element` already
  * has, after its constructor: an upgrade enqueues them, and a parsed element
  * gets its attributes appended once it is created.
  */
 export function notifyCustomElementExistingAttributes(element: HTMLElement): void {
-  const definition = customElementDefinitionFor(element);
+  const definition = customElementDefinitionOf(element);
   if (!definition?.observedAttributes.length || !element.hasAttributes()) {
     return;
   }
@@ -464,41 +666,68 @@ export function notifyCustomElementReparented(
   if (!wasConnected && !isConnected) {
     return;
   }
-  if (!subtreeMayHaveCustomElements(node)) {
+  const disconnects = wasConnected && (removedFirst || !isConnected);
+  const connects = isConnected && (!wasConnected || removedFirst);
+  const document = nodeDocument(node);
+  if (document._hasAdoptedCustomElements) {
+    if (node === movingNode && wasConnected && isConnected) {
+      walkWrappers(node, enqueueMoved);
+      return;
+    }
+    if (disconnects) {
+      walkWrappers(node, enqueueDisconnected);
+    }
+    if (connects) {
+      walkWrappers(node, connectedOrUpgrade);
+    }
+    return;
+  }
+  const ids = customElementCandidateIds(document, node);
+  if (ids.length === 0) {
     return;
   }
   if (node === movingNode && wasConnected && isConnected) {
-    notifyCustomElementMoved(node);
+    forEachCustomElement(document, ids, enqueueMoved);
     return;
   }
-  if (wasConnected && (removedFirst || !isConnected)) {
-    walkDisconnected(node);
+  if (disconnects) {
+    forEachCustomElement(document, ids, enqueueDisconnected);
   }
-  if (isConnected && (!wasConnected || removedFirst)) {
-    walkConnected(node);
+  if (connects) {
+    connectOrUpgradeCandidates(document, ids, true);
   }
 }
 
 /**
- * Whether `node`'s shadow-including inclusive descendants may hold a custom
- * element: an element with a `-` in its local name or an `is` value. Only
- * those can be custom elements, so the callback walks below skip the many
- * subtrees (text, comments, plain markup) without one: one native call
- * instead of a wrapper, a child list and native lookups per node.
+ * Insertion's steps for the candidates `ids`: connectedCallback for each custom element
+ * when `connect`, and the upgrade of each that is not custom yet.
  */
-function subtreeMayHaveCustomElements(node: Node): boolean {
-  const nodeType = node.nodeType;
-  if (nodeType !== Node.ELEMENT_NODE && node.firstChild === null) {
-    return false;
+function connectOrUpgradeCandidates(
+  document: Document,
+  ids: readonly NodeId[],
+  connect: boolean
+): void {
+  if (ids.length > 1) {
+    document._holdIds(ids);
   }
-  const document = node.ownerDocument;
-  // Adoption leaves a host's shadow root in the old document's store, so the
-  // native check can't see it in a document that adopted custom elements.
-  return (
-    document === null ||
-    document._hasAdoptedCustomElements ||
-    document._native.hasCustomElementCandidate(node._nativeId)
-  );
+  for (const id of ids) {
+    const existing = document._existingWrapper(id);
+    if (existing === undefined) {
+      // An element without a wrapper is one the parser made (createElement() wraps
+      // its element), so its `is` attribute is its is value. It is upgraded as
+      // Chromium upgrades what the fragment parser creates, not constructed when
+      // first wrapped.
+      tryToUpgrade(wrapWithoutConstruction(document, id));
+    } else if (customElementDefinitionOf(existing) !== undefined) {
+      if (connect) {
+        enqueueConnected(existing as Element);
+      }
+    } else if ((existing as Element).localName?.includes("-")) {
+      // An `is` attribute set after creation is not an is value: an element whose local
+      // name has no `-` is upgraded only from a parsed `is` attribute.
+      tryToUpgrade(existing);
+    }
+  }
 }
 
 /** Whether `element` could be a custom element: one with a valid custom element name or an `is` value. */
@@ -507,70 +736,99 @@ function isCustomElementCandidate(element: Element): boolean {
 }
 
 /**
- * A connected move: each custom element runs its connectedMoveCallback, or
- * its disconnected and connected callbacks if it has none.
+ * Calls `visit` for each element among `ids` that is a custom element. One that has no
+ * wrapper is not: an element becomes custom through its wrapper.
  */
-function notifyCustomElementMoved(node: Node): void {
-  if (node instanceof Element) {
-    notifyElementMoved(node);
+function forEachCustomElement(
+  document: Document,
+  ids: readonly NodeId[],
+  visit: (element: Element) => void
+): void {
+  if (ids.length > 1) {
+    document._holdIds(ids);
   }
-  for (const child of node.childNodes) {
-    notifyCustomElementMoved(child);
-  }
-}
-
-function notifyElementMoved(element: Element): void {
-  if (!isCustomElementCandidate(element)) {
-    return;
-  }
-  const definition = customElementDefinitionFor(element);
-  if (definition && !isCustomElement(element, definition)) {
-    return;
-  }
-  const callback =
-    definition?.connectedMoveCallback ??
-    (definition
-      ? undefined
-      : (element as HTMLElement & { connectedMoveCallback?: () => void }).connectedMoveCallback);
-  if (typeof callback === "function") {
-    invokeCustomElementCallback(element, callback);
-  } else {
-    notifyElementCallback(element, "disconnected");
-    notifyElementCallback(element, "connected");
-  }
-}
-
-/** Runs one element's own connected or disconnected callback, not its subtree's. */
-function notifyElementCallback(element: Element, kind: "connected" | "disconnected"): void {
-  // As in Chromium, an element that can't be a custom element has no
-  // callbacks, whatever properties it has.
-  if (!isCustomElementCandidate(element)) {
-    return;
-  }
-  const definition = customElementDefinitionFor(element);
-  if (definition && !isCustomElement(element, definition)) {
-    return;
-  }
-  const own = element as HTMLElement & {
-    connectedCallback?: () => unknown;
-    disconnectedCallback?: () => void;
-  };
-  const callback =
-    kind === "connected"
-      ? (definition?.connectedCallback ?? own.connectedCallback)
-      : (definition?.disconnectedCallback ?? own.disconnectedCallback);
-  if (typeof callback === "function") {
-    const result = invokeCustomElementCallback(element, callback);
-    if (kind === "connected" && result !== undefined) {
-      const window = element.ownerDocument?._associatedWindow;
-      const trackAsyncTask = window?._trackAsyncTask;
-      if (typeof trackAsyncTask === "function") {
-        trackAsyncTask.call(window, result);
-      }
+  for (const id of ids) {
+    const existing = document._existingWrapper(id);
+    if (existing !== undefined && customElementDefinitionOf(existing) !== undefined) {
+      visit(existing as Element);
     }
   }
-  // Insertion into or removal from a disabled fieldset can change the disabled state.
-  if (definition?.formAssociated) {
+}
+
+/**
+ * Visits `node`'s shadow-including inclusive descendants through their wrappers: in a
+ * document that adopted custom elements, whose store may not hold a moved host's shadow
+ * tree.
+ */
+function walkWrappers(node: Node, visit: (element: Element) => void): void {
+  if (node instanceof Element && isCustomElementCandidate(node)) {
+    visit(node);
+  }
+  forEachShadowIncludingChild(node, (child) => walkWrappers(child, visit));
+}
+
+/**
+ * A connected move: a custom element runs its connectedMoveCallback, or its
+ * disconnected and connected callbacks if it has none.
+ */
+function enqueueMoved(element: Element): void {
+  const definition = customElementDefinitionOf(element);
+  if (definition === undefined) {
+    return;
+  }
+  const callback = definition.connectedMoveCallback;
+  if (typeof callback === "function") {
+    enqueueReaction(element, () => invokeCustomElementCallback(element, callback));
+  } else {
+    enqueueDisconnected(element);
+    enqueueConnected(element);
+  }
+}
+
+/** Insertion's step for a connected candidate reached through its wrapper. */
+function connectedOrUpgrade(node: Node): void {
+  if (customElementDefinitionOf(node) !== undefined) {
+    enqueueConnected(node as Element);
+  } else if ((node as Element).localName.includes("-")) {
+    tryToUpgrade(node);
+  }
+}
+
+function enqueueConnected(element: Element): void {
+  const definition = customElementDefinitionOf(element);
+  if (definition === undefined) {
+    return;
+  }
+  const callback = definition.connectedCallback;
+  if (typeof callback === "function") {
+    enqueueReaction(element, () => {
+      const result = invokeCustomElementCallback(element, callback);
+      if (result !== undefined) {
+        const window = element.ownerDocument?._associatedWindow;
+        const trackAsyncTask = window?._trackAsyncTask;
+        if (typeof trackAsyncTask === "function") {
+          trackAsyncTask.call(window, result);
+        }
+      }
+    });
+  }
+  // Insertion into a disabled fieldset can change the disabled state.
+  if (definition.formAssociated) {
+    syncFormDisabledState(element);
+  }
+}
+
+function enqueueDisconnected(element: Element): void {
+  const definition = customElementDefinitionOf(element);
+  if (definition === undefined) {
+    return;
+  }
+  const callback = definition.disconnectedCallback;
+  if (typeof callback === "function") {
+    enqueueReaction(element, () => invokeCustomElementCallback(element, callback));
+  }
+  // Removal from a disabled fieldset can change the disabled state.
+  if (definition.formAssociated) {
     syncFormDisabledState(element);
   }
 }
@@ -618,33 +876,99 @@ function forEachShadowIncludingChild(node: Node, visit: (child: Node) => void): 
 // failed one) has no callbacks: one moved out of template contents is
 // upgraded on insertion, and the upgrade runs its connectedCallback.
 export function notifyCustomElementConnected(node: Node): void {
-  if (subtreeMayHaveCustomElements(node)) {
-    walkConnected(node);
-  }
+  notifyCustomElementReparented(node, null, false);
 }
 
 export function notifyCustomElementDisconnected(node: Node): void {
-  if (subtreeMayHaveCustomElements(node)) {
-    walkDisconnected(node);
+  const document = nodeDocument(node);
+  if (document._hasAdoptedCustomElements) {
+    walkWrappers(node, enqueueDisconnected);
+    return;
   }
-}
-
-function walkConnected(node: Node): void {
-  if (node instanceof Element) {
-    notifyElementCallback(node, "connected");
+  const ids = customElementCandidateIds(document, node);
+  if (ids.length !== 0) {
+    forEachCustomElement(document, ids, enqueueDisconnected);
   }
-  forEachShadowIncludingChild(node, walkConnected);
-}
-
-function walkDisconnected(node: Node): void {
-  if (node instanceof Element) {
-    notifyElementCallback(node, "disconnected");
-  }
-  forEachShadowIncludingChild(node, walkDisconnected);
 }
 
 /**
- * Runs adoptedCallback(oldDocument, newDocument) for the custom elements among
+ * The custom elements among `node`'s shadow-including descendants, not `node` itself, for
+ * a replacement of its children (innerHTML, textContent, replaceChildren()) to disconnect
+ * once they are gone.
+ */
+export function customElementsBelow(node: Node): Element[] {
+  const document = nodeDocument(node);
+  const elements: Element[] = [];
+  if (document._hasAdoptedCustomElements) {
+    // The store may not hold an adopted host's shadow tree.
+    const collect = (element: Element) => {
+      if (customElementDefinitionOf(element) !== undefined) {
+        elements.push(element);
+      }
+    };
+    forEachShadowIncludingChild(node, (child) => walkWrappers(child, collect));
+    return elements;
+  }
+  for (const id of customElementCandidateIds(document, node)) {
+    const existing = document._existingWrapper(id);
+    if (
+      existing !== undefined &&
+      existing !== node &&
+      customElementDefinitionOf(existing) !== undefined
+    ) {
+      elements.push(existing as Element);
+    }
+  }
+  return elements;
+}
+
+/** Enqueues disconnectedCallback for `elements`, from customElementsBelow(). */
+export function notifyCustomElementsDisconnected(elements: readonly Element[]): void {
+  for (const element of elements) {
+    enqueueDisconnected(element);
+  }
+}
+
+/**
+ * The reactions for the children innerHTML just parsed into `node`: insertion's when it is
+ * connected; otherwise the upgrades Chromium enqueues for the elements its fragment parser
+ * creates, which run when innerHTML returns.
+ */
+export function notifyCustomElementChildrenParsed(node: Node, connected: boolean): void {
+  const document = nodeDocument(node);
+  if (!connected) {
+    const ids = customElementCandidateIds(document, node);
+    for (const candidate of wrapCandidates(
+      document,
+      ids.length !== 0 && ids[0] === node._nativeId ? ids.slice(1) : ids
+    )) {
+      if (
+        candidate instanceof HTMLElement &&
+        customElementDefinitionOf(candidate) === undefined &&
+        !customElementFailed(document, candidate._nativeId) &&
+        customElementDefinitionFor(candidate) !== undefined
+      ) {
+        enqueueUpgradeReaction(candidate);
+      }
+    }
+    return;
+  }
+  if (document._hasAdoptedCustomElements) {
+    for (const child of node.childNodes) {
+      walkWrappers(child, connectedOrUpgrade);
+    }
+    return;
+  }
+  const ids = customElementCandidateIds(document, node);
+  connectOrUpgradeCandidates(
+    document,
+    ids.length !== 0 && ids[0] === node._nativeId ? ids.slice(1) : ids,
+    true
+  );
+}
+
+/**
+ * Enqueues adoptedCallback(oldDocument, newDocument) for the custom elements among
  * `node`'s shadow-including inclusive descendants, in tree order, as adopting
  * a node does. Only elements in the "custom" state have callbacks.
  */
@@ -653,42 +977,31 @@ export function notifyCustomElementAdopted(
   oldDocument: Document,
   newDocument: Document
 ): void {
-  if (node instanceof Element) {
-    const definition = definitionForConstructor(node.constructor)?.definition;
-    const callback = definition?.adoptedCallback;
-    if (typeof callback === "function" && isCustomElement(node, definition!)) {
-      try {
-        callback.call(node as HTMLElement, oldDocument, newDocument);
-      } catch (error) {
-        reportException(newDocument._associatedWindow, error);
-      }
+  walkWrappers(node, (element) => {
+    const callback = customElementDefinitionOf(element)?.adoptedCallback;
+    if (typeof callback === "function") {
+      enqueueReaction(element, () =>
+        invokeCustomElementCallback(element, callback, oldDocument, newDocument)
+      );
     }
-  }
-  forEachShadowIncludingChild(node, (child) =>
-    notifyCustomElementAdopted(child, oldDocument, newDocument)
-  );
+  });
 }
 
 /**
- * Whether `element`'s custom element state is "custom", the only state in
- * which it gets callbacks. An un-upgraded element (a clone or an import
- * before its upgrade), an element whose upgrade constructor is still running,
- * and one whose upgrade failed after super() (which keeps the definition's
- * prototype) are not.
+ * Whether a change of attribute `name` on `element` enqueues a custom element reaction:
+ * an observed attribute of a custom element, or `disabled`, which can change a
+ * form-associated custom element's disabled state. Attribute setters take their fast path
+ * otherwise.
  */
-function isCustomElement(element: Element, definition: CustomElementDefinition): boolean {
-  if (!(element instanceof definition.constructor)) {
-    return false;
+export function customElementReactsToAttribute(element: Element, name: string): boolean {
+  if (name === "disabled") {
+    return true;
   }
-  const construction = customElementConstruction;
-  if (construction?.upgrade && construction.element === element) {
-    return false;
-  }
-  const document = element.ownerDocument;
-  return !(document && customElementFailed(document, element._nativeId));
+  const definition = customElementDefinitionOf(element);
+  return definition !== undefined && definition.observedAttributes.includes(name);
 }
 
-/** Runs attributeChangedCallback(localName, oldValue, newValue, namespace). */
+/** Enqueues attributeChangedCallback(localName, oldValue, newValue, namespace). */
 export function notifyCustomElementAttributeChanged(
   element: Element,
   name: string,
@@ -699,13 +1012,15 @@ export function notifyCustomElementAttributeChanged(
   if (name === "disabled" && namespace === null) {
     notifyDisabledAttributeChanged(element);
   }
-  const definition = customElementDefinitionFor(element);
-  if (!definition?.observedAttributes.includes(name) || !isCustomElement(element, definition)) {
+  const definition = customElementDefinitionOf(element);
+  if (definition === undefined || !definition.observedAttributes.includes(name)) {
     return;
   }
   const callback = definition.attributeChangedCallback;
   if (typeof callback === "function") {
-    invokeCustomElementCallback(element, callback, name, oldValue, newValue, namespace);
+    enqueueReaction(element, () =>
+      invokeCustomElementCallback(element, callback, name, oldValue, newValue, namespace)
+    );
   }
 }
 
@@ -724,19 +1039,19 @@ function notifyDisabledAttributeChanged(element: Element): void {
     syncFormDisabledState(element);
   } else if (
     element.localName === "fieldset" &&
-    element.ownerDocument?._hasCustomElementDefinitions() &&
-    subtreeMayHaveCustomElements(element)
+    element.ownerDocument?._hasCustomElementDefinitions()
   ) {
-    for (const descendant of Array.from(element.getElementsByTagName("*"))) {
-      if (descendant.localName.includes("-")) {
-        syncFormDisabledState(descendant);
-      }
-    }
+    const document = element.ownerDocument;
+    forEachCustomElement(
+      document,
+      customElementCandidateIds(document, element),
+      syncFormDisabledState
+    );
   }
 }
 
 /**
- * Runs formDisabledCallback when a form-associated custom element's disabled state
+ * Enqueues formDisabledCallback when a form-associated custom element's disabled state
  * differs from the one it last reported (HTML: its own `disabled` attribute or a
  * disabled fieldset ancestor), as Chromium does from
  * ListedElement::DisabledStateMightBeChanged.
@@ -745,8 +1060,8 @@ function syncFormDisabledState(element: Element): void {
   if (!(element instanceof HTMLElement) || !isFormAssociatedCustomElement(element)) {
     return;
   }
-  const definition = customElementDefinitionFor(element);
-  if (!definition?.formAssociated || !isCustomElement(element, definition)) {
+  const definition = customElementDefinitionOf(element);
+  if (!definition?.formAssociated) {
     return;
   }
   const disabled = isDisabledFormElement(element);
@@ -755,32 +1070,21 @@ function syncFormDisabledState(element: Element): void {
   }
   reportedFormDisabledStates.set(element, disabled);
   const callback = definition.formCallbacks.formDisabledCallback;
-  if (typeof callback !== "function") {
-    return;
-  }
-  try {
-    callback.call(element, disabled);
-  } catch (error) {
-    reportException(element.ownerDocument!._associatedWindow, error);
+  if (typeof callback === "function") {
+    enqueueReaction(element, () => invokeCustomElementCallback(element, callback, disabled));
   }
 }
 
-/** Runs a form-associated custom element's formResetCallback, as form.reset() does. */
+/** Enqueues a form-associated custom element's formResetCallback, as form.reset() does. */
 export function notifyCustomElementFormReset(element: HTMLElement): void {
   if (!isFormAssociatedCustomElement(element)) {
     return;
   }
-  const definition = customElementDefinitionFor(element);
-  if (!definition?.formAssociated || !isCustomElement(element, definition)) {
-    return;
-  }
-  const callback = definition.formCallbacks.formResetCallback;
-  if (typeof callback !== "function") {
-    return;
-  }
-  try {
-    callback.call(element);
-  } catch (error) {
-    reportException(element.ownerDocument!._associatedWindow, error);
+  const definition = customElementDefinitionOf(element);
+  const callback = definition?.formAssociated
+    ? definition.formCallbacks.formResetCallback
+    : undefined;
+  if (typeof callback === "function") {
+    enqueueReaction(element, () => invokeCustomElementCallback(element, callback));
   }
 }

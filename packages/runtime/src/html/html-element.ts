@@ -1,10 +1,15 @@
 // HTMLElement and the members its subclasses share.
 import { activeDocument } from "../character-data-utils.js";
 import { HTMLCollection, NativeNodeList } from "../collections.js";
-import { definitionForConstructor } from "../custom-element-definitions.js";
+import {
+  customElementsDefined,
+  definitionForConstructor,
+  setCustomElementDefinition
+} from "../custom-element-definitions.js";
 import {
   currentCustomElementConstruction,
-  notifyCustomElementFormReset
+  notifyCustomElementFormReset,
+  withCustomElementReactions
 } from "../custom-element-lifecycle.js";
 import { DOMException } from "../errors.js";
 import {
@@ -229,6 +234,9 @@ export class HTMLElement extends Element {
     const elementId = active._native.createElement(localName);
     super(active, elementId, null);
     active._storeWrapper(elementId, this);
+    if (definition) {
+      setCustomElementDefinition(this, definition);
+    }
     if (definition?.extends !== undefined) {
       (this as unknown as Record<symbol, unknown>)[Symbol.for("isValue")] = definition.name;
       active._native.setIsValue(elementId, definition.name);
@@ -1478,9 +1486,17 @@ export class HTMLElement extends Element {
     if (!this.dispatchEvent(event)) {
       return;
     }
-    for (const element of this.elements ?? []) {
-      element.#resetFormValue();
-      notifyCustomElementFormReset(element);
+    const resetControls = () => {
+      for (const element of this.elements ?? []) {
+        element.#resetFormValue();
+        notifyCustomElementFormReset(element);
+      }
+    };
+    // reset() is [CEReactions]: formResetCallback runs once every control is reset.
+    if (customElementsDefined()) {
+      withCustomElementReactions(resetControls);
+    } else {
+      resetControls();
     }
   }
 

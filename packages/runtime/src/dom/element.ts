@@ -23,10 +23,16 @@ import { HTMLCollection, NativeNodeList } from "../collections.js";
 import type { NodeIdRange } from "../query-results.js";
 import { CSSStyleDeclaration } from "../css/style-declaration.js";
 import {
+  customElementReactsToAttribute,
+  customElementsBelow,
   notifyCustomElementAttributeChanged,
+  notifyCustomElementChildrenParsed,
   notifyCustomElementConnected,
-  notifyCustomElementDisconnected
+  notifyCustomElementDisconnected,
+  notifyCustomElementsDisconnected,
+  withCustomElementReactions
 } from "../custom-element-lifecycle.js";
+import { customElementsDefined } from "../custom-element-definitions.js";
 import {
   type AriaElementReferenceProperty,
   installAriaElementReferenceProperties
@@ -347,6 +353,14 @@ export class Element extends Node {
   }
 
   set innerHTML(value: string) {
+    if (customElementsDefined()) {
+      withCustomElementReactions(() => this.#setInnerHTML(value));
+      return;
+    }
+    this.#setInnerHTML(value);
+  }
+
+  #setInnerHTML(value: string): void {
     const html = markupFromNullable(value);
     flushPendingElementInit(this);
     blurRemovedFocusInChildren(this);
@@ -370,28 +384,33 @@ export class Element extends Node {
       return;
     }
 
-    const removedNodes = [...this.childNodes];
+    const connected = this.isConnected;
+    const removedNodes = hasObservers ? [...this.childNodes] : [];
+    // The custom elements that leave, read from the store before the children go.
+    const disconnected = hasCustomElements && connected ? customElementsBelow(this) : null;
     this._document._native.setInnerHtml(this._id, html, namespace);
     if (namespace !== undefined) {
       this._document._recordParsedOtherNamespaces(this._id, namespace);
     }
     this._document._bumpMutationVersion();
-    if (this.isConnected) {
+    if (connected) {
       this._document._installWindowNamedPropertiesForSubtree(this);
     }
     this._document._addFormNamedPropertiesForInsertion(this._id, [this._id]);
     this._document._uncheckRadiosForInsertion(this._id, null, null);
     loadParsedImages(this, html);
-    const addedNodes = [...this.childNodes];
-    if (hasCustomElements && this.isConnected) {
-      for (const removedNode of removedNodes) {
-        notifyCustomElementDisconnected(removedNode);
-      }
-      for (const addedNode of addedNodes) {
-        notifyCustomElementConnected(addedNode);
-      }
+    if (disconnected !== null) {
+      notifyCustomElementsDisconnected(disconnected);
+    }
+    if (hasCustomElements) {
+      // The parsed elements are upgraded by reactions, not constructed when first
+      // wrapped, as Chromium upgrades what its fragment parser creates.
+      notifyCustomElementChildrenParsed(this, connected);
     }
     if (hasObservers) {
+      const addedNodes = hasCustomElements
+        ? this.#childrenWithoutConstruction()
+        : [...this.childNodes];
       notifyMutation({
         type: "childList",
         target: this,
@@ -400,6 +419,16 @@ export class Element extends Node {
         attributeName: null,
         oldValue: null
       });
+    }
+  }
+
+  /** The children, wrapped without running custom element constructors. */
+  #childrenWithoutConstruction(): Node[] {
+    this._document._customElementConstructionSuppressed++;
+    try {
+      return [...this.childNodes];
+    } finally {
+      this._document._customElementConstructionSuppressed--;
     }
   }
 
@@ -421,6 +450,14 @@ export class Element extends Node {
   }
 
   set outerHTML(value: string) {
+    if (customElementsDefined()) {
+      withCustomElementReactions(() => this.#setOuterHTML(value));
+      return;
+    }
+    this.#setOuterHTML(value);
+  }
+
+  #setOuterHTML(value: string): void {
     const html = markupFromNullable(value);
     flushPendingElementInit(this);
     const parentId = this._document._native.parentNode(this._id);
@@ -896,6 +933,10 @@ export class Element extends Node {
       (normalizedName === "id" || windowNameFromAttribute) && stringValue !== "";
     const hasObservers = hasMutationObservers(this._document);
     const hasCustomElements = this._document._hasCustomElementDefinitions();
+    // Only an observed attribute of a custom element (or `disabled`) enqueues a reaction,
+    // which needs the old value; the definition is on the element, so no lookup by name.
+    const customElementReacts =
+      hasCustomElements && customElementReactsToAttribute(this, normalizedName);
     if (!suppressedAttributeNodeSync.has(this)) {
       const inferredNamespace = inferredAttributeNamespace(normalizedName);
       if (inferredNamespace !== null || elementAttributeNodes.has(this)) {
@@ -910,7 +951,7 @@ export class Element extends Node {
       !hasCustomElements &&
       (this._pendingInit !== null || this._isIsolated()) &&
       !(hasObservers && mayObserveParentlessNode(this));
-    if (deferred || (!hasObservers && !hasCustomElements)) {
+    if (deferred || (!hasObservers && !customElementReacts)) {
       const connected = !deferred && this.isConnected;
       if (deferred) {
         setPendingElementAttribute(this, normalizedName, stringValue);
@@ -948,7 +989,7 @@ export class Element extends Node {
     // change, as the DOM queues their records.
     const mutationPlan = hasObservers ? planAttributeMutation(this, normalizedName) : null;
     const oldValue =
-      hasCustomElements || mutationPlan?.needsOldValue
+      customElementReacts || mutationPlan?.needsOldValue
         ? getAttributeOf(this, normalizedName)
         : null;
     this._document._native.setAttribute(this._id, normalizedName, stringValue);
@@ -964,7 +1005,7 @@ export class Element extends Node {
     if (shouldSyncFormNames) {
       syncAssociatedFormNamedProperties(this);
     }
-    if (hasCustomElements) {
+    if (customElementReacts) {
       notifyCustomElementAttributeChanged(this, normalizedName, oldValue, stringValue);
     }
     if (mutationPlan) {
@@ -1332,11 +1373,13 @@ export class Element extends Node {
     // matters, which native answers without making the value a string.
     const hasObservers = hasMutationObservers(this._document);
     const hasCustomElements = this._document._hasCustomElementDefinitions();
+    const customElementReacts =
+      hasCustomElements && customElementReactsToAttribute(this, normalizedName);
     const oldValue =
-      hasObservers || hasCustomElements ? getAttributeOf(this, normalizedName) : null;
+      hasObservers || customElementReacts ? getAttributeOf(this, normalizedName) : null;
     if (
       oldValue === null &&
-      (hasObservers || hasCustomElements || !hasAttributeOf(this, normalizedName))
+      (hasObservers || customElementReacts || !hasAttributeOf(this, normalizedName))
     ) {
       return;
     }
@@ -1350,7 +1393,7 @@ export class Element extends Node {
       detachStoredAttributeNodesByName(this, normalizedName);
     }
     const deferred = canDeferElementInit(this, hasObservers, hasCustomElements);
-    if (deferred || (!hasObservers && !hasCustomElements)) {
+    if (deferred || (!hasObservers && !customElementReacts)) {
       if (deferred) {
         // Removals aren't deferred: a removed attribute set again goes last (Chromium and
         // the DOM Standard), which a pending entry kept in place can't express.
@@ -1525,10 +1568,21 @@ export class Element extends Node {
         "Failed to execute 'insertAdjacentElement' on 'Element': parameter 2 is not of type 'Element'."
       );
     }
-    return this.#insertAdjacentNode(position, element) ? element : null;
+    const inserted = customElementsDefined()
+      ? withCustomElementReactions(() => this.#insertAdjacentNode(position, element))
+      : this.#insertAdjacentNode(position, element);
+    return inserted ? element : null;
   }
 
   insertAdjacentHTML(position: string, html: string): void {
+    if (customElementsDefined()) {
+      withCustomElementReactions(() => this.#insertAdjacentHTML(position, html));
+      return;
+    }
+    this.#insertAdjacentHTML(position, html);
+  }
+
+  #insertAdjacentHTML(position: string, html: string): void {
     const where = String(position).toLowerCase();
     const markup = String(html);
     flushPendingElementInit(this);

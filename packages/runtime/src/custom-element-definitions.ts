@@ -32,4 +32,30 @@ export function setConstructorDefinition(
   registry: CustomElementRegistry
 ): void {
   constructorDefinitions.set(constructor, { definition, registry });
+  anyCustomElementDefinitions = true;
+}
+
+/** Whether any registry has defined a custom element, so DOM operations may enqueue reactions. */
+let anyCustomElementDefinitions = false;
+
+export function customElementsDefined(): boolean {
+  return anyCustomElementDefinitions;
+}
+
+// The definition of each element in the "custom" state, as the HTML Standard's element
+// keeps its custom element definition: the callbacks come from it wherever the element
+// moves (another document, one without a registry), without a registry lookup by name.
+const elementDefinitions = new WeakMap<object, CustomElementDefinition>();
+
+/** The definition of `element` if its custom element state is "custom", else undefined. */
+export function customElementDefinitionOf(element: object): CustomElementDefinition | undefined {
+  return elementDefinitions.get(element);
+}
+
+/** Records that `element` is now a custom element with `definition`. */
+export function setCustomElementDefinition(
+  element: object,
+  definition: CustomElementDefinition
+): void {
+  elementDefinitions.set(element, definition);
 }

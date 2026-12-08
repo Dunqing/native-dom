@@ -1,3 +1,4 @@
+import { afterCustomElementReactions } from "./custom-element-lifecycle.js";
 import { Event } from "./events/event.js";
 import { Comment, Element, HTMLSlotElement, ShadowRoot, type Node } from "./index.js";
 
@@ -105,5 +106,6 @@ function sameNodeList(left: Node[], right: Node[]): boolean {
 }
 
 function dispatchSlotChange(slot: HTMLSlotElement): void {
-  slot.dispatchEvent(new Event("slotchange", { bubbles: true }));
+  // After the operation's custom element reactions, as Chromium's microtask runs it.
+  afterCustomElementReactions(() => slot.dispatchEvent(new Event("slotchange", { bubbles: true })));
 }
