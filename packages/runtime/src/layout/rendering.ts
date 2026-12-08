@@ -39,6 +39,7 @@ import {
 } from "../index.js";
 import { AnimationEvent, TransitionEvent } from "../events/event-types.js";
 import { setAnimationListenerHook, trustedEvent } from "../events/event.js";
+import { type TypeTable, typeTableGet, typeTableWith } from "../type-table.js";
 import {
   afterMicrotaskCheckpoint,
   hostSetImmediate,
@@ -536,7 +537,8 @@ class StyloComputedStyle extends CSSStyleDeclaration {
   _styloNative!: StyloBinding;
   _styloId!: number;
   _styloVersion!: number;
-  _styloValues!: Map<string, string>;
+  // The values read so far (see type-table.ts: most elements' few reads fit a flat table).
+  _styloValues!: TypeTable<string>;
   _styloAll!: string[] | null;
   _styloPseudo: string | undefined;
   // checkVisibility results by flags: bit `flags` says one is known, bit `8 + flags` is it.
@@ -555,7 +557,7 @@ class StyloComputedStyle extends CSSStyleDeclaration {
     this._styloId = id;
     this._styloVersion = version;
     this._styloPseudo = pseudo;
-    this._styloValues = new Map([["display", display]]);
+    this._styloValues = ["display", display];
     this._styloAll = null;
     this._styloVisibility = 0;
     this._styloPrefetched = null;
@@ -571,10 +573,10 @@ class StyloComputedStyle extends CSSStyleDeclaration {
       return;
     }
     this._styloPrefetched = list;
-    const values = this._styloValues;
+    let values = this._styloValues;
     let missing = false;
     for (let index = 0; index < properties.length; index++) {
-      if (!values.has(properties[index]!)) {
+      if (typeTableGet(values, properties[index]!) === undefined) {
         missing = true;
         break;
       }
@@ -590,8 +592,9 @@ class StyloComputedStyle extends CSSStyleDeclaration {
     );
     const parts = read === null ? null : read.split("\0");
     for (let index = 0; index < properties.length; index++) {
-      values.set(properties[index]!, parts?.[index] ?? "");
+      values = typeTableWith(values, properties[index]!, parts?.[index] ?? "");
     }
+    this._styloValues = values;
   }
 
   /** styloContainsAbsolutes (see StyloBinding), or undefined when the binding lacks it. */
@@ -616,7 +619,7 @@ class StyloComputedStyle extends CSSStyleDeclaration {
 
   // getPropertyValue's steps for a CSS property name (see CSSStyleDeclaration).
   override _propertyValue(property: string): string {
-    let value = this._styloValues.get(property);
+    let value = typeTableGet(this._styloValues, property);
     if (value === undefined) {
       value =
         this._styloNative.styloComputedValue(
@@ -625,7 +628,7 @@ class StyloComputedStyle extends CSSStyleDeclaration {
           this._styloVersion,
           this._styloPseudo
         ) ?? "";
-      this._styloValues.set(property, value);
+      this._styloValues = typeTableWith(this._styloValues, property, value);
     }
     return value;
   }
