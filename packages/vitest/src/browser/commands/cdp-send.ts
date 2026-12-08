@@ -134,8 +134,12 @@ export async function send(method: string, params?: unknown): Promise<unknown> {
       asTrustedInput(() => dispatchTouchEvent(params));
       break;
     case "HeapProfiler.collectGarbage":
+      // Chromium frees removed nodes nothing reaches in one collection; the document holds
+      // the wrappers of detached trees strongly until a sweep groups them under weak
+      // references (docs/design/node-lifetime.md), so sweep first.
+      (globalThis as any).document?._sweepDetachedWrappers?.();
       // In a task of its own, as over CDP: objects the test's current job read through a
-      // WeakRef stay alive until the job ends.
+      // WeakRef, including the sweep's, stay alive until the job ends.
       await new Promise<void>((done) => realSetImmediate(done));
       collectGarbage();
       break;

@@ -170,6 +170,17 @@ test("HeapProfiler.collectGarbage collects, and other methods throw", async () =
   await new Promise((done) => setTimeout(done, 0));
   await expect(send("HeapProfiler.collectGarbage")).resolves.toEqual({});
   expect(ref!.deref()).toBeUndefined();
+  // A removed element goes in the same call, as in Chromium 158.
+  let removed: WeakRef<Element> | undefined;
+  (() => {
+    const element = document.createElement("div");
+    document.body.append(element);
+    element.remove();
+    removed = new WeakRef(element);
+  })();
+  await new Promise((done) => setTimeout(done, 0));
+  await send("HeapProfiler.collectGarbage");
+  expect(removed!.deref()).toBeUndefined();
   await expect(send("Page.navigate", { url: "about:blank" })).rejects.toThrow(
     /cdp\(\)\.send\("Page\.navigate"\).*needs a real browser/
   );

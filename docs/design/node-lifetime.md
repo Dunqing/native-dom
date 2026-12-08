@@ -174,7 +174,10 @@ trees for `reclaim_detached`, which frees them at the next node-creating call.
   tree's wrapped ids, and the runtime groups the tree's wrappers. A tree whose only
   wrapper is the root itself, as a node created or removed alone mostly is, skips the
   group object: the document refers to and registers that wrapper directly, and gives it
-  a group when another wrapper joins it.
+  a group when another wrapper joins it. Browser mode's `cdp()` `HeapProfiler.collectGarbage`
+  sweeps the document, then collects in a later task (the sweep's `WeakRef`s keep their
+  wrappers until its job ends), so a removed node nothing reaches goes in one call, as in
+  Chromium.
 - **One state per tree.** A tree's wrappers are all strong or all in one group (groups
   joined in one tree link to each other and die together), so the state of any wrapper is
   the tree's. A wrapper made for a node in a grouped tree joins the group: `_wrap` walks
