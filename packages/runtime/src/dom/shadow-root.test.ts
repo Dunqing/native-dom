@@ -186,3 +186,75 @@ it("parses declarative shadow roots in setHTMLUnsafe and parseHTMLUnsafe, and se
   expect(parsed.querySelector("noscript")?.innerHTML).toBe("<i>n</i>");
   expect(parsed.defaultView).toBeNull();
 });
+
+it("attaches shadow roots only to valid shadow hosts, as Chromium does", () => {
+  const window = new Window();
+  const { document } = window;
+  const attach = (element: Element) => {
+    try {
+      element.attachShadow({ mode: "open" });
+      return "ok";
+    } catch (error) {
+      return (error as Error).name;
+    }
+  };
+  const names = ["div", "span", "p", "h6", "body", "x-y", "a", "input", "button", "template", "td"];
+  expect(names.map((name) => `${name}:${attach(document.createElement(name))}`)).toEqual([
+    "div:ok",
+    "span:ok",
+    "p:ok",
+    "h6:ok",
+    "body:ok",
+    "x-y:ok",
+    "a:NotSupportedError",
+    "input:NotSupportedError",
+    "button:NotSupportedError",
+    "template:NotSupportedError",
+    "td:NotSupportedError"
+  ]);
+  const svg = "http://www.w3.org/2000/svg";
+  // Chromium checks the namespace only for custom element names.
+  expect(attach(document.createElementNS(svg, "div"))).toBe("ok");
+  expect(attach(document.createElementNS(svg, "x-y"))).toBe("NotSupportedError");
+  // The mode is checked first (WebIDL), even on a host.
+  const host = document.createElement("div");
+  host.attachShadow({ mode: "open" });
+  expect(() => host.attachShadow({} as ShadowRootInit)).toThrow(TypeError);
+
+  class Disabled extends window.HTMLElement {
+    static disabledFeatures = ["shadow", "internals"];
+  }
+  window.customElements.define("d-a", Disabled);
+  const disabled = document.createElement("d-a") as HTMLElement;
+  expect(attach(disabled)).toBe("NotSupportedError");
+  expect(() => disabled.attachInternals()).toThrow(
+    expect.objectContaining({ name: "NotSupportedError" })
+  );
+  class DisabledDiv extends window.HTMLDivElement {
+    static disabledFeatures = ["shadow"];
+  }
+  window.customElements.define("d-div", DisabledDiv, { extends: "div" });
+  expect(attach(document.createElement("div", { is: "d-div" }))).toBe("NotSupportedError");
+  // Scoped registries aren't implemented: the window's definitions don't apply to an element
+  // created with one.
+  const scoped = (document.createElement as (name: string, options: object) => Element).call(
+    document,
+    "d-a",
+    {
+      customElementRegistry: new (
+        window as unknown as { CustomElementRegistry: new () => object }
+      ).CustomElementRegistry()
+    }
+  );
+  expect(attach(scoped)).toBe("ok");
+});
+
+it("finds the composed root through a detached host", () => {
+  const { document } = new Window();
+  const outer = document.createElement("section");
+  const host = outer.appendChild(document.createElement("div"));
+  const root = host.attachShadow({ mode: "open" });
+  const child = root.appendChild(document.createElement("b"));
+  expect(child.getRootNode()).toBe(root);
+  expect(child.getRootNode({ composed: true })).toBe(outer);
+});

@@ -33,6 +33,7 @@ import {
 import type { CustomElementDefinition } from "../custom-elements.js";
 import {
   constructCustomElementOrReport,
+  noteScopedRegistryElement,
   upgradeCustomElementsInSubtree,
   withCustomElementReactions
 } from "../custom-element-lifecycle.js";
@@ -835,7 +836,10 @@ export class Document extends Node {
     return new Attr(String(qualifiedName), namespaceURI, "", this);
   }
 
-  createElement(localName: string, options?: { is?: string }): HTMLElement {
+  createElement(
+    localName: string,
+    options?: { is?: string; customElementRegistry?: unknown }
+  ): HTMLElement {
     if (runtimeStats.enabled) {
       recordOperation("createElement");
     }
@@ -880,11 +884,18 @@ export class Document extends Node {
   #createHTMLElement(
     normalizedName: string,
     nodeName: string,
-    options: { is?: string } | undefined,
+    options: { is?: string; customElementRegistry?: unknown } | undefined,
     namesOnWrapper: boolean
   ): HTMLElement {
     const id = this._native.createElement(normalizedName);
-    const definition = this.#customElementDefinitionForCreation(normalizedName, options);
+    // A registry other than the window's is a scoped one, which isn't implemented: the
+    // window's definitions don't apply to the element.
+    const scoped =
+      options?.customElementRegistry !== undefined &&
+      options.customElementRegistry !== this._associatedWindow?.customElements;
+    const definition = scoped
+      ? undefined
+      : this.#customElementDefinitionForCreation(normalizedName, options);
     if (definition || !namesOnWrapper) {
       // A custom element's constructor can read its names before it has a wrapper.
       this.#namespaces.set(id, HTML_NAMESPACE);
@@ -901,6 +912,9 @@ export class Document extends Node {
     const wrapper = this._wrapCreatedHTMLElement(id, nodeName);
     wrapper._recordedNamespace = HTML_NAMESPACE;
     const element = storeElementIsValue(wrapper, options?.is) as HTMLElement;
+    if (scoped) {
+      noteScopedRegistryElement(element);
+    }
     if (normalizedName.includes("-") || options?.is?.includes("-")) {
       markCustomElementCandidateSubtree(element);
     }

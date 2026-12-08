@@ -1343,7 +1343,9 @@ export class Node extends EventTarget {
     const document = this._document;
     const rootId = document._native.rootNode(this._id);
     const current = rootId === this._id ? (this as Node) : (document._wrap(rootId) as Node);
-    if (options?.composed && current instanceof ShadowRoot && current.host.isConnected) {
+    // The shadow-including root: through each shadow root to its host's root, whether or
+    // not the host is connected.
+    if (options?.composed && current instanceof ShadowRoot) {
       return current.host.getRootNode(options);
     }
     return current;

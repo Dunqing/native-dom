@@ -226,7 +226,8 @@ export function customElementRegistryAt(document: Document, id: NodeId) {
   return document._associatedWindow.customElements;
 }
 
-function customElementDefinitionFor(element: Element): CustomElementDefinition | undefined {
+/** The HTML Standard's look up a custom element definition for `element`. */
+export function customElementDefinitionFor(element: Element): CustomElementDefinition | undefined {
   const document = element.ownerDocument;
   const registry = document && customElementRegistryAt(document, element._nativeId);
   if (typeof registry?._definitionFor !== "function") {
@@ -517,6 +518,24 @@ export function queueCustomElementUpgradesForDefinition(document: Document, name
   }
 }
 
+// Elements created with a registry other than their window's (createElement()'s
+// customElementRegistry). Scoped registries aren't implemented, so the window's definitions
+// don't apply to them, nor to elements in a shadow tree with its own registry.
+const scopedRegistryElements = new WeakSet<Node>();
+
+/** Records that `element` was created with a scoped registry (or none). */
+export function noteScopedRegistryElement(element: Node): void {
+  scopedRegistryElements.add(element);
+}
+
+/** Whether the window's custom element definitions don't apply to `element`. */
+export function usesScopedRegistry(element: Node): boolean {
+  return (
+    scopedRegistryElements.has(element) ||
+    (element.ownerDocument?._hasScopedShadowRoots === true && inScopedShadowTree(element))
+  );
+}
+
 /** Whether `node` is in a shadow tree, or nested in one, that has its own registry. */
 function inScopedShadowTree(node: Node): boolean {
   for (let root = node.getRootNode(); root instanceof ShadowRoot; root = root.host.getRootNode()) {
@@ -558,7 +577,7 @@ function tryToUpgrade(node: Node): void {
     !document ||
     document._withoutBrowsingContext ||
     customElementFailed(document, node._nativeId) ||
-    (document._hasScopedShadowRoots && inScopedShadowTree(node))
+    usesScopedRegistry(node)
   ) {
     return;
   }

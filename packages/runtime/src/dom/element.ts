@@ -30,6 +30,7 @@ import {
 import type { NodeIdRange } from "../query-results.js";
 import { CSSStyleDeclaration } from "../css/style-declaration.js";
 import {
+  customElementDefinitionFor,
   customElementReactsToAttribute,
   customElementsBelow,
   notifyCustomElementAttributeChanged,
@@ -37,9 +38,11 @@ import {
   notifyCustomElementConnected,
   notifyCustomElementDisconnected,
   notifyCustomElementsDisconnected,
+  usesScopedRegistry,
   withCustomElementReactions
 } from "../custom-element-lifecycle.js";
 import { customElementsDefined } from "../custom-element-definitions.js";
+import { isValidCustomElementName } from "../custom-elements.js";
 import {
   type AriaElementReferenceProperty,
   installAriaElementReferenceProperties
@@ -301,6 +304,32 @@ export class Element extends Node {
 
   attachShadow(init: ShadowRootInit): ShadowRoot {
     const mode = init.mode;
+    if (mode !== "open" && mode !== "closed") {
+      throw new TypeError('Shadow root mode must be "open" or "closed".');
+    }
+    // The DOM Standard's attach a shadow root: an element with a valid shadow host name,
+    // unless its custom element definition disables shadow. The standard also requires the
+    // HTML namespace; Chromium checks it only for custom element names (an SVG <div> can
+    // be a host), which is followed here.
+    const localName = this.localName;
+    if (
+      !shadowHostNames.has(localName) &&
+      !(this.namespaceURI === HTML_NAMESPACE && isValidCustomElementName(localName))
+    ) {
+      throw new DOMException(
+        "Failed to execute 'attachShadow' on 'Element': This element does not support attachShadow",
+        "NotSupportedError"
+      );
+    }
+    if (customElementsDefined() && !usesScopedRegistry(this)) {
+      const definition = customElementDefinitionFor(this);
+      if (definition?.disabledFeatures.includes("shadow")) {
+        throw new DOMException(
+          "Failed to execute 'attachShadow' on 'Element': attachShadow() is disabled by disabledFeatures static field.",
+          "NotSupportedError"
+        );
+      }
+    }
     const current = this.#shadowRoot;
     if (current) {
       // A declarative shadow root the element's own script hydrates: the DOM Standard's
@@ -311,9 +340,6 @@ export class Element extends Node {
         return current;
       }
       throw new DOMException("Shadow root has already been attached.", "NotSupportedError");
-    }
-    if (mode !== "open" && mode !== "closed") {
-      throw new TypeError('Shadow root mode must be "open" or "closed".');
     }
     const root = new ShadowRoot(
       this._document,
@@ -1859,6 +1885,27 @@ export class Element extends Node {
   }
 }
 
+// The DOM Standard's valid shadow host names, besides valid custom element names.
+const shadowHostNames = new Set([
+  "article",
+  "aside",
+  "blockquote",
+  "body",
+  "div",
+  "footer",
+  "h1",
+  "h2",
+  "h3",
+  "h4",
+  "h5",
+  "h6",
+  "header",
+  "main",
+  "nav",
+  "p",
+  "section",
+  "span"
+]);
 const nonAsciiPattern = /[\u0080-\uffff]/;
 /** Attribute names without ASCII uppercase, which every element keeps as they are; bounded. */
 const lowercaseAttributeNames = new Set<string>();

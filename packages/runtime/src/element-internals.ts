@@ -10,6 +10,7 @@ import {
   type ExplicitElementReferences
 } from "./aria-element-references.js";
 import { File } from "./platform/file.js";
+import { customElementDefinitionFor, usesScopedRegistry } from "./custom-element-lifecycle.js";
 import { DOMException } from "./errors.js";
 import { ValidityState, type ValidityStateFlags } from "./layout/geometry.js";
 import type { NativeNodeList } from "./collections.js";
@@ -296,6 +297,15 @@ export function attachElementInternals(element: HTMLElement): ElementInternals {
   if (!element.localName.includes("-")) {
     throw new DOMException(
       "Failed to execute 'attachInternals' on 'HTMLElement': Unable to attach ElementInternals to a non-custom element.",
+      "NotSupportedError"
+    );
+  }
+  if (
+    !usesScopedRegistry(element) &&
+    customElementDefinitionFor(element)?.disabledFeatures.includes("internals")
+  ) {
+    throw new DOMException(
+      "Failed to execute 'attachInternals' on 'HTMLElement': ElementInternals is disabled by disabledFeature static field.",
       "NotSupportedError"
     );
   }
