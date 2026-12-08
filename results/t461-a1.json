@@ -1,0 +1,14 @@
+{
+  "task": "t461",
+  "attempt": 1,
+  "status": "landed",
+  "sha": {
+    "main": "78e546a fix(runtime): set an Attr's value without setAttributeNS's name checks (on bb842ee)"
+  },
+  "gate": "Full AGENTS.md gate passed on bb842ee + fix: cargo fmt, check, typecheck, test, build, pack:js:check, test:consumer, layout build + package tests (runtime 962/962), release:packages:pack. Main had not moved at landing, so no rebase or rerun. native-core untouched, so no native-core jobs. CI not watched.",
+  "summary": "The Attr value/nodeValue/textContent setters now call Element's private #setAttributeNS (registered through registerUncheckedAttributeSetter in a static block) instead of the public, validating setAttributeNS, as setAttributeNode already did. Repro on bb842ee: the new attribute-nodes.test.ts case (parsed <p p:id xmlns:v xmlns>, inline <svg xmlns xmlns:xlink f:x>, createAttribute(\"q:x\") + setAttributeNode) failed with NamespaceError 'A prefix requires a namespace'; it passes with the fix. Parsed inline-SVG xmlns and xmlns:xlink are in the XMLNS namespace here and passed validation; the prefixed null-namespace f:x on SVG is what threw. WPT dom/nodes + custom-elements (release binding): 12567/15525 subtests, 0 unexpected failures. happy-dom upstream: 5079/5463 pass, 384 expected-fail, no new failures. /code-review medium: no must-fix in the diff; its comment nit is fixed. Two pre-existing findings left as follow-ups (not regressions of 74acac0; 5901ba8 behaves the same): (1) a parsed attribute named '=x' (<p =x=1>) still throws InvalidCharacterError from Attr.value and setAttributeNode, because the null-namespace path of #setAttributeNS goes through setAttribute's validateAttributeName; Chromium sets it. (2) attr.nodeValue = null and attr.textContent = null store 'null' instead of '' (DOMString? setters).",
+  "gotchas": [
+    "The auto-mode classifier refused a command that bundled the push to main with a force-push of the wip branch, so nothing in it ran. Pushing main alone went through. Keep the landing push separate from any force-push."
+  ],
+  "wip_branch": "wip/perf-2-t461 (pre-squash commits; can be deleted)"
+}
