@@ -13,6 +13,56 @@ let domStringMapHandler: ProxyHandler<DOMStringMap>;
 
 const tokenListTargets = new WeakMap<object, DOMTokenList>();
 
+// The tokens of every empty list (token arrays are never modified in place).
+const noTokens: string[] = [];
+
+// One handler for every token list: indexed properties read the attribute's current
+// tokens, so they stay right when the attribute changes some other way. Methods come back
+// unbound and find the list behind the proxy themselves.
+// oxlint-disable-next-line prefer-const
+let tokensOf: (list: DOMTokenList) => string[];
+const tokenListHandler: ProxyHandler<DOMTokenList> = {
+  get(target, property): unknown {
+    if (typeof property === "string" && isIndexProperty(property)) {
+      return tokensOf(target)[Number(property)];
+    }
+    return Reflect.get(target, property, target);
+  },
+  has(target, property): boolean {
+    if (typeof property === "string" && isIndexProperty(property)) {
+      return Number(property) < tokensOf(target).length;
+    }
+    return Reflect.has(target, property);
+  },
+  getOwnPropertyDescriptor(target, property): PropertyDescriptor | undefined {
+    if (typeof property === "string" && isIndexProperty(property)) {
+      const token = tokensOf(target)[Number(property)];
+      return token === undefined
+        ? undefined
+        : { configurable: true, enumerable: true, value: token, writable: false };
+    }
+    return Reflect.getOwnPropertyDescriptor(target, property);
+  },
+  ownKeys(target): (string | symbol)[] {
+    return [
+      ...Array.from({ length: tokensOf(target).length }, (_value, index) => String(index)),
+      ...Reflect.ownKeys(target)
+    ];
+  },
+  set(target, property, value): boolean {
+    if (typeof property === "string" && isIndexProperty(property)) {
+      return false;
+    }
+    return Reflect.set(target, property, value);
+  },
+  defineProperty(target, property, descriptor): boolean {
+    if (typeof property === "string" && isIndexProperty(property)) {
+      return false;
+    }
+    return Reflect.defineProperty(target, property, descriptor);
+  }
+};
+
 export class DOMTokenList {
   [index: number]: string | undefined;
 
@@ -23,7 +73,7 @@ export class DOMTokenList {
   // document version then: while the version stands, the attribute can't have changed, so
   // a read needs no native call.
   #parsedValue: string | null = null;
-  #parsedTokens: string[] = [];
+  #parsedTokens: string[] = noTokens;
   #parsedVersion = -1;
   /** The `_serial` of the document last parsed in, not the document (adoption must not keep it). */
   #parsedDocumentSerial = -1;
@@ -57,52 +107,14 @@ export class DOMTokenList {
       ? maybeSupportedTokens
       : supportedTokensOrAttributeName;
     this.#supportedTokens = Array.isArray(supportedTokens) ? new Set(supportedTokens) : null;
-    // Indexed properties read the attribute's current tokens, so they stay right when the
-    // attribute changes some other way. Methods come back unbound and find the list behind
-    // the proxy themselves.
-    const proxy = new Proxy(this, {
-      get(target, property): unknown {
-        if (typeof property === "string" && isIndexProperty(property)) {
-          return target.#tokens()[Number(property)];
-        }
-        return Reflect.get(target, property, target);
-      },
-      has(target, property): boolean {
-        if (typeof property === "string" && isIndexProperty(property)) {
-          return Number(property) < target.#tokens().length;
-        }
-        return Reflect.has(target, property);
-      },
-      getOwnPropertyDescriptor(target, property): PropertyDescriptor | undefined {
-        if (typeof property === "string" && isIndexProperty(property)) {
-          const token = target.#tokens()[Number(property)];
-          return token === undefined
-            ? undefined
-            : { configurable: true, enumerable: true, value: token, writable: false };
-        }
-        return Reflect.getOwnPropertyDescriptor(target, property);
-      },
-      ownKeys(target): (string | symbol)[] {
-        return [
-          ...Array.from({ length: target.#tokens().length }, (_value, index) => String(index)),
-          ...Reflect.ownKeys(target)
-        ];
-      },
-      set(target, property, value): boolean {
-        if (typeof property === "string" && isIndexProperty(property)) {
-          return false;
-        }
-        return Reflect.set(target, property, value);
-      },
-      defineProperty(target, property, descriptor): boolean {
-        if (typeof property === "string" && isIndexProperty(property)) {
-          return false;
-        }
-        return Reflect.defineProperty(target, property, descriptor);
-      }
-    });
+    // Indexed properties read the attribute's current tokens (see tokenListHandler).
+    const proxy = new Proxy(this, tokenListHandler);
     tokenListTargets.set(proxy, this);
     return proxy;
+  }
+
+  static {
+    tokensOf = (list) => list.#tokens();
   }
 
   static #target(value: DOMTokenList): DOMTokenList {
@@ -302,6 +314,9 @@ function ownerDocument(element: Element): OwnerDocument {
  * no-break space stays inside a token, as in Chromium; duplicates after the first go.
  */
 function parseOrderedSet(value: string): string[] {
+  if (value === "") {
+    return noTokens;
+  }
   const tokens: string[] = [];
   const length = value.length;
   let start = -1;

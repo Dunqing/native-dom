@@ -27,6 +27,26 @@ it("keeps DOMTokenList's tokens as Chromium parses and writes them", () => {
   window.close();
 });
 
+it("keeps each token list's indexed properties its own with one shared Proxy handler", () => {
+  const window = new Window();
+  const { document } = window;
+  const a = document.createElement("div");
+  const b = document.createElement("div");
+  // Both start empty, sharing no tokens array that one of them could change.
+  expect([a.classList.length, b.classList.length]).toEqual([0, 0]);
+  a.classList.add("x", "y");
+  b.setAttribute("class", "z");
+  expect([a.classList[0], a.classList[1], a.classList[2]]).toEqual(["x", "y", undefined]);
+  expect([b.classList[0], 1 in b.classList, Object.keys(b.classList)]).toEqual(["z", false, ["0"]]);
+  a.classList.remove("x", "y");
+  expect([
+    a.classList.length,
+    b.classList.length,
+    document.createElement("p").classList.length
+  ]).toEqual([0, 1, 0]);
+  window.close();
+});
+
 it("gives relList, sandbox, output.htmlFor and part Chromium's token lists", () => {
   const window = new Window();
   const { document } = window;
