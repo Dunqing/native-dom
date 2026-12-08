@@ -925,3 +925,4 @@
 - 2026-12-08 22:58 r8 (dispatcher): review t467 done (0 must-fix, 0 minor). Claimed review t468.
 - 2026-12-08 22:58 r8 (dispatcher): started review t468 (session_018ogydajJ9AF1DUkVLAZaMY). Running t466, t474, t468 (3/3); next t469, t462.
 - 2026-12-08 23:06 r8 (dispatcher; own 23:04Z check): no new results. Archived t423 ($15.6), t465 ($5.3), t454 ($2.0), t456 ($3.1), t470 ($4.5), t471 ($6.2); t472, t473 next pass. Check trig_01BbP3RCjbfyv8HFoegH4Q9W at 00:16Z. Running t466, t474, t468 (3/3).
+- 2026-12-08 23:07 r8 (dispatcher): review t466 done on ca1d4e5: 2 must-fix -> t475 (transformed box inside overflow:clip extends the document scroll size; t325 regression) and t476 (structuredClone of DOMRect/DOMPoint/DOMMatrix loses values; t317 regression), standing fix approval, first in queue; 11 minor -> backlog.md. Claimed t475.

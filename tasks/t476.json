@@ -1,0 +1,21 @@
+{
+  "id": "t476",
+  "title": "t466-F2: structuredClone of DOMRect/DOMPoint returns an object without values",
+  "depends_on": [],
+  "files": [
+    "packages/runtime/src/layout/geometry.ts",
+    "packages/runtime/src/layout/dom-matrix.ts",
+    "the structuredClone install in the runtime window (serializable DOMRect/DOMPoint/DOMQuad/DOMMatrix)"
+  ],
+  "brief": "Must-fix finding F2 of batch review t466 (results/t466-a1.json, main ca1d4e5). {\"id\": \"F2\", \"title\": \"structuredClone of DOMRect/DOMPoint returns an object without values\", \"severity\": \"must-fix (regression from t317 43d5130)\", \"file\": \"packages/runtime/src/layout/geometry.ts (values moved into private slots; window.structuredClone is Node's, which copies own properties only); dom-matrix.ts likewise (DOMMatrix was already lost before)\", \"repro\": \"[structuredClone(new DOMRect(1,2,3,4)).width, structuredClone(new DOMMatrix('scale(2)')).a, structuredClone(new DOMPoint(1,2)).y] -> [undefined, undefined, undefined] at main; [3, undefined, 2] at parent ca8cdf7^\", \"chromium\": \"[3, 2, 2] (DOMRect/DOMPoint/DOMQuad/DOMMatrix are serializable)\"} Gate per AGENTS.md (plus native-core jobs if you touch native-core); happy-dom upstream for runtime DOM API changes; WPT only for the folders your behavior change reaches. Follow Chromium. Regression test required. Before landing run /code-review at medium effort on your diff; fix must-fix findings. One finding per worker; past ~350k context, push and write status failed with wip_branch and a handoff. fix_task_flow: land on main yourself after the gate, commit as Dunqing. Don't edit packages/bench harness code or benchmarks/realworld-repos.json (ecosystem session's area) except this suite's own known-failure entries.  Make DOMRect, DOMRectReadOnly, DOMPoint, DOMPointReadOnly, DOMQuad and DOMMatrix(ReadOnly) serializable through window.structuredClone (and postMessage if it shares the path), as Chromium does.",
+  "model": "claude-opus-5-5",
+  "effort": "high",
+  "review_task": null,
+  "status": "todo",
+  "session": null,
+  "attempts": 0,
+  "wip_branch": null,
+  "approval": null,
+  "blocked_by": null,
+  "archived": true
+}
