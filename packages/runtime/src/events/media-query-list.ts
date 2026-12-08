@@ -1,5 +1,6 @@
 import type { Window } from "../index.js";
-import { Event, EventTarget, eventListenersFor, ErrorEvent, typeTableGet } from "./event.js";
+import { typeTableGet } from "../type-table.js";
+import { Event, EventTarget, eventListenersFor, ErrorEvent } from "./event.js";
 import type { EventListenerCallback, EventListenerOptions } from "./event.js";
 import {
   CustomEvent,

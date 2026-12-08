@@ -1,6 +1,7 @@
 import { setAttributeOf } from "../attribute-access.js";
 import { DOMException } from "../errors.js";
 import type { Element } from "../index.js";
+import { type TypeTable, typeTableGet, typeTableWith } from "../type-table.js";
 import { bumpCssMutationVersion, noteCssomText } from "./css-namespace.js";
 import type { CSSRule, StyloRuleBlock } from "./cssom.js";
 
@@ -204,7 +205,7 @@ export class CSSStyleDeclaration {
   #ruleBlock: StyloRuleBlock | null = null;
   // Values read from #styloBlock, valid while #version is #nativeReadVersion; created on
   // the first read.
-  #nativeReads: Map<string, string> | null = null;
+  #nativeReads: TypeTable<string> | null = null;
   #nativeReadVersion = -1;
   // Bumped on every change to the declarations; see `_declarationVersion`.
   #version = 0;
@@ -275,7 +276,7 @@ export class CSSStyleDeclaration {
       let text = this.#nativeRead("");
       if (text === undefined) {
         text = stylo.cssText();
-        this.#nativeReads!.set("", text);
+        this.#storeNativeRead("", text);
       }
       return text;
     }
@@ -315,20 +316,20 @@ export class CSSStyleDeclaration {
 
   /**
    * A read from #styloBlock cached since the declarations last changed ("" keys cssText),
-   * or undefined; the caller reads it and stores it in #nativeReads, which this creates.
+   * or undefined; the caller reads it and stores it with #storeNativeRead.
    */
   #nativeRead(key: string): string | undefined {
-    if (this.#nativeReads === null) {
-      this.#nativeReads = new Map();
-      this.#nativeReadVersion = this.#version;
-      return undefined;
-    }
+    return this.#nativeReadVersion === this.#version
+      ? typeTableGet(this.#nativeReads, key)
+      : undefined;
+  }
+
+  #storeNativeRead(key: string, value: string): void {
     if (this.#nativeReadVersion !== this.#version) {
-      this.#nativeReads.clear();
+      this.#nativeReads = null;
       this.#nativeReadVersion = this.#version;
-      return undefined;
     }
-    return this.#nativeReads.get(key);
+    this.#nativeReads = typeTableWith(this.#nativeReads, key, value);
   }
 
   set cssText(value: string) {
@@ -444,7 +445,7 @@ export class CSSStyleDeclaration {
       let value = self.#nativeRead(property);
       if (value === undefined) {
         value = stylo.getPropertyValue(property);
-        self.#nativeReads!.set(property, value);
+        self.#storeNativeRead(property, value);
       }
       return value;
     }
@@ -592,13 +593,7 @@ export class CSSStyleDeclaration {
 
   /** #sync with the declarations' new text, already serialized, which cssText then reads. */
   #syncText(cssText: string): void {
-    if (this.#nativeReads === null) {
-      this.#nativeReads = new Map();
-    } else {
-      this.#nativeReads.clear();
-    }
-    this.#nativeReadVersion = this.#version;
-    this.#nativeReads.set("", cssText);
+    this.#storeNativeRead("", cssText);
     if (this.#element) {
       setAttributeOf(this.#element, "style", cssText);
     }

@@ -76,6 +76,34 @@ it("supports inline style and getComputedStyle basics", () => {
   expect(window.getComputedStyle(element).display).toBe("none");
 });
 
+it("reads an inline style's values again after each change, past eight properties", () => {
+  // The values read since the last change are cached in a flat table, a Map past eight.
+  const window = new Window();
+  const element = window.document.createElement("div");
+  const style = element.style;
+  const names = [
+    "color",
+    "width",
+    "height",
+    "margin-top",
+    "padding-left",
+    "opacity",
+    "z-index",
+    "top",
+    "left",
+    "right"
+  ];
+  expect(names.map((name) => style.getPropertyValue(name))).toEqual(names.map(() => ""));
+  style.cssText =
+    "color: red; width: 1px; height: 2px; margin-top: 3px; padding-left: 4px; opacity: 0.5; z-index: 2; top: 5px; left: 6px; right: 7px";
+  const values = ["red", "1px", "2px", "3px", "4px", "0.5", "2", "5px", "6px", "7px"];
+  expect(names.map((name) => style.getPropertyValue(name))).toEqual(values);
+  expect(style.cssText).toContain("right: 7px;");
+  style.setProperty("right", "8px");
+  element.setAttribute("style", "color: blue");
+  expect([style.color, style.width, style.cssText]).toEqual(["blue", "", "color: blue;"]);
+});
+
 it("serializes zero lengths, numbers, and ratios in canonical form", () => {
   const window = new Window();
   const element = window.document.createElement("div");
