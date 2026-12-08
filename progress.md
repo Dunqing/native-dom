@@ -919,3 +919,4 @@
 - 2026-12-08 22:39 r8 (dispatcher): review t472 done (0 must-fix, 4 minor -> backlog.md). Its board commit 398438f has committer Claude (a rebase without GIT_COMMITTER_* rewrote it); left as is on the board branch, worker briefs now say to rebase with the Dunqing env. Claimed review t466.
 - 2026-12-08 22:40 r8 (dispatcher): started review t466 (session_018ogydbSxQMNbtBvWLJbRw2). Running t464, t473, t466 (3/3); next t467, t468, t469, t462.
 - 2026-12-08 22:44 r8 (dispatcher): review t473 done on ca1d4e5: 1 must-fix (removal plus move in one flush panics Stylo's 'Should be siblings' debug assertion; regression from t422) -> fix task t474 (standing fix approval), first; 3 minor -> backlog.md. Claimed t474.
+- 2026-12-08 22:44 r8 (dispatcher): started t474 (session_018ogydap29oipGhMvxroX7E). Running t464, t466, t474 (3/3); next t467, t468, t469, t462.
