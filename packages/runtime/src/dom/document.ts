@@ -1959,8 +1959,19 @@ export class Document extends Node {
       this._setActiveElement(null);
       return;
     }
-    const ids = [active._nativeId];
     let root = active.getRootNode();
+    if (root === this) {
+      // The usual case, focus outside shadow trees: no list to build when it is unchanged.
+      const id = active._nativeId;
+      if (this.#selectorFocusIds.length !== 1 || this.#selectorFocusIds[0] !== id) {
+        const ids = [id];
+        this._native.setSelectorFocus(ids);
+        this.#selectorFocusIds = ids;
+      }
+      this.#selectorFocusVersion = this.#mutationVersion;
+      return;
+    }
+    const ids = [active._nativeId];
     while (root instanceof ShadowRoot) {
       active = root.host;
       ids.push(active._nativeId);
@@ -3345,6 +3356,12 @@ export class Document extends Node {
       );
   }
 
+  /** The namespace recorded for `id`, else the one the store's namespace `code` names. */
+  #recordedOrStoreNamespace(id: NodeId, code: number): string | null {
+    const recorded = this.#namespaces.get(id);
+    return recorded !== undefined ? recorded : this.#storeNamespace(code);
+  }
+
   _namespaceFor(id: NodeId): string | null {
     const namespace = this.#namespaces.get(id);
     if (namespace !== undefined) {
@@ -3845,9 +3862,7 @@ export class Document extends Node {
                       id,
                       nodeName,
                       // Same as `_namespaceFor(id)`, reusing the namespace code read above.
-                      this.#namespaces.has(id)
-                        ? (this.#namespaces.get(id) ?? null)
-                        : this.#storeNamespace(wrapMetadata[1])
+                      this.#recordedOrStoreNamespace(id, wrapMetadata[1])
                     );
     this.#rememberFound(id, wrapper);
     if (runtimeStats.enabled) {
