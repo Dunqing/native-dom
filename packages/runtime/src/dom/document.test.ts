@@ -82,7 +82,7 @@ it("supports document collections and anchor URL reflection", () => {
   expect(anchor.toString()).toBe("https://www.somesite.com/test");
   expect(anchor.origin).toBe("https://www.somesite.com");
   expect(window.document.domain).toBe("www.somesite.com");
-  // Chromium's answers; no editing command runs, so execCommand() returns false.
+  // Chromium's answers; nothing is selected or focused, so execCommand() returns false.
   expect(
     ["copy", "BOLD", "paste", "bogus"].map((command) =>
       window.document.queryCommandSupported(command)

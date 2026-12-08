@@ -36,6 +36,7 @@ export type EditInputType =
   | "deleteWordBackward"
   | "deleteWordForward"
   | "insertFromPaste"
+  | "insertHTML"
   | "deleteByCut";
 
 /** What a paste into a rich editing host inserts: the clipboard's text, or its markup. */
@@ -97,6 +98,16 @@ const SELECTION_INPUT_TYPES = new Set(["text", "search", "url", "tel", "password
 // Chromium's number field takes only these characters; others fire beforeinput only.
 const NUMBER_CHARACTERS = /^[0-9+\-.,eE]*$/;
 
+// An email or number field whose whole text select() selected: native-dom keeps no
+// selection in them otherwise (the caret stays at the end), so the next edit replaces the
+// whole text, as in Chromium (Playwright's clear() presses Delete after select()).
+const wholeTextSelected = new WeakSet<Element>();
+
+/** select() on an email or number field. */
+export function noteWholeTextSelected(control: Element): void {
+  wholeTextSelected.add(control);
+}
+
 /** Script moved a text control's selection: typing after it starts a new undo step. */
 export function noteSelectionMoved(element: Element): void {
   if (editing) {
@@ -148,15 +159,14 @@ function editingHostOf(node: Node | null): HTMLElement | null {
   return host;
 }
 
-function editTarget(document: Document): EditTarget | null {
-  const active = deepActiveElement(document);
-  if (active && isTextControl(active)) {
-    return active.disabled ? null : { control: active };
-  }
-  const selection = document.getSelection();
-  // A focused editing host holds the caret: Chromium puts it at the host's start when
-  // the selection is elsewhere.
+/**
+ * A focused editing host holds the caret: Chromium puts it at the host's start when the
+ * host gets focus with the selection elsewhere. native-dom's focus() doesn't move the
+ * selection, so edits and selectAll do it here.
+ */
+function caretIntoFocusedHost(document: Document, active: Element | null): void {
   const activeHost = active ? editingHostOf(active) : null;
+  const selection = document.getSelection();
   if (
     activeHost &&
     selection &&
@@ -164,6 +174,15 @@ function editTarget(document: Document): EditTarget | null {
   ) {
     selection.collapse(activeHost, 0);
   }
+}
+
+function editTarget(document: Document): EditTarget | null {
+  const active = deepActiveElement(document);
+  if (active && isTextControl(active)) {
+    return active.disabled ? null : { control: active };
+  }
+  caretIntoFocusedHost(document, active);
+  const selection = document.getSelection();
   if (!selection?.rangeCount) {
     return null;
   }
@@ -174,6 +193,28 @@ function editTarget(document: Document): EditTarget | null {
 /** Whether the page has something editable focused: execCommand's insertText and delete. */
 export function canEdit(document: Document): boolean {
   return editTarget(document) !== null;
+}
+
+/**
+ * queryCommandEnabled("copy") and ("cut"), which execCommand checks first: a selection
+ * with content (in the focused text control, or the document's); cut also needs it
+ * editable (Chromium 158).
+ */
+export function canCopy(document: Document, cut: boolean): boolean {
+  const active = deepActiveElement(document);
+  const control = active && isTextControl(active) ? active : null;
+  if (!selectedContent(document, control)) {
+    return false;
+  }
+  if (!cut) {
+    return true;
+  }
+  if (control) {
+    return !control.readOnly && !control.disabled;
+  }
+  const selection = document.getSelection()!;
+  const host = editingHostOf(selection.anchorNode);
+  return host !== null && host === editingHostOf(selection.focusNode);
 }
 
 export function canUndo(document: Document): boolean {
@@ -238,13 +279,30 @@ export function userEdit(
     }
     return fireInput(element, "beforeinput", inputType, data) ? true : "canceled";
   }
-  // Enter in a plaintext-only editing host breaks the line.
+  // Enter in a plaintext-only editing host breaks the line (execCommand's insertParagraph
+  // still adds a paragraph, as in Chromium 158).
   if (
+    !fromCommand &&
     inputType === "insertParagraph" &&
     (target.host ? getAttributeOf(target.host, "contenteditable") : null)?.toLowerCase() ===
       "plaintext-only"
   ) {
     inputType = "insertLineBreak";
+  }
+  // execCommand("insertHTML"): a text control takes the markup's text, an input as typed
+  // text; the input event of a textarea or editing host has no inputType and no data
+  // (Chromium 158).
+  let eventInputType: string = inputType;
+  if (inputType === "insertHTML") {
+    if (target.control) {
+      const text = markupText(document, data ?? "");
+      if (target.control.localName !== "textarea") {
+        return userEdit(document, "insertText", text, fromCommand);
+      }
+      inputType = "insertText";
+      data = text;
+    }
+    eventInputType = "";
   }
   if (!fromCommand && !fireInput(element, "beforeinput", inputType, data, paste)) {
     return "canceled";
@@ -254,8 +312,10 @@ export function userEdit(
   if (!now || (now.control ?? now.host) !== element) {
     return true;
   }
-  // Typing (text and line breaks) extends one undo step, as Chromium's typing command.
-  const kind: StepKind = fromCommand
+  // Typing (text and line breaks) extends one undo step, as Chromium's typing command,
+  // whether keys or execCommand type it.
+  // insertHTML is a step of its own.
+  const kind: StepKind = !eventInputType
     ? "other"
     : inputType === "insertText" ||
         inputType === "insertLineBreak" ||
@@ -274,12 +334,28 @@ export function userEdit(
     inserted = now.control
       ? editControl(now.control, inputType, data)
       : editEditable(now.host, inputType, data, paste);
+    // A deletion that empties an editing host leaves the placeholder <br> Chromium keeps
+    // the empty line with.
+    if (
+      inserted !== undefined &&
+      now.host &&
+      !now.host.firstChild &&
+      inputType.startsWith("delete")
+    ) {
+      now.host.append(document.createElement("br"));
+      document.getSelection()?.collapse(now.host, 0);
+    }
   } finally {
     editing = false;
   }
   if (inserted === undefined) {
     // Enter in an input commits its value: change fires (implicit submission follows).
-    if (now.control && inputType === "insertLineBreak" && now.control.localName === "input") {
+    if (
+      !fromCommand &&
+      now.control &&
+      inputType === "insertLineBreak" &&
+      now.control.localName === "input"
+    ) {
       commitPendingChange(now.control);
     }
     return true;
@@ -292,8 +368,50 @@ export function userEdit(
   if (!sameState(before, after)) {
     record(document, element, kind, before, after);
   }
-  fireInput(element, "input", inputType, inserted, paste);
+  fireInput(element, "input", eventInputType, eventInputType ? inserted : null, paste);
   return true;
+}
+
+/** The text of `html` parsed as a fragment, as a text control takes insertHTML. */
+function markupText(document: Document, html: string): string {
+  const template = document.createElement("template") as HTMLElement & {
+    content: DocumentFragment;
+  };
+  template.innerHTML = html;
+  return template.content.textContent ?? "";
+}
+
+/**
+ * Playwright's fill() replaced the content of the focused text control or editing host
+ * (the vitest package sets it, with Chromium's events): one undo step back to `before`
+ * (with the whole value selected, as fill leaves it before typing), and for a text
+ * control a pending change, so change fires when focus leaves or Enter commits it.
+ */
+export function userFilled(document: Document, before: string): void {
+  const active = deepActiveElement(document);
+  if (!active) {
+    return;
+  }
+  let target: EditTarget;
+  let from: ControlState | EditableState;
+  if (isTextControl(active)) {
+    target = { control: active };
+    from = { value: before, start: 0, end: before.length };
+    // fill() selected the text before replacing it; the caret is at the end now.
+    wholeTextSelected.delete(active);
+    notePendingChange(active, before);
+  } else {
+    const host = editingHostOf(active);
+    if (!host) {
+      return;
+    }
+    target = { host };
+    from = { html: before, anchor: null, focus: null };
+  }
+  const after = snapshot(target);
+  if (!sameState(from, after)) {
+    record(document, target.control ?? target.host, "other", from, after);
+  }
 }
 
 function snapshot(target: EditTarget): ControlState | EditableState {
@@ -342,11 +460,13 @@ function record(
   const history = historyFor(document);
   history.redo.length = 0;
   const open = history.open;
-  // Typing extends the open step while the caret stays where the step left it.
+  // Typing extends the open step while the caret stays where the step left it: text
+  // extends any typing step (deletions too), a deletion only one deleting the same way
+  // (Chromium's TypingCommand::InsertText and DeleteKeyPressed).
   if (
     kind !== "other" &&
     open &&
-    open.kind === kind &&
+    (open.kind === kind || kind === "insertText") &&
     open.target.deref() === element &&
     sameState(open.after, before)
   ) {
@@ -491,6 +611,9 @@ function editControl(
   const value = hasSelectionApi(control) ? control.value : rawText(control);
   let start = hasSelectionApi(control) ? (control.selectionStart ?? value.length) : value.length;
   let end = hasSelectionApi(control) ? (control.selectionEnd ?? value.length) : value.length;
+  if (!hasSelectionApi(control) && wholeTextSelected.delete(control)) {
+    start = 0;
+  }
   let text = "";
   let eventData: string | null = null;
   switch (inputType) {
@@ -693,8 +816,27 @@ function editEditable(
   const hadSelection = !range.collapsed;
   const startText = range.startContainer.nodeType === 3 ? range.startContainer : null;
   const startOffset = range.startOffset;
+  // A selection from the host's start over everything keeps the first paragraph, as
+  // Chromium's deletion does: emptied, the edit goes into it.
+  const firstBlock =
+    hadSelection &&
+    range.startContainer === host &&
+    range.startOffset === 0 &&
+    host.firstChild?.nodeType === 1 &&
+    isBlock(host.firstChild as Element)
+      ? (host.firstChild as Element)
+      : null;
   if (hadSelection) {
     range.deleteContents();
+  }
+  if (firstBlock && !host.firstChild) {
+    firstBlock.replaceChildren();
+    host.append(firstBlock);
+    if (inputType.startsWith("delete")) {
+      firstBlock.append(document.createElement("br"));
+    }
+    range.setStart(firstBlock, 0);
+    range.collapse(true);
   }
   let node = range.startContainer;
   let offset = range.startOffset;
@@ -734,6 +876,9 @@ function editEditable(
     return text || hadSelection ? null : undefined;
   }
   switch (inputType) {
+    case "insertHTML":
+      // execCommand("insertHTML") keeps the scripts a paste drops (they don't run).
+      return insertMarkup(host, node, offset, data ?? "", true) || hadSelection ? null : undefined;
     case "insertText": {
       const text = data ?? "";
       if (!text) {
@@ -839,17 +984,26 @@ function editEditable(
 
 /**
  * Pasted markup at (node, offset), without what Chromium's paste drops (scripts, styles,
- * document metadata); the caret goes after it. Returns whether anything was inserted.
+ * document metadata) unless `keepScripts` (insertHTML); the caret goes after it. Returns
+ * whether anything was inserted.
  */
-function insertMarkup(host: HTMLElement, node: Node, offset: number, html: string): boolean {
+function insertMarkup(
+  host: HTMLElement,
+  node: Node,
+  offset: number,
+  html: string,
+  keepScripts = false
+): boolean {
   const document = host.ownerDocument!;
   const template = document.createElement("template") as HTMLElement & {
     content: DocumentFragment;
   };
   template.innerHTML = html;
   const fragment = template.content;
-  for (const dropped of fragment.querySelectorAll("script, style, meta, title, link")) {
-    dropped.remove();
+  if (!keepScripts) {
+    for (const dropped of fragment.querySelectorAll("script, style, meta, title, link")) {
+      dropped.remove();
+    }
   }
   const last = fragment.lastChild;
   if (!last) {
@@ -1027,6 +1181,8 @@ export function selectAll(document: Document): void {
     active.select();
     return;
   }
+  // With a focused editing host, its content (Chromium 158), not the document's.
+  caretIntoFocusedHost(document, active);
   const selection = document.getSelection();
   const host = editingHostOf(selection?.focusNode ?? null);
   const root = host ?? document.body ?? document.documentElement;

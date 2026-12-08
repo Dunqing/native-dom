@@ -81,6 +81,7 @@ import { asciiLowercase } from "../element-names.js";
 import { SelectorMatchCache, SelectorResultCache } from "../selector-cache.js";
 import { fragmentFromHtml } from "../html-fragment.js";
 import { designModeDocuments } from "../html-helpers.js";
+import { USER_INPUT_SYMBOL } from "../internal-symbols.js";
 import { reflectedKeyword } from "../idl-reflection.js";
 import {
   controlStateFlags,
@@ -95,7 +96,15 @@ import {
   runFocusFixup,
   type UserFocusInput
 } from "../html-interaction.js";
-import { canEdit, canRedo, canUndo, selectAll, userEdit, userHistory } from "../editing/editing.js";
+import {
+  canCopy,
+  canEdit,
+  canRedo,
+  canUndo,
+  selectAll,
+  userEdit,
+  userHistory
+} from "../editing/editing.js";
 import { sharedHTMLElementMember } from "../shared-html-element-members.js";
 import type { NodeId } from "../node-id.js";
 import { notifyIntersectionObservers } from "../layout/observers.js";
@@ -1361,12 +1370,14 @@ export class Document extends Node {
     );
   }
 
-  // The plain-text editing commands run as in Chromium: insertText, delete and
-  // forwardDelete in the focused text control or editing host (input fires, beforeinput
-  // doesn't), undo and redo over the user's edits (editing/editing.ts), and selectAll. The
-  // others (formatting, clipboard) run none and return false, as in Chromium with no
-  // clipboard access; queryCommandSupported() gives Chromium's answers, so feature
-  // checks see the commands Chrome has and then take the fallback that false leads to.
+  // The plain-text editing commands run as in Chromium: insertText, delete,
+  // forwardDelete, insertParagraph, insertLineBreak and insertHTML in the focused text
+  // control or editing host (input fires, beforeinput doesn't), undo and redo over the
+  // user's edits (editing/editing.ts), selectAll, and copy and cut of the selection
+  // (the clipboard events fire and the window's clipboard takes the content). The others
+  // (formatting, paste) run none and return false; queryCommandSupported() gives
+  // Chromium's answers, so feature checks see the commands Chrome has and then take the
+  // fallback that false leads to.
   execCommand(commandId: string, showUI?: boolean, value?: string): boolean {
     requireCommandArgument("execCommand", arguments.length);
     void showUI;
@@ -1379,6 +1390,31 @@ export class Document extends Node {
         return userEdit(this, "deleteContentBackward", null, true) === true;
       case "forwarddelete":
         return userEdit(this, "deleteContentForward", null, true) === true;
+      case "insertparagraph":
+        return userEdit(this, "insertParagraph", null, true) === true;
+      case "insertlinebreak":
+        return userEdit(this, "insertLineBreak", null, true) === true;
+      case "inserthtml":
+        return (
+          userEdit(this, "insertHTML", value === undefined ? "" : String(value), true) === true
+        );
+      case "copy":
+      case "cut": {
+        const command = String(commandId).toLowerCase() as "copy" | "cut";
+        // The document's own window (in browser mode `defaultView` is the page's global,
+        // not the Window that holds the hook), whose user-input hook runs the clipboard
+        // events synchronously.
+        const view = this._associatedWindow as unknown as Record<
+          symbol,
+          ((input: object) => unknown) | undefined
+        >;
+        const hook = view?.[USER_INPUT_SYMBOL];
+        if (typeof hook !== "function" || !canCopy(this, command === "cut")) {
+          return false;
+        }
+        void hook.call(view, { type: "clipboard", command });
+        return true;
+      }
       case "undo":
         return userHistory(this, false, true);
       case "redo":
@@ -1397,7 +1433,14 @@ export class Document extends Node {
       case "inserttext":
       case "delete":
       case "forwarddelete":
+      case "insertparagraph":
+      case "insertlinebreak":
+      case "inserthtml":
         return canEdit(this);
+      case "copy":
+        return canCopy(this, false);
+      case "cut":
+        return canCopy(this, true);
       case "undo":
         return canUndo(this);
       case "redo":

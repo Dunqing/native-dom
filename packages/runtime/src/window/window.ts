@@ -139,6 +139,7 @@ import {
   selectAll,
   userClipboard,
   userEdit,
+  userFilled,
   userHistory
 } from "../editing/editing.js";
 import { CommandEvent, lightDismiss, noteUserActivation, ToggleEvent } from "../top-layer.js";
@@ -1320,6 +1321,7 @@ export class Window extends EventTarget {
       | { type: "edit"; inputType: EditInputType; data?: string | null }
       | { type: "history"; redo: boolean }
       | { type: "selectAll" }
+      | { type: "filled"; before: string }
       | { type: "tab"; shift: boolean }
       | { type: "clipboard"; command: ClipboardCommand }
       | { type: "pointerCapture"; pointerId: number; release?: boolean }
@@ -1344,6 +1346,10 @@ export class Window extends EventTarget {
     }
     if (input.type === "history") {
       return userHistory(document, input.redo);
+    }
+    if (input.type === "filled") {
+      userFilled(document, input.before);
+      return true;
     }
     if (input.type === "selectAll") {
       selectAll(document);

@@ -1670,3 +1670,18 @@ test("paste-event-target-shadow", async () => {
     "FINAL| active=host"
   ]);
 });
+
+// The copy fallback libraries use without the Clipboard API's permission (VueUse's
+// useClipboard): a hidden read-only textarea, select() and execCommand("copy"). Chromium 158
+// returns true and copies the selected text.
+test("execcommand-copy-fallback", async () => {
+  document.body.innerHTML = "";
+  const area = document.createElement("textarea");
+  area.value = "hello";
+  area.setAttribute("readonly", "");
+  document.body.append(area);
+  area.select();
+  expect(document.execCommand("copy")).toBe(true);
+  area.remove();
+  expect(await navigator.clipboard.readText()).toBe("hello");
+});

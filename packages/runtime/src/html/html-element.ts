@@ -84,7 +84,7 @@ import {
   syncSelectionForCurrentValue,
   updateSelectionAtomically
 } from "../html-interaction.js";
-import { noteSelectionMoved } from "../editing/editing.js";
+import { noteSelectionMoved, noteWholeTextSelected } from "../editing/editing.js";
 import {
   afterKeydown,
   buttonCommand,
@@ -1025,6 +1025,11 @@ export class HTMLElement extends Element {
       focusElement(this);
     }
     if (!isTextSelectionElement(this)) {
+      // Email and number fields have no selection API, but select() still selects their
+      // text for the next edit.
+      if (this.localName === "input" && /^(email|number)$/i.test(this.type)) {
+        noteWholeTextSelected(this);
+      }
       return;
     }
     this.setSelectionRange(0, this.value.length, "none");

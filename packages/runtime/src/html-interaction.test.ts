@@ -1125,6 +1125,128 @@ describe("focusing elements that are not rendered", () => {
     expect(input.value).toBe("zz");
   });
 
+  // Measured in Chromium 158 (t255 repro/editing/ed1.mjs and its follow-ups).
+  it("runs execCommand's paragraph, line break and markup commands", () => {
+    const window = new Window();
+    const { document } = window;
+    document.body.innerHTML = `<div id=ce contenteditable></div><input id=i><textarea id=t></textarea>`;
+    const ce = document.getElementById("ce")!;
+    const events: string[] = [];
+    ce.addEventListener("input", (event) => {
+      const { inputType, data } = event as unknown as { inputType: string; data: string };
+      events.push(`${inputType}:${data}`);
+    });
+    const run = (command: string, value?: string) => {
+      ce.innerHTML = "one <b>two</b> three";
+      ce.focus();
+      document.getSelection()!.collapse(ce.firstChild, 2);
+      return [document.execCommand(command, false, value), ce.innerHTML];
+    };
+    expect(run("insertParagraph")).toEqual([true, "on<div>e <b>two</b> three</div>"]);
+    expect(run("insertLineBreak")).toEqual([true, "on<br>e <b>two</b> three"]);
+    // insertHTML keeps scripts (they don't run), unlike a paste.
+    expect(run("insertHTML", "<i>q</i><script>1</script>")).toEqual([
+      true,
+      "on<i>q</i><script>1</script>e <b>two</b> three"
+    ]);
+    expect(events).toEqual(["insertParagraph:null", "insertLineBreak:null", ":null"]);
+    const control = (id: string, command: string, value?: string) => {
+      const element = document.getElementById(id) as unknown as HTMLInputElement;
+      element.value = "hello";
+      element.focus();
+      element.setSelectionRange(2, 2);
+      return [document.execCommand(command, false, value), element.value];
+    };
+    expect(control("i", "insertParagraph")).toEqual([true, "hello"]);
+    expect(control("i", "insertHTML", "<i>q</i>x")).toEqual([true, "heqxllo"]);
+    expect(control("t", "insertParagraph")).toEqual([true, "he\nllo"]);
+    expect(control("t", "insertLineBreak")).toEqual([true, "he\nllo"]);
+    expect(control("t", "insertHTML", "<i>q</i>x")).toEqual([true, "heqxllo"]);
+    // insertParagraph adds a paragraph in a plaintext-only host too (Enter breaks the line).
+    ce.setAttribute("contenteditable", "plaintext-only");
+    ce.textContent = "plain";
+    ce.focus();
+    document.getSelection()!.collapse(ce.firstChild, 5);
+    document.execCommand("insertParagraph");
+    document.execCommand("insertText", false, "x");
+    expect(ce.innerHTML).toBe("plain<div>x</div>");
+  });
+
+  it("selects a focused editing host's content and keeps a <br> when it is emptied", () => {
+    const window = new Window();
+    const { document } = window;
+    document.body.innerHTML = `<div id=ce contenteditable>one <b>two</b> three</div><p>static</p>`;
+    const ce = document.getElementById("ce")!;
+    ce.focus();
+    expect(document.execCommand("selectAll")).toBe(true);
+    expect(document.getSelection()!.toString()).toBe("one two three");
+    expect(document.execCommand("delete")).toBe(true);
+    expect(ce.innerHTML).toBe("<br>");
+    ce.innerHTML = "<p>one</p><p>two</p>";
+    document.getSelection()!.selectAllChildren(ce);
+    document.execCommand("delete");
+    expect(ce.innerHTML).toBe("<p><br></p>");
+  });
+
+  it("makes adjacent execCommand typing one undo step, and a deletion another", () => {
+    const window = new Window();
+    const { document } = window;
+    document.body.innerHTML = `<input id=i value=hello>`;
+    const input = document.getElementById("i") as unknown as HTMLInputElement;
+    input.focus();
+    input.setSelectionRange(5, 5);
+    document.execCommand("insertText", false, "1");
+    document.execCommand("insertText", false, "2");
+    expect([document.execCommand("undo"), input.value]).toEqual([true, "hello"]);
+    expect(document.execCommand("undo")).toBe(false);
+    expect([document.execCommand("redo"), input.value]).toEqual([true, "hello12"]);
+    // Typing after a deletion extends the deletion's step (Chromium's TypingCommand).
+    input.value = "hello";
+    input.setSelectionRange(5, 5);
+    document.execCommand("insertText", false, "1");
+    document.execCommand("delete");
+    document.execCommand("insertText", false, "2");
+    document.execCommand("undo");
+    expect(input.value).toBe("hello1");
+    document.execCommand("undo");
+    expect(input.value).toBe("hello");
+  });
+
+  it("copies and cuts the selection through execCommand", () => {
+    const window = new Window();
+    const { document } = window;
+    document.body.innerHTML = `<p id=p>static text</p><div id=ce contenteditable>edit me</div>`;
+    const events: string[] = [];
+    for (const type of ["copy", "cut"]) {
+      document.addEventListener(type, (event) => {
+        const { clipboardData, isTrusted } = event as unknown as {
+          clipboardData: { types: string[] };
+          isTrusted: boolean;
+        };
+        events.push(`${type}:${clipboardData.types.length}:${isTrusted}`);
+      });
+    }
+    const selection = document.getSelection()!;
+    selection.collapse(document.getElementById("p")!.firstChild, 1);
+    expect([document.queryCommandEnabled("copy"), document.execCommand("copy")]).toEqual([
+      false,
+      false
+    ]);
+    selection.selectAllChildren(document.getElementById("p")!);
+    expect([document.queryCommandEnabled("copy"), document.queryCommandEnabled("cut")]).toEqual([
+      true,
+      false
+    ]);
+    expect(document.execCommand("copy")).toBe(true);
+    const ce = document.getElementById("ce")!;
+    ce.focus();
+    selection.selectAllChildren(ce);
+    expect(document.queryCommandEnabled("cut")).toBe(true);
+    expect(document.execCommand("cut")).toBe(true);
+    expect(ce.innerHTML).toBe("<br>");
+    expect(events).toEqual(["copy:0:true", "cut:0:true"]);
+  });
+
   it("moves focus in sequential navigation order through the user-input hook", () => {
     const window = new Window();
     const document = window.document;
