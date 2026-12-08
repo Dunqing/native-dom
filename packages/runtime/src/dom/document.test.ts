@@ -339,3 +339,21 @@ it("gives DOMParser and created documents no browsing context, as Chromium", () 
   const xml = new window.DOMParser().parseFromString("<r><a/></r>", "application/xml");
   expect([xml.documentElement.nodeName, xml.defaultView]).toEqual(["r", null]);
 });
+
+it("uppercases only ASCII letters in tag names and validates doctype names", () => {
+  const { document } = new Window({ html: "<!DOCTYPE html><body><bé></bé></body>" });
+  const created = document.createElement("Aéſ");
+  expect([created.tagName, created.localName]).toEqual(["Aéſ", "aéſ"]);
+  const namespaced = document.createElementNS("http://www.w3.org/1999/xhtml", "xé");
+  expect(namespaced.tagName).toBe("Xé");
+  expect(document.body.firstElementChild!.tagName).toBe("Bé");
+  const invalid = expect.objectContaining({ name: "InvalidCharacterError" });
+  const { implementation } = document;
+  expect(() => implementation.createDocumentType("a b", "", "")).toThrow(invalid);
+  expect(() => implementation.createDocumentType("a>b", "", "")).toThrow(invalid);
+  expect(implementation.createDocumentType("1a", "", "").name).toBe("1a");
+  expect(implementation.createDocumentType("", "", "").name).toBe("");
+  expect(() =>
+    (implementation.createDocumentType as unknown as (name: string) => unknown)("html")
+  ).toThrow(expect.objectContaining({ name: "TypeError" }));
+});

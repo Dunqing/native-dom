@@ -1,5 +1,5 @@
 import { getAttributeOf } from "./attribute-access.js";
-import { Document, DocumentType, Element, Window, type Node } from "./index.js";
+import { Document, DocumentType, DOMException, Element, Window, type Node } from "./index.js";
 
 const HTML_NAMESPACE = "http://www.w3.org/1999/xhtml";
 const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
@@ -69,7 +69,19 @@ export class DOMImplementation {
     return document;
   }
 
-  createDocumentType(name: string, publicId = "", systemId = ""): DocumentType {
+  createDocumentType(name: string, publicId: string, systemId: string): DocumentType {
+    if (arguments.length < 3) {
+      throw new TypeError(
+        `Failed to execute 'createDocumentType' on 'DOMImplementation': 3 arguments required, but only ${arguments.length} present.`
+      );
+    }
+    // A valid doctype name has no ASCII whitespace, NULL or '>' (DOM Standard).
+    if (/[\t\n\f\r \0>]/.test(String(name))) {
+      throw new DOMException(
+        `Failed to execute 'createDocumentType' on 'DOMImplementation': The qualified name provided ('${String(name)}') contains the invalid character.`,
+        "InvalidCharacterError"
+      );
+    }
     const document = this.#document ?? new Window().document;
     return document._wrap(
       document._native.createDocumentType(String(name), String(publicId), String(systemId))

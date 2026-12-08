@@ -10,6 +10,17 @@ export function asciiLowercase(value: unknown): string {
   return string.toLowerCase();
 }
 
+/** Uppercases only the ASCII letters of `value`, as the DOM's ASCII uppercase does. */
+export function asciiUppercase(value: string): string {
+  for (let index = 0; index < value.length; index++) {
+    // `toUpperCase` also maps other letters, such as é to É and ſ to S.
+    if (value.charCodeAt(index) > 0x7f) {
+      return value.replace(/[a-z]/g, (character) => character.toUpperCase());
+    }
+  }
+  return value.toUpperCase();
+}
+
 /**
  * Whether HTML element `nodeName` (uppercase) has an interface other than
  * HTMLUnknownElement: the wrapper factory's default case and define()'s `extends`

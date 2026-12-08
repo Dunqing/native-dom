@@ -77,7 +77,7 @@ import {
   documentTimeline,
   type DocumentTimeline
 } from "../animations/animations.js";
-import { asciiLowercase } from "../element-names.js";
+import { asciiLowercase, asciiUppercase } from "../element-names.js";
 import { SelectorMatchCache, SelectorResultCache } from "../selector-cache.js";
 import { fragmentFromHtml } from "../html-fragment.js";
 import { designModeDocuments } from "../html-helpers.js";
@@ -1121,7 +1121,7 @@ export class Document extends Node {
       ) as HTMLElement;
     }
     const normalizedName = asciiLowercase(localName);
-    const nodeName = normalizedName.toUpperCase();
+    const nodeName = asciiUppercase(normalizedName);
     // Only an ASCII name is its node name in lowercase, which lets the element keep its
     // names on the wrapper (see #createHTMLElement); the cache holds only those.
     const ascii = /^\p{ASCII}*$/u.test(normalizedName);
@@ -1210,7 +1210,7 @@ export class Document extends Node {
       recordOperation("createElementNS");
     }
     const name = elementPrefix === null ? elementLocalName : `${elementPrefix}:${elementLocalName}`;
-    const nodeName = namespaceURI === HTML_NAMESPACE ? name.toUpperCase() : name;
+    const nodeName = namespaceURI === HTML_NAMESPACE ? asciiUppercase(name) : name;
     if (
       namespaceURI === HTML_NAMESPACE &&
       elementPrefix === null &&
