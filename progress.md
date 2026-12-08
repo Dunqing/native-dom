@@ -916,3 +916,4 @@
 - 2026-12-08 22:18 r8 (dispatcher): started review t472 (session_018ogydYHEAyvziWwXkryDao). Running t464, t471, t472 (3/3).
 - 2026-12-08 22:28 r8 (dispatcher): review t471 done (0 must-fix, 3 minor -> backlog.md). Claimed review t473.
 - 2026-12-08 22:28 r8 (dispatcher): started review t473 (session_018ogydY7oeYigyMjbMVv8Gw). Running t464, t472, t473 (3/3); next t466-t469, t462.
+- 2026-12-08 22:39 r8 (dispatcher): review t472 done (0 must-fix, 4 minor -> backlog.md). Its board commit 398438f has committer Claude (a rebase without GIT_COMMITTER_* rewrote it); left as is on the board branch, worker briefs now say to rebase with the Dunqing env. Claimed review t466.
