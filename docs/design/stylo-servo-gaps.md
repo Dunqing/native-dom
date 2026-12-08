@@ -489,17 +489,18 @@ clock, keeping one time per microtask checkpoint while the clock moves less than
 Stylo's clock and `document.timeline` share one per-document monotonic clock,
 which advances with the window's `performance.now()` but never moves back: a
 test that reinstalls fake timers resets their clock, and Stylo's animations
-would otherwise freeze until it caught up. Animation frames run on the global
-`setTimeout`, so a frame scheduled on fake timers that a test then removes never
-fires; a frame a pending object or `finish()`/`cancel()` needs is scheduled
-again on the current `setTimeout` (other frames aren't, so a test counting
-timers doesn't see an extra one).
+would otherwise freeze until it caught up. Frames for running animations and
+transitions run on the global `setTimeout` (see "Animation frames" for frames
+due to a style change), so a frame scheduled on fake timers that a test then
+removes never fires; a frame a pending object or `finish()`/`cancel()` needs is
+scheduled again on the current `setTimeout` (other frames aren't, so a test
+counting timers doesn't see an extra one).
 
 #### Animation frames
 
-Browsers restyle at every frame; native-dom runs a frame (16 ms on the global
-`setTimeout`) only where it can change what a page sees (decision D3 of the
-2026-12-03 audit, t258; t271 proposal 3):
+Browsers restyle at every frame; native-dom runs a frame (16 ms after it is
+scheduled) only where it can change what a page sees (decision D3 of the
+2026-12-03 audit, t258; t271 proposal 3; frames off fake timers, t442):
 
 - A style-relevant change, or a CSSOM change to a sheet the document uses, gets a
   frame when the document's CSS may animate: some style sheet text, `<style>`
@@ -511,6 +512,17 @@ Browsers restyle at every frame; native-dom runs a frame (16 ms on the global
   never styled, its elements are styled at once, as a browser had styled them in
   an earlier frame, so a transition set in the task that changes the property
   runs.
+- Chromium's rendering frames never run on a test's fake clock, so while the
+  global timers are fake (`@sinonjs/fake-timers`, as Vitest's, marks them), a
+  frame due to a style change while no animation or transition runs is on the
+  host's own timer: `vi.getTimerCount()` doesn't count it
+  and `vi.advanceTimersToNextTimer()` doesn't fire it (Element Web's
+  `useLatestResult` tests render, then advance to their own timer). Frames for
+  running animations and transitions stay on the global `setTimeout`, so fake
+  timers drive them: those that frame starts, those a style read started before
+  it (the read moves the frame to the global timers), and pending plays. A
+  transition that a change alone starts, with no read, under fake timers starts
+  at that real-time frame instead, at the fake clock's time.
 - Frames continue while transitions or finite animations run only while
   something can see them: an animation or transition event listener or handler
   in the document (on its nodes or window), or `getAnimations()`. Elsewhere a

@@ -39,7 +39,11 @@ import {
 } from "../index.js";
 import { AnimationEvent, TransitionEvent } from "../events/event-types.js";
 import { setAnimationListenerHook, trustedEvent } from "../events/event.js";
-import { afterMicrotaskCheckpoint, hostSetImmediate } from "../window/host-timers.js";
+import {
+  afterMicrotaskCheckpoint,
+  hostSetImmediate,
+  hostSetTimeout
+} from "../window/host-timers.js";
 import {
   cssFrameSettledFinished,
   dispatchCssFinishEvents,
@@ -1114,6 +1118,9 @@ export function computedStyleFor(element: Element, pseudo?: string): CSSStyleDec
   if (frameCheckAfterRead !== null && frameCheckAfterRead === document) {
     styloReadStartedAnimations(document);
   }
+  if (hostFrames.size !== 0 && document && hostFrames.has(document)) {
+    styloReadStartedFrames(document);
+  }
   if (cached) {
     cached.document = document;
     cached.treeVersion = treeVersion;
@@ -1468,27 +1475,73 @@ setAnimationListenerHook((target) => {
   }
 });
 
-// Frames run on the global timers as they are when scheduled, so a test's fake timers
-// advance CSS animations and transitions (as they drive requestAnimationFrame in
-// browsers). Real timers are unreferenced: an infinite animation keeps no process alive.
-// A frame scheduled on fake timers that a test uninstalls before they fire never runs.
-// `due` frames (pending CSSAnimation or CSSTransition plays, events of their finish()
-// or cancel()) are then scheduled again on the current timers; others wait, as a style
-// change that may start nothing adds no timer a test counts (vi.getTimerCount()).
+// Whether the global setTimeout is a fake clock's: @sinonjs/fake-timers, which Vitest and
+// Jest's default fake timers use, marks the functions it installs with their clock.
+function fakeGlobalTimers(): boolean {
+  return (globalThis.setTimeout as { clock?: unknown }).clock !== undefined;
+}
+
+// Documents whose frame is on the host's timer (scheduleAnimationTick).
+const hostFrames = new Set<Document>();
+
+// Frames for running CSS animations and transitions run on the global timers as they are
+// when scheduled, so a test's fake timers advance them. Chromium's frames never run on a
+// fake clock, so while the global timers are fake, a frame due only to a style change,
+// with nothing running yet, runs on the host's timer: a test counting or advancing fake
+// timers doesn't see it (vi.getTimerCount(), vi.advanceTimersToNextTimer()). A style
+// read that starts a transition or animation before it fires moves it to the global
+// timers (styloReadStartedFrames). Timers are unreferenced: an infinite animation keeps
+// no process alive. A frame scheduled on fake timers that a test uninstalls before they
+// fire never runs. `due` frames (pending CSSAnimation or CSSTransition plays, events of
+// their finish() or cancel()) are then scheduled again on the current timers; others
+// wait.
 function scheduleAnimationTick(document: Document, due = false): void {
-  const setTimer = globalThis.setTimeout;
   const scheduled = animationTicks.get(document);
-  if (scheduled === setTimer || (scheduled !== undefined && !due)) {
+  if (scheduled !== undefined && !due) {
+    return;
+  }
+  // On real timers, every frame is on the global setTimeout.
+  const setTimer =
+    due ||
+    !fakeGlobalTimers() ||
+    (document._native as unknown as StyloBinding).styloNeedsAnimationTicks()
+      ? globalThis.setTimeout
+      : (hostSetTimeout as typeof globalThis.setTimeout);
+  if (scheduled === setTimer) {
     return;
   }
   animationTicks.set(document, setTimer);
+  if (setTimer === hostSetTimeout) {
+    hostFrames.add(document);
+  } else {
+    hostFrames.delete(document);
+  }
   const timer = setTimer(() => {
-    if (animationTicks.get(document) === setTimer) {
+    const current = animationTicks.get(document);
+    if (setTimer === hostSetTimeout) {
+      // Moved to the global timers by a style read: that frame runs instead.
+      if (current !== setTimer) {
+        return;
+      }
+      hostFrames.delete(document);
+    }
+    if (current === setTimer) {
       animationTicks.delete(document);
     }
     runAnimationTick(document, () => releaseDocumentTime(document));
   }, frameDelay) as unknown as { unref?(): void };
   timer?.unref?.();
+}
+
+/**
+ * After a style read restyled a document whose frame is on the host's timer: when the
+ * read started a transition or animation, the frame moves to the global timers, which
+ * may be a test's fake ones, as frames for running ones are.
+ */
+function styloReadStartedFrames(document: Document): void {
+  if ((document._native as unknown as StyloBinding).styloNeedsAnimationTicks()) {
+    scheduleAnimationTick(document, true);
+  }
 }
 
 /**

@@ -275,6 +275,8 @@ it("runs prefixed animation listeners for trusted events without unprefixed ones
     expect([childStyle.height, otherStyle.height]).toEqual(["0px", "0px"]);
     child.className = "anim";
     other.className = "anim";
+    // A style read starts them, so fake timers run their frames.
+    expect([childStyle.height, otherStyle.height]).toEqual(["0px", "0px"]);
     vi.advanceTimersByTime(50);
     // b has an unprefixed listener, so its prefixed listener and handler don't run.
     expect(events.sort()).toEqual([
@@ -309,6 +311,73 @@ it("keeps fake timers finite under an infinite CSS animation", () => {
     vi.advanceTimersByTime(125);
     // Its value still follows the timeline when read.
     expect(Number(style.opacity)).toBeCloseTo(0.75, 2);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("keeps frames for a style change that starts nothing off fake timers, as Chromium 158", async () => {
+  // Chromium's rendering frames never run on a test's fake clock (Element Web's
+  // useLatestResult tests count and advance timers after a render).
+  const realSetTimeout = globalThis.setTimeout;
+  vi.useFakeTimers();
+  try {
+    const window = new Window();
+    const { document } = window;
+    document.head.innerHTML =
+      "<style>#a { width: 100px; transition: width 100ms linear } #a.on { width: 200px }</style>";
+    document.body.innerHTML = '<div id="a"></div>';
+    const element = document.getElementById("a") as HTMLElement;
+    const events: string[] = [];
+    for (const type of ["transitionrun", "transitionend"]) {
+      element.addEventListener(type, () => events.push(type));
+    }
+    expect(window.getComputedStyle(element).width).toBe("100px");
+    document.body.append(document.createElement("div"));
+    expect(vi.getTimerCount()).toBe(0);
+    let fired = false;
+    setTimeout(() => (fired = true), 100);
+    vi.advanceTimersToNextTimer();
+    expect(fired).toBe(true);
+
+    // A transition a change starts without a style read starts at a real frame; its
+    // frames then run on the fake timers.
+    element.className = "on";
+    expect(vi.getTimerCount()).toBe(0);
+    await new Promise((resolve) => realSetTimeout(resolve, 40));
+    expect(events).toEqual(["transitionrun"]);
+    vi.advanceTimersByTime(150);
+    expect(events).toEqual(["transitionrun", "transitionend"]);
+    window.close();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("advances a transition a style read started with fake timers", () => {
+  vi.useFakeTimers();
+  try {
+    const window = new Window();
+    const { document } = window;
+    document.head.innerHTML = "<style>#a { width: 100px; transition: width 100ms linear }</style>";
+    document.body.innerHTML = '<div id="a"></div>';
+    const element = document.getElementById("a") as HTMLElement;
+    const events: string[] = [];
+    element.addEventListener("transitionend", () => events.push("transitionend"));
+    const style = window.getComputedStyle(element);
+    expect(style.width).toBe("100px");
+    element.style.width = "200px";
+    expect(style.width).toBe("100px");
+    // The read started the transition: its frame is on the fake timers.
+    expect(vi.getTimerCount()).toBe(1);
+    vi.advanceTimersByTime(50);
+    expect(style.width).toBe("150px");
+    // A change while it runs keeps its frames on the fake timers.
+    document.body.append(document.createElement("div"));
+    vi.advanceTimersByTime(100);
+    expect(events).toEqual(["transitionend"]);
+    expect(style.width).toBe("200px");
+    window.close();
   } finally {
     vi.useRealTimers();
   }
@@ -455,92 +524,86 @@ it("applies Web Animations effects in computed style", async () => {
   expect(style.getPropertyValue("translate")).toBe("-100px");
 });
 
-it("starts CSS animations and transitions without a style read", () => {
-  // Expected events recorded from Chromium 158 (research t251, c03; t255, AN03).
-  vi.useFakeTimers();
-  try {
-    const window = new Window({ width: 800, height: 600 });
-    const { document } = window;
-    const log: string[] = [];
-    for (const type of ["animationstart", "animationend", "transitionrun", "transitionend"]) {
-      document.addEventListener(type, (event) => {
-        const { propertyName, animationName } = event as Event & {
-          propertyName?: string;
-          animationName?: string;
-        };
-        log.push(`${type}:${(event.target as HTMLElement).id}:${animationName ?? propertyName}`);
-      });
-    }
-    const style = document.createElement("style");
-    style.textContent =
-      "@keyframes w { to { width: 100px } } .anim { animation: w 60ms linear } " +
-      ".tr { transition: opacity 60ms linear } .tr.on { opacity: 0.5 }";
-    document.head.append(style);
-    const add = (id: string, className: string) => {
-      const element = document.createElement("div");
-      element.id = id;
-      element.className = className;
-      document.body.append(element);
-      return element;
-    };
-    // Script-built sheet and element, never read.
-    add("a", "anim");
-    // A transition by class, in a later task.
-    const b = add("b", "tr");
-    vi.advanceTimersByTime(30);
-    b.classList.add("on");
-    vi.advanceTimersByTime(250);
-    expect(log).toEqual([
-      "animationstart:a:w",
-      "transitionrun:b:opacity",
-      "animationend:a:w",
-      "transitionend:b:opacity"
-    ]);
-
-    // An inline transition set in the task that changes the property.
-    log.length = 0;
-    const c = add("c", "");
-    vi.advanceTimersByTime(30);
-    c.style.setProperty("transition", "opacity 50ms linear");
-    c.style.opacity = "0";
-    vi.advanceTimersByTime(250);
-    expect(log).toEqual(["transitionrun:c:opacity", "transitionend:c:opacity"]);
-  } finally {
-    vi.useRealTimers();
+it("starts CSS animations and transitions without a style read", async () => {
+  // Expected events recorded from Chromium 158 (research t251, c03; t255, AN03). Frames
+  // for a style change that starts nothing yet run on real timers, as Chromium's do.
+  const window = new Window({ width: 800, height: 600 });
+  const { document } = window;
+  const log: string[] = [];
+  for (const type of ["animationstart", "animationend", "transitionrun", "transitionend"]) {
+    document.addEventListener(type, (event) => {
+      const { propertyName, animationName } = event as Event & {
+        propertyName?: string;
+        animationName?: string;
+      };
+      log.push(`${type}:${(event.target as HTMLElement).id}:${animationName ?? propertyName}`);
+    });
   }
+  const style = document.createElement("style");
+  style.textContent =
+    "@keyframes w { to { width: 100px } } .anim { animation: w 60ms linear } " +
+    ".tr { transition: opacity 60ms linear } .tr.on { opacity: 0.5 }";
+  document.head.append(style);
+  const add = (id: string, className: string) => {
+    const element = document.createElement("div");
+    element.id = id;
+    element.className = className;
+    document.body.append(element);
+    return element;
+  };
+  // Script-built sheet and element, never read.
+  add("a", "anim");
+  // A transition by class, in a later task.
+  const b = add("b", "tr");
+  await sleep(30);
+  b.classList.add("on");
+  await sleep(250);
+  expect(log).toEqual([
+    "animationstart:a:w",
+    "transitionrun:b:opacity",
+    "animationend:a:w",
+    "transitionend:b:opacity"
+  ]);
+
+  // An inline transition set in the task that changes the property.
+  log.length = 0;
+  const c = add("c", "");
+  await sleep(30);
+  c.style.setProperty("transition", "opacity 50ms linear");
+  c.style.opacity = "0";
+  await sleep(250);
+  expect(log).toEqual(["transitionrun:c:opacity", "transitionend:c:opacity"]);
+  window.close();
 });
 
-it("starts CSS transitions a CSSOM change causes without a style read", () => {
-  // Expected events recorded from Chromium 158 (research t251, c03 cases I and J).
-  vi.useFakeTimers();
-  try {
-    const window = new Window({ width: 800, height: 600 });
-    const { document } = window;
-    const style = document.createElement("style");
-    style.textContent = ".tr { transition: opacity 60ms linear }";
-    document.head.append(style);
-    const element = document.createElement("div");
-    element.className = "tr";
-    document.body.append(element);
-    const log: string[] = [];
-    element.addEventListener("transitionend", (event) =>
-      log.push(`${(event as Event & { propertyName: string }).propertyName}`)
-    );
-    expect(window.getComputedStyle(element).opacity).toBe("1");
-    vi.advanceTimersByTime(30);
-    (style as unknown as { sheet: CSSStyleSheet }).sheet.insertRule(".tr { opacity: 0.2 }", 1);
-    vi.advanceTimersByTime(250);
-    expect(log).toEqual(["opacity"]);
+it("starts CSS transitions a CSSOM change causes without a style read", async () => {
+  // Expected events recorded from Chromium 158 (research t251, c03 cases I and J), on real
+  // timers, as frames for a change that starts nothing yet run there.
+  const window = new Window({ width: 800, height: 600 });
+  const { document } = window;
+  const style = document.createElement("style");
+  style.textContent = ".tr { transition: opacity 60ms linear }";
+  document.head.append(style);
+  const element = document.createElement("div");
+  element.className = "tr";
+  document.body.append(element);
+  const log: string[] = [];
+  element.addEventListener("transitionend", (event) =>
+    log.push(`${(event as Event & { propertyName: string }).propertyName}`)
+  );
+  expect(window.getComputedStyle(element).opacity).toBe("1");
+  await sleep(30);
+  (style as unknown as { sheet: CSSStyleSheet }).sheet.insertRule(".tr { opacity: 0.2 }", 1);
+  await sleep(250);
+  expect(log).toEqual(["opacity"]);
 
-    const sheet = new window.CSSStyleSheet();
-    sheet.replaceSync(".tr { opacity: 0.6 }");
-    document.adoptedStyleSheets = [sheet];
-    vi.advanceTimersByTime(250);
-    expect(log).toEqual(["opacity", "opacity"]);
-    expect(window.getComputedStyle(element).opacity).toBe("0.6");
-  } finally {
-    vi.useRealTimers();
-  }
+  const sheet = new window.CSSStyleSheet();
+  sheet.replaceSync(".tr { opacity: 0.6 }");
+  document.adoptedStyleSheets = [sheet];
+  await sleep(250);
+  expect(log).toEqual(["opacity", "opacity"]);
+  expect(window.getComputedStyle(element).opacity).toBe("0.6");
+  window.close();
 });
 
 it("reads the end value of a transition or animation read only when it started", () => {
@@ -578,7 +641,8 @@ it("reads the end value of a transition or animation read only when it started",
   }
 });
 
-it("runs CSS animation frames while transitions run only when something observes them", () => {
+it("runs CSS animation frames while transitions run only when something observes them", async () => {
+  const realSetTimeout = globalThis.setTimeout;
   vi.useFakeTimers();
   try {
     const window = new Window({ width: 800, height: 600 });
@@ -591,9 +655,10 @@ it("runs CSS animation frames while transitions run only when something observes
     expect(style.opacity).toBe("1");
     const timers = vi.getTimerCount();
     element.classList.add("on");
-    // The change's frame starts the transition at that frame's time.
-    expect(vi.getTimerCount()).toBe(timers + 1);
-    vi.advanceTimersByTime(16);
+    // The change's frame, on real timers as it starts nothing yet, starts the transition
+    // at that frame's time.
+    expect(vi.getTimerCount()).toBe(timers);
+    await new Promise((resolve) => realSetTimeout(resolve, 40));
     // No listener, handler or getAnimations(): no more frames, and reads follow the timeline.
     expect(vi.getTimerCount()).toBe(timers);
     vi.advanceTimersByTime(50);
