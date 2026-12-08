@@ -46,10 +46,16 @@ export function typeTableWith<V>(
       return table;
     }
   }
-  if (table.length < FLAT_TABLE_KEYS * 2) {
-    // concat() allocates the exact length, where push() would make room for 17 more. The
-    // pair goes in an array, as concat() would spread a value that is an array.
-    return table.concat([type, value]);
+  const length = table.length;
+  if (length < FLAT_TABLE_KEYS * 2) {
+    // A copy of the exact length, where push() would make room for 17 more.
+    const grown = new Array<string | V>(length + 2);
+    for (let index = 0; index < length; index++) {
+      grown[index] = table[index];
+    }
+    grown[length] = type;
+    grown[length + 1] = value;
+    return grown;
   }
   return typeTableAsMap(table).set(type, value);
 }
