@@ -79,6 +79,19 @@ export class DOMImplementation {
   }
 }
 
+/**
+ * `Document.parseHTMLUnsafe()`: a new HTML document without a browsing context, parsed
+ * from `html` with declarative shadow roots attached and scripting disabled.
+ */
+export function parseHTMLUnsafeDocument(html: string): Document {
+  const document = createDetachedDocument();
+  document._withoutBrowsingContext = true;
+  document._native.disableScripting();
+  document._native.allowDeclarativeShadowRoots();
+  document._replaceWithHtml(html);
+  return document;
+}
+
 function createDetachedDocument(): Document {
   const document = new Window().document;
   Object.defineProperty(document, "defaultView", {

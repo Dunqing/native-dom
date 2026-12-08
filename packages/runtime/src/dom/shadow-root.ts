@@ -19,7 +19,8 @@ import type { Node } from "./node.js";
 import type { Document } from "./document.js";
 import type { Element } from "./element.js";
 import { DocumentFragment } from "./document-fragment.js";
-import { markupFromNullable } from "../html-fragment.js";
+import { fragmentFromHtml, markupFromNullable } from "../html-fragment.js";
+import { serializeChildHTMLWithShadowRoots } from "./serialization.js";
 
 export interface ShadowRootInit {
   clonable?: boolean;
@@ -275,8 +276,17 @@ export class ShadowRoot extends DocumentFragment {
     return animationsOf(this._document, (target) => this.contains(target as unknown as Node));
   }
 
+  /** Replaces the children with `html` parsed in the host's context, declarative shadow roots included. */
   setHTMLUnsafe(html: string): void {
-    this.innerHTML = String(html);
+    this.replaceChildren(
+      fragmentFromHtml(this._document, String(html), this.#host._nativeId, true)
+    );
+  }
+
+  getHTML(options: { serializableShadowRoots?: boolean; shadowRoots?: ShadowRoot[] } = {}): string {
+    return options.serializableShadowRoots || (options.shadowRoots?.length ?? 0) > 0
+      ? serializeChildHTMLWithShadowRoots(this, options)
+      : this.innerHTML;
   }
 
   cloneNode(_subtree?: boolean): never {

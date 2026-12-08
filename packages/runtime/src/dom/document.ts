@@ -34,7 +34,7 @@ import {
 import { customElementsDefined } from "../custom-element-definitions.js";
 import { markCustomElementCandidateSubtree } from "../custom-element-candidates.js";
 import { type CookieEntry, cookieKey, parseDocumentCookie } from "../platform/cookies.js";
-import { DOMImplementation } from "../document-io.js";
+import { DOMImplementation, parseHTMLUnsafeDocument } from "../document-io.js";
 import { resolveUrlAgainst } from "../dom-utils.js";
 import { adoptNodeIntoDocument } from "../document-node-helpers.js";
 import { DOMException } from "../errors.js";
@@ -1199,6 +1199,20 @@ export class Document extends Node {
     filter: NodeFilterCallback | null = null
   ): NodeIterator {
     return new NodeIterator(root, whatToShow, filter);
+  }
+
+  /**
+   * A new HTML document parsed from `html` with declarative shadow roots attached and no
+   * scripting, as Chromium's `Document.parseHTMLUnsafe()`. Like DOMParser's, it has no
+   * browsing context.
+   */
+  static parseHTMLUnsafe(html: string): Document {
+    if (arguments.length < 1) {
+      throw new TypeError(
+        "Failed to execute 'parseHTMLUnsafe' on 'Document': 1 argument required, but only 0 present."
+      );
+    }
+    return parseHTMLUnsafeDocument(String(html));
   }
 
   importNode<T extends Node>(node: T, subtree = false): T {

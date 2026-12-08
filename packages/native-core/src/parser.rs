@@ -228,6 +228,9 @@ pub struct FragmentContext {
     /// False when the parsed nodes go into an inert document: a template's contents, or
     /// below one. Scripting also needs the document's own flag.
     scripting: bool,
+    /// Whether `<template shadowrootmode>` attaches a shadow root, as `setHTMLUnsafe()`'s
+    /// parse allows and `innerHTML`'s does not.
+    declarative_shadow_roots: bool,
 }
 
 impl FragmentContext {
@@ -259,7 +262,14 @@ impl FragmentContext {
             attributes,
             form: None,
             scripting: true,
+            declarative_shadow_roots: false,
         }
+    }
+
+    /// This context with declarative shadow roots allowed (`setHTMLUnsafe()`).
+    pub fn with_declarative_shadow_roots(mut self, allowed: bool) -> Self {
+        self.declarative_shadow_roots = allowed;
+        self
     }
 
     /// The context `node` gives a fragment parse: the element itself, in its namespace.
@@ -375,7 +385,7 @@ fn parse_fragment_into(
     // tokenizer's state in a `noscript` context.
     let scripting = context.scripting && store.scripting;
     let options = parse_options(scripting, store.quirks_mode);
-    let sink = HtmlSink::for_fragment(store, parent);
+    let sink = HtmlSink::for_fragment(store, parent, context.declarative_shadow_roots);
     let context_element = create_element(&sink, context.name, context.attributes);
     let output =
         parse_fragment_for_element(sink, options, context_element, scripting, context.form)

@@ -177,6 +177,9 @@ pub struct DocumentStore {
     /// The parser reads `<noscript>` contents as text and the serializer writes them
     /// unescaped only when it's true, and never inside template contents.
     pub(crate) scripting: bool,
+    /// Whether a whole-document parse attaches declarative shadow roots without scripting:
+    /// `Document.parseHTMLUnsafe()`'s document allows them, `DOMParser`'s does not.
+    pub(crate) allows_declarative_shadow_roots: bool,
     /// Form owners the parser set that aren't the control's nearest form ancestor (a
     /// `<form>` in a table, or misnested end tags), by control. Each entry holds until a
     /// removal separates the control from the form or the control's `form` attribute
@@ -366,6 +369,7 @@ impl DocumentStore {
             is_html_document: true,
             quirks_mode: false,
             scripting: true,
+            allows_declarative_shadow_roots: false,
             parser_form_owners: FxHashMap::default(),
             declarative_shadow_roots: Vec::new(),
             content_language: None,
@@ -443,6 +447,7 @@ impl DocumentStore {
             is_html_document: true,
             quirks_mode: false,
             scripting: true,
+            allows_declarative_shadow_roots: false,
             parser_form_owners: FxHashMap::default(),
             declarative_shadow_roots: Vec::new(),
             content_language: None,

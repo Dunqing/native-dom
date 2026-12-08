@@ -38,6 +38,8 @@ pub(super) struct HtmlSink<'store> {
     error: RefCell<Option<StoreError>>,
     /// Whether this is a fragment parse, which sets no parser form owners (Chromium).
     fragment: bool,
+    /// Whether a fragment parse attaches declarative shadow roots (`setHTMLUnsafe()`).
+    fragment_declarative_shadow_roots: bool,
     /// The `selectedcontent` elements this parse created, filled at the end.
     selectedcontents: RefCell<Vec<NodeId>>,
     /// The `shadowrootmode` value of the template start tag being processed, when
@@ -84,15 +86,21 @@ impl<'store> HtmlSink<'store> {
             has_ignored_nodes: Cell::new(false),
             error: RefCell::new(None),
             fragment: false,
+            fragment_declarative_shadow_roots: false,
             selectedcontents: RefCell::default(),
             shadow_root_mode_original: RefCell::new(None),
         }
     }
 
     /// A sink for a fragment parse.
-    pub(super) fn for_fragment(store: &'store mut DocumentStore, parent: NodeId) -> Self {
+    pub(super) fn for_fragment(
+        store: &'store mut DocumentStore,
+        parent: NodeId,
+        declarative_shadow_roots: bool,
+    ) -> Self {
         Self {
             fragment: true,
+            fragment_declarative_shadow_roots: declarative_shadow_roots,
             ..Self::new(store, parent)
         }
     }
@@ -802,9 +810,15 @@ impl TreeSink for HtmlSink<'_> {
     }
 
     /// Declarative shadow roots attach in whole-document parses of documents with
-    /// scripting (not `DOMParser`'s), never in fragment parses (`innerHTML`).
+    /// scripting or that allow them (`parseHTMLUnsafe()`, not `DOMParser`), and in fragment parses that allow them
+    /// (`setHTMLUnsafe()`, not `innerHTML`).
     fn allow_declarative_shadow_roots(&self, _intended_parent: &Self::Handle) -> bool {
-        !self.fragment && self.store().scripting
+        if self.fragment {
+            self.fragment_declarative_shadow_roots
+        } else {
+            let store = self.store();
+            store.scripting || store.allows_declarative_shadow_roots
+        }
     }
 
     /// Attaches a shadow root to `host` for a `<template shadowrootmode>`, whose contents

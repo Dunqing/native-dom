@@ -15,16 +15,22 @@ export function markupFromNullable(value: unknown): string {
  * Parses `html` into a new fragment in the context of element `contextId`, as
  * insertAdjacentHTML, the outerHTML setter and createContextualFragment do: the element in
  * its namespace, or a `body` element when null, not an element, or an HTML `html` element.
+ * With `declarativeShadowRoots`, `<template shadowrootmode>` attaches a shadow root, as
+ * setHTMLUnsafe()'s parse does.
  */
 export function fragmentFromHtml(
   document: Document,
   html: string,
-  contextId: NodeId | null = null
+  contextId: NodeId | null = null,
+  declarativeShadowRoots = false
 ): DocumentFragment {
   const namespace = contextId === null ? undefined : document._fragmentContextNamespace(contextId);
   const fragment = document._wrap(
-    document._native.createHtmlFragment(html, contextId, namespace)
+    document._native.createHtmlFragment(html, contextId, namespace, declarativeShadowRoots)
   ) as DocumentFragment;
+  if (declarativeShadowRoots) {
+    document._adoptDeclarativeShadowRoots();
+  }
   if (namespace !== undefined) {
     document._recordParsedOtherNamespaces(fragment._nativeId, namespace);
   }

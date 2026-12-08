@@ -160,12 +160,15 @@ impl NativeDocument {
     /// Parses `html` into a new fragment in the context of element `context_id` (see
     /// `FragmentContext::for_node`; a `body` element when absent). `context_namespace` is
     /// the namespace URI of a context outside HTML, SVG and MathML (empty: no namespace).
+    /// With `declarative_shadow_roots`, `<template shadowrootmode>` attaches shadow roots
+    /// (`setHTMLUnsafe()`), which `take_declarative_shadow_roots` then lists.
     pub fn create_html_fragment(
         &mut self,
         env: Env,
         #[napi(ts_arg_type = "string")] html: StrArg,
         context_id: Option<i64>,
         context_namespace: Option<String>,
+        declarative_shadow_roots: Option<bool>,
     ) -> Result<i64> {
         self.reclaim_detached(&env);
         let context = match context_id {
@@ -177,7 +180,8 @@ impl NativeDocument {
             )
             .map_err(to_napi_error)?,
             None => FragmentContext::html("body"),
-        };
+        }
+        .with_declarative_shadow_roots(declarative_shadow_roots.unwrap_or(false));
         let id = create_html_fragment(&mut self.store, &html, context).map_err(to_napi_error)?;
         self.store.note_created(id);
         Ok(encode_node_id(id))

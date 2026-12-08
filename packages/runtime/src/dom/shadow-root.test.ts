@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vite-plus/test";
-import { HTMLElement, ShadowRoot, Window, type ShadowRootInit } from "../index.js";
+import {
+  type Document,
+  type Element,
+  HTMLElement,
+  ShadowRoot,
+  Window,
+  type ShadowRootInit
+} from "../index.js";
 
 it("supports basic shadow roots", () => {
   const window = new Window();
@@ -145,4 +152,37 @@ describe("duplicate shadow roots and definitions", () => {
       expect.objectContaining({ name: "NotSupportedError" })
     );
   });
+});
+
+it("parses declarative shadow roots in setHTMLUnsafe and parseHTMLUnsafe, and serializes with ShadowRoot.getHTML, as Chromium does", () => {
+  const window = new Window();
+  const { document } = window;
+  const element = document.createElement("div");
+  element.innerHTML = "<p>old</p>";
+  element.setHTMLUnsafe(
+    "<x-h><template shadowrootmode=open><b>s</b></template><u></u></x-h><template shadowrootmode=open></template>x"
+  );
+  const host = element.firstChild as Element;
+  expect(host.shadowRoot?.innerHTML).toBe("<b>s</b>");
+  expect(host.innerHTML).toBe("<u></u>");
+  // The element itself is the top of the parse: its template stays a template.
+  expect(element.childNodes.length).toBe(3);
+
+  const root = document.createElement("div").attachShadow({ mode: "open" });
+  root.setHTMLUnsafe("<x-h><template shadowrootmode=open><i>i</i></template></x-h>");
+  expect((root.firstChild as Element).shadowRoot?.innerHTML).toBe("<i>i</i>");
+  const inner = (root.firstChild as Element).shadowRoot!;
+  expect(root.getHTML()).toBe("<x-h></x-h>");
+  expect(root.getHTML({ shadowRoots: [inner] })).toBe(
+    '<x-h><template shadowrootmode="open"><i>i</i></template></x-h>'
+  );
+
+  const parsed = (
+    window.Document as unknown as { parseHTMLUnsafe(html: string): Document }
+  ).parseHTMLUnsafe(
+    "<div id=h><template shadowrootmode=open><b>s</b></template></div><noscript><i>n</i></noscript>"
+  );
+  expect(parsed.getElementById("h")?.shadowRoot?.innerHTML).toBe("<b>s</b>");
+  expect(parsed.querySelector("noscript")?.innerHTML).toBe("<i>n</i>");
+  expect(parsed.defaultView).toBeNull();
 });

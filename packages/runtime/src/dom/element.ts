@@ -438,6 +438,11 @@ export class Element extends Node {
       : this.innerHTML;
   }
 
+  /** Replaces the children with `html` parsed in this element's context, declarative shadow roots included. */
+  setHTMLUnsafe(html: string): void {
+    this.replaceChildren(fragmentFromHtml(this._document, String(html), this._id, true));
+  }
+
   getHTML(options: { serializableShadowRoots?: boolean; shadowRoots?: ShadowRoot[] } = {}): string {
     return options.serializableShadowRoots || (options.shadowRoots?.length ?? 0) > 0
       ? serializeChildHTMLWithShadowRoots(this, options)

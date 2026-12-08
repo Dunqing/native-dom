@@ -76,6 +76,13 @@ impl NativeDocument {
         self.store.scripting = false;
     }
 
+    /// Lets later whole-document parses attach declarative shadow roots without scripting,
+    /// as `Document.parseHTMLUnsafe()`'s document does.
+    #[napi]
+    pub fn allow_declarative_shadow_roots(&mut self) {
+        self.store.allows_declarative_shadow_roots = true;
+    }
+
     #[napi]
     pub fn is_scripting_enabled(&self) -> bool {
         self.store.scripting

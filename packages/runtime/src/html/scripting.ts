@@ -13,7 +13,7 @@ import { resolveElementUrl } from "../dom-utils.js";
 import { defineEventHandlerAttributes, type Event } from "../events/event.js";
 import { VALID_REFERRER_POLICIES } from "../html-constants.js";
 import { toggleBooleanAttribute } from "../html-helpers.js";
-import { markupFromNullable } from "../html-fragment.js";
+import { fragmentFromHtml, markupFromNullable } from "../html-fragment.js";
 import type { NodeId } from "../node-id.js";
 import { clearManualSlotAssignment, manualSlotForNode, setManualSlotAssignment } from "../slots.js";
 
@@ -249,6 +249,11 @@ export class HTMLTemplateElement extends HTMLElement {
 
   getInnerHTML(_options?: { includeShadowRoots?: boolean }): string {
     return this.innerHTML;
+  }
+
+  /** As on other elements, but into the template's contents. */
+  setHTMLUnsafe(html: string): void {
+    this.#content.replaceChildren(fragmentFromHtml(this._document, String(html), this._id, true));
   }
 
   getHTML(_options?: { serializableShadowRoots?: boolean; shadowRoots?: ShadowRoot[] }): string {
