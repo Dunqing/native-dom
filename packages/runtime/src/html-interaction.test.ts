@@ -1306,6 +1306,50 @@ describe("focusing elements that are not rendered", () => {
     hook({ type: "tab", shift: true });
     expect((document.activeElement as unknown as { id: string }).id).toBe("h");
   });
+
+  // native-core picks the elements Tab looks at (focusScopeCandidates); each kind it
+  // must not miss, in light trees, shadow trees and slots.
+  it("finds every kind of tab stop, in shadow trees and slots too", () => {
+    const window = new Window();
+    const document = window.document;
+    document.body.innerHTML =
+      `<div><span id=a tabindex=0>a</span><a id=nohref>x</a><a id=b href=#>b</a></div>` +
+      `<svg><a id=c href=#><text>c</text></a><g id=d tabindex=0></g></svg>` +
+      `<math><mi id=e tabindex=0>e</mi></math>` +
+      `<div id=f contenteditable><p id=inner contenteditable>f</p></div>` +
+      `<details><summary id=g>g</summary><summary id=second>s</summary></details>` +
+      `<div id=host><textarea id=i></textarea></div>` +
+      `<input type=hidden id=hidden><audio id=j controls></audio><video id=nocontrols></video>`;
+    // A prefixed name: native-core keeps the qualified name, `svg:a`.
+    const prefixed = document.createElementNS("http://www.w3.org/2000/svg", "svg:a");
+    prefixed.id = "p";
+    prefixed.setAttribute("href", "#");
+    document.getElementById("d")!.after(prefixed);
+    const host = document.getElementById("host")!;
+    const shadow = host.attachShadow({ mode: "open" });
+    shadow.innerHTML = `<button id=h1>h1</button><slot></slot><select id=h2></select>`;
+    const hook = (window as unknown as Record<symbol, (input: object) => unknown>)[
+      Symbol.for("nativeDom.userInput")
+    ].bind(window);
+    const order: string[] = [];
+    for (let i = 0; i < 13; i++) {
+      hook({ type: "tab", shift: false });
+      const active = document.activeElement as unknown as {
+        id: string;
+        localName: string;
+        shadowRoot: ShadowRoot | null;
+      };
+      const inner = active.shadowRoot?.activeElement as { id: string } | null | undefined;
+      order.push(inner?.id ?? (active.id || active.localName));
+    }
+    expect(order).toEqual(["a", "b", "c", "d", "p", "e", "f", "g", "h1", "i", "h2", "j", "body"]);
+
+    // In designMode every element is editable: the document's root is the editing host.
+    document.designMode = "on";
+    (document.activeElement as unknown as { blur(): void }).blur();
+    hook({ type: "tab", shift: false });
+    expect((document.activeElement as unknown as { localName: string }).localName).toBe("html");
+  });
 });
 
 // Chromium 158 reads the attributes, not the properties, which tests replace (Base UI's

@@ -300,6 +300,30 @@ impl NativeDocument {
             .collect()
     }
 
+    /// The elements of the inclusive subtrees of `root_ids` that sequential focus
+    /// navigation looks at, in tree order (see `DocumentStore::focus_scope_candidates`):
+    /// one call instead of a walk over every element.
+    #[napi]
+    pub fn focus_scope_candidates(&mut self, root_ids: Vec<i64>, version: f64) -> Result<Vec<i64>> {
+        let roots = root_ids
+            .into_iter()
+            .map(decode_node_id)
+            .collect::<Result<Vec<_>>>()?;
+        let mut out = Vec::new();
+        #[cfg(feature = "stylo")]
+        if let Some(engine) = self.stylo.as_mut() {
+            engine.flush(&mut self.store, version);
+            let engine = &*engine;
+            self.store
+                .focus_scope_candidates(&roots, |id| engine.scrolls_by_user(id), &mut out);
+            return Ok(out.into_iter().map(encode_node_id).collect());
+        }
+        let _ = version;
+        self.store
+            .focus_scope_candidates(&roots, |_| false, &mut out);
+        Ok(out.into_iter().map(encode_node_id).collect())
+    }
+
     /// The focused node and the shadow hosts through which focus is retargeted.
     #[napi]
     pub fn set_selector_focus(&mut self, ids: Vec<i64>) -> Result<()> {

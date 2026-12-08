@@ -13,6 +13,7 @@ pub(crate) type NodeIndex = FxHashMap<CompactString, IndexList>;
 pub(crate) type IndexList = smallvec::SmallVec<[NodeId; 2]>;
 
 mod attributes;
+mod focus;
 mod language;
 mod lifetime;
 mod link_mirror;

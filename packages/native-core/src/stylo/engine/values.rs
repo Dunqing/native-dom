@@ -153,6 +153,29 @@ impl StyleEngine {
         style
     }
 
+    /// Whether `id`'s computed `overflow-x` or `overflow-y` is `auto` or `scroll`, the
+    /// styles a keyboard-focusable scroller needs (the runtime checks that it overflows).
+    /// Only the traversal's styles are read: an element it left unstyled is in a
+    /// `display: none` subtree, has no box and doesn't scroll, so nothing is resolved
+    /// on demand for it.
+    pub fn scrolls_by_user(&self, id: NodeId) -> bool {
+        use style::computed_values::overflow_x::T as Overflow;
+        let Some(entry) = self.nodes.get(id.index()).and_then(|e| e.as_deref()) else {
+            return false;
+        };
+        if entry.id != id {
+            return false;
+        }
+        let Some(data) = entry.el.as_deref().and_then(|sty| sty.element_data()) else {
+            return false;
+        };
+        data.styles.get_primary().is_some_and(|styles| {
+            let scrolls = |o| matches!(o, Overflow::Auto | Overflow::Scroll);
+            let styles = styles.get_box();
+            scrolls(styles.overflow_x) || scrolls(styles.overflow_y)
+        })
+    }
+
     /// checkVisibility()'s style checks for `id`, walking the flat tree in one call:
     /// false for `display: contents` on it or `display: none` on it or an ancestor (when
     /// `check_display`, i.e. without layout boxes), `content-visibility: hidden` on an

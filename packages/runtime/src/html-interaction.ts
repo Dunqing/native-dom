@@ -1,6 +1,6 @@
 import { getAttributeOf, hasAttributeOf } from "./attribute-access.js";
 import { isShadowIncludingInclusiveAncestor } from "./dom-utils.js";
-import { isContentEditableElement } from "./html-helpers.js";
+import { designModeDocuments, isContentEditableElement } from "./html-helpers.js";
 import { Event, trustedEvent } from "./events/event.js";
 import { FocusEvent } from "./events/ui-events.js";
 import { HAPPY_DOM_API } from "./internal-symbols.js";
@@ -1042,22 +1042,59 @@ interface ScopeEntry {
  * the slots they're assigned to, not here).
  */
 function collectScope(nodes: Iterable<Node>, entries: ScopeEntry[]): void {
-  for (const node of nodes) {
-    if (node.nodeType !== 1) {
-      continue;
-    }
-    const element = node as Element;
+  for (const element of scopeCandidates(nodes)) {
     const tabIndex = sequentialTabIndex(element);
     if (shadowRootOf(element) || isScopeSlot(element)) {
       if (tabIndex === null || tabIndex >= 0) {
         entries.push({ element, tabIndex: tabIndex ?? 0 });
       }
-      continue;
-    }
-    if (tabIndex !== null && tabIndex >= 0) {
+    } else if (tabIndex !== null && tabIndex >= 0) {
       entries.push({ element, tabIndex });
     }
-    collectScope(element.childNodes, entries);
+  }
+}
+
+/**
+ * The elements of `nodes`' inclusive subtrees that collectScope checks, in tree order:
+ * the hosts and slots that open scopes of their own (whose subtrees are left out) and the
+ * elements that can have a sequential tabindex. native-core picks them in one call from
+ * their names, attributes and overflow styles, instead of a walk over every element's
+ * wrapper. In designMode every element is editable, so the walk checks them all.
+ */
+function scopeCandidates(nodes: Iterable<Node>): Element[] {
+  const list = [...nodes];
+  const document = list[0]?.ownerDocument;
+  if (!document) {
+    return [];
+  }
+  if (designModeDocuments.has(document)) {
+    const all: Element[] = [];
+    walkScope(list, all);
+    return all;
+  }
+  // The style syncs getComputedStyle makes (focus, form controls) before native-core
+  // reads overflow styles.
+  const root = document.documentElement;
+  if (root) {
+    computedStyleFor(root);
+  }
+  const ids = document._native.focusScopeCandidates(
+    list.map((node) => node._nativeId),
+    document._styleVersion()
+  );
+  return ids.map((id) => document._wrap(id) as Element);
+}
+
+function walkScope(nodes: Iterable<Node>, out: Element[]): void {
+  for (const node of nodes) {
+    if (node.nodeType !== 1) {
+      continue;
+    }
+    const element = node as Element;
+    out.push(element);
+    if (!shadowRootOf(element) && !isScopeSlot(element)) {
+      walkScope(element.childNodes, out);
+    }
   }
 }
 
