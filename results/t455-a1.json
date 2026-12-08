@@ -1,0 +1,56 @@
+{
+  "task": "t455",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "c537a38",
+  "reviewed": {
+    "t330": "b8a727e..cf349bf (17 commits)",
+    "t338": "8e20310..7236312 (6 commits)",
+    "t432": "f867cd1..f7f2d65 (4 commits)"
+  },
+  "gate": "Full AGENTS.md gate passed once on main c537a38: cargo fmt --check, pnpm -w check, typecheck, test (runtime 893 + 71 skipped without layout; vitest 187, jest-env 26, vitest-env 75, others pass), build, pack:js:check, test:consumer, layout debug build + package tests (runtime 964/964 with layout). Native-core jobs not rerun (review of runtime-heavy diffs; t330's 97ee8ef native-core change was gated by its fix).",
+  "summary": "Differential probes (Playwright Chromium vs native-dom main c537a38, 120 probes over the three fixes' claims and their interactions): t330 forms/focus claims (FM03-FM25, form.elements tree order, select.options, disabled span focus, focus handler rechecks), t338 (getAttributeNS(null), handler content attribute scope/evt/syntax errors/prop-vs-attr, activation from SVG/text/nested nodes in button/label/link, non-bubbling and non-MouseEvent clicks, composed path cache after attachShadow/moves/templates) and t432 (:checked/:default/:target/:placeholder-shown/willValidate/validity rows, execCommand insertParagraph/insertLineBreak/insertHTML/selectAll/delete/undo, queryCommandEnabled copy/cut) all match Chromium, and no cross-fix interaction differed (label/button/link activation with t330's label forwarding and non-primary clicks, form-owner handler scope with form=). Four findings: one must-fix (t330's blur-on-move misses append()/replaceChildren()), three minor (designMode cache staleness new in t432, input.size=0 IndexSizeError missed by t330, pre-existing body window-reflecting handlers). Known not-done items (named colors in color inputs, autofocus, option insertion order) were left out as already recorded by the fixes.",
+  "findings": [
+    {
+      "id": "t455-F1",
+      "title": "append() and replaceChildren() keep focus on a moved focused element (t330's blur-on-move misses their native fast path)",
+      "severity": "must-fix (gap in t330 b033b85's claim; the fast path predates it)",
+      "file": "packages/runtime/src/dom/node.ts:644-671 (#append fast path via _native.appendChildren) and :1207-1236 (#replaceChildren fast path); blurMovedFocus is only called from appendChild/insertBefore/replaceChild",
+      "repro": "<div id=a><input id=i></div><div id=b></div>; i.focus(); i.addEventListener('blur',...); b.append(i) -> native-dom activeElement i, no blur. Same for b.append(a) (ancestor), b.append(i,'x'), b.replaceChildren(i). b.appendChild(i), insertBefore, prepend, before/after, insertAdjacentElement already blur. Also document.createElement('div').append(i) (removal into a detached node) clears activeElement but fires no blur event. Only without MutationObservers/custom element definitions (the slow path goes through _appendChild).",
+      "chromium": "Chromium 158: activeElement becomes body and blur (then focusout) fires while the element is still connected, for append, replaceChildren and append into a detached node alike."
+    },
+    {
+      "id": "t455-F2",
+      "title": "Toggling document.designMode leaves matches(':read-write') and computed styles stale",
+      "severity": "minor (new in t432 f867cd1, which added designMode)",
+      "file": "packages/runtime/src/dom/document.ts:655-669 (set designMode calls _native.setDesignMode but doesn't bump the mutation/style version, so cached matches() and getComputedStyle results survive)",
+      "repro": "<style>:read-write{width:9px}</style><p id=p>y</p>: p.matches(':read-write') (false); document.designMode='on'; p.matches(':read-write') -> false (querySelectorAll(':read-write') is right). Reverse: designMode on, read, off -> still true. getComputedStyle(p).width read before 'off' stays 9px after it.",
+      "chromium": "matches() and computed style follow designMode immediately: [false,true,...,false]; width 9px only while on."
+    },
+    {
+      "id": "t455-F3",
+      "title": "input.size = 0 doesn't throw IndexSizeError",
+      "severity": "minor (t330 908f2b9 reflected input.size but left this out)",
+      "file": "packages/runtime/src/html/forms.ts:387-389 (set size uses positiveWithFallbackAttributeValue)",
+      "repro": "<input id=i>; i.size=0 -> no throw, size 20. i.size=-1 -> 20 (matches), 5 -> 5.",
+      "chromium": "i.size=0 throws IndexSizeError (unsigned long limited to only positive numbers); textarea.maxLength=-2 already throws in native-dom."
+    },
+    {
+      "id": "t455-F4",
+      "title": "<body>'s window-reflecting event handlers aren't forwarded to the window",
+      "severity": "minor, pre-existing (EV04 area; t338's handler rewrite didn't cover it)",
+      "file": "packages/runtime/src/html/sections.ts:8-25 (HTMLBodyElement declares onafterprint..onunload, onerror/onload/onfocus etc.) and events/event.ts handler attribute lookup (per target)",
+      "repro": "document.body.setAttribute('onmessage','window.__m=1'); window.dispatchEvent(new MessageEvent('message')) -> not run; typeof window.onerror/onhashchange/onload/onfocus/onpopstate after setting body attributes -> 'object' (null). document.body.onhashchange=f -> window.onhashchange !== f; window.onpopstate=g -> document.body.onpopstate !== g. DOMParser document's body.onhashchange from markup -> a function. A body onerror attribute also needs the OnErrorEventHandler parameters (event, source, lineno, colno, error).",
+      "chromium": "Body's onblur/onerror/onfocus/onload/onresize/onscroll and the WindowEventHandlers set and read the window's handlers (window.onX === body.onX, content attribute handlers run for window events with arguments.length 5 for error); a document without a browsing context returns null."
+    }
+  ],
+  "gotchas": [
+    "Differential probes: a node script that runs each probe with register({html,url}) / unregister() from packages/runtime/dist/register.js against page.setContent in Playwright Chromium, with each id= declared as a const, covered 120 probes in seconds; scratch only (not on the board).",
+    "Running probes while the gate runs fails mid-way when pnpm -w check/test replace the binding ('Cannot find native binding'); probe between steps or after the gate.",
+    "The worker prompt for t455 says status landed with findings; the task brief's older text says blocked. Followed the worker prompt."
+  ],
+  "follow_ups": [
+    "F1 is a small fix (call blurMovedFocus/blurRemovedFocus for each moved node before the native appendChildren/replaceChildren fast paths) with a regression test next to b033b85's.",
+    "F2: bump the mutation version in set designMode, regression test reading matches()/getComputedStyle before the toggle."
+  ]
+}
