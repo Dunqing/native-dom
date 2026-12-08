@@ -200,6 +200,10 @@ export class HTMLElement extends Element {
       return;
     }
     const defined = definitionForConstructor(new.target);
+    // HTML's [HTMLConstructor]: only a defined custom element's constructor may run it.
+    if (defined === undefined) {
+      throw new TypeError("Illegal constructor");
+    }
     const construction = currentCustomElementConstruction();
     if (construction && construction.definition === defined?.definition) {
       if (construction.element === null) {

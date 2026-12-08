@@ -801,3 +801,27 @@ describe("argument checks (WebIDL, as Chromium)", () => {
     expect(() => text.splitText!()).toThrow(typeError);
   });
 });
+
+it("throws Illegal constructor for interfaces only the runtime makes, as Chromium", () => {
+  const window = new Window({ html: "<!DOCTYPE html><body></body>" });
+  const illegal = expect.objectContaining({ name: "TypeError", message: "Illegal constructor" });
+  const construct =
+    (ctor: unknown, ...args: unknown[]) =>
+    () =>
+      new (ctor as new (...args: unknown[]) => unknown)(...args);
+  expect(construct(window.HTMLElement)).toThrow(illegal);
+  expect(construct(window.HTMLDivElement)).toThrow(illegal);
+  class Unregistered extends window.HTMLElement {}
+  expect(construct(Unregistered)).toThrow(illegal);
+  expect(construct(window.DocumentType)).toThrow(illegal);
+  expect(construct(window.Attr)).toThrow(illegal);
+  expect(construct(window.DOMTokenList)).toThrow(illegal);
+  expect(construct(window.ProcessingInstruction, "a", "b")).toThrow(illegal);
+  expect(
+    construct(window.CanvasRenderingContext2D, window.document.createElement("canvas"))
+  ).toThrow(illegal);
+  class Defined extends window.HTMLElement {}
+  window.customElements.define("x-defined", Defined);
+  expect(new Defined().localName).toBe("x-defined");
+  expect(new window.Text("x").data).toBe("x");
+});

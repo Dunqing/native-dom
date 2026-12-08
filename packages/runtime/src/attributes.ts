@@ -41,9 +41,14 @@ export class DOMTokenList {
     maybeSupportedTokens?: string[]
   ) {
     const usingHappyDomInternalSignature = typeof attributeNameOrElement !== "string";
-    this.#element = (
-      usingHappyDomInternalSignature ? attributeNameOrElement : elementOrIllegalConstructorSymbol
-    ) as Element;
+    const element = usingHappyDomInternalSignature
+      ? attributeNameOrElement
+      : elementOrIllegalConstructorSymbol;
+    // Only an element's token list attributes make one, as in Chromium.
+    if (typeof (element as { _nativeId?: unknown } | null)?._nativeId !== "number") {
+      throw new TypeError("Illegal constructor");
+    }
+    this.#element = element as Element;
     this.#attributeName = (
       usingHappyDomInternalSignature ? supportedTokensOrAttributeName : attributeNameOrElement
     ) as string;

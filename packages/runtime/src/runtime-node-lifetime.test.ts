@@ -803,13 +803,14 @@ type FillMode = "none" | "forwards";
 describe("wrappers that outlive their node", () => {
   type WithExpando = { expando?: unknown };
 
-  it("keeps the wrapper new Text(), new Comment() and new ProcessingInstruction() make", () => {
+  it("keeps the wrapper new Text() and new Comment() make", () => {
     const window = new Window("<!DOCTYPE html><body>");
     const { document } = window;
     const host = document.body.appendChild(document.createElement("div"));
     const text = new window.Text("x") as InstanceType<typeof window.Text> & WithExpando;
     const comment = new window.Comment("y");
-    const instruction = new window.ProcessingInstruction("t", "z");
+    // ProcessingInstruction has no constructor (Chromium); createProcessingInstruction's.
+    const instruction = document.createProcessingInstruction("t", "z");
     text.expando = 1;
     host.append(text, comment, instruction);
     expect(host.firstChild).toBe(text);
@@ -831,7 +832,7 @@ describe("wrappers that outlive their node", () => {
     const text = new window.Text("x");
     expect(text.ownerDocument).toBe(window.document);
     expect(new window.Comment("y").ownerDocument).toBe(window.document);
-    expect(new window.ProcessingInstruction("t", "").ownerDocument).toBe(window.document);
+    expect(() => new window.ProcessingInstruction("t", "")).toThrow(TypeError);
     // A closed window's constructors fall back to the newest open window.
     const other = new Window("<!DOCTYPE html><body>");
     other.close();

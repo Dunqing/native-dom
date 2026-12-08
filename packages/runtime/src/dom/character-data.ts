@@ -1,11 +1,9 @@
 // CharacterData and its subclasses: Text, Comment, CDATASection, ProcessingInstruction.
 import {
   activeDocument,
-  isValidXmlName,
   normalizeCharacterDataOffset,
   substringCharacterData
 } from "../character-data-utils.js";
-import { DOMException } from "../errors.js";
 import { setSelectionToEnd } from "../html-interaction.js";
 import type { NodeId } from "../node-id.js";
 import { characterDataRecordsFirst, hasMutationObservers } from "../mutation.js";
@@ -252,28 +250,11 @@ export class ProcessingInstruction extends CharacterData {
     idOrData?: NodeId | string,
     nodeName: string | null = null
   ) {
-    if (documentOrTarget instanceof Document && typeof idOrData === "number") {
-      super(documentOrTarget, idOrData, nodeName);
-      return;
+    // Only createProcessingInstruction() and the parsers make one, as in Chromium.
+    if (!(documentOrTarget instanceof Document) || typeof idOrData !== "number") {
+      throw new TypeError("Illegal constructor");
     }
-    const document = activeDocument();
-    const target = String(documentOrTarget ?? "");
-    const data = String(idOrData ?? "");
-    if (!isValidXmlName(target)) {
-      throw new DOMException(
-        `Failed to execute 'createProcessingInstruction' on 'Document': The target provided ('${target}') is not a valid name.`,
-        "InvalidCharacterError"
-      );
-    }
-    if (data.includes("?>")) {
-      throw new DOMException(
-        `Failed to execute 'createProcessingInstruction' on 'Document': The data provided ('?>') contains '?>'`,
-        "InvalidCharacterError"
-      );
-    }
-    const nodeId = document._native.createProcessingInstruction(target, data);
-    super(document, nodeId, target);
-    document._storeWrapper(nodeId, this);
+    super(documentOrTarget, idOrData, nodeName);
   }
 
   get nodeType(): number {

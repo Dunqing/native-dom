@@ -5,7 +5,7 @@ import { DOMMatrix, type DOMMatrixInit } from "../layout/dom-matrix.js";
 import { DOMException } from "../errors.js";
 import { defineEventHandlerAttributes, type Event } from "../events/event.js";
 import { Blob } from "../platform/file.js";
-import { ILLEGAL_CONSTRUCTOR_SYMBOL } from "../internal-symbols.js";
+import { assertIllegalConstructor, ILLEGAL_CONSTRUCTOR_SYMBOL } from "../internal-symbols.js";
 import { CanvasCaptureMediaStreamTrack, MediaStream } from "./media.js";
 
 type CanvasOwner = HTMLCanvasElement | OffscreenCanvas;
@@ -78,7 +78,13 @@ export class CanvasRenderingContext2D {
   textBaseline = "alphabetic";
   #lineDash: number[] = [];
 
-  constructor(readonly canvas: CanvasOwner) {}
+  readonly canvas: CanvasOwner;
+
+  // Only a canvas's getContext("2d") makes one, as in Chromium.
+  constructor(illegalConstructorSymbol: symbol, canvas: CanvasOwner) {
+    assertIllegalConstructor(illegalConstructorSymbol);
+    this.canvas = canvas;
+  }
 
   getLineDash(): number[] {
     return [...this.#lineDash];
@@ -198,7 +204,7 @@ export class HTMLCanvasElement extends HTMLElement {
 
   getContext(contextId: string, ..._arguments_: unknown[]): CanvasRenderingContext2D | null {
     if (String(contextId).toLowerCase() === "2d") {
-      this.#context2d ??= new CanvasRenderingContext2D(this);
+      this.#context2d ??= new CanvasRenderingContext2D(ILLEGAL_CONSTRUCTOR_SYMBOL, this);
       return this.#context2d;
     }
     return null;
@@ -259,7 +265,7 @@ export class OffscreenCanvas {
 
   getContext(contextId: string, ..._arguments_: unknown[]): CanvasRenderingContext2D | null {
     if (String(contextId).toLowerCase() === "2d") {
-      this.#context2d ??= new CanvasRenderingContext2D(this);
+      this.#context2d ??= new CanvasRenderingContext2D(ILLEGAL_CONSTRUCTOR_SYMBOL, this);
       return this.#context2d;
     }
     return null;

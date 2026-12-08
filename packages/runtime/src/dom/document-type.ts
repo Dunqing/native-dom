@@ -5,6 +5,10 @@ import type { Document } from "./document.js";
 
 export class DocumentType extends Node {
   constructor(document: Document, id: NodeId, nodeName: string | null = null) {
+    // Only the runtime makes doctypes (createDocumentType, the parser), as in Chromium.
+    if (typeof id !== "number") {
+      throw new TypeError("Illegal constructor");
+    }
     super(document, id, nodeName);
   }
 

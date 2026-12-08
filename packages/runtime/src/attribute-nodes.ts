@@ -50,6 +50,10 @@ export class Attr {
     value: string | null = null,
     ownerDocument: Document | null = null
   ) {
+    // Only createAttribute(NS)() and an element's attributes make one, as in Chromium.
+    if (arguments.length < 4) {
+      throw new TypeError("Illegal constructor");
+    }
     const { localName, prefix } =
       namespaceURI === null
         ? { localName: String(name), prefix: null }
