@@ -1,0 +1,14 @@
+{
+  "task": "t465",
+  "status": "landed",
+  "sha": "ca1d4e5",
+  "gate": "pass (full gate incl. layout build and release:packages:pack on ee727c6; one run hit an unrelated animations.test.ts float flake, 2.27e-13 vs 0, which passed 3/3 alone and in the rerun). After rebasing onto c9a4b85 (two native-core Stylo commits, none of t465's files): pnpm -w check and runtime tests (894 passed) pass.",
+  "summary": "append() and replaceChildren() now run blurMovedFocus before their native fast path (Node.#blurMovedFocusIn), and recheck insertability when a blur ran. Without :active elements it walks up once from the focused element looking for a moved node, so nothing runs when nothing is focused. Regression test in html-interaction.test.ts (append, ancestor, several nodes, replaceChildren, detached target, shadow host, blur listener invalidating the insertion); fails on c537a38, passes now. Screen (5 interleaved runs, scratch probes since bench harness is off-limits): JS bytes/op unchanged for append of new nodes, replaceChildren, and append moving nodes with focus elsewhere; time unchanged for the first two, +11% (1091->1214 ns/op, 2 nodes) when another element has focus. happy-dom upstream: no change. WPT html/interaction/focus, css/selectors, dom/nodes: only new result vs main is dom/nodes/moveBefore/fire-focusin-focusout.html 1/5 -> 5/5 (its cleanups append the focused button), recorded in pass-counts.json. /code-review medium: inventory nit fixed; not fixed: (a) blurMovedFocus resets moved scroll offsets only when something is focused (pre-existing coupling in _appendChild too, via blurRemovedFocus->resetRemovedScrollOffsets), (b) a blur listener that focuses an element inside an earlier moved node keeps that focus (edge case; Chromium detaches nodes one by one), (c) blur runs after the insertability check, Chromium removes first (failure path already removes and blurs).",
+  "gotchas": [
+    "Pre-existing on main: WPT dom/nodes/MutationObserver-cross-realm-callback-report-exception.html reports 1 missing (harness) + 1 added subtest, and dom/nodes has unrecorded gains in Node-appendChild, Node-removeChild, DOMImplementation-createDocument-no-browsing-context and frame-post-connection-steps; not recorded here (not t465's change).",
+    "src/animations/animations.test.ts 'keeps the timeline's time through a frame's callbacks' can flake under gate load with 2.27e-13 instead of 0.",
+    "The screen has no append()/replaceChildren() probe; t465 used scratch copies of child.mjs/probes.mjs.",
+    "Follow-up candidate: move resetRemovedScrollOffsets out of blurRemovedFocus so a moved scrolled element resets regardless of focus."
+  ],
+  "wip_branch": "wip/perf-2-t465"
+}
