@@ -1,0 +1,133 @@
+{
+  "id": "t451",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "278c955",
+  "finding": "2 must-fix (both new in t430's 4341829/74acac0), 1 minor new, 9 minor pre-existing",
+  "gate": "pass on 278c955: cargo fmt --check, pnpm -w check, typecheck, build, test (187 + 880/71 skipped + 26 + 109 + 75), pack:js:check, test:consumer, layout debug build + per-package tests, cargo test -p native_dom_native_core --features layout (369 pass), clippy --features layout -D warnings, release:packages:pack. No WPT, happy-dom upstream or timing (review only; no fix claims a speed-up in doubt).",
+  "summary": [
+    "Method: Chromium 158.0.8127.88 (Playwright) vs native-dom dist + binding of the named commit, via a differential probe harness (page.evaluate vs new Window()). 74 probes (t430 37, t328 17, t348 16 + t426 by reading) run at main 278c955 and at the parents 5901ba8 (t430), 36c33ff (t328), 8356c7f (t348), release builds without layout in worktrees. Two read-only code-review subagents fed candidates; every finding below was reproduced, none taken on their word.",
+    "t348 (0cf7d53, b77043c, b8a727e): done conditions met. All 5 parent diffs (insertBefore(node,node) range offsets and iterator, outerHTML text-only and replaceChild(fragment) iterator visits) match Chromium at main; mutation records for replaceChild/replaceWith/outerHTML/insertBefore(self) match. Read the child-count cache in ranges.rs: every link change goes through mutation.rs, and each path updates it; NodeIds carry generations, so no stale reuse. No findings.",
+    "t430 (3696eb7..8fdf2d8): the claimed fixes reproduce at the parent and are gone at main (live same-object forms/rows/tBodies/cells/options, links as HTMLCollection, read-only named props, preventExtensions, item() arg, forEach end, NamedNodeMap own names, setAttributeNode InUseAttributeError, Attr as Node, dataset SyntaxError and data- key, getElementsByName HTML-only, wholeText CDATA, ViewBox kept). Two new regressions, F1 and F2 (must-fix).",
+    "t328 (7ae8aa1, 2b87769, 0cec478): createElementNS(HTML) names, textContent cache through data/splitText/normalize/CDATA/adoption, event path cache with shadow/slot attribute changes, adoption expandos and identity, window named props and the selector cap all behave as at the parent or better. One new minor (F3: importNode of a lowercase SVG adjusted name). The static-list adoption + GC identity loss a subagent suspected did not reproduce under --expose-gc.",
+    "t426 (b343c1c): shim uses Array.from(sheet.cssRules); no other shim call applies array methods to a runtime collection t430 changed. Not rerun (expensive suite; f38538a refreshed the upstream report after t430 landed)."
+  ],
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "must-fix",
+      "new": true,
+      "commit": "4341829",
+      "title": "select.options throws when an option's id or name is selectedIndex, add or remove",
+      "where": "packages/runtime/src/html/html-element.ts:890-916 (Object.defineProperty(list, 'selectedIndex'|'add'|'remove') on the collection proxy) with packages/runtime/src/collections.ts:359 (defineProperty trap returns false for a visible named property not own on the target)",
+      "repro": "document.body.innerHTML='<select><option id=\"remove\">x</option><option name=\"add\">y</option><option id=selectedIndex>z</option></select>'; document.querySelector('select').options",
+      "chromium": "returns the HTMLOptionsCollection (length 3, add/remove functions, selectedIndex 0)",
+      "native": "TypeError: 'defineProperty' on proxy: trap returned falsish for property 'selectedIndex' (one id named remove is enough); parent 5901ba8 matched Chromium"
+    },
+    {
+      "id": "F2",
+      "severity": "must-fix",
+      "new": true,
+      "commit": "74acac0",
+      "title": "Setting Attr.value/nodeValue/textContent throws NamespaceError for a prefixed or xmlns attribute with no namespace",
+      "where": "packages/runtime/src/attribute-nodes.ts:109-114 (setter calls the public owner.setAttributeNS(namespaceURI, name, ...)) with the validation added at packages/runtime/src/dom/element.ts:1143",
+      "repro": "const d=document.createElement('div'); d.innerHTML='<p p:id=\"1\" xmlns:v=\"u\" xmlns=\"q\"></p>'; for (const a of d.firstChild.attributes) a.value='2'; // also createAttribute('q:x') + setAttributeNode + .value",
+      "chromium": "values set: p:id=2, xmlns:v=2, xmlns=2; createAttribute('q:x').value works",
+      "native": "NamespaceError for every one (also nodeValue/textContent); parent 5901ba8 matched Chromium. Inline SVG's parsed xmlns/xmlns:xlink attributes hit this. Fix: route the setter through the unchecked internal set as setAttributeNode already does"
+    },
+    {
+      "id": "F3",
+      "severity": "minor",
+      "new": true,
+      "commit": "7ae8aa1 (or a later change to the clone/import name path)",
+      "title": "importNode of createElementNS(SVG, 'lineargradient') camel-cases localName",
+      "where": "packages/runtime/src/dom/document.ts:3451 _localNameFor applies SVG_ADJUSTED_TAG_NAMES when the copy has no wrapper namespace; the comment near the createElementNS fast path assumes the clone's local name is its lowercase node name",
+      "repro": "const e=document.createElementNS('http://www.w3.org/2000/svg','lineargradient'); [e.localName, e.cloneNode().localName, e.cloneNode().tagName, document.importNode(e).localName]",
+      "chromium": "all 'lineargradient'",
+      "native": "['lineargradient','linearGradient','linearGradient','linearGradient']; at parent 36c33ff importNode gave 'lineargradient' (cloneNode was already wrong: pre-existing part)"
+    },
+    {
+      "id": "F4",
+      "severity": "minor",
+      "new": false,
+      "title": "slot.assign() doesn't invalidate the cached event path",
+      "where": "packages/runtime/src/html/scripting.ts:38-73 (assign() calls setManualSlotAssignment/signalSlotChanges, no mutation-version bump)",
+      "repro": "host.attachShadow({mode:'open',slotAssignment:'manual'}); slot in shadow; span child of host; span.dispatchEvent(new Event('x',{bubbles:true})); slot.addEventListener('x',()=>hit=true); slot.assign(span); dispatch again -> hit",
+      "chromium": "true",
+      "native": "false (same at 36c33ff)"
+    },
+    {
+      "id": "F5",
+      "severity": "minor",
+      "new": false,
+      "title": "NamedNodeMap stale after an adoptNode round trip",
+      "where": "packages/runtime/src/attribute-nodes.ts (version-keyed cache) / document-node-helpers.ts adoptNodeIntoDocument (no version bump)",
+      "repro": "const el=document.createElement('div'); const m=el.attributes; m.length; d2.adoptNode(el); el.setAttribute('x','1'); document.adoptNode(el); [m.length, el.attributes.length]",
+      "chromium": "[1,1]",
+      "native": "[0,0] (same at 5901ba8; the classList and table.rows variants did not reproduce)"
+    },
+    {
+      "id": "F6",
+      "severity": "minor",
+      "new": false,
+      "title": "setAttributeNS(null,'TYPE'|'POPOVER') lowercases and also reflects",
+      "where": "packages/runtime/src/dom/element.ts:183-191 and :1863 (exactAttributeName flag consumed by the type/popover pre-read)",
+      "repro": "const i=document.createElement('input'); i.setAttributeNS(null,'TYPE','checkbox'); [i.type, i.getAttributeNames()]",
+      "chromium": "['text',['TYPE']] (div POPOVER: ['POPOVER'], popover null)",
+      "native": "['checkbox',['type','TYPE']], popover 'auto' (same at 5901ba8)"
+    },
+    {
+      "id": "F7",
+      "severity": "minor",
+      "new": false,
+      "title": "createElementNS(HTML, mixed-case name) serializes lowercased",
+      "repro": "document.createElementNS('http://www.w3.org/1999/xhtml','DIV').outerHTML; also 'Div-x', and a deep clone of 'Foo'; 'x:div' is HTMLUnknownElement",
+      "chromium": "'<DIV></DIV>', '<Div-x></Div-x>', '<Foo></Foo>', x:div is HTMLDivElement",
+      "native": "'<div></div>', '<div-x></div-x>', '<foo></foo>', HTMLUnknownElement (same at 36c33ff)"
+    },
+    {
+      "id": "F8",
+      "severity": "minor",
+      "new": false,
+      "title": "window named property stays 'in' window after its element is removed; iframe name gives the element",
+      "repro": "body.innerHTML='<div id=foo></div>'; foo.id='baz'; body.innerHTML=''; 'baz' in window / body.innerHTML='<iframe name=fr></iframe>'; window.fr===frames[0]",
+      "chromium": "false / true",
+      "native": "true / false (same at 36c33ff)"
+    },
+    {
+      "id": "F9",
+      "severity": "minor",
+      "new": false,
+      "title": "createElementNS(ns, name, null) throws off the lowercase-HTML path",
+      "where": "packages/runtime/src/dom/document.ts near :1269 (options.is with options === null)",
+      "repro": "document.createElementNS('http://www.w3.org/2000/svg','svg',null)",
+      "chromium": "an element",
+      "native": "TypeError: Cannot read properties of null (reading 'is') (same at 36c33ff)"
+    },
+    {
+      "id": "F10",
+      "severity": "minor",
+      "new": false,
+      "title": "NodeList/HTMLCollection method identity and forEach this",
+      "where": "packages/runtime/src/collections.ts:170, :503-517",
+      "repro": "strict callback this in childNodes.forEach (with no thisArg and with null); NodeList.prototype.forEach===Array.prototype.forEach; HTMLCollection.prototype[Symbol.iterator]===Array.prototype.values; typeof qsa.values().toArray",
+      "chromium": "undefined, null, true, true, 'function'",
+      "native": "window, window, false, false, 'undefined' (same at 5901ba8)"
+    },
+    {
+      "id": "F11",
+      "severity": "minor",
+      "new": false,
+      "title": "select.options toString is HTMLCollection; form.elements.namedItem('r') !== elements.r for radio groups",
+      "chromium": "[object HTMLOptionsCollection]; same RadioNodeList",
+      "native": "[object HTMLCollection]; a new RadioNodeList per read (same at 5901ba8)"
+    }
+  ],
+  "not_findings": "Attr.compareDocumentPosition between a disconnected attribute and the document differs in the implementation-specific direction bit (35 vs 37); allowed by the spec, not a finding.",
+  "gotchas": [
+    "Playwright's ESM import from the repo's node_modules resolves the project's pinned playwright (browser 1248, not installed); load the preinstalled one with createRequire('/tmp/')('playwright') for Chromium 158 (1243).",
+    "A probe harness calling new Function(window, document) needs window's interfaces in scope: Node's own Event/EventTarget make dispatchEvent fail with 'parameter 1 is not of type Event'. Use a with(proxy) scope that resolves names where window[k] !== globalThis[k], excluding setTimeout/globalThis/gc.",
+    "Parent worktrees built with pnpm -w build into one CARGO_TARGET_DIR one after another worked (fresh checkouts are newer than the last build). Worktrees /home/user/wt-{5901ba8,36c33ff,8356c7f} are left in this container only."
+  ],
+  "outward_actions": "This result file on coord/perf-2 only. Nothing pushed to main; no PR, tag, release, npm or workflow action."
+}
