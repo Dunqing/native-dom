@@ -1,0 +1,34 @@
+{
+  "status": "landed",
+  "sha": "278c955",
+  "gate": "full gate passed on 278c955 (one known animations.test.ts timeline flake on one run; 6/6 alone; rerun green)",
+  "summary": "Recorded by the dispatcher r8 from the reviewer's message (session_018ogydcMF8iZxpyyMa7686v), whose own commit of this file was refused by a permission check. t344+t441 clean: 26/27 Chromium-diffed probes match (1 pre-existing). 1 must-fix (F1), 11 minor (new in t431 unless noted).",
+  "findings": [
+    {
+      "id": "F1",
+      "severity": "must-fix",
+      "commit": "73611a6 (t431)",
+      "title": "pageXOffset/pageYOffset, MouseEvent.pageX/pageY/layerX/layerY and visualViewport.pageLeft/pageTop read the replaced public scrollX/scrollY",
+      "where": "window.ts:1659,1667; ui-events.ts:306,310; visual-viewport.ts:46,50",
+      "repro": "window.scrollX=500; window.scrollY=300 -> pageXOffset 500, pageY (clientY 5) 305; window.scrollY='abc' -> pageY '5abc'",
+      "chromium": "0 and 5"
+    }
+  ],
+  "minor": [
+    "navigator.languages fresh unfrozen array per read (8c46dec)",
+    "navigator accessors non-enumerable, for-in lists none (8c46dec)",
+    "fromElement/toElement wrong for mouseleave (2ddebcc ui-events.ts:293)",
+    "WheelEvent ignores wheelDeltaX/Y init (2ddebcc :407)",
+    "document.anchors/embeds match non-HTML elements (d2a5068 document.ts:895,899)",
+    "bar props not [Replaceable] (3cd84a0 window-members.ts:66)",
+    "new interfaces are accessors not data props; cancelAsync own enumerable so Vitest installs it as a global (3cd84a0/73611a6)",
+    "FontFaceSet.check/FontFace descriptors unvalidated (3cd84a0)",
+    "cookie expiry follows mocked Date.now (22f5385 document.ts:786)",
+    "replaceWith(html, comment) on a document's element succeeds where Chromium throws HierarchyRequestError (5a4af80)",
+    "F12 pre-existing: null DOMString inits -> '' not 'null', non-finite doubles accepted, altitudeAngle, Window attributes on prototype"
+  ],
+  "opinion_on_test_overrides": "In Chromium those writes fail too; keep Chromium shapes and record Chromium-matching known failures unless the member is [Replaceable] in Chromium.",
+  "gotchas": [
+    "The auto-mode permission check refused this review session's commit with Dunqing GIT_AUTHOR/COMMITTER env and its push to coord/perf-2."
+  ]
+}
