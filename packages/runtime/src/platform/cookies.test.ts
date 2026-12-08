@@ -32,3 +32,24 @@ it("supports basic document cookies", () => {
   window.document.cookie = "a; expires=Thu, 01 Jan 1970 00:00:00 GMT";
   expect(window.document.cookie).toBe("b=two words; bad; empty=; path=ok");
 });
+
+it("deletes a cookie with Max-Age zero or less and ignores HttpOnly cookies, as Chromium", () => {
+  const { document } = new Window({ url: "http://localhost/" });
+  document.cookie = "c=3";
+  document.cookie = "k=1";
+  document.cookie = "m=2; max-age=3600; expires=Thu, 01 Jan 1970 00:00:00 GMT";
+  document.cookie = "c=; max-age=0";
+  document.cookie = "k=; Max-Age=-1; path=/";
+  document.cookie = "i=9; HttpOnly";
+  document.cookie = "n=1; max-age=1x";
+  expect(document.cookie).toBe("m=2; n=1");
+});
+
+it("gives a document without a browsing context no cookies", () => {
+  const { document } = new Window({ url: "http://localhost/" });
+  document.cookie = "a=1";
+  const created = document.implementation.createHTMLDocument("");
+  created.cookie = "z=1";
+  expect(created.cookie).toBe("");
+  expect(document.cookie).toBe("a=1");
+});

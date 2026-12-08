@@ -3,6 +3,8 @@ export interface CookieEntry {
   readonly name: string;
   readonly value: string;
   readonly expired: boolean;
+  /** When the cookie expires, in milliseconds since the epoch; Infinity for a session cookie. */
+  readonly expiresAt: number;
 }
 
 export function parseDocumentCookie(cookieText: string, currentUrl: string): CookieEntry | null {
@@ -18,6 +20,8 @@ export function parseDocumentCookie(cookieText: string, currentUrl: string): Coo
     current = new globalThis.URL("http://localhost/");
   }
   let expires: Date | null = null;
+  // Max-Age wins over Expires (RFC 6265 5.3 step 3).
+  let maxAge: number | null = null;
   for (const attribute of attributes) {
     const [rawName, ...rawValue] = attribute.split("=");
     const name = rawName.trim().toLowerCase();
@@ -38,12 +42,27 @@ export function parseDocumentCookie(cookieText: string, currentUrl: string): Coo
       if (!Number.isNaN(date.getTime())) {
         expires = date;
       }
+    } else if (name === "max-age") {
+      // A delta that isn't an optionally negative integer is ignored; zero or less expires
+      // the cookie at once (RFC 6265 5.2.2).
+      if (/^-?\d+$/.test(value)) {
+        const seconds = Number(value);
+        maxAge = seconds <= 0 ? -Infinity : seconds * 1000;
+      }
+    } else if (name === "httponly") {
+      // document.cookie can neither set nor read an HttpOnly cookie.
+      return null;
     }
   }
+  const now = Date.now();
+  const expiresAt =
+    maxAge !== null ? now + maxAge : expires !== null ? expires.getTime() : Infinity;
+  const expired = expiresAt <= now;
   const equalsIndex = trimmedPair.indexOf("=");
   if (equalsIndex === -1) {
     return {
-      expired: expires !== null && expires <= new Date(),
+      expired,
+      expiresAt,
       hasValue: false,
       name: trimmedPair,
       value: ""
@@ -54,7 +73,8 @@ export function parseDocumentCookie(cookieText: string, currentUrl: string): Coo
     return null;
   }
   return {
-    expired: expires !== null && expires <= new Date(),
+    expired,
+    expiresAt,
     hasValue: true,
     name,
     value: trimmedPair.slice(equalsIndex + 1).trim()

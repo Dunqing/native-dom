@@ -625,12 +625,27 @@ export class Document extends Node {
   }
 
   get cookie(): string {
-    return [...this.#cookies.values()]
-      .map((cookie) => (cookie.hasValue ? `${cookie.name}=${cookie.value}` : cookie.name))
-      .join("; ");
+    // A document without a browsing context (createHTMLDocument(), DOMParser) is
+    // cookie-averse: it reads and writes no cookies.
+    if (this.defaultView === null || this.#cookies.size === 0) {
+      return "";
+    }
+    const now = Date.now();
+    const pairs: string[] = [];
+    for (const [key, cookie] of this.#cookies) {
+      if (cookie.expiresAt <= now) {
+        this.#cookies.delete(key);
+      } else {
+        pairs.push(cookie.hasValue ? `${cookie.name}=${cookie.value}` : cookie.name);
+      }
+    }
+    return pairs.join("; ");
   }
 
   set cookie(value: string) {
+    if (this.defaultView === null) {
+      return;
+    }
     const cookie = parseDocumentCookie(String(value), this._associatedWindow.location.href);
     if (!cookie) {
       return;
