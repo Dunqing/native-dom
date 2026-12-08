@@ -967,9 +967,11 @@ function windowValueAccessor(win: Record<string, unknown>, key: string): Propert
   return {
     get: () => (overridden ? override : win[key]),
     set(value: unknown) {
+      // The window first: an assignment it rejects (a read-only attribute in strict code)
+      // throws before the global takes the value, so it changes nothing.
+      win[key] = value;
       overridden = true;
       override = value;
-      win[key] = value;
     },
     configurable: true
   };
@@ -1050,9 +1052,11 @@ function undiciGuardedAccessor(
   return {
     get,
     set(value: unknown) {
+      // The window first: an assignment it rejects (a read-only attribute in strict code)
+      // throws before the global takes the value, so it changes nothing.
+      win[key] = value;
       overridden = true;
       override = value;
-      win[key] = value;
     },
     configurable: true
   };
@@ -1070,8 +1074,8 @@ function capturedValueAccessor(
   return {
     get: () => current,
     set(value: unknown) {
-      current = value;
       win[key] = value;
+      current = value;
     },
     configurable: true
   };

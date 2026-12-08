@@ -12,6 +12,23 @@ const hasLayoutBinding = (document: Document) =>
   "function";
 
 describe("native-dom Vitest environment", () => {
+  it("replaces [Replaceable] window attributes and leaves a rejected assignment unapplied", () => {
+    const result = environment.setup(globalThis, {}) as { teardown(global: object): void };
+    try {
+      const global = globalThis as unknown as Record<string, unknown>;
+      global.scrollY = 100;
+      expect(global.scrollY).toBe(100);
+      const document = global.document;
+      // [LegacyUnforgeable] and read-only: strict code throws, and nothing changes.
+      expect(() => {
+        global.document = undefined;
+      }).toThrow(TypeError);
+      expect(global.document).toBe(document);
+    } finally {
+      result.teardown(globalThis);
+    }
+  });
+
   it("leaves Node's lazy globals unloaded", async () => {
     // Reading one of them loads its module: undici, about 20 ms, for FormData,
     // Headers, Request, Response, MessageEvent and WebSocket. Nothing in this
