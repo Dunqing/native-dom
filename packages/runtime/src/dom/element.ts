@@ -1052,7 +1052,21 @@ export class Element extends Node {
     if (stored) {
       return stored[attrValueSymbol];
     }
-    return normalizedNamespace === null ? getAttributeOf(this, normalizedLocalName) : null;
+    if (normalizedNamespace !== null) {
+      return null;
+    }
+    // The store keys attributes by qualified name: a namespaced attribute without a prefix
+    // holds the slot of the null-namespace one of that name, which then has none (with both,
+    // the null-namespace one is stored above).
+    const storedAttributes = elementAttributeNodes.get(this);
+    if (storedAttributes !== undefined) {
+      for (const attribute of storedAttributes.values()) {
+        if (attribute.namespaceURI !== null && attribute.name === normalizedLocalName) {
+          return null;
+        }
+      }
+    }
+    return getAttributeOf(this, normalizedLocalName);
   }
 
   setAttributeNS(namespaceURI: string | null, qualifiedName: string, value: string): void {

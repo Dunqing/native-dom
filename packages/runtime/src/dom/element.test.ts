@@ -328,3 +328,15 @@ describe("attribute presence and long values", () => {
     expect(div.textContent).toBe("é".repeat(500));
   });
 });
+
+it("finds no null-namespace attribute where only a namespaced one has its name", () => {
+  const window = new Window();
+  const element = window.document.createElement("div");
+  const namespace = "https://example.com/attributes";
+  element.setAttributeNS(namespace, "onclick", "namespaced");
+  expect(element.getAttributeNS(null, "onclick")).toBeNull();
+  expect(element.getAttributeNS(namespace, "onclick")).toBe("namespaced");
+  element.setAttributeNS(null, "onclick", "plain");
+  expect(element.getAttributeNS(null, "onclick")).toBe("plain");
+  expect(element.getAttributeNS(namespace, "onclick")).toBe("namespaced");
+});
