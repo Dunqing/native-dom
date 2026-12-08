@@ -1,0 +1,26 @@
+{
+  "task": "t446",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "d460d22",
+  "wip_branch": "wip/perf-2-t446 (d460d22, same as main; can be deleted)",
+  "gate": "Full AGENTS.md gate + release:packages:pack passed on 265faf4 (base cdd1ed9): runtime 948 tests with the layout binding, vitest 109, jest 75, consumer, pack checks. Rebased onto 80f6f63 (t234 rendering.ts/layout.ts, t445 native-core layout: none of my files), lighter recheck passed (cargo fmt --check, pnpm -w check, typecheck, runtime tests 879 + 70 skipped). No native-core change, so the native-core jobs didn't run. CI disabled until the release (not run). WPT selection + dom/ranges (range.ts touched; the manifest has no editing/execCommand/clipboard folder): 74181/74651, 0 unexpected, release binding without layout, 265faf4. happy-dom upstream: no new failures (the report changed only in a timing value, reverted).",
+  "summary": [
+    "Paste and cut were already undo steps on main (t432 and earlier: clipboard.test.ts fixtures cover historyUndo after insertFromPaste/deleteByCut), so this task added the formatting part.",
+    "6cb855c: new packages/runtime/src/editing/formatting.ts. execCommand bold/italic/underline/strikeThrough (styleWithCSS spans), createLink/unlink, formatBlock, insertOrderedList/insertUnorderedList, indent/outdent change the editing host's markup as Chromium 158 does. Also: a typing style at a caret, queryCommandState/Value/Enabled, one undo step per command, and Chromium's input inputTypes (formatBold ... insertLink with the URL as data, '' for unlink and formatBlock). editing.ts runs them; document.ts dispatches them.",
+    "Regression tests: formatting.chromium.json holds 91 cases recorded in Chromium 158.0.8127.88 with markup, selection, state, value, enabled and events per step, and formatting.test.ts replays all of them. There are also tests for the review cases, for typing-style clearing, and that no command runs in a text control.",
+    "d460d22 fixes the /code-review (medium) findings: createLink over a whole link threw; a selection ending in an element lost its end after the split; a selection from outside the host now returns false (Chromium); a typing style is cleared when the selection moves (Chromium; range.ts calls clearTypingStyle). The review's styleWithCSS queryCommandValue finding was checked in Chromium (it gives '') and rejected.",
+    "Not matched, documented in docs/design/editing.md: style state comes from the markup, not computed style (h1 isn't bold); removeFormat isn't run; three Chromium quirks aren't copied.",
+    "Memory/timing: screen base cdd1ed9 vs head 265faf4, release bindings, 3 runs. All per-op counters (create-element, parse, style, events, env-setup, jest-file-cycle) are within spread. Code size went up: runtime dist JS 1.57M -> 1.61M (+2.1%) and import-runtime externalBytes +1.7% (~30 KB per worker, the new module's source); retained JS +0.5%, within spread. No real-world timing: hot paths only gain a WeakMap delete per selection change and a WeakMap has per edit, which the screen saw nothing from. Backlog items not bundled."
+  ],
+  "gotchas": [
+    "The WPT manifest has no editing/ or execCommand/clipboard folder, so the brief's 'WPT editing' run can't happen without adding folders. The probe fixture recorded in Chromium stands in for it.",
+    "/code-review's reviewer left a temporary test file (src/editing/zz-review-probe.test.ts) that was deleted mid-gate and failed it once. Don't run the gate while a review runs.",
+    "Playwright's ESM import ignores the global NODE_PATH: record fixtures with createRequire(import.meta.url)('playwright') (node --experimental-strip-types loads the .ts fixture)."
+  ],
+  "backlog": [
+    "execCommand removeFormat (Chromium runs it; native-dom returns false).",
+    "Inline style state from computed style (bold in h1/th; Chromium unbolds with span font-weight: normal).",
+    "Add WPT editing/ folders (execCommand, contenteditable) to the manifest."
+  ]
+}
