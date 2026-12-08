@@ -1,5 +1,8 @@
 // Playwright's fill() and clear(), with Chromium's input events and editing.
 
+import { userInputHook } from "../input/pointer.js";
+import { keyboardSession } from "./keys.js";
+
 function setNativeValue(el: HTMLInputElement | HTMLTextAreaElement, value: string) {
   const proto = Object.getPrototypeOf(el);
   const desc = Object.getOwnPropertyDescriptor(proto, "value");
@@ -20,31 +23,11 @@ const fillSetsValue = new Set([
 ]);
 const fillTypesInto = new Set(["", "email", "number", "password", "search", "tel", "text", "url"]);
 
-// Text controls fill() changed, with their value when the edit began. Chromium
-// fires change when a text control whose value the user edited loses focus;
-// an assigned value doesn't, so the blur handler below does it.
-const pendingChange = new WeakMap<object, string>();
-
-function trackChange(el: any, before: string) {
-  if (pendingChange.has(el)) return;
-  pendingChange.set(el, before);
-  // Typing after fill leaves native-dom's own pending change, which may fire
-  // change on blur first; then this one has nothing to do.
-  const changed = () => {
-    pendingChange.delete(el);
-    el.removeEventListener("change", changed);
-    el.removeEventListener("blur", blurred, true);
-  };
-  const blurred = () => {
-    const initial = pendingChange.get(el);
-    changed();
-    if (initial !== undefined && el.value !== initial) {
-      el.dispatchEvent(new (globalThis as any).Event("change", { bubbles: true }));
-    }
-  };
-  el.addEventListener("change", changed);
-  // Captured, so change comes before the page's blur listeners see blur, as in Chromium.
-  el.addEventListener("blur", blurred, true);
+// fill() replaced a text control's value or an editing host's content: the runtime
+// records it as one undo step (Ctrl+Z restores `before`) and, for a text control, as a
+// pending change, so change fires when focus leaves or Enter commits it, as in Chromium.
+function noteFilled(before: string) {
+  userInputHook()?.({ type: "filled", before });
 }
 
 function inputEvent(el: any, type: string, init: Record<string, unknown>) {
@@ -72,6 +55,8 @@ export async function fill(el: any, text: string) {
     }
     if (fillSetsValue.has(type)) {
       text = text.trim();
+      // Playwright lowercases a color ("#FF0000" fills "#ff0000").
+      if (type === "color") text = text.toLowerCase();
       el.focus?.();
       el.value = text;
       if (el.value !== text) throw new Error("fill: Malformed value");
@@ -84,18 +69,21 @@ export async function fill(el: any, text: string) {
     throw new Error("fill: Element is not an <input>, <textarea> or [contenteditable] element");
   }
   el.focus?.();
+  // clear(), or fill(""): Playwright selects the content and presses Delete.
+  if (!text) {
+    await clearByDelete(el);
+    return;
+  }
   if (el.localName !== "input" && el.localName !== "textarea") {
+    const before = el.innerHTML;
     if (!inputEvent(el, "beforeinput", { cancelable: true, inputType: "insertText", data: text })) {
       return;
     }
-    if (!text.includes("\n")) {
-      el.textContent = text;
-      inputEvent(el, "input", { inputType: "insertText", data: text });
-      return;
-    }
     editableLines(el, text);
-    if (text === "\n") inputEvent(el, "input", { inputType: "insertParagraph", data: null });
+    if (!text.includes("\n")) inputEvent(el, "input", { inputType: "insertText", data: text });
+    else if (text === "\n") inputEvent(el, "input", { inputType: "insertParagraph", data: null });
     else lineInputs(el, text);
+    noteFilled(before);
     return;
   }
   const before = el.value;
@@ -107,11 +95,8 @@ export async function fill(el: any, text: string) {
   // edit replace it (Vuetify's date mask reads the selection there). As in
   // Chromium, this queues a select event when the selection changes.
   el.select();
-  // An empty value is Playwright's Delete key on the selected content.
-  const inputType = text ? "insertText" : "deleteContentForward";
-  if (!inputEvent(el, "beforeinput", { cancelable: true, inputType, data: text || null })) return;
-  // Delete on an empty control has nothing to delete: beforeinput only.
-  if (!text && !before) return;
+  const inputType = "insertText";
+  if (!inputEvent(el, "beforeinput", { cancelable: true, inputType, data: text })) return;
   // The inserted text replaces the whole value, so maxlength bounds it alone.
   const maxLength = el.maxLength;
   const value = maxLength >= 0 && text.length > maxLength ? text.slice(0, maxLength) : text;
@@ -123,8 +108,21 @@ export async function fill(el: any, text: string) {
   if (el.localName === "textarea" && el.value.includes("\n")) {
     if (el.value === "\n") inputEvent(el, "input", { inputType: "insertLineBreak", data: null });
     else lineInputs(el, el.value);
-  } else inputEvent(el, "input", { inputType, data: text ? value : null });
-  trackChange(el, before);
+  } else inputEvent(el, "input", { inputType, data: value });
+  noteFilled(before);
+}
+
+// Playwright's clear(): the element's content selected, then the Delete key, which goes
+// through native-dom's editing (keydown, beforeinput and input for deleteContentForward,
+// keyup; an emptied editing host keeps a <br>).
+async function clearByDelete(el: any) {
+  if (el.localName === "input" || el.localName === "textarea") {
+    el.select();
+  } else {
+    el.ownerDocument.defaultView?.getSelection?.()?.selectAllChildren(el);
+  }
+  const { keyboard } = await keyboardSession();
+  await keyboard.press("Delete");
 }
 
 // Chromium inserts multi-line text a line at a time: one input per non-empty
@@ -140,26 +138,39 @@ function lineInputs(el: any, text: string) {
   });
 }
 
-// The content Chromium's editing gives a contenteditable for multi-line text:
-// the first line in place (a <br> when it is empty), each later line in a
-// <div> (holding a <br> when empty), whatever the host's white-space or
-// plaintext-only. A lone line break is one paragraph split: two empty <div>s.
-// The caret ends after the last line. Measured in Chromium 158.
+// The content Chromium's editing gives a contenteditable: the first line in place (a
+// <br> when it is empty), each later line in a <div> (holding a <br> when empty),
+// whatever the host's white-space or plaintext-only. When the host starts with a block
+// (<p>, <div>, <h1>, ...), the lines go into that block and copies of it instead. The
+// caret ends after the last line. Measured in Chromium 158.
 function editableLines(el: any, text: string) {
   const doc = el.ownerDocument;
   const line = (content: string) =>
     content ? doc.createTextNode(content) : doc.createElement("br");
-  const div = (content: string) => {
-    const d = doc.createElement("div");
-    d.append(line(content));
-    return d;
+  const first = el.firstChild;
+  const block = first?.nodeType === 1 && BLOCKS.has(first.localName) ? (first as Element) : null;
+  const paragraph = (content: string, element?: Element) => {
+    const p = element ?? (block ? block.cloneNode(false) : doc.createElement("div"));
+    (p as Element).replaceChildren(line(content));
+    return p;
   };
   const lines = text.split("\n");
-  const nodes = text === "\n" ? [div(""), div("")] : [line(lines[0]), ...lines.slice(1).map(div)];
+  let nodes = block
+    ? lines.map((content, i) => paragraph(content, i === 0 ? block : undefined))
+    : [line(lines[0]!), ...lines.slice(1).map((content) => paragraph(content))];
+  // A lone line break depends on what it replaces: after an empty first line it makes
+  // two empty <div>s, and a leading <div> isn't kept.
+  if (text === "\n" && !block && first?.nodeType === 1 && first.localName === "br") {
+    nodes = [paragraph(""), paragraph("")];
+  } else if (text === "\n" && block?.localName === "div") {
+    nodes = [line(""), paragraph("", doc.createElement("div"))];
+  }
   el.replaceChildren(...nodes);
-  const last = nodes[nodes.length - 1];
-  const caret = last.localName === "div" ? last.firstChild : last;
+  let caret = nodes[nodes.length - 1];
+  if (caret.nodeType === 1 && caret.localName !== "br") caret = caret.firstChild;
   const selection = doc.defaultView?.getSelection?.();
   if (caret.nodeType === 3) selection?.collapse(caret, caret.data.length);
   else selection?.collapse(caret.parentNode, 0);
 }
+
+const BLOCKS = new Set(["p", "div", "h1", "h2", "h3", "h4", "h5", "h6", "li", "blockquote", "pre"]);

@@ -3,7 +3,8 @@
 Measured against Chromium 158.0.8127.36 with Playwright's keyboard, `selectOption()` and
 `setInputFiles()`. The probe cases and their Chromium event logs are the regression
 fixtures in `packages/vitest/test/browser-fixture/`: `keyboard.test.ts`,
-`clipboard.test.ts` and `forms.test.ts`.
+`keyboard-defaults.test.ts`, `fill.test.ts`, `clipboard.test.ts` and `forms.test.ts`;
+`document.execCommand()`'s are in the runtime's `html-interaction.test.ts`.
 
 ## Where it lives
 
@@ -12,14 +13,17 @@ fixtures in `packages/vitest/test/browser-fixture/`: `keyboard.test.ts`,
   character and word deletion, paste and cut), each with `beforeinput` (cancelable,
   fired before the selection the edit applies to is read) and `input`, the frame's undo
   history, and the user's copy, cut and paste with their clipboard events.
-  `document.execCommand()` runs the same edits without `beforeinput`, as Chromium does.
+  `document.execCommand()` runs the same edits without `beforeinput`, as Chromium does,
+  and `designMode` makes the whole document editable.
 - `packages/runtime/src/html-interaction.ts`: sequential focus navigation (Tab), its
   starting point, and `change` for edited controls when focus leaves them or Enter
   commits an input.
 - `packages/vitest/src/browser/input/keyboard.ts`: Vitest's Playwright keyboard (US layout,
   user-event's key syntax, held keys) and Chromium's default actions, which reach the
   runtime through the `Symbol.for("nativeDom.userInput")` hook (`edit`, `history`,
-  `selectAll`, `tab`, `clipboard`). `packages/vitest/src/browser/commands/` runs
+  `selectAll`, `tab`, `clipboard`, and `filled` after `fill()`). Its default actions on
+  form controls (radio groups, selects, range and number inputs, search fields) are in
+  `input/key-defaults.ts`, caret moves in `input/caret.ts`. `packages/vitest/src/browser/commands/` runs
   `selectOptions()` and `upload()` as Playwright's injected script does. Browser mode
   doesn't use `@testing-library/user-event`.
 
@@ -31,7 +35,10 @@ fixtures in `packages/vitest/test/browser-fixture/`: `keyboard.test.ts`,
   text and an email field's are kept beside the sanitized value while it matches.
 - Undo is frame-wide, as Chromium's `UndoStack`: Ctrl+Z (Linux; Ctrl+Y does nothing) and
   Ctrl+Shift+Z. Consecutive typing (text and line breaks) is one step, consecutive
-  Backspaces or Deletes another, and any script selection move closes the step. Undo
+  Backspaces or Deletes another, typing after a deletion extends the deletion's step
+  (Chromium's `TypingCommand`), and any script selection move closes the step.
+  `execCommand("insertText")` and `"delete"` type the same steps as keys; `fill()` is a
+  step of its own (undo restores the old value with all of it selected). Undo
   focuses the step's element after the change and before `input`; a step whose element
   holds something else (script set the value) changes nothing but still fires the events;
   a step whose element left the document is dropped silently; with nothing to undo no
@@ -49,11 +56,41 @@ fixtures in `packages/vitest/test/browser-fixture/`: `keyboard.test.ts`,
 - A focused editing host with the selection elsewhere gets the caret at its start, as
   Chromium's focus does, so typing and `insertText` reach it. Tab scrolls the newly
   focused element into view, as `focus()` does.
+- Keys on form controls (Linux key bindings): arrows focus and click the next or previous
+  enabled radio of a group, wrapping (not with Control; Left and Right swap in
+  right-to-left text); arrows, Home and End move a closed select to the next, previous,
+  first or last enabled option (no modifier held); arrows step a range input, PageUp and
+  PageDown by a tenth of its range (or a step if larger), Home and End to its ends
+  (`step=any`: a hundredth); ArrowUp and ArrowDown step a number input after a
+  cancelable `beforeinput` (`insertText`, the new value as `data`). Each fires `input`
+  and `change` only when the value moved. Escape empties a search field (`input`, then
+  `search`).
+- Caret moves: Control+Left and Control+Right by word (Linux: Right stops at a word's
+  end), Control+Home and Control+End to the ends of the value; PageUp and PageDown move a
+  textarea a page of its `rows` less one lines (Chromium uses the box's height, which
+  needs layout) and leave an input's caret. In an editing host the keys go through
+  `Selection.modify()` (character, word, line and line or document boundary; line moves
+  need layout), and Left or Right without Shift collapses a selection to its start or end.
+- `execCommand()`: `insertParagraph`, `insertLineBreak` and `insertHTML` run in the focused
+  text control or editing host (an input ignores the first two; `insertHTML` inserts the
+  markup's text in a control, and its markup with scripts, which don't run, in a host;
+  its `input` has no `inputType` and no data outside an input), `insertParagraph` adds a
+  paragraph in a `plaintext-only` host too, and `copy` and `cut` fire their clipboard
+  events and write the window's clipboard when `queryCommandEnabled()` says so (a
+  selection with content; cut also needs it editable). `selectAll` with a focused editing
+  host selects the host's content. A deletion that empties a host leaves a `<br>`, or
+  keeps the first paragraph, emptied, holding one.
+- `fill()`: Enter after it commits `change` before the form submits; a color is
+  lowercased; `clear()` selects the content and presses Delete (key events and
+  `deleteContentForward`); in an editing host that starts with a paragraph the lines go
+  into it and copies of it.
 - Keys: Space activates on keyup only the element its uncancelled keydown made active.
   Enter on a link clicks on keydown with no keypress; Enter on a button or summary
-  clicks on keypress; Space clicks buttons, checkboxes, radios and summaries on keyup;
-  Enter in an input fires `beforeinput` (`insertLineBreak`), commits `change`, then the
-  default button's click or, with at most one blocking field, `requestSubmit()`.
+  clicks on keypress; Space clicks buttons, checkboxes, radios and summaries on keyup,
+  with modifiers held or not; Enter in an input fires `beforeinput` (`insertLineBreak`),
+  commits `change`, then the default button's click or, with at most one blocking field,
+  `requestSubmit()`. Enter on a checkbox, radio or range input submits the same way (a
+  color input or select doesn't).
 - `which` is on `UIEvent.prototype`: a key's `keyCode`, a mouse button plus one, else 0;
   an init's `which` is ignored.
 - Ctrl+C, Ctrl+X, Ctrl+V: `copy`, `cut` or `paste` (a `ClipboardEvent`, bubbling,
@@ -96,7 +133,20 @@ fixtures in `packages/vitest/test/browser-fixture/`: `keyboard.test.ts`,
   wider than the control.
 - `:active` while Space is held (native-dom has no `:active` state for keys or pointers).
 - Contenteditable editing covers text, `<br>` and `<div>` paragraphs; lists, tables and
-  formatting commands aren't modelled, and undo restores the host's markup (new nodes).
+  formatting commands (`bold`, `italic`, `createLink`, `formatBlock`, `styleWithCSS`:
+  `execCommand()` returns false and `queryCommandEnabled()` false; Chromium runs them)
+  aren't modelled, and undo restores the host's markup (new nodes).
+- `focus()` on an editing host doesn't move the selection; edits and `selectAll` put the
+  caret at the host's start when it is elsewhere, so `selectAll` after
+  `removeAllRanges()` selects the host where Chromium selects the document.
+- `getSelection()` doesn't reflect a focused text control's selection (Chromium reports
+  the selected text, the control's parent as anchor, and type "Range").
+- `select()`, `setRangeText(..., "select")` and `setSelectionRange()` in one task fire one
+  `select` event (Chromium 158 fired three in the t255 probe), and
+  `setRangeText(..., "select")` leaves `selectionDirection` "none" where Chromium reports
+  "forward". Chromium's `select` timing around `fill()` also varies between runs.
+- Up and Down in an editing host and PageUp and PageDown move by lines only with layout;
+  Control+Up and Control+Down in a text control don't move the caret.
 - Copy from email and number fields copies nothing: native-dom keeps no selection in
   them (Chromium copies their selected text).
 - Copied `text/html` is the range's markup; Chromium's adds inline computed styles and a

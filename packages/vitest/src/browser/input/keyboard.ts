@@ -6,6 +6,7 @@
 // Chromium 158; see docs/design/editing.md.
 
 import { realSetImmediate } from "../commands/support.js";
+import { controlKeyDefault, escapeDefault } from "./key-defaults.js";
 import { controlOrMeta, userInputHook } from "./pointer.js";
 
 // realSetImmediate is Node's own, taken when the eagerly loaded support.ts loads, before a
@@ -198,8 +199,11 @@ export function isLayoutKey(key: string): boolean {
 export interface KeyboardHooks {
   /** Ctrl+C, Ctrl+X, Ctrl+V: the clipboard shortcuts. */
   clipboard(key: "c" | "x" | "v"): Promise<void>;
-  /** Arrow keys, Home and End in a text control; false when `target` isn't one. */
-  moveCaret(target: Element, key: string, shift: boolean): boolean;
+  /**
+   * Arrow keys, Home, End, PageUp and PageDown (with Control: by word or to the ends) in
+   * a text control or editing host; false when `target` isn't one.
+   */
+  moveCaret(target: Element, key: string, shift: boolean, control: boolean): boolean;
   /** Closes a caret move's vertical goal column on other keys. */
   otherKey(): void;
 }
@@ -214,6 +218,16 @@ function deepActiveElement(): Element {
 }
 
 const HTML = "http://www.w3.org/1999/xhtml";
+const NAVIGATION_KEYS = new Set([
+  "ArrowLeft",
+  "ArrowRight",
+  "ArrowUp",
+  "ArrowDown",
+  "Home",
+  "End",
+  "PageUp",
+  "PageDown"
+]);
 const BUTTON_INPUT_TYPES = new Set(["button", "submit", "reset", "image", "checkbox", "radio"]);
 // The fields that block implicit submission (HTML Standard), and those Enter submits from.
 const SUBMITTING_INPUT_TYPES = new Set([
@@ -229,6 +243,13 @@ const SUBMITTING_INPUT_TYPES = new Set([
   "time",
   "datetime-local",
   "number"
+]);
+// Enter submits from those fields and, in Chromium 158, from a checkbox, radio or range.
+const ENTER_SUBMITS_INPUT_TYPES = new Set([
+  ...SUBMITTING_INPUT_TYPES,
+  "checkbox",
+  "radio",
+  "range"
 ]);
 
 function isHtml(element: Element, name: string): boolean {
@@ -255,7 +276,7 @@ function isEditable(element: Element): boolean {
  */
 function implicitSubmission(input: Element): void {
   const form = (input as any).form;
-  if (!form || !SUBMITTING_INPUT_TYPES.has((input as any).type)) return;
+  if (!form || !ENTER_SUBMITS_INPUT_TYPES.has((input as any).type)) return;
   const controls: Element[] = [...form.elements];
   const submitter = controls.find(
     (control) =>
@@ -345,15 +366,11 @@ export class Keyboard {
       this.#init(description, description.keyCodeWithoutLocation, repeat)
     );
     if (!target.dispatchEvent(keydown)) return;
-    if (description.key === " " && this.pressedModifiers.size === 0 && isButtonLike(target)) {
+    // Space activates with modifiers held too (Chromium 158: Shift, Control, Alt, Meta).
+    if (description.key === " " && isButtonLike(target)) {
       this.#spaceActive = target;
     }
-    if (
-      !MODIFIERS.includes(description.key) &&
-      !description.key.startsWith("Arrow") &&
-      description.key !== "Home" &&
-      description.key !== "End"
-    ) {
+    if (!MODIFIERS.includes(description.key) && !NAVIGATION_KEYS.has(description.key)) {
       this.#hooks.otherKey();
     }
     if (await this.#keydownDefault(description, deepActiveElement())) return;
@@ -383,7 +400,7 @@ export class Keyboard {
     // Space activates a button, checkbox or radio button on release.
     const armed = description.key === " " ? this.#spaceActive : null;
     if (description.key === " ") this.#spaceActive = null;
-    if (target.dispatchEvent(keyup) && armed === target && this.pressedModifiers.size === 0) {
+    if (target.dispatchEvent(keyup) && armed === target) {
       (target as HTMLElement).click();
     }
   }
@@ -421,10 +438,12 @@ export class Keyboard {
       hook?.({ type: "edit", inputType });
       return true;
     }
-    if ((key.startsWith("Arrow") || key === "Home" || key === "End") && !control && !other) {
-      this.#hooks.moveCaret(target, key, held.has("Shift"));
+    if (NAVIGATION_KEYS.has(key) && !other) {
+      if (controlKeyDefault(target, key, held)) return true;
+      this.#hooks.moveCaret(target, key, held.has("Shift"), control);
       return true;
     }
+    if (key === "Escape" && held.size === 0) escapeDefault(target);
     if (control && !other) {
       const letter = description.code.startsWith("Key")
         ? description.code.slice(3).toLowerCase()
@@ -460,8 +479,9 @@ export class Keyboard {
     if (text === "\r") {
       if (isHtml(target, "input")) {
         if (isButtonLike(target)) {
-          if (!["checkbox", "radio"].includes((target as any).type))
-            (target as HTMLElement).click();
+          // Enter on a checkbox or radio submits its form, as from a text field.
+          if (["checkbox", "radio"].includes((target as any).type)) implicitSubmission(target);
+          else (target as HTMLElement).click();
           return;
         }
         // An input's Enter fires beforeinput (insertLineBreak), then submits the form.

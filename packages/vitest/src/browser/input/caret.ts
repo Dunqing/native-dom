@@ -8,7 +8,17 @@ export function caretControl(target: any): target is HTMLInputElement | HTMLText
   return target.localName === "input" && selectableInputTypes.has(target.type);
 }
 
-/** Where the caret goes for `key` from `focus`, in `value`; `start`/`end` bound a selection. */
+// Word characters for Ctrl+Arrow, as the runtime's word deletion uses.
+const wordChar = /[\p{L}\p{N}\p{M}_]/u;
+
+/**
+ * Where the caret goes for `key` from `focus`, in `value`; `start`/`end` bound a
+ * selection. With Control (`word`): Left and Right by word (Chromium on Linux: Right
+ * stops at the end of a word, Left at its start), Home and End to the start and end of
+ * the value. PageUp and PageDown move a textarea `pageLines` lines (Chromium moves a
+ * page of the box's height; without layout a page is its rows less one) and leave an
+ * input's caret where it is.
+ */
 export function caretDestination(
   value: string,
   key: string,
@@ -17,13 +27,55 @@ export function caretDestination(
   end: number,
   multiline: boolean,
   extend: boolean,
-  goalColumn?: number
+  goalColumn?: number,
+  word = false,
+  pageLines = 1
 ): number {
   const lineStart = (position: number) => value.lastIndexOf("\n", position - 1) + 1;
   const lineEnd = (position: number) => {
     const next = value.indexOf("\n", position);
     return next === -1 ? value.length : next;
   };
+  if (word) {
+    const isWord = (index: number) => wordChar.test(value[index] ?? "");
+    switch (key) {
+      case "ArrowLeft": {
+        let at = !extend && start !== end ? start : focus;
+        while (at > 0 && !isWord(at - 1)) at--;
+        while (at > 0 && isWord(at - 1)) at--;
+        return at;
+      }
+      case "ArrowRight": {
+        let at = !extend && start !== end ? end : focus;
+        while (at < value.length && !isWord(at)) at++;
+        while (at < value.length && isWord(at)) at++;
+        return at;
+      }
+      case "Home":
+        return 0;
+      case "End":
+        return value.length;
+      default:
+        return focus;
+    }
+  }
+  if (key === "PageUp" || key === "PageDown") {
+    if (!multiline) return focus;
+    let at = focus;
+    for (let line = 0; line < pageLines; line++) {
+      at = caretDestination(
+        value,
+        key === "PageUp" ? "ArrowUp" : "ArrowDown",
+        at,
+        at,
+        at,
+        true,
+        true,
+        goalColumn ?? focus - lineStart(focus)
+      );
+    }
+    return at;
+  }
   switch (key) {
     case "ArrowLeft":
       // A selection collapses to its start; Shift moves its focus.
@@ -58,7 +110,8 @@ let lastVertical: { target: Element; position: number; column: number } | null =
 export function moveCaret(
   target: HTMLInputElement | HTMLTextAreaElement,
   key: string,
-  shift: boolean
+  shift: boolean,
+  control = false
 ) {
   const start = target.selectionStart ?? 0;
   const end = target.selectionEnd ?? 0;
@@ -66,7 +119,10 @@ export function moveCaret(
   const anchor = backward ? end : start;
   const focus = backward ? start : end;
   const multiline = target.localName === "textarea";
-  const vertical = multiline && (key === "ArrowUp" || key === "ArrowDown");
+  const vertical =
+    multiline &&
+    !control &&
+    (key === "ArrowUp" || key === "ArrowDown" || key === "PageUp" || key === "PageDown");
   // Up and Down keep the column the first of them started from, as long as
   // nothing else moved the caret in between.
   const goal =
@@ -81,7 +137,9 @@ export function moveCaret(
     end,
     multiline,
     shift,
-    goal
+    goal,
+    control,
+    Math.max(((target as HTMLTextAreaElement).rows || 2) - 1, 1)
   );
   lastVertical = vertical
     ? {
