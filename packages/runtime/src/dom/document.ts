@@ -80,6 +80,7 @@ import {
 import { asciiLowercase } from "../element-names.js";
 import { SelectorMatchCache, SelectorResultCache } from "../selector-cache.js";
 import { fragmentFromHtml } from "../html-fragment.js";
+import { designModeDocuments } from "../html-helpers.js";
 import { reflectedKeyword } from "../idl-reflection.js";
 import {
   controlStateFlags,
@@ -253,6 +254,7 @@ export class Document extends Node {
   #selectorTargetId: NodeId | null = null;
   #selectorTargetHash: string | null = null;
   #selectorTargetVersion = -1;
+  #selectorTargetHref: string | null = null;
   #documentNodeId: NodeId;
   #documentElementId: NodeId;
   #headId: NodeId;
@@ -553,6 +555,27 @@ export class Document extends Node {
 
   get charset(): string {
     return this.characterSet;
+  }
+
+  /** "on" makes every element of the document editable (`:read-write`, isContentEditable). */
+  get designMode(): "on" | "off" {
+    return designModeDocuments.has(this) ? "on" : "off";
+  }
+
+  set designMode(value: string) {
+    const mode = String(value).toLowerCase();
+    if (mode !== "on" && mode !== "off") {
+      return;
+    }
+    if ((mode === "on") === designModeDocuments.has(this)) {
+      return;
+    }
+    if (mode === "on") {
+      designModeDocuments.add(this);
+    } else {
+      designModeDocuments.delete(this);
+    }
+    this._native.setDesignMode(mode === "on");
   }
 
   /** "BackCompat" in quirks mode, which the parser picks for a missing or legacy doctype. */
@@ -1600,6 +1623,27 @@ export class Document extends Node {
     if (changed) {
       this._bumpMutationVersion(true, false);
     }
+  }
+
+  /**
+   * Before a style read: `:target` for stylesheets, which read it as an element state.
+   * A URL with no fragment has no target, so most style reads stop at one string compare.
+   */
+  _syncSelectorTargetForStyle(): void {
+    const location = (this.defaultView as Window | null)?.location;
+    if (!location) {
+      return;
+    }
+    const href = location.href;
+    if (
+      href === this.#selectorTargetHref &&
+      (this.#selectorTargetVersion === this.#mutationVersion ||
+        (this.#selectorTargetId === null && !href.includes("#")))
+    ) {
+      return;
+    }
+    this.#selectorTargetHref = href;
+    this.#syncSelectorTarget(":target");
   }
 
   /**

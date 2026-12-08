@@ -7,12 +7,7 @@ import { asciiLowercase } from "../element-names.js";
 import type { ValidityState } from "../layout/geometry.js";
 import { getHTMLElementState } from "../html-state.js";
 import { isTextSelectionInputType } from "../html-interaction.js";
-import {
-  optionElementsFor,
-  optionExplicitSelected,
-  selectDisplaySize,
-  selectedIndexOfSingleSelect
-} from "../select-options.js";
+import { optionElementsFor } from "../select-options.js";
 import type { HTMLInputElement } from "../index.js";
 import { HTML_NAMESPACE, nativeCore, require, SVG_NAMESPACE } from "../dom/node-helpers.js";
 import { removeNode } from "../dom/node.js";
@@ -172,29 +167,6 @@ export function applyInputTypeChange(input: HTMLElement, previousType: string): 
     state.selectionDirection = "none";
     state.selectionValueLength = input.value.length;
   }
-}
-
-/**
- * A required select is missing its value when no option is selected, or the
- * only selected one is its placeholder label option: the first option, a
- * child of the select with an empty value, in a select that shows one row.
- */
-function isSelectValueMissing(select: HTMLElement): boolean {
-  const options = optionElementsFor(select);
-  if (hasAttributeOf(select, "multiple")) {
-    return !options.some((option) => optionExplicitSelected(option));
-  }
-  const index = selectedIndexOfSingleSelect(select, options);
-  if (index === -1) {
-    return true;
-  }
-  const option = options[index]!;
-  return (
-    index === 0 &&
-    selectDisplaySize(select) === 1 &&
-    option.parentNode === select &&
-    option.value === ""
-  );
 }
 
 export const optionsCollections = new WeakMap<HTMLElement, HTMLCollection<HTMLElement>>();

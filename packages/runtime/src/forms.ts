@@ -9,7 +9,9 @@ import { Event, trustedEvent } from "./events/event.js";
 import { FormDataEvent, type MouseEvent, PointerEvent, SubmitEvent } from "./events/ui-events.js";
 import { File } from "./platform/file.js";
 import { FormData, setFormEntryList } from "./platform/form-data.js";
-import { setSelectorFormState } from "./html-state.js";
+import { setSelectorFormState, styloDirtyControls } from "./html-state.js";
+import { flushStyloControls } from "./layout/rendering.js";
+import { flushPendingElementInit } from "./pending-element-init.js";
 import { setLocationHref, URL } from "./platform/platform.js";
 import {
   Element,
@@ -708,32 +710,23 @@ export function isSubmitButton(element: HTMLElement): boolean {
 }
 
 export function isBarredFromConstraintValidation(element: HTMLElement): boolean {
-  if (isDisabledFormElement(element)) {
-    return true;
+  return (nativeValidityFlags(element) & BARRED_FROM_VALIDATION) !== 0;
+}
+
+/** The bit native-core's validityFlags sets for an element barred from constraint validation. */
+const BARRED_FROM_VALIDATION = 1 << 16;
+
+/**
+ * native-core's validity flags for `element`: the ValidityState bits `:valid` and
+ * `:invalid` use, and BARRED_FROM_VALIDATION, so willValidate, validity and the
+ * selectors decide in one place.
+ */
+export function nativeValidityFlags(element: HTMLElement): number {
+  flushPendingElementInit(element);
+  if (styloDirtyControls.size > 0) {
+    flushStyloControls();
   }
-  // Reads attributes rather than IDL members: form-associated custom elements
-  // have neither `readOnly` nor `type`.
-  const { localName } = element;
-  if (
-    hasAttributeOf(element, "readonly") &&
-    (localName === "input" || localName === "textarea" || isFormAssociatedCustomElement(element))
-  ) {
-    return true;
-  }
-  if (localName === "fieldset" || localName === "object" || localName === "output") {
-    return true;
-  }
-  if (element instanceof HTMLInputElement) {
-    if (["hidden", "reset", "button"].includes(element.type.toLowerCase())) {
-      return true;
-    }
-  } else if (element instanceof HTMLButtonElement) {
-    if (["reset", "button"].includes(element.type.toLowerCase())) {
-      return true;
-    }
-  }
-  // A control inside a datalist only supplies its options.
-  return element.closest("datalist") !== null;
+  return element.ownerDocument!._native.validityFlags(element._nativeId);
 }
 
 export const hasValidityState = isFormAssociatedElement;

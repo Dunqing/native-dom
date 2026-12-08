@@ -173,13 +173,19 @@ impl NativeDocument {
     /// An HTML form control's ValidityState as flags: 1 valueMissing, 2 typeMismatch,
     /// 8 tooLong, 16 tooShort, 32 rangeUnderflow, 64 rangeOverflow,
     /// 4 patternMismatch, 128 stepMismatch, 512 customError. The same check `:valid` and
-    /// `:invalid` use.
+    /// `:invalid` use. Also 65536 when the element is barred from constraint validation
+    /// (`willValidate` false), whether or not it is a control.
     #[napi]
     pub fn validity_flags(&self, element_id: i64) -> Result<u32> {
         let id = decode_node_id(element_id)?;
         self.store.node(id).map_err(to_napi_error)?;
         #[cfg(feature = "stylo")]
-        return Ok(stylo::forms::validity(&self.store, id));
+        return Ok(stylo::forms::validity(&self.store, id)
+            | if stylo::forms::will_validate(&self.store, id) {
+                0
+            } else {
+                stylo::forms::BARRED_FROM_VALIDATION
+            });
         #[cfg(not(feature = "stylo"))]
         Ok(0)
     }
@@ -358,6 +364,12 @@ impl NativeDocument {
     pub fn set_custom_element_defined(&mut self, node_id: i64) -> Result<bool> {
         let id = decode_node_id(node_id)?;
         Ok(self.store.set_custom_element_defined(id))
+    }
+
+    /// `document.designMode`: whether it is "on".
+    #[napi]
+    pub fn set_design_mode(&mut self, on: bool) {
+        self.store.set_design_mode(on);
     }
 
     /// The element `:target` matches, or null when the URL fragment indicates none.

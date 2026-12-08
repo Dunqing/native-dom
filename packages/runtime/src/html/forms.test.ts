@@ -1555,6 +1555,8 @@ describe("form controls as in Chromium", () => {
     expect(date.validity?.rangeUnderflow).toBe(true);
     expect((document.getElementById("x") as HTMLInputElement).willValidate).toBe(false);
     const select = document.getElementById("s") as HTMLSelectElement;
+    // Of two `selected` options the first wins here; Chromium 158 keeps the most
+    // recently inserted, the second (select-options.ts).
     expect(select.value).toBe("b");
     expect(select.selectedOptions).toBe(select.selectedOptions);
     expect((document.getElementById("o") as HTMLOptionElement).text).toBe("a b");

@@ -175,6 +175,10 @@ pub(super) fn element_state(
     if focus_within.contains(&id) {
         state |= ElementState::FOCUS_WITHIN;
     }
+    // `:target` is a state, so a fragment change restyles the old and new targets.
+    if store.selector_target_matches(id) {
+        state |= ElementState::URLTARGET;
+    }
     if *ns != ns!(html) {
         return state;
     }

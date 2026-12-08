@@ -130,6 +130,8 @@ pub struct DocumentStore {
     selector_focus_visible: bool,
     /// The element `:target` matches, as resolved by the runtime from the URL fragment.
     selector_target: Option<NodeId>,
+    /// `document.designMode` is "on": the document's elements are editable.
+    design_mode: bool,
     /// Shadow roots by host, and hosts by shadow root. A shadow root is a document
     /// fragment the runtime attached with `attach_shadow_root`.
     shadow_roots: FxHashMap<NodeId, NodeId>,
@@ -356,6 +358,7 @@ impl DocumentStore {
             selector_focus: Vec::new(),
             selector_focus_visible: true,
             selector_target: None,
+            design_mode: false,
             shadow_roots: FxHashMap::default(),
             shadow_hosts: FxHashMap::default(),
             slot_changes: slots::SlotChanges::default(),
@@ -435,6 +438,7 @@ impl DocumentStore {
             selector_focus: Vec::new(),
             selector_focus_visible: true,
             selector_target: None,
+            design_mode: false,
             shadow_roots: FxHashMap::default(),
             shadow_hosts: FxHashMap::default(),
             slot_changes: slots::SlotChanges::default(),
@@ -989,6 +993,20 @@ impl DocumentStore {
     #[cfg(feature = "stylo")]
     pub(crate) fn shadow_hosts(&self) -> impl Iterator<Item = (NodeId, NodeId)> + '_ {
         self.shadow_roots.iter().map(|(host, root)| (*host, *root))
+    }
+
+    /// Sets `document.designMode` ("on" is `true`). Every element's `:read-write` may change,
+    /// so the next style flush restyles the whole document.
+    pub(crate) fn set_design_mode(&mut self, on: bool) {
+        if self.design_mode != on {
+            self.design_mode = on;
+            #[cfg(feature = "stylo")]
+            self.style_log.overflow();
+        }
+    }
+
+    pub(crate) fn design_mode(&self) -> bool {
+        self.design_mode
     }
 
     pub(crate) fn selector_target_matches(&self, id: NodeId) -> bool {

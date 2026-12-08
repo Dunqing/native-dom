@@ -1,6 +1,6 @@
 import { getAttributeOf, removeAttributeOf, setAttributeOf } from "./attribute-access.js";
 import type { HTMLCollection } from "./collections.js";
-import type { Element, HTMLElement } from "./index.js";
+import type { Document, Element, HTMLElement } from "./index.js";
 
 export function installIndexedCollectionAccessors(
   prototype: HTMLElement,
@@ -29,7 +29,16 @@ export function installIndexedCollectionAccessors(
  * its ancestors: the runtime's own checks use this, not the property, which pages and
  * test setups replace (docs/design/internal-state.md).
  */
+/** The documents whose designMode is "on": every element in them is editable. */
+export const designModeDocuments = new WeakSet<Document>();
+
 export function isContentEditableElement(element: Element): boolean {
+  // designMode makes every element in the document editable, even under
+  // contenteditable=false (Chromium 158).
+  const document = element.ownerDocument;
+  if (document !== null && designModeDocuments.has(document) && element.isConnected) {
+    return true;
+  }
   let current: Element | null = element;
   while (current !== null && current.namespaceURI === "http://www.w3.org/1999/xhtml") {
     const value = getAttributeOf(current, "contenteditable");

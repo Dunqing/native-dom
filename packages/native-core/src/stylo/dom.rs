@@ -498,7 +498,6 @@ impl selectors::Element for SN<'_> {
         let state = self.sty().state;
         match pseudo_class {
             NonTSPseudoClass::Lang(lang) => self.match_element_lang(None, lang),
-            NonTSPseudoClass::Target => self.store().selector_target_matches(self.0.id),
             NonTSPseudoClass::CustomState(state) => self.has_custom_state(&state.0),
             NonTSPseudoClass::ServoNonZeroBorder => false,
             other => state.intersects(other.state_flag()),

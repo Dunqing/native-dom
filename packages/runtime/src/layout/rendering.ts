@@ -640,6 +640,8 @@ export function styloBindingFor(element: Element): StyloBinding | null {
     return null;
   }
   const binding = document._native as unknown as StyloBinding;
+  // `:target` is an element state the sheets read.
+  document._syncSelectorTargetForStyle();
   // The window's own viewport, not the script-visible innerWidth (see Window).
   const view = document.defaultView as {
     _viewportWidth?: number;

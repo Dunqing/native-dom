@@ -1,0 +1,3069 @@
+{
+  "pseudo": {
+    "<input type=hidden>": [
+      "enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=hidden required>": [
+      "enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=hidden disabled>": [
+      "disabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=hidden readonly>": [
+      "enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=hidden readonly required>": [
+      "enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=hidden checked>": [
+      "enabled optional read-only defined",
+      "checked=true willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=hidden placeholder='p'>": [
+      "enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=hidden placeholder=''>": [
+      "enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=hidden placeholder='p' value='v'>": [
+      "enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"v\""
+    ],
+    "<input type=hidden value='abc' min=1 max=5>": [
+      "enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"abc\""
+    ],
+    "<input type=hidden min=1 max=5>": [
+      "enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=hidden value='abc' pattern='[0-9]+' minlength=5 maxlength=1>": [
+      "enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"abc\""
+    ],
+    "<input type=text>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=text required>": [
+      "enabled required invalid read-write defined",
+      "checked=false willValidate=true validity=[valueMissing] value=\"\""
+    ],
+    "<input type=text disabled>": [
+      "disabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=text readonly>": [
+      "enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=text readonly required>": [
+      "enabled required read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=text checked>": [
+      "enabled optional valid read-write defined",
+      "checked=true willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=text placeholder='p'>": [
+      "enabled optional valid read-write placeholder-shown defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=text placeholder=''>": [
+      "enabled optional valid read-write placeholder-shown defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=text placeholder='p' value='v'>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"v\""
+    ],
+    "<input type=text value='abc' min=1 max=5>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"abc\""
+    ],
+    "<input type=text min=1 max=5>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=text value='abc' pattern='[0-9]+' minlength=5 maxlength=1>": [
+      "enabled optional invalid read-write defined",
+      "checked=false willValidate=true validity=[patternMismatch] value=\"abc\""
+    ],
+    "<input type=search>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=search required>": [
+      "enabled required invalid read-write defined",
+      "checked=false willValidate=true validity=[valueMissing] value=\"\""
+    ],
+    "<input type=search disabled>": [
+      "disabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=search readonly>": [
+      "enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=search readonly required>": [
+      "enabled required read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=search checked>": [
+      "enabled optional valid read-write defined",
+      "checked=true willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=search placeholder='p'>": [
+      "enabled optional valid read-write placeholder-shown defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=search placeholder=''>": [
+      "enabled optional valid read-write placeholder-shown defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=search placeholder='p' value='v'>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"v\""
+    ],
+    "<input type=search value='abc' min=1 max=5>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"abc\""
+    ],
+    "<input type=search min=1 max=5>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=search value='abc' pattern='[0-9]+' minlength=5 maxlength=1>": [
+      "enabled optional invalid read-write defined",
+      "checked=false willValidate=true validity=[patternMismatch] value=\"abc\""
+    ],
+    "<input type=tel>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=tel required>": [
+      "enabled required invalid read-write defined",
+      "checked=false willValidate=true validity=[valueMissing] value=\"\""
+    ],
+    "<input type=tel disabled>": [
+      "disabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=tel readonly>": [
+      "enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=tel readonly required>": [
+      "enabled required read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=tel checked>": [
+      "enabled optional valid read-write defined",
+      "checked=true willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=tel placeholder='p'>": [
+      "enabled optional valid read-write placeholder-shown defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=tel placeholder=''>": [
+      "enabled optional valid read-write placeholder-shown defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=tel placeholder='p' value='v'>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"v\""
+    ],
+    "<input type=tel value='abc' min=1 max=5>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"abc\""
+    ],
+    "<input type=tel min=1 max=5>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=tel value='abc' pattern='[0-9]+' minlength=5 maxlength=1>": [
+      "enabled optional invalid read-write defined",
+      "checked=false willValidate=true validity=[patternMismatch] value=\"abc\""
+    ],
+    "<input type=url>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=url required>": [
+      "enabled required invalid read-write defined",
+      "checked=false willValidate=true validity=[valueMissing] value=\"\""
+    ],
+    "<input type=url disabled>": [
+      "disabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=url readonly>": [
+      "enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=url readonly required>": [
+      "enabled required read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=url checked>": [
+      "enabled optional valid read-write defined",
+      "checked=true willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=url placeholder='p'>": [
+      "enabled optional valid read-write placeholder-shown defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=url placeholder=''>": [
+      "enabled optional valid read-write placeholder-shown defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=url placeholder='p' value='v'>": [
+      "enabled optional invalid read-write defined",
+      "checked=false willValidate=true validity=[typeMismatch] value=\"v\""
+    ],
+    "<input type=url value='abc' min=1 max=5>": [
+      "enabled optional invalid read-write defined",
+      "checked=false willValidate=true validity=[typeMismatch] value=\"abc\""
+    ],
+    "<input type=url min=1 max=5>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=url value='abc' pattern='[0-9]+' minlength=5 maxlength=1>": [
+      "enabled optional invalid read-write defined",
+      "checked=false willValidate=true validity=[typeMismatch,patternMismatch] value=\"abc\""
+    ],
+    "<input type=email>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=email required>": [
+      "enabled required invalid read-write defined",
+      "checked=false willValidate=true validity=[valueMissing] value=\"\""
+    ],
+    "<input type=email disabled>": [
+      "disabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=email readonly>": [
+      "enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=email readonly required>": [
+      "enabled required read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=email checked>": [
+      "enabled optional valid read-write defined",
+      "checked=true willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=email placeholder='p'>": [
+      "enabled optional valid read-write placeholder-shown defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=email placeholder=''>": [
+      "enabled optional valid read-write placeholder-shown defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=email placeholder='p' value='v'>": [
+      "enabled optional invalid read-write defined",
+      "checked=false willValidate=true validity=[typeMismatch] value=\"v\""
+    ],
+    "<input type=email value='abc' min=1 max=5>": [
+      "enabled optional invalid read-write defined",
+      "checked=false willValidate=true validity=[typeMismatch] value=\"abc\""
+    ],
+    "<input type=email min=1 max=5>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=email value='abc' pattern='[0-9]+' minlength=5 maxlength=1>": [
+      "enabled optional invalid read-write defined",
+      "checked=false willValidate=true validity=[typeMismatch,patternMismatch] value=\"abc\""
+    ],
+    "<input type=password>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=password required>": [
+      "enabled required invalid read-write defined",
+      "checked=false willValidate=true validity=[valueMissing] value=\"\""
+    ],
+    "<input type=password disabled>": [
+      "disabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=password readonly>": [
+      "enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=password readonly required>": [
+      "enabled required read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=password checked>": [
+      "enabled optional valid read-write defined",
+      "checked=true willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=password placeholder='p'>": [
+      "enabled optional valid read-write placeholder-shown defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=password placeholder=''>": [
+      "enabled optional valid read-write placeholder-shown defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=password placeholder='p' value='v'>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"v\""
+    ],
+    "<input type=password value='abc' min=1 max=5>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"abc\""
+    ],
+    "<input type=password min=1 max=5>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=password value='abc' pattern='[0-9]+' minlength=5 maxlength=1>": [
+      "enabled optional invalid read-write defined",
+      "checked=false willValidate=true validity=[patternMismatch] value=\"abc\""
+    ],
+    "<input type=date>": [
+      "enabled optional valid in-range read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=date required>": [
+      "enabled required invalid in-range read-write defined",
+      "checked=false willValidate=true validity=[valueMissing] value=\"\""
+    ],
+    "<input type=date disabled>": [
+      "disabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=date readonly>": [
+      "enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=date readonly required>": [
+      "enabled required read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=date checked>": [
+      "enabled optional valid in-range read-write defined",
+      "checked=true willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=date placeholder='p'>": [
+      "enabled optional valid in-range read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=date placeholder=''>": [
+      "enabled optional valid in-range read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=date placeholder='p' value='v'>": [
+      "enabled optional valid in-range read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=date value='abc' min=1 max=5>": [
+      "enabled optional valid in-range read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=date min=1 max=5>": [
+      "enabled optional valid in-range read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=date value='abc' pattern='[0-9]+' minlength=5 maxlength=1>": [
+      "enabled optional valid in-range read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=month>": [
+      "enabled optional valid in-range read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=month required>": [
+      "enabled required invalid in-range read-write defined",
+      "checked=false willValidate=true validity=[valueMissing] value=\"\""
+    ],
+    "<input type=month disabled>": [
+      "disabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=month readonly>": [
+      "enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=month readonly required>": [
+      "enabled required read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=month checked>": [
+      "enabled optional valid in-range read-write defined",
+      "checked=true willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=month placeholder='p'>": [
+      "enabled optional valid in-range read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=month placeholder=''>": [
+      "enabled optional valid in-range read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=month placeholder='p' value='v'>": [
+      "enabled optional valid in-range read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=month value='abc' min=1 max=5>": [
+      "enabled optional valid in-range read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=month min=1 max=5>": [
+      "enabled optional valid in-range read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=month value='abc' pattern='[0-9]+' minlength=5 maxlength=1>": [
+      "enabled optional valid in-range read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=week>": [
+      "enabled optional valid in-range read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=week required>": [
+      "enabled required invalid in-range read-write defined",
+      "checked=false willValidate=true validity=[valueMissing] value=\"\""
+    ],
+    "<input type=week disabled>": [
+      "disabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=week readonly>": [
+      "enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=week readonly required>": [
+      "enabled required read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=week checked>": [
+      "enabled optional valid in-range read-write defined",
+      "checked=true willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=week placeholder='p'>": [
+      "enabled optional valid in-range read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=week placeholder=''>": [
+      "enabled optional valid in-range read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=week placeholder='p' value='v'>": [
+      "enabled optional valid in-range read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=week value='abc' min=1 max=5>": [
+      "enabled optional valid in-range read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=week min=1 max=5>": [
+      "enabled optional valid in-range read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=week value='abc' pattern='[0-9]+' minlength=5 maxlength=1>": [
+      "enabled optional valid in-range read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=time>": [
+      "enabled optional valid in-range read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=time required>": [
+      "enabled required invalid in-range read-write defined",
+      "checked=false willValidate=true validity=[valueMissing] value=\"\""
+    ],
+    "<input type=time disabled>": [
+      "disabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=time readonly>": [
+      "enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=time readonly required>": [
+      "enabled required read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=time checked>": [
+      "enabled optional valid in-range read-write defined",
+      "checked=true willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=time placeholder='p'>": [
+      "enabled optional valid in-range read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=time placeholder=''>": [
+      "enabled optional valid in-range read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=time placeholder='p' value='v'>": [
+      "enabled optional valid in-range read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=time value='abc' min=1 max=5>": [
+      "enabled optional valid in-range read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=time min=1 max=5>": [
+      "enabled optional valid in-range read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=time value='abc' pattern='[0-9]+' minlength=5 maxlength=1>": [
+      "enabled optional valid in-range read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=datetime-local>": [
+      "enabled optional valid in-range read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=datetime-local required>": [
+      "enabled required invalid in-range read-write defined",
+      "checked=false willValidate=true validity=[valueMissing] value=\"\""
+    ],
+    "<input type=datetime-local disabled>": [
+      "disabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=datetime-local readonly>": [
+      "enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=datetime-local readonly required>": [
+      "enabled required read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=datetime-local checked>": [
+      "enabled optional valid in-range read-write defined",
+      "checked=true willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=datetime-local placeholder='p'>": [
+      "enabled optional valid in-range read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=datetime-local placeholder=''>": [
+      "enabled optional valid in-range read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=datetime-local placeholder='p' value='v'>": [
+      "enabled optional valid in-range read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=datetime-local value='abc' min=1 max=5>": [
+      "enabled optional valid in-range read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=datetime-local min=1 max=5>": [
+      "enabled optional valid in-range read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=datetime-local value='abc' pattern='[0-9]+' minlength=5 maxlength=1>": [
+      "enabled optional valid in-range read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=number>": [
+      "enabled optional valid in-range read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=number required>": [
+      "enabled required invalid in-range read-write defined",
+      "checked=false willValidate=true validity=[valueMissing] value=\"\""
+    ],
+    "<input type=number disabled>": [
+      "disabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=number readonly>": [
+      "enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=number readonly required>": [
+      "enabled required read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=number checked>": [
+      "enabled optional valid in-range read-write defined",
+      "checked=true willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=number placeholder='p'>": [
+      "enabled optional valid in-range read-write placeholder-shown defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=number placeholder=''>": [
+      "enabled optional valid in-range read-write placeholder-shown defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=number placeholder='p' value='v'>": [
+      "enabled optional valid in-range read-write placeholder-shown defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=number value='abc' min=1 max=5>": [
+      "enabled optional valid in-range read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=number min=1 max=5>": [
+      "enabled optional valid in-range read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=number value='abc' pattern='[0-9]+' minlength=5 maxlength=1>": [
+      "enabled optional valid in-range read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=range>": [
+      "enabled optional valid in-range read-only defined",
+      "checked=false willValidate=true validity=[] value=\"50\""
+    ],
+    "<input type=range required>": [
+      "enabled optional valid in-range read-only defined",
+      "checked=false willValidate=true validity=[] value=\"50\""
+    ],
+    "<input type=range disabled>": [
+      "disabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"50\""
+    ],
+    "<input type=range readonly>": [
+      "enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"50\""
+    ],
+    "<input type=range readonly required>": [
+      "enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"50\""
+    ],
+    "<input type=range checked>": [
+      "enabled optional valid in-range read-only defined",
+      "checked=true willValidate=true validity=[] value=\"50\""
+    ],
+    "<input type=range placeholder='p'>": [
+      "enabled optional valid in-range read-only defined",
+      "checked=false willValidate=true validity=[] value=\"50\""
+    ],
+    "<input type=range placeholder=''>": [
+      "enabled optional valid in-range read-only defined",
+      "checked=false willValidate=true validity=[] value=\"50\""
+    ],
+    "<input type=range placeholder='p' value='v'>": [
+      "enabled optional valid in-range read-only defined",
+      "checked=false willValidate=true validity=[] value=\"50\""
+    ],
+    "<input type=range value='abc' min=1 max=5>": [
+      "enabled optional valid in-range read-only defined",
+      "checked=false willValidate=true validity=[] value=\"3\""
+    ],
+    "<input type=range min=1 max=5>": [
+      "enabled optional valid in-range read-only defined",
+      "checked=false willValidate=true validity=[] value=\"3\""
+    ],
+    "<input type=range value='abc' pattern='[0-9]+' minlength=5 maxlength=1>": [
+      "enabled optional valid in-range read-only defined",
+      "checked=false willValidate=true validity=[] value=\"50\""
+    ],
+    "<input type=color>": [
+      "enabled optional valid read-only defined",
+      "checked=false willValidate=true validity=[] value=\"#000000\""
+    ],
+    "<input type=color required>": [
+      "enabled optional valid read-only defined",
+      "checked=false willValidate=true validity=[] value=\"#000000\""
+    ],
+    "<input type=color disabled>": [
+      "disabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"#000000\""
+    ],
+    "<input type=color readonly>": [
+      "enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"#000000\""
+    ],
+    "<input type=color readonly required>": [
+      "enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"#000000\""
+    ],
+    "<input type=color checked>": [
+      "enabled optional valid read-only defined",
+      "checked=true willValidate=true validity=[] value=\"#000000\""
+    ],
+    "<input type=color placeholder='p'>": [
+      "enabled optional valid read-only defined",
+      "checked=false willValidate=true validity=[] value=\"#000000\""
+    ],
+    "<input type=color placeholder=''>": [
+      "enabled optional valid read-only defined",
+      "checked=false willValidate=true validity=[] value=\"#000000\""
+    ],
+    "<input type=color placeholder='p' value='v'>": [
+      "enabled optional valid read-only defined",
+      "checked=false willValidate=true validity=[] value=\"#000000\""
+    ],
+    "<input type=color value='abc' min=1 max=5>": [
+      "enabled optional valid read-only defined",
+      "checked=false willValidate=true validity=[] value=\"#000000\""
+    ],
+    "<input type=color min=1 max=5>": [
+      "enabled optional valid read-only defined",
+      "checked=false willValidate=true validity=[] value=\"#000000\""
+    ],
+    "<input type=color value='abc' pattern='[0-9]+' minlength=5 maxlength=1>": [
+      "enabled optional valid read-only defined",
+      "checked=false willValidate=true validity=[] value=\"#000000\""
+    ],
+    "<input type=checkbox>": [
+      "enabled optional valid read-only defined",
+      "checked=false willValidate=true validity=[] value=\"on\""
+    ],
+    "<input type=checkbox required>": [
+      "enabled required invalid read-only defined",
+      "checked=false willValidate=true validity=[valueMissing] value=\"on\""
+    ],
+    "<input type=checkbox disabled>": [
+      "disabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"on\""
+    ],
+    "<input type=checkbox readonly>": [
+      "enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"on\""
+    ],
+    "<input type=checkbox readonly required>": [
+      "enabled required read-only defined",
+      "checked=false willValidate=false validity=[valueMissing] value=\"on\""
+    ],
+    "<input type=checkbox checked>": [
+      "checked default enabled optional valid read-only defined",
+      "checked=true willValidate=true validity=[] value=\"on\""
+    ],
+    "<input type=checkbox placeholder='p'>": [
+      "enabled optional valid read-only defined",
+      "checked=false willValidate=true validity=[] value=\"on\""
+    ],
+    "<input type=checkbox placeholder=''>": [
+      "enabled optional valid read-only defined",
+      "checked=false willValidate=true validity=[] value=\"on\""
+    ],
+    "<input type=checkbox placeholder='p' value='v'>": [
+      "enabled optional valid read-only defined",
+      "checked=false willValidate=true validity=[] value=\"v\""
+    ],
+    "<input type=checkbox value='abc' min=1 max=5>": [
+      "enabled optional valid read-only defined",
+      "checked=false willValidate=true validity=[] value=\"abc\""
+    ],
+    "<input type=checkbox min=1 max=5>": [
+      "enabled optional valid read-only defined",
+      "checked=false willValidate=true validity=[] value=\"on\""
+    ],
+    "<input type=checkbox value='abc' pattern='[0-9]+' minlength=5 maxlength=1>": [
+      "enabled optional valid read-only defined",
+      "checked=false willValidate=true validity=[] value=\"abc\""
+    ],
+    "<input type=radio>": [
+      "indeterminate enabled optional valid read-only defined",
+      "checked=false willValidate=true validity=[] value=\"on\""
+    ],
+    "<input type=radio required>": [
+      "indeterminate enabled required valid read-only defined",
+      "checked=false willValidate=true validity=[] value=\"on\""
+    ],
+    "<input type=radio disabled>": [
+      "indeterminate disabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"on\""
+    ],
+    "<input type=radio readonly>": [
+      "indeterminate enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"on\""
+    ],
+    "<input type=radio readonly required>": [
+      "indeterminate enabled required read-only defined",
+      "checked=false willValidate=false validity=[] value=\"on\""
+    ],
+    "<input type=radio checked>": [
+      "checked default enabled optional valid read-only defined",
+      "checked=true willValidate=true validity=[] value=\"on\""
+    ],
+    "<input type=radio placeholder='p'>": [
+      "indeterminate enabled optional valid read-only defined",
+      "checked=false willValidate=true validity=[] value=\"on\""
+    ],
+    "<input type=radio placeholder=''>": [
+      "indeterminate enabled optional valid read-only defined",
+      "checked=false willValidate=true validity=[] value=\"on\""
+    ],
+    "<input type=radio placeholder='p' value='v'>": [
+      "indeterminate enabled optional valid read-only defined",
+      "checked=false willValidate=true validity=[] value=\"v\""
+    ],
+    "<input type=radio value='abc' min=1 max=5>": [
+      "indeterminate enabled optional valid read-only defined",
+      "checked=false willValidate=true validity=[] value=\"abc\""
+    ],
+    "<input type=radio min=1 max=5>": [
+      "indeterminate enabled optional valid read-only defined",
+      "checked=false willValidate=true validity=[] value=\"on\""
+    ],
+    "<input type=radio value='abc' pattern='[0-9]+' minlength=5 maxlength=1>": [
+      "indeterminate enabled optional valid read-only defined",
+      "checked=false willValidate=true validity=[] value=\"abc\""
+    ],
+    "<input type=file>": [
+      "enabled optional valid read-only defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=file required>": [
+      "enabled required invalid read-only defined",
+      "checked=false willValidate=true validity=[valueMissing] value=\"\""
+    ],
+    "<input type=file disabled>": [
+      "disabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=file readonly>": [
+      "enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=file readonly required>": [
+      "enabled required read-only defined",
+      "checked=false willValidate=false validity=[valueMissing] value=\"\""
+    ],
+    "<input type=file checked>": [
+      "enabled optional valid read-only defined",
+      "checked=true willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=file placeholder='p'>": [
+      "enabled optional valid read-only defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=file placeholder=''>": [
+      "enabled optional valid read-only defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=file placeholder='p' value='v'>": [
+      "enabled optional valid read-only defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=file value='abc' min=1 max=5>": [
+      "enabled optional valid read-only defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=file min=1 max=5>": [
+      "enabled optional valid read-only defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=file value='abc' pattern='[0-9]+' minlength=5 maxlength=1>": [
+      "enabled optional valid read-only defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=submit>": [
+      "enabled optional valid read-only defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=submit required>": [
+      "enabled optional valid read-only defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=submit disabled>": [
+      "disabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=submit readonly>": [
+      "enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=submit readonly required>": [
+      "enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=submit checked>": [
+      "enabled optional valid read-only defined",
+      "checked=true willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=submit placeholder='p'>": [
+      "enabled optional valid read-only defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=submit placeholder=''>": [
+      "enabled optional valid read-only defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=submit placeholder='p' value='v'>": [
+      "enabled optional valid read-only defined",
+      "checked=false willValidate=true validity=[] value=\"v\""
+    ],
+    "<input type=submit value='abc' min=1 max=5>": [
+      "enabled optional valid read-only defined",
+      "checked=false willValidate=true validity=[] value=\"abc\""
+    ],
+    "<input type=submit min=1 max=5>": [
+      "enabled optional valid read-only defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=submit value='abc' pattern='[0-9]+' minlength=5 maxlength=1>": [
+      "enabled optional valid read-only defined",
+      "checked=false willValidate=true validity=[] value=\"abc\""
+    ],
+    "<input type=image>": [
+      "enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=image required>": [
+      "enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=image disabled>": [
+      "disabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=image readonly>": [
+      "enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=image readonly required>": [
+      "enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=image checked>": [
+      "enabled optional read-only defined",
+      "checked=true willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=image placeholder='p'>": [
+      "enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=image placeholder=''>": [
+      "enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=image placeholder='p' value='v'>": [
+      "enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"v\""
+    ],
+    "<input type=image value='abc' min=1 max=5>": [
+      "enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"abc\""
+    ],
+    "<input type=image min=1 max=5>": [
+      "enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=image value='abc' pattern='[0-9]+' minlength=5 maxlength=1>": [
+      "enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"abc\""
+    ],
+    "<input type=reset>": [
+      "enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=reset required>": [
+      "enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=reset disabled>": [
+      "disabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=reset readonly>": [
+      "enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=reset readonly required>": [
+      "enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=reset checked>": [
+      "enabled optional read-only defined",
+      "checked=true willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=reset placeholder='p'>": [
+      "enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=reset placeholder=''>": [
+      "enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=reset placeholder='p' value='v'>": [
+      "enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"v\""
+    ],
+    "<input type=reset value='abc' min=1 max=5>": [
+      "enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"abc\""
+    ],
+    "<input type=reset min=1 max=5>": [
+      "enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=reset value='abc' pattern='[0-9]+' minlength=5 maxlength=1>": [
+      "enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"abc\""
+    ],
+    "<input type=button>": [
+      "enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=button required>": [
+      "enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=button disabled>": [
+      "disabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=button readonly>": [
+      "enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=button readonly required>": [
+      "enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=button checked>": [
+      "enabled optional read-only defined",
+      "checked=true willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=button placeholder='p'>": [
+      "enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=button placeholder=''>": [
+      "enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=button placeholder='p' value='v'>": [
+      "enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"v\""
+    ],
+    "<input type=button value='abc' min=1 max=5>": [
+      "enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"abc\""
+    ],
+    "<input type=button min=1 max=5>": [
+      "enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=button value='abc' pattern='[0-9]+' minlength=5 maxlength=1>": [
+      "enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"abc\""
+    ],
+    "<input type=bogus>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=bogus required>": [
+      "enabled required invalid read-write defined",
+      "checked=false willValidate=true validity=[valueMissing] value=\"\""
+    ],
+    "<input type=bogus disabled>": [
+      "disabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=bogus readonly>": [
+      "enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=bogus readonly required>": [
+      "enabled required read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=bogus checked>": [
+      "enabled optional valid read-write defined",
+      "checked=true willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=bogus placeholder='p'>": [
+      "enabled optional valid read-write placeholder-shown defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=bogus placeholder=''>": [
+      "enabled optional valid read-write placeholder-shown defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=bogus placeholder='p' value='v'>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"v\""
+    ],
+    "<input type=bogus value='abc' min=1 max=5>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"abc\""
+    ],
+    "<input type=bogus min=1 max=5>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=bogus value='abc' pattern='[0-9]+' minlength=5 maxlength=1>": [
+      "enabled optional invalid read-write defined",
+      "checked=false willValidate=true validity=[patternMismatch] value=\"abc\""
+    ],
+    "<input>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=TEXT>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=' text'>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=CheckBox checked>": [
+      "checked default enabled optional valid read-only defined",
+      "checked=true willValidate=true validity=[] value=\"on\""
+    ],
+    "<textarea></textarea>": [
+      "enabled optional valid read-write defined",
+      "willValidate=true validity=[] value=\"\""
+    ],
+    "<textarea required></textarea>": [
+      "enabled required invalid read-write defined",
+      "willValidate=true validity=[valueMissing] value=\"\""
+    ],
+    "<textarea required>x</textarea>": [
+      "enabled required valid read-write defined",
+      "willValidate=true validity=[] value=\"x\""
+    ],
+    "<textarea readonly required></textarea>": [
+      "enabled required read-only defined",
+      "willValidate=false validity=[] value=\"\""
+    ],
+    "<textarea disabled required></textarea>": [
+      "disabled required read-only defined",
+      "willValidate=false validity=[] value=\"\""
+    ],
+    "<textarea placeholder=p></textarea>": [
+      "enabled optional valid read-write placeholder-shown defined",
+      "willValidate=true validity=[] value=\"\""
+    ],
+    "<textarea placeholder=''></textarea>": [
+      "enabled optional valid read-write placeholder-shown defined",
+      "willValidate=true validity=[] value=\"\""
+    ],
+    "<textarea placeholder=p>x</textarea>": [
+      "enabled optional valid read-write defined",
+      "willValidate=true validity=[] value=\"x\""
+    ],
+    "<textarea placeholder=p>\\n</textarea>": [
+      "enabled optional valid read-write placeholder-shown defined",
+      "willValidate=true validity=[] value=\"\""
+    ],
+    "<textarea minlength=5>ab</textarea>": [
+      "enabled optional valid read-write defined",
+      "willValidate=true validity=[] value=\"ab\""
+    ],
+    "<select></select>": [
+      "enabled optional valid read-only defined",
+      "willValidate=true validity=[] value=\"\""
+    ],
+    "<select required></select>": [
+      "enabled required invalid read-only defined",
+      "willValidate=true validity=[valueMissing] value=\"\""
+    ],
+    "<select required><option value=''>p</option></select>": [
+      "enabled required invalid read-only defined",
+      "willValidate=true validity=[valueMissing] value=\"\""
+    ],
+    "<select required><option value=''>p</option><option selected>x</option></select>": [
+      "enabled required valid read-only defined",
+      "willValidate=true validity=[] value=\"x\""
+    ],
+    "<select required><option>p</option></select>": [
+      "enabled required valid read-only defined",
+      "willValidate=true validity=[] value=\"p\""
+    ],
+    "<select required multiple><option>p</option></select>": [
+      "enabled required invalid read-only defined",
+      "willValidate=true validity=[valueMissing] value=\"\""
+    ],
+    "<select required multiple><option selected>p</option></select>": [
+      "enabled required valid read-only defined",
+      "willValidate=true validity=[] value=\"p\""
+    ],
+    "<select required size=2><option value=''>p</option></select>": [
+      "enabled required invalid read-only defined",
+      "willValidate=true validity=[valueMissing] value=\"\""
+    ],
+    "<select required><optgroup><option value=''>p</option></optgroup></select>": [
+      "enabled required valid read-only defined",
+      "willValidate=true validity=[] value=\"\""
+    ],
+    "<select required disabled></select>": [
+      "disabled required read-only defined",
+      "willValidate=false validity=[valueMissing] value=\"\""
+    ],
+    "<select readonly required></select>": [
+      "enabled required invalid read-only defined",
+      "willValidate=true validity=[valueMissing] value=\"\""
+    ],
+    "<select required><option value='' disabled>p</option><option value=''>q</option></select>": [
+      "enabled required valid read-only defined",
+      "willValidate=true validity=[] value=\"\""
+    ],
+    "<button></button>": [
+      "enabled optional valid read-only defined",
+      "willValidate=true validity=[]"
+    ],
+    "<button type=submit></button>": [
+      "enabled optional valid read-only defined",
+      "willValidate=true validity=[]"
+    ],
+    "<button type=reset></button>": [
+      "enabled optional read-only defined",
+      "willValidate=false validity=[]"
+    ],
+    "<button type=button></button>": [
+      "enabled optional read-only defined",
+      "willValidate=false validity=[]"
+    ],
+    "<button type=bogus></button>": [
+      "enabled optional valid read-only defined",
+      "willValidate=true validity=[]"
+    ],
+    "<button disabled></button>": [
+      "disabled optional read-only defined",
+      "willValidate=false validity=[]"
+    ],
+    "<button readonly></button>": [
+      "enabled optional valid read-only defined",
+      "willValidate=true validity=[]"
+    ],
+    "<button type=BUTTON></button>": [
+      "enabled optional read-only defined",
+      "willValidate=false validity=[]"
+    ],
+    "<output></output>": ["read-only defined", "willValidate=false validity=[] value=\"\""],
+    "<object></object>": ["read-only defined", "willValidate=false validity=[]"],
+    "<fieldset></fieldset>": ["enabled valid read-only defined", "willValidate=false validity=[]"],
+    "<fieldset disabled></fieldset>": [
+      "disabled valid read-only defined",
+      "willValidate=false validity=[]"
+    ],
+    "<label></label>": ["read-only defined", ""],
+    "<legend></legend>": ["read-only defined", ""],
+    "<form></form>": ["valid read-only defined", ""],
+    "<datalist></datalist>": ["read-only defined", ""],
+    "<meter></meter>": ["read-only defined", "value=0"],
+    "<progress></progress>": ["indeterminate read-only defined", "value=0"],
+    "<progress value=0.5></progress>": ["read-only defined", "value=0.5"],
+    "<progress value=abc></progress>": ["read-only defined", "value=0"],
+    "<option></option>": ["enabled read-only defined", "selected=false"],
+    "<option selected></option>": ["checked default enabled read-only defined", "selected=true"],
+    "<option disabled></option>": ["disabled read-only defined", "selected=false"],
+    "<optgroup></optgroup>": ["enabled read-only defined", ""],
+    "<optgroup disabled></optgroup>": ["disabled read-only defined", ""],
+    "<a></a>": ["read-only defined", ""],
+    "<a href></a>": ["read-only link any-link defined", ""],
+    "<a href='#x'></a>": ["read-only link any-link defined", ""],
+    "<area href='#x'>": ["read-only link any-link defined", ""],
+    "<link href='#x'>": ["read-only defined", ""],
+    "<div></div>": ["read-only defined", ""],
+    "<div contenteditable></div>": ["read-write defined", ""],
+    "<div contenteditable=false></div>": ["read-only defined", ""],
+    "<div contenteditable=plaintext-only></div>": ["read-write defined", ""],
+    "<div contenteditable=bogus></div>": ["read-only defined", ""],
+    "<span disabled required readonly checked></span>": ["read-only defined", ""],
+    "<details></details>": ["read-only defined", ""],
+    "<details open></details>": ["read-only defined open", ""],
+    "<dialog></dialog>": ["read-only defined", ""],
+    "<dialog open></dialog>": ["read-only defined open", ""],
+    "<div popover></div>": ["read-only defined", ""],
+    "<x-undefined></x-undefined>": ["read-only", ""],
+    "<div is=x-undefined></div>": ["read-only", ""],
+    "<img>": ["read-only defined", ""],
+    "<video></video>": ["read-only defined", ""],
+    "<audio></audio>": ["read-only defined", ""],
+    "<summary></summary>": ["read-only defined", ""],
+    "select>option (first, implicit)": ["checked enabled read-only defined", "selected=true"],
+    "select>option 2": ["enabled read-only defined", "selected=false"],
+    "select>option[selected] 1": ["default enabled read-only defined", "selected=false"],
+    "select>option[selected] 2": ["checked default enabled read-only defined", "selected=true"],
+    "multiple>option": ["enabled read-only defined", "selected=false"],
+    "multiple>option[selected]": ["checked default enabled read-only defined", "selected=true"],
+    "multiple>option[selected] 2": ["checked default enabled read-only defined", "selected=true"],
+    "size3>option": ["enabled read-only defined", "selected=false"],
+    "select[disabled]>option": ["checked disabled read-only defined", "selected=true"],
+    "select[disabled]>optgroup": ["disabled read-only defined", ""],
+    "select[disabled]>optgroup>option": ["disabled read-only defined", "selected=false"],
+    "optgroup[disabled]>option": ["disabled read-only defined", "selected=false"],
+    "disabled first -> second selected?": ["checked enabled read-only defined", "selected=true"],
+    "first disabled option": ["disabled read-only defined", "selected=false"],
+    "second option after disabled": ["checked enabled read-only defined", "selected=true"],
+    "select>div>option": ["checked enabled read-only defined", "selected=true"],
+    "datalist>option": ["enabled read-only defined", "selected=false"],
+    "datalist>option[selected]": ["checked default enabled read-only defined", "selected=true"],
+    "datalist input[required]": [
+      "enabled required read-write defined",
+      "checked=false willValidate=false validity=[valueMissing] value=\"\""
+    ],
+    "datalist select[required]": [
+      "enabled required read-only defined",
+      "willValidate=false validity=[valueMissing] value=\"\""
+    ],
+    "fieldset[disabled] outer": [
+      "disabled valid read-only defined",
+      "willValidate=false validity=[]"
+    ],
+    "first legend>input": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "first legend>fieldset": ["enabled valid read-only defined", "willValidate=false validity=[]"],
+    "first legend>fieldset>input": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "second legend>input": [
+      "disabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "disabled fieldset>input": [
+      "disabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "disabled fieldset>button": [
+      "disabled optional read-only defined",
+      "willValidate=false validity=[]"
+    ],
+    "disabled fieldset>select": [
+      "disabled optional read-only defined",
+      "willValidate=false validity=[] value=\"\""
+    ],
+    "disabled fieldset>select>option": ["checked disabled read-only defined", "selected=true"],
+    "disabled fieldset>textarea": [
+      "disabled optional read-only defined",
+      "willValidate=false validity=[] value=\"\""
+    ],
+    "disabled fieldset>fieldset": [
+      "disabled valid read-only defined",
+      "willValidate=false validity=[]"
+    ],
+    "disabled fieldset>[contenteditable]": ["read-write defined", ""],
+    "disabled fieldset>a": ["read-only link any-link defined", ""],
+    "disabled fieldset>output": ["read-only defined", "willValidate=false validity=[] value=\"\""],
+    "disabled fieldset>object": ["read-only defined", "willValidate=false validity=[]"],
+    "disabled fieldset>label": ["read-only defined", ""],
+    "non-child legend>input": [
+      "disabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "first legend>input[required]": [
+      "enabled required invalid read-write defined",
+      "checked=false willValidate=true validity=[valueMissing] value=\"\""
+    ],
+    "fieldset with invalid": [
+      "enabled invalid read-only defined",
+      "willValidate=false validity=[]"
+    ],
+    "fieldset with disabled invalid": [
+      "enabled valid read-only defined",
+      "willValidate=false validity=[]"
+    ],
+    "fieldset with nested fieldset invalid": [
+      "enabled invalid read-only defined",
+      "willValidate=false validity=[]"
+    ],
+    "form with invalid": ["invalid read-only defined", ""],
+    "form valid": ["valid read-only defined", ""],
+    "form#f1 with outside invalid control": ["invalid read-only defined", ""],
+    "input[form=f1][required]": [
+      "enabled required invalid read-write defined",
+      "checked=false willValidate=true validity=[valueMissing] value=\"\""
+    ],
+    "form whose child belongs to f1": ["valid read-only defined", ""],
+    "form with invalid in nested fieldset": ["invalid read-only defined", ""],
+    "form with radio group": ["invalid read-only defined", ""],
+    "radio g required": [
+      "indeterminate enabled required invalid read-only defined",
+      "checked=false willValidate=true validity=[valueMissing] value=\"on\""
+    ],
+    "radio g other": [
+      "indeterminate enabled optional invalid read-only defined",
+      "checked=false willValidate=true validity=[valueMissing] value=\"on\""
+    ],
+    "radio g2 required checked": [
+      "checked default enabled required valid read-only defined",
+      "checked=true willValidate=true validity=[] value=\"on\""
+    ],
+    "radio g2 other": [
+      "enabled optional valid read-only defined",
+      "checked=false willValidate=true validity=[] value=\"on\""
+    ],
+    "formless radio a": [
+      "enabled optional valid read-only defined",
+      "checked=false willValidate=true validity=[] value=\"on\""
+    ],
+    "formless radio b checked": [
+      "checked default enabled optional valid read-only defined",
+      "checked=true willValidate=true validity=[] value=\"on\""
+    ],
+    "formless radio free2": [
+      "indeterminate enabled optional valid read-only defined",
+      "checked=false willValidate=true validity=[] value=\"on\""
+    ],
+    "unnamed required radio": [
+      "indeterminate enabled required valid read-only defined",
+      "checked=false willValidate=true validity=[] value=\"on\""
+    ],
+    "empty-name required radio": [
+      "indeterminate enabled required valid read-only defined",
+      "checked=false willValidate=true validity=[] value=\"on\""
+    ],
+    "radio 'free' inside a form": [
+      "indeterminate enabled optional valid read-only defined",
+      "checked=false willValidate=true validity=[] value=\"on\""
+    ],
+    "form first button (default)": [
+      "default enabled optional valid read-only defined",
+      "willValidate=true validity=[]"
+    ],
+    "form second button": [
+      "enabled optional valid read-only defined",
+      "willValidate=true validity=[]"
+    ],
+    "form input submit (not first)": [
+      "enabled optional valid read-only defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "type=button not default": [
+      "enabled optional read-only defined",
+      "willValidate=false validity=[]"
+    ],
+    "form input image (default)": [
+      "default enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "button after image": [
+      "enabled optional valid read-only defined",
+      "willValidate=true validity=[]"
+    ],
+    "disabled first submit (default?)": [
+      "default disabled optional read-only defined",
+      "willValidate=false validity=[]"
+    ],
+    "second after disabled": [
+      "enabled optional valid read-only defined",
+      "willValidate=true validity=[]"
+    ],
+    "f2 inner button": [
+      "default enabled optional valid read-only defined",
+      "willValidate=true validity=[]"
+    ],
+    "f2 outer button (not default)": [
+      "enabled optional valid read-only defined",
+      "willValidate=true validity=[]"
+    ],
+    "f3 outer button before form (default)": [
+      "default enabled optional valid read-only defined",
+      "willValidate=true validity=[]"
+    ],
+    "f3 inner button (not default)": [
+      "enabled optional valid read-only defined",
+      "willValidate=true validity=[]"
+    ],
+    "formless button": [
+      "enabled optional valid read-only defined",
+      "willValidate=true validity=[]"
+    ],
+    "checkbox[checked] default": [
+      "checked default enabled optional valid read-only defined",
+      "checked=true willValidate=true validity=[] value=\"on\""
+    ],
+    "checkbox": [
+      "enabled optional valid read-only defined",
+      "checked=false willValidate=true validity=[] value=\"on\""
+    ],
+    "radio[checked] default": [
+      "checked default enabled optional valid read-only defined",
+      "checked=true willValidate=true validity=[] value=\"on\""
+    ],
+    "p in contenteditable": ["read-write defined", ""],
+    "input in contenteditable": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "checkbox in contenteditable": [
+      "enabled optional valid read-only defined",
+      "checked=false willValidate=true validity=[] value=\"on\""
+    ],
+    "textarea[readonly] in contenteditable": [
+      "enabled optional read-only defined",
+      "willValidate=false validity=[] value=\"\""
+    ],
+    "span in contenteditable=false": ["read-only defined", ""],
+    "nested editable": ["read-write defined", ""],
+    "select in contenteditable": [
+      "enabled optional valid read-write defined",
+      "willValidate=true validity=[] value=\"\""
+    ],
+    "button in contenteditable": [
+      "enabled optional valid read-write defined",
+      "willValidate=true validity=[]"
+    ],
+    "email a@b": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"a@b\""
+    ],
+    "email a@b.c": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"a@b.c\""
+    ],
+    "email a": [
+      "enabled optional invalid read-write defined",
+      "checked=false willValidate=true validity=[typeMismatch] value=\"a\""
+    ],
+    "email ' a@b '": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"a@b\""
+    ],
+    "email a@b,c@d": [
+      "enabled optional invalid read-write defined",
+      "checked=false willValidate=true validity=[typeMismatch] value=\"a@b,c@d\""
+    ],
+    "email multiple a@b, c@d": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"a@b,c@d\""
+    ],
+    "email multiple a@b,,": [
+      "enabled optional invalid read-write defined",
+      "checked=false willValidate=true validity=[typeMismatch] value=\"a@b,,\""
+    ],
+    "email multiple ,": [
+      "enabled optional invalid read-write defined",
+      "checked=false willValidate=true validity=[typeMismatch] value=\",\""
+    ],
+    "email multiple ' '": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "email idn": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"a@xn--bcher-kva.de\""
+    ],
+    "email ü local": [
+      "enabled optional invalid read-write defined",
+      "checked=false willValidate=true validity=[typeMismatch] value=\"ü@b.de\""
+    ],
+    "email a@b..c": [
+      "enabled optional invalid read-write defined",
+      "checked=false willValidate=true validity=[typeMismatch] value=\"a@b..c\""
+    ],
+    "email a@.b": [
+      "enabled optional invalid read-write defined",
+      "checked=false willValidate=true validity=[typeMismatch] value=\"a@.b\""
+    ],
+    "email a@b.": [
+      "enabled optional invalid read-write defined",
+      "checked=false willValidate=true validity=[typeMismatch] value=\"a@b.\""
+    ],
+    "email a@b_c.d": [
+      "enabled optional invalid read-write defined",
+      "checked=false willValidate=true validity=[typeMismatch] value=\"a@b_c.d\""
+    ],
+    "email a..b@c": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"a..b@c\""
+    ],
+    "email .a@c": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\".a@c\""
+    ],
+    "email a@b@c": [
+      "enabled optional invalid read-write defined",
+      "checked=false willValidate=true validity=[typeMismatch] value=\"a@b@c\""
+    ],
+    "email a@-b.c": [
+      "enabled optional invalid read-write defined",
+      "checked=false willValidate=true validity=[typeMismatch] value=\"a@-b.c\""
+    ],
+    "email A@B.C": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"A@B.C\""
+    ],
+    "email ip literal": [
+      "enabled optional invalid read-write defined",
+      "checked=false willValidate=true validity=[typeMismatch] value=\"a@[1.2.3.4]\""
+    ],
+    "email newline inside": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"a@bc\""
+    ],
+    "email multiple newline inside": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"a@bc,d@e\""
+    ],
+    "url http://a": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"http://a\""
+    ],
+    "url a": [
+      "enabled optional invalid read-write defined",
+      "checked=false willValidate=true validity=[typeMismatch] value=\"a\""
+    ],
+    "url a:b": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"a:b\""
+    ],
+    "url //a": [
+      "enabled optional invalid read-write defined",
+      "checked=false willValidate=true validity=[typeMismatch] value=\"//a\""
+    ],
+    "url http://": [
+      "enabled optional invalid read-write defined",
+      "checked=false willValidate=true validity=[typeMismatch] value=\"http://\""
+    ],
+    "url ' http://a '": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"http://a\""
+    ],
+    "url http://a b": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"http://a b\""
+    ],
+    "url mailto:x": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"mailto:x\""
+    ],
+    "url http:a": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"http:a\""
+    ],
+    "url bad port": [
+      "enabled optional invalid read-write defined",
+      "checked=false willValidate=true validity=[typeMismatch] value=\"http://a:99999\""
+    ],
+    "url foo://": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"foo://\""
+    ],
+    "url javascript:": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"javascript:1\""
+    ],
+    "url bad ipv6": [
+      "enabled optional invalid read-write defined",
+      "checked=false willValidate=true validity=[typeMismatch] value=\"http://[::1\""
+    ],
+    "url file": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"file:///x\""
+    ],
+    "url c:\\x": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"c:\\\\x\""
+    ],
+    "url space in host": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"http://ex ample.com\""
+    ],
+    "url %zz host": [
+      "enabled optional invalid read-write defined",
+      "checked=false willValidate=true validity=[typeMismatch] value=\"http://%zz\""
+    ],
+    "url 1http": [
+      "enabled optional invalid read-write defined",
+      "checked=false willValidate=true validity=[typeMismatch] value=\"1http://a\""
+    ],
+    "url about:blank": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"about:blank\""
+    ],
+    "url space in path": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"http://a/ b\""
+    ],
+    "url blob:x": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"blob:x\""
+    ],
+    "url %": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"http://a.b/%\""
+    ],
+    "url userinfo": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"https://user:pw@h/\""
+    ],
+    "url fullwidth": [
+      "enabled optional invalid read-write defined",
+      "checked=false willValidate=true validity=[typeMismatch] value=\"http://＠\""
+    ],
+    "url a..b": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"http://a..b\""
+    ],
+    "url ipv4 5 parts": [
+      "enabled optional invalid read-write defined",
+      "checked=false willValidate=true validity=[typeMismatch] value=\"http://1.2.3.4.5\""
+    ],
+    "url ipv4 overflow": [
+      "enabled optional invalid read-write defined",
+      "checked=false willValidate=true validity=[typeMismatch] value=\"http://0x100000000\""
+    ]
+  },
+  "validity": {
+    "<input type=hidden >": [
+      "enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=hidden required>": [
+      "enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=hidden readonly>": [
+      "enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=hidden readonly required>": [
+      "enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=hidden disabled required>": [
+      "disabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=text >": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=text required>": [
+      "enabled required invalid read-write defined",
+      "checked=false willValidate=true validity=[valueMissing] value=\"\""
+    ],
+    "<input type=text readonly>": [
+      "enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=text readonly required>": [
+      "enabled required read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=text disabled required>": [
+      "disabled required read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=search >": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=search required>": [
+      "enabled required invalid read-write defined",
+      "checked=false willValidate=true validity=[valueMissing] value=\"\""
+    ],
+    "<input type=search readonly>": [
+      "enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=search readonly required>": [
+      "enabled required read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=search disabled required>": [
+      "disabled required read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=tel >": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=tel required>": [
+      "enabled required invalid read-write defined",
+      "checked=false willValidate=true validity=[valueMissing] value=\"\""
+    ],
+    "<input type=tel readonly>": [
+      "enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=tel readonly required>": [
+      "enabled required read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=tel disabled required>": [
+      "disabled required read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=url >": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=url required>": [
+      "enabled required invalid read-write defined",
+      "checked=false willValidate=true validity=[valueMissing] value=\"\""
+    ],
+    "<input type=url readonly>": [
+      "enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=url readonly required>": [
+      "enabled required read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=url disabled required>": [
+      "disabled required read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=email >": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=email required>": [
+      "enabled required invalid read-write defined",
+      "checked=false willValidate=true validity=[valueMissing] value=\"\""
+    ],
+    "<input type=email readonly>": [
+      "enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=email readonly required>": [
+      "enabled required read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=email disabled required>": [
+      "disabled required read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=password >": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=password required>": [
+      "enabled required invalid read-write defined",
+      "checked=false willValidate=true validity=[valueMissing] value=\"\""
+    ],
+    "<input type=password readonly>": [
+      "enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=password readonly required>": [
+      "enabled required read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=password disabled required>": [
+      "disabled required read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=date >": [
+      "enabled optional valid in-range read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=date required>": [
+      "enabled required invalid in-range read-write defined",
+      "checked=false willValidate=true validity=[valueMissing] value=\"\""
+    ],
+    "<input type=date readonly>": [
+      "enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=date readonly required>": [
+      "enabled required read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=date disabled required>": [
+      "disabled required read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=month >": [
+      "enabled optional valid in-range read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=month required>": [
+      "enabled required invalid in-range read-write defined",
+      "checked=false willValidate=true validity=[valueMissing] value=\"\""
+    ],
+    "<input type=month readonly>": [
+      "enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=month readonly required>": [
+      "enabled required read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=month disabled required>": [
+      "disabled required read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=week >": [
+      "enabled optional valid in-range read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=week required>": [
+      "enabled required invalid in-range read-write defined",
+      "checked=false willValidate=true validity=[valueMissing] value=\"\""
+    ],
+    "<input type=week readonly>": [
+      "enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=week readonly required>": [
+      "enabled required read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=week disabled required>": [
+      "disabled required read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=time >": [
+      "enabled optional valid in-range read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=time required>": [
+      "enabled required invalid in-range read-write defined",
+      "checked=false willValidate=true validity=[valueMissing] value=\"\""
+    ],
+    "<input type=time readonly>": [
+      "enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=time readonly required>": [
+      "enabled required read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=time disabled required>": [
+      "disabled required read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=datetime-local >": [
+      "enabled optional valid in-range read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=datetime-local required>": [
+      "enabled required invalid in-range read-write defined",
+      "checked=false willValidate=true validity=[valueMissing] value=\"\""
+    ],
+    "<input type=datetime-local readonly>": [
+      "enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=datetime-local readonly required>": [
+      "enabled required read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=datetime-local disabled required>": [
+      "disabled required read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=number >": [
+      "enabled optional valid in-range read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=number required>": [
+      "enabled required invalid in-range read-write defined",
+      "checked=false willValidate=true validity=[valueMissing] value=\"\""
+    ],
+    "<input type=number readonly>": [
+      "enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=number readonly required>": [
+      "enabled required read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=number disabled required>": [
+      "disabled required read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=range >": [
+      "enabled optional valid in-range read-only defined",
+      "checked=false willValidate=true validity=[] value=\"50\""
+    ],
+    "<input type=range required>": [
+      "enabled optional valid in-range read-only defined",
+      "checked=false willValidate=true validity=[] value=\"50\""
+    ],
+    "<input type=range readonly>": [
+      "enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"50\""
+    ],
+    "<input type=range readonly required>": [
+      "enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"50\""
+    ],
+    "<input type=range disabled required>": [
+      "disabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"50\""
+    ],
+    "<input type=color >": [
+      "enabled optional valid read-only defined",
+      "checked=false willValidate=true validity=[] value=\"#000000\""
+    ],
+    "<input type=color required>": [
+      "enabled optional valid read-only defined",
+      "checked=false willValidate=true validity=[] value=\"#000000\""
+    ],
+    "<input type=color readonly>": [
+      "enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"#000000\""
+    ],
+    "<input type=color readonly required>": [
+      "enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"#000000\""
+    ],
+    "<input type=color disabled required>": [
+      "disabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"#000000\""
+    ],
+    "<input type=checkbox >": [
+      "enabled optional valid read-only defined",
+      "checked=false willValidate=true validity=[] value=\"on\""
+    ],
+    "<input type=checkbox required>": [
+      "enabled required invalid read-only defined",
+      "checked=false willValidate=true validity=[valueMissing] value=\"on\""
+    ],
+    "<input type=checkbox readonly>": [
+      "enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"on\""
+    ],
+    "<input type=checkbox readonly required>": [
+      "enabled required read-only defined",
+      "checked=false willValidate=false validity=[valueMissing] value=\"on\""
+    ],
+    "<input type=checkbox disabled required>": [
+      "disabled required read-only defined",
+      "checked=false willValidate=false validity=[valueMissing] value=\"on\""
+    ],
+    "<input type=radio >": [
+      "indeterminate enabled optional valid read-only defined",
+      "checked=false willValidate=true validity=[] value=\"on\""
+    ],
+    "<input type=radio required>": [
+      "indeterminate enabled required valid read-only defined",
+      "checked=false willValidate=true validity=[] value=\"on\""
+    ],
+    "<input type=radio readonly>": [
+      "indeterminate enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"on\""
+    ],
+    "<input type=radio readonly required>": [
+      "indeterminate enabled required read-only defined",
+      "checked=false willValidate=false validity=[] value=\"on\""
+    ],
+    "<input type=radio disabled required>": [
+      "indeterminate disabled required read-only defined",
+      "checked=false willValidate=false validity=[] value=\"on\""
+    ],
+    "<input type=file >": [
+      "enabled optional valid read-only defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=file required>": [
+      "enabled required invalid read-only defined",
+      "checked=false willValidate=true validity=[valueMissing] value=\"\""
+    ],
+    "<input type=file readonly>": [
+      "enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=file readonly required>": [
+      "enabled required read-only defined",
+      "checked=false willValidate=false validity=[valueMissing] value=\"\""
+    ],
+    "<input type=file disabled required>": [
+      "disabled required read-only defined",
+      "checked=false willValidate=false validity=[valueMissing] value=\"\""
+    ],
+    "<input type=submit >": [
+      "enabled optional valid read-only defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=submit required>": [
+      "enabled optional valid read-only defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=submit readonly>": [
+      "enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=submit readonly required>": [
+      "enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=submit disabled required>": [
+      "disabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=image >": [
+      "enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=image required>": [
+      "enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=image readonly>": [
+      "enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=image readonly required>": [
+      "enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=image disabled required>": [
+      "disabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=reset >": [
+      "enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=reset required>": [
+      "enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=reset readonly>": [
+      "enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=reset readonly required>": [
+      "enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=reset disabled required>": [
+      "disabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=button >": [
+      "enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=button required>": [
+      "enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=button readonly>": [
+      "enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=button readonly required>": [
+      "enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=button disabled required>": [
+      "disabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"\""
+    ],
+    "<input type=number value=5 min=1 max=10>": [
+      "enabled optional valid in-range read-write defined",
+      "checked=false willValidate=true validity=[] value=\"5\""
+    ],
+    "<input type=number value=0 min=1>": [
+      "enabled optional invalid out-of-range read-write defined",
+      "checked=false willValidate=true validity=[rangeUnderflow] value=\"0\""
+    ],
+    "<input type=number value=11 max=10>": [
+      "enabled optional invalid out-of-range read-write defined",
+      "checked=false willValidate=true validity=[rangeOverflow] value=\"11\""
+    ],
+    "<input type=number value=5 min=10 max=1>": [
+      "enabled optional invalid out-of-range read-write defined",
+      "checked=false willValidate=true validity=[rangeUnderflow,rangeOverflow] value=\"5\""
+    ],
+    "<input type=number value=1.5>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"1.5\""
+    ],
+    "<input type=number value=1.5 step=0.5>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"1.5\""
+    ],
+    "<input type=number value=1.5 step=any>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"1.5\""
+    ],
+    "<input type=number value=1.5 step=ANY>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"1.5\""
+    ],
+    "<input type=number value=1.5 step=' any'>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"1.5\""
+    ],
+    "<input type=number value=3 step=2>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"3\""
+    ],
+    "<input type=number value=3 step=2 min=1>": [
+      "enabled optional valid in-range read-write defined",
+      "checked=false willValidate=true validity=[] value=\"3\""
+    ],
+    "<input type=number value=4 step=2 min=1>": [
+      "enabled optional invalid in-range read-write defined",
+      "checked=false willValidate=true validity=[stepMismatch] value=\"4\""
+    ],
+    "<input type=number value=3 step=2abc>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"3\""
+    ],
+    "<input type=number value=3 step=abc>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"3\""
+    ],
+    "<input type=number value=3 step=0>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"3\""
+    ],
+    "<input type=number value=3 step=-2>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"3\""
+    ],
+    "<input type=number value=3 step=' 2'>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"3\""
+    ],
+    "<input type=number value=3 step=2e0>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"3\""
+    ],
+    "<input type=number value=3 step='+2'>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"3\""
+    ],
+    "<input type=number value=3 step='.5'>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"3\""
+    ],
+    "<input type=number value=3 step='2.'>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"3\""
+    ],
+    "<input type=number value=0.3 step=0.1>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"0.3\""
+    ],
+    "<input type=number value=0.30000000000000004 step=0.1>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"0.30000000000000004\""
+    ],
+    "<input type=number value=1e2 max=99>": [
+      "enabled optional invalid out-of-range read-write defined",
+      "checked=false willValidate=true validity=[rangeOverflow] value=\"1e2\""
+    ],
+    "<input type=number value='.5' min=0>": [
+      "enabled optional invalid in-range read-write defined",
+      "checked=false willValidate=true validity=[stepMismatch] value=\".5\""
+    ],
+    "<input type=number value='5.' min=0>": [
+      "enabled optional valid in-range read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=number value='+5'>": [
+      "enabled optional valid in-range read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=number value=' 5'>": [
+      "enabled optional valid in-range read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=number value=5 min='abc' max='1e1'>": [
+      "enabled optional valid in-range read-write defined",
+      "checked=false willValidate=true validity=[] value=\"5\""
+    ],
+    "<input type=number value=5 min='+1'>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"5\""
+    ],
+    "<input type=number value=5 min=' 6'>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"5\""
+    ],
+    "<input type=number value=5 min='6 '>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"5\""
+    ],
+    "<input type=number value=5 min='6px'>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"5\""
+    ],
+    "<input type=number value=-0 min=0>": [
+      "enabled optional valid in-range read-write defined",
+      "checked=false willValidate=true validity=[] value=\"-0\""
+    ],
+    "<input type=number value=1e400>": [
+      "enabled optional valid in-range read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=number value=5 max=1e400>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"5\""
+    ],
+    "<input type=number value=7 step=3 value=7>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"7\""
+    ],
+    "<input type=number value=8 step=3>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"8\""
+    ],
+    "<input type=number value=7 step=3>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"7\""
+    ],
+    "<input type=number value=10 step=3 min=abc>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"10\""
+    ],
+    "<input type=number value=1 step=1e-20>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"1\""
+    ],
+    "<input type=number value=9007199254740993 step=2>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"9007199254740993\""
+    ],
+    "<input type=number value=0.1 step=0.01 min=0.03>": [
+      "enabled optional valid in-range read-write defined",
+      "checked=false willValidate=true validity=[] value=\"0.1\""
+    ],
+    "<input type=number value=abc min=1 max=5>": [
+      "enabled optional valid in-range read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=number min=1 max=5>": [
+      "enabled optional valid in-range read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=number value=5 required>": [
+      "enabled required valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"5\""
+    ],
+    "<input type=number value=5 readonly min=6>": [
+      "enabled optional read-only defined",
+      "checked=false willValidate=false validity=[rangeUnderflow] value=\"5\""
+    ],
+    "<input type=number value=5 disabled min=6>": [
+      "disabled optional read-only defined",
+      "checked=false willValidate=false validity=[rangeUnderflow] value=\"5\""
+    ],
+    "<input type=range value=50 max=10>": [
+      "enabled optional valid in-range read-only defined",
+      "checked=false willValidate=true validity=[] value=\"10\""
+    ],
+    "<input type=range value=5 min=10 max=1>": [
+      "enabled optional valid in-range read-only defined",
+      "checked=false willValidate=true validity=[] value=\"10\""
+    ],
+    "<input type=range value=4 step=3 max=10>": [
+      "enabled optional valid in-range read-only defined",
+      "checked=false willValidate=true validity=[] value=\"4\""
+    ],
+    "<input type=range value=abc>": [
+      "enabled optional valid in-range read-only defined",
+      "checked=false willValidate=true validity=[] value=\"50\""
+    ],
+    "<input type=range value=5 step=any min=0 max=10>": [
+      "enabled optional valid in-range read-only defined",
+      "checked=false willValidate=true validity=[] value=\"5\""
+    ],
+    "<input type=range value=-5>": [
+      "enabled optional valid in-range read-only defined",
+      "checked=false willValidate=true validity=[] value=\"0\""
+    ],
+    "<input type=range value=4.5 step=3 max=10>": [
+      "enabled optional valid in-range read-only defined",
+      "checked=false willValidate=true validity=[] value=\"4.5\""
+    ],
+    "<input type=range min=10>": [
+      "enabled optional valid in-range read-only defined",
+      "checked=false willValidate=true validity=[] value=\"55\""
+    ],
+    "<input type=range max=-10>": [
+      "enabled optional valid in-range read-only defined",
+      "checked=false willValidate=true validity=[] value=\"0\""
+    ],
+    "<input type=range value=150>": [
+      "enabled optional valid in-range read-only defined",
+      "checked=false willValidate=true validity=[] value=\"100\""
+    ],
+    "<input type=date value=2020-01-15 min=2020-01-10 max=2020-01-20>": [
+      "enabled optional valid in-range read-write defined",
+      "checked=false willValidate=true validity=[] value=\"2020-01-15\""
+    ],
+    "<input type=date value=2020-01-05 min=2020-01-10>": [
+      "enabled optional invalid out-of-range read-write defined",
+      "checked=false willValidate=true validity=[rangeUnderflow] value=\"2020-01-05\""
+    ],
+    "<input type=date value=2020-01-25 max=2020-01-20>": [
+      "enabled optional invalid out-of-range read-write defined",
+      "checked=false willValidate=true validity=[rangeOverflow] value=\"2020-01-25\""
+    ],
+    "<input type=date value=2020-01-15 min=2020-01-20 max=2020-01-10>": [
+      "enabled optional invalid out-of-range read-write defined",
+      "checked=false willValidate=true validity=[rangeUnderflow,rangeOverflow] value=\"2020-01-15\""
+    ],
+    "<input type=date value=2020-02-30>": [
+      "enabled optional valid in-range read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=date value=2020-01-15 step=2>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"2020-01-15\""
+    ],
+    "<input type=date value=2020-01-16 step=2>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"2020-01-16\""
+    ],
+    "<input type=date value=2020-01-16 step=2 min=2020-01-15>": [
+      "enabled optional invalid in-range read-write defined",
+      "checked=false willValidate=true validity=[stepMismatch] value=\"2020-01-16\""
+    ],
+    "<input type=date value=2020-01-16 step=1.5 min=2020-01-15>": [
+      "enabled optional invalid in-range read-write defined",
+      "checked=false willValidate=true validity=[stepMismatch] value=\"2020-01-16\""
+    ],
+    "<input type=date value=2020-01-17 step=1.5 min=2020-01-15>": [
+      "enabled optional valid in-range read-write defined",
+      "checked=false willValidate=true validity=[] value=\"2020-01-17\""
+    ],
+    "<input type=date value=2020-01-16 step=0.4 min=2020-01-15>": [
+      "enabled optional valid in-range read-write defined",
+      "checked=false willValidate=true validity=[] value=\"2020-01-16\""
+    ],
+    "<input type=date value=2020-01-15 min=abc max=2020-13-01>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"2020-01-15\""
+    ],
+    "<input type=date value=0000-01-01>": [
+      "enabled optional valid in-range read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=date value=0001-01-01 min=0001-01-02>": [
+      "enabled optional invalid out-of-range read-write defined",
+      "checked=false willValidate=true validity=[rangeUnderflow] value=\"0001-01-01\""
+    ],
+    "<input type=date value=10000-01-01>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"10000-01-01\""
+    ],
+    "<input type=date value=275760-09-13>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"275760-09-13\""
+    ],
+    "<input type=date value=275760-09-14>": [
+      "enabled optional valid in-range read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=date value=20-01-01>": [
+      "enabled optional valid in-range read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=date value=2020-1-1>": [
+      "enabled optional valid in-range read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=date value=1970-01-08 step=7>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"1970-01-08\""
+    ],
+    "<input type=date value=1970-01-08 step=7 value=1970-01-08>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"1970-01-08\""
+    ],
+    "<input type=date value=2020-01-15 step=any>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"2020-01-15\""
+    ],
+    "<input type=time value=10:00 min=09:00 max=11:00>": [
+      "enabled optional valid in-range read-write defined",
+      "checked=false willValidate=true validity=[] value=\"10:00\""
+    ],
+    "<input type=time value=08:00 min=09:00>": [
+      "enabled optional invalid out-of-range read-write defined",
+      "checked=false willValidate=true validity=[rangeUnderflow] value=\"08:00\""
+    ],
+    "<input type=time value=12:00 max=11:00>": [
+      "enabled optional invalid out-of-range read-write defined",
+      "checked=false willValidate=true validity=[rangeOverflow] value=\"12:00\""
+    ],
+    "<input type=time value=23:30 min=22:00 max=02:00>": [
+      "enabled optional valid in-range read-write defined",
+      "checked=false willValidate=true validity=[] value=\"23:30\""
+    ],
+    "<input type=time value=12:00 min=22:00 max=02:00>": [
+      "enabled optional invalid out-of-range read-write defined",
+      "checked=false willValidate=true validity=[rangeUnderflow,rangeOverflow] value=\"12:00\""
+    ],
+    "<input type=time value=01:00 min=22:00 max=02:00>": [
+      "enabled optional valid in-range read-write defined",
+      "checked=false willValidate=true validity=[] value=\"01:00\""
+    ],
+    "<input type=time value=10:00:30>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"10:00:30\""
+    ],
+    "<input type=time value=10:00:30 step=30>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"10:00:30\""
+    ],
+    "<input type=time value=10:00:30 step=1>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"10:00:30\""
+    ],
+    "<input type=time value=10:00:00.500>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"10:00:00.500\""
+    ],
+    "<input type=time value=10:00:00.500 step=0.5>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"10:00:00.500\""
+    ],
+    "<input type=time value=10:00:00.5 step=0.001>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"10:00:00.5\""
+    ],
+    "<input type=time value=10:00:00.5555>": [
+      "enabled optional valid in-range read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=time value=24:00>": [
+      "enabled optional valid in-range read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=time value=10:60>": [
+      "enabled optional valid in-range read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=time value=1:00>": [
+      "enabled optional valid in-range read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=time value=10:00 step=3600>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"10:00\""
+    ],
+    "<input type=time value=10:30 step=3600>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"10:30\""
+    ],
+    "<input type=time value=10:30 step=3600 min=00:30>": [
+      "enabled optional valid in-range read-write defined",
+      "checked=false willValidate=true validity=[] value=\"10:30\""
+    ],
+    "<input type=time value=10:00 step=0.0001>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"10:00\""
+    ],
+    "<input type=time value=10:00:00.001 step=0.0015>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"10:00:00.001\""
+    ],
+    "<input type=time value='10:00:00.000'>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"10:00:00.000\""
+    ],
+    "<input type=time value=10:00:60>": [
+      "enabled optional valid in-range read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=month value=2020-05 min=2020-01 max=2020-12>": [
+      "enabled optional valid in-range read-write defined",
+      "checked=false willValidate=true validity=[] value=\"2020-05\""
+    ],
+    "<input type=month value=2019-12 min=2020-01>": [
+      "enabled optional invalid out-of-range read-write defined",
+      "checked=false willValidate=true validity=[rangeUnderflow] value=\"2019-12\""
+    ],
+    "<input type=month value=2021-01 max=2020-12>": [
+      "enabled optional invalid out-of-range read-write defined",
+      "checked=false willValidate=true validity=[rangeOverflow] value=\"2021-01\""
+    ],
+    "<input type=month value=2020-05 step=2>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"2020-05\""
+    ],
+    "<input type=month value=2020-06 step=2>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"2020-06\""
+    ],
+    "<input type=month value=2020-06 step=2 min=2020-01>": [
+      "enabled optional invalid in-range read-write defined",
+      "checked=false willValidate=true validity=[stepMismatch] value=\"2020-06\""
+    ],
+    "<input type=month value=2020-13>": [
+      "enabled optional valid in-range read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=month value=2020-00>": [
+      "enabled optional valid in-range read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=month value=0000-01>": [
+      "enabled optional valid in-range read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=month value=1970-03 step=2>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"1970-03\""
+    ],
+    "<input type=month value=275760-09>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"275760-09\""
+    ],
+    "<input type=month value=275760-10>": [
+      "enabled optional valid in-range read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=month value=2020-06 step=1.5 min=2020-01>": [
+      "enabled optional invalid in-range read-write defined",
+      "checked=false willValidate=true validity=[stepMismatch] value=\"2020-06\""
+    ],
+    "<input type=week value=2020-W10 min=2020-W05 max=2020-W20>": [
+      "enabled optional valid in-range read-write defined",
+      "checked=false willValidate=true validity=[] value=\"2020-W10\""
+    ],
+    "<input type=week value=2020-W01 min=2020-W05>": [
+      "enabled optional invalid out-of-range read-write defined",
+      "checked=false willValidate=true validity=[rangeUnderflow] value=\"2020-W01\""
+    ],
+    "<input type=week value=2020-W25 max=2020-W20>": [
+      "enabled optional invalid out-of-range read-write defined",
+      "checked=false willValidate=true validity=[rangeOverflow] value=\"2020-W25\""
+    ],
+    "<input type=week value=2020-W53>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"2020-W53\""
+    ],
+    "<input type=week value=2021-W53>": [
+      "enabled optional valid in-range read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=week value=2020-W00>": [
+      "enabled optional valid in-range read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=week value=2020-W10 step=2>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"2020-W10\""
+    ],
+    "<input type=week value=2020-W11 step=2>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"2020-W11\""
+    ],
+    "<input type=week value=2020-W11 step=2 min=2020-W10>": [
+      "enabled optional invalid in-range read-write defined",
+      "checked=false willValidate=true validity=[stepMismatch] value=\"2020-W11\""
+    ],
+    "<input type=week value=1970-W01>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"1970-W01\""
+    ],
+    "<input type=week value=1970-W02 step=2>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"1970-W02\""
+    ],
+    "<input type=week value=1970-W03 step=2>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"1970-W03\""
+    ],
+    "<input type=week value=2020-w10>": [
+      "enabled optional valid in-range read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=week value=275760-W37>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"275760-W37\""
+    ],
+    "<input type=week value=275760-W38>": [
+      "enabled optional valid in-range read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=week value=0001-W01>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"0001-W01\""
+    ],
+    "<input type=datetime-local value=2020-01-15T10:00 min=2020-01-15T09:00 max=2020-01-15T11:00>": [
+      "enabled optional valid in-range read-write defined",
+      "checked=false willValidate=true validity=[] value=\"2020-01-15T10:00\""
+    ],
+    "<input type=datetime-local value=2020-01-15T08:00 min=2020-01-15T09:00>": [
+      "enabled optional invalid out-of-range read-write defined",
+      "checked=false willValidate=true validity=[rangeUnderflow] value=\"2020-01-15T08:00\""
+    ],
+    "<input type=datetime-local value=2020-01-15T12:00 max=2020-01-15T11:00>": [
+      "enabled optional invalid out-of-range read-write defined",
+      "checked=false willValidate=true validity=[rangeOverflow] value=\"2020-01-15T12:00\""
+    ],
+    "<input type=datetime-local value='2020-01-15 10:00'>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"2020-01-15T10:00\""
+    ],
+    "<input type=datetime-local value=2020-01-15T10:00:30>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"2020-01-15T10:00:30\""
+    ],
+    "<input type=datetime-local value=2020-01-15T10:00:30 step=30>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"2020-01-15T10:00:30\""
+    ],
+    "<input type=datetime-local value=2020-01-15T10:00:00.5 step=0.5>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"2020-01-15T10:00:00.5\""
+    ],
+    "<input type=datetime-local value=2020-01-15T10:00Z>": [
+      "enabled optional valid in-range read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=datetime-local value=2020-01-15T10:00:00>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"2020-01-15T10:00\""
+    ],
+    "<input type=datetime-local value=2020-01-15T10:00:00.000>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"2020-01-15T10:00\""
+    ],
+    "<input type=datetime-local value=2020-01-15T10:00:00.100>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"2020-01-15T10:00:00.1\""
+    ],
+    "<input type=datetime-local value=2020-01-15T24:00>": [
+      "enabled optional valid in-range read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=datetime-local value=2020-02-30T10:00>": [
+      "enabled optional valid in-range read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=datetime-local value=2020-01-15T10:00 step=3600 min=2020-01-15T00:30>": [
+      "enabled optional invalid in-range read-write defined",
+      "checked=false willValidate=true validity=[stepMismatch] value=\"2020-01-15T10:00\""
+    ],
+    "<input type=datetime-local value=275760-09-13T00:00>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"275760-09-13T00:00\""
+    ],
+    "<input type=datetime-local value=275760-09-13T00:01>": [
+      "enabled optional valid in-range read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=datetime-local value=2020-01-15t10:00>": [
+      "enabled optional valid in-range read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=datetime-local value=2020-01-15T10:00:00.1234>": [
+      "enabled optional valid in-range read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=text value=abc pattern='[a-z]+'>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"abc\""
+    ],
+    "<input type=text value=abc pattern='[a-z]'>": [
+      "enabled optional invalid read-write defined",
+      "checked=false willValidate=true validity=[patternMismatch] value=\"abc\""
+    ],
+    "<input type=text value=abc pattern='a|abc'>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"abc\""
+    ],
+    "<input type=text value=abc pattern='^abc$'>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"abc\""
+    ],
+    "<input type=text value=abc pattern='[a-z'>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"abc\""
+    ],
+    "<input type=text value=abc pattern=')('>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"abc\""
+    ],
+    "<input type=text value='' pattern='x'>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=text value=abc pattern=''>": [
+      "enabled optional invalid read-write defined",
+      "checked=false willValidate=true validity=[patternMismatch] value=\"abc\""
+    ],
+    "<input type=text value='a-b' pattern='[a\\-b]+'>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"a-b\""
+    ],
+    "<input type=text value='a-b' pattern='[a-b-]+'>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"a-b\""
+    ],
+    "<input type=text value='{' pattern='{'>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"{\""
+    ],
+    "<input type=text value='aa' pattern='\\p{L}+'>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"aa\""
+    ],
+    "<input type=text value='a' pattern='[\\p{L}--[b]]'>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"a\""
+    ],
+    "<input type=text value='(a)' pattern='[(a)]+'>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"(a)\""
+    ],
+    "<input type=text value='a&&b' pattern='[a&&b]+'>": [
+      "enabled optional invalid read-write defined",
+      "checked=false willValidate=true validity=[patternMismatch] value=\"a&&b\""
+    ],
+    "<input type=text value=ABC pattern='[a-z]+'>": [
+      "enabled optional invalid read-write defined",
+      "checked=false willValidate=true validity=[patternMismatch] value=\"ABC\""
+    ],
+    "<input type=text value='a\\nb' pattern='a.b'>": [
+      "enabled optional invalid read-write defined",
+      "checked=false willValidate=true validity=[patternMismatch] value=\"ab\""
+    ],
+    "<input type=text value=abc pattern='(?i)ABC'>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"abc\""
+    ],
+    "<input type=text value='x' pattern='(?<n>x)\\k<n>'>": [
+      "enabled optional invalid read-write defined",
+      "checked=false willValidate=true validity=[patternMismatch] value=\"x\""
+    ],
+    "<input type=text value='ab' pattern='a(?=b)b'>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"ab\""
+    ],
+    "<input type=text value='-' pattern='[+-]'>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"-\""
+    ],
+    "<input type=text value='a' pattern='[a-\\d]'>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"a\""
+    ],
+    "<input type=text value='/' pattern='/'>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"/\""
+    ],
+    "<input type=text value='a' pattern='a{,2}'>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"a\""
+    ],
+    "<input type=text value=']' pattern=']'>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"]\""
+    ],
+    "<input type=text value='}' pattern='}'>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"}\""
+    ],
+    "<input type=text value=abc minlength=5>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"abc\""
+    ],
+    "<input type=text value=abc maxlength=1>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"abc\""
+    ],
+    "<input type=text value=abc minlength=2 maxlength=1>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"abc\""
+    ],
+    "<input type=text value=abc required>": [
+      "enabled required valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"abc\""
+    ],
+    "<input type=text value=' ' required>": [
+      "enabled required valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\" \""
+    ],
+    "<input type=email value='abc' pattern='x+'>": [
+      "enabled optional invalid read-write defined",
+      "checked=false willValidate=true validity=[typeMismatch,patternMismatch] value=\"abc\""
+    ],
+    "<input type=url value='abc' pattern='x+'>": [
+      "enabled optional invalid read-write defined",
+      "checked=false willValidate=true validity=[typeMismatch,patternMismatch] value=\"abc\""
+    ],
+    "<input type=tel value='abc' pattern='x+'>": [
+      "enabled optional invalid read-write defined",
+      "checked=false willValidate=true validity=[patternMismatch] value=\"abc\""
+    ],
+    "<input type=search value='abc' pattern='x+'>": [
+      "enabled optional invalid read-write defined",
+      "checked=false willValidate=true validity=[patternMismatch] value=\"abc\""
+    ],
+    "<input type=password value='abc' pattern='x+'>": [
+      "enabled optional invalid read-write defined",
+      "checked=false willValidate=true validity=[patternMismatch] value=\"abc\""
+    ],
+    "<input type=number value='abc' pattern='x+'>": [
+      "enabled optional valid in-range read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=date value='abc' pattern='x+'>": [
+      "enabled optional valid in-range read-write defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=checkbox value='abc' pattern='x+'>": [
+      "enabled optional valid read-only defined",
+      "checked=false willValidate=true validity=[] value=\"abc\""
+    ],
+    "<input type=hidden value='abc' pattern='x+'>": [
+      "enabled optional read-only defined",
+      "checked=false willValidate=false validity=[] value=\"abc\""
+    ],
+    "<input type=file value='abc' pattern='x+'>": [
+      "enabled optional valid read-only defined",
+      "checked=false willValidate=true validity=[] value=\"\""
+    ],
+    "<input type=range value='abc' pattern='x+'>": [
+      "enabled optional valid in-range read-only defined",
+      "checked=false willValidate=true validity=[] value=\"50\""
+    ],
+    "<input type=email multiple value='a@b,c@d' pattern='[a-z]@[a-z]'>": [
+      "enabled optional valid read-write defined",
+      "checked=false willValidate=true validity=[] value=\"a@b,c@d\""
+    ],
+    "<input type=email multiple value='a@b,cc@d' pattern='[a-z]@[a-z]'>": [
+      "enabled optional invalid read-write defined",
+      "checked=false willValidate=true validity=[patternMismatch] value=\"a@b,cc@d\""
+    ],
+    "<input type=email value='a@b,c@d' pattern='.*'>": [
+      "enabled optional invalid read-write defined",
+      "checked=false willValidate=true validity=[typeMismatch] value=\"a@b,c@d\""
+    ],
+    "<textarea required></textarea>": [
+      "enabled required invalid read-write defined",
+      "willValidate=true validity=[valueMissing] value=\"\""
+    ],
+    "<textarea required>\\n</textarea>": [
+      "enabled required invalid read-write defined",
+      "willValidate=true validity=[valueMissing] value=\"\""
+    ],
+    "<textarea required> </textarea>": [
+      "enabled required valid read-write defined",
+      "willValidate=true validity=[] value=\" \""
+    ],
+    "<textarea required readonly></textarea>": [
+      "enabled required read-only defined",
+      "willValidate=false validity=[] value=\"\""
+    ],
+    "<textarea minlength=5>ab</textarea>": [
+      "enabled optional valid read-write defined",
+      "willValidate=true validity=[] value=\"ab\""
+    ],
+    "<textarea maxlength=1>ab</textarea>": [
+      "enabled optional valid read-write defined",
+      "willValidate=true validity=[] value=\"ab\""
+    ],
+    "<textarea pattern='x'>ab</textarea>": [
+      "enabled optional valid read-write defined",
+      "willValidate=true validity=[] value=\"ab\""
+    ],
+    "<select required></select>": [
+      "enabled required invalid read-only defined",
+      "willValidate=true validity=[valueMissing] value=\"\""
+    ],
+    "<select required><option value=''>p</option></select>": [
+      "enabled required invalid read-only defined",
+      "willValidate=true validity=[valueMissing] value=\"\""
+    ],
+    "<select required><option value=''>p</option><option value=''>q</option></select>": [
+      "enabled required invalid read-only defined",
+      "willValidate=true validity=[valueMissing] value=\"\""
+    ],
+    "<select required><option>p</option></select>": [
+      "enabled required valid read-only defined",
+      "willValidate=true validity=[] value=\"p\""
+    ],
+    "<select required><option value='' label=x>p</option></select>": [
+      "enabled required invalid read-only defined",
+      "willValidate=true validity=[valueMissing] value=\"\""
+    ],
+    "<select required><option></option></select>": [
+      "enabled required invalid read-only defined",
+      "willValidate=true validity=[valueMissing] value=\"\""
+    ],
+    "<select required><option>  </option></select>": [
+      "enabled required invalid read-only defined",
+      "willValidate=true validity=[valueMissing] value=\"\""
+    ],
+    "<select required><optgroup><option value=''>p</option></optgroup></select>": [
+      "enabled required valid read-only defined",
+      "willValidate=true validity=[] value=\"\""
+    ],
+    "<select required><option value='' disabled>p</option></select>": [
+      "enabled required invalid read-only defined",
+      "willValidate=true validity=[valueMissing] value=\"\""
+    ],
+    "<select required><option value='' disabled>p</option><option value=''>q</option></select>": [
+      "enabled required valid read-only defined",
+      "willValidate=true validity=[] value=\"\""
+    ],
+    "<select required><option value='' disabled>p</option><option value='x'>q</option></select>": [
+      "enabled required valid read-only defined",
+      "willValidate=true validity=[] value=\"x\""
+    ],
+    "<select required multiple><option value='' selected>p</option></select>": [
+      "enabled required valid read-only defined",
+      "willValidate=true validity=[] value=\"\""
+    ],
+    "<select required multiple><option value=''>p</option></select>": [
+      "enabled required invalid read-only defined",
+      "willValidate=true validity=[valueMissing] value=\"\""
+    ],
+    "<select required size=2><option value='' selected>p</option></select>": [
+      "enabled required valid read-only defined",
+      "willValidate=true validity=[] value=\"\""
+    ],
+    "<select required size=2><option value=''>p</option></select>": [
+      "enabled required invalid read-only defined",
+      "willValidate=true validity=[valueMissing] value=\"\""
+    ],
+    "<select required size=1><option value=''>p</option></select>": [
+      "enabled required invalid read-only defined",
+      "willValidate=true validity=[valueMissing] value=\"\""
+    ],
+    "<select required size=0><option value=''>p</option></select>": [
+      "enabled required invalid read-only defined",
+      "willValidate=true validity=[valueMissing] value=\"\""
+    ],
+    "<select required size=abc><option value=''>p</option></select>": [
+      "enabled required invalid read-only defined",
+      "willValidate=true validity=[valueMissing] value=\"\""
+    ],
+    "<select required size='2x'><option value=''>p</option></select>": [
+      "enabled required invalid read-only defined",
+      "willValidate=true validity=[valueMissing] value=\"\""
+    ],
+    "<select required><option value='' selected>p</option><option selected value=a>q</option></select>": [
+      "enabled required valid read-only defined",
+      "willValidate=true validity=[] value=\"a\""
+    ],
+    "<select required><option selected value=a>q</option><option value='' selected>p</option></select>": [
+      "enabled required valid read-only defined",
+      "willValidate=true validity=[] value=\"\""
+    ],
+    "<select required><option value='' selected disabled>p</option></select>": [
+      "enabled required invalid read-only defined",
+      "willValidate=true validity=[valueMissing] value=\"\""
+    ],
+    "<select required><hr><option value=''>p</option></select>": [
+      "enabled required valid read-only defined",
+      "willValidate=true validity=[] value=\"\""
+    ],
+    "<select required><option value='x'>p</option></select>": [
+      "enabled required valid read-only defined",
+      "willValidate=true validity=[] value=\"x\""
+    ],
+    "<button></button>": [
+      "enabled optional valid read-only defined",
+      "willValidate=true validity=[]"
+    ],
+    "<button type=button></button>": [
+      "enabled optional read-only defined",
+      "willValidate=false validity=[]"
+    ],
+    "<output></output>": ["read-only defined", "willValidate=false validity=[] value=\"\""],
+    "<fieldset></fieldset>": ["enabled valid read-only defined", "willValidate=false validity=[]"],
+    "<object></object>": ["read-only defined", "willValidate=false validity=[]"]
+  }
+}

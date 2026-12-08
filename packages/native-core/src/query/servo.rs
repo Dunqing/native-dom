@@ -2,7 +2,6 @@ use crate::node::{ElementData, ElementNamespace};
 use crate::{DocumentStore, NodeId, NodeKind};
 use cssparser::{match_ignore_ascii_case, serialize_identifier, Parser as CssParser, ToCss};
 use precomputed_hash::PrecomputedHash;
-use rustc_hash::FxHashMap;
 use selectors::attr::{
     AttrSelectorOperation, CaseSensitivity, NamespaceConstraint, ParsedAttrSelectorOperation,
     ParsedCaseSensitivity,
@@ -322,7 +321,12 @@ const VIEW_TRANSITION_PSEUDO_ELEMENTS: &[&str] = &[
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(super) struct Impl;
 impl SelectorImpl for Impl {
-    type ExtraMatchingData<'a> = FxHashMap<NodeId, Option<NodeId>>;
+    /// The form lookups (a select's selected option, radio groups, default buttons) one
+    /// synchronous query shares across the elements it matches.
+    #[cfg(feature = "stylo")]
+    type ExtraMatchingData<'a> = crate::stylo::forms::FormCache;
+    #[cfg(not(feature = "stylo"))]
+    type ExtraMatchingData<'a> = ();
     type AttrValue = AttrValue;
     type Identifier = Atom;
     type LocalName = Atom;
@@ -723,68 +727,33 @@ impl<'a> El<'a> {
             current = self.store.node(id).ok()?;
         }
     }
-    fn option_explicit_selected(&self) -> Option<bool> {
-        self.store.selector_form_state(self.id).selected
+    /// `:checked`: the same answer as the stylesheet's element state (`stylo::forms`).
+    #[cfg(feature = "stylo")]
+    fn checked(&self, context: &mut MatchingContext<Impl>) -> bool {
+        let data = self.data();
+        // Only inputs and options can be checked: skip the other states' work.
+        data.namespace == ElementNamespace::Html
+            && matches!(data.local_name.as_str(), "input" | "option")
+            && crate::stylo::forms::form_states_with_cache(
+                self.store,
+                self.id,
+                &data.local_name,
+                stylo_dom::ElementState::CHECKED,
+                &context.extra_data,
+            )
+            .contains(stylo_dom::ElementState::CHECKED)
     }
 
-    fn checked(&self, context: &mut MatchingContext<Impl>) -> bool {
-        if self.is_html("input") {
-            let input_type = self.attr("type").unwrap_or("");
-            return (input_type.eq_ignore_ascii_case("checkbox")
-                || input_type.eq_ignore_ascii_case("radio"))
-                && self
-                    .store
-                    .selector_form_state(self.id)
-                    .checked
-                    .unwrap_or_else(|| self.attr("checked").is_some());
-        }
-        if !self.is_html("option") {
-            return false;
-        }
-        if let Some(selected) = self.option_explicit_selected() {
-            return selected;
-        }
-        if self.attr("selected").is_some() {
-            return true;
-        }
-
-        let mut parent = self.parent_element();
-        while let Some(element) = parent {
-            if element.is_html("select") {
-                if element.attr("multiple").is_some()
-                    || self
-                        .store
-                        .selector_form_state(element.id)
-                        .no_selected_option
-                {
-                    return false;
-                }
-                // Positional fallback only when no option has explicit selectedness.
-                // Cache once per select and synchronous query, not once per option.
-                let fallback = context.extra_data.entry(element.id).or_insert_with(|| {
-                    let mut first = None;
-                    let _ = super::visit_descendants(self.store, element.id, &mut |id| {
-                        if let Some(option) =
-                            Self::element_at(self.store, Some(id)).filter(|el| el.is_html("option"))
-                        {
-                            first.get_or_insert(id);
-                            if option
-                                .option_explicit_selected()
-                                .unwrap_or_else(|| option.attr("selected").is_some())
-                            {
-                                first = None;
-                                return false;
-                            }
-                        }
-                        true
-                    });
-                    first
-                });
-                return *fallback == Some(self.id);
-            }
-            parent = element.parent_element();
-        }
-        false
+    /// Without Stylo there are no form states: only checkedness and explicit selectedness.
+    #[cfg(not(feature = "stylo"))]
+    fn checked(&self, _context: &mut MatchingContext<Impl>) -> bool {
+        (self.is_html("input") || self.is_html("option"))
+            && self
+                .store
+                .selector_form_state(self.id)
+                .checked
+                .or(self.store.selector_form_state(self.id).selected)
+                .unwrap_or(false)
     }
 
     fn is_html(&self, name: &str) -> bool {
@@ -925,11 +894,12 @@ impl<'a> Element for El<'a> {
             PseudoClass::Form(form) => {
                 data.namespace == ElementNamespace::Html && {
                     let state = form.state();
-                    crate::stylo::forms::form_states_for(
+                    crate::stylo::forms::form_states_with_cache(
                         self.store,
                         self.id,
                         &data.local_name,
                         state,
+                        &context.extra_data,
                     )
                     .contains(state)
                 }

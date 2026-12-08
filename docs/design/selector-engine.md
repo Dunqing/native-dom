@@ -76,6 +76,26 @@ Quirks-mode documents keep Servo's matcher for selectors with ids or classes and
 read those two indexes, which are case-sensitive; a lowercase-keyed copy would cost memory
 on every document, so they rely on the walk's early exit instead.
 
+## Form and element states
+
+Stylesheets read form states (`:checked`, `:default`, `:valid`, `:read-write`, ...) and
+`:target` as Stylo element states, computed by `stylo/forms.rs` and `stylo/state.rs`.
+`matches()` and `querySelector` answer them from the same functions
+(`forms::form_states_with_cache`, one `FormCache` per query in the matching context), so
+the two can't disagree, and the runtime reads what it needs from there too: `willValidate`
+from the `BARRED_FROM_VALIDATION` bit of `validityFlags`, `validity` from its other bits.
+The runtime still keeps its own copy of option selectedness (`select-options.ts`), with
+the same rule as `forms::selected_option`: in a single select, the first option whose
+selectedness is set (by script, else the `selected` attribute), else the first enabled
+one; an option outside a select's list, or in a multiple select, by its own selectedness.
+Chromium keeps the most recently inserted selected option, which needs the insertion
+steps: of two parsed `<option selected>` Chromium selects the second, and disabling the
+selected option or inserting one before it moves the selection here and not in Chromium
+(t251 M2). The first is right for a selected option inserted before the others, which
+WPT's `option-selectedness-wrapper.html` checks. `:target` is set when the fragment changes or a style read
+finds it stale (`Document._syncSelectorTargetForStyle`). `:user-valid` and `:user-invalid`
+never match (`stylo-servo-gaps.md`).
+
 ## Chromium behavior
 
 Labeled Chromium in the code, for a later Firefox profile (`browser-profiles.md`):
@@ -91,6 +111,12 @@ Labeled Chromium in the code, for a later Firefox profile (`browser-profiles.md`
   outside the HTML namespace (`clippath` matches `<clipPath>`, `[viewbox]` an SVG
   `viewBox`); an SVG `<a>` with `href` or `xlink:href` is a link.
 - In quirks mode `getElementsByClassName` matches class names ignoring ASCII case.
+- Form states: `designMode` makes every element `:read-write`, even under
+  `contenteditable=false`, and a select inside an editing host is `:read-write`; a URL
+  input's value may have spaces in its host (KURL escapes them); an email's domain is
+  checked after its conversion to ASCII; date, month and week steps round to whole units
+  and time steps to whole milliseconds (`StepRange`); a select's placeholder label option
+  must be its first list item, so an `<hr>` before it makes the select valid.
 
 Not supported yet: `:host-context()` throws (the `selectors` crate drops complex selectors
 inside `:host()` and lets a featureless host match only `:host`, so it can't be expressed

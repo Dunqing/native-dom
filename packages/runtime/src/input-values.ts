@@ -34,7 +34,14 @@ function sanitizeRangeValue(element: HTMLElement, value: string): string {
   number = Math.min(maximum, Math.max(min, number));
   const step = allowedValueStep(element, STEP_PARAMETERS.range!);
   if (step !== null) {
-    const base = stepBase(element, "range", STEP_PARAMETERS.range!, min);
+    // The step base is the min attribute, else the value attribute (HTML, Chromium):
+    // not the range's default minimum of 0.
+    const base = stepBase(
+      element,
+      "range",
+      STEP_PARAMETERS.range!,
+      valueRange(element, "number").min
+    );
     let snapped = base + Math.floor((number - base) / step + 0.5 + FLOAT_EPSILON) * step;
     if (snapped > maximum) {
       snapped = base + Math.floor((maximum - base) / step + FLOAT_EPSILON) * step;
@@ -62,10 +69,11 @@ export function sanitizeInputValue(element: HTMLElement, value: string): string 
     case "email":
       return hasAttributeOf(element, "multiple")
         ? nextValue
+            .replace(/[\r\n]/g, "")
             .split(",")
-            .map((part) => trimAsciiWhitespace(part))
+            .map((part) => emailToAscii(trimAsciiWhitespace(part)))
             .join(",")
-        : trimAsciiWhitespace(nextValue.replace(/[\r\n]/g, ""));
+        : emailToAscii(trimAsciiWhitespace(nextValue.replace(/[\r\n]/g, "")));
     case "color":
       return sanitizeColorValue(nextValue);
     case "number":
@@ -84,6 +92,24 @@ export function sanitizeInputValue(element: HTMLElement, value: string): string 
       return sanitizeWeekValue(nextValue);
     default:
       return nextValue;
+  }
+}
+
+/**
+ * An email address with its domain converted to ASCII (punycode), as Chromium's email
+ * value sanitization does: "a@b\u00FCcher.de" reads "a@xn--bcher-kva.de". A domain
+ * that doesn't convert stays as it is.
+ */
+function emailToAscii(address: string): string {
+  const at = address.indexOf("@");
+  // eslint-disable-next-line no-control-regex
+  if (at === -1 || /^[\x00-\x7f]*$/.test(address.slice(at + 1))) {
+    return address;
+  }
+  try {
+    return address.slice(0, at + 1) + new URL(`http://${address.slice(at + 1)}/`).hostname;
+  } catch {
+    return address;
   }
 }
 
@@ -155,18 +181,28 @@ export function inputNumberToValue(
  * units to the value-as-number units) and the default step base, from the
  * HTML Standard's input type definitions.
  */
-const STEP_PARAMETERS: Readonly<
-  Record<string, { defaultStep: number; scale: number; defaultBase: number }>
-> = {
-  date: { defaultStep: 1, scale: 86_400_000, defaultBase: 0 },
-  "datetime-local": { defaultStep: 60, scale: 1000, defaultBase: 0 },
-  month: { defaultStep: 1, scale: 1, defaultBase: 0 },
+const STEP_PARAMETERS: Readonly<Record<string, StepParameters>> = {
+  date: { defaultStep: 1, scale: 86_400_000, defaultBase: 0, integer: "parsed" },
+  "datetime-local": { defaultStep: 60, scale: 1000, defaultBase: 0, integer: "scaled" },
+  month: { defaultStep: 1, scale: 1, defaultBase: 0, integer: "parsed" },
   number: { defaultStep: 1, scale: 1, defaultBase: 0 },
   range: { defaultStep: 1, scale: 1, defaultBase: 0 },
-  time: { defaultStep: 60, scale: 1000, defaultBase: 0 },
+  time: { defaultStep: 60, scale: 1000, defaultBase: 0, integer: "scaled" },
   // Monday, January 5, 1970.
-  week: { defaultStep: 1, scale: 604_800_000, defaultBase: -259_200_000 }
+  week: { defaultStep: 1, scale: 604_800_000, defaultBase: -259_200_000, integer: "parsed" }
 };
+
+interface StepParameters {
+  defaultStep: number;
+  scale: number;
+  defaultBase: number;
+  /**
+   * Chromium's StepRange rounds the step to a whole number of at least 1: the step
+   * attribute's value for date, month and week ("parsed"), the step in milliseconds for
+   * time and datetime-local ("scaled"). Number and range keep a fractional step.
+   */
+  integer?: "parsed" | "scaled";
+}
 
 /** The HTML Standard's stepUp() and stepDown() steps. */
 export function stepInputValue(element: HTMLElement, increment: number, direction: 1 | -1): void {
@@ -233,48 +269,18 @@ export function stepInputValue(element: HTMLElement, increment: number, directio
   }
 }
 
-/**
- * The HTML Standard's rangeUnderflow, rangeOverflow and stepMismatch for an
- * input whose type has a value-as-number: date and time types as well as
- * number and range. A time input whose min is above its max has a reversed
- * range, which wraps past midnight.
- */
-export function inputRangeValidity(element: HTMLElement): {
-  rangeOverflow: boolean;
-  rangeUnderflow: boolean;
-  stepMismatch: boolean;
-} {
-  const type = element.type.toLowerCase();
-  const parameters = STEP_PARAMETERS[type];
-  const value = parameters ? inputValueAsNumber(type, element.value, element) : Number.NaN;
-  if (Number.isNaN(value) || element.value === "") {
-    return { rangeOverflow: false, rangeUnderflow: false, stepMismatch: false };
-  }
-  const { min, max } = valueRange(element, type);
-  let rangeUnderflow = min !== null && value < min;
-  let rangeOverflow = max !== null && value > max;
-  if (type === "time" && min !== null && max !== null && min > max) {
-    rangeUnderflow = rangeOverflow = value < min && value > max;
-  }
-  const step = allowedValueStep(element, parameters!);
-  let stepMismatch = false;
-  if (step !== null) {
-    const offset = (value - stepBase(element, type, parameters!, min)) / step;
-    stepMismatch = Math.abs(offset - Math.round(offset)) > 1e-9 * Math.max(1, Math.abs(offset));
-  }
-  return { rangeOverflow, rangeUnderflow, stepMismatch };
-}
-
-function allowedValueStep(
-  element: HTMLElement,
-  parameters: { defaultStep: number; scale: number }
-): number | null {
+function allowedValueStep(element: HTMLElement, parameters: StepParameters): number | null {
   const attribute = getAttributeOf(element, "step");
   if (attribute !== null && attribute.trim().toLowerCase() === "any") {
     return null;
   }
-  const step = attribute === null ? Number.NaN : Number.parseFloat(attribute);
-  return (Number.isFinite(step) && step > 0 ? step : parameters.defaultStep) * parameters.scale;
+  const parsed = attribute === null ? Number.NaN : Number.parseFloat(attribute);
+  let step = Number.isFinite(parsed) && parsed > 0 ? parsed : parameters.defaultStep;
+  if (parameters.integer === "parsed") {
+    step = Math.max(Math.round(step), 1);
+  }
+  step *= parameters.scale;
+  return parameters.integer === "scaled" ? Math.max(Math.round(step), 1) : step;
 }
 
 function valueRange(
@@ -489,7 +495,7 @@ function numberToWeekValue(value: number): string {
   thursday.setUTCDate(thursday.getUTCDate() + 4 - (thursday.getUTCDay() || 7));
   const yearStart = new Date(utc(thursday.getUTCFullYear(), 0, 1));
   const week = Math.ceil(((thursday.getTime() - yearStart.getTime()) / 86_400_000 + 1) / 7);
-  return `${thursday.getUTCFullYear()}-W${String(week).padStart(2, "0")}`;
+  return `${String(thursday.getUTCFullYear()).padStart(4, "0")}-W${String(week).padStart(2, "0")}`;
 }
 
 function isoWeekStart(year: number, week: number): Date {
@@ -507,6 +513,10 @@ export function inputDateIsoWeek(date: Date): string {
 export function inputIsoWeekDate(value: string): Date {
   const match = /^(\d{4,})-W(\d{2})$/.exec(value);
   if (!match) {
+    return new Date(Number.NaN);
+  }
+  // Years start at 0001 (0001-W01 is valid; 0000-W50 isn't).
+  if (Number(match[1]) < 1) {
     return new Date(Number.NaN);
   }
   const date = isoWeekStart(Number(match[1]), Number(match[2]));
@@ -539,7 +549,12 @@ function normalizeDateTimeLocalValue(value: string): string {
     return "";
   }
   const time = normalizeTimeValue(match[2]);
-  return time ? `${match[1]}T${time}` : "";
+  if (!time) {
+    return "";
+  }
+  // Past the largest time a Date holds (275760-09-13T00:00Z) is invalid, as in Chromium.
+  const normalized = `${match[1]}T${time}`;
+  return Number.isNaN(dateTimeLocalValueAsNumber(normalized)) ? "" : normalized;
 }
 
 function sanitizeMonthValue(value: string): string {
@@ -557,7 +572,9 @@ function validMonthValueAsNumber(value: string): number {
   }
   const year = Number(match[1]);
   const month = Number(match[2]);
-  if (year < 1 || month < 1 || month > 12) {
+  // A month starting past the largest time a Date holds (275760-09) is invalid, as in
+  // Chromium.
+  if (year < 1 || month < 1 || month > 12 || Number.isNaN(utc(year, month - 1))) {
     return Number.NaN;
   }
   return (year - 1970) * 12 + month - 1;

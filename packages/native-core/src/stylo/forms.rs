@@ -287,10 +287,9 @@ fn tree_root(store: &DocumentStore, id: NodeId) -> NodeId {
 /// otherwise the parser's form owner or the nearest form ancestor in its tree.
 fn form_owner(store: &DocumentStore, id: NodeId, root: NodeId) -> Option<NodeId> {
     if let Some(form_id) = attr(store, id, "form") {
-        if store
-            .node(root)
-            .is_ok_and(|n| matches!(n.kind, NodeKind::Document))
-        {
+        // Connected: in the document or in a shadow tree of a connected host, where the
+        // ID is looked up in that shadow tree.
+        if store.is_connected(id).unwrap_or(false) {
             return store
                 .element_by_id(root, form_id)
                 .ok()
@@ -339,10 +338,9 @@ fn control_value(store: &DocumentStore, id: NodeId) -> String {
     attr(store, id, "value").unwrap_or("").to_owned()
 }
 
+/// A select's list of options, as `HTMLSelectElement.options` lists them.
 fn select_options(store: &DocumentStore, select: NodeId) -> Vec<NodeId> {
-    descendants(store, select)
-        .filter(|o| is(store, *o, "option"))
-        .collect()
+    store.option_element_ids(select).unwrap_or_default()
 }
 
 /// The number of rows a select shows: its `size`, else 4 with `multiple`, else 1.
@@ -376,18 +374,32 @@ fn selected_option_cached(
     selected
 }
 
-/// The option a single-selection select shows as selected, following explicit
-/// selectedness, then the `selected` attribute, then the first enabled option.
+/// An option's selectedness by itself: set by script or the user, else its `selected`
+/// attribute.
+fn option_own_selectedness(store: &DocumentStore, option: NodeId) -> bool {
+    store
+        .selector_form_state(option)
+        .selected
+        .unwrap_or_else(|| attr(store, option, "selected").is_some())
+}
+
+/// Whether an option is disabled by its own `disabled` attribute or a disabled optgroup.
+/// Unlike `is_disabled`, a disabled select doesn't count: Chromium still selects the first
+/// option of a disabled select.
+fn option_disabled_in_list(store: &DocumentStore, option: NodeId) -> bool {
+    attr(store, option, "disabled").is_some()
+        || option_list_ancestor(store, option)
+            .is_some_and(|p| is(store, p, "optgroup") && attr(store, p, "disabled").is_some())
+}
+
+/// The option a single-selection select shows as selected, as the runtime's
+/// `selectedIndexOfSingleSelect` finds it: the first option with selectedness (set by
+/// script or the user, else the `selected` attribute; Chromium keeps the most recently
+/// inserted one, see `select-options.ts`), else, for a single-row select that script
+/// didn't clear, the first option that isn't disabled.
 fn selected_option(store: &DocumentStore, select: NodeId) -> Option<NodeId> {
     let options = select_options(store, select);
-    let explicit = |o: &NodeId| store.selector_form_state(*o).selected;
-    if options.iter().any(|o| explicit(o).is_some()) {
-        return options.iter().copied().find(|o| explicit(o) == Some(true));
-    }
-    if let Some(o) = options
-        .iter()
-        .find(|o| attr(store, **o, "selected").is_some())
-    {
+    if let Some(o) = options.iter().find(|o| option_own_selectedness(store, **o)) {
         return Some(*o);
     }
     // Only a single-row select falls back to its first enabled option.
@@ -397,7 +409,21 @@ fn selected_option(store: &DocumentStore, select: NodeId) -> Option<NodeId> {
     {
         return None;
     }
-    options.into_iter().find(|o| !is_disabled(store, *o))
+    options
+        .into_iter()
+        .find(|o| !option_disabled_in_list(store, *o))
+}
+
+/// Whether `option` is selected (`:checked`, `option.selected`): in a single-selection
+/// select, when it is the select's selected option; otherwise (a multiple select, a
+/// datalist, no list) by its own selectedness.
+fn option_selected(store: &DocumentStore, option: NodeId, cache: &FormCache) -> bool {
+    match option_select(store, option) {
+        Some(select) if attr(store, select, "multiple").is_none() => {
+            selected_option_cached(store, select, cache) == Some(option)
+        }
+        _ => option_own_selectedness(store, option),
+    }
 }
 
 fn option_value(store: &DocumentStore, option: NodeId) -> String {
@@ -413,17 +439,32 @@ fn option_value(store: &DocumentStore, option: NodeId) -> String {
     text.split_ascii_whitespace().collect::<Vec<_>>().join(" ")
 }
 
+/// The select whose list of options holds `option` (`DocumentStore::option_element_ids`):
+/// its nearest select ancestor, unless a datalist, an option, an hr or a second optgroup
+/// comes first.
 fn option_select(store: &DocumentStore, option: NodeId) -> Option<NodeId> {
-    let p = parent(store, option)?;
-    if is(store, p, "select") {
-        return Some(p);
+    let mut optgroups = 0;
+    let mut current = parent(store, option);
+    while let Some(p) = current {
+        match element(store, p).map(|e| e.local_name.as_str()) {
+            Some("select") => return Some(p),
+            Some("datalist" | "option" | "hr") => return None,
+            Some("optgroup") => {
+                optgroups += 1;
+                if optgroups > 1 {
+                    return None;
+                }
+            }
+            _ => {}
+        }
+        current = parent(store, p);
     }
-    let gp = parent(store, p)?;
-    (is(store, p, "optgroup") && is(store, gp, "select")).then_some(gp)
+    None
 }
 
-/// Whether the control is a candidate for constraint validation.
-fn will_validate(store: &DocumentStore, id: NodeId) -> bool {
+/// Whether the control is a candidate for constraint validation: not barred from it. The
+/// runtime's `willValidate` reads this through `BARRED_FROM_VALIDATION`.
+pub(crate) fn will_validate(store: &DocumentStore, id: NodeId) -> bool {
     let Some(e) = element(store, id) else {
         return false;
     };
@@ -474,6 +515,9 @@ pub(crate) const RANGE_UNDERFLOW: u32 = 1 << 5;
 pub(crate) const RANGE_OVERFLOW: u32 = 1 << 6;
 pub(crate) const STEP_MISMATCH: u32 = 1 << 7;
 pub(crate) const CUSTOM_ERROR: u32 = 1 << 9;
+/// Not a ValidityState flag: `validity_flags` sets it for an element barred from
+/// constraint validation (`!will_validate`), so the runtime decides `willValidate` here.
+pub(crate) const BARRED_FROM_VALIDATION: u32 = 1 << 16;
 
 /// The input's value as constraint validation sees it: the runtime's current value or the
 /// `value` attribute, sanitized for the input's type.
@@ -492,19 +536,12 @@ fn input_value(store: &DocumentStore, id: NodeId, kind: &str) -> String {
                 .and_then(|v| validity::value_as_number(kind, v))
                 .unwrap_or(default)
         };
-        let step = match attr(store, id, "step") {
-            Some(step) if step.trim().eq_ignore_ascii_case("any") => None,
-            step => Some(
-                step.and_then(js_parse_float)
-                    .filter(|s| s.is_finite() && *s > 0.0)
-                    .unwrap_or(1.0),
-            ),
-        };
         return validity::sanitize_range(
             &control_value(store, id),
             bound("min", 0.0),
             bound("max", 100.0),
-            step,
+            validity::allowed_step(kind, attr(store, id, "step")),
+            step_base(store, id, kind, 0.0),
         );
     }
     validity::sanitize(
@@ -676,8 +713,17 @@ struct RangeCheck {
     has_value: bool,
 }
 
+/// The step base: the `min` attribute, else the `value` attribute, else the type's default
+/// (a range input's default minimum of 0 is no `min` attribute here).
+fn step_base(store: &DocumentStore, id: NodeId, kind: &str, default_base: f64) -> f64 {
+    ["min", "value"]
+        .into_iter()
+        .find_map(|name| attr(store, id, name).and_then(|v| validity::value_as_number(kind, v)))
+        .unwrap_or(default_base)
+}
+
 fn range_check(store: &DocumentStore, id: NodeId, kind: &str, value: &str) -> Option<RangeCheck> {
-    let (default_step, scale, default_base) = validity::step_parameters(kind)?;
+    let (_, _, default_base) = validity::step_parameters(kind)?;
     let bound = |name| attr(store, id, name).and_then(|v| validity::value_as_number(kind, v));
     let (mut min, mut max) = (bound("min"), bound("max"));
     if kind == "range" {
@@ -705,19 +751,9 @@ fn range_check(store: &DocumentStore, id: NodeId, kind: &str, value: &str) -> Op
             overflow = underflow;
         }
     }
-    let step = match attr(store, id, "step") {
-        Some(step) if step.trim().eq_ignore_ascii_case("any") => None,
-        step => Some(
-            step.and_then(js_parse_float)
-                .filter(|s| s.is_finite() && *s > 0.0)
-                .unwrap_or(default_step)
-                * scale,
-        ),
-    };
+    let step = validity::allowed_step(kind, attr(store, id, "step"));
     let step_mismatch = step.is_some_and(|step| {
-        let base = min
-            .or_else(|| attr(store, id, "value").and_then(|v| validity::value_as_number(kind, v)))
-            .unwrap_or(default_base);
+        let base = step_base(store, id, kind, default_base);
         let offset = (number - base) / step;
         (offset - offset.round()).abs() > 1e-9 * offset.abs().max(1.0)
     });
@@ -728,41 +764,6 @@ fn range_check(store: &DocumentStore, id: NodeId, kind: &str, value: &str) -> Op
         has_limits,
         has_value: true,
     })
-}
-
-/// JavaScript's `parseFloat`: the longest leading decimal number.
-fn js_parse_float(value: &str) -> Option<f64> {
-    let value = value.trim_start();
-    let bytes = value.as_bytes();
-    let mut end = usize::from(matches!(bytes.first(), Some(b'+' | b'-')));
-    let mut longest = None;
-    let mut seen_dot = false;
-    while let Some(&b) = bytes.get(end) {
-        if b.is_ascii_digit() {
-            end += 1;
-            longest = Some(end);
-        } else if b == b'.' && !seen_dot {
-            seen_dot = true;
-            end += 1;
-        } else {
-            break;
-        }
-    }
-    let mut longest = longest?;
-    if matches!(bytes.get(longest), Some(b'e' | b'E')) {
-        let mut exp = longest + 1;
-        if matches!(bytes.get(exp), Some(b'+' | b'-')) {
-            exp += 1;
-        }
-        let digits = bytes[exp..]
-            .iter()
-            .take_while(|b| b.is_ascii_digit())
-            .count();
-        if digits > 0 {
-            longest = exp + digits;
-        }
-    }
-    value[..longest].parse().ok()
 }
 
 /// Whether a `required` text control has no value, as Chromium checks it: a control that
@@ -854,7 +855,7 @@ fn validity_cached(store: &DocumentStore, id: NodeId, cache: &FormCache) -> u32 
             let type_mismatch = match kind {
                 "email" if multiple => value.split(',').any(|v| !validity::is_valid_email(v)),
                 "email" => !validity::is_valid_email(&value),
-                "url" => url::Url::parse(&value).is_err(),
+                "url" => !validity::is_valid_url(&value),
                 _ => false,
             };
             if type_mismatch {
@@ -894,22 +895,25 @@ fn validity_cached(store: &DocumentStore, id: NodeId, cache: &FormCache) -> u32 
 }
 
 /// A required select is missing its value when no option is selected, or the only
-/// selected one is its placeholder label option: the select's first option child, with an
-/// empty value, in a single-row select.
+/// selected one is its placeholder label option: the select's first list item, an option
+/// child with an empty value, in a single-row select.
 fn select_value_missing(store: &DocumentStore, id: NodeId, cache: &FormCache) -> bool {
     if attr(store, id, "multiple").is_some() {
-        return !select_options(store, id).into_iter().any(|o| {
-            store
-                .selector_form_state(o)
-                .selected
-                .unwrap_or_else(|| attr(store, o, "selected").is_some())
-        });
+        return !select_options(store, id)
+            .into_iter()
+            .any(|o| option_own_selectedness(store, o));
     }
     match selected_option_cached(store, id, cache) {
         None => true,
         Some(o) => {
+            // Chromium: the placeholder label option is the select's first list item,
+            // so an `<hr>` or optgroup before it makes it an ordinary option.
             parent(store, o) == Some(id)
-                && descendants(store, id).find(|c| is(store, *c, "option")) == Some(o)
+                && children(store, id).find(|c| {
+                    element(store, *c).is_some_and(|e| {
+                        matches!(e.local_name.as_str(), "option" | "optgroup" | "hr")
+                    })
+                }) == Some(o)
                 && option_value(store, o).is_empty()
                 && select_display_size(store, id) == 1
         }
@@ -942,14 +946,30 @@ fn is_default_button(store: &DocumentStore, id: NodeId, cache: &FormCache) -> bo
     if let Some(default) = cache.default_buttons.borrow().get(&form) {
         return *default == Some(id);
     }
-    let default = descendants(store, form)
-        .find(|b| is_submit_button(store, *b) && form_of(store, *b) == Some(form));
+    let owned_submit = |b: &NodeId| is_submit_button(store, *b) && form_of(store, *b) == Some(form);
+    let mut default = descendants(store, form).find(owned_submit);
+    // A submit button outside the form that names it in its `form` attribute comes first
+    // when it precedes the form's own in tree order.
+    if attr(store, form, "id").is_some_and(|i| !i.is_empty()) {
+        let elements = form_attribute_elements(store, tree_root(store, form), cache);
+        // Node.DOCUMENT_POSITION_PRECEDING is 2.
+        if let Some(b) = elements.iter().copied().find(owned_submit) {
+            if default.is_none_or(|d| store.compare_document_position(d, b).unwrap_or(0) & 2 != 0) {
+                default = Some(b);
+            }
+        }
+    }
     cache.default_buttons.borrow_mut().insert(form, default);
     default == Some(id)
 }
 
 /// Whether `id` is editable through `contenteditable` on itself or an ancestor.
+/// With `designMode` on, every element in the document is, `contenteditable=false` or not
+/// (Chromium 158).
 pub(crate) fn is_content_editable(store: &DocumentStore, id: NodeId) -> bool {
+    if store.design_mode() && store.is_connected(id).unwrap_or(false) {
+        return true;
+    }
     let mut current = Some(id);
     while let Some(c) = current {
         if let Some(value) = attr(store, c, "contenteditable") {
@@ -965,7 +985,6 @@ pub(crate) fn is_content_editable(store: &DocumentStore, id: NodeId) -> bool {
     false
 }
 
-/// Whether a `contenteditable` value makes an element editable.
 fn is_editable_keyword(value: &str) -> bool {
     value.is_empty()
         || value.eq_ignore_ascii_case("true")
@@ -988,22 +1007,14 @@ pub(super) fn form_states(
     local: &str,
     cache: &FormCache,
 ) -> ElementState {
-    form_states_cached(store, id, local, ElementState::all(), cache)
+    form_states_with_cache(store, id, local, ElementState::all(), cache)
 }
 
-/// `form_states`, skipping the costlier states outside `want` (validity, ranges, `:default`
-/// and a radio group's `:indeterminate`): those may be missing from the result.
-pub(crate) fn form_states_for(
-    store: &DocumentStore,
-    id: NodeId,
-    local: &str,
-    want: ElementState,
-) -> ElementState {
-    form_states_cached(store, id, local, want, &FormCache::default())
-}
-
-/// `form_states_for`, sharing the lookups in `cache`.
-fn form_states_cached(
+/// `form_states`, skipping the costlier states outside `want` (validity, ranges, `:default`,
+/// a radio group's `:indeterminate` and an editable element's `:read-write`): those may be
+/// missing from the result. Shares the lookups in `cache` (one query's matching shares
+/// one).
+pub(crate) fn form_states_with_cache(
     store: &DocumentStore,
     id: NodeId,
     local: &str,
@@ -1048,7 +1059,8 @@ fn form_states_cached(
                 kind,
                 "text" | "search" | "url" | "tel" | "email" | "password" | "number"
             ) && attr(store, id, "placeholder").is_some()
-                && control_value(store, id).is_empty()
+                // The sanitized value: a number input's "v" is empty.
+                && input_value(store, id, kind).is_empty()
             {
                 state |= ElementState::PLACEHOLDER_SHOWN;
             }
@@ -1118,23 +1130,17 @@ fn form_states_cached(
                 state |= ElementState::PLACEHOLDER_SHOWN;
             }
         }
+        // A select is :read-write only where it is editable (Chromium 158: inside an
+        // editing host), as the elements below.
         "select" => {
             state |= if attr(store, id, "required").is_some() {
                 ElementState::REQUIRED
             } else {
                 ElementState::OPTIONAL_
             };
-            state |= ElementState::READONLY;
         }
         "option" => {
-            let select = option_select(store, id);
-            if select.is_some_and(|s| selected_option_cached(store, s, cache) == Some(id))
-                || (select.is_some_and(|s| attr(store, s, "multiple").is_some())
-                    && store
-                        .selector_form_state(id)
-                        .selected
-                        .unwrap_or_else(|| attr(store, id, "selected").is_some()))
-            {
+            if option_selected(store, id, cache) {
                 state |= ElementState::CHECKED;
             }
             if attr(store, id, "selected").is_some() {
@@ -1153,7 +1159,9 @@ fn form_states_cached(
         }
         _ => {}
     }
-    if !matches!(local, "input" | "textarea" | "select") {
+    if !matches!(local, "input" | "textarea")
+        && want.intersects(ElementState::READWRITE | ElementState::READONLY)
+    {
         state |= if is_content_editable(store, id) {
             ElementState::READWRITE
         } else {

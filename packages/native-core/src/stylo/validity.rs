@@ -21,7 +21,7 @@ pub(super) fn sanitize(kind: &str, value: String, multiple: bool) -> String {
             }
         }
         "url" => trim_ascii_whitespace(&strip_newlines(&value)).to_owned(),
-        "email" if multiple => value
+        "email" if multiple => strip_newlines(&value)
             .split(',')
             .map(trim_ascii_whitespace)
             .collect::<Vec<_>>()
@@ -40,18 +40,27 @@ pub(super) fn sanitize(kind: &str, value: String, multiple: bool) -> String {
 /// A range input's value sanitization, as Chromium's `StepRange::ClampValue` does it and
 /// the runtime's `sanitizeRangeValue` mirrors: an invalid value becomes the midpoint, the
 /// result is clamped to `min` and `max` (a `max` below `min` is `min`) and snapped to the
-/// nearest step from `min` (`None`: `step=any`), rounding up on a tie. A range value is
+/// nearest step from `base` (`None`: `step=any`), rounding up on a tie. A range value is
 /// therefore never out of range or off its step.
-pub(super) fn sanitize_range(value: &str, min: f64, max: f64, step: Option<f64>) -> String {
+pub(super) fn sanitize_range(
+    value: &str,
+    min: f64,
+    max: f64,
+    step: Option<f64>,
+    base: f64,
+) -> String {
     const EPSILON: f64 = 1e-10;
     let max = max.max(min);
     let mut number = value_as_number("range", value)
         .unwrap_or(min + (max - min) / 2.0)
         .clamp(min, max);
     if let Some(step) = step {
-        let mut snapped = min + ((number - min) / step + 0.5 + EPSILON).floor() * step;
+        let mut snapped = base + ((number - base) / step + 0.5 + EPSILON).floor() * step;
         if snapped > max {
-            snapped = min + ((max - min) / step + EPSILON).floor() * step;
+            snapped = base + ((max - base) / step + EPSILON).floor() * step;
+        }
+        if snapped < min {
+            snapped = base + ((min - base) / step - EPSILON).ceil() * step;
         }
         // Like the runtime's `Number(snapped.toFixed(12))`: drops float noise such as
         // 0.30000000000000004.
@@ -63,6 +72,64 @@ pub(super) fn sanitize_range(value: &str, min: f64, max: f64, step: Option<f64>)
 
 fn trim_ascii_whitespace(value: &str) -> &str {
     value.trim_matches(['\t', '\n', '\x0c', '\r', ' '])
+}
+
+/// A steppable type's allowed value step in value-as-number units: the `step` attribute
+/// (`None` for `any`), else the default, as Chromium's StepRange rounds it: date, month
+/// and week round the parsed step to a whole number of at least 1, time and
+/// datetime-local the step in milliseconds.
+pub(super) fn allowed_step(kind: &str, step: Option<&str>) -> Option<f64> {
+    let (default_step, scale, _) = step_parameters(kind)?;
+    if step.is_some_and(|s| s.trim().eq_ignore_ascii_case("any")) {
+        return None;
+    }
+    let mut step = step
+        .and_then(js_parse_float)
+        .filter(|s| s.is_finite() && *s > 0.0)
+        .unwrap_or(default_step);
+    if matches!(kind, "date" | "month" | "week") {
+        step = step.round().max(1.0);
+    }
+    step *= scale;
+    if matches!(kind, "time" | "datetime-local") {
+        step = step.round().max(1.0);
+    }
+    Some(step)
+}
+
+/// JavaScript's `parseFloat`: the longest leading decimal number.
+pub(super) fn js_parse_float(value: &str) -> Option<f64> {
+    let value = value.trim_start();
+    let bytes = value.as_bytes();
+    let mut end = usize::from(matches!(bytes.first(), Some(b'+' | b'-')));
+    let mut longest = None;
+    let mut seen_dot = false;
+    while let Some(&b) = bytes.get(end) {
+        if b.is_ascii_digit() {
+            end += 1;
+            longest = Some(end);
+        } else if b == b'.' && !seen_dot {
+            seen_dot = true;
+            end += 1;
+        } else {
+            break;
+        }
+    }
+    let mut longest = longest?;
+    if matches!(bytes.get(longest), Some(b'e' | b'E')) {
+        let mut exp = longest + 1;
+        if matches!(bytes.get(exp), Some(b'+' | b'-')) {
+            exp += 1;
+        }
+        let digits = bytes[exp..]
+            .iter()
+            .take_while(|b| b.is_ascii_digit())
+            .count();
+        if digits > 0 {
+            longest = exp + digits;
+        }
+    }
+    value[..longest].parse().ok()
 }
 
 /// Per steppable type: the default step, the scale from `step` units to value-as-number
@@ -216,6 +283,12 @@ fn normalize_date_time_local(value: &str) -> Option<String> {
         return None;
     }
     let (_, _, s, _) = parse_time(time)?;
+    // Past the largest time a JavaScript Date holds (275760-09-13T00:00Z) is invalid, as
+    // in Chromium.
+    let (y, m, d) = parse_date(date)?;
+    if utc(y, m - 1, d, time_as_number(time)?) > MAX_TIME {
+        return None;
+    }
     let mut out = format!("{date}T{}", &time[..5]);
     if time.len() > 5 {
         let fraction = time.get(9..).unwrap_or("").trim_end_matches('0');
@@ -236,7 +309,10 @@ fn month_as_number(value: &str) -> Option<f64> {
         digits(y, 4)?,
         (m.len() == 2).then(|| digits(m, 2)).flatten()?,
     );
-    (y >= 1 && (1..=12).contains(&m)).then(|| ((y - 1970) * 12 + m - 1) as f64)
+    // A month starting past the largest time a JavaScript Date holds (275760-09) is
+    // invalid, as in Chromium.
+    (y >= 1 && (1..=12).contains(&m) && utc(y, m - 1, 1, 0.0) <= MAX_TIME)
+        .then(|| ((y - 1970) * 12 + m - 1) as f64)
 }
 
 fn parse_week(value: &str) -> Option<(i64, i64)> {
@@ -318,10 +394,39 @@ pub(super) fn non_negative_integer(value: &str) -> Option<usize> {
     value[..end].parse().ok()
 }
 
-/// The HTML Standard's valid email address.
+/// Whether an `<input type=url>` value is a valid URL. Chromium checks it with KURL, which
+/// accepts what the URL Standard does and also spaces in the host (GURL escapes them):
+/// Chromium 158 finds `http://a b` and `http://ex ample.com` valid. Chromium-specific.
+pub(super) fn is_valid_url(value: &str) -> bool {
+    if url::Url::parse(value).is_ok() {
+        return true;
+    }
+    let Some((scheme, rest)) = value.split_once("://") else {
+        return false;
+    };
+    let end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
+    let (authority, tail) = rest.split_at(end);
+    authority.contains(' ')
+        && url::Url::parse(&format!("{scheme}://{}{tail}", authority.replace(' ', "x"))).is_ok()
+}
+
+/// The HTML Standard's valid email address. As in Chromium, a domain that isn't ASCII
+/// is checked after its conversion to ASCII (IDNA, as `url` does for a host).
 pub(super) fn is_valid_email(value: &str) -> bool {
     let Some((local, domain)) = value.split_once('@') else {
         return false;
+    };
+    let ascii;
+    let domain = if domain.is_ascii() {
+        domain
+    } else {
+        match url::Host::parse(domain) {
+            Ok(url::Host::Domain(d)) => {
+                ascii = d;
+                ascii.as_str()
+            }
+            _ => return false,
+        }
     };
     !local.is_empty()
         && local
@@ -369,16 +474,43 @@ mod tests {
             "2020-01-01T10:00:00.5"
         );
         assert_eq!(sanitize("time", "24:00".into(), false), "");
-        assert_eq!(sanitize_range("50", 0.0, 10.0, Some(1.0)), "10");
-        assert_eq!(sanitize_range("-5", 0.0, 100.0, Some(1.0)), "0");
-        assert_eq!(sanitize_range("4", 0.0, 10.0, Some(3.0)), "3");
-        assert_eq!(sanitize_range("4.5", 0.0, 10.0, Some(3.0)), "6");
-        assert_eq!(sanitize_range("10", 0.0, 10.0, Some(3.0)), "9");
-        assert_eq!(sanitize_range("3", 5.0, 1.0, Some(1.0)), "5");
-        assert_eq!(sanitize_range("abc", 0.0, 10.0, Some(1.0)), "5");
-        assert_eq!(sanitize_range("0.3", 0.0, 1.0, Some(0.1)), "0.3");
-        assert_eq!(sanitize_range("2.25", 0.0, 10.0, None), "2.25");
-        assert_eq!(sanitize_range("-5", -10.0, 0.0, Some(3.0)), "-4");
+        assert_eq!(sanitize_range("50", 0.0, 10.0, Some(1.0), 0.0), "10");
+        assert_eq!(sanitize_range("-5", 0.0, 100.0, Some(1.0), 0.0), "0");
+        assert_eq!(sanitize_range("4", 0.0, 10.0, Some(3.0), 0.0), "3");
+        assert_eq!(sanitize_range("4.5", 0.0, 10.0, Some(3.0), 0.0), "6");
+        assert_eq!(sanitize_range("10", 0.0, 10.0, Some(3.0), 0.0), "9");
+        assert_eq!(sanitize_range("3", 5.0, 1.0, Some(1.0), 5.0), "5");
+        assert_eq!(sanitize_range("abc", 0.0, 10.0, Some(1.0), 0.0), "5");
+        assert_eq!(sanitize_range("0.3", 0.0, 1.0, Some(0.1), 0.0), "0.3");
+        assert_eq!(sanitize_range("2.25", 0.0, 10.0, None, 0.0), "2.25");
+        assert_eq!(sanitize_range("-5", -10.0, 0.0, Some(3.0), -10.0), "-4");
+        // With no min attribute the value attribute is the step base (Chromium 158).
+        assert_eq!(sanitize_range("4", 0.0, 10.0, Some(3.0), 4.0), "4");
+        assert_eq!(sanitize_range("4.5", 0.0, 10.0, Some(3.0), 4.5), "4.5");
+        assert_eq!(sanitize_range("0", 0.0, 10.0, Some(3.0), 4.0), "1");
+        // Past the largest Date: sanitized to "" in Chromium 158.
+        assert_eq!(sanitize("month", "275760-09".into(), false), "275760-09");
+        assert_eq!(sanitize("month", "275760-10".into(), false), "");
+        assert_eq!(
+            sanitize("datetime-local", "275760-09-13T00:00".into(), false),
+            "275760-09-13T00:00"
+        );
+        assert_eq!(
+            sanitize("datetime-local", "275760-09-13T00:01".into(), false),
+            ""
+        );
+        assert_eq!(sanitize("email", "a@b\nc,d@e".into(), true), "a@bc,d@e");
+    }
+
+    #[test]
+    fn rounds_steps_as_chromium() {
+        let day = 86_400_000.0;
+        assert_eq!(allowed_step("date", Some("1.5")), Some(2.0 * day));
+        assert_eq!(allowed_step("date", Some("0.4")), Some(day));
+        assert_eq!(allowed_step("number", Some("0.4")), Some(0.4));
+        assert_eq!(allowed_step("time", Some("0.0004")), Some(1.0));
+        assert_eq!(allowed_step("time", Some("any")), None);
+        assert_eq!(allowed_step("time", None), Some(60_000.0));
     }
 
     #[test]
@@ -386,6 +518,17 @@ mod tests {
         assert!(is_valid_email("a.b+c@ex-ample.com"));
         assert!(!is_valid_email("a b@example.com"));
         assert!(!is_valid_email("a@-b.com"));
+        // Chromium checks the domain after converting it to ASCII (punycode).
+        assert!(is_valid_email("a@bücher.de"));
+        assert!(!is_valid_email("ä@b.de"));
+    }
+
+    #[test]
+    fn checks_urls_as_chromium() {
+        assert!(is_valid_url("http://a b"));
+        assert!(is_valid_url("http://ex ample.com/x y"));
+        assert!(!is_valid_url("not a url"));
+        assert!(!is_valid_url("http://"));
     }
 }
 

@@ -38,13 +38,29 @@ export function optionExplicitSelected(option: HTMLElement): boolean {
   return htmlElementState.get(option)?.selected ?? hasAttributeOf(option, "selected");
 }
 
-/** The select an option belongs to: its parent, or its optgroup parent's parent. */
+/**
+ * The select whose list of options holds `option` (native-core's optionElementIds and
+ * `stylo::forms::option_select`): its nearest select ancestor, unless a datalist, an
+ * option, an hr or a second optgroup comes first. Chromium 158 lists
+ * `select > div > option` too.
+ */
 export function ownerSelectOf(option: HTMLElement): HTMLElement | null {
-  let parent = option.parentElement;
-  if (parent?.localName === "optgroup") {
-    parent = parent.parentElement;
+  let optgroups = 0;
+  for (let parent = option.parentElement; parent; parent = parent.parentElement) {
+    switch (parent.localName) {
+      case "select":
+        return parent instanceof HTMLElement ? parent : null;
+      case "datalist":
+      case "option":
+      case "hr":
+        return null;
+      case "optgroup":
+        if (++optgroups > 1) {
+          return null;
+        }
+    }
   }
-  return parent instanceof HTMLElement && parent.localName === "select" ? parent : null;
+  return null;
 }
 
 /** select.size: the size attribute as a non-negative integer in a long's range, else 0. */
@@ -72,11 +88,14 @@ export function isOptionDisabled(option: HTMLElement): boolean {
 /**
  * The index of a single select's selected option, or -1: the first option
  * with selectedness; with none and a display size of 1, the first option
- * that isn't disabled, unless script cleared the selection.
+ * that isn't disabled, unless script cleared the selection. native-core's
+ * `stylo::forms::selected_option` answers the same for `:checked`.
  *
  * Chromium keeps the most recently inserted selected option instead, which
  * needs the HTML Standard's insertion steps; reading selectedness lazily
- * can't tell insertion order.
+ * can't tell insertion order. The first is right for a selected option
+ * inserted before the others (WPT option-selectedness-wrapper.html) and
+ * wrong for two parsed `<option selected>` (Chromium selects the second).
  */
 export function selectedIndexOfSingleSelect(
   select: HTMLElement,

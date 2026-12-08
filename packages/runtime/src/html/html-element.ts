@@ -26,6 +26,7 @@ import {
   formMethodKeyword,
   hasActivationBehavior,
   isBarredFromConstraintValidation,
+  nativeValidityFlags,
   isClickDisabledFormControl,
   isDisabledFormElement,
   isFormAssociatedElement,
@@ -1292,11 +1293,7 @@ export class HTMLElement extends Element {
 
   /** A built-in control's validity flags; native-core computes them for :valid and :invalid too. */
   #validityFlags(): ValidityStateFlags {
-    flushPendingElementInit(this);
-    if (styloDirtyControls.size > 0) {
-      flushStyloControls();
-    }
-    const flags = this._document._native.validityFlags(this._id);
+    const flags = nativeValidityFlags(this);
     return {
       badInput: false,
       customError: (flags & 512) !== 0,
