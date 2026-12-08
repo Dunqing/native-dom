@@ -930,3 +930,4 @@
 - 2026-12-08 23:12 r8 (dispatcher): review t468 done (0 must-fix, 1 minor -> backlog.md). Claimed t476.
 - 2026-12-08 23:13 r8 (dispatcher): started t476 (session_018ogydYHXYFRSbfKnKtdNGi). Running t474, t475, t476 (3/3); next t469, t462.
 - 2026-12-08 23:23 r8 (dispatcher): t474 landed (see result; main log above). Claimed review t469.
+- 2026-12-08 23:23 r8 (dispatcher): t474 landed on main 5f93e0a..a4aeb6f (fix(native-core): skip moved siblings in a removal's old links; worker-reported). Started review t469 (session_018ogyda6dknharnUQxQgK2w). Running t475, t476, t469 (3/3); next t462 (last).
