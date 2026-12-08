@@ -10,7 +10,12 @@ import { LINK_FIRST_CHILD, TreeLinks } from "../tree-links.js";
 import { WrapperGroup } from "../wrapper-groups.js";
 import { Attr } from "../attribute-nodes.js";
 import { activeDocument, isValidXmlName } from "../character-data-utils.js";
-import { HTMLCollection, NativeNodeList } from "../collections.js";
+import {
+  cachedCollection,
+  HTMLCollection,
+  NativeNodeList,
+  weaklyCachedCollection
+} from "../collections.js";
 import {
   compiledSelector,
   type NodeIdRange,
@@ -679,28 +684,36 @@ export class Document extends Node {
     }
   }
 
+  // The document's collections are live and the same object on every read; their ids come
+  // from the version-tagged selector cache, so a read after no change costs no native call.
   get links(): HTMLCollection<Element> {
-    return this.querySelectorAll("a[href],area[href]");
+    return this.#selectorCollection("a[href],area[href]", false);
   }
 
   get forms(): HTMLCollection<HTMLFormElement> {
-    return new HTMLCollection(
-      this,
-      [...this.querySelectorAll("form")].map((element) => element._nativeId)
-    );
+    return this.#selectorCollection("form", true);
   }
 
   get images(): HTMLCollection<HTMLImageElement> {
-    return new HTMLCollection(
-      this,
-      [...this.querySelectorAll("img")].map((element) => element._nativeId)
-    );
+    return this.#selectorCollection("img", true);
   }
 
   get scripts(): HTMLCollection<HTMLScriptElement> {
-    return new HTMLCollection(
+    return this.#selectorCollection("script", true);
+  }
+
+  /** The live list of the elements `selector` matches; `treeOnly` when no attribute counts. */
+  #selectorCollection<T extends Element>(selector: string, treeOnly: boolean): HTMLCollection<T> {
+    return cachedCollection(
       this,
-      [...this.querySelectorAll("script")].map((element) => element._nativeId)
+      selector,
+      () =>
+        new HTMLCollection<T>(
+          this,
+          () => this._querySelectorAll(this.#documentNodeId, selector),
+          undefined,
+          { treeOnly }
+        )
     );
   }
 
@@ -1251,25 +1264,41 @@ export class Document extends Node {
     return adoptNodeIntoDocument(this, node);
   }
 
+  // getElementsBy*() return one live list per name, as Chromium caches them per node.
   getElementsByTagName(qualifiedName: string): HTMLCollection<Element> {
-    return this._elementsByQualifiedName(this.#documentNodeId, String(qualifiedName));
+    const name = String(qualifiedName);
+    return weaklyCachedCollection(this, `t\u0000${name}`, () =>
+      this._elementsByQualifiedName(this.#documentNodeId, name)
+    );
   }
 
   getElementsByTagNameNS(namespace: string | null, localName: string): HTMLCollection<Element> {
-    return this._elementsByNamespace(this.#documentNodeId, namespace, String(localName));
+    const name = String(localName);
+    const namespaceKey = namespace === null || namespace === undefined ? "" : String(namespace);
+    return weaklyCachedCollection(this, `n\u0000${namespaceKey}\u0000${name}`, () =>
+      this._elementsByNamespace(this.#documentNodeId, namespace, name)
+    );
   }
 
   getElementsByClassName(classNames: string): HTMLCollection<Element> {
     const rootId = this.#documentNodeId;
     const names = String(classNames);
     // Live: the ids are read again once the document changes.
-    return new HTMLCollection(this, () => this._elementsByClassName(rootId, names));
+    return weaklyCachedCollection(
+      this,
+      `c\u0000${names}`,
+      () => new HTMLCollection(this, () => this._elementsByClassName(rootId, names))
+    );
   }
 
-  getElementsByName(name: string): NativeNodeList<Element> {
-    return new NativeNodeList(
+  getElementsByName(elementName: string): NativeNodeList<Element> {
+    const rootId = this.#documentNodeId;
+    const name = String(elementName);
+    // Live: the HTML elements whose name attribute is `name`.
+    return weaklyCachedCollection(
       this,
-      this._native.elementsByName(this.#documentNodeId, String(name))
+      `m\u0000${name}`,
+      () => new NativeNodeList(this, () => this._native.elementsByName(rootId, name))
     );
   }
 

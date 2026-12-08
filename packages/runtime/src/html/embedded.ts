@@ -6,7 +6,7 @@ import {
   setAttributeOf
 } from "../attribute-access.js";
 import { DOMTokenList } from "../attributes.js";
-import { HTMLCollection } from "../collections.js";
+import { cachedCollection, HTMLCollection } from "../collections.js";
 import { Window } from "../window/window.js";
 import type { Document } from "../dom/document.js";
 import { defineHTMLElementForwarders, HTMLElement } from "./html-element.js";
@@ -598,9 +598,18 @@ defineHTMLElementForwarders(HTMLParamElement.prototype, ["name", "type"]);
 
 export class HTMLMapElement extends HTMLElement {
   get areas(): HTMLCollection<HTMLAreaElement> {
-    return new HTMLCollection(this._document, () =>
-      this._document._querySelectorAll(this._id, "area")
-    ) as HTMLCollection<HTMLAreaElement>;
+    // Live and the same object on every read.
+    return cachedCollection(
+      this,
+      "areas",
+      () =>
+        new HTMLCollection<HTMLAreaElement>(
+          this._document,
+          () => this._document._querySelectorAll(this._id, "area"),
+          undefined,
+          { treeOnly: true, owner: this }
+        )
+    );
   }
 
   get name(): string {

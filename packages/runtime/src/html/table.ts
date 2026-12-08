@@ -8,7 +8,7 @@ import {
   reflectedUnsignedLong,
   unsignedLongAttributeValue
 } from "../idl-reflection.js";
-import { collectionFromElements, normalizeTableIndex } from "../table-helpers.js";
+import { normalizeTableIndex, tablePartCollection } from "../table-helpers.js";
 
 export class HTMLTableCaptionElement extends HTMLElement {}
 
@@ -48,36 +48,16 @@ export class HTMLTableElement extends HTMLElement {
   }
 
   get tBodies(): HTMLCollection<HTMLTableSectionElement> {
-    return collectionFromElements(
-      this._document,
-      [...this.children].filter(
-        (element): element is HTMLTableSectionElement =>
-          element instanceof HTMLTableSectionElement && element.localName === "tbody"
-      )
-    );
+    return tablePartCollection(this, "tBodies", [":scope > tbody"]);
   }
 
+  // The thead rows, then the rows of the table and its tbodies in tree order, then tfoot's.
   get rows(): HTMLCollection<HTMLTableRowElement> {
-    const children = [...this.children];
-    const rows: HTMLTableRowElement[] = [];
-    for (const section of children) {
-      if (section instanceof HTMLTableSectionElement && section.localName === "thead") {
-        rows.push(...section.rows);
-      }
-    }
-    for (const child of children) {
-      if (child instanceof HTMLTableRowElement) {
-        rows.push(child);
-      } else if (child instanceof HTMLTableSectionElement && child.localName === "tbody") {
-        rows.push(...child.rows);
-      }
-    }
-    for (const section of children) {
-      if (section instanceof HTMLTableSectionElement && section.localName === "tfoot") {
-        rows.push(...section.rows);
-      }
-    }
-    return collectionFromElements(this._document, rows);
+    return tablePartCollection(this, "rows", [
+      ":scope > thead > tr",
+      ":scope > tbody > tr, :scope > tr",
+      ":scope > tfoot > tr"
+    ]);
   }
 
   createTHead(): HTMLTableSectionElement {
@@ -198,12 +178,7 @@ export class HTMLTableElement extends HTMLElement {
 
 export class HTMLTableSectionElement extends HTMLElement {
   get rows(): HTMLCollection<HTMLTableRowElement> {
-    return collectionFromElements(
-      this._document,
-      [...this.children].filter(
-        (element): element is HTMLTableRowElement => element instanceof HTMLTableRowElement
-      )
-    );
+    return tablePartCollection(this, "rows", [":scope > tr"]);
   }
 
   insertRow(index = -1): HTMLTableRowElement {
@@ -242,12 +217,7 @@ export class HTMLTableSectionElement extends HTMLElement {
 
 export class HTMLTableRowElement extends HTMLElement {
   get cells(): HTMLCollection<HTMLTableCellElement> {
-    return collectionFromElements(
-      this._document,
-      [...this.children].filter(
-        (element): element is HTMLTableCellElement => element instanceof HTMLTableCellElement
-      )
-    );
+    return tablePartCollection(this, "cells", [":scope > td, :scope > th"]);
   }
 
   get rowIndex(): number {

@@ -60,7 +60,14 @@ profile says otherwise.
   for attributes, the Attr-record counter in `attribute-nodes.ts`) says
   something changed. A collection that belongs to a node passes it as
   `owner`, so the collection follows the node when adoption gives it a new
-  document and native id.
+  document and native id. The other collection getters (`table.rows`,
+  `document.forms`, `map.areas` and the like) keep theirs on the node through
+  `cachedCollection`; `getElementsBy*()` keep theirs per node and name only
+  while something holds them (`weaklyCachedCollection`), as Chromium does, so
+  a page that asks for many names doesn't keep a list for each. All lists
+  share one proxy handler, and a named read (`list.then`, `"x" in list`) is
+  answered from a name index built once per document version, not by reading
+  every element's attributes.
 - **No per-call option objects or closures.** Read the fields of an options
   argument directly instead of normalizing it into a new object, and loop
   instead of passing a closure to `some` or `findIndex`. `addEventListener`

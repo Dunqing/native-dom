@@ -1,6 +1,6 @@
 // HTMLElement and the members its subclasses share.
 import { activeDocument } from "../character-data-utils.js";
-import { HTMLCollection, NativeNodeList } from "../collections.js";
+import { cachedCollection, HTMLCollection, NativeNodeList } from "../collections.js";
 import {
   customElementsDefined,
   definitionForConstructor,
@@ -1227,9 +1227,18 @@ export class HTMLElement extends Element {
     flushPendingElementInit(this);
     const ids = this._document._formControlIds(this._id);
     syncFormNamedProperties(this, ids);
-    return new HTMLCollection(this._document, () => this._document._formControlIds(this._id), ids, {
-      namedItemMode: "radio"
-    });
+    // Live and the same object on every read.
+    return cachedCollection(
+      this,
+      "elements",
+      () =>
+        new HTMLCollection<HTMLElement>(
+          this._document,
+          () => this._document._formControlIds(this._id),
+          ids,
+          { namedItemMode: "radio", owner: this }
+        )
+    );
   }
 
   get control(): HTMLElement | null {

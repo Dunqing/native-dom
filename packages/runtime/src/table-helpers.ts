@@ -1,17 +1,48 @@
-import { HTMLCollection } from "./collections.js";
+import { cachedCollection, HTMLCollection } from "./collections.js";
 import { DOMException } from "./errors.js";
 import type { Document, Element } from "./index.js";
+import type { NodeId } from "./node-id.js";
 
-export function collectionFromElements<T extends Element>(
-  document: Document,
-  elements: readonly T[]
+const HTML_NAMESPACE = "http://www.w3.org/1999/xhtml";
+
+/**
+ * The live list of `owner`'s table parts (rows, tBodies, cells) that `selectors` match, one
+ * selector list after another, same object on every read (`table.rows === table.rows`). The
+ * list depends on the tree only, so its ids are read again only after the tree changes, from
+ * the document's version-tagged selector cache, without wrapping a node.
+ */
+/** An element's document, which `Node` keeps protected; adoption changes it. */
+function ownerDocument(element: Element): Document {
+  return (element as unknown as { readonly _document: Document })._document;
+}
+
+export function tablePartCollection<T extends Element>(
+  owner: Element,
+  key: string,
+  selectors: readonly string[]
 ): HTMLCollection<T> {
-  // The list holds the elements, so their wrappers stay with it (`keep`).
-  return new HTMLCollection(
-    document,
-    elements.map((element) => element._nativeId),
-    undefined,
-    { keep: elements }
+  return cachedCollection(
+    owner,
+    key,
+    () =>
+      new HTMLCollection<T>(
+        ownerDocument(owner),
+        () => {
+          const document = ownerDocument(owner);
+          const ids: NodeId[] = [];
+          for (const selector of selectors) {
+            for (const id of document._querySelectorAll(owner._nativeId, selector)) {
+              // Table parts are HTML elements; an SVG element named tr isn't a row.
+              if (document._namespaceFor(id) === HTML_NAMESPACE) {
+                ids.push(id);
+              }
+            }
+          }
+          return ids;
+        },
+        undefined,
+        { treeOnly: true, owner }
+      )
   );
 }
 

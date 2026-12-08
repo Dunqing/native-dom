@@ -1,7 +1,7 @@
 // Form elements: form, fieldset, legend, label, input, button, select and its options,
 // datalist, textarea, output, meter and progress.
 import { getAttributeOf, hasAttributeOf, setAttributeOf } from "../attribute-access.js";
-import { HTMLCollection } from "../collections.js";
+import { cachedCollection, HTMLCollection } from "../collections.js";
 import { optionText, outputDefaultValueOverrides, setOptionAtIndex } from "./form-controls.js";
 import { Node, removeNode } from "../dom/node.js";
 import { Document } from "../dom/document.js";
@@ -88,9 +88,18 @@ defineHTMLElementForwarders(HTMLButtonElement.prototype, [
 export class HTMLDataListElement extends HTMLElement {
   get options(): HTMLCollection<HTMLOptionElement> {
     flushPendingElementInit(this);
-    return new HTMLCollection(this._document, () =>
-      this._document._native.optionElementIds(this._id)
-    ) as HTMLCollection<HTMLOptionElement>;
+    // Live and the same object on every read.
+    return cachedCollection(
+      this,
+      "options",
+      () =>
+        new HTMLCollection<HTMLOptionElement>(
+          this._document,
+          () => this._document._native.optionElementIds(this._id),
+          undefined,
+          { treeOnly: true, owner: this }
+        )
+    );
   }
 }
 
@@ -105,15 +114,22 @@ export class HTMLFieldSetElement extends HTMLElement {
 
   get elements(): HTMLCollection<HTMLElement> {
     flushPendingElementInit(this);
-    return new HTMLCollection(
-      this._document,
-      this._document._querySelectorAll(
-        this._id,
-        "button,fieldset,input,object,output,select,textarea"
-      ),
-      undefined,
-      { keep: this }
-    ) as HTMLCollection<HTMLElement>;
+    // Live and the same object on every read.
+    return cachedCollection(
+      this,
+      "elements",
+      () =>
+        new HTMLCollection<HTMLElement>(
+          this._document,
+          () =>
+            this._document._querySelectorAll(
+              this._id,
+              "button,fieldset,input,object,output,select,textarea"
+            ),
+          undefined,
+          { treeOnly: true, owner: this }
+        )
+    );
   }
 
   get type(): string {

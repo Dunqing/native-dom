@@ -1,10 +1,10 @@
 import { getAttributeOf, removeAttributeOf, setAttributeOf } from "./attribute-access.js";
-import type { NodeCollection } from "./collections.js";
+import type { HTMLCollection } from "./collections.js";
 import type { Element, HTMLElement } from "./index.js";
 
 export function installIndexedCollectionAccessors(
   prototype: HTMLElement,
-  collectionFor: (this: HTMLElement) => NodeCollection<HTMLElement> | undefined,
+  collectionFor: (this: HTMLElement) => HTMLCollection<HTMLElement> | undefined,
   setIndex?: (this: HTMLElement, index: number, value: unknown) => void
 ): void {
   for (let index = 0; index < 256; index += 1) {

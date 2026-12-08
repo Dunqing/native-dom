@@ -19,7 +19,12 @@ import {
   suppressedAttributeNodeSync
 } from "../attribute-nodes.js";
 import { createDataset, type DOMStringMap, DOMTokenList } from "../attributes.js";
-import { HTMLCollection, NativeNodeList } from "../collections.js";
+import {
+  cachedCollection,
+  HTMLCollection,
+  NativeNodeList,
+  weaklyCachedCollection
+} from "../collections.js";
 import type { NodeIdRange } from "../query-results.js";
 import { CSSStyleDeclaration } from "../css/style-declaration.js";
 import {
@@ -1544,27 +1549,39 @@ export class Element extends Node {
     return id == null ? null : (this._document._wrap(id) as Element);
   }
 
+  // getElementsBy*() return one live list per name, as Chromium caches them per node.
   getElementsByTagName(qualifiedName: string): HTMLCollection<Element> {
     flushPendingElementInit(this);
     const name = String(qualifiedName);
     // Live: the list holds this element, so the tree stays while the list does, and reads
     // its current id and document, so it follows the element when it is adopted.
-    return new HTMLCollection(
-      this._document,
-      () => this._document._elementsByQualifiedNameIds(this._id, name),
-      undefined,
-      { namedItemMode: "first", treeOnly: true, owner: this }
+    return weaklyCachedCollection(
+      this,
+      `t\u0000${name}`,
+      () =>
+        new HTMLCollection(
+          this._document,
+          () => this._document._elementsByQualifiedNameIds(this._id, name),
+          undefined,
+          { namedItemMode: "first", treeOnly: true, owner: this }
+        )
     );
   }
 
   getElementsByTagNameNS(namespace: string | null, localName: string): HTMLCollection<Element> {
     flushPendingElementInit(this);
     const name = String(localName);
-    return new HTMLCollection(
-      this._document,
-      () => this._document._elementsByNamespaceIds(this._id, namespace, name),
-      undefined,
-      { namedItemMode: "first", treeOnly: true, owner: this }
+    const namespaceKey = namespace === null || namespace === undefined ? "" : String(namespace);
+    return weaklyCachedCollection(
+      this,
+      `n\u0000${namespaceKey}\u0000${name}`,
+      () =>
+        new HTMLCollection(
+          this._document,
+          () => this._document._elementsByNamespaceIds(this._id, namespace, name),
+          undefined,
+          { namedItemMode: "first", treeOnly: true, owner: this }
+        )
     );
   }
 
@@ -1573,11 +1590,16 @@ export class Element extends Node {
     const names = String(classNames);
     // Live: the ids are read again once the document changes, and follow the element
     // when it is adopted.
-    return new HTMLCollection(
-      this._document,
-      () => this._document._elementsByClassName(this._id, names),
-      undefined,
-      { owner: this }
+    return weaklyCachedCollection(
+      this,
+      `c\u0000${names}`,
+      () =>
+        new HTMLCollection(
+          this._document,
+          () => this._document._elementsByClassName(this._id, names),
+          undefined,
+          { owner: this }
+        )
     );
   }
 
