@@ -1180,3 +1180,100 @@ it("runs only the handlers an interface defines, as Chromium 158", () => {
   document.dispatchEvent(new window.Event("expando"));
   expect(calls).toEqual(["freeze", "webkitAnimationEnd"]);
 });
+
+it("retargets relatedTarget and stops the path at its host, as Chromium 158", () => {
+  const window = new Window();
+  const { document } = window;
+  document.body.innerHTML = "<div id=host></div><button id=btn></button>";
+  const host = document.getElementById("host")!;
+  const button = document.getElementById("btn")!;
+  const root = host.attachShadow({ mode: "open" });
+  root.innerHTML = "<span id=a>a</span><span id=b>b</span>";
+  const a = root.getElementById("a")!;
+  const b = root.getElementById("b")!;
+  const log: string[] = [];
+  const name = (target: unknown) => (target as { id?: string } | null)?.id ?? String(target);
+  const listen = (label: string, target: EventTarget) =>
+    target.addEventListener("mouseover", (event) => {
+      const mouse = event as MouseEvent;
+      log.push(`${label}:${name(mouse.target)}:${name(mouse.relatedTarget)}`);
+    });
+  listen("doc", document);
+  listen("root", root);
+  listen("host", host);
+  const over = (target: { dispatchEvent(event: NativeEvent): boolean }, relatedTarget: object) => {
+    const event = new window.MouseEvent("mouseover", {
+      bubbles: true,
+      composed: true,
+      relatedTarget: relatedTarget as never
+    });
+    const result = target.dispatchEvent(event);
+    return { event, result };
+  };
+
+  // Within one shadow tree: the path stops at the shadow root.
+  const inside = over(a, b).event;
+  expect(log).toEqual(["root:a:b"]);
+  // After dispatch, targets in a shadow tree are cleared.
+  expect([inside.target, inside.relatedTarget]).toEqual([null, null]);
+
+  log.length = 0;
+  const out = over(a, button).event;
+  expect(log).toEqual(["root:a:btn", "host:host:btn", "doc:host:btn"]);
+  expect([out.target, out.relatedTarget]).toEqual([host, button]);
+
+  log.length = 0;
+  const into = over(button, a).event;
+  expect(log).toEqual(["doc:btn:host"]);
+  expect(into.relatedTarget).toBe(host);
+
+  // At the host from inside its shadow tree, nothing runs.
+  log.length = 0;
+  const atHost = over(host, a);
+  expect(log).toEqual([]);
+  expect(atHost.result).toBe(true);
+  expect(atHost.event.target).toBeNull();
+});
+
+it("keeps focus events between two elements of one shadow tree inside it", () => {
+  const window = new Window();
+  const { document } = window;
+  document.body.innerHTML = "<div id=host></div><input id=outside>";
+  const host = document.getElementById("host")!;
+  const root = host.attachShadow({ mode: "open" });
+  root.innerHTML = "<input id=a><input id=b>";
+  const log: string[] = [];
+  const name = (target: unknown) => (target as { id?: string } | null)?.id ?? "null";
+  document.addEventListener("focusin", (event) => {
+    log.push(`doc:${name(event.target)}:${name((event as unknown as FocusEvent).relatedTarget)}`);
+  });
+  root.addEventListener("focusin", (event) => {
+    log.push(`root:${name(event.target)}:${name((event as unknown as FocusEvent).relatedTarget)}`);
+  });
+  (root.getElementById("a") as HTMLElement).focus();
+  (root.getElementById("b") as HTMLElement).focus();
+  (document.getElementById("outside") as HTMLElement).focus();
+  expect(log).toEqual(["root:a:null", "doc:host:null", "root:b:a", "doc:outside:host"]);
+});
+
+it("leaves a composed event's target at the host after dispatch, and a closed one's null", () => {
+  const window = new Window();
+  const { document } = window;
+  const host = document.body.appendChild(document.createElement("div"));
+  const root = host.attachShadow({ mode: "closed" });
+  const inner = root.appendChild(document.createElement("span"));
+  const composed = new window.Event("x", { bubbles: true, composed: true });
+  inner.dispatchEvent(composed);
+  const local = new window.Event("x", { bubbles: true });
+  inner.dispatchEvent(local);
+  expect(composed.target).toBe(host);
+  expect(local.target).toBeNull();
+  // A detached host too.
+  const detached = document.createElement("div");
+  const detachedInner = detached
+    .attachShadow({ mode: "open" })
+    .appendChild(document.createElement("b"));
+  const event = new window.Event("x", { bubbles: true, composed: true });
+  detachedInner.dispatchEvent(event);
+  expect(event.target).toBe(detached);
+});

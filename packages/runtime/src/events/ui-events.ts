@@ -128,6 +128,14 @@ export class MouseEvent extends UIEvent {
     recordExtraModifiers(this, options as Record<string, unknown>);
   }
 
+  override _relatedTargetForDispatch(): EventTarget | null {
+    return this.relatedTarget;
+  }
+
+  override _setRelatedTargetForDispatch(relatedTarget: EventTarget | null): void {
+    (this as Mutable<MouseEvent>).relatedTarget = relatedTarget;
+  }
+
   getModifierState(keyArg: string): boolean {
     requireModifierKey(arguments.length, "MouseEvent");
     return modifierState(this, String(keyArg));
@@ -401,6 +409,14 @@ export class FocusEvent extends UIEvent {
     super(type, init);
     const options = init ?? ({} as FocusEventInit);
     this.relatedTarget = options.relatedTarget ?? null;
+  }
+
+  override _relatedTargetForDispatch(): EventTarget | null {
+    return this.relatedTarget;
+  }
+
+  override _setRelatedTargetForDispatch(relatedTarget: EventTarget | null): void {
+    (this as Mutable<FocusEvent>).relatedTarget = relatedTarget;
   }
 }
 

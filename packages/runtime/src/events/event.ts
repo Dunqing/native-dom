@@ -441,6 +441,14 @@ export class Event {
     this.#target = target;
   }
 
+  /** The relatedTarget dispatch retargets: a MouseEvent's or FocusEvent's, else null. */
+  _relatedTargetForDispatch(): EventTarget | null {
+    return null;
+  }
+
+  /** Sets the relatedTarget a listener sees, retargeted against its current target. */
+  _setRelatedTargetForDispatch(_relatedTarget: EventTarget | null): void {}
+
   _setCurrentTarget(target: EventTarget | null): void {
     this.#currentTarget = target;
   }
@@ -1246,13 +1254,50 @@ export class EventTarget {
 function dispatchAlongPath(
   target: EventTarget,
   event: Event,
-  path: EventPath,
-  pathEnd: number,
+  initialPath: EventPath,
+  initialPathEnd: number,
   pathProvider: EventTargetWithPath
 ): boolean {
+  let path = initialPath;
+  let pathEnd = initialPathEnd;
   // Without shadow roots in its document, a node's path has no shadow root to scan for.
-  const retargeted =
-    pathProvider._eventPathMayCrossShadowRoots?.() === false ? null : retargetedTargets(path);
+  const mayCrossShadowRoots = pathProvider._eventPathMayCrossShadowRoots?.() !== false;
+  let retargeted = mayCrossShadowRoots ? retargetedTargets(path) : null;
+  // A MouseEvent's or FocusEvent's relatedTarget, retargeted against each entry: only when
+  // a shadow tree is in the path or holds the relatedTarget, which can stop the path.
+  const relatedTarget = mayCrossShadowRoots ? event._relatedTargetForDispatch() : null;
+  let relatedTargets: EventTarget[] | null = null;
+  if (relatedTarget !== null && (retargeted !== null || isInShadowTree(relatedTarget))) {
+    // The DOM Standard's dispatch: nothing runs when the relatedTarget, retargeted against
+    // the target, is the target (a mouseover at a host from inside its shadow tree).
+    if (retarget(relatedTarget, target) === target && relatedTarget !== target) {
+      return true;
+    }
+    const resolved: EventTarget[] = [];
+    for (let index = 0; index < pathEnd; index++) {
+      const entry = path[index] ?? pathProvider._resolveEventPathEntry?.(path, index, true);
+      if (entry) {
+        resolved.push(entry);
+      }
+    }
+    retargeted = retargetedTargets(resolved);
+    relatedTargets = [];
+    // The path stops at the host the target climbs to when that host is the relatedTarget
+    // retargeted against it: focus moving within one shadow tree stays in it.
+    for (let index = 0; index < resolved.length; index++) {
+      const entry = resolved[index]!;
+      const entryRelatedTarget = retarget(relatedTarget, entry);
+      if (index > 0 && retargeted !== null && retargeted[index] === entry) {
+        if (entry === entryRelatedTarget) {
+          resolved.length = index;
+          break;
+        }
+      }
+      relatedTargets.push(entryRelatedTarget);
+    }
+    path = resolved;
+    pathEnd = resolved.length;
+  }
   event._startDispatch(target, path);
   // window.event: the event being dispatched, except to listeners in a shadow tree.
   const previousWindowEvent = currentWindowEvent;
@@ -1276,6 +1321,9 @@ function dispatchAlongPath(
       currentWindowEvent = isInShadowTree(current) ? undefined : event;
     }
     event._setTarget(entryTarget);
+    if (relatedTargets !== null) {
+      event._setRelatedTargetForDispatch(relatedTargets[index]!);
+    }
     event._setCurrentTarget(current);
     event._setEventPhase(current === entryTarget ? Event.AT_TARGET : Event.CAPTURING_PHASE);
     current._invoke(event, true);
@@ -1289,6 +1337,9 @@ function dispatchAlongPath(
       currentWindowEvent = isInShadowTree(target) ? undefined : event;
     }
     event._setTarget(target);
+    if (relatedTargets !== null) {
+      event._setRelatedTargetForDispatch(relatedTargets[0]!);
+    }
     event._setCurrentTarget(target);
     event._setEventPhase(Event.AT_TARGET);
     target._invoke(event, true);
@@ -1323,6 +1374,9 @@ function dispatchAlongPath(
         break;
       }
       event._setTarget(entryTarget);
+      if (relatedTargets !== null) {
+        event._setRelatedTargetForDispatch(relatedTargets[index]!);
+      }
       event._setCurrentTarget(current);
       event._setEventPhase(current === entryTarget ? Event.AT_TARGET : Event.BUBBLING_PHASE);
       current._invoke(event, false);
@@ -1333,7 +1387,30 @@ function dispatchAlongPath(
   }
 
   currentWindowEvent = previousWindowEvent;
-  event._setTarget(target);
+  // After dispatch the target (and relatedTarget) is what the path's last entry saw, or null
+  // when that is in a shadow tree, so a closed tree's nodes don't leak (DOM Standard,
+  // clearTargets; Chromium sets the window's view).
+  if (retargeted !== null) {
+    const finalTarget = retargeted[pathEnd - 1] ?? target;
+    const finalRelatedTarget = relatedTargets?.[pathEnd - 1] ?? null;
+    const clear =
+      isInShadowTree(finalTarget) ||
+      (finalRelatedTarget !== null && isInShadowTree(finalRelatedTarget));
+    event._setTarget(clear ? null : finalTarget);
+    if (relatedTargets !== null) {
+      event._setRelatedTargetForDispatch(clear ? null : finalRelatedTarget);
+    }
+  } else {
+    event._setTarget(target);
+    if (relatedTargets !== null) {
+      const finalRelatedTarget = relatedTargets[pathEnd - 1] ?? null;
+      event._setRelatedTargetForDispatch(
+        finalRelatedTarget !== null && isInShadowTree(finalRelatedTarget)
+          ? null
+          : finalRelatedTarget
+      );
+    }
+  }
   event._finishDispatch();
   return !event._canceled;
 }
