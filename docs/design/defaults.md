@@ -71,6 +71,13 @@ turns `test.browser` off for that project (see the package README). Decisions:
   common action walks no ancestors. A target that a nested scroller clips but whose
   middle is still visible is clicked without scrolling that scroller, where Chromium
   would scroll it.
+- Worker reuse stays opt-in (`nativeDom({ reuseWorkers: true })`), though per-file
+  isolation dominates small suites: on fate's 31 browser-mode files the default took
+  5.2-5.5 s against Chromium's 4.2-4.3 s and `reuseWorkers` 2.1 s (a 2-run trial, fate
+  `8b56e25`, main `be2f490`; `research/athena-crisis/fate/README.md` on
+  `wip/athena-crisis-trial` at `3d2eb7fc`). Reuse changes which tests pass on some suites (Vuetify,
+  base-ui-solid), so the README advises it prominently instead, on the condition of the same
+  pass counts over six or more runs.
 - Timers return integer ids, as in Chromium (an internal mode, not a user option), not the Node
   `Timeout` objects of the other test environments ([Timer handles](#timer-handles)):
   browser-mode tests are written against a browser, and bits-ui's pin-input test counts

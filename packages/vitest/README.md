@@ -104,9 +104,11 @@ are what helps, measured on native-dom's real-world suites with 4 CPUs and Node 
   VueUse ran at 0.25x the default's wall time and tldraw-editor at 0.32x, with the default's
   pass counts in every round, at about 1.5x its peak RSS (c43bdf2, the source that landed as
   fc32079; release binding).
-  In browser mode, add `nativeDom({ reuseWorkers: true, youngGeneration: false })` next to
-  `nativeDomBrowser()` on the same terms: of three measured suites, only bits-ui passed the same
-  tests (see [Reused workers in browser mode](#reused-workers-in-browser-mode)).
+  In browser mode this matters most: per-file isolation dominates a small suite, enough to
+  make the default slower than Chromium. Add
+  `nativeDom({ reuseWorkers: true, youngGeneration: false })` next to `nativeDomBrowser()` on
+  the same terms; of three larger suites, only bits-ui passed the same tests (see
+  [Reused workers in browser mode](#reused-workers-in-browser-mode)).
 - **Pool:** keep Vitest's default, `forks`, outside browser mode. `threads` didn't change wall
   time, made react-query's tests about 10% slower, and breaks suites that set the time zone
   per process. In browser mode `nativeDomBrowser()` picks `threads`: wall time tied with
@@ -409,6 +411,24 @@ registerCommands({
 `commands.clickCenter(...)` from `vitest/browser` then calls it. A command that is neither registered nor in `test.browser.commands` throws `NeedsBrowserError`. `@native-dom/vitest/browser/commands` also exports `cdpSession` (the session `cdp()` returns, for commands that drive input through CDP in Chromium mode), `pointAt()` (where Playwright would act on an element, and the element hit there), `hitsElement()`, `realSetTimeout` (captured before tests install fake timers) and `nativeWindowApi()` (window size and device settings).
 
 ### Reused workers in browser mode
+
+Per-file isolation, not native-dom's DOM, dominates a small browser-mode suite: each file
+gets a fresh worker that loads its module graph again over RPC to Vitest's main process.
+Reusing workers is the fix. In a rough trial (2 runs per side, 4 cores; fate `8b56e25`,
+native-dom main `be2f490`, release `--features layout` binding), 31 files ran in:
+
+| Side                                   | Wall         |
+| -------------------------------------- | ------------ |
+| Chromium                               | 4.3 s, 4.2 s |
+| `nativeDomBrowser()`, default          | 5.2 s, 5.5 s |
+| `nativeDomBrowser()`, `reuseWorkers`   | 2.1 s, 2.1 s |
+| `nativeDomBrowser()`, `isolate: false` | 1.7 s, 1.8 s |
+
+A CPU profile of the default put about 50% of each file's time on waiting for the main
+process's module RPC, about 20% on reloading modules in the fresh worker, and 3-4% on
+native-dom's setup. Every side passed all 168 tests. Keep `reuseWorkers` only when your suite
+passes the same tests with it as by default over six or more runs, and list files that leak
+in [`isolatedFiles`](#files-that-need-a-worker-of-their-own-isolatedfiles).
 
 `isolate: false` with `pool: "threads"` and the per-file reset from `@native-dom/vitest/reset` works in browser mode too; it is optional. List the reset first among the project's `test.setupFiles` (see "Reused workers" above). It cut the wall time of the Vuetify and bits-ui browser-mode suites by about a third, but only Vuetify passed the same tests as with isolation: libraries that register test hooks when a module loads (`vitest-browser-svelte`'s cleanup, Testing Library adapters) do so for the first file of each worker only, and need them registered again in a setup file. Compare pass counts over a few runs before relying on it.
 
