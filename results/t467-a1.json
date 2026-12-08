@@ -1,0 +1,16 @@
+{
+  "task": "t467",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "5f93e0a",
+  "reviewed": "t443 (F34) commits fa6816b d3b1828 0df674f 3f3ee8a 95d7022 ee561f0 2edf044 3653b4c 02939c3, read-only on main 5f93e0a",
+  "finding": "clean",
+  "findings": [],
+  "gate": "passed: full AGENTS.md gate on 5f93e0a (cargo fmt check, check, typecheck, test, build, pack:js:check, test:consumer, layout debug binding + per-package tests 6/6)",
+  "summary": "No must-fix or minor findings in t443. Read the whole diff against the done condition (5 of 6 items; low-11 left as a recorded follow-up). Listener/on* flat table (type-table.ts): every Map API use was replaced (typecheck-enforced; no users outside runtime). Callers store the returned table back. _invoke holds the per-type record list, not the table, so growing or switching to a Map during dispatch is safe. Destroy empties a flat table the way clear() empties a Map. Proxy adoption converts the own table to the shared Map. The record is in its list before animationListenerHook runs, which only reads the document. DOMTokenList shared handler: every mutator copies (slice/filter/spread), so the shared empty noTokens array is never written. Style #nativeReads: version-reset semantics are the same as before. StyloComputedStyle: the flat table only changes storage; the read and prefetch paths are otherwise unchanged. Layout box: Float64Array accessors return the same doubles and booleans. The object was already refilled in place before. No caller spreads, copies or writes the box; the 2 readers of transformed destructure it. Undo: sharing only swaps equal strings, and the trim accounting matches retainedLength. The open step is always the last step, so trimming (which keeps at least 1) never drops it. Repro tests on main (untracked file, removed), all behaving as Chromium: listener and on* slot order across the 8-type flat-to-Map switch, with once and removal (a, on2, b / on2 / on3, a); a listener of a new type added during dispatch; the content attribute replacing a property handler in a flat table; Proxy listeners merged with more than 8 types; inline style read-after-write and cssText after setAttribute('style'); a computed style after class changes, more than 8 cached reads and display:none; getBoundingClientRect after a width change (106.796875 -> 206.5, LayoutUnit snapping) and a translated box (x 18); undo/redo restoring each exact state on a 900k-character host (3 of 4 steps kept under the 4M cap); a 5M-character textarea step extended past the cap still undoing to ''. No screen re-run: no number looked doubtful.",
+  "gotchas": [
+    "Typing's open-step path calls trimHistory, so retainedLength is recomputed on every keystroke. It is O(steps) but bounded by the 4M cap. Already listed as a follow-up in t443's result, not a finding.",
+    "Layout repro expectations: clientWidth/offsetWidth of 202.5/206.5 px snap to 203/207, and 100.3px becomes 100.296875 (1/64 px LayoutUnit). Both are expected behavior, not regressions."
+  ],
+  "measured_on": "main 5f93e0a, debug binding with --features layout (gate's last step), Claude Code cloud container"
+}
