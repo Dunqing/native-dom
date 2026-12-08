@@ -142,6 +142,11 @@ export function blurActive(element: Element): void {
   }
 }
 
+/** Whether a document has :active elements, a cheap check before removeActive. */
+export function hasActiveElements(): boolean {
+  return activeDocuments !== 0;
+}
+
 /**
  * `node` is about to be removed or moved: active elements in its subtree stop being
  * active, and its parent takes the pressed element's place.

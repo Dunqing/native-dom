@@ -1506,6 +1506,54 @@ it("blurs the focused element when it or an ancestor is moved or replaced", () =
   expect(document.activeElement).toBe(a);
 });
 
+it("blurs the focused element that append() or replaceChildren() moves", () => {
+  const window = new Window();
+  const { document } = window;
+  document.body.innerHTML = "<div id=a><input id=i></div><div id=b></div>";
+  const [a, b] = [document.getElementById("a")!, document.getElementById("b")!];
+  const i = document.getElementById("i") as HTMLInputElement;
+  const log: string[] = [];
+  i.addEventListener("blur", () => log.push(`blur:${i.isConnected}`));
+  i.addEventListener("focusout", () => log.push("focusout"));
+  i.focus();
+  // Appending other nodes keeps focus.
+  b.append(document.createElement("span"), "t");
+  expect(document.activeElement).toBe(i);
+  expect(log).toEqual([]);
+  // Chromium: the element, or an ancestor, is removed first, even into a detached node.
+  for (const move of [
+    () => b.append(i),
+    () => b.append(a),
+    () => b.append(i, "x"),
+    () => b.replaceChildren(i),
+    () => b.replaceChildren("x", a),
+    () => document.createElement("div").append(i)
+  ]) {
+    document.body.prepend(a);
+    a.append(i);
+    i.focus();
+    log.length = 0;
+    move();
+    expect(document.activeElement).toBe(document.body);
+    expect(log).toEqual(["blur:true", "focusout"]);
+  }
+  // Focus in a moved shadow host's tree.
+  const host = document.createElement("div");
+  document.body.append(host);
+  host.attachShadow({ mode: "open" }).append(i);
+  i.focus();
+  log.length = 0;
+  b.append(document.createElement("p"), host);
+  expect(document.activeElement).toBe(document.body);
+  expect(log).toEqual(["blur:true", "focusout"]);
+  // A blur listener that moves the target first is seen by the insertion's checks.
+  document.body.prepend(a);
+  a.append(i);
+  i.focus();
+  i.addEventListener("blur", () => i.append(b), { once: true });
+  expect(() => b.append(a)).toThrow(expect.objectContaining({ name: "HierarchyRequestError" }));
+});
+
 it("focuses on select(), through a label, and blurs through a shadow host", () => {
   const window = new Window();
   const { document } = window;

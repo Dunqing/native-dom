@@ -37,7 +37,7 @@ import { DOMException } from "../errors.js";
 import { addFormNamedProperties } from "../forms.js";
 import { type Event, EventTarget } from "../events/event.js";
 import { getAttributeOf } from "../attribute-access.js";
-import { removeActive } from "../events/active-state.js";
+import { hasActiveElements, removeActive } from "../events/active-state.js";
 import { blurRemovedFocus, blurRemovedFocusInChildren } from "../html-interaction.js";
 import type { NodeId } from "../node-id.js";
 import { hasMutationObservers, notifyMutation } from "../mutation.js";
@@ -644,6 +644,9 @@ export class Node extends EventTarget {
   #append(nodes: NodeInput[]): void {
     nodes = nodesOrStrings(nodes);
     this.#assertAllInsertable(nodes, "append");
+    if (this.#blurMovedFocusIn(nodes)) {
+      this.#assertAllInsertable(nodes, "append");
+    }
     flushPendingElementInit(this);
     if (!hasMutationObservers(this._document) && !this._document._hasCustomElementDefinitions()) {
       const children = this.#toMutationNodes(nodes);
@@ -677,6 +680,35 @@ export class Node extends EventTarget {
     for (const node of nodes) {
       this._appendChild(this.#toNode(node));
     }
+  }
+
+  /**
+   * blurMovedFocus for the nodes append() and replaceChildren() move: their native path
+   * skips _appendChild. Without :active elements it walks up once from the focused
+   * element, if any, looking for a moved node, rather than once per node. Returns whether
+   * a blur ran, since its listeners can change the tree.
+   */
+  #blurMovedFocusIn(nodes: readonly NodeInput[]): boolean {
+    let blurred = false;
+    if (hasActiveElements()) {
+      for (const node of nodes) {
+        if (node instanceof Node && blurMovedFocus(node)) blurred = true;
+      }
+      return blurred;
+    }
+    let document: Document | null = null;
+    for (const node of nodes) {
+      if (!(node instanceof Node) || node._document === document) continue;
+      document = node._document;
+      for (let current: Node | null = document._activeElementRaw(); current;) {
+        if (nodes.includes(current)) {
+          if (blurMovedFocus(current)) blurred = true;
+          break;
+        }
+        current = current instanceof ShadowRoot ? current.host : current.parentNode;
+      }
+    }
+    return blurred;
   }
 
   prepend(...nodes: NodeInput[]): void {
@@ -1208,6 +1240,10 @@ export class Node extends EventTarget {
       recordOperation("replaceChildren");
     }
     this.#assertAllInsertable(nodes, "replaceChildren");
+    // Chromium takes the nodes out before it removes the children.
+    if (this.#blurMovedFocusIn(nodes)) {
+      this.#assertAllInsertable(nodes, "replaceChildren");
+    }
     flushPendingElementInit(this);
     blurRemovedFocusInChildren(this);
     const hasObservers = hasMutationObservers(this._document);

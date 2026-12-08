@@ -360,7 +360,7 @@ Paths are relative to `packages/runtime/src`. `divergence?` entries carry a `[?]
 - `html-interaction.ts:216` [?] — dialog itself focusable (SupportsFocus); Firefox unverified
 - `html-interaction.ts:328` [?] — dialog focusing steps pick (autofocus then first focusable incl. tabindex=-1, shadow); Firefox unverified
 - `html-interaction.ts:360` — removing focused element fires blur/focusout while connected; Firefox fires no blur on removal (spec focus fixup without events)
-- `dom/node.ts` `blurMovedFocus` — moving (appendChild/insertBefore/after/replaceChild) the focused element or an ancestor within the document blurs it first, as removal does; moveBefore() keeps focus. Firefox keeps focus on such a move (unverified)
+- `dom/node.ts` `blurMovedFocus` — moving (any insertion: appendChild/insertBefore/append/prepend/before/after/replaceChild/replaceWith/replaceChildren) the focused element or an ancestor within the document blurs it first, as removal does; moveBefore() keeps focus. Firefox keeps focus on such a move (unverified)
 - `html-interaction.ts:377` [?] — focus fixup at next rendering step for unfocusable element; Firefox timing unverified
 - `html-interaction.ts:414` [?] — immediate blur on hidden attribute / tabindex / contenteditable change; Firefox unverified
 - `html-interaction.ts:434` [?] — immediate blur when ancestor fieldset disabled; Firefox unverified
