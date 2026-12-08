@@ -3,7 +3,7 @@
     "repository": "https://github.com/web-platform-tests/wpt",
     "commit": "9b7a0c053ee44a9dac18000b6872596e5ff024ca"
   },
-  "generatedAt": "2026-12-08T06:05:56.115Z",
+  "generatedAt": "2026-12-08T09:47:12.236Z",
   "skippedFiles": {
     "reason": "XHTML tests need an XML parser for the test page",
     "count": 58
@@ -11,14 +11,14 @@
   "environments": {
     "native-dom": {
       "dom": "native-dom",
-      "durationMs": 1711010,
+      "durationMs": 1739200,
       "totals": {
         "files": 3011,
         "subtests": 120439,
-        "pass": 110559,
+        "pass": 110607,
         "needs-layout": 387,
         "needs-navigation": 1273,
-        "real-gap": 7432,
+        "real-gap": 7384,
         "harness-limitation": 788,
         "unexpected": 0,
         "pass-record": 0,
@@ -40,10 +40,10 @@
         "css/selectors": {
           "files": 300,
           "subtests": 5988,
-          "pass": 4605,
+          "pass": 4608,
           "needs-layout": 48,
           "needs-navigation": 0,
-          "real-gap": 1284,
+          "real-gap": 1281,
           "harness-limitation": 51,
           "unexpected": 0,
           "pass-record": 0,
@@ -52,10 +52,10 @@
         "custom-elements": {
           "files": 204,
           "subtests": 4728,
-          "pass": 4010,
+          "pass": 4012,
           "needs-layout": 0,
           "needs-navigation": 31,
-          "real-gap": 615,
+          "real-gap": 613,
           "harness-limitation": 72,
           "unexpected": 0,
           "pass-record": 0,
@@ -64,10 +64,10 @@
         "dom/events": {
           "files": 182,
           "subtests": 829,
-          "pass": 654,
+          "pass": 658,
           "needs-layout": 19,
           "needs-navigation": 35,
-          "real-gap": 92,
+          "real-gap": 88,
           "harness-limitation": 29,
           "unexpected": 0,
           "pass-record": 0,
@@ -76,10 +76,10 @@
         "dom/nodes": {
           "files": 369,
           "subtests": 10789,
-          "pass": 8483,
+          "pass": 8519,
           "needs-layout": 10,
           "needs-navigation": 596,
-          "real-gap": 1689,
+          "real-gap": 1653,
           "harness-limitation": 11,
           "unexpected": 0,
           "pass-record": 0,
@@ -160,10 +160,10 @@
         "html/semantics/forms": {
           "files": 522,
           "subtests": 4717,
-          "pass": 3871,
+          "pass": 3874,
           "needs-layout": 23,
           "needs-navigation": 55,
-          "real-gap": 515,
+          "real-gap": 512,
           "harness-limitation": 253,
           "unexpected": 0,
           "pass-record": 0,
@@ -3634,9 +3634,9 @@
           "harness": "ERROR",
           "harnessMessage": "313 duplicate test names: \"[foo='BAR'] /* sanity check (match) */ <div foo=\"BAR\"> in undefined\", \"[foo='BAR'] /* sanity check (match) */ <div foo=\"BAR\"> with querySelector in undefined\", \"[foo='bar'] /* sanity check (match) */ <div foo=\"bar\"> in undefined\", \"[foo='bar'] /* sanity check (match) */ <d",
           "subtests": 955,
-          "pass": 344,
+          "pass": 347,
           "failureCounts": {
-            "real-gap": 611
+            "real-gap": 608
           },
           "failureSamples": [
             {
@@ -7651,9 +7651,9 @@
           "harness": "ERROR",
           "harnessMessage": "Uncaught Error: assert_equals: expected DocumentFragment node with 0 children but got null",
           "subtests": 7,
-          "pass": 3,
+          "pass": 4,
           "failureCounts": {
-            "real-gap": 4
+            "real-gap": 3
           },
           "failureSamples": [
             {
@@ -8187,21 +8187,15 @@
           "file": "custom-elements/HTMLElement-attachInternals.html",
           "harness": "OK",
           "subtests": 4,
-          "pass": 2,
+          "pass": 3,
           "failureCounts": {
-            "real-gap": 2
+            "real-gap": 1
           },
           "failureSamples": [
             {
               "name": "If a custom element definition for the local name of the element doesn't exist, throw an NotSupportedError",
               "status": "FAIL",
               "message": "assert_throws_dom: function \"() => { undefinedCustom.attachInternals() }\" did not throw",
-              "classification": "real-gap"
-            },
-            {
-              "name": "If a custom element definition for the local name of the element has disable internals flag, throw a NotSupportedError",
-              "status": "FAIL",
-              "message": "assert_throws_dom: function \"() => {\n    (new MyElement2).attachInternals();\n  }\" did not throw",
               "classification": "real-gap"
             }
           ]
@@ -12198,27 +12192,27 @@
           "file": "dom/events/relatedTarget.window.js",
           "harness": "OK",
           "subtests": 6,
-          "pass": 0,
+          "pass": 2,
           "failureCounts": {
-            "real-gap": 6
+            "real-gap": 4
           },
           "failureSamples": [
             {
-              "name": "Reset if target pointed to a shadow tree",
-              "status": "FAIL",
-              "message": "assert_equals: expected null but got DocumentFragment node with 1 child",
-              "classification": "real-gap"
-            },
-            {
               "name": "Retarget a shadow-tree relatedTarget",
               "status": "FAIL",
-              "message": "assert_equals: expected Element node <div><p></p></div> but got DocumentFragment node with 1 child",
+              "message": "assert_equals: expected object \"[object global]\" but got object \"[object Window]\"",
               "classification": "real-gap"
             },
             {
               "name": "Reset if target pointed to a shadow tree pre-dispatch",
               "status": "FAIL",
               "message": "assert_equals: expected null but got Element node <div></div>",
+              "classification": "real-gap"
+            },
+            {
+              "name": "Reset targets on early return",
+              "status": "FAIL",
+              "message": "assert_false: expected false got true",
               "classification": "real-gap"
             }
           ]
@@ -12961,24 +12955,7 @@
           "file": "dom/events/shadow-relatedTarget.html",
           "harness": "OK",
           "subtests": 2,
-          "pass": 0,
-          "failureCounts": {
-            "real-gap": 2
-          },
-          "failureSamples": [
-            {
-              "name": "relatedTarget should not leak at capturing phase, at window object.",
-              "status": "FAIL",
-              "message": "assert_equals: expected Element node <div id=\"host\"></div> but got Element node <input id=\"shadowInput\"></input>",
-              "classification": "real-gap"
-            },
-            {
-              "name": "relatedTarget should not leak at target.",
-              "status": "FAIL",
-              "message": "assert_equals: expected Element node <div id=\"host\"></div> but got Element node <input id=\"shadowInput\"></input>",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 2
         },
         {
           "file": "dom/events/webkit-animation-end-event.html",
@@ -13068,61 +13045,39 @@
           "file": "dom/nodes/attributes-namednodemap-cross-document.window.js",
           "harness": "OK",
           "subtests": 2,
-          "pass": 1,
-          "failureCounts": {
-            "real-gap": 1
-          },
-          "failureSamples": [
-            {
-              "name": "Moving an attribute between documents",
-              "status": "FAIL",
-              "message": "assert_throws_dom: function \"() => otherElement.attributes.setNamedItem(attribute)\" did not throw",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 2
         },
         {
           "file": "dom/nodes/attributes-namednodemap.html",
           "harness": "OK",
           "subtests": 8,
-          "pass": 7,
-          "failureCounts": {
-            "real-gap": 1
-          },
-          "failureSamples": [
-            {
-              "name": "setNamedItem and removeNamedItem on `attributes` should not interfere with existing method names",
-              "status": "FAIL",
-              "message": "assert_equals: expected function \"item(index) {\n\t\treturn this[index] ?? null;\n\t}\" but got function \"function () { [native code] }\"",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 8
         },
         {
           "file": "dom/nodes/attributes.html",
           "harness": "OK",
           "subtests": 67,
-          "pass": 37,
+          "pass": 60,
           "failureCounts": {
-            "real-gap": 30
+            "real-gap": 7
           },
           "failureSamples": [
-            {
-              "name": "toggleAttribute should lowercase its name argument (upper case attribute)",
-              "status": "FAIL",
-              "message": "assert_true: expected true got false",
-              "classification": "real-gap"
-            },
-            {
-              "name": "toggleAttribute should lowercase its name argument (mixed case attribute)",
-              "status": "FAIL",
-              "message": "assert_true: expected true got false",
-              "classification": "real-gap"
-            },
             {
               "name": "toggleAttribute should set the first attribute with the given name",
               "status": "FAIL",
               "message": "Cannot read properties of undefined (reading 'value')",
+              "classification": "real-gap"
+            },
+            {
+              "name": "setAttribute should set the first attribute with the given name",
+              "status": "FAIL",
+              "message": "assert_equals: attributes[0]: value expected \"pass\" but got \"fail\"",
+              "classification": "real-gap"
+            },
+            {
+              "name": "setAttribute should set the attribute with the given qualified name",
+              "status": "FAIL",
+              "message": "assert_equals: value expected \"2\" but got \"1\"",
               "classification": "real-gap"
             }
           ]
@@ -13131,30 +13086,7 @@
           "file": "dom/nodes/case.html",
           "harness": "OK",
           "subtests": 285,
-          "pass": 281,
-          "failureCounts": {
-            "real-gap": 4
-          },
-          "failureSamples": [
-            {
-              "name": "setAttributeNS Abc",
-              "status": "FAIL",
-              "message": "assert_equals: localName expected \"Abc\" but got \"abc\"",
-              "classification": "real-gap"
-            },
-            {
-              "name": "getAttributeNS Abc",
-              "status": "FAIL",
-              "message": "assert_equals: expected (object) null but got (string) \"test\"",
-              "classification": "real-gap"
-            },
-            {
-              "name": "setAttributeNS ABC",
-              "status": "FAIL",
-              "message": "assert_equals: localName expected \"ABC\" but got \"abc\"",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 285
         },
         {
           "file": "dom/nodes/CharacterData-appendChild.html",
@@ -14328,21 +14260,15 @@
           "file": "dom/nodes/Element-setAttribute.html",
           "harness": "OK",
           "subtests": 2,
-          "pass": 0,
+          "pass": 1,
           "failureCounts": {
-            "real-gap": 2
+            "real-gap": 1
           },
           "failureSamples": [
             {
               "name": "setAttribute should change the first attribute, irrespective of namespace",
               "status": "FAIL",
               "message": "assert_equals: expected 2 but got 3",
-              "classification": "real-gap"
-            },
-            {
-              "name": "setAttribute should lowercase before setting",
-              "status": "FAIL",
-              "message": "assert_equals: expected (object) null but got (string) \"bar\"",
               "classification": "real-gap"
             }
           ]
@@ -15557,24 +15483,7 @@
           "file": "dom/nodes/moveBefore/moveBefore-name-map.html",
           "harness": "OK",
           "subtests": 3,
-          "pass": 1,
-          "failureCounts": {
-            "real-gap": 2
-          },
-          "failureSamples": [
-            {
-              "name": "moveBefore() correctly updates name map when moving into shadow root",
-              "status": "FAIL",
-              "message": "assert_equals: expected 0 but got 1",
-              "classification": "real-gap"
-            },
-            {
-              "name": "moveBefore() correctly updates name map ordering in document",
-              "status": "FAIL",
-              "message": "assert_equals: expected Element node <img name=\"duplicate\"></img> but got Element node <img name=\"duplicate\"></img>",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 3
         },
         {
           "file": "dom/nodes/moveBefore/moveBefore-nodeiterator.html",
@@ -15883,30 +15792,7 @@
           "file": "dom/nodes/moveBefore/slotchange-events.html",
           "harness": "OK",
           "subtests": 4,
-          "pass": 0,
-          "failureCounts": {
-            "real-gap": 4
-          },
-          "failureSamples": [
-            {
-              "name": "Moving default content into a slot fires 'slotchange' event",
-              "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: \"Timeout; slotchange was not fired\"",
-              "classification": "real-gap"
-            },
-            {
-              "name": "Moving default content out of a slot fires 'slotchange' event",
-              "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: \"Timeout; slotchange was not fired\"",
-              "classification": "real-gap"
-            },
-            {
-              "name": "Moving a slottable into and out out of a custom element fires 'slotchange' event",
-              "status": "FAIL",
-              "message": "promise_test: Unhandled rejection with value: \"Timeout; slotchange (whiling moving an element in) was not fired\"",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 4
         },
         {
           "file": "dom/nodes/moveBefore/style-applies.html",
@@ -16091,7 +15977,7 @@
             {
               "name": "Valid and invalid characters in setAttributeNS and createAttributeNS.",
               "status": "FAIL",
-              "message": "assert_throws_dom: element.setAttributeNS should have thrown an error for: code points: [115,109,97,108,108,69,109,111,106,105,55356,56726], string: \"smallEmoji",
+              "message": "assert_throws_dom: document.createAttributeNS should have thrown an error for: code points: [115,109,97,108,108,69,109,111,106,105,55356,56726], string: \"smallE",
               "classification": "real-gap"
             },
             {
@@ -16207,7 +16093,7 @@
             {
               "name": "Iterator behavior of Node.childNodes",
               "status": "FAIL",
-              "message": "assert_equals: expected function \"function values() { [native code] }\" but got function \"[Symbol.iterator]() {\n\t\tconst self = NodeCollection.#target(this);\n\t\tle",
+              "message": "assert_equals: expected function \"function values() { [native code] }\" but got function \"values() {\n\treturn NodeCollection._values(this, true);\n}\"",
               "classification": "real-gap"
             }
           ]
@@ -18533,7 +18419,7 @@
             {
               "name": "DOMParser:, <span :test=\"testing\">3</span>",
               "status": "FAIL",
-              "message": "assert_equals: expecting one parsererror expected 1 but got 0",
+              "message": "Failed to execute 'setAttributeNS' on 'Element': The prefix '' is not valid.",
               "classification": "real-gap"
             },
             {
@@ -27943,18 +27829,7 @@
           "file": "html/semantics/forms/the-form-element/form-elements-matches.html",
           "harness": "OK",
           "subtests": 2,
-          "pass": 1,
-          "failureCounts": {
-            "real-gap": 1
-          },
-          "failureSamples": [
-            {
-              "name": "form.elements should include elements whose name starts with a number",
-              "status": "FAIL",
-              "message": "assert_equals: [2] expected (undefined) undefined but got (object) Element node <input name=\"2\"></input>",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 2
         },
         {
           "file": "html/semantics/forms/the-form-element/form-elements-nameditem-01.html",
@@ -27983,18 +27858,7 @@
           "file": "html/semantics/forms/the-form-element/form-elements-sameobject.html",
           "harness": "OK",
           "subtests": 1,
-          "pass": 0,
-          "failureCounts": {
-            "real-gap": 1
-          },
-          "failureSamples": [
-            {
-              "name": "[SameObject] should apply to 'elements' attr on <form>",
-              "status": "FAIL",
-              "message": "assert_equals: expected object \"[object HTMLCollection]\" but got object \"[object HTMLCollection]\"",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 1
         },
         {
           "file": "html/semantics/forms/the-form-element/form-indexed-element-shadow.html",
@@ -29970,18 +29834,7 @@
           "file": "html/semantics/forms/the-output-element/output.html",
           "harness": "OK",
           "subtests": 2,
-          "pass": 1,
-          "failureCounts": {
-            "real-gap": 1
-          },
-          "failureSamples": [
-            {
-              "name": "output htmlFor reflects the for attribute",
-              "status": "FAIL",
-              "message": "assert_class_string: expected \"[object DOMTokenList]\" but got \"[object String]\"",
-              "classification": "real-gap"
-            }
-          ]
+          "pass": 2
         },
         {
           "file": "html/semantics/forms/the-progress-element/progress-2.html",
@@ -33909,7 +33762,7 @@
             {
               "name": "Creating XML elements with property names from Object.prototype should not be problematic",
               "status": "FAIL",
-              "message": "assert_equals: expected function \"class Element extends Node {\n\t#attributes = null;\n\t#children = null;\n\t#classList = null;\n\t#dataset = null;\n\t#localName = null;",
+              "message": "assert_equals: expected function \"class Element extends Node {\n\t#attributes = null;\n\t#children = null;\n\t#classList = null;\n\t#dataset = null;\n\t#part = null;\n\t#lo",
               "classification": "real-gap"
             }
           ]

@@ -5593,13 +5593,13 @@
   "custom-elements/element-internals-shadowroot.html": {
     "pass": [
       "ElementInternals cannot be called after constructor calls it, create case",
+      "ElementInternals disabled by disabledFeatures",
       "ElementInternals.shadowRoot allows access to open shadow root",
       "ElementInternals.shadowRoot doesn't reveal pre-attached closed shadowRoot"
     ],
     "fail": [
       "ElementInternals *can* be called after constructor, upgrade case",
       "ElementInternals cannot be called before constructor, upgrade case",
-      "ElementInternals disabled by disabledFeatures",
       "ElementInternals.shadowRoot allows access to closed shadow root"
     ]
   },
@@ -5865,12 +5865,12 @@
   },
   "custom-elements/HTMLElement-attachInternals.html": {
     "pass": [
+      "If a custom element definition for the local name of the element has disable internals flag, throw a NotSupportedError",
       "Successful attachInternals() and the second call.",
       "attachInternals() throws a NotSupportedError if it is called for a customized built-in element"
     ],
     "fail": [
-      "If a custom element definition for the local name of the element doesn't exist, throw an NotSupportedError",
-      "If a custom element definition for the local name of the element has disable internals flag, throw a NotSupportedError"
+      "If a custom element definition for the local name of the element doesn't exist, throw an NotSupportedError"
     ]
   },
   "custom-elements/HTMLElement-constructor-customized-builtins.html": {
@@ -7641,14 +7641,15 @@
   },
   "dom/events/preventDefault-during-activation-behavior.html": 1,
   "dom/events/relatedTarget.window.js": {
-    "pass": [],
-    "fail": [
+    "pass": [
       "Reset if target pointed to a shadow tree",
+      "Retarget a shadow-tree relatedTarget, part 2"
+    ],
+    "fail": [
       "Reset if target pointed to a shadow tree pre-dispatch",
       "Reset targets before activation behavior",
       "Reset targets on early return",
-      "Retarget a shadow-tree relatedTarget",
-      "Retarget a shadow-tree relatedTarget, part 2"
+      "Retarget a shadow-tree relatedTarget"
     ]
   },
   "dom/events/remove-all-listeners.html": 2,
@@ -7899,13 +7900,7 @@
       "(harness)"
     ]
   },
-  "dom/events/shadow-relatedTarget.html": {
-    "pass": [],
-    "fail": [
-      "relatedTarget should not leak at capturing phase, at window object.",
-      "relatedTarget should not leak at target."
-    ]
-  },
+  "dom/events/shadow-relatedTarget.html": 2,
   "dom/events/webkit-animation-end-event.html": 13,
   "dom/events/webkit-animation-iteration-event.html": 13,
   "dom/events/webkit-animation-start-event.html": 13,
@@ -11096,15 +11091,7 @@
       "moveBefore should not reset selection with preceding text"
     ]
   },
-  "dom/nodes/moveBefore/slotchange-events.html": {
-    "pass": [],
-    "fail": [
-      "Moving a slot runs the assign slottables algorithm",
-      "Moving a slottable into and out out of a custom element fires 'slotchange' event",
-      "Moving default content into a slot fires 'slotchange' event",
-      "Moving default content out of a slot fires 'slotchange' event"
-    ]
-  },
+  "dom/nodes/moveBefore/slotchange-events.html": 4,
   "dom/nodes/moveBefore/style-applies.html": 1,
   "dom/nodes/moveBefore/stylesheet-cascade-order.html": {
     "pass": [],
