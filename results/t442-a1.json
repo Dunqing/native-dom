@@ -1,0 +1,20 @@
+{
+  "id": "t442",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "a8f033e",
+  "gate": "Full AGENTS.md gate on a8f033e (rebased on 5cefd8b): passed (cargo fmt, check, typecheck, test, build, pack:js:check, test:consumer, layout binding + package tests, release:packages:pack). pnpm -w fmt clean.",
+  "summary": [
+    "Frames due only to a style change, while no CSS animation or transition runs, now run on the host timer whenever the global setTimeout is a fake clock (detected by the .clock marker @sinonjs/fake-timers puts on the functions it installs, as Vitest 5 and Jest modern do), so vi.getTimerCount() and vi.advanceTimersToNextTimer() no longer see them. Frames for running animations and transitions, pending plays and due frames stay on the global setTimeout, so fake timers still drive them; a style read that starts one moves the pending host frame onto the global timers (styloReadStartedFrames). On real timers every frame is on the global setTimeout exactly as before.",
+    "Regression tests in animations.test.ts: fake timers + append -> timer count 0 and advanceTimersToNextTimer fires the test's timer; a transition a read starts is still advanced by fake timers, also after a mutation. Four existing tests that advanced fake timers synchronously after a change with no read now read first or use real timers (the D3 change, as in Chromium, whose fake clock never runs rendering frames).",
+    "docs/design/stylo-servo-gaps.md D3 records the change; the useLatestResult native-dom-only group is dropped from benchmarks/realworld-known-failures/element-web.json.",
+    "Element Web (bench:real --suite=element-web): c1614cf 8321/8475 exit 0 in 6/6 runs; final a8f033e 8321/8475 exit 0 (--runs=1 --warmup=0). Was 8318 with the 3 tests skipped. element-plus: c1614cf 2444/2611 exit 0 in 6/6, a8f033e 2444/2611 exit 0; only the existing accepted notify.test.tsx entry. compat:happy-dom:upstream: 5083/5463, 380 expected-fail, 0 unexpected (c1614cf and a8f033e).",
+    "WPT web-animations + css/css-transitions + css/css-animations (added to the manifest locally, not committed; release binding without layout, same binding on both sides, parent = main's rendering.ts): 5 interleaved rounds each, head 5483-5502 / 8850 vs main 5497-5525. No file separates the two sides over the 5 rounds; the spread is timing noise (vertical-align-interpolation alone varies 135-147)."
+  ],
+  "gotchas": [
+    "In Vitest's and the WPT worker's populated globals, globalThis.setTimeout is the window's (populateGlobal), not the setTimeout captured at module load, so an identity check against a load-time setTimeout can't tell fake timers from real ones: check the fake-timers marker (setTimeout.clock).",
+    "An earlier version (c1614cf, c3c19d1) also put real-timer frames on the host timer; a due request then added a second global timer 16 ms later, delaying the frame, and WPT updateTiming.html and CSSAnimation-compositeOrder each lost a subtest in 3/3 rounds. 3 WPT rounds didn't separate that from noise reliably; 5 interleaved rounds did.",
+    "bench:real -- --suite=element-web --runs=1 --warmup=0 confirms pass counts in about 10 minutes, against about 55 for the default 6 runs."
+  ],
+  "wip_branch": "wip/perf-2-t442, wip/perf-2-t442-r2, wip/perf-2-t442-r3 (for cleanup)"
+}
