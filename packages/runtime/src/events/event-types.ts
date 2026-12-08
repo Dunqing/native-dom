@@ -14,15 +14,19 @@ import type {
   StorageEventInit,
   TransitionEventInit
 } from "./event-init.js";
-import { Event, requireArgument, defineReadonlyValue } from "./event.js";
+import { Event, requireArgument } from "./event.js";
 
 export class CustomEvent<T = unknown> extends Event {
-  readonly detail: T | null;
+  #detail: T | null;
 
   constructor(type: string, init?: CustomEventInit<T> | null) {
     super(type, init);
     const options = init ?? ({} as CustomEventInit<T>);
-    this.detail = options.detail ?? null;
+    this.#detail = options.detail ?? null;
+  }
+
+  get detail(): T | null {
+    return this.#detail;
   }
 
   initCustomEvent(
@@ -36,33 +40,53 @@ export class CustomEvent<T = unknown> extends Event {
       return;
     }
     this.initEvent(type, bubbles, cancelable);
-    defineReadonlyValue(this, "detail", detail);
+    this.#detail = detail;
   }
 }
 
 export class CloseEvent extends Event {
-  readonly code: number;
-  readonly reason: string;
-  readonly wasClean: boolean;
+  #code: number;
+  #reason: string;
+  #wasClean: boolean;
 
   constructor(type: string, init?: CloseEventInit | null) {
     super(type, init);
     const options = init ?? ({} as CloseEventInit);
-    this.wasClean = options.wasClean ?? false;
-    this.code = options.code ?? 0;
-    this.reason = options.reason ?? "";
+    this.#wasClean = Boolean(options.wasClean);
+    this.#code = Number(options.code ?? 0) & 0xffff;
+    this.#reason = String(options.reason ?? "");
+  }
+
+  get code(): number {
+    return this.#code;
+  }
+
+  get reason(): string {
+    return this.#reason;
+  }
+
+  get wasClean(): boolean {
+    return this.#wasClean;
   }
 }
 
 export class BlobEvent extends Event {
-  readonly data: Blob;
-  readonly timecode: number;
+  #data: Blob;
+  #timecode: number;
 
   constructor(type: string, init?: BlobEventInit | null) {
     super(type, init);
     const options = init ?? ({} as BlobEventInit);
-    this.data = options.data;
-    this.timecode = options.timecode ?? 0;
+    this.#data = options.data;
+    this.#timecode = options.timecode ?? 0;
+  }
+
+  get data(): Blob {
+    return this.#data;
+  }
+
+  get timecode(): number {
+    return this.#timecode;
   }
 }
 
@@ -97,42 +121,74 @@ export class BeforeUnloadEvent extends Event {
 }
 
 export class HashChangeEvent extends Event {
-  readonly newURL: string;
-  readonly oldURL: string;
+  #newURL: string;
+  #oldURL: string;
 
   constructor(type: string, init?: HashChangeEventInit | null) {
     super(type, init);
     const options = init ?? ({} as HashChangeEventInit);
-    this.oldURL = options.oldURL ?? "";
-    this.newURL = options.newURL ?? "";
+    this.#oldURL = String(options.oldURL ?? "");
+    this.#newURL = String(options.newURL ?? "");
+  }
+
+  get newURL(): string {
+    return this.#newURL;
+  }
+
+  get oldURL(): string {
+    return this.#oldURL;
   }
 }
 
 export class PageTransitionEvent extends Event {
-  readonly persisted: boolean;
+  #persisted: boolean;
 
   constructor(type: string, init?: PageTransitionEventInit | null) {
     super(type, init);
     const options = init ?? ({} as PageTransitionEventInit);
-    this.persisted = options.persisted ?? false;
+    this.#persisted = Boolean(options.persisted);
+  }
+
+  get persisted(): boolean {
+    return this.#persisted;
   }
 }
 
 export class StorageEvent extends Event {
-  readonly key: string | null;
-  readonly newValue: string | null;
-  readonly oldValue: string | null;
-  readonly storageArea: Storage | null;
-  readonly url: string;
+  #key: string | null;
+  #newValue: string | null;
+  #oldValue: string | null;
+  #storageArea: Storage | null;
+  #url: string;
 
   constructor(type: string, init?: StorageEventInit | null) {
     super(type, init);
     const options = init ?? ({} as StorageEventInit);
-    this.key = options.key ?? null;
-    this.oldValue = options.oldValue ?? null;
-    this.newValue = options.newValue ?? null;
-    this.url = options.url ?? "";
-    this.storageArea = options.storageArea ?? null;
+    this.#key = options.key == null ? null : String(options.key);
+    this.#oldValue = options.oldValue == null ? null : String(options.oldValue);
+    this.#newValue = options.newValue == null ? null : String(options.newValue);
+    this.#url = String(options.url ?? "");
+    this.#storageArea = options.storageArea ?? null;
+  }
+
+  get key(): string | null {
+    return this.#key;
+  }
+
+  get newValue(): string | null {
+    return this.#newValue;
+  }
+
+  get oldValue(): string | null {
+    return this.#oldValue;
+  }
+
+  get storageArea(): Storage | null {
+    return this.#storageArea;
+  }
+
+  get url(): string {
+    return this.#url;
   }
 
   initStorageEvent(
@@ -146,69 +202,123 @@ export class StorageEvent extends Event {
     storageArea: Storage | null = null
   ): void {
     this.initEvent(type, bubbles, cancelable);
-    defineReadonlyValue(this, "key", key);
-    defineReadonlyValue(this, "oldValue", oldValue);
-    defineReadonlyValue(this, "newValue", newValue);
-    defineReadonlyValue(this, "url", String(url));
-    defineReadonlyValue(this, "storageArea", storageArea);
+    this.#key = key;
+    this.#oldValue = oldValue;
+    this.#newValue = newValue;
+    this.#url = String(url);
+    this.#storageArea = storageArea;
   }
 }
 
 export class AnimationEvent extends Event {
-  readonly animationName: string;
-  readonly elapsedTime: number;
-  readonly pseudoElement: string;
+  #animationName: string;
+  #elapsedTime: number;
+  #pseudoElement: string;
 
   constructor(type: string, init?: AnimationEventInit | null) {
     super(type, init);
     const options = init ?? ({} as AnimationEventInit);
-    this.animationName = options.animationName ?? "";
-    this.elapsedTime = options.elapsedTime ?? 0;
-    this.pseudoElement = options.pseudoElement ?? "";
+    this.#animationName = String(options.animationName ?? "");
+    this.#elapsedTime = Number(options.elapsedTime ?? 0);
+    this.#pseudoElement = String(options.pseudoElement ?? "");
+  }
+
+  get animationName(): string {
+    return this.#animationName;
+  }
+
+  get elapsedTime(): number {
+    return this.#elapsedTime;
+  }
+
+  get pseudoElement(): string {
+    return this.#pseudoElement;
   }
 }
 
 export class TransitionEvent extends Event {
-  readonly elapsedTime: number;
-  readonly propertyName: string;
-  readonly pseudoElement: string;
+  #elapsedTime: number;
+  #propertyName: string;
+  #pseudoElement: string;
 
   constructor(type: string, init?: TransitionEventInit | null) {
     super(type, init);
     const options = init ?? ({} as TransitionEventInit);
-    this.propertyName = options.propertyName ?? "";
-    this.elapsedTime = options.elapsedTime ?? 0;
-    this.pseudoElement = options.pseudoElement ?? "";
+    this.#propertyName = String(options.propertyName ?? "");
+    this.#elapsedTime = Number(options.elapsedTime ?? 0);
+    this.#pseudoElement = String(options.pseudoElement ?? "");
+  }
+
+  get elapsedTime(): number {
+    return this.#elapsedTime;
+  }
+
+  get propertyName(): string {
+    return this.#propertyName;
+  }
+
+  get pseudoElement(): string {
+    return this.#pseudoElement;
   }
 }
 
 export class PopStateEvent extends Event {
-  readonly state: unknown;
+  #state: unknown;
 
   constructor(type: string, init?: PopStateEventInit | null) {
     super(type, init);
     const options = init ?? ({} as PopStateEventInit);
-    this.state = options.state ?? null;
+    this.#state = options.state ?? null;
+  }
+
+  get state(): unknown {
+    return this.#state;
+  }
+
+  /** Whether the user agent animated the navigation: never here. */
+  get hasUAVisualTransition(): boolean {
+    return false;
   }
 }
 
 export class MessageEvent<T = unknown> extends Event {
-  readonly data: T | null;
-  readonly lastEventId: string;
-  readonly origin: string;
-  readonly ports: readonly unknown[];
-  readonly source: Window | null;
+  #data: T | null;
+  #lastEventId: string;
+  #origin: string;
+  #ports: readonly unknown[];
+  #source: Window | null;
 
   constructor(type: string, init?: MessageEventInit<T> | null) {
     super(type, init);
     const options = init ?? ({} as MessageEventInit<T>);
-    this.data = Object.prototype.hasOwnProperty.call(options, "data")
+    this.#data = Object.prototype.hasOwnProperty.call(options, "data")
       ? (options as { data: T }).data
       : null;
-    this.origin = options.origin ?? "";
-    this.lastEventId = options.lastEventId ?? "";
-    this.source = options.source ?? null;
-    this.ports = options.ports ? [...options.ports] : [];
+    this.#origin = String(options.origin ?? "");
+    this.#lastEventId = String(options.lastEventId ?? "");
+    this.#source = options.source ?? null;
+    // A frozen array, the same object on every read, as in Chromium.
+    this.#ports = Object.freeze(options.ports ? [...options.ports] : []);
+  }
+
+  get data(): T | null {
+    return this.#data;
+  }
+
+  get lastEventId(): string {
+    return this.#lastEventId;
+  }
+
+  get origin(): string {
+    return this.#origin;
+  }
+
+  get ports(): readonly unknown[] {
+    return this.#ports;
+  }
+
+  get source(): Window | null {
+    return this.#source;
   }
 
   initMessageEvent(
@@ -222,10 +332,15 @@ export class MessageEvent<T = unknown> extends Event {
     ports: readonly unknown[] = []
   ): void {
     this.initEvent(type, bubbles, cancelable);
-    defineReadonlyValue(this, "data", data);
-    defineReadonlyValue(this, "origin", String(origin));
-    defineReadonlyValue(this, "lastEventId", String(lastEventId));
-    defineReadonlyValue(this, "source", source);
-    defineReadonlyValue(this, "ports", [...ports]);
+    this.#data = data;
+    this.#origin = String(origin);
+    this.#lastEventId = String(lastEventId);
+    this.#source = source;
+    this.#ports = Object.freeze([...ports]);
+  }
+
+  /** The sender's user activation: none for a message sent here. */
+  get userActivation(): null {
+    return null;
   }
 }

@@ -38,13 +38,21 @@ import {
 } from "./ui-events.js";
 
 export class MediaQueryListEvent extends Event {
-  readonly matches: boolean;
-  readonly media: string;
+  #matches: boolean;
+  #media: string;
 
   constructor(type: string, init: { matches?: boolean; media?: string } = {}) {
     super(type);
-    this.matches = init.matches ?? false;
-    this.media = init.media ?? "";
+    this.#matches = Boolean(init.matches);
+    this.#media = String(init.media ?? "");
+  }
+
+  get matches(): boolean {
+    return this.#matches;
+  }
+
+  get media(): string {
+    return this.#media;
   }
 }
 

@@ -179,6 +179,10 @@ function isHTMLFormElement(target: EventTarget): boolean {
   return element.localName === "form" && element.namespaceURI === "http://www.w3.org/1999/xhtml";
 }
 
+// Event's isTrusted accessor, set by its static block.
+// oxlint-disable-next-line prefer-const
+let isTrustedDescriptor: PropertyDescriptor;
+
 export class Event {
   // Constants, defined on the constructor and the prototype below as in WebIDL.
   declare static readonly NONE: 0;
@@ -242,15 +246,27 @@ export class Event {
     this.#bubbles = Boolean(options.bubbles);
     this.#cancelable = Boolean(options.cancelable);
     this.#composed = Boolean(options.composed);
+    Object.defineProperty(this, "isTrusted", isTrustedDescriptor);
   }
 
   get type(): string {
     return this.#type;
   }
 
-  /** True only for events the runtime itself fires, as a user agent would. */
-  get isTrusted(): boolean {
-    return this.#trusted;
+  /**
+   * True only for events the runtime itself fires, as a user agent would. [LegacyUnforgeable]:
+   * an own accessor of each event, as in Chromium, defined from one descriptor (isTrusted).
+   */
+  declare readonly isTrusted: boolean;
+
+  static {
+    isTrustedDescriptor = {
+      configurable: false,
+      enumerable: true,
+      get(this: Event): boolean {
+        return this.#trusted;
+      }
+    };
   }
 
   [markTrustedSymbol](): this {
@@ -499,31 +515,43 @@ for (const [name, value] of [
   Object.defineProperty(Event.prototype, name, { enumerable: true, value });
 }
 
-export function defineReadonlyValue(target: object, property: string, value: unknown): void {
-  Object.defineProperty(target, property, {
-    configurable: true,
-    enumerable: true,
-    value
-  });
-}
-
 export class ErrorEvent extends Event {
-  readonly colno: number;
-  readonly error: unknown;
-  readonly filename: string;
-  readonly lineno: number;
-  readonly message: string;
+  #colno: number;
+  #error: unknown;
+  #filename: string;
+  #lineno: number;
+  #message: string;
 
   constructor(type: string, init?: ErrorEventInit | null) {
     super(type, init);
     const options = init ?? ({} as ErrorEventInit);
-    this.message = options.message ?? "";
-    this.filename = options.filename ?? "";
-    this.lineno = options.lineno ?? 0;
-    this.colno = options.colno ?? 0;
+    this.#message = String(options.message ?? "");
+    this.#filename = String(options.filename ?? "");
+    this.#lineno = Number(options.lineno ?? 0) >>> 0;
+    this.#colno = Number(options.colno ?? 0) >>> 0;
     // Chromium's ErrorEventInit has no default for error, so it is undefined unless given
     // (the HTML Standard says null).
-    this.error = options.error;
+    this.#error = options.error;
+  }
+
+  get colno(): number {
+    return this.#colno;
+  }
+
+  get error(): unknown {
+    return this.#error;
+  }
+
+  get filename(): string {
+    return this.#filename;
+  }
+
+  get lineno(): number {
+    return this.#lineno;
+  }
+
+  get message(): string {
+    return this.#message;
   }
 }
 
@@ -533,8 +561,8 @@ export interface PromiseRejectionEventInit extends EventInit {
 }
 
 export class PromiseRejectionEvent extends Event {
-  readonly promise: Promise<unknown>;
-  readonly reason: unknown;
+  #promise: Promise<unknown>;
+  #reason: unknown;
 
   constructor(type: string, init: PromiseRejectionEventInit) {
     super(type, init);
@@ -543,8 +571,16 @@ export class PromiseRejectionEvent extends Event {
         "Failed to construct 'PromiseRejectionEvent': required member promise is undefined."
       );
     }
-    this.promise = init.promise;
-    this.reason = init.reason;
+    this.#promise = init.promise;
+    this.#reason = init.reason;
+  }
+
+  get promise(): Promise<unknown> {
+    return this.#promise;
+  }
+
+  get reason(): unknown {
+    return this.#reason;
   }
 }
 
@@ -553,8 +589,6 @@ function isWindowLike(value: unknown): boolean {
     typeof value === "object" && value !== null && (value as { window?: unknown }).window === value
   );
 }
-
-export type Mutable<T> = { -readonly [K in keyof T]: T[K] };
 
 export function requireArgument(count: number, method: string, interfaceName: string): void {
   if (count === 0) {

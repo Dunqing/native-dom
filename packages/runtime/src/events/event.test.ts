@@ -262,7 +262,10 @@ it("defines event attributes and constants as in WebIDL", () => {
   const window = new Window("<p></p>");
   const event = new window.Event("ping", { bubbles: true, cancelable: true });
 
-  expect(Object.keys(event)).toEqual([]);
+  // isTrusted is [LegacyUnforgeable]: an own accessor of each event, as in Chromium.
+  expect(Object.keys(event)).toEqual(["isTrusted"]);
+  expect(Object.keys(new window.MouseEvent("click"))).toEqual(["isTrusted"]);
+  expect(Object.getOwnPropertyDescriptor(event, "isTrusted")?.configurable).toBe(false);
   for (const name of ["type", "target", "currentTarget", "eventPhase", "defaultPrevented"]) {
     expect(typeof Object.getOwnPropertyDescriptor(window.Event.prototype, name)?.get).toBe(
       "function"
@@ -1318,4 +1321,48 @@ it("leaves a composed event's target at the host after dispatch, and a closed on
   const event = new window.Event("x", { bubbles: true, composed: true });
   detachedInner.dispatchEvent(event);
   expect(event.target).toBe(detached);
+});
+
+it("converts event init members as WebIDL does and keeps attributes on the prototypes", () => {
+  const window = new Window();
+  const event = new window.MouseEvent("click", {
+    clientX: "10",
+    clientY: 1.5,
+    button: "1",
+    buttons: 2.7,
+    ctrlKey: 1,
+    detail: "3",
+    screenX: null,
+    bubbles: "yes"
+  } as unknown as Record<string, never>);
+  expect([
+    event.clientX,
+    event.clientY,
+    event.button,
+    event.buttons,
+    event.ctrlKey,
+    event.detail,
+    event.screenX,
+    event.bubbles
+  ]).toEqual([10, 1, 1, 2, true, 3, 0, true]);
+  expect(Object.keys(event)).toEqual(["isTrusted"]);
+  for (const name of ["clientX", "button", "altKey"]) {
+    expect(typeof Object.getOwnPropertyDescriptor(window.MouseEvent.prototype, name)?.get).toBe(
+      "function"
+    );
+  }
+  expect([event.layerX, event.movementX, event.sourceCapabilities]).toEqual([10, 0, null]);
+  // A pointer event keeps fractional coordinates, as in Chromium.
+  expect(new window.PointerEvent("pointermove", { clientX: 1.5 }).clientX).toBe(1.5);
+  const wheel = new window.WheelEvent("wheel", { deltaY: 120 });
+  expect([wheel.wheelDeltaY, wheel.wheelDelta, wheel.DOM_DELTA_LINE]).toEqual([-120, -120, 1]);
+  expect(Object.hasOwn(wheel, "DOM_DELTA_LINE")).toBe(false);
+  const pointer = new window.PointerEvent("pointerdown");
+  expect([pointer.altitudeAngle, pointer.azimuthAngle, pointer.width]).toEqual([Math.PI / 2, 0, 1]);
+  expect(new window.InputEvent("input").getTargetRanges()).toEqual([]);
+  const composition = new window.CompositionEvent("compositionstart");
+  composition.initCompositionEvent("compositionend", true, false, null, "x");
+  expect([composition.type, composition.data]).toEqual(["compositionend", "x"]);
+  expect(new window.StorageEvent("storage").key).toBeNull();
+  expect(new window.CustomEvent("c", { detail: { a: 1 } }).detail).toEqual({ a: 1 });
 });

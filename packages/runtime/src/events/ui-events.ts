@@ -29,16 +29,22 @@ import {
   requireArgument,
   recordExtraModifiers,
   requireModifierKey,
-  modifierState,
-  defineReadonlyValue
+  modifierState
 } from "./event.js";
-import type { Mutable, EventTarget } from "./event.js";
+import type { EventTarget } from "./event.js";
+import type { StaticRange } from "../range.js";
 import { ILLEGAL_CONSTRUCTOR_SYMBOL } from "../internal-symbols.js";
 import { TouchList } from "../window/window-members.js";
 
+/** A finite double from an init member (undefined is 0); a non-finite one reads 0. */
+function idlDouble(value: unknown): number {
+  const number = Number(value ?? 0);
+  return Number.isFinite(number) ? number : 0;
+}
+
 export class UIEvent extends Event {
-  readonly detail: number;
-  readonly view: Window | null;
+  #detail: number;
+  #view: Window | null;
 
   constructor(type: string, init?: UIEventInit | null) {
     super(type, init);
@@ -52,14 +58,27 @@ export class UIEvent extends Event {
         `Failed to construct '${new.target.name}': Failed to read the 'view' property from 'UIEventInit': The provided value is not of type 'Window'.`
       );
     }
-    this.detail = options.detail ?? 0;
-    this.view = view;
+    this.#detail = Number(options.detail ?? 0) | 0;
+    this.#view = view;
+  }
+
+  get detail(): number {
+    return this.#detail;
+  }
+
+  get view(): Window | null {
+    return this.#view;
   }
 
   /**
    * The legacy which, on UIEvent.prototype as in Chromium, which ignores an init's which:
    * a mouse event's button plus one, a keyboard event's keyCode, else 0.
    */
+  /** InputDeviceCapabilities of the device that fired it: none for a synthetic event. */
+  get sourceCapabilities(): null {
+    return null;
+  }
+
   get which(): number {
     if (this instanceof MouseEvent) {
       return Math.max(0, this.button + 1);
@@ -79,57 +98,123 @@ export class UIEvent extends Event {
       return;
     }
     this.initEvent(type, bubbles, cancelable);
-    const self = this as Mutable<UIEvent>;
-    self.view = view;
-    self.detail = Number(detail) | 0;
+    this.#view = view;
+    this.#detail = Number(detail) | 0;
   }
 }
 
 export class CompositionEvent extends UIEvent {
-  readonly data: string;
+  #data: string;
 
   constructor(type: string, init?: CompositionEventInit | null) {
     super(type, init);
     const options = init ?? ({} as CompositionEventInit);
-    this.data = options.data ?? "";
+    this.#data = String(options.data ?? "");
+  }
+
+  get data(): string {
+    return this.#data;
+  }
+
+  initCompositionEvent(
+    type: string,
+    bubbles = false,
+    cancelable = false,
+    view: Window | null = null,
+    data = ""
+  ): void {
+    requireArgument(arguments.length, "initCompositionEvent", "CompositionEvent");
+    if (this._dispatching) {
+      return;
+    }
+    this.initUIEvent(type, bubbles, cancelable, view, 0);
+    this.#data = String(data);
   }
 }
 
 export class MouseEvent extends UIEvent {
-  readonly altKey: boolean;
-  readonly button: number;
-  readonly buttons: number;
-  readonly clientX: number;
-  readonly clientY: number;
-  readonly ctrlKey: boolean;
-  readonly metaKey: boolean;
-  readonly movementX: number;
-  readonly movementY: number;
+  #altKey: boolean;
+  #button: number;
+  #buttons: number;
+  #clientX: number;
+  #clientY: number;
+  #ctrlKey: boolean;
+  #metaKey: boolean;
+  #movementX: number;
+  #movementY: number;
   // A prototype accessor over an internal slot, as in Chromium: dispatch retargets the
   // slot, so a test helper that shadows relatedTarget with an own getter keeps working.
   #relatedTarget: EventTarget | null;
-  readonly screenX: number;
-  readonly screenY: number;
-  readonly shiftKey: boolean;
+  #screenX: number;
+  #screenY: number;
+  #shiftKey: boolean;
 
   constructor(type: string, init?: MouseEventInit | null) {
     super(type, init);
     const options = init ?? ({} as MouseEventInit);
-    this.altKey = options.altKey ?? false;
+    this.#altKey = Boolean(options.altKey);
     this.#relatedTarget = options.relatedTarget ?? null;
-    this.button = options.button ?? 0;
-    this.buttons = options.buttons ?? 0;
-    this.clientX = options.clientX ?? 0;
-    this.clientY = options.clientY ?? 0;
-    this.ctrlKey = options.ctrlKey ?? false;
-    this.metaKey = options.metaKey ?? false;
+    this.#button = (Number(options.button ?? 0) << 16) >> 16;
+    this.#buttons = Number(options.buttons ?? 0) & 0xffff;
+    this.#clientX = idlDouble(options.clientX);
+    this.#clientY = idlDouble(options.clientY);
+    this.#ctrlKey = Boolean(options.ctrlKey);
+    this.#metaKey = Boolean(options.metaKey);
     // WebIDL longs, as in Chromium: 1.7 is 1, NaN is 0 (Pointer Lock 2.0 makes them doubles).
-    this.movementX = (options.movementX as number) | 0;
-    this.movementY = (options.movementY as number) | 0;
-    this.screenX = options.screenX ?? 0;
-    this.screenY = options.screenY ?? 0;
-    this.shiftKey = options.shiftKey ?? false;
+    this.#movementX = (options.movementX as number) | 0;
+    this.#movementY = (options.movementY as number) | 0;
+    this.#screenX = idlDouble(options.screenX);
+    this.#screenY = idlDouble(options.screenY);
+    this.#shiftKey = Boolean(options.shiftKey);
     recordExtraModifiers(this, options as Record<string, unknown>);
+  }
+
+  get altKey(): boolean {
+    return this.#altKey;
+  }
+
+  get button(): number {
+    return this.#button;
+  }
+
+  get buttons(): number {
+    return this.#buttons;
+  }
+
+  get clientX(): number {
+    return this._fractionalCoordinates() ? this.#clientX : Math.trunc(this.#clientX);
+  }
+
+  get clientY(): number {
+    return this._fractionalCoordinates() ? this.#clientY : Math.trunc(this.#clientY);
+  }
+
+  get ctrlKey(): boolean {
+    return this.#ctrlKey;
+  }
+
+  get metaKey(): boolean {
+    return this.#metaKey;
+  }
+
+  get movementX(): number {
+    return this.#movementX;
+  }
+
+  get movementY(): number {
+    return this.#movementY;
+  }
+
+  get screenX(): number {
+    return this._fractionalCoordinates() ? this.#screenX : Math.trunc(this.#screenX);
+  }
+
+  get screenY(): number {
+    return this._fractionalCoordinates() ? this.#screenY : Math.trunc(this.#screenY);
+  }
+
+  get shiftKey(): boolean {
+    return this.#shiftKey;
   }
 
   get relatedTarget(): EventTarget | null {
@@ -142,6 +227,14 @@ export class MouseEvent extends UIEvent {
 
   override _setRelatedTargetForDispatch(relatedTarget: EventTarget | null): void {
     this.#relatedTarget = relatedTarget;
+  }
+
+  /**
+   * Chromium keeps a pointer event's coordinates fractional and gives a mouse event's
+   * whole: its clientX of 1.5 reads 1.
+   */
+  _fractionalCoordinates(): boolean {
+    return false;
   }
 
   getModifierState(keyArg: string): boolean {
@@ -171,21 +264,38 @@ export class MouseEvent extends UIEvent {
       return;
     }
     this.initUIEvent(type, bubbles, cancelable, view, detail);
-    const self = this as Mutable<MouseEvent>;
-    self.screenX = Number(screenX) | 0;
-    self.screenY = Number(screenY) | 0;
-    self.clientX = Number(clientX) | 0;
-    self.clientY = Number(clientY) | 0;
-    self.ctrlKey = Boolean(ctrlKey);
-    self.altKey = Boolean(altKey);
-    self.shiftKey = Boolean(shiftKey);
-    self.metaKey = Boolean(metaKey);
-    self.button = (Number(button) << 16) >> 16;
+    this.#screenX = Math.trunc(idlDouble(screenX));
+    this.#screenY = Math.trunc(idlDouble(screenY));
+    this.#clientX = Math.trunc(idlDouble(clientX));
+    this.#clientY = Math.trunc(idlDouble(clientY));
+    this.#ctrlKey = Boolean(ctrlKey);
+    this.#altKey = Boolean(altKey);
+    this.#shiftKey = Boolean(shiftKey);
+    this.#metaKey = Boolean(metaKey);
+    this.#button = (Number(button) << 16) >> 16;
     this.#relatedTarget = relatedTarget;
   }
 
   get x(): number {
     return this.clientX;
+  }
+
+  // Chromium's legacy members: the page position (no layer offsets without layout), and the
+  // element left and entered for mouseover and mouseout.
+  get layerX(): number {
+    return this.pageX;
+  }
+
+  get layerY(): number {
+    return this.pageY;
+  }
+
+  get fromElement(): EventTarget | null {
+    return this.type === "mouseout" ? this._internalTarget : this.relatedTarget;
+  }
+
+  get toElement(): EventTarget | null {
+    return this.type === "mouseout" ? this.relatedTarget : this._internalTarget;
   }
 
   get y(): number {
@@ -241,67 +351,157 @@ function mouseEventView(event: MouseEvent): { scrollX: number; scrollY: number }
 }
 
 export class DragEvent extends MouseEvent {
-  readonly dataTransfer: DataTransfer | null;
+  #dataTransfer: DataTransfer | null;
 
   constructor(type: string, init?: DragEventInit | null) {
     super(type, init);
     const options = init ?? ({} as DragEventInit);
-    this.dataTransfer = options.dataTransfer ?? null;
+    this.#dataTransfer = options.dataTransfer ?? null;
+  }
+
+  get dataTransfer(): DataTransfer | null {
+    return this.#dataTransfer;
   }
 }
 
 export class WheelEvent extends MouseEvent {
-  static readonly DOM_DELTA_PIXEL = 0;
-  static readonly DOM_DELTA_LINE = 1;
-  static readonly DOM_DELTA_PAGE = 2;
+  // Constants, defined on the constructor and the prototype below as in WebIDL.
+  declare static readonly DOM_DELTA_PIXEL: 0;
+  declare static readonly DOM_DELTA_LINE: 1;
+  declare static readonly DOM_DELTA_PAGE: 2;
+  declare readonly DOM_DELTA_PIXEL: 0;
+  declare readonly DOM_DELTA_LINE: 1;
+  declare readonly DOM_DELTA_PAGE: 2;
 
-  readonly DOM_DELTA_PIXEL = WheelEvent.DOM_DELTA_PIXEL;
-  readonly DOM_DELTA_LINE = WheelEvent.DOM_DELTA_LINE;
-  readonly DOM_DELTA_PAGE = WheelEvent.DOM_DELTA_PAGE;
-
-  readonly deltaMode: number;
-  readonly deltaX: number;
-  readonly deltaY: number;
-  readonly deltaZ: number;
+  #deltaMode: number;
+  #deltaX: number;
+  #deltaY: number;
+  #deltaZ: number;
 
   constructor(type: string, init?: WheelEventInit | null) {
     super(type, init);
     const options = init ?? ({} as WheelEventInit);
-    this.deltaX = options.deltaX ?? 0;
-    this.deltaY = options.deltaY ?? 0;
-    this.deltaZ = options.deltaZ ?? 0;
-    this.deltaMode = options.deltaMode ?? WheelEvent.DOM_DELTA_PIXEL;
+    this.#deltaX = Number(options.deltaX ?? 0);
+    this.#deltaY = Number(options.deltaY ?? 0);
+    this.#deltaZ = Number(options.deltaZ ?? 0);
+    this.#deltaMode = Number(options.deltaMode ?? 0) >>> 0;
+  }
+
+  get deltaMode(): number {
+    return this.#deltaMode;
+  }
+
+  get deltaX(): number {
+    return this.#deltaX;
+  }
+
+  get deltaY(): number {
+    return this.#deltaY;
+  }
+
+  get deltaZ(): number {
+    return this.#deltaZ;
+  }
+
+  // The legacy mousewheel deltas, as Chromium derives them: the opposite of the deltas.
+  get wheelDeltaX(): number {
+    return Math.trunc(-this.deltaX) | 0;
+  }
+
+  get wheelDeltaY(): number {
+    return Math.trunc(-this.deltaY) | 0;
+  }
+
+  get wheelDelta(): number {
+    return this.wheelDeltaY || this.wheelDeltaX;
   }
 }
 
 export class PointerEvent extends MouseEvent {
-  readonly height: number;
-  readonly isPrimary: boolean;
-  readonly pointerId: number;
-  readonly pointerType: string;
-  readonly pressure: number;
-  readonly tangentialPressure: number;
-  readonly tiltX: number;
-  readonly tiltY: number;
-  readonly twist: number;
-  readonly width: number;
+  #height: number;
+  #isPrimary: boolean;
+  #pointerId: number;
+  #pointerType: string;
+  #pressure: number;
+  #tangentialPressure: number;
+  #tiltX: number;
+  #tiltY: number;
+  #twist: number;
+  #width: number;
 
   constructor(type: string, init?: PointerEventInit | null) {
     super(type, init);
     const options = init ?? ({} as PointerEventInit);
-    this.height = options.height ?? 1;
-    this.isPrimary = options.isPrimary ?? false;
-    this.pointerId = options.pointerId ?? 0;
-    this.pointerType = options.pointerType ?? "";
-    this.pressure = options.pressure ?? 0;
-    this.tangentialPressure = options.tangentialPressure ?? 0;
-    this.tiltX = options.tiltX ?? 0;
-    this.tiltY = options.tiltY ?? 0;
-    this.twist = options.twist ?? 0;
-    this.width = options.width ?? 1;
+    this.#height = Number(options.height ?? 1);
+    this.#isPrimary = Boolean(options.isPrimary);
+    this.#pointerId = Number(options.pointerId ?? 0) | 0;
+    this.#pointerType = String(options.pointerType ?? "");
+    this.#pressure = Math.fround(Number(options.pressure ?? 0));
+    this.#tangentialPressure = Math.fround(Number(options.tangentialPressure ?? 0));
+    this.#tiltX = Number(options.tiltX ?? 0) | 0;
+    this.#tiltY = Number(options.tiltY ?? 0) | 0;
+    this.#twist = Number(options.twist ?? 0) | 0;
+    this.#width = Number(options.width ?? 1);
+  }
+
+  get height(): number {
+    return this.#height;
+  }
+
+  get isPrimary(): boolean {
+    return this.#isPrimary;
+  }
+
+  get pointerId(): number {
+    return this.#pointerId;
+  }
+
+  get pointerType(): string {
+    return this.#pointerType;
+  }
+
+  get pressure(): number {
+    return this.#pressure;
+  }
+
+  get tangentialPressure(): number {
+    return this.#tangentialPressure;
+  }
+
+  get tiltX(): number {
+    return this.#tiltX;
+  }
+
+  get tiltY(): number {
+    return this.#tiltY;
+  }
+
+  get twist(): number {
+    return this.#twist;
+  }
+
+  get width(): number {
+    return this.#width;
   }
 
   /** A synthetic event has no coalesced or predicted events, as in Chromium. */
+  // Chromium's defaults for a pen held upright: the angles of a pointer with no tilt.
+  get altitudeAngle(): number {
+    return Math.PI / 2;
+  }
+
+  get azimuthAngle(): number {
+    return 0;
+  }
+
+  get persistentDeviceId(): number {
+    return 0;
+  }
+
+  override _fractionalCoordinates(): boolean {
+    return true;
+  }
+
   getCoalescedEvents(): PointerEvent[] {
     return [];
   }
@@ -316,33 +516,77 @@ export class KeyboardEvent extends UIEvent {
   declare static readonly DOM_KEY_LOCATION_LEFT: 1;
   declare static readonly DOM_KEY_LOCATION_RIGHT: 2;
   declare static readonly DOM_KEY_LOCATION_NUMPAD: 3;
-  readonly altKey: boolean;
-  readonly charCode: number;
-  readonly code: string;
-  readonly ctrlKey: boolean;
-  readonly isComposing: boolean;
-  readonly key: string;
-  readonly keyCode: number;
-  readonly location: number;
-  readonly metaKey: boolean;
-  readonly repeat: boolean;
-  readonly shiftKey: boolean;
+  #altKey: boolean;
+  #charCode: number;
+  #code: string;
+  #ctrlKey: boolean;
+  #isComposing: boolean;
+  #key: string;
+  #keyCode: number;
+  #location: number;
+  #metaKey: boolean;
+  #repeat: boolean;
+  #shiftKey: boolean;
 
   constructor(type: string, init?: KeyboardEventInit | null) {
     super(type, init);
     const options = init ?? ({} as KeyboardEventInit);
-    this.altKey = options.altKey ?? false;
-    this.charCode = options.charCode ?? 0;
-    this.code = options.code ?? "";
-    this.ctrlKey = options.ctrlKey ?? false;
-    this.isComposing = options.isComposing ?? false;
-    this.key = options.key ?? "";
-    this.keyCode = options.keyCode ?? 0;
-    this.location = options.location ?? 0;
-    this.metaKey = options.metaKey ?? false;
-    this.repeat = options.repeat ?? false;
-    this.shiftKey = options.shiftKey ?? false;
+    this.#altKey = Boolean(options.altKey);
+    this.#charCode = Number(options.charCode ?? 0) >>> 0;
+    this.#code = String(options.code ?? "");
+    this.#ctrlKey = Boolean(options.ctrlKey);
+    this.#isComposing = Boolean(options.isComposing);
+    this.#key = String(options.key ?? "");
+    this.#keyCode = Number(options.keyCode ?? 0) >>> 0;
+    this.#location = Number(options.location ?? 0) >>> 0;
+    this.#metaKey = Boolean(options.metaKey);
+    this.#repeat = Boolean(options.repeat);
+    this.#shiftKey = Boolean(options.shiftKey);
     recordExtraModifiers(this, options as Record<string, unknown>);
+  }
+
+  get altKey(): boolean {
+    return this.#altKey;
+  }
+
+  get charCode(): number {
+    return this.#charCode;
+  }
+
+  get code(): string {
+    return this.#code;
+  }
+
+  get ctrlKey(): boolean {
+    return this.#ctrlKey;
+  }
+
+  get isComposing(): boolean {
+    return this.#isComposing;
+  }
+
+  get key(): string {
+    return this.#key;
+  }
+
+  get keyCode(): number {
+    return this.#keyCode;
+  }
+
+  get location(): number {
+    return this.#location;
+  }
+
+  get metaKey(): boolean {
+    return this.#metaKey;
+  }
+
+  get repeat(): boolean {
+    return this.#repeat;
+  }
+
+  get shiftKey(): boolean {
+    return this.#shiftKey;
   }
 
   initKeyboardEvent(
@@ -362,13 +606,12 @@ export class KeyboardEvent extends UIEvent {
       return;
     }
     this.initUIEvent(type, bubbles, cancelable, view, 0);
-    const self = this as Mutable<KeyboardEvent>;
-    self.key = String(key);
-    self.location = Number(location) >>> 0;
-    self.ctrlKey = Boolean(ctrlKey);
-    self.altKey = Boolean(altKey);
-    self.shiftKey = Boolean(shiftKey);
-    self.metaKey = Boolean(metaKey);
+    this.#key = String(key);
+    this.#location = Number(location) >>> 0;
+    this.#ctrlKey = Boolean(ctrlKey);
+    this.#altKey = Boolean(altKey);
+    this.#shiftKey = Boolean(shiftKey);
+    this.#metaKey = Boolean(metaKey);
   }
 
   getModifierState(keyArg: string): boolean {
@@ -388,19 +631,49 @@ for (const [name, value] of [
   Object.defineProperty(KeyboardEvent.prototype, name, { enumerable: true, value });
 }
 
+for (const [name, value] of [
+  ["DOM_DELTA_PIXEL", 0],
+  ["DOM_DELTA_LINE", 1],
+  ["DOM_DELTA_PAGE", 2]
+] as const) {
+  Object.defineProperty(WheelEvent, name, { enumerable: true, value });
+  Object.defineProperty(WheelEvent.prototype, name, { enumerable: true, value });
+}
+
 export class InputEvent extends UIEvent {
-  readonly data: string | null;
-  readonly dataTransfer: unknown | null;
-  readonly inputType: string;
-  readonly isComposing: boolean;
+  #data: string | null;
+  #dataTransfer: unknown | null;
+  #inputType: string;
+  #isComposing: boolean;
 
   constructor(type: string, init?: InputEventInit | null) {
     super(type, init);
     const options = init ?? ({} as InputEventInit);
-    this.data = options.data ?? null;
-    this.dataTransfer = options.dataTransfer ?? null;
-    this.inputType = options.inputType ?? "";
-    this.isComposing = options.isComposing ?? false;
+    this.#data = options.data == null ? null : String(options.data);
+    this.#dataTransfer = options.dataTransfer ?? null;
+    this.#inputType = String(options.inputType ?? "");
+    this.#isComposing = Boolean(options.isComposing);
+  }
+
+  get data(): string | null {
+    return this.#data;
+  }
+
+  get dataTransfer(): unknown | null {
+    return this.#dataTransfer;
+  }
+
+  get inputType(): string {
+    return this.#inputType;
+  }
+
+  get isComposing(): boolean {
+    return this.#isComposing;
+  }
+
+  /** A synthetic event targets no ranges, as in Chromium. */
+  getTargetRanges(): StaticRange[] {
+    return [];
   }
 }
 
@@ -434,26 +707,42 @@ export class FocusEvent extends UIEvent {
 }
 
 export class ProgressEvent extends Event {
-  readonly lengthComputable: boolean;
-  readonly loaded: number;
-  readonly total: number;
+  #lengthComputable: boolean;
+  #loaded: number;
+  #total: number;
 
   constructor(type: string, init?: ProgressEventInit | null) {
     super(type, init);
     const options = init ?? ({} as ProgressEventInit);
-    this.lengthComputable = options.lengthComputable ?? false;
-    this.loaded = options.loaded ?? 0;
-    this.total = options.total ?? 0;
+    this.#lengthComputable = Boolean(options.lengthComputable);
+    this.#loaded = Number(options.loaded ?? 0);
+    this.#total = Number(options.total ?? 0);
+  }
+
+  get lengthComputable(): boolean {
+    return this.#lengthComputable;
+  }
+
+  get loaded(): number {
+    return this.#loaded;
+  }
+
+  get total(): number {
+    return this.#total;
   }
 }
 
 export class SubmitEvent extends Event {
-  readonly submitter: HTMLElement | null;
+  #submitter: HTMLElement | null;
 
   constructor(type: string, init?: SubmitEventInit | null) {
     super(type, init);
     const options = init ?? ({} as SubmitEventInit);
-    this.submitter = options.submitter ?? null;
+    this.#submitter = options.submitter ?? null;
+  }
+
+  get submitter(): HTMLElement | null {
+    return this.#submitter;
   }
 }
 
@@ -463,7 +752,7 @@ export interface FormDataEventInit extends EventInit {
 
 /** The event a form fires while it constructs its entry list, with the FormData being built. */
 export class FormDataEvent extends Event {
-  readonly formData: FormData;
+  #formData: FormData;
 
   constructor(type: string, init: FormDataEventInit) {
     if (arguments.length < 2) {
@@ -483,17 +772,25 @@ export class FormDataEvent extends Event {
       );
     }
     super(type, init);
-    this.formData = formData;
+    this.#formData = formData;
+  }
+
+  get formData(): FormData {
+    return this.#formData;
   }
 }
 
 export class ClipboardEvent extends Event {
-  readonly clipboardData: DataTransfer | null;
+  #clipboardData: DataTransfer | null;
 
   constructor(type: string, init?: ClipboardEventInit | null) {
     super(type, init);
     const options = init ?? ({} as ClipboardEventInit);
-    this.clipboardData = options.clipboardData ?? null;
+    this.#clipboardData = options.clipboardData ?? null;
+  }
+
+  get clipboardData(): DataTransfer | null {
+    return this.#clipboardData;
   }
 }
 
@@ -506,20 +803,40 @@ export class MutationEvent extends Event {
   readonly ADDITION = MutationEvent.ADDITION;
   readonly REMOVAL = MutationEvent.REMOVAL;
 
-  readonly attrChange: number;
-  readonly attrName: string;
-  readonly newValue: string;
-  readonly prevValue: string;
-  readonly relatedNode: EventTarget | null;
+  #attrChange: number;
+  #attrName: string;
+  #newValue: string;
+  #prevValue: string;
+  #relatedNode: EventTarget | null;
 
   constructor(type: string, init?: MutationEventInit | null) {
     super(type, init);
     const options = init ?? ({} as MutationEventInit);
-    this.relatedNode = options.relatedNode ?? null;
-    this.prevValue = options.prevValue ?? "";
-    this.newValue = options.newValue ?? "";
-    this.attrName = options.attrName ?? "";
-    this.attrChange = options.attrChange ?? 0;
+    this.#relatedNode = options.relatedNode ?? null;
+    this.#prevValue = String(options.prevValue ?? "");
+    this.#newValue = String(options.newValue ?? "");
+    this.#attrName = String(options.attrName ?? "");
+    this.#attrChange = Number(options.attrChange ?? 0) & 0xffff;
+  }
+
+  get attrChange(): number {
+    return this.#attrChange;
+  }
+
+  get attrName(): string {
+    return this.#attrName;
+  }
+
+  get newValue(): string {
+    return this.#newValue;
+  }
+
+  get prevValue(): string {
+    return this.#prevValue;
+  }
+
+  get relatedNode(): EventTarget | null {
+    return this.#relatedNode;
   }
 
   initMutationEvent(
@@ -533,21 +850,25 @@ export class MutationEvent extends Event {
     attrChange = 0
   ): void {
     this.initEvent(type, bubbles, cancelable);
-    defineReadonlyValue(this, "relatedNode", relatedNode);
-    defineReadonlyValue(this, "prevValue", String(prevValue));
-    defineReadonlyValue(this, "newValue", String(newValue));
-    defineReadonlyValue(this, "attrName", String(attrName));
-    defineReadonlyValue(this, "attrChange", Number(attrChange));
+    this.#relatedNode = relatedNode;
+    this.#prevValue = String(prevValue);
+    this.#newValue = String(newValue);
+    this.#attrName = String(attrName);
+    this.#attrChange = Number(attrChange);
   }
 }
 
 export class TextEvent extends UIEvent {
-  readonly data: string;
+  #data: string;
 
   constructor(type: string, init?: TextEventInit | null) {
     super(type, init);
     const options = init ?? ({} as TextEventInit);
-    this.data = options.data ?? "";
+    this.#data = String(options.data ?? "");
+  }
+
+  get data(): string {
+    return this.#data;
   }
 
   initTextEvent(
@@ -557,47 +878,62 @@ export class TextEvent extends UIEvent {
     view: Window | null = null,
     data = ""
   ): void {
-    this.initEvent(type, bubbles, cancelable);
-    defineReadonlyValue(this, "view", view);
-    defineReadonlyValue(this, "data", String(data));
+    this.initUIEvent(type, bubbles, cancelable, view, 0);
+    this.#data = String(data);
   }
 }
 
 export class TimeEvent extends Event {
-  readonly detail: number;
-  readonly view: Window | null;
+  #detail: number;
+  #view: Window | null;
 
   constructor(type: string, init?: TimeEventInit | null) {
     super(type, init);
     const options = init ?? ({} as TimeEventInit);
-    this.view = options.view ?? null;
-    this.detail = options.detail ?? 0;
+    this.#view = options.view ?? null;
+    this.#detail = Number(options.detail ?? 0) | 0;
+  }
+
+  get detail(): number {
+    return this.#detail;
+  }
+
+  get view(): Window | null {
+    return this.#view;
   }
 
   initTimeEvent(type: string, view: Window | null = null, detail = 0): void {
     this.initEvent(type, false, false);
-    defineReadonlyValue(this, "view", view);
-    defineReadonlyValue(this, "detail", Number(detail));
+    this.#view = view;
+    this.#detail = Number(detail);
   }
 }
 
 export class TrackEvent extends Event {
-  readonly track: unknown | null;
+  #track: unknown | null;
 
   constructor(type: string, init?: TrackEventInit | null) {
     super(type, init);
     const options = init ?? ({} as TrackEventInit);
-    this.track = options.track ?? null;
+    this.#track = options.track ?? null;
+  }
+
+  get track(): unknown | null {
+    return this.#track;
   }
 }
 
 export class WebGLContextEvent extends Event {
-  readonly statusMessage: string;
+  #statusMessage: string;
 
   constructor(type: string, init?: WebGLContextEventInit | null) {
     super(type, init);
     const options = init ?? ({} as WebGLContextEventInit);
-    this.statusMessage = options.statusMessage ?? "";
+    this.#statusMessage = String(options.statusMessage ?? "");
+  }
+
+  get statusMessage(): string {
+    return this.#statusMessage;
   }
 }
 
@@ -632,25 +968,53 @@ export class Touch {
 }
 
 export class TouchEvent extends UIEvent {
-  readonly altKey: boolean;
-  readonly changedTouches: TouchList<Touch>;
-  readonly ctrlKey: boolean;
-  readonly metaKey: boolean;
-  readonly shiftKey: boolean;
-  readonly targetTouches: TouchList<Touch>;
-  readonly touches: TouchList<Touch>;
+  #altKey: boolean;
+  #changedTouches: TouchList<Touch>;
+  #ctrlKey: boolean;
+  #metaKey: boolean;
+  #shiftKey: boolean;
+  #targetTouches: TouchList<Touch>;
+  #touches: TouchList<Touch>;
 
   constructor(type: string, init?: TouchEventInit | null) {
     super(type, init);
     const options = init ?? ({} as TouchEventInit);
-    this.altKey = options.altKey ?? false;
-    this.changedTouches = new TouchList(ILLEGAL_CONSTRUCTOR_SYMBOL, options.changedTouches ?? []);
-    this.ctrlKey = options.ctrlKey ?? false;
-    this.metaKey = options.metaKey ?? false;
-    this.shiftKey = options.shiftKey ?? false;
-    this.targetTouches = new TouchList(ILLEGAL_CONSTRUCTOR_SYMBOL, options.targetTouches ?? []);
-    this.touches = new TouchList(ILLEGAL_CONSTRUCTOR_SYMBOL, options.touches ?? []);
+    this.#altKey = Boolean(options.altKey);
+    this.#changedTouches = new TouchList(ILLEGAL_CONSTRUCTOR_SYMBOL, options.changedTouches ?? []);
+    this.#ctrlKey = Boolean(options.ctrlKey);
+    this.#metaKey = Boolean(options.metaKey);
+    this.#shiftKey = Boolean(options.shiftKey);
+    this.#targetTouches = new TouchList(ILLEGAL_CONSTRUCTOR_SYMBOL, options.targetTouches ?? []);
+    this.#touches = new TouchList(ILLEGAL_CONSTRUCTOR_SYMBOL, options.touches ?? []);
     recordExtraModifiers(this, options as Record<string, unknown>);
+  }
+
+  get altKey(): boolean {
+    return this.#altKey;
+  }
+
+  get changedTouches(): TouchList<Touch> {
+    return this.#changedTouches;
+  }
+
+  get ctrlKey(): boolean {
+    return this.#ctrlKey;
+  }
+
+  get metaKey(): boolean {
+    return this.#metaKey;
+  }
+
+  get shiftKey(): boolean {
+    return this.#shiftKey;
+  }
+
+  get targetTouches(): TouchList<Touch> {
+    return this.#targetTouches;
+  }
+
+  get touches(): TouchList<Touch> {
+    return this.#touches;
   }
 
   getModifierState(keyArg: string): boolean {
