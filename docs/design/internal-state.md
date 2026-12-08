@@ -38,6 +38,14 @@ them; they cost the same as the getters they replace (one monomorphic prototype 
   because element classes implement activation behavior in `dispatchEvent` overrides; a
   page that replaces `dispatchEvent` sees those events. Label activation already calls
   `HTMLElement.prototype.dispatchEvent` directly.
+- An `on*` content attribute's handler is read through `getAttributeNSOf` (the attribute without a namespace). It is compiled
+  once per attribute value, as `function onclick(event) { ... }` (`evt` for SVG
+  elements) with the element, its form owner, its document and the window in scope; a
+  syntax error is reported to the window and leaves no handler. Parsed attributes don't
+  pass through JavaScript, so the runtime notices an attribute change lazily: a property
+  handler records the attribute's value when it is set, and a different value later
+  (set or removed) replaces it, as the HTML Standard's attribute change steps do. Setting
+  the attribute again to the value it had is not noticed.
 - A `once` listener is removed through the target's `removeEventListener`, so that
   `MediaQueryList` can stop watching resizes.
 - Reads of tree and naming properties (`parentElement`, `localName`, `namespaceURI`,

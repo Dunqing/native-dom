@@ -2258,6 +2258,46 @@
       "file": "packages/happy-dom/test/nodes/html-element/HTMLElement.test.ts",
       "test": "HTMLElement [PropertySymbol.connectNode]() Waits for a custom element to be defined and replace it when it's connected to document",
       "reason": "Reads happy-dom's internal list of elements waiting for their definition (PropertySymbol.callbacks). native-dom keeps no such list: it held every undefined element a replace-all removed, and define() finds its candidates in the store instead; the upgrade the test checks still happens."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-element/HTMLElement.test.ts",
+      "test": "HTMLElement set ontouchcancel() Sets the event listener.",
+      "reason": "Desktop Chromium exposes no ontouch* handlers (checked in Chromium 158), so dispatch doesn't run an expando of that name; happy-dom does."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-element/HTMLElement.test.ts",
+      "test": "HTMLElement set ontouchend() Sets the event listener.",
+      "reason": "Desktop Chromium exposes no ontouch* handlers (checked in Chromium 158), so dispatch doesn't run an expando of that name; happy-dom does."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/document/Document.test.ts",
+      "test": "Document set onwebkitanimationend() Sets the event listener.",
+      "reason": "The handler listens for the camel-cased type (webkitAnimationEnd), not the lowercase type the test dispatches, as in Chromium 158; happy-dom runs it for the lowercase type."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/document/Document.test.ts",
+      "test": "Document set onwebkitanimationiteration() Sets the event listener.",
+      "reason": "The handler listens for the camel-cased type (webkitAnimationEnd), not the lowercase type the test dispatches, as in Chromium 158; happy-dom runs it for the lowercase type."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-element/HTMLElement.test.ts",
+      "test": "HTMLElement set ontouchmove() Sets the event listener.",
+      "reason": "Desktop Chromium exposes no ontouch* handlers (checked in Chromium 158), so dispatch doesn't run an expando of that name; happy-dom does."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-element/HTMLElement.test.ts",
+      "test": "HTMLElement set ontouchstart() Sets the event listener.",
+      "reason": "Desktop Chromium exposes no ontouch* handlers (checked in Chromium 158), so dispatch doesn't run an expando of that name; happy-dom does."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/document/Document.test.ts",
+      "test": "Document set onwebkitanimationstart() Sets the event listener.",
+      "reason": "The handler listens for the camel-cased type (webkitAnimationStart), not the lowercase type the test dispatches, as in Chromium 158; happy-dom runs it for the lowercase type."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/document/Document.test.ts",
+      "test": "Document set onwebkittransitionend() Sets the event listener.",
+      "reason": "The handler listens for the camel-cased type (webkitTransitionEnd), not the lowercase type the test dispatches, as in Chromium 158; happy-dom runs it for the lowercase type."
     }
   ],
   "knownGaps": [

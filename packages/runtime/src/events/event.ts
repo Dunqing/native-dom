@@ -1,3 +1,4 @@
+import { getAttributeNSOf } from "../attribute-access.js";
 import { DOMException } from "../errors.js";
 import { happyDOMApiOf } from "../internal-symbols.js";
 import type { Window } from "../index.js";
@@ -636,9 +637,14 @@ let hasForeignEventListeners = false;
 const LONG_LISTENER_LIST = 32;
 const longListenerLists = new WeakSet<ListenerRecord[]>();
 const longListCallbacks = new WeakSet<object>();
+/**
+ * A content attribute's compiled handler, per target and event type: compiled once per
+ * attribute value (`source`), and checked against the attribute only after a mutation
+ * (`version`).
+ */
 const attributeEventHandlerCache = new WeakMap<
   EventTarget,
-  Map<string, { handler: EventHandler | null; version: number }>
+  Map<string, { handler: EventHandler | null; source: string | null; version: number }>
 >();
 // Desktop Chromium (checked in Chromium 158) exposes no ontouch* handlers: it adds them only
 // with touch input ("expose legacy touch event APIs"), and document.createEvent("TouchEvent")
@@ -789,7 +795,18 @@ const eventHandlerAttributes = [
   "webglcontextrestored",
   "wheel"
 ] as const;
-const eventHandlers = new WeakMap<EventTarget, Map<string, EventHandler | null>>();
+/**
+ * The handlers set through `on*` properties, per target and event type, with the content
+ * attribute's value when the property was set (`attribute`, null when it had none) and the
+ * document's mutation version since which it is known unchanged (`version`): a later
+ * attribute change replaces the handler, as in the HTML Standard.
+ */
+const eventHandlers = new WeakMap<
+  EventTarget,
+  Map<string, { handler: EventHandler | null; attribute: string | null; version: number }>
+>();
+/** The event types some interface has an `on*` handler for (`defineEventHandlerAttributes`). */
+const eventHandlerTypes = new Set<string>();
 // The prefixed handlers listen for camel-cased event types (the HTML Standard's event handler
 // event types), unlike their lowercase attribute names.
 const legacyHandlerEventTypes: Record<string, string> = {
@@ -842,8 +859,10 @@ type EventTargetWithAttributeHandler = EventTarget & {
   _document?: { _mayHaveEventHandlerAttribute(target: object | null): boolean };
   document?: { defaultView?: unknown };
   getAttribute?: (name: string) => string | null;
+  localName?: string;
+  namespaceURI?: string | null;
   ownerDocument?: { defaultView?: unknown };
-  window?: unknown;
+  window?: object;
 };
 
 // The names of the EventTarget interfaces a window exposes, which EventTarget's
@@ -1187,9 +1206,7 @@ export class EventTarget {
       !event._immediatePropagationStopped &&
       this.constructor !== EventTarget
     ) {
-      const handler = (this as Record<string, unknown>)[
-        eventHandlerPropertyName(event._internalType)
-      ];
+      const handler = handlerOutsideSlot(this, event._internalType);
       if (typeof handler === "function") {
         ranAttributeHandler = true;
         try {
@@ -1234,8 +1251,7 @@ function invokeLegacyType(target: EventTarget, event: Event, capture: boolean): 
   if (
     capture &&
     target.constructor !== EventTarget &&
-    typeof (target as unknown as Record<string, unknown>)[eventHandlerPropertyName(type)] ===
-      "function"
+    typeof handlerOutsideSlot(target, type) === "function"
   ) {
     return;
   }
@@ -1245,6 +1261,22 @@ function invokeLegacyType(target: EventTarget, event: Event, capture: boolean): 
   } finally {
     event._setType(type);
   }
+}
+
+/**
+ * The handler of `target` for `type` that has no slot among its listeners. A node's
+ * property handler always has one, so for a node only a content attribute's can be
+ * outside it, and no `on*` getter runs (Chromium reads its own handler); other targets
+ * (MediaQueryList's onchange) answer through their property.
+ */
+function handlerOutsideSlot(target: EventTarget, type: string): unknown {
+  const document = (target as EventTargetWithAttributeHandler)._document;
+  if (document !== undefined) {
+    return eventHandlerTypes.has(type) && document._mayHaveEventHandlerAttribute(target)
+      ? eventHandlerOf(target, type)
+      : null;
+  }
+  return (target as unknown as Record<string, unknown>)[eventHandlerPropertyName(type)];
 }
 
 function runEventHandler(target: EventTarget, event: Event, name: string): void {
@@ -1831,15 +1863,12 @@ export function defineEventHandlerAttributes(
 ): void {
   for (const attribute of attributes) {
     const type = legacyHandlerEventTypes[attribute] ?? attribute;
+    eventHandlerTypes.add(type);
     Object.defineProperty(prototype, `on${attribute}`, {
       configurable: true,
       enumerable: true,
       get(this: EventTarget): EventHandler | null {
-        const ownHandlers = eventHandlers.get(this);
-        if (ownHandlers?.has(type)) {
-          return ownHandlers.get(type) ?? null;
-        }
-        return attributeEventHandlerFor(this, type);
+        return eventHandlerOf(this, type);
       },
       set(this: EventTarget, value: unknown): void {
         let ownHandlers = eventHandlers.get(this);
@@ -1848,13 +1877,64 @@ export function defineEventHandlerAttributes(
           eventHandlers.set(this, ownHandlers);
         }
         const handler = typeof value === "function" ? (value as EventHandler) : null;
-        ownHandlers.set(type, handler);
+        const target = this as EventTargetWithAttributeHandler;
+        ownHandlers.set(type, {
+          handler,
+          attribute: eventHandlerAttributeValue(target, type),
+          version: mutationVersionForAttributeEventTarget(target)
+        });
         if (this.constructor !== EventTarget) {
           updateEventHandlerSlot(this, type, handler !== null);
         }
       }
     });
   }
+}
+
+/**
+ * The event handler of `target` for `type`, as its `on*` property returns it: the one a
+ * property set, unless the content attribute changed since, then the attribute's.
+ */
+function eventHandlerOf(target: EventTarget, type: string): EventHandler | null {
+  const ownHandlers = eventHandlers.get(target);
+  const own = ownHandlers?.get(type);
+  if (own === undefined) {
+    return attributeEventHandlerFor(target, type);
+  }
+  const withAttribute = target as EventTargetWithAttributeHandler;
+  const version = mutationVersionForAttributeEventTarget(withAttribute);
+  if (version === own.version && version !== -1) {
+    return own.handler;
+  }
+  const attribute = eventHandlerAttributeValue(withAttribute, type);
+  if (attribute === own.attribute) {
+    own.version = version;
+    return own.handler;
+  }
+  // The HTML Standard's attribute change steps: setting or removing the content attribute
+  // after the property replaces the handler (a removal deactivates it).
+  ownHandlers!.delete(type);
+  if (attribute === null && target.constructor !== EventTarget) {
+    updateEventHandlerSlot(target, type, false);
+  }
+  return attributeEventHandlerFor(target, type);
+}
+
+/** The `on*` content attribute's value for `type`, or null for none or a non-element. */
+function eventHandlerAttributeValue(
+  target: EventTargetWithAttributeHandler,
+  type: string
+): string | null {
+  if (
+    typeof target.getAttribute !== "function" ||
+    target._document?._mayHaveEventHandlerAttribute(target) === false
+  ) {
+    return null;
+  }
+  // Through Element's own method, not a page's override (docs/design/internal-state.md), and
+  // only the attribute without a namespace: a namespaced `onclick` is no handler.
+  const value = getAttributeNSOf(target, null, eventHandlerPropertyName(type));
+  return value === null || value === undefined ? null : String(value);
 }
 
 /**
@@ -1906,46 +1986,110 @@ defineEventHandlerAttributes(EventTarget.prototype, eventHandlerAttributes);
 function attributeEventHandlerFor(target: EventTarget, type: string): EventHandler | null {
   const withAttribute = target as EventTargetWithAttributeHandler;
   // Most documents have no `on*` attributes; skip the per-target attribute lookup then.
-  if (withAttribute._document?._mayHaveEventHandlerAttribute(target) === false) {
+  if (
+    typeof withAttribute.getAttribute !== "function" ||
+    withAttribute._document?._mayHaveEventHandlerAttribute(target) === false
+  ) {
     return null;
   }
   const version = mutationVersionForAttributeEventTarget(withAttribute);
   let cachedHandlers = attributeEventHandlerCache.get(target);
   const cached = cachedHandlers?.get(type);
-  if (cached?.version === version) {
+  if (cached !== undefined && cached.version === version && version !== -1) {
     return cached.handler;
   }
-  const source = withAttribute.getAttribute?.(eventHandlerPropertyName(type));
-  if (source === null || source === undefined) {
-    cachedHandlers ??= new Map();
-    cachedHandlers.set(type, { handler: null, version });
+  const source = eventHandlerAttributeValue(withAttribute, type);
+  if (cached !== undefined && cached.source === source) {
+    // Unchanged by the mutation: the same function, compiled once per value.
+    cached.version = version;
+    return cached.handler;
+  }
+  const handler =
+    source === null
+      ? null
+      : compileEventHandler(withAttribute, eventHandlerPropertyName(type), source);
+  if (cachedHandlers === undefined) {
+    cachedHandlers = new Map();
     attributeEventHandlerCache.set(target, cachedHandlers);
+  }
+  cachedHandlers.set(type, { handler, source, version });
+  return handler;
+}
+
+const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
+const HTML_NAMESPACE = "http://www.w3.org/1999/xhtml";
+// The elements whose form owner is in an event handler's scope (Chromium's
+// HTMLElement::formOwner for listed elements).
+const formOwnerScopeElements = new Set([
+  "button",
+  "fieldset",
+  "input",
+  "object",
+  "output",
+  "select",
+  "textarea"
+]);
+/** Each window's global scope for content attribute handlers (`windowScopeFor`). */
+const windowScopes = new WeakMap<object, object>();
+
+/**
+ * The HTML Standard's "getting the current value of the event handler" for a content
+ * attribute: a function named after the attribute, `function onclick(event) { ... }`, whose
+ * scope is the element, its form owner, its document and then the window. As in Chromium,
+ * an SVG element's handler names its parameter `evt`. A syntax error is reported to the
+ * window and leaves no handler.
+ */
+function compileEventHandler(
+  target: EventTargetWithAttributeHandler,
+  name: string,
+  source: string
+): EventHandler | null {
+  const document = (target.ownerDocument ?? target.document ?? null) as object | null;
+  const window = (document as { defaultView?: unknown } | null)?.defaultView ?? target.window;
+  const parameter = target.namespaceURI === SVG_NAMESPACE ? "evt" : "event";
+  const form =
+    target.namespaceURI === HTML_NAMESPACE &&
+    formOwnerScopeElements.has(target.localName ?? "") &&
+    (target as { form?: unknown }).form instanceof EventTarget
+      ? ((target as { form?: unknown }).form as object)
+      : null;
+  try {
+    // The source alone first, as a function body, so one that closes the function early is
+    // a syntax error rather than code around it.
+    globalThis.Function(parameter, source);
+    // Each scope's `with` is entered in its own function, which gets the remaining scopes
+    // as `this` rather than as a parameter that the handler could see.
+    const factory = globalThis.Function(
+      "windowScope",
+      "with (windowScope) return (function () {\n" +
+        "  with (this[0]) return (function () {\n" +
+        "    with (this[1]) return (function () {\n" +
+        `      with (this[2]) return function ${name}(${parameter}) {\n${source}\n};\n` +
+        "    }).call(this);\n" +
+        "  }).call(this);\n" +
+        "}).call(this);"
+    ) as (this: object[], windowScope: object) => EventHandler;
+    return factory.call([document ?? {}, form ?? {}, target], windowScopeFor(window ?? target));
+  } catch (error) {
+    reportException(target, error);
     return null;
   }
+}
 
-  const document = withAttribute.ownerDocument ?? withAttribute.document ?? null;
-  const window = document?.defaultView ?? withAttribute.window ?? target;
-  const callback = globalThis.Function("scope", `with (scope) { ${String(source)}\n }`) as (
-    scope: Record<PropertyKey, unknown>
-  ) => unknown;
-
-  const handler = function eventHandler(this: EventTarget, event: Event): unknown {
-    const scope = new Proxy(Object.create(null) as Record<PropertyKey, unknown>, {
+/**
+ * The outermost scope of a window's content attribute handlers: every name resolves on the
+ * window, and assignments to undeclared names create window properties.
+ */
+function windowScopeFor(window: object): object {
+  let scope = windowScopes.get(window);
+  if (scope === undefined) {
+    scope = new Proxy(Object.create(null) as Record<PropertyKey, unknown>, {
       has() {
         return true;
       },
       get(_target, property) {
         if (property === Symbol.unscopables) {
           return undefined;
-        }
-        if (property === "event") {
-          return event;
-        }
-        if (property === "window") {
-          return window;
-        }
-        if (property === "document") {
-          return document;
         }
         return (window as Record<PropertyKey, unknown>)[property];
       },
@@ -1954,12 +2098,9 @@ function attributeEventHandlerFor(target: EventTarget, type: string): EventHandl
         return true;
       }
     });
-    return callback.call(this, scope);
-  };
-  cachedHandlers ??= new Map();
-  cachedHandlers.set(type, { handler, version });
-  attributeEventHandlerCache.set(target, cachedHandlers);
-  return handler;
+    windowScopes.set(window, scope);
+  }
+  return scope;
 }
 
 function mutationVersionForAttributeEventTarget(target: EventTargetWithAttributeHandler): number {

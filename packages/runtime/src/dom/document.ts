@@ -3522,8 +3522,13 @@ export class Document extends Node {
 
 export const HTMLDocument = Document;
 export const XMLDocument = Document;
+// Chromium 158's Document handlers beyond GlobalEventHandlers (freeze and resume from Page
+// Lifecycle, prerenderingchange from Prerendering).
 defineEventHandlerAttributes(Document.prototype, [
+  "freeze",
   "pointerlockchange",
   "pointerlockerror",
-  "readystatechange"
+  "prerenderingchange",
+  "readystatechange",
+  "resume"
 ]);

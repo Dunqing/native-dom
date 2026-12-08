@@ -999,3 +999,103 @@ it("tags a subclass of EventTarget with the interface it extends", () => {
   ).toEqual(["[object Document]", "[object DocumentFragment]", "[object Node]"]);
   window.close();
 });
+
+it("compiles a handler content attribute once per value, with Chromium's scope", () => {
+  const window = new Window(
+    "<form id=f><input id=txt name=txt value=v></form><button id=b onclick='return 1'>b</button>"
+  );
+  const document = window.document;
+  type WithHandler = { onclick: ((event: unknown) => unknown) | null };
+  const button = document.getElementById("b")! as unknown as WithHandler & Element;
+  const handler = button.onclick;
+  expect(String(handler)).toBe("function onclick(event) {\nreturn 1\n}");
+  document.body!.appendChild(document.createElement("i"));
+  expect(button.onclick).toBe(handler);
+  button.setAttribute("onclick", "return 1");
+  expect(button.onclick).toBe(handler);
+  button.setAttribute("onclick", "return 2");
+  expect(button.onclick).not.toBe(handler);
+
+  // The element, its form owner, then the document are in scope, before the window.
+  const state = window as Window & { result?: unknown[] };
+  const input = document.getElementById("txt")!;
+  input.setAttribute(
+    "onclick",
+    "result = [value, form.id, typeof getElementById, typeof event, this === txt]"
+  );
+  input.dispatchEvent(new window.MouseEvent("click") as unknown as NativeEvent);
+  expect(state.result).toEqual(["v", "f", "function", "object", true]);
+
+  // An SVG element's handler names its parameter evt.
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("onclick", "return evt.type");
+  expect(String((svg as unknown as WithHandler).onclick)).toBe(
+    "function onclick(evt) {\nreturn evt.type\n}"
+  );
+});
+
+it("reports a syntax error in a handler content attribute and leaves no handler", () => {
+  const window = new Window("<button id=b>b</button>");
+  const button = window.document.getElementById("b")! as unknown as Element & {
+    onclick: unknown;
+  };
+  const errors: string[] = [];
+  window.addEventListener("error", (event) => {
+    errors.push((event as unknown as { error: Error }).error.name);
+    event.preventDefault();
+  });
+  button.setAttribute("onclick", "this is not js (");
+  expect(button.onclick).toBeNull();
+  expect(errors).toEqual(["SyntaxError"]);
+  // A source that would close the function early is a syntax error too.
+  button.setAttribute("onclick", "}; (function () {");
+  expect(button.onclick).toBeNull();
+  expect(errors).toEqual(["SyntaxError", "SyntaxError"]);
+});
+
+it("lets a content attribute set after the property replace the handler", () => {
+  const window = new Window("<button id=b>b</button>");
+  const button = window.document.getElementById("b")! as unknown as Element & {
+    onclick: unknown;
+  };
+  const state = window as Window & { x?: number };
+  const calls: string[] = [];
+  button.onclick = () => calls.push("property");
+  button.setAttribute("onclick", "x = 1");
+  button.dispatchEvent(new window.MouseEvent("click") as unknown as NativeEvent);
+  expect([calls, state.x, typeof button.onclick]).toEqual([[], 1, "function"]);
+
+  // A namespaced onclick attribute is no handler attribute.
+  button.removeAttribute("onclick");
+  const property = () => calls.push("property");
+  button.onclick = property;
+  button.setAttributeNS("https://example.com/attributes", "onclick", "x = 2");
+  expect(button.onclick).toBe(property);
+  button.removeAttributeNS("https://example.com/attributes", "onclick");
+
+  // Removing the attribute removes the handler, whichever set it last.
+  button.setAttribute("onclick", "x = 3");
+  button.onclick = () => calls.push("again");
+  button.removeAttribute("onclick");
+  expect(button.onclick).toBeNull();
+  button.dispatchEvent(new window.MouseEvent("click") as unknown as NativeEvent);
+  expect(calls).toEqual([]);
+});
+
+it("runs only the handlers an interface defines, as Chromium 158", () => {
+  const window = new Window();
+  const document = window.document as unknown as Record<string, unknown> & {
+    dispatchEvent(event: unknown): boolean;
+  };
+  const calls: string[] = [];
+  document.onfreeze = () => calls.push("freeze");
+  document.onwebkitanimationend = () => calls.push("webkitAnimationEnd");
+  document.onexpando = () => calls.push("expando");
+  document.dispatchEvent(new window.Event("freeze"));
+  // A prefixed handler listens for its camel-cased type only.
+  document.dispatchEvent(new window.Event("webkitanimationend"));
+  document.dispatchEvent(new window.Event("webkitAnimationEnd"));
+  // An on* property no interface defines is an expando, not a handler.
+  document.dispatchEvent(new window.Event("expando"));
+  expect(calls).toEqual(["freeze", "webkitAnimationEnd"]);
+});
