@@ -271,52 +271,57 @@ jsdom also run tests that happy-dom's known failures skip. ariakit and nuxt-ui h
 jsdom setup.
 
 **Browser mode.** `@native-dom/vitest/browser` against the same project on Playwright's
-Chromium 158. Speed is Chromium's wall time over native-dom's, so above 1 means
-native-dom is faster. The first table runs the test files that pass under both, with
-`--maxWorkers=4`, one warmup and three rounds per side; every file passed in every
-native-dom run (Chromium failed 2 of bits-ui's 792 tests in one round).
+Chromium 158, measured at
+[`2ea2d75`](https://github.com/Dunqing/native-dom/commit/2ea2d75b07d5d100a5b2c7266a1ac8b885e24fe6)
+on 2026-12-09 on the same kind of container, with the release binding built with layout.
+Speed is Chromium's wall time over native-dom's, so above 1 means native-dom is faster.
+Peak memory is the PSS of the whole process tree, Chromium's processes included. Each
+number is a median over interleaved rounds, and a second install of the same build ran
+as the A/A control. Full data and method:
+[`research/browser-mode/data/2026-12-09-t520b-browser-2ea2d75`](https://github.com/Dunqing/native-dom/tree/research/browser-mode-on-native-dom/research/browser-mode/data/2026-12-09-t520b-browser-2ea2d75)
+on the research branch.
+
+The first table runs the test files that passed in every whole-project run under both,
+with `--maxWorkers=4`, one warmup and five rounds per side. Tests is the number that
+passed under native-dom, the same in every run; Chromium passed the same tests, except
+that it skips 3 more of base-ui-solid's and passes 1 more of Preact's. The A/A install's
+wall time was within 4.4% of the first's.
 
 | Project       | Tests | native-dom | Chromium | Speed | Peak PSS MB, native-dom / Chromium |
 | ------------- | ----: | ---------: | -------: | ----: | ---------------------------------- |
-| base-ui-solid |  4823 |    117.0 s |  110.2 s |  0.94 | 1287 / 2683                        |
-| bits-ui       |   792 |     27.7 s |   44.1 s |  1.59 | 1533 / 2067                        |
-| Bootstrap     |  1364 |      8.7 s |   10.6 s |  1.22 | 512 / 1103                         |
-| Preact        |   802 |     10.5 s |    9.6 s |  0.92 | 512 / 1016                         |
-| Umbraco.UI    |   197 |      4.9 s |    5.2 s |  1.06 | 484 / 1243                         |
-| Vuetify       |   576 |     35.1 s |   43.8 s |  1.25 | 1130 / 2415                        |
-| VueUse        |   719 |     17.4 s |   18.4 s |  1.06 | 411 / 1654                         |
+| base-ui-solid |  9697 |    136.3 s |  135.1 s |  0.99 | 2153 / 3281                        |
+| bits-ui       |  1271 |     24.2 s |   42.7 s |  1.76 | 1384 / 2247                        |
+| Bootstrap     |  1529 |      8.0 s |    9.2 s |  1.14 | 544 / 1175                         |
+| Preact        |  1485 |      8.5 s |    7.1 s |  0.83 | 667 / 1190                         |
+| Umbraco.UI    |  1122 |     11.4 s |    9.5 s |  0.83 | 661 / 1598                         |
+| Vuetify       |   688 |     29.3 s |   34.5 s |  1.18 | 1046 / 2501                        |
+| VueUse        |   738 |     12.1 s |   12.0 s |  0.99 | 456 / 1699                         |
 
-On these files native-dom uses a quarter to three quarters of Chromium's memory, at
-0.92–1.59x its speed.
+On these files native-dom is 0.83–1.76x Chromium's speed and uses 0.27 (VueUse) to 0.66
+(base-ui-solid) of its peak memory.
 
 The second table runs each whole browser project, including the files that fail under
-native-dom, with Vitest's default workers and two rounds per side without a warmup (the
-first round partly cold). Passed is the second round's count; the first differed by at
-most two tests.
+native-dom, with Vitest's default workers, one warmup and four rounds per side (eight for
+Bootstrap, Preact, Umbraco.UI and VueUse). Bootstrap leaves out `collapse.spec.js` in both
+modes (see [`packages/bench`](packages/bench/README.md#browser-mode-suites)). Passed gives
+the range over the rounds; bits-ui runs without retries, and some of its tests fail in
+some Chromium rounds. The A/A install's wall time was within 3.2% of the first's.
 
 | Project       | Tests | Passed, native-dom / Chromium | native-dom | Chromium | Speed | Peak PSS MB, native-dom / Chromium |
 | ------------- | ----: | ----------------------------- | ---------: | -------: | ----: | ---------------------------------- |
-| base-ui-solid | 10644 | 9949 / 10166                  |    304.1 s |  229.8 s |  0.76 | 2150 / 3005                        |
-| bits-ui¹      |  1620 | 1600 / 1616                   |     35.6 s |   59.9 s |  1.68 | 1978 / 3221                        |
-| Bootstrap     |  1707 | 1690 / 1707                   |     20.4 s |   21.8 s |  1.07 | 657 / 1234                         |
-| Preact        |  1497 | 1467 / 1486                   |     14.4 s |   11.9 s |  0.82 | 570 / 1020                         |
-| Umbraco.UI    |  1122 | 1072 / 1122                   |     23.5 s |   15.9 s |  0.68 | 667 / 1493                         |
-| Vuetify²      |  1491 | 1391 / 1461                   |    155.6 s |  149.4 s |  0.96 | 3169 / 4090                        |
-| VueUse        |   766 | 746 / 759                     |     23.6 s |   22.1 s |  0.94 | 527 / 1662                         |
+| base-ui-solid | 10644 | 10163 / 10164–10166           |    170.2 s |  168.1 s |  0.99 | 2265 / 3152                        |
+| bits-ui       |  1620 | 1609–1610 / 1615–1618         |     26.5 s |   45.2 s |  1.71 | 1551 / 2871                        |
+| Bootstrap     |  1664 | 1657 / 1664                   |     12.3 s |   15.1 s |  1.22 | 479 / 1156                         |
+| Preact        |  1497 | 1485 / 1486                   |      9.2 s |    6.7 s |  0.73 | 601 / 1126                         |
+| Umbraco.UI    |  1122 | 1122 / 1122                   |     12.5 s |    9.9 s |  0.79 | 591 / 1472                         |
+| Vuetify       |  1491 | 1432–1433 / 1461              |    107.8 s |  103.9 s |  0.96 | 2324 / 4299                        |
+| VueUse        |   766 | 749 / 759                     |     16.3 s |   14.8 s |  0.91 | 630 / 1600                         |
 
-¹ bits-ui is from a later rerun of `134257f` on another machine, with a warmup and the
-medians of four rounds per side ([t199's data](https://github.com/Dunqing/native-dom/tree/research/browser-mode-on-native-dom/research/browser-mode/data/2026-12-02-t199-bits-ui-whole)):
-the first run's 1.42x didn't reproduce; its first round was likely partly cold.
-
-² Since CSS `zoom` and CDP touch input landed, 1431 of Vuetify's 1491 tests pass (main
-`e5495283`, release `--features layout` binding); the row is `134257f`'s.
-
-On whole projects native-dom is 0.68–1.68x Chromium's speed and uses 0.32 (VueUse) to
-0.78 (Vuetify) of its peak memory. These runs isolate every file, which is most of a small
-file's time; with reused workers, native-dom ran the passing files of base-ui-solid,
-bits-ui and Vuetify 1.8–2.0x faster than Chromium, though only bits-ui passed the same
-tests on its whole project
-([reused workers in browser mode](packages/vitest/README.md#reused-workers-in-browser-mode)).
+On whole projects native-dom is 0.73–1.71x Chromium's speed and uses 0.39 (VueUse) to
+0.72 (base-ui-solid) of its peak memory. Peak memory varies between installs: the A/A
+install's differed from the first's by up to 125 MB (Umbraco.UI). These runs use
+Vitest's default isolation, a fresh worker for every file, which is most of a small
+file's time.
 
 **Web platform tests.** On the full selection in [`tests/compat/wpt`](tests/compat/wpt/README.md)
 (3,011 files), native-dom passes 111,043 of 126,684 subtests (87.7%) at `2ea2d75`, without
