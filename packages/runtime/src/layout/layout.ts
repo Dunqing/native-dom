@@ -921,7 +921,7 @@ export function lineMoveOf(
 }
 
 /** The document's scrollable overflow size, or undefined without native layout. */
-export function documentScrollSize(element: Element): [number, number] | undefined {
+function documentScrollSize(element: Element): [number, number] | undefined {
   const native = nativeFor(element);
   if (!native) {
     return undefined;
@@ -986,7 +986,7 @@ export function cssomScrollSize(
 }
 
 /** Chromium's pixel snapping of a size at an offset: round both edges. */
-export function snapSize(size: number, offset: number): number {
+function snapSize(size: number, offset: number): number {
   return Math.round(offset + size) - Math.round(offset);
 }
 
@@ -1215,7 +1215,7 @@ export function layoutClientSize(
     : snapSize(box.height - box.borderTop - box.borderBottom, box.y + box.borderTop);
 }
 
-export function layoutScrollSize(
+function layoutScrollSize(
   element: Element,
   box: LayoutBox | null,
   axis: "width" | "height"

@@ -192,10 +192,9 @@ export function unzoomScroll(value: number, zoom: number): number {
 }
 
 /** Where `element` is scrolling to: a running smooth scroll's end, or where it is. */
-export function scrollDestination(element: Element): [number, number] {
+function scrollDestination(element: Element): [number, number] {
   const window = windowOf(element);
   const running = window ? states.get(window)?.animations.get(element) : undefined;
-  const scrollable = element as unknown as Scrollable;
   return running ? [...running.to] : positionOf(element);
 }
 
@@ -489,7 +488,7 @@ export function flatParent(element: Element): Element | null {
 }
 
 /** The nearest ancestor scroll container of `element`, or the root element (the viewport). */
-export function nearestScrollContainer(element: Element): Element | null {
+function nearestScrollContainer(element: Element): Element | null {
   const root = element.ownerDocument?.documentElement ?? null;
   for (let ancestor = flatParent(element); ancestor; ancestor = flatParent(ancestor)) {
     if (ancestor === root || ancestor === element.ownerDocument?.body) {

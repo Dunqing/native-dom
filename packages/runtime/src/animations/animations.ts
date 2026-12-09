@@ -2066,7 +2066,7 @@ function queueReplacementCheck(document: object): void {
 }
 
 /** Runs the "remove replaced animations" step for the documents waiting for it. */
-export function runReplacementChecks(): void {
+function runReplacementChecks(): void {
   replacementTaskQueued = false;
   if (replacementChecks.size === 0) {
     return;
