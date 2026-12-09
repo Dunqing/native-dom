@@ -1,6 +1,6 @@
 {
   "id": "t520a-s3",
-  "status": "running",
+  "status": "done",
   "attempts": 1,
   "depends_on": [],
   "kind": "measurement",
