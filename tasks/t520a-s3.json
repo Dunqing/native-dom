@@ -9,5 +9,6 @@
   ],
   "brief": "User decision 2026-12-09 ~15:28, quoted: \"shard it\". Shard 3 of t520a (Node-mode benchmarks on pinned 2ea2d75): suites svelte, n8n, mattermost, using t520a's method and scripts (commit 7b1970fd on wip/perf-2-t520a, research/t520a/scripts/, plan-s3.txt) exactly as the t520a session described (steps in the worker prompt). No 134257f side. Push data to wip/perf-2-t520a-s3; message the t520a session (session_018ogydb3AAtCsr2ua7qpbLU) with branch, binding md5 and machine when done. No README or main changes; t520a merges.",
   "session": "session_018ogydZdHi9Ga5r2P3Fmr9q",
-  "wip_branch": "wip/perf-2-t520a-s3"
+  "wip_branch": "wip/perf-2-t520a-s3",
+  "archived": true
 }
