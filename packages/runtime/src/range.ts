@@ -215,7 +215,7 @@ export class Selection {
         "InvalidNodeTypeError"
       );
     }
-    if (offset > nodeLength(node)) {
+    if (offset > rangeNodeLength(node)) {
       throw new DOMException("Invalid range index.", "IndexSizeError");
     }
     if (!belongsToDocument(node, this.#ownerDocument)) {
@@ -268,7 +268,7 @@ export class Selection {
     const endIsAfterNode =
       compareBoundaryPointsPosition(
         { node: endNode, offset: endOffset },
-        { node, offset: nodeLength(node) }
+        { node, offset: rangeNodeLength(node) }
       ) === 1;
 
     return allowPartialContainment
@@ -325,7 +325,7 @@ export class Selection {
     assertSelectionNode(focusNode, "setBaseAndExtent", 3);
     anchorOffset = toUnsignedLong(anchorOffset);
     focusOffset = toUnsignedLong(focusOffset);
-    if (anchorOffset > nodeLength(anchorNode) || focusOffset > nodeLength(focusNode)) {
+    if (anchorOffset > rangeNodeLength(anchorNode) || focusOffset > rangeNodeLength(focusNode)) {
       throw new DOMException("Invalid anchor or focus offset.", "IndexSizeError");
     }
     if (
@@ -941,7 +941,7 @@ export class Range {
       replaceCharacterData(
         this.startContainer,
         this.startOffset,
-        nodeLength(this.startContainer) - this.startOffset,
+        rangeNodeLength(this.startContainer) - this.startOffset,
         ""
       );
     }
@@ -1025,8 +1025,8 @@ export class Range {
     node.parentNode?._removeChild(node);
 
     const newOffset =
-      (referenceNode ? nodeIndex(referenceNode) : nodeLength(parent)) +
-      (node.nodeType === DOCUMENT_FRAGMENT_NODE ? nodeLength(node) : 1);
+      (referenceNode ? nodeIndex(referenceNode) : rangeNodeLength(parent)) +
+      (node.nodeType === DOCUMENT_FRAGMENT_NODE ? rangeNodeLength(node) : 1);
 
     parent._insertBefore(node, referenceNode);
 
@@ -1193,7 +1193,7 @@ export class Range {
         replaceCharacterData(
           this.startContainer,
           this.startOffset,
-          nodeLength(this.startContainer) - this.startOffset,
+          rangeNodeLength(this.startContainer) - this.startOffset,
           ""
         );
       }
@@ -1206,7 +1206,7 @@ export class Range {
         this.startContainer,
         this.startOffset,
         firstPartialContainedChild,
-        nodeLength(firstPartialContainedChild)
+        rangeNodeLength(firstPartialContainedChild)
       );
       clone._appendChild(extract ? subRange.extractContents() : subRange.cloneContents());
     }
@@ -1268,16 +1268,8 @@ function rangeNodeLength(node: Node): number {
   return isCharacterData(node) ? (node.nodeValue ?? "").length : node.childNodes.length;
 }
 
-function nodeLength(node: Node): number {
-  return rangeNodeLength(node);
-}
-
 function nodeIndex(node: Node): number {
   return node.parentNode ? [...node.parentNode.childNodes].indexOf(node) : -1;
-}
-
-function rangeOwnerDocument(range: Range): Document | undefined {
-  return (range as unknown as Record<symbol, Document | undefined>)[ownerDocumentSymbol];
 }
 
 /**
@@ -1360,7 +1352,7 @@ function rescopePoint(
     const host = root.host;
     const parent = host.parentNode;
     if (!parent) {
-      return { node: host, offset: isEnd ? nodeLength(host) : 0 };
+      return { node: host, offset: isEnd ? rangeNodeLength(host) : 0 };
     }
     node = parent;
     offset = nodeIndex(host) + (isEnd ? 1 : 0);
@@ -1482,7 +1474,7 @@ function validateBoundaryPoint(node: Node, offset: number): void {
       "InvalidNodeTypeError"
     );
   }
-  if (offset > nodeLength(node)) {
+  if (offset > rangeNodeLength(node)) {
     throw new DOMException("Offset out of bound.", "IndexSizeError");
   }
 }
@@ -1498,16 +1490,13 @@ function isInclusiveAncestor(ancestorNode: Node | null, referenceNode: Node | nu
   return false;
 }
 
-function following(node: Node, root?: Node): Node | null {
+function following(node: Node): Node | null {
   if (node.firstChild) {
     return node.firstChild;
   }
 
   let current: Node | null = node;
   while (current) {
-    if (current === root) {
-      return null;
-    }
     if (current.nextSibling) {
       return current.nextSibling;
     }
@@ -1584,7 +1573,7 @@ function isContained(node: Node, range: Range): boolean {
       { node: range.startContainer, offset: range.startOffset }
     ) === 1 &&
     compareBoundaryPointsPosition(
-      { node, offset: nodeLength(node) },
+      { node, offset: rangeNodeLength(node) },
       { node: range.endContainer, offset: range.endOffset }
     ) === -1
   );

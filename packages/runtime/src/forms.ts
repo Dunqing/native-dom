@@ -956,18 +956,6 @@ export function formNamedGetterCount(): number {
   return formNamedGetters.size;
 }
 
-/** Whether `descriptor` is the accessor `syncFormNamedProperties` installs for `key`. */
-export function isFormNamedPropertyDescriptor(
-  key: PropertyKey,
-  descriptor: PropertyDescriptor
-): boolean {
-  return (
-    typeof key === "string" &&
-    descriptor.get !== undefined &&
-    descriptor.get === formNamedGetters.get(key)?.deref()
-  );
-}
-
 function wrappedControlNames(document: Document, ids: readonly NodeId[]): string[] {
   const names: string[] = [];
   for (const id of ids) {
@@ -1045,8 +1033,4 @@ function isDisabledOption(option: HTMLElement): boolean {
     parent.namespaceURI === HTML_NAMESPACE &&
     hasAttributeOf(parent, "disabled")
   );
-}
-
-export function formDataEntryFor(element: HTMLElement): [string, string | File] | null {
-  return formDataEntriesFor(element)[0] ?? null;
 }

@@ -130,7 +130,7 @@ export function inputValueAsNumber(type: string, value: string, element: HTMLEle
     case "datetime-local":
       return dateTimeLocalValueAsNumber(value);
     case "month":
-      return monthValueAsNumber(value);
+      return validMonthValueAsNumber(value);
     case "time":
       return timeValueAsNumber(value);
     case "week":
@@ -340,7 +340,7 @@ export function inputValueAsDate(type: string, value: string): Date | null {
       return Number.isNaN(number) ? null : new Date(number);
     }
     case "month": {
-      const number = monthValueAsNumber(value);
+      const number = validMonthValueAsNumber(value);
       if (Number.isNaN(number)) {
         return null;
       }
@@ -450,10 +450,6 @@ function dateTimeLocalValueAsNumber(value: string): number {
     Number(match[6] ?? 0),
     Number((match[7] ?? "").padEnd(3, "0"))
   );
-}
-
-function monthValueAsNumber(value: string): number {
-  return validMonthValueAsNumber(value);
 }
 
 function timeValueAsNumber(value: string): number {

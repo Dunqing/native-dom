@@ -657,14 +657,6 @@ export function documentActiveElement(element: Element): Element {
   return active;
 }
 
-export function parseReflectedInteger(value: string | null, fallback: number): number {
-  if (value === null) {
-    return fallback;
-  }
-  const parsed = Number.parseInt(value, 10);
-  return Number.isFinite(parsed) ? parsed : fallback;
-}
-
 export function isValidContentEditableValue(value: string): boolean {
   return value === "true" || value === "false" || value === "plaintext-only" || value === "inherit";
 }
@@ -779,11 +771,6 @@ function isInertElement(element: Element): boolean {
     current = current.parentElement;
   }
   return false;
-}
-
-export function normalizeReflectedInteger(value: unknown, fallback: number): number {
-  const parsed = Number(value);
-  return Number.isFinite(parsed) ? Math.trunc(parsed) : fallback;
 }
 
 export function isAttributeBackedInputType(type: string): boolean {
