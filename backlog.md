@@ -665,3 +665,7 @@ User: "i don't want to ship it since user can't migrate it with some reasons". P
 ## From the ecosystem WPT timeout fix (2ea2d75), 2026-12-09
 
 - 59 dom/events/non-cancelable-when-passive/* files run from document.body.onload, which never fires in native-dom (runtime gap; check whether <body>'s onload handler forwards to the window's load as in browsers). Plus custom-elements/pseudo-class-defined-customized-builtins registers no test before timing out.
+
+## Testing-library pre-bundling (t543 option B, t544): not doing — 2026-12-09
+
+User: "no, don't do this". Data: results/t543-a1.json (base-ui-solid -8..-12% wall, setup 328 -> 220 ms/file, PSS -8..-15%), prototype wip/perf-2-t543.

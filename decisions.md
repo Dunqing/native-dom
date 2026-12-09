@@ -599,3 +599,4 @@ The user, for the Fable review team and the fixes after it: "additions: i don't 
 - 2026-12-09 ~12:42 "Yes" to researching how testing libraries load in browser mode now: t543 research spike (code cache for Node-required externals vs loading them through Vite), prototype only, go/no-go for the user.
 
 - 2026-12-09 ~15:25 "automate it with an opt-out": nativeDomBrowser() pre-bundles the project's testing-library packages through Vite's client optimizer, as Chromium mode does by default (t544, from t543 option B); opt-out option; duplicate-instance check. Option A (CJS code cache) dropped.
+- 2026-12-09 ~15:30 testing-library pre-bundling (t544): "no, don't do this" after learning it bundles only a fixed list. Cancelled before landing; nativeDomBrowser() keeps loading node_modules through Node. Prototype and data stay on wip/perf-2-t543.

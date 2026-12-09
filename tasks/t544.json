@@ -1,6 +1,6 @@
 {
   "id": "t544",
-  "status": "running",
+  "status": "cancelled",
   "attempts": 1,
   "depends_on": [],
   "files": [
