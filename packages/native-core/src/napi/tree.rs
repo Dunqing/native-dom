@@ -4,7 +4,7 @@ use napi::bindgen_prelude::{Either, Result};
 use napi::Env;
 use napi_derive::napi;
 
-use crate::document::StoreError;
+use crate::document::{DocumentStore, StoreError};
 use crate::napi_helpers::{
     decode_node_id, encode_node_id, invalid_arg_error, to_napi_error, StrArg,
 };
@@ -19,6 +19,21 @@ use crate::stylo;
 
 use super::document::NativeDocument;
 
+impl NativeDocument {
+    /// Creates a node with `create`, first reclaiming detached nodes the runtime let go
+    /// of, and records it as created.
+    fn create_node(
+        &mut self,
+        env: &Env,
+        create: impl FnOnce(&mut DocumentStore) -> NodeId,
+    ) -> NodeId {
+        self.reclaim_detached(env);
+        let id = create(&mut self.store);
+        self.store.note_created(id);
+        id
+    }
+}
+
 #[napi]
 impl NativeDocument {
     #[napi]
@@ -27,9 +42,7 @@ impl NativeDocument {
         env: Env,
         #[napi(ts_arg_type = "string")] local_name: StrArg,
     ) -> i64 {
-        self.reclaim_detached(&env);
-        let id = self.store.create_element(local_name.as_str());
-        self.store.note_created(id);
+        let id = self.create_node(&env, |store| store.create_element(local_name.as_str()));
         encode_node_id(id)
     }
 
@@ -69,9 +82,7 @@ impl NativeDocument {
         #[napi(ts_arg_type = "string")] qualified_name: StrArg,
         #[napi(ts_arg_type = "string | undefined | null")] namespace_uri: Option<StrArg>,
     ) -> Result<i64> {
-        self.reclaim_detached(&env);
-        let id = self.store.create_element(qualified_name.as_str());
-        self.store.note_created(id);
+        let id = self.create_node(&env, |store| store.create_element(qualified_name.as_str()));
         let namespace = ElementNamespace::from_uri(namespace_uri.as_deref());
         if namespace != ElementNamespace::Html {
             self.store
@@ -87,9 +98,7 @@ impl NativeDocument {
         env: Env,
         #[napi(ts_arg_type = "string")] value: StrArg,
     ) -> i64 {
-        self.reclaim_detached(&env);
-        let id = self.store.create_text(value.as_str());
-        self.store.note_created(id);
+        let id = self.create_node(&env, |store| store.create_text(value.as_str()));
         encode_node_id(id)
     }
 
@@ -100,9 +109,7 @@ impl NativeDocument {
         env: Env,
         #[napi(ts_arg_type = "string")] value: StrArg,
     ) -> i64 {
-        self.reclaim_detached(&env);
-        let id = self.store.create_cdata_section(value.as_str());
-        self.store.note_created(id);
+        let id = self.create_node(&env, |store| store.create_cdata_section(value.as_str()));
         encode_node_id(id)
     }
 
@@ -114,11 +121,9 @@ impl NativeDocument {
         #[napi(ts_arg_type = "string")] target: StrArg,
         #[napi(ts_arg_type = "string")] data: StrArg,
     ) -> i64 {
-        self.reclaim_detached(&env);
-        let id = self
-            .store
-            .create_processing_instruction(target.as_str(), data.as_str());
-        self.store.note_created(id);
+        let id = self.create_node(&env, |store| {
+            store.create_processing_instruction(target.as_str(), data.as_str())
+        });
         encode_node_id(id)
     }
 
@@ -128,9 +133,7 @@ impl NativeDocument {
         env: Env,
         #[napi(ts_arg_type = "string")] value: StrArg,
     ) -> i64 {
-        self.reclaim_detached(&env);
-        let id = self.store.create_comment(value.as_str());
-        self.store.note_created(id);
+        let id = self.create_node(&env, |store| store.create_comment(value.as_str()));
         encode_node_id(id)
     }
 
@@ -142,17 +145,15 @@ impl NativeDocument {
         public_id: String,
         system_id: String,
     ) -> i64 {
-        self.reclaim_detached(&env);
-        let id = self.store.create_document_type(name, public_id, system_id);
-        self.store.note_created(id);
+        let id = self.create_node(&env, |store| {
+            store.create_document_type(name, public_id, system_id)
+        });
         encode_node_id(id)
     }
 
     #[napi]
     pub fn create_document_fragment(&mut self, env: Env) -> i64 {
-        self.reclaim_detached(&env);
-        let id = self.store.create_document_fragment();
-        self.store.note_created(id);
+        let id = self.create_node(&env, |store| store.create_document_fragment());
         encode_node_id(id)
     }
 
