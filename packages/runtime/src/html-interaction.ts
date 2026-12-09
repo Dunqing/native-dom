@@ -179,11 +179,7 @@ export function focusElement(target: Element, focusVisible?: boolean, byPointer 
   } else if (!isFocusableArea(target)) {
     return;
   }
-  if (
-    (element instanceof HTMLElement && isDisabledFormElement(element)) ||
-    isInertElement(element) ||
-    !isRenderedForFocus(element)
-  ) {
+  if (isDisabledOrInert(element) || !isRenderedForFocus(element)) {
     return;
   }
 
@@ -192,7 +188,7 @@ export function focusElement(target: Element, focusVisible?: boolean, byPointer 
     return;
   }
   const relatedTarget = previous && isConnectedForFocus(previous) ? previous : null;
-  if (previous && !isConnectedForFocus(previous)) {
+  if (previous && relatedTarget === null) {
     document._setActiveElement(null);
   }
   if (relatedTarget) {
@@ -301,8 +297,15 @@ function isEditingHost(element: HTMLElement): boolean {
 }
 
 function delegatingShadowRoot(host: Element): ShadowRoot | null {
-  const shadowRoot = (host as unknown as Record<symbol, unknown>)[elementShadowRootSymbol];
-  return shadowRoot instanceof ShadowRoot && shadowRoot.delegatesFocus ? shadowRoot : null;
+  const shadowRoot = shadowRootOf(host);
+  return shadowRoot?.delegatesFocus ? shadowRoot : null;
+}
+
+/** Whether `element` is a disabled form control or inert, so it can take focus in no way. */
+function isDisabledOrInert(element: Element): boolean {
+  return (
+    (element instanceof HTMLElement && isDisabledFormElement(element)) || isInertElement(element)
+  );
 }
 
 /**
@@ -316,10 +319,7 @@ function focusDelegateFor(host: Element): Element | null {
     return null;
   }
   for (const candidate of shadowRoot.querySelectorAll("*")) {
-    if (
-      (candidate instanceof HTMLElement && isDisabledFormElement(candidate)) ||
-      isInertElement(candidate)
-    ) {
+    if (isDisabledOrInert(candidate)) {
       continue;
     }
     if (delegatingShadowRoot(candidate)) {
@@ -339,12 +339,7 @@ function canFocus(element: Element): boolean {
   if (delegatingShadowRoot(element)) {
     return focusDelegateFor(element) !== null;
   }
-  return (
-    isFocusableArea(element) &&
-    !(element instanceof HTMLElement && isDisabledFormElement(element)) &&
-    !isInertElement(element) &&
-    isRenderedForFocus(element)
-  );
+  return isFocusableArea(element) && !isDisabledOrInert(element) && isRenderedForFocus(element);
 }
 
 /**
@@ -352,8 +347,8 @@ function canFocus(element: Element): boolean {
  * shadow tree before its children) that `accept` takes.
  */
 function firstInFlatSubtree(root: Element, accept: (element: Element) => boolean): Element | null {
-  const shadowRoot = (root as unknown as Record<symbol, unknown>)[elementShadowRootSymbol];
-  if (shadowRoot instanceof ShadowRoot) {
+  const shadowRoot = shadowRootOf(root);
+  if (shadowRoot) {
     for (let child = shadowRoot.firstElementChild; child; child = child.nextElementSibling) {
       const found = accept(child) ? child : firstInFlatSubtree(child, accept);
       if (found) {
@@ -377,9 +372,7 @@ function firstInFlatSubtree(root: Element, accept: (element: Element) => boolean
  * dialog itself takes focus then.
  */
 export function dialogFocusDelegate(dialog: Element): Element | null {
-  return (
-    popoverAutofocusDelegate(dialog) ?? firstInFlatSubtree(dialog, (element) => canFocus(element))
-  );
+  return popoverAutofocusDelegate(dialog) ?? firstInFlatSubtree(dialog, canFocus);
 }
 
 /** A popover's autofocus delegate: its first focusable descendant with autofocus. */
@@ -398,7 +391,7 @@ export function blurElement(element: Element): void {
   }
   // Chromium (Element::blur): the focused element retargeted to this element's tree, so a
   // shadow host's blur() blurs the element focused in its shadow tree.
-  if (focused !== element && retargetToTreeOf(focused, element) !== element) {
+  if (focused !== element && retargetInto(focused, element.getRootNode()) !== element) {
     return;
   }
   if (!isConnectedForFocus(focused)) {
@@ -406,19 +399,6 @@ export function blurElement(element: Element): void {
     return;
   }
   blurFocusedElement(focused, null);
-}
-
-/** `node` retargeted against `scope`'s tree: the host of `node`'s tree, repeatedly, until in it. */
-function retargetToTreeOf(node: Element, scope: Node): Element | null {
-  const root = scope.getRootNode();
-  for (let current: Element | null = node; current;) {
-    const currentRoot = current.getRootNode();
-    if (currentRoot === root) {
-      return current;
-    }
-    current = currentRoot instanceof ShadowRoot ? currentRoot.host : null;
-  }
-  return null;
 }
 
 /**
@@ -661,20 +641,27 @@ export function isValidContentEditableValue(value: string): boolean {
   return value === "true" || value === "false" || value === "plaintext-only" || value === "inherit";
 }
 
+/** The elements whose tabIndex defaults to 0. */
+const DEFAULT_FOCUSABLE_ELEMENTS = new Set([
+  "button",
+  "input",
+  "select",
+  "textarea",
+  "iframe",
+  "area",
+  "audio",
+  "object",
+  "a",
+  "video"
+]);
+
 export function defaultTabIndexFor(element: HTMLElement): number {
-  if (
-    ["button", "input", "select", "textarea"].includes(element.localName) ||
-    element.localName === "iframe" ||
-    element.localName === "area" ||
-    element.localName === "audio" ||
-    element.localName === "object" ||
-    element.localName === "a" ||
-    element.localName === "video"
-  ) {
+  const localName = element.localName;
+  if (DEFAULT_FOCUSABLE_ELEMENTS.has(localName)) {
     return 0;
   }
   // The summary for its parent details, its first summary child, is focusable.
-  if (element.localName === "summary") {
+  if (localName === "summary") {
     const details = element.parentElement;
     if (details?.localName === "details") {
       let first = details.firstElementChild;
@@ -773,12 +760,23 @@ function isInertElement(element: Element): boolean {
   return false;
 }
 
+const ATTRIBUTE_BACKED_INPUT_TYPES = new Set([
+  "button",
+  "checkbox",
+  "hidden",
+  "image",
+  "radio",
+  "reset",
+  "submit"
+]);
+const TEXT_SELECTION_INPUT_TYPES = new Set(["password", "search", "tel", "text", "url"]);
+
 export function isAttributeBackedInputType(type: string): boolean {
-  return ["button", "checkbox", "hidden", "image", "radio", "reset", "submit"].includes(type);
+  return ATTRIBUTE_BACKED_INPUT_TYPES.has(type);
 }
 
 export function isTextSelectionInputType(type: string): boolean {
-  return ["password", "search", "tel", "text", "url"].includes(type);
+  return TEXT_SELECTION_INPUT_TYPES.has(type);
 }
 
 export function isTextSelectionElement(element: HTMLElement): boolean {
@@ -1251,7 +1249,8 @@ function scopeOrder(nodes: Iterable<Node>, order: Element[]): void {
     const shadowRoot = shadowRootOf(element);
     if (shadowRoot) {
       // A host that delegates focus is skipped for its contents.
-      if (!shadowRoot.delegatesFocus && isFocusableArea(element) && canFocus(element)) {
+      // canFocus() checks isFocusableArea() first for a host that doesn't delegate focus.
+      if (!shadowRoot.delegatesFocus && canFocus(element)) {
         order.push(element);
       }
       scopeOrder(shadowRoot.childNodes, order);
@@ -1316,14 +1315,19 @@ function filterRadioGroups(order: Element[], active: Element | null): Element[] 
   return order.filter((element) => !skip.has(element));
 }
 
-/** `node`, or the shadow host containing it that is in `root`'s tree. */
+/**
+ * `node` retargeted against `root`'s tree: `node`, or the host of its tree, repeatedly,
+ * until in it; null when no host is.
+ */
 function retargetInto(node: Node, root: Node): Node | null {
-  let current: Node | null = node;
-  while (current && current.getRootNode() !== root) {
-    const nodeRoot: Node = current.getRootNode();
-    current = nodeRoot instanceof ShadowRoot ? nodeRoot.host : null;
+  for (let current: Node | null = node; current;) {
+    const currentRoot = current.getRootNode();
+    if (currentRoot === root) {
+      return current;
+    }
+    current = currentRoot instanceof ShadowRoot ? currentRoot.host : null;
   }
-  return current;
+  return null;
 }
 
 /**
