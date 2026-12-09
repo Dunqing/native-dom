@@ -1,0 +1,33 @@
+{
+  "task": "t508",
+  "attempt": 1,
+  "status": "landed",
+  "sha": {
+    "main": [
+      "dea52ded docs: add a docs link check",
+      "76bd616b docs: refresh the migration guide and add a guide for coding agents"
+    ]
+  },
+  "gate": "Full gate on the wip head (rebased on main 0b3e8202) passed: cargo fmt, check, typecheck, test, build, pack:js:check, test:consumer, release:packages:pack, layout debug build + package tests (runtime 1025/1025 and the others green). Landed after a rebase onto 4d12b3ef (one runtime commit, no overlap); pnpm -w fmt clean and pnpm -w docs:links 284 links in 52 files, none broken, on the landed tree. /code-review medium: 9 findings, all fixed except adding docs:links to CI (follow-up).",
+  "summary": [
+    "Stale and fixed: migration.md said execCommand ran only insertText/delete/forwardDelete/undo/redo/selectAll and that copy returns false; since 6cb855cb/95c8f0e8 it runs formatting, link, block, list, indent, paragraph, insertHTML, copy and cut, and copy with a selection writes the window's own clipboard (checked with a Window probe, including that a mocked navigator.clipboard doesn't see it). Editing section now points to that list.",
+    "Missing and added: 'Assigning read-only members in tests' (t477/6cddb0c7: document.fonts, fullscreenElement, InputEvent dataTransfer, constructible CanvasRenderingContext2D in the Vitest/Jest environments only). options.md: isolatedFiles throws without reuseWorkers. Rest of README, options.md and the package READMEs checked against main (option lists, env vars both ways, user-event, map-retention backstop, http/https restore, docblocks in browser mode): no other wrong statements found.",
+    "Added: 'Migrate in five steps' at the top of migration.md (install, switch, run and compare via --environment or a pre-switch run, match failures, change test or report gap); all #fix- anchors unchanged.",
+    "Added docs/agents.md: version checks, baseline/after runs with JSON reports, a node script that lists new failures and load failures (works for Vitest and Jest JSON), a 33-row failure-to-section table with kinds, how to check against Chromium via browser mode, issue template, what not to do. Commands run once in a scratch project on packed 0.0.11-next.1 tarballs (Vitest 5.1.1 + jsdom 29.1.1, Jest 30.1.3 + jest-environment-jsdom).",
+    "Added llms.txt at the repo root (llmstxt.org format, absolute blob/main URLs). Linked from README (Getting started and Documentation), migration.md, and the four published package READMEs (vitest, vitest-environment, jest-environment, runtime). Neither ships in a package: packages' files stay README + dist; their READMEs link to the GitHub copies, which track main.",
+    "t205: scripts/check-docs-links.mjs + pnpm -w docs:links (relative links, blob/tree main links, GitHub heading slugs incl. setext and duplicates, explicit anchors, fenced code skipped, bad percent-encoding reported); AGENTS.md docs gate and contributing.md mention it.",
+    "t179: still resolved on main: packages/vitest/src has no @testing-library/user-event import and it isn't a peer; README and migration already say browser mode doesn't need it. No doc change needed."
+  ],
+  "follow_ups": [
+    "The @next install commands in every README and the new guides 404: npm has only latest=0.0.10 (backlog t200). They work once 0.0.11-next.1 is published; agents.md tells agents to stop if there is no next tag.",
+    "Proposal (not done, process change): run pnpm -w docs:links in CI's workspace job and the full gate (about 0.2 s), so a code change that renames a #fix- heading can't break agents.md/llms.txt links.",
+    "Board: close backlog items t205 (link check) and t179's user-event docs item.",
+    "Not run: pnpm exec playwright install chromium / the Chromium-classification route in agents.md (relies on migration.md's split-by-file-name config, verified at cbad2366); --environment=happy-dom (only the jsdom form was run).",
+    "README's WPT and benchmark numbers are dated by commit (a06134b, 134257f) and weren't remeasured."
+  ],
+  "gotchas": [
+    "pnpm add of the packed tarballs resolves the workspace's own deps from npm (404 for 0.0.11-next.1) and npm install of tarballs crashed with 'Cannot read properties of null (reading edgesOut)'; a scratch project works with pnpm.overrides mapping each @native-dom package to file:<tarball> plus --ignore-workspace, then copying the .node into native-core.",
+    "pnpm list @native-dom/runtime shows nothing in a consumer project (transitive); use --depth Infinity."
+  ],
+  "wip_branch": "wip/perf-2-t508 (same as main 76bd616b; can be deleted)"
+}
