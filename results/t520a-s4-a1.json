@@ -1,0 +1,17 @@
+{
+  "id": "t520a-s4",
+  "attempt": 1,
+  "status": "done",
+  "data_branch": "wip/perf-2-t520a-s4",
+  "data_commit": "26aa1748cb9fe3a6b3f096cbf0b460a3b4019e6b",
+  "pinned_commit": "2ea2d75",
+  "suite": "mattermost",
+  "plan": "mattermost 1 1 0 0",
+  "binding_md5": {
+    "install_a": "03e5d83c7536f536b847d1c309b81e95",
+    "install_b": "03e5d83c7536f536b847d1c309b81e95"
+  },
+  "machine": { "nproc": 4, "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz", "mem_gb": 15 },
+  "outcome": "all.sh exit 0 (19:11:47-20:28:07 UTC). r1: main native-dom wall 552.6 s, peak PSS 4114 MB; jsdom 728.9 s, 5769 MB; aa native-dom 541.4 s, 4159 MB. First setup clone failed (remote did not send all necessary objects); retry succeeded.",
+  "session": "session_018ogydZ68DSnzcTe4VNLMP3"
+}
