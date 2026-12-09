@@ -14,12 +14,8 @@ import {
   setSvgClientRect
 } from "../layout/layout.js";
 import type { Element } from "../index.js";
-import {
-  multiplyMatrices as multiply,
-  rotationMatrix,
-  skewXMatrix,
-  skewYMatrix
-} from "./transforms.js";
+import { multiplyMatrices as multiply, parseTransformList } from "./transforms.js";
+import { LENGTH_UNIT_PX, parseLength } from "./values.js";
 
 /** A 2D affine matrix [a, b, c, d, e, f], mapping (x, y) to (ax + cy + e, bx + dy + f). */
 export type Matrix = [number, number, number, number, number, number];
@@ -63,40 +59,11 @@ function numbers(text: string): number[] {
   return (text.match(/[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?/g) ?? []).map(Number);
 }
 
-/** Parses an SVG transform list (matrix, translate, scale, rotate, skewX, skewY). */
+/** The matrix of a transform attribute; the identity when it is missing or invalid. */
 export function parseTransform(text: string | null): Matrix {
   let result = IDENTITY;
-  if (!text) {
-    return result;
-  }
-  for (const [, name, args] of text.matchAll(/(\w+)\s*\(([^)]*)\)/g)) {
-    const v = numbers(args);
-    let m: Matrix = IDENTITY;
-    switch (name) {
-      case "matrix":
-        if (v.length === 6) {
-          m = v as Matrix;
-        }
-        break;
-      case "translate":
-        m = [1, 0, 0, 1, v[0] ?? 0, v[1] ?? 0];
-        break;
-      case "scale":
-        m = [v[0] ?? 1, 0, 0, v[1] ?? v[0] ?? 1, 0, 0];
-        break;
-      case "rotate":
-        m = rotationMatrix(v[0] ?? 0, v[1] ?? 0, v[2] ?? 0);
-        break;
-      case "skewX":
-        m = skewXMatrix(v[0] ?? 0);
-        break;
-      case "skewY":
-        m = skewYMatrix(v[0] ?? 0);
-        break;
-      default:
-        return IDENTITY;
-    }
-    result = multiply(result, m);
+  for (const transform of (text && parseTransformList(text)) || []) {
+    result = multiply(result, transform.values);
   }
   return result;
 }
@@ -116,15 +83,12 @@ function length(
   axis: "x" | "y" | "d",
   fallback = 0
 ): number {
-  const value = attr(element, name)?.trim();
-  if (!value) {
+  const parsed = parseLength(attr(element, name) ?? "");
+  if (!parsed) {
     return fallback;
   }
-  const number = parseFloat(value);
-  if (!Number.isFinite(number)) {
-    return fallback;
-  }
-  if (value.endsWith("%")) {
+  const { number, unit } = parsed;
+  if (unit === "%") {
     const base =
       axis === "x"
         ? viewport.width
@@ -133,24 +97,33 @@ function length(
           : Math.hypot(viewport.width, viewport.height) / Math.SQRT2;
     return (number / 100) * base;
   }
-  const unit = value.replace(/^[-+\d.eE]+/, "").toLowerCase();
-  if (unit === "em" || unit === "ex") {
-    const fontSize = parseFloat(computedStyleFor(element).getPropertyValue("font-size")) || 16;
-    return number * (unit === "em" ? fontSize : fontSize / 2);
+  if (unit === "em" || unit === "ex" || unit === "rem") {
+    const from = unit === "rem" ? (element.ownerDocument?.documentElement ?? element) : element;
+    const fontSize = parseFloat(computedStyleFor(from).getPropertyValue("font-size")) || 16;
+    return number * (unit === "ex" ? fontSize / 2 : fontSize);
   }
-  return number * (ABSOLUTE_UNITS[unit] ?? 1);
+  if (Object.hasOwn(LENGTH_UNIT_PX, unit)) {
+    return number * LENGTH_UNIT_PX[unit];
+  }
+  // Viewport units; container units fall back to them, as SVG shapes have no container.
+  const dimension = /^(?:[sld]?v|cq)(w|h|i|b|min|max)$/.exec(unit)?.[1];
+  const view = element.ownerDocument?.defaultView;
+  if (!dimension || !view) {
+    // Other font-relative units (ch, ic, lh, cap and their root forms) aren't resolved.
+    return fallback;
+  }
+  const width = view.innerWidth;
+  const height = view.innerHeight;
+  const size =
+    dimension === "w" || dimension === "i"
+      ? width
+      : dimension === "h" || dimension === "b"
+        ? height
+        : dimension === "min"
+          ? Math.min(width, height)
+          : Math.max(width, height);
+  return (number * size) / 100;
 }
-
-/** CSS pixels per absolute length unit; em and ex read the element's font-size. */
-const ABSOLUTE_UNITS: Readonly<Record<string, number>> = {
-  "": 1,
-  px: 1,
-  pt: 4 / 3,
-  pc: 16,
-  in: 96,
-  cm: 96 / 2.54,
-  mm: 96 / 25.4
-};
 
 // Viewports.
 

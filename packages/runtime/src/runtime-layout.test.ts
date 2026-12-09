@@ -1000,6 +1000,29 @@ describe.skipIf(!hasLayout)("SVG geometry", () => {
     expect(rect(get("vr").getBoundingClientRect())).toEqual([0, 130, 800, 400]);
   });
 
+  it("drops invalid lengths and transforms, and scales by both axes", () => {
+    const { document } = page(
+      "",
+      `<svg><rect id=a x="5constructor" width=10 height=10 /><rect id=b x="5foo" width=10 height=10 />` +
+        `<rect id=c width="3pt" height="1pc" /><rect id=d x="1e1" y="-5" width=10 height=10 />` +
+        `<g transform="scale(1 2)"><rect id=e width=10 height=10 /></g>` +
+        `<rect id=f transform="translate(1 b)" width=10 height=10 />` +
+        `<rect id=g width="2rem" height="10vw" /><rect id=h x="2ch" width="1vmin" height=10 /></svg>`
+    );
+    const get = (id: string) => document.getElementById(id) as unknown as Geometry;
+    // An invalid length is the attribute's default, and an invalid transform the identity.
+    expect(rect(get("a").getBBox())).toEqual([0, 0, 10, 10]);
+    expect(rect(get("b").getBBox())).toEqual([0, 0, 10, 10]);
+    expect(rect(get("c").getBBox())).toEqual([0, 0, 4, 16]);
+    expect(rect(get("d").getBBox())).toEqual([10, -5, 10, 10]);
+    expect(matrix(get("e").getCTM())).toEqual([1, 0, 0, 2, 0, 0]);
+    expect(matrix(get("f").getCTM())).toEqual([1, 0, 0, 1, 0, 0]);
+    // Other CSS units resolve against the root font and the viewport (800 x 600); ch, which
+    // needs font metrics, isn't resolved yet (Chromium: 16).
+    expect(rect(get("g").getBBox())).toEqual([0, 0, 32, 80]);
+    expect(rect(get("h").getBBox())).toEqual([0, 0, 6, 10]);
+  });
+
   it("tests points, measures paths and hit tests shapes", () => {
     const { document } = svg();
     const get = (id: string) => document.getElementById(id) as unknown as Geometry;

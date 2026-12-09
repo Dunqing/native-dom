@@ -81,21 +81,49 @@ export function formatNumber(value: number): string {
   return String(value);
 }
 
-function parseLength(value: string): { number: number; unit: string; unitType: number } {
-  const match = String(value).match(/^(\d+|\d+\.\d+)(px|em|ex|cm|mm|in|pt|pc|%|)$/);
-  if (!match) {
-    return { number: 0, unit: "", unitType: SVGLength.SVG_LENGTHTYPE_UNKNOWN };
-  }
-  const unit = match[2] ?? "";
-  return {
-    number: Number.parseFloat(match[1]),
+/** CSS pixels per absolute length unit, the unitless number included. */
+export const LENGTH_UNIT_PX: Readonly<Record<string, number>> = {
+  "": 1,
+  px: 1,
+  pt: 4 / 3,
+  pc: 16,
+  in: 96,
+  cm: 96 / 2.54,
+  mm: 96 / 25.4,
+  q: 96 / 101.6
+};
+
+/** The units a length attribute takes: CSS's, as in Chromium; SVGLength names only some. */
+const LENGTH_UNITS = new Set([
+  ...Object.keys(LENGTH_UNIT_PX),
+  "%",
+  ...["em", "rem", "ex", "rex", "ch", "rch", "cap", "rcap", "ic", "ric", "lh", "rlh"],
+  ...["vw", "vh", "vi", "vb", "vmin", "vmax"].flatMap((unit) => [
     unit,
-    unitType: SVG_LENGTH_UNITS.get(unit) ?? SVGLength.SVG_LENGTHTYPE_UNKNOWN
-  };
+    "s" + unit,
+    "l" + unit,
+    "d" + unit
+  ]),
+  ...["cqw", "cqh", "cqi", "cqb", "cqmin", "cqmax"]
+]);
+
+const LENGTH = /^[ \t\n\f\r]*([+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:e[+-]?\d+)?)([a-z]*|%)[ \t\n\f\r]*$/i;
+
+/** Parses a length attribute as Chromium does, apart from calc(); null when it is invalid. */
+export function parseLength(value: string): { number: number; unit: string } | null {
+  const match = LENGTH.exec(value);
+  const number = match ? Number(match[1]) : Number.NaN;
+  const unit = match?.[2].toLowerCase() ?? "";
+  return Number.isFinite(number) && LENGTH_UNITS.has(unit) ? { number, unit } : null;
+}
+
+/** An invalid length reads as the number 0, as in Chromium. */
+function parseLengthOrZero(value: string): { number: number; unit: string } {
+  return parseLength(value) ?? { number: 0, unit: "" };
 }
 
 function assertAbsoluteLength(unit: string, operation: string): void {
-  if (unit === "em" || unit === "ex" || unit === "%") {
+  if (!Object.hasOwn(LENGTH_UNIT_PX, unit)) {
     throw new TypeError(
       `Failed to execute '${operation}' on 'SVGLength': Could not resolve relative length.`
     );
@@ -103,20 +131,7 @@ function assertAbsoluteLength(unit: string, operation: string): void {
 }
 
 function lengthFromPx(value: number, unit: string): number {
-  switch (unit) {
-    case "cm":
-      return (value / 96) * 2.54;
-    case "mm":
-      return (value / 96) * 25.4;
-    case "in":
-      return value / 96;
-    case "pt":
-      return value / 72;
-    case "pc":
-      return value / 6;
-    default:
-      return value;
-  }
+  return value / LENGTH_UNIT_PX[unit];
 }
 
 export function angleSuffix(value: string): string {
@@ -180,40 +195,23 @@ export class SVGLength {
   }
 
   get unitType(): number {
-    const raw = this.#rawValue();
-    if (!raw) {
-      return SVGLength.SVG_LENGTHTYPE_UNKNOWN;
-    }
-    const parsed = parseLength(this.valueAsString);
-    assertAbsoluteLength(parsed.unit, "value");
-    return parsed.unitType;
+    return (
+      SVG_LENGTH_UNITS.get(parseLengthOrZero(this.valueAsString).unit) ??
+      SVGLength.SVG_LENGTHTYPE_UNKNOWN
+    );
   }
 
   get value(): number {
-    const parsed = parseLength(this.valueAsString);
-    assertAbsoluteLength(parsed.unit, "value");
-    switch (parsed.unit) {
-      case "cm":
-        return (parsed.number / 2.54) * 96;
-      case "mm":
-        return (parsed.number / 25.4) * 96;
-      case "in":
-        return parsed.number * 96;
-      case "pt":
-        return parsed.number * 72;
-      case "pc":
-        return parsed.number * 6;
-      default:
-        return parsed.number;
-    }
+    const { number, unit } = parseLengthOrZero(this.valueAsString);
+    assertAbsoluteLength(unit, "value");
+    return number * LENGTH_UNIT_PX[unit];
   }
 
   set value(value: number) {
     this.#assertWritable("set the 'value' property on");
-    const parsed = parseLength(this.valueAsString);
-    assertAbsoluteLength(parsed.unit, "value");
-    const suffix = parsed.unit || "";
-    this.#set(`${formatNumber(lengthFromPx(numberValue(value), suffix))}${suffix}`);
+    const { unit } = parseLengthOrZero(this.valueAsString);
+    assertAbsoluteLength(unit, "value");
+    this.#set(`${formatNumber(lengthFromPx(numberValue(value), unit))}${unit}`);
   }
 
   get valueAsString(): string {
@@ -226,13 +224,13 @@ export class SVGLength {
   }
 
   get valueInSpecifiedUnits(): number {
-    return Number.parseFloat(this.valueAsString) || 0;
+    return parseLengthOrZero(this.valueAsString).number;
   }
 
   set valueInSpecifiedUnits(value: number) {
     this.#assertWritable("set the 'valueInSpecifiedUnits' property on");
-    const parsed = parseLength(this.valueAsString);
-    this.#set(`${formatNumber(numberValue(value))}${parsed.unit}`);
+    const { unit } = parseLengthOrZero(this.valueAsString);
+    this.#set(`${formatNumber(numberValue(value))}${unit}`);
   }
 
   newValueSpecifiedUnits(unitType: number, value: number): void {

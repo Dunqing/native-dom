@@ -20,14 +20,6 @@ function normalizeMatrixNumber(value: number): number {
   return Math.abs(value - rounded) < 1e-12 ? rounded : value;
 }
 
-function parseNumbers(value: string): number[] {
-  return value
-    .trim()
-    .split(/[\s,]+/)
-    .filter(Boolean)
-    .map(numberValue);
-}
-
 function matrixToString(values: MatrixValues): string {
   return `matrix(${values.map(formatNumber).join(" ")})`;
 }
@@ -88,92 +80,98 @@ function transformType(kind: TransformKind): number {
   }
 }
 
-function parseTransform(raw: string): {
-  kind: TransformKind;
+interface ParsedTransform {
+  kind: Exclude<TransformKind, null>;
   values: MatrixValues;
   angle: number;
   params: number[];
-} {
-  const trimmed = raw.trim();
-  if (!trimmed) {
-    return { kind: null, values: [1, 0, 0, 1, 0, 0], angle: 0, params: [] };
-  }
-  const match = trimmed.match(/^([A-Za-z]+)\(([^)]*)\)$/);
-  if (!match) {
-    throw new TypeError(
-      `Failed to parse transform attribute: Unknown transformation "${trimmed}".`
-    );
-  }
+}
 
-  const [, name, body] = match;
-  const params = parseNumbers(body);
-  const assertCount = (expected: number | number[], label = "parameter"): void => {
-    const allowed = Array.isArray(expected) ? expected : [expected];
-    if (!allowed.includes(params.length)) {
-      const expectation =
-        allowed.length === 1 ? `${allowed[0]} ${label}` : `${allowed.join(" or ")} parameters`;
-      throw new TypeError(
-        `Failed to parse transform attribute: Expected ${expectation} in "${trimmed}".`
-      );
+const TRANSFORM_SPACES = /[ \t\n\f\r]*/y;
+const TRANSFORM_NAME = /(matrix|translate|scale|rotate|skewX|skewY)[ \t\n\f\r]*\(/y;
+const TRANSFORM_NUMBER = /[+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?/y;
+const TRANSFORM_ARGUMENT_COUNTS: Readonly<Record<string, readonly number[]>> = {
+  matrix: [6],
+  translate: [1, 2],
+  scale: [1, 2],
+  rotate: [1, 3],
+  skewX: [1],
+  skewY: [1]
+};
+
+function skipTransformSpaces(text: string, position: number): number {
+  TRANSFORM_SPACES.lastIndex = position;
+  TRANSFORM_SPACES.exec(text);
+  return TRANSFORM_SPACES.lastIndex;
+}
+
+/**
+ * Parses a transform attribute as Chromium does: a syntax error, a number that isn't
+ * finite or a wrong argument count anywhere makes the whole list invalid (null).
+ */
+export function parseTransformList(text: string): ParsedTransform[] | null {
+  const transforms: ParsedTransform[] = [];
+  let position = skipTransformSpaces(text, 0);
+  while (position < text.length) {
+    if (transforms.length > 0 && text[position] === ",") {
+      position = skipTransformSpaces(text, position + 1);
     }
-  };
+    TRANSFORM_NAME.lastIndex = position;
+    const name = TRANSFORM_NAME.exec(text)?.[1];
+    if (!name) {
+      return null;
+    }
+    position = skipTransformSpaces(text, TRANSFORM_NAME.lastIndex);
+    const params: number[] = [];
+    if (text[position] !== ")") {
+      for (;;) {
+        TRANSFORM_NUMBER.lastIndex = position;
+        const value = Number(TRANSFORM_NUMBER.exec(text)?.[0] ?? Number.NaN);
+        if (!Number.isFinite(value)) {
+          return null;
+        }
+        params.push(value);
+        position = skipTransformSpaces(text, TRANSFORM_NUMBER.lastIndex);
+        if (text[position] === ")") {
+          break;
+        }
+        if (text[position] === ",") {
+          position = skipTransformSpaces(text, position + 1);
+        }
+      }
+    }
+    if (!TRANSFORM_ARGUMENT_COUNTS[name].includes(params.length)) {
+      return null;
+    }
+    transforms.push(transformFrom(name as ParsedTransform["kind"], params));
+    position = skipTransformSpaces(text, position + 1);
+  }
+  return transforms;
+}
 
-  switch (name) {
+/** The one transform `text` holds, or null when it holds a list or is invalid. */
+function parseSingleTransform(text: string): ParsedTransform | null {
+  const transforms = parseTransformList(text);
+  return transforms?.length === 1 ? transforms[0] : null;
+}
+
+function transformFrom(kind: ParsedTransform["kind"], params: number[]): ParsedTransform {
+  const [first, second, third] = params;
+  switch (kind) {
     case "matrix":
-      assertCount(6, "parameters");
-      return {
-        kind: "matrix",
-        values: params.slice(0, 6) as MatrixValues,
-        angle: 0,
-        params
-      };
+      return { kind, values: params as MatrixValues, angle: 0, params };
     case "translate":
-      assertCount([1, 2]);
-      return {
-        kind: "translate",
-        values: [1, 0, 0, 1, params[0] ?? 0, params[1] ?? 0],
-        angle: 0,
-        params
-      };
+      return { kind, values: [1, 0, 0, 1, first, second ?? 0], angle: 0, params };
     case "scale": {
-      assertCount([1, 2]);
-      const x = params[0] ?? 1;
-      const y = params[1] ?? x;
-      return {
-        kind: "scale",
-        values: x === 1 ? [1, 0, 0, 1, 0, 0] : [x, 0, 0, y, 0, 0],
-        angle: 0,
-        params: [x, y]
-      };
+      const y = second ?? first;
+      return { kind, values: [first, 0, 0, y, 0, 0], angle: 0, params: [first, y] };
     }
     case "rotate":
-      assertCount([1, 3]);
-      return {
-        kind: "rotate",
-        values: rotationMatrix(params[0] ?? 0, params[1], params[2]),
-        angle: params[0] ?? 0,
-        params
-      };
+      return { kind, values: rotationMatrix(first, second, third), angle: first, params };
     case "skewX":
-      assertCount(1);
-      return {
-        kind: "skewX",
-        values: skewXMatrix(params[0] ?? 0),
-        angle: params[0] ?? 0,
-        params
-      };
+      return { kind, values: skewXMatrix(first), angle: first, params };
     case "skewY":
-      assertCount(1);
-      return {
-        kind: "skewY",
-        values: skewYMatrix(params[0] ?? 0),
-        angle: params[0] ?? 0,
-        params
-      };
-    default:
-      throw new TypeError(
-        `Failed to parse transform attribute: Unknown transformation "${trimmed}".`
-      );
+      return { kind, values: skewYMatrix(first), angle: first, params };
   }
 }
 
@@ -364,8 +362,7 @@ export class SVGMatrix {
     if (!raw || raw === this.#lastValue) {
       return;
     }
-    const parsed = parseTransform(raw);
-    this.#values = [...parsed.values] as MatrixValues;
+    this.#values = [...(parseSingleTransform(raw)?.values ?? [1, 0, 0, 1, 0, 0])] as MatrixValues;
     this.#lastValue = raw;
   }
 
@@ -500,13 +497,11 @@ export class SVGTransform {
     this.#matrix._detach();
   }
 
-  _setFromString(value: string): void {
-    const parsed = parseTransform(value);
-    this.#kind = parsed.kind;
-    this.#angle = parsed.angle;
-    this.#params = [...parsed.params];
-    this.#replaceMatrix(parsed.values, false);
-    this.#lastValue = value;
+  _setParsed(parsed: ParsedTransform | null): void {
+    this.#kind = parsed?.kind ?? null;
+    this.#angle = parsed?.angle ?? 0;
+    this.#params = parsed ? [...parsed.params] : [];
+    this.#replaceMatrix(parsed?.values ?? [1, 0, 0, 1, 0, 0], false);
   }
 
   _serialize(): string {
@@ -526,7 +521,8 @@ export class SVGTransform {
     if (!raw || raw === this.#lastValue) {
       return;
     }
-    this._setFromString(raw);
+    this._setParsed(parseSingleTransform(raw));
+    this.#lastValue = raw;
   }
 
   #replaceMatrix(values: MatrixValues, notify: boolean): void {
@@ -658,9 +654,10 @@ export class SVGTransformList extends Array<SVGTransform> {
       item._detach();
     }
     this.splice(0, this.length);
-    for (const match of raw.match(/[A-Za-z]+\([^)]*\)/g) ?? []) {
+    // An invalid attribute leaves the list empty, as in Chromium.
+    for (const parsed of parseTransformList(raw) ?? []) {
       const transform = new SVGTransform(ILLEGAL_CONSTRUCTOR_SYMBOL);
-      transform._setFromString(match);
+      transform._setParsed(parsed);
       this.push(transform);
       this.#attachItem(transform);
     }

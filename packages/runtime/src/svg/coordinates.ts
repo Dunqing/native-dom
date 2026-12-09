@@ -80,7 +80,7 @@ export class SVGPoint {
     const values = raw
       .trim()
       .split(/[\s,]+/)
-      .map(numberValue);
+      .map((value) => numberValue(value));
     this.#x = values[0] ?? 0;
     this.#y = values[1] ?? 0;
   }
