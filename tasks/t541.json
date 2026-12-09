@@ -1,6 +1,6 @@
 {
   "id": "t541",
-  "status": "running",
+  "status": "done",
   "attempts": 1,
   "depends_on": [],
   "kind": "measurement",
