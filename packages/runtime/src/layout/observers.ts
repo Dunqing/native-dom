@@ -510,9 +510,13 @@ export class IntersectionObserverEntry {
 
 // Observers whose targets have native layout, by the document of those targets. Boxes move
 // and resize after any mutation or scroll, so their targets are marked for a check after
-// those, once per microtask checkpoint; the check itself runs at the rendering step. An
-// observer leaves when its last target goes and its document's entry goes when the window
-// closes, so an observer nobody disconnected doesn't keep a closed window alive.
+// those, once per microtask checkpoint; the check itself runs at the rendering step. The
+// marking waits for the end of the checkpoint (where the host has process.nextTick), so a
+// burst of mutations from chained microtasks, such as custom element updates, lays the
+// document out once rather than once per microtask; a rendering step runs a pending marking
+// before it gathers. An observer leaves when its last target goes and its document's entry
+// goes when the window closes, so an observer nobody disconnected doesn't keep a closed
+// window alive.
 type LayoutObserver = ResizeObserver | IntersectionObserver;
 const layoutObservers = new Map<object, Set<LayoutObserver>>();
 let layoutCheckScheduled = false;
@@ -527,24 +531,30 @@ export function notifyIntersectionObservers(): void {
     return;
   }
   layoutCheckScheduled = true;
-  queueMicrotask(() => {
-    layoutCheckScheduled = false;
-    // An observer with targets in two documents is marked twice, which changes nothing.
-    for (const observers of layoutObservers.values()) {
-      for (const observer of observers) {
-        if (observer instanceof ResizeObserver) {
-          observer._checkAllTargets();
-        }
+  afterMicrotaskCheckpoint(runLayoutCheck);
+}
+
+/** Marks the layout-backed observers' targets for a check, if a mutation asked for that. */
+function runLayoutCheck(): void {
+  if (!layoutCheckScheduled) {
+    return;
+  }
+  layoutCheckScheduled = false;
+  // An observer with targets in two documents is marked twice, which changes nothing.
+  for (const observers of layoutObservers.values()) {
+    for (const observer of observers) {
+      if (observer instanceof ResizeObserver) {
+        observer._checkAllTargets();
       }
     }
-    for (const observers of layoutObservers.values()) {
-      for (const observer of observers) {
-        if (observer instanceof IntersectionObserver) {
-          observer._checkIntersections();
-        }
+  }
+  for (const observers of layoutObservers.values()) {
+    for (const observer of observers) {
+      if (observer instanceof IntersectionObserver) {
+        observer._checkIntersections();
       }
     }
-  });
+  }
 }
 
 function addLayoutObserver(observer: LayoutObserver, target: Element): void {
@@ -623,6 +633,7 @@ function scheduleObservationStep(observer: LayoutObserver, target: Element): voi
     windowlessStepScheduled = true;
     realSetTimeout(() => {
       windowlessStepScheduled = false;
+      runLayoutCheck();
       runObservationSteps(null, windowlessObservationStep, invokeObserverCallback);
     }, 0);
   }
@@ -653,6 +664,7 @@ export function runWindowObservationSteps(
   window: object,
   invoke: (callback: () => void) => void
 ): void {
+  runLayoutCheck();
   const pending = pendingObservationSteps.get(window);
   if (pending !== undefined && pending.size > 0) {
     runObservationSteps(window, pending, invoke);
@@ -700,6 +712,9 @@ function runResizeObservations(
   let skipped = false;
   let shallowest = Infinity;
   const gather = (): boolean => {
+    // Changes from the microtasks of the step's last callback, whose marking can still wait
+    // for the end of the checkpoint.
+    runLayoutCheck();
     // Observers a callback gave work to join this step, in creation order.
     const joined =
       window === null ? windowlessObservationStep : pendingObservationSteps.get(window);

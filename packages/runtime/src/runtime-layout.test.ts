@@ -732,6 +732,71 @@ describe.skipIf(!hasLayout)("layout-driven observers", () => {
     io.disconnect();
     ro.disconnect();
   });
+
+  it("reports resizes that callbacks cause through microtasks in the same rendering step", async () => {
+    // The observed boxes resize only through layout: their children change.
+    const window = page(
+      "body { margin: 0 }",
+      "<div id=a><div id=ai style='height: 10px'></div></div>" +
+        "<div id=b style='width: 100px; height: 100px'><div id=c style='width: 50px'><div id=ci style='height: 5px'></div></div></div>"
+    );
+    const { document } = window;
+    const [a, ai, b, c, ci] = ["a", "ai", "b", "c", "ci"].map(
+      (id) => document.getElementById(id) as HTMLElement
+    );
+    // Observers run after the frame callbacks and their microtasks: wait for a task after.
+    const frame = () =>
+      new Promise<void>((resolve) =>
+        window.requestAnimationFrame(() => window.setTimeout(() => resolve(), 0))
+      );
+    // As a custom element's update does: a few microtasks after the callback.
+    const later = (change: () => void) =>
+      void Promise.resolve()
+        .then(() => Promise.resolve())
+        .then(change);
+    const log: string[] = [];
+    const ro = new window.ResizeObserver((entries) => {
+      // One line per callback; the entries' order within it isn't what this checks.
+      log.push(
+        entries
+          .map(
+            ({ target, contentRect }) => `${target.id} ${contentRect.width}x${contentRect.height}`
+          )
+          .sort()
+          .join(", ")
+      );
+      for (const { target, contentRect } of entries) {
+        if (target === b && contentRect.width === 200) {
+          // c is deeper than b: the same step's next gather reports it.
+          later(() => (ci.style.height = "25px"));
+        }
+      }
+    });
+    for (const target of [a, b, c]) ro.observe(target);
+    await frame();
+    expect(log).toEqual(["a 800x10, b 100x100, c 50x5"]);
+    log.length = 0;
+    window.requestAnimationFrame(() => {
+      later(() => {
+        ai.style.height = "30px";
+        b.style.width = "200px";
+      });
+      window.requestAnimationFrame(() => log.push("next frame"));
+    });
+    await frame();
+    await frame();
+    expect(log).toEqual(["a 800x30, b 200x100", "c 50x25", "next frame"]);
+    // A frame callback's change alone, with no target marked directly.
+    log.length = 0;
+    window.requestAnimationFrame(() => {
+      later(() => (ai.style.height = "40px"));
+      window.requestAnimationFrame(() => log.push("next frame"));
+    });
+    await frame();
+    await frame();
+    expect(log).toEqual(["a 800x40", "next frame"]);
+    ro.disconnect();
+  });
 });
 
 describe.skipIf(!hasLayout)("native layout in shadow trees", () => {
