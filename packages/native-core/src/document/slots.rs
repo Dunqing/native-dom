@@ -102,12 +102,13 @@ impl DocumentStore {
         let Some(&root) = self.shadow_roots.get(&parent) else {
             return;
         };
-        let name = match self.node(child).map(|node| &node.kind) {
-            Ok(NodeKind::Element(element)) => {
-                CompactString::from(element.attributes.get("slot").unwrap_or(""))
-            }
-            Ok(NodeKind::Text(_)) => CompactString::default(),
-            _ => return,
+        let Some(name) = self
+            .node(child)
+            .ok()
+            .and_then(|node| slottable_name(&node.kind))
+            .map(CompactString::from)
+        else {
+            return;
         };
         if self.slot_changes.manual.contains(&root) {
             self.slot_changes
@@ -449,11 +450,7 @@ impl DocumentStore {
         let mut child = host.and_then(|host| self.node(host).ok()?.first_child);
         while let Some(id) = child {
             let Ok(node) = self.node(id) else { break };
-            let name = match &node.kind {
-                NodeKind::Element(element) => Some(element.attributes.get("slot").unwrap_or("")),
-                NodeKind::Text(_) => Some(""),
-                _ => None,
-            };
+            let name = slottable_name(&node.kind);
             // Only the first slot of a name is assigned nodes.
             if let Some(index) = name.and_then(|name| slots.iter().position(|(n, _)| n == name)) {
                 let (count, sum) = &mut assigned[index];
@@ -467,6 +464,16 @@ impl DocumentStore {
             .zip(assigned)
             .map(|(&(_, slot), assigned)| (slot, assigned))
             .collect()
+    }
+}
+
+/// The name a slottable is assigned by: an element's `slot` attribute, or the empty
+/// name for a text node. `None` for nodes that aren't slottables.
+pub(super) fn slottable_name(kind: &NodeKind) -> Option<&str> {
+    match kind {
+        NodeKind::Element(element) => Some(element.attributes.get("slot").unwrap_or("")),
+        NodeKind::Text(_) => Some(""),
+        _ => None,
     }
 }
 

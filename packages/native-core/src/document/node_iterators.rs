@@ -242,35 +242,16 @@ impl DocumentStore {
         }
         if pointer.before {
             // The first node after `removed`'s subtree, within root.
-            let mut current = removed;
-            loop {
-                if current == root {
-                    break;
-                }
-                let Ok(node) = self.node(current) else { break };
-                if let Some(next) = node.next_sibling {
-                    pointer.node = next;
-                    return true;
-                }
-                let Some(parent) = node.parent else { break };
-                current = parent;
+            if let Some(next) = self.next_skipping_children(root, removed).ok().flatten() {
+                pointer.node = next;
+                return true;
             }
             pointer.before = false;
         }
-        let Ok(node) = self.node(removed) else {
-            return true;
-        };
-        pointer.node = match node.previous_sibling {
-            Some(mut last) => {
-                while let Some(child) = self.node(last).ok().and_then(|node| node.last_child) {
-                    last = child;
-                }
-                last
-            }
-            None => match node.parent {
-                Some(parent) => parent,
-                None => return true,
-            },
+        // `root` is a strict ancestor of `removed`.
+        pointer.node = match self.preceding_within(removed, root) {
+            Some(previous) => previous,
+            None => return true,
         };
         true
     }

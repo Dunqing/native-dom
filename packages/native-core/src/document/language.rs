@@ -332,12 +332,7 @@ impl DocumentStore {
         let mut child = self.node(host).ok()?.first_child;
         while let Some(id) = child {
             let node = self.node(id).ok()?;
-            let slottable_name = match &node.kind {
-                NodeKind::Text(_) => Some(""),
-                NodeKind::Element(element) => Some(element.attributes.get("slot").unwrap_or("")),
-                _ => None,
-            };
-            if slottable_name == Some(name) {
+            if super::slots::slottable_name(&node.kind) == Some(name) {
                 assigned.push(id);
             }
             child = node.next_sibling;

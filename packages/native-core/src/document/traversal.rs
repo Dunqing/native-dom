@@ -225,8 +225,8 @@ impl DocumentStore {
             }
         }
 
-        let left_depth = self.depth(left)?;
-        let right_depth = self.depth(right)?;
+        let left_depth = self.root_and_depth(left)?.1;
+        let right_depth = self.root_and_depth(right)?.1;
         let (mut left_ancestor, mut right_ancestor) = (left, right);
         for _ in right_depth..left_depth {
             left_ancestor = self.parent_of(left_ancestor)?;
@@ -253,16 +253,6 @@ impl DocumentStore {
                 _ => return self.compare_sibling_order(left_ancestor, right_ancestor),
             }
         }
-    }
-
-    fn depth(&self, node_id: NodeId) -> Result<usize, StoreError> {
-        let mut depth = 0;
-        let mut current = self.node(node_id)?.parent;
-        while let Some(parent) = current {
-            depth += 1;
-            current = self.node(parent)?.parent;
-        }
-        Ok(depth)
     }
 
     fn parent_of(&self, node_id: NodeId) -> Result<NodeId, StoreError> {
@@ -346,32 +336,7 @@ impl DocumentStore {
     /// runtime's connected, disconnected and upgrade walks visit only these,
     /// instead of a wrapper for every node of the subtree.
     pub fn custom_element_candidates(&self, root: NodeId) -> Result<Vec<NodeId>, StoreError> {
-        self.node(root)?;
-        let mut nodes = Vec::new();
-        let mut stack = vec![root];
-        while let Some(id) = stack.pop() {
-            let node = self.node(id)?;
-            let mut shadow = None;
-            if let NodeKind::Element(element) = &node.kind {
-                if element.local_name.contains('-')
-                    || self.is_values.contains_key(&id)
-                    || element.attributes.get("is").is_some()
-                {
-                    nodes.push(id);
-                }
-                shadow = self.shadow_roots.get(&id).copied();
-            }
-            let mut child = node.last_child;
-            while let Some(child_id) = child {
-                stack.push(child_id);
-                child = self.node(child_id)?.previous_sibling;
-            }
-            // A host's shadow tree comes before its children.
-            if let Some(shadow) = shadow {
-                stack.push(shadow);
-            }
-        }
-        Ok(nodes)
+        self.shadow_including_elements(root, |id, element| self.may_be_custom_element(id, element))
     }
 
     /// The elements among `root`'s shadow-including inclusive descendants, in
@@ -384,6 +349,25 @@ impl DocumentStore {
         root: NodeId,
         name: &str,
     ) -> Result<Vec<NodeId>, StoreError> {
+        self.shadow_including_elements(root, |id, element| {
+            let is_value = match self.is_values.get(&id) {
+                Some(value) => Some(value.as_str() == name),
+                None => element
+                    .attributes
+                    .get("is")
+                    .map(|value| value.eq_ignore_ascii_case(name)),
+            };
+            &*element.local_name == name || is_value == Some(true)
+        })
+    }
+
+    /// The elements among `root`'s shadow-including inclusive descendants that `keep`
+    /// accepts, in shadow-including tree order. Template contents are not descendants.
+    fn shadow_including_elements(
+        &self,
+        root: NodeId,
+        mut keep: impl FnMut(NodeId, &ElementData) -> bool,
+    ) -> Result<Vec<NodeId>, StoreError> {
         self.node(root)?;
         let mut nodes = Vec::new();
         let mut stack = vec![root];
@@ -391,14 +375,7 @@ impl DocumentStore {
             let node = self.node(id)?;
             let mut shadow = None;
             if let NodeKind::Element(element) = &node.kind {
-                let is_value = match self.is_values.get(&id) {
-                    Some(value) => Some(value.as_str() == name),
-                    None => element
-                        .attributes
-                        .get("is")
-                        .map(|value| value.eq_ignore_ascii_case(name)),
-                };
-                if &*element.local_name == name || is_value == Some(true) {
+                if keep(id, element) {
                     nodes.push(id);
                 }
                 shadow = self.shadow_roots.get(&id).copied();
@@ -416,6 +393,14 @@ impl DocumentStore {
         Ok(nodes)
     }
 
+    /// Whether `element` could be a custom element: a `-` in its local name, or an `is`
+    /// value or attribute.
+    fn may_be_custom_element(&self, id: NodeId, element: &ElementData) -> bool {
+        element.local_name.contains('-')
+            || self.is_values.contains_key(&id)
+            || element.attributes.get("is").is_some()
+    }
+
     /// Whether `root`'s shadow-including inclusive descendants include an element
     /// that could be a custom element: one whose local name has a `-`, or with an
     /// `is` value or attribute. Template contents are not descendants. Insertion
@@ -425,10 +410,7 @@ impl DocumentStore {
         loop {
             let node = self.node(id)?;
             if let NodeKind::Element(element) = &node.kind {
-                if element.local_name.contains('-')
-                    || self.is_values.contains_key(&id)
-                    || element.attributes.get("is").is_some()
-                {
+                if self.may_be_custom_element(id, element) {
                     return Ok(true);
                 }
                 if let Some(&shadow) = self.shadow_roots.get(&id) {
@@ -701,16 +683,10 @@ impl DocumentStore {
         let mut left = reference;
         let mut right = other;
         for _ in other_depth..reference_depth {
-            left = self
-                .node(left)?
-                .parent
-                .ok_or(StoreError::InvalidNode(left))?;
+            left = self.parent_of(left)?;
         }
         for _ in reference_depth..other_depth {
-            right = self
-                .node(right)?
-                .parent
-                .ok_or(StoreError::InvalidNode(right))?;
+            right = self.parent_of(right)?;
         }
         if left == other {
             return Ok(DOCUMENT_POSITION_PRECEDING | DOCUMENT_POSITION_CONTAINS);
