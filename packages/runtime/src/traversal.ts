@@ -1,6 +1,6 @@
 import { DOMException } from "./errors.js";
 import type { Document, Node } from "./index.js";
-import { NODE_DOCUMENT } from "./internal-symbols.js";
+import { documentOf } from "./internal-symbols.js";
 
 export type NodeFilterCallback = ((node: Node) => number) | { acceptNode(node: Node): number };
 
@@ -321,7 +321,7 @@ export class NodeIterator {
   ) {
     assertRoot(root, "NodeIterator");
     this.#state = { root, whatToShow: whatToShow >>> 0, filter: filter ?? null, active: false };
-    const store = (root as unknown as { [NODE_DOCUMENT]: Document })[NODE_DOCUMENT];
+    const store = documentOf(root);
     this.#slot = { store, handle: store._native.createNodeIterator(root._nativeId) };
     iteratorFinalizer.register(this, this.#slot);
   }

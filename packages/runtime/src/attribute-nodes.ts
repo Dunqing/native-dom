@@ -1,7 +1,7 @@
 import { getAttributeOf } from "./attribute-access.js";
 import { DOMException } from "./errors.js";
 import type { Document, Element } from "./index.js";
-import { NODE_DOCUMENT, PENDING_INIT } from "./internal-symbols.js";
+import { documentOf, PENDING_INIT } from "./internal-symbols.js";
 
 const HTML_NAMESPACE = "http://www.w3.org/1999/xhtml";
 const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
@@ -439,7 +439,7 @@ export class NamedNodeMap {
       ownerElement?.namespaceURI === HTML_NAMESPACE &&
       ownerElement.ownerDocument?.contentType === "text/html";
     if (live && ownerElement) {
-      const document = ownerDocumentVersion(ownerElement);
+      const document = documentOf(ownerElement);
       this.#filledDocumentSerial = document._serial;
       this.#filledVersion = document._mutationVersion();
       this.#filledNodesVersion = attributeNodesVersion;
@@ -554,7 +554,7 @@ export class NamedNodeMap {
       return;
     }
     const owner = this.#ownerElement!;
-    const document = ownerDocumentVersion(owner);
+    const document = documentOf(owner);
     if (
       document._mutationVersion() === this.#filledVersion &&
       attributeNodesVersion === this.#filledNodesVersion &&
@@ -572,7 +572,7 @@ export class NamedNodeMap {
     }
     // Reading them can flush the owner's deferred attributes, which advances the version.
     const attributes = owner._attributeNodes();
-    const filled = ownerDocumentVersion(owner);
+    const filled = documentOf(owner);
     this.#filledDocumentSerial = filled._serial;
     this.#filledVersion = filled._mutationVersion();
     this.#filledNodesVersion = attributeNodesVersion;
@@ -626,7 +626,7 @@ export class NamedNodeMap {
     // As WebIDL's named property visibility has it, an attribute never shadows a property
     // of the map or its prototypes, such as item() or length.
     if (
-      isArrayIndex(property) ||
+      arrayIndex(property) >= 0 ||
       namedNodeMapVisibleNames.has(property) ||
       Object.hasOwn(this, property)
     ) {
@@ -639,9 +639,10 @@ export class NamedNodeMap {
     namedNodeMapHandler = {
       get(target, property): unknown {
         if (typeof property === "string") {
-          if (isArrayIndex(property)) {
+          const index = arrayIndex(property);
+          if (index >= 0) {
             target.#sync();
-            const attribute = target.#items[Number(property)];
+            const attribute = target.#items[index];
             if (attribute !== undefined) {
               return attribute;
             }
@@ -657,9 +658,10 @@ export class NamedNodeMap {
       },
       has(target, property): boolean {
         if (typeof property === "string") {
-          if (isArrayIndex(property)) {
+          const index = arrayIndex(property);
+          if (index >= 0) {
             target.#sync();
-            return Number(property) < target.#items.length;
+            return index < target.#items.length;
           }
           if (target.#namedProperty(property) !== null) {
             return true;
@@ -669,9 +671,10 @@ export class NamedNodeMap {
       },
       getOwnPropertyDescriptor(target, property): PropertyDescriptor | undefined {
         if (typeof property === "string") {
-          if (isArrayIndex(property)) {
+          const index = arrayIndex(property);
+          if (index >= 0) {
             target.#sync();
-            const attribute = target.#items[Number(property)];
+            const attribute = target.#items[index];
             return attribute === undefined
               ? undefined
               : { configurable: true, enumerable: true, value: attribute, writable: false };
@@ -699,10 +702,7 @@ export class NamedNodeMap {
       },
       set(target, property, value): boolean {
         if (typeof property === "string") {
-          if (isArrayIndex(property)) {
-            return false;
-          }
-          if (target.#namedProperty(property) !== null) {
+          if (arrayIndex(property) >= 0 || target.#namedProperty(property) !== null) {
             return false;
           }
         }
@@ -710,7 +710,7 @@ export class NamedNodeMap {
       },
       defineProperty(target, property, descriptor): boolean {
         if (typeof property === "string") {
-          if (isArrayIndex(property) || target.#namedProperty(property) !== null) {
+          if (arrayIndex(property) >= 0 || target.#namedProperty(property) !== null) {
             return false;
           }
         }
@@ -718,9 +718,10 @@ export class NamedNodeMap {
       },
       deleteProperty(target, property): boolean {
         if (typeof property === "string") {
-          if (isArrayIndex(property)) {
+          const index = arrayIndex(property);
+          if (index >= 0) {
             target.#sync();
-            return Number(property) >= target.#items.length;
+            return index >= target.#items.length;
           }
           if (target.#namedProperty(property) !== null) {
             return false;
@@ -759,30 +760,25 @@ function namesKeyOf(attributes: readonly Attr[]): string {
   return key;
 }
 
-/** The document whose mutation version says when a live map's attributes changed. */
-interface OwnerDocumentVersion {
-  readonly _serial: number;
-  _mutationVersion(): number;
-}
-
-/** An element's document, which `Node` keeps protected; adoption changes it. */
-function ownerDocumentVersion(element: Element): OwnerDocumentVersion {
-  return (element as unknown as { readonly [NODE_DOCUMENT]: OwnerDocumentVersion })[NODE_DOCUMENT];
-}
-
-/** Whether `property` is an array index: a canonical non-negative integer. */
-function isArrayIndex(property: string): boolean {
+/**
+ * The array index (in ECMAScript's sense: a canonical integer below 2 ** 32 - 1) that
+ * `property` is, or -1. Most property names don't start with a digit and return at once.
+ */
+export function arrayIndex(property: string): number {
   const length = property.length;
-  if (length === 0 || length > 10 || (length > 1 && property.charCodeAt(0) === 48)) {
-    return false;
+  const first = property.charCodeAt(0);
+  if (length === 0 || first < 48 || first > 57 || length > 10 || (first === 48 && length > 1)) {
+    return -1;
   }
+  let value = 0;
   for (let index = 0; index < length; index++) {
     const code = property.charCodeAt(index);
     if (code < 48 || code > 57) {
-      return false;
+      return -1;
     }
+    value = value * 10 + (code - 48);
   }
-  return length < 10 || Number(property) < 4294967295;
+  return value < 4294967295 ? value : -1;
 }
 
 export const elementAttributeNodes = new WeakMap<Element, Map<string, Attr>>();

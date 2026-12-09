@@ -3,7 +3,7 @@ import { Event } from "./events/event.js";
 import { DOMRect, DOMRectList } from "./layout/geometry.js";
 import { fragmentFromHtml } from "./html-fragment.js";
 import { activeDocument, isTextNode, toUnsignedLong } from "./character-data-utils.js";
-import { ILLEGAL_CONSTRUCTOR_SYMBOL, NODE_DOCUMENT } from "./internal-symbols.js";
+import { documentOf, ILLEGAL_CONSTRUCTOR_SYMBOL } from "./internal-symbols.js";
 import {
   caretLine,
   isLeftToRight,
@@ -1802,7 +1802,7 @@ function storeOf(node: Node): Document | null {
   if (node.nodeType === ATTRIBUTE_NODE) {
     return null;
   }
-  return (node as unknown as { [NODE_DOCUMENT]: Document })[NODE_DOCUMENT];
+  return documentOf(node);
 }
 
 function inSameTree(nodeA: Node, nodeB: Node): boolean {

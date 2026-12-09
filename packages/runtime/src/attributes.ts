@@ -4,10 +4,10 @@ import {
   removeAttributeOf,
   setAttributeOf
 } from "./attribute-access.js";
-import { elementAttributeNodes } from "./attribute-nodes.js";
+import { arrayIndex, elementAttributeNodes } from "./attribute-nodes.js";
 import { DOMException } from "./errors.js";
 import type { Element } from "./index.js";
-import { NODE_DOCUMENT } from "./internal-symbols.js";
+import { documentOf } from "./internal-symbols.js";
 
 // oxlint-disable-next-line prefer-const
 let domStringMapHandler: ProxyHandler<DOMStringMap>;
@@ -24,20 +24,23 @@ const noTokens: string[] = [];
 let tokensOf: (list: DOMTokenList) => string[];
 const tokenListHandler: ProxyHandler<DOMTokenList> = {
   get(target, property): unknown {
-    if (typeof property === "string" && isIndexProperty(property)) {
-      return tokensOf(target)[Number(property)];
+    const index = typeof property === "string" ? arrayIndex(property) : -1;
+    if (index >= 0) {
+      return tokensOf(target)[index];
     }
     return Reflect.get(target, property, target);
   },
   has(target, property): boolean {
-    if (typeof property === "string" && isIndexProperty(property)) {
-      return Number(property) < tokensOf(target).length;
+    const index = typeof property === "string" ? arrayIndex(property) : -1;
+    if (index >= 0) {
+      return index < tokensOf(target).length;
     }
     return Reflect.has(target, property);
   },
   getOwnPropertyDescriptor(target, property): PropertyDescriptor | undefined {
-    if (typeof property === "string" && isIndexProperty(property)) {
-      const token = tokensOf(target)[Number(property)];
+    const index = typeof property === "string" ? arrayIndex(property) : -1;
+    if (index >= 0) {
+      const token = tokensOf(target)[index];
       return token === undefined
         ? undefined
         : { configurable: true, enumerable: true, value: token, writable: false };
@@ -51,13 +54,13 @@ const tokenListHandler: ProxyHandler<DOMTokenList> = {
     ];
   },
   set(target, property, value): boolean {
-    if (typeof property === "string" && isIndexProperty(property)) {
+    if (typeof property === "string" && arrayIndex(property) >= 0) {
       return false;
     }
     return Reflect.set(target, property, value);
   },
   defineProperty(target, property, descriptor): boolean {
-    if (typeof property === "string" && isIndexProperty(property)) {
+    if (typeof property === "string" && arrayIndex(property) >= 0) {
       return false;
     }
     return Reflect.defineProperty(target, property, descriptor);
@@ -263,7 +266,7 @@ export class DOMTokenList {
 
   // The tokens are shared until the attribute value changes: callers must not modify them.
   #tokens(): string[] {
-    const document = ownerDocument(this.#element);
+    const document = documentOf(this.#element);
     const version = document._mutationVersion();
     if (version === this.#parsedVersion && document._serial === this.#parsedDocumentSerial) {
       return this.#parsedTokens;
@@ -287,7 +290,7 @@ export class DOMTokenList {
       return;
     }
     const value = tokens.join(" ");
-    const document = ownerDocument(this.#element);
+    const document = documentOf(this.#element);
     const before = document._mutationVersion();
     setAttributeOf(this.#element, this.#attributeName, value);
     const after = document._mutationVersion();
@@ -298,16 +301,6 @@ export class DOMTokenList {
     this.#parsedVersion = after === before + 1 ? after : -1;
     this.#parsedDocumentSerial = document._serial;
   }
-}
-
-/** An element's document, which `Node` keeps protected; adoption changes it. */
-interface OwnerDocument {
-  readonly _serial: number;
-  _mutationVersion(): number;
-}
-
-function ownerDocument(element: Element): OwnerDocument {
-  return (element as unknown as { readonly [NODE_DOCUMENT]: OwnerDocument })[NODE_DOCUMENT];
 }
 
 /**
@@ -337,15 +330,6 @@ function parseOrderedSet(value: string): string[] {
     }
   }
   return tokens;
-}
-
-/** A canonical array index, which DOMTokenList's indexed getter handles. */
-function isIndexProperty(property: string): boolean {
-  const first = property.charCodeAt(0);
-  if (first < 48 || first > 57) {
-    return false;
-  }
-  return /^(0|[1-9]\d*)$/.test(property) && Number(property) < 4294967295;
 }
 
 function emptyTokenError(): DOMException {

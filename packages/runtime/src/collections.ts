@@ -1,4 +1,5 @@
 import { getAttributeOf } from "./attribute-access.js";
+import { arrayIndex } from "./attribute-nodes.js";
 import { Element, HTMLElement, HTMLInputElement, type Document, type Node } from "./index.js";
 import type { NodeId } from "./node-id.js";
 import { NodeIdRange } from "./query-results.js";
@@ -689,27 +690,6 @@ const HTML_NAMESPACE_URI = "http://www.w3.org/1999/xhtml";
 
 function isHTMLNamespaced(element: Element): boolean {
   return element.namespaceURI === HTML_NAMESPACE_URI;
-}
-
-/**
- * The array index (in ECMAScript's sense: a canonical integer below 2 ** 32 - 1) that
- * `property` is, or -1. Most property names don't start with a digit and return at once.
- */
-function arrayIndex(property: string): number {
-  const length = property.length;
-  const first = property.charCodeAt(0);
-  if (length === 0 || first < 48 || first > 57 || length > 10 || (first === 48 && length > 1)) {
-    return -1;
-  }
-  let value = 0;
-  for (let index = 0; index < length; index++) {
-    const code = property.charCodeAt(index);
-    if (code < 48 || code > 57) {
-      return -1;
-    }
-    value = value * 10 + (code - 48);
-  }
-  return value < 4294967295 ? value : -1;
 }
 
 export function isNodeListIndex(property: string, length: number): boolean {
