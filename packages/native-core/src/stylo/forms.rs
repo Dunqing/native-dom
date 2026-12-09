@@ -91,8 +91,14 @@ fn following_below(store: &DocumentStore, id: NodeId, root: NodeId) -> Option<No
     if let Some(child) = node.first_child {
         return Some(child);
     }
+    following_subtree_below(store, id, root)
+}
+
+/// The node after `id`'s subtree in tree order that is still below `root`: the next
+/// sibling of `id` or of its nearest ancestor below `root` that has one.
+fn following_subtree_below(store: &DocumentStore, id: NodeId, root: NodeId) -> Option<NodeId> {
+    let mut node = store.node(id).ok()?;
     let mut current = id;
-    let mut node = node;
     loop {
         if current == root {
             return None;
@@ -416,12 +422,24 @@ fn option_value(store: &DocumentStore, option: NodeId) -> String {
     if let Some(value) = attr(store, option, "value") {
         return value.to_owned();
     }
-    let text: String = descendants(store, option)
-        .filter_map(|c| match &store.node(c).ok()?.kind {
-            NodeKind::Text(t) => Some(t.as_str()),
-            _ => None,
-        })
-        .collect();
+    // The option's text: its descendant text, leaving out the subtrees of HTML and SVG
+    // script elements.
+    let mut text = String::new();
+    let mut next = store.node(option).ok().and_then(|n| n.first_child);
+    while let Some(id) = next {
+        match store.node(id).map(|n| &n.kind) {
+            Ok(NodeKind::Text(t)) => text.push_str(t),
+            Ok(NodeKind::Element(e))
+                if *e.local_name == *"script"
+                    && matches!(e.namespace, ElementNamespace::Html | ElementNamespace::Svg) =>
+            {
+                next = following_subtree_below(store, id, option);
+                continue;
+            }
+            _ => {}
+        }
+        next = following_below(store, id, option);
+    }
     text.split_ascii_whitespace().collect::<Vec<_>>().join(" ")
 }
 

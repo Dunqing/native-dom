@@ -2699,3 +2699,21 @@ it("reads an adopted input's type again in its new document", () => {
   expect(second._mutationVersion()).toBe(version);
   expect(input.type).toBe("checkbox");
 });
+
+it("leaves script descendants out of an option's text for a required select", () => {
+  // Chromium: the option's text skips script subtrees, so its value is "" and the
+  // select is missing a value.
+  const window = new Window(
+    "<!doctype html><style>select:invalid{color:rgb(255,0,0)}</style>" +
+      "<select id=s required><option><script type=text/x>x</script></option></select>" +
+      "<select id=t required><option><svg><script>/*y*/</script></svg></option></select>"
+  );
+  const { document } = window;
+  for (const id of ["s", "t"]) {
+    const select = document.getElementById(id) as HTMLSelectElement;
+    expect(select.options?.[0]?.value).toBe("");
+    expect(select.validity?.valueMissing).toBe(true);
+    expect(select.matches(":invalid")).toBe(true);
+    expect(window.getComputedStyle(select).color).toBe("rgb(255, 0, 0)");
+  }
+});
