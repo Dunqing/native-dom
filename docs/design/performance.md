@@ -148,6 +148,13 @@ profile says otherwise.
   rects only when asked: they cost a restyle, and callers mostly read the ratio.
   Observers find the frame through the document's runtime window, as test
   environments populate a global as `defaultView`.
+- **Skip per-read work that can't change the answer.** A computed-style read moved
+  the Stylo animation clock to `performance.now()` on every call, which only matters
+  when something may animate: it now skips the clock while the document's CSS text,
+  CSSOM and the engine (`styloMayAnimate`, memoized per style and CSS version) say
+  nothing can, and a read whose sheet push finds out sets the clock before its
+  restyle. `usedStyleValue` answers properties that never take a used value with one
+  `Set` lookup. A cached `getComputedStyle(el).display` went from about 555 to 450 ns.
 - **Cache failures callers probe for.** Libraries test support in a loop
   (Floating UI calls `matches()` in try/catch for top-layer pseudo-classes on
   every position update, which threw for `:modal` until native-dom supported

@@ -1561,3 +1561,46 @@ it("collects a removed element whose finished fill-forwards animation was listed
   expect(document.body.firstElementChild?.getAnimations()[0].playState).toBe("paused");
   window.close();
 });
+
+it("starts a parsed inline style's transition at the read that sees the change", () => {
+  // No style sheet mentions transitions, so reads before the change skip the clock.
+  vi.useFakeTimers();
+  try {
+    const window = new Window({ width: 800, height: 600 });
+    const { document } = window;
+    document.head.innerHTML = "<style>.wide { width: 200px !important }</style>";
+    document.body.innerHTML =
+      '<div id="a" style="transition: width 200ms linear; width: 100px; height: 10px"></div>';
+    const element = document.getElementById("a") as HTMLElement;
+    expect(window.getComputedStyle(element).width).toBe("100px");
+    vi.advanceTimersByTime(500);
+    expect(window.getComputedStyle(element).width).toBe("100px");
+    element.classList.add("wide");
+    expect(window.getComputedStyle(element).width).toBe("100px");
+    vi.advanceTimersByTime(100);
+    expect(window.getComputedStyle(element).width).toBe("150px");
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("advances a parsed inline style's animation between reads without a change", () => {
+  // The sheet text names neither animations nor transitions, and the parser sets the
+  // inline style, so only the engine knows the element animates.
+  vi.useFakeTimers();
+  try {
+    const window = new Window({ width: 800, height: 600 });
+    const { document } = window;
+    document.head.innerHTML =
+      "<style>@keyframes grow { from { width: 0px } to { width: 100px } }</style>";
+    document.body.innerHTML = '<div id="a" style="animation: grow 1s linear; height: 10px"></div>';
+    const element = document.getElementById("a") as HTMLElement;
+    expect(window.getComputedStyle(element).width).toBe("0px");
+    vi.advanceTimersByTime(500);
+    expect(window.getComputedStyle(element).width).toBe("50px");
+    vi.advanceTimersByTime(250);
+    expect(window.getComputedStyle(element).width).toBe("75px");
+  } finally {
+    vi.useRealTimers();
+  }
+});

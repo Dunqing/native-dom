@@ -559,8 +559,8 @@ export function disposeDocumentRendering(document: Document): void {
   renderingDisposed.add(document);
   styloSheetInputs.delete(document);
   styloPushedSheets.delete(document);
-  // The memo is one of the two strong references rendering keeps to a document.
-  if (animationTimeMemo.document === document) {
+  // The memos are among the few strong references rendering keeps to a document.
+  if (animationTimeMemo.document === document || engineMayAnimateMemo.document === document) {
     clearAnimationTimeMemo();
   }
   if (frameCheckAfterRead === document) {
@@ -836,6 +836,9 @@ function pushDocumentSheets(
     // reaches the engine here. No style change comes with it: a frame is due only if
     // the flush after the push starts something (styloReadStartedAnimations).
     if (!document._mayAnimate && binding.styloMayAnimate()) {
+      // A read that skipped the clock (styloAnimationTime) sets it before its restyle,
+      // which may start transitions.
+      binding.styloSetAnimationTime(documentTime(document));
       trackAnimationDocument(document);
       document._mayAnimate = true;
       if (document._animationObserved || observedAnywhere) {
@@ -1260,6 +1263,9 @@ export function computedStyleFor(element: Element, pseudo?: string): CSSStyleDec
   const style =
     (rendered && styloComputedStyleFor(element, documentVersion, pseudoKey || undefined)) ||
     (emptyComputedStyle ??= internalDeclaration(() => new CSSStyleDeclaration()));
+  if (rendered && document && !document._mayAnimate) {
+    noteEngineMayAnimate(document);
+  }
   if (frameCheckAfterRead !== null && frameCheckAfterRead === document) {
     styloReadStartedAnimations(document);
   }
@@ -1310,6 +1316,16 @@ export function computedStyleFor(element: Element, pseudo?: string): CSSStyleDec
  */
 function styloAnimationTime(document: Document): number {
   const binding = document._native as unknown as StyloBinding;
+  if (!document._mayAnimate && !cssomMayAnimate() && engineStill(document)) {
+    // Nothing can animate, so the engine's time changes no style: skip the clock. A change
+    // that could start something gives the next read new inputs, which sets the clock.
+    const time = -document._animationEpoch;
+    if (lastAnimationTime.get(document) !== time) {
+      lastAnimationTime.set(document, time);
+      bumpRenderInputs();
+    }
+    return time;
+  }
   const now = documentTime(document);
   // Asked again at the same time with nothing changed since, the engine's time is
   // already `now`. A restyle since may have started a transition the memo doesn't know
@@ -1387,6 +1403,51 @@ const animationTimeMemo: {
 
 function clearAnimationTimeMemo(): void {
   animationTimeMemo.document = null;
+  engineMayAnimateMemo.document = null;
+}
+
+// Whether the engine could animate after the last computed-style read's restyle
+// (noteEngineMayAnimate), for the one document read most, and the inputs it restyled
+// with. The engine learns that a parsed inline style animates, and starts it, during a
+// restyle, and a restyle with the same style and CSS versions and render inputs (sheets,
+// viewport, engine) starts nothing new, so a "no" holds until one of them changes.
+const engineMayAnimateMemo: {
+  document: Document | null;
+  styleVersion: number;
+  cssVersion: number;
+  renderInputs: number;
+  mayAnimate: boolean;
+} = { document: null, styleVersion: 0, cssVersion: 0, renderInputs: 0, mayAnimate: true };
+
+/** Whether a restyle with the current inputs found that nothing may animate. */
+function engineStill(document: Document): boolean {
+  const memo = engineMayAnimateMemo;
+  return (
+    !memo.mayAnimate &&
+    memo.document === document &&
+    memo.styleVersion === document._styleVersion() &&
+    memo.cssVersion === cssMutationVersion() &&
+    memo.renderInputs === renderInputs
+  );
+}
+
+/** Records, after a read's restyle, whether the engine may animate (see engineStill). */
+function noteEngineMayAnimate(document: Document): void {
+  const memo = engineMayAnimateMemo;
+  const styleVersion = document._styleVersion();
+  const cssVersion = cssMutationVersion();
+  if (
+    memo.document !== document ||
+    memo.styleVersion !== styleVersion ||
+    memo.cssVersion !== cssVersion ||
+    memo.renderInputs !== renderInputs
+  ) {
+    memo.document = document;
+    memo.styleVersion = styleVersion;
+    memo.cssVersion = cssVersion;
+    memo.renderInputs = renderInputs;
+    memo.mayAnimate = (document._native as unknown as StyloBinding).styloMayAnimate();
+  }
 }
 
 // Per document, what styloAnimationTime last returned.

@@ -436,6 +436,11 @@ const usedValueProperties = new Set([
  * than an inline box. Null to report the computed value instead.
  */
 export function usedStyleValue(element: Element, property: string): string | null {
+  // Most reads (display, color, ...) never take a used value: one lookup answers them
+  // instead of the checks below, one of which runs a regular expression.
+  if (!usedValueCandidates.has(property)) {
+    return null;
+  }
   if (property === "transform") {
     return usedTransform(element);
   }
@@ -633,6 +638,24 @@ const insetProperties = new Set([
   "inset-inline-end",
   "inset-block-start",
   "inset-block-end"
+]);
+
+// Every property usedStyleValue may answer: the ones its checks name, and the logical
+// margins and paddings logicalBoxProperty matches.
+const usedValueCandidates = new Set([
+  "transform",
+  "transform-origin",
+  "perspective-origin",
+  "inline-size",
+  "block-size",
+  ...insetProperties,
+  ...usedShorthands.keys(),
+  ...usedValueProperties,
+  ...["margin", "padding"].flatMap((prefix) =>
+    ["inline", "block"].flatMap((axis) =>
+      ["start", "end"].map((side) => `${prefix}-${axis}-${side}`)
+    )
+  )
 ]);
 
 /**
