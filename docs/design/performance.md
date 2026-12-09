@@ -377,6 +377,12 @@ keeps out instead:
   Unicode word-character regex (0.3 ms to create).
 - **The bundle's exports.** The script returns them as an array, which the ESM wrapper
   destructures by position; a 700-key object literal cost about 0.4 ms and 90 KB.
+- **Builtin namespaces.** `code-cache-loader.js` takes its builtins from
+  `process.getBuiltinModule`: an ESM import of a builtin builds a namespace of all its
+  exports (node:fs's reads its lazy `promises`, which loads fs/promises, streams and
+  readline). A Vitest worker has already imported most of them; node:os and node:zlib
+  it hasn't, and the loader's import fell from 1.10 to 0.92 ms there (t545, against
+  59b7b5d).
 
 ## Garbage collection
 

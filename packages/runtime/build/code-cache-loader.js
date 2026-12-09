@@ -5,15 +5,19 @@
 //
 // Only the runtime's own code is compiled with cached data: unlike Node's process-wide compile
 // cache, users' modules never are.
-import { lstatSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { createRequire } from "node:module";
-import { tmpdir } from "node:os";
-import { dirname, join, sep } from "node:path";
-import { fileURLToPath, pathToFileURL } from "node:url";
-import { Script } from "node:vm";
+//
+// Builtins through process.getBuiltinModule: an ESM import of one builds a namespace of all its
+// exports, and node:fs's reads its lazy `promises` (performance.md, "Runtime load").
+const { lstatSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } =
+  process.getBuiltinModule("node:fs");
+const { createRequire } = process.getBuiltinModule("node:module");
+const { tmpdir } = process.getBuiltinModule("node:os");
+const { dirname, join, sep } = process.getBuiltinModule("node:path");
+const { fileURLToPath, pathToFileURL } = process.getBuiltinModule("node:url");
+const { Script } = process.getBuiltinModule("node:vm");
 // CRC-32, not node:crypto: Vitest's workers haven't loaded node:crypto when the runtime loads, and
 // loading it and hashing the cache with SHA-1 took about 2.6 ms per worker, zlib about 1 ms.
-import { crc32 } from "node:zlib";
+const { crc32 } = process.getBuiltinModule("node:zlib");
 
 const magic = "native-dom code cache 2\n";
 const digestLength = 8;
