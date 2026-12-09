@@ -15,6 +15,7 @@ import {
   HTMLTableElement,
   HTMLTextAreaElement,
   RadioNodeList,
+  Text,
   Window
 } from "../index.js";
 import { HAPPY_DOM_API } from "../internal-symbols.js";
@@ -803,7 +804,7 @@ it("keeps a textarea's selection when its children change, as Chromium does", ()
   expect(selection(element)).toEqual(["abcdef", 1, 1, "none"]);
   element = textarea(false, 6, 6);
   element.append("gh");
-  expect(selection(element)).toEqual(["abcdefgh", 6, 6, "backward"]);
+  expect(selection(element)).toEqual(["abcdefgh", 6, 6, "none"]);
   element = textarea(false);
   element.defaultValue = "abcdef";
   expect(selection(element)).toEqual(["abcdef", 2, 3, "backward"]);
@@ -821,6 +822,277 @@ it("keeps a textarea's selection when its children change, as Chromium does", ()
   expect(selection(element)).toEqual(["ab", 2, 2, "none"]);
   text(element).appendData("cdef");
   expect(selection(element)).toEqual(["abcdef", 2, 2, "none"]);
+});
+
+it("runs a clean textarea's children changed steps for every child mutation, as Chromium does", async () => {
+  // Expected values from Chromium 158.0.8127.88, which reports "forward" where native-dom
+  // reports "none". Each step that changes the value clamps the selection to it and resets
+  // the direction; a replacement clamps to the value between its removal and insertion.
+  type Case = [string, string[], number, number, (textarea: HTMLTextAreaElement) => void];
+  const cases = (document: Window["document"]): [...Case, [number, number, string, string]][] => [
+    [
+      "appendChild",
+      ["hello world"],
+      3,
+      6,
+      (t) => t.appendChild(document.createTextNode("XY")),
+      [3, 6, "none", "hello worldXY"]
+    ],
+    [
+      "empty Text",
+      ["hello world"],
+      3,
+      6,
+      (t) => t.appendChild(document.createTextNode("")),
+      [3, 6, "backward", "hello world"]
+    ],
+    [
+      "comment",
+      ["hello world"],
+      3,
+      6,
+      (t) => t.appendChild(document.createComment("c")),
+      [3, 6, "backward", "hello world"]
+    ],
+    [
+      "removeChild",
+      ["hello", " world"],
+      4,
+      9,
+      (t) => t.removeChild(t.lastChild!),
+      [4, 5, "none", "hello"]
+    ],
+    ["remove only", ["hello world"], 3, 6, (t) => t.firstChild!.remove(), [0, 0, "none", ""]],
+    [
+      "moved out",
+      ["hello", " world"],
+      4,
+      9,
+      (t) => document.body.appendChild(t.lastChild!),
+      [4, 5, "none", "hello"]
+    ],
+    [
+      "moveBefore out",
+      ["ab", "cd"],
+      3,
+      4,
+      (t) => document.body.moveBefore(t.lastChild!, null),
+      [2, 2, "none", "ab"]
+    ],
+    [
+      "append() out",
+      ["ab", "cd"],
+      3,
+      4,
+      (t) => document.body.append(t.lastChild!, "x"),
+      [2, 2, "none", "ab"]
+    ],
+    [
+      "reordered",
+      ["ab", "cd"],
+      3,
+      4,
+      (t) => t.insertBefore(t.lastChild!, t.firstChild),
+      [2, 2, "none", "cdab"]
+    ],
+    [
+      "replaceChildren",
+      ["hello world"],
+      3,
+      6,
+      (t) => t.replaceChildren("hello world!!"),
+      [0, 0, "none", "hello world!!"]
+    ],
+    [
+      "replaceChildren own",
+      ["ab", "cd"],
+      1,
+      2,
+      (t) => t.replaceChildren(t.lastChild!),
+      [0, 0, "none", "cd"]
+    ],
+    [
+      "innerHTML same",
+      ["hello world"],
+      3,
+      6,
+      (t) => (t.innerHTML = "hello world"),
+      [0, 0, "none", "hello world"]
+    ],
+    [
+      "innerHTML",
+      ["hello", " world"],
+      3,
+      6,
+      (t) => (t.innerHTML = "hello world!!"),
+      [0, 0, "none", "hello world!!"]
+    ],
+    [
+      "replaceChild",
+      ["hello", " world"],
+      8,
+      10,
+      (t) => t.replaceChild(document.createTextNode("xy"), t.firstChild!),
+      [6, 6, "none", "xy world"]
+    ],
+    [
+      "replaceWith",
+      ["hello world"],
+      3,
+      9,
+      (t) => t.firstChild!.replaceWith("hey"),
+      [0, 0, "none", "hey"]
+    ],
+    [
+      "nodeValue",
+      ["hello world"],
+      3,
+      9,
+      (t) => (t.firstChild!.nodeValue = "hey"),
+      [3, 3, "none", "hey"]
+    ],
+    [
+      "nodeValue same length",
+      ["hello world"],
+      3,
+      9,
+      (t) => (t.firstChild!.nodeValue = "HELLO WORLD"),
+      [3, 9, "none", "HELLO WORLD"]
+    ],
+    [
+      "data unchanged",
+      ["hello world"],
+      3,
+      9,
+      (t) => ((t.firstChild as Text).data = "hello world"),
+      [3, 9, "backward", "hello world"]
+    ],
+    [
+      "Text textContent",
+      ["hello world"],
+      3,
+      9,
+      (t) => (t.firstChild!.textContent = "hey"),
+      [3, 3, "none", "hey"]
+    ],
+    ["normalize", ["hello", " world"], 3, 9, (t) => t.normalize(), [3, 9, "none", "hello world"]],
+    [
+      "ancestor normalize",
+      ["hello", " world"],
+      3,
+      9,
+      () => document.body.normalize(),
+      [3, 9, "none", "hello world"]
+    ],
+    [
+      "replaceChild self",
+      ["abc", "de"],
+      1,
+      5,
+      (t) => t.replaceChild(t.lastChild!, t.lastChild!),
+      [1, 3, "none", "abcde"]
+    ],
+    [
+      "splitText",
+      ["hello world"],
+      3,
+      9,
+      (t) => (t.firstChild as Text).splitText(5),
+      [3, 5, "none", "hello world"]
+    ],
+    [
+      "insertAdjacentHTML",
+      ["hello world"],
+      3,
+      6,
+      (t) => t.insertAdjacentHTML("beforeend", "zz"),
+      [3, 6, "none", "hello worldzz"]
+    ],
+    [
+      "outerHTML",
+      ["hello world"],
+      3,
+      6,
+      (t) => {
+        const span = document.createElement("span");
+        t.appendChild(span);
+        span.outerHTML = "zz";
+      },
+      [3, 6, "none", "hello worldzz"]
+    ],
+    [
+      "Range.insertNode",
+      ["hello world"],
+      3,
+      9,
+      (t) => {
+        const range = document.createRange();
+        range.setStart(t.firstChild!, 2);
+        range.insertNode(document.createTextNode("QQ"));
+      },
+      [2, 2, "none", "heQQllo world"]
+    ],
+    [
+      "Range.deleteContents",
+      ["hello world"],
+      3,
+      9,
+      (t) => {
+        const range = document.createRange();
+        range.setStart(t.firstChild!, 1);
+        range.setEnd(t.firstChild!, 8);
+        range.deleteContents();
+      },
+      [3, 4, "none", "hrld"]
+    ]
+  ];
+  for (const observed of [false, true]) {
+    const window = new Window();
+    const { document } = window;
+    if (observed) {
+      new window.MutationObserver(() => {}).observe(document, { childList: true, subtree: true });
+    }
+    for (const [name, parts, start, end, edit, expected] of cases(document)) {
+      const textarea = document.createElement("textarea") as HTMLTextAreaElement;
+      document.body.append(textarea);
+      for (const part of parts) {
+        textarea.appendChild(document.createTextNode(part));
+      }
+      textarea.setSelectionRange(start, end, "backward");
+      edit(textarea);
+      const actual = [
+        textarea.selectionStart,
+        textarea.selectionEnd,
+        textarea.selectionDirection,
+        textarea.value
+      ];
+      expect([name, observed, ...actual]).toEqual([name, observed, ...expected]);
+      textarea.remove();
+    }
+    // A lone Text child that already holds the text stays, so the selection does, unless
+    // the document has mutation observers.
+    const textarea = document.createElement("textarea") as HTMLTextAreaElement;
+    document.body.append(textarea);
+    textarea.textContent = "abcdef";
+    textarea.setSelectionRange(2, 3, "backward");
+    textarea.textContent = "abcdef";
+    expect([textarea.selectionStart, textarea.selectionEnd, textarea.selectionDirection]).toEqual(
+      observed ? [0, 0, "none"] : [2, 3, "backward"]
+    );
+    // Chromium fires selectionchange when a step moved the selection or its direction.
+    let events = 0;
+    textarea.addEventListener("selectionchange", () => events++);
+    textarea.setSelectionRange(2, 3, "backward");
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    events = 0;
+    textarea.appendChild(document.createComment("c"));
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(events).toBe(0);
+    textarea.append("gh");
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(events).toBe(1);
+    window.close();
+  }
 });
 
 it("keeps a range input valid: its value is clamped and step-snapped, as in Chromium", () => {

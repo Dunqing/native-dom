@@ -4,10 +4,14 @@ import {
   normalizeCharacterDataOffset,
   substringCharacterData
 } from "../character-data-utils.js";
-import { textareaChildrenChanged } from "../html-interaction.js";
+import {
+  textareaChildrenChanges,
+  textareasChildrenChanged,
+  valueLength
+} from "../html-interaction.js";
 import type { NodeId } from "../node-id.js";
 import { characterDataRecordsFirst, hasMutationObservers } from "../mutation.js";
-import { type HTMLSlotElement, HTMLTextAreaElement } from "../index.js";
+import type { HTMLSlotElement } from "../index.js";
 import { assignedSlotFor, replaceCharacterData, requireArguments } from "./node-helpers.js";
 import {
   installNodeMixins,
@@ -98,10 +102,6 @@ export class Text extends CharacterData {
   set data(value: string) {
     // [LegacyNullToEmptyString] DOMString: undefined becomes "undefined", unlike nodeValue.
     this.nodeValue = value === null ? "" : String(value);
-    const parent = this.parentElement;
-    if (parent instanceof HTMLTextAreaElement) {
-      textareaChildrenChanged(parent);
-    }
   }
 
   get length(): number {
@@ -157,6 +157,15 @@ export class Text extends CharacterData {
     const data = this.data;
     const start = normalizeCharacterDataOffset(data, offset);
     const nextText = this[NODE_DOCUMENT].createTextNode(data.slice(start));
+    // Chromium shortens the data before it inserts the new node, so a clean textarea
+    // parent's selection is clamped to its value without the moved text.
+    const changes = this[NODE_DOCUMENT]._textareaSelectionSet
+      ? textareaChildrenChanges(this.parentNode, null, null, false)
+      : null;
+    if (changes !== null && start < data.length) {
+      changes[0].through =
+        changes[0].value.length - valueLength(data) + valueLength(data.slice(0, start));
+    }
     const split = () => {
       const parent = this.parentNode;
       if (parent) {
@@ -171,6 +180,9 @@ export class Text extends CharacterData {
       characterDataRecordsFirst(split);
     } else {
       split();
+    }
+    if (changes !== null) {
+      textareasChildrenChanged(changes);
     }
     return nextText;
   }

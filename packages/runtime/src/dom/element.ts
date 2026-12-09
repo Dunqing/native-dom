@@ -90,7 +90,9 @@ import {
   blurRemovedFocusInChildren,
   focusElement,
   hidesContents,
-  reportInvalidIframeSandboxFlags
+  reportInvalidIframeSandboxFlags,
+  textareaChildrenChanges,
+  textareasChildrenChanged
 } from "../html-interaction.js";
 import { popoverAttributeChanged } from "../top-layer.js";
 import type { NodeId } from "../node-id.js";
@@ -438,11 +440,17 @@ export class Element extends Node {
   }
 
   set innerHTML(value: string) {
+    const changes = this[NODE_DOCUMENT]._textareaSelectionSet
+      ? textareaChildrenChanges(this, null, null, true)
+      : null;
     if (customElementsDefined()) {
       withCustomElementReactions(() => this.#setInnerHTML(value));
-      return;
+    } else {
+      this.#setInnerHTML(value);
     }
-    this.#setInnerHTML(value);
+    if (changes !== null) {
+      textareasChildrenChanged(changes);
+    }
   }
 
   #setInnerHTML(value: string): void {
@@ -525,11 +533,17 @@ export class Element extends Node {
   }
 
   set outerHTML(value: string) {
+    const changes = this[NODE_DOCUMENT]._textareaSelectionSet
+      ? textareaChildrenChanges(this.parentNode, null, this, false)
+      : null;
     if (customElementsDefined()) {
       withCustomElementReactions(() => this.#setOuterHTML(value));
-      return;
+    } else {
+      this.#setOuterHTML(value);
     }
-    this.#setOuterHTML(value);
+    if (changes !== null) {
+      textareasChildrenChanged(changes);
+    }
   }
 
   #setOuterHTML(value: string): void {
@@ -1697,15 +1711,24 @@ export class Element extends Node {
   }
 
   insertAdjacentHTML(position: string, html: string): void {
-    if (customElementsDefined()) {
-      withCustomElementReactions(() => this.#insertAdjacentHTML(position, html));
-      return;
+    const where = String(position).toLowerCase();
+    let changes = null;
+    if (this[NODE_DOCUMENT]._textareaSelectionSet) {
+      const parent = where === "beforebegin" || where === "afterend" ? this.parentNode : this;
+      changes = textareaChildrenChanges(parent, null, null, false);
     }
-    this.#insertAdjacentHTML(position, html);
+    if (customElementsDefined()) {
+      withCustomElementReactions(() => this.#insertAdjacentHTML(where, html));
+    } else {
+      this.#insertAdjacentHTML(where, html);
+    }
+    if (changes !== null) {
+      textareasChildrenChanged(changes);
+    }
   }
 
-  #insertAdjacentHTML(position: string, html: string): void {
-    const where = String(position).toLowerCase();
+  /** `where` is the position, converted and in lowercase. */
+  #insertAdjacentHTML(where: string, html: string): void {
     const markup = String(html);
     flushPendingElementInit(this);
     // The markup is parsed in the context of the element it goes into.

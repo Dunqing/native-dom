@@ -39,6 +39,9 @@ export function adoptNodeIntoDocument<T extends Node>(document: Document, node: 
     }
   }
   restoreLiveRanges(ranges);
+  if (oldDocument._textareaSelectionSet) {
+    document._textareaSelectionSet = true;
+  }
   if (oldDocument._mayRunCustomElementReactions()) {
     document._hasAdoptedCustomElements = true;
     notifyCustomElementAdopted(node, oldDocument, document);

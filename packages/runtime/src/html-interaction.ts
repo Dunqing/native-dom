@@ -4,11 +4,19 @@ import { designModeDocuments, isContentEditableElement } from "./html-helpers.js
 import { blurActive, removeActive, removeActiveChildren } from "./events/active-state.js";
 import { Event, trustedEvent } from "./events/event.js";
 import { FocusEvent } from "./events/ui-events.js";
-import { HAPPY_DOM_API } from "./internal-symbols.js";
+import { HAPPY_DOM_API, NODE_DOCUMENT } from "./internal-symbols.js";
 import { isDisabledFormElement } from "./forms.js";
 import { getHTMLElementState, htmlElementState } from "./html-state.js";
 import { elementShadowRootSymbol } from "./element-symbols.js";
-import { Element, HTMLElement, ShadowRoot, type Document, type Node } from "./index.js";
+import {
+  Element,
+  HTMLElement,
+  HTMLTextAreaElement,
+  Node,
+  ShadowRoot,
+  Text,
+  type Document
+} from "./index.js";
 import { queueDocumentSelectionChange } from "./range.js";
 import { hasManualSlotAssignments } from "./slots.js";
 import { computedStyleFor, styloCheckVisibility } from "./layout/rendering.js";
@@ -874,6 +882,10 @@ export function noteSelectEvent(element: HTMLElement, before: string): void {
  * timers do not hold it back.
  */
 export function noteSelectionChange(element: HTMLElement, before: string): void {
+  // Every write of a textarea's selection notes it here.
+  if (element.localName === "textarea") {
+    element[NODE_DOCUMENT]._textareaSelectionSet = true;
+  }
   const state = htmlElementState.get(element);
   if (selectionChangesHeld > 0 || !state || selectionKey(state) === before) {
     return;
@@ -911,15 +923,114 @@ export function updateSelectionAtomically(element: HTMLElement, update: () => vo
   noteSelectionChange(element, before);
 }
 
+/** A clean textarea a mutation may change, with its value and the length between steps. */
+export interface TextareaChildrenChange {
+  textarea: HTMLElement;
+  value: string;
+  /** The value's length after the removals of a remove-then-insert step, or -1. */
+  through: number;
+}
+
+/**
+ * The value of a textarea whose value follows its children (not dirty) and whose
+ * selection was set, else undefined: no other textarea's selection can move.
+ */
+function cleanTextareaValue(node: Node | null): string | undefined {
+  if (!(node instanceof HTMLTextAreaElement)) {
+    return undefined;
+  }
+  const state = htmlElementState.get(node);
+  if (
+    state === undefined ||
+    (state.value !== undefined && state.value !== null) ||
+    (state.selectionStart === undefined && state.selectionEnd === undefined)
+  ) {
+    return undefined;
+  }
+  return node.value;
+}
+
+/**
+ * Before a mutation of `parent`'s children, the clean textareas it changes: `parent`,
+ * and any textarea a moved Text node leaves. `inserted` is the node or nodes going in,
+ * `replaced` the child replaceChild() takes out; `replaceAll` removes every child first
+ * (innerHTML, replaceChildren(), textContent). Chromium runs a textarea's children
+ * changed steps after each removal and insertion, so a replacement clamps the selection
+ * to the value between them. Pass the result, unless null, to
+ * `textareasChildrenChanged` after the mutation. Call only while the document's
+ * `_textareaSelectionSet` is set.
+ */
+export function textareaChildrenChanges(
+  parent: Node | null,
+  inserted: Node | readonly (Node | string)[] | null,
+  replaced: Node | null,
+  replaceAll: boolean
+): TextareaChildrenChange[] | null {
+  const value = cleanTextareaValue(parent);
+  let through = value === undefined ? -1 : replaceAll ? 0 : value.length;
+  if (value !== undefined && !replaceAll && replaced instanceof Text) {
+    through -= valueLength(replaced.data);
+  }
+  let changes: TextareaChildrenChange[] | null = null;
+  const count = inserted === null ? 0 : inserted instanceof Node ? 1 : inserted.length;
+  for (let index = 0; index < count; index++) {
+    const node = inserted instanceof Node ? inserted : inserted![index];
+    // replaceChild(node, node) takes the node out and puts it back: one removal.
+    if (!(node instanceof Text) || node === replaced) {
+      continue;
+    }
+    // A Text node moved here leaves its parent first.
+    const from = node.parentNode;
+    if (from === null) {
+      continue;
+    }
+    if (from === parent) {
+      if (value !== undefined && !replaceAll) {
+        through -= valueLength(node.data);
+      }
+      continue;
+    }
+    const fromValue = cleanTextareaValue(from);
+    if (fromValue !== undefined) {
+      (changes ??= []).push({ textarea: from as HTMLElement, value: fromValue, through: -1 });
+    }
+  }
+  if (value !== undefined) {
+    (changes ??= []).push({
+      textarea: parent as HTMLElement,
+      value,
+      through: through === value.length ? -1 : through
+    });
+  }
+  return changes;
+}
+
+/** The length `text` adds to a textarea's API value, which turns CRLF and CR into LF. */
+export function valueLength(text: string): number {
+  return text.includes("\r") ? text.replace(/\r\n?/g, "\n").length : text.length;
+}
+
+/** After a mutation, runs the children changed steps `textareaChildrenChanges` found. */
+export function textareasChildrenChanged(changes: readonly TextareaChildrenChange[]): void {
+  for (const change of changes) {
+    textareaChildrenChanged(change.textarea, change.value, change.through);
+  }
+}
+
 /**
  * A textarea's children changed (the HTML "children changed steps"). A dirty value
  * doesn't follow them, so its selection stays where it is. A clean value follows the
- * child text content, and Chromium clamps the selection to it and resets its direction;
- * a setter that removes every child before inserting (textContent) passes through the
- * empty value, so the selection collapses at 0. A selection never set stays unset: it
- * already reads as 0, and Chromium fires no selectionchange for it.
+ * child text content: when a step changed it, Chromium clamps the selection to the new
+ * value (to `through` first, the value between a removal and an insertion) and resets
+ * its direction; a change that leaves the value as it was keeps the selection. Without
+ * `previousValue` (a form reset), the selection is clamped. A selection never set stays
+ * unset: it already reads as 0, and Chromium fires no selectionchange for it.
  */
-export function textareaChildrenChanged(textarea: HTMLElement, replacedAll = false): void {
+export function textareaChildrenChanged(
+  textarea: HTMLElement,
+  previousValue?: string,
+  through = -1
+): void {
   const state = getHTMLElementState(textarea);
   if (
     (state.value !== undefined && state.value !== null) ||
@@ -927,13 +1038,16 @@ export function textareaChildrenChanged(textarea: HTMLElement, replacedAll = fal
   ) {
     return;
   }
-  const length = textarea.value.length;
+  const value = textarea.value;
+  if (through < 0 && value === previousValue) {
+    return;
+  }
+  const length = value.length;
+  const bound = through < 0 ? length : Math.min(through, length);
   const before = selectionKey(state);
-  const start = replacedAll ? 0 : clampSelectionOffset(state.selectionStart, length);
+  const start = clampSelectionOffset(state.selectionStart, bound);
   state.selectionStart = start;
-  state.selectionEnd = replacedAll
-    ? 0
-    : Math.max(start, clampSelectionOffset(state.selectionEnd, length));
+  state.selectionEnd = Math.max(start, clampSelectionOffset(state.selectionEnd, bound));
   state.selectionDirection = "none";
   state.selectionValueLength = length;
   noteSelectionChange(textarea, before);

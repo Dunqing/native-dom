@@ -39,7 +39,12 @@ import { addFormNamedProperties } from "../forms.js";
 import { type Event, EventTarget } from "../events/event.js";
 import { getAttributeOf } from "../attribute-access.js";
 import { hasActiveElements, removeActive } from "../events/active-state.js";
-import { blurRemovedFocus, blurRemovedFocusInChildren } from "../html-interaction.js";
+import {
+  blurRemovedFocus,
+  blurRemovedFocusInChildren,
+  textareaChildrenChanges,
+  textareasChildrenChanged
+} from "../html-interaction.js";
 import type { NodeId } from "../node-id.js";
 import { hasMutationObservers, notifyMutation } from "../mutation.js";
 import { recordOperation, runtimeStats } from "../stats.js";
@@ -232,6 +237,18 @@ export class Node extends EventTarget {
    * range boundary points as replace data does.
    */
   _replaceData(nextValue: string, offset: number, count: number, added: number): void {
+    if (this[NODE_DOCUMENT]._textareaSelectionSet) {
+      const changes = textareaChildrenChanges(this.parentNode, null, null, false);
+      if (changes !== null) {
+        this.#replaceData(nextValue, offset, count, added);
+        textareasChildrenChanged(changes);
+        return;
+      }
+    }
+    this.#replaceData(nextValue, offset, count, added);
+  }
+
+  #replaceData(nextValue: string, offset: number, count: number, added: number): void {
     if (!hasMutationObservers(this[NODE_DOCUMENT])) {
       this[NODE_DOCUMENT]._native.replaceNodeData(this[NODE_ID], nextValue, offset, count, added);
       if (isCharacterDataNodeType(this.nodeType)) {
@@ -298,6 +315,9 @@ export class Node extends EventTarget {
     // A nullable DOMString: null and undefined both mean the empty string here.
     const nextValue = value == null ? "" : String(value);
     if (isCharacterDataNodeType(nodeType)) {
+      const changes = this[NODE_DOCUMENT]._textareaSelectionSet
+        ? textareaChildrenChanges(this.parentNode, null, null, false)
+        : null;
       const observed = hasMutationObservers(this[NODE_DOCUMENT]);
       const oldValue = observed ? this.nodeValue : null;
       this[NODE_DOCUMENT]._native.setNodeValue(this[NODE_ID], nextValue);
@@ -311,6 +331,9 @@ export class Node extends EventTarget {
           attributeName: null,
           oldValue
         });
+      }
+      if (changes !== null) {
+        textareasChildrenChanged(changes);
       }
       return;
     }
@@ -486,6 +509,18 @@ export class Node extends EventTarget {
 
   /** appendChild() for internal insertions; see _insertBefore(). */
   _appendChild<T extends Node>(child: T, suppressObservers = false): T {
+    if (this[NODE_DOCUMENT]._textareaSelectionSet) {
+      const changes = textareaChildrenChanges(this, child, null, false);
+      if (changes !== null) {
+        const appended = this.#appendChild(child, suppressObservers);
+        textareasChildrenChanged(changes);
+        return appended;
+      }
+    }
+    return this.#appendChild(child, suppressObservers);
+  }
+
+  #appendChild<T extends Node>(child: T, suppressObservers: boolean): T {
     this.#assertInsertable(child, "appendChild");
     if (blurMovedFocus(child)) {
       this.#assertInsertable(child, "appendChild");
@@ -638,11 +673,17 @@ export class Node extends EventTarget {
         for (const child of children) {
           flushPendingElementInit(child);
         }
+        const changes = this[NODE_DOCUMENT]._textareaSelectionSet
+          ? textareaChildrenChanges(this, children, null, false)
+          : null;
         // False when nothing moved, else true or the radios the insertion unchecks.
         const moved = this[NODE_DOCUMENT]._native.appendChildren(
           this[NODE_ID],
           children.map((node) => node._nativeId)
         );
+        if (changes !== null) {
+          textareasChildrenChanged(changes);
+        }
         this.#finishBatchInsertion(children, moved);
         return;
       }
@@ -830,6 +871,22 @@ export class Node extends EventTarget {
     referenceNode: Node | null,
     suppressObservers = false
   ): T {
+    if (this[NODE_DOCUMENT]._textareaSelectionSet) {
+      const changes = textareaChildrenChanges(this, child, null, false);
+      if (changes !== null) {
+        const inserted = this.#insertBefore(child, referenceNode, suppressObservers);
+        textareasChildrenChanged(changes);
+        return inserted;
+      }
+    }
+    return this.#insertBefore(child, referenceNode, suppressObservers);
+  }
+
+  #insertBefore<T extends Node>(
+    child: T,
+    referenceNode: Node | null,
+    suppressObservers: boolean
+  ): T {
     this.#assertInsertable(child, "insertBefore", referenceNode);
     if (blurMovedFocus(child)) {
       this.#assertInsertable(child, "insertBefore", referenceNode);
@@ -978,6 +1035,18 @@ export class Node extends EventTarget {
    * caller queues one record for the whole replacement.
    */
   _removeChild(child: Node, suppressObservers = false): boolean {
+    if (this[NODE_DOCUMENT]._textareaSelectionSet) {
+      const changes = textareaChildrenChanges(this, null, null, false);
+      if (changes !== null) {
+        const removed = this.#removeChild(child, suppressObservers);
+        textareasChildrenChanged(changes);
+        return removed;
+      }
+    }
+    return this.#removeChild(child, suppressObservers);
+  }
+
+  #removeChild(child: Node, suppressObservers: boolean): boolean {
     flushPendingElementInit(this);
     flushPendingElementInit(child);
     this.#assertSameDocument(child);
@@ -1016,6 +1085,18 @@ export class Node extends EventTarget {
 
   /** replaceChild() for internal replacements; see _insertBefore(). */
   _replaceChild<T extends Node>(newChild: Node, oldChild: T): T {
+    if (this[NODE_DOCUMENT]._textareaSelectionSet) {
+      const changes = textareaChildrenChanges(this, newChild, oldChild, false);
+      if (changes !== null) {
+        const replaced = this.#replaceChild(newChild, oldChild);
+        textareasChildrenChanged(changes);
+        return replaced;
+      }
+    }
+    return this.#replaceChild(newChild, oldChild);
+  }
+
+  #replaceChild<T extends Node>(newChild: Node, oldChild: T): T {
     this.#assertInsertable(newChild, "replaceChild", oldChild, oldChild);
     // The focused element loses focus when it, or an ancestor, is replaced or moved here.
     if (newChild !== oldChild) {
@@ -1177,6 +1258,18 @@ export class Node extends EventTarget {
 
   #replaceChildren(nodes: NodeInput[]): void {
     nodes = nodesOrStrings(nodes);
+    if (this[NODE_DOCUMENT]._textareaSelectionSet) {
+      const changes = textareaChildrenChanges(this, nodes, null, true);
+      if (changes !== null) {
+        this.#replaceAllChildren(nodes);
+        textareasChildrenChanged(changes);
+        return;
+      }
+    }
+    this.#replaceAllChildren(nodes);
+  }
+
+  #replaceAllChildren(nodes: NodeInput[]): void {
     if (runtimeStats.enabled) {
       recordOperation("replaceChildren");
     }
@@ -1461,7 +1554,9 @@ export class Node extends EventTarget {
     if (runtimeStats.enabled) {
       recordOperation("normalize");
     }
-    if (!hasMutationObservers(this[NODE_DOCUMENT])) {
+    // Once a textarea's selection is set, the steps below also run the children changed
+    // steps of any clean textarea in the subtree (a merge resets the selection's direction).
+    if (!hasMutationObservers(this[NODE_DOCUMENT]) && !this[NODE_DOCUMENT]._textareaSelectionSet) {
       if (this[NODE_DOCUMENT]._native.normalizeSubtree(this[NODE_ID])) {
         this[NODE_DOCUMENT]._bumpMutationVersion();
       }

@@ -287,6 +287,12 @@ export class Document extends Node {
   declare _mutationObservedNodes: Map<number, WeakRef<Node>> | null;
   /** Transient registered observers on this document's nodes, by native id (mutation.ts). */
   declare _mutationTransients: Map<number, Registration[]> | null;
+  /**
+   * Set once script or editing has set the selection of a textarea of this document (or of
+   * a document a node was adopted from). Until then no children change can move a
+   * selection, so mutations skip the textarea checks (`textareaChildrenChanges`).
+   */
+  declare _textareaSelectionSet: boolean;
   /** Wrappers by slot index (`#wrapperFor`); a wrapper whose id differs is another node's. */
   #wrappers: (Node | undefined)[] = [];
   /** Wrappers of ids past the mirrored range, which have no dense slot. */
@@ -449,6 +455,7 @@ export class Document extends Node {
     defineInternal(this, "_links", new TreeLinks(native, documentNodeId));
     defineInternal(this, "_mutationObservedNodes", null);
     defineInternal(this, "_mutationTransients", null);
+    defineInternal(this, "_textareaSelectionSet", false);
     defineInternal(this, "_mayAnimate", false);
     defineInternal(this, "_animationObserved", false);
     defineInternal(this, "_animationEpoch", 0);

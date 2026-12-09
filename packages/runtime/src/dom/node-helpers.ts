@@ -12,13 +12,12 @@ import { closeUnterminatedSelector, normalizeSelectorInput } from "../dom-utils.
 import { DOMException } from "../errors.js";
 import { elementShadowRootSymbol } from "../element-symbols.js";
 import { htmlElementToStringTag } from "../html-state.js";
-import { textareaChildrenChanged } from "../html-interaction.js";
 import type { NodeId } from "../node-id.js";
 import type { notifyMutation } from "../mutation.js";
 import { notifyResizeObservers } from "../layout/observers.js";
 import { optionSelectedAttributeChanged } from "../select-options.js";
 import { manualSlotForNode } from "../slots.js";
-import { type HTMLSlotElement, HTMLTextAreaElement } from "../index.js";
+import type { HTMLSlotElement } from "../index.js";
 import type { Document } from "./document.js";
 import { Element, HTMLElement, Node, ShadowRoot, Text } from "../index.js";
 
@@ -721,10 +720,4 @@ export function replaceCharacterData(
     replaced,
     data.length
   );
-  if (node.nodeType === Node.TEXT_NODE) {
-    const parent = node.parentElement;
-    if (parent instanceof HTMLTextAreaElement) {
-      textareaChildrenChanged(parent);
-    }
-  }
 }
