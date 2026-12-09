@@ -1,5 +1,5 @@
 use crate::node::{ElementData, ElementNamespace};
-use crate::{DocumentStore, NodeId, NodeKind};
+use crate::{DocumentStore, NodeId, NodeKind, StoreError};
 use cssparser::{match_ignore_ascii_case, serialize_identifier, Parser as CssParser, ToCss};
 use precomputed_hash::PrecomputedHash;
 use selectors::attr::{
@@ -700,6 +700,13 @@ impl<'a> El<'a> {
         let id = id?;
         matches!(store.node(id).ok()?.kind, NodeKind::Element(_)).then_some(Self { store, id })
     }
+    /// An element the store found, in the same store.
+    fn wrap(&self, id: Result<Option<NodeId>, StoreError>) -> Option<Self> {
+        id.ok().flatten().map(|id| Self {
+            store: self.store,
+            id,
+        })
+    }
     fn data(&self) -> &'a ElementData {
         match &self.store.node(self.id).unwrap().kind {
             NodeKind::Element(element) => element,
@@ -712,20 +719,6 @@ impl<'a> El<'a> {
     /// The attribute an attribute selector names, by Chromium's rule for names.
     fn selector_attr(&self, name: &str) -> Option<&'a str> {
         super::selector_attribute(self.store, self.data(), name)
-    }
-    fn sibling_element(&self, next: bool) -> Option<Self> {
-        let mut current = self.store.node(self.id).ok()?;
-        loop {
-            let id = if next {
-                current.next_sibling
-            } else {
-                current.previous_sibling
-            }?;
-            if let Some(element) = Self::element_at(self.store, Some(id)) {
-                return Some(element);
-            }
-            current = self.store.node(id).ok()?;
-        }
     }
     /// `:checked`: the same answer as the stylesheet's element state (`stylo::forms`).
     #[cfg(feature = "stylo")]
@@ -801,21 +794,13 @@ impl<'a> Element for El<'a> {
         false
     }
     fn prev_sibling_element(&self) -> Option<Self> {
-        self.sibling_element(false)
+        self.wrap(self.store.previous_element_sibling(self.id))
     }
     fn next_sibling_element(&self) -> Option<Self> {
-        self.sibling_element(true)
+        self.wrap(self.store.next_element_sibling(self.id))
     }
     fn first_element_child(&self) -> Option<Self> {
-        let first = self.store.node(self.id).ok()?.first_child;
-        Self::element_at(self.store, first).or_else(|| {
-            let first = first?;
-            Self {
-                store: self.store,
-                id: first,
-            }
-            .sibling_element(true)
-        })
+        self.wrap(self.store.first_element_child(self.id))
     }
     fn is_html_element_in_html_document(&self) -> bool {
         self.store.is_html_document && self.data().namespace == ElementNamespace::Html

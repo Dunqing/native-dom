@@ -724,7 +724,6 @@ impl DocumentStore {
     }
 
     pub fn first_element_child(&self, node_id: NodeId) -> Result<Option<NodeId>, StoreError> {
-        self.node(node_id)?;
         let mut current = self.node(node_id)?.first_child;
         while let Some(id) = current {
             let node = self.node(id)?;
@@ -737,7 +736,6 @@ impl DocumentStore {
     }
 
     pub fn last_element_child(&self, node_id: NodeId) -> Result<Option<NodeId>, StoreError> {
-        self.node(node_id)?;
         let mut current = self.node(node_id)?.last_child;
         while let Some(id) = current {
             let node = self.node(id)?;
@@ -750,7 +748,6 @@ impl DocumentStore {
     }
 
     pub fn next_element_sibling(&self, node_id: NodeId) -> Result<Option<NodeId>, StoreError> {
-        self.node(node_id)?;
         let mut current = self.node(node_id)?.next_sibling;
         while let Some(id) = current {
             let node = self.node(id)?;
@@ -763,7 +760,6 @@ impl DocumentStore {
     }
 
     pub fn previous_element_sibling(&self, node_id: NodeId) -> Result<Option<NodeId>, StoreError> {
-        self.node(node_id)?;
         let mut current = self.node(node_id)?.previous_sibling;
         while let Some(id) = current {
             let node = self.node(id)?;
@@ -776,7 +772,6 @@ impl DocumentStore {
     }
 
     pub fn child_element_count(&self, node_id: NodeId) -> Result<u32, StoreError> {
-        self.node(node_id)?;
         let mut count = 0;
         let mut current = self.node(node_id)?.first_child;
         while let Some(id) = current {

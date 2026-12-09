@@ -877,27 +877,11 @@ fn matches_selector_chain_at(
 }
 
 fn previous_element_sibling(store: &DocumentStore, id: NodeId) -> Option<NodeId> {
-    let mut current = store.node(id).ok()?.previous_sibling;
-    while let Some(sibling) = current {
-        let node = store.node(sibling).ok()?;
-        if matches!(node.kind, NodeKind::Element(_)) {
-            return Some(sibling);
-        }
-        current = node.previous_sibling;
-    }
-    None
+    store.previous_element_sibling(id).ok().flatten()
 }
 
 fn next_element_sibling(store: &DocumentStore, id: NodeId) -> Option<NodeId> {
-    let mut current = store.node(id).ok()?.next_sibling;
-    while let Some(sibling) = current {
-        let node = store.node(sibling).ok()?;
-        if matches!(node.kind, NodeKind::Element(_)) {
-            return Some(sibling);
-        }
-        current = node.next_sibling;
-    }
-    None
+    store.next_element_sibling(id).ok().flatten()
 }
 
 fn matches_simple_selector(
@@ -930,8 +914,12 @@ fn matches_simple_selector(
                 })
         }
         SimpleSelector::AttrExists(name) => selector_attribute(store, element, name).is_some(),
-        SimpleSelector::AttrEquals { name, value } => match_equal(store, element, name, value),
-        SimpleSelector::AttrIncludes { name, value } => match_includes(store, element, name, value),
+        SimpleSelector::AttrEquals { name, value } => {
+            match_attr(store, element, name, value, AttrSelectorOperator::Equal)
+        }
+        SimpleSelector::AttrIncludes { name, value } => {
+            match_attr(store, element, name, value, AttrSelectorOperator::Includes)
+        }
         SimpleSelector::Compound(selector) => {
             selector
                 .tag
@@ -970,10 +958,12 @@ fn matches_simple_selector(
             element.local_name == *tag && selector_attribute(store, element, name).is_some()
         }
         SimpleSelector::TagAttrEquals { tag, name, value } => {
-            element.local_name == *tag && match_equal(store, element, name, value)
+            element.local_name == *tag
+                && match_attr(store, element, name, value, AttrSelectorOperator::Equal)
         }
         SimpleSelector::TagAttrIncludes { tag, name, value } => {
-            element.local_name == *tag && match_includes(store, element, name, value)
+            element.local_name == *tag
+                && match_attr(store, element, name, value, AttrSelectorOperator::Includes)
         }
     }
 }
@@ -1131,142 +1121,61 @@ fn matches_attribute_selector(
 ) -> bool {
     match selector {
         AttributeSelector::Exists(name) => selector_attribute(store, element, name).is_some(),
-        AttributeSelector::Equals { name, value } => match_equal(store, element, name, value),
-        AttributeSelector::Includes { name, value } => match_includes(store, element, name, value),
-        AttributeSelector::Prefix { name, value } => match_prefix(store, element, name, value),
-        AttributeSelector::Suffix { name, value } => match_suffix(store, element, name, value),
-        AttributeSelector::Substring { name, value } => {
-            match_substring(store, element, name, value)
+        AttributeSelector::Equals { name, value } => {
+            match_attr(store, element, name, value, AttrSelectorOperator::Equal)
         }
-        AttributeSelector::DashMatch { name, value } => match_dash(store, element, name, value),
+        AttributeSelector::Includes { name, value } => {
+            match_attr(store, element, name, value, AttrSelectorOperator::Includes)
+        }
+        AttributeSelector::Prefix { name, value } => {
+            match_attr(store, element, name, value, AttrSelectorOperator::Prefix)
+        }
+        AttributeSelector::Suffix { name, value } => {
+            match_attr(store, element, name, value, AttrSelectorOperator::Suffix)
+        }
+        AttributeSelector::Substring { name, value } => {
+            match_attr(store, element, name, value, AttrSelectorOperator::Substring)
+        }
+        AttributeSelector::DashMatch { name, value } => {
+            match_attr(store, element, name, value, AttrSelectorOperator::DashMatch)
+        }
     }
 }
 
-// Keep exact comparisons specialized; the general evaluator is only needed
-// when an HTML attribute allows an ASCII-insensitive retry.
-#[inline]
-fn match_equal(
+/// Whether the element's `name` attribute matches `expected` under `operator`. Every
+/// caller passes a constant operator, so the exact comparison stays specialized; the
+/// general evaluator is only needed when an HTML attribute allows an
+/// ASCII-insensitive retry.
+#[inline(always)]
+fn match_attr(
     store: &DocumentStore,
     element: &ElementData,
     name: &AttrName,
     expected: &str,
+    operator: AttrSelectorOperator,
 ) -> bool {
     selector_attribute(store, element, &name.local).is_some_and(|actual| {
-        (actual == expected)
+        let exact = match operator {
+            AttrSelectorOperator::Equal => actual == expected,
+            AttrSelectorOperator::Includes => {
+                !expected.is_empty()
+                    && actual
+                        .split(selectors::attr::SELECTOR_WHITESPACE)
+                        .any(|token| token == expected)
+            }
+            AttrSelectorOperator::Prefix => !expected.is_empty() && actual.starts_with(expected),
+            AttrSelectorOperator::Suffix => !expected.is_empty() && actual.ends_with(expected),
+            AttrSelectorOperator::Substring => !expected.is_empty() && actual.contains(expected),
+            AttrSelectorOperator::DashMatch => {
+                actual == expected
+                    || actual
+                        .strip_prefix(expected)
+                        .is_some_and(|suffix| suffix.starts_with('-'))
+            }
+        };
+        exact
             || (name.html_ascii_insensitive
-                && matches_attr_insensitive(
-                    store,
-                    element,
-                    actual,
-                    expected,
-                    AttrSelectorOperator::Equal,
-                ))
-    })
-}
-
-#[inline]
-fn match_includes(
-    store: &DocumentStore,
-    element: &ElementData,
-    name: &AttrName,
-    expected: &str,
-) -> bool {
-    selector_attribute(store, element, &name.local).is_some_and(|actual| {
-        (!expected.is_empty()
-            && actual
-                .split(selectors::attr::SELECTOR_WHITESPACE)
-                .any(|token| token == expected))
-            || (name.html_ascii_insensitive
-                && matches_attr_insensitive(
-                    store,
-                    element,
-                    actual,
-                    expected,
-                    AttrSelectorOperator::Includes,
-                ))
-    })
-}
-
-#[inline]
-fn match_prefix(
-    store: &DocumentStore,
-    element: &ElementData,
-    name: &AttrName,
-    expected: &str,
-) -> bool {
-    selector_attribute(store, element, &name.local).is_some_and(|actual| {
-        (!expected.is_empty() && actual.starts_with(expected))
-            || (name.html_ascii_insensitive
-                && matches_attr_insensitive(
-                    store,
-                    element,
-                    actual,
-                    expected,
-                    AttrSelectorOperator::Prefix,
-                ))
-    })
-}
-
-#[inline]
-fn match_suffix(
-    store: &DocumentStore,
-    element: &ElementData,
-    name: &AttrName,
-    expected: &str,
-) -> bool {
-    selector_attribute(store, element, &name.local).is_some_and(|actual| {
-        (!expected.is_empty() && actual.ends_with(expected))
-            || (name.html_ascii_insensitive
-                && matches_attr_insensitive(
-                    store,
-                    element,
-                    actual,
-                    expected,
-                    AttrSelectorOperator::Suffix,
-                ))
-    })
-}
-
-#[inline]
-fn match_substring(
-    store: &DocumentStore,
-    element: &ElementData,
-    name: &AttrName,
-    expected: &str,
-) -> bool {
-    selector_attribute(store, element, &name.local).is_some_and(|actual| {
-        (!expected.is_empty() && actual.contains(expected))
-            || (name.html_ascii_insensitive
-                && matches_attr_insensitive(
-                    store,
-                    element,
-                    actual,
-                    expected,
-                    AttrSelectorOperator::Substring,
-                ))
-    })
-}
-
-#[inline]
-fn match_dash(
-    store: &DocumentStore,
-    element: &ElementData,
-    name: &AttrName,
-    expected: &str,
-) -> bool {
-    selector_attribute(store, element, &name.local).is_some_and(|actual| {
-        (actual == expected
-            || actual
-                .strip_prefix(expected)
-                .is_some_and(|suffix| suffix.starts_with('-')))
-            || (name.html_ascii_insensitive
-                && matches_attr_insensitive(
-                    store,
-                    element,
-                    actual,
-                    expected,
-                    AttrSelectorOperator::DashMatch,
-                ))
+                && matches_attr_insensitive(store, element, actual, expected, operator))
     })
 }
 
