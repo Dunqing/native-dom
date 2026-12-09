@@ -18,6 +18,7 @@
     "bench:real:prepare": "vp run --filter @native-dom/native-core build:native && vp run --filter @native-dom/runtime build && vp run --filter @native-dom/vitest build && tsx src/realworld-install.ts",
     "bench:real:guard": "node ../../scripts/check-realworld-baseline.mjs",
     "bench:real:merge": "tsx src/realworld-merge.ts",
+    "bench:real:paired": "tsx src/realworld-paired.ts",
     "bench:real:raw": "tsx src/realworld.ts",
     "screen": "tsx src/screen/run.ts",
     "build:native:release": "vp run --filter @native-dom/native-core build:native",
