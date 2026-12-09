@@ -1,0 +1,26 @@
+{
+  "task": "t511",
+  "status": "landed",
+  "sha": "56f79b1",
+  "commits": [
+    "f93ffb7 fix(native-core): don't panic on a non-ASCII char before a transform function",
+    "d6af015 fix(native-core): keep shadow sheets' may_animate after an in-place rule edit",
+    "56f79b1 fix(native-core): leave script subtrees out of an option's text in form states"
+  ],
+  "gate": "Full gate (incl. docs:links) + native-core-layout + native-core-package jobs + release:packages:pack passed on 96ac197 (main bccc775 + the 3 commits). Rebased onto a90c9e1 (docs-only commits): pnpm -w fmt and cargo test --features layout --lib (388 pass) rechecked. WPT html/semantics/forms,css/selectors on 513b279 (release binding): 8490/10705 subtests, 0 unexpected; --update-pass-counts changed nothing. /code-review medium: no findings.",
+  "summary": [
+    "Panic (fixed, f93ffb7): reproduced with a Rust test: `transform: translate(1px, 0) var(--a) é(1)` panicked reading property_value (chromium.rs:786, start byte index 28 inside é). chromium_transform_arguments now scans bytes with rposition like transform_two_arguments. With var() Stylo keeps the source text, which is what Chromium serializes for the pending-substitution value.",
+    "may_animate (fixed, d6af015): reproduced with a Rust engine test (shadow root sheet with a transition, then an author rule edited in place via note_declarations + set_author_stylesheets(vec![], 1): may_animate() went false). The in-place path now ORs shadow_may_animate as the full path does. Not observable through the runtime: document._mayAnimate is sticky and styloMayAnimate() is read after every sheet push, so no runtime behavior changed.",
+    "Option text (fixed, 56f79b1): Chromium (Playwright) gives option text \"\" for <option><script type=text/x>x</script></option> and for an SVG <script> inside <svg> in an option, so a required select has valueMissing true and matches select:invalid. native-dom had valueMissing false and :invalid not matching (runtime option.value was already \"\"). Stylo forms.rs option_value now skips HTML and SVG script subtrees (new following_subtree_below helper). Runtime regression test in forms.test.ts covers value, validity.valueMissing, :invalid and computed style.",
+    "restyle_self entry id (not a bug, no change): every caller passes a live id. animation.rs (2 sites) and css_animations.rs apply_script_timings pass entry.id; control_css_animation gets the id from a JS element wrapper, which keeps the node and its generation alive (document/lifetime.rs frees only unreachable nodes and advances the slot generation). If the engine slot still holds an older node's entry (no flush since reuse), ensure_entry replaces any entry whose id differs at the next sync, dropping the hint. Its doc comment already states the precondition (a live entry's id)."
+  ],
+  "follow_ups": [
+    "control_css_animation (css_animations.rs) keys the animation set by slot index (OpaqueNode(index+1)) without checking the generation; harmless while the runtime only passes live wrapper ids, but a stale id would reach the slot's next node's set.",
+    "t497 follow-ups 4-6 (sync_node O(n*m), forms.rs following_below/is_connected duplicates, unused viewport/is_editing_host warnings in the default build) remain open."
+  ],
+  "gotchas": [
+    "pnpm -w check typechecks runtime tests: the runtime's HTMLSelectElement types options/validity as possibly undefined, so tests use ?. (as forms.test.ts does).",
+    "WPT --reclassify joins its path to packages/bench even when absolute: pass ../../tmp/wpt-raw-report.json. A folder-subset run rewrites report.json with just those folders; restore it rather than commit."
+  ],
+  "wip_branch": "wip/perf-2-t511"
+}
