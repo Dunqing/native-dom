@@ -14,7 +14,7 @@
   "wip_branch": null,
   "approval": null,
   "blocked_by": null,
-  "archived": false,
+  "archived": true,
   "t190_counts_done_when": "t190 has fixed the tag commit (recorded in results/t190-a2.json or progress.md), decisions.md 2026-12-02 ~15:32",
   "split_from": "t211",
   "effort": "high"
