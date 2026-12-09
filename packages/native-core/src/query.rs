@@ -284,10 +284,11 @@ impl<'a> Candidates<'a> {
     /// How many nodes the subtree needs before the index is worth using. A single
     /// compound's list costs little more than a walk; a chain's or a list's adds a
     /// walk whenever its matches come out of tree order, so it has to be selective.
-    fn walk_limit(self) -> usize {
+    /// `len` is [`Self::len`], which a caller has usually computed already.
+    fn walk_limit(self, len: usize) -> usize {
         match self {
-            Self::One(list) => list.len(),
-            Self::Rightmost(_) | Self::Chains(..) => self.len().saturating_mul(8),
+            Self::One(_) => len,
+            Self::Rightmost(_) | Self::Chains(..) => len.saturating_mul(8),
         }
     }
 }
@@ -311,14 +312,15 @@ fn first_match(
     let Some(candidates) = candidates else {
         return walk.first(store, usize::MAX, matches);
     };
-    if candidates.len() == 0 {
+    let len = candidates.len();
+    if len == 0 {
         return Ok(None);
     }
     // To know which candidate comes first in tree order, the index has to visit all
     // of them, while a walk usually meets a match within a few nodes. The walk tries
     // an eighth of what the index costs first, so a selector that matches nothing
     // pays little for it.
-    let limit = candidates.walk_limit();
+    let limit = candidates.walk_limit(len);
     let tried = limit.min(32 + limit / 8);
     if let Some(found) = walk.first(store, tried, matches)? {
         return Ok(Some(found));
@@ -649,7 +651,7 @@ fn visit_matches(
     matches: &mut impl QueryMatch,
 ) -> Result<bool, SelectorError> {
     if let Some(candidates) = candidates {
-        let limit = candidates.walk_limit();
+        let limit = candidates.walk_limit(candidates.len());
         if index_can_pay_off(store, limit) && !subtree_smaller_than(store, root, limit)? {
             let mut inside = DescendantFilter::new(root);
             for (list_index, list) in candidates.lists().enumerate() {
@@ -876,6 +878,12 @@ fn matches_selector_chain_at(
     }
 }
 
+/// Whether the `class` attribute value has `expected` as one of its tokens.
+#[inline]
+fn has_class_token(class_attr: Option<&str>, expected: &str) -> bool {
+    class_attr.is_some_and(|class_attr| class_attr.split_ascii_whitespace().any(|c| c == expected))
+}
+
 fn previous_element_sibling(store: &DocumentStore, id: NodeId) -> Option<NodeId> {
     store.previous_element_sibling(id).ok().flatten()
 }
@@ -900,18 +908,13 @@ fn matches_simple_selector(
     match selector {
         SimpleSelector::Universal => true,
         SimpleSelector::Id(expected) => element.attributes.get("id") == Some(expected),
-        SimpleSelector::Class(expected) => element
-            .attributes
-            .get("class")
-            .is_some_and(|class_attr| class_attr.split_ascii_whitespace().any(|c| c == expected)),
+        SimpleSelector::Class(expected) => {
+            has_class_token(element.attributes.get("class"), expected)
+        }
         SimpleSelector::Tag(expected) => element.local_name == *expected,
         SimpleSelector::TagClass { tag, class_name } => {
             element.local_name == *tag
-                && element.attributes.get("class").is_some_and(|class_attr| {
-                    class_attr
-                        .split_ascii_whitespace()
-                        .any(|class| class == class_name)
-                })
+                && has_class_token(element.attributes.get("class"), class_name)
         }
         SimpleSelector::AttrExists(name) => selector_attribute(store, element, name).is_some(),
         SimpleSelector::AttrEquals { name, value } => {
@@ -929,12 +932,12 @@ fn matches_simple_selector(
                     .id
                     .as_ref()
                     .is_none_or(|id| element.attributes.get("id") == Some(id))
-                && selector.classes.iter().all(|expected| {
-                    element.attributes.get("class").is_some_and(|class_attr| {
-                        class_attr
-                            .split_ascii_whitespace()
-                            .any(|class| class == expected)
-                    })
+                && (selector.classes.is_empty() || {
+                    let class_attr = element.attributes.get("class");
+                    selector
+                        .classes
+                        .iter()
+                        .all(|expected| has_class_token(class_attr, expected))
                 })
                 && selector
                     .attributes
@@ -1057,34 +1060,30 @@ pub(crate) fn is_disableable_control(
 /// outside its first `<legend>`. A `<div
 /// disabled>` does not match.
 pub(crate) fn element_matches_disabled(store: &DocumentStore, id: NodeId) -> bool {
-    let Ok(node) = store.node(id) else {
-        return false;
-    };
-    let NodeKind::Element(element) = &node.kind else {
-        return false;
-    };
-    if !is_disableable_control(store, id, element) {
-        return false;
-    }
-    #[cfg(feature = "stylo")]
-    {
-        crate::stylo::forms::is_disabled(store, id)
-    }
-    #[cfg(not(feature = "stylo"))]
-    {
-        element.attributes.contains_key("disabled")
-    }
+    control_disabled(store, id) == Some(true)
 }
 
 /// `:enabled`: a form control or form-associated custom element that is not disabled.
 pub(crate) fn element_matches_enabled(store: &DocumentStore, id: NodeId) -> bool {
-    let Ok(node) = store.node(id) else {
-        return false;
+    control_disabled(store, id) == Some(false)
+}
+
+/// Whether `id` is disabled, or `None` when it isn't a control that can be.
+fn control_disabled(store: &DocumentStore, id: NodeId) -> Option<bool> {
+    let NodeKind::Element(element) = &store.node(id).ok()?.kind else {
+        return None;
     };
-    let NodeKind::Element(element) = &node.kind else {
-        return false;
-    };
-    is_disableable_control(store, id, element) && !element_matches_disabled(store, id)
+    if !is_disableable_control(store, id, element) {
+        return None;
+    }
+    #[cfg(feature = "stylo")]
+    {
+        Some(crate::stylo::forms::is_disabled(store, id))
+    }
+    #[cfg(not(feature = "stylo"))]
+    {
+        Some(element.attributes.contains_key("disabled"))
+    }
 }
 
 /// The value of the attribute an attribute selector names. Chromium
