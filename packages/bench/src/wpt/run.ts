@@ -29,6 +29,8 @@ import {
   type SubtestRecords,
   unnamedSubtest
 } from "./subtest-records.js";
+import { projectRoot } from "../realworld-native-dom.js";
+import { splitOption } from "../cli.js";
 import type { FileResult, WorkerInput } from "./worker.ts";
 
 type Dom = WorkerInput["dom"];
@@ -64,7 +66,6 @@ interface Manifest {
   realGaps: Omit<ManifestEntry, "category">[];
 }
 
-const projectRoot = fileURLToPath(new URL("../../../..", import.meta.url));
 const compatRoot = join(projectRoot, "tests", "compat", "wpt");
 const manifest = JSON.parse(readFileSync(join(compatRoot, "manifest.json"), "utf8")) as Manifest;
 const defaultReportPath = join(compatRoot, "report.json");
@@ -234,7 +235,7 @@ function checkPassCounts(environment: Environment): void {
   for (const file of environment.files) {
     delete file.expectedPass;
     delete file.dropped;
-    const folder = manifest.folders.find((candidate) => file.file.startsWith(`${candidate}/`))!;
+    const folder = folderOf(file.file);
     const count = (unexpected: number): void => {
       for (const bucket of [environment.totals, environment.folders[folder]]) {
         bucket.unexpected += unexpected;
@@ -482,7 +483,7 @@ function summarize(dom: Dom, results: FileResult[], durationMs: number) {
   const fileReports = [];
   const totals = emptyCounts();
   for (const result of results.sort((left, right) => left.file.localeCompare(right.file))) {
-    const folder = manifest.folders.find((candidate) => result.file.startsWith(`${candidate}/`))!;
+    const folder = folderOf(result.file);
     const counts = (folders[folder] ??= emptyCounts());
     const failures: NonNullable<SummaryFile["failures"]> = [];
     const passed: string[] = [];
@@ -557,6 +558,11 @@ function summarize(dom: Dom, results: FileResult[], durationMs: number) {
 // failures whose message names a missing API or a wrong result. Failures none
 // of these cover are unexpected, so a newly failing file stands out.
 
+// The manifest folder a file belongs to.
+function folderOf(file: string): string {
+  return manifest.folders.find((folder) => file.startsWith(`${folder}/`))!;
+}
+
 function classify(dom: Dom, file: string, subtest: string, message: string): string | undefined {
   const messageRule = rules.find(
     (candidate) => candidate.sourcePattern === undefined && candidate.messagePattern?.test(message)
@@ -600,7 +606,7 @@ function reclassify(path: string): void {
     const totals = emptyCounts();
     const folders: Record<string, Record<string, number>> = {};
     for (const file of environment.files) {
-      const folder = manifest.folders.find((candidate) => file.file.startsWith(`${candidate}/`))!;
+      const folder = folderOf(file.file);
       const counts = (folders[folder] ??= emptyCounts());
       for (const bucket of [counts, totals]) {
         bucket.files++;
@@ -761,7 +767,7 @@ function parseArguments(args: string[]) {
       parsed.allowPassDrops = true;
       continue;
     }
-    const [name, value = ""] = arg.split(/=(.*)/s);
+    const [name, value] = splitOption(arg);
     switch (name) {
       case "--dom":
         parsed.doms = value

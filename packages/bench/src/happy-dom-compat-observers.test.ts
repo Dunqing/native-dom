@@ -1,11 +1,5 @@
-import { describe, expect, it } from "vite-plus/test";
-import {
-  compareWithHappyDom,
-  compareWithHappyDomAsync,
-  createHappyWindow,
-  createNativeWindow,
-  type WindowLike
-} from "./happy-dom-compat-helpers.js";
+import { describe, it } from "vite-plus/test";
+import { compareWithHappyDomAsync } from "./happy-dom-compat-helpers.js";
 
 describe("happy-dom selected observer compatibility", () => {
   it("matches basic MutationObserver child, attribute, and character data records", async () => {

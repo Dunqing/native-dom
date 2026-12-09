@@ -1,11 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import {
-  compareWithHappyDom,
-  compareWithHappyDomAsync,
-  createHappyWindow,
-  createNativeWindow,
-  type WindowLike
-} from "./happy-dom-compat-helpers.js";
+import { compareWithHappyDom, createNativeWindow } from "./happy-dom-compat-helpers.js";
 
 describe("happy-dom selected forms and style compatibility", () => {
   it("matches attributes, classList, dataset, and form basics", () => {

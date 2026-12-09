@@ -10,10 +10,9 @@ import {
   symlinkSync,
   writeFileSync
 } from "node:fs";
-import { basename, dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { basename, join } from "node:path";
+import { projectRoot } from "./realworld-native-dom.js";
 
-const projectRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 const tempRoot = join(projectRoot, "tmp");
 const consumerViteVersion = "8.0.12";
 const consumerVitestVersion = "5.1.2";

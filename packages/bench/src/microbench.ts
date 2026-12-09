@@ -1,6 +1,5 @@
 import { appendFileSync, mkdirSync } from "node:fs";
 import { dirname } from "node:path";
-import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { Window as HappyWindow } from "happy-dom";
 import { JSDOM } from "jsdom";
@@ -15,6 +14,8 @@ import {
   type RuntimeStatsSnapshot
 } from "@native-dom/runtime/internal";
 import { bench, type BenchResult } from "./index.js";
+import { shortCommit, splitOption } from "./cli.js";
+import { projectRoot } from "./realworld-native-dom.js";
 
 const rows = Array.from(
   { length: 250 },
@@ -559,7 +560,7 @@ function createMicrobenchRun(
     kind: "microbench",
     timestamp: new Date().toISOString(),
     label: options.label,
-    commit: currentGitCommit(),
+    commit: shortCommit(projectRoot),
     node: process.version,
     platform: process.platform,
     arch: process.arch,
@@ -576,14 +577,6 @@ function createMicrobenchRun(
 function appendHistory(file: string, runResult: MicrobenchRun): void {
   mkdirSync(dirname(file), { recursive: true });
   appendFileSync(file, `${JSON.stringify(runResult)}\n`, "utf8");
-}
-
-function currentGitCommit(): string | null {
-  const result = spawnSync("git", ["rev-parse", "--short", "HEAD"], {
-    cwd: fileURLToPath(new URL("../../..", import.meta.url)),
-    encoding: "utf8"
-  });
-  return result.status === 0 ? result.stdout.trim() : null;
 }
 
 function parseArguments(args: string[]): {
@@ -629,9 +622,4 @@ function parseArguments(args: string[]): {
   }
 
   return parsed;
-}
-
-function splitOption(arg: string): [string, string] {
-  const separator = arg.indexOf("=");
-  return separator === -1 ? [arg, ""] : [arg.slice(0, separator), arg.slice(separator + 1)];
 }

@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vite-plus/test";
 import {
   compareWithHappyDom,
-  compareWithHappyDomAsync,
   createHappyWindow,
   createNativeWindow,
   type WindowLike

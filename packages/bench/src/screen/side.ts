@@ -17,16 +17,14 @@ import {
   rmSync,
   writeFileSync
 } from "node:fs";
-import { dirname, join, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { join, resolve } from "node:path";
+import { projectRoot as workspaceRoot } from "../realworld-native-dom.js";
+import { splitOption } from "../cli.js";
 
 /** What the probes load: the packages' dist directories and the native-core binding. */
-export const sidePackages = ["runtime", "vitest", "jest-environment"];
+const sidePackages = ["runtime", "vitest", "jest-environment"];
 const features = "layout,alloc-counter";
 const marker = "screen-side.json";
-
-const here = dirname(fileURLToPath(import.meta.url));
-const workspaceRoot = resolve(here, "../../../..");
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   const options = parseArguments(process.argv.slice(2));
@@ -34,7 +32,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   console.log(`${options.dir}@${binding}`);
 }
 
-export function prepareSide(commit: string, dir: string, artifacts?: string): string {
+function prepareSide(commit: string, dir: string, artifacts?: string): string {
   const sha = git(workspaceRoot, "rev-parse", `${commit}^{commit}`);
   if (!existsSync(join(dir, ".git"))) {
     git(workspaceRoot, "worktree", "add", "--detach", dir, sha);
@@ -132,7 +130,7 @@ function parseArguments(args: string[]): { commit: string; dir: string; artifact
   let artifacts: string | undefined;
   for (const arg of args) {
     if (arg === "--") continue;
-    const [key, value = ""] = arg.split(/=(.*)/s, 2) as [string, string?];
+    const [key, value] = splitOption(arg);
     if (key === "--commit") commit = value;
     else if (key === "--dir") dir = resolve(cwd, value);
     else if (key === "--artifacts") artifacts = resolve(cwd, value);

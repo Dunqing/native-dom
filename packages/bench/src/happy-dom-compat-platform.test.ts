@@ -2,9 +2,7 @@ import { describe, expect, it } from "vite-plus/test";
 import {
   compareWithHappyDom,
   compareWithHappyDomAsync,
-  createHappyWindow,
-  createNativeWindow,
-  type WindowLike
+  createNativeWindow
 } from "./happy-dom-compat-helpers.js";
 
 describe("happy-dom selected platform compatibility", () => {
@@ -247,7 +245,7 @@ describe("happy-dom selected platform compatibility", () => {
       const head = table.createTHead();
       const headRow = head.insertRow();
       const headCell = headRow.insertCell();
-      const body = table.createTBody();
+      table.createTBody();
       const row = table.insertRow();
       const secondCell = row.insertCell();
       const firstCell = row.insertCell(0);

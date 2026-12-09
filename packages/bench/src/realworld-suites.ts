@@ -105,7 +105,7 @@ export interface KnownFailure {
 
 // Tests calibrated to jsdom's zero geometry that fail once the binding lays the
 // page out. Chromium gives the same values as native-dom's layout.
-export function realLayoutFailures(tests: string[]): KnownFailure[] {
+function realLayoutFailures(tests: string[]): KnownFailure[] {
   return tests.map((test) => ({
     test,
     reason: "assumes jsdom's zero geometry; real layout matches Chromium",
@@ -115,7 +115,7 @@ export function realLayoutFailures(tests: string[]): KnownFailure[] {
 
 // Tests calibrated to jsdom's 0×0 viewport. native-dom sizes the root element's
 // client area to the viewport, as Chromium does, for every binding.
-export function jsdomViewportFailures(tests: string[]): KnownFailure[] {
+function jsdomViewportFailures(tests: string[]): KnownFailure[] {
   return tests.map((test) => ({
     test,
     reason: "passes only with jsdom's 0×0 viewport (documentElement.clientWidth/Height 0)"
@@ -133,7 +133,7 @@ export const happyDomVitestEnvironment = join(
 
 // Mantine test files left out of every environment, as path regexps under
 // packages/; see the mantine suite's excludedFiles.
-export const mantineActFiles = [
+const mantineActFiles = [
   "@mantine/code-highlight/src/JsonViewer/JsonViewer\\.test\\.tsx",
   "@mantine/core/src/components/Autocomplete/Autocomplete\\.test\\.tsx",
   "@mantine/core/src/components/Cascader/Cascader\\.test\\.tsx",
@@ -172,10 +172,10 @@ export const mantineActFiles = [
 
 // GitButler files whose imports reach emojibase-data's JSON through Node, which
 // requires an import attribute, so they fail to load under every DOM.
-export const gitbutlerJsonImport =
+const gitbutlerJsonImport =
   'loads emojibase-data/en/compact.json through Node without the "type: json" import attribute';
 
-export function mantineFiles(files: string[]): string {
+function mantineFiles(files: string[]): string {
   return `/packages/(?:${files.join("|")})$`;
 }
 
@@ -210,26 +210,7 @@ export const suites: Suite[] = [
     tier: "extended",
     cwd: join(defaultRoot, "tanstack-query", "packages", "lit-query"),
     description: "Lit/custom-elements adapter tests, overriding jsdom to native-dom.",
-    commands: {
-      "native-dom": [
-        "pnpm",
-        "exec",
-        "vitest",
-        "run",
-        "--environment",
-        nativeDomVitestEnvironment,
-        "--reporter=dot"
-      ],
-      "happy-dom": [
-        "pnpm",
-        "exec",
-        "vitest",
-        "run",
-        "--environment",
-        happyDomVitestEnvironment,
-        "--reporter=dot"
-      ]
-    }
+    commands: vitestCommands([], ["native-dom", "happy-dom"])
   },
   {
     name: "tldraw-editor",
@@ -1232,7 +1213,7 @@ for (const suite of suites) {
 
 // Runs the suite with the config copied from benchmarks/realworld-configs,
 // which reads NATIVE_DOM_REALWORLD_ENVIRONMENT.
-export function realworldConfigCommands(
+function realworldConfigCommands(
   doms: DomEnvironment[] = domEnvironments
 ): Partial<Record<DomEnvironment, string[]>> {
   const command = [
@@ -1247,7 +1228,7 @@ export function realworldConfigCommands(
   return Object.fromEntries([...doms, "turbo-dom"].map((dom) => [dom, command]));
 }
 
-export function vitestCommands(
+function vitestCommands(
   paths: string[],
   doms: DomEnvironment[] = domEnvironments
 ): Partial<Record<DomEnvironment, string[]>> {
@@ -1269,7 +1250,7 @@ export function vitestCommands(
 // Jest suites name the environment with --testEnvironment, which overrides
 // the project's config. happy-dom runs use @happy-dom/jest-environment, which
 // bench:real:install installs with the workspace's happy-dom.
-export function jestCommands(
+function jestCommands(
   paths: string[],
   doms: DomEnvironment[] = domEnvironments,
   // Jest's CLI relative to the suite's cwd; a workspace member finds it hoisted.
@@ -1289,7 +1270,7 @@ export function jestCommands(
   );
 }
 
-export function withNativeDomArgs(
+function withNativeDomArgs(
   commands: Partial<Record<DomEnvironment, string[]>>,
   args: string[]
 ): Partial<Record<DomEnvironment, string[]>> {

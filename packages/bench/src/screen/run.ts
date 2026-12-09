@@ -13,6 +13,8 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { projectRoot as workspaceRoot } from "../realworld-native-dom.js";
+import { shortCommit, splitOption } from "../cli.js";
 import { probes } from "./probes.mjs";
 
 interface Side {
@@ -24,7 +26,6 @@ interface Side {
 type Sample = Record<string, number>;
 
 const here = dirname(fileURLToPath(import.meta.url));
-const workspaceRoot = resolve(here, "../../../..");
 
 const options = parseArguments(process.argv.slice(2));
 const sides = options.sides;
@@ -69,7 +70,7 @@ if (options.json) {
     options.json,
     JSON.stringify(
       {
-        sides: sides.map((side) => ({ ...side, commit: commitOf(side.root) })),
+        sides: sides.map((side) => ({ ...side, commit: shortCommit(side.root) })),
         runs: options.runs,
         node: process.version,
         seconds,
@@ -117,7 +118,7 @@ function markdown(all: Row[], blocking: Row[]): string {
   const [base, head] = [sides[0]!, sides[sides.length - 1]!];
   const changed = all.filter((row) => row.verdict === "changed");
   const lines = [
-    `### Measurement screen: ${commitOf(base.root) ?? base.label} → ${commitOf(head.root) ?? head.label}`,
+    `### Measurement screen: ${shortCommit(base.root) ?? base.label} → ${shortCommit(head.root) ?? head.label}`,
     "",
     blocking.length > 0
       ? `**${blocking.length} counter(s) changed by more than ${options.threshold}%.** If the change is intended, say so in the commit message; docs/design/regression-ci.md says what each counter catches.`
@@ -340,14 +341,6 @@ function printTable(rows: Row[]): void {
   }
 }
 
-function commitOf(root: string): string | null {
-  const result = spawnSync("git", ["rev-parse", "--short", "HEAD"], {
-    cwd: root,
-    encoding: "utf8"
-  });
-  return result.status === 0 ? result.stdout.trim() : null;
-}
-
 function parseArguments(args: string[]): {
   sides: Side[];
   probes: string[];
@@ -370,7 +363,7 @@ function parseArguments(args: string[]): {
   const cwd = process.env.INIT_CWD ?? process.cwd();
   for (const arg of args) {
     if (arg === "--") continue;
-    const [key, value = ""] = arg.split(/=(.*)/s, 2) as [string, string?];
+    const [key, value] = splitOption(arg);
     if (key === "--sides") {
       // label=path or path; a binding override as label=path@binding.node
       sideList = value.split(",").map((item) => {
