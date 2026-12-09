@@ -745,7 +745,8 @@ it("supports form control selection and sanitized values", () => {
   expect(input.list).toBe(datalist);
 
   textarea.textContent = "Hello";
-  expect(textarea.selectionStart).toBe(5);
+  // Chromium 158 keeps a new textarea's caret at 0 when its text content is set.
+  expect(textarea.selectionStart).toBe(0);
   textarea.value = "Hello world";
   expect((textarea as HTMLTextAreaElement & { textLength: number }).textLength).toBe(11);
   textarea.setSelectionRange(1, 4, "forward");
@@ -755,6 +756,71 @@ it("supports form control selection and sanitized values", () => {
   textarea.select();
   expect(textarea.selectionStart).toBe(0);
   expect(textarea.selectionEnd).toBe(11);
+});
+
+it("keeps a textarea's selection when its children change, as Chromium does", () => {
+  const window = new Window();
+  const { document } = window;
+  const textarea = (dirty: boolean, start = 2, end = 3) => {
+    const element = document.createElement("textarea") as HTMLTextAreaElement;
+    document.body.append(element);
+    element.textContent = "abcdef";
+    if (dirty) {
+      element.value = "abcdef";
+    }
+    element.setSelectionRange(start, end, "backward");
+    return element;
+  };
+  const text = (element: HTMLTextAreaElement) =>
+    element.firstChild as unknown as { data: string; appendData(data: string): void };
+  const selection = (element: HTMLTextAreaElement) => [
+    element.value,
+    element.selectionStart,
+    element.selectionEnd,
+    element.selectionDirection
+  ];
+  // A dirty value doesn't follow the children, so the selection stays (React sets
+  // defaultValue on every update of a controlled textarea).
+  const edits: ((element: HTMLTextAreaElement) => void)[] = [
+    (element) => (element.defaultValue = "abcdefgh"),
+    (element) => (element.textContent = ""),
+    (element) => (text(element).data = "a"),
+    (element) => text(element).appendData("gh")
+  ];
+  for (const edit of edits) {
+    const element = textarea(true);
+    edit(element);
+    expect(selection(element)).toEqual(["abcdef", 2, 3, "backward"]);
+  }
+  // A clean value clamps the selection and resets its direction; replacing every child
+  // collapses it at 0, unless a lone Text child already holds the text.
+  let element = textarea(false);
+  text(element).data = "abcdefgh";
+  expect(selection(element)).toEqual(["abcdefgh", 2, 3, "none"]);
+  text(element).data = "a";
+  expect(selection(element)).toEqual(["a", 1, 1, "none"]);
+  text(element).data = "abcdef";
+  expect(selection(element)).toEqual(["abcdef", 1, 1, "none"]);
+  element = textarea(false, 6, 6);
+  element.append("gh");
+  expect(selection(element)).toEqual(["abcdefgh", 6, 6, "backward"]);
+  element = textarea(false);
+  element.defaultValue = "abcdef";
+  expect(selection(element)).toEqual(["abcdef", 2, 3, "backward"]);
+  element.textContent = "abcdefgh";
+  expect(selection(element)).toEqual(["abcdefgh", 0, 0, "none"]);
+  element.textContent = null as unknown as string;
+  expect(element.value).toBe("");
+  // A form reset clamps the selection to the default value.
+  const form = document.createElement("form");
+  document.body.append(form);
+  element = textarea(true, 6, 6);
+  form.append(element);
+  element.defaultValue = "ab";
+  form.reset();
+  expect(selection(element)).toEqual(["ab", 2, 2, "none"]);
+  text(element).appendData("cdef");
+  expect(selection(element)).toEqual(["abcdef", 2, 2, "none"]);
 });
 
 it("keeps a range input valid: its value is clamped and step-snapped, as in Chromium", () => {

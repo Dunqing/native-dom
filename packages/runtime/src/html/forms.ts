@@ -19,7 +19,7 @@ import { DOMException } from "../errors.js";
 import { defineEventHandlerAttributes } from "../events/event.js";
 import { VALID_INPUT_TYPES } from "../html-constants.js";
 import { installIndexedCollectionAccessors, toggleBooleanAttribute } from "../html-helpers.js";
-import { setSelectionToEnd } from "../html-interaction.js";
+import { textareaChildrenChanged } from "../html-interaction.js";
 import { getHTMLElementState, htmlElementState } from "../html-state.js";
 import { installNumericElementAccessors } from "../numeric-elements.js";
 import { flushPendingElementInit } from "../pending-element-init.js";
@@ -752,8 +752,31 @@ export class HTMLTextAreaElement extends HTMLElement {
   }
 
   set textContent(value: string) {
-    nodeTextContent.set!.call(this, String(value));
-    setSelectionToEnd(this);
+    // A nullable DOMString: null and undefined both mean the empty string.
+    const text = value == null ? "" : String(value);
+    const state = htmlElementState.get(this);
+    // A dirty value or a selection never set doesn't move, so skip reading the children
+    // (React sets defaultValue on every update of a controlled textarea).
+    if (
+      state === undefined ||
+      (state.value !== undefined && state.value !== null) ||
+      (state.selectionStart === undefined && state.selectionEnd === undefined)
+    ) {
+      nodeTextContent.set!.call(this, text);
+      return;
+    }
+    // Chromium leaves a lone Text child that already holds the text in place; otherwise
+    // every child is removed first.
+    const first = this.firstChild;
+    const unchanged =
+      first !== null &&
+      first === this.lastChild &&
+      first.nodeType === Node.TEXT_NODE &&
+      first.nodeValue === text;
+    nodeTextContent.set!.call(this, text);
+    if (!unchanged) {
+      textareaChildrenChanged(this, true);
+    }
   }
 }
 

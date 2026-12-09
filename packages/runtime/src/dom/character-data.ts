@@ -4,7 +4,7 @@ import {
   normalizeCharacterDataOffset,
   substringCharacterData
 } from "../character-data-utils.js";
-import { setSelectionToEnd } from "../html-interaction.js";
+import { textareaChildrenChanged } from "../html-interaction.js";
 import type { NodeId } from "../node-id.js";
 import { characterDataRecordsFirst, hasMutationObservers } from "../mutation.js";
 import { type HTMLSlotElement, HTMLTextAreaElement } from "../index.js";
@@ -99,7 +99,7 @@ export class Text extends CharacterData {
     this.nodeValue = value === null ? "" : String(value);
     const parent = this.parentElement;
     if (parent instanceof HTMLTextAreaElement) {
-      setSelectionToEnd(parent);
+      textareaChildrenChanged(parent);
     }
   }
 

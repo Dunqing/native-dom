@@ -1011,6 +1011,21 @@
     },
     {
       "file": "packages/happy-dom/test/nodes/html-text-area-element/HTMLTextAreaElement.test.ts",
+      "test": "HTMLTextAreaElement set value() Sets a value and selection range.",
+      "reason": "Setting a textarea's text content collapses its selection at 0 (the value passes through empty) and a Text child edit clamps it, as Chromium 158 does (WPT selection-start-end-extra.html); happy-dom moves it to the end."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-text-area-element/HTMLTextAreaElement.test.ts",
+      "test": "HTMLTextAreaElement get selectionStart() Returns the length of the attribute \"value\" if value has not been set using the property.",
+      "reason": "Setting a textarea's text content collapses its selection at 0 (the value passes through empty) and a Text child edit clamps it, as Chromium 158 does (WPT selection-start-end-extra.html); happy-dom moves it to the end."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-text-area-element/HTMLTextAreaElement.test.ts",
+      "test": "HTMLTextAreaElement get selectionEnd() Returns the length of the attribute \"value\" if value has not been set using the property.",
+      "reason": "Setting a textarea's text content collapses its selection at 0 (the value passes through empty) and a Text child edit clamps it, as Chromium 158 does (WPT selection-start-end-extra.html); happy-dom moves it to the end."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-text-area-element/HTMLTextAreaElement.test.ts",
       "test": "HTMLTextAreaElement select() Selects all text.",
       "reason": "The select event fires on a later task, as in Chromium; happy-dom fires it synchronously."
     },

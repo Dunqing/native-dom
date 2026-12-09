@@ -91,6 +91,7 @@ import {
   noteSelectionChange,
   selectionKey,
   setSelectionToEnd,
+  textareaChildrenChanged,
   syncSelectionForCurrentValue,
   updateSelectionAtomically
 } from "../html-interaction.js";
@@ -1470,6 +1471,8 @@ export class HTMLElement extends Element {
     }
     if (this.localName === "textarea") {
       getHTMLElementState(this).value = null;
+      // The value returns to the default value, and the selection is clamped to it.
+      textareaChildrenChanged(this);
       return;
     }
     if (this.localName === "select") {

@@ -12,7 +12,7 @@ import { closeUnterminatedSelector, normalizeSelectorInput } from "../dom-utils.
 import { DOMException } from "../errors.js";
 import { elementShadowRootSymbol } from "../element-symbols.js";
 import { htmlElementToStringTag } from "../html-state.js";
-import { setSelectionToEnd } from "../html-interaction.js";
+import { textareaChildrenChanged } from "../html-interaction.js";
 import type { NodeId } from "../node-id.js";
 import type { notifyMutation } from "../mutation.js";
 import { notifyResizeObservers } from "../layout/observers.js";
@@ -748,7 +748,7 @@ export function replaceCharacterData(
   if (node.nodeType === Node.TEXT_NODE) {
     const parent = node.parentElement;
     if (parent instanceof HTMLTextAreaElement) {
-      setSelectionToEnd(parent);
+      textareaChildrenChanged(parent);
     }
   }
 }

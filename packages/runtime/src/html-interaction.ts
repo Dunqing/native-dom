@@ -911,7 +911,40 @@ export function updateSelectionAtomically(element: HTMLElement, update: () => vo
   noteSelectionChange(element, before);
 }
 
+/**
+ * A textarea's children changed (the HTML "children changed steps"). A dirty value
+ * doesn't follow them, so its selection stays where it is. A clean value follows the
+ * child text content, and Chromium clamps the selection to it and resets its direction;
+ * a setter that removes every child before inserting (textContent) passes through the
+ * empty value, so the selection collapses at 0. A selection never set stays unset: it
+ * already reads as 0, and Chromium fires no selectionchange for it.
+ */
+export function textareaChildrenChanged(textarea: HTMLElement, replacedAll = false): void {
+  const state = getHTMLElementState(textarea);
+  if (
+    (state.value !== undefined && state.value !== null) ||
+    (state.selectionStart === undefined && state.selectionEnd === undefined)
+  ) {
+    return;
+  }
+  const length = textarea.value.length;
+  const before = selectionKey(state);
+  const start = replacedAll ? 0 : clampSelectionOffset(state.selectionStart, length);
+  state.selectionStart = start;
+  state.selectionEnd = replacedAll
+    ? 0
+    : Math.max(start, clampSelectionOffset(state.selectionEnd, length));
+  state.selectionDirection = "none";
+  state.selectionValueLength = length;
+  noteSelectionChange(textarea, before);
+}
+
 export function syncSelectionForCurrentValue(element: HTMLElement): void {
+  // A textarea's value changes only through its value setter, editing, which set the
+  // selection themselves, or its children, which keep it (textareaChildrenChanged).
+  if (element.localName === "textarea") {
+    return;
+  }
   const state = getHTMLElementState(element);
   const previousLength = state.selectionValueLength;
   const length = element.value.length;
