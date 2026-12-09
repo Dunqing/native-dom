@@ -344,20 +344,22 @@ function adoptDOMException(global: object, domException: unknown): (() => void) 
  * a setter breaks the Proxy invariant (the target's setter differs from the one asked
  * for). The handler is returned so location can be defined around that trap.
  */
-function globalProxyHandler(environment: object): object | undefined {
+function globalProxyHandler(environment: object): GlobalProxyHandler | undefined {
   const handler = (environment as unknown as { _globalProxy?: { defineProperty?: unknown } })
     ._globalProxy;
   return typeof handler?.defineProperty === "function" ? handler : undefined;
 }
 
+/** The GlobalProxy's handler; only its defineProperty trap matters here. */
+type GlobalProxyHandler = { defineProperty?: unknown };
+
 function installWindow(
   global: Record<string, unknown>,
   window: object,
   globals: ReadonlyMap<string, unknown>,
-  proxyHandler?: object
+  handler?: GlobalProxyHandler
 ): void {
   const target = window as Record<string, unknown>;
-  const installed = new Set<string>();
 
   // Redefining or deleting these throws in strict code, assigning window, document or
   // top does nothing, and assigning location navigates ([PutForwards=href]). Jest makes
@@ -383,7 +385,6 @@ function installWindow(
   // globalProxyHandler), so an own property shadowing it passes the descriptor through
   // unchanged while location is defined. Jest's wrapper only records the value a setter
   // leaves on the global for teardown, and location's is the protected Location.
-  const handler = proxyHandler as { defineProperty?: unknown } | undefined;
   if (handler) {
     handler.defineProperty = Reflect.defineProperty;
   }
@@ -405,7 +406,6 @@ function installWindow(
     if (skippedNames.has(name)) {
       continue;
     }
-    installed.add(name);
     // Window state such as innerWidth stays live: assigning it reaches the window,
     // whose matchMedia reads it.
     if (value === null || (typeof value !== "object" && typeof value !== "function")) {
@@ -416,11 +416,11 @@ function installWindow(
   }
 
   // The rest of the window's members (addEventListener, scrollTo, the event handler
-  // attributes, …), leaving Node's own globals, such as fetch and URL, in place.
+  // attributes, …), leaving Node's own globals, such as fetch and URL, and the members
+  // installed above or from a nearer prototype in place.
   for (let proto: object | null = window; proto && proto !== Object.prototype;) {
     for (const name of Object.getOwnPropertyNames(proto)) {
       if (
-        installed.has(name) ||
         skippedNames.has(name) ||
         name === "constructor" ||
         name.startsWith("_") ||
@@ -428,7 +428,6 @@ function installWindow(
       ) {
         continue;
       }
-      installed.add(name);
       const descriptor = Object.getOwnPropertyDescriptor(proto, name)!;
       const value = descriptor.value;
       if (typeof value === "function") {
