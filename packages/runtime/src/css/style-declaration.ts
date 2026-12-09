@@ -82,8 +82,36 @@ const declarationProxyHandler: ProxyHandler<CSSStyleDeclaration> = {
   }
 };
 
-// The declaration behind each Proxy that CSSStyleDeclaration's constructor returns.
+// The declaration behind each Proxy that CSSStyleDeclaration's constructor returns, except
+// getComputedStyle's (see ComputedDeclarationProxy).
 const declarationTargets = new WeakMap<object, CSSStyleDeclaration>();
+
+// A base class whose constructor returns its argument, so that a subclass adds its private
+// field to that object (here, a Proxy) instead of a new one.
+class ReturnArgument {
+  constructor(value: object) {
+    return value;
+  }
+}
+
+// getComputedStyle's declaration behind its Proxy, as a private field of the Proxy itself:
+// one is created per call, and a WeakMap entry was most of the call's cost (about 0.4 us of
+// 0.6 us, plus an ephemeron for every GC to trace). The field costs about 160 bytes on the
+// Proxy, against about 40 for the entry, which only a script holding the declaration keeps.
+// A private brand check runs no trap, so a Proxy around the Proxy or an object inheriting
+// from it still isn't a declaration.
+class ComputedDeclarationProxy extends ReturnArgument {
+  readonly #declaration: CSSStyleDeclaration;
+
+  constructor(proxy: object, declaration: CSSStyleDeclaration) {
+    super(proxy);
+    this.#declaration = declaration;
+  }
+
+  static declarationOf(value: object): CSSStyleDeclaration | undefined {
+    return #declaration in value ? (value as ComputedDeclarationProxy).#declaration : undefined;
+  }
+}
 
 // While true, CSSStyleDeclaration's constructor returns the instance itself, not an
 // index-aware Proxy of it: for declarations the runtime keeps to itself (computed styles
@@ -240,7 +268,11 @@ export class CSSStyleDeclaration {
     if (!constructingInternalDeclaration) {
       // Scripts read declarations by index (`style[0]`), which only a Proxy can answer.
       const proxy = new Proxy(this, declarationProxyHandler);
-      declarationTargets.set(proxy, this);
+      if (computedElement === null) {
+        declarationTargets.set(proxy, this);
+      } else {
+        new ComputedDeclarationProxy(proxy, this);
+      }
       return proxy;
     }
   }
@@ -253,7 +285,7 @@ export class CSSStyleDeclaration {
     if (#version in value) {
       return value;
     }
-    const target = declarationTargets.get(value);
+    const target = declarationTargets.get(value) ?? ComputedDeclarationProxy.declarationOf(value);
     if (target === undefined) {
       throw new TypeError("Illegal invocation");
     }

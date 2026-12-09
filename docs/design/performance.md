@@ -117,6 +117,16 @@ profile says otherwise.
   index needs one, but the computed styles behind `getComputedStyle` are the
   runtime's own and skip it (`internalDeclaration`); a trap that hands out
   methods binds each once per object, not on every access.
+- **Don't key short-lived objects in a WeakMap.** Adding an entry cost about
+  0.4 us and leaves an ephemeron for every GC to trace, which was most of a
+  `getComputedStyle` call (0.6 us on 126f186, release binding). The
+  declaration Proxies it hands out keep their declaration in a private field of
+  the Proxy instead (a private brand check runs no trap). That allocates about
+  160 bytes against 40 for the entry, so the screen's `style` probe allocates
+  12% more JS bytes per op, but its GC time falls by about 76%: the ephemerons
+  cost the collector more than the bytes. Long-lived declarations
+  (`element.style`, `rule.style`) keep the WeakMap, as the field would stay
+  with them.
 - **Iterate a collection behind its Proxy.** `Array.prototype.values` and
   `forEach` read every index through the Proxy's traps, which made iterating
   `childNodes` about 9x slower than the collection's own iterator, so

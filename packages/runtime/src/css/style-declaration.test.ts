@@ -918,3 +918,25 @@ it("computes styles from the document's sheets when a test replaces document.sty
   });
   expect(window.getComputedStyle(document.body).display).toBe("flex");
 });
+
+it("brand-checks computed declarations' methods as Chromium does", () => {
+  const window = new Window();
+  const element = window.document.createElement("div");
+  element.style.setProperty("display", "inline-block");
+  window.document.body.append(element);
+  const computed = window.getComputedStyle(element);
+  const { getPropertyValue } = window.CSSStyleDeclaration.prototype;
+
+  expect(getPropertyValue.call(computed, "display")).toBe("inline-block");
+  expect(computed.getPropertyValue("display")).toBe("inline-block");
+  expect(computed.item(0)).toBe((computed as unknown as Record<number, string>)[0]);
+  expect(() => computed.setProperty("color", "red")).toThrow(window.DOMException);
+  // Neither an object inheriting from one nor a Proxy around one is a declaration.
+  expect(() => getPropertyValue.call(Object.create(computed), "display")).toThrow(TypeError);
+  expect(() => getPropertyValue.call(new Proxy(computed, {}), "display")).toThrow(TypeError);
+  expect(() => getPropertyValue.call(new Proxy(element.style, {}), "display")).toThrow(TypeError);
+  expect(() => getPropertyValue.call({}, "display")).toThrow(TypeError);
+  const revocable = Proxy.revocable(computed, {});
+  revocable.revoke();
+  expect(() => getPropertyValue.call(revocable.proxy, "display")).toThrow("Illegal invocation");
+});
