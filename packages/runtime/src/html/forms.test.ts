@@ -985,6 +985,35 @@ it("fires selectionchange at text controls whose selection changes, as Chromium 
   expect(shadowInputEvents).toBe(0);
 });
 
+it("iterates a select's options and a form's elements, past the indexed accessors", () => {
+  const window = new Window();
+  const { document } = window;
+  const form = document.createElement("form") as HTMLFormElement;
+  const select = document.createElement("select") as HTMLSelectElement;
+  const input = document.createElement("input");
+  form.append(select, input);
+  select.length = 300;
+  // Chromium 158: [...select] lists the options and [...form] its listed elements.
+  const options = [...select];
+  expect(options).toHaveLength(300);
+  expect(options[299]).toBe(select.item(299));
+  expect([...form]).toEqual([select, input]);
+  expect(Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, Symbol.iterator)).toEqual(
+    expect.objectContaining({ enumerable: false, writable: true, configurable: true })
+  );
+
+  // Live like Array's iterator: an option added mid-iteration is visited.
+  select.length = 1;
+  const seen = [];
+  for (const option of select) {
+    seen.push(option);
+    if (seen.length === 1) {
+      select.add(document.createElement("option"));
+    }
+  }
+  expect(seen).toHaveLength(2);
+});
+
 it("supports select option value and selected collections", () => {
   const window = new Window();
   const select = window.document.createElement("select") as HTMLSelectElement;

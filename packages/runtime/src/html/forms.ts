@@ -151,6 +151,9 @@ defineHTMLElementForwarders(HTMLFieldSetElement.prototype, [
 ]);
 
 export class HTMLFormElement extends HTMLElement {
+  /** Installed with the indexed accessors below. */
+  declare [Symbol.iterator]: () => ArrayIterator<HTMLElement>;
+
   get acceptCharset(): string {
     return getAttributeOf(this, "accept-charset") ?? "";
   }
@@ -587,6 +590,9 @@ defineHTMLElementForwarders(HTMLOutputElement.prototype, [
 ]);
 
 export class HTMLSelectElement extends HTMLElement {
+  /** Installed with the indexed accessors below. */
+  declare [Symbol.iterator]: () => ArrayIterator<HTMLOptionElement>;
+
   get type(): string {
     return hasAttributeOf(this, "multiple") ? "select-multiple" : "select-one";
   }

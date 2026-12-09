@@ -22,6 +22,21 @@ export function installIndexedCollectionAccessors(
         : undefined
     });
   }
+  // WebIDL gives an interface with an indexed getter and a length Array's values() as
+  // its @@iterator (Chromium 158: [...select] lists the options). Unlike Chromium, the
+  // function isn't Array.prototype.values itself: that would stop at the accessors
+  // above, so this runs it over the collection, which reaches every index and stays live.
+  Object.defineProperty(prototype, Symbol.iterator, {
+    configurable: true,
+    writable: true,
+    value: {
+      values(this: HTMLElement): ArrayIterator<HTMLElement> {
+        return Array.prototype.values.call(
+          collectionFor.call(this) ?? []
+        ) as ArrayIterator<HTMLElement>;
+      }
+    }.values
+  });
 }
 
 /**

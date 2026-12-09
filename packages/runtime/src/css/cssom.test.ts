@@ -853,6 +853,8 @@ describe("CSSOM rule edits that reach the cascade", () => {
       "<div id=a></div><div id=b></div>"
     );
     const grow = rules[0] as CSSKeyframesRule;
+    // Iterable like an interface with an indexed getter and a length (Chromium 158).
+    expect([...grow]).toEqual([grow.cssRules[0], grow.cssRules[1]]);
     expect(computed("a").width).toBe("150px");
     grow.cssRules[1].keyText = "50%";
     expect(grow.cssRules[1].keyText).toBe("50%");

@@ -738,6 +738,11 @@ it("accepts happy-dom style window options", () => {
   expect(mimeType.enabledPlugin).toBe(plugin);
   expect(mimeTypeArray.item(0)).toBe(mimeType);
   expect(mimeTypeArray.namedItem("text/plain")).toBe(mimeType);
+  // Indexed getter and length: Array's values() is the @@iterator, as in Chromium.
+  expect([...pluginArray]).toEqual([plugin]);
+  expect([...mimeTypeArray]).toEqual([mimeType]);
+  expect([...new window.Plugin([mimeType])]).toEqual([mimeType]);
+  expect(window.PluginArray.prototype[Symbol.iterator]).toBe(Array.prototype.values);
   expect(window.navigator.webdriver).toBe(true);
   expect(window.atob(window.btoa("native-dom"))).toBe("native-dom");
   expect(window.navigator.userAgent).toBe("CustomAgent/1.0");

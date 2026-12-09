@@ -886,6 +886,8 @@ export class CSSKeyframesRule extends CSSRule {
     return this._rules.length;
   }
 
+  declare [Symbol.iterator]: () => ArrayIterator<CSSKeyframeRule>;
+
   override _childRules(): readonly CSSRule[] {
     return this._rules;
   }
@@ -944,6 +946,19 @@ export class CSSKeyframesRule extends CSSRule {
     return `@keyframes ${this.name} { \n${inner}\n}`;
   }
 }
+
+// WebIDL's @@iterator for an indexed getter and a length (Chromium 158: [...rule] lists
+// the keyframes). The rule has no indexed properties here, so Array's values() runs over
+// its keyframes instead, live as in Chromium.
+Object.defineProperty(CSSKeyframesRule.prototype, Symbol.iterator, {
+  configurable: true,
+  writable: true,
+  value: {
+    values(this: CSSKeyframesRule): ArrayIterator<CSSKeyframeRule> {
+      return this._rules.values();
+    }
+  }.values
+});
 
 /** Set while createOwnedStyleSheet() runs, so the sheet is not marked constructed. */
 let creatingOwnedSheet = false;

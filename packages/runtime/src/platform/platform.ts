@@ -507,6 +507,7 @@ export class MimeType {
 }
 
 export class MimeTypeArray {
+  declare [Symbol.iterator]: () => ArrayIterator<MimeType>;
   readonly length: number;
 
   constructor(mimeTypes: MimeType[] = []) {
@@ -542,6 +543,7 @@ export class MimeTypeArray {
 }
 
 export class Plugin {
+  declare [Symbol.iterator]: () => ArrayIterator<MimeType>;
   readonly description: string;
   readonly filename: string;
   readonly length: number;
@@ -583,6 +585,7 @@ export class Plugin {
 }
 
 export class PluginArray {
+  declare [Symbol.iterator]: () => ArrayIterator<Plugin>;
   readonly length: number;
 
   constructor(plugins: Plugin[] = []) {
@@ -617,6 +620,15 @@ export class PluginArray {
   toString(): string {
     return "[object PluginArray]";
   }
+}
+
+// Interfaces with an indexed getter and a length iterate with Array's values() (WebIDL).
+for (const collection of [MimeTypeArray, Plugin, PluginArray]) {
+  Object.defineProperty(collection.prototype, Symbol.iterator, {
+    configurable: true,
+    writable: true,
+    value: Array.prototype.values
+  });
 }
 
 interface NavigatorState {
