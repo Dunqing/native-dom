@@ -1,0 +1,12 @@
+{
+  "status": "landed",
+  "sha": "ef24fe7e9ab777fe7fca422d7bf9eeea683199aa",
+  "checks": {
+    "pnpm -w fmt": "pass",
+    "pnpm -w docs:links": "pass (284 links in 52 files, none broken)",
+    "ci.yml YAML parse": "pass (workspace job: 'Docs links' step after 'Static check')",
+    "code-review low": "no findings"
+  },
+  "summary": "Added a 'Docs links' step (vp run -w docs:links) to ci.yml's workspace job after the static check; added pnpm -w docs:links to AGENTS.md's full gate (noting it in the docs-only gate line) and to docs/contributing.md's gate list, which now says CI runs it. No workflow runs or settings changes.",
+  "follow_ups": []
+}
