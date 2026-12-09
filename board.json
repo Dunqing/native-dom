@@ -293,7 +293,9 @@
     "t491",
     "t492",
     "t493",
-    "t494"
+    "t494",
+    "t495",
+    "t496"
   ],
   "fix_task_flow": "decisions.md 2026-12-03 ~20:30 (the user's \"A\"), replacing the ~07:05 per-task review rule from the next fix: fix tasks (claude-opus-5-5, effort high) land on main themselves after the AGENTS.md gate (normal landing, Dunqing %an/%cn), not to wip. One batch review (claude-opus-5-5, no effort) per ~3 related landed fixes, depends_on those fixes: checks the combined diff against each done condition, reproduces the fixed bugs, runs the gate once on main, looks for new bugs; no timing unless a fix claims a speed-up. Findings go to the report session as fix questions (standing delegation ~20:15) and become fix tasks. Fixes started before ~20:30 (t225, t279, t280, t284, t287, t289) still land to wip and keep their per-task reviews (t272, t295, t296, t300, t303, t305), which land them as before; running reviews (t294) finish as they are. UPDATE 2026-12-04 ~01:25 (the user's \"A\"): lighter recheck after a rebase: after the worker's full gate has passed, if a rebase onto main brings in only commits that touch none of the worker's changed files, rerun only `cargo fmt --all -- --check`, `pnpm -w check`, `pnpm -w typecheck` and the tests of the packages the worker changed (plus `cargo test -p native_dom_native_core --features layout` if it changed native-core), not the full gate; if the rebase brings in commits touching the same files, rerun the full gate. Batch reviews and later full gates catch cross-fix conflicts. The dispatcher adds this paragraph to every worker prompt it starts. UPDATE 2026-12-04 ~01:42 (report session): fix briefs for runtime DOM API changes name `pnpm -w compat:happy-dom:upstream` (AGENTS.md 'Expensive suites'), run once per task before landing; the dispatcher adds this to every such worker prompt. UPDATE 2026-12-04 ~06:12 (the user's \"Yes\"): fix tasks that change rAF, microtask-checkpoint, timer, observer or scroll timing run the element-plus real-world suite once before landing (AGENTS.md 'Expensive suites', main e6c74dda); the dispatcher names it in such briefs.",
   "worker_model": "claude-opus-5-5"
