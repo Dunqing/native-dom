@@ -14,22 +14,17 @@ import {
   setSvgClientRect
 } from "../layout/layout.js";
 import type { Element } from "../index.js";
+import {
+  multiplyMatrices as multiply,
+  rotationMatrix,
+  skewXMatrix,
+  skewYMatrix
+} from "./transforms.js";
 
 /** A 2D affine matrix [a, b, c, d, e, f], mapping (x, y) to (ax + cy + e, bx + dy + f). */
 export type Matrix = [number, number, number, number, number, number];
 
 const IDENTITY: Matrix = [1, 0, 0, 1, 0, 0];
-
-export function multiply(m: Matrix, n: Matrix): Matrix {
-  return [
-    m[0] * n[0] + m[2] * n[1],
-    m[1] * n[0] + m[3] * n[1],
-    m[0] * n[2] + m[2] * n[3],
-    m[1] * n[2] + m[3] * n[3],
-    m[0] * n[4] + m[2] * n[5] + m[4],
-    m[1] * n[4] + m[3] * n[5] + m[5]
-  ];
-}
 
 export function invert(m: Matrix): Matrix | null {
   const det = m[0] * m[3] - m[1] * m[2];
@@ -89,26 +84,14 @@ export function parseTransform(text: string | null): Matrix {
       case "scale":
         m = [v[0] ?? 1, 0, 0, v[1] ?? v[0] ?? 1, 0, 0];
         break;
-      case "rotate": {
-        const angle = ((v[0] ?? 0) * Math.PI) / 180;
-        const cos = Math.cos(angle);
-        const sin = Math.sin(angle);
-        const [cx, cy] = [v[1] ?? 0, v[2] ?? 0];
-        m = multiply(multiply([1, 0, 0, 1, cx, cy], [cos, sin, -sin, cos, 0, 0]), [
-          1,
-          0,
-          0,
-          1,
-          -cx,
-          -cy
-        ]);
+      case "rotate":
+        m = rotationMatrix(v[0] ?? 0, v[1] ?? 0, v[2] ?? 0);
         break;
-      }
       case "skewX":
-        m = [1, 0, Math.tan(((v[0] ?? 0) * Math.PI) / 180), 1, 0, 0];
+        m = skewXMatrix(v[0] ?? 0);
         break;
       case "skewY":
-        m = [1, Math.tan(((v[0] ?? 0) * Math.PI) / 180), 0, 1, 0, 0];
+        m = skewYMatrix(v[0] ?? 0);
         break;
       default:
         return IDENTITY;
@@ -151,20 +134,23 @@ function length(
     return (number / 100) * base;
   }
   const unit = value.replace(/^[-+\d.eE]+/, "").toLowerCase();
-  const fontSize = parseFloat(computedStyleFor(element).getPropertyValue("font-size")) || 16;
-  const scale: Record<string, number> = {
-    "": 1,
-    px: 1,
-    pt: 4 / 3,
-    pc: 16,
-    in: 96,
-    cm: 96 / 2.54,
-    mm: 96 / 25.4,
-    em: fontSize,
-    ex: fontSize / 2
-  };
-  return number * (scale[unit] ?? 1);
+  if (unit === "em" || unit === "ex") {
+    const fontSize = parseFloat(computedStyleFor(element).getPropertyValue("font-size")) || 16;
+    return number * (unit === "em" ? fontSize : fontSize / 2);
+  }
+  return number * (ABSOLUTE_UNITS[unit] ?? 1);
 }
+
+/** CSS pixels per absolute length unit; em and ex read the element's font-size. */
+const ABSOLUTE_UNITS: Readonly<Record<string, number>> = {
+  "": 1,
+  px: 1,
+  pt: 4 / 3,
+  pc: 16,
+  in: 96,
+  cm: 96 / 2.54,
+  mm: 96 / 25.4
+};
 
 // Viewports.
 
@@ -261,6 +247,7 @@ function userViewport(svg: Element): Viewport {
 }
 
 /** The transform an element applies to its children's coordinates, within its parent's user space. */
+/** The transform an element applies itself: an <svg>'s viewport mapping, else its transform. */
 function ownTransform(element: Element): Matrix {
   const name = localName(element);
   if (name === "svg") {
@@ -277,19 +264,12 @@ function ownTransform(element: Element): Matrix {
   return parseTransform(attr(element, "transform"));
 }
 
-/** The transform an element applies itself: an <svg>'s viewport mapping, else its transform. */
-function selfTransform(element: Element): Matrix {
-  return localName(element) === "svg"
-    ? ownTransform(element)
-    : parseTransform(attr(element, "transform"));
-}
-
 /**
  * getCTM: from the element's user space to the coordinates of its nearest viewport, including
  * that viewport's own placement (x, y and viewBox), as Chromium computes it.
  */
 export function ctm(element: Element): Matrix {
-  let m = selfTransform(element);
+  let m = ownTransform(element);
   for (let n = parentElement(element); n && isSvg(n); n = parentElement(n)) {
     m = multiply(ownTransform(n), m);
     if (localName(n) === "svg") {
@@ -310,7 +290,7 @@ export function screenCtm(element: Element): Matrix | null {
   if (!rect || !box) {
     return null;
   }
-  let m = selfTransform(element);
+  let m = ownTransform(element);
   for (let n = parentElement(element); n && isSvg(n); n = parentElement(n)) {
     m = multiply(ownTransform(n), m);
   }
@@ -993,6 +973,24 @@ const SHAPES = new Set([
  * The topmost SVG element painted at a client point inside the outermost <svg> `root`, in paint
  * order (later siblings on top), or null when only the <svg> itself is there.
  */
+/** SVG elements hit testing skips with their subtrees: they never render in place. */
+const NEVER_HIT = new Set([
+  "defs",
+  "symbol",
+  "clipPath",
+  "mask",
+  "marker",
+  "pattern",
+  "linearGradient",
+  "radialGradient",
+  "filter",
+  "title",
+  "desc",
+  "metadata",
+  "style",
+  "script"
+]);
+
 export function svgHitTest(root: Element, clientX: number, clientY: number): Element | null {
   const visit = (element: Element): Element | null => {
     const children = Array.from(element.children) as Element[];
@@ -1002,24 +1000,7 @@ export function svgHitTest(root: Element, clientX: number, clientY: number): Ele
         continue;
       }
       const name = localName(child);
-      if (
-        [
-          "defs",
-          "symbol",
-          "clipPath",
-          "mask",
-          "marker",
-          "pattern",
-          "linearGradient",
-          "radialGradient",
-          "filter",
-          "title",
-          "desc",
-          "metadata",
-          "style",
-          "script"
-        ].includes(name)
-      ) {
+      if (NEVER_HIT.has(name)) {
         continue;
       }
       if (CONTAINERS.has(name) && name !== "foreignObject") {

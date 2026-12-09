@@ -413,27 +413,13 @@ export class SVGAngle {
 
   newValueSpecifiedUnits(unitType: number, value: number): void {
     this.#assertWritable("execute 'newValueSpecifiedUnits' on");
-    const suffix =
-      unitType === SVGAngle.SVG_ANGLETYPE_DEG
-        ? "deg"
-        : unitType === SVGAngle.SVG_ANGLETYPE_RAD
-          ? "rad"
-          : unitType === SVGAngle.SVG_ANGLETYPE_GRAD
-            ? "grad"
-            : "turn";
+    const suffix = angleUnitSuffix(unitType);
     this.#set(`${formatNumber(numberValue(value))}${suffix}`);
   }
 
   convertToSpecifiedUnits(unitType: number): void {
     this.#assertWritable("execute 'convertToSpecifiedUnits' on");
-    const suffix =
-      unitType === SVGAngle.SVG_ANGLETYPE_DEG
-        ? "deg"
-        : unitType === SVGAngle.SVG_ANGLETYPE_RAD
-          ? "rad"
-          : unitType === SVGAngle.SVG_ANGLETYPE_GRAD
-            ? "grad"
-            : "turn";
+    const suffix = angleUnitSuffix(unitType);
     this.#set(`${formatNumber(angleFromDegrees(this.value, suffix))}${suffix}`);
   }
 
@@ -451,6 +437,17 @@ export class SVGAngle {
       throw new TypeError(`Failed to ${operation} 'SVGAngle': The object is read-only.`);
     }
   }
+}
+
+/** The suffix newValueSpecifiedUnits() and convertToSpecifiedUnits() write for `unitType`. */
+function angleUnitSuffix(unitType: number): string {
+  return unitType === SVGAngle.SVG_ANGLETYPE_DEG
+    ? "deg"
+    : unitType === SVGAngle.SVG_ANGLETYPE_RAD
+      ? "rad"
+      : unitType === SVGAngle.SVG_ANGLETYPE_GRAD
+        ? "grad"
+        : "turn";
 }
 
 export class SVGAnimatedAngle {

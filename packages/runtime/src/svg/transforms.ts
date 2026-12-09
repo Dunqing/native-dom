@@ -32,8 +32,9 @@ function matrixToString(values: MatrixValues): string {
   return `matrix(${values.map(formatNumber).join(" ")})`;
 }
 
-function multiplyMatrix(left: MatrixValues, right: MatrixValues, normalize = true): MatrixValues {
-  const values: MatrixValues = [
+/** The product of two 2D matrices [a, b, c, d, e, f], unrounded. */
+export function multiplyMatrices(left: MatrixValues, right: MatrixValues): MatrixValues {
+  return [
     left[0] * right[0] + left[2] * right[1],
     left[1] * right[0] + left[3] * right[1],
     left[0] * right[2] + left[2] * right[3],
@@ -41,21 +42,31 @@ function multiplyMatrix(left: MatrixValues, right: MatrixValues, normalize = tru
     left[0] * right[4] + left[2] * right[5] + left[4],
     left[1] * right[4] + left[3] * right[5] + left[5]
   ];
-  return normalize ? (values.map(normalizeMatrixNumber) as MatrixValues) : values;
 }
 
-function rotationMatrix(angle: number, cx?: number, cy?: number): MatrixValues {
+export function rotationMatrix(angle: number, cx?: number, cy?: number): MatrixValues {
   const radians = (angle * Math.PI) / 180;
   const cos = Math.cos(radians);
   const sin = Math.sin(radians);
   if (cx == null || cy == null) {
     return [cos, sin, -sin, cos, 0, 0];
   }
-  return multiplyMatrix(
-    multiplyMatrix([1, 0, 0, 1, cx, cy], [cos, sin, -sin, cos, 0, 0], false),
-    [1, 0, 0, 1, -cx, -cy],
-    false
-  );
+  return multiplyMatrices(multiplyMatrices([1, 0, 0, 1, cx, cy], [cos, sin, -sin, cos, 0, 0]), [
+    1,
+    0,
+    0,
+    1,
+    -cx,
+    -cy
+  ]);
+}
+
+export function skewXMatrix(angle: number): MatrixValues {
+  return [1, 0, Math.tan((angle * Math.PI) / 180), 1, 0, 0];
+}
+
+export function skewYMatrix(angle: number): MatrixValues {
+  return [1, Math.tan((angle * Math.PI) / 180), 0, 1, 0, 0];
 }
 
 function transformType(kind: TransformKind): number {
@@ -147,7 +158,7 @@ function parseTransform(raw: string): {
       assertCount(1);
       return {
         kind: "skewX",
-        values: [1, 0, Math.tan(((params[0] ?? 0) * Math.PI) / 180), 1, 0, 0],
+        values: skewXMatrix(params[0] ?? 0),
         angle: params[0] ?? 0,
         params
       };
@@ -155,7 +166,7 @@ function parseTransform(raw: string): {
       assertCount(1);
       return {
         kind: "skewY",
-        values: [1, Math.tan(((params[0] ?? 0) * Math.PI) / 180), 0, 1, 0, 0],
+        values: skewYMatrix(params[0] ?? 0),
         angle: params[0] ?? 0,
         params
       };
@@ -243,14 +254,14 @@ export class SVGMatrix {
 
   multiply(matrix: SVGMatrix): SVGMatrix {
     return new SVGMatrix(ILLEGAL_CONSTRUCTOR_SYMBOL, null, {
-      values: multiplyMatrix(this._values(), matrix._values())
+      values: multiplyMatrices(this._values(), matrix._values()).map(
+        normalizeMatrixNumber
+      ) as MatrixValues
     });
   }
 
   translate(x: number, y = 0): SVGMatrix {
-    return this.multiply(
-      new SVGMatrix(ILLEGAL_CONSTRUCTOR_SYMBOL, null, { values: [1, 0, 0, 1, x, y] })
-    );
+    return this.#times([1, 0, 0, 1, x, y]);
   }
 
   scale(scaleFactor: number): SVGMatrix {
@@ -258,15 +269,11 @@ export class SVGMatrix {
   }
 
   scaleNonUniform(x: number, y: number): SVGMatrix {
-    return this.multiply(
-      new SVGMatrix(ILLEGAL_CONSTRUCTOR_SYMBOL, null, { values: [x, 0, 0, y, 0, 0] })
-    );
+    return this.#times([x, 0, 0, y, 0, 0]);
   }
 
   rotate(angle: number): SVGMatrix {
-    return this.multiply(
-      new SVGMatrix(ILLEGAL_CONSTRUCTOR_SYMBOL, null, { values: rotationMatrix(angle) })
-    );
+    return this.#times(rotationMatrix(angle));
   }
 
   rotateFromVector(x: number, y: number): SVGMatrix {
@@ -278,31 +285,24 @@ export class SVGMatrix {
   }
 
   skewX(angle: number): SVGMatrix {
-    return this.multiply(
-      new SVGMatrix(ILLEGAL_CONSTRUCTOR_SYMBOL, null, {
-        values: [1, 0, Math.tan((angle * Math.PI) / 180), 1, 0, 0]
-      })
-    );
+    return this.#times(skewXMatrix(angle));
   }
 
   skewY(angle: number): SVGMatrix {
-    return this.multiply(
-      new SVGMatrix(ILLEGAL_CONSTRUCTOR_SYMBOL, null, {
-        values: [1, Math.tan((angle * Math.PI) / 180), 0, 1, 0, 0]
-      })
-    );
+    return this.#times(skewYMatrix(angle));
   }
 
   flipX(): SVGMatrix {
-    return this.multiply(
-      new SVGMatrix(ILLEGAL_CONSTRUCTOR_SYMBOL, null, { values: [-1, 0, 0, 1, 0, 0] })
-    );
+    return this.#times([-1, 0, 0, 1, 0, 0]);
   }
 
   flipY(): SVGMatrix {
-    return this.multiply(
-      new SVGMatrix(ILLEGAL_CONSTRUCTOR_SYMBOL, null, { values: [1, 0, 0, -1, 0, 0] })
-    );
+    return this.#times([1, 0, 0, -1, 0, 0]);
+  }
+
+  /** this.multiply() with a new matrix of `values`, as the transform methods compose. */
+  #times(values: MatrixValues): SVGMatrix {
+    return this.multiply(new SVGMatrix(ILLEGAL_CONSTRUCTOR_SYMBOL, null, { values }));
   }
 
   inverse(): SVGMatrix {
@@ -449,55 +449,39 @@ export class SVGTransform {
   setTranslate(x: number, y: number): void {
     if (this.#readOnly) return;
     const values: MatrixValues = [1, 0, 0, 1, numberValue(x), numberValue(y)];
-    this.#replaceMatrix(values, false);
-    this.#kind = "translate";
-    this.#angle = 0;
-    this.#params = [numberValue(x), numberValue(y)];
-    this.#markCurrentAttributeSeen();
-    this.#write();
+    this.#setTo("translate", values, 0, [numberValue(x), numberValue(y)]);
   }
 
   setScale(x: number, y: number): void {
     if (this.#readOnly) return;
     const values: MatrixValues = [numberValue(x), 0, 0, numberValue(y), 0, 0];
-    this.#replaceMatrix(values, false);
-    this.#kind = "scale";
-    this.#angle = 0;
-    this.#params = [numberValue(x), numberValue(y)];
-    this.#markCurrentAttributeSeen();
-    this.#write();
+    this.#setTo("scale", values, 0, [numberValue(x), numberValue(y)]);
   }
 
   setRotate(angle: number, cx: number, cy: number): void {
     if (this.#readOnly) return;
     const parsedAngle = numberValue(angle);
     const values = rotationMatrix(parsedAngle, numberValue(cx), numberValue(cy));
-    this.#replaceMatrix(values, false);
-    this.#kind = "rotate";
-    this.#angle = parsedAngle;
-    this.#params = [parsedAngle, numberValue(cx), numberValue(cy)];
-    this.#markCurrentAttributeSeen();
-    this.#write();
+    this.#setTo("rotate", values, parsedAngle, [parsedAngle, numberValue(cx), numberValue(cy)]);
   }
 
   setSkewX(angle: number): void {
     if (this.#readOnly) return;
     const parsedAngle = numberValue(angle);
-    this.#replaceMatrix([1, 0, Math.tan((parsedAngle * Math.PI) / 180), 1, 0, 0], false);
-    this.#kind = "skewX";
-    this.#angle = parsedAngle;
-    this.#params = [parsedAngle];
-    this.#markCurrentAttributeSeen();
-    this.#write();
+    this.#setTo("skewX", skewXMatrix(parsedAngle), parsedAngle, [parsedAngle]);
   }
 
   setSkewY(angle: number): void {
     if (this.#readOnly) return;
     const parsedAngle = numberValue(angle);
-    this.#replaceMatrix([1, Math.tan((parsedAngle * Math.PI) / 180), 0, 1, 0, 0], false);
-    this.#kind = "skewY";
-    this.#angle = parsedAngle;
-    this.#params = [parsedAngle];
+    this.#setTo("skewY", skewYMatrix(parsedAngle), parsedAngle, [parsedAngle]);
+  }
+
+  #setTo(kind: TransformKind, values: MatrixValues, angle: number, params: number[]): void {
+    this.#replaceMatrix(values, false);
+    this.#kind = kind;
+    this.#angle = angle;
+    this.#params = params;
     this.#markCurrentAttributeSeen();
     this.#write();
   }
@@ -527,20 +511,12 @@ export class SVGTransform {
 
   _serialize(): string {
     this.#syncFromAttribute();
-    if (this.#kind === "translate") {
-      return `translate(${this.#params.map(formatNumber).join(" ")})`;
+    const kind = this.#kind;
+    if (kind === "translate" || kind === "scale" || kind === "rotate") {
+      return `${kind}(${this.#params.map(formatNumber).join(" ")})`;
     }
-    if (this.#kind === "scale") {
-      return `scale(${this.#params.map(formatNumber).join(" ")})`;
-    }
-    if (this.#kind === "rotate") {
-      return `rotate(${this.#params.map(formatNumber).join(" ")})`;
-    }
-    if (this.#kind === "skewX") {
-      return `skewX(${formatNumber(this.#angle)})`;
-    }
-    if (this.#kind === "skewY") {
-      return `skewY(${formatNumber(this.#angle)})`;
+    if (kind === "skewX" || kind === "skewY") {
+      return `${kind}(${formatNumber(this.#angle)})`;
     }
     return matrixToString(this.#matrix._values());
   }
@@ -863,15 +839,17 @@ export const SVGPreserveAspectRatioMeetOrSliceEnum = {
   slice: 2
 };
 
+const UNITS = ["userSpaceOnUse", "objectBoundingBox"];
+
 const enumValues: Record<string, { values: Array<string | null>; defaultValue: string }> = {
   clipPathUnits: {
-    values: ["userSpaceOnUse", "objectBoundingBox"],
+    values: UNITS,
     defaultValue: "userSpaceOnUse"
   },
   edgeMode: { values: ["duplicate", "wrap", "none"], defaultValue: "duplicate" },
-  filterUnits: { values: ["userSpaceOnUse", "objectBoundingBox"], defaultValue: "userSpaceOnUse" },
+  filterUnits: { values: UNITS, defaultValue: "userSpaceOnUse" },
   gradientUnits: {
-    values: ["userSpaceOnUse", "objectBoundingBox"],
+    values: UNITS,
     defaultValue: "objectBoundingBox"
   },
   lengthAdjust: { values: ["spacing", "spacingAndGlyphs"], defaultValue: "spacing" },
@@ -880,10 +858,10 @@ const enumValues: Record<string, { values: Array<string | null>; defaultValue: s
   spacing: { values: ["auto", "exact"], defaultValue: "exact" },
   markerUnits: { values: ["userSpaceOnUse", "strokeWidth"], defaultValue: "strokeWidth" },
   maskContentUnits: {
-    values: ["userSpaceOnUse", "objectBoundingBox"],
+    values: UNITS,
     defaultValue: "userSpaceOnUse"
   },
-  maskUnits: { values: ["userSpaceOnUse", "objectBoundingBox"], defaultValue: "userSpaceOnUse" },
+  maskUnits: { values: UNITS, defaultValue: "userSpaceOnUse" },
   mode: {
     values: [
       "normal",
@@ -908,15 +886,15 @@ const enumValues: Record<string, { values: Array<string | null>; defaultValue: s
   operator: { values: ["over", "in", "out", "atop", "xor", "arithmetic"], defaultValue: "over" },
   orientType: { values: ["auto", null], defaultValue: "auto" },
   patternContentUnits: {
-    values: ["userSpaceOnUse", "objectBoundingBox"],
+    values: UNITS,
     defaultValue: "userSpaceOnUse"
   },
   patternUnits: {
-    values: ["userSpaceOnUse", "objectBoundingBox"],
+    values: UNITS,
     defaultValue: "objectBoundingBox"
   },
   primitiveUnits: {
-    values: ["userSpaceOnUse", "objectBoundingBox"],
+    values: UNITS,
     defaultValue: "userSpaceOnUse"
   },
   spreadMethod: { values: ["pad", "reflect", "repeat"], defaultValue: "pad" },
@@ -973,47 +951,26 @@ export function enumOptions(
   };
 }
 
+/** preserveAspectRatio's align keywords, indexed by their SVG_PRESERVEASPECTRATIO_* code. */
+const ALIGN_NAMES = [
+  "",
+  "none",
+  "xMinYMin",
+  "xMidYMin",
+  "xMaxYMin",
+  "xMinYMid",
+  "xMidYMid",
+  "xMaxYMid",
+  "xMinYMax",
+  "xMidYMax",
+  "xMaxYMax"
+];
+
 function preserveAspectRatioAlign(value: string | undefined): number {
-  switch (value) {
-    case "none":
-      return 1;
-    case "xMinYMin":
-      return 2;
-    case "xMidYMin":
-      return 3;
-    case "xMaxYMin":
-      return 4;
-    case "xMinYMid":
-      return 5;
-    case "xMidYMid":
-      return 6;
-    case "xMaxYMid":
-      return 7;
-    case "xMinYMax":
-      return 8;
-    case "xMidYMax":
-      return 9;
-    case "xMaxYMax":
-      return 10;
-    default:
-      return 6;
-  }
+  const index = ALIGN_NAMES.indexOf(value ?? "");
+  return index > 0 ? index : 6;
 }
 
 function alignName(value: number): string {
-  return (
-    [
-      "",
-      "none",
-      "xMinYMin",
-      "xMidYMin",
-      "xMaxYMin",
-      "xMinYMid",
-      "xMidYMid",
-      "xMaxYMid",
-      "xMinYMax",
-      "xMidYMax",
-      "xMaxYMax"
-    ][value] ?? "xMidYMid"
-  );
+  return ALIGN_NAMES[value] ?? "xMidYMid";
 }

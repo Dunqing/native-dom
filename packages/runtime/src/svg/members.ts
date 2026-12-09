@@ -135,7 +135,7 @@ const enumProperties = new Set([
 ]);
 
 // The members of each SVG element interface, as Chromium 158 places them
-// (SVGAElement's DOMString members, type among them, are defined in index.ts). The
+// (SVGAElement's DOMString members, type among them, are defined in elements.ts). The
 // accessors and methods below are defined once on a holder and copied to the
 // interfaces that have them, so an element exposes only its own interface's
 // members ("x" in a <g> is false) and SVGGElement.prototype has getBBox.
