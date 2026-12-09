@@ -1,0 +1,63 @@
+{
+  "task": "t484",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "55caf22 fix(runtime): convert Blob parts as Chromium does; a75dbb2 test(bench): classify Element Web's unclassified known failures; 335d9dd fix(runtime): convert Blob.slice() indices as Chromium does (on 8b8c56e)",
+  "gate": "Full AGENTS.md gate passed on 092cd11 (same three commits on f659703): cargo fmt, pnpm -w check, typecheck, test, build, pack:js:check, test:consumer, layout build + package tests, release:packages:pack. happy-dom upstream: 211 files, 5079/5463 pass, 384 expected-fail, no unexpected failures. WPT not run: the manifest has no FileAPI folder, so it doesn't reach Blob. Element Web full suite on native-dom at 092cd11 (release stylo+layout binding, layout off): exit 0, 8323/8475 passed, 129 known failures skipped (was 131), 1 accepted run-in-place. The final rebase onto 8b8c56e brought in only new bench suites, none touching these files: pnpm -w check and the Blob tests passed again before the push. /code-review medium: 2 pre-existing findings; the slice() index one was fixed (335d9dd), the FormData/XHR one is in follow-up 1.",
+  "summary": {
+    "outcome": "All 17 classified against Chromium 158.0.8127.88 (Playwright). 1 native-dom bug fixed (2 tests stop failing), 1 native-dom bug recorded with a follow-up, 14 are Chromium-correct and stay as known failures with evidence in their reasons.",
+    "groups": [
+      {
+        "group": "Dialog focus lock, 10 of the 12 (ExportDialog, MatrixChat leave_room x2, NewRecoveryMethodDialog x2, SecurityRoomSettingsTab x2, AnalyticsLearnMoreDialog, CreateSectionDialog, LogoutDialog)",
+        "class": "Chromium-correct; the tests rely on happy-dom",
+        "evidence": "focus-lock 1.3.6 focuses the first element matching its tabbables selector list (button:enabled, [tabindex], ...). happy-dom 21.0.4: button.matches('button:enabled') is false, so it sees only the close button and focuses it, whose Compound tooltip adds the aria-describedby the snapshots have. focus-lock's moveFocusInside, bundled and run in Chromium 158 on the dialog's DOM, focuses Cancel, as native-dom does. Reason rewritten."
+      },
+      {
+        "group": "RoomSettingsDialog and UserSettingsDialog tab snapshots (the other 2 of the 12), and RoomGeneralContextMenu",
+        "class": "Chromium-correct; moved to the existing ResizeObserver group",
+        "evidence": "Element's UIStore takes the window size from a ResizeObserver on body. happy-dom's never fires (stays 1024). Chromium 158 at a 1024x768 viewport reports 1008 (body margins), native-dom 0 without layout and 1008 with it, so TabbedView (windowWidth < 1024) adds tab tooltips (aria-label) in both. The context menu clamps top/left to the body's box: Chromium reports 1008x20, then 1008x0, for the test's DOM, so it doesn't stay at 1px (native-dom: -10/-10 without layout, -130/-10 with). Only fails when an earlier test in the file let the observer fire."
+      },
+      {
+        "group": "AddPrivilegedUsers form submit",
+        "class": "Chromium-correct; the test relies on happy-dom",
+        "evidence": "fireEvent.submit(button) dispatches submit at the button. In Chromium 158 it reaches only the capture listeners; HTMLFormElement::HandleLocalEvents stops it at the form without running the form's or ancestors' bubble listeners. The log is identical in native-dom, so React's onSubmit, delegated to the root, never runs. happy-dom bubbles it. New group."
+      },
+      {
+        "group": "VideoBodyFactory 'should download video if we were the sender'",
+        "class": "native-dom bug, fixed (55caf22)",
+        "evidence": "new Blob([undefined]) threw TypeError in native-dom's own part-to-buffer copy. Chromium 158 and Node store the string 'undefined'. Element's attachment decryption hit it. The window's Blob now leaves the parts to Node's Blob, and slice() uses Node's slice; that also fixes slicing a Blob built from a Node Blob, which returned empty bytes. 335d9dd makes slice() indices [Clamp] long long, as Chromium does (±Infinity clamp, round half to even), found by /code-review. Regression tests: packages/runtime/src/platform/file.test.ts. Removed from known failures; passes 3/3 runs plus the full run."
+      },
+      {
+        "group": "ForgotPassword 'should show the removing warning dialog'",
+        "class": "passes on main",
+        "evidence": "Passed in the full suite at 5a81174 and 092cd11, and in 4 subset runs. Removed. Not bisected."
+      },
+      {
+        "group": "attachUrlPreviews in an encrypted room",
+        "class": "native-dom bug, recorded (follow-up 1)",
+        "evidence": "expect.any(Blob) gets Node's Blob: Response.prototype.blob() (fetch-mock's Response is the window's Response, which is Node's) returns Node's Blob, not an instance of the window's Blob subclass. In Chromium 158 there is one Blob. Reason starts 'native-dom bug:'."
+      }
+    ],
+    "fixes_landed": [
+      "55caf22 runtime Blob: parts converted by Node as in Chromium; slice() via Node's slice",
+      "335d9dd runtime Blob.slice(): [Clamp] long long indices"
+    ],
+    "follow_ups": [
+      {
+        "title": "Response/Request.blob() and fetch() results should return the window's Blob",
+        "repro": "const w = new Window(); (await new w.Response('x').blob()) instanceof w.Blob // false; same for new w.Request(url, {method:'POST', body:'a'}).blob(). Chromium: true. Also FormData.append/set with such a Blob stores '[object Blob]' (with a filename it throws 'parameter 2 is not of type Blob'), and XMLHttpRequest.send reports its length as 0; Chromium stores a File and sends the bytes.",
+        "chromium": "One Blob class; Body.blob() returns it.",
+        "files": "packages/runtime/src/host-globals.ts (Response is Node's via hostValue; Request comes from createRequestConstructor in window-options.ts), the window's fetch in packages/runtime/src/window/window.ts, platform/form-data.ts:134 and platform/xml-http-request.ts:407 (instanceof the window's Blob only), and the environments' isUntouchedHostGlobal handling of Response.",
+        "why_not_here": "A per-window Response subclass also has to cover fetch() results, clone() and the static Response.json/error/redirect (undici builds base instances), plus the host-global identity the Vitest/Jest environments rely on. That's more than one small fix. Accepting Node's Blob in the FormData/XHR checks is the small first step.",
+        "tests": "Element Web 'attachUrlPreviews in an encrypted room > uploads the preview image and references it as an encrypted file'"
+      }
+    ]
+  },
+  "gotchas": [
+    "bench:real:install wipes .native-dom-install/suites/<suite>, which holds the environment module, so running vitest directly in a suite checkout after an install fails with 'Failed to load url .../@native-dom/vitest/dist/index.js' until a harness run recreates it. For quick checks of single files, use bench:real:raw with --runner-arg=<file>. To see known failures, take them out of the JSON temporarily: the harness skips them by name.",
+    "Element Web's happy-dom docblocks are rewritten by its setup script; to run a file under happy-dom directly, set NATIVE_DOM_REALWORLD_DOM=happy-dom NATIVE_DOM_REALWORLD_ENVIRONMENT=happy-dom with --config vitest.native-dom.config.ts (copied in by the harness).",
+    "A container restart killed the gate mid-run (no result); rerun from the start.",
+    "The auto-mode permission check refused a --force-with-lease of the WIP branch after a local history rewrite; pushed the rebased commits to a second WIP branch instead."
+  ],
+  "wip_branch": "wip/perf-2-t484 (pre-rebase), wip/perf-2-t484-r2 (rebased onto f659703); both superseded by main, can be deleted"
+}
