@@ -794,10 +794,17 @@ function scrollIntoViewAligned(
       port.height,
       block
     );
-    const target = [clampScroll(container, x, "width"), clampScroll(container, y, "height")];
-    scrollElement(container, target[0], target[1], behavior, "end", true);
-    // Outer scrollports see the box where this scroll moves it.
-    const [finalX, finalY] = isScrollAnimating(container) ? target : positionOf(container);
+    scrollElement(
+      container,
+      clampScroll(container, x, "width"),
+      clampScroll(container, y, "height"),
+      behavior,
+      "end",
+      true
+    );
+    // Outer scrollports see the box where this scroll moves it: the snapped end of a smooth
+    // scroll, as for an instant one.
+    const [finalX, finalY] = scrollDestination(container);
     const dx = finalX - before[0];
     const dy = finalY - before[1];
     box.left -= dx;

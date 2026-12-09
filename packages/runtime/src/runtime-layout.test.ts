@@ -881,6 +881,35 @@ describe.skipIf(!hasLayout)("native scrolling", () => {
     expect(window.scrollY).toBe(0);
   });
 
+  it("aligns outer scroll containers to where a smooth scrollIntoView snaps", async () => {
+    // Recorded from Chromium 158: the inner container snaps the target's 140px to 100, so
+    // the outer one, smooth or instant, aligns the target 40px below the inner top.
+    const css =
+      "body { margin: 0 } #outer { overflow: auto; height: 200px; width: 300px } " +
+      "#inner { overflow: auto; height: 200px; scroll-snap-type: y mandatory; position: relative } " +
+      ".snap { height: 100px; scroll-snap-align: start } " +
+      "#t { position: absolute; top: 140px; height: 20px; width: 10px }";
+    const html =
+      `<div id=outer><div style="height: 300px"></div><div id=inner>` +
+      `${"<div class=snap></div>".repeat(10)}<div id=t></div></div>` +
+      `<div style="height: 600px"></div></div>`;
+    for (const behavior of ["instant", "smooth"] as const) {
+      const window = page(css, html);
+      const { document } = window;
+      const outer = document.getElementById("outer")!;
+      const inner = document.getElementById("inner")!;
+      const ended = Promise.all(
+        [outer, inner].map(
+          (element) => new Promise((resolve) => element.addEventListener("scrollend", resolve))
+        )
+      );
+      document.getElementById("t")!.scrollIntoView({ block: "start", behavior });
+      await ended;
+      expect([outer.scrollTop, inner.scrollTop]).toEqual([340, 100]);
+      window.close();
+    }
+  });
+
   it("scrolls from layout, not from geometry methods a page replaces", () => {
     const window = page("body { margin: 0 }", row(10) + `<div style="height: 2000px"></div>`);
     const scroller = window.document.getElementById("s")!;
