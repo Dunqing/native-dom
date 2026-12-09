@@ -27,8 +27,7 @@ version is on the `next` tag:
 pnpm add -D vitest-environment-native-dom@next @native-dom/vitest@next
 ```
 
-Its only export is the environment. For the reused-worker reset, use `@native-dom/vitest/reset`
-(`vitest-environment-native-dom/reset` was removed in 0.0.11).
+Its only export is the environment. For the reused-worker reset, use `@native-dom/vitest/reset`.
 
 ## Development
 

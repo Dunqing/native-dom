@@ -2,9 +2,7 @@
 
 Every option and environment variable native-dom reads, by package. Options and
 variables marked developer-only are for native-dom's own development and benchmarks;
-they can change without a migration note. Options removed in 0.0.11 fail with an
-error naming their replacement; see
-[Removed options](migration.md#removed-options). An unknown or misspelled option, or a
+they can change without a migration note. An unknown or misspelled option, or a
 `layout` that isn't `true` or `false`, fails with a `TypeError` that lists the options and
 names the closest one (`nativeDom` options in every package, `register()`,
 `createWindowGlobals()` and `nativeDom()`, which names one only when the spelling differs
@@ -26,8 +24,7 @@ in case); `new Window(options)` keeps accepting happy-dom's options. See
 
 `timers: "node"` is also accepted here, in Jest's `testEnvironmentOptions.nativeDom`,
 `register()` and `createWindowGlobals()`, and changes nothing: timers return Node's
-`Timeout` objects either way. `timers: "window"` was removed
-([Removed options](migration.md#removed-options)).
+`Timeout` objects either way.
 
 `nativeDom(options)`, the Vitest plugin from `@native-dom/vitest/config`:
 

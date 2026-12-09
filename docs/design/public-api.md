@@ -1,8 +1,7 @@
 # Public API
 
 What each published package exports, and why the surface is this small. Applied in
-0.0.11; the user-facing changes from 0.0.10 are in
-[Packages merged in 0.0.11](../migration.md#packages-merged-in-0011).
+0.0.11.
 
 ## Decisions
 

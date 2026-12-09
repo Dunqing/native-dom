@@ -43,7 +43,7 @@ window.close();
 
 ## Global installer (`@native-dom/runtime/register`)
 
-Use it when a test runner or script needs DOM globals but does not use the Vitest or Jest environment packages. Prefer `@native-dom/vitest` or `@native-dom/jest-environment` when the test runner can own setup and teardown. It replaces the `@native-dom/register` package of 0.0.10 and earlier.
+Use it when a test runner or script needs DOM globals but does not use the Vitest or Jest environment packages. Prefer `@native-dom/vitest` or `@native-dom/jest-environment` when the test runner can own setup and teardown.
 
 ```ts
 import { register, unregister } from "@native-dom/runtime/register";

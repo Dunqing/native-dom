@@ -226,8 +226,7 @@ Every option and environment variable is in [`docs/options.md`](docs/options.md)
 unknown or misspelled option of the Vitest and Jest environments, `nativeDom()` or
 `register()` throws a `TypeError` that lists the options and names the closest one
 (`nativeDom()` names one only when the spelling differs in case). `new Window(options)` accepts
-happy-dom's options and ignores the ones it doesn't use. Options removed in 0.0.11 throw
-with their replacement everywhere.
+happy-dom's options and ignores the ones it doesn't use.
 
 ## Benchmarks
 

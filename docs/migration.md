@@ -20,9 +20,6 @@ same steps as commands and a table from failure messages to the fixes below.
 - [Speed settings](#speed-settings)
 - [Tests that stay on a real browser](#tests-that-stay-on-a-real-browser)
 - [Notes per library](#notes-per-library)
-- [Changes since 0.0.10](#changes-since-0010)
-- [Packages merged in 0.0.11](#packages-merged-in-0011)
-- [Removed options](#removed-options)
 - [Errors for unsupported APIs](#errors-for-unsupported-apis)
 
 Every option and environment variable is listed in [`docs/options.md`](options.md).
@@ -323,7 +320,7 @@ date `min`/`max`, a value the input type rejects (`type=number value=abc` is emp
 once the user edited the value, `minlength`/`maxlength`. A test that expected one of these
 selectors to throw, or an input to stay valid against those constraints, fails as it
 would in Chromium. A form is also `:invalid` for an invalid control associated through
-its `form` attribute, and `validationMessage` for a pattern mismatch no longer appends
+its `form` attribute, and `validationMessage` for a pattern mismatch doesn't append
 the `title`. `:user-invalid`, `:user-valid`, `:autofill` and `:fullscreen` never match.
 
 `:disabled` and `:enabled` match only form controls (`button`, `input`, `select`,
@@ -853,101 +850,6 @@ what fails, "do" is the change that makes the test portable.
   reka-ui's 39, which fail in Chromium too, and tldraw's palette and click at `(0, 0)`).
 - Do: keep layout off for those files, or drop the geometry mocks.
 
-## Changes since 0.0.10
-
-Behavior that changed since 0.0.10, the last release on npm's `latest` tag. Each change
-follows Chromium 158; the linked section has the fix for a test that relied on the old
-behavior.
-
-- The user agent is Chrome's reduced user agent for the host OS, with Chrome's
-  `navigator.platform` and `vendor`; 0.0.10 reported
-  `Mozilla/5.0 (X11; Darwin arm64) … NativeDOM/0.0.0` on every OS
-  ([libraries that take native-dom for a browser](#fix-libraries-that-take-native-dom-for-a-browser)).
-- `document.execCommand()` exists and runs the editing commands Chromium runs;
-  `queryCommandSupported()` gives Chromium's answers. 0.0.10 had no `execCommand` and
-  returned `true` from `queryCommandSupported()` for any command, so a guarded
-  `execCommand("copy")` threw a `TypeError` ([execCommand](#fix-documentexeccommand-exists)).
-- Assigning `window.innerWidth` or `innerHeight` replaces the property and leaves the
-  viewport as it is. In 0.0.10, media queries read the assigned value
-  ([assigning innerWidth](#fix-assigning-innerwidth-doesnt-resize)).
-- `form.requestSubmit()` without a submitter fires `submit` with a null `submitter`; 0.0.10
-  passed the form ([editing and keyboard events](#editing-and-keyboard-events-follow-chromium)).
-- An unknown or misspelled option of the Vitest and Jest environments, `nativeDom()` or
-  `register()` throws a `TypeError` that lists the options and names the closest one
-  (`nativeDom()` only for a difference in case), and a non-boolean `layout` throws
-  ([Options](#options)).
-- `@native-dom/jest-environment` resolves packages with the `browser` export condition,
-  as jest-environment-jsdom does, so a suite moving from jsdom loads the same builds of its
-  dependencies. 0.0.10 used jest-environment-node's `node` and `node-addons`; set
-  `testEnvironmentOptions.customExportConditions: ["node", "node-addons"]` to keep them.
-- Under Jest, teardown undoes a test file's changes to the interface objects the worker's
-  files share (`HTMLElement.prototype.scrollIntoView = jest.fn()`,
-  `Object.defineProperty(HTMLElement.prototype, "offsetHeight", { value: 50 })`, a deleted
-  member); in 0.0.10 they reached the worker's later files. A suite whose setup file
-  patches the prototypes keeps working: the setup file runs again for every test file.
-- Script navigation to another URL still changes only the URL, as in 0.0.10. New:
-  `location.reload()` (a no-op in 0.0.10) and `javascript:` URLs throw
-  `NotSupportedError`, and a fragment-only change through `location.href`, `assign()` or
-  `replace()` fires `hashchange` ([Navigation](#navigation)).
-- `DataTransfer.setDragImage()` throws Chromium's `TypeError`s for a missing or
-  non-element argument and otherwise does nothing; 0.0.10 threw `Not implemented.`
-- Browser mode (`@native-dom/vitest/browser`) is new in 0.0.11. If you ran it from a
-  repository build: actions now wait for Playwright's actionability checks and time out
-  as in Chromium, where earlier builds acted anyway
-  ([actions that time out](#fix-actions-that-time-out)); each test file starts at
-  `browser.viewport` (414×896 unless set), where earlier builds used 1024×768
-  ([viewport](#fix-the-viewport-is-browserviewport)); and Ctrl+C, Ctrl+X, Ctrl+V,
-  `selectOptions()` and `upload()` work without `@testing-library/user-event`, as
-  Playwright's `selectOption()` and `setInputFiles()`.
-- Packages merged and options removed: see [Packages merged in 0.0.11](#packages-merged-in-0011)
-  and [Removed options](#removed-options).
-
-Timers are unchanged: 0.0.10 also returned Node's `Timeout` objects
-([timer handles](#fix-timer-handles-are-node-timeout-objects)).
-
-## Packages merged in 0.0.11
-
-- Browser mode moved into `@native-dom/vitest`. Replace
-  `import { nativeDomBrowser } from "@native-dom/vitest-browser"` with
-  `import { nativeDomBrowser } from "@native-dom/vitest/browser"`, and
-  `@native-dom/vitest-browser/commands` with `@native-dom/vitest/browser/commands`.
-  Install `@vitest/browser-playwright` yourself; it is an optional peer now. Browser
-  mode no longer needs `@testing-library/user-event` or `@testing-library/dom`.
-- `@native-dom/register` moved into the runtime:
-  `import { register, unregister } from "@native-dom/runtime/register"`. Uninstall
-  `@native-dom/register`; it gets no further releases.
-- `vitest-environment-native-dom/reset` was removed; use `@native-dom/vitest/reset`.
-- `vitest-environment-native-dom` keeps only its default export, the environment Vitest
-  loads for `environment: "native-dom"`. Import the named `environment` export from
-  `@native-dom/vitest`.
-- `@native-dom/vitest/legacy` was removed with Vitest 3 and 4 support: it only added
-  `transformMode` for them. On Vitest 5, use `environment: "native-dom"`.
-- `@native-dom/runtime` no longer exports `resetWindow`, `checkLayoutBinding`,
-  `hostLazyGlobalNames`, `isUntouchedHostGlobal`, `sharedHTMLElementMember`,
-  `inputDateIsoWeek`, `inputIsoWeekDate`, `sanitizeInputValue`, or the runtime stats
-  functions. They were internal; for stats set `NATIVE_DOM_RUNTIME_STATS=1`.
-- `@native-dom/vitest` no longer exports `installWindowGlobals`, `registerFileReset` or
-  `fileResetKey`, and `@native-dom/vitest/config` no longer exports `youngGenerationFlags`
-  or `missingYoungGenerationFlags`. `nativeDom()` still applies the flags.
-
-## Removed options
-
-These options and environment variables were removed in 0.0.11. Each one now fails with an
-error that names its replacement.
-
-| Removed                                                                                                                                                                                    | Replacement                                                                                                                                                                                           |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `environmentOptions.nativeDom.timers: "window"` (Vitest), `testEnvironmentOptions.nativeDom.timers: "window"` (Jest), `register({ timers: "window" })`, `new Window({ timers: "window" })` | None: timers return Node's `Timeout` objects ([timer handles](#fix-timer-handles-are-node-timeout-objects)). Browser mode (`@native-dom/vitest/browser`) still returns integer ids, as Chromium does. |
-| `new Window({ innerWidth, innerHeight })`                                                                                                                                                  | `new Window({ width, height })`.                                                                                                                                                                      |
-| `NATIVE_DOM_VITEST_DISABLE_MATCH_MEDIA=1`                                                                                                                                                  | In a setup file: `vi.stubGlobal("matchMedia", undefined)`.                                                                                                                                            |
-| `NATIVE_DOM_VITEST_DISABLE_RESIZE_OBSERVER=1`                                                                                                                                              | In a setup file: `delete globalThis.ResizeObserver`.                                                                                                                                                  |
-| `NATIVE_DOM_CODE_CACHE=0`                                                                                                                                                                  | None: the runtime's V8 code cache is always on. Unset the variable.                                                                                                                                   |
-| `NATIVE_DOM_SHARE_SHEETS=0`                                                                                                                                                                | None: style sheet sharing is always on. Unset the variable.                                                                                                                                           |
-
-New in 0.0.11: `environmentOptions.nativeDom.url` and `.html` (and the same in Jest's
-`testEnvironmentOptions.nativeDom` and `register()`) set the test document's URL and
-markup.
-
 ## Errors for unsupported APIs
 
 Where native-dom can't give Chromium's answer, it throws an error that says so and links
@@ -963,8 +865,7 @@ closest one (`nativeDom()` names one only when the spelling differs in case), an
 a `layout` that isn't `true` or `false`: in `environmentOptions.nativeDom`,
 `testEnvironmentOptions.nativeDom`, `register()`, `createWindowGlobals()` and
 `nativeDom()` from `@native-dom/vitest/config`. Every option is in
-[`docs/options.md`](options.md). Removed options name their replacement
-([Removed options](#removed-options)).
+[`docs/options.md`](options.md).
 
 ### Without layout
 
