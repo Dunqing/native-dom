@@ -1,12 +1,14 @@
 {
   "id": "t533",
-  "status": "todo",
-  "attempts": 0,
+  "status": "running",
+  "attempts": 1,
   "depends_on": [],
   "files": [
     "packages/runtime/src/ (top-level evaluation: interface tags, style attribute tables, register-globals)",
     "packages/runtime/src/window/ (Window setup)",
     "packages/vitest/src/ (environment setup)"
   ],
-  "brief": "User decision 2026-12-09 ~09:08, quoted: \"yes, do all three\" (after: \"reuseWorkers performance gains from Vitest rather than native-dom, i can't convince them to use\"). Cut native-dom's own per-file cost: t516 measured about 22 ms per worker under default isolation (results/t516-a1.json): runtime load = read 1.8 ms + cache lookup 2.5 + new Script 5.4 + top-level evaluation 11.8 (about 1.5 MB allocated; installInterfaceTags defines Symbol.toStringTag on ~400 prototypes, 2 ms, 190 KB; defineStyleAttributes builds ~1,000+ accessors), setup() ~10 ms (Window 5.6, installInterfaceTags 2.0, populateWindowGlobals 3.7). Make that work lazy or cheaper (install on first use, shared prototype-level definitions, smaller bundle top level) without changing observable behavior (property order/descriptors, toStringTag, own keys; check with the existing global and interface tests plus a descriptor dump before/after). Screen first (pnpm --filter @native-dom/bench screen; env-setup counters), then time per-file environment cost with t516's method (fresh worker, 40 interleaved rounds, one install per side) and one browser project (Preact) and one Node suite (vueuse) against the parent with an A/A control, default isolation only. Memory-first: no retained-bytes regression. Checks: full gate; happy-dom upstream; /code-review medium. Land each verified improvement on main yourself; commit as Dunqing. Report per-file ms before/after with commit and build."
+  "brief": "User decision 2026-12-09 ~09:08, quoted: \"yes, do all three\" (after: \"reuseWorkers performance gains from Vitest rather than native-dom, i can't convince them to use\"). Cut native-dom's own per-file cost: t516 measured about 22 ms per worker under default isolation (results/t516-a1.json): runtime load = read 1.8 ms + cache lookup 2.5 + new Script 5.4 + top-level evaluation 11.8 (about 1.5 MB allocated; installInterfaceTags defines Symbol.toStringTag on ~400 prototypes, 2 ms, 190 KB; defineStyleAttributes builds ~1,000+ accessors), setup() ~10 ms (Window 5.6, installInterfaceTags 2.0, populateWindowGlobals 3.7). Make that work lazy or cheaper (install on first use, shared prototype-level definitions, smaller bundle top level) without changing observable behavior (property order/descriptors, toStringTag, own keys; check with the existing global and interface tests plus a descriptor dump before/after). Screen first (pnpm --filter @native-dom/bench screen; env-setup counters), then time per-file environment cost with t516's method (fresh worker, 40 interleaved rounds, one install per side) and one browser project (Preact) and one Node suite (vueuse) against the parent with an A/A control, default isolation only. Memory-first: no retained-bytes regression. Checks: full gate; happy-dom upstream; /code-review medium. Land each verified improvement on main yourself; commit as Dunqing. Report per-file ms before/after with commit and build.",
+  "session": "session_018ogydZhSEddLNu2Nah3WT9",
+  "wip_branch": "wip/perf-2-t533"
 }
