@@ -3204,3 +3204,27 @@ fn has_removal_skips_freed_old_siblings() {
         Some("0px")
     );
 }
+
+#[test]
+fn an_edited_author_rule_keeps_shadow_sheets_animating() {
+    let mut store = parse_html_document("<div id=host></div>").unwrap();
+    let host = store.elements_by_id("host")[0];
+    let root = store.create_document_fragment();
+    store.attach_shadow_root(host, root).unwrap();
+    let mut engine = StyleEngine::new(1024, 768);
+    let author = super::sheets::CssomSheet::new("div { color: red }");
+    engine.set_author_stylesheets(vec![super::sheet_handle(&author)], 0);
+    let shadow = super::sheets::CssomSheet::new(":host { transition: color 1s }");
+    engine.set_shadow_stylesheets(root, vec![super::sheet_handle(&shadow)]);
+    engine.flush(&mut store, 0.0);
+    assert!(engine.may_animate());
+
+    // A rule's declarations edited in place, as `rule.style.color = ...` does.
+    author.state().note_declarations(false);
+    engine.set_author_stylesheets(Vec::new(), 1);
+    engine.flush(&mut store, 0.0);
+    assert!(
+        engine.may_animate(),
+        "the shadow root's sheet still animates"
+    );
+}

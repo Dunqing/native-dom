@@ -398,7 +398,8 @@ impl StyleEngine {
         if extends && wanted_flat.len() == current.len() && !content_changed {
             if declarations_changed {
                 // The cascade data points at the edited blocks: restyle, don't rebuild.
-                self.sheets_may_animate = wanted.iter().any(|sheet| sheet.state.may_animate.get());
+                self.sheets_may_animate = self.shadow_may_animate
+                    || wanted.iter().any(|sheet| sheet.state.may_animate.get());
                 self.restyle_document = true;
                 self.sheets_dirty = true;
             }
