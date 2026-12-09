@@ -248,16 +248,21 @@ struct CachedContents {
     used: u64,
 }
 
-/// Entries no sheet holds are kept while their costs (`entry_cost`) total at most this,
-/// so that the next test file finds them; the oldest go first beyond it.
-const UNUSED_TEXT_BUDGET: usize = 2 * 1024 * 1024;
-/// How much newly cached text (`entry_cost`) triggers an eviction pass.
-const EVICT_EVERY: usize = UNUSED_TEXT_BUDGET / 4;
+/// Entries no sheet holds are kept while their estimated memory (`entry_cost`) totals at
+/// most this, so that the next test file finds them; the oldest go first beyond it.
+const UNUSED_BUDGET: usize = 2 * 1024 * 1024;
+/// How much newly cached memory (`entry_cost`) triggers an eviction pass.
+const EVICT_EVERY: usize = UNUSED_BUDGET / 4;
 
-/// What an entry counts against the budget: its text, plus a fixed amount for the
-/// parsed rules' allocations, which dominate a short rule's memory.
+/// The memory an entry's key text and parsed contents take per byte of text: VS Code's
+/// product sheets, 3.66 MB of text, held 22 MB in the cache.
+const BYTES_PER_TEXT_BYTE: usize = 6;
+
+/// What an entry counts against the budget: its estimated memory, plus a fixed amount
+/// for the allocations every parsed sheet makes, which dominate a short one's memory.
+/// Counting the text alone let unused entries keep about six times the budget.
 fn entry_cost(text: &str) -> usize {
-    text.len() + 256
+    text.len() * BYTES_PER_TEXT_BYTE + 256
 }
 
 static CONTENTS: std::sync::Mutex<ContentsCache> = std::sync::Mutex::new(ContentsCache {
@@ -284,14 +289,14 @@ impl ContentsCache {
             .map(|(text, entry)| (entry.used, entry_cost(text)))
             .collect();
         let mut total: usize = unused.iter().map(|&(_, len)| len).sum();
-        if total <= UNUSED_TEXT_BUDGET {
+        if total <= UNUSED_BUDGET {
             return;
         }
         // Every lookup gets its own stamp, so the oldest entries are those up to a cutoff.
         unused.sort_unstable();
         let mut cutoff = 0;
         for (used, len) in unused {
-            if total <= UNUSED_TEXT_BUDGET {
+            if total <= UNUSED_BUDGET {
                 break;
             }
             cutoff = used;
@@ -1735,7 +1740,7 @@ mod tests {
             n += 1;
             assert!(n < 10_000);
         }
-        assert!(n * entry_cost(&first) > UNUSED_TEXT_BUDGET / 2);
+        assert!(n * entry_cost(&first) > UNUSED_BUDGET / 2);
         assert!(count(&long_css("held")), "a held entry stays");
         drop(held);
     }

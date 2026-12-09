@@ -89,6 +89,14 @@ and copies it only on its first write (`Declarations::block`). Reading `rule.sty
 to copy the block, and the copy lived as long as the object: VS Code's tests kept 22,782
 of them, and reading in place left 3.7 MiB less at the end, at no measurable time cost.
 
+The cache of parsed sheet contents keeps entries no sheet uses for the next test file
+while their estimated memory totals 2 MB at most (`UNUSED_BUDGET`), the oldest going
+first. An entry counts six times its text plus 256 bytes: key text and parsed contents
+took about six times the text (VS Code's product sheets, 3.66 MB of text, held 22 MB).
+Counting only the text let unused entries keep about six times the budget; counting the
+memory left 8.3 MiB less at the end of the same tests, with no measurable time cost from
+the sheets parsed again.
+
 A large batch gives back what freeing left unused. Scratch lists past 4,096 entries are
 dropped rather than kept for the next batch. A batch of 4,096 or more frees shrinks an
 index table that is less than a quarter full, and, when at least half the arena is free,
