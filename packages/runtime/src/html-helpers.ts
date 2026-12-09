@@ -39,14 +39,14 @@ export function installIndexedCollectionAccessors(
   });
 }
 
+/** The documents whose designMode is "on": every element in them is editable. */
+export const designModeDocuments = new WeakSet<Document>();
+
 /**
  * HTMLElement's isContentEditable, from the contenteditable attributes of `element` and
  * its ancestors: the runtime's own checks use this, not the property, which pages and
  * test setups replace (docs/design/internal-state.md).
  */
-/** The documents whose designMode is "on": every element in them is editable. */
-export const designModeDocuments = new WeakSet<Document>();
-
 export function isContentEditableElement(element: Element): boolean {
   // designMode makes every element in the document editable, even under
   // contenteditable=false (Chromium 158).

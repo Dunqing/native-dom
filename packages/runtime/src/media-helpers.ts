@@ -3,6 +3,7 @@ import { Event } from "./events/event.js";
 import { assertIllegalConstructor, ILLEGAL_CONSTRUCTOR_SYMBOL } from "./internal-symbols.js";
 import { HTMLAudioElement, HTMLImageElement, HTMLOptionElement, type Document } from "./index.js";
 import { createTimeRanges, type TimeRanges } from "./media-primitives.js";
+import { finiteReflectedDouble } from "./numeric-elements.js";
 
 export function createImageConstructor(
   document: Document
@@ -107,13 +108,7 @@ export function mediaTimeRange(): TimeRanges {
 }
 
 export function mediaNumber(value: unknown, property: string): number {
-  const number = Number(value);
-  if (!Number.isFinite(number)) {
-    throw new TypeError(
-      `Failed to set the '${property}' property on 'HTMLMediaElement': The provided double value is non-finite.`
-    );
-  }
-  return number;
+  return finiteReflectedDouble("HTMLMediaElement", property, value);
 }
 
 export function mediaEvent(type: string): Event {

@@ -110,11 +110,7 @@ export function syncSelectorFormState(element: HTMLElement): void {
 }
 
 export function htmlElementToStringTag(localName: string): string | null {
-  const mapped = HTML_TO_STRING_TAGS.get(localName);
-  if (mapped) {
-    return mapped;
-  }
-  return null;
+  return HTML_TO_STRING_TAGS.get(localName) ?? null;
 }
 
 const HTML_TO_STRING_TAGS = new Map<string, string>([

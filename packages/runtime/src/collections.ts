@@ -279,7 +279,10 @@ export class NodeCollection<T extends Node = Node> {
     return index;
   }
 
-  /** Whether `name` is a supported property name that shows through the proxy. */
+  /**
+   * Whether `name` is a supported property name that shows through the proxy: no own or
+   * inherited property of the list shadows it.
+   */
   #isVisibleName(name: string): boolean {
     return (
       this.#namedItemMode !== "none" && name !== "" && !(name in this) && this.#namedIds().has(name)
@@ -347,7 +350,7 @@ export class NodeCollection<T extends Node = Node> {
             target.#setIndex(index, value);
             return true;
           }
-          if (!Object.hasOwn(target, property) && target.#isVisibleName(property)) {
+          if (target.#isVisibleName(property)) {
             return false;
           }
         }
@@ -358,7 +361,7 @@ export class NodeCollection<T extends Node = Node> {
           if (arrayIndex(property) >= 0) {
             return false;
           }
-          if (!Object.hasOwn(target, property) && target.#isVisibleName(property)) {
+          if (target.#isVisibleName(property)) {
             return false;
           }
         }
@@ -370,7 +373,7 @@ export class NodeCollection<T extends Node = Node> {
           if (index >= 0) {
             return index >= target.#length();
           }
-          if (!Object.hasOwn(target, property) && target.#isVisibleName(property)) {
+          if (target.#isVisibleName(property)) {
             return false;
           }
         }
@@ -390,7 +393,7 @@ export class NodeCollection<T extends Node = Node> {
                   writable: target.#setIndex !== null
                 };
           }
-          if (!Object.hasOwn(target, property) && target.#isVisibleName(property)) {
+          if (target.#isVisibleName(property)) {
             return {
               configurable: true,
               enumerable: false,

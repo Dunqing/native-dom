@@ -68,7 +68,12 @@ export function installNumericElementAccessors(
   });
 }
 
-function finiteReflectedDouble(elementName: string, propertyName: string, value: unknown): number {
+/** `value` as a double, throwing the TypeError a non-finite value gets from a setter. */
+export function finiteReflectedDouble(
+  elementName: string,
+  propertyName: string,
+  value: unknown
+): number {
   const number = Number(value);
   if (!Number.isFinite(number)) {
     throw new TypeError(

@@ -66,14 +66,15 @@ export function sanitizeInputValue(element: HTMLElement, value: string): string 
       return /[\r\n]/.test(nextValue) ? nextValue.replace(/[\r\n]/g, "") : nextValue;
     case "url":
       return trimAsciiWhitespace(nextValue.replace(/[\r\n]/g, ""));
-    case "email":
+    case "email": {
+      const singleLine = nextValue.replace(/[\r\n]/g, "");
       return hasAttributeOf(element, "multiple")
-        ? nextValue
-            .replace(/[\r\n]/g, "")
+        ? singleLine
             .split(",")
             .map((part) => emailToAscii(trimAsciiWhitespace(part)))
             .join(",")
-        : emailToAscii(trimAsciiWhitespace(nextValue.replace(/[\r\n]/g, "")));
+        : emailToAscii(trimAsciiWhitespace(singleLine));
+    }
     case "color":
       return sanitizeColorValue(nextValue);
     case "number":
@@ -145,13 +146,14 @@ export function inputNumberToValue(
   value: number,
   element: HTMLElement
 ): string | null {
-  const supported = ["date", "datetime-local", "month", "number", "range", "time", "week"];
-  if (!supported.includes(type)) {
+  // The types with step parameters are the ones whose values convert from numbers.
+  if (!Object.hasOwn(STEP_PARAMETERS, type)) {
     return null;
   }
   if (
     !Number.isFinite(value) ||
-    (["date", "datetime-local", "week"].includes(type) && Number.isNaN(new Date(value).getTime()))
+    ((type === "date" || type === "datetime-local" || type === "week") &&
+      Number.isNaN(new Date(value).getTime()))
   ) {
     return type === "range" ? sanitizeRangeValue(element, "") : "";
   }
