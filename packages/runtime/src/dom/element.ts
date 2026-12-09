@@ -199,6 +199,25 @@ function withExactAttributeName<T>(action: () => T): T {
   }
 }
 
+/** A DOMRect for an SVG element's native box. */
+function svgBoxRect(svg: { minX: number; minY: number; maxX: number; maxY: number }): DOMRect {
+  return new DOMRect(svg.minX, svg.minY, svg.maxX - svg.minX, svg.maxY - svg.minY);
+}
+
+/** An element's stored Attr nodes by qualified name, which several namespaces can share. */
+function groupAttributeNodesByName(stored: Map<string, Attr>): Map<string, Attr[]> {
+  const byName = new Map<string, Attr[]>();
+  for (const attribute of stored.values()) {
+    const attributes = byName.get(attribute.name);
+    if (attributes) {
+      attributes.push(attribute);
+    } else {
+      byName.set(attribute.name, [attribute]);
+    }
+  }
+  return byName;
+}
+
 // Node's _isIsolated, called directly: element-interface methods don't read members through
 // `super` (performance.md; defaults.md, "Jest map retention").
 const nodeIsIsolated = Node.prototype._isIsolated;
@@ -435,23 +454,8 @@ export class Element extends Node {
     const namespace = this[NODE_DOCUMENT]._fragmentContextNamespace(this[NODE_ID]);
     const hasObservers = hasMutationObservers(this[NODE_DOCUMENT]);
     const hasCustomElements = this[NODE_DOCUMENT]._hasCustomElementDefinitions();
-    if (!hasObservers && !hasCustomElements) {
-      this[NODE_DOCUMENT]._native.setInnerHtml(this[NODE_ID], html, namespace);
-      if (namespace !== undefined) {
-        this[NODE_DOCUMENT]._recordParsedOtherNamespaces(this[NODE_ID], namespace);
-      }
-      this[NODE_DOCUMENT]._bumpMutationVersion();
-      if (this.isConnected) {
-        this[NODE_DOCUMENT]._installWindowNamedPropertiesForSubtree(this);
-      }
-      this[NODE_DOCUMENT]._addFormNamedPropertiesForInsertion(this[NODE_ID], [this[NODE_ID]]);
-      this[NODE_DOCUMENT]._uncheckRadiosForInsertion(this[NODE_ID], null, null);
-      loadParsedImages(this, html);
-      return;
-    }
-
     const connected = this.isConnected;
-    const removedNodes = hasObservers ? [...this.childNodes] : [];
+    const removedNodes = hasObservers ? [...this.childNodes] : null;
     // The custom elements that leave, read from the store before the children go.
     const disconnected = hasCustomElements && connected ? customElementsBelow(this) : null;
     this[NODE_DOCUMENT]._native.setInnerHtml(this[NODE_ID], html, namespace);
@@ -481,7 +485,7 @@ export class Element extends Node {
         type: "childList",
         target: this,
         addedNodes,
-        removedNodes,
+        removedNodes: removedNodes!,
         attributeName: null,
         oldValue: null
       });
@@ -868,9 +872,7 @@ export class Element extends Node {
       if (box === null) {
         // Elements inside an <svg> have no CSS box; their geometry comes from SVG.
         const svg = svgClientRect(this);
-        return svg
-          ? new DOMRect(svg.minX, svg.minY, svg.maxX - svg.minX, svg.maxY - svg.minY)
-          : new DOMRect(0, 0, 0, 0);
+        return svg ? svgBoxRect(svg) : new DOMRect(0, 0, 0, 0);
       }
       const scroll = ancestorScrollOffset(this, box);
       const [left, top, right, bottom] = box.transformed;
@@ -944,10 +946,7 @@ export class Element extends Node {
       const box = layoutBoxOf(this);
       if (!box) {
         const svg = svgClientRect(this);
-        return new DOMRectList(
-          ILLEGAL_CONSTRUCTOR_SYMBOL,
-          svg ? [new DOMRect(svg.minX, svg.minY, svg.maxX - svg.minX, svg.maxY - svg.minY)] : []
-        );
+        return new DOMRectList(ILLEGAL_CONSTRUCTOR_SYMBOL, svg ? [svgBoxRect(svg)] : []);
       }
       const scroll = ancestorScrollOffset(this, box);
       const rects: DOMRect[] = [];
@@ -1176,22 +1175,25 @@ export class Element extends Node {
     const normalizedName = String(qualifiedName);
     const previousNullNamespaceValue =
       normalizedNamespace === null ? null : getAttributeOf(this, normalizedName);
-    const storedAttributes = elementAttributeNodes.get(this);
-    const hasStoredNonNullNamespaceAttribute =
-      normalizedNamespace !== null &&
-      [...(storedAttributes?.values() ?? [])].some(
-        (attribute) => attribute.name === normalizedName && attribute.namespaceURI !== null
-      );
-    const shouldPreserveNullNamespaceAttribute =
+    let hasStoredNonNullNamespaceAttribute = false;
+    if (normalizedNamespace !== null) {
+      for (const attribute of elementAttributeNodes.get(this)?.values() ?? []) {
+        if (attribute.name === normalizedName && attribute.namespaceURI !== null) {
+          hasStoredNonNullNamespaceAttribute = true;
+          break;
+        }
+      }
+    }
+    const mayPreserveNullNamespaceAttribute =
       normalizedNamespace !== null &&
       normalizedNamespace !== XMLNS_NAMESPACE &&
-      previousNullNamespaceValue !== null &&
-      (storedAttributeNode(this, null, normalizedName) !== null ||
-        !hasStoredNonNullNamespaceAttribute);
-    if (
-      shouldPreserveNullNamespaceAttribute &&
-      storedAttributeNode(this, null, normalizedName) === null
-    ) {
+      previousNullNamespaceValue !== null;
+    const hasStoredNullNamespaceAttribute =
+      mayPreserveNullNamespaceAttribute && storedAttributeNode(this, null, normalizedName) !== null;
+    const shouldPreserveNullNamespaceAttribute =
+      mayPreserveNullNamespaceAttribute &&
+      (hasStoredNullNamespaceAttribute || !hasStoredNonNullNamespaceAttribute);
+    if (shouldPreserveNullNamespaceAttribute && !hasStoredNullNamespaceAttribute) {
       setStoredAttributeNode(this, normalizedName, null, previousNullNamespaceValue);
     }
     const previousNamespacedValue =
@@ -1214,7 +1216,7 @@ export class Element extends Node {
         // XML namespace, which it can't tell on an HTML element of an HTML document.
         this[NODE_DOCUMENT]._native.setXmlLangNamespaced(this[NODE_ID]);
       }
-      if (shouldPreserveNullNamespaceAttribute && previousNullNamespaceValue !== null) {
+      if (shouldPreserveNullNamespaceAttribute) {
         this[NODE_DOCUMENT]._native.setAttribute(
           this[NODE_ID],
           normalizedName,
@@ -1245,7 +1247,7 @@ export class Element extends Node {
     suppressedAttributeNodeSync.add(this);
     try {
       withExactAttributeName(() => setAttributeOf(this, normalizedName, value));
-      if (shouldPreserveNullNamespaceAttribute && previousNullNamespaceValue !== null) {
+      if (shouldPreserveNullNamespaceAttribute) {
         withExactAttributeName(() =>
           setAttributeOf(this, normalizedName, previousNullNamespaceValue)
         );
@@ -1375,15 +1377,7 @@ export class Element extends Node {
     if (!storedAttributes || storedAttributes.size === 0) {
       return nextNames;
     }
-    const storedByName = new Map<string, Attr[]>();
-    for (const attribute of storedAttributes.values()) {
-      const names = storedByName.get(attribute.name);
-      if (names) {
-        names.push(attribute);
-      } else {
-        storedByName.set(attribute.name, [attribute]);
-      }
-    }
+    const storedByName = groupAttributeNodesByName(storedAttributes);
     const orderedNames: string[] = [];
     const emittedStoredAttributes = new Set<Attr>();
     for (const name of nextNames) {
@@ -1439,15 +1433,7 @@ export class Element extends Node {
       return nodes;
     }
     // Attributes in different namespaces can share a qualified name: each gets its own node.
-    const storedByName = new Map<string, Attr[]>();
-    for (const attribute of stored.values()) {
-      const attributes = storedByName.get(attribute.name);
-      if (attributes) {
-        attributes.push(attribute);
-      } else {
-        storedByName.set(attribute.name, [attribute]);
-      }
-    }
+    const storedByName = groupAttributeNodesByName(stored);
     for (const name of names) {
       const attribute = storedByName.get(name)?.shift() ?? attrForElement(this, name);
       if (attribute !== null) {
@@ -1535,54 +1521,21 @@ export class Element extends Node {
     if (!suppressedAttributeNodeSync.has(this)) {
       detachStoredAttributeNodesByName(this, normalizedName);
     }
-    const deferred = canDeferElementInit(this, hasObservers, hasCustomElements);
-    if (deferred || (!hasObservers && !customElementReacts)) {
-      if (deferred) {
-        // Removals aren't deferred: a removed attribute set again goes last (Chromium and
-        // the DOM Standard), which a pending entry kept in place can't express.
-        removePendingElementAttribute(this, normalizedName);
-        this[NODE_DOCUMENT]._native.removeAttribute(this[NODE_ID], normalizedName);
-        this.#syncStyleObjectFromAttribute(normalizedName, null);
-        // Not rendered: a deferred element has no parent.
-        this[NODE_DOCUMENT]._bumpMutationVersion(false, false);
-        runAttributeChangeSteps(this, normalizedName);
-        if (shouldSyncFormNames) {
-          syncAssociatedFormNamedProperties(this);
-        }
-        return;
-      }
-      flushPendingElementInit(this);
+    if (canDeferElementInit(this, hasObservers, hasCustomElements)) {
+      // Removals aren't deferred: a removed attribute set again goes last (Chromium and
+      // the DOM Standard), which a pending entry kept in place can't express.
+      removePendingElementAttribute(this, normalizedName);
       this[NODE_DOCUMENT]._native.removeAttribute(this[NODE_ID], normalizedName);
       this.#syncStyleObjectFromAttribute(normalizedName, null);
-      this[NODE_DOCUMENT]._bumpMutationVersion(
-        styleRelevantAttribute(normalizedName, this) &&
-          this[NODE_DOCUMENT]._isRenderedForStyle(this),
-        false
-      );
+      // Not rendered: a deferred element has no parent.
+      this[NODE_DOCUMENT]._bumpMutationVersion(false, false);
       runAttributeChangeSteps(this, normalizedName);
       if (shouldSyncFormNames) {
         syncAssociatedFormNamedProperties(this);
       }
-      notifyCustomElementAttributeChanged(this, normalizedName, oldValue, null);
       return;
     }
     flushPendingElementInit(this);
-    if (!hasMutationObservers(this[NODE_DOCUMENT])) {
-      this[NODE_DOCUMENT]._native.removeAttribute(this[NODE_ID], normalizedName);
-      this.#syncStyleObjectFromAttribute(normalizedName, null);
-      this[NODE_DOCUMENT]._bumpMutationVersion(
-        styleRelevantAttribute(normalizedName, this) &&
-          this[NODE_DOCUMENT]._isRenderedForStyle(this),
-        false
-      );
-      runAttributeChangeSteps(this, normalizedName);
-      if (shouldSyncFormNames) {
-        syncAssociatedFormNamedProperties(this);
-      }
-      notifyCustomElementAttributeChanged(this, normalizedName, oldValue, null);
-      return;
-    }
-
     this[NODE_DOCUMENT]._native.removeAttribute(this[NODE_ID], normalizedName);
     this.#syncStyleObjectFromAttribute(normalizedName, null);
     this[NODE_DOCUMENT]._bumpMutationVersion(
@@ -1594,16 +1547,18 @@ export class Element extends Node {
       syncAssociatedFormNamedProperties(this);
     }
     notifyCustomElementAttributeChanged(this, normalizedName, oldValue, null);
-    const identity = removedAttributeIdentity;
-    notifyMutation({
-      type: "attributes",
-      target: this,
-      addedNodes: [],
-      removedNodes: [],
-      attributeName: identity?.localName ?? normalizedName,
-      attributeNamespace: identity?.namespace ?? null,
-      oldValue
-    });
+    if (hasObservers) {
+      const identity = removedAttributeIdentity;
+      notifyMutation({
+        type: "attributes",
+        target: this,
+        addedNodes: [],
+        removedNodes: [],
+        attributeName: identity?.localName ?? normalizedName,
+        attributeNamespace: identity?.namespace ?? null,
+        oldValue
+      });
+    }
   }
 
   toggleAttribute(name: string, forced?: boolean): boolean {
@@ -1912,6 +1867,9 @@ export class Element extends Node {
         this.#lowercasesAttributeNames = lowercase;
       }
     }
+    if (!lowercase) {
+      return value;
+    }
     // ASCII lowercase: toLowerCase() also maps letters such as "Ä".
     const lower = value.toLowerCase();
     if (lower === value) {
@@ -1920,9 +1878,6 @@ export class Element extends Node {
         lowercaseAttributeNames.clear();
       }
       lowercaseAttributeNames.add(value);
-      return value;
-    }
-    if (!lowercase) {
       return value;
     }
     return !nonAsciiPattern.test(value) ? lower : asciiLowercase(value);
