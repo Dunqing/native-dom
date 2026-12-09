@@ -569,3 +569,11 @@ Ratio Chromium/native-dom (below 1 = native-dom slower): Preact 0.75 (0.82 at 13
 - Bug (Chromium mismatch, parsing): step parsing: input-values allowedValueStep (Number.parseFloat, trimmed any) and native-core validity::allowed_step (js_parse_float, trimmed any) must both change together to StepRange::ParseStep's rules: valid floating-point number (isValidNumberValue / is_valid_number), any matched untrimmed and ASCII case-insensitively. Chromium: step=" 2" value=1 -> no stepMismatch; step=" any" value=0.5 -> stepMismatch. Tested patch in bcb2809 (wip/perf-2-t525 history; js_parse_float becomes dead).
 - Bug (pre-existing): a details element's toggle event is queued only by the open setter (html/html-element.ts); Chromium fires toggle on setAttribute('open') too (1 event after a task). Once fixed there, activateDetailsForClick should toggle the open attribute, not the page-overridable property (Chromium HTMLDetailsElement::ToggleOpen; a page-defined open getter/setter doesn't stop a summary click from opening it).
 - Check (Chromium mismatch, unverified scope): in Chromium a click on a text input inside <a href=#y> follows the link (location.hash becomes #y), while forms.ts hasActivationBehavior gives every non-hidden input activation behavior, so native-dom stops at the input.
+
+## From t526, 2026-12-09
+
+- Layout: floats among list-box rows: reused blocks keep a stale float context (verify panics); one-line fix + test on wip/perf-2-t526-deferred (1dbd6fc, reuse.rs shares). Rare in real pages
+- Layout: legends follow justify-self where Chromium 158 follows text-align (fieldset text-align:center centres the legend in Chromium, not in native-dom); fix + test + doc edits on wip/perf-2-t526-deferred (1dbd6fc, fieldset.rs)
+- Layout: an empty list box is 6 px wide in native-dom, 2 px in Chromium (an empty drop-down is 22 px in Chromium)
+- Layout (pre-existing, from review): drop-down select widths omit Chromium's group indent for grouped options and the option's text-transform; option labels include <script> text (Chromium's option text skips script and SVG script)
+- Docs: browser-profiles-inventory.md cites layout/replaced.rs line numbers that were already stale on main (e.g. :167 now points into a different function)

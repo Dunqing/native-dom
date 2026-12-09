@@ -1,0 +1,10 @@
+{
+  "id": "t535",
+  "status": "todo",
+  "attempts": 0,
+  "depends_on": [],
+  "files": [
+    "unknown until classified (runtime or native-core layout)"
+  ],
+  "brief": "Standing fix approval (12-03); a real project hits it. From t526 (results/t526-a1.json follow_ups[4]): Umbraco.UI browser mode: symbol-expand 'points towards the inline end when closed in rtl' fails on main (126f186 and a0da9b9), the only failure of 1122 Classify it: run the test on Chromium (bench:browser Chromium side) and on native-dom; find whether it is a native-dom bug (fix following Chromium with a regression test), a Chromium-matching behavior (known-failure entry with the evidence; the ecosystem session owns known-failure classification except a board task's own suite entries) or a test-order/environment issue. Checks for a fix: full gate (plus native-core jobs if touched); WPT for the folders reached; the Umbraco.UI browser project passing; /code-review medium. Land on main yourself; commit as Dunqing."
+}

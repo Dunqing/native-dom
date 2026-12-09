@@ -1014,3 +1014,4 @@
 - 2026-12-09 t529 landed 6135d9d (FileReader handlers once, abort/LOADING rules, ProgressEvents; cookie path '/'-boundary and empty Domain=; FormData), Chromium-checked. Below-the-bar fixes parked on wip/perf-2-t529-full (cd4da78).
 - 2026-12-09 t513 landed cc769b6 (HTML insertion steps for every inserted element on every insertion and parse path; one shared routine replaces 8 copies; +112 WPT subtests in its A/B folders). Pass counts to be recorded by t520's full WPT run.
 - 2026-12-09 t525 landed fd13bb8 (details toggles only from its main summary; option sync only for its own select), Chromium-checked. 4 parsing differences confirmed, below the real-project bar -> backlog.
+- 2026-12-09 t526 landed 00b3f37 (relayout on option label changes; list-box width from option labels). contenteditable item not a bug (Chromium also stale). Umbraco.UI rtl symbol-expand failure on main -> t535.
