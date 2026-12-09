@@ -14,7 +14,7 @@
   "model": "claude-opus-5-5",
   "effort": "high",
   "review_task": null,
-  "status": "running",
+  "status": "landed",
   "session": "session_018ogydats6qDrASDECiCowg",
   "attempts": 1,
   "wip_branch": null,
