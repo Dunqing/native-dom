@@ -134,11 +134,7 @@ export class ResizeObserver {
     if (this.#observed.size === 0) {
       removeLayoutObserver(this);
     }
-    for (let index = this.#records.length - 1; index >= 0; index--) {
-      if (this.#records[index].target === target) {
-        this.#records.splice(index, 1);
-      }
-    }
+    dropRecordsFor(this.#records, target);
   }
 
   disconnect(): void {
@@ -212,11 +208,7 @@ export class ResizeObserver {
       }
       const current = resizeBoxFor(target);
       observed.snapshot = current;
-      for (let index = this.#records.length - 1; index >= 0; index--) {
-        if (this.#records[index].target === target) {
-          this.#records.splice(index, 1);
-        }
-      }
+      dropRecordsFor(this.#records, target);
       this.#records.push(new ResizeObserverEntry(target, current));
       shallowest = Math.min(shallowest, shadowIncludingDepth(target));
     }
@@ -595,20 +587,19 @@ export function releaseLayoutObservers(document: object): void {
   }
 }
 
-type ObservationStepObserver = ResizeObserver | IntersectionObserver;
 type RenderingWindow = { _scheduleRenderingFrame?: (delay?: number) => void };
 
 // Observers with work for the next rendering step, by the window whose frame runs it.
 // Targets without a window (in a document that has no browsing context) use a host task.
-const pendingObservationSteps = new WeakMap<object, Set<ObservationStepObserver>>();
-const windowlessObservationStep = new Set<ObservationStepObserver>();
+const pendingObservationSteps = new WeakMap<object, Set<LayoutObserver>>();
+const windowlessObservationStep = new Set<LayoutObserver>();
 let windowlessStepScheduled = false;
 
 /**
  * Asks for a rendering step that runs `observer`'s observation steps, as browsers gather
  * resize and intersection observations while they update the rendering.
  */
-function scheduleObservationStep(observer: ObservationStepObserver, target: Element): void {
+function scheduleObservationStep(observer: LayoutObserver, target: Element): void {
   // The runtime's own window: under test environments, defaultView is the global they
   // populate, which has no rendering frame of its own.
   const document = target.ownerDocument as
@@ -670,7 +661,7 @@ export function runWindowObservationSteps(
 
 function runObservationSteps(
   window: object | null,
-  pending: Set<ObservationStepObserver>,
+  pending: Set<LayoutObserver>,
   invoke: (callback: () => void) => void
 ): void {
   const resizeObservers: ResizeObserver[] = [];
@@ -849,11 +840,7 @@ export class IntersectionObserver {
     if (this.#observed.size === 0) {
       removeLayoutObserver(this);
     }
-    for (let index = this.#records.length - 1; index >= 0; index--) {
-      if (this.#records[index].target === target) {
-        this.#records.splice(index, 1);
-      }
-    }
+    dropRecordsFor(this.#records, target);
   }
 
   disconnect(): void {
@@ -901,7 +888,7 @@ export class IntersectionObserver {
           addLayoutObserver(this, target);
         } else if (!this.#state.has(target)) {
           // Without native layout only the first entry is reported.
-          entry = createIntersectionObserverEntry(target, this.root);
+          entry = new IntersectionObserverEntry({ target }, { root: this.root });
         } else {
           continue;
         }
@@ -930,6 +917,15 @@ function thresholdIndex(entry: { intersectionRatio: number }, thresholds: number
     }
   }
   return count;
+}
+
+/** Removes the queued records for `target`. */
+function dropRecordsFor(records: { target: Element }[], target: Element): void {
+  for (let index = records.length - 1; index >= 0; index--) {
+    if (records[index].target === target) {
+      records.splice(index, 1);
+    }
+  }
 }
 
 /** Whether `ancestor` is a shadow-including ancestor of `element`. */
@@ -963,11 +959,6 @@ function marginPixels(part: string, basis: number): number {
   return part.endsWith("%") ? (value * basis) / 100 : value;
 }
 
-/**
- * An entry computed from native layout (IntersectionObserver, section 3.2.8: the target's
- * client rect clipped by its overflow-clipping ancestors up to the root, intersected
- * with the root's bounds grown by rootMargin), or null without native layout.
- */
 /** An element's padding box in client coordinates, from layout (not page-replaceable APIs). */
 function paddingBox(element: Element): Box {
   const rect = layoutClientRect(element) ?? { left: 0, top: 0, right: 0, bottom: 0 };
@@ -982,6 +973,11 @@ function paddingBox(element: Element): Box {
   };
 }
 
+/**
+ * An entry computed from native layout (IntersectionObserver, section 3.2.8: the target's
+ * client rect clipped by its overflow-clipping ancestors up to the root, intersected
+ * with the root's bounds grown by rootMargin), or null without native layout.
+ */
 function layoutIntersectionEntry(
   target: Element,
   root: Element | Document | null,
@@ -1077,13 +1073,6 @@ function layoutIntersectionEntry(
     rootBounds,
     target
   });
-}
-
-function createIntersectionObserverEntry(
-  target: Element,
-  root: Element | Document | null
-): IntersectionObserverEntry {
-  return new IntersectionObserverEntry({ target }, { root });
 }
 
 function intersectionRootBounds(root: Element | Document | null): DOMRectReadOnly | null {
