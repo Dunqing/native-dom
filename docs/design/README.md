@@ -42,3 +42,5 @@ Tooling:
 
 - [Ecosystem harness](ecosystem-harness.md): moving the real-world and browser-mode
   suites to `monitor-native-dom`, in two phases.
+- [Regression CI](regression-ci.md): the screen on every push, the nightly matrix in
+  `monitor-native-dom` (counts, memory, paired timing), and warmed timing by hand.

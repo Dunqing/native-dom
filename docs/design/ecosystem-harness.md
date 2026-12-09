@@ -196,7 +196,8 @@ to C.
 5. Add the trigger from native-dom when its CI is turned back on.
 
 **Timing stays off CI.** CI reports pass/fail and pass counts, and records wall times
-only as data. Budgets and own cost are checked on a quiet machine or a cloud worker, as
+only as data. The one exception, paired timing of the fast suites against the previous
+night's build inside one job, is in [`regression-ci.md`](regression-ci.md). Budgets and own cost are checked on a quiet machine or a cloud worker, as
 today. The screen stays in native-dom, which is where it compares two checkouts.
 
 ### Effect on board work and cloud workers
@@ -241,6 +242,6 @@ Still open:
    - A GitHub App installed on both repositories, with Actions write on the harness and
      commit statuses write on native-dom (monitor-oxc and Vite both use an App).
    - Or a fine-grained token with the same scopes as a secret.
-2. **Runner budget:** one full run is about 30-40 min wall with a matrix (longest suite
-   about 12 min plus install, after a shared native build), and about 2-3 runner-hours in
-   total, per push to `main`.
+2. **Runner budget:** settled by [`regression-ci.md`](regression-ci.md) (2026-12-09): the
+   suites run nightly rather than per push, as about 28 jobs of under 15 min, about 3-4
+   runner-hours a night; pushes to `main` run only the screen.
