@@ -9,5 +9,6 @@
   ],
   "brief": "User decision 2026-12-09 ~11:20, quoted: \"keep it, and queue the Vuetify measurement\". Measure a 4-8 MB starting young generation (semi-space) in browser mode on Vuetify, the suite whose +340 MB peak PSS at 32-64 MB kept nativeDomBrowser() from setting a young generation (docs/design/defaults.md). Method as t517/t518 (results/t517-a1.json and t518-a1.json \"young_generation\"; scripts on wip/perf-2-t517 and wip/perf-2-t518): one interleaved run, warmup + 6 or more rounds, release --features layout binding, sides = default, 4 MB, 8 MB, plus an A/A second install of the default; report wall, peak PSS (tree) and pass counts per side, and verify the flag reached the workers (scavenge counts). Also rerun Umbraco.UI and base-ui-solid at 4 and 8 MB in the same container if time allows, so all three come from one machine. Report only; change no default (memory-first; the user decides). Push data to wip/perf-2-t541; commit as Dunqing. STOPPED 2026-12-09 ~11:30 by the user decision above.",
   "session": "session_018ogydYwsNSnAmCfypbhBbC",
-  "wip_branch": "wip/perf-2-t541"
+  "wip_branch": "wip/perf-2-t541",
+  "archived": true
 }

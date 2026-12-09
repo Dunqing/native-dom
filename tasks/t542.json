@@ -13,5 +13,6 @@
   ],
   "brief": "User decisions 2026-12-09 ~11:30, quoted: \"I think this should be set by the user rather than our.\" then, asked about Node mode's default, \"leave it off too, let users opt in\". Change nativeDom()'s youngGeneration default from true to false, so native-dom never sizes the young generation unless the user asks (nativeDomBrowser() already leaves it out). Keep the option and its behavior when set to true. Update every place that states or relies on the default: tests, docs/options.md, docs/design/defaults.md (record the decision and why: a V8 flag affecting the whole process and memory, the user's call), docs/migration.md \"Speed settings\" and the vitest README's recommended settings (present it as an opt-in for suites whose profiles show heavy startup GC, with the measured gains and memory costs from results/t517-a1.json and t518-a1.json), and the README benchmark notes if they mention it. Measure nothing new; t520 re-measures on the final main. Checks: full gate (incl. docs:links); /code-review medium. Land on main yourself; commit as Dunqing.",
   "session": "session_018ogydavJRR1JvBfT12pMsm",
-  "wip_branch": "wip/perf-2-t542"
+  "wip_branch": "wip/perf-2-t542",
+  "archived": true
 }
