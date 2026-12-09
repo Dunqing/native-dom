@@ -965,3 +965,4 @@
 - 2026-12-09 04:57 r8 (dispatcher): t487 landed (see result). Claimed t488.
 - 2026-12-09 04:57 r8 (dispatcher): t487 on main d15b0b3 (mui-material's test already passes, entry removed; nuxt-ui's is Chromium-correct; no native-dom bug). Started t488 (session_018ogydYhzhZjeucwtN1bigk). Running t485, t486, t488 (3/3); next t489-t494.
 - 2026-12-09 05:26 r8 (dispatcher): t486 landed on main d4f7233 (textarea keeps selection when children change; Ariakit mention test), cc6c6c4 (Ariakit: 12 classified; 5 already pass, 4 Chromium-same, 2 layout gap, copy-button now Chromium-same; known failures 106 -> 101). Follow-ups t495 (list-box select option boxes) and t496 (clean-textarea child mutations) queued under the standing fix approval. Claimed t489.
+- 2026-12-09 05:26 r8 (dispatcher): started t489 (session_018ogydYFobhKv2in34PEQWU). Running t485, t488, t489 (3/3); next t490-t496.
