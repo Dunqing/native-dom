@@ -22,7 +22,7 @@ impl StyleEngine {
         let quirks_mode = self.stylist.quirks_mode();
         let snapshots =
             style::invalidation::element::element_wrapper::Snapshots::new(&self.snapshots);
-        for opaque in self.snapshots.keys() {
+        for (opaque, snapshot) in self.snapshots.iter() {
             let Some(Some(entry)) = self.nodes.get(opaque.0 - 1).map(|e| e.as_deref()) else {
                 continue;
             };
@@ -30,9 +30,6 @@ impl StyleEngine {
                 continue;
             }
             let element = dom::SN(entry);
-            let Some(snapshot) = self.snapshots.get(&element) else {
-                continue;
-            };
             let invalidator = RelativeSelectorInvalidator {
                 element,
                 quirks_mode,
@@ -121,7 +118,7 @@ impl StyleEngine {
         // Quirks mode matches classes and ids ignoring case, which the dependency sets
         // don't: any class or id change counts there.
         let quirks = self.stylist.quirks_mode() == QuirksMode::Quirks;
-        for opaque in self.snapshots.keys() {
+        for (opaque, snapshot) in self.snapshots.iter() {
             let Some(Some(entry)) = self.nodes.get(opaque.0 - 1).map(|e| e.as_deref()) else {
                 continue;
             };
@@ -149,9 +146,6 @@ impl StyleEngine {
                 continue;
             }
             let element = dom::SN(entry);
-            let Some(snapshot) = self.snapshots.get(&element) else {
-                continue;
-            };
             let old = |name: &str| {
                 snapshot
                     .attrs
@@ -250,11 +244,7 @@ impl StyleEngine {
         let quirks_mode = stylist.quirks_mode();
         let entry = |id: NodeId| -> Option<dom::SN<'_>> {
             store.node(id).ok()?;
-            self.nodes
-                .get(id.index())
-                .and_then(|e| e.as_deref())
-                .filter(|e| e.id == id)
-                .map(dom::SN)
+            self.entry(id).map(dom::SN)
         };
         let element = |id: NodeId| entry(id).filter(|e| e.as_element().is_some());
         let invalidator = |element, sibling_traversal_map| RelativeSelectorInvalidator {
@@ -656,10 +646,10 @@ impl StyleEngine {
         use style::invalidation::element::invalidator::SiblingTraversalMap;
         use style::invalidation::element::relative_selector::RelativeSelectorInvalidator;
         for (id, states) in changes {
-            let Some(Some(entry)) = self.nodes.get(id.index()).map(|e| e.as_deref()) else {
+            let Some(entry) = self.entry(*id) else {
                 continue;
             };
-            if entry.id != *id || entry.el.as_deref().is_none_or(|sty| !sty.is_styled()) {
+            if entry.el.as_deref().is_none_or(|sty| !sty.is_styled()) {
                 continue;
             }
             let invalidator = RelativeSelectorInvalidator {

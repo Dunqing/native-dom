@@ -3,7 +3,7 @@
 
 use crate::document::StyleChange;
 use crate::stylo::device::{make_device, NoPainters};
-use crate::stylo::dom::{Entry, ShadowState, Shared, SN};
+use crate::stylo::dom::{Entry, ShadowState, Shared, StyNode, SN};
 use crate::stylo::profile::init_prefs;
 #[cfg(test)]
 use crate::stylo::sheet_handle;
@@ -146,6 +146,39 @@ pub struct EngineStats {
 }
 
 impl StyleEngine {
+    /// The entry of the node `id`, unless its slot is free or a newer node reuses it.
+    #[inline]
+    pub(in crate::stylo) fn entry(&self, id: NodeId) -> Option<&Entry> {
+        self.nodes
+            .get(id.index())?
+            .as_deref()
+            .filter(|e| e.id == id)
+    }
+
+    /// The shared context Stylo styles with, outside a traversal.
+    pub(in crate::stylo) fn style_context<'a>(
+        &'a self,
+        guards: StylesheetGuards<'a>,
+    ) -> SharedStyleContext<'a> {
+        SharedStyleContext {
+            traversal_flags: TraversalFlags::empty(),
+            stylist: &self.stylist,
+            options: GLOBAL_STYLE_DATA.options.clone(),
+            guards,
+            visited_styles_enabled: false,
+            animations: self.animations.clone(),
+            current_time_for_animations: self.now,
+            snapshot_map: &self.snapshots,
+            registered_speculative_painters: &NoPainters,
+        }
+    }
+
+    /// The style node of the element `id` (`entry`).
+    #[inline]
+    pub(in crate::stylo) fn sty(&self, id: NodeId) -> Option<&StyNode> {
+        self.entry(id)?.el.as_deref()
+    }
+
     /// How many flushes recomputed every form state.
     #[cfg(test)]
     pub(in crate::stylo) fn form_sweeps(&self) -> u64 {
@@ -727,14 +760,7 @@ impl StyleEngine {
                 } else {
                     TraversalFlags::empty()
                 },
-                stylist: &self.stylist,
-                options: GLOBAL_STYLE_DATA.options.clone(),
-                guards,
-                visited_styles_enabled: false,
-                animations: self.animations.clone(),
-                current_time_for_animations: self.now,
-                snapshot_map: &self.snapshots,
-                registered_speculative_painters: &NoPainters,
+                ..self.style_context(guards)
             };
             let token = RecalcStyle::pre_traverse(root_el, &context);
             if token.should_traverse() {

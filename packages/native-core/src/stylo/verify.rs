@@ -7,15 +7,13 @@ use std::sync::atomic::Ordering;
 
 use style::context::SharedStyleContext;
 use style::data::ElementStyles;
-use style::global_style_data::GLOBAL_STYLE_DATA;
 use style::properties::animated_properties::AnimationValue;
 use style::properties::{ComputedValues, PropertyId};
 use style::shared_lock::StylesheetGuards;
 use style::traversal::DomTraversal;
-use style::traversal_flags::TraversalFlags;
 
 use super::dom::{Entry, SN};
-use super::{carried, property_names, serialize_property, NoPainters, RecalcStyle, StyleEngine};
+use super::{carried, property_names, serialize_property, RecalcStyle, StyleEngine};
 use crate::{DocumentStore, NodeId, NodeKind};
 
 /// Whether flushes verify their result.
@@ -34,7 +32,7 @@ impl StyleEngine {
         let may_animate: Vec<bool> = before
             .iter()
             .map(|(id, _)| {
-                self.styled(*id)
+                self.sty(*id)
                     .is_some_and(|sty| sty.may_have_animations.load(Ordering::Relaxed))
             })
             .collect();
@@ -160,7 +158,7 @@ impl StyleEngine {
         // reuse of unchanged styles as they would be without it.
         let compared = before.len();
         for ((id, old), may_animate) in before.into_iter().zip(may_animate) {
-            if let Some(sty) = self.styled(id) {
+            if let Some(sty) = self.sty(id) {
                 sty.may_have_animations
                     .store(may_animate, Ordering::Relaxed);
                 if let Some(mut data) = sty.element_data_mut() {
@@ -174,7 +172,7 @@ impl StyleEngine {
         });
         if missed_sync || !mismatches.is_empty() {
             for (id, diff) in mismatches.iter().take(20) {
-                let sty = self.styled(*id);
+                let sty = self.sty(*id);
                 eprintln!(
                     "native-dom style verify: {} (state {:?}, may animate {:?}) differs from a full restyle: {}",
                     describe(store, *id),
@@ -218,17 +216,8 @@ impl StyleEngine {
         )
     }
 
-    fn styled(&self, id: NodeId) -> Option<&super::dom::StyNode> {
-        let entry = self.nodes.get(id.index())?.as_deref()?;
-        (entry.id == id).then_some(entry.el.as_deref()?)
-    }
-
     fn element_styles(&self, id: NodeId) -> Option<ElementStyles> {
-        let entry = self.nodes.get(id.index())?.as_deref()?;
-        if entry.id != id {
-            return None;
-        }
-        let data = entry.el.as_deref()?.element_data()?;
+        let data = self.sty(id)?.element_data()?;
         data.styles.get_primary()?;
         Some(data.styles.clone())
     }
@@ -294,17 +283,10 @@ impl StyleEngine {
                 .flush(&guards)
                 .process_style(root_el, Some(&self.snapshots));
             let context = SharedStyleContext {
-                traversal_flags: TraversalFlags::empty(),
-                stylist: &self.stylist,
-                options: GLOBAL_STYLE_DATA.options.clone(),
-                guards,
-                visited_styles_enabled: false,
                 // A copy of the running animations and transitions, so the restyle applies
                 // their values but starts and cancels nothing the page sees.
                 animations: animations.clone(),
-                current_time_for_animations: self.now,
-                snapshot_map: &self.snapshots,
-                registered_speculative_painters: &NoPainters,
+                ..self.style_context(guards)
             };
             let token = RecalcStyle::pre_traverse(root_el, &context);
             if token.should_traverse() {

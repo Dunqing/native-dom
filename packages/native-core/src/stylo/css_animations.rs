@@ -5,7 +5,6 @@
 
 use style::animation::{AnimationSetKey, AnimationState, KeyframesIterationState};
 use style::dom::OpaqueNode;
-use style::invalidation::element::restyle_hints::RestyleHint;
 use style::selector_parser::PseudoElement;
 use style_traits::ToCss;
 
@@ -262,17 +261,7 @@ impl StyleEngine {
                 pseudo,
             });
         }
-        if let Some(sty) = self
-            .nodes
-            .get(target.index())
-            .and_then(|e| e.as_deref())
-            .and_then(|e| e.el.as_deref())
-        {
-            if let Some(mut data) = sty.element_data_mut() {
-                data.hint.insert(RestyleHint::RESTYLE_SELF);
-            }
-        }
-        self.mark_ancestors_dirty(store, target);
+        self.restyle_self(store, target);
         self.time_dirty = true;
         true
     }
@@ -430,17 +419,7 @@ impl StyleEngine {
         }
         self.script_timings = timings;
         for &id in &changed {
-            if let Some(sty) = self
-                .nodes
-                .get(id.index())
-                .and_then(|e| e.as_deref())
-                .and_then(|e| e.el.as_deref())
-            {
-                if let Some(mut data) = sty.element_data_mut() {
-                    data.hint.insert(RestyleHint::RESTYLE_SELF);
-                }
-            }
-            self.mark_ancestors_dirty(store, id);
+            self.restyle_self(store, id);
         }
         if !changed.is_empty() {
             self.time_dirty = true;

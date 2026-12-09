@@ -14,17 +14,17 @@
 
 use crate::stylo::dom::Entry;
 use crate::stylo::{is_connected, AnimationEvent, AnimationEventKind, StyleEngine};
-use crate::DocumentStore;
+use crate::{DocumentStore, NodeId};
 use rustc_hash::FxHashMap;
 use std::sync::atomic::Ordering;
 use style::animation::{
     Animation, AnimationSetKey, AnimationState, ElementAnimationSet, KeyframesIterationState,
     Transition,
 };
-use style::invalidation::element::restyle_hints::RestyleHint;
 use style::properties::longhands::animation_direction::computed_value::single_value::T as AnimationDirection;
 use style::properties::longhands::animation_fill_mode::computed_value::single_value::T as FillMode;
 use style::properties::{LonghandId, PropertyDeclarationId};
+use style::selector_parser::PseudoElement;
 use style::Atom;
 
 /// What the engine knows of each CSS animation beyond Stylo's state, by set and name
@@ -141,12 +141,35 @@ fn transition_start_elapsed(transition: &Transition) -> f64 {
     (-transition.delay).clamp(0.0, transition.property_animation.duration) + 0.0
 }
 
-fn transition_name(transition: &Transition) -> String {
+pub(in crate::stylo) fn transition_name(transition: &Transition) -> String {
     transition
         .property_animation
         .property_id()
         .name()
         .into_owned()
+}
+
+/// The `elapsedTime` of a canceled transition's `transitioncancel` at `now`.
+pub(in crate::stylo) fn transition_cancel_elapsed(transition: &Transition, now: f64) -> f64 {
+    (now - transition.start_time).clamp(0.0, transition.property_animation.duration)
+}
+
+/// Removes the queued `animationstart` of the animation `name` on `target` (`pseudo`),
+/// returning whether there was one: an animation canceled before a frame delivered its
+/// start fires neither event, as in Chromium.
+pub(in crate::stylo) fn take_queued_start(
+    pending: &mut Vec<AnimationEvent>,
+    target: NodeId,
+    pseudo: &Option<PseudoElement>,
+    name: &str,
+) -> bool {
+    let queued = pending.iter().position(|e| {
+        e.kind == AnimationEventKind::AnimationStart
+            && e.target == target
+            && e.pseudo == *pseudo
+            && *e.name == *name
+    });
+    queued.map(|index| pending.remove(index)).is_some()
 }
 
 /// Moves `animation` on by `n` whole iterations, as Stylo's private `iterate_by` does.
@@ -484,15 +507,7 @@ impl StyleEngine {
         self.animation_events
             .extend(events.into_iter().map(|(_, event)| event));
         for id in animated {
-            if let Some(sty) = self.nodes[id.index()]
-                .as_ref()
-                .and_then(|e| e.el.as_deref())
-            {
-                if let Some(mut data) = sty.element_data_mut() {
-                    data.hint.insert(RestyleHint::RESTYLE_SELF);
-                }
-            }
-            self.mark_ancestors_dirty(store, id);
+            self.restyle_self(store, id);
         }
     }
 
@@ -535,8 +550,7 @@ impl StyleEngine {
             };
             for transition in set.transitions.iter_mut() {
                 if transition.state == AnimationState::Canceled {
-                    let elapsed = (now - transition.start_time)
-                        .clamp(0.0, transition.property_animation.duration);
+                    let elapsed = transition_cancel_elapsed(transition, now);
                     event(
                         AnimationEventKind::TransitionCancel,
                         transition_name(transition),
@@ -569,16 +583,8 @@ impl StyleEngine {
                     if ended.is_some() {
                         continue;
                     }
-                    // Canceled before a frame delivered its start: Chromium fires
-                    // neither event.
-                    let queued = pending_events.iter().position(|e| {
-                        e.kind == AnimationEventKind::AnimationStart
-                            && e.target == target
-                            && e.pseudo == key.pseudo_element
-                            && *e.name == *animation.name
-                    });
-                    if let Some(index) = queued {
-                        pending_events.remove(index);
+                    let pseudo = &key.pseudo_element;
+                    if take_queued_start(pending_events, target, pseudo, &animation.name) {
                         continue;
                     }
                     event(
@@ -736,15 +742,7 @@ impl StyleEngine {
         drop(sets);
         restyle.dedup();
         for &id in &restyle {
-            if let Some(sty) = self.nodes[id.index()]
-                .as_ref()
-                .and_then(|e| e.el.as_deref())
-            {
-                if let Some(mut data) = sty.element_data_mut() {
-                    data.hint.insert(RestyleHint::RESTYLE_SELF);
-                }
-            }
-            self.mark_ancestors_dirty(store, id);
+            self.restyle_self(store, id);
         }
         !restyle.is_empty()
     }

@@ -1,15 +1,13 @@
 //! Computed and resolved values: getComputedStyle reads and the layout API.
 
 use crate::stylo::carried;
-use crate::stylo::device::NoPainters;
 use crate::stylo::dom::{Entry, SN};
 use crate::stylo::profile;
 use crate::stylo::profile::chromium::chromium_transform;
 use crate::stylo::serialize::{property_names, serialize_property, textarea_overflow};
 use crate::stylo::{pseudo_element, StyleEngine};
 use crate::{DocumentStore, NodeId, NodeKind};
-use style::context::{SharedStyleContext, StyleContext, ThreadLocalStyleContext};
-use style::global_style_data::GLOBAL_STYLE_DATA;
+use style::context::{StyleContext, ThreadLocalStyleContext};
 use style::properties::{ComputedValues, LonghandId, PropertyDeclarationId, PropertyId};
 use style::selector_parser::PseudoElement;
 use style::servo_arc::Arc;
@@ -17,7 +15,6 @@ use style::shared_lock::StylesheetGuards;
 use style::stylist::RuleInclusion;
 use style::thread_state::{self, ThreadState};
 use style::traversal::resolve_style;
-use style::traversal_flags::TraversalFlags;
 
 impl StyleEngine {
     /// Stylo's computed values for an element in the styled document tree, as of the last
@@ -29,10 +26,7 @@ impl StyleEngine {
         store: &DocumentStore,
         id: NodeId,
     ) -> Option<Arc<ComputedValues>> {
-        let entry = self.nodes.get(id.index())?.as_deref()?;
-        if entry.id != id {
-            return None;
-        }
+        let entry = self.entry(id)?;
         let sty = entry.el.as_deref()?;
         self.shared.store.set(store);
         self.shared.nodes.set(&self.nodes);
@@ -58,17 +52,7 @@ impl StyleEngine {
     ) -> style::data::ElementStyles {
         thread_state::enter(ThreadState::LAYOUT);
         let guard = self.shared.lock.read();
-        let shared = SharedStyleContext {
-            traversal_flags: TraversalFlags::empty(),
-            stylist: &self.stylist,
-            options: GLOBAL_STYLE_DATA.options.clone(),
-            guards: StylesheetGuards::same(&guard),
-            visited_styles_enabled: false,
-            animations: self.animations.clone(),
-            current_time_for_animations: self.now,
-            snapshot_map: &self.snapshots,
-            registered_speculative_painters: &NoPainters,
-        };
+        let shared = self.style_context(StylesheetGuards::same(&guard));
         let styles = {
             let mut thread_local = ThreadLocalStyleContext::new();
             let mut context = StyleContext {
@@ -160,13 +144,7 @@ impl StyleEngine {
     /// on demand for it.
     pub fn scrolls_by_user(&self, id: NodeId) -> bool {
         use style::computed_values::overflow_x::T as Overflow;
-        let Some(entry) = self.nodes.get(id.index()).and_then(|e| e.as_deref()) else {
-            return false;
-        };
-        if entry.id != id {
-            return false;
-        }
-        let Some(data) = entry.el.as_deref().and_then(|sty| sty.element_data()) else {
+        let Some(data) = self.sty(id).and_then(|sty| sty.element_data()) else {
             return false;
         };
         data.styles.get_primary().is_some_and(|styles| {

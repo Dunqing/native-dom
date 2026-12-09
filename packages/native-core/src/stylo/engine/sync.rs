@@ -490,14 +490,7 @@ impl StyleEngine {
         let NodeKind::Element(element) = &node.kind else {
             return false;
         };
-        let Some(sty) = self
-            .nodes
-            .get(id.index())
-            .and_then(|e| e.as_deref())
-            .filter(|e| e.id == id)
-            .and_then(|e| e.el.as_deref())
-            .filter(|sty| sty.local == element.local_name)
-        else {
+        let Some(sty) = self.sty(id).filter(|sty| sty.local == element.local_name) else {
             return true;
         };
         let relevant = |name: &str| {
@@ -612,10 +605,7 @@ impl StyleEngine {
 
     /// Whether `id` is an element with styles.
     fn has_styles(&self, id: NodeId) -> bool {
-        matches!(
-            self.nodes.get(id.index()).and_then(|e| e.as_deref()),
-            Some(Entry { id: entry, el: Some(sty), .. }) if *entry == id && sty.element_data().is_some()
-        )
+        self.sty(id).is_some_and(|sty| sty.element_data().is_some())
     }
 
     /// Drops the styles, selector flags and CSS animations of `root`'s flat subtree, so
@@ -683,28 +673,16 @@ impl StyleEngine {
                 !matches!(state, AnimationState::Finished | AnimationState::Canceled)
             };
             for transition in set.transitions.iter().filter(|t| live(&t.state)) {
-                let name = transition
-                    .property_animation
-                    .property_id()
-                    .name()
-                    .into_owned();
-                let elapsed = (now - transition.start_time)
-                    .clamp(0.0, transition.property_animation.duration);
+                let name = super::animation::transition_name(transition);
+                let elapsed = super::animation::transition_cancel_elapsed(transition, now);
                 event(AnimationEventKind::TransitionCancel, name, elapsed);
             }
             for animation in set.animations.iter().filter(|a| live(&a.state)) {
                 if ended.contains(&animation.name) {
                     continue;
                 }
-                // Canceled before a frame delivered its start: Chromium fires neither.
-                let queued = pending.iter().position(|e| {
-                    e.kind == AnimationEventKind::AnimationStart
-                        && e.target == target
-                        && e.pseudo == key.pseudo_element
-                        && *e.name == *animation.name
-                });
-                if let Some(index) = queued {
-                    pending.remove(index);
+                let pseudo = &key.pseudo_element;
+                if super::animation::take_queued_start(pending, target, pseudo, &animation.name) {
                     continue;
                 }
                 if animation.state == AnimationState::Pending {
@@ -732,12 +710,7 @@ impl StyleEngine {
         if store.shadow_host_of(parent).is_some() {
             return Some(parent);
         }
-        match self.nodes.get(parent.index()).and_then(|e| e.as_deref()) {
-            Some(Entry {
-                id, el: Some(sty), ..
-            }) if *id == parent => sty.containing_shadow,
-            _ => None,
-        }
+        self.sty(parent).and_then(|sty| sty.containing_shadow)
     }
 
     /// The parent in the flat tree Stylo traverses: a slotted node's slot, a shadow
@@ -759,32 +732,33 @@ impl StyleEngine {
     pub(in crate::stylo) fn mark_ancestors_dirty(&self, store: &DocumentStore, id: NodeId) {
         let mut parent = self.flat_parent(store, id);
         while let Some(p) = parent {
-            if let Some(Some(Entry {
-                id, el: Some(sty), ..
-            })) = self.nodes.get(p.index()).map(|e| e.as_deref())
-            {
-                if *id == p {
-                    sty.dirty_descendants.store(true, Ordering::Relaxed);
-                }
+            if let Some(sty) = self.sty(p) {
+                sty.dirty_descendants.store(true, Ordering::Relaxed);
             }
             parent = self.flat_parent(store, p);
         }
     }
 
+    /// Marks the element `id` (a live entry's) to restyle itself.
+    #[inline]
+    pub(in crate::stylo) fn restyle_self(&self, store: &DocumentStore, id: NodeId) {
+        let el = self
+            .nodes
+            .get(id.index())
+            .and_then(|e| e.as_deref()?.el.as_deref());
+        if let Some(mut data) = el.and_then(|sty| sty.element_data_mut()) {
+            data.hint.insert(RestyleHint::RESTYLE_SELF);
+        }
+        self.mark_ancestors_dirty(store, id);
+    }
+
     #[inline]
     pub(in crate::stylo) fn restyle_subtree(&self, store: &DocumentStore, id: NodeId) {
-        if let Some(Some(Entry {
-            id: entry_id,
-            el: Some(sty),
-            ..
-        })) = self.nodes.get(id.index()).map(|e| e.as_deref())
-        {
-            if *entry_id == id {
-                if let Some(mut data) = sty.element_data_mut() {
-                    data.hint.insert(RestyleHint::restyle_subtree());
-                }
-                sty.dirty_descendants.store(true, Ordering::Relaxed);
+        if let Some(sty) = self.sty(id) {
+            if let Some(mut data) = sty.element_data_mut() {
+                data.hint.insert(RestyleHint::restyle_subtree());
             }
+            sty.dirty_descendants.store(true, Ordering::Relaxed);
         }
         self.mark_ancestors_dirty(store, id);
     }
@@ -854,7 +828,7 @@ impl StyleEngine {
             }
             // Slots of this shadow tree in tree order (not descending into nested trees,
             // which are separate fragments), first slot per name.
-            let mut by_name: Vec<(String, NodeId)> = Vec::new();
+            let mut by_name: Vec<(&str, NodeId)> = Vec::new();
             let mut stack = vec![root];
             while let Some(id) = stack.pop() {
                 let Ok(node) = store.node(id) else { continue };
@@ -862,37 +836,29 @@ impl StyleEngine {
                     if element.namespace == ElementNamespace::Html
                         && element.local_name == html5ever::local_name!("slot")
                     {
-                        let name = element
-                            .attributes
-                            .get("name")
-                            .map(str::to_owned)
-                            .unwrap_or_default();
+                        let name = element.attributes.get("name").unwrap_or("");
                         if !by_name.iter().any(|(n, _)| *n == name) {
                             by_name.push((name, id));
                         }
                         slots.entry(id).or_default();
                     }
                 }
-                let mut children = Vec::new();
+                let start = stack.len();
                 let mut child = node.first_child;
                 while let Some(c) = child {
-                    children.push(c);
+                    stack.push(c);
                     child = store.node(c).ok().and_then(|n| n.next_sibling);
                 }
-                stack.extend(children.into_iter().rev());
+                stack[start..].reverse();
             }
             let mut child = store.node(host).ok().and_then(|n| n.first_child);
             while let Some(c) = child {
                 let node = store.node(c).unwrap();
                 let name = match &node.kind {
-                    NodeKind::Element(element) => Some(
-                        element
-                            .attributes
-                            .get("slot")
-                            .map(str::to_owned)
-                            .unwrap_or_default(),
-                    ),
-                    NodeKind::Text(_) => Some(String::new()),
+                    NodeKind::Element(element) => {
+                        Some(element.attributes.get("slot").unwrap_or(""))
+                    }
+                    NodeKind::Text(_) => Some(""),
                     _ => None,
                 };
                 if let Some(slot) = name.and_then(|name| {

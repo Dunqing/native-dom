@@ -312,10 +312,7 @@ impl StyleEngine {
     }
 
     fn effect_entry(&self, id: NodeId) -> Option<&Entry> {
-        self.nodes
-            .get(id.index())?
-            .as_deref()
-            .filter(|entry| entry.id == id && entry.el.is_some())
+        self.entry(id).filter(|entry| entry.el.is_some())
     }
 
     /// Gives `id` the animation values `map` (none for `None`) and marks it for restyle.
@@ -621,17 +618,7 @@ impl StyleEngine {
                 .get_animation_declarations(&key, self.now, &self.shared.lock)
         })
         .flatten();
-        let shared = SharedStyleContext {
-            traversal_flags: style::traversal_flags::TraversalFlags::empty(),
-            stylist: &self.stylist,
-            options: style::global_style_data::GLOBAL_STYLE_DATA.options.clone(),
-            guards: guards.clone(),
-            visited_styles_enabled: false,
-            animations: self.animations.clone(),
-            current_time_for_animations: self.now,
-            snapshot_map: &self.snapshots,
-            registered_speculative_painters: &super::NoPainters,
-        };
+        let shared = self.style_context(guards.clone());
         let mut thread_local = ThreadLocalStyleContext::new();
         thread_local.current_dom_depth = element.as_node().depth();
         let mut context = StyleContext {
@@ -910,17 +897,7 @@ impl StyleEngine {
             let map = self.effect_values(&computed, &active);
             let patched = if Arc::ptr_eq(&base, &current) || computed.applied.as_ref() != Some(&map)
             {
-                let shared = SharedStyleContext {
-                    traversal_flags: style::traversal_flags::TraversalFlags::empty(),
-                    stylist: &self.stylist,
-                    options: style::global_style_data::GLOBAL_STYLE_DATA.options.clone(),
-                    guards: guards.clone(),
-                    visited_styles_enabled: false,
-                    animations: self.animations.clone(),
-                    current_time_for_animations: self.now,
-                    snapshot_map: &self.snapshots,
-                    registered_speculative_painters: &super::NoPainters,
-                };
+                let shared = self.style_context(guards.clone());
                 let mut style = (*base).clone();
                 for value in map.values() {
                     value.set_in_style_for_servo(&mut style, &shared);
