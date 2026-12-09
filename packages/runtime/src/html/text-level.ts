@@ -103,14 +103,6 @@ export class HTMLAnchorElement extends HTMLElement {
     this.textContent = String(value);
   }
 
-  get tabIndex(): number {
-    return super.tabIndex;
-  }
-
-  set tabIndex(value: number) {
-    super.tabIndex = value;
-  }
-
   get origin(): string {
     return elementHrefUrl(this)?.origin ?? "";
   }
@@ -207,10 +199,6 @@ export class HTMLAnchorElement extends HTMLElement {
 
   toString(): string {
     return this.href;
-  }
-
-  dispatchEvent(event: Event): boolean {
-    return super.dispatchEvent(event);
   }
 }
 

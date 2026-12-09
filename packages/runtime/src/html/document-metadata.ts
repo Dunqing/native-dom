@@ -1,6 +1,7 @@
 // The document element and metadata content: html, head, title, base, link, meta, style.
 import type { NativeDocument as NativeDocumentBinding } from "@native-dom/native-core";
 import { getAttributeOf, hasAttributeOf, setAttributeOf } from "../attribute-access.js";
+import { nodeTextContent } from "../dom/node.js";
 import { DOMTokenList } from "../attributes.js";
 import { hostScheduleTask } from "../window/host-timers.js";
 import type { Document } from "../dom/document.js";
@@ -381,11 +382,11 @@ export class HTMLStyleElement extends HTMLElement {
   }
 
   get textContent(): string {
-    return super.textContent;
+    return nodeTextContent.get!.call(this) as string;
   }
 
   set textContent(value: string) {
-    super.textContent = value;
+    nodeTextContent.set!.call(this, value);
     this._queueLoadEvent();
   }
 

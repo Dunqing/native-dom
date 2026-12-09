@@ -2143,3 +2143,11 @@ export function installNodeMixins(prototype: object, ...mixins: PropertyDescript
     }
   }
 }
+
+/**
+ * Node's textContent accessor, for subclasses that extend it. They call it directly rather
+ * than through `super`, whose lookup TurboFan specializes on the map of the shared prototype
+ * it starts at (HTMLElement.prototype for an HTML element): see setElementDispatchSteps in
+ * events/event.ts.
+ */
+export const nodeTextContent = Object.getOwnPropertyDescriptor(Node.prototype, "textContent")!;

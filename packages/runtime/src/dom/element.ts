@@ -193,6 +193,10 @@ function withExactAttributeName<T>(action: () => T): T {
   }
 }
 
+// Node's _isIsolated, called directly: element-interface methods don't read members through
+// `super` (performance.md; defaults.md, "Jest map retention").
+const nodeIsIsolated = Node.prototype._isIsolated;
+
 export class Element extends Node {
   #attributes: NamedNodeMap | null = null;
   #children: HTMLCollection<Element> | null = null;
@@ -390,17 +394,11 @@ export class Element extends Node {
   }
 
   override _isIsolated(): boolean {
-    return this.#shadowRoot === null && super._isIsolated();
+    return this.#shadowRoot === null && nodeIsIsolated.call(this);
   }
 
   focus(options?: FocusOptions & { focusVisible?: boolean }): void {
-    const before = this._document._activeElementRaw();
-    focusElement(this, options?.focusVisible);
-    // Chromium scrolls a newly focused element into view, centering it if needed.
-    const focused = this._document._activeElementRaw();
-    if (!options?.preventScroll && focused && focused !== before && nativeScrolling(focused)) {
-      scrollIntoViewIfNeeded(focused);
-    }
+    focusWithOptions(this, options);
   }
 
   blur(): void {
@@ -2001,3 +1999,18 @@ installAttrNodeMembers(Node.prototype, (attribute) =>
     ? Object.freeze([])
     : new NativeNodeList(attribute.ownerDocument, [])
 );
+
+/** The focus() steps for `element`, shared by Element's and HTMLElement's focus(). */
+export function focusWithOptions(
+  element: Element,
+  options?: FocusOptions & { focusVisible?: boolean }
+): void {
+  const document = element.ownerDocument!;
+  const before = document._activeElementRaw();
+  focusElement(element, options?.focusVisible);
+  // Chromium scrolls a newly focused element into view, centering it if needed.
+  const focused = document._activeElementRaw();
+  if (!options?.preventScroll && focused && focused !== before && nativeScrolling(focused)) {
+    scrollIntoViewIfNeeded(focused);
+  }
+}

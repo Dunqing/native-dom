@@ -68,7 +68,12 @@ import {
   TextEvent,
   UIEvent
 } from "../events/ui-events.js";
-import { defineEventHandlerAttributes, Event, type EventTarget } from "../events/event.js";
+import {
+  defineEventHandlerAttributes,
+  Event,
+  eventTargetDispatchEvent,
+  type EventTarget
+} from "../events/event.js";
 import { exitPointerLock, queuePointerLockEvent } from "../events/pointer-lock.js";
 import { getAttributeOf, setAttributeOf } from "../attribute-access.js";
 import {
@@ -440,7 +445,7 @@ export class Document extends Node {
         return;
       }
       this.#readyState = "complete";
-      super.dispatchEvent(new Event("readystatechange"));
+      eventTargetDispatchEvent.call(this, new Event("readystatechange"));
     }, 0);
   }
 

@@ -74,7 +74,7 @@ it("supports document collections and anchor URL reflection", () => {
   expect(anchor).toBeInstanceOf(HTMLAnchorElement);
   expect(Object.prototype.toString.call(anchor)).toBe("[object HTMLAnchorElement]");
   expect(Object.getOwnPropertyNames(window.HTMLAnchorElement.prototype)).toEqual(
-    expect.arrayContaining(["dispatchEvent", "tabIndex", "text"])
+    expect.arrayContaining(["text"])
   );
   expect(anchor.textContent).toBe("Link text");
   expect(anchor.text).toBe("Link text");

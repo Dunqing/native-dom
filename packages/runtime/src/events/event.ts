@@ -937,6 +937,27 @@ export function setClickActivation(activation: ClickActivation): void {
 }
 
 /**
+ * The HTML elements' own steps around a dispatch at one of them (html-element.ts): `before`
+ * runs once the event is accepted for dispatch and returns true when `after` must run with
+ * the dispatch's result. They run here rather than in an HTMLElement.prototype.dispatchEvent
+ * override, which Chromium doesn't have: a `super.dispatchEvent` call makes TurboFan check
+ * HTMLElement.prototype's map, and a test file that patches that shared prototype (user-event
+ * does in every file) leaves a map holding its functions in optimized runtime code, which V8
+ * keeps alive, and the finished file's context with it (docs/design/defaults.md, "Jest map
+ * retention").
+ */
+export interface ElementDispatchSteps {
+  before(target: EventTarget, event: Event): boolean;
+  after(target: EventTarget, event: Event, notCanceled: boolean): void;
+}
+
+let elementDispatchSteps: ElementDispatchSteps | null = null;
+
+export function setElementDispatchSteps(steps: ElementDispatchSteps): void {
+  elementDispatchSteps = steps;
+}
+
+/**
  * The DOM Standard's activation target of a click dispatched at `target` along `path`: the
  * target if it has activation behavior, otherwise, for a click that bubbles, the nearest
  * entry of the path that has one. An unwrapped ancestor is wrapped only when its name
@@ -1191,36 +1212,12 @@ export class EventTarget {
         "InvalidStateError"
       );
     }
-
-    const pathProvider = this as EventTargetWithPath;
-    const path =
-      typeof pathProvider._eventPath === "function" ? pathProvider._eventPath(event) : [this];
-    // The HTML Standard's Document "get the parent" is null for a load event, so one fired
-    // in a document never reaches its window: the dispatch stops short of the path's end.
-    // (The path may be a node's cached one, whose skipped entries resolve by identity, so it
-    // isn't copied.)
-    let pathEnd = path.length;
-    if (event._internalType === "load" && pathEnd > 1 && isWindowLike(path[pathEnd - 1])) {
-      pathEnd--;
+    if (elementDispatchSteps !== null && elementDispatchSteps.before(this, event)) {
+      const notCanceled = dispatchFromTarget(this, event);
+      elementDispatchSteps.after(this, event, notCanceled);
+      return notCanceled;
     }
-    // The DOM Standard's activation target: a click on a node inside a link, label or
-    // button (an SVG icon, a text node) activates it, whatever the clicked node's interface.
-    if (clickActivation !== null && event._internalType === "click") {
-      const activationTarget = clickActivationTarget(
-        clickActivation,
-        this,
-        event,
-        path,
-        pathEnd,
-        pathProvider
-      );
-      if (activationTarget !== null) {
-        return clickActivation.run(activationTarget, this, event, () =>
-          dispatchAlongPath(this, event, path, pathEnd, pathProvider)
-        );
-      }
-    }
-    return dispatchAlongPath(this, event, path, pathEnd, pathProvider);
+    return dispatchFromTarget(this, event);
   }
 
   _invoke(event: Event, capture: boolean): void {
@@ -1305,9 +1302,48 @@ export class EventTarget {
 }
 
 /**
- * Runs a trusted animation or transition event's listeners of its legacy type when the target
- * has none of its own type, which an attribute-only handler counts as in the capture phase.
+ * EventTarget's own dispatchEvent, for the runtime's internal dispatches (a label's click on
+ * its control, readystatechange): Chromium fires those without calling the JS-visible method,
+ * so a test's patch of EventTarget.prototype.dispatchEvent doesn't see them.
  */
+export const eventTargetDispatchEvent = EventTarget.prototype.dispatchEvent;
+
+/**
+ * EventTarget.dispatchEvent's steps for an accepted `event` at `target`: the event path,
+ * a click's activation target, and the dispatch along the path.
+ */
+function dispatchFromTarget(target: EventTarget, event: Event): boolean {
+  const pathProvider = target as EventTargetWithPath;
+  const path =
+    typeof pathProvider._eventPath === "function" ? pathProvider._eventPath(event) : [target];
+  // The HTML Standard's Document "get the parent" is null for a load event, so one fired
+  // in a document never reaches its window: the dispatch stops short of the path's end.
+  // (The path may be a node's cached one, whose skipped entries resolve by identity, so it
+  // isn't copied.)
+  let pathEnd = path.length;
+  if (event._internalType === "load" && pathEnd > 1 && isWindowLike(path[pathEnd - 1])) {
+    pathEnd--;
+  }
+  // The DOM Standard's activation target: a click on a node inside a link, label or
+  // button (an SVG icon, a text node) activates it, whatever the clicked node's interface.
+  if (clickActivation !== null && event._internalType === "click") {
+    const activationTarget = clickActivationTarget(
+      clickActivation,
+      target,
+      event,
+      path,
+      pathEnd,
+      pathProvider
+    );
+    if (activationTarget !== null) {
+      return clickActivation.run(activationTarget, target, event, () =>
+        dispatchAlongPath(target, event, path, pathEnd, pathProvider)
+      );
+    }
+  }
+  return dispatchAlongPath(target, event, path, pathEnd, pathProvider);
+}
+
 /**
  * The DOM Standard's dispatch steps along `path` (from `_eventPath`) for `event` at `target`,
  * from setting the event's path to clearing its dispatch flags. Returns false when the event
@@ -1477,6 +1513,10 @@ function dispatchAlongPath(
   return !event._canceled;
 }
 
+/**
+ * Runs a trusted animation or transition event's listeners of its legacy type when the target
+ * has none of its own type, which an attribute-only handler counts as in the capture phase.
+ */
 function invokeLegacyType(target: EventTarget, event: Event, capture: boolean): void {
   const type = event._internalType;
   const legacyType = legacyEventTypes.get(type);

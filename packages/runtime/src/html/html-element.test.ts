@@ -252,7 +252,7 @@ it("exposes element-specific event handler attributes on dedicated prototypes", 
   const calls: string[] = [];
 
   expect(Object.getOwnPropertyNames(window.HTMLIFrameElement.prototype)).toEqual(
-    expect.arrayContaining(["onerror", "onload", "referrerPolicy", "tabIndex"])
+    expect.arrayContaining(["onerror", "onload", "referrerPolicy"])
   );
   expect(Object.getOwnPropertyNames(window.HTMLLinkElement.prototype)).toEqual(
     expect.arrayContaining(["onerror", "onload"])
@@ -410,9 +410,19 @@ it("supports common reflected attributes on element, area, base, source, meter, 
   area.rel = "noopener";
   expect(area).toBeInstanceOf(HTMLAreaElement);
   expect(Object.prototype.toString.call(area)).toBe("[object HTMLAreaElement]");
+  // As in Chromium, only EventTarget.prototype has dispatchEvent.
+  for (const prototype of [
+    window.HTMLElement.prototype,
+    window.HTMLAnchorElement.prototype,
+    window.HTMLAreaElement.prototype,
+    window.HTMLButtonElement.prototype,
+    window.HTMLInputElement.prototype,
+    window.HTMLDetailsElement.prototype
+  ]) {
+    expect(Object.hasOwn(prototype, "dispatchEvent")).toBe(false);
+  }
   expect(Object.getOwnPropertyNames(window.HTMLAreaElement.prototype)).toEqual(
     expect.arrayContaining([
-      "dispatchEvent",
       "download",
       "hash",
       "host",
@@ -428,7 +438,6 @@ it("supports common reflected attributes on element, area, base, source, meter, 
       "rel",
       "relList",
       "search",
-      "tabIndex",
       "target",
       "toString",
       "username"

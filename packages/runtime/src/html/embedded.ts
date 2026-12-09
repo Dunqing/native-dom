@@ -56,154 +56,37 @@ export class HTMLAreaElement extends HTMLAnchorElement {
   set shape(value: string) {
     setAttributeOf(this, "shape", String(value));
   }
+}
 
-  get download(): string {
-    return super.download;
-  }
-
-  set download(value: string) {
-    super.download = value;
-  }
-
-  get href(): string {
-    return super.href;
-  }
-
-  set href(value: string) {
-    super.href = value;
-  }
-
-  get ping(): string {
-    return super.ping;
-  }
-
-  set ping(value: string) {
-    super.ping = value;
-  }
-
-  get referrerPolicy(): string {
-    return super.referrerPolicy;
-  }
-
-  set referrerPolicy(value: string) {
-    super.referrerPolicy = value;
-  }
-
-  get rel(): string {
-    return super.rel;
-  }
-
-  set rel(value: string) {
-    super.rel = value;
-  }
-
-  get relList(): DOMTokenList {
-    return super.relList;
-  }
-
-  set relList(value: string | DOMTokenList) {
-    super.relList = value;
-  }
-
-  get target(): string {
-    return super.target;
-  }
-
-  set target(value: string) {
-    super.target = value;
-  }
-
-  get origin(): string {
-    return super.origin;
-  }
-
-  get protocol(): string {
-    return super.protocol;
-  }
-
-  set protocol(value: string) {
-    super.protocol = value;
-  }
-
-  get username(): string {
-    return super.username;
-  }
-
-  set username(value: string) {
-    super.username = value;
-  }
-
-  get password(): string {
-    return super.password;
-  }
-
-  set password(value: string) {
-    super.password = value;
-  }
-
-  get host(): string {
-    return super.host;
-  }
-
-  set host(value: string) {
-    super.host = value;
-  }
-
-  get hostname(): string {
-    return super.hostname;
-  }
-
-  set hostname(value: string) {
-    super.hostname = value;
-  }
-
-  get port(): string {
-    return super.port;
-  }
-
-  set port(value: string) {
-    super.port = value;
-  }
-
-  get pathname(): string {
-    return super.pathname;
-  }
-
-  set pathname(value: string) {
-    super.pathname = value;
-  }
-
-  get search(): string {
-    return super.search;
-  }
-
-  set search(value: string) {
-    super.search = value;
-  }
-
-  get hash(): string {
-    return super.hash;
-  }
-
-  set hash(value: string) {
-    super.hash = value;
-  }
-
-  get tabIndex(): number {
-    return super.tabIndex;
-  }
-
-  set tabIndex(value: number) {
-    super.tabIndex = value;
-  }
-
-  toString(): string {
-    return super.toString();
-  }
-
-  dispatchEvent(event: Event): boolean {
-    return super.dispatchEvent(event);
-  }
+// Chromium defines HTMLHyperlinkElementUtils, download, ping, referrerPolicy, rel, relList and
+// target on HTMLAreaElement.prototype as well as HTMLAnchorElement.prototype. The area's
+// copies are the anchor's accessors, not `super` forwarders (performance.md: no `super` member
+// reads in element-interface methods).
+for (const name of [
+  "download",
+  "href",
+  "ping",
+  "referrerPolicy",
+  "rel",
+  "relList",
+  "target",
+  "origin",
+  "protocol",
+  "username",
+  "password",
+  "host",
+  "hostname",
+  "port",
+  "pathname",
+  "search",
+  "hash",
+  "toString"
+]) {
+  Object.defineProperty(
+    HTMLAreaElement.prototype,
+    name,
+    Object.getOwnPropertyDescriptor(HTMLAnchorElement.prototype, name)!
+  );
 }
 
 export class HTMLIFrameElement extends HTMLElement {
@@ -251,14 +134,6 @@ export class HTMLIFrameElement extends HTMLElement {
 
   set referrerPolicy(value: string) {
     setAttributeOf(this, "referrerpolicy", String(value));
-  }
-
-  get tabIndex(): number {
-    return super.tabIndex;
-  }
-
-  set tabIndex(value: number) {
-    super.tabIndex = value;
   }
 
   get src(): string {

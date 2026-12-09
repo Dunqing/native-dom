@@ -5,7 +5,7 @@ import {
   customElementValidationAnchor,
   isFormAssociatedCustomElement
 } from "./element-internals.js";
-import { Event, trustedEvent } from "./events/event.js";
+import { Event, eventTargetDispatchEvent, trustedEvent } from "./events/event.js";
 import { FormDataEvent, type MouseEvent, PointerEvent, SubmitEvent } from "./events/ui-events.js";
 import { File } from "./platform/file.js";
 import { FormData, setFormEntryList } from "./platform/form-data.js";
@@ -141,8 +141,9 @@ export function activateLabelControlForClick(
   HTMLElement.prototype.focus.call(control);
   // Chromium's simulated click carries the label click's modifier keys
   // (MouseEvent::Create from the underlying event), so ctrl-clicking a label
-  // ctrl-clicks its control. Like the focus, it doesn't go through the control's click().
-  HTMLElement.prototype.dispatchEvent.call(
+  // ctrl-clicks its control. Like the focus, it doesn't go through the control's click() or
+  // a patched dispatchEvent.
+  eventTargetDispatchEvent.call(
     control,
     new PointerEvent("click", {
       bubbles: true,

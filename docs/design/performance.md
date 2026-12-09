@@ -333,6 +333,12 @@ evaluation. So:
   ephemerons, and their backing stores grow by copying. `addEventListener`
   scans short listener lists and keeps a `WeakSet` of callbacks only for lists
   of 32 or more.
+- Runtime methods on the element interfaces (EventTarget, Node, Element, HTMLElement and
+  the HTML element classes) don't read members through `super`; they call the parent's
+  implementation or accessor directly. TurboFan checks the map of a `super` read's home
+  object, and test files patch these shared prototypes (user-event's `focus`), so the
+  embedded map holds a finished file's functions and V8 keeps it, and the file's context
+  ("Jest map retention" in `defaults.md`).
 - Each document reports its node store to V8 as external memory, so major GCs
   that free detached trees come as native memory grows; a call that creates
   nodes adds one N-API call only when the estimate moved by 256 KB

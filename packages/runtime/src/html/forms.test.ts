@@ -436,7 +436,6 @@ it("exposes form control APIs on dedicated prototypes", () => {
       window.HTMLButtonElement.prototype,
       [
         "checkValidity",
-        "dispatchEvent",
         "form",
         "formAction",
         "formEnctype",
@@ -490,7 +489,6 @@ it("exposes form control APIs on dedicated prototypes", () => {
         "checkValidity",
         "defaultChecked",
         "defaultValue",
-        "dispatchEvent",
         "form",
         "formAction",
         "formEnctype",

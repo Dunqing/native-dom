@@ -1,6 +1,7 @@
 // Form elements: form, fieldset, legend, label, input, button, select and its options,
 // datalist, textarea, output, meter and progress.
 import { getAttributeOf, hasAttributeOf, setAttributeOf } from "../attribute-access.js";
+import { nodeTextContent } from "../dom/node.js";
 import { DOMTokenList } from "../attributes.js";
 import { cachedCollection, HTMLCollection } from "../collections.js";
 import { optionText, outputDefaultValueOverrides, setOptionAtIndex } from "./form-controls.js";
@@ -67,7 +68,6 @@ defineHTMLElementForwarders(HTMLButtonElement.prototype, [
   "checkValidity",
   "command",
   "commandForElement",
-  "dispatchEvent",
   "form",
   "formAction",
   "formEnctype",
@@ -438,7 +438,6 @@ defineHTMLElementForwarders(HTMLInputElement.prototype, [
   "checked",
   "defaultChecked",
   "defaultValue",
-  "dispatchEvent",
   "form",
   "formAction",
   "formEnctype",
@@ -749,11 +748,11 @@ export class HTMLTextAreaElement extends HTMLElement {
   }
 
   get textContent(): string {
-    return super.textContent;
+    return nodeTextContent.get!.call(this) as string;
   }
 
   set textContent(value: string) {
-    super.textContent = String(value);
+    nodeTextContent.set!.call(this, String(value));
     setSelectionToEnd(this);
   }
 }

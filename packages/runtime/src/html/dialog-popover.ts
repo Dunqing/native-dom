@@ -8,10 +8,6 @@ export class HTMLDetailsElement extends HTMLElement {
   get [Symbol.toStringTag](): string {
     return "HTMLDetailsElement";
   }
-
-  dispatchEvent(event: Event): boolean {
-    return super.dispatchEvent(event);
-  }
 }
 
 defineHTMLElementForwarders(HTMLDetailsElement.prototype, ["name", "open"]);

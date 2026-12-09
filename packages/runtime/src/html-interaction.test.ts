@@ -134,6 +134,20 @@ it("supports common reflected element affordances and activation defaults", asyn
   expect(window.document.activeElement).toBe(textInput);
   expect(focusCalls).toEqual([]);
 
+  // Nor does its click on the control go through a patched dispatchEvent.
+  const { dispatchEvent } = window.EventTarget.prototype;
+  const patchedDispatches: unknown[] = [];
+  window.EventTarget.prototype.dispatchEvent = function (this: EventTarget, event: Event) {
+    patchedDispatches.push(this);
+    return dispatchEvent.call(this, event);
+  };
+  try {
+    textLabel.click();
+  } finally {
+    window.EventTarget.prototype.dispatchEvent = dispatchEvent;
+  }
+  expect(patchedDispatches).not.toContain(textInput);
+
   // Its click on the control carries the label click's modifier keys, as Chromium's does.
   const controlClicks: boolean[][] = [];
   textInput.addEventListener("click", (event) => {
@@ -187,9 +201,6 @@ it("supports common reflected element affordances and activation defaults", asyn
   expect(Object.prototype.toString.call(details)).toBe("[object HTMLDetailsElement]");
   expect(Object.getOwnPropertyNames(window.HTMLDetailsElement.prototype)).toContain("ontoggle");
   expect(Object.getOwnPropertyNames(window.HTMLDetailsElement.prototype)).toContain("open");
-  expect(Object.getOwnPropertyNames(window.HTMLDetailsElement.prototype)).toContain(
-    "dispatchEvent"
-  );
   details.ontoggle = () => {
     toggleCount++;
   };

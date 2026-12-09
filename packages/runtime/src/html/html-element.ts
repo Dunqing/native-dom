@@ -44,7 +44,12 @@ import {
   submitForm,
   syncFormNamedProperties
 } from "../forms.js";
-import { Event, setClickActivation, trustedEvent } from "../events/event.js";
+import {
+  Event,
+  setClickActivation,
+  setElementDispatchSteps,
+  trustedEvent
+} from "../events/event.js";
 import { MouseEvent, PointerEvent } from "../events/ui-events.js";
 import {
   getAttributeOf,
@@ -161,7 +166,7 @@ import {
   throwSelectionNotSupported
 } from "./form-controls.js";
 import type { Document } from "../dom/document.js";
-import { Element } from "../dom/element.js";
+import { Element, focusWithOptions } from "../dom/element.js";
 
 /** Element.autocapitalize's own state for an attribute value: "" when missing or empty. */
 function autocapitalizeState(value: string | null): string {
@@ -1366,21 +1371,6 @@ export class HTMLElement extends Element {
     return reportValidityOf(this);
   }
 
-  dispatchEvent(event: Event): boolean {
-    noteInputModality(this, event);
-    const eventType = event._internalType;
-    if (eventType === "input" && (this.localName === "input" || this.localName === "textarea")) {
-      getHTMLElementState(this).valueEditedByUser = true;
-    } else if (eventType === "keydown") {
-      const notCanceled = super.dispatchEvent(event);
-      afterKeydown(this._document, event, notCanceled);
-      return notCanceled;
-    }
-    // A click's activation behavior runs from EventTarget.dispatchEvent
-    // (setClickActivation below), so a click at any node of a link, label or button runs it.
-    return super.dispatchEvent(event);
-  }
-
   click(): void {
     // HTML's click in progress flag (Chromium: nodes_dispatching_simulated_clicks
     // in EventDispatcher::DispatchSimulatedClick): a click() on an element whose
@@ -1449,7 +1439,9 @@ export class HTMLElement extends Element {
   }
 
   focus(options?: FocusOptions): void {
-    super.focus(options);
+    // Not `super.focus`: user-event redefines focus on this shared prototype in every test
+    // file (see setElementDispatchSteps in events/event.ts).
+    focusWithOptions(this, options);
   }
 
   blur(): void {
@@ -1657,6 +1649,30 @@ function queueDetailsToggleEvent(details: Element): void {
 
 // nonce belongs to the HTMLOrSVGElement mixin, which SVG and MathML elements include too.
 export const nonceDescriptor = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "nonce")!;
+
+/**
+ * An HTML element's steps around a dispatch at it, run by EventTarget.dispatchEvent: input
+ * modality, a user edit's mark on an input or textarea, and a keydown's default actions.
+ */
+setElementDispatchSteps({
+  before(target, event) {
+    if (!(target instanceof HTMLElement)) {
+      return false;
+    }
+    noteInputModality(target, event);
+    const eventType = event._internalType;
+    if (
+      eventType === "input" &&
+      (target.localName === "input" || target.localName === "textarea")
+    ) {
+      getHTMLElementState(target).valueEditedByUser = true;
+    }
+    return eventType === "keydown";
+  },
+  after(target, event, notCanceled) {
+    afterKeydown((target as HTMLElement).ownerDocument!, event, notCanceled);
+  }
+});
 
 /**
  * A click's activation behavior (DOM's activation target), for a click dispatched at any
