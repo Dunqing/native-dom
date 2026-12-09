@@ -620,3 +620,9 @@ User: "i don't want to ship it since user can't migrate it with some reasons". P
 - wip/perf-2-t529-full cd4da78 (six below-the-bar platform fixes)
 - wip/perf-2-t526-deferred 1dbd6fc (list-box float context, rtl legend)
 - wip/perf-2-t534 0e032a9 (realm-per-file prototype, not shipping)
+
+## From t538, 2026-12-09
+
+- Decision for the user: item 4 (code cache for @native-dom/vitest/browser's worker chunks) is worth about 1.4 ms per browser-mode worker (~0.3% of Preact's wall) and needs a build change (a code-cached script for the commands/support/vitest-internals chunks, loaded by Node instead of Vite) in t537's area. Recommend not pursuing alone; reconsider if t537 moves these chunks out of Vite's module fetching anyway.
+- register() loads undici (~20 ms per process) only to record Node's MessageEvent/CloseEvent/ErrorEvent/FormData for unregister(). Avoiding it would change what unregister() restores, so it isn't a drop-in change; no task proposed.
+- Unexplained: skipping the web streams load moved most of its ~2 ms from setup to the worker's exit after terminate() (load bench, both modes). If a later task chases the exit-time cost (t516 follow-up 2), note that it isn't a builtin load at exit.
