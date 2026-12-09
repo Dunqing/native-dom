@@ -9,16 +9,11 @@ import { hostOS, userAgentOS, type NavigatorProfile } from "./navigator.js";
 // happy-dom don't match and sniffers see Chrome.
 const chromiumMajorVersion = 158;
 
-function chromiumUserAgentOS(os = hostOS()): string {
-  switch (os) {
-    case "darwin":
-      return "Macintosh; Intel Mac OS X 10_15_7";
-    case "win32":
-      return "Windows NT 10.0; Win64; x64";
-    default:
-      return "X11; Linux x86_64";
-  }
-}
+const chromiumUserAgentOS = {
+  darwin: "Macintosh; Intel Mac OS X 10_15_7",
+  linux: "X11; Linux x86_64",
+  win32: "Windows NT 10.0; Win64; x64"
+};
 
 const chromiumPlatforms = { darwin: "MacIntel", linux: "Linux x86_64", win32: "Win32" };
 
@@ -26,7 +21,7 @@ const chromiumPlatforms = { darwin: "MacIntel", linux: "Linux x86_64", win32: "W
 // OS the user agent names (or the host's), vendor "Google Inc." and productSub
 // "20030107". Chromium-only members (userAgentData and the rest) aren't implemented.
 export const chromiumNavigator: NavigatorProfile = {
-  userAgent: `Mozilla/5.0 (${chromiumUserAgentOS()}) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${chromiumMajorVersion}.0.0.0 Safari/537.36`,
+  userAgent: `Mozilla/5.0 (${chromiumUserAgentOS[hostOS()]}) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${chromiumMajorVersion}.0.0.0 Safari/537.36`,
   appVersion: (userAgent) =>
     userAgent.startsWith("Mozilla/") ? userAgent.slice("Mozilla/".length) : userAgent,
   platform: (userAgent) => chromiumPlatforms[userAgentOS(userAgent)],

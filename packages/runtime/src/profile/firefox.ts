@@ -9,21 +9,25 @@ import { hostOS, userAgentOS, type NavigatorProfile } from "./navigator.js";
 const firefoxVersion = "157.0";
 
 const firefoxOS = {
-  darwin: { appVersion: "5.0 (Macintosh)", oscpu: "Intel Mac OS X 10.15", platform: "MacIntel" },
-  linux: { appVersion: "5.0 (X11)", oscpu: "Linux x86_64", platform: "Linux x86_64" },
-  win32: { appVersion: "5.0 (Windows)", oscpu: "Windows NT 10.0; Win64; x64", platform: "Win32" }
-};
-
-function firefoxUserAgentOS(os = hostOS()): string {
-  switch (os) {
-    case "darwin":
-      return "Macintosh; Intel Mac OS X 10.15";
-    case "win32":
-      return "Windows NT 10.0; Win64; x64";
-    default:
-      return "X11; Linux x86_64";
+  darwin: {
+    appVersion: "5.0 (Macintosh)",
+    oscpu: "Intel Mac OS X 10.15",
+    platform: "MacIntel",
+    userAgent: "Macintosh; Intel Mac OS X 10.15"
+  },
+  linux: {
+    appVersion: "5.0 (X11)",
+    oscpu: "Linux x86_64",
+    platform: "Linux x86_64",
+    userAgent: "X11; Linux x86_64"
+  },
+  win32: {
+    appVersion: "5.0 (Windows)",
+    oscpu: "Windows NT 10.0; Win64; x64",
+    platform: "Win32",
+    userAgent: "Windows NT 10.0; Win64; x64"
   }
-}
+};
 
 // navigator.userAgent of a Navigator, read through the prototype as Firefox's getters do.
 function userAgentOf(navigator: object): string {
@@ -33,7 +37,7 @@ function userAgentOf(navigator: object): string {
 // Firefox's navigator: no userAgentData, vendor "", productSub "20100101", and the
 // Firefox-only oscpu, buildID, globalPrivacyControl and taintEnabled().
 export const firefoxNavigator: NavigatorProfile = {
-  userAgent: `Mozilla/5.0 (${firefoxUserAgentOS()}; rv:${firefoxVersion}) Gecko/20100101 Firefox/${firefoxVersion}`,
+  userAgent: `Mozilla/5.0 (${firefoxOS[hostOS()].userAgent}; rv:${firefoxVersion}) Gecko/20100101 Firefox/${firefoxVersion}`,
   appVersion: (userAgent) => firefoxOS[userAgentOS(userAgent)].appVersion,
   platform: (userAgent) => firefoxOS[userAgentOS(userAgent)].platform,
   productSub: "20100101",

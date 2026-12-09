@@ -15,9 +15,10 @@ export interface NavigatorProfile {
   readonly members: PropertyDescriptorMap;
 }
 
-/** The host's OS, which picks the platform in the default user agent of every profile. */
-export function hostOS(): string | undefined {
-  return (globalThis as { process?: { platform?: string } }).process?.platform;
+/** The host's desktop OS (Linux for any other), which picks every profile's default user agent. */
+export function hostOS(): "darwin" | "linux" | "win32" {
+  const os = (globalThis as { process?: { platform?: string } }).process?.platform;
+  return os === "darwin" || os === "win32" ? os : "linux";
 }
 
 /**
@@ -34,6 +35,5 @@ export function userAgentOS(userAgent: string): "darwin" | "linux" | "win32" {
   if (userAgent.includes("Linux")) {
     return "linux";
   }
-  const os = hostOS();
-  return os === "darwin" || os === "win32" ? os : "linux";
+  return hostOS();
 }
