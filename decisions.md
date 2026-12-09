@@ -593,3 +593,4 @@ The user, for the Fable review team and the fixes after it: "additions: i don't 
 
 - 2026-12-09 ~11:20 "keep it, and queue the Vuetify measurement": 762ec40 (getComputedStyle declaration in a private field; +12.4% style-probe jsBytesPerOp, -76% GC, 4x faster calls) is kept; t541 measures a 4-8 MB young generation on Vuetify (plus Umbraco.UI and base-ui-solid) for a later default decision.
 - 2026-12-09 ~11:30 young generation: "I think this should be set by the user rather than our." nativeDomBrowser() keeps leaving it out; no default change; t541 stopped (partial data on wip/perf-2-t541). Open question to the user: nativeDom() (Node mode) defaults youngGeneration: true today.
+- 2026-12-09 ~11:32 "leave it off too, let users opt in": nativeDom()'s youngGeneration default becomes false (t542); the option stays as an opt-in.
