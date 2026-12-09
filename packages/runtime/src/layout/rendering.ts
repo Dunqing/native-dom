@@ -21,7 +21,7 @@ import {
   setCssMutationListener,
   setSheetsParseMediaSettings
 } from "../css/css-namespace.js";
-import { createRequire } from "node:module";
+import { nativeCore } from "../native-binding.js";
 import { assignedSlotFor, HTML_NAMESPACE } from "../dom/node-helpers.js";
 import { elementShadowRootSymbol } from "../element-symbols.js";
 import { happyDOMApiOf, CREATION_ORDER, NODE_ID } from "../internal-symbols.js";
@@ -67,11 +67,6 @@ import {
 export function nodeIdOf(node: object): number {
   return (node as unknown as { [NODE_ID]: number })[NODE_ID];
 }
-
-// Keep the CommonJS addon loader in Node when Vite evaluates a linked runtime.
-const nativeCore = createRequire(import.meta.url)(
-  "@native-dom/native-core"
-) as typeof import("@native-dom/native-core");
 
 // Stylo (Servo's style engine, in native-core) computes the styles of elements in the
 // document and its shadow trees.

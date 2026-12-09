@@ -872,7 +872,9 @@ function characterRange(value: string, offset: number, backward: boolean): [numb
   return [offset, offset + (pair ? 2 : 1)];
 }
 
-const wordChar = /[\p{L}\p{N}\p{M}_]/u;
+// Built on first use: V8 builds the Unicode property class when it creates the literal,
+// about 0.3 ms that every worker paid at import (t539).
+let wordChar: RegExp | undefined;
 
 /**
  * The range Ctrl+Backspace (backward) or Ctrl+Delete (forward) deletes from a caret at
@@ -884,6 +886,7 @@ function wordDeletionRange(
   start: number,
   direction: "backward" | "forward"
 ): [number, number] {
+  wordChar ??= /[\p{L}\p{N}\p{M}_]/u;
   const step = direction === "backward" ? -1 : 1;
   const charAt = (position: number) =>
     value[direction === "backward" ? position - 1 : position] ?? "";

@@ -17,13 +17,13 @@ import type { notifyMutation } from "../mutation.js";
 import { notifyResizeObservers } from "../layout/observers.js";
 import { optionSelectedAttributeChanged } from "../select-options.js";
 import { manualSlotForNode } from "../slots.js";
+import { nativeCore } from "../native-binding.js";
 import type { HTMLSlotElement } from "../index.js";
 import type { Document } from "./document.js";
 import { Element, HTMLElement, Node, ShadowRoot, Text } from "../index.js";
 
 export const require = createRequire(import.meta.url);
-export const nativeCore =
-  require("@native-dom/native-core") as typeof import("@native-dom/native-core");
+export { nativeCore };
 export const { parseHtmlDocumentNative } = nativeCore;
 const simpleElementNamePattern = /^[a-z][a-z0-9-]*$/i;
 const asciiAlphaStartedNamePattern = /^[a-z][^\t\n\f\r \0/>]*$/i;

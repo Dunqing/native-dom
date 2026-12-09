@@ -1,7 +1,7 @@
 // The browser profile a process emulates (docs/design/browser-profiles.md). Fixed per
 // process: the first window sets it, here and in the binding (whose Stylo prefs and shared
 // sheet contents are process-wide), and a window asking for another profile throws.
-import { createRequire } from "node:module";
+import { nativeCore } from "../native-binding.js";
 import { chromiumNavigator } from "./chromium.js";
 import { firefoxNavigator } from "./firefox.js";
 import type { NavigatorProfile } from "./navigator.js";
@@ -30,9 +30,6 @@ export function fixProcessBrowser(browser: BrowserName): void {
   }
   // The binding keeps its own record, so two copies of the runtime in one process (and
   // the threads of a worker pool, which share the binding) agree too.
-  const nativeCore = createRequire(import.meta.url)("@native-dom/native-core") as {
-    setBrowserProfile(browser: string): void;
-  };
   nativeCore.setBrowserProfile(browser);
   processBrowser = browser;
 }

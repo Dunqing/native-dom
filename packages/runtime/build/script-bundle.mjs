@@ -44,15 +44,17 @@ for (const [index, line] of lines.entries()) {
 // Edits keep every line and, but for the first and the export line, every column, so the
 // bundle's source map still applies. The parameter is as long as import.meta.url.
 const metaUrl = "__nd_import_url";
+// The script returns the exports as an array, in the export list's order: an object
+// literal with ~700 properties cost about 0.4 ms and 90 KB per worker to build (t539).
 const names = [];
-const entries = [];
+const locals = [];
 for (const item of lines[exportLine].slice("export {".length, -"};".length).split(",")) {
   const [local, exported = local] = item.trim().split(/\s+as\s+/);
   names.push(exported);
-  entries.push(exported === local ? local : `${exported}: ${local}`);
+  locals.push(local);
 }
 lines[0] = `(function (createRequire, ${metaUrl}) {"use strict";`;
-lines[exportLine] = `return { ${entries.join(", ")} };`;
+lines[exportLine] = `return [${locals.join(", ")}];`;
 let body = lines.join("\n").replace(/\n\/\/# sourceMappingURL=.*\n?$/, "\n");
 body = body.replaceAll("import.meta.url", metaUrl);
 if (/\bimport\s*\.\s*meta\b|\bimport\s*\(/.test(body)) fail("import.meta or import() left");
@@ -76,7 +78,7 @@ writeFileSync(
     "// The runtime is in index.script.js, compiled with a V8 code cache by code-cache-loader.js.",
     'import { loadRuntime } from "./code-cache-loader.js";',
     "",
-    `const runtime = loadRuntime(import.meta.url, ${JSON.stringify({ hash, hazard: hazards.length > 0 })});`,
+    `const runtime = loadRuntime(import.meta.url, ${JSON.stringify({ hash, hazard: hazards.length > 0, exports: names.length })});`,
     "",
     ...exportStatements(names),
     ""
@@ -85,8 +87,8 @@ writeFileSync(
 writeFileSync(join(dist, "code-cache-hazards.json"), `${JSON.stringify(hazards)}\n`);
 
 /**
- * Exports the runtime's properties under their names. A chunk's names are minified and can be
- * reserved words (`in`), which can't be bindings, so those take a local name.
+ * Exports the runtime's array of values under their names. A chunk's names are minified and
+ * can be reserved words (`in`), which can't be bindings, so those take a local name.
  */
 function exportStatements(names) {
   const bindable = (name) => {
@@ -97,13 +99,20 @@ function exportStatements(names) {
       return false;
     }
   };
-  const renamed = names.filter((name) => !bindable(name));
-  const statements = [`export const { ${names.filter(bindable).join(", ")} } = runtime;`];
+  const bindings = names.map((name, index) => [
+    name,
+    bindable(name) ? name : `__nd_export_${index}`,
+    index
+  ]);
+  const pattern = (entries) => entries.map(([, local, index]) => `${index}: ${local}`).join(", ");
+  const statements = [
+    `export const { ${pattern(bindings.filter(([name, local]) => name === local))} } = runtime;`
+  ];
+  const renamed = bindings.filter(([name, local]) => name !== local);
   if (renamed.length > 0) {
-    const locals = renamed.map((name, index) => [name, `__nd_export_${index}`]);
     statements.push(
-      `const { ${locals.map(([name, local]) => `${name}: ${local}`).join(", ")} } = runtime;`,
-      `export { ${locals.map(([name, local]) => `${local} as ${name}`).join(", ")} };`
+      `const { ${pattern(renamed)} } = runtime;`,
+      `export { ${renamed.map(([name, local]) => `${local} as ${name}`).join(", ")} };`
     );
   }
   return statements;

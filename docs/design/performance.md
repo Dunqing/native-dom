@@ -355,6 +355,29 @@ cache on V8 before 13.7, and `runtime-compile-cache.test.ts` fails, so such a
 class is changed before it lands. The test also loads the runtime from a warm
 cache five times, damages and swaps cache files, and starts concurrent writers.
 
+## Runtime load
+
+Every test file loads the runtime in a fresh worker, so its top level is per-file cost
+(about 13-15 ms of a 30 ms import on 50c5d3e, release binding). Most of it defines
+observable members: classes are exports and window globals, and their prototypes'
+own keys can be read as soon as the class can, so they can't be built on first use.
+A split of the bundle into chunks loaded on first use was measured in t539 and not
+made: emptying every function an import and `setup()` never call (1 MB of 1.6 MB)
+saved at most 3.6 ms per worker before any cost of loading chunks. What the top level
+keeps out instead:
+
+- **Native binding.** `native-binding.ts` loads native-core once for the runtime and
+  requires the platform's `.node` file itself, trying the files napi-rs's generated
+  loader (native-core's `index.js`) would, in its order. That loader cost about 1.2 ms
+  per worker to compile and run; binding load fell from about 3.3 to 2 ms. It falls back
+  to the loader when the loader's choice could differ: a `NAPI_RS_*` override, a
+  platform or libc it doesn't list, or no binary found. `native-binding.test.ts` checks
+  that both load the same binary.
+- **Work for features a file may not use.** Built on first use, such as editing's
+  Unicode word-character regex (0.3 ms to create).
+- **The bundle's exports.** The script returns them as an array, which the ESM wrapper
+  destructures by position; a 700-key object literal cost about 0.4 ms and 90 KB.
+
 ## Garbage collection
 
 In real suites, most GC time is scavenges (83% on Nuxt UI), and scavenge time

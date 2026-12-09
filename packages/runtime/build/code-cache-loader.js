@@ -22,9 +22,9 @@ const windowClosedHook = Symbol.for("native-dom.codeCache.windowClosed");
 
 /**
  * @param {string} entryUrl import.meta.url of the module in dist that loads the runtime
- * @param {{ hash: string, hazard: boolean }} bundle the script's hash, and whether it has a class
- *   shape that V8 before 13.7 miscompiles from a code cache
- * @returns {Record<string, unknown>} the runtime's exports
+ * @param {{ hash: string, hazard: boolean, exports: number }} bundle the script's hash, whether it
+ *   has a class shape that V8 before 13.7 miscompiles from a code cache, and its export count
+ * @returns {unknown[]} the runtime's exports, in the order of the bundle's export list
  */
 export function loadRuntime(entryUrl, bundle) {
   const directory = dirname(fileURLToPath(entryUrl));
@@ -45,7 +45,12 @@ export function loadRuntime(entryUrl, bundle) {
     scheduleWrite(script, cache);
   }
   const factory = script.runInThisContext();
-  return factory(createRequire, pathToFileURL(filename).href);
+  const runtime = factory(createRequire, pathToFileURL(filename).href);
+  // The module that called this destructures the array by position.
+  if (runtime.length !== bundle.exports) {
+    throw new Error(`@native-dom/runtime: ${filename} is from another build than ${entryUrl}`);
+  }
+  return runtime;
 }
 
 function codeCacheEnabled(hazard) {
