@@ -118,3 +118,61 @@ it("implements DOMStringMap's named properties", () => {
   expect("dataset" in window.Element.prototype).toBe(false);
   window.close();
 });
+
+it("iterates DOMTokenList live, as Array.prototype's iterators do", () => {
+  const { document } = new Window();
+  const element = document.createElement("div");
+  const list = element.classList;
+
+  element.className = "a b c";
+  for (const token of list) {
+    list.remove(token);
+  }
+  expect(element.className).toBe("b");
+
+  // forEach reads the length once and each token when it's reached.
+  element.className = "a b c";
+  list.forEach((token) => list.remove(token));
+  expect(element.className).toBe("b");
+  element.className = "a b c";
+  const visited: string[] = [];
+  list.forEach((token, index) => {
+    visited.push(token + index);
+    if (index === 0) {
+      list.value = "q r s t";
+    }
+  });
+  expect(visited).toEqual(["a0", "r1", "s2"]);
+  expect(() => list.forEach(1 as never)).toThrow("number 1 is not a function");
+
+  element.className = "a b c";
+  const entries: string[] = [];
+  for (const [index, token] of list.entries()) {
+    entries.push(index + token);
+    if (index === 0) {
+      list.add("d");
+    }
+  }
+  expect(entries).toEqual(["0a", "1b", "2c", "3d"]);
+  element.className = "a b c";
+  const keys: number[] = [];
+  for (const key of list.keys()) {
+    keys.push(key);
+    element.className = "x";
+  }
+  expect(keys).toEqual([0]);
+
+  // An iterator that ran out stays done.
+  element.className = "a";
+  const iterator = list.values();
+  expect([iterator.next(), iterator.next()]).toEqual([
+    { done: false, value: "a" },
+    { done: true, value: undefined }
+  ]);
+  list.add("b");
+  expect(iterator.next()).toEqual({ done: true, value: undefined });
+
+  expect(Object.prototype.toString.call(list.values())).toBe("[object Array Iterator]");
+  expect([list.keys, list.entries]).toEqual([Array.prototype.keys, Array.prototype.entries]);
+  expect(list[Symbol.iterator]).toBe(list.values);
+});

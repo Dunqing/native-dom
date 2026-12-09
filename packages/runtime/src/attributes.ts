@@ -119,6 +119,20 @@ export class DOMTokenList {
 
   static {
     tokensOf = (list) => list.#tokens();
+    for (const key of ["entries", "keys"] as const) {
+      Object.defineProperty(DOMTokenList.prototype, key, {
+        configurable: true,
+        enumerable: true,
+        writable: true,
+        value: Array.prototype[key]
+      });
+    }
+    // One function for values() and iteration, as WebIDL and Chromium have.
+    Object.defineProperty(DOMTokenList.prototype, Symbol.iterator, {
+      configurable: true,
+      writable: true,
+      value: DOMTokenList.prototype.values
+    });
   }
 
   static #target(value: DOMTokenList): DOMTokenList {
@@ -222,19 +236,16 @@ export class DOMTokenList {
     return true;
   }
 
-  // The iterators and forEach() walk the current token array without a copy: token arrays
-  // are never modified in place, so a change while iterating swaps in a new one.
+  // WebIDL gives an iterable with an indexed getter Array.prototype's iterators and
+  // forEach(), which read the live list by index. keys() and entries() are Array's (see
+  // the static block below); values(), forEach() and iteration keep their own versions
+  // that read the cached token array per step instead of each index through the proxy.
   values(): IterableIterator<string> {
-    return DOMTokenList.#target(this).#tokens()[Symbol.iterator]();
+    return new TokenListIterator(DOMTokenList.#target(this)) as unknown as IterableIterator<string>;
   }
 
-  entries(): IterableIterator<[number, string]> {
-    return DOMTokenList.#target(this).#tokens().entries();
-  }
-
-  keys(): IterableIterator<number> {
-    return DOMTokenList.#target(this).#tokens().keys();
-  }
+  declare entries: () => IterableIterator<[number, string]>;
+  declare keys: () => IterableIterator<number>;
 
   supports(token: string): boolean {
     const self = DOMTokenList.#target(this);
@@ -251,10 +262,19 @@ export class DOMTokenList {
     thisArg?: unknown
   ): void {
     const self = DOMTokenList.#target(this);
+    if (typeof callback !== "function") {
+      // Array.prototype.forEach throws V8's own "... is not a function", as Chromium's does.
+      noTokens.forEach(callback);
+    }
     const callbackThis = thisArg ?? self.#element.ownerDocument?.defaultView;
-    const tokens = self.#tokens();
-    for (let index = 0; index < tokens.length; index++) {
-      callback.call(callbackThis, tokens[index]!, index, this);
+    // As Array.prototype.forEach: the length is read once, each token when it's reached,
+    // and an index the callback removed is skipped.
+    const length = self.#tokens().length;
+    for (let index = 0; index < length; index++) {
+      const token = self.#tokens()[index];
+      if (token !== undefined) {
+        callback.call(callbackThis, token, index, this);
+      }
     }
   }
 
@@ -262,9 +282,7 @@ export class DOMTokenList {
     return DOMTokenList.#target(this).value;
   }
 
-  [Symbol.iterator](): Iterator<string> {
-    return DOMTokenList.#target(this).#tokens()[Symbol.iterator]();
-  }
+  declare [Symbol.iterator]: () => IterableIterator<string>;
 
   // The tokens are shared until the attribute value changes: callers must not modify them.
   #tokens(): string[] {
@@ -333,6 +351,39 @@ function parseOrderedSet(value: string): string[] {
   }
   return tokens;
 }
+
+/**
+ * The iterator behind DOMTokenList's values() and iteration: live like Array.prototype.values
+ * on the list, reading the token at each index when it's reached, and done for good once it
+ * runs out. Its prototype's own prototype is %ArrayIteratorPrototype% (Chromium's iterator
+ * is an Array Iterator), so it reads as an Array Iterator and has the iterator helpers.
+ */
+class TokenListIterator implements Iterator<string> {
+  #list: DOMTokenList | null;
+  #index = 0;
+
+  constructor(list: DOMTokenList) {
+    this.#list = list;
+  }
+
+  next(): IteratorResult<string> {
+    const list = this.#list;
+    if (list !== null) {
+      const token = tokensOf(list)[this.#index];
+      if (token !== undefined) {
+        this.#index++;
+        return { done: false, value: token };
+      }
+      this.#list = null;
+    }
+    return { done: true, value: undefined };
+  }
+}
+// @@iterator and the iterator helpers come from %IteratorPrototype% above it.
+Object.setPrototypeOf(
+  TokenListIterator.prototype,
+  Object.getPrototypeOf([][Symbol.iterator]()) as object
+);
 
 function emptyTokenError(): DOMException {
   return new DOMException("The token provided must not be empty.", "SyntaxError");
