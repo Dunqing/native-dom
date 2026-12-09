@@ -4,10 +4,10 @@ import { hasNativeLayout } from "../layout/layout.js";
 import * as svgGeometry from "./geometry.js";
 import type { Element as RuntimeElement } from "../index.js";
 import { DOMRect } from "../layout/geometry.js";
+import { cachedCollection } from "../collections.js";
 import { DOMException } from "../errors.js";
 import { ILLEGAL_CONSTRUCTOR_SYMBOL } from "../internal-symbols.js";
 import {
-  cached,
   access,
   SVGAnimatedLength,
   SVGAnimatedString,
@@ -19,7 +19,6 @@ import {
   SVGStringList,
   SVGAnimatedEnumeration,
   numberValue,
-  eventHandlerCache,
   formatNumber,
   SVGNumber,
   SVGLength
@@ -704,47 +703,17 @@ function defineSVGMembers(prototype: object): void {
         ? animatedNumber(host, "y")
         : animatedLength(host, "y")
   );
-  defineGetter(prototype, "crossOrigin", (host) => getAttributeOf(host, "crossorigin"));
-  defineGetter(prototype, "decoding", (host) => getAttributeOf(host, "decoding") ?? "sync");
   defineGetter(prototype, "preserveAlpha", (host) => animatedBoolean(host, "preserveAlpha"));
-  defineGetter(prototype, "orientAngle", (host) =>
-    cached(
-      host,
-      "svg:orientAngle",
-      () => new SVGAnimatedAngle(ILLEGAL_CONSTRUCTOR_SYMBOL, null, access(host, "orient"))
-    )
-  );
-  defineGetter(prototype, "preserveAspectRatio", (host) =>
-    cached(
-      host,
-      "svg:preserveAspectRatio",
-      () =>
-        new SVGAnimatedPreserveAspectRatio(
-          ILLEGAL_CONSTRUCTOR_SYMBOL,
-          null,
-          access(host, "preserveAspectRatio")
-        )
-    )
-  );
-  defineGetter(prototype, "viewBox", (host) =>
-    cached(
-      host,
-      "svg:viewBox",
-      () => new SVGAnimatedRect(ILLEGAL_CONSTRUCTOR_SYMBOL, null, access(host, "viewBox"))
-    )
-  );
+  for (const [property, Value, attribute] of attributeValueProperties) {
+    defineGetter(prototype, property, (host) =>
+      animated(host, `svg:${property}`, Value, attribute)
+    );
+  }
   defineGetter(prototype, "currentTranslate", (host) =>
-    cached(host, "svg:currentTranslate", () => new SVGPoint(ILLEGAL_CONSTRUCTOR_SYMBOL))
-  );
-  defineGetter(prototype, "points", (host) =>
-    cached(
-      host,
-      "svg:points",
-      () => new SVGPointList(ILLEGAL_CONSTRUCTOR_SYMBOL, null, access(host, "points"))
-    )
+    cachedCollection(host, "svg:currentTranslate", () => new SVGPoint(ILLEGAL_CONSTRUCTOR_SYMBOL))
   );
   defineGetter(prototype, "animatedPoints", (host) =>
-    cached(
+    cachedCollection(
       host,
       "svg:animatedPoints",
       () =>
@@ -752,38 +721,6 @@ function defineSVGMembers(prototype: object): void {
           ...access(host, "points"),
           readOnly: true
         })
-    )
-  );
-  defineGetter(prototype, "transform", (host) =>
-    cached(
-      host,
-      "svg:transform",
-      () =>
-        new SVGAnimatedTransformList(ILLEGAL_CONSTRUCTOR_SYMBOL, null, access(host, "transform"))
-    )
-  );
-  defineGetter(prototype, "gradientTransform", (host) =>
-    cached(
-      host,
-      "svg:gradientTransform",
-      () =>
-        new SVGAnimatedTransformList(
-          ILLEGAL_CONSTRUCTOR_SYMBOL,
-          null,
-          access(host, "gradientTransform")
-        )
-    )
-  );
-  defineGetter(prototype, "patternTransform", (host) =>
-    cached(
-      host,
-      "svg:patternTransform",
-      () =>
-        new SVGAnimatedTransformList(
-          ILLEGAL_CONSTRUCTOR_SYMBOL,
-          null,
-          access(host, "patternTransform")
-        )
     )
   );
   defineCurrentScale(prototype);
@@ -927,12 +864,41 @@ function defineGetter(
   });
 }
 
-function animatedLength(host: AttributeHost, property: string): SVGAnimatedLength {
-  return cached(
+type SVGValueConstructor<T> = new (symbol: symbol, window: null, access: AttributeAccess) => T;
+
+/**
+ * The object an SVG attribute's IDL getter returns, created once per element and key. SVG
+ * keys start with "svg:", so they share the element's collection table without meeting
+ * its other keys.
+ */
+function animated<T extends object>(
+  host: AttributeHost,
+  key: string,
+  Value: SVGValueConstructor<T>,
+  attribute: string
+): T {
+  return cachedCollection(
     host,
-    `svg:length:${property}`,
-    () => new SVGAnimatedLength(ILLEGAL_CONSTRUCTOR_SYMBOL, null, access(host, property))
+    key,
+    () => new Value(ILLEGAL_CONSTRUCTOR_SYMBOL, null, access(host, attribute))
   );
+}
+
+/** Members whose objects read and write one attribute: [property, constructor, attribute]. */
+const attributeValueProperties: ReadonlyArray<
+  readonly [string, SVGValueConstructor<object>, string]
+> = [
+  ["orientAngle", SVGAnimatedAngle, "orient"],
+  ["preserveAspectRatio", SVGAnimatedPreserveAspectRatio, "preserveAspectRatio"],
+  ["viewBox", SVGAnimatedRect, "viewBox"],
+  ["points", SVGPointList, "points"],
+  ["transform", SVGAnimatedTransformList, "transform"],
+  ["gradientTransform", SVGAnimatedTransformList, "gradientTransform"],
+  ["patternTransform", SVGAnimatedTransformList, "patternTransform"]
+];
+
+function animatedLength(host: AttributeHost, property: string): SVGAnimatedLength {
+  return animated(host, `svg:length:${property}`, SVGAnimatedLength, property);
 }
 
 function animatedString(
@@ -940,7 +906,7 @@ function animatedString(
   property: string,
   attribute: string
 ): SVGAnimatedString {
-  return cached(
+  return cachedCollection(
     host,
     `svg:string:${property}`,
     () =>
@@ -970,70 +936,52 @@ function hrefAccess(host: AttributeHost): AttributeAccess {
   };
 }
 
+/** The defaults of SVGAnimatedNumber members that aren't 0. */
+const numberDefaults: Readonly<Record<string, number>> = {
+  amplitude: 1,
+  exponent: 1,
+  slope: 1,
+  specularConstant: 1,
+  specularExponent: 1,
+  surfaceScale: 1,
+  stdDeviationX: 2,
+  stdDeviationY: 2
+};
+
 function animatedNumber(host: AttributeHost, property: string): SVGAnimatedNumber {
-  return cached(
+  return cachedCollection(
     host,
     `svg:number:${property}`,
     () =>
       new SVGAnimatedNumber(ILLEGAL_CONSTRUCTOR_SYMBOL, null, {
         ...access(host, property),
-        defaultValue:
-          property === "amplitude" ||
-          property === "exponent" ||
-          property === "slope" ||
-          property === "specularConstant" ||
-          property === "specularExponent" ||
-          property === "surfaceScale"
-            ? 1
-            : property === "stdDeviationX" || property === "stdDeviationY"
-              ? 2
-              : 0
+        defaultValue: numberDefaults[property] ?? 0
       })
   );
 }
 
 function animatedLengthList(host: AttributeHost, property: string): SVGAnimatedLengthList {
-  return cached(
-    host,
-    `svg:length-list:${property}`,
-    () => new SVGAnimatedLengthList(ILLEGAL_CONSTRUCTOR_SYMBOL, null, access(host, property))
-  );
+  return animated(host, `svg:length-list:${property}`, SVGAnimatedLengthList, property);
 }
 
 function animatedBoolean(host: AttributeHost, property: string): SVGAnimatedBoolean {
-  return cached(
-    host,
-    `svg:boolean:${property}`,
-    () => new SVGAnimatedBoolean(ILLEGAL_CONSTRUCTOR_SYMBOL, null, access(host, property))
-  );
+  return animated(host, `svg:boolean:${property}`, SVGAnimatedBoolean, property);
 }
 
 function animatedInteger(host: AttributeHost, property: string): SVGAnimatedInteger {
-  return cached(
-    host,
-    `svg:integer:${property}`,
-    () => new SVGAnimatedInteger(ILLEGAL_CONSTRUCTOR_SYMBOL, null, access(host, property))
-  );
+  return animated(host, `svg:integer:${property}`, SVGAnimatedInteger, property);
 }
 
 function animatedNumberList(host: AttributeHost, property: string): SVGAnimatedNumberList {
-  return cached(
-    host,
-    `svg:number-list:${property}`,
-    () => new SVGAnimatedNumberList(ILLEGAL_CONSTRUCTOR_SYMBOL, null, access(host, property))
-  );
+  return animated(host, `svg:number-list:${property}`, SVGAnimatedNumberList, property);
 }
 
 function svgStringList(host: AttributeHost, property: string): SVGStringList {
-  return cached(
-    host,
-    `svg:string-list:${property}`,
-    () => new SVGStringList(ILLEGAL_CONSTRUCTOR_SYMBOL, null, access(host, property))
-  );
+  return animated(host, `svg:string-list:${property}`, SVGStringList, property);
 }
 
 function animatedEnumeration(host: AttributeHost, property: string): SVGAnimatedEnumeration {
-  return cached(
+  return cachedCollection(
     host,
     `svg:enum:${property}`,
     () => new SVGAnimatedEnumeration(ILLEGAL_CONSTRUCTOR_SYMBOL, null, enumOptions(host, property))
@@ -1135,12 +1083,7 @@ function svgEventHandler(host: AttributeHost, event: string): ((event: unknown) 
 }
 
 function eventHandlersFor(host: object): Map<string, (event: unknown) => void> {
-  let handlers = eventHandlerCache.get(host);
-  if (!handlers) {
-    handlers = new Map();
-    eventHandlerCache.set(host, handlers);
-  }
-  return handlers;
+  return cachedCollection(host, "svg:eventHandlers", () => new Map());
 }
 
 function defineSVGMethods(prototype: object): void {

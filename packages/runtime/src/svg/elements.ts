@@ -2,6 +2,7 @@
 import type { NativeDocument as NativeDocumentBinding } from "@native-dom/native-core";
 import { getAttributeOf, setAttributeOf } from "../attribute-access.js";
 import { DOMTokenList } from "../attributes.js";
+import { cachedCollection } from "../collections.js";
 import { Element } from "../dom/element.js";
 import { datasetDescriptor, nonceDescriptor } from "../html/html-element.js";
 import { createOwnedStyleSheet, type CSSStyleSheet } from "../css/cssom.js";
@@ -335,23 +336,12 @@ Object.defineProperty(SVGAElement.prototype, "relList", {
   configurable: true,
   enumerable: true,
   get(this: SVGAElement): DOMTokenList {
-    return cachedSVGRelList(this);
+    return cachedCollection(this, "svg:relList", () => new DOMTokenList(this, "rel"));
   },
   set(this: SVGAElement, value: unknown) {
     setAttributeOf(this, "rel", String(value));
   }
 });
-
-const svgRelLists = new WeakMap<SVGAElement, DOMTokenList>();
-
-function cachedSVGRelList(element: SVGAElement): DOMTokenList {
-  let list = svgRelLists.get(element);
-  if (!list) {
-    list = new DOMTokenList(element, "rel");
-    svgRelLists.set(element, list);
-  }
-  return list;
-}
 
 Object.defineProperty(SVGElement.prototype, "nonce", nonceDescriptor);
 Object.defineProperty(SVGElement.prototype, "dataset", datasetDescriptor);

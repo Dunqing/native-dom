@@ -1,7 +1,7 @@
-import { isObjectPrototypeMethod } from "../collections.js";
 import { ILLEGAL_CONSTRUCTOR_SYMBOL, assertIllegalConstructor } from "../internal-symbols.js";
 import {
   numberValue,
+  syncedListHandler,
   formatNumber,
   angleValueInDegrees,
   angleSuffix,
@@ -102,6 +102,7 @@ export class SVGPoint {
 }
 
 export class SVGPointList extends Array<SVGPoint> {
+  static #proxyHandler = syncedListHandler<SVGPointList>((list) => list.#syncFromAttribute());
   static get [Symbol.species](): ArrayConstructor {
     return Array;
   }
@@ -119,24 +120,7 @@ export class SVGPointList extends Array<SVGPoint> {
     super();
     this.#access = options ?? { getAttribute: () => null };
     this.#readOnly = options?.readOnly ?? false;
-    return new Proxy(this, {
-      get(target, property, _receiver) {
-        if (
-          property === "length" ||
-          property === Symbol.iterator ||
-          (typeof property === "string" && /^\d+$/.test(property))
-        ) {
-          target.#syncFromAttribute();
-        }
-        const value = Reflect.get(target, property, target);
-        // Object.prototype's methods, such as hasOwnProperty(), see the proxy, so
-        // index and named properties count as own; the class's own methods get
-        // the target, for its private fields.
-        return typeof value === "function" && !isObjectPrototypeMethod(property, value)
-          ? value.bind(target)
-          : value;
-      }
-    });
+    return new Proxy(this, SVGPointList.#proxyHandler);
   }
 
   get numberOfItems(): number {

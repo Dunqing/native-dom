@@ -41,19 +41,28 @@ const SVG_LENGTH_UNIT_SUFFIX = new Map<number, string>(
   [...SVG_LENGTH_UNITS.entries()].map(([unit, type]) => [type, unit])
 );
 
-const cache = new WeakMap<object, Map<string, unknown>>();
-export const eventHandlerCache = new WeakMap<object, Map<string, (event: unknown) => void>>();
-
-export function cached<T>(host: object, key: string, create: () => T): T {
-  let entries = cache.get(host);
-  if (!entries) {
-    entries = new Map();
-    cache.set(host, entries);
-  }
-  if (!entries.has(key)) {
-    entries.set(key, create());
-  }
-  return entries.get(key) as T;
+/**
+ * The proxy handler of an SVG*List: reading an index, `length` or the iterator syncs the
+ * list from its attribute first. Object.prototype's methods, such as hasOwnProperty(), see
+ * the proxy, so index and named properties count as own; the class's own methods get the
+ * target, for its private fields.
+ */
+export function syncedListHandler<T extends object>(sync: (list: T) => void): ProxyHandler<T> {
+  return {
+    get(target, property) {
+      if (
+        property === "length" ||
+        property === Symbol.iterator ||
+        (typeof property === "string" && /^\d+$/.test(property))
+      ) {
+        sync(target);
+      }
+      const value = Reflect.get(target, property, target);
+      return typeof value === "function" && !isObjectPrototypeMethod(property, value)
+        ? value.bind(target)
+        : value;
+    }
+  };
 }
 
 export function access(host: AttributeHost, attribute: string): AttributeAccess {
@@ -69,7 +78,7 @@ export function numberValue(value: unknown, fallback = 0): number {
 }
 
 export function formatNumber(value: number): string {
-  return Number.isInteger(value) ? String(value) : String(value);
+  return String(value);
 }
 
 function parseLength(value: string): { number: number; unit: string; unitType: number } {
@@ -313,6 +322,7 @@ export class SVGAnimatedLength {
 }
 
 export class SVGLengthList extends Array<SVGLength> {
+  static #proxyHandler = syncedListHandler<SVGLengthList>((list) => list.#syncFromAttribute());
   static get [Symbol.species](): ArrayConstructor {
     return Array;
   }
@@ -330,24 +340,7 @@ export class SVGLengthList extends Array<SVGLength> {
     super();
     this.#access = options ?? { getAttribute: () => null };
     this.#readOnly = options?.readOnly ?? false;
-    return new Proxy(this, {
-      get(target, property, _receiver) {
-        if (
-          property === "length" ||
-          property === Symbol.iterator ||
-          (typeof property === "string" && /^\d+$/.test(property))
-        ) {
-          target.#syncFromAttribute();
-        }
-        const value = Reflect.get(target, property, target);
-        // Object.prototype's methods, such as hasOwnProperty(), see the proxy, so
-        // index and named properties count as own; the class's own methods get
-        // the target, for its private fields.
-        return typeof value === "function" && !isObjectPrototypeMethod(property, value)
-          ? value.bind(target)
-          : value;
-      }
-    });
+    return new Proxy(this, SVGLengthList.#proxyHandler);
   }
 
   get numberOfItems(): number {
@@ -738,6 +731,7 @@ export class SVGNumber {
 }
 
 export class SVGNumberList extends Array<SVGNumber> {
+  static #proxyHandler = syncedListHandler<SVGNumberList>((list) => list.#syncFromAttribute());
   static get [Symbol.species](): ArrayConstructor {
     return Array;
   }
@@ -755,24 +749,7 @@ export class SVGNumberList extends Array<SVGNumber> {
     super();
     this.#access = options ?? { getAttribute: () => null };
     this.#readOnly = options?.readOnly ?? false;
-    return new Proxy(this, {
-      get(target, property, _receiver) {
-        if (
-          property === "length" ||
-          property === Symbol.iterator ||
-          (typeof property === "string" && /^\d+$/.test(property))
-        ) {
-          target.#syncFromAttribute();
-        }
-        const value = Reflect.get(target, property, target);
-        // Object.prototype's methods, such as hasOwnProperty(), see the proxy, so
-        // index and named properties count as own; the class's own methods get
-        // the target, for its private fields.
-        return typeof value === "function" && !isObjectPrototypeMethod(property, value)
-          ? value.bind(target)
-          : value;
-      }
-    });
+    return new Proxy(this, SVGNumberList.#proxyHandler);
   }
 
   get numberOfItems(): number {
@@ -926,6 +903,7 @@ export class SVGAnimatedNumberList {
 }
 
 export class SVGStringList extends Array<string> {
+  static #proxyHandler = syncedListHandler<SVGStringList>((list) => list.#syncFromAttribute());
   static get [Symbol.species](): ArrayConstructor {
     return Array;
   }
@@ -943,24 +921,7 @@ export class SVGStringList extends Array<string> {
     super();
     this.#access = options ?? { getAttribute: () => null };
     this.#readOnly = options?.readOnly ?? false;
-    return new Proxy(this, {
-      get(target, property, _receiver) {
-        if (
-          property === "length" ||
-          property === Symbol.iterator ||
-          (typeof property === "string" && /^\d+$/.test(property))
-        ) {
-          target.#syncFromAttribute();
-        }
-        const value = Reflect.get(target, property, target);
-        // Object.prototype's methods, such as hasOwnProperty(), see the proxy, so
-        // index and named properties count as own; the class's own methods get
-        // the target, for its private fields.
-        return typeof value === "function" && !isObjectPrototypeMethod(property, value)
-          ? value.bind(target)
-          : value;
-      }
-    });
+    return new Proxy(this, SVGStringList.#proxyHandler);
   }
 
   get numberOfItems(): number {
