@@ -1,0 +1,12 @@
+{
+  "id": "t509",
+  "status": "todo",
+  "attempts": 0,
+  "depends_on": [],
+  "files": [
+    "packages/native-core/src/document/",
+    "packages/native-core/src/napi/",
+    "packages/native-core/src/query/"
+  ],
+  "brief": "Standing fix approval (12-03). Found by t499's /simplify read of native-core (results/t499-a1.json follow_ups[4]), not yet checked in Chromium: Missing HTML-namespace checks on local name form/select in inserted_form_control_names, window_named_properties (forms), form_control_ids and option_element_ids (createElementNS(svgNS, 'form') could count as a form). Confirm in Playwright Chromium that an element created with createElementNS (SVG or another namespace) with local name form/select/option is not treated as an HTML form control (form.elements, window named properties, document named form access, ids); fix following Chromium with regression tests, or record the evidence if not a bug. Checks: full gate plus native-core-layout and native-core-package jobs; WPT for the folders reached (behavior change); happy-dom upstream; /code-review medium."
+}

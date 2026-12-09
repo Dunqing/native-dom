@@ -406,3 +406,16 @@ Follow-ups reported by workers after the finishing rule (decisions.md 2026-12-01
 - handlerOutsideSlot runs target['on'+type] for any type on non-node targets (custom EventTarget subclasses' onfoo properties run as handlers; Chromium runs only IDL handlers)
 - SVG crossOrigin setter writes 'null' for null and the getter isn't normalized as an enumerated attribute
 - BlobEvent doesn't require its data member
+
+## From t499 (/simplify native-core core), 2026-12-09
+
+- Dead #[napi] bindings with no caller in packages/ (API removal, not done here): hasCustomElementCandidate, setNodeIteratorPointer, elementsById, matchesSelector, uncompiled closest, selectorSpecificity, disableScripting, appendTextChild, setElementNamespace, appendChildWithElementInit (t282 abandoned it); uncompiled querySelectorAll is test-only.
+- cargo check --no-default-features fails (napi/tree.rs uses stylo::forms under a stylo-gated import; query.rs AttributeList::contains_key in the non-stylo control_disabled branch), so every #[cfg(not(feature = "stylo"))] fallback in napi/ and query.rs is unbuildable: make stylo non-optional and drop them, or fix the gates. Redundant inner #[cfg] gates in napi/cssom.rs, style.rs, layout.rs.
+- DocumentStore::set_text_content on a Text node skips ranges_replace_data (live ranges not moved as 'replace data' requires) and fails with InvalidParent on a Comment; only tests reach it today.
+- document_order_by_filter's mask maps CDATA sections to SHOW_TEXT (0x4) while node_type/node_iterator_step use SHOW_CDATA_SECTION (0x8); JS only passes 1 today.
+- link_mirror clear() zeroes the wrapped and pinned words but not the grouped word; safe only while grouped implies wrapped (low confidence).
+- query.rs subtree_smaller_than's doc said 'fewer than limit' but it is true at exactly limit (doc now says 'at most'); first_match and visit_matches thus differ by one in when the index pays off. Harmless heuristic.
+- serialize_node_into still recurses once per tree level (text_content no longer does); a very deep appendChild-built tree could overflow a worker's stack. Unverified.
+- Without stylo, El::checked (query/servo.rs) looks up selector_form_state twice.
+- Review nits, left as is: window_named_properties now ends the walk instead of returning InvalidParent if a node below root had no parent (unreachable under the tree invariant); element_by_id's compare_tree_order climbs about 3x depth for nested duplicate ids vs 2x before, but without the two Vec allocations per comparison.
+- Outside this area: layout/caret.rs child_index and is_inclusive_descendant duplicate document/ranges.rs child_index and is_inclusive_ancestor_of; stylo/forms.rs tree_root duplicates root_node; stylo/state.rs could iterate selector_focus by reference if selector_focus_ids returned a slice.

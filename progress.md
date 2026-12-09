@@ -988,3 +988,4 @@
 - 2026-12-09 t506 landed 68e9317..43f3a56 (/simplify test envs + lint plugin, 5 commits, +233/-245; gate pass, vueuse/mantine/preact browser ok). Follow-ups to backlog.
 - 2026-12-09 t493 landed 54e0f1b (iframe initial about:blank document complete, Chromium match; Svelte known failure removed; full WPT no lost passes).
 - 2026-12-09 t503 landed d548583..0e7b40f (/simplify runtime svg + events, +346/-593; gate pass). SVG value-parsing bugs -> t507; other follow-ups to backlog.
+- 2026-12-09 t499 landed 546a917..b772cfc (/simplify native-core document/napi/query, +553/-1160; gate + native-core jobs pass). form/select namespace check -> t509; other follow-ups to backlog.
