@@ -980,3 +980,4 @@
 - 2026-12-09 06:44 r8 (dispatcher): t492 landed (media muted no longer reflects; see result). Claimed t495.
 - 2026-12-09 06:45 r8 (dispatcher): t492 on main d3eb07a (muted is IDL state only, as Chromium 158; worker-reported). Started t495 (session_018ogydYod35L7QUUvD6zhgW). Running t493, t494, t495 (3/3); next t496 (last).
 - 2026-12-09 06:53 r8 (dispatcher): t494 landed (border shorthand serialization; see result). Claimed t496 (last queued).
+- 2026-12-09 06:53 r8 (dispatcher): t494 on main 0c51efb (native-core Stylo declarations.rs: border shorthands serialize '' when all longhands initial, cssText falls back as Chromium 158 on 30 inputs; worker-reported). Started t496 (session_018ogyda6iDTmSV1AuCSiA7P). Running t493, t495, t496 (3/3); queue then empty.
