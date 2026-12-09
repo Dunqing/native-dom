@@ -236,14 +236,6 @@ export const chromiumEditingCommands = new Set(
   ].map((command) => command.toLowerCase())
 );
 
-export function requireCommandArgument(method: string, argumentCount: number): void {
-  if (argumentCount === 0) {
-    throw new TypeError(
-      `Failed to execute '${method}' on 'Document': 1 argument required, but only 0 present.`
-    );
-  }
-}
-
 // innerWidth and innerHeight report the viewport, which the window keeps in
 // _viewportWidth and _viewportHeight. Layout, media queries and the root element's
 // client size read those, never the script-visible properties: a test may redefine

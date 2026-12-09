@@ -172,7 +172,7 @@ import {
   XML_NAMESPACE
 } from "./node-helpers.js";
 import { parseXmlIntoDocument } from "./xml-parser.js";
-import { chromiumEditingCommands, requireCommandArgument } from "../window/window-support.js";
+import { chromiumEditingCommands } from "../window/window-support.js";
 import { installNodeMixins, parentNodeMembers, Node } from "./node.js";
 import { liveElementChildren } from "../html/script-running.js";
 import { hitElements, ownedStyleSheets } from "./shadow-root.js";
@@ -1355,9 +1355,7 @@ export class Document extends Node {
 
   createTextNode(value?: unknown): Text {
     if (arguments.length === 0) {
-      throw new TypeError(
-        "Failed to execute 'createTextNode' on 'Document': 1 argument required, but only 0 present."
-      );
+      requireArguments(0, 1, "createTextNode", "Document");
     }
     if (runtimeStats.enabled) {
       recordOperation("createTextNode");
@@ -1373,9 +1371,7 @@ export class Document extends Node {
 
   createComment(value?: unknown): Comment {
     if (arguments.length === 0) {
-      throw new TypeError(
-        "Failed to execute 'createComment' on 'Document': 1 argument required, but only 0 present."
-      );
+      requireArguments(0, 1, "createComment", "Document");
     }
     if (runtimeStats.enabled) {
       recordOperation("createComment");
@@ -1390,10 +1386,8 @@ export class Document extends Node {
   }
 
   createCDATASection(data: string): CDATASection {
-    if (arguments.length < 1) {
-      throw new TypeError(
-        "Failed to execute 'createCDATASection' on 'Document': 1 argument required, but only 0 present."
-      );
+    if (arguments.length === 0) {
+      requireArguments(0, 1, "createCDATASection", "Document");
     }
     if (this.#contentType === "text/html") {
       throw new DOMException(
@@ -1416,9 +1410,7 @@ export class Document extends Node {
 
   createProcessingInstruction(target: string, data: string): ProcessingInstruction {
     if (arguments.length < 2) {
-      throw new TypeError(
-        `Failed to execute 'createProcessingInstruction' on 'Document': 2 arguments required, but only ${arguments.length} present.`
-      );
+      requireArguments(arguments.length, 2, "createProcessingInstruction", "Document");
     }
     const normalizedTarget = String(target);
     const normalizedData = String(data);
@@ -1462,9 +1454,7 @@ export class Document extends Node {
 
   createEvent(eventInterface: string): Event {
     if (arguments.length === 0) {
-      throw new TypeError(
-        "Failed to execute 'createEvent' on 'Document': 1 argument required, but only 0 present."
-      );
+      requireArguments(0, 1, "createEvent", "Document");
     }
     // Chromium's table (checked in Chromium 158): the DOM standard's legacy interface names
     // plus KeyboardEvents, TransitionEvent, DeviceMotionEvent and DeviceOrientationEvent.
@@ -1562,10 +1552,8 @@ export class Document extends Node {
    * browsing context.
    */
   static parseHTMLUnsafe(html: string): Document {
-    if (arguments.length < 1) {
-      throw new TypeError(
-        "Failed to execute 'parseHTMLUnsafe' on 'Document': 1 argument required, but only 0 present."
-      );
+    if (arguments.length === 0) {
+      requireArguments(0, 1, "parseHTMLUnsafe", "Document");
     }
     return parseHTMLUnsafeDocument(String(html), activeDocument());
   }
@@ -1657,7 +1645,7 @@ export class Document extends Node {
   // Chromium's answers, so feature checks see the commands Chrome has and then take the
   // fallback that false leads to.
   execCommand(commandId: string, showUI?: boolean, value?: string): boolean {
-    requireCommandArgument("execCommand", arguments.length);
+    requireArguments(arguments.length, 1, "execCommand", "Document");
     void showUI;
     switch (String(commandId).toLowerCase()) {
       case "inserttext":
@@ -1721,7 +1709,7 @@ export class Document extends Node {
   }
 
   queryCommandEnabled(commandId: string): boolean {
-    requireCommandArgument("queryCommandEnabled", arguments.length);
+    requireArguments(arguments.length, 1, "queryCommandEnabled", "Document");
     switch (String(commandId).toLowerCase()) {
       case "inserttext":
       case "delete":
@@ -1760,13 +1748,13 @@ export class Document extends Node {
   }
 
   queryCommandIndeterm(commandId: string): boolean {
-    requireCommandArgument("queryCommandIndeterm", arguments.length);
+    requireArguments(arguments.length, 1, "queryCommandIndeterm", "Document");
     void commandId;
     return false;
   }
 
   queryCommandState(commandId: string): boolean {
-    requireCommandArgument("queryCommandState", arguments.length);
+    requireArguments(arguments.length, 1, "queryCommandState", "Document");
     const command = String(commandId).toLowerCase();
     if (command === "stylewithcss") {
       return usesCss(this);
@@ -1775,13 +1763,13 @@ export class Document extends Node {
   }
 
   queryCommandSupported(commandId: string): boolean {
-    requireCommandArgument("queryCommandSupported", arguments.length);
+    requireArguments(arguments.length, 1, "queryCommandSupported", "Document");
     return chromiumEditingCommands.has(String(commandId).toLowerCase());
   }
 
   // Chromium gives a state command's state as "true" or "false", and formatBlock's element.
   queryCommandValue(commandId: string): string {
-    requireCommandArgument("queryCommandValue", arguments.length);
+    requireArguments(arguments.length, 1, "queryCommandValue", "Document");
     const command = String(commandId).toLowerCase();
     if (command === "formatblock") {
       return formatBlockOf(this);

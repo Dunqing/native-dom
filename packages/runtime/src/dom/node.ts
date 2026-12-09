@@ -1070,9 +1070,7 @@ export class Node extends EventTarget {
       recordOperation("replaceChild");
     }
     if (arguments.length < 2) {
-      throw new TypeError(
-        `Failed to execute 'replaceChild' on 'Node': 2 arguments required, but only ${arguments.length} present.`
-      );
+      requireArguments(arguments.length, 2, "replaceChild", "Node");
     }
     if (customElementsDefined()) {
       return withCustomElementReactions(() => this._replaceChild(newChild, oldChild));

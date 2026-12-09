@@ -113,7 +113,6 @@ import {
   PromiseRejectionEvent,
   reportException,
   reportUncaughtErrorsToHost,
-  requireArgument,
   trustedEvent,
   type WheelEventInit as RuntimeWheelEventInit
 } from "../events/event.js";
@@ -464,7 +463,12 @@ import {
   type TimerHandle,
   timerId
 } from "./host-timers.js";
-import { evaluateScriptSymbol, isThenable, nodeStream } from "../dom/node-helpers.js";
+import {
+  evaluateScriptSymbol,
+  isThenable,
+  nodeStream,
+  requireArguments
+} from "../dom/node-helpers.js";
 import {
   chromiumPseudoEltWithoutColon,
   createDocumentFragmentConstructor,
@@ -1262,7 +1266,7 @@ export class Window extends EventTarget {
 
   /** Reports `error` as an uncaught exception would be: an error event at the window. */
   reportError(error: unknown): void {
-    requireArgument(arguments.length, "reportError", "Window");
+    requireArguments(arguments.length, 1, "reportError", "Window");
     reportException(this, error);
   }
 
@@ -1462,9 +1466,7 @@ export class Window extends EventTarget {
 
   cancelAnimationFrame(id: number): void {
     if (arguments.length === 0) {
-      throw new TypeError(
-        "Failed to execute 'cancelAnimationFrame' on 'Window': 1 argument required, but only 0 present."
-      );
+      requireArguments(0, 1, "cancelAnimationFrame", "Window");
     }
     this.#animationFrames.delete(id);
     if (
