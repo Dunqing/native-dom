@@ -23,6 +23,7 @@ use style::stylesheets::{ImportRule, StylesheetLoader};
 use style::values::CssUrl;
 use style_traits::{CssStringWriter, ToCss};
 
+use super::declarations::important_before_normal;
 use super::profile::chromium::{
     chromium_rule_text, font_families_need_normalizing, may_reject_selectors,
     normalize_family_name, normalize_font_families, rejects_selectors,
@@ -102,9 +103,6 @@ fn normalize_block(block: &Arc<Locked<PropertyDeclarationBlock>>, lock: &SharedR
             .declarations()
             .iter()
             .any(font_families_need_normalizing);
-        let mut important = pdb
-            .declaration_importance_iter()
-            .map(|(_, importance)| importance.important());
         // An important declaration before a normal one, in more than two (see
         // `important_last`).
         let customs = || {
@@ -112,9 +110,8 @@ fn normalize_block(block: &Arc<Locked<PropertyDeclarationBlock>>, lock: &SharedR
                 .iter()
                 .all(|declaration| matches!(declaration, PropertyDeclaration::Custom(_)))
         };
-        let order = (pdb.len() > 2 || (pdb.len() == 2 && customs()))
-            && important.any(|i| i)
-            && important.any(|i| !i);
+        let order =
+            (pdb.len() > 2 || (pdb.len() == 2 && customs())) && important_before_normal(pdb);
         (fonts, order)
     };
     if !fonts && !order {
@@ -141,7 +138,6 @@ fn normalize_block(block: &Arc<Locked<PropertyDeclarationBlock>>, lock: &SharedR
 fn normalize_rule_blocks(rules: &[CssRule], lock: &SharedRwLock) {
     let mut blocks = Vec::new();
     let mut font_faces = Vec::new();
-    let mut lists = Vec::new();
     {
         let guard = lock.read();
         let mut stack: Vec<CssRule> = rules.to_vec();
@@ -159,10 +155,7 @@ fn normalize_rule_blocks(rules: &[CssRule], lock: &SharedRwLock) {
                 _ => {}
             }
             if let Some(children) = child_rules(&rule, &guard) {
-                lists.push(children);
-            }
-            for list in lists.drain(..) {
-                stack.extend(list.read_with(&guard).0.iter().cloned());
+                stack.extend(children.read_with(&guard).0.iter().cloned());
             }
         }
     }
@@ -279,6 +272,12 @@ fn cache() -> std::sync::MutexGuard<'static, ContentsCache> {
 }
 
 impl ContentsCache {
+    /// Advances the clock for a lookup and returns its stamp.
+    fn tick(&mut self) -> u64 {
+        self.clock += 1;
+        self.clock
+    }
+
     fn evict_unused(&mut self) {
         self.added_since_evict = 0;
         let mut unused: Vec<(u64, usize)> = self
@@ -427,8 +426,7 @@ fn contents_for(css: &str, lock: &SharedRwLock) -> (Arc<StylesheetContents>, Rul
     let setting = usize::from(super::media::media_settings());
     {
         let mut cache = cache();
-        cache.clock += 1;
-        let clock = cache.clock;
+        let clock = cache.tick();
         if let Some(entry) = cache.entries[setting].get_mut(css) {
             entry.used = clock;
             return (entry.contents.clone(), entry.flags, true);
@@ -450,8 +448,7 @@ fn contents_for(css: &str, lock: &SharedRwLock) -> (Arc<StylesheetContents>, Rul
         )
     };
     let mut cache = cache();
-    cache.clock += 1;
-    let clock = cache.clock;
+    let clock = cache.tick();
     let entry = cache.entries[setting]
         .entry(css.into())
         .or_insert(CachedContents {
@@ -491,17 +488,7 @@ impl StylesheetLoader for ImportLoader {
         layer: ImportLayer,
     ) -> Arc<Locked<ImportRule>> {
         let sheet = Stylesheet {
-            contents: lock.wrap(StylesheetContents::from_str(
-                "",
-                url_data(),
-                Origin::Author,
-                lock,
-                None,
-                None,
-                QuirksMode::NoQuirks,
-                AllowImportRules::No,
-                None,
-            )),
+            contents: lock.wrap(parse_contents("", url_data(), lock)),
             shared_lock: lock.clone(),
             media,
             disabled: Default::default(),
@@ -912,18 +899,16 @@ impl CssomSheet {
                 .shared_contents
                 .replace(shared.then(|| self.sheet.clone()));
             self.state.handed_out.take();
+            // The flags of an imported sheet are the importing sheet's too, so they only
+            // ever turn on.
+            self.state.has_relative_selectors.set(false);
+            self.state.may_animate.set(false);
         }
         {
             let mut guard = self.lock().write();
             *self.sheet.contents.write_with(&mut guard) = contents;
         }
         self.unsegment();
-        if !self.imported {
-            // The flags of an imported sheet are the importing sheet's too, so they only
-            // ever turn on.
-            self.state.has_relative_selectors.set(false);
-            self.state.may_animate.set(false);
-        }
         self.state.note(flags);
         self.state.bump();
     }
@@ -1269,7 +1254,8 @@ impl CssomSheet {
             let rules = CssRules::new(Vec::new(), &lock);
             style.write_with(&mut lock.write()).rules = Some(rules);
         }
-        let rule = {
+        let may_reject = may_reject_selectors(text);
+        let (rules, rule) = {
             let guard = lock.read();
             let (rules, containing, relative) = self
                 .list_at(path, &guard)
@@ -1288,21 +1274,20 @@ impl CssomSheet {
                     AllowImportRules::Yes,
                 )
                 .map_err(MutateError::from)?;
-            if may_reject_selectors(text) {
-                let rejected = |rule: &CssRule| matches!(rule, CssRule::Style(style) if rejects_selectors(&style.read_with(&guard).selectors));
-                if rejected(&rule) {
-                    return Err(MutateError::Syntax);
-                }
+            if may_reject
+                && matches!(&rule, CssRule::Style(style) if rejects_selectors(&style.read_with(&guard).selectors))
+            {
+                return Err(MutateError::Syntax);
             }
             (rules, rule)
         };
-        if may_reject_selectors(text) {
-            let children = child_rules(&rule.1, &lock.read());
+        if may_reject {
+            // A statement of its own, so the read guard is gone before the write below.
+            let children = child_rules(&rule, &lock.read());
             if let Some(children) = children {
                 drop_rejected_style_rules(&children, &lock);
             }
         }
-        let (rules, rule) = rule;
         normalize_rule_blocks(std::slice::from_ref(&rule), &lock);
         self.state.note(RuleFlags::of(
             text,

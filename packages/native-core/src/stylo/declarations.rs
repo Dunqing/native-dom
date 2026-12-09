@@ -106,28 +106,28 @@ pub(super) fn canonical_value(name: &str, text: &str) -> Option<String> {
         return None;
     };
     let mut scratch = SourcePropertyDeclaration::default();
-    parse_one_declaration_into(
-        &mut scratch,
-        PropertyId::NonCustom(id.as_longhand()?.into()),
-        text,
-        Origin::Author,
-        &url_data(),
-        None,
-        ParsingMode::DEFAULT,
-        QuirksMode::NoQuirks,
-        CssRuleType::Style,
-    )
-    .ok()?;
+    let longhand = PropertyId::NonCustom(id.as_longhand()?.into());
+    parse_value_into(&mut scratch, longhand, text, &url_data()).then_some(())?;
     let mut css = CssStringWriter::new();
     scratch.declarations.first()?.to_css(&mut css).ok()?;
     Some(css)
 }
 
 fn parses_as(longhand: LonghandId, text: &str, url: &UrlExtraData) -> bool {
-    let mut scratch = SourcePropertyDeclaration::default();
+    let id = PropertyId::NonCustom(longhand.into());
+    parse_value_into(&mut SourcePropertyDeclaration::default(), id, text, url)
+}
+
+/// Parses `text` as an author-origin value of `id` in a style rule into `source`.
+fn parse_value_into(
+    source: &mut SourcePropertyDeclaration,
+    id: PropertyId,
+    text: &str,
+    url: &UrlExtraData,
+) -> bool {
     parse_one_declaration_into(
-        &mut scratch,
-        PropertyId::NonCustom(longhand.into()),
+        source,
+        id,
         text,
         Origin::Author,
         url,
@@ -393,14 +393,7 @@ fn serialize_without_shorthands(
 /// of different properties (custom properties are all one there) keep their order; its
 /// `cssText` setter would reorder those too.
 pub(super) fn important_last(block: &mut PropertyDeclarationBlock, parsed: usize) {
-    if parsed <= 2 {
-        return;
-    }
-    let mut important = block
-        .declaration_importance_iter()
-        .map(|(_, importance)| importance.important());
-    // Only when an important declaration comes before a normal one.
-    if !important.any(|i| i) || !important.any(|i| !i) {
+    if parsed <= 2 || !important_before_normal(block) {
         return;
     }
     let mut ordered = PropertyDeclarationBlock::new();
@@ -412,6 +405,23 @@ pub(super) fn important_last(block: &mut PropertyDeclarationBlock, parsed: usize
         }
     }
     *block = ordered;
+}
+
+/// `css` with the first `name: stylo` declaration reading `name: chromium`.
+fn replace_value(css: String, name: &str, stylo: &str, chromium: &str) -> String {
+    css.replacen(
+        &format!("{name}: {stylo}"),
+        &format!("{name}: {chromium}"),
+        1,
+    )
+}
+
+/// Whether an important declaration of `block` comes before a normal one.
+pub(super) fn important_before_normal(block: &PropertyDeclarationBlock) -> bool {
+    let mut important = block
+        .declaration_importance_iter()
+        .map(|(_, importance)| importance.important());
+    important.any(|i| i) && important.any(|i| !i)
 }
 
 /// The outcome of `set_property`.
@@ -545,41 +555,35 @@ impl Declarations {
         if let Ok(shorthand) = property.as_shorthand() {
             sort_longhands_like_chromium(shorthand, &mut source.declarations);
         }
-        if source.declarations.iter().any(|declaration| {
-            matches!(
-                declaration.id(),
-                PropertyDeclarationId::Longhand(
-                    LonghandId::OutlineColor | LonghandId::OutlineStyle | LonghandId::OutlineWidth
-                )
-            )
-        }) {
-            self.outline_from_source = true;
-        }
+        let (mut sets_origin, mut sets_duration) = (false, false);
         for declaration in source.declarations.iter() {
-            match declaration.id() {
-                PropertyDeclarationId::Longhand(LonghandId::Transform) => {
+            let PropertyDeclarationId::Longhand(longhand) = declaration.id() else {
+                continue;
+            };
+            match longhand {
+                LonghandId::OutlineColor | LonghandId::OutlineStyle | LonghandId::OutlineWidth => {
+                    self.outline_from_source = true;
+                }
+                LonghandId::Transform => {
                     self.transform_arguments = transform_two_arguments(value);
                 }
-                PropertyDeclarationId::Longhand(LonghandId::StrokeWidth) => {
+                LonghandId::StrokeWidth => {
                     self.unitless = (self.unitless & !1) | (unitless_items(value) & 1);
                 }
-                PropertyDeclarationId::Longhand(LonghandId::StrokeDashoffset) => {
+                LonghandId::StrokeDashoffset => {
                     self.unitless = (self.unitless & !2) | ((unitless_items(value) & 1) << 1);
                 }
-                PropertyDeclarationId::Longhand(LonghandId::StrokeDasharray) => {
+                LonghandId::StrokeDasharray => {
                     self.unitless = (self.unitless & 3) | (unitless_items(value) << 2);
                 }
+                LonghandId::TransformOrigin => sets_origin = true,
+                LonghandId::AnimationDuration => sets_duration = true,
                 _ => {}
             }
         }
-        if source.declarations.iter().any(|declaration| {
-            declaration.id() == PropertyDeclarationId::Longhand(LonghandId::TransformOrigin)
-        }) {
+        if sets_origin {
             self.origin_without_depth = components(value).is_some_and(|c| c.len() < 3);
         }
-        let sets_duration = source.declarations.iter().any(|declaration| {
-            declaration.id() == PropertyDeclarationId::Longhand(LonghandId::AnimationDuration)
-        });
         if sets_duration {
             self.auto_durations = match property.as_shorthand() {
                 Ok(ShorthandId::Animation) => {
@@ -651,6 +655,12 @@ impl Declarations {
         self.block
     }
 
+    /// `css` with the declaration of `id` in Stylo's form replaced by `chromium`.
+    fn replace_stylo_value(&self, css: String, id: NonCustomPropertyId, chromium: &str) -> String {
+        let stylo = self.stylo_value(&PropertyId::NonCustom(id));
+        replace_value(css, id.name(), &stylo, chromium)
+    }
+
     pub fn css_text(&self) -> String {
         let mut css = CssStringWriter::new();
         if !serialize_without_shorthands(self.block(), &mut css) {
@@ -659,11 +669,7 @@ impl Declarations {
         let stylo = self.stylo_value(&PropertyId::NonCustom(ShorthandId::Animation.into()));
         if !stylo.is_empty() {
             if let Some(chromium) = self.chromium_animation() {
-                css = css.replacen(
-                    &format!("animation: {stylo}"),
-                    &format!("animation: {chromium}"),
-                    1,
-                );
+                css = replace_value(css, "animation", &stylo, &chromium);
             }
         }
         if self.transform_arguments != 0 || self.unitless != 0 {
@@ -674,40 +680,18 @@ impl Declarations {
                 LonghandId::StrokeDasharray,
             ] {
                 if let Some(chromium) = self.chromium_source_form(longhand) {
-                    let name = longhand.name();
-                    let stylo = self.stylo_value(&PropertyId::NonCustom(longhand.into()));
-                    css = css.replacen(
-                        &format!("{name}: {stylo}"),
-                        &format!("{name}: {chromium}"),
-                        1,
-                    );
+                    css = self.replace_stylo_value(css, longhand.into(), &chromium);
                 }
             }
         }
         if let Some(origin) = self.transform_origin_without_depth() {
-            let stylo =
-                self.stylo_value(&PropertyId::NonCustom(LonghandId::TransformOrigin.into()));
-            css = css.replacen(
-                &format!("transform-origin: {stylo}"),
-                &format!("transform-origin: {origin}"),
-                1,
-            );
+            css = self.replace_stylo_value(css, LonghandId::TransformOrigin.into(), &origin);
         }
         if let Some(outline) = self.chromium_outline() {
-            let stylo = self.stylo_value(&PropertyId::NonCustom(ShorthandId::Outline.into()));
-            css = css.replacen(
-                &format!("outline: {stylo}"),
-                &format!("outline: {outline}"),
-                1,
-            );
+            css = self.replace_stylo_value(css, ShorthandId::Outline.into(), &outline);
         }
         if let Some(emphasis) = self.chromium_text_emphasis() {
-            let stylo = self.stylo_value(&PropertyId::NonCustom(ShorthandId::TextEmphasis.into()));
-            css = css.replacen(
-                &format!("text-emphasis: {stylo}"),
-                &format!("text-emphasis: {emphasis}"),
-                1,
-            );
+            css = self.replace_stylo_value(css, ShorthandId::TextEmphasis.into(), &emphasis);
         }
         if super::profile::is_chromium() && css.contains("border") {
             css = self.chromium_border_fallback(css);
@@ -718,26 +702,32 @@ impl Declarations {
         super::uncarry_unsupported(css)
     }
 
+    /// Whether a shorthand set `longhand` implicitly and the block still holds it.
+    fn is_implicit(&self, longhand: LonghandId) -> bool {
+        self.implicit.contains(&longhand)
+            && self
+                .block()
+                .contains(PropertyDeclarationId::Longhand(longhand))
+    }
+
     /// Serialized declarations with the longhands a shorthand set implicitly reading
     /// `initial`, as in Chromium: those serialized on their own because the shorthand is
     /// incomplete, and shorthands of only such longhands (`background-position`).
     fn implicit_as_initial(&self, css: String) -> String {
-        let implicit = |longhand: LonghandId| {
-            self.implicit.contains(&longhand)
-                && self
-                    .block()
-                    .contains(PropertyDeclarationId::Longhand(longhand))
-        };
         let reads_initial = |name: &str| {
             self.implicit
                 .iter()
-                .any(|longhand| longhand.name() == name && implicit(*longhand))
+                .any(|longhand| longhand.name() == name && self.is_implicit(*longhand))
                 || self
                     .implicit
                     .iter()
                     .flat_map(|longhand| longhand.shorthands())
                     .find(|shorthand| shorthand.name() == name)
-                    .is_some_and(|shorthand| shorthand.longhands().all(implicit))
+                    .is_some_and(|shorthand| {
+                        shorthand
+                            .longhands()
+                            .all(|longhand| self.is_implicit(longhand))
+                    })
         };
         rewrite_declarations(css, |name, _, priority| {
             reads_initial(name).then(|| format!("{name}: initial{priority}"))
@@ -983,15 +973,11 @@ impl Declarations {
             }
         }
         if let PropertyId::NonCustom(non_custom) = &id {
-            let implicit = |longhand: LonghandId| {
-                self.implicit.contains(&longhand)
-                    && self
-                        .block()
-                        .contains(PropertyDeclarationId::Longhand(longhand))
-            };
             let all_implicit = match (non_custom.as_longhand(), non_custom.as_shorthand()) {
-                (Some(longhand), _) => implicit(longhand),
-                (None, Some(shorthand)) => shorthand.longhands().all(implicit),
+                (Some(longhand), _) => self.is_implicit(longhand),
+                (None, Some(shorthand)) => shorthand
+                    .longhands()
+                    .all(|longhand| self.is_implicit(longhand)),
                 (None, None) => false,
             };
             if all_implicit {
@@ -1002,50 +988,25 @@ impl Declarations {
         if value.is_empty() {
             return value;
         }
-        match &id {
-            PropertyId::NonCustom(non_custom)
-                if non_custom.as_shorthand() == Some(ShorthandId::Animation) =>
-            {
-                self.chromium_animation().unwrap_or(value)
-            }
-            PropertyId::NonCustom(non_custom)
-                if non_custom.as_longhand() == Some(LonghandId::AnimationDuration) =>
-            {
-                self.chromium_animation_durations()
-                    .map_or(value, |durations| durations.join(", "))
-            }
-            PropertyId::NonCustom(non_custom)
-                if non_custom.as_longhand() == Some(LonghandId::TransformOrigin) =>
-            {
-                self.transform_origin_without_depth().unwrap_or(value)
-            }
-            PropertyId::NonCustom(non_custom)
-                if non_custom
-                    .as_longhand()
-                    .is_some_and(|longhand| self.chromium_source_form(longhand).is_some()) =>
-            {
-                non_custom
-                    .as_longhand()
-                    .and_then(|longhand| self.chromium_source_form(longhand))
-                    .unwrap_or(value)
-            }
-            PropertyId::NonCustom(non_custom)
-                if non_custom.as_shorthand() == Some(ShorthandId::Outline) =>
-            {
-                self.chromium_outline().unwrap_or(value)
-            }
-            PropertyId::NonCustom(non_custom)
-                if non_custom.as_shorthand() == Some(ShorthandId::TextEmphasis) =>
-            {
-                self.chromium_text_emphasis().unwrap_or(value)
-            }
-            PropertyId::NonCustom(non_custom)
-                if non_custom
-                    .as_shorthand()
-                    .is_some_and(|shorthand| self.chromium_omits_border(shorthand, &value)) =>
-            {
-                String::new()
-            }
+        let PropertyId::NonCustom(non_custom) = &id else {
+            return value;
+        };
+        if let Some(longhand) = non_custom.as_longhand() {
+            return match longhand {
+                LonghandId::AnimationDuration => self
+                    .chromium_animation_durations()
+                    .map_or(value, |durations| durations.join(", ")),
+                LonghandId::TransformOrigin => {
+                    self.transform_origin_without_depth().unwrap_or(value)
+                }
+                _ => self.chromium_source_form(longhand).unwrap_or(value),
+            };
+        }
+        match non_custom.as_shorthand() {
+            Some(ShorthandId::Animation) => self.chromium_animation().unwrap_or(value),
+            Some(ShorthandId::Outline) => self.chromium_outline().unwrap_or(value),
+            Some(ShorthandId::TextEmphasis) => self.chromium_text_emphasis().unwrap_or(value),
+            Some(shorthand) if self.chromium_omits_border(shorthand, &value) => String::new(),
             _ => value,
         }
     }
@@ -1144,19 +1105,7 @@ impl Declarations {
         };
         let url = url_data();
         let mut source = SourcePropertyDeclaration::default();
-        if parse_one_declaration_into(
-            &mut source,
-            id.clone(),
-            value,
-            Origin::Author,
-            &url,
-            None,
-            ParsingMode::DEFAULT,
-            QuirksMode::NoQuirks,
-            CssRuleType::Style,
-        )
-        .is_err()
-        {
+        if !parse_value_into(&mut source, id.clone(), value, &url) {
             return SetResult::Invalid;
         }
         self.materialize();
