@@ -1,12 +1,14 @@
 {
   "id": "t522",
-  "status": "todo",
-  "attempts": 0,
+  "status": "running",
+  "attempts": 1,
   "depends_on": [],
   "files": [
     "packages/native-core/src/document/",
     "packages/native-core/src/napi/",
     "packages/runtime/src/window/ (named properties)"
   ],
-  "brief": "Standing fix approval (12-03); a regression (no regressions rule). Found by t509 (results/t509-a1.json follow_ups[0]): WPT regression predating this task (same 5 lost on b772cfc without this change and on the fix): named-access-on-the-window-object changing.html (2: 'Changing an attribute must update the named properties (id)/(name)', assert_false expected false got true), removing.html (1: 'Removing an element must update the named properties'), id-non-html-elements.html (2: SVG img not kept exposed by name; named access for a non-HTML element updated on insert/change/remove). pass-counts.json records them as passing, so window named-property updates on attribute change/removal broke before b772cfc (t499's 316fc06 'share the attribute-write notifications' is a candidate). Bisect and fix. Bisect on main between the last known-good commit (pass-counts.json's record; try 0c51efb, before the /simplify batch) and b772cfc with those WPT files, find the commit, fix the cause with regression tests (runtime tests for named-property updates on attribute change/removal and for non-HTML elements). Then run the WPT folders the /simplify batch could have touched (html/browsers, dom/nodes, html/semantics/forms) to catch any other lost passes from today's refactors, and fix or list them. Checks: full gate plus native-core jobs; /code-review medium. Land on main yourself; commit as Dunqing."
+  "brief": "Standing fix approval (12-03); a regression (no regressions rule). Found by t509 (results/t509-a1.json follow_ups[0]): WPT regression predating this task (same 5 lost on b772cfc without this change and on the fix): named-access-on-the-window-object changing.html (2: 'Changing an attribute must update the named properties (id)/(name)', assert_false expected false got true), removing.html (1: 'Removing an element must update the named properties'), id-non-html-elements.html (2: SVG img not kept exposed by name; named access for a non-HTML element updated on insert/change/remove). pass-counts.json records them as passing, so window named-property updates on attribute change/removal broke before b772cfc (t499's 316fc06 'share the attribute-write notifications' is a candidate). Bisect and fix. Bisect on main between the last known-good commit (pass-counts.json's record; try 0c51efb, before the /simplify batch) and b772cfc with those WPT files, find the commit, fix the cause with regression tests (runtime tests for named-property updates on attribute change/removal and for non-HTML elements). Then run the WPT folders the /simplify batch could have touched (html/browsers, dom/nodes, html/semantics/forms) to catch any other lost passes from today's refactors, and fix or list them. Checks: full gate plus native-core jobs; /code-review medium. Land on main yourself; commit as Dunqing.",
+  "session": "session_018ogydaN9QHqmU8fHtvsr7K",
+  "wip_branch": "wip/perf-2-t522"
 }
