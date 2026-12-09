@@ -485,3 +485,7 @@ Ratio Chromium/native-dom (below 1 = native-dom slower): Preact 0.75 (0.82 at 13
 ## From t511 (Stylo bugs), 2026-12-09
 
 - control_css_animation (css_animations.rs) keys the animation set by slot index (OpaqueNode(index+1)) without checking the generation; harmless while the runtime only passes live wrapper ids, but a stale id would reach the slot's next node's set.
+
+## From t509, 2026-12-09
+
+- collect_select_options (native-core) does not stop at an hr while ownerSelectOf and stylo option_select do (select > hr > option built via DOM): check Chromium and align.

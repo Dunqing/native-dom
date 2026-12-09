@@ -1000,3 +1000,4 @@
 - 2026-12-09 t495 landed df03343 (list-box select options get layout rows, Chromium 158 match). No follow-ups. Unblocks t498.
 - 2026-12-09 t519 landed ef24fe7 (docs:links in CI workspace job and gate). t508 extra: bccc775 (docs on slower migrated suites). t520 filed (benchmark re-measure after the queue drains).
 - 2026-12-09 t511 landed f93ffb7, d6af015, 56f79b1 (non-ASCII transform panic, shadow may_animate after in-place edit, option text skips script). Follow-up to backlog.
+- 2026-12-09 t509 landed cad9462 (only HTML form/option/select/label/datalist count, Chromium 158 match). Found a WPT regression from a /simplify commit -> t522; document.forms etc. matching SVG -> t523; select>hr to backlog.

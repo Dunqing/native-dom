@@ -1,0 +1,12 @@
+{
+  "id": "t523",
+  "status": "todo",
+  "attempts": 0,
+  "depends_on": [
+    "t513"
+  ],
+  "files": [
+    "packages/runtime/src/dom/document.ts"
+  ],
+  "brief": "Standing fix approval (12-03). Chromium-verified by t509 (results/t509-a1.json follow_ups[1]): document.forms/images/scripts/embeds/links/anchors (runtime dom/document.ts #selectorCollection) use type selectors, which match SVG elements of the same local name: with svg form/img/script/embed/a[href][name] in body, native-dom gives 1 each, Chromium 158 gives 0 each. Needs an HTML-namespace filter (native side or a collection filter). Fix following Chromium (HTML namespace only) without slowing the collections' hot path (screen before/after), regression tests. Checks: full gate; WPT for the folders reached; happy-dom upstream; /code-review medium. Land on main yourself; commit as Dunqing."
+}
