@@ -1,0 +1,20 @@
+{
+  "id": "t520a-s2",
+  "attempt": 1,
+  "status": "done",
+  "data_branch": "wip/perf-2-t520a-s2",
+  "data_head": "8e9d798",
+  "commit": "2ea2d75 + research/t520a/scripts/harness.patch",
+  "binding_md5": {
+    "a": "03e5d83c7536f536b847d1c309b81e95",
+    "b": "03e5d83c7536f536b847d1c309b81e95"
+  },
+  "binding_build": "release, --features layout",
+  "machine": { "nproc": 4, "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz" },
+  "suites": {
+    "tiptap": "ok",
+    "directus": "ok",
+    "chatwoot": "ok",
+    "element-web": "warm and aa r1 ok; main r1 exit 1 on both tries (jsdom side: failed=3 accepted=1 of 8448, messages.test.ts attachUrlPreviews and WebPlatform favicon); kept as main-r1.json.try1/.try2, native-dom sides exitCode 0"
+  }
+}
