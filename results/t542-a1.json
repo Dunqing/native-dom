@@ -1,0 +1,13 @@
+{
+  "task": "t542",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "251ebfe",
+  "gate": "full gate passed on 251ebfe (cargo fmt, check, docs:links, typecheck, build, test, pack:js:check, test:consumer, release:packages:pack, layout build + package tests: vp run 6/6); /code-review medium: 6 nits, 5 fixed (stale browser-mode wording in nativeDomBrowser() JSDoc, vitest README and defaults.md; file-listed projects now told nativeDom({ youngGeneration: true }); upgrade note; configureVitest default-off test), one kept on purpose (explicit youngGeneration: false in the base-ui-solid bench config and test fixtures, so older installs in an A/B run the same config).",
+  "summary": "nativeDom()'s youngGeneration now defaults to false everywhere; true keeps the old behavior. Files: packages/vitest/src/config.ts (default and docs), config.test.ts (opt-in tests, default-off for config and configureVitest), browser/index.ts (JSDoc only), packages/vitest/README.md (Young generation as an opt-in for heavy startup GC, Node numbers from f093fc7 plus browser-mode numbers from t517/t518, upgrade note; browser reuse examples drop youngGeneration: false), README.md (quick start without the plugin; option list), docs/options.md, docs/migration.md (Speed settings, If the suite is slower, Reused workers), docs/design/defaults.md (new 'Young generation' section recording the decision; browser-mode bullet), docs/design/vitest-integration.md (moved from 'sets by default' to 'recommends'), docs/design/performance.md, benchmarks/browser-mode-configs/base-ui-solid/vitest.package.config.mts (comment). Nothing measured.",
+  "follow_ups": [
+    "Release notes for the next release must call out the breaking default: a bare nativeDom() no longer adds the semi-space flags; add youngGeneration: true to keep them. There is no CHANGELOG file to put it in now.",
+    "The explicit youngGeneration: false in packages/vitest/src/browser/index.test.ts and fixtures/reuse is now redundant; left untouched (t537's area) and harmless."
+  ],
+  "wip_branch": "wip/perf-2-t542"
+}
