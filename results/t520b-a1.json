@@ -1,0 +1,25 @@
+{
+  "task": "t520b",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "59b7b5d",
+  "gate": "Docs-only change: pnpm -w fmt and pnpm -w docs:links passed on the README edit; rebased onto 8578eee (t520c's WPT line, no overlap) and pushed to main as 59b7b5d (author and committer Dunqing).",
+  "summary": {
+    "setup": "Measured commit 2ea2d75 with a release --features layout binding (md5 03e5d83c7536f536b847d1c309b81e95), two bench:real:install copies ndA and ndB (the A/A control) and the 7 bench:real:setup checkouts at their pins. Chromium 158.0.8127.88 headless shell (Playwright), 4-vCPU container, Node 22.23.5, default isolation on every side, no reuseWorkers. Each run's wall time and peak PSS (whole process tree, Chromium included) were sampled every 250 ms. Values are medians of the rounds. Chromium/native-dom above 1 means native-dom is faster.",
+    "whole_project": "Default workers, warmup + 4 rotating rounds (8 for preact, bootstrap, umbraco-ui, vueuse). Chromium/native-dom ndA (ndB): base-ui-solid 0.99 (0.97), bits-ui 1.71 (1.66), Bootstrap 1.22 (1.24), Preact 0.73 (0.75), Umbraco.UI 0.79 (0.80), Vuetify 0.96 (0.97), VueUse 0.91 (0.88). Wall ndA / Chromium: 170.2/168.1, 26.5/45.2, 12.3/15.1, 9.2/6.7, 12.5/9.9, 107.8/103.9, 16.3/14.8 s. Peak PSS MB ndA / Chromium: 2265/3152, 1551/2871, 479/1156, 601/1126, 591/1472, 2324/4299, 630/1600 (0.39-0.72 of Chromium). Passed native / Chromium: 10163 / 10164-10166 of 10644; 1609-1610 / 1615-1618 of 1620 (no retries; Chromium flaky); 1657 / 1664 of 1664 (collapse.spec.js left out in both modes); 1485 / 1486 of 1497; 1122 / 1122 of 1122; 1432-1433 / 1461 of 1491; 749 / 759 of 766. A/A wall spread at most 3.2% (VueUse).",
+    "both_pass_list": "Files that passed in every whole-project run of all 3 sides (15 runs), --maxWorkers=4, warmup + 5 rounds. Files in the list: base-ui-solid 415/431, bits-ui 45/55, Bootstrap 39/43, Preact 105/105, Umbraco.UI 87/87, Vuetify 83/103, VueUse 89/92. Chromium/native-dom ndA (ndB): 0.99 (1.00), 1.76 (1.84), 1.14 (1.14), 0.83 (0.82), 0.83 (0.83), 1.18 (1.23), 0.99 (0.98). Wall ndA / Chromium: 136.3/135.1, 24.2/42.7, 8.0/9.2, 8.5/7.1, 11.4/9.5, 29.3/34.5, 12.1/12.0 s. Peak PSS MB: 2153/3281, 1384/2247, 544/1175, 667/1190, 661/1598, 1046/2501, 456/1699 (0.27-0.66 of Chromium). Every native run passed every listed test (9697, 1271, 1529, 1485, 1122, 688, 738); Chromium skips 3 more of base-ui-solid's and passes 1 more of Preact's. A/A wall spread at most 4.4% (Vuetify). Vuetify's Chromium round 5 ended with 'close timed out' and no report and is left out (same median).",
+    "reference_criteria": "Reference only (t520 says these are not a gate). 'No project below 0.9 of Chromium speed': not met by Preact (whole 0.73, list 0.83) and Umbraco.UI (whole 0.79, list 0.83). VueUse whole is borderline at 0.91 (A/A 0.88). base-ui-solid (0.99) and Vuetify (0.96 whole) are near parity; bits-ui, Bootstrap and the Vuetify list are faster. 'Memory below Chromium': met by every project in both tables (0.27-0.72).",
+    "readme": "README 'Browser mode' rewritten with both tables measured at 2ea2d75, the build, the method and a link to research/browser-mode/data/2026-12-09-t520b-browser-2ea2d75 (research branch 613e2fe: summaries, bm.jsonl, file lists, scripts). It names no earlier version. The 134257f footnotes and the reused-workers 1.8-2.0x sentence are dropped (default isolation only). The shared 'Measured at 134257f' paragraph above the tables is t520a's and stays as it is; the Browser mode paragraph names its own commit."
+  },
+  "follow_ups": [
+    "Preact (0.73 whole) and Umbraco.UI (0.79) are the slowest against Chromium. Both are short-file projects where per-file environment cost dominates (t516: about 40-50 ms per file; t517: loadRuntime 31 ms/file on Umbraco.UI), so t533/t539-style per-file load work is the lever there, not DOM speed.",
+    "packages/bench/README.md ('Browser-mode suites') still says the latest numbers are in the 134257f shared baseline and points to the research branch's rotating scripts. It is outside t520b's file area; the t520b scripts (scripts/bm.sh, bothpass.cjs, summ.cjs, mem-run.mjs on the research branch) could replace that pointer.",
+    "The README's shared 'Measured at 134257f' paragraph above the tables is t520a's to update. Until it lands, the page has two measurement commits, each section naming its own."
+  ],
+  "gotchas": [
+    "Peak PSS differs between two installs of one build by up to 125 MB (Umbraco.UI whole: 591 vs 466 MB; list: 661 vs 576) in every round, consistent with the install-variance note in AGENTS.md. Report the A/A pair next to PSS.",
+    "Vitest's CLI file filters are substring matches; scripts/bothpass.cjs warns when a listed path is a substring of a file left out (none here).",
+    "Short projects (Preact about 9 s) showed a 7% A/A spread over 4 rounds that fell to 1.7% over 8; give runs under about 15 s at least 8 rounds."
+  ],
+  "wip_branch": "wip/perf-2-t520b (scripts, NOTES.md, gzipped logs and JSON reports, bm.jsonl, summaries; tip fa84f4c). Research branch: research/browser-mode/data/2026-12-09-t520b-browser-2ea2d75 (613e2fe)."
+}
