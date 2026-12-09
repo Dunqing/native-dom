@@ -86,6 +86,10 @@ export interface StyloBinding {
   // `pseudo` names a pseudo-element of the element, as getComputedStyle's pseudoElt does.
   styloComputedValue(id: number, property: string, version: number, pseudo?: string): string | null;
   styloComputedAll(id: number, version: number, pseudo?: string): string[] | null;
+  // An SVG length attribute's value (a CSS length, percentage, number or math function of
+  // them) in CSS pixels, resolved against the element's computed style; percentages
+  // against `basis`. Null when the element has no style or the text isn't a length.
+  styloResolveLength(id: number, version: number, text: string, basis: number): number | null;
   // styloComputedValue for several properties, named with spaces between them: their
   // values in order, separated by NUL.
   styloComputedValues(
@@ -141,13 +145,18 @@ export interface StyloBinding {
   // (commitStyles()): null when the element has no style.
   styloWebEffectValues(id: number, effect: number, version: number): string | null;
 }
+// native-core's styloSerializeSvgLength (see serializeStyleLength).
+let serializeSvgLength: (text: string) => string | null = () => null;
+
 {
-  const { StyloDeclarations, StyloStyleSheet, styloSupports } = nativeCore as unknown as {
-    StyloDeclarations?: new () => NativeDeclarations;
-    StyloStyleSheet?: new (css: string) => NativeStyleSheet;
-    styloSupports?: (conditionOrProperty: string, value?: string) => boolean;
-  };
-  if (!StyloDeclarations || !StyloStyleSheet || !styloSupports) {
+  const { StyloDeclarations, StyloStyleSheet, styloSupports, styloSerializeSvgLength } =
+    nativeCore as unknown as {
+      StyloDeclarations?: new () => NativeDeclarations;
+      StyloStyleSheet?: new (css: string) => NativeStyleSheet;
+      styloSupports?: (conditionOrProperty: string, value?: string) => boolean;
+      styloSerializeSvgLength?: (text: string) => string | null;
+    };
+  if (!StyloDeclarations || !StyloStyleSheet || !styloSupports || !styloSerializeSvgLength) {
     throw new Error("@native-dom/native-core was built without the stylo feature");
   }
   // A changed value can change a text control's laid-out size (field-sizing: content),
@@ -159,6 +168,30 @@ export interface StyloBinding {
   setScriptAnimationHost(scriptAnimationHost(() => new StyloDeclarations()));
   enableStyloStyleSheets(() => new StyloStyleSheet(""));
   enableStyloSupports(styloSupports);
+  serializeSvgLength = styloSerializeSvgLength;
+}
+
+/**
+ * An SVG length attribute's math function (`calc()`, `min()`, ...) as Stylo serializes the
+ * specified value, simplified (`calc(10px + 5px)` as `calc(15px)`); null when `text` isn't a
+ * length, percentage or number.
+ */
+export function serializeStyleLength(text: string): string | null {
+  return serializeSvgLength(text);
+}
+
+/**
+ * An SVG length attribute's value in CSS pixels, resolved by Stylo against the element's
+ * computed style as getComputedStyle's lengths are (font-relative units against its font,
+ * rem against the root's, viewport units against the viewport, calc()); percentages
+ * against `basis`. Null when the element has no computed style (outside a document) or
+ * `text` isn't a length.
+ */
+export function resolveStyleLength(element: Element, text: string, basis: number): number | null {
+  const style = computedStyleFor(element);
+  return style instanceof StyloComputedStyle
+    ? style._styloNative.styloResolveLength(style._styloId, style._styloVersion, text, basis)
+    : null;
 }
 
 /**

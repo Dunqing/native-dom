@@ -1,6 +1,10 @@
 import { getAttributeOf, setAttributeOf } from "../attribute-access.js";
 import { assertIllegalConstructor, ILLEGAL_CONSTRUCTOR_SYMBOL } from "../internal-symbols.js";
 import { isObjectPrototypeMethod } from "../collections.js";
+import { DOMException } from "../errors.js";
+import type { Element } from "../index.js";
+import { serializeStyleLength } from "../layout/rendering.js";
+import { resolveLength, type LengthAxis } from "./geometry.js";
 
 export type AttributeHost = {
   addEventListener?(type: string, listener: (event: unknown) => void): void;
@@ -22,7 +26,15 @@ export type AttributeAccess = {
   setAttribute?: (value: string) => void;
   readOnly?: boolean;
   defaultValue?: number | string;
+  /** For lengths: what relative lengths resolve against (see `LengthContext`). */
+  lengthContext?: LengthContext;
 };
+
+/**
+ * What an attribute's SVGLength resolves relative lengths against, as Chromium's
+ * SVGLengthContext does: its element, and the viewport dimension percentages take.
+ */
+export type LengthContext = { element: Element; axis: LengthAxis };
 
 const SVG_LENGTH_UNITS = new Map<string, number>([
   ["", 1],
@@ -81,6 +93,27 @@ export function formatNumber(value: number): string {
   return String(value);
 }
 
+/**
+ * A number as Chromium serializes SVG lengths and transforms: six significant digits, as
+ * printf's %g, so very large and very small values take an exponent (`1e-07`).
+ */
+export function svgNumber(value: number): string {
+  if (value === 0 || !Number.isFinite(value)) {
+    return value === 0 ? "0" : String(value);
+  }
+  const [mantissa, exponentText] = value.toExponential(5).split("e");
+  const exponent = Number(exponentText);
+  if (exponent < -4 || exponent >= 6) {
+    const digits = String(Math.abs(exponent)).padStart(2, "0");
+    return `${trimFraction(mantissa)}e${exponent < 0 ? "-" : "+"}${digits}`;
+  }
+  return trimFraction(value.toFixed(5 - exponent));
+}
+
+function trimFraction(text: string): string {
+  return text.includes(".") ? text.replace(/\.?0+$/, "") : text;
+}
+
 /** CSS pixels per absolute length unit, the unitless number included. */
 export const LENGTH_UNIT_PX: Readonly<Record<string, number>> = {
   "": 1,
@@ -109,7 +142,10 @@ const LENGTH_UNITS = new Set([
 
 const LENGTH = /^[ \t\n\f\r]*([+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:e[+-]?\d+)?)([a-z]*|%)[ \t\n\f\r]*$/i;
 
-/** Parses a length attribute as Chromium does, apart from calc(); null when it is invalid. */
+/**
+ * Parses a length attribute that is a number and unit, as Chromium does; null when it is
+ * invalid or a math function (see `parseSvgLength`).
+ */
 export function parseLength(value: string): { number: number; unit: string } | null {
   const match = LENGTH.exec(value);
   const number = match ? Number(match[1]) : Number.NaN;
@@ -117,21 +153,61 @@ export function parseLength(value: string): { number: number; unit: string } | n
   return Number.isFinite(number) && LENGTH_UNITS.has(unit) ? { number, unit } : null;
 }
 
-/** An invalid length reads as the number 0, as in Chromium. */
-function parseLengthOrZero(value: string): { number: number; unit: string } {
-  return parseLength(value) ?? { number: 0, unit: "" };
-}
+/**
+ * An SVGLength's value: a number and unit, or a math function (`math`, as Stylo serializes
+ * it, in a calc(); `source` is the text it was parsed from, which keeps full precision).
+ */
+type SvgLengthValue = { number: number; unit: string; math: string | null; source: string };
 
-function assertAbsoluteLength(unit: string, operation: string): void {
-  if (!Object.hasOwn(LENGTH_UNIT_PX, unit)) {
-    throw new TypeError(
-      `Failed to execute '${operation}' on 'SVGLength': Could not resolve relative length.`
-    );
+const INVALID_LENGTH: SvgLengthValue = { number: 0, unit: "", math: null, source: "" };
+
+/**
+ * Parses a length as Chromium's SVGLength does, math functions included (`calc()`, `min()`
+ * and the rest, which Stylo parses and simplifies); null when it is invalid.
+ */
+function parseSvgLength(value: string): SvgLengthValue | null {
+  const plain = parseLength(value);
+  if (plain) {
+    return { ...plain, math: null, source: value };
   }
+  const math = value.includes("(") ? serializeStyleLength(value) : null;
+  // Stylo may simplify a function to a plain value (`min(1px, 2px)` to `1px`), which
+  // Chromium keeps in a calc().
+  return math === null
+    ? null
+    : {
+        number: 0,
+        unit: "",
+        math: /^[a-z-]+\(/i.test(math) ? math : `calc(${math})`,
+        source: value
+      };
 }
 
-function lengthFromPx(value: number, unit: string): number {
-  return value / LENGTH_UNIT_PX[unit];
+/** A math function as Chromium serializes it: its numbers to six significant digits. */
+function mathString(math: string): string {
+  return math.replace(/(?<![\w.-])[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?/gi, (number) =>
+    svgNumber(Number(number))
+  );
+}
+
+/** A math function of absolute lengths, which Stylo simplifies to `calc(<n>px)`, in px. */
+function absoluteMath(math: string): number | null {
+  const match = /^calc\(([+-]?[\d.]+(?:e[+-]?\d+)?)(?:px)?\)$/i.exec(math);
+  const number = match ? Number(match[1]) : Number.NaN;
+  return Number.isFinite(number) ? number : null;
+}
+
+/** `px` in a unit of `unitPx` pixels; 0 when the unit resolves to 0, as in Chromium. */
+function inUnits(px: number, unitPx: number): number {
+  const number = px / unitPx;
+  return Number.isFinite(number) ? number : 0;
+}
+
+function relativeLengthError(operation: string): DOMException {
+  return new DOMException(
+    `Failed to ${operation} 'SVGLength': Could not resolve relative length.`,
+    "NotSupportedError"
+  );
 }
 
 export function angleSuffix(value: string): string {
@@ -182,6 +258,7 @@ export class SVGLength {
   #setAttribute: ((value: string) => void) | null = null;
   #readOnly = false;
   #value = "";
+  #context: LengthContext | null = null;
 
   constructor(
     symbol: symbol = ILLEGAL_CONSTRUCTOR_SYMBOL,
@@ -192,76 +269,139 @@ export class SVGLength {
     this.#getAttribute = options?.getAttribute ?? null;
     this.#setAttribute = options?.setAttribute ?? null;
     this.#readOnly = options?.readOnly ?? false;
+    this.#context = options?.lengthContext ?? null;
   }
 
   get unitType(): number {
-    return (
-      SVG_LENGTH_UNITS.get(parseLengthOrZero(this.valueAsString).unit) ??
-      SVGLength.SVG_LENGTHTYPE_UNKNOWN
-    );
+    const { unit, math } = this.#parsed();
+    return math === null
+      ? (SVG_LENGTH_UNITS.get(unit) ?? SVGLength.SVG_LENGTHTYPE_UNKNOWN)
+      : SVGLength.SVG_LENGTHTYPE_UNKNOWN;
   }
 
   get value(): number {
-    const { number, unit } = parseLengthOrZero(this.valueAsString);
-    assertAbsoluteLength(unit, "value");
-    return number * LENGTH_UNIT_PX[unit];
+    return this.#px(this.#parsed(), "read the 'value' property from");
   }
 
   set value(value: number) {
-    this.#assertWritable("set the 'value' property on");
-    const { unit } = parseLengthOrZero(this.valueAsString);
-    assertAbsoluteLength(unit, "value");
-    this.#set(`${formatNumber(lengthFromPx(numberValue(value), unit))}${unit}`);
+    const operation = "set the 'value' property on";
+    this.#assertWritable(operation);
+    const { unit, math } = this.#parsed();
+    const px = numberValue(value);
+    // Chromium writes a math function's new value as a number.
+    this.#set(
+      math === null
+        ? `${svgNumber(inUnits(px, this.#unitPx(unit, operation)))}${unit}`
+        : svgNumber(px)
+    );
   }
 
   get valueAsString(): string {
-    return this.#rawValue() || "0";
+    const { number, unit, math } = this.#parsed();
+    return math === null ? `${svgNumber(number)}${unit}` : mathString(math);
   }
 
   set valueAsString(value: string) {
     this.#assertWritable("set the 'valueAsString' property on");
-    this.#set(String(value));
+    const text = String(value);
+    const parsed = parseSvgLength(text);
+    if (!parsed) {
+      throw new DOMException(
+        `Failed to set the 'valueAsString' property on 'SVGLength': The value provided ('${text}') is invalid.`,
+        "SyntaxError"
+      );
+    }
+    this.#set(
+      parsed.math === null ? `${svgNumber(parsed.number)}${parsed.unit}` : mathString(parsed.math)
+    );
   }
 
   get valueInSpecifiedUnits(): number {
-    return parseLengthOrZero(this.valueAsString).number;
+    return this.#parsed().number;
   }
 
   set valueInSpecifiedUnits(value: number) {
     this.#assertWritable("set the 'valueInSpecifiedUnits' property on");
-    const { unit } = parseLengthOrZero(this.valueAsString);
-    this.#set(`${formatNumber(numberValue(value))}${unit}`);
+    const { unit, math } = this.#parsed();
+    this.#set(`${svgNumber(numberValue(value))}${math === null ? unit : ""}`);
   }
 
   newValueSpecifiedUnits(unitType: number, value: number): void {
-    this.#assertWritable("execute 'newValueSpecifiedUnits' on");
+    const operation = "execute 'newValueSpecifiedUnits' on";
+    this.#assertWritable(operation);
     if (typeof unitType !== "number") {
       throw new TypeError(
         "Failed to execute 'newValueSpecifiedUnits' on 'SVGLength': parameter 1 ('unitType') is not of type 'number'."
       );
     }
-    const suffix = SVG_LENGTH_UNIT_SUFFIX.get(unitType) ?? "";
-    assertAbsoluteLength(suffix, "newValueSpecifiedUnits");
-    this.#set(`${formatNumber(numberValue(value))}${suffix}`);
+    const suffix = this.#suffix(unitType, operation, "set value with");
+    this.#set(`${svgNumber(numberValue(value))}${suffix}`);
   }
 
   convertToSpecifiedUnits(unitType: number): void {
-    this.#assertWritable("execute 'convertToSpecifiedUnits' on");
-    const suffix = SVG_LENGTH_UNIT_SUFFIX.get(unitType) ?? "";
-    assertAbsoluteLength(suffix, "convertToSpecifiedUnits");
-    this.#set(`${formatNumber(lengthFromPx(this.value, suffix))}${suffix}`);
+    const operation = "execute 'convertToSpecifiedUnits' on";
+    this.#assertWritable(operation);
+    const suffix = this.#suffix(unitType, operation, "convert to");
+    const px = this.#px(this.#parsed(), operation);
+    this.#set(`${svgNumber(inUnits(px, this.#unitPx(suffix, operation)))}${suffix}`);
   }
 
-  _attach(onChange: () => void, readOnly = false): void {
+  /** The unit an SVGLength unit type names; NotSupportedError for UNKNOWN or another number. */
+  #suffix(unitType: number, operation: string, action: string): string {
+    const suffix = SVG_LENGTH_UNIT_SUFFIX.get(Number(unitType));
+    if (suffix === undefined) {
+      throw new DOMException(
+        `Failed to ${operation} 'SVGLength': Cannot ${action} unknown or invalid units (${Number(unitType)}).`,
+        "NotSupportedError"
+      );
+    }
+    return suffix;
+  }
+
+  /** The length in user units, as Chromium's SVGLength resolves it. */
+  #px({ number, unit, math, source }: SvgLengthValue, operation: string): number {
+    if (math === null) {
+      return number * this.#unitPx(unit, operation);
+    }
+    // Without a computed style, Chromium resolves only an absolute math function; with no
+    // element at all, the function reads as 0.
+    const context = this.#context;
+    return context
+      ? (resolveLength(context.element, source, context.axis) ?? absoluteMath(math) ?? 0)
+      : 0;
+  }
+
+  /** CSS pixels per `unit`: relative units resolve only for an element in a document. */
+  #unitPx(unit: string, operation: string): number {
+    if (Object.hasOwn(LENGTH_UNIT_PX, unit)) {
+      return LENGTH_UNIT_PX[unit];
+    }
+    const context = this.#context;
+    const px = context?.element.isConnected
+      ? resolveLength(context.element, `1${unit}`, context.axis)
+      : null;
+    if (px === null || px === undefined) {
+      throw relativeLengthError(operation);
+    }
+    return px;
+  }
+
+  #parsed(): SvgLengthValue {
+    return parseSvgLength(this.#rawValue()) ?? INVALID_LENGTH;
+  }
+
+  _attach(onChange: () => void, readOnly = false, context: LengthContext | null = null): void {
     this.#getAttribute = null;
     this.#setAttribute = onChange;
     this.#readOnly = readOnly;
+    this.#context = context;
   }
 
   _detach(): void {
     this.#getAttribute = null;
     this.#setAttribute = null;
     this.#readOnly = false;
+    this.#context = null;
   }
 
   _setRawValue(value: string): void {
@@ -438,7 +578,7 @@ export class SVGLengthList extends Array<SVGLength> {
   }
 
   #attachItem(length: SVGLength): void {
-    length._attach(() => this.#write(), this.#readOnly);
+    length._attach(() => this.#write(), this.#readOnly, this.#access.lengthContext ?? null);
   }
 
   #write(): void {

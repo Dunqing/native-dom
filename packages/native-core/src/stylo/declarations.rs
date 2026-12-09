@@ -1883,3 +1883,40 @@ pub fn supports(condition_or_property: &str, value: Option<&str>) -> bool {
         }
     })
 }
+
+/// A length an SVG length attribute takes in Chromium beyond a plain dimension: a math
+/// function (`calc()`, `min()`, ...) of lengths and percentages, or of numbers alone.
+pub enum SvgLength {
+    Length(style::values::specified::LengthPercentage),
+    Number(style::values::specified::Number),
+}
+
+/// Parses `text` as an [`SvgLength`], surrounding whitespace allowed; `None` when it is
+/// neither.
+pub fn svg_length(text: &str) -> Option<SvgLength> {
+    use style::parser::Parse;
+    use style::values::specified::{LengthPercentage, Number};
+    let url = url_data();
+    with_context(&url, |context| {
+        let mut parser = Parser::new(text);
+        if let Ok(length) = parser.parse_entirely(|input| LengthPercentage::parse(context, input)) {
+            return Some(SvgLength::Length(length));
+        }
+        let mut parser = Parser::new(text);
+        parser
+            .parse_entirely(|input| Number::parse(context, input))
+            .ok()
+            .map(SvgLength::Number)
+    })
+}
+
+/// The specified-value serialization of [`svg_length`]'s value (math functions
+/// simplified, as `calc(10px + 5px)` serializes as `calc(15px)`), or `None` when `text`
+/// isn't one.
+pub fn serialize_svg_length(text: &str) -> Option<String> {
+    use style_traits::ToCss;
+    Some(match svg_length(text)? {
+        SvgLength::Length(length) => length.to_css_string(),
+        SvgLength::Number(number) => number.to_css_string(),
+    })
+}

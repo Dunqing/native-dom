@@ -3228,3 +3228,21 @@ fn an_edited_author_rule_keeps_shadow_sheets_animating() {
         "the shadow root's sheet still animates"
     );
 }
+
+#[test]
+fn svg_lengths_serialize_math_functions_simplified() {
+    use super::declarations::serialize_svg_length;
+    for (text, expected) in [
+        ("calc(10px + 5px)", Some("calc(15px)")),
+        ("CALC(1px + 2px)", Some("calc(3px)")),
+        ("calc(2 * 3)", Some("calc(6)")),
+        ("calc(1em + 5px)", Some("calc(1em + 5px)")),
+        ("calc(50% + 5px)", Some("calc(50% + 5px)")),
+        (" calc(1px) ", Some("calc(1px)")),
+        ("calc(10px + 5)", None),
+        ("calc(1px) x", None),
+        ("abc", None),
+    ] {
+        assert_eq!(serialize_svg_length(text).as_deref(), expected, "{text:?}");
+    }
+}

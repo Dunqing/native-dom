@@ -6,7 +6,7 @@
 // Values follow Chromium: client rects use the fill bounding box (no stroke), and getCTM runs
 // to the nearest viewport element, including that viewport's own x/y and viewBox mapping.
 import { getAttributeOf } from "../attribute-access.js";
-import { computedStyleFor } from "../layout/rendering.js";
+import { computedStyleFor, resolveStyleLength } from "../layout/rendering.js";
 import {
   layoutBoxOf,
   layoutClientRect,
@@ -75,54 +75,55 @@ interface Viewport {
   height: number;
 }
 
-/** A length attribute in user units; percentages of the viewport's width, height or diagonal. */
+/** The viewport dimension a percentage length takes: width, height or normalized diagonal. */
+export type LengthAxis = "x" | "y" | "d";
+
+function percentBasis(viewport: Viewport, axis: LengthAxis): number {
+  return axis === "x"
+    ? viewport.width
+    : axis === "y"
+      ? viewport.height
+      : Math.hypot(viewport.width, viewport.height) / Math.SQRT2;
+}
+
+/**
+ * A length attribute's value in user units, as Chromium's SVGLengthContext resolves it:
+ * absolute units here, percentages against `viewport` (by default `element`'s), and other
+ * relative units and math functions by Stylo, against the element's computed style. Null
+ * when `text` isn't a length, or the element has no computed style for a unit that needs
+ * one.
+ */
+export function resolveLength(
+  element: Element,
+  text: string,
+  axis: LengthAxis,
+  viewport?: Viewport
+): number | null {
+  const parsed = parseLength(text);
+  if (parsed && Object.hasOwn(LENGTH_UNIT_PX, parsed.unit)) {
+    return parsed.number * LENGTH_UNIT_PX[parsed.unit];
+  }
+  if (parsed?.unit === "%") {
+    return (parsed.number / 100) * percentBasis(viewport ?? viewportOf(element), axis);
+  }
+  if (!parsed && !text.includes("(")) {
+    return null;
+  }
+  const basis =
+    !parsed && text.includes("%") ? percentBasis(viewport ?? viewportOf(element), axis) : 0;
+  return resolveStyleLength(element, text, basis);
+}
+
+/** A length attribute in user units (see `resolveLength`), or `fallback`. */
 function length(
   element: Element,
   name: string,
   viewport: Viewport,
-  axis: "x" | "y" | "d",
+  axis: LengthAxis,
   fallback = 0
 ): number {
-  const parsed = parseLength(attr(element, name) ?? "");
-  if (!parsed) {
-    return fallback;
-  }
-  const { number, unit } = parsed;
-  if (unit === "%") {
-    const base =
-      axis === "x"
-        ? viewport.width
-        : axis === "y"
-          ? viewport.height
-          : Math.hypot(viewport.width, viewport.height) / Math.SQRT2;
-    return (number / 100) * base;
-  }
-  if (unit === "em" || unit === "ex" || unit === "rem") {
-    const from = unit === "rem" ? (element.ownerDocument?.documentElement ?? element) : element;
-    const fontSize = parseFloat(computedStyleFor(from).getPropertyValue("font-size")) || 16;
-    return number * (unit === "ex" ? fontSize / 2 : fontSize);
-  }
-  if (Object.hasOwn(LENGTH_UNIT_PX, unit)) {
-    return number * LENGTH_UNIT_PX[unit];
-  }
-  // Viewport units; container units fall back to them, as SVG shapes have no container.
-  const dimension = /^(?:[sld]?v|cq)(w|h|i|b|min|max)$/.exec(unit)?.[1];
-  const view = element.ownerDocument?.defaultView;
-  if (!dimension || !view) {
-    // Other font-relative units (ch, ic, lh, cap and their root forms) aren't resolved.
-    return fallback;
-  }
-  const width = view.innerWidth;
-  const height = view.innerHeight;
-  const size =
-    dimension === "w" || dimension === "i"
-      ? width
-      : dimension === "h" || dimension === "b"
-        ? height
-        : dimension === "min"
-          ? Math.min(width, height)
-          : Math.max(width, height);
-  return (number * size) / 100;
+  const text = attr(element, name);
+  return (text === null ? null : resolveLength(element, text, axis, viewport)) ?? fallback;
 }
 
 // Viewports.
@@ -292,6 +293,11 @@ interface Outline {
   subpaths: { points: Point[]; closed: boolean }[];
   /** The exact bounding box, or null when empty. */
   bounds: Bounds | null;
+  /**
+   * A basic shape with a zero (or negative) size, which isn't rendered: Chromium still
+   * reports its own box, but a container's box leaves it out.
+   */
+  disabled?: boolean;
 }
 
 interface Bounds {
@@ -567,9 +573,17 @@ function arcPoints(
   return out;
 }
 
+/** The outline of a basic shape that a zero size disables: no path, only its box. */
+function disabledShape(minX: number, minY: number, maxX: number, maxY: number): Outline {
+  return { subpaths: [], bounds: { minX, minY, maxX, maxY }, disabled: true };
+}
+
 function ellipse(cx: number, cy: number, rx: number, ry: number): Outline {
   if (rx <= 0 || ry <= 0) {
-    return { subpaths: [], bounds: null };
+    // A negative radius is an error; Chromium's box clamps it to 0.
+    const x = Math.max(0, rx);
+    const y = Math.max(0, ry);
+    return disabledShape(cx - x, cy - y, cx + x, cy + y);
   }
   const steps = 4 * CURVE_STEPS;
   const points: Point[] = [];
@@ -596,23 +610,26 @@ const shapeCache = new WeakMap<Element, { key: string; outline: Outline }>();
 /** The outline of a basic shape or path in its own user space, or null for other elements. */
 export function outlineOf(element: Element): Outline | null {
   const name = localName(element);
-  const viewport = viewportOf(element);
-  const key = `${name}|${["d", "x", "y", "width", "height", "cx", "cy", "r", "rx", "ry", "x1", "y1", "x2", "y2", "points"].map((a) => attr(element, a) ?? "").join("|")}|${viewport.width}x${viewport.height}`;
-  const cached = shapeCache.get(element);
-  if (cached?.key === key) {
-    return cached.outline;
-  }
-  let outline: Outline | null;
+  // The key holds what the outline is built from: lengths resolved, so a change to what
+  // they're relative to (a font size, the viewport) rebuilds it.
+  let key: string;
+  let build: () => Outline;
   switch (name) {
-    case "path":
-      outline = parsePath(attr(element, "d") ?? "");
+    case "path": {
+      const d = attr(element, "d") ?? "";
+      key = d;
+      build = () => parsePath(d);
       break;
+    }
     case "rect": {
+      const viewport = viewportOf(element);
       const x = length(element, "x", viewport, "x");
       const y = length(element, "y", viewport, "y");
-      const w = length(element, "width", viewport, "x");
-      const h = length(element, "height", viewport, "y");
-      outline =
+      // A negative size is an error; Chromium's box clamps it to 0.
+      const w = Math.max(0, length(element, "width", viewport, "x"));
+      const h = Math.max(0, length(element, "height", viewport, "y"));
+      key = `${x} ${y} ${w} ${h}`;
+      build = () =>
         w > 0 && h > 0
           ? polygon(
               [
@@ -623,52 +640,59 @@ export function outlineOf(element: Element): Outline | null {
               ],
               true
             )
-          : { subpaths: [], bounds: null };
+          : disabledShape(x, y, x + w, y + h);
       break;
     }
-    case "circle": {
-      const r = length(element, "r", viewport, "d");
-      outline = ellipse(
-        length(element, "cx", viewport, "x"),
-        length(element, "cy", viewport, "y"),
-        r,
-        r
-      );
+    case "circle":
+    case "ellipse": {
+      const viewport = viewportOf(element);
+      const cx = length(element, "cx", viewport, "x");
+      const cy = length(element, "cy", viewport, "y");
+      const r = name === "circle" ? length(element, "r", viewport, "d") : 0;
+      const rx = name === "circle" ? r : length(element, "rx", viewport, "x");
+      const ry = name === "circle" ? r : length(element, "ry", viewport, "y");
+      key = `${cx} ${cy} ${rx} ${ry}`;
+      build = () => ellipse(cx, cy, rx, ry);
       break;
     }
-    case "ellipse":
-      outline = ellipse(
-        length(element, "cx", viewport, "x"),
-        length(element, "cy", viewport, "y"),
-        length(element, "rx", viewport, "x"),
-        length(element, "ry", viewport, "y")
-      );
+    case "line": {
+      const viewport = viewportOf(element);
+      const from: Point = [
+        length(element, "x1", viewport, "x"),
+        length(element, "y1", viewport, "y")
+      ];
+      const to: Point = [
+        length(element, "x2", viewport, "x"),
+        length(element, "y2", viewport, "y")
+      ];
+      key = `${from} ${to}`;
+      build = () => polygon([from, to], false);
       break;
-    case "line":
-      outline = polygon(
-        [
-          [length(element, "x1", viewport, "x"), length(element, "y1", viewport, "y")],
-          [length(element, "x2", viewport, "x"), length(element, "y2", viewport, "y")]
-        ],
-        false
-      );
-      break;
+    }
     case "polyline":
     case "polygon": {
-      const v = numbers(attr(element, "points") ?? "");
-      const points: Point[] = [];
-      for (let i = 0; i + 1 < v.length; i += 2) {
-        points.push([v[i], v[i + 1]]);
-      }
-      outline = polygon(points, name === "polygon");
+      const points = attr(element, "points") ?? "";
+      key = points;
+      build = () => {
+        const v = numbers(points);
+        const vertices: Point[] = [];
+        for (let i = 0; i + 1 < v.length; i += 2) {
+          vertices.push([v[i], v[i + 1]]);
+        }
+        return polygon(vertices, name === "polygon");
+      };
       break;
     }
     default:
-      outline = null;
+      return null;
   }
-  if (outline) {
-    shapeCache.set(element, { key, outline });
+  key = `${name}|${key}`;
+  const cached = shapeCache.get(element);
+  if (cached?.key === key) {
+    return cached.outline;
   }
+  const outline = build();
+  shapeCache.set(element, { key, outline });
   return outline;
 }
 
@@ -727,7 +751,8 @@ export function bbox(element: Element): Bounds | null {
     const target = href?.startsWith("#")
       ? element.ownerDocument?.getElementById(href.slice(1))
       : null;
-    if (!target || !isSvg(target as Element)) {
+    // A shape a zero size disables gives the <use> no box, as an empty container has none.
+    if (!target || !isSvg(target as Element) || outlineOf(target as Element)?.disabled) {
       return null;
     }
     const inner = bbox(target as Element);
@@ -750,7 +775,11 @@ export function bbox(element: Element): Bounds | null {
     if (!isSvg(child) || !rendered(child)) {
       continue;
     }
-    const inner = bbox(child);
+    const outline = outlineOf(child);
+    if (outline?.disabled) {
+      continue;
+    }
+    const inner = outline ? outline.bounds : bbox(child);
     if (!inner) {
       continue;
     }

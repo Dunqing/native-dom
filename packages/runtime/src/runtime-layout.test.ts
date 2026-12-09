@@ -1071,10 +1071,44 @@ describe.skipIf(!hasLayout)("SVG geometry", () => {
     expect(rect(get("d").getBBox())).toEqual([10, -5, 10, 10]);
     expect(matrix(get("e").getCTM())).toEqual([1, 0, 0, 2, 0, 0]);
     expect(matrix(get("f").getCTM())).toEqual([1, 0, 0, 1, 0, 0]);
-    // Other CSS units resolve against the root font and the viewport (800 x 600); ch, which
-    // needs font metrics, isn't resolved yet (Chromium: 16).
+    // Other CSS units resolve against the font and the viewport (800 x 600).
     expect(rect(get("g").getBBox())).toEqual([0, 0, 32, 80]);
-    expect(rect(get("h").getBBox())).toEqual([0, 0, 6, 10]);
+    expect(rect(get("h").getBBox())).toEqual([16, 0, 6, 10]);
+  });
+
+  it("resolves font-relative units and calc(), and boxes zero-size shapes", () => {
+    const { document } = page(
+      "",
+      `<svg width=400 height=200><rect id=w0 x=5 y=6 width=0 height=10 /><rect id=h0 x=5 y=6 width=10 height=0 />` +
+        `<rect id=none x=5 y=6 /><rect id=neg x=5 y=6 width=-3 height=10 />` +
+        `<ellipse id=e0 cx=5 cy=6 rx=0 ry=3 /><circle id=c0 cx=5 cy=6 />` +
+        `<g id=g><rect width=10 height=10 /><rect x=50 y=50 width=0 height=5 /><circle cx=50 cy=50 r=0 /></g>` +
+        `<g id=gl><rect width=10 height=10 /><line x1=50 y1=50 x2=60 y2=50 /></g>` +
+        `<defs><rect id=z x=50 y=50 width=0 height=5 /></defs><g id=gu><rect width=10 height=10 /><use href="#z" /></g><use id=u href="#z" />` +
+        `<rect id=calc width="calc(10px + 5px)" height=2em /><rect id=pct width="calc(50% + 5px)" height="calc(10% + 1em)" />` +
+        `<circle id=cpct r="calc(10% + 1px)" /><rect id=units x=1cap y=1ex width=2ch height=1ic />` +
+        `<line id=l x1=1em y1="calc(1px + 2px)" x2=2ch y2=1ic /></svg>`
+    );
+    const get = (id: string) => document.getElementById(id) as unknown as Geometry;
+    expect(rect(get("w0").getBBox())).toEqual([5, 6, 0, 10]);
+    expect(rect(get("h0").getBBox())).toEqual([5, 6, 10, 0]);
+    expect(rect(get("none").getBBox())).toEqual([5, 6, 0, 0]);
+    expect(rect(get("neg").getBBox())).toEqual([5, 6, 0, 10]);
+    expect(rect(get("e0").getBBox())).toEqual([5, 3, 0, 6]);
+    expect(rect(get("c0").getBBox())).toEqual([5, 6, 0, 0]);
+    // A group leaves out shapes a zero size disables, but not a line.
+    expect(rect(get("g").getBBox())).toEqual([0, 0, 10, 10]);
+    expect(rect(get("gl").getBBox())).toEqual([0, 0, 60, 50]);
+    // Nor has a <use> of such a shape a box.
+    expect(rect(get("gu").getBBox())).toEqual([0, 0, 10, 10]);
+    expect(rect(get("u").getBBox())).toEqual([0, 0, 0, 0]);
+    expect(rect(get("calc").getBBox())).toEqual([0, 0, 15, 32]);
+    // Percentages in calc() resolve against the viewport (diagonal 316.23 for r).
+    expect(rect(get("pct").getBBox())).toEqual([0, 0, 205, 36]);
+    expect(rect(get("cpct").getBBox())).toEqual([-32.62, -32.62, 65.25, 65.25]);
+    // The font's metrics: cap 10.4765625, ex 7.34375, ch 8 and ic 16 at 16px.
+    expect(rect(get("units").getBBox())).toEqual([10.48, 7.34, 16, 16]);
+    expect(rect(get("l").getBBox())).toEqual([16, 3, 0, 13]);
   });
 
   it("tests points, measures paths and hit tests shapes", () => {

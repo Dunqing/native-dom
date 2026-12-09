@@ -18,6 +18,14 @@ pub fn stylo_supports(condition_or_property: String, value: Option<String>) -> b
     stylo::declarations::supports(&condition_or_property, value.as_deref())
 }
 
+/// The serialization of an SVG length attribute's math function (`calc(10px + 5px)` as
+/// `calc(15px)`), as Chromium's `SVGLength.valueAsString` reports it; `null` when `text`
+/// isn't a length, a percentage or a number.
+#[napi]
+pub fn stylo_serialize_svg_length(text: String) -> Option<String> {
+    stylo::declarations::serialize_svg_length(&text)
+}
+
 #[napi]
 impl NativeDocument {
     /// Queues a CSSOM sheet for the next `stylo_apply_sheets` or
@@ -365,6 +373,26 @@ impl NativeDocument {
             return Ok(None);
         };
         Ok(engine.transform_value(store, id, width as f32, height as f32))
+    }
+
+    /// An SVG length attribute's value in CSS pixels, resolved against the computed style
+    /// of `element_id` (see `StyleEngine::resolve_length`), percentages against `basis`.
+    /// `null` when the element isn't in the styled tree or `text` isn't a length.
+    #[napi]
+    pub fn stylo_resolve_length(
+        &mut self,
+        element_id: i64,
+        version: f64,
+        #[napi(ts_arg_type = "string")] text: StrArg,
+        basis: f64,
+    ) -> Result<Option<f64>> {
+        let id = decode_node_id(element_id)?;
+        let Some((engine, store)) = self.flushed_stylo(version) else {
+            return Ok(None);
+        };
+        Ok(engine
+            .resolve_length(store, id, &text, basis as f32)
+            .map(f64::from))
     }
 
     /// [`Self::stylo_computed_value`] for several properties in one call: `properties`

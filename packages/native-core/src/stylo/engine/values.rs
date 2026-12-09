@@ -1,6 +1,7 @@
 //! Computed and resolved values: getComputedStyle reads and the layout API.
 
 use crate::stylo::carried;
+use crate::stylo::declarations::{self, SvgLength};
 use crate::stylo::dom::{Entry, SN};
 use crate::stylo::profile;
 use crate::stylo::profile::chromium::chromium_transform;
@@ -525,6 +526,61 @@ impl StyleEngine {
             break;
         }
         Some("0px".to_owned())
+    }
+
+    /// An SVG length attribute's value (see [`declarations::svg_length`]) in CSS pixels,
+    /// resolved against `id`'s computed style as Stylo resolves the lengths it computes:
+    /// font-relative units against the element's font, root ones against the root's,
+    /// viewport units against the viewport. Percentages resolve against `basis`. `None`
+    /// when the element isn't in the styled tree or `text` isn't a length.
+    pub fn resolve_length(
+        &self,
+        store: &DocumentStore,
+        id: NodeId,
+        text: &str,
+        basis: f32,
+    ) -> Option<f32> {
+        use style::context::TreeCountingCaches;
+        use style::dom::DummyElementContext;
+        use style::properties::StyleBuilder;
+        use style::rule_cache::RuleCacheConditions;
+        use style::rule_tree::RuleCascadeFlags;
+        use style::stylesheets::container_rule::ContainerSizeQuery;
+        use style::values::computed::{Context, Length, ToComputedValue};
+        let styles = self.computed_values(store, id)?;
+        let value = declarations::svg_length(text)?;
+        let mut conditions = RuleCacheConditions::default();
+        let mut caches = TreeCountingCaches::default();
+        // A builder inheriting from the element's style, so font-relative units see the
+        // element's own font, as a declaration on the element would.
+        let context = Context::new(
+            StyleBuilder::new(
+                self.stylist.device(),
+                Some(&self.stylist),
+                Some(&styles),
+                None,
+                None,
+                false,
+            ),
+            self.stylist.quirks_mode(),
+            &mut conditions,
+            ContainerSizeQuery::none(),
+            RuleCascadeFlags::empty(),
+            &DummyElementContext {},
+            &mut caches,
+        );
+        // Stylo's computed lengths are zoomed; SVG user units aren't.
+        let zoom = styles.effective_zoom.value();
+        Some(match value {
+            SvgLength::Length(length) => {
+                length
+                    .to_computed_value(&context)
+                    .resolve(Length::new(basis * zoom))
+                    .px()
+                    / zoom
+            }
+            SvgLength::Number(number) => number.to_computed_value(&context),
+        })
     }
 
     /// Every enabled longhand and its value, as `[name, value, name, value, ...]`.

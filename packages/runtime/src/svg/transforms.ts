@@ -1,6 +1,6 @@
 import { DOMMatrix } from "../layout/dom-matrix.js";
 import { ILLEGAL_CONSTRUCTOR_SYMBOL, assertIllegalConstructor } from "../internal-symbols.js";
-import { numberValue, formatNumber, access, syncedListHandler } from "./values.js";
+import { numberValue, svgNumber, access, syncedListHandler } from "./values.js";
 import type { AttributeAccess, AttributeHost } from "./values.js";
 
 type MatrixValues = [number, number, number, number, number, number];
@@ -21,7 +21,7 @@ function normalizeMatrixNumber(value: number): number {
 }
 
 function matrixToString(values: MatrixValues): string {
-  return `matrix(${values.map(formatNumber).join(" ")})`;
+  return `matrix(${values.map(svgNumber).join(" ")})`;
 }
 
 /** The product of two 2D matrices [a, b, c, d, e, f], unrounded. */
@@ -504,16 +504,31 @@ export class SVGTransform {
     this.#replaceMatrix(parsed?.values ?? [1, 0, 0, 1, 0, 0], false);
   }
 
+  /**
+   * The transform as Chromium writes it: translate and scale with both arguments, from the
+   * matrix; rotate without a zero centre; numbers to six significant digits.
+   */
   _serialize(): string {
     this.#syncFromAttribute();
     const kind = this.#kind;
-    if (kind === "translate" || kind === "scale" || kind === "rotate") {
-      return `${kind}(${this.#params.map(formatNumber).join(" ")})`;
+    const [a, , , d, e, f] = this.#matrix._values();
+    switch (kind) {
+      case "translate":
+        return `translate(${svgNumber(e)} ${svgNumber(f)})`;
+      case "scale":
+        return `scale(${svgNumber(a)} ${svgNumber(d)})`;
+      case "rotate": {
+        const [angle, cx = 0, cy = 0] = this.#params;
+        return cx === 0 && cy === 0
+          ? `rotate(${svgNumber(angle)})`
+          : `rotate(${svgNumber(angle)} ${svgNumber(cx)} ${svgNumber(cy)})`;
+      }
+      case "skewX":
+      case "skewY":
+        return `${kind}(${svgNumber(this.#angle)})`;
+      default:
+        return matrixToString(this.#matrix._values());
     }
-    if (kind === "skewX" || kind === "skewY") {
-      return `${kind}(${formatNumber(this.#angle)})`;
-    }
-    return matrixToString(this.#matrix._values());
   }
 
   #syncFromAttribute(): void {

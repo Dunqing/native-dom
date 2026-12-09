@@ -898,7 +898,32 @@ const attributeValueProperties: ReadonlyArray<
 ];
 
 function animatedLength(host: AttributeHost, property: string): SVGAnimatedLength {
-  return animated(host, `svg:length:${property}`, SVGAnimatedLength, property);
+  return cachedCollection(
+    host,
+    `svg:length:${property}`,
+    () => new SVGAnimatedLength(ILLEGAL_CONSTRUCTOR_SYMBOL, null, lengthAccess(host, property))
+  );
+}
+
+// prettier-ignore
+const X_LENGTHS = new Set([
+  "x", "x1", "x2", "cx", "rx", "dx", "fx", "refX", "width", "markerWidth", "textLength",
+  "startOffset"
+]);
+// prettier-ignore
+const Y_LENGTHS = new Set(["y", "y1", "y2", "cy", "ry", "dy", "fy", "refY", "height", "markerHeight"]);
+
+/**
+ * A length attribute's access, with what its relative lengths resolve against: percentages
+ * take the viewport's width or height as Chromium's SVGLengthMode names them, else its
+ * normalized diagonal.
+ */
+function lengthAccess(host: AttributeHost, attribute: string): AttributeAccess {
+  const axis = X_LENGTHS.has(attribute) ? "x" : Y_LENGTHS.has(attribute) ? "y" : "d";
+  return {
+    ...access(host, attribute),
+    lengthContext: { element: host as unknown as RuntimeElement, axis }
+  };
 }
 
 function animatedString(
@@ -961,7 +986,11 @@ function animatedNumber(host: AttributeHost, property: string): SVGAnimatedNumbe
 }
 
 function animatedLengthList(host: AttributeHost, property: string): SVGAnimatedLengthList {
-  return animated(host, `svg:length-list:${property}`, SVGAnimatedLengthList, property);
+  return cachedCollection(
+    host,
+    `svg:length-list:${property}`,
+    () => new SVGAnimatedLengthList(ILLEGAL_CONSTRUCTOR_SYMBOL, null, lengthAccess(host, property))
+  );
 }
 
 function animatedBoolean(host: AttributeHost, property: string): SVGAnimatedBoolean {
