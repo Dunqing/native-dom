@@ -3,7 +3,6 @@
 use style::properties::ComputedValues;
 use style::servo_arc::Arc;
 use style::values::specified::box_::{DisplayInside, DisplayOutside};
-#[allow(unused_imports)]
 use stylo_taffy::CopyStyleGetters as _;
 use stylo_taffy::StyleFlags;
 
@@ -621,7 +620,7 @@ fn wraps(style: &ComputedValues) -> bool {
 
 fn is_out_of_flow(style: &ComputedValues) -> bool {
     matches!(
-        stylo_taffy::CopyStyleGetters::clone_position(style),
+        style.clone_position(),
         style::computed_values::position::T::Absolute | style::computed_values::position::T::Fixed
     )
 }

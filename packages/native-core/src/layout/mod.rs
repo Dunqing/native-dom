@@ -29,7 +29,6 @@ mod tests;
 use style::properties::ComputedValues;
 use style::servo_arc::Arc;
 use style::Atom;
-#[allow(unused_imports)]
 use stylo_taffy::CopyStyleGetters as _;
 use stylo_taffy::StyleFlags;
 use taffy::{AvailableSpace, DetailedLayoutInfo, Layout, Point, Rect, Size};
@@ -164,7 +163,7 @@ impl LBox {
 
     fn new(node: Option<NodeId>, kind: Kind, style: Arc<ComputedValues>, parent: u32) -> Self {
         let out_of_flow = matches!(
-            stylo_taffy::CopyStyleGetters::clone_position(&*style),
+            style.clone_position(),
             style::computed_values::position::T::Absolute
                 | style::computed_values::position::T::Fixed
         ) && kind != Kind::Span;
@@ -683,8 +682,7 @@ impl LayoutEngine {
             let b = &mut self.boxes[index as usize];
             let fixed = parent_fixed
                 || (b.out_of_flow
-                    && stylo_taffy::CopyStyleGetters::clone_position(&*b.style)
-                        == style::computed_values::position::T::Fixed);
+                    && b.style.clone_position() == style::computed_values::position::T::Fixed);
             b.fixed = fixed;
             let b = &self.boxes[index as usize];
             let mut origin = Point {
@@ -950,8 +948,7 @@ impl LayoutEngine {
             let root = b.inline_root as usize;
             let origin = self.origins[root];
             let bounds = union(&b.fragments)?;
-            let border = resolve_rect(&b.style, Kind::Span, true);
-            let padding = resolve_rect(&b.style, Kind::Span, false);
+            let (border, padding) = border_and_padding(&b.style);
             let rect = Rect {
                 left: origin.x + bounds.left,
                 top: origin.y + bounds.top,
@@ -1019,7 +1016,7 @@ impl LayoutEngine {
         use taffy::MaybeResolve;
         let index = self.box_of(id)?;
         let b = &self.boxes[index as usize];
-        let position = stylo_taffy::CopyStyleGetters::clone_position(&*b.style);
+        let position = b.style.clone_position();
         if position == Position::Static {
             return None;
         }
@@ -1182,9 +1179,7 @@ impl LayoutEngine {
         // which the viewport does).
         for &h in root.hoisted() {
             let b = &self.boxes[h as usize];
-            if stylo_taffy::CopyStyleGetters::clone_position(&*b.style)
-                == style::computed_values::position::T::Fixed
-            {
+            if b.style.clone_position() == style::computed_values::position::T::Fixed {
                 continue;
             }
             let l = &b.layout;
@@ -1232,13 +1227,11 @@ const UNCLIPPED: Rect<f32> = Rect {
 
 fn is_sticky(style: &ComputedValues) -> bool {
     matches!(
-        stylo_taffy::CopyStyleGetters::clone_position(style),
+        style.clone_position(),
         style::computed_values::position::T::Sticky
     )
 }
 
-/// Whether a box with `style` is a scroll container: `overflow` other than `visible` or
-/// `clip` on either axis.
 /// Whether a box with `style` is a table cell, row or row group, which sticks within its
 /// table.
 fn is_table_part(style: &ComputedValues) -> bool {
@@ -1253,9 +1246,10 @@ fn is_table_part(style: &ComputedValues) -> bool {
     )
 }
 
+/// Whether a box with `style` is a scroll container: `overflow` other than `visible` or
+/// `clip` on either axis.
 fn is_scroll_container(style: &ComputedValues) -> bool {
     use style::computed_values::overflow_x::T as Overflow;
-    use stylo_taffy::CopyStyleGetters as _;
     let scrolls = |o| matches!(o, Overflow::Hidden | Overflow::Auto | Overflow::Scroll);
     scrolls(style.clone_overflow_x()) || scrolls(style.clone_overflow_y())
 }
@@ -1263,7 +1257,6 @@ fn is_scroll_container(style: &ComputedValues) -> bool {
 /// The axes on which `overflow: clip` clips a box's descendants.
 fn clip_axes(style: &ComputedValues) -> (bool, bool) {
     use style::computed_values::overflow_x::T as Overflow;
-    use stylo_taffy::CopyStyleGetters as _;
     (
         matches!(style.clone_overflow_x(), Overflow::Clip),
         matches!(style.clone_overflow_y(), Overflow::Clip),
@@ -1273,31 +1266,22 @@ fn clip_axes(style: &ComputedValues) -> (bool, bool) {
 /// Whether a box with `style` clips its descendants to its padding box.
 fn clips_overflow(style: &ComputedValues) -> bool {
     use style::computed_values::overflow_x::T as Overflow;
-    use stylo_taffy::CopyStyleGetters as _;
     !matches!(style.clone_overflow_x(), Overflow::Visible)
         || !matches!(style.clone_overflow_y(), Overflow::Visible)
 }
 
 fn union(rects: &[Rect<f32>]) -> Option<Rect<f32>> {
-    let mut iter = rects.iter();
-    let first = *iter.next()?;
-    Some(iter.fold(first, |acc, r| Rect {
-        left: acc.left.min(r.left),
-        right: acc.right.max(r.right),
-        top: acc.top.min(r.top),
-        bottom: acc.bottom.max(r.bottom),
-    }))
+    rects.iter().copied().reduce(Rect::union)
 }
 
-/// The border widths (`border`) or padding of a box whose percentages resolve to zero.
-fn resolve_rect(style: &ComputedValues, _kind: Kind, border: bool) -> Rect<f32> {
+/// The border widths and padding of a box, with percentages resolved to zero.
+fn border_and_padding(style: &ComputedValues) -> (Rect<f32>, Rect<f32>) {
     use taffy::{CoreStyle, ResolveOrZero};
     let s = stylo_taffy::TaffyStyloStyle::new(style, StyleFlags::empty());
-    if border {
-        s.border().resolve_or_zero(None, tree::resolve_calc)
-    } else {
-        s.padding().resolve_or_zero(None, tree::resolve_calc)
-    }
+    (
+        s.border().resolve_or_zero(None, tree::resolve_calc),
+        s.padding().resolve_or_zero(None, tree::resolve_calc),
+    )
 }
 
 /// Clamps a scroll offset to the box's scroll range: `[0, overflow]`, or `[-overflow, 0]` on

@@ -448,7 +448,7 @@ fn animation_ticks_re_lay_out_only_for_properties_that_move_boxes() {
         "body { margin: 0 }",
     );
     let boxed = doc.id("box");
-    let mut tick = |doc: &mut Doc, version: f64, time: Option<f64>| {
+    let tick = |doc: &mut Doc, version: f64, time: Option<f64>| {
         if let Some(time) = time {
             doc.styles.set_time(time);
         }

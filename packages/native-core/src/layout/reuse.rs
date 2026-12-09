@@ -25,7 +25,6 @@
 
 use style::servo_arc::Arc;
 use style::values::specified::box_::DisplayInside;
-#[allow(unused_imports)]
 use stylo_taffy::CopyStyleGetters as _;
 
 use super::inline::InlineContent;

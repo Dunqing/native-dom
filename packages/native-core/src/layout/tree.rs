@@ -4,7 +4,6 @@ use style::properties::ComputedValues;
 use style::values::computed::length_percentage::CalcLengthPercentage;
 use style::values::computed::CSSPixelLength;
 use style::Atom;
-#[allow(unused_imports)]
 use stylo_taffy::CopyStyleGetters as _;
 use stylo_taffy::TaffyStyloStyle;
 use taffy::{
@@ -132,7 +131,7 @@ impl LayoutPass<'_> {
             return output;
         }
         if b.inline.is_some() {
-            return super::inline::compute(self, node, inputs, block_ctx);
+            return super::inline::compute(self, node, inputs);
         }
         if self.lbox(node).style.clone_display().inside()
             == style::values::specified::box_::DisplayInside::Table

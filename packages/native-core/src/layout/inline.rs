@@ -13,13 +13,12 @@ use style::properties::ComputedValues;
 use style::values::computed::text::TextWrapMode;
 use style::values::generics::box_::BaselineShiftKeyword;
 use style::values::specified::box_::AlignmentBaseline;
-#[allow(unused_imports)]
 use stylo_taffy::CopyStyleGetters as _;
 use taffy::{
-    AvailableSpace, AxisStaticEdge, AxisStaticPosition, BlockContext, BoxSizing,
-    CollapsibleMarginSet, ContainingBlockClaims, CoreStyle as _, LayoutInput, LayoutOutput,
-    LayoutPartialTree as _, MaybeMath as _, MaybeResolve as _, NodeId, OofCandidate, OofCandidates,
-    OofPositioningArea, Point, Rect, RequestedAxis, ResolveOrZero as _, RunMode, Size, SizingMode,
+    AvailableSpace, AxisStaticEdge, AxisStaticPosition, BoxSizing, CollapsibleMarginSet,
+    ContainingBlockClaims, CoreStyle as _, LayoutInput, LayoutOutput, LayoutPartialTree as _,
+    MaybeMath as _, MaybeResolve as _, NodeId, OofCandidate, OofCandidates, OofPositioningArea,
+    Point, Rect, RequestedAxis, ResolveOrZero as _, RunMode, Size, SizingMode,
 };
 
 use super::text::{breaks_around, ceil_unit, line_height, FontMetrics};
@@ -742,7 +741,7 @@ fn vmetrics(style: &ComputedValues) -> VMetrics {
 
 /// The baseline shift of a box with `style` inside a parent with metrics `parent`,
 /// positive downwards.
-fn baseline_shift(style: &ComputedValues, parent: &VMetrics, own_font_size: f32) -> f32 {
+fn baseline_shift(style: &ComputedValues, parent: &VMetrics) -> f32 {
     use style::values::generics::box_::GenericBaselineShift;
     let b = style.get_box();
     match &b.baseline_shift {
@@ -757,7 +756,6 @@ fn baseline_shift(style: &ComputedValues, parent: &VMetrics, own_font_size: f32)
         GenericBaselineShift::Length(length) => {
             let font = FontMetrics::from_style(style);
             let line = line_height(style, &font);
-            let _ = own_font_size;
             -length
                 .resolve(style::values::computed::Length::new(line))
                 .px()
@@ -788,7 +786,6 @@ pub(crate) fn compute(
     pass: &mut LayoutPass<'_>,
     node: NodeId,
     inputs: LayoutInput,
-    _block_ctx: Option<&mut BlockContext<'_>>,
 ) -> LayoutOutput {
     let LayoutInput {
         known_dimensions,
@@ -1074,7 +1071,7 @@ pub(crate) fn compute(
                 .map(|p| vmetrics(&pass.engine.boxes[*p as usize].style))
                 .unwrap_or(root_metrics);
             let m = vmetrics(style);
-            (baseline_shift(style, &parent, 0.0), m)
+            (baseline_shift(style, &parent), m)
         };
         if line_has_content {
             for (depth, span) in open_spans.iter().enumerate() {
@@ -1112,7 +1109,7 @@ pub(crate) fn compute(
                         AlignmentBaseline::TextBottom => m.height - parent.descent,
                         _ => m.baseline.unwrap_or(m.height),
                     };
-                    let shift = baseline_shift(child_style, &parent, 0.0);
+                    let shift = baseline_shift(child_style, &parent);
                     if alignment == LineAlign::Baseline {
                         top = top.min(-ascent + shift);
                         bottom = bottom.max(m.height - ascent + shift);
@@ -1325,10 +1322,6 @@ pub(crate) fn compute(
         }
     }
 
-    let has_atoms = content
-        .atoms
-        .iter()
-        .any(|a| !matches!(a.kind, AtomKind::Space { collapsible: true }));
     let measured_size = Size { width, height: y };
 
     let content_box_inset = container_pb;
@@ -1498,8 +1491,7 @@ pub(crate) fn compute(
         bottom_margin: CollapsibleMarginSet::ZERO,
         margins_can_collapse_through: !prevents_collapse_through
             && final_size.height == 0.0
-            && measured_size.height == 0.0
-            && !has_atoms_with_height(has_atoms, y),
+            && measured_size.height == 0.0,
         oof_candidates,
         oof_positioning_area: Some(OofPositioningArea {
             size: final_size - oof_inset.sum_axes(),
@@ -1509,10 +1501,6 @@ pub(crate) fn compute(
             },
         }),
     }
-}
-
-fn has_atoms_with_height(_has_atoms: bool, height: f32) -> bool {
-    height > 0.0
 }
 
 /// Hands `candidate` to `containing_span` when that span is its containing block (it is
