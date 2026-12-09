@@ -512,3 +512,8 @@ Ratio Chromium/native-dom (below 1 = native-dom slower): Preact 0.75 (0.82 at 13
 ## From t501 (/simplify runtime html/editing/platform), 2026-12-09
 
 - Outside area: delete now-unused defineIDLConstants (idl-reflection.ts); share isAsciiWhitespace (idl-reflection.ts vs image-loading.ts); move requireArguments/toDOMString into errors.ts so platform.ts can use it without a cycle (setDragImage, range.ts, document-io.ts inline copies); one windowBoundConstructor for XHR/FileReader/document-io window subclasses; move liveElementChildren from html/script-running.ts to collections.ts (only dom/ uses it); document.ts execCommand/queryCommandEnabled could route on a shared formatting-command set (removed dead FORMATTING_COMMANDS); html-interaction.ts isAttributeBackedInputType/isTextSelectionInputType allocate arrays per call -> module Sets; inputTypeOf helper for ~30 .type.toLowerCase() reads; table-helpers.ts misplaced JSDoc and duplicate HTML_NAMESPACE; mutateElementHrefUrl closures (url-elements.ts); CookieEntry.expired derivable (document.ts); readStylesheetFor helper shared by document-metadata/resource-loading (after t513).
+
+## From t515 (SVG lengths), 2026-12-09
+
+- lh/rlh resolve to 0 under line-height: normal, in SVG lengths as in all CSS lengths: the Stylo font-metrics gap in docs/design/stylo-servo-gaps.md. Chromium gives 1lh 18 at 16px.
+- SVGLength numbers aren't float32: Chromium's valueInSpecifiedUnits for 0.1 is 0.10000000149011612, and value clamps huge lengths (1e21 -> 33554428).

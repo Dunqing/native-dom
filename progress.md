@@ -1007,3 +1007,4 @@
 - 2026-12-09 ecosystem session's packages/bench /simplify landed 7bf2186 (+172/-282, reports and guard verdicts unchanged). t520's wait on it is cleared.
 - 2026-12-09 t501 landed ..70736d6 (/simplify runtime html/editing/platform, +751/-886; gate pass). That completes the repo-wide /simplify (t497-t506 + ecosystem bench 7bf2186). Possible bugs -> t527 (media/track), t528 (editing/forms), t529 (platform: FileReader etc.).
 - 2026-12-09 t512 landed a9d0c03, 2ed7c02, cb876ad (smooth scrollIntoView snapped end, commitStyles flat-tree box, :focus in frame restyles; all three real, Chromium 158). Chromium-verified follow-ups -> t530 (transition start/timing), t531 (checkVisibility/content-visibility).
+- 2026-12-09 t515 landed 46c1c71 (SVG lengths resolve relative units/calc via Stylo, serialize as Chromium). Chromium-verified gaps: CSS geometry properties, var(), length lists, detached calc -> t532 (low priority); lh under normal and float32 to backlog.

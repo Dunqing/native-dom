@@ -1,0 +1,11 @@
+{
+  "id": "t532",
+  "status": "todo",
+  "attempts": 0,
+  "depends_on": [],
+  "priority": "low",
+  "files": [
+    "packages/runtime/src/svg/"
+  ],
+  "brief": "Standing fix approval (12-03). Chromium-verified by t515 (results/t515-a1.json follow_ups 1, 3, 4, 5): Geometry reads SVG geometry from attributes. In Chromium x, y, width, height, cx, cy, r, rx and ry are CSS properties, so a style rule overrides the attribute (Chromium: a rect with width=10 and the rule .big { width: 33px } has getBBox width 33). native-dom's Stylo already computes these properties (getComputedStyle(rect).x works); geometry could read them from computed style. | var() in an SVG length: Chromium's valueAsString returns 'var(--a)' as written, and a valueAsString setter accepts it; native-dom reads it as invalid ('0') and throws SyntaxError. | Length lists with a math function ('+5 calc(1px + 2px)') are empty in Chromium; native-dom splits them on spaces into invalid items. | A detached element's calc with a percentage or a relative part (calc(50% + 5px)) reads 0 in native-dom; Chromium resolves the absolute part (5). Fix following Chromium with regression tests (geometry properties from computed style first; keep geometry reads cheap, screen before/after). Checks: full gate; WPT svg folders reached; happy-dom upstream; /code-review medium. Land on main yourself; commit as Dunqing."
+}
