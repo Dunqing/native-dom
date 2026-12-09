@@ -967,3 +967,4 @@
 - 2026-12-09 05:26 r8 (dispatcher): t486 landed on main d4f7233 (textarea keeps selection when children change; Ariakit mention test), cc6c6c4 (Ariakit: 12 classified; 5 already pass, 4 Chromium-same, 2 layout gap, copy-button now Chromium-same; known failures 106 -> 101). Follow-ups t495 (list-box select option boxes) and t496 (clean-textarea child mutations) queued under the standing fix approval. Claimed t489.
 - 2026-12-09 05:26 r8 (dispatcher): started t489 (session_018ogydYFobhKv2in34PEQWU). Running t485, t488, t489 (3/3); next t490-t496.
 - 2026-12-09 05:36 r8 (dispatcher; own 05:35Z check): archived t483 ($4.9), t484 ($11.6), t482 ($6.4), t487 ($4.5); t486 next pass. Check trig_01Q7csjWKS3z9X8PdpobTWuE at 06:57Z. Running t485, t488, t489 (3/3).
+- 2026-12-09 05:37 r8 (dispatcher): t485 landed (Mattermost classification; see result). Claimed t490.
