@@ -1,0 +1,21 @@
+{
+  "task": "t536",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "d129bd77",
+  "commits": "7842763d fix(bench): record a WPT file that timed out before any subtest as a harness failure; d129bd77 test(wpt): record dom/events after window indexed access",
+  "gate": "pass on 1c1aa9e3 (main 50c5d3e1 + this change, same tree as landed): cargo fmt --check, pnpm -w check/docs:links/typecheck/test/build/pack:js:check/test:consumer, layout build + package tests. No native-core, workspace config or published package touched, so no native-core jobs or release:packages:pack. After the final rebase onto b2220a97 (bench screen/budget and CI only, none of these files): pnpm -w fmt, bench tsc and bench tests (93/93).",
+  "summary": "Culprit: 596099e8 (fix(runtime): read a window's frames by index, t458, 12-08 20:15), checked by building both sides: on 596099e~1 both files report the subtest as FAIL ('Cannot read properties of undefined (reading postMessage)'); on 596099e both hit the runner timeout with no subtests. 596099e is correct (Chromium also gives frames[0] the iframe's window), so the runtime keeps it. The test then posts to a cross-origin subframe that native-dom never loads (needs-navigation), waits for a reply, and the runner's 10 s timeout fires before testharness reports. The real defect was in the WPT runner: --update-pass-counts left the missing names out and wrote a count of 0, and the next run (no names to expect) reports a failing '(harness)', which a count record treats as a lost pass, so the record never settled. Fix (7842763d): currentRecord reads a harness error or timeout before any subtest as a failing '(harness)' (runNames in subtest-records.ts), also when another environment supplied names, and diffRecord no longer counts a recorded '(harness)' as missing once real subtests run (it was never a pass; this retires t522's '(harness) -> named rename needs --allow-pass-drops' gotcha). Regression tests in subtest-records.test.ts. Record (d129bd77): both incumbent-global files {fail:['(harness)']}; event-global-is-still-set-when-coercing-beforeunload-result.html '(harness)' -> its named failing subtest (now runs; not a drop under the fix). dom/events (release binding, 50c5d3e1 + change): 659/829, unchanged; update run accepted only the two incumbent files; a following plain run 0 unexpected; native-dom+happy-dom run 0 unexpected (native-dom 659/851). /code-review medium, two rounds: round 1 found the count-0 record unstable (fixed by the runner change); round 2 found the multi-environment case and the (harness)->named drop (both fixed by moving the rule into currentRecord and diffRecord) and a nit (SummaryFile.harness made required; raw reports carry it since 11-27).",
+  "follow_ups": [
+    "The worker's runner timeout (input.timeoutMs) and testharness's own timeout are both 10 s, and the runner's timer starts first, so a timed-out async test never reports by name (559 runner-timeout files in report.json). Letting testharness time out first, or having the worker report the harness's registered but unfinished tests as TIMEOUT, would keep names; either rewrites the records of those files across the manifest.",
+    "A count-recorded file that times out before any subtest now reports '(harness)' as lost plus N-1 missing (before: N missing); still a drop, only the label differs.",
+    "Pre-existing: a timeout that drops some (not all) of a file's subtests still shrinks the record when accepted with --allow-pass-drops; the unreached names come back as 'added'.",
+    "EventListener-incumbent-global-1/-2 now spend the full runner timeout on every dom/events run (no cross-origin subframe loading)."
+  ],
+  "gotchas": [
+    "Killing a gate mid napi build leaves .napi-rs-* and .native-core.napi-stage-* temporaries in packages/ and packages/native-core; remove them and rebuild the binding before WPT.",
+    "git reset --soft onto a main that moved keeps the old tree in the index: the new main commits show as reverse diffs. Recommit from a mixed reset to the new main, staging explicit paths.",
+    "Run the bench package's tests with pnpm test (vp test run); plain vitest run fails 8 files with 'Cannot read properties of undefined (reading config)'."
+  ],
+  "wip_branch": "wip/perf-2-t536 (same as main d129bd77; can be deleted)"
+}
