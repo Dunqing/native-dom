@@ -176,17 +176,21 @@ export function mediaDeviceOf(view: unknown): number {
   if (!device) {
     return 0;
   }
-  // Read on every style flush: only a value of the expected length is lowercased.
-  const is = (value: unknown, expected: string) =>
+  return (
+    (deviceSettingIs(device.prefersReducedMotion, "reduce") ? 1 : 0) |
+    (deviceSettingIs(device.prefersColorScheme, "dark") ? 2 : 0) |
+    (deviceSettingIs(device.forcedColors, "active") ? 4 : 0) |
+    (deviceSettingIs(device.mediaType, "print") ? 8 : 0)
+  );
+}
+
+// Read on every style flush: only a value of the expected length is lowercased.
+function deviceSettingIs(value: unknown, expected: string): boolean {
+  return (
     value === expected ||
     (typeof value === "string" &&
       value.length === expected.length &&
-      value.toLowerCase() === expected);
-  return (
-    (is(device.prefersReducedMotion, "reduce") ? 1 : 0) |
-    (is(device.prefersColorScheme, "dark") ? 2 : 0) |
-    (is(device.forcedColors, "active") ? 4 : 0) |
-    (is(device.mediaType, "print") ? 8 : 0)
+      value.toLowerCase() === expected)
   );
 }
 
@@ -824,6 +828,22 @@ interface WebAnimationState {
 }
 const webAnimationState = new WeakMap<object, WebAnimationState>();
 
+function createWebAnimationState(document: object): WebAnimationState {
+  const state: WebAnimationState = {
+    registered: new Map(),
+    empty: true,
+    version: 0,
+    syncs: 0,
+    buffer: new Float64Array(40),
+    memoAnimations: -1,
+    memoTree: -1,
+    memoTime: Number.NaN,
+    memoSheets: undefined
+  };
+  webAnimationState.set(document, state);
+  return state;
+}
+
 /**
  * Gives native-core the Web Animations effects in effect at the animations' current
  * times, so computed styles and layout apply them. Returns a version that changes
@@ -848,20 +868,7 @@ function syncWebAnimations(document: Document, binding: StyloBinding): number {
   ) {
     return state.version;
   }
-  if (!state) {
-    state = {
-      registered: new Map(),
-      empty: true,
-      version: 0,
-      syncs: 0,
-      buffer: new Float64Array(40),
-      memoAnimations: -1,
-      memoTree: -1,
-      memoTime: Number.NaN,
-      memoSheets: undefined
-    };
-    webAnimationState.set(document, state);
-  }
+  state ??= createWebAnimationState(document);
   sendWebAnimations(state, binding, (visit) => forEachWebAnimationEffect(document, visit));
   state.memoAnimations = animations;
   state.memoTree = tree;
@@ -979,21 +986,7 @@ function scriptAnimationHost(create: () => NativeDeclarations) {
         throw new DOMException("Target element is not rendered.", "InvalidStateError");
       }
       const document = element.ownerDocument as Document;
-      let state = webAnimationState.get(document);
-      if (!state) {
-        state = {
-          registered: new Map(),
-          empty: true,
-          version: 0,
-          syncs: 0,
-          buffer: new Float64Array(40),
-          memoAnimations: -1,
-          memoTree: -1,
-          memoTime: Number.NaN,
-          memoSheets: undefined
-        };
-        webAnimationState.set(document, state);
-      }
+      const state = webAnimationState.get(document) ?? createWebAnimationState(document);
       // The effect stack up to this animation, its own effect included even when it was
       // removed; the next sync gives native-core the whole stack again.
       sendWebAnimations(state, binding, (visit) =>
@@ -1709,23 +1702,32 @@ function dispatchAnimationFrameEvents(
   events: string[]
 ): void {
   for (let index = 0; index < events.length; index += 5) {
-    const [type, id, name, elapsed, pseudo] = events.slice(index, index + 5);
-    const target = document._wrap(Number(id)) as Element;
+    const target = document._wrap(Number(events[index + 1])) as Element;
     if (!target.isConnected) {
       continue;
     }
+    const type = events[index];
+    const name = events[index + 2];
+    const elapsedTime = Number(events[index + 3]);
+    const pseudoElement = events[index + 4];
     // As in Chromium, these events are trusted, bubble and are cancelable.
-    const init = {
-      bubbles: true,
-      cancelable: true,
-      elapsedTime: Number(elapsed),
-      pseudoElement: pseudo
-    };
     target.dispatchEvent(
       trustedEvent(
         transitionEventTypes.has(type)
-          ? new TransitionEvent(type, { ...init, propertyName: name })
-          : new AnimationEvent(type, { ...init, animationName: name })
+          ? new TransitionEvent(type, {
+              bubbles: true,
+              cancelable: true,
+              elapsedTime,
+              pseudoElement,
+              propertyName: name
+            })
+          : new AnimationEvent(type, {
+              bubbles: true,
+              cancelable: true,
+              elapsedTime,
+              pseudoElement,
+              animationName: name
+            })
       )
     );
   }
@@ -1740,6 +1742,13 @@ function dispatchAnimationFrameEvents(
 // Bumped by finish() and cancel() of CSS animations, which change computed styles
 // without a mutation: cached computed styles key on it.
 let cssAnimationControls = 0;
+
+/** After script finished, canceled or held a CSS animation: computed styles change. */
+function noteCssAnimationControl(): void {
+  cssAnimationControls++;
+  bumpRenderInputs();
+  clearAnimationTimeMemo();
+}
 
 /** Splits a computed list value (transition-property, animation-name) at top-level commas. */
 function computedList(value: string): string[] {
@@ -1850,9 +1859,7 @@ setCssAnimationHost({
       finish
     );
     if (done) {
-      cssAnimationControls++;
-      bumpRenderInputs();
-      clearAnimationTimeMemo();
+      noteCssAnimationControl();
       // The end or cancel event fires with the next frame.
       if (target.ownerDocument) {
         scheduleAnimationTick(target.ownerDocument, true);
@@ -1877,9 +1884,7 @@ setCssAnimationHost({
       rate
     );
     if (held) {
-      cssAnimationControls++;
-      bumpRenderInputs();
-      clearAnimationTimeMemo();
+      noteCssAnimationControl();
       // A moving one restyles and fires its events with frames, and a pending play or
       // pause completes with the next.
       if ((rate !== 0 || animation.pending) && target.ownerDocument) {
