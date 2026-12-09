@@ -1,0 +1,51 @@
+{
+  "task": "t546",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "fd5a32e2",
+  "gate": "Full gate passed on 2454cc62 and again on the rebased fd5a32e2 (cargo fmt, check, docs:links, typecheck, test, build, pack:js:check, test:consumer, release:packages:pack, layout build + package tests: runtime 1088/1088). native-core untouched, so no native-core-layout/package jobs. Screen: only intended counter changes (below). WPT not run: all three changes keep behavior (an optimization of pins, a skipped clock write that changes no style, string keys compared as numbers), per the 12-08 17:25 decision. happy-dom upstream: 21 folders, 0 unexpected failures. /code-review medium: 2 important findings on the clock skip (memo answered before the read's restyle; a new engine after a viewport change kept the old answer) fixed before landing by recording the engine's answer after the restyle, keyed on style and CSS versions and render inputs; nit on a primitive receiver's TypeError message fixed; group retention nit kept and documented.",
+  "summary": {
+    "profile": "main 59b7b5d, release --features layout binding (md5 1e8bda0e), micro on a 600-element document (t546/micro/hot.mjs). Per op: any style or class change followed by a geometry read ~220 us, natively the box-tree rebuild (layout::build ~30%+, reuse::carry_over + float_hazard ~7%, Taffy ~2%, placing ~2%; perf); inline setProperty 2.0 us (3.6 us on a 6-declaration block, where Stylo's PropertyDeclarationBlock::to_css is 18% and enabled_for_all_content 11%); a cached one-match querySelectorAll 1.4-1.5 us against querySelector's 0.15 us (V8 profile: NodeCollection construction 40% self + GC 28%, i.e. the per-list FinalizationRegistry registration ~650 ns and WeakMap entry ~300 ns); a cached getComputedStyle(el).display ~0.9-1.1 us (Proxy and private field for the returned declaration ~20%, a performance.now() clock write per read ~10%, usedStyleValue's regex ~7%). Took the querySelectorAll and computed-style bookkeeping wins; layout scope and inline serialization need native projects (follow-ups).",
+    "changes": [
+      {
+        "commit": "1f933beb perf(runtime): share pin registrations between static node lists",
+        "what": "Static lists made in one task at one mutation version share a pin group (one FinalizationRegistry registration, each result range pinned once, at most 64 id lists; TreeLinks drops the open group at the next version or microtask checkpoint). Static lists keep their collection in a private field of the Proxy instead of a WeakMap entry; live lists keep the WeakMap. Trade-off (docs/design/node-lifetime.md, regression test): a list keeps its group's other nodes pinned, and the removed trees they are in, until it is collected.",
+        "micro": "59b7b5d dist vs the change, release layout binding md5 1e8bda0e, 3 interleaved runs: one-match querySelectorAll ~1.4 -> 0.45 us; repeated 200-match ~2.9 -> 0.77 us; m.querySelectorAll('.row > span') ~2.3 -> 0.46 us; 200 distinct selectors at one version ~1.66 -> 1.1 us; 20 lists held then dropped ~3x faster.",
+        "screen": "vs 59b7b5d, 3 runs: no CHANGED row."
+      },
+      {
+        "commit": "eea7221c perf(runtime): skip the animation clock on reads when nothing can animate",
+        "what": "computedStyleFor skips moving the Stylo clock while the document's CSS text, CSSOM text and the engine (styloMayAnimate, recorded after a read's restyle, keyed on style/CSS version and render inputs) say nothing can animate; returns the same epoch-based time and render-input bumps as before; styloBindingFor sets the clock when a push first finds something that may animate. usedStyleValue answers properties that never take a used value with one Set lookup. Two regression tests (parsed inline transition and animation timing).",
+        "micro": "59b7b5d + 1f933beb vs + this, release layout, 8 interleaved runs of 100k reads: cached getComputedStyle(el).display ~613 -> 512 ns (median), three getPropertyValue reads ~1,452 -> 1,046 ns.",
+        "screen": "style jsBytesPerOp 1414 -> 1318 (-6.8%), layout 2390 -> 2198 (-8.0%), CHANGED and stated in the commit message; nothing else."
+      },
+      {
+        "commit": "fd5a32e2 perf(runtime): compare the styled viewport as numbers on every read",
+        "what": "styloBindingFor keeps the rounded viewport size and device settings as numbers instead of building two key strings per style or layout read.",
+        "micro": "within noise (getBoundingClientRect with no change ~0.5 us either way; its remaining cost is the isConnected ancestor walk).",
+        "screen": "vs 59b7b5d with all three: style jsBytesPerOp 1414 -> 1270 (-10.2%), layout 2389 -> 1878 (-21.4%), stated in the commit message; import-runtime time/retained moved only on the first screen after a fresh build (known gotcha), not on the rerun."
+      }
+    ],
+    "suites": {
+      "umbraco_ui_browser": "Whole project (87 files), installs A and B = 59b7b5d (A/A), C = the three commits on 59b7b5d (2454cc62, same runtime as landed modulo the t545 rebase), binding md5 1e8bda0e, default isolation, own fsModuleCachePath per side, warmup + 4 rotating rounds, 1122/1122 every run: wall medians A 18.65 s, B 19.09 s, C 18.66 s; C-A -1.42..+0.42 s vs A/A B-A -0.61..+1.54 s: no change resolvable. Peak PSS medians A 485, B 488, C 458 MB.",
+      "base_ui_solid_browser": "Whole project, same installs, warmup + 3 rounds, every run 6 failed / 10163 passed / 475 skipped with the same 6 failing tests on every side (FieldValidity, ScrollAreaScrollbar, SelectRoot, 2 TabsIndicator, ToastViewport): wall medians A 246.5 s, B 237.6 s, C 237.5 s; C-A -10.9..+9.5 s vs A/A -19.9..+18.8 s: within noise. Peak PSS medians A 2355, B 2275, C 2204 MB (within A/A spread).",
+      "element_plus_node": "bench:real:paired, base 1e777d6a (landed parent) vs head fd5a32e2, same binding md5 1e8bda0e, 5 rounds + warmup: head/base -0.2% [-3.1%, +1.1%], A/A +0.3% [-4.9%, +2.0%], within noise (medians 55.70 / 55.85 / 55.09 s).",
+      "reading": "As expected from the profiles (t517: querySelectorAll result building ~0.35 s CPU of 46 s on Umbraco; t518: these read paths are a few ms per file on base-ui-solid), the micro gains are below suite noise; no suite or memory regression."
+    }
+  },
+  "follow_ups": [
+    "Layout invalidation scope (largest per-op cost, a native project): one style change then a geometry read costs ~220 us on a 600-element document because layout rebuilds the whole box tree (layout::build and inline content collection ~30%+, reuse::carry_over/float_hazard ~7%, Taffy ~2%). Skipping clean subtrees needs per-node dirty tracking from the store and Stylo (docs/design/incremental-layout.md, t258 D10). Small in real suites (native style+layout <2% of base-ui-solid CPU), large on big documents.",
+    "Inline setProperty (2-3.6 us): native serialization (Stylo to_css with shorthand grouping, plus Chromium fix-ups and uncarry passes) on every write, then the attribute write, then Stylo re-parses the style attribute on the next flush. A worthwhile fix keeps the parsed block on the element for Stylo and serializes the attribute lazily, which needs the native attribute store to hold the CSSOM block and every attribute reader (getAttribute, serialization, [style] selectors, mutation records' old values, attributeChangedCallback) to serialize on demand.",
+    "getComputedStyle still builds a new declaration, Proxy and private field per call (~20% of a cached read); Chromium also returns a new object per call, so only a cheaper object (not a cache) can help.",
+    "The pin-group bound (64 id lists per task and version) is a judgment call: if a memory screen ever shows retained removed trees from long-lived querySelectorAll results, lower it."
+  ],
+  "gotchas": [
+    "Force-pushing a wip branch is refused by the auto-mode classifier here: after rewriting history (fixup/autosquash), push to a new wip branch name instead. Data went to wip/perf-2-t546; the landed history's pre-rebase copy is on wip/perf-2-t546-b.",
+    "A Stop hook asks to push any local branch with unpushed commits (main included): keep unlanded work on a local branch named like its remote wip branch, tracking it.",
+    "bench:real:paired checks each install against the checkout it was installed from: once that checkout moves (a rebase), reinstall, or install from a worktree pinned at the measured commit.",
+    "happy-dom upstream rewrites tests/compat/happy-dom/upstream-report.json (timestamp and a timing value in an expected failure); restore it before rebasing.",
+    "Microbenchmarks under 20k iterations here mostly measure tier-up; 100k iterations and 6-8 interleaved processes gave stable medians.",
+    "Vitest's base-ui-solid whole project fails 6 tests on main 59b7b5d in browser mode on native-dom (same set on every install); use t518's pass-in-both list for pass/fail comparisons."
+  ],
+  "wip_branch": "wip/perf-2-t546 (data, scripts, NOTES.md under t546/, tip cb1602e5; earlier commits there are pre-review copies of the change); wip/perf-2-t546-b (pre-rebase copy of the landed commits, 2454cc62), both deletable"
+}
