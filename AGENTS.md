@@ -174,6 +174,8 @@ WPT and happy-dom upstream:
   when absolute.
 - Edit `tests/compat/wpt/pass-counts.json` with Node, not Python: it holds lone
   surrogates, which Python's `json` breaks.
+- A killed or traced WPT run can leave a stopped `git sparse-checkout` holding
+  `.cache/wpt/.git/index.lock`: kill the orphaned git process before removing the lock.
 - The happy-dom upstream comparison needs a real copy of its `.cache` in each worktree; a
   symlinked `.cache` breaks it.
 
