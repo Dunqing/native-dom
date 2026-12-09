@@ -84,6 +84,11 @@ declarations (a replaced `style` attribute, a removed sheet's rules), until a
 collection. Without one, the document kept every rule node it had ever matched: about
 19 MB at the end of the same tests.
 
+A style rule's or keyframe's `style` object reads the sheet's declaration block in place
+and copies it only on its first write (`Declarations::block`). Reading `rule.style` used
+to copy the block, and the copy lived as long as the object: VS Code's tests kept 22,782
+of them, and reading in place left 3.7 MiB less at the end, at no measurable time cost.
+
 A large batch gives back what freeing left unused. Scratch lists past 4,096 entries are
 dropped rather than kept for the next batch. A batch of 4,096 or more frees shrinks an
 index table that is less than a quarter full, and, when at least half the arena is free,

@@ -1622,6 +1622,32 @@ mod tests {
         assert!(a.rule_css_text(&[0]).contains("color: red"));
     }
 
+    #[test]
+    fn rule_declarations_copy_their_block_only_when_written() {
+        use super::super::declarations::{Declarations, SetResult};
+        let sheet = CssomSheet::new(".a { color: red; margin: 1px }");
+        let (block, style_rule) = sheet.rule_block(&[0]).unwrap();
+        let mut style = Declarations::shared(block, sheet.state().clone(), style_rule);
+        assert_eq!(style.property_value("color"), "red");
+        assert_eq!(style.length(), 5);
+        assert!(!style.has_copy(), "reads copy nothing");
+        // Reads follow writes made through another object for the same rule.
+        let (block, _) = sheet.rule_block(&[0]).unwrap();
+        let mut other = Declarations::shared(block, sheet.state().clone(), style_rule);
+        other.set_property("color", "blue", false);
+        assert!(other.has_copy());
+        assert_eq!(style.property_value("color"), "blue");
+        // An invalid value writes nothing.
+        assert_eq!(
+            style.set_property("color", "nope", false),
+            SetResult::Invalid
+        );
+        assert!(!style.has_copy());
+        style.remove_property("margin");
+        assert!(style.has_copy());
+        assert_eq!(sheet.rule_css_text(&[0]), ".a { color: blue; }");
+    }
+
     fn contents(sheet: &CssomSheet) -> Arc<StylesheetContents> {
         let guard = sheet.lock().read();
         sheet.sheet.contents.read_with(&guard).clone()

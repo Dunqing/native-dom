@@ -24,6 +24,7 @@ use style::properties::{
     Importance, LonghandId, PropertyDeclaration, PropertyDeclarationBlock, PropertyDeclarationId,
     PropertyId, ShorthandId, SourcePropertyDeclaration,
 };
+use style::shared_lock::Locked;
 use style::stylesheets::{CssRuleType, Origin, UrlExtraData};
 use style_traits::{CssStringWriter, ParseError, ParsingMode, StyleParseErrorKind};
 
@@ -247,6 +248,10 @@ fn animation_durations_omitted(value: &str, url: &UrlExtraData) -> Option<Vec<bo
 #[derive(Default)]
 pub struct Declarations {
     block: PropertyDeclarationBlock,
+    /// Whether `block` is still empty and reads go to `shared`'s block in place, until the
+    /// first write copies it: most `rule.style` objects are only read (VS Code's tests
+    /// kept 22,782 of them; the copies were 3.7 MiB at the end).
+    borrowed: bool,
     /// For a style rule's or keyframe's declarations, the block the stylesheet holds:
     /// `block` is a copy of it, written back after every change. These blocks carry SVG
     /// pointer-events keywords (see `carry_pointer_events`), which reads hide.
@@ -380,10 +385,8 @@ impl Declarations {
         sheet: std::rc::Rc<super::sheets::SheetState>,
         in_style_rule: bool,
     ) -> Self {
-        let lock = super::sheets::lock();
-        let copy = block.borrow().read_with(&lock.read()).clone();
         Self {
-            block: copy,
+            borrowed: true,
             shared: Some(block),
             sheet: Some(sheet),
             in_style_rule,
@@ -391,6 +394,38 @@ impl Declarations {
             // every `transform-origin` leaves it out (see `transform_origin_without_depth`).
             origin_without_depth: true,
             ..Self::default()
+        }
+    }
+
+    /// The declarations: the sheet's block until a write, then the copy in `block`.
+    fn block(&self) -> &PropertyDeclarationBlock {
+        match &self.shared {
+            Some(shared) if self.borrowed => {
+                let block: *const Locked<PropertyDeclarationBlock> = &**shared.borrow();
+                // SAFETY: the slot keeps the block alive and only `unshare` repoints it,
+                // which no method here calls. The sheets' blocks live under one thread's
+                // lock (`sheets::lock`), and nothing writes this block while a method of
+                // `self` runs: only other declarations' `write_back`s do, and the style
+                // traversal only reads. The reference doesn't outlive `&self`.
+                unsafe { (*block).read_unchecked() }
+            }
+            _ => &self.block,
+        }
+    }
+
+    /// Whether the declarations hold a copy of their block, for tests.
+    #[cfg(test)]
+    pub(super) fn has_copy(&self) -> bool {
+        !self.borrowed
+    }
+
+    /// Copies the sheet's block into `block` before a write.
+    fn materialize(&mut self) {
+        if std::mem::take(&mut self.borrowed) {
+            if let Some(shared) = &self.shared {
+                let lock = super::sheets::lock();
+                self.block = shared.borrow().read_with(&lock.read()).clone();
+            }
         }
     }
 
@@ -529,6 +564,7 @@ impl Declarations {
     pub fn set_css_text(&mut self, css: &str) {
         let carried = super::carry_unsupported(css);
         let css = &*carried;
+        self.borrowed = false;
         self.block = PropertyDeclarationBlock::new();
         self.implicit.clear();
         self.auto_durations.clear();
@@ -560,14 +596,15 @@ impl Declarations {
     }
 
     /// The parsed declarations.
-    pub(super) fn into_block(self) -> PropertyDeclarationBlock {
+    pub(super) fn into_block(mut self) -> PropertyDeclarationBlock {
+        self.materialize();
         self.block
     }
 
     pub fn css_text(&self) -> String {
         let mut css = CssStringWriter::new();
-        if !serialize_without_shorthands(&self.block, &mut css) {
-            let _ = self.block.to_css(&mut css);
+        if !serialize_without_shorthands(self.block(), &mut css) {
+            let _ = self.block().to_css(&mut css);
         }
         let stylo = self.stylo_value(&PropertyId::NonCustom(ShorthandId::Animation.into()));
         if !stylo.is_empty() {
@@ -635,7 +672,7 @@ impl Declarations {
         let implicit = |longhand: LonghandId| {
             self.implicit.contains(&longhand)
                 && self
-                    .block
+                    .block()
                     .contains(PropertyDeclarationId::Longhand(longhand))
         };
         let reads_initial = |name: &str| {
@@ -716,7 +753,7 @@ impl Declarations {
         if !self.outline_from_source
             || !LONGHANDS
                 .iter()
-                .all(|l| self.block.contains(PropertyDeclarationId::Longhand(*l)))
+                .all(|l| self.block().contains(PropertyDeclarationId::Longhand(*l)))
         {
             return None;
         }
@@ -770,7 +807,7 @@ impl Declarations {
 
     fn stylo_value(&self, id: &PropertyId) -> String {
         let mut value = CssStringWriter::new();
-        let _ = self.block.property_value_to_css(id, &mut value);
+        let _ = self.block().property_value_to_css(id, &mut value);
         value
     }
 
@@ -862,7 +899,7 @@ impl Declarations {
             let implicit = |longhand: LonghandId| {
                 self.implicit.contains(&longhand)
                     && self
-                        .block
+                        .block()
                         .contains(PropertyDeclarationId::Longhand(longhand))
             };
             let all_implicit = match (non_custom.as_longhand(), non_custom.as_shorthand()) {
@@ -922,14 +959,14 @@ impl Declarations {
     pub fn property_priority(&self, name: &str) -> &'static str {
         if let Some(longhands) = super::carried::longhands(name) {
             let important = longhands.iter().all(|longhand| {
-                self.block
+                self.block()
                     .property_priority(&Self::custom_id(&super::carried::carrier(longhand)))
                     .important()
             });
             return if important { "important" } else { "" };
         }
         match Self::property_id(name) {
-            Some(id) if self.block.property_priority(&id).important() => "important",
+            Some(id) if self.block().property_priority(&id).important() => "important",
             _ => "",
         }
     }
@@ -1028,6 +1065,7 @@ impl Declarations {
         {
             return SetResult::Invalid;
         }
+        self.materialize();
         let forms = (
             self.transform_arguments,
             self.unitless,
@@ -1064,6 +1102,7 @@ impl Declarations {
     /// CSSOM removeProperty: the removed value, or "". Like Chromium, removing a
     /// shorthand returns "".
     pub fn remove_property(&mut self, name: &str) -> String {
+        self.materialize();
         if let Some(longhands) = super::carried::longhands(name) {
             let previous = if longhands.len() == 1 {
                 self.property_value(name)
@@ -1129,12 +1168,12 @@ impl Declarations {
 
     /// The number of longhand and custom property declarations (CSSOM `length`).
     pub fn length(&self) -> usize {
-        let declarations = self.block.declarations();
+        let declarations = self.block().declarations();
         declarations.len() - declarations.iter().filter(|d| Self::is_carrier(d)).count()
     }
 
     pub fn item(&self, index: usize) -> String {
-        self.block
+        self.block()
             .declarations()
             .iter()
             .filter(|d| !Self::is_carrier(d))
