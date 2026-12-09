@@ -986,6 +986,8 @@ function scriptAnimationHost(create: () => NativeDeclarations) {
       const element = target as Element;
       const binding = styloBindingFor(element);
       const document = element.ownerDocument as Document;
+      // Base values, and whether it is rendered, follow the current :focus.
+      document._syncSelectorFocusForStyle();
       if (!binding || !isRendered(element, binding)) {
         throw new DOMException("Target element is not rendered.", "InvalidStateError");
       }
@@ -1505,6 +1507,7 @@ export function noteMayAnimate(document: Document): void {
     if (binding) {
       binding.styloSetAnimationTime(documentTime(document));
       clearAnimationTimeMemo();
+      document._syncSelectorFocusForStyle();
       binding.styloComputedValue(nodeIdOf(root), "display", document._styleVersion(), undefined);
     }
   }
@@ -1731,6 +1734,8 @@ function runAnimationTick(document: Document, next?: () => void): void {
   // styles key on the epoch (styloAnimationTime).
   document._animationEpoch++;
   clearAnimationTimeMemo();
+  // The frame's restyle matches :focus against the current focus, as style reads do.
+  document._syncSelectorFocusForStyle();
   const events = binding.styloTickAnimations();
   bumpRenderInputs();
   // CSS animation objects take the frame's times first: their pending plays settle,

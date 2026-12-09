@@ -1326,6 +1326,32 @@ it("removes replaced animations and commits styles as Chromium 158", async () =>
   window.close();
 });
 
+it("styles frames and commitStyles() with the current :focus, as Chromium 158", async () => {
+  const window = new Window();
+  const { document } = window;
+  document.head.innerHTML =
+    "<style>button { transition: color 100ms linear; color: rgb(0, 0, 0) } " +
+    "button:focus { color: rgb(255, 0, 0); opacity: 0.25 }</style>";
+  document.body.innerHTML = "<button></button>";
+  const button = document.querySelector("button")!;
+  window.getComputedStyle(button).color;
+  const log: string[] = [];
+  button.addEventListener("transitionrun", () => log.push("transitionrun"));
+  await new Promise((resolve) => window.requestAnimationFrame(resolve));
+  // focus() from a task: the next frame starts the transition before its callbacks.
+  await new Promise((resolve) => window.setTimeout(resolve, 0));
+  button.focus({ preventScroll: true });
+  await new Promise((resolve) => window.requestAnimationFrame(() => resolve(log.push("frame"))));
+  expect(log).toEqual(["transitionrun", "frame"]);
+  // An effect that isn't in effect commits the base value, which :focus sets.
+  button.blur();
+  button.focus({ preventScroll: true });
+  const delayed = button.animate({ opacity: [1, 1] }, { duration: 100, delay: 1000 });
+  delayed.commitStyles();
+  expect(button.getAttribute("style")).toBe("opacity: 0.25;");
+  window.close();
+});
+
 it("starts no CSS transitions for script animations' values, as Chromium 158", async () => {
   const window = new Window();
   const { document } = window;
