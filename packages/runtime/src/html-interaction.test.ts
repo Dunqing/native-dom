@@ -1618,3 +1618,33 @@ it("keeps elements that can't be disabled focusable with a disabled attribute", 
   (document.getElementById("c") as HTMLElement).focus();
   expect(document.activeElement).toBe(document.getElementById("b"));
 });
+
+describe("the summary for its details", () => {
+  const SVG = "http://www.w3.org/2000/svg";
+  it("makes only a details element's first HTML summary child focusable and toggling", () => {
+    const window = new Window();
+    const details = window.document.createElement("details") as HTMLDetailsElement;
+    const svgSummary = window.document.createElementNS(SVG, "summary");
+    const main = window.document.createElement("summary");
+    const second = window.document.createElement("summary");
+    const span = window.document.createElement("span");
+    second.append(span);
+    details.append(svgSummary, main, second);
+    window.document.body.append(details);
+    expect([main.tabIndex, second.tabIndex]).toEqual([0, -1]);
+    second.click();
+    span.click();
+    expect(details.open).toBe(false);
+    main.click();
+    expect(details.open).toBe(true);
+    main.focus();
+    expect(window.document.activeElement).toBe(main);
+    second.focus();
+    expect(window.document.activeElement).toBe(main);
+
+    const other = window.document.createElementNS("urn:x", "details");
+    const summary = window.document.createElement("summary");
+    other.append(summary);
+    expect(summary.tabIndex).toBe(-1);
+  });
+});

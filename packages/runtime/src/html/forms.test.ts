@@ -2804,3 +2804,21 @@ it("iterates FormData live with new pairs, as Chromium does", () => {
   expect(keys).toEqual(["a", "b", "c"]);
   expect([...formData.values()]).toEqual(["1", "2", "3"]);
 });
+
+it("selecting an option updates only its own select, reading the multiple attribute", () => {
+  const window = new Window();
+  const select = window.document.createElement("select") as HTMLSelectElement;
+  select.innerHTML =
+    "<option>a</option><option selected>b</option><datalist><option id=d>c</option></datalist>";
+  window.document.body.append(select);
+  (select.querySelector("#d") as HTMLOptionElement).selected = true;
+  expect([select.selectedIndex, select.options![1]!.selected]).toEqual([1, true]);
+
+  const single = window.document.createElement("select") as HTMLSelectElement;
+  single.innerHTML = "<option selected>a</option><option>b</option>";
+  window.document.body.append(single);
+  Object.defineProperty(single, "multiple", { get: () => true });
+  single.options![1]!.selected = true;
+  expect([single.options![0]!.selected, single.options![1]!.selected]).toEqual([false, true]);
+  expect(single.selectedIndex).toBe(1);
+});

@@ -5,7 +5,7 @@ import { blurActive, removeActive, removeActiveChildren } from "./events/active-
 import { Event, trustedEvent } from "./events/event.js";
 import { FocusEvent } from "./events/ui-events.js";
 import { HAPPY_DOM_API, NODE_DOCUMENT } from "./internal-symbols.js";
-import { isDisabledFormElement } from "./forms.js";
+import { isDisabledFormElement, isMainSummary } from "./forms.js";
 import { getHTMLElementState, htmlElementState } from "./html-state.js";
 import { elementShadowRootSymbol } from "./element-symbols.js";
 import {
@@ -265,29 +265,14 @@ export function isFocusableArea(element: Element): boolean {
     case "audio":
     case "video":
       return hasAttributeOf(element, "controls");
-    case "summary": {
-      const details = element.parentElement;
-      return (
-        details?.localName === "details" &&
-        details.namespaceURI === HTML_NAMESPACE &&
-        firstSummaryChild(details) === element
-      );
-    }
+    case "summary":
+      return isMainSummary(element);
     default:
       return element instanceof HTMLElement && isEditingHost(element);
   }
 }
 
 const XLINK_NAMESPACE = "http://www.w3.org/1999/xlink";
-
-function firstSummaryChild(details: Element): Element | null {
-  for (let child = details.firstElementChild; child; child = child.nextElementSibling) {
-    if (child.localName === "summary" && child.namespaceURI === HTML_NAMESPACE) {
-      return child;
-    }
-  }
-  return null;
-}
 
 function isEditingHost(element: HTMLElement): boolean {
   if (!isContentEditableElement(element)) {
@@ -646,17 +631,7 @@ export function defaultTabIndexFor(element: HTMLElement): number {
     return 0;
   }
   // The summary for its parent details, its first summary child, is focusable.
-  if (localName === "summary") {
-    const details = element.parentElement;
-    if (details?.localName === "details") {
-      let first = details.firstElementChild;
-      while (first !== null && first.localName !== "summary") {
-        first = first.nextElementSibling;
-      }
-      return first === element ? 0 : -1;
-    }
-  }
-  return -1;
+  return localName === "summary" && isMainSummary(element) ? 0 : -1;
 }
 
 const validIframeSandboxFlags = new Set([

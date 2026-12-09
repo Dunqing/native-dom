@@ -17,6 +17,7 @@ import { setLocationHref, URL } from "./platform/platform.js";
 import {
   Element,
   HTMLButtonElement,
+  type HTMLDetailsElement,
   HTMLElement,
   HTMLInputElement,
   HTMLLabelElement,
@@ -187,16 +188,36 @@ function isInteractiveContent(element: Element): boolean {
   }
 }
 
-export function activateDetailsForClick(target: HTMLElement): void {
-  const summary = target.localName === "summary" ? target : target.closest("summary");
-  if (!(summary instanceof HTMLElement)) {
-    return;
+/**
+ * Whether `element` is the summary for its parent details: an HTML `details` element's
+ * first HTML `summary` child (Chromium's HTMLSummaryElement::IsMainSummary). Only that
+ * summary is focusable by default and toggles the details on a click.
+ */
+export function isMainSummary(element: Element): boolean {
+  const details = element.parentElement;
+  if (
+    details === null ||
+    details.localName !== "details" ||
+    details.namespaceURI !== HTML_NAMESPACE ||
+    element.localName !== "summary" ||
+    element.namespaceURI !== HTML_NAMESPACE
+  ) {
+    return false;
   }
-  const details = summary.parentElement;
-  if (!(details instanceof HTMLElement) || details.localName !== "details") {
-    return;
+  for (let child = details.firstElementChild; child; child = child.nextElementSibling) {
+    if (child.localName === "summary" && child.namespaceURI === HTML_NAMESPACE) {
+      return child === element;
+    }
   }
-  details.open = !details.open;
+  return false;
+}
+
+/** A summary's activation behavior: the main summary toggles its details; others do nothing. */
+export function activateDetailsForClick(summary: HTMLElement): void {
+  if (isMainSummary(summary)) {
+    const details = summary.parentElement as HTMLDetailsElement;
+    details.open = !details.open;
+  }
 }
 
 /**

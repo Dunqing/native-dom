@@ -9,13 +9,15 @@ export function syncOwnerSelectAfterOptionSelected(option: HTMLElement, selected
   if (!selected) {
     return;
   }
-  const select = option.closest("select");
-  if (!(select instanceof HTMLElement)) {
+  // The option's own select (not one around a datalist that holds it), and the multiple
+  // attribute, not the page-overridable property.
+  const select = ownerSelectOf(option);
+  if (select === null) {
     return;
   }
   const options = optionElementsFor(select);
   setSelectorFormState(select, "selectedIndex", options.indexOf(option));
-  if (!select.multiple) {
+  if (!hasAttributeOf(select, "multiple")) {
     unselectOtherOptions(options, option);
   }
 }
