@@ -319,8 +319,13 @@ pub(crate) enum StyleChange {
     Attributes(NodeId),
     /// A node's child list (or a child text's data) changed.
     Children(NodeId),
-    /// Element state the selectors read (focus, checkedness, target) changed.
+    /// Element state that only the element's own selectors read (focus, `:active`,
+    /// `:target`, the top layer, custom states) changed.
     State(NodeId),
+    /// Element state that other elements' form states can depend on (checkedness, a
+    /// control's value or validity, `:defined` of a form-associated custom element)
+    /// changed: the flush recomputes every form state, as for a form attribute change.
+    FormState(NodeId),
 }
 
 #[cfg(feature = "stylo")]
@@ -606,7 +611,7 @@ impl DocumentStore {
             self.selector_form_states.insert(id, state);
         }
         #[cfg(feature = "stylo")]
-        self.note_style_state(id);
+        self.note_form_style_state(id);
         Ok(true)
     }
 
@@ -643,7 +648,7 @@ impl DocumentStore {
         }
         self.advance_layout_version();
         #[cfg(feature = "stylo")]
-        self.note_style_state(id);
+        self.note_form_style_state(id);
         Ok(true)
     }
 
@@ -734,6 +739,13 @@ impl DocumentStore {
     pub(crate) fn note_style_state(&mut self, id: NodeId) {
         self.advance_rendered_style_changes();
         self.style_log.push(StyleChange::State(id));
+    }
+
+    /// `note_style_state` for a state other elements' form states can read.
+    #[cfg(feature = "stylo")]
+    pub(crate) fn note_form_style_state(&mut self, id: NodeId) {
+        self.advance_rendered_style_changes();
+        self.style_log.push(StyleChange::FormState(id));
     }
 
     /// Records that `parent`'s child list changed.
@@ -906,7 +918,7 @@ impl DocumentStore {
         let changed = self.undefined_custom_elements.remove(&id);
         #[cfg(feature = "stylo")]
         if changed {
-            self.note_style_state(id);
+            self.note_form_style_state(id);
         }
         changed
     }
@@ -918,7 +930,7 @@ impl DocumentStore {
         let changed = self.undefined_custom_elements.insert(id);
         #[cfg(feature = "stylo")]
         if changed {
-            self.note_style_state(id);
+            self.note_form_style_state(id);
         }
         changed
     }

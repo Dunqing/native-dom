@@ -1633,6 +1633,19 @@ fn recomputes_form_states_only_for_form_changes() {
             "{name} recomputed the form states"
         );
     }
+    // Focus and :active move between controls without changing any form state.
+    store.set_selector_focus(vec![b]);
+    engine.flush(&mut store, 0.0);
+    store.set_selector_active(vec![r2]);
+    engine.flush(&mut store, 0.0);
+    store.set_selector_focus(Vec::new());
+    store.set_selector_active(Vec::new());
+    engine.flush(&mut store, 0.0);
+    assert_eq!(
+        engine.form_sweeps(),
+        sweeps,
+        "focus or :active recomputed the form states"
+    );
     assert_matches_fresh_with(&mut store, &mut engine, css, "presentational attributes");
 
     store.set_attribute(b, "title", "t").unwrap();

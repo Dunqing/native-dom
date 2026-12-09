@@ -603,13 +603,18 @@ impl StyleEngine {
                     self.form_attributes_changed(store, id)
                         && (self.stateful.contains(&id) || forms::in_form_context(store, id))
                 }
-                StyleChange::State(id) | StyleChange::Children(id) => {
+                StyleChange::FormState(id) | StyleChange::Children(id) => {
                     self.stateful.contains(&id) || forms::in_form_context(store, id)
                 }
+                // Focus, `:active`, `:target` and the like change no element's form
+                // state: the element's own sync below reads its states afresh. Counting
+                // them made every focus() resync every form control in the document.
+                StyleChange::State(_) => false,
             });
             for change in changes.drain(..) {
                 let (StyleChange::Attributes(id)
                 | StyleChange::State(id)
+                | StyleChange::FormState(id)
                 | StyleChange::Children(id)) = change;
                 // A sync reads the store as it is now, so syncing an element again in
                 // the same flush finds nothing new.
