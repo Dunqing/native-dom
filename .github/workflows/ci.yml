@@ -101,6 +101,9 @@ jobs:
       - name: Static check
         run: vp run -w check
 
+      - name: Docs links
+        run: vp run -w docs:links
+
       - name: Typecheck
         run: vp run -w typecheck
 

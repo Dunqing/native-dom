@@ -16,6 +16,7 @@ which runs on every push to `main`:
 ```sh
 cargo fmt --all -- --check   # pnpm -w check doesn't cover Rust formatting; CI does
 pnpm -w check
+pnpm -w docs:links
 pnpm -w typecheck
 pnpm -w test
 pnpm -w build
@@ -30,7 +31,7 @@ The last two lines leave a debug layout binding in `packages/native-core`; rebui
 `build:native` before WPT or timing. Quote `'./packages/*'` when running the gate through
 `eval` or a loop, or the shell expands it.
 
-For a docs-only change, `pnpm -w fmt` and `pnpm -w docs:links` are the gate: they check
+For a docs-only change, `pnpm -w fmt` and `pnpm -w docs:links` (also in the full gate) are the gate: they check
 Markdown formatting and the docs' relative links and heading anchors without rebuilding the
 native binding.
 

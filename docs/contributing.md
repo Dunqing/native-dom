@@ -27,6 +27,7 @@ with Rust stable for the binding. A fresh checkout needs a build before the test
 vp install
 pnpm -w build
 pnpm -w check        # Oxfmt, Oxlint and type checks (rebuilds the debug binding)
+pnpm -w docs:links
 pnpm -w typecheck
 pnpm -w test         # rebuilds the debug binding, then every package's tests
 pnpm -w test:consumer
@@ -38,7 +39,7 @@ checks for changes under `packages/native-core`. Other workspace scripts:
 
 - `pnpm -w fmt` checks formatting only, Markdown included; `pnpm -w fmt:fix` fixes it.
 - `pnpm -w docs:links` checks the links between the docs (`scripts/check-docs-links.mjs`):
-  relative links, links to `main` on GitHub, and their heading anchors.
+  relative links, links to `main` on GitHub, and their heading anchors. CI runs it.
 - `pnpm -w staged` runs the Vite+ staged fixer on files already staged in git.
 - `pnpm -w pack:js:check` and `pnpm -w release:packages:pack` check what the JS
   packages would publish.
