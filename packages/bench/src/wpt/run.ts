@@ -111,6 +111,8 @@ const rules = manifest.rules.map((rule) => ({
   exceptMessagePattern: rule.exceptMessage ? new RegExp(rule.exceptMessage, "i") : undefined
 }));
 const sources = new Map<string, string>();
+// Each folder is walked, and each of its tests read, once per run.
+const folderScans = new Map<string, FolderScan>();
 
 if (options.reclassify) {
   reclassify(options.reclassify);
@@ -131,8 +133,8 @@ if (unknownFolders.length > 0) {
 
 const files = manifest.folders
   .filter((folder) => options.folders.length === 0 || options.folders.includes(folder))
-  .flatMap((folder) => findTests(folder).map((file) => ({ folder, file })));
-const skipped = manifest.folders.flatMap((folder) => findTests(folder, true));
+  .flatMap((folder) => scanFolder(folder).tests.map((file) => ({ folder, file })));
+const skipped = manifest.folders.flatMap((folder) => scanFolder(folder).xhtml);
 
 const report: Record<string, unknown> = {
   wpt: { repository: manifest.repository, commit: manifest.commit },
@@ -646,8 +648,26 @@ function emptyCounts(): Record<string, number> {
   };
 }
 
-function findTests(folder: string, xhtmlOnly = false): string[] {
-  const found: string[] = [];
+interface FolderScan {
+  /** testharness.js pages (HTML) and .any.js/.window.js tests, sorted. */
+  tests: string[];
+  /** testharness.js pages in XHTML, which the runner skips. */
+  xhtml: string[];
+  /** Scripts the pages and tests load by absolute path. */
+  scripts: Set<string>;
+}
+
+function scanFolder(folder: string): FolderScan {
+  const cached = folderScans.get(folder);
+  if (cached) {
+    return cached;
+  }
+  const scan: FolderScan = { tests: [], xhtml: [], scripts: new Set() };
+  const addScripts = (source: string) => {
+    for (const match of source.matchAll(/(?:src="|META: ?script=)(\/[^"?\s]+\.js)/g)) {
+      scan.scripts.add(match[1]);
+    }
+  };
   const walk = (directory: string): void => {
     for (const entry of readdirSync(join(wptRoot, directory), { withFileTypes: true })) {
       const path = `${directory}/${entry.name}`;
@@ -661,22 +681,26 @@ function findTests(folder: string, xhtmlOnly = false): string[] {
         continue;
       }
       if (/\.(any|window)\.js$/.test(entry.name)) {
-        if (!xhtmlOnly) found.push(path);
+        scan.tests.push(path);
+        addScripts(readFileSync(join(wptRoot, path), "utf8"));
         continue;
       }
       if (!/\.(html?|xhtml)$/.test(entry.name)) {
         continue;
       }
-      if (!readFileSync(join(wptRoot, path), "utf8").includes("/resources/testharness.js")) {
+      const source = readFileSync(join(wptRoot, path), "utf8");
+      if (!source.includes("/resources/testharness.js")) {
         continue;
       }
-      if (entry.name.endsWith(".xhtml") === xhtmlOnly) {
-        found.push(path);
-      }
+      (entry.name.endsWith(".xhtml") ? scan.xhtml : scan.tests).push(path);
+      addScripts(source);
     }
   };
   walk(folder);
-  return found.sort();
+  scan.tests.sort();
+  scan.xhtml.sort();
+  folderScans.set(folder, scan);
+  return scan;
 }
 
 function ensureCheckout(): void {
@@ -691,11 +715,7 @@ function ensureCheckout(): void {
       "wpt"
     );
   }
-  git(
-    wptRoot,
-    "sparse-checkout",
-    "set",
-    "--no-cone",
+  const patterns = [
     "/resources/",
     "/common/",
     "/css/support/",
@@ -704,7 +724,18 @@ function ensureCheckout(): void {
     "/images/",
     "/dom/*.js",
     ...manifest.folders.map((folder) => `/${folder}/`)
-  );
+  ];
+  // Setting the patterns again would drop the helper scripts added below, which the next
+  // step adds back: two updates of the working tree, about 4 s, on every run. Set them only
+  // when the checkout lacks one, or has one that is neither a pattern nor a script.
+  let current = sparseCheckoutPatterns();
+  if (
+    !patterns.every((pattern) => current.has(pattern)) ||
+    [...current].some((pattern) => !patterns.includes(pattern) && !pattern.endsWith(".js"))
+  ) {
+    git(wptRoot, "sparse-checkout", "set", "--no-cone", ...patterns);
+    current = new Set(patterns);
+  }
   const head = execFileSync("git", ["rev-parse", "HEAD"], {
     cwd: wptRoot,
     encoding: "utf8"
@@ -713,24 +744,33 @@ function ensureCheckout(): void {
     git(wptRoot, "fetch", "--filter=blob:none", "origin", manifest.commit);
     git(wptRoot, "checkout", "--quiet", manifest.commit);
   }
-  // Tests load helpers from other folders by absolute path; check those out too.
-  const missing = referencedScripts().filter((path) => !existsSync(join(wptRoot, path)));
+  // Tests load helpers from other folders by absolute path; check those out too. A path
+  // that is already a pattern is missing from the commit (/resources/WebIDLParser.js),
+  // and adding it again would only update the working tree for nothing.
+  const missing = referencedScripts().filter(
+    (path) => !existsSync(join(wptRoot, path)) && !current.has(path)
+  );
   if (missing.length > 0) {
     git(wptRoot, "sparse-checkout", "add", ...missing);
   }
 }
 
-function referencedScripts(): string[] {
-  const paths = new Set<string>();
-  for (const folder of manifest.folders) {
-    for (const file of [...findTests(folder), ...findTests(folder, true)]) {
-      const source = readFileSync(join(wptRoot, file), "utf8");
-      for (const match of source.matchAll(/(?:src="|META: ?script=)(\/[^"?\s]+\.js)/g)) {
-        paths.add(match[1]);
-      }
-    }
+function sparseCheckoutPatterns(): Set<string> {
+  try {
+    const output = execFileSync("git", ["sparse-checkout", "list"], {
+      cwd: wptRoot,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"]
+    });
+    return new Set(output.split("\n").filter(Boolean));
+  } catch {
+    // A new clone isn't sparse yet.
+    return new Set();
   }
-  return [...paths].sort();
+}
+
+function referencedScripts(): string[] {
+  return [...new Set(manifest.folders.flatMap((folder) => [...scanFolder(folder).scripts]))].sort();
 }
 
 function git(cwd: string, ...args: string[]): void {
