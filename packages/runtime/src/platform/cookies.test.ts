@@ -53,3 +53,22 @@ it("gives a document without a browsing context no cookies", () => {
   expect(created.cookie).toBe("");
   expect(document.cookie).toBe("a=1");
 });
+
+it("matches cookie paths and domains as Chromium does", () => {
+  const { document } = new Window({ url: "http://sub.a.test/foobar/baz" });
+  // /foo doesn't path-match /foobar/baz; /foobar and /foobar/ do.
+  document.cookie = "x=1; path=/foo";
+  document.cookie = "y=1; path=/foobar";
+  // An empty Domain attribute is ignored, "." is not a domain.
+  document.cookie = "d=1; domain=";
+  document.cookie = "d2=1; domain=.";
+  // A Path that doesn't start with "/", or is empty, means the default path (/foobar).
+  document.cookie = "p=1; path=nofoo";
+  document.cookie = "q=1; path=/foobar/";
+  document.cookie = "r=1; path=";
+  // The last Path attribute counts.
+  document.cookie = "s=1; path=/other; path=/foobar";
+  // Chromium puts longer paths first ("q=1; y=1; d=1; p=1; r=1; s=1"); native-dom keeps
+  // creation order.
+  expect(document.cookie).toBe("y=1; d=1; p=1; q=1; r=1; s=1");
+});

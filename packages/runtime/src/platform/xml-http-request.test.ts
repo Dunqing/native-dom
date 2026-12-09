@@ -146,3 +146,13 @@ it("supports aborting XMLHttpRequest", async () => {
   expect(xhr.readyState).toBe(window.XMLHttpRequest.DONE);
   expect(events).toEqual(["abort"]);
 });
+
+it("ignores an XMLHttpRequest responseType outside the enumeration, as Chromium does", () => {
+  const window = new Window();
+  const xhr = new window.XMLHttpRequest();
+  xhr.responseType = "json";
+  xhr.responseType = "bogus";
+  expect(xhr.responseType).toBe("json");
+  xhr.responseType = "Text";
+  expect(xhr.responseType).toBe("json");
+});

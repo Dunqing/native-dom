@@ -112,13 +112,18 @@ export class XMLHttpRequest extends XMLHttpRequestEventTarget {
   }
 
   set responseType(value: XMLHttpRequestResponseType) {
+    const type = String(value);
+    // Web IDL ignores a value outside the enumeration, as Chromium does.
+    if (!responseTypes.has(type)) {
+      return;
+    }
     if (this.#sendFlag && this.readyState !== XMLHttpRequest.DONE) {
       throw new DOMException(
         "The responseType property cannot be set while the request is loading.",
         "InvalidStateError"
       );
     }
-    this.#responseType = String(value) as XMLHttpRequestResponseType;
+    this.#responseType = type as XMLHttpRequestResponseType;
   }
 
   get responseXML(): Document | null {
@@ -269,7 +274,7 @@ export class XMLHttpRequest extends XMLHttpRequestEventTarget {
         break;
       }
       default:
-        // "", "text" and any other type.
+        // "" and "text".
         this.#responseText = await response.text();
         this.#response = this.#responseText;
         break;
@@ -364,6 +369,8 @@ export function createXMLHttpRequestConstructor(window: Window): typeof XMLHttpR
     }
   } as typeof XMLHttpRequest;
 }
+
+const responseTypes = new Set(["", "arraybuffer", "blob", "document", "json", "text"]);
 
 function bodyAllowedForMethod(method: string): boolean {
   return method !== "GET" && method !== "HEAD";

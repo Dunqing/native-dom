@@ -1,4 +1,6 @@
-import { Event, EventTarget } from "../events/event.js";
+import { DOMException } from "../errors.js";
+import { type Event, EventTarget } from "../events/event.js";
+import { ProgressEvent } from "../events/ui-events.js";
 import type { Window } from "../index.js";
 
 type WindowTimerHost = Pick<Window, "setTimeout">;
@@ -20,6 +22,8 @@ export class FileReader extends EventTarget {
   result: ArrayBuffer | string | null = null;
   readyState = FileReader.EMPTY;
   readonly #timerHost: WindowTimerHost | null;
+  // Counts reads, so a read that abort() or a new read replaced stops at its next step.
+  #read = 0;
 
   constructor(timerHost: WindowTimerHost | symbol | null = null) {
     super();
@@ -30,64 +34,100 @@ export class FileReader extends EventTarget {
   }
 
   abort(): void {
+    // Chromium aborts only a read in progress, and keeps a finished read's result.
+    if (this.readyState !== FileReader.LOADING) {
+      return;
+    }
+    this.#read++;
     this.readyState = FileReader.DONE;
     this.result = null;
-    this.dispatchEvent(new Event("abort"));
-    this.onabort?.(new Event("abort"));
-    this.dispatchEvent(new Event("loadend"));
-    this.onloadend?.(new Event("loadend"));
+    // Chromium's abort events have no length.
+    this.dispatchEvent(new ProgressEvent("abort"));
+    this.dispatchEvent(new ProgressEvent("loadend"));
   }
 
   readAsText(blob: Blob): void {
-    assertBlob(blob, "readAsText");
-    this.#read(blob, (source) => source.text());
+    this.#start(blob, "readAsText", (source) => source.text());
   }
 
   readAsArrayBuffer(blob: Blob): void {
-    assertBlob(blob, "readAsArrayBuffer");
-    this.#read(blob, (source) => source.arrayBuffer());
+    this.#start(blob, "readAsArrayBuffer", (source) => source.arrayBuffer());
   }
 
   readAsDataURL(blob: Blob): void {
-    assertBlob(blob, "readAsDataURL");
-    this.#read(blob, async (source) => {
+    this.#start(blob, "readAsDataURL", async (source) => {
       const bytes = Buffer.from(await source.arrayBuffer());
       return `data:${source.type || ""};base64,${bytes.toString("base64")}`;
     });
   }
 
   readAsBinaryString(blob: Blob): void {
-    assertBlob(blob, "readAsBinaryString");
-    this.#read(blob, async (source) => Buffer.from(await source.arrayBuffer()).toString("binary"));
+    this.#start(blob, "readAsBinaryString", async (source) =>
+      Buffer.from(await source.arrayBuffer()).toString("binary")
+    );
   }
 
-  #read(blob: Blob, read: (source: Blob) => Promise<ArrayBuffer | string>): void {
+  // Dispatch runs the on* handler properties (events/event.ts), so the steps below only
+  // dispatch.
+  #start(blob: Blob, method: string, read: (source: Blob) => Promise<ArrayBuffer | string>): void {
+    assertBlob(blob, method);
+    if (this.readyState === FileReader.LOADING) {
+      throw new DOMException(
+        `Failed to execute '${method}' on 'FileReader': The object is already busy reading Blobs.`,
+        "InvalidStateError"
+      );
+    }
+    const id = ++this.#read;
     this.readyState = FileReader.LOADING;
+    this.result = null;
     this.error = null;
-    const loadStartEvent = new Event("loadstart");
-    this.dispatchEvent(loadStartEvent);
-    this.onloadstart?.(loadStartEvent);
-    // The window's timers when it has one, else the host's.
+    const total = blob.size;
+    // As in Chromium, loadstart fires in a later task, so an abort() right after the read
+    // starts fires no loadstart. The window's timers when it has one, else the host's.
     (this.#timerHost || globalThis).setTimeout(async () => {
+      if (id !== this.#read) {
+        return;
+      }
+      this.dispatchEvent(progressEvent("loadstart", 0, total));
+      if (id !== this.#read) {
+        return;
+      }
+      let result: ArrayBuffer | string;
       try {
-        this.result = await read(blob);
-        this.readyState = FileReader.DONE;
-        const loadEvent = new Event("load");
-        this.dispatchEvent(loadEvent);
-        this.onload?.(loadEvent);
+        result = await read(blob);
       } catch (error) {
+        if (id !== this.#read) {
+          return;
+        }
         this.error = error instanceof Error ? error : new Error(String(error));
         this.readyState = FileReader.DONE;
-        const errorEvent = new Event("error");
-        this.dispatchEvent(errorEvent);
-        this.onerror?.(errorEvent);
-      } finally {
-        const loadEndEvent = new Event("loadend");
-        this.dispatchEvent(loadEndEvent);
-        this.onloadend?.(loadEndEvent);
+        this.#finish("error", 0, total);
+        return;
       }
+      if (id !== this.#read) {
+        return;
+      }
+      this.dispatchEvent(progressEvent("progress", total, total));
+      if (id !== this.#read) {
+        return;
+      }
+      this.result = result;
+      this.readyState = FileReader.DONE;
+      this.#finish("load", total, total);
     }, 0);
   }
+
+  #finish(type: "error" | "load", loaded: number, total: number): void {
+    this.dispatchEvent(progressEvent(type, loaded, total));
+    // Unless a handler started another read, whose own events then follow.
+    if (this.readyState !== FileReader.LOADING) {
+      this.dispatchEvent(progressEvent("loadend", loaded, total));
+    }
+  }
+}
+
+function progressEvent(type: string, loaded: number, total: number): ProgressEvent {
+  return new ProgressEvent(type, { lengthComputable: true, loaded, total });
 }
 
 function assertBlob(value: unknown, method: string): asserts value is Blob {

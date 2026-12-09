@@ -2781,3 +2781,26 @@ it("treats same-named elements outside HTML as ordinary elements in forms, optio
   label.appendChild(svg("button")).dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
   expect(checkbox.checked).toBe(true);
 });
+
+it("iterates FormData live with new pairs, as Chromium does", () => {
+  const window = new Window();
+  const formData = new window.FormData();
+  formData.append("a", "1");
+  formData.append("b", "2");
+
+  const [pair] = formData.entries();
+  pair[0] = "z";
+  pair[1] = "y";
+  expect(formData.get("z")).toBeNull();
+  expect(formData.get("a")).toBe("1");
+
+  const keys: string[] = [];
+  for (const key of formData.keys()) {
+    keys.push(key);
+    if (keys.length === 1) {
+      formData.append("c", "3");
+    }
+  }
+  expect(keys).toEqual(["a", "b", "c"]);
+  expect([...formData.values()]).toEqual(["1", "2", "3"]);
+});

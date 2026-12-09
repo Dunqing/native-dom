@@ -100,16 +100,27 @@ export class FormData {
     }
   }
 
-  entries(): IterableIterator<[string, FormDataEntryValue]> {
-    return this.#entries[Symbol.iterator]();
+  // The iterators read the entry list by index, so they see entries added or removed while
+  // they run, and give a new pair per entry, as Chromium's do.
+  *entries(): IterableIterator<[string, FormDataEntryValue]> {
+    const entries = this.#entries;
+    for (let index = 0; index < entries.length; index++) {
+      yield [entries[index][0], entries[index][1]];
+    }
   }
 
-  keys(): IterableIterator<string> {
-    return this.#entries.map(([name]) => name)[Symbol.iterator]();
+  *keys(): IterableIterator<string> {
+    const entries = this.#entries;
+    for (let index = 0; index < entries.length; index++) {
+      yield entries[index][0];
+    }
   }
 
-  values(): IterableIterator<FormDataEntryValue> {
-    return this.#entries.map(([, value]) => value)[Symbol.iterator]();
+  *values(): IterableIterator<FormDataEntryValue> {
+    const entries = this.#entries;
+    for (let index = 0; index < entries.length; index++) {
+      yield entries[index][1];
+    }
   }
 
   [Symbol.iterator](): IterableIterator<[string, FormDataEntryValue]> {
