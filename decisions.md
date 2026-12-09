@@ -590,3 +590,5 @@ The user, for the Fable review team and the fixes after it: "additions: i don't 
 
 - 2026-12-09 ~10:05 "yes, queue 1 and 3+4 now, 2 after t533": t537 (browser-mode module fetching), t538 (lazy host globals + code cache for our browser modules) start now; t539 (runtime bundle split) after t533. Drop-in optimizations only.
 - 2026-12-09 ~10:25 "yes, hand both to the ecosystem session": tier-1 screen job (every push, 2% counters) and a nightly fixed-baseline per-file setup budget (baseline 50c5d3e; +5% load / +10% setup allocation alerts) handed to the ecosystem session; no GitHub settings changes while the release is paused.
+
+- 2026-12-09 ~11:20 "keep it, and queue the Vuetify measurement": 762ec40 (getComputedStyle declaration in a private field; +12.4% style-probe jsBytesPerOp, -76% GC, 4x faster calls) is kept; t541 measures a 4-8 MB young generation on Vuetify (plus Umbraco.UI and base-ui-solid) for a later default decision.
