@@ -104,10 +104,13 @@ export interface StyloBinding {
   // Whether the element's box contains absolute boxes without being positioned
   // (transforms, filters, containment), for offsetParent. Older bindings lack it.
   styloContainsAbsolutes?(id: number, version: number): boolean;
-  // CSS animations and transitions: the timeline time, in milliseconds; a restyle that
-  // returns their events as [type, element id, name, elapsed seconds, pseudo, ...].
+  // CSS animations and transitions: the timeline time, in milliseconds; a frame's
+  // restyle that returns the events due in it as [type, element id, name, elapsed
+  // seconds, pseudo, ...] (those its restyle found are due in the next frame, or go
+  // when nothing observed this one), and whether it found any.
   styloSetAnimationTime(time: number): void;
-  styloTickAnimations(): string[];
+  styloTickAnimations(observed: boolean): string[];
+  styloHasNextFrameEvents(): boolean;
   styloAnimating(): boolean;
   styloNeedsAnimationTicks(): boolean;
   styloMayAnimate(): boolean;
@@ -1474,6 +1477,9 @@ function documentTime(document: Document): number {
 
 // Documents with an animation frame scheduled, and the setTimeout it was scheduled with.
 const animationTicks = new WeakMap<object, typeof globalThis.setTimeout>();
+// The pending frame timer's token: only the latest timer scheduled runs a frame, and none
+// once a window's animation frame has run it.
+const animationTickTokens = new WeakMap<object, object>();
 
 // When CSS animation frames run (docs/design/stylo-servo-gaps.md, "Animation frames").
 // A style change in a document whose CSS may animate (`_mayAnimate`, from the text of its
@@ -1529,22 +1535,54 @@ export function noteMayAnimate(document: Document): void {
   // Browsers style a document at every frame, so a change, even in the task that set
   // the transition, has a style to transition from. A document never styled here is
   // styled now.
-  const root = document.documentElement;
-  if (
-    root !== null &&
-    document.defaultView &&
-    !styloPushedSheets.has(document) &&
-    !renderingDisposed.has(document)
-  ) {
-    const binding = styloBindingFor(root);
-    if (binding) {
-      binding.styloSetAnimationTime(documentTime(document));
-      clearAnimationTimeMemo();
-      document._syncSelectorFocusForStyle();
-      binding.styloComputedValue(nodeIdOf(root), "display", document._styleVersion(), undefined);
-    }
+  if (!styloPushedSheets.has(document)) {
+    styleDocumentNow(document);
   }
   noteStyleMutation(document);
+}
+
+/**
+ * Brings the styles of a document with a window up to date at the current time, as a
+ * style read does: transitions and animations that its changes start start now, and
+ * their events come in the next frame. Returns whether it restyled.
+ */
+function styleDocumentNow(document: Document): boolean {
+  const root = document.documentElement;
+  if (root === null || !document.defaultView || renderingDisposed.has(document)) {
+    return false;
+  }
+  const binding = styloBindingFor(root);
+  if (!binding) {
+    return false;
+  }
+  binding.styloSetAnimationTime(documentTime(document));
+  clearAnimationTimeMemo();
+  document._syncSelectorFocusForStyle();
+  binding.styloComputedValue(nodeIdOf(root), "display", document._styleVersion(), undefined);
+  return true;
+}
+
+/**
+ * Focus moved (focus(), blur(), a press or a label), and its events ran: Chromium then
+ * updates style, so a :focus transition, and one that a focus handler's change starts,
+ * starts in the task that focused, and its events come before the next frame's callbacks.
+ */
+export function updateStyleAfterFocus(document: Document): void {
+  if ((document._mayAnimate || cssomMayAnimate()) && styleDocumentNow(document)) {
+    styloReadStartedFrames(document);
+  }
+}
+
+/**
+ * The style update of a window's rendering step, after its animation frame callbacks
+ * and their microtasks: as in Chromium, what the callbacks changed starts transitions
+ * and animations in this frame, and their events come in the next one.
+ */
+export function updateFrameStyle(document: Document): void {
+  // A style change waits for a frame (noteStyleMutation).
+  if (animationTicks.has(document) && styleDocumentNow(document)) {
+    styloReadStartedFrames(document);
+  }
 }
 
 /**
@@ -1673,16 +1711,20 @@ const hostFrames = new Set<Document>();
 // fire never runs. `due` frames (pending CSSAnimation or CSSTransition plays, events of
 // their finish() or cancel()) are then scheduled again on the current timers; others
 // wait.
-function scheduleAnimationTick(document: Document, due = false): void {
+//
+// The frame after a host frame whose restyle started or canceled something is a real one
+// too (`onHost`): it fires their events, as Chromium's next frame does.
+function scheduleAnimationTick(document: Document, due = false, onHost = false): void {
   const scheduled = animationTicks.get(document);
   if (scheduled !== undefined && !due) {
     return;
   }
   // On real timers, every frame is on the global setTimeout.
   const setTimer =
-    due ||
-    !fakeGlobalTimers() ||
-    (document._native as unknown as StyloBinding).styloNeedsAnimationTicks()
+    !onHost &&
+    (due ||
+      !fakeGlobalTimers() ||
+      (document._native as unknown as StyloBinding).styloNeedsAnimationTicks())
       ? globalThis.setTimeout
       : (hostSetTimeout as typeof globalThis.setTimeout);
   if (scheduled === setTimer) {
@@ -1694,21 +1736,24 @@ function scheduleAnimationTick(document: Document, due = false): void {
   } else {
     hostFrames.delete(document);
   }
+  const token = {};
+  animationTickTokens.set(document, token);
   const timer = setTimer(() => {
-    const current = animationTicks.get(document);
-    if (setTimer === hostSetTimeout) {
-      // Moved to the global timers by a style read: that frame runs instead.
-      if (current !== setTimer) {
-        return;
-      }
-      hostFrames.delete(document);
+    // Moved to other timers by a style read, or run by a window's animation frame.
+    if (animationTickTokens.get(document) !== token) {
+      return;
     }
-    if (current === setTimer) {
-      animationTicks.delete(document);
-    }
-    runAnimationTick(document, () => releaseDocumentTime(document));
+    cancelAnimationTick(document);
+    runAnimationTick(document, () => releaseDocumentTime(document), setTimer === hostSetTimeout);
   }, frameDelay) as unknown as { unref?(): void };
   timer?.unref?.();
+}
+
+/** The pending frame timer, if any, runs nothing. */
+function cancelAnimationTick(document: Document): void {
+  animationTicks.delete(document);
+  animationTickTokens.delete(document);
+  hostFrames.delete(document);
 }
 
 /**
@@ -1729,6 +1774,8 @@ function styloReadStartedFrames(document: Document): void {
  */
 export function runAnimationFrameSteps(document: Document, next: () => void): void {
   if (animationTicks.has(document)) {
+    // This frame runs the tick that the timer waits for.
+    cancelAnimationTick(document);
     runAnimationTick(document, next);
   } else {
     next();
@@ -1746,7 +1793,7 @@ const transitionEventTypes = new Set([
  * One animation frame: restyles at the current time and fires the events it found, then
  * runs `next` (the rest of a window's rendering step).
  */
-function runAnimationTick(document: Document, next?: () => void): void {
+function runAnimationTick(document: Document, next?: () => void, onHost = false): void {
   const root = document.documentElement as Element | null;
   if (!root || !document.defaultView) {
     next?.();
@@ -1769,7 +1816,7 @@ function runAnimationTick(document: Document, next?: () => void): void {
   clearAnimationTimeMemo();
   // The frame's restyle matches :focus against the current focus, as style reads do.
   document._syncSelectorFocusForStyle();
-  const events = binding.styloTickAnimations();
+  const events = binding.styloTickAnimations(document._animationObserved || observedAnywhere);
   bumpRenderInputs();
   // CSS animation objects take the frame's times first: their pending plays settle,
   // and those that ended resolve `finished`. Chromium 158 then runs a microtask
@@ -1778,12 +1825,12 @@ function runAnimationTick(document: Document, next?: () => void): void {
   syncCssAnimations(document, true, now);
   if (cssFrameSettledFinished()) {
     afterMicrotaskCheckpoint(() => {
-      dispatchAnimationFrameEvents(document, binding, events);
+      dispatchAnimationFrameEvents(document, binding, events, onHost);
       next?.();
     });
     return;
   }
-  dispatchAnimationFrameEvents(document, binding, events);
+  dispatchAnimationFrameEvents(document, binding, events, onHost);
   next?.();
 }
 
@@ -1791,7 +1838,8 @@ function runAnimationTick(document: Document, next?: () => void): void {
 function dispatchAnimationFrameEvents(
   document: Document,
   binding: StyloBinding,
-  events: string[]
+  events: string[],
+  onHost: boolean
 ): void {
   for (let index = 0; index < events.length; index += 5) {
     const target = document._wrap(Number(events[index + 1])) as Element;
@@ -1827,7 +1875,11 @@ function dispatchAnimationFrameEvents(
   // Frames continue while events are due and something can see them: an infinite
   // animation alone schedules none, so vi.runAllTimers() still ends.
   if ((document._animationObserved || observedAnywhere) && binding.styloNeedsAnimationTicks()) {
-    scheduleAnimationTick(document);
+    scheduleAnimationTick(
+      document,
+      false,
+      onHost && fakeGlobalTimers() && binding.styloHasNextFrameEvents()
+    );
   }
 }
 

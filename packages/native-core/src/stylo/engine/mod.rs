@@ -70,6 +70,12 @@ pub struct StyleEngine {
     inline_may_animate: bool,
     /// Animation and transition events the flushes found, for the runtime to fire.
     pub(super) animation_events: Vec<AnimationEvent>,
+    /// While an animation frame restyles (`tick_frame`): the events of its timeline
+    /// step, which are due in this frame.
+    frame_events: Option<Vec<AnimationEvent>>,
+    /// The events of the last frame's restyle (transitions and animations it started or
+    /// canceled), which are due in the next frame.
+    pub(super) next_frame_events: Vec<AnimationEvent>,
     epoch: Option<u64>,
     sheets_dirty: bool,
     /// Whether a style rule's declarations changed in place: the document restyles
@@ -277,6 +283,8 @@ impl StyleEngine {
             sheets_may_animate: false,
             inline_may_animate: false,
             animation_events: Vec::new(),
+            frame_events: None,
+            next_frame_events: Vec::new(),
             epoch: None,
             sheets_dirty: true,
             restyle_document: false,
@@ -719,7 +727,16 @@ impl StyleEngine {
         self.shared.shadow.set(&*self.shadow);
         thread_state::enter(ThreadState::LAYOUT);
         self.apply_script_timings(store);
-        self.tick_animations(store);
+        if self.frame_events.is_some() {
+            // A frame's restyle: what the tree's changes started or canceled so far waits
+            // for the next frame; the timeline's step is due in this one.
+            self.next_frame_events.append(&mut self.animation_events);
+            self.tick_animations(store);
+            let stepped = std::mem::take(&mut self.animation_events);
+            self.frame_events.get_or_insert_default().extend(stepped);
+        } else {
+            self.tick_animations(store);
+        }
         self.apply_web_effects_before_traversal(store);
         let traversal_flags = if std::mem::take(&mut self.rules_changed) {
             TraversalFlags::ForCSSRuleChanges

@@ -19,7 +19,12 @@ import {
 } from "./index.js";
 import { queueDocumentSelectionChange } from "./range.js";
 import { hasManualSlotAssignments } from "./slots.js";
-import { computedStyleFor, styloCheckVisibility, uncontainedDisplays } from "./layout/rendering.js";
+import {
+  computedStyleFor,
+  styloCheckVisibility,
+  uncontainedDisplays,
+  updateStyleAfterFocus
+} from "./layout/rendering.js";
 import {
   flatParent,
   nativeScrolling,
@@ -221,6 +226,7 @@ export function focusElement(target: Element, focusVisible?: boolean, byPointer 
   element.dispatchEvent(
     trustedEvent(new FocusEvent("focusin", { bubbles: true, composed: true, relatedTarget }))
   );
+  updateStyleAfterFocus(document);
 }
 
 const HTML_NAMESPACE = "http://www.w3.org/1999/xhtml";
@@ -502,6 +508,8 @@ export function blurRemovedFocusInChildren(parent: Node): void {
 }
 
 function blurFocusedElement(element: Element, relatedTarget: Element | null): void {
+  // Focus moving to another element updates styles once it moved (focusElement).
+  const moving = relatedTarget !== null;
   // A text control the user edited fires change as it loses focus, before blur.
   commitPendingChange(element);
   element.ownerDocument?._setActiveElement(null);
@@ -515,6 +523,9 @@ function blurFocusedElement(element: Element, relatedTarget: Element | null): vo
   element.dispatchEvent(
     trustedEvent(new FocusEvent("focusout", { bubbles: true, composed: true, relatedTarget }))
   );
+  if (!moving && element.ownerDocument) {
+    updateStyleAfterFocus(element.ownerDocument);
+  }
 }
 
 /**

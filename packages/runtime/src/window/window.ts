@@ -206,6 +206,7 @@ import {
   pinDocumentTime,
   releaseDocumentTime,
   runAnimationFrameSteps,
+  updateFrameStyle,
   syncStyloMediaSettings,
   mediaDeviceOf,
   styloMediaMatches,
@@ -1542,6 +1543,8 @@ export class Window extends EventTarget {
     if (this.#closed) {
       return;
     }
+    // Then the style update, before the observation steps.
+    updateFrameStyle(this.document);
     // Resize and intersection observations follow the frame's callbacks.
     runWindowObservationSteps(this, this.#invokeObserverCallback);
     // Focus fixup ends the rendering update.

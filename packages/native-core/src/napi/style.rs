@@ -84,16 +84,22 @@ impl NativeDocument {
         }
     }
 
-    /// Restyles for the current animation time and returns the CSS animation and
-    /// transition events found since the last tick, as `[type, element id, animation
-    /// name or property, elapsed seconds, pseudo-element, ...]`.
+    /// One animation frame: restyles for the current animation time and returns the CSS
+    /// animation and transition events due in it, as `[type, element id, animation name
+    /// or property, elapsed seconds, pseudo-element, ...]`. The events of what its
+    /// restyle started or canceled are due in the next frame; when nothing `observed`
+    /// this frame's, they go (no listener can see them, and a later one mustn't).
     #[napi]
-    pub fn stylo_tick_animations(&mut self) -> Vec<String> {
-        let Some((engine, _)) = self.flushed_stylo(0.0) else {
+    pub fn stylo_tick_animations(&mut self, observed: bool) -> Vec<String> {
+        let Some(engine) = self.stylo.as_mut() else {
             return Vec::new();
         };
+        let due = engine.tick_frame(&mut self.store);
+        if !observed {
+            engine.drop_next_frame_events();
+        }
         let mut out = Vec::new();
-        for event in engine.take_animation_events() {
+        for event in due {
             out.push(event.kind.event_type().to_owned());
             out.push(encode_node_id(event.target).to_string());
             out.push(event.name);
@@ -194,6 +200,14 @@ impl NativeDocument {
     #[napi]
     pub fn stylo_animating(&self) -> bool {
         self.stylo.as_ref().is_some_and(|engine| engine.animating())
+    }
+
+    /// Whether the last animation frame's restyle found events due in the next frame.
+    #[napi]
+    pub fn stylo_has_next_frame_events(&self) -> bool {
+        self.stylo
+            .as_ref()
+            .is_some_and(|engine| engine.has_next_frame_events())
     }
 
     /// Whether animation frames are needed to fire CSS animation or transition events.

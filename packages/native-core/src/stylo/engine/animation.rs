@@ -154,22 +154,24 @@ pub(in crate::stylo) fn transition_cancel_elapsed(transition: &Transition, now: 
     (now - transition.start_time).clamp(0.0, transition.property_animation.duration)
 }
 
-/// Removes the queued `animationstart` of the animation `name` on `target` (`pseudo`),
-/// returning whether there was one: an animation canceled before a frame delivered its
-/// start fires neither event, as in Chromium.
+/// Removes the queued `animationstart` of the animation `name` on `target` (`pseudo`)
+/// from the first of `pending` that has one, returning whether one did: an animation
+/// canceled before a frame delivered its start fires neither event, as in Chromium.
 pub(in crate::stylo) fn take_queued_start(
-    pending: &mut Vec<AnimationEvent>,
+    pending: [Option<&mut Vec<AnimationEvent>>; 3],
     target: NodeId,
     pseudo: &Option<PseudoElement>,
     name: &str,
 ) -> bool {
-    let queued = pending.iter().position(|e| {
-        e.kind == AnimationEventKind::AnimationStart
-            && e.target == target
-            && e.pseudo == *pseudo
-            && *e.name == *name
-    });
-    queued.map(|index| pending.remove(index)).is_some()
+    pending.into_iter().flatten().any(|events| {
+        let queued = events.iter().position(|e| {
+            e.kind == AnimationEventKind::AnimationStart
+                && e.target == target
+                && e.pseudo == *pseudo
+                && *e.name == *name
+        });
+        queued.map(|index| events.remove(index)).is_some()
+    })
 }
 
 /// Moves `animation` on by `n` whole iterations, as Stylo's private `iterate_by` does.
@@ -374,7 +376,7 @@ impl StyleEngine {
     /// finite keyframe animation does. Infinite animations take their values on each
     /// read but fire no `animationiteration` without other restyles.
     pub fn needs_ticks(&self) -> bool {
-        self.needs_ticks
+        self.needs_ticks || !self.next_frame_events.is_empty()
     }
 
     /// Whether a style change may start a transition or animation: some stylesheet or
@@ -384,8 +386,36 @@ impl StyleEngine {
     }
 
     /// The animation and transition events found since the last call.
+    #[cfg(test)]
     pub fn take_animation_events(&mut self) -> Vec<AnimationEvent> {
         std::mem::take(&mut self.animation_events)
+    }
+
+    /// One animation frame: restyles at the current time and returns the events due in
+    /// it, as Chromium's "update animations and send events" step finds them before the
+    /// frame's callbacks: the last frame's restyle's, then those that style reads and
+    /// script found since, then those of this frame's timeline step. The transitions and
+    /// animations that this frame's restyle starts or cancels are Chromium's style
+    /// update after the callbacks: their events wait for the next frame.
+    pub fn tick_frame(&mut self, store: &mut DocumentStore) -> Vec<AnimationEvent> {
+        let mut due = std::mem::take(&mut self.next_frame_events);
+        due.append(&mut self.animation_events);
+        self.frame_events = Some(Vec::new());
+        self.flush(store, 0.0);
+        if let Some(mut stepped) = self.frame_events.take() {
+            due.append(&mut stepped);
+        }
+        self.next_frame_events.append(&mut self.animation_events);
+        due
+    }
+
+    /// Whether the last frame's restyle found events due in the next frame.
+    pub fn has_next_frame_events(&self) -> bool {
+        !self.next_frame_events.is_empty()
+    }
+
+    pub fn drop_next_frame_events(&mut self) {
+        self.next_frame_events.clear();
     }
 
     /// Advances the running animations and transitions to `now` before a traversal, as
@@ -519,6 +549,8 @@ impl StyleEngine {
         let now = self.now;
         let mut events = Vec::new();
         let pending_events = &mut self.animation_events;
+        let mut stepped = self.frame_events.as_mut();
+        let deferred = &mut self.next_frame_events;
         let marks = &mut self.marks;
         let mut sets = self.animations.sets.write();
         for (key, set) in sets.iter_mut() {
@@ -584,7 +616,12 @@ impl StyleEngine {
                         continue;
                     }
                     let pseudo = &key.pseudo_element;
-                    if take_queued_start(pending_events, target, pseudo, &animation.name) {
+                    let pending = [
+                        Some(&mut *pending_events),
+                        stepped.as_deref_mut(),
+                        Some(&mut *deferred),
+                    ];
+                    if take_queued_start(pending, target, pseudo, &animation.name) {
                         continue;
                     }
                     event(

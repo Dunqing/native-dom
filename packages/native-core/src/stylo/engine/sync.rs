@@ -650,7 +650,9 @@ impl StyleEngine {
         use crate::stylo::{AnimationEvent, AnimationEventKind};
         use style::animation::AnimationState;
         let now = self.now;
-        let pending = &mut self.animation_events;
+        let pending_events = &mut self.animation_events;
+        let mut stepped = self.frame_events.as_mut();
+        let deferred = &mut self.next_frame_events;
         let marks = &mut self.marks;
         let mut events = Vec::new();
         self.animations.sets.write().retain(|key, set| {
@@ -682,6 +684,11 @@ impl StyleEngine {
                     continue;
                 }
                 let pseudo = &key.pseudo_element;
+                let pending = [
+                    Some(&mut *pending_events),
+                    stepped.as_deref_mut(),
+                    Some(&mut *deferred),
+                ];
                 if super::animation::take_queued_start(pending, target, pseudo, &animation.name) {
                     continue;
                 }

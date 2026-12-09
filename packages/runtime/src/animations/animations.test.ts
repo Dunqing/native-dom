@@ -342,8 +342,8 @@ it("keeps frames for a style change that starts nothing off fake timers, as Chro
     vi.advanceTimersToNextTimer();
     expect(fired).toBe(true);
 
-    // A transition a change starts without a style read starts at a real frame; its
-    // frames then run on the fake timers.
+    // A transition a change starts without a style read starts at a real frame, and the
+    // next real frame fires its events; its frames then run on the fake timers.
     element.className = "on";
     expect(vi.getTimerCount()).toBe(0);
     await new Promise((resolve) => realSetTimeout(resolve, 40));
@@ -1326,6 +1326,114 @@ it("removes replaced animations and commits styles as Chromium 158", async () =>
   window.close();
 });
 
+it("styles inserted elements in frames, so later changes transition, as Chromium 158", async () => {
+  const window = new Window();
+  const { document } = window;
+  document.head.innerHTML =
+    "<style>button { transition: color 100ms linear; color: rgb(0, 0, 0) } " +
+    "button.f { color: rgb(255, 0, 0) }</style>";
+  const frame = () => new Promise((resolve) => window.requestAnimationFrame(resolve));
+  const task = () => new Promise((resolve) => window.setTimeout(resolve, 0));
+  const log: string[] = [];
+  // Changed in the task that inserted it: no style to transition from.
+  const same = document.createElement("button");
+  same.addEventListener("transitionrun", () => log.push("same"));
+  document.body.append(same);
+  same.classList.add("f");
+  // Changed after a frame styled it, with no style read in between.
+  const later = document.createElement("button");
+  later.addEventListener("transitionrun", () => log.push("later"));
+  document.body.append(later);
+  await frame();
+  await task();
+  later.classList.add("f");
+  await frame();
+  await frame();
+  expect(log).toEqual(["later"]);
+  expect(same.getAnimations()).toHaveLength(0);
+  expect(later.getAnimations()).toHaveLength(1);
+  window.close();
+});
+
+it("fires the events of a frame's restyle in the next frame, as Chromium 158", async () => {
+  const window = new Window();
+  const { document } = window;
+  document.head.innerHTML =
+    "<style>button { transition: color 100ms linear; color: rgb(0, 0, 0) } " +
+    "button.f { color: rgb(255, 0, 0) } " +
+    "@keyframes k { from { opacity: 0 } to { opacity: 1 } } div.a { animation: k 100ms }</style>";
+  document.body.innerHTML = "<button></button><div></div>";
+  const button = document.querySelector("button")!;
+  const div = document.querySelector("div")!;
+  window.getComputedStyle(button).color;
+  window.getComputedStyle(div).opacity;
+  const log: string[] = [];
+  for (const type of ["transitionrun", "transitionstart", "transitioncancel"]) {
+    button.addEventListener(type, () => log.push(type));
+  }
+  for (const type of ["animationstart", "animationcancel"]) {
+    div.addEventListener(type, () => log.push(type));
+  }
+  let frames = 0;
+  const frame = (during?: () => void) =>
+    new Promise((resolve) =>
+      window.requestAnimationFrame(() => {
+        during?.();
+        resolve(log.push(`frame${++frames}`));
+      })
+    );
+  const task = () => new Promise((resolve) => window.setTimeout(resolve, 0));
+  await frame();
+  // A change from a task starts them in the frame's restyle, after its callbacks: their
+  // events come in the next frame, before its callbacks.
+  await task();
+  button.classList.add("f");
+  div.classList.add("a");
+  await frame();
+  await frame();
+  // So do the cancels.
+  await task();
+  button.style.setProperty("transition", "none");
+  await frame();
+  await frame();
+  await task();
+  div.classList.remove("a");
+  await frame();
+  await frame();
+  expect(log).toEqual([
+    "frame1",
+    "frame2",
+    "transitionrun",
+    "transitionstart",
+    "animationstart",
+    "frame3",
+    "frame4",
+    "transitioncancel",
+    "frame5",
+    "frame6",
+    "animationcancel",
+    "frame7"
+  ]);
+  // A change that a style read applies fires before the next frame's callbacks; one made
+  // in a frame's callback, in the next frame.
+  log.length = 0;
+  button.style.removeProperty("transition");
+  button.classList.remove("f");
+  window.getComputedStyle(button).color;
+  await frame(() => button.classList.add("f"));
+  await frame();
+  expect(log).toEqual([
+    "transitionrun",
+    "transitionstart",
+    "frame8",
+    "transitioncancel",
+    "transitionrun",
+    "transitionstart",
+    "frame9"
+  ]);
+  window.close();
+});
+
 it("styles frames and commitStyles() with the current :focus, as Chromium 158", async () => {
   const window = new Window();
   const { document } = window;
@@ -1349,6 +1457,44 @@ it("styles frames and commitStyles() with the current :focus, as Chromium 158", 
   const delayed = button.animate({ opacity: [1, 1] }, { duration: 100, delay: 1000 });
   delayed.commitStyles();
   expect(button.getAttribute("style")).toBe("opacity: 0.25;");
+  window.close();
+});
+
+it("updates styles after blur() and focus handlers, as Chromium 158", async () => {
+  const window = new Window();
+  const { document } = window;
+  document.head.innerHTML =
+    "<style>button { transition: color 100ms linear, opacity 100ms linear; " +
+    "color: rgb(0, 0, 0) } button:focus { color: rgb(255, 0, 0) } " +
+    "button.x { opacity: 0.5 }</style>";
+  document.body.innerHTML = "<button></button>";
+  const button = document.querySelector("button")!;
+  window.getComputedStyle(button).color;
+  const log: string[] = [];
+  button.addEventListener("transitionrun", (event) =>
+    log.push(`run:${(event as Event & { propertyName: string }).propertyName}`)
+  );
+  const frame = () =>
+    new Promise((resolve) => window.requestAnimationFrame(() => resolve(log.push("frame"))));
+  const task = () => new Promise((resolve) => window.setTimeout(resolve, 0));
+  // A change a focus handler makes starts in the focusing task too.
+  button.addEventListener("focus", () => button.classList.add("x"), { once: true });
+  await frame();
+  await task();
+  button.focus({ preventScroll: true });
+  await frame();
+  // (The order of one element's transitions differs from Chromium's color, opacity.)
+  expect([log[0], ...log.slice(1, 3).sort(), log[3]]).toEqual([
+    "frame",
+    "run:color",
+    "run:opacity",
+    "frame"
+  ]);
+  await new Promise((resolve) => window.setTimeout(resolve, 150));
+  log.length = 0;
+  button.blur();
+  await frame();
+  expect(log).toEqual(["run:color", "frame"]);
   window.close();
 });
 

@@ -478,6 +478,20 @@ A window's animation frame runs the CSS animation tick before its callbacks, as
 the rendering update's "update animations and send events" step does, so events
 and pending plays settle in the frame that `requestAnimationFrame` waits for.
 
+Chromium 158 updates style after a frame's callbacks (and their microtasks), so the
+transitions and animations that the frame's style update starts or cancels fire their
+events in the next frame's step, before its callbacks. A change made in a task fires
+them one frame later than a change a style read applies, or a focus move makes
+(Chromium updates style after `focus()`, `blur()` or a press moves focus, and their
+events). Here the tick restyles before the callbacks, so
+the events that its restyle finds wait in native-core for the next frame
+(`StyleEngine::tick_frame`); its timeline step's events (a start after a delay, an
+iteration, an end) and those that style reads found since the last frame are due now.
+A window's frame then updates styles after its callbacks when a style change waits
+(`updateFrameStyle`), and a focus move updates them when the document may animate, as a
+style read does. Under fake timers, the frame after a host-timer frame whose restyle found
+events is a host-timer frame too, and a frame that nothing observes drops them.
+
 As in Chromium 158, a rendering step holds the document timeline at one time (the
 `requestAnimationFrame` timestamp) through the CSS animation tick, its events, every
 animation frame callback and the observer steps, however long they run
