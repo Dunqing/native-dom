@@ -47,10 +47,6 @@ impl NodeId {
         Self { slot, generation }
     }
 
-    pub fn from_parts(index: usize, generation: u32) -> Self {
-        Self::new(index, generation)
-    }
-
     pub fn index(self) -> usize {
         (self.slot.get() - 1) as usize
     }
@@ -78,7 +74,7 @@ impl NodeId {
     /// to an id no slot matches.
     pub fn from_js_number(value: u64) -> Self {
         if value == 0 || (1 << 31..1 << 32).contains(&value) {
-            Self::from_parts(0, 0)
+            Self::new(0, 0)
         } else if value < 1 << 31 {
             let slot = (value & (JS_INDEX_LIMIT - 1)) as u32;
             match NonZeroU32::new(slot) {
@@ -86,13 +82,13 @@ impl NodeId {
                     slot,
                     generation: (value >> JS_INDEX_BITS) as u32 + 1,
                 },
-                None => Self::from_parts(0, 0),
+                None => Self::new(0, 0),
             }
         } else if (value & 0xffff_ffff) == u64::from(u32::MAX) {
             // Slot index u32::MAX is never handed out.
-            Self::from_parts(0, 0)
+            Self::new(0, 0)
         } else {
-            Self::from_parts((value & 0xffff_ffff) as usize, (value >> 32) as u32)
+            Self::new((value & 0xffff_ffff) as usize, (value >> 32) as u32)
         }
     }
 

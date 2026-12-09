@@ -23,16 +23,17 @@ pub fn serialize_node(store: &DocumentStore, node_id: NodeId) -> Result<String, 
 pub fn serialize_children(store: &DocumentStore, node_id: NodeId) -> Result<String, StoreError> {
     let mut output = String::new();
     let node = store.node(node_id)?;
-    let children_of = match &node.kind {
+    let (children_of, raw_text) = match &node.kind {
         NodeKind::Element(element) => {
-            if is_void(element) {
-                return Ok(output);
-            }
-            element.template_content.unwrap_or(node_id)
+            let raw_text = match content_kind(store, node_id, element) {
+                ContentKind::Void => return Ok(output),
+                ContentKind::RawText => true,
+                ContentKind::Normal => false,
+            };
+            (element.template_content.unwrap_or(node_id), raw_text)
         }
-        _ => node_id,
+        _ => (node_id, false),
     };
-    let raw_text = has_raw_text_children(store, node_id);
     serialize_children_into(store, children_of, raw_text, &mut output)?;
     Ok(output)
 }
@@ -160,10 +161,13 @@ fn text_content_into(
         NodeKind::Text(text) => output.push_str(text),
         NodeKind::Comment(_) | NodeKind::DocumentType(_) => {}
         NodeKind::Document | NodeKind::DocumentFragment | NodeKind::Element(_) => {
+            // The descendant texts in tree order; only containers have children.
             let mut current = node.first_child;
-            while let Some(child) = current {
-                text_content_into(store, child, output)?;
-                current = store.node(child)?.next_sibling;
+            while let Some(id) = current {
+                if let NodeKind::Text(text) = &store.node(id)?.kind {
+                    output.push_str(text);
+                }
+                current = store.next_in_tree_order(node_id, id)?;
             }
         }
     }

@@ -268,14 +268,7 @@ impl FragmentContext {
 
     /// An HTML element named `local_name`.
     pub fn html(local_name: &str) -> Self {
-        // Callers pass lowercase names; lowercasing only the others keeps a known
-        // name a static atom with no allocation.
-        let local_name = if local_name.bytes().any(|byte| byte.is_ascii_uppercase()) {
-            LocalName::from(local_name.to_ascii_lowercase())
-        } else {
-            LocalName::from(local_name)
-        };
-        Self::html_atom(local_name)
+        Self::html_atom(crate::node::lowercase_atom(local_name))
     }
 
     fn html_atom(local_name: LocalName) -> Self {
