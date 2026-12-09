@@ -19,7 +19,7 @@ import {
 } from "./index.js";
 import { queueDocumentSelectionChange } from "./range.js";
 import { hasManualSlotAssignments } from "./slots.js";
-import { computedStyleFor, styloCheckVisibility } from "./layout/rendering.js";
+import { computedStyleFor, styloCheckVisibility, uncontainedDisplays } from "./layout/rendering.js";
 import {
   flatParent,
   nativeScrolling,
@@ -531,22 +531,6 @@ function blurFocusedElement(element: Element, relatedTarget: Element | null): vo
     trustedEvent(new FocusEvent("focusout", { bubbles: true, composed: true, relatedTarget }))
   );
 }
-
-// Displays whose boxes size containment has no effect on (CSS Containment 2): no principal
-// box, a non-atomic inline box, a table or an internal table box.
-const uncontainedDisplays = new Set([
-  "contents",
-  "inline",
-  "table",
-  "inline-table",
-  "table-row-group",
-  "table-header-group",
-  "table-footer-group",
-  "table-row",
-  "table-cell",
-  "table-column-group",
-  "table-column"
-]);
 
 /**
  * Whether an element with this computed style skips its contents' rendering:

@@ -22,6 +22,8 @@ import {
   setSheetsParseMediaSettings
 } from "../css/css-namespace.js";
 import { createRequire } from "node:module";
+import { assignedSlotFor, HTML_NAMESPACE } from "../dom/node-helpers.js";
+import { elementShadowRootSymbol } from "../element-symbols.js";
 import { happyDOMApiOf, CREATION_ORDER, NODE_ID } from "../internal-symbols.js";
 import {
   controlStateFlags,
@@ -34,6 +36,7 @@ import {
   SVGElement,
   type Document,
   type HTMLElement,
+  type HTMLSlotElement,
   type Node,
   type ShadowRoot
 } from "../index.js";
@@ -982,10 +985,10 @@ function scriptAnimationHost(create: () => NativeDeclarations) {
     commitStyles(animation: Animation, effect: KeyframeEffect, target: object): void {
       const element = target as Element;
       const binding = styloBindingFor(element);
+      const document = element.ownerDocument as Document;
       if (!binding || !isRendered(element, binding)) {
         throw new DOMException("Target element is not rendered.", "InvalidStateError");
       }
-      const document = element.ownerDocument as Document;
       const state = webAnimationState.get(document) ?? createWebAnimationState(document);
       // The effect stack up to this animation, its own effect included even when it was
       // removed; the next sync gives native-core the whole stack again.
@@ -1040,13 +1043,64 @@ function hasTopLevelComma(text: string): boolean {
   return false;
 }
 
-/** Whether `element` is being rendered: it and its ancestors have a display. */
+// Displays whose boxes size containment has no effect on (CSS Containment 2): no principal
+// box, a non-atomic inline box, a table or an internal table box.
+export const uncontainedDisplays = new Set([
+  "contents",
+  "inline",
+  "table",
+  "inline-table",
+  "table-row-group",
+  "table-header-group",
+  "table-footer-group",
+  "table-row",
+  "table-cell",
+  "table-column-group",
+  "table-column"
+]);
+
+/**
+ * Whether `element` is being rendered, which Chromium checks as having a layout object: it
+ * is in the flat tree (a shadow host's child only when slotted, closed shadow trees
+ * included), has no `display: none` on it or a flat-tree ancestor, isn't `display:
+ * contents` and has no `content-visibility: hidden` ancestor.
+ */
 function isRendered(element: Element, binding: StyloBinding): boolean {
   const version = (element.ownerDocument as Document)._styleVersion();
-  for (let current: Element | null = element; current; current = current.parentElement) {
-    const display = binding.styloComputedValue(nodeIdOf(current), "display", version);
-    if (display === null || display === "none") {
+  const value = (node: Element, name: string) =>
+    binding.styloComputedValue(nodeIdOf(node), name, version);
+  for (let current: Element | null = element; current;) {
+    const display = value(current, "display");
+    if (display === null || display === "none" || (current === element && display === "contents")) {
       return false;
+    }
+    if (
+      current !== element &&
+      !uncontainedDisplays.has(display) &&
+      value(current, "content-visibility") === "hidden"
+    ) {
+      return false;
+    }
+    const parent: Node | null = current.parentNode;
+    if (parent?.nodeType === 11) {
+      current = (parent as ShadowRoot).host;
+    } else if (parent?.nodeType !== 1) {
+      break;
+    } else if ((parent as unknown as Record<symbol, unknown>)[elementShadowRootSymbol]) {
+      // A shadow host's children are in the flat tree only through a slot.
+      current = assignedSlotFor(current, false);
+      if (!current) {
+        return false;
+      }
+    } else if (
+      (parent as Element).localName === "slot" &&
+      (parent as Element).namespaceURI === HTML_NAMESPACE &&
+      (parent as HTMLSlotElement).assignedNodes().length > 0
+    ) {
+      // A slot's fallback content is in the flat tree only while nothing is assigned.
+      return false;
+    } else {
+      current = parent as unknown as Element;
     }
   }
   return true;

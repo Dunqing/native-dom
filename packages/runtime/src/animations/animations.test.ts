@@ -1262,6 +1262,63 @@ it("removes replaced animations and commits styles as Chromium 158", async () =>
   expect(() => detached.commitStyles()).toThrow(
     expect.objectContaining({ name: "InvalidStateError" })
   );
+  // Nor one without a box in the flat tree, as Chromium 158 checks for a layout object: in
+  // the shadow tree of a display: none host, slotted under a display: none element of a
+  // closed shadow tree, a host's unslotted child, display: contents, or under
+  // content-visibility: hidden. visibility: hidden still has a box.
+  document.body.insertAdjacentHTML(
+    "beforeend",
+    `<div id=h1 style="display: none"></div><div id=h2><span>s</span></div>` +
+      `<div id=h3><span>u</span></div><div id=c style="display: contents"></div>` +
+      `<div style="content-visibility: hidden"><span id=cv></span></div>` +
+      `<div id=v style="visibility: hidden"></div><div id=f1><i></i></div><div id=f2></div>`
+  );
+  const byId = (id: string) => document.getElementById(id)!;
+  const hidden = byId("h1").attachShadow({ mode: "open" });
+  hidden.innerHTML = "<div></div>";
+  byId("h2").attachShadow({ mode: "closed" }).innerHTML =
+    '<div style="display: none"><slot></slot></div>';
+  const shown = byId("h3").attachShadow({ mode: "open" });
+  shown.innerHTML = "<b></b>";
+  // A slot's fallback content has a box only while nothing is assigned to the slot.
+  const fallbacks = ["f1", "f2"].map((id) => {
+    const root = byId(id).attachShadow({ mode: "open" });
+    root.innerHTML = "<slot><span></span></slot>";
+    return root.querySelector("span")!;
+  });
+  const targets = [
+    hidden.firstElementChild!,
+    byId("h2").firstElementChild!,
+    byId("h3").firstElementChild!,
+    byId("c"),
+    byId("cv"),
+    fallbacks[0]!,
+    shown.firstElementChild!,
+    byId("v"),
+    fallbacks[1]!
+  ];
+  const commit = (element: (typeof targets)[number]) => {
+    const animation = element.animate({ opacity: [0.5, 0.5] }, { duration: 100, fill: "both" });
+    try {
+      animation.commitStyles();
+      return element.getAttribute("style");
+    } catch (error) {
+      return (error as DOMException).name;
+    } finally {
+      animation.cancel();
+    }
+  };
+  expect(targets.map(commit)).toEqual([
+    "InvalidStateError",
+    "InvalidStateError",
+    "InvalidStateError",
+    "InvalidStateError",
+    "InvalidStateError",
+    "InvalidStateError",
+    "opacity: 0.5;",
+    "visibility: hidden; opacity: 0.5;",
+    "opacity: 0.5;"
+  ]);
   const pseudo = div.animate({ opacity: [0, 1] }, { duration: 100, pseudoElement: "::before" });
   expect(() => pseudo.commitStyles()).toThrow(
     expect.objectContaining({ name: "NoModificationAllowedError" })
