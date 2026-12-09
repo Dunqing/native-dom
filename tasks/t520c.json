@@ -9,5 +9,6 @@
   ],
   "brief": "Part (d) of t520: the full WPT manifest on 2ea2d75 with --update-pass-counts (pnpm -w build first; release binding). Expect many named TIMEOUT subtests added (ecosystem 2ea2d75); NodeList-static-length-getter-tampered-{1,2,3} are timing-dependent; domparsing DOMParser-parseFromString-url* 36 unexpected (since t513: they now finish and fail on iframe content native-dom never loads) need a stated reason; t513's gains get recorded. Every drop needs a stated reason in the commit message. Update the README's WPT numbers with the commit. Edit pass-counts.json with Node, not Python. Pinned commit: 2ea2d75 (build it, release --features layout binding; name commit and binding md5 with every number). Rules from tasks/t520.json (read it whole): default isolation only, equal Vitest settings across sides, A/A control, numbers not a gate, README names no earlier version. Push raw data to wip/perf-2-<task id>. Land the README change on main yourself (rebase; docs gate: pnpm -w fmt and pnpm -w docs:links); commit as Dunqing.",
   "session": "session_018ogydbw6KgZRZJSYw4AmWB",
-  "wip_branch": "wip/perf-2-t520c"
+  "wip_branch": "wip/perf-2-t520c",
+  "archived": true
 }

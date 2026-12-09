@@ -11,5 +11,6 @@
   ],
   "brief": "User decisions 2026-12-09 ~15:25, quoted: \"automate it with an opt-out\" (after asking \"why our library need to help user do this? isn't do by user/\": in Vitest's Chromium browser mode Vite pre-bundles these deps automatically; native-dom's Node-side browser mode hands node_modules to Node, so native-dom restores the Chromium default). Build t543's option B (results/t543-a1.json; prototype on wip/perf-2-t543): nativeDomBrowser() adds the testing-library packages the project actually has (@testing-library/dom, user-event, jest-dom, and the framework wrappers react/vue/preact/solid/svelte with nested parent > dep entries) to Vite's client optimizer include, so they load as pre-bundled files like on Chromium. An opt-out option (document it in docs/options.md). A duplicate-instance check that warns (or fails clearly) when a second @testing-library/dom copy is loaded through Node. Keep the cacheDir inside the project. Respect a user's own include list (merge, don't replace). Record the design in docs/design/vitest-integration.md. Checks: full gate; bench:browser on every browser-mode project with pass counts identical to main and wall/peak PSS vs main (interleaved, A/A), default isolation; /code-review medium. Land on main yourself; commit as Dunqing. Note: t520a/t520b measure pinned 2ea2d75, unaffected.",
   "session": "session_018ogydaDYEXnEKcfqH2is59",
-  "wip_branch": "wip/perf-2-t544"
+  "wip_branch": "wip/perf-2-t544",
+  "archived": true
 }
