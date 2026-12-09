@@ -618,17 +618,10 @@ impl LayoutEngine {
             }
             let origin = self.origins[index as usize];
             let fixed = b.fixed;
-            let state = self.child_state(index);
+            let state = self.child_state(index, propagated);
             let b = &self.boxes[index as usize];
             let mut stack = Vec::with_capacity(b.children.len() + b.hoisted().len());
-            for &child in b.children.iter().rev() {
-                if !self.boxes[child as usize].out_of_flow {
-                    stack.push((child, origin, state, fixed));
-                }
-            }
-            for &hoisted in b.hoisted().iter().rev() {
-                stack.push((hoisted, origin, state, fixed));
-            }
+            self.push_children(index, origin, state, fixed, &mut stack);
             let mut overflow = rustc_hash::FxHashMap::default();
             let mut viewport = (0.0f32, 0.0f32);
             visited.clear();
@@ -658,15 +651,7 @@ impl LayoutEngine {
     ) {
         // The root element's `overflow`, or the body's when the root's is `visible`,
         // applies to the viewport rather than clipping that box (CSS Overflow 3 §3.3).
-        let root_propagates = !clips_overflow(&self.boxes[0].style);
-        let body = self
-            .body
-            .filter(|&body| {
-                self.box_of(body)
-                    .is_some_and(|b| self.boxes[b as usize].parent == 0)
-            })
-            .and_then(|body| self.box_of(body));
-        let propagated = body.filter(|_| root_propagates);
+        let propagated = self.propagated_body();
         while let Some((index, parent_origin, parent_state, parent_fixed)) = stack.pop() {
             if let Some(visited) = visited.as_deref_mut() {
                 visited.push(index);
@@ -682,7 +667,7 @@ impl LayoutEngine {
                 y: parent_origin.y + b.layout.location.y,
             };
             if is_sticky(&b.style) {
-                let shift = self.sticky_shift(index, origin, root_propagates, body);
+                let shift = self.sticky_shift(index, origin, propagated);
                 origin.x += shift.x;
                 origin.y += shift.y;
             }
@@ -708,29 +693,41 @@ impl LayoutEngine {
                 None => parent_state,
             };
             self.placed[index as usize] = state;
-            let child_state = self.child_state(index);
-            // Out-of-flow boxes are positioned against the containing block that hoisted
-            // them (the root claims every box no nearer containing block claimed).
-            let b = &self.boxes[index as usize];
-            for &child in b.children.iter().rev() {
-                if !self.boxes[child as usize].out_of_flow {
-                    stack.push((child, origin, child_state, fixed));
-                }
+            let child_state = self.child_state(index, propagated);
+            self.push_children(index, origin, child_state, fixed, &mut stack);
+        }
+    }
+
+    /// Pushes box `index`'s children for placing in `origin`: its in-flow children, then
+    /// the out-of-flow boxes it hoisted, which are positioned against it (the root claims
+    /// every box no nearer containing block claimed).
+    fn push_children(
+        &self,
+        index: u32,
+        origin: Point<f32>,
+        state: u32,
+        fixed: bool,
+        stack: &mut Vec<PlaceEntry>,
+    ) {
+        let b = &self.boxes[index as usize];
+        for &child in b.children.iter().rev() {
+            if !self.boxes[child as usize].out_of_flow {
+                stack.push((child, origin, state, fixed));
             }
-            for &hoisted in b.hoisted().iter().rev() {
-                stack.push((hoisted, origin, child_state, fixed));
-            }
+        }
+        for &hoisted in b.hoisted().iter().rev() {
+            stack.push((hoisted, origin, state, fixed));
         }
     }
 
     /// The transform and clip placed box `index` gives its descendants: they scroll with
     /// it and are clipped to its padding box, unless its `overflow` applies to the
-    /// viewport.
-    fn child_state(&mut self, index: u32) -> u32 {
+    /// viewport (`propagated` is [`Self::propagated_body`]).
+    fn child_state(&mut self, index: u32, propagated: Option<u32>) -> u32 {
         let b = &self.boxes[index as usize];
         let state = self.placed[index as usize];
         let (transform, clip) = self.states[state as usize];
-        if !clips_overflow(&b.style) || index == 0 || Some(index) == self.propagated_body() {
+        if !clips_overflow(&b.style) || index == 0 || Some(index) == propagated {
             return state;
         }
         let origin = self.origins[index as usize];
@@ -777,13 +774,7 @@ impl LayoutEngine {
     /// insets inside its nearest scrollport (the viewport when no ancestor scrolls), but
     /// never outside its containing block's content box. Origins are unscrolled, so the
     /// scrollport is offset by its scroll position instead.
-    fn sticky_shift(
-        &self,
-        index: u32,
-        origin: Point<f32>,
-        root_propagates: bool,
-        body: Option<u32>,
-    ) -> Point<f32> {
+    fn sticky_shift(&self, index: u32, origin: Point<f32>, propagated: Option<u32>) -> Point<f32> {
         use taffy::{CoreStyle as _, MaybeResolve as _};
         let b = &self.boxes[index as usize];
         if b.parent == NONE {
@@ -795,8 +786,7 @@ impl LayoutEngine {
         let mut ancestor = b.parent;
         while ancestor != NONE && ancestor != 0 {
             let a = &self.boxes[ancestor as usize];
-            let propagated = root_propagates && Some(ancestor) == body;
-            if !propagated && is_scroll_container(&a.style) {
+            if Some(ancestor) != propagated && is_scroll_container(&a.style) {
                 let o = self.origins[ancestor as usize];
                 let (sx, sy) = a
                     .node

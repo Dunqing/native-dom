@@ -615,6 +615,24 @@ pub(crate) struct PlacedLines {
     pub out_of_flow: Vec<bool>,
 }
 
+/// The inline advance of a span's start or end edge (`kind`): its margin, border and
+/// padding on that side, with percentages of `basis`. Also returns the span's margins.
+fn span_edge(
+    style: &super::tree::BoxStyle<'_>,
+    basis: Option<f32>,
+    kind: AtomKind,
+) -> (f32, Rect<f32>) {
+    let margin = style.margin().resolve_or_zero(basis, resolve_calc);
+    let padding = style.padding().resolve_or_zero(basis, resolve_calc);
+    let border = style.border().resolve_or_zero(basis, resolve_calc);
+    let advance = if kind == AtomKind::SpanStart {
+        margin.left + border.left + padding.left
+    } else {
+        margin.right + border.right + padding.right
+    };
+    (advance, margin)
+}
+
 /// Breaks and places `atoms`, the content of inline formatting context root `root`, as
 /// [`compute`] did, from the final sizes of the root and its atomic inlines. Keeps nothing.
 pub(crate) fn place_lines(boxes: &[super::LBox], root: u32, atoms: &[Atom]) -> PlacedLines {
@@ -635,14 +653,7 @@ pub(crate) fn place_lines(boxes: &[super::LBox], root: u32, atoms: &[Atom]) -> P
             AtomKind::SpanStart | AtomKind::SpanEnd => {
                 let b = &boxes[atom.target as usize];
                 let style = super::tree::BoxStyle::new(b.layout_style(), b.flags);
-                let margin = style.margin().resolve_or_zero(basis, resolve_calc);
-                let padding = style.padding().resolve_or_zero(basis, resolve_calc);
-                let border = style.border().resolve_or_zero(basis, resolve_calc);
-                m.advance = if atom.kind == AtomKind::SpanStart {
-                    margin.left + border.left + padding.left
-                } else {
-                    margin.right + border.right + padding.right
-                };
+                (m.advance, _) = span_edge(&style, basis, atom.kind);
             }
             AtomKind::Atomic => {
                 let b = &boxes[atom.target as usize];
@@ -913,15 +924,7 @@ pub(crate) fn compute(
             AtomKind::Break => {}
             AtomKind::SpanStart | AtomKind::SpanEnd => {
                 let style = pass.style(NodeId::from(atom.target as usize));
-                let margin = style.margin().resolve_or_zero(percent_basis, resolve_calc);
-                let padding = style.padding().resolve_or_zero(percent_basis, resolve_calc);
-                let border = style.border().resolve_or_zero(percent_basis, resolve_calc);
-                m.advance = if atom.kind == AtomKind::SpanStart {
-                    margin.left + border.left + padding.left
-                } else {
-                    margin.right + border.right + padding.right
-                };
-                m.margin = margin;
+                (m.advance, m.margin) = span_edge(&style, percent_basis, atom.kind);
             }
             AtomKind::Atomic => {
                 let child = NodeId::from(atom.target as usize);
@@ -1345,13 +1348,7 @@ pub(crate) fn compute(
             let box_inputs = atomic_inputs(style.size().width, _m.margin, child_inputs);
             let padding = style.padding().resolve_or_zero(percent_basis, resolve_calc);
             let border = style.border().resolve_or_zero(percent_basis, resolve_calc);
-            let inset = relative_offset(
-                &style,
-                Size {
-                    width: Some(width),
-                    height: available.height.into_option(),
-                },
-            );
+            let inset = relative_offset(&style, relative_basis);
             let output = pass.compute_child_layout(child_id, box_inputs);
             let mut output_candidates = output.oof_candidates;
             let location = Point {

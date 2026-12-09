@@ -334,26 +334,16 @@ pub(crate) fn compute(
     let font = FontMetrics::from_style(&b.style);
     let line = line_height(&b.style, &font);
     let style = pass.style(node);
-    let pb_top = {
+    let (padding, border) = {
         use taffy::{CoreStyle as _, ResolveOrZero as _};
-        style
-            .padding()
-            .top
-            .resolve_or_zero(inputs.parent_size.width, resolve_calc)
-            + style
+        (
+            style
+                .padding()
+                .resolve_or_zero(inputs.parent_size.width, resolve_calc),
+            style
                 .border()
-                .top
-                .resolve_or_zero(inputs.parent_size.width, resolve_calc)
-    };
-    let pb_vertical = {
-        use taffy::{CoreStyle as _, ResolveOrZero as _};
-        let p = style
-            .padding()
-            .resolve_or_zero(inputs.parent_size.width, resolve_calc);
-        let b = style
-            .border()
-            .resolve_or_zero(inputs.parent_size.width, resolve_calc);
-        p.top + p.bottom + b.top + b.bottom
+                .resolve_or_zero(inputs.parent_size.width, resolve_calc),
+        )
     };
     let content_sized = matches!(
         replaced,
@@ -382,15 +372,7 @@ pub(crate) fn compute(
         } else {
             intrinsic_size(replaced, &font, line, &b.style)
         };
-        let ratio = match replaced {
-            Replaced::Image {
-                width: Some(w),
-                height: Some(h),
-                ..
-            } if h > 0.0 => Some(w / h),
-            Replaced::Image { ratio, .. } => ratio,
-            _ => None,
-        };
+        let ratio = natural_ratio(replaced);
         // With only a ratio, an auto width fills the available width, as Chromium sizes an
         // <svg> that has a viewBox but no width or height.
         let ratio_only = matches!(
@@ -420,15 +402,7 @@ pub(crate) fn compute(
         output.size = size;
     }
     // A text control's value is its scrollable content (scrollWidth, scrollHeight).
-    if let Some(text) = pass.lbox(node).control_text() {
-        use taffy::{CoreStyle as _, ResolveOrZero as _};
-        let style = pass.style(node);
-        let padding = style
-            .padding()
-            .resolve_or_zero(inputs.parent_size.width, resolve_calc);
-        let border = style
-            .border()
-            .resolve_or_zero(inputs.parent_size.width, resolve_calc);
+    if let Some(text) = b.control_text() {
         let content_width =
             (output.size.width - padding.left - padding.right - border.left - border.right)
                 .max(0.0);
@@ -456,13 +430,17 @@ pub(crate) fn compute(
             | Replaced::Button { .. }
             | Replaced::File { .. }
     ) {
-        let content = output.size.height - pb_vertical;
+        let content =
+            output.size.height - (padding.top + padding.bottom + border.top + border.bottom);
         let first_line = if matches!(replaced, Replaced::TextArea { .. }) {
             0.0
         } else {
             (content - line) / 2.0
         };
-        let baseline = pb_top + first_line + (line - font.content_height()) / 2.0 + font.ascent;
+        let baseline = (padding.top + border.top)
+            + first_line
+            + (line - font.content_height()) / 2.0
+            + font.ascent;
         output.baselines.first = Some(baseline);
         output.baselines.last = Some(baseline);
     }
@@ -845,7 +823,7 @@ fn date_time_size(kind: DateTimeKind, font: &FontMetrics) -> Size<f32> {
     let at = |a: f32, b: f32| {
         let v = a + (b - a) * t;
         // Chromium's 1/64 px layout units.
-        ((v * 64.0).round() / 64.0).max(0.0)
+        super::text::snap(v).max(0.0)
     };
     Size {
         width: at(w13, w16),
