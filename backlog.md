@@ -437,3 +437,9 @@ Follow-ups reported by workers after the finishing rule (decisions.md 2026-12-01
 - Possible bug: wrapper-factory gives the 'is' value precedence over an autonomous definition named by the local name; customElementDefinitionFor and the HTML Standard do the opposite.
 - Possible bug: failed custom element state is keyed by (document, id) and lost on adoption; walkWrappers reads childNodes with plain _wrap and may construct a defined element mid-walk; attachInternals lacks Chromium's is-value/no-definition/state checks; isFormAssociatedCustomElement reads the constructor's live static.
 - Possible bug, low: history push/replaceState don't structured-clone state; RemotePlayback is constructible; TimeRanges has own toString/toLocaleString; history converts url with String() twice; window-reset splits rel on \s rather than ASCII whitespace; mutation ancestorIdSets cache isn't keyed by document (native fallback path after adoption); several toLowerCase calls on names should be asciiLowercase.
+
+## From t497 (/simplify native-core stylo), 2026-12-09
+
+- Perf idea: engine/sync.rs sync_node finds added children with Vec::contains, O(n*m) per child-list change.
+- Outside area: forms.rs following_below duplicates DocumentStore::following_within (document/node_iterators.rs, private; widening it to pub(crate) removes ~20 lines); stylo::is_connected duplicates DocumentStore::is_connected.
+- Outside area: the default (no layout) build warns that StyleEngine::viewport and forms::is_editing_host are unused (callers are layout-only); cfg-gate them.
