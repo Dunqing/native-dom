@@ -1,0 +1,34 @@
+{
+  "task": "t497",
+  "status": "landed",
+  "sha": "cd5624d",
+  "wip_branch": "wip/perf-2-t497",
+  "gate": "pass: full gate + native-core-layout + native-core-package + release:packages:pack on 0b144de (pre-rebase). After rebasing onto 463dd8d (no Stylo files changed upstream), lighter recheck: cargo fmt --check, clippy --features layout -D warnings, cargo check (default features), cargo test --features layout --lib 385 passed (main dropped one Rust test). /code-review medium: no introduced bugs; the fmt nit was fixed and option_value kept its iterative walk (text_content recursion nit).",
+  "summary": {
+    "totals": "19 files, +390 -795 in packages/native-core/src/stylo/ (6 commits e365402..cd5624d)",
+    "commits": [
+      "test: share by_id/primary_style in the Stylo tests (+40 -199)",
+      "declarations/sheets: one parse_value_into, property_value as one match (source form serialized once), note_source in one pass, shared is_implicit/important_before_normal/replace_stylo_value/cache tick/empty-sheet parse, insert_rule's rejection check once (+123 -189)",
+      "carried/forms/validity: merged value_end/custom_value_end, is_ident_char, longhands() as a static slice, write! instead of push_str(format!), option arm of is_disabled folded, required_or_optional, root_node/non_negative_integer reuse, range check skips will_validate for non-steppable inputs, parse_time without format!, PATTERN_MATCH test-build warning (+65 -113)",
+      "engine: StyleEngine::entry/sty accessors replace ~12 id-checked lookups (incl. verify::styled, effect_entry), style_context() builder for 5 SharedStyleContext literals, restyle_self for 4 copies, forget_styles shares transition_name/transition_cancel_elapsed/take_queued_start, snapshot map iterated by entry (no second hash lookup), assign_slots borrows names and reverses in place (+121 -225)",
+      "perf dom/state/traversal: attribute lookups by atom via StyNode::attr, :lang() matched without allocating, previous sibling found once in offer_siblings, sibling helpers via iter::successors (+32 -57)",
+      "profile: is_chromium() in selector rejection, aliases and a Vec dropped, stale module doc (+9 -12)"
+    ],
+    "screen": "base 0c51efb vs head 0b144de, 3 runs, release bindings without layout: every counter within spread; style jsBytesPerOp 1258/1258, parse 83.8k/83.9k, create-element 7143/7143, env-setup retainedBytesPerFile 29.6k/29.6k, jest-file-cycle detachedContexts 0/0. Layout probe skipped (no layout binding on either side).",
+    "left_deliberately": "invalidation side-effect pair closure (closure lifetimes don't unify with `mutation`); effects.rs same_effects/without_animation_rule/primary_style/group_active extractions; promoting a children iterator for ~10 engine child walks; chromium ORDERED rank table and shared function scanner; sync_node attribute double-zip and changed_attrs clone; invalidation ElementSnapshot reuse and first/last without Vecs; set_author_stylesheets branch merge; mark_synced/bind/clear_snapshots/content_visibility helpers; validity double parses; sheets any_rule; hints' unreachable namespace check (kept as a guard); table-driven values_by_id/flushed() test conversions. Rejected as not compiling: device_size reuse (different unit type), ArcSlice::from_iter on a non-ExactSize iterator."
+  },
+  "follow_ups": [
+    "Bug: engine/mod.rs set_author_stylesheets, in-place declaration-edit path, sets sheets_may_animate without `self.shadow_may_animate ||` (the full path has it), so may_animate() can read false after an in-place author edit while shadow-root sheets animate.",
+    "Bug (medium confidence): profile/chromium.rs chromium_transform_arguments slices at rfind(non-ident char) + 1, which lands inside a multi-byte char when that char is non-ASCII (e.g. `transform: translate(1px, 0) var(--a) é(1)`) and panics; use a byte-based rposition as transform_two_arguments does.",
+    "Bug (medium, edge): forms.rs option_value includes text inside script descendants; Chromium's option text skips script subtrees, so `<select required><option><script>x</script></option>` misses valueMissing.",
+    "Pre-existing: restyle_self (formerly 4 inline copies) doesn't check entry.id == id, unlike restyle_subtree; a reused slot could get a spurious RESTYLE_SELF.",
+    "Perf idea: engine/sync.rs sync_node finds added children with Vec::contains, O(n*m) per child-list change.",
+    "Outside area: forms.rs following_below duplicates DocumentStore::following_within (document/node_iterators.rs, private; widening it to pub(crate) removes ~20 lines); stylo::is_connected duplicates DocumentStore::is_connected.",
+    "Outside area: the default (no layout) build warns that StyleEngine::viewport and forms::is_editing_host are unused (callers are layout-only); cfg-gate them."
+  ],
+  "gotchas": [
+    "Two review-agent suggestions didn't compile (Size2D unit mismatch; ArcSlice::from_iter needs an ExactSizeIterator): compile each suggestion before trusting it.",
+    "A closure typed |a: SN<'_>| that calls another inferred closure fails with E0521 (higher-ranked lifetime); keep such blocks duplicated or use a fn.",
+    "git 2.43 here: --autosquash needs -i; `GIT_SEQUENCE_EDITOR=true git rebase -i --autosquash --exec 'cargo fmt --all && git commit -qa --amend --no-edit' <base>` works non-interactively. `git rebase -q --continue` is rejected."
+  ]
+}
