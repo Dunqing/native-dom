@@ -71,14 +71,13 @@ pub(in crate::stylo) fn chromium_transform(
         m.m34 *= zoom;
     }
     // Chromium keeps the matrix in doubles; its layout values are floats already.
-    let number = chromium_number;
     let values: Vec<String> = if m.is_2d() {
         [m.m11, m.m12, m.m21, m.m22, m.m41, m.m42]
             .into_iter()
-            .map(number)
+            .map(chromium_number)
             .collect()
     } else {
-        m.to_array().into_iter().map(number).collect()
+        m.to_array().into_iter().map(chromium_number).collect()
     };
     let function = if m.is_2d() { "matrix" } else { "matrix3d" };
     Some(format!("{function}({})", values.join(", ")))
@@ -341,13 +340,12 @@ pub(in crate::stylo) fn normalize_font_families(declaration: &mut PropertyDeclar
     let PropertyDeclaration::FontFamily(FontFamily::Values(list)) = declaration else {
         return;
     };
-    let wanted = wanted_syntax;
     let families: Vec<SingleFontFamily> = list
         .iter()
         .map(|family| match family {
             SingleFontFamily::FamilyName(name) => SingleFontFamily::FamilyName(FamilyName {
                 name: name.name.clone(),
-                syntax: wanted(name),
+                syntax: wanted_syntax(name),
             }),
             generic => generic.clone(),
         })
@@ -594,7 +592,7 @@ fn chromium_longhand_ranks(shorthand: ShorthandId) -> Option<&'static [u8]> {
 /// Whether `text` may hold a selector Chromium rejects (`rejects_selectors`), a cheap
 /// test before walking parsed rules.
 pub(in crate::stylo) fn may_reject_selectors(text: &str) -> bool {
-    if crate::browser_profile() != crate::BrowserProfile::Chromium {
+    if !super::is_chromium() {
         return false;
     }
     let lower = text.to_ascii_lowercase();
@@ -609,7 +607,7 @@ pub(in crate::stylo) fn may_reject_selectors(text: &str) -> bool {
 pub(in crate::stylo) fn rejects_selectors(
     selectors: &selectors::SelectorList<style::selector_parser::SelectorImpl>,
 ) -> bool {
-    if crate::browser_profile() != crate::BrowserProfile::Chromium {
+    if !super::is_chromium() {
         return false;
     }
     use selectors::parser::Component;
@@ -859,9 +857,8 @@ pub(in crate::stylo) fn chromium_unitless(stylo: &str, unitless: u32) -> Option<
     if unitless == 0 || !stylo.contains("px") {
         return None;
     }
-    let items: Vec<&str> = stylo.split(", ").collect();
-    let out: Vec<&str> = items
-        .iter()
+    let out: Vec<&str> = stylo
+        .split(", ")
         .enumerate()
         .map(|(i, item)| match item.strip_suffix("px") {
             Some(number) if i < 32 && unitless & (1 << i) != 0 => number,

@@ -1,10 +1,10 @@
-//! Spike: getComputedStyle computed by Stylo over the native `DocumentStore`.
+//! getComputedStyle computed by Stylo over the native `DocumentStore`.
 //!
 //! The runtime pushes the document's author stylesheets as text and asks for one
 //! property at a time. Before answering, `flush` syncs a side table of per-element
 //! style state with the store (attributes, element state, children), records Stylo
 //! snapshots for what changed so Stylo's invalidation can compute restyle hints, and
-//! runs Stylo's sequential traversal. Shadow trees are not supported.
+//! runs Stylo's sequential traversal.
 
 mod carried;
 mod css_animations;
