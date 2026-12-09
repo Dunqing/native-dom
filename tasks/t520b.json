@@ -1,0 +1,10 @@
+{
+  "id": "t520b",
+  "status": "todo",
+  "attempts": 0,
+  "depends_on": [],
+  "files": [
+    "README.md 'Browser mode' section"
+  ],
+  "brief": "Part (c) of t520: every browser-mode project (bench:browser) vs Chromium 158, whole project and both-pass list, wall and peak PSS, interleaved with an A/A second install. Update README 'Browser mode' tables with numbers measured on 2ea2d75. Report against the reference criteria in t520's brief. Pinned commit: 2ea2d75 (build it, release --features layout binding; name commit and binding md5 with every number). Rules from tasks/t520.json (read it whole): default isolation only, equal Vitest settings across sides, A/A control, numbers not a gate, README names no earlier version. Push raw data to wip/perf-2-<task id>. Land the README change on main yourself (rebase; docs gate: pnpm -w fmt and pnpm -w docs:links); commit as Dunqing."
+}
