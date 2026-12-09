@@ -1,11 +1,13 @@
 {
   "id": "t528",
-  "status": "todo",
-  "attempts": 0,
+  "status": "running",
+  "attempts": 1,
   "depends_on": [],
   "files": [
     "packages/runtime/src/editing/",
     "packages/runtime/src/html/ (forms, url elements)"
   ],
-  "brief": "Standing fix approval (12-03). Possible bugs t501's /simplify read found in editing and forms (results/t501-a1.json follow_ups[2]), unverified: Possible bugs (editing/forms): insertAt at offset 0 leaves an empty Text node; undo pruning modulo-32 check stops once the stack is capped at 1000; selection-modify editingScope ignores designMode and namespaces; base URL ignored by formAction/form.action/anchor URL parts; <a href=''>.href returns '' (Chromium: base URL); popoverTargetAction case-sensitive; HTMLInputElement.type uses Unicode toLowerCase vs canonicalInputType ASCII; button-type and form-owner caches not keyed on document serial; select.value setter converts String(value) per option; selectedIndex setter NaN/1.5 handling; forwarded members (defineHTMLElementForwarders) have wrong name/length; setRangeText/popoverTargetElement error messages hard-code interface names; titleTextContent skips CDATA; fieldset.elements misses form-associated custom elements; HTMLElement ctor accepts customized built-in extending HTMLElement with extends:'input'. Confirm each in Playwright Chromium first; fix the real ones following Chromium with regression tests, record evidence for the rest. Checks: full gate; WPT for the folders reached (behavior change); happy-dom upstream; /code-review medium. Land on main yourself; commit as Dunqing."
+  "brief": "Standing fix approval (12-03). Possible bugs t501's /simplify read found in editing and forms (results/t501-a1.json follow_ups[2]), unverified: Possible bugs (editing/forms): insertAt at offset 0 leaves an empty Text node; undo pruning modulo-32 check stops once the stack is capped at 1000; selection-modify editingScope ignores designMode and namespaces; base URL ignored by formAction/form.action/anchor URL parts; <a href=''>.href returns '' (Chromium: base URL); popoverTargetAction case-sensitive; HTMLInputElement.type uses Unicode toLowerCase vs canonicalInputType ASCII; button-type and form-owner caches not keyed on document serial; select.value setter converts String(value) per option; selectedIndex setter NaN/1.5 handling; forwarded members (defineHTMLElementForwarders) have wrong name/length; setRangeText/popoverTargetElement error messages hard-code interface names; titleTextContent skips CDATA; fieldset.elements misses form-associated custom elements; HTMLElement ctor accepts customized built-in extending HTMLElement with extends:'input'. Confirm each in Playwright Chromium first; fix the real ones following Chromium with regression tests, record evidence for the rest. Checks: full gate; WPT for the folders reached (behavior change); happy-dom upstream; /code-review medium. Land on main yourself; commit as Dunqing.",
+  "session": "session_018ogydYJfFnBpUxFYiYBmqX",
+  "wip_branch": "wip/perf-2-t528"
 }
