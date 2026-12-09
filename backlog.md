@@ -594,3 +594,8 @@ Ratio Chromium/native-dom (below 1 = native-dom slower): Preact 0.75 (0.82 at 13
 ## Realm per test file (t534 research), not shipping — 2026-12-09
 
 User: "i don't want to ship it since user can't migrate it with some reasons". Prototype and data on wip/perf-2-t534; results/t534-a1.json has the numbers (0.39-0.49x wall, identical pass counts on Preact/VueUse, 1.8-2.5x peak PSS), the cross-realm hazards (toThrow(Class), toStrictEqual on runtime arrays, toBeInstanceOf(Promise)) and the cost (setupVM 1-2 days; realm correctness 1-2 weeks). Revisit only if those migration blockers are solved.
+
+## From t535 (:dir()), 2026-12-09
+
+- Style: a text or value change under a dir=auto element doesn't restyle what :dir() matched there (Chromium 158 restyles: prepending a Hebrew letter to <div dir=auto> turns #e:dir(rtl) red). It needs either an ancestor walk on each child-list change or a 'sheets use :dir()' flag; recorded in stylo-servo-gaps.md. No real project is known to hit it
+- Style: :dir() with an escaped identifier (:dir(r\74l)) isn't carried, so its rule is still dropped (Chromium accepts it). Rare
