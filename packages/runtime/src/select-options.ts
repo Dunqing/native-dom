@@ -6,24 +6,29 @@ import { HTML_NAMESPACE } from "./dom/node-helpers.js";
 import { flushPendingElementInit } from "./pending-element-init.js";
 
 export function syncOwnerSelectAfterOptionSelected(option: HTMLElement, selected: boolean): void {
+  if (!selected) {
+    return;
+  }
   const select = option.closest("select");
   if (!(select instanceof HTMLElement)) {
     return;
   }
-  if (!selected) {
-    return;
-  }
   const options = optionElementsFor(select);
-  const selectedIndex = options.indexOf(option);
-  setSelectorFormState(select, "selectedIndex", selectedIndex);
+  setSelectorFormState(select, "selectedIndex", options.indexOf(option));
   if (!select.multiple) {
-    // Unselect only the siblings that are selected now: one without state or a selected
-    // attribute is already unselected, and leaving it without state keeps it free to follow
-    // a selected attribute set later, as an option whose dirtiness is false does.
-    for (const sibling of options) {
-      if (sibling !== option && optionExplicitSelected(sibling)) {
-        setSelectorFormState(sibling, "selected", false);
-      }
+    unselectOtherOptions(options, option);
+  }
+}
+
+/**
+ * Unselects the options other than `option` that are selected now: one without state or a
+ * selected attribute is already unselected, and leaving it without state keeps it free to
+ * follow a selected attribute set later, as an option whose dirtiness is false does.
+ */
+function unselectOtherOptions(options: readonly HTMLElement[], option: HTMLElement): void {
+  for (const sibling of options) {
+    if (sibling !== option && optionExplicitSelected(sibling)) {
+      setSelectorFormState(sibling, "selected", false);
     }
   }
 }
@@ -46,11 +51,7 @@ export function optionSelectedAttributeChanged(option: Element): void {
   if (!select || hasAttributeOf(select, "multiple")) {
     return;
   }
-  for (const sibling of optionElementsFor(select)) {
-    if (sibling !== option && optionExplicitSelected(sibling)) {
-      setSelectorFormState(sibling, "selected", false);
-    }
-  }
+  unselectOtherOptions(optionElementsFor(select), option);
 }
 
 interface OptionListCache {
@@ -139,18 +140,23 @@ export function ownerSelectOf(option: HTMLElement): HTMLElement | null {
 
 /** select.size: the size attribute as a non-negative integer in a long's range, else 0. */
 export function selectSize(select: HTMLElement): number {
-  const size = /^[\t\n\f\r ]*\+?(\d+)/.exec(getAttributeOf(select, "size") ?? "");
-  const value = size ? Number(size[1]) : 0;
+  const value = sizeAttributeValue(select);
   return value <= 2147483647 ? value : 0;
 }
 
 /** The HTML Standard's display size: the size attribute, or 4 for a multiple select, else 1. */
 export function selectDisplaySize(select: HTMLElement): number {
-  const size = /^[\t\n\f\r ]*\+?(\d+)/.exec(getAttributeOf(select, "size") ?? "");
-  const value = size ? Number(size[1]) : 0;
+  const value = sizeAttributeValue(select);
   return value > 0 ? value : hasAttributeOf(select, "multiple") ? 4 : 1;
 }
 
+/** The size attribute parsed as a non-negative integer, or 0 when it isn't one. */
+function sizeAttributeValue(select: HTMLElement): number {
+  const size = /^[\t\n\f\r ]*\+?(\d+)/.exec(getAttributeOf(select, "size") ?? "");
+  return size ? Number(size[1]) : 0;
+}
+
+/** An option is disabled by its own attribute or by a disabled parent optgroup. */
 export function isOptionDisabled(option: HTMLElement): boolean {
   if (hasAttributeOf(option, "disabled")) {
     return true;

@@ -12,6 +12,7 @@ import { FormData, setFormEntryList } from "./platform/form-data.js";
 import { setSelectorFormState, styloDirtyControls } from "./html-state.js";
 import { flushStyloControls } from "./layout/rendering.js";
 import { flushPendingElementInit } from "./pending-element-init.js";
+import { isOptionDisabled } from "./select-options.js";
 import { setLocationHref, URL } from "./platform/platform.js";
 import {
   Element,
@@ -624,7 +625,7 @@ export function isClickDisabledFormControl(element: HTMLElement): boolean {
     case "textarea":
       return isDisabledFormElement(element);
     case "option":
-      return isDisabledOption(element);
+      return isOptionDisabled(element);
     case "optgroup":
       return hasAttributeOf(element, "disabled");
     default:
@@ -656,9 +657,6 @@ export function successfulFormEntries(
       pushSubmitterEntries(entries, submitter);
       continue;
     }
-    if (!isSuccessfulFormControl(control, submitter)) {
-      continue;
-    }
     for (const entry of formDataEntriesFor(control)) {
       entries.push(entry);
     }
@@ -685,24 +683,6 @@ function pushSubmitterEntries(entries: Array<[string, string | File]>, submitter
   if (name && isSubmitButton(submitter)) {
     entries.push([name, (submitter as HTMLButtonElement).value]);
   }
-}
-
-function isSuccessfulFormControl(control: HTMLElement, submitter: HTMLElement | null): boolean {
-  if (isFormAssociatedCustomElement(control)) {
-    return Boolean(getAttributeOf(control, "name")) && !isDisabledFormElement(control);
-  }
-  if (!control.name || isDisabledFormElement(control)) {
-    return false;
-  }
-  if (control instanceof HTMLButtonElement || isSubmitButton(control)) {
-    return control === submitter;
-  }
-  if (control instanceof HTMLInputElement) {
-    const type = control.type.toLowerCase();
-    if (type === "button" || type === "reset") return false;
-    if (type === "checkbox" || type === "radio") return control.checked;
-  }
-  return true;
 }
 
 export function isSubmitButton(element: HTMLElement): boolean {
@@ -967,9 +947,10 @@ function wrappedControlNames(document: Document, ids: readonly NodeId[]): string
   return names;
 }
 
-export function formDataEntriesFor(element: HTMLElement): Array<[string, string | File]> {
+/** The entries a control other than the submitter adds to its form's entry list. */
+function formDataEntriesFor(element: HTMLElement): Array<[string, string | File]> {
   if (isFormAssociatedCustomElement(element)) {
-    return customElementFormDataEntries(element);
+    return isDisabledFormElement(element) ? [] : customElementFormDataEntries(element);
   }
   if (
     !isFormAssociatedElement(element) ||
@@ -1010,7 +991,7 @@ export function formDataEntriesFor(element: HTMLElement): Array<[string, string 
     // Every selected option that isn't disabled, as the HTML Standard and Chromium do.
     const entries: Array<[string, string]> = [];
     for (const option of element.selectedOptions ?? []) {
-      if (!isDisabledOption(option)) {
+      if (!isOptionDisabled(option)) {
         entries.push([element.name, (option as HTMLOptionLike).value]);
       }
     }
@@ -1021,16 +1002,3 @@ export function formDataEntriesFor(element: HTMLElement): Array<[string, string 
 }
 
 type HTMLOptionLike = HTMLElement & { value: string };
-
-/** An option is disabled by its own attribute or by a disabled parent optgroup. */
-function isDisabledOption(option: HTMLElement): boolean {
-  if (hasAttributeOf(option, "disabled")) {
-    return true;
-  }
-  const parent = option.parentElement;
-  return (
-    parent?.localName === "optgroup" &&
-    parent.namespaceURI === HTML_NAMESPACE &&
-    hasAttributeOf(parent, "disabled")
-  );
-}
