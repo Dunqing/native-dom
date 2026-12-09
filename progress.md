@@ -944,3 +944,4 @@
 - 2026-12-09 00:21 r8 (dispatcher): t477 landed (test environments accept overwrites; see result). t480 waits for t479. Running t478, t479 (2/3).
 - 2026-12-09 00:23 r8 (dispatcher): t477 on main 6cddb0c: tldraw-editor 1185/1289 and element-web 8321/8475 with only known failures (were every-file / 30 unexpected); tldraw-ui 394/396 with 1 unexpected (CommandPaletteShell pointerLeave) -> fix task t481 (standing fix approval), depends on t478 (same runtime events area).
 - 2026-12-09 00:33 r8 (dispatcher): t479 landed on main d9af9b5 (fix(native-core): free the fragment insertAdjacentHTML and outerHTML parse into; regression test; worker-reported). Started t480 (session_018ogydYBCHigPb6SwGmUyFK). Running t478, t480 (2/3); t481 waits for t478.
+- 2026-12-09 00:56 r8 (dispatcher): t480 landed (see result). Running t478 (1/3); t481 waits for t478; nothing else queued.
