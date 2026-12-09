@@ -589,3 +589,4 @@ The user, for the Fable review team and the fixes after it: "additions: i don't 
 - 2026-12-09 ~10:00 realm per test file (t534): "i don't want to ship it since user can't migrate it with some reasons". Not shipped, not opt-in; recorded in backlog.md with the data.
 
 - 2026-12-09 ~10:05 "yes, queue 1 and 3+4 now, 2 after t533": t537 (browser-mode module fetching), t538 (lazy host globals + code cache for our browser modules) start now; t539 (runtime bundle split) after t533. Drop-in optimizations only.
+- 2026-12-09 ~10:25 "yes, hand both to the ecosystem session": tier-1 screen job (every push, 2% counters) and a nightly fixed-baseline per-file setup budget (baseline 50c5d3e; +5% load / +10% setup allocation alerts) handed to the ecosystem session; no GitHub settings changes while the release is paused.
