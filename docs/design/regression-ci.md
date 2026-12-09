@@ -1,7 +1,9 @@
 # Regression CI: three tiers
 
 Status (2026-12-09): tier 1 and tier 2 are drafted, not enabled (see "Enabling"). The
-harness parts they use are on `main`. Calibration numbers below were measured on
+harness parts they use are on `main`. The thresholds proposed below for the screen, paired
+timing and memory budgets are adopted (see "Adopted thresholds"); the user left the choice
+to the coordinator of the ecosystem-harness sessions, which adopted them as proposed. Calibration numbers below were measured on
 `0c51efb` in a Claude Code cloud container (4 vCPU, 15 GiB).
 
 The regression check this replaces timed whole real-world suites one after another on one
@@ -52,7 +54,7 @@ Six A/A runs with `--runs=3`, the two sides built separately from the same commi
 - A positive control, 40 KB of comment appended to one side's runtime `dist/index.js`,
   failed the run as it should: `runtime:index-closure` +237%, `runtime:dist-js` +2.4%.
 
-Proposed: block on a counter row CHANGED by more than **2%** (`--threshold=2`, the default),
+Adopted: block on a counter row CHANGED by more than **2%** (`--threshold=2`, the default),
 with `--runs=3`. On the A/A, no counter got within the CHANGED rule, and only the one
 noisy counter (which the spread rule excludes) went past 2%. Revisit after the first
 weeks of CI runs. If a counter flakes on the runners, exclude it with `--ignore`
@@ -135,7 +137,7 @@ nightly runs can evict them and the next run pays setup again.
 - **Peak memory** (peak PSS of the run's process tree) against `maxNativePeakPssMB` in
   `realworld-baselines.json`, where a suite sets one. Shared runners have more memory
   noise than a quiet machine; budgets are set at about 15% above the first week's nightly
-  maximum, separately from the local ones if needed.
+  maximum, after that week, separately from the local ones if needed.
 - **Paired timing** for suites under about 2 min: tonight's build against last night's,
   interleaved in one job, with an A/A control (`bench:real:paired`). Each round runs last
   night's install, tonight's, and tonight's again in a rotating order, after a warmup
@@ -163,7 +165,7 @@ loads, showed +6.0% on vueuse (4 of 5 rounds slower), which is not enough to fla
 showed nothing on tanstack-react-query or tldraw-editor, where reused workers load the
 runtime once.
 
-Proposed: alert at a median past **10%**, further from 1 than every round's A/A, and
+Adopted: alert at a median past **10%**, further from 1 than every round's A/A, and
 slower in every round. Time only suites of about 8 s or more with 5 rounds, or 3 rounds
 for suites over 40 s. Suites under that (tanstack-solid-query) stay counts-only: their
 A/A medians reach 9%. The rule resolves regressions of about 10% or more on these
@@ -184,6 +186,20 @@ On public repositories standard runners are free (4 vCPU, 16 GB). One nightly ru
 28 matrix jobs of 5-15 min plus a 10-15 min build: about 3-4 runner-hours, about 15-20 min
 wall when the matrix runs in parallel (20 concurrent jobs on the free plan). Paired timing
 adds 3 runs per round to the fast suites' jobs, which stay under 15 min.
+
+## Adopted thresholds
+
+Adopted on 2026-12-09, as proposed above:
+
+- **Screen:** it blocks on a counter row CHANGED by more than 2% at `--runs=3`. Time rows
+  never block. A counter that flakes on the runners goes in `--ignore`, rather than a
+  higher threshold for every counter.
+- **Paired timing:** a suite alerts on a median slowdown over 10% that is outside every
+  round's A/A and slower in every round, and only suites of about 8 s or more are timed.
+- **Memory budgets:** about 15% over the first week's nightly maximum, set after that week.
+
+Each is revisited with the data its section names: the first weeks of CI runs for the
+screen, the first week of nightly runs for paired timing and memory.
 
 ## Tier 3: weekly or before a release
 
