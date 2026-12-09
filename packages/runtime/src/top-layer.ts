@@ -16,6 +16,7 @@ import {
   removeAttributeOf,
   setAttributeOf
 } from "./attribute-access.js";
+import { HTML_NAMESPACE } from "./dom/node-helpers.js";
 import { isShadowIncludingInclusiveAncestor } from "./dom-utils.js";
 import { DOMException } from "./errors.js";
 import { Event, trustedEvent } from "./events/event.js";
@@ -29,6 +30,7 @@ import {
 } from "./html-interaction.js";
 import { HTMLElement, type Document, type Element, type Node } from "./index.js";
 import { NODE_DOCUMENT, NODE_ID } from "./internal-symbols.js";
+import { flatParent } from "./layout/scrolling.js";
 
 const hostSetTimeout = globalThis.setTimeout.bind(globalThis);
 const hostClearTimeout = globalThis.clearTimeout.bind(globalThis);
@@ -172,8 +174,6 @@ function nativeOf(element: Element) {
   return (element as unknown as { [NODE_DOCUMENT]: Document })[NODE_DOCUMENT]._native;
 }
 
-const HTML_NAMESPACE = "http://www.w3.org/1999/xhtml";
-
 /** An HTML element's popover attribute state, or null for no popover. */
 export function popoverState(element: Element): "auto" | "manual" | "hint" | null {
   if (element.namespaceURI !== HTML_NAMESPACE) {
@@ -183,11 +183,7 @@ export function popoverState(element: Element): "auto" | "manual" | "hint" | nul
   if (value === null) {
     return null;
   }
-  const lower = value.toLowerCase();
-  if (lower === "" || lower === "auto") {
-    return "auto";
-  }
-  return lower === "hint" ? "hint" : "manual";
+  return value === null ? null : stateOf(value);
 }
 
 export function isPopoverShowing(element: Element): boolean {
@@ -211,13 +207,34 @@ function topLayer(document: Document): Array<[Element, boolean]> {
 /** The showing auto and hint popovers, bottom first. */
 function showingAutoPopovers(document: Document): Element[] {
   const popovers: Element[] = [];
-  for (const [element, modal] of topLayer(document)) {
-    const state = modal ? null : popoverState(element);
+  for (const id of document._native.topLayer() as number[]) {
+    // Negative ids are modal dialogs.
+    if (id < 0) {
+      continue;
+    }
+    const element = document._wrap(id) as Element;
+    const state = popoverState(element);
     if (state === "auto" || state === "hint") {
       popovers.push(element);
     }
   }
   return popovers;
+}
+
+/** Fills `hints` and `autos` with the showing hint and auto popovers, bottom first. */
+function showingPopoverStacks(document: Document, hints: Element[], autos: Element[]): void {
+  for (const id of document._native.topLayer() as number[]) {
+    if (id < 0) {
+      continue;
+    }
+    const element = document._wrap(id) as Element;
+    const state = popoverState(element);
+    if (state === "hint") {
+      hints.push(element);
+    } else if (state === "auto") {
+      autos.push(element);
+    }
+  }
 }
 
 /**
@@ -232,14 +249,13 @@ function domException(method: string, iface: string, message: string, name: stri
 
 function fireToggleEvent(
   element: Element,
-  type: "beforetoggle",
   oldState: string,
   newState: string,
   cancelable: boolean,
   source: Element | null
 ): boolean {
   return element.dispatchEvent(
-    trustedEvent(new ToggleEvent(type, { cancelable, oldState, newState, source }))
+    trustedEvent(new ToggleEvent("beforetoggle", { cancelable, oldState, newState, source }))
   );
 }
 
@@ -281,8 +297,7 @@ function queueToggleEvent(
 function checkPopoverValidity(
   element: Element,
   expectedShowing: boolean,
-  method: string | null,
-  expectedDocument: Document | null
+  method: string | null
 ): boolean {
   if (popoverState(element) === null) {
     if (method) {
@@ -300,7 +315,7 @@ function checkPopoverValidity(
   if (isPopoverShowing(element) !== expectedShowing) {
     return false;
   }
-  if (!element.isConnected || (expectedDocument && element.ownerDocument !== expectedDocument)) {
+  if (!element.isConnected) {
     if (method) {
       throw domException(
         method,
@@ -337,28 +352,16 @@ function topmostPopoverAncestor(element: Element, invoker: Element | null): Elem
   }
   let best = -1;
   const consider = (start: Element | null) => {
-    for (let node: Element | null = start; node; node = flatParentElement(node)) {
+    for (let node: Element | null = start; node; node = flatParent(node)) {
       const index = stack.indexOf(node);
       if (index > best) {
         best = index;
       }
     }
   };
-  consider(flatParentElement(element));
+  consider(flatParent(element));
   consider(invoker);
   return best >= 0 ? stack[best]! : null;
-}
-
-function flatParentElement(element: Element): Element | null {
-  const slot = (element as unknown as { assignedSlot: Element | null }).assignedSlot;
-  if (slot) {
-    return slot;
-  }
-  const parent = element.parentNode as (Node & { host?: Element }) | null;
-  if (!parent) {
-    return null;
-  }
-  return parent.nodeType === 11 ? (parent.host ?? null) : (parent as unknown as Element);
 }
 
 /**
@@ -380,12 +383,12 @@ function hideAllPopoversUntil(
   const endpointIsHint = endpoint !== null && popoverState(endpoint) === "hint";
   // Events can show or hide popovers, so read the stack again after each hide.
   for (let guard = 0; guard < 1000; guard++) {
-    const stack = showingAutoPopovers(document);
-    if (endpoint && !stack.includes(endpoint)) {
+    const hints: Element[] = [];
+    const autos: Element[] = [];
+    showingPopoverStacks(document, hints, autos);
+    if (endpoint && !hints.includes(endpoint) && !autos.includes(endpoint)) {
       return;
     }
-    const hints = stack.filter((element) => popoverState(element) === "hint");
-    const autos = stack.filter((element) => popoverState(element) !== "hint");
     let top: Element | undefined;
     if (endpointIsHint) {
       const index = hints.indexOf(endpoint!);
@@ -406,9 +409,8 @@ function hideAllPopoversUntil(
 /** Hides the showing auto (not hint) popovers, topmost first, leaving hint popovers. */
 function hideAutoPopoversKeepingHints(document: Document): void {
   for (let guard = 0; guard < 1000; guard++) {
-    const autos = showingAutoPopovers(document).filter(
-      (element) => popoverState(element) === "auto"
-    );
+    const autos: Element[] = [];
+    showingPopoverStacks(document, [], autos);
     const top = autos[autos.length - 1];
     if (!top) {
       return;
@@ -422,7 +424,7 @@ export function showPopover(
   method: string | null,
   invoker: Element | null
 ): void {
-  if (!checkPopoverValidity(element, false, method, null)) {
+  if (!checkPopoverValidity(element, false, method)) {
     return;
   }
   const document = element.ownerDocument!;
@@ -441,11 +443,11 @@ export function showPopover(
   state.changing = true;
   let canceled: boolean;
   try {
-    canceled = !fireToggleEvent(element, "beforetoggle", "closed", "open", true, invoker);
+    canceled = !fireToggleEvent(element, "closed", "open", true, invoker);
   } finally {
     state.changing = false;
   }
-  if (canceled || !checkPopoverValidity(element, false, method, null)) {
+  if (canceled || !checkPopoverValidity(element, false, method)) {
     return;
   }
   let shouldRestoreFocus = false;
@@ -473,7 +475,7 @@ export function showPopover(
       }
       return;
     }
-    if (!checkPopoverValidity(element, false, method, null)) {
+    if (!checkPopoverValidity(element, false, method)) {
       return;
     }
     shouldRestoreFocus = showingAutoPopovers(document).length === 0;
@@ -512,7 +514,7 @@ export function hidePopover(
   source: Element | null = null,
   keepHints = false
 ): void {
-  if (!checkPopoverValidity(element, true, method, null)) {
+  if (!checkPopoverValidity(element, true, method)) {
     return;
   }
   const document = element.ownerDocument!;
@@ -532,7 +534,7 @@ export function hidePopover(
   const cascade = (type === "auto" && !keepHints) || type === "hint";
   if (cascade) {
     hideAllPopoversUntil(document, element, focusPrevious, fireEvents);
-    if (!checkPopoverValidity(element, true, method, null)) {
+    if (!checkPopoverValidity(element, true, method)) {
       return;
     }
   }
@@ -540,17 +542,28 @@ export function hidePopover(
     state.changing = true;
     try {
       // As Chromium, a hide from a popovertarget button carries it as the source.
-      fireToggleEvent(element, "beforetoggle", "open", "closed", false, source);
+      fireToggleEvent(element, "open", "closed", false, source);
     } finally {
       state.changing = false;
     }
     if (cascade) {
       hideAllPopoversUntil(document, element, focusPrevious, fireEvents);
     }
-    if (!checkPopoverValidity(element, true, null, null)) {
+    if (!checkPopoverValidity(element, true, null)) {
       return;
     }
   }
+  finishHidingPopover(element, document, state, focusPrevious, fireEvents);
+}
+
+/** Hides a popover past its events, restoring focus when it held it. */
+function finishHidingPopover(
+  element: Element,
+  document: Document,
+  state: TopLayerElementState,
+  focusPrevious: boolean,
+  fireEvents: boolean
+): void {
   document._native.setPopoverOpen(nativeId(element), false);
   document._bumpMutationVersion(true, false);
   state.invoker = null;
@@ -578,13 +591,14 @@ export function togglePopover(element: Element, options: unknown): boolean {
     force = dict.force === undefined ? undefined : Boolean(dict.force);
     source = dict.source ?? null;
   }
-  if (isPopoverShowing(element) && force !== true) {
+  const showing = isPopoverShowing(element);
+  if (showing && force !== true) {
     hidePopover(element, true, true, "togglePopover");
-  } else if (!isPopoverShowing(element) && force !== false) {
+  } else if (!showing && force !== false) {
     showPopover(element, "togglePopover", source);
   } else {
     // Only the validity checks run (they throw for a non-popover or a disconnected one).
-    checkPopoverValidity(element, isPopoverShowing(element), "togglePopover", null);
+    checkPopoverValidity(element, showing, "togglePopover");
   }
   return isPopoverShowing(element);
 }
@@ -612,7 +626,7 @@ function stateOf(value: string): "auto" | "manual" | "hint" {
 function hideChangedPopover(element: Element): void {
   const document = element.ownerDocument!;
   const state = elementState(element);
-  fireToggleEvent(element, "beforetoggle", "open", "closed", false, null);
+  fireToggleEvent(element, "open", "closed", false, null);
   if (!isPopoverShowing(element)) {
     return;
   }
@@ -621,16 +635,7 @@ function hideChangedPopover(element: Element): void {
   for (let i = stack.length - 1; i >= 0 && stack[i] !== element; i--) {
     hidePopover(stack[i]!, false, true, null);
   }
-  document._native.setPopoverOpen(nativeId(element), false);
-  document._bumpMutationVersion(true, false);
-  state.invoker = null;
-  queueToggleEvent(element, "open", "closed", null);
-  const previous = state.previouslyFocused;
-  state.previouslyFocused = null;
-  const focused = document._activeElementRaw();
-  if (previous && focused && isShadowIncludingInclusiveAncestor(element, focused)) {
-    focusElement(previous);
-  }
+  finishHidingPopover(element, document, state, true, true);
 }
 
 /**
@@ -648,8 +653,7 @@ export function popoverTargetElementOf(
   if (!id) {
     return null;
   }
-  const root = button.getRootNode() as unknown as { getElementById?(id: string): Element | null };
-  const target = root.getElementById?.(id) ?? null;
+  const target = elementByIdInRoot(button, id);
   return target instanceof HTMLElement ? target : null;
 }
 
@@ -693,7 +697,7 @@ export function runPopoverTargetActivation(button: HTMLElement, eventTarget: Nod
   const showing = isPopoverShowing(popover);
   if (showing && action !== "show") {
     hidePopover(popover, true, true, null, button);
-  } else if (!showing && action !== "hide" && checkPopoverValidity(popover, false, null, null)) {
+  } else if (!showing && action !== "hide") {
     showPopover(popover, null, button);
   }
 }
@@ -734,7 +738,12 @@ export function commandForElementOf(
   if (!id) {
     return null;
   }
-  const root = button.getRootNode() as unknown as { getElementById?(id: string): Element | null };
+  return elementByIdInRoot(button, id);
+}
+
+/** The element with `id` in the tree `node` is in, when its root is a document or shadow root. */
+function elementByIdInRoot(node: Element, id: string): Element | null {
+  const root = node.getRootNode() as unknown as { getElementById?(id: string): Element | null };
   return root.getElementById?.(id) ?? null;
 }
 
@@ -775,19 +784,15 @@ export function runButtonCommand(button: HTMLElement): boolean {
     case "toggle-popover":
       if (isPopoverShowing(target)) {
         hidePopover(target, true, true, null, button);
-      } else if (checkPopoverValidity(target, false, null, null)) {
+      } else {
         showPopover(target, null, button);
       }
       break;
     case "show-popover":
-      if (checkPopoverValidity(target, false, null, null)) {
-        showPopover(target, null, button);
-      }
+      showPopover(target, null, button);
       break;
     case "hide-popover":
-      if (isPopoverShowing(target)) {
-        hidePopover(target, true, true, null, button);
-      }
+      hidePopover(target, true, true, null, button);
       break;
     case "show-modal":
       if (!hasAttributeOf(target, "open") && !isPopoverShowing(target)) {
@@ -843,7 +848,7 @@ export function showDialog(dialog: Element, modal: boolean): void {
   }
   // Chromium 158 fires beforetoggle and toggle for show() and showModal() (not for the
   // open attribute), and a cancelled beforetoggle keeps the dialog closed.
-  if (!fireToggleEvent(dialog, "beforetoggle", "closed", "open", true, null)) {
+  if (!fireToggleEvent(dialog, "closed", "open", true, null)) {
     return;
   }
   if (hasAttributeOf(dialog, "open")) {
@@ -891,7 +896,7 @@ export function closeDialog(dialog: Element, result: string | null): void {
   }
   const native = nativeOf(dialog);
   const id = nativeId(dialog);
-  fireToggleEvent(dialog, "beforetoggle", "open", "closed", false, null);
+  fireToggleEvent(dialog, "open", "closed", false, null);
   if (!hasAttributeOf(dialog, "open")) {
     return;
   }
@@ -1029,8 +1034,11 @@ function lastOpenNonModalClosableDialog(document: Document): Element | null {
 /** The highest of `node`'s nearest showing popover and the popover its invoker shows. */
 function topmostClickedPopover(document: Document, node: Element): Element | null {
   const stack = showingAutoPopovers(document);
+  if (stack.length === 0) {
+    return null;
+  }
   let best = -1;
-  for (let current: Element | null = node; current; current = flatParentElement(current)) {
+  for (let current: Element | null = node; current; current = flatParent(current)) {
     let index = stack.indexOf(current);
     if (index < 0 && (current.localName === "button" || current.localName === "input")) {
       const target = (current as unknown as { popoverTargetElement?: Element | null })
@@ -1045,7 +1053,7 @@ function topmostClickedPopover(document: Document, node: Element): Element | nul
 }
 
 function enclosingOpenDialog(node: Element): Element | null {
-  for (let current: Element | null = node; current; current = flatParentElement(current)) {
+  for (let current: Element | null = node; current; current = flatParent(current)) {
     if (current.localName === "dialog" && hasAttributeOf(current, "open")) {
       return current;
     }
@@ -1079,7 +1087,7 @@ export function lightDismiss(
   const downDialog = state.pointerdownDialog;
   state.pointerdownPopover = null;
   state.pointerdownDialog = null;
-  if (samePopover && showingAutoPopovers(document).length > 0) {
+  if (samePopover) {
     hideAllPopoversUntil(document, ancestor, false, true);
   }
   const dialog = topmostClosableDialog(document);
