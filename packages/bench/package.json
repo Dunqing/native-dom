@@ -21,6 +21,7 @@
     "bench:real:paired": "tsx src/realworld-paired.ts",
     "bench:real:raw": "tsx src/realworld.ts",
     "screen": "tsx src/screen/run.ts",
+    "screen:side": "tsx src/screen/side.ts",
     "build:native:release": "vp run --filter @native-dom/native-core build:native",
     "compat:happy-dom:upstream": "node ../../scripts/happy-dom-upstream-compat.mjs",
     "build": "vp pack src/index.ts",

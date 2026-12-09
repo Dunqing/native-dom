@@ -3,6 +3,10 @@
 //
 //   pnpm --filter @native-dom/bench screen -- --sides=base=/path/a,head=/path/b --runs=3
 //
+// In CI (`--fail-on-changed`), a counter row that is CHANGED by more than --threshold
+// percent fails the run (exit 1); time rows never do. `--markdown=<file>` writes the
+// changed rows for a job summary. Sides come from `screen:side` (side.ts).
+//
 // Each side is a built workspace checkout (packages/*/dist and a binding). Every probe runs
 // in a fresh `node --expose-gc` process, rotating sides, `--runs` times per side.
 import { spawnSync } from "node:child_process";
@@ -56,6 +60,7 @@ for (const probe of probeNames) {
 
 const rows = summarize();
 printTable(rows);
+const blocking = rows.filter(isBlocking);
 for (const line of skipped) console.log(`skipped: ${line}`);
 const seconds = (performance.now() - started) / 1000;
 console.log(`screen took ${seconds.toFixed(0)} s`);
@@ -69,6 +74,12 @@ if (options.json) {
         node: process.version,
         seconds,
         rows,
+        threshold: options.threshold,
+        blocking: blocking.map(({ probe, counter, deltaPercent }) => ({
+          probe,
+          counter,
+          deltaPercent
+        })),
         samples: Object.fromEntries(
           [...samples].map(([label, bySide]) => [label, Object.fromEntries(bySide)])
         ),
@@ -78,6 +89,53 @@ if (options.json) {
       2
     ) + "\n"
   );
+}
+
+if (options.markdown) writeFileSync(options.markdown, markdown(rows, blocking));
+if (blocking.length > 0) {
+  console.log(
+    `\n${blocking.length} counter(s) CHANGED by more than ${options.threshold}%: ${blocking.map((row) => `${row.probe}/${row.counter} ${formatDelta(row.deltaPercent!)}`).join(", ")}`
+  );
+  if (options.failOnChanged) process.exitCode = 1;
+}
+
+/** A counter (not a time) the screen calls CHANGED, by more than --threshold, not ignored. */
+function isBlocking(row: Row): boolean {
+  return (
+    row.kind === "count" &&
+    row.verdict === "changed" &&
+    Math.abs(row.deltaPercent ?? 0) > options.threshold &&
+    !options.ignore.some((pattern) => pattern.test(`${row.probe}/${row.counter}`))
+  );
+}
+
+function formatDelta(delta: number): string {
+  return `${delta >= 0 ? "+" : ""}${delta.toFixed(1)}%`;
+}
+
+function markdown(all: Row[], blocking: Row[]): string {
+  const [base, head] = [sides[0]!, sides[sides.length - 1]!];
+  const changed = all.filter((row) => row.verdict === "changed");
+  const lines = [
+    `### Measurement screen: ${commitOf(base.root) ?? base.label} → ${commitOf(head.root) ?? head.label}`,
+    "",
+    blocking.length > 0
+      ? `**${blocking.length} counter(s) changed by more than ${options.threshold}%.** If the change is intended, say so in the commit message; docs/design/regression-ci.md says what each counter catches.`
+      : `No counter changed by more than ${options.threshold}%.`,
+    ""
+  ];
+  if (changed.length > 0) {
+    lines.push(
+      `| probe | counter | kind | ${base.label} | ${head.label} | delta | blocks |`,
+      "| --- | --- | --- | ---: | ---: | ---: | --- |"
+    );
+    for (const row of changed) {
+      lines.push(
+        `| ${row.probe} | ${row.counter} | ${row.kind} | ${format(row.medians[base.label] ?? NaN)} | ${format(row.medians[head.label] ?? NaN)} | ${formatDelta(row.deltaPercent ?? 0)} | ${blocking.includes(row) ? "yes" : ""} |`
+      );
+    }
+  }
+  return lines.join("\n") + "\n";
 }
 
 function runChild(probe: string, side: Side): Record<string, unknown> | undefined {
@@ -295,11 +353,21 @@ function parseArguments(args: string[]): {
   probes: string[];
   runs: number;
   json?: string;
+  markdown?: string;
+  failOnChanged: boolean;
+  threshold: number;
+  ignore: RegExp[];
 } {
   let sideList: Side[] = [{ label: basename(workspaceRoot), root: workspaceRoot }];
   let probeList = Object.keys(probes);
   let runs = 3;
   let json: string | undefined;
+  let markdownFile: string | undefined;
+  let failOnChanged = false;
+  // Calibrated on A/A runs; docs/design/regression-ci.md, "Thresholds".
+  let threshold = 2;
+  const ignore: RegExp[] = [];
+  const cwd = process.env.INIT_CWD ?? process.cwd();
   for (const arg of args) {
     if (arg === "--") continue;
     const [key, value = ""] = arg.split(/=(.*)/s, 2) as [string, string?];
@@ -310,7 +378,11 @@ function parseArguments(args: string[]): {
           ? (item.split("=", 2) as [string, string])
           : [basename(item), item];
         const [root, binding] = rest.split("@") as [string, string?];
-        return { label, root: resolve(root), ...(binding ? { binding: resolve(binding) } : {}) };
+        return {
+          label,
+          root: resolve(cwd, root),
+          ...(binding ? { binding: resolve(cwd, binding) } : {})
+        };
       });
     } else if (key === "--probes") {
       probeList = value.split(",").filter(Boolean);
@@ -320,7 +392,19 @@ function parseArguments(args: string[]): {
     } else if (key === "--runs") {
       runs = Number(value);
     } else if (key === "--json") {
-      json = resolve(value);
+      json = resolve(cwd, value);
+    } else if (key === "--markdown") {
+      markdownFile = resolve(cwd, value);
+    } else if (key === "--fail-on-changed") {
+      failOnChanged = true;
+    } else if (key === "--threshold") {
+      threshold = Number(value);
+      if (!Number.isFinite(threshold) || threshold < 0) {
+        throw new Error("screen: --threshold takes a percentage, as in --threshold=2");
+      }
+    } else if (key === "--ignore") {
+      // probe/counter patterns, such as --ignore=^layout/ ; repeatable.
+      ignore.push(new RegExp(value));
     } else if (key === "--list") {
       console.log(Object.keys(probes).join("\n"));
       process.exit(0);
@@ -328,5 +412,14 @@ function parseArguments(args: string[]): {
       throw new Error(`screen: unknown option ${arg}`);
     }
   }
-  return { sides: sideList, probes: probeList, runs, json };
+  return {
+    sides: sideList,
+    probes: probeList,
+    runs,
+    json,
+    markdown: markdownFile,
+    failOnChanged,
+    threshold,
+    ignore
+  };
 }

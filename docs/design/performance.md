@@ -430,6 +430,13 @@ between processes (JIT decisions make them bimodal), so the screen resolves only
 large time changes. A row is CHANGED when the sides' ranges don't overlap and the
 change exceeds twice the larger side's spread, and at least 1%.
 
+In CI the screen runs on every push to `main` (tier 1 of
+[`regression-ci.md`](regression-ci.md)): `screen:side` builds each side from a commit
+in its own worktree, with a `layout,alloc-counter` binding, and `--fail-on-changed`
+fails the run when a counter row (never a time row) is CHANGED by more than
+`--threshold` percent (2 by default). `--markdown=<file>` writes the changed rows
+for the job summary, and `--json` lists the blocking rows under `blocking`.
+
 On the changes timed this week, measured on release `--features layout`
 bindings with 3 runs per side and an A/A without a CHANGED row:
 
