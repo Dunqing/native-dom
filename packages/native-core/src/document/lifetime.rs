@@ -11,7 +11,7 @@
 //! a node a native algorithm detaches and inserts again (a move, the parser's adoption
 //! agency) is never freed in between.
 
-use super::{DocumentStore, NodeId, NodeKind};
+use super::{DocumentStore, NodeData, NodeId, NodeKind};
 use crate::node::{MAX_SMI_GENERATION, SMALL_SLOTS};
 use compact_str::CompactString;
 use rustc_hash::{FxHashMap, FxHashSet};
@@ -121,10 +121,8 @@ impl DocumentStore {
             let node = self.node(current).ok()?;
             if let Some(parent) = node.parent {
                 current = parent;
-            } else if let Some(&host) = self.shadow_hosts.get(&current) {
+            } else if let Some(host) = self.host_of_root(current) {
                 current = host;
-            } else if let Some(&template) = self.template_contents.get(&current) {
-                current = template;
             } else {
                 return Some(current);
             }
@@ -134,14 +132,40 @@ impl DocumentStore {
     /// Whether the store keeps `id` whatever happens to its wrapper: the runtime pinned
     /// its id, or the store needs it.
     fn is_pinned(&self, id: NodeId) -> bool {
+        self.kept_by_store(id)
+            || self.link_mirror.is_pinned(id.index())
+            || self.live_ranges.references(id)
+    }
+
+    /// Whether `id` is past the mirrored range, where the runtime can't mark it, or is
+    /// one of the nodes the store itself points to.
+    fn kept_by_store(&self, id: NodeId) -> bool {
         id.index() >= SMALL_SLOTS
             || id == self.document_node
             || id == self.document_element
             || id == self.head
             || id == self.body
             || self.selector_target == Some(id)
-            || self.link_mirror.is_pinned(id.index())
-            || self.live_ranges.references(id)
+    }
+
+    /// Pushes `node`'s children, then its template contents, then its shadow root: the
+    /// nodes a shadow-including walk that enters template contents visits below `id`.
+    fn push_tree_children(&self, id: NodeId, node: &NodeData, out: &mut Vec<NodeId>) {
+        let mut child = node.first_child;
+        while let Some(child_id) = child {
+            out.push(child_id);
+            child = self.node(child_id).ok().and_then(|n| n.next_sibling);
+        }
+        if let NodeKind::Element(element) = &node.kind {
+            if let Some(content) = element.template_content {
+                out.push(content);
+            }
+        }
+        if !self.shadow_roots.is_empty() {
+            if let Some(&shadow) = self.shadow_roots.get(&id) {
+                out.push(shadow);
+            }
+        }
     }
 
     /// The detached trees with wrapped nodes the runtime may hold weakly: for each tree
@@ -193,19 +217,7 @@ impl DocumentStore {
                     out.truncate(count_at);
                     continue 'trees;
                 };
-                let mut child = node.first_child;
-                while let Some(child_id) = child {
-                    subtree.push(child_id);
-                    child = self.node(child_id).ok().and_then(|n| n.next_sibling);
-                }
-                if let NodeKind::Element(element) = &node.kind {
-                    if let Some(content) = element.template_content {
-                        subtree.push(content);
-                    }
-                }
-                if let Some(&shadow) = self.shadow_roots.get(&id) {
-                    subtree.push(shadow);
-                }
+                self.push_tree_children(id, node, &mut subtree);
             }
             let wrapped = out.len() - count_at - 1;
             if wrapped == 0 {
@@ -235,19 +247,7 @@ impl DocumentStore {
             if current.is_small() && self.link_mirror.is_wrapped(current.index()) {
                 out.push(current.to_js_number() as u32);
             }
-            let mut child = node.first_child;
-            while let Some(child_id) = child {
-                pending.push(child_id);
-                child = self.node(child_id).ok().and_then(|n| n.next_sibling);
-            }
-            if let NodeKind::Element(element) = &node.kind {
-                if let Some(content) = element.template_content {
-                    pending.push(content);
-                }
-            }
-            if let Some(&shadow) = self.shadow_roots.get(&current) {
-                pending.push(shadow);
-            }
+            self.push_tree_children(current, node, &mut pending);
         }
         Some(out)
     }
@@ -300,10 +300,8 @@ impl DocumentStore {
                 };
                 if let Some(parent) = node.parent {
                     current = parent;
-                } else if let Some(&host) = self.shadow_hosts.get(&current) {
+                } else if let Some(host) = self.host_of_root(current) {
                     current = host;
-                } else if let Some(&template) = self.template_contents.get(&current) {
-                    current = template;
                 } else {
                     break Some(current);
                 }
@@ -460,13 +458,7 @@ impl DocumentStore {
 
     /// Whether JavaScript holds `id` (a wrapper or a kept id), or the store must keep it.
     fn is_held(&self, id: NodeId) -> bool {
-        // Ids past the Smi range aren't mirrored, so the runtime can't mark them.
-        id.index() >= SMALL_SLOTS
-            || id == self.document_node
-            || id == self.document_element
-            || id == self.head
-            || id == self.body
-            || self.selector_target == Some(id)
+        self.kept_by_store(id)
             || self.link_mirror.is_held(id.index())
             || self.live_ranges.references(id)
     }
@@ -505,21 +497,7 @@ impl DocumentStore {
             if iterators.contains(&id) {
                 return false;
             }
-            let mut child = node.first_child;
-            while let Some(child_id) = child {
-                out.push(child_id);
-                child = self.node(child_id).ok().and_then(|n| n.next_sibling);
-            }
-            if let NodeKind::Element(element) = &node.kind {
-                if let Some(content) = element.template_content {
-                    out.push(content);
-                }
-            }
-            if !self.shadow_roots.is_empty() {
-                if let Some(&shadow) = self.shadow_roots.get(&id) {
-                    out.push(shadow);
-                }
-            }
+            self.push_tree_children(id, node, out);
         }
         true
     }
@@ -579,25 +557,19 @@ impl DocumentStore {
         self.string_bytes = string_bytes;
         keys.sort_unstable();
         keys.dedup();
-        let mut start = 0;
-        while start < keys.len() {
-            let (kind, key) = (keys[start].0, keys[start].1.clone());
-            let mut end = start + 1;
-            while end < keys.len() && keys[end].0 == kind && keys[end].1 == key {
-                end += 1;
-            }
+        for group in keys.chunk_by(|a, b| a.0 == b.0 && a.1 == b.1) {
+            let (kind, key, _) = &group[0];
             let index = match kind {
                 0 => &mut self.tag_index,
                 1 => &mut self.id_index,
                 _ => &mut self.class_index,
             };
             if let Some(ids) = index.get_mut(key.as_str()) {
-                remove_freed_entries(ids, end - start, &self.nodes);
+                remove_freed_entries(ids, group.len(), &self.nodes);
                 if ids.is_empty() {
                     index.remove(key.as_str());
                 }
             }
-            start = end;
         }
         keys.clear();
         if keys.capacity() <= MAX_KEPT_SCRATCH {
