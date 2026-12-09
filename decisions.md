@@ -586,3 +586,4 @@ The user, for the Fable review team and the fixes after it: "additions: i don't 
 
 - 2026-12-09 ~09:18 "yes, queue the realm spike after t533": t534 research spike (fresh vm realm per test file instead of a fresh worker), time-boxed, prototype only, go/no-go for the user. Queued after t533; does not block t520.
 - 2026-12-09 ~09:20 "start now, research only for now": t534 starts now, not after t533; research only.
+- 2026-12-09 ~10:00 realm per test file (t534): "i don't want to ship it since user can't migrate it with some reasons". Not shipped, not opt-in; recorded in backlog.md with the data.
