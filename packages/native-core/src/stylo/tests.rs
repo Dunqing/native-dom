@@ -143,11 +143,6 @@ fn incremental_restyle_shares_with_siblings() {
         .into_iter()
         .filter(|id| store.attribute(*id, "aria-selected").unwrap().is_some())
         .collect();
-    let primary = |engine: &StyleEngine, id: NodeId| {
-        let entry = engine.nodes[id.index()].as_deref().unwrap();
-        let data = entry.el.as_deref().unwrap().element_data().unwrap();
-        &**data.styles.primary() as *const style::properties::ComputedValues
-    };
     let selected = |store: &DocumentStore, id: NodeId| {
         store.attribute(id, "aria-selected").unwrap() == Some("true")
     };
@@ -161,7 +156,11 @@ fn incremental_restyle_shares_with_siblings() {
             engine.value(&store, id, "color"),
             engine.value(&store, on, "color")
         );
-        assert_eq!(primary(&engine, id), primary(&engine, on), "{id:?} shares");
+        assert_eq!(
+            primary_style(&engine, id),
+            primary_style(&engine, on),
+            "{id:?} shares"
+        );
     }
 }
 
@@ -556,18 +555,7 @@ fn styles_shadow_trees_through_slots() {
         "<div id=host><span id=a>a</span><span slot=named id=b>b</span><em>unslotted?</em></div>",
     )
     .unwrap();
-    let all = elements(&store);
-    let by_id = |store: &DocumentStore, id: &str| {
-        elements(store)
-            .into_iter()
-            .find(|n| {
-                matches!(&store.node(*n).unwrap().kind, NodeKind::Element(e)
-                    if e.attributes.get("id") == Some(id))
-            })
-            .unwrap()
-    };
     let host = by_id(&store, "host");
-    let _ = all;
     let root = store.create_document_fragment();
     let wrapper = store.create_element("p");
     store.set_attribute(wrapper, "class", "in").unwrap();
@@ -659,15 +647,8 @@ fn reports_svg_pointer_events_keywords_like_chromium() {
         ".svg { pointer-events: visiblePainted !important } #f { pointer-events: none }".to_owned(),
     ]);
     engine.flush(&mut store, 0.0);
-    let all = elements(&store);
     let get = |name: &str| {
-        let id = *all
-            .iter()
-            .find(|n| {
-                matches!(&store.node(**n).unwrap().kind, NodeKind::Element(e)
-                    if e.attributes.get("id") == Some(name))
-            })
-            .unwrap();
+        let id = by_id(&store, name);
         engine.value(&store, id, "pointer-events").unwrap()
     };
     assert_eq!(get("a"), "none");
@@ -696,19 +677,10 @@ fn restyles_has_subjects_when_their_arguments_change() {
             .to_owned(),
     ]);
     engine.flush(&mut store, 0.0);
-    let find = |store: &DocumentStore, name: &str| {
-        elements(store)
-            .into_iter()
-            .find(|n| {
-                matches!(&store.node(*n).unwrap().kind, NodeKind::Element(e)
-                    if e.attributes.get("id") == Some(name))
-            })
-            .unwrap()
-    };
     let (bx, marker, a) = (
-        find(&store, "box"),
-        find(&store, "marker"),
-        find(&store, "a"),
+        by_id(&store, "box"),
+        by_id(&store, "marker"),
+        by_id(&store, "a"),
     );
     let value =
         |engine: &StyleEngine, store: &DocumentStore, prop| engine.value(store, bx, prop).unwrap();
@@ -742,15 +714,8 @@ fn inherits_user_select_like_chromium() {
     let mut engine = StyleEngine::new(1024, 768);
     engine.set_author_sheets(Vec::new());
     engine.flush(&mut store, 0.0);
-    let all = elements(&store);
     let get = |name: &str| {
-        let id = *all
-            .iter()
-            .find(|n| {
-                matches!(&store.node(**n).unwrap().kind, NodeKind::Element(e)
-                    if e.attributes.get("id") == Some(name))
-            })
-            .unwrap();
+        let id = by_id(&store, name);
         engine.value(&store, id, "user-select").unwrap()
     };
     assert_eq!(get("b"), "none");
@@ -759,13 +724,7 @@ fn inherits_user_select_like_chromium() {
     assert_eq!(get("f"), "auto");
     assert_eq!(get("g"), "none");
     let alias = |name: &str| {
-        let id = *all
-            .iter()
-            .find(|n| {
-                matches!(&store.node(**n).unwrap().kind, NodeKind::Element(e)
-                    if e.attributes.get("id") == Some(name))
-            })
-            .unwrap();
+        let id = by_id(&store, name);
         engine.value(&store, id, "-webkit-user-select").unwrap()
     };
     assert_eq!(alias("b"), "none");
@@ -788,15 +747,8 @@ fn ua_sheet_follows_chromium() {
     let mut engine = StyleEngine::new(1024, 768);
     engine.set_author_sheets(Vec::new());
     engine.flush(&mut store, 0.0);
-    let all = elements(&store);
     let get = |name: &str, property: &str| {
-        let id = *all
-            .iter()
-            .find(|n| {
-                matches!(&store.node(**n).unwrap().kind, NodeKind::Element(e)
-                    if e.attributes.get("id") == Some(name))
-            })
-            .unwrap();
+        let id = by_id(&store, name);
         engine.value(&store, id, property).unwrap()
     };
     assert_eq!(get("link", "cursor"), "pointer");
@@ -828,24 +780,15 @@ fn matches_defined_by_custom_element_state() {
     let mut engine = StyleEngine::new(1024, 768);
     engine.set_author_sheets(vec![":not(:defined) { width: 1px }".to_owned()]);
     engine.flush(&mut store, 0.0);
-    let all = elements(&store);
-    let find = |store: &DocumentStore, name: &str| {
-        *all.iter()
-            .find(|n| {
-                matches!(&store.node(**n).unwrap().kind, NodeKind::Element(e)
-                    if e.attributes.get("id") == Some(name))
-            })
-            .unwrap()
-    };
     let width = |engine: &StyleEngine, store: &DocumentStore, name: &str| {
-        engine.value(store, find(store, name), "width").unwrap()
+        engine.value(store, by_id(store, name), "width").unwrap()
     };
     assert_eq!(width(&engine, &store, "a"), "1px");
     assert_eq!(width(&engine, &store, "b"), "1px");
     assert_eq!(width(&engine, &store, "c"), "auto");
     assert_eq!(width(&engine, &store, "d"), "auto");
     // A constructor ran for the element: it now matches :defined.
-    let a = find(&store, "a");
+    let a = by_id(&store, "a");
     assert!(store.set_custom_element_defined(a));
     engine.flush(&mut store, 0.0);
     assert_eq!(width(&engine, &store, "a"), "auto");
@@ -862,19 +805,10 @@ fn restyles_modal_and_open_state_changes() {
         "dialog { width: 1px } :modal { width: 2px } details:open { width: 3px }".to_owned(),
     ]);
     engine.flush(&mut store, 0.0);
-    let all = elements(&store);
-    let find = |store: &DocumentStore, name: &str| {
-        *all.iter()
-            .find(|n| {
-                matches!(&store.node(**n).unwrap().kind, NodeKind::Element(e)
-                    if e.attributes.get("id") == Some(name))
-            })
-            .unwrap()
-    };
     let width = |engine: &StyleEngine, store: &DocumentStore, name: &str| {
-        engine.value(store, find(store, name), "width").unwrap()
+        engine.value(store, by_id(store, name), "width").unwrap()
     };
-    let (a, c) = (find(&store, "a"), find(&store, "c"));
+    let (a, c) = (by_id(&store, "a"), by_id(&store, "c"));
     assert_eq!(width(&engine, &store, "c"), "auto");
     // showModal() on one of two sibling dialogs: the other must not
     // share its style.
@@ -903,16 +837,7 @@ fn applies_web_animation_effects() {
     let mut engine = StyleEngine::new(1024, 768);
     engine.set_author_sheets(vec![".wide { width: 30px }".to_owned()]);
     engine.flush(&mut store, 0.0);
-    let all = elements(&store);
-    let find = |name: &str| {
-        *all.iter()
-            .find(|n| {
-                matches!(&store.node(**n).unwrap().kind, NodeKind::Element(e)
-                    if e.attributes.get("id") == Some(name))
-            })
-            .unwrap()
-    };
-    let (a, c) = (find("a"), find("c"));
+    let (a, c) = (by_id(&store, "a"), by_id(&store, "c"));
     let keyframes = |frames: &[(f64, &str)]| {
         frames
             .iter()
@@ -1009,16 +934,7 @@ fn runs_css_transitions_and_animations_on_the_timeline() {
             .to_owned(),
     ]);
     engine.flush(&mut store, 0.0);
-    let all = elements(&store);
-    let find = |store: &DocumentStore, name: &str| {
-        *all.iter()
-            .find(|n| {
-                matches!(&store.node(**n).unwrap().kind, NodeKind::Element(e)
-                    if e.attributes.get("id") == Some(name))
-            })
-            .unwrap()
-    };
-    let (a, b) = (find(&store, "a"), find(&store, "b"));
+    let (a, b) = (by_id(&store, "a"), by_id(&store, "b"));
     let value = |engine: &StyleEngine, store: &DocumentStore, id, property| {
         engine.value(store, id, property).unwrap()
     };
@@ -1427,15 +1343,8 @@ fn computes_carried_gecko_only_properties_like_chromium() {
         ".pad { scroll-padding: 1px 2px; content-visibility: hidden }".to_owned(),
     ]);
     engine.flush(&mut store, 0.0);
-    let all = elements(&store);
     let get = |name: &str, property: &str| {
-        let id = *all
-            .iter()
-            .find(|n| {
-                matches!(&store.node(**n).unwrap().kind, NodeKind::Element(e)
-                    if e.attributes.get("id") == Some(name))
-            })
-            .unwrap();
+        let id = by_id(&store, name);
         engine.value(&store, id, property).unwrap()
     };
     assert_eq!(get("a", "scroll-margin-top"), "10px");
@@ -1467,23 +1376,14 @@ fn computes_form_states() {
          form:invalid { padding-left: 5px } p:lang(fr) { padding-top: 6px }"
             .to_owned(),
     ]);
-    let find = |store: &DocumentStore, name: &str| {
-        elements(store)
-            .into_iter()
-            .find(|n| {
-                matches!(&store.node(*n).unwrap().kind, NodeKind::Element(e)
-                    if e.attributes.get("id") == Some(name))
-            })
-            .unwrap()
-    };
     let (a, r1, r2, f, fs) = (
-        find(&store, "a"),
-        find(&store, "r1"),
-        find(&store, "r2"),
-        find(&store, "f"),
-        find(&store, "fs"),
+        by_id(&store, "a"),
+        by_id(&store, "r1"),
+        by_id(&store, "r2"),
+        by_id(&store, "f"),
+        by_id(&store, "fs"),
     );
-    let l = find(&store, "l");
+    let l = by_id(&store, "l");
     engine.flush(&mut store, 0.0);
     let v = |e: &StyleEngine, s: &DocumentStore, id, p| e.value(s, id, p).unwrap();
     assert_eq!(v(&engine, &store, a, "margin-left"), "1px");
@@ -1524,16 +1424,6 @@ fn computes_form_states() {
     assert_eq!(v(&engine, &store, a, "margin-right"), "3px");
 }
 
-fn find_by_id(store: &DocumentStore, name: &str) -> NodeId {
-    elements(store)
-        .into_iter()
-        .find(|n| {
-            matches!(&store.node(*n).unwrap().kind, NodeKind::Element(e)
-                if e.attributes.get("id") == Some(name))
-        })
-        .unwrap()
-}
-
 /// A named radio or a control with a `form` attribute that enters or leaves through a
 /// parent outside any form changes its group's or its form's states (t251 forms-ua k1).
 #[test]
@@ -1547,7 +1437,7 @@ fn form_states_follow_controls_moved_outside_forms() {
     engine.set_author_sheets(vec![
         "input:invalid { padding-left: 1px } form:invalid { padding-left: 2px }".to_owned(),
     ]);
-    let [k1, box2, f, box3, i] = ["k1", "box2", "f", "box3", "i"].map(|n| find_by_id(&store, n));
+    let [k1, box2, f, box3, i] = ["k1", "box2", "f", "box3", "i"].map(|n| by_id(&store, n));
     let v = |e: &StyleEngine, s: &DocumentStore, id, p| e.value(s, id, p).unwrap();
     engine.flush(&mut store, 0.0);
     assert_eq!(v(&engine, &store, k1, "padding-left"), "0px");
@@ -1578,7 +1468,7 @@ fn form_states_follow_controls_moved_outside_forms() {
 fn forgets_removed_controls() {
     let mut store = parse_html_document("<div id=list></div><button id=b></button>").unwrap();
     let mut engine = StyleEngine::new(1024, 768);
-    let list = find_by_id(&store, "list");
+    let list = by_id(&store, "list");
     engine.flush(&mut store, 0.0);
     let before = engine.stateful.len();
     for _ in 0..3 {
@@ -1634,8 +1524,7 @@ fn recomputes_form_states_only_for_form_changes() {
     let mut engine = StyleEngine::new(1024, 768);
     engine.set_author_sheets(vec![css.to_owned()]);
     assert_matches_fresh_with(&mut store, &mut engine, css, "initial");
-    let id = |store: &DocumentStore, n: &str| find_by_id(store, n);
-    let (b, o3, r2) = (id(&store, "b"), id(&store, "o3"), id(&store, "r2"));
+    let (b, o3, r2) = (by_id(&store, "b"), by_id(&store, "o3"), by_id(&store, "r2"));
 
     let sweeps = engine.form_sweeps();
     for (name, value) in [
@@ -1673,10 +1562,10 @@ fn recomputes_form_states_only_for_form_changes() {
         )
         .unwrap();
     assert_matches_fresh_with(&mut store, &mut engine, css, "radio checked");
-    let b1 = id(&store, "b1");
+    let b1 = by_id(&store, "b1");
     store.set_attribute(b1, "type", "button").unwrap();
     assert_matches_fresh_with(&mut store, &mut engine, css, "default button");
-    store.remove_attribute(id(&store, "f"), "id").unwrap();
+    store.remove_attribute(by_id(&store, "f"), "id").unwrap();
     assert_matches_fresh_with(&mut store, &mut engine, css, "form id");
 }
 
@@ -1690,8 +1579,8 @@ fn finds_radios_unchecked_by_insertion() {
          <input type=checkbox checked><input type=checkbox checked><div id=box></div>",
     )
     .unwrap();
-    let a = find_by_id(&store, "a");
-    let box_ = find_by_id(&store, "box");
+    let a = by_id(&store, "a");
+    let box_ = by_id(&store, "box");
     let radio = |store: &mut DocumentStore| {
         let r = store.create_element("input");
         for (name, value) in [("type", "radio"), ("name", "g"), ("checked", "")] {
@@ -1742,17 +1631,8 @@ fn restyles_options_when_their_select_is_disabled() {
          option:enabled, optgroup:enabled { margin-left: 2px }"
             .to_owned(),
     ]);
-    let find = |name: &str| {
-        elements(&store)
-            .into_iter()
-            .find(|n| {
-                matches!(&store.node(*n).unwrap().kind, NodeKind::Element(e)
-                    if e.attributes.get("id") == Some(name))
-            })
-            .unwrap()
-    };
-    let ids = ["o1", "og", "o2"].map(find);
-    let s = find("s");
+    let ids = ["o1", "og", "o2"].map(|name| by_id(&store, name));
+    let s = by_id(&store, "s");
     let margins = |e: &StyleEngine, store: &DocumentStore| {
         ids.map(|id| e.value(store, id, "margin-left").unwrap())
     };
@@ -1790,15 +1670,6 @@ fn page_color_scheme_resolves_normal_and_leaves_media_queries_light() {
                @media (prefers-color-scheme: light) { #n { height: 2px } } \
                #n { color: CanvasText } #o { color-scheme: only light; color: CanvasText }";
     let mut store = parse_html_document("<div id=n></div><div id=o></div>").unwrap();
-    let by_id = |store: &DocumentStore, id: &str| {
-        elements(store)
-            .into_iter()
-            .find(|n| {
-                matches!(&store.node(*n).unwrap().kind, NodeKind::Element(e)
-                    if e.attributes.get("id") == Some(id))
-            })
-            .unwrap()
-    };
     let (n, o) = (by_id(&store, "n"), by_id(&store, "o"));
     let mut engine = StyleEngine::new(1024, 768);
     engine.set_author_sheets(vec![css.to_owned()]);
@@ -1869,16 +1740,11 @@ fn textarea_overflow_computes_visible_as_auto() {
     .unwrap();
     let mut engine = StyleEngine::new(1024, 768);
     engine.flush(&mut store, 0.0);
-    let by_id = |id: &str| {
-        elements(&store)
-            .into_iter()
-            .find(|n| {
-                matches!(&store.node(*n).unwrap().kind, NodeKind::Element(e)
-                    if e.attributes.get("id") == Some(id))
-            })
-            .unwrap()
+    let value = |id, p| {
+        engine
+            .value(&store, by_id(&store, id), p)
+            .unwrap_or_default()
     };
-    let value = |id, p| engine.value(&store, by_id(id), p).unwrap_or_default();
     assert_eq!(value("a", "overflow"), "auto");
     assert_eq!(value("b", "overflow-x"), "auto");
     assert_eq!(value("c", "overflow"), "auto hidden");
@@ -1901,16 +1767,7 @@ fn pseudo_element_styles_resolve_whether_or_not_they_generate_a_box() {
             .to_owned(),
     ]);
     engine.flush(&mut store, 0.0);
-    let by_id = |id: &str| {
-        elements(&store)
-            .into_iter()
-            .find(|n| {
-                matches!(&store.node(*n).unwrap().kind, NodeKind::Element(e)
-                    if e.attributes.get("id") == Some(id))
-            })
-            .unwrap()
-    };
-    let value = |id, pseudo, p| engine.pseudo_value(&store, by_id(id), pseudo, p);
+    let value = |id, pseudo, p| engine.pseudo_value(&store, by_id(&store, id), pseudo, p);
     let some = |v: &str| Some(v.to_owned());
     assert_eq!(value("a", "::before", "width"), some("1px"));
     assert_eq!(value("a", ":before", "content"), some("\"x\""));
@@ -2929,15 +2786,8 @@ fn finds_containing_blocks_for_absolute_boxes_like_chromium() {
     .unwrap();
     let mut engine = StyleEngine::new(1024, 768);
     engine.flush(&mut store, 0.0);
-    let all = elements(&store);
     let contains = |name: &str| {
-        let id = *all
-            .iter()
-            .find(|n| {
-                matches!(&store.node(**n).unwrap().kind, NodeKind::Element(e)
-                    if e.attributes.get("id") == Some(name))
-            })
-            .unwrap();
+        let id = by_id(&store, name);
         engine.contains_absolutes(&store, id)
     };
     for id in ["tf", "wc", "flt", "cn", "persp", "cv", "rot"] {
@@ -3054,15 +2904,6 @@ fn slot_assignment_waits_for_changes_that_can_move_nodes() {
     let mut store =
         parse_html_document("<div id=light class=a></div><div id=host><b slot=x></b></div>")
             .unwrap();
-    let by_id = |store: &DocumentStore, id: &str| {
-        elements(store)
-            .into_iter()
-            .find(|n| {
-                matches!(&store.node(*n).unwrap().kind, NodeKind::Element(e)
-                    if e.attributes.get("id") == Some(id))
-            })
-            .unwrap()
-    };
     let (light, host) = (by_id(&store, "light"), by_id(&store, "host"));
     let b = store.node(host).unwrap().first_child.unwrap();
     let root = store.create_document_fragment();
