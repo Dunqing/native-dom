@@ -686,3 +686,13 @@ User: "no, don't do this". Data: results/t543-a1.json (base-ui-solid -8..-12% wa
 - Inline setProperty (2-3.6 us): native serialization (Stylo to_css with shorthand grouping, plus Chromium fix-ups and uncarry passes) on every write, then the attribute write, then Stylo re-parses the style attribute on the next flush. A worthwhile fix keeps the parsed block on the element for Stylo and serializes the attribute lazily, which needs the native attribute store to hold the CSSOM block and every attribute reader (getAttribute, serialization, [style] selectors, mutation records' old values, attributeChangedCallback) to serialize on demand.
 - getComputedStyle still builds a new declaration, Proxy and private field per call (~20% of a cached read); Chromium also returns a new object per call, so only a cheaper object (not a cache) can help.
 - The pin-group bound (64 id lists per task and version) is a judgment call: if a memory screen ever shows retained removed trees from long-lived querySelectorAll results, lower it.
+
+## From t520a (final Node-mode numbers), 2026-12-09
+
+- ariakit: native-dom's test execution is 2.5x happy-dom's (wall 518 s vs 259 s) although own cost is 2.4x lower; profile what the tests hit (same at 134257f).
+- Vitest environment setup (environmentMs) is 7-27% slower at 2ea2d75 than 134257f in 10 suites; bisect with bench:load.
+- mui-material: wall +8.3% and peak PSS +6.3% vs 134257f (A/A -2.0%/-2.8%); confirm with more rounds.
+- react-hook-form (Jest): wall 6% behind happy-dom, 4% behind jsdom.
+- svelte: native-dom's DOM CPU time (7.8 s) is above happy-dom's (7.0 s); own cost only 1.20x lower.
+- Harness: --compare stops timed and profiled runs at the first failing DOM, so one DOM's known test failures (happy-dom in svelte, jsdom in element-web) lose the others' own cost; and jsdom wrote no own-cost profile for element-web's failing run. Worth an option to keep going.
+- element-web peak PSS swings up to 1.9x between runs of one build; needs several rounds before any PSS claim.

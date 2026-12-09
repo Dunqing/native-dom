@@ -1,6 +1,6 @@
 {
   "id": "t520",
-  "status": "split",
+  "status": "landed",
   "attempts": 0,
   "depends_on": [
     "t498",
