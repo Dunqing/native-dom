@@ -24,7 +24,6 @@ import { Element, HTMLElement, Node, ShadowRoot, Text } from "../index.js";
 export const require = createRequire(import.meta.url);
 export const nativeCore =
   require("@native-dom/native-core") as typeof import("@native-dom/native-core");
-export const nodeStream = require("node:stream") as typeof import("node:stream");
 export const { parseHtmlDocumentNative } = nativeCore;
 const simpleElementNamePattern = /^[a-z][a-z0-9-]*$/i;
 const asciiAlphaStartedNamePattern = /^[a-z][^\t\n\f\r \0/>]*$/i;

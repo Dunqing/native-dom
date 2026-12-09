@@ -95,6 +95,8 @@ export const windowLazyHostProperties: PropertyDescriptorMap = {
   MessagePort: lazyHostDescriptor("MessagePort", hostValue("MessagePort")),
   WebSocket: lazyHostDescriptor("WebSocket", hostValue("WebSocket")),
   ReadableStream: lazyHostDescriptor("ReadableStream", hostValue("ReadableStream")),
+  WritableStream: lazyHostDescriptor("WritableStream", hostValue("WritableStream")),
+  TransformStream: lazyHostDescriptor("TransformStream", hostValue("TransformStream")),
   crypto: lazyHostDescriptor("crypto", hostValue("crypto"))
 };
 

@@ -464,12 +464,7 @@ import {
   type TimerHandle,
   timerId
 } from "./host-timers.js";
-import {
-  evaluateScriptSymbol,
-  isThenable,
-  nodeStream,
-  requireArguments
-} from "../dom/node-helpers.js";
+import { evaluateScriptSymbol, isThenable, requireArguments } from "../dom/node-helpers.js";
 import {
   chromiumPseudoEltWithoutColon,
   createDocumentFragmentConstructor,
@@ -650,9 +645,9 @@ export class Window extends EventTarget {
   declare readonly WebSocket: typeof globalThis.WebSocket;
   readonly TextEncoder = globalThis.TextEncoder;
   readonly TextDecoder = globalThis.TextDecoder;
-  readonly WritableStream = nodeStream.Writable;
   declare readonly ReadableStream: typeof globalThis.ReadableStream;
-  readonly TransformStream = nodeStream.Transform;
+  declare readonly WritableStream: typeof globalThis.WritableStream;
+  declare readonly TransformStream: typeof globalThis.TransformStream;
   readonly atob = windowAtob;
   readonly btoa = windowBtoa;
   readonly eval = globalThis.eval;

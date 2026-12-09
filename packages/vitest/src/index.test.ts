@@ -542,6 +542,27 @@ describe("native-dom Vitest environment", () => {
     }
   });
 
+  it("gives a test file WHATWG streams, as in Chromium", async () => {
+    // TransformStream and WritableStream were node:stream's Transform and Writable.
+    const { global, teardown } = await setupEnvironment();
+    try {
+      for (const name of ["ReadableStream", "WritableStream", "TransformStream"] as const) {
+        expect(global[name]).toBe(globalThis[name]);
+      }
+      const upper = new global.TransformStream<string, string>({
+        transform: (chunk, controller) => controller.enqueue(chunk.toUpperCase())
+      });
+      const chunks: string[] = [];
+      await new global.Response("abc")
+        .body!.pipeThrough(new global.TextDecoderStream())
+        .pipeThrough(upper)
+        .pipeTo(new global.WritableStream({ write: (chunk) => void chunks.push(chunk) }));
+      expect(chunks.join("")).toBe("ABC");
+    } finally {
+      await teardown();
+    }
+  });
+
   it("starts with a standards-mode document", async () => {
     const { global, teardown } = await setupEnvironment();
     try {

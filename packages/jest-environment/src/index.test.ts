@@ -107,6 +107,29 @@ describe("@native-dom/jest-environment", () => {
     }
   });
 
+  it("gives a test file WHATWG streams, as in Chromium", async () => {
+    const environment = createEnvironment();
+    await environment.setup();
+    try {
+      const result = run<Promise<unknown[]>>(
+        environment,
+        `(async () => {
+          const upper = new TransformStream({
+            transform: (chunk, controller) => controller.enqueue(chunk.toUpperCase())
+          });
+          const chunks = [];
+          await new Response("abc").body.pipeThrough(new TextDecoderStream())
+            .pipeThrough(upper)
+            .pipeTo(new WritableStream({ write: (chunk) => void chunks.push(chunk) }));
+          return chunks.join("");
+        })()`
+      );
+      expect(await result).toBe("ABC");
+    } finally {
+      await environment.teardown();
+    }
+  });
+
   it("runs detached EventTarget methods on the window, as in Chromium", async () => {
     const environment = createEnvironment();
     await environment.setup();

@@ -1,4 +1,3 @@
-import { Transform, Writable } from "node:stream";
 import { expect, it } from "vite-plus/test";
 import {
   Element,
@@ -758,8 +757,9 @@ it("accepts happy-dom style window options", () => {
   expect(window.ArrayBuffer).toBe(globalThis.ArrayBuffer);
   expect(window.TextEncoder).toBe(globalThis.TextEncoder);
   expect(window.ReadableStream).toBe(globalThis.ReadableStream);
-  expect(window.WritableStream).toBe(Writable);
-  expect(window.TransformStream).toBe(Transform);
+  // WHATWG streams, as in Chromium, not node:stream's Writable and Transform.
+  expect(window.WritableStream).toBe(globalThis.WritableStream);
+  expect(window.TransformStream).toBe(globalThis.TransformStream);
   expect(window.PerformanceObserver).toBe(globalThis.PerformanceObserver);
   expect(window.PerformanceEntry).toBe(globalThis.PerformanceEntry);
   expect(window.PerformanceObserverEntryList.name).toBe("PerformanceObserverEntryList");

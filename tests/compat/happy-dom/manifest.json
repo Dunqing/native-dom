@@ -860,6 +860,16 @@
       "reason": "Interface prototypes carry a Symbol.toStringTag naming the interface, per Web IDL and Chromium, so deep equality with a plain object fails; happy-dom's objects report [object Object]."
     },
     {
+      "file": "packages/happy-dom/test/window/BrowserWindow.test.ts",
+      "test": "BrowserWindow get WritableStream() Returns the WritableStream class.",
+      "reason": "window.WritableStream is the WHATWG Streams class, as in Chromium and Node's own global; happy-dom gives node:stream's Writable, which the test expects."
+    },
+    {
+      "file": "packages/happy-dom/test/window/BrowserWindow.test.ts",
+      "test": "BrowserWindow get TransformStream() Returns the TransformStream class.",
+      "reason": "window.TransformStream is the WHATWG Streams class, as in Chromium and Node's own global; happy-dom gives node:stream's Transform, which the test expects."
+    },
+    {
       "file": "packages/happy-dom/test/mutation-observer/MutationObserver.test.ts",
       "test": "MutationObserver observe() Observes attributes and old attribute values.",
       "reason": "Interface prototypes carry a Symbol.toStringTag naming the interface, per Web IDL and Chromium, so deep equality with a plain object fails; happy-dom's objects report [object Object]."
