@@ -954,3 +954,4 @@
 - 2026-12-09 03:07 r8 (dispatcher): t481 landed (see result). Running t482 (1/3).
 - 2026-12-09 03:16 r8: queued t483-t487 (classify the 69 unclassified real-world known failures against Chromium; fix small native-dom bugs) per the user.
 - 2026-12-09 03:12 r8 (dispatcher): started t483 (session_018ogydb2w36Fc8Vj8fpeo9y) and t484 (session_018ogydaz7NibV4t7qv7wp4y). Running t482, t483, t484 (3/3); next t485, t486, t487.
+- 2026-12-09 03:50 r8 (dispatcher): t483 landed on main f659703 (n8n: all 24 classified; 11 already pass on main and were removed, 13 reclassified with Chromium evidence; no native-dom bug; worker-reported). Claimed t485.
