@@ -481,3 +481,7 @@ Ratio Chromium/native-dom (below 1 = native-dom slower): Preact 0.75 (0.82 at 13
 - Preact: per-file fixed cost (loadRuntime ~39 ms/file + Window setup); A/B 134257f vs d15b0b3 in one run before bisecting.
 - Umbraco.UI: Lit DOM work (readLayoutBox/layoutGenerationOf ~0.4 s each, Stylo computed style, _wrap, element reactions).
 - base-ui-solid: style and layout reads from positioning code (inline style setProperty, styloComputedStyleFor, readLayoutBox).
+
+## From t511 (Stylo bugs), 2026-12-09
+
+- control_css_animation (css_animations.rs) keys the animation set by slot index (OpaqueNode(index+1)) without checking the generation; harmless while the runtime only passes live wrapper ids, but a stale id would reach the slot's next node's set.

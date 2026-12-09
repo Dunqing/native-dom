@@ -999,3 +999,4 @@
 - 2026-12-09 t496 landed 4bb7a33 (clean textarea runs children-changed steps on every child mutation; selection clamped). No follow-ups. Unblocks t501, t504.
 - 2026-12-09 t495 landed df03343 (list-box select options get layout rows, Chromium 158 match). No follow-ups. Unblocks t498.
 - 2026-12-09 t519 landed ef24fe7 (docs:links in CI workspace job and gate). t508 extra: bccc775 (docs on slower migrated suites). t520 filed (benchmark re-measure after the queue drains).
+- 2026-12-09 t511 landed f93ffb7, d6af015, 56f79b1 (non-ASCII transform panic, shadow may_animate after in-place edit, option text skips script). Follow-up to backlog.
