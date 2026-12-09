@@ -6,5 +6,6 @@
   "wip_branch": "wip/perf-2-t520a-s4",
   "depends_on": [],
   "kind": "measurement",
-  "brief": "Shard 4 of t520a (same 'shard it' decision): mattermost only, moved from s3 (n8n runs until ~21:30Z). t520a's scripts, pinned 2ea2d75."
+  "brief": "Shard 4 of t520a (same 'shard it' decision): mattermost only, moved from s3 (n8n runs until ~21:30Z). t520a's scripts, pinned 2ea2d75.",
+  "archived": true
 }
