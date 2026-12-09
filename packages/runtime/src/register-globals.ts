@@ -1,146 +1,12 @@
 import {
-  AnimationEvent,
-  Attr,
-  BeforeInputEvent,
-  BeforeUnloadEvent,
-  BlobEvent,
-  CharacterData,
-  Clipboard,
-  ClipboardEvent,
-  ClipboardItem,
-  CloseEvent,
-  Comment,
-  CompositionEvent,
-  CSS,
-  CSSConditionRule,
-  CSSContainerRule,
-  CSSFontFaceRule,
-  CSSGroupingRule,
-  CSSKeyframeRule,
-  CSSKeyframesRule,
-  CSSKeywordValue,
-  CSSMediaRule,
-  CSSRule,
-  CSSStyleDeclaration,
-  CSSStyleRule,
-  CSSStyleSheet,
-  CSSStyleValue,
-  CSSSupportsRule,
-  CSSUnitValue,
-  CSSScopeRule,
-  CSSNamespaceRule,
-  CSSNestedDeclarations,
-  CSSPropertyRule,
-  CSSRuleList,
-  CSSStartingStyleRule,
-  MediaList,
-  StyleSheet,
-  StyleSheetList,
-  CanvasGradient,
-  CanvasPattern,
   CanvasRenderingContext2D,
-  CustomEvent,
-  CustomElementRegistry,
-  CustomStateSet,
-  DataTransfer,
-  DataTransferItem,
-  DataTransferItemList,
   Document,
-  DocumentType,
-  DOMException,
-  DOMMatrix,
-  DOMMatrixReadOnly,
-  DOMRect,
-  DOMRectList,
-  DOMRectReadOnly,
-  DOMTokenList,
-  DragEvent,
   Element,
-  ElementInternals,
-  Event,
-  EventTarget,
-  ErrorEvent,
-  PromiseRejectionEvent,
-  FileList,
-  FocusEvent,
   FormData,
-  HashChangeEvent,
-  HTMLBodyElement,
-  HTMLButtonElement,
-  HTMLCanvasElement,
-  HTMLFormElement,
-  HTMLElement,
-  HTMLHtmlElement,
-  HTMLInputElement,
-  HTMLOptionElement,
-  HTMLSelectElement,
-  HTMLTemplateElement,
-  HTMLTextAreaElement,
-  History,
-  ImageData,
   InputEvent,
-  IntersectionObserver,
-  IntersectionObserverEntry,
-  KeyboardEvent,
   Location,
-  MathMLElement,
-  MimeType,
-  MimeTypeArray,
-  MediaQueryList,
-  MediaQueryListEvent,
-  MessageEvent,
-  MutationObserver,
-  MutationEvent,
-  MutationRecord,
-  MouseEvent,
-  NamedNodeMap,
-  Navigator,
   Node,
-  NodeFilter,
-  NodeIterator,
-  PageTransitionEvent,
-  Permissions,
-  PermissionStatus,
-  Plugin,
-  PluginArray,
-  PointerEvent,
-  PopStateEvent,
-  ProgressEvent,
-  Range,
-  StaticRange,
-  RadioNodeList,
-  ResizeObserver,
-  ResizeObserverEntry,
-  ResizeObserverSize,
-  Screen,
-  ScreenDetailed,
-  ScreenDetails,
-  ScreenOrientation,
-  Selection,
-  ShadowRoot,
-  Storage,
-  StylePropertyMap,
-  StylePropertyMapReadOnly,
-  StorageEvent,
-  SubmitEvent,
-  TextEvent,
-  TimeEvent,
-  SVGElement,
-  SVGPathElement,
-  SVGSVGElement,
-  Text,
-  TextMetrics,
-  Touch,
-  TouchEvent,
-  TrackEvent,
-  TreeWalker,
-  TransitionEvent,
-  UIEvent,
-  ValidityState,
-  WebGLContextEvent,
-  Window,
-  WheelEvent,
-  XMLSerializer
+  Window
 } from "./index.js";
 import { Blob, File } from "./platform/file.js";
 import { checkLayoutBinding } from "./layout/layout.js";
@@ -368,7 +234,6 @@ export const nativeDomGlobalNames = [
   "Event",
   "EventTarget",
   "AnimationEvent",
-  "BeforeInputEvent",
   "BeforeUnloadEvent",
   "BlobEvent",
   "Clipboard",
@@ -393,6 +258,7 @@ export const nativeDomGlobalNames = [
   "KeyboardEvent",
   "InputEvent",
   "ImageData",
+  "BeforeInputEvent",
   "MutationEvent",
   "FocusEvent",
   "SubmitEvent",
@@ -426,10 +292,10 @@ export const nativeDomGlobalNames = [
   "DOMRect",
   "DOMRectList",
   "DOMRectReadOnly",
-  "DOMStringMap",
-  "DOMTokenList",
   "MutationObserver",
   "MutationRecord",
+  "DOMStringMap",
+  "DOMTokenList",
   "CSS",
   "CSSConditionRule",
   "CSSContainerRule",
@@ -494,6 +360,8 @@ export const nativeDomGlobalNames = [
   "outerWidth",
   "outerHeight",
   "devicePixelRatio",
+  // The window's, which Node's count as (platform/file.ts): Node's own Blob and File
+  // globals would leave FormData and input.files a separate class.
   "Blob",
   "File",
   "FormData",
@@ -549,6 +417,22 @@ export const nativeDomGlobalNames = [
   "XMLSerializer"
 ] as const;
 
+// The window's operations a global calls with the window as `this`.
+const boundWindowOperations = new Set<string>([
+  "getComputedStyle",
+  "getSelection",
+  "matchMedia",
+  "setTimeout",
+  "clearTimeout",
+  "setInterval",
+  "clearInterval",
+  "queueMicrotask",
+  "requestAnimationFrame",
+  "cancelAnimationFrame",
+  "requestIdleCallback",
+  "cancelIdleCallback"
+]);
+
 export interface RegisterOptions {
   /**
    * The browser to emulate: `"chromium"` (the default); `"firefox"` throws until the
@@ -574,22 +458,40 @@ export interface RegisterOptions {
  */
 export function createWindowGlobals(
   options: RegisterOptions = {},
-  layoutSetting: { subject: string; option: string } = {
-    subject: "@native-dom/runtime/register: the layout option",
-    option: "layout"
-  }
+  layoutSetting: LayoutSetting = registerLayoutSetting
 ): {
   window: Window;
   globals: Map<string, unknown>;
 } {
-  checkOptionNames(
+  return windowGlobals(
     options,
-    "createWindowGlobals(options)",
-    ["browser", "layout", "url", "html"],
-    ["timers"]
+    checkRegisterOptions(options, "createWindowGlobals"),
+    layoutSetting
   );
-  checkBooleanOption(options?.layout, "createWindowGlobals(options).layout");
-  const browser = checkBrowserOption(options?.browser, "createWindowGlobals(options).browser");
+}
+
+interface LayoutSetting {
+  subject: string;
+  option: string;
+}
+
+const registerLayoutSetting: LayoutSetting = {
+  subject: "@native-dom/runtime/register: the layout option",
+  option: "layout"
+};
+
+/** Checks `options` under `method`'s name; returns the browser to emulate. */
+function checkRegisterOptions(options: RegisterOptions, method: string) {
+  checkOptionNames(options, `${method}(options)`, ["browser", "layout", "url", "html"], ["timers"]);
+  checkBooleanOption(options?.layout, `${method}(options).layout`);
+  return checkBrowserOption(options?.browser, `${method}(options).browser`);
+}
+
+function windowGlobals(
+  options: RegisterOptions,
+  browser: ReturnType<typeof checkBrowserOption>,
+  layoutSetting: LayoutSetting
+): { window: Window; globals: Map<string, unknown> } {
   // A doctype keeps the test document in standards mode, as app pages are
   // (docs/design/defaults.md).
   const window = new Window({
@@ -605,202 +507,16 @@ export function createWindowGlobals(
   checkLayoutBinding(window, layoutSetting.subject, layoutSetting.option);
   noteWindowInstalled(window);
   const globals = new Map<string, unknown>();
-  globals.set("window", window);
-  globals.set("GLOBAL", window.GLOBAL);
-  globals.set("root", window.root);
-  globals.set("document", window.document);
-  globals.set("Node", Node);
-  globals.set("CharacterData", CharacterData);
-  globals.set("Element", Element);
-  globals.set("Attr", Attr);
-  globals.set("DocumentType", DocumentType);
-  globals.set("Event", Event);
-  globals.set("EventTarget", EventTarget);
-  globals.set("AnimationEvent", AnimationEvent);
-  globals.set("BeforeUnloadEvent", BeforeUnloadEvent);
-  globals.set("BlobEvent", BlobEvent);
-  globals.set("Clipboard", Clipboard);
-  globals.set("ClipboardEvent", ClipboardEvent);
-  globals.set("ClipboardItem", ClipboardItem);
-  globals.set("CloseEvent", CloseEvent);
-  globals.set("CompositionEvent", CompositionEvent);
-  globals.set("CustomElementRegistry", CustomElementRegistry);
-  globals.set("CustomStateSet", CustomStateSet);
-  globals.set("CustomEvent", CustomEvent);
-  globals.set("CanvasGradient", CanvasGradient);
-  globals.set("CanvasPattern", CanvasPattern);
-  globals.set("CanvasRenderingContext2D", CanvasRenderingContext2D);
-  globals.set("DataTransfer", DataTransfer);
-  globals.set("DataTransferItem", DataTransferItem);
-  globals.set("DataTransferItemList", DataTransferItemList);
-  globals.set("FileReader", window.FileReader);
-  globals.set("FileList", FileList);
-  globals.set("UIEvent", UIEvent);
-  globals.set("WheelEvent", WheelEvent);
-  globals.set("DragEvent", DragEvent);
-  globals.set("KeyboardEvent", KeyboardEvent);
-  globals.set("InputEvent", InputEvent);
-  globals.set("ImageData", ImageData);
-  globals.set("BeforeInputEvent", BeforeInputEvent);
-  globals.set("MutationEvent", MutationEvent);
-  globals.set("FocusEvent", FocusEvent);
-  globals.set("SubmitEvent", SubmitEvent);
-  globals.set("ErrorEvent", ErrorEvent);
-  globals.set("PromiseRejectionEvent", PromiseRejectionEvent);
-  globals.set("HashChangeEvent", HashChangeEvent);
-  globals.set("MessageEvent", MessageEvent);
-  globals.set("PointerEvent", PointerEvent);
-  globals.set("PopStateEvent", PopStateEvent);
-  globals.set("ProgressEvent", ProgressEvent);
-  globals.set("PageTransitionEvent", PageTransitionEvent);
-  globals.set("StorageEvent", StorageEvent);
-  globals.set("TextMetrics", TextMetrics);
-  globals.set("TextEvent", TextEvent);
-  globals.set("TimeEvent", TimeEvent);
-  globals.set("Touch", Touch);
-  globals.set("TouchEvent", TouchEvent);
-  globals.set("TrackEvent", TrackEvent);
-  globals.set("TransitionEvent", TransitionEvent);
-  globals.set("WebGLContextEvent", WebGLContextEvent);
-  globals.set("ResizeObserver", ResizeObserver);
-  globals.set("ResizeObserverEntry", ResizeObserverEntry);
-  globals.set("ResizeObserverSize", ResizeObserverSize);
-  globals.set("IntersectionObserver", IntersectionObserver);
-  globals.set("IntersectionObserverEntry", IntersectionObserverEntry);
-  globals.set("Selection", Selection);
-  globals.set("ShadowRoot", ShadowRoot);
-  globals.set("DOMException", DOMException);
-  globals.set("DOMMatrix", DOMMatrix);
-  globals.set("DOMMatrixReadOnly", DOMMatrixReadOnly);
-  globals.set("DOMRect", DOMRect);
-  globals.set("DOMRectList", DOMRectList);
-  globals.set("DOMRectReadOnly", DOMRectReadOnly);
-  globals.set("MutationObserver", MutationObserver);
-  globals.set("MutationRecord", MutationRecord);
-  globals.set("DOMStringMap", window.DOMStringMap);
-  globals.set("DOMTokenList", DOMTokenList);
-  globals.set("CSS", CSS);
-  globals.set("CSSConditionRule", CSSConditionRule);
-  globals.set("CSSContainerRule", CSSContainerRule);
-  globals.set("CSSFontFaceRule", CSSFontFaceRule);
-  globals.set("CSSGroupingRule", CSSGroupingRule);
-  globals.set("CSSKeyframeRule", CSSKeyframeRule);
-  globals.set("CSSKeyframesRule", CSSKeyframesRule);
-  globals.set("CSSKeywordValue", CSSKeywordValue);
-  globals.set("CSSMediaRule", CSSMediaRule);
-  globals.set("CSSRule", CSSRule);
-  globals.set("CSSStyleDeclaration", CSSStyleDeclaration);
-  globals.set("CSSStyleRule", CSSStyleRule);
-  globals.set("CSSStyleSheet", CSSStyleSheet);
-  globals.set("CSSStyleValue", CSSStyleValue);
-  globals.set("CSSSupportsRule", CSSSupportsRule);
-  globals.set("CSSUnitValue", CSSUnitValue);
-  globals.set("CSSScopeRule", CSSScopeRule);
-  globals.set("CSSNamespaceRule", CSSNamespaceRule);
-  globals.set("CSSNestedDeclarations", CSSNestedDeclarations);
-  globals.set("CSSPropertyRule", CSSPropertyRule);
-  globals.set("CSSRuleList", CSSRuleList);
-  globals.set("CSSStartingStyleRule", CSSStartingStyleRule);
-  globals.set("MediaList", MediaList);
-  globals.set("StyleSheet", StyleSheet);
-  globals.set("StyleSheetList", StyleSheetList);
-  globals.set("StylePropertyMap", StylePropertyMap);
-  globals.set("StylePropertyMapReadOnly", StylePropertyMapReadOnly);
-  globals.set("ElementInternals", ElementInternals);
-  globals.set("getComputedStyle", window.getComputedStyle.bind(window));
-  globals.set("getSelection", window.getSelection.bind(window));
-  globals.set("matchMedia", window.matchMedia.bind(window));
-  globals.set("setTimeout", window.setTimeout.bind(window));
-  globals.set("clearTimeout", window.clearTimeout.bind(window));
-  globals.set("setInterval", window.setInterval.bind(window));
-  globals.set("clearInterval", window.clearInterval.bind(window));
-  globals.set("queueMicrotask", window.queueMicrotask.bind(window));
-  globals.set("requestAnimationFrame", window.requestAnimationFrame.bind(window));
-  globals.set("cancelAnimationFrame", window.cancelAnimationFrame.bind(window));
-  globals.set("requestIdleCallback", window.requestIdleCallback.bind(window));
-  globals.set("cancelIdleCallback", window.cancelIdleCallback.bind(window));
-  globals.set("IdleDeadline", window.IdleDeadline);
-  globals.set("visualViewport", window.visualViewport);
-  globals.set("VisualViewport", window.VisualViewport);
-  globals.set("CDATASection", window.CDATASection);
-  globals.set("Animation", window.Animation);
-  globals.set("AnimationEffect", window.AnimationEffect);
-  globals.set("AnimationPlaybackEvent", window.AnimationPlaybackEvent);
-  globals.set("AnimationTimeline", window.AnimationTimeline);
-  globals.set("DocumentTimeline", window.DocumentTimeline);
-  globals.set("KeyframeEffect", window.KeyframeEffect);
-  globals.set("ToggleEvent", window.ToggleEvent);
-  globals.set("CommandEvent", window.CommandEvent);
-  globals.set("self", window.self);
-  globals.set("location", window.location);
-  globals.set("history", window.history);
-  globals.set("navigator", window.navigator);
-  globals.set("screen", window.screen);
-  globals.set("localStorage", window.localStorage);
-  globals.set("sessionStorage", window.sessionStorage);
-  globals.set("innerWidth", window.innerWidth);
-  globals.set("innerHeight", window.innerHeight);
-  globals.set("outerWidth", window.outerWidth);
-  globals.set("outerHeight", window.outerHeight);
-  globals.set("devicePixelRatio", window.devicePixelRatio);
-  // The window's, which Node's count as (platform/file.ts): Node's own Blob and File
-  // globals would leave FormData and input.files a separate class.
-  globals.set("Blob", Blob);
-  globals.set("File", File);
-  globals.set("FormData", FormData);
-  globals.set("Storage", Storage);
-  globals.set("Location", Location);
-  globals.set("History", History);
-  globals.set("Navigator", Navigator);
-  globals.set("Screen", Screen);
-  globals.set("ScreenDetailed", ScreenDetailed);
-  globals.set("ScreenDetails", ScreenDetails);
-  globals.set("ScreenOrientation", ScreenOrientation);
-  globals.set("Permissions", Permissions);
-  globals.set("PermissionStatus", PermissionStatus);
-  globals.set("Plugin", Plugin);
-  globals.set("PluginArray", PluginArray);
-  globals.set("MimeType", MimeType);
-  globals.set("MimeTypeArray", MimeTypeArray);
-  globals.set("MediaQueryList", MediaQueryList);
-  globals.set("MediaQueryListEvent", MediaQueryListEvent);
-  globals.set("NamedNodeMap", NamedNodeMap);
-  globals.set("NodeFilter", NodeFilter);
-  globals.set("NodeIterator", NodeIterator);
-  globals.set("Range", Range);
-  globals.set("StaticRange", StaticRange);
-  globals.set("TreeWalker", TreeWalker);
-  globals.set("ValidityState", ValidityState);
-  globals.set("HTMLElement", HTMLElement);
-  globals.set("HTMLHtmlElement", HTMLHtmlElement);
-  globals.set("HTMLBodyElement", HTMLBodyElement);
-  globals.set("SVGElement", SVGElement);
-  globals.set("SVGSVGElement", SVGSVGElement);
-  globals.set("SVGPathElement", SVGPathElement);
-  globals.set("MathMLElement", MathMLElement);
-  globals.set("HTMLCollection", window.HTMLCollection);
-  globals.set("NodeList", window.NodeList);
-  globals.set("RadioNodeList", RadioNodeList);
-  globals.set("DocumentFragment", window.DocumentFragment);
-  globals.set("HTMLButtonElement", HTMLButtonElement);
-  globals.set("HTMLCanvasElement", HTMLCanvasElement);
-  globals.set("HTMLFormElement", HTMLFormElement);
-  globals.set("HTMLIFrameElement", window.HTMLIFrameElement);
-  globals.set("HTMLInputElement", HTMLInputElement);
-  globals.set("HTMLOptionElement", HTMLOptionElement);
-  globals.set("HTMLSelectElement", HTMLSelectElement);
-  globals.set("HTMLTemplateElement", HTMLTemplateElement);
-  globals.set("HTMLTextAreaElement", HTMLTextAreaElement);
-  globals.set("MouseEvent", MouseEvent);
-  globals.set("Document", Document);
-  globals.set("DOMParser", window.DOMParser);
-  globals.set("Text", Text);
-  globals.set("Comment", Comment);
   const windowRecord = window as unknown as Record<string, unknown>;
-  for (const name of additionalWindowGlobalNames) {
-    globals.set(name, windowRecord[name]);
+  for (const name of nativeDomGlobalNames) {
+    const value = windowRecord[name];
+    globals.set(
+      name,
+      boundWindowOperations.has(name)
+        ? (value as (...args: unknown[]) => unknown).bind(window)
+        : value
+    );
   }
-  globals.set("XMLSerializer", XMLSerializer);
   return { window, globals };
 }
 
@@ -927,10 +643,11 @@ export function clearTestAssignments(document: object): void {
 let restoreNamedProperties: (() => void) | null = null;
 
 export function register(options: RegisterOptions = {}): Window {
-  checkOptionNames(options, "register(options)", ["browser", "layout", "url", "html"], ["timers"]);
-  checkBooleanOption(options?.layout, "register(options).layout");
-  checkBrowserOption(options?.browser, "register(options).browser");
-  const { window, globals } = createWindowGlobals(options);
+  const { window, globals } = windowGlobals(
+    options,
+    checkRegisterOptions(options, "register"),
+    registerLayoutSetting
+  );
   for (const [name, value] of globals) {
     if (name === "location") {
       installUnforgeableLocation(globalThis, window);
