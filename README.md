@@ -227,48 +227,76 @@ happy-dom's options and ignores the ones it doesn't use.
 
 ## Benchmarks
 
-Measured at [`134257f`](https://github.com/Dunqing/native-dom/commit/134257fca23d6e682c7ce0f60a7a9c811afcf603)
-on 2026-12-01: a 4-vCPU Linux cloud container (Xeon 2.10 GHz), Node 22.23.5, the release
-binding built with layout (layout off in the Node-mode suites). Each number is a median
-over interleaved rounds, with an A/A run of a second install as the noise control. Full
-data and method:
-[`research/browser-mode/data/baselines/134257f….json`](https://github.com/Dunqing/native-dom/blob/research/browser-mode-on-native-dom/research/browser-mode/data/baselines/134257fca23d6e682c7ce0f60a7a9c811afcf603.json)
-on the research branch.
-
 **Test environments.** The real-world suites in [`packages/bench`](packages/bench/README.md)
-run their own tests under each DOM. Own cost is the time Vitest spends setting up the
-environment plus the CPU time the DOM library spends itself, summed over workers; it
-leaves out module loading and test code, which cost the same under every DOM and are
-most of a suite's wall time. Peak memory is the PSS of the whole process tree.
+run their own tests under each DOM. Measured at
+[`2ea2d75`](https://github.com/Dunqing/native-dom/commit/2ea2d75b07d5d100a5b2c7266a1ac8b885e24fe6)
+on 2026-12-09 on 4-vCPU Linux cloud containers (Xeon 2.10–2.30 GHz; each suite's DOMs ran
+on the same container), Node 22.23.5, with the release binding built with layout (md5
+`03e5d83c7536f536b847d1c309b81e95`; layout is off in these Node-mode suites).
 
-| Suite                | Own cost, native-dom | happy-dom ÷ native-dom | jsdom ÷ native-dom | Peak PSS MB, native-dom / happy-dom / jsdom |
-| -------------------- | -------------------: | ---------------------: | -----------------: | ------------------------------------------- |
-| ariakit              |               75.6 s |                  2.26x |                  – | 2517 / 2844 / –                             |
-| element-plus         |               21.0 s |                  4.28x |              5.50x | 1223 / 1635 / 1336                          |
-| lexical              |               38.2 s |                  2.74x |              6.85x | 2428 / 2399 / 2455                          |
-| mantine (Jest)       |               41.5 s |                  1.92x |              2.00x | 2084 / 2365 / 1847                          |
-| mui-material         |               25.8 s |                  2.74x |              5.35x | 1008 / 1201 / 1120                          |
-| nuxt-ui              |               20.5 s |                  2.76x |                  – | 1380 / 1607 / –                             |
-| reka-ui-core         |               50.8 s |                  1.67x |              3.12x | 1680 / 1429 / 1229                          |
-| tanstack-react-query |                1.9 s |                  3.71x |              8.29x | 635 / 618 / 758                             |
-| tanstack-solid-query |                1.0 s |                  3.66x |              8.80x | 543 / 603 / 638                             |
-| tldraw-editor        |                4.0 s |                  4.48x |             12.21x | 600 / 619 / 761                             |
-| tldraw-ui            |               13.5 s |                  1.57x |              2.95x | 1407 / 1963 / 2014                          |
-| vueuse               |                6.3 s |                  5.23x |             12.85x | 582 / 595 / 709                             |
+Own cost is the time Vitest spends setting up the environment (for Jest, its CPU time) plus
+the CPU time the DOM library spends itself, summed over workers. It leaves out module
+loading and test code, which usually cost about the same under every DOM and are most of a suite's wall
+time. Wall time is the whole run's. Peak memory is the PSS of the whole process tree. Each
+number is a median over interleaved rounds (one or two per suite), with default isolation,
+the same Vitest or Jest settings under every DOM and a module cache per install. A second
+install of the same build ran as the A/A control. A ratio is happy-dom's or jsdom's number
+divided by native-dom's, so above 1 means native-dom costs less or runs faster. Full data
+and method:
+[`research/t520a`](https://github.com/Dunqing/native-dom/tree/wip/perf-2-t520a/research/t520a)
+on the `wip/perf-2-t520a` branch.
 
-Own cost is 1.6–5.2x lower than happy-dom's and 2.0–12.9x lower than jsdom's at
-134257f.
+| Suite                  | Own cost, native-dom | happy-dom ÷ native-dom | jsdom ÷ native-dom | Wall, native-dom | happy-dom ÷ native-dom | jsdom ÷ native-dom | Peak PSS MB, native-dom / happy-dom / jsdom |
+| ---------------------- | -------------------: | ---------------------: | -----------------: | ---------------: | ---------------------: | -----------------: | ------------------------------------------- |
+| ariakit                |               74.8 s |                  2.37x |                  – |          518.4 s |                  0.50x |                  – | 2367 / 2806 / –                             |
+| chatwoot               |               37.6 s |                  3.92x |              7.26x |          114.8 s |                  1.27x |              1.64x | 917 / 901 / 956                             |
+| directus               |               55.3 s |                  2.00x |              5.86x |          213.5 s |                  1.07x |              1.39x | 2367 / 2949 / 2948                          |
+| element-plus           |               22.5 s |                  4.36x |              5.53x |           56.2 s |                  1.48x |              1.60x | 1148 / 1614 / 1275                          |
+| element-web ¹          |               69.5 s |                  2.94x |              >5.1x |          560.9 s |                  1.08x |              1.21x | 1676–3127 / 1870–3113 / 1873–2006           |
+| gitbutler              |                3.3 s |                  4.52x |              6.50x |           10.4 s |                  1.42x |              1.59x | 619 / 638 / 683                             |
+| lexical                |               37.8 s |                  2.57x |              6.50x |          127.9 s |                  1.16x |              1.52x | 2272 / 2248 / 2391                          |
+| mantine (Jest)         |               46.8 s |                  1.79x |              1.72x |          105.3 s |                  1.15x |              1.11x | 2037 / 2323 / 2005                          |
+| mattermost (Jest)      |              113.8 s |                      – |              1.59x |          552.6 s |                      – |              1.32x | 4114 / – / 5769                             |
+| mui-material ²         |               30.7 s |                  2.62x |              5.19x |           74.6 s |                  1.21x |              1.56x | 1008 / 1242 / 1067                          |
+| n8n ³                  |              378.5 s |                      – |                  – |         2210.9 s |                  1.05x |              1.04x | 6662 / 7328 / 7631                          |
+| nuxt-ui                |               22.0 s |                  2.61x |                  – |           82.0 s |                  1.11x |                  – | 1297 / 1451 / –                             |
+| radix-ui               |                5.7 s |                  2.55x |              7.79x |           14.6 s |                  1.17x |              1.82x | 536 / 547 / 703                             |
+| react-hook-form (Jest) |                4.9 s |                  1.43x |              1.83x |           10.9 s |                  0.94x |              0.96x | 1111 / 1154 / 1156                          |
+| reka-ui-core           |               48.4 s |                  1.69x |              3.38x |          132.6 s |                  1.06x |              1.53x | 1433 / 1340 / 1158                          |
+| svelte ⁴               |                8.5 s |                  1.20x |              2.47x |           29.3 s |                  1.05x |              1.17x | 1080 / 1186 / 1002                          |
+| tanstack-lit-query     |                0.9 s |                  3.40x |                  – |            3.9 s |                  1.23x |                  – | 598 / 629 / –                               |
+| tanstack-react-query   |                1.9 s |                  3.34x |              8.01x |            8.3 s |                  1.14x |              1.47x | 582 / 579 / 727                             |
+| tanstack-solid-query   |                1.1 s |                  3.20x |              8.25x |            3.3 s |                  1.21x |              1.83x | 505 / 500 / 628                             |
+| tiptap                 |               19.2 s |                  3.39x |              7.53x |           33.7 s |                  1.50x |              2.24x | 538 / 571 / 628                             |
+| tldraw-editor          |                3.9 s |                  4.16x |             11.88x |           11.2 s |                  1.37x |              2.28x | 558 / 554 / 709                             |
+| tldraw-ui              |               12.7 s |                  1.45x |              2.84x |           30.8 s |                  1.09x |              1.27x | 1325 / 1853 / 1995                          |
+| vueuse                 |                6.4 s |                  4.74x |             12.24x |           20.2 s |                  1.39x |              2.12x | 528 / 549 / 674                             |
 
-Peak memory is noisier: the A/A run differed from its pair by up to 7% (mui-material,
-reka-ui-core), so read a difference under about 5% as a tie. Against happy-dom, native-dom's
-peak PSS was clearly lower in six suites (11–28% lower: ariakit, element-plus, mantine,
-mui-material, nuxt-ui, tldraw-ui), higher in reka-ui-core (+18%), and within about ±5% in
-lexical, tanstack-react-query, tldraw-editor and vueuse, and 10% lower in
-tanstack-solid-query. Against jsdom, it was clearly lower in
-seven of ten suites (8–30% lower), higher in reka-ui-core (+37%) and mantine (+13%), and
-within noise in lexical (−1%). In the peak-memory runs of seven suites, native-dom and
-jsdom also run tests that happy-dom's known failures skip. ariakit and nuxt-ui have no
-jsdom setup.
+A dash means the suite has no setup for that DOM, or, for n8n, that the cost wasn't
+measured. ¹ jsdom fails 3 of element-web's tests, and its own cost is a lower bound (setup
+time only). Own cost comes from a second run of every DOM, and
+peak PSS gives the range over the runs: it swung by up to 1.9x between runs of one build.
+² mui-material's jsdom setup skips 586 tests that the other DOMs run. ³ n8n's happy-dom and
+jsdom own cost weren't measured: a worker's profile was lost. ⁴ happy-dom fails 7 of
+svelte's tests, and the harness stops at the first failing DOM, so svelte's row comes from
+one separate run of all three DOMs.
+
+Own cost is 1.2–4.7x lower than happy-dom's and 1.6–12.2x lower than jsdom's. The smallest
+gaps are svelte (1.20x) against happy-dom, where native-dom's DOM code takes more CPU time
+and only its environment setup is cheaper, and mattermost and mantine (Jest) against jsdom.
+
+Wall time is lower than happy-dom's in 20 of 22 suites and lower than jsdom's in 19 of 20.
+In ariakit native-dom takes twice happy-dom's wall time: its own cost is lower, but the test
+code runs 2.5x longer. react-hook-form (Jest) is 6% slower than happy-dom and 4% slower than
+jsdom. The A/A run differed from its pair by up to 7% in wall time, and by 14–16% in
+directus and n8n (one round each; n8n's A/A run wasn't interleaved), so read smaller gaps
+as ties.
+
+Peak memory is noisier: apart from element-web, the A/A run differed from its pair by up
+to 9%. Against happy-dom, native-dom's peak PSS is 9–29% lower in nine suites (ariakit,
+directus, element-plus, mantine, mui-material, n8n, nuxt-ui, svelte, tldraw-ui), 7% higher
+in reka-ui-core, and within 6% elsewhere, element-web aside. Against jsdom, it is lower in 16 of 19 suites,
+higher in reka-ui-core (+24%) and svelte (+8%), and within 2% in mantine.
 
 **Browser mode.** `@native-dom/vitest/browser` against the same project on Playwright's
 Chromium 158, measured at
