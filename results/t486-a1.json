@@ -1,0 +1,57 @@
+{
+  "task": "t486",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "d4f7233 fix(runtime): keep a textarea's selection when its children change; cc6c6c4 test(bench): classify Ariakit's untriaged known failures against Chromium (on d15b0b3)",
+  "gate": "Full AGENTS.md gate passed on 4818beb (the fix and classification on 335d9dd; later amends added only JSON files): cargo fmt, pnpm -w check, typecheck, test (1020 runtime tests), build, pack:js:check, test:consumer, layout build + package tests, release:packages:pack. WPT html/semantics/forms + selection on the release stylo+layout binding: 37721/38820 pass, 0 unexpected failures, 3 subtests gained in textfieldselection/selection-start-end-extra.html (recorded in pass-counts.json). happy-dom upstream: 5076/5463 pass, 387 expected-fail, 0 unexpected (3 HTMLTextAreaElement tests that expect happy-dom's caret-to-end on textContent added as deliberate differences). Ariakit full suite on native-dom at 0fc79fd (= the landed commits before rebase), release stylo+layout binding: layout off exit 0, 2160/2261 passed, 98 known failures skipped, 17 accepted run-in-place; layout on exit 0, 2157/2261, 101 skipped. The rebase onto d15b0b3 brought in 5 commits (jest-environment, bench harness, other suites' known failures), none touching these files: pnpm -w check, forms.test.ts and fmt --check passed again before the push. /code-review medium on the fix: 3 important + 1 nit fixed (stale offsets after form reset, spurious selectionchange for a never-set selection, direction kept on collapse, textContent = null), the perf nit addressed (no child reads for a dirty or never-set selection); its remaining point (hookless child mutations) is follow-up 2.",
+  "summary": {
+    "outcome": "All 12 classified against Chromium 158.0.8127.88. Ariakit's own test files ran in Vitest browser mode on Playwright's Chromium (a worktree of the suite with @vitest/browser-playwright 5.1.2). 1 native-dom bug fixed (the mention textarea test passes), 5 tests already pass on main and were removed, 4 are Chromium-same with evidence, 2 are a native-dom layout gap recorded with a follow-up. The fix made one more test fail (copy-button), which Chromium fails the same way; it's recorded. Known failures: 106 -> 101 (layout on), 98 with layout off.",
+    "groups": [
+      {
+        "group": "mention textarea: 'typing on the textarea' (1)",
+        "class": "native-dom bug, fixed (d4f7233)",
+        "evidence": "React sets defaultValue (textContent) on every commit of a controlled textarea; native-dom then moved the caret to the end even though the value was dirty, so the next Backspace deleted the wrong character. Chromium 158 (Playwright matrix of textContent, defaultValue, Text data/appendData, append, remove, innerHTML, replaceChildren on clean and dirty textareas) leaves a dirty textarea's selection alone and clamps a clean one; replace-all collapses at 0. Passes on native-dom with layout off and on."
+      },
+      {
+        "group": "isBrowser, combobox-select-open-active-item (1) and combobox-select-typeahead (4)",
+        "class": "fixed on main already",
+        "evidence": "All 5 pass on native-dom at 335d9dd, layout off and on, and in Chromium browser mode; removed. Not bisected."
+      },
+      {
+        "group": "isBrowser, disclosure-content-animating, hovercard 'stays open when the pointer quickly returns', menu-nested-search (3)",
+        "class": "Chromium-same (the tests rely on @ariakit/test's non-browser branch)",
+        "evidence": "@ariakit/test treats any environment without window.happyDOM or a jsdom user agent as a real browser: 150 ms waits instead of 4 ms, no shims. All three fail in Chromium browser mode at the same assertion lines as on native-dom (test.ts:11, :96, :57); on native-dom they pass, layout off and on, when a setup file appends 'jsdom' to navigator.userAgent. E.g. the disclosure's 100 ms animation has ended by the time click() returns. Merged into one group."
+      },
+      {
+        "group": "layout on, click.test.ts auxclick and shift-click selectedOptions (2)",
+        "class": "native-dom gap (needs list box layout), follow-up 1",
+        "evidence": "With layout, native-dom lays out a select as one replaced box, so options of a list box (multiple / size > 1) have no client rects and checkVisibility() is false; @ariakit/test's click() returns early, so no auxclick/mouseup/change. Chromium 158 gives each option a 62x17 box and both tests pass in browser mode. Without layout they pass. Reason rewritten; bindingFeatures layout kept."
+      },
+      {
+        "group": "layout on, menu-context-interactions 'show context menu and hide it by clicking outside' (1)",
+        "class": "Chromium-same with layout",
+        "evidence": "@ariakit/test dispatches at clientX/clientY 0, so the context menu opens at (0, 0) (native-dom: 118x108 at 0,0) and the click on body at (0,0) lands in the menu's rect, which Ariakit's isMouseEventOnDialog treats as inside. Fails at the same line in Chromium browser mode. Without layout the rect is empty, so it passes."
+      },
+      {
+        "group": "new: copy-button/read-on-click 'copies the text at the moment of the click' (1)",
+        "class": "Chromium-same, exposed by the fix",
+        "evidence": "The uncontrolled textarea gets its default text through textContent; Chromium and now native-dom keep a new textarea's caret at 0, @ariakit/test's click() doesn't move it, so type() inserts before the default text. In Chromium browser mode the textarea ends up ' Added the copy button.Fixed the focus order of the settings dialog.', as on native-dom (the clipboard read is denied there, so the value was checked). Added in d4f7233."
+      }
+    ],
+    "fixes_landed": [
+      "d4f7233 fix(runtime): keep a textarea's selection when its children change (html/forms.ts, html-interaction.ts, html/html-element.ts reset, dom/character-data.ts, dom/node-helpers.ts; regression test in forms.test.ts; also covers t485's Mattermost case)"
+    ],
+    "follow_ups": [
+      "1. List box layout for select options. Repro: with layout, '<select multiple size=4><option>Apple</option>...</select>', option.checkVisibility() is false and getClientRects() is empty; Chromium 158 reports a 62x17 box per option (also for optgroup). A drop-down select's options have no boxes in both. Files: packages/native-core/src/layout/replaced.rs (Replaced::Select is a leaf), layout build/hit testing. Fixes Ariakit's 2 layout-on click.test.ts tests.",
+      "2. Clean-textarea child mutations without a hook. appendChild/removeChild/replaceChildren/innerHTML and Text.nodeValue on a clean textarea are clamped only when read (the stored offsets aren't updated), and replace-all through innerHTML/replaceChildren doesn't collapse at 0 as Chromium does. WPT: 'Removing child nodes in non-dirty textarea should make selection{Start,End} 0' still fails. Needs a children-changed hook for textarea in the insert/remove paths (Node.nodeValue is hot, so not there).",
+      "3. selectionDirection 'none': Chromium 158 on Linux reports 'forward' where native-dom reports 'none' (setSelectionRange without a direction, and after a clamp). Not changed here."
+    ]
+  },
+  "gotchas": [
+    "To compare Ariakit's own Vitest tests with Chromium: git worktree of the suite checkout, pnpm install --frozen-lockfile --ignore-scripts, pnpm add -Dw @vitest/browser-playwright@<suite's vitest> playwright@1.64.1, and a config that sets browser { provider: playwright({ launchOptions: { executablePath: '/opt/pw-browsers/chromium-1243/chrome-linux64/chrome' } }) } on the dom/react projects. vitest.setup.framework.ts imports node:fs; give the react project a copy without loadProps (sandboxes without index.server.ts). The first run can fail some files with 'failed to find the runner' while Vite optimizes deps; rerun.",
+    "@ariakit/test's isBrowser is true for native-dom (no window.happyDOM, no 'jsdom' in the user agent). To test a hypothesis, a setup file that appends ' jsdom' to navigator.userAgent flips it without touching withWindowEvent.",
+    "A two-folder WPT run rewrites tests/compat/wpt/report.json with only those folders; commit pass-counts.json and restore report.json.",
+    "bench:real:install wipes .native-dom-install/suites/<suite>; run the harness once with --runner-arg=<file> to recreate it before running vitest in place."
+  ],
+  "wip_branch": "wip/perf-2-t486 (0fc79fd, same changes as the landed commits before the rebase; can be deleted)"
+}
