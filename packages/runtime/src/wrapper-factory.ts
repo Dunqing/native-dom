@@ -331,14 +331,18 @@ function createCustomElementWrapper(
   ) {
     return null;
   }
+  const registry = document._associatedWindow.customElements;
+  // Only a customized built-in definition applies to a name without a hyphen.
+  if (!nodeName.includes("-") && !registry._hasCustomizedBuiltIns()) {
+    return null;
+  }
   const localName = asciiLowercase(nodeName);
   const isValue = document._native.getAttribute(id, "is");
   const definitionName = isValue ?? localName;
   if (!definitionName.includes("-")) {
     return null;
   }
-  const definition: CustomElementDefinition | undefined =
-    document._associatedWindow.customElements._definitionFor(definitionName);
+  const definition: CustomElementDefinition | undefined = registry._definitionFor(definitionName);
   if (
     !definition ||
     (isValue ? definition.extends !== localName : definition.extends !== undefined) ||

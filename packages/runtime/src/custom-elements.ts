@@ -130,6 +130,7 @@ export class CustomElementRegistry {
   #definitionRunning = false;
   #document: Document | null = null;
   #version = 0;
+  #customizedBuiltIns = 0;
 
   /** The HTML Standard's define(), in Chromium's order of checks and reads. */
   define(
@@ -244,6 +245,9 @@ export class CustomElementRegistry {
       this.#definitionRunning = false;
     }
     this.#definitions.set(normalizedName, definition);
+    if (definition.extends !== undefined) {
+      this.#customizedBuiltIns++;
+    }
     this.#constructorNames.set(constructor, normalizedName);
     setConstructorDefinition(constructor, definition, this);
     // Elements created with this name from now on are defined; existing
@@ -325,6 +329,11 @@ export class CustomElementRegistry {
 
   _hasDefinitions(): boolean {
     return this.#definitions.size > 0;
+  }
+
+  /** Whether a definition extends a built-in element (an `is` value can name it). */
+  _hasCustomizedBuiltIns(): boolean {
+    return this.#customizedBuiltIns > 0;
   }
 
   _version(): number {
