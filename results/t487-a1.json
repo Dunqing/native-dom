@@ -1,0 +1,35 @@
+{
+ "task": "t487",
+ "attempt": 1,
+ "status": "landed",
+ "sha": "d15b0b3 test(bench): classify mui-material's and nuxt-ui's unclassified known failures (on 90cef57)",
+ "gate": "Known-failures-only change (benchmarks/realworld-known-failures/mui-material.json, nuxt-ui.json), so the suite runs were the check, all on 90cef57 + this change with the release stylo+layout binding: mui-material native-dom layout on exit 0, 6072/6264 passed; layout off exit 0, 5353/6264; nuxt-ui native-dom layout off exit 0, 3485/4498 passed, 3 accepted. vp fmt --check passed on both files. main had no new commits at push time, so no rebase.",
+ "summary": {
+  "outcome": "Both classified; no native-dom bug and no runtime change. mui-material's test is fixed on main already (entry removed); nuxt-ui's is Chromium-correct (the test relies on happy-dom), reason rewritten with the evidence.",
+  "groups": [
+   {
+    "group": "mui-material: <Tabs /> 'should set both left and right scroll button state' (bindingFeatures layout, 200px Tabs list)",
+    "class": "fixed on main already",
+    "evidence": "Passes on native-dom at 90cef57 with NATIVE_DOM_LAYOUT=1: alone, in 3 whole-file runs of src/Tabs/Tabs.test.js (141 passed, 3 skipped each) and in the full layout-on suite run. MUI's Tabs show the buttons from IntersectionObservers (root: the Tabs, threshold 0.99) on the first and last tab; it is one of MUI's browser-mode tests, which pass in Chromium. Not bisected: the repository history starts at a squashed commit. Entry removed."
+   },
+   {
+    "group": "mui-material, same file, found while reproducing: 'scroll button behavior > should scroll visible items' and 'dynamic tabs > should not show scroll buttons if a tab added or removed in vertical mode'",
+    "class": "fixed on main with layout on; still fail without layout",
+    "evidence": "Both were listed for every run; both pass with layout on (whole-file and full-suite runs). 'should scroll visible items' moved into the existing layout-off (withoutBindingFeatures layout) browser-only group, and its old group's reason no longer names it; the dynamic-tabs group gained withoutBindingFeatures layout with its reason prefixed 'layout off'. Layout-off full run still exits 0."
+   },
+   {
+    "group": "nuxt-ui: Table > 'measures the expanded row along with its virtualized row with default measurement'",
+    "class": "Chromium-correct; the test relies on happy-dom",
+    "evidence": "The test mocks HTMLElement offsetHeight (rows 40px, expanded rows 100px), but Table.vue's measureRowElement uses entry.borderBoxSize[0].blockSize when the virtualizer's ResizeObserver delivers an entry and offsetHeight only otherwise. happy-dom 20.9.0's ResizeObserver is a no-op (as is nuxt-ui's own 20.14.6, where it passes). Chromium 158.0.8127.88, Vitest 5.1.1 browser mode (Playwright) on nuxt-ui's vue project, running the test's own body (the spec file's Node-only imports left out): the entries arrive before the first assertion with blockSize 20 and the test fails 3/3 with [100, -20, -20, -20, -20] at the first expect. native-dom delivers them after the first setProps: [-40, -40, 100, -40, -40] at the second expect without layout (blockSize 0), [-20, ...] with layout on. The custom-measurement case passes in all three. Reason rewritten."
+   }
+  ],
+  "fixes_landed": [],
+  "follow_ups": []
+ },
+ "gotchas": [
+  "Vitest browser mode on nuxt-ui's vue project works with @vitest/browser(-playwright)@5.1.1 and playwright@1.63.0 added to the checkout, optimizeDeps.exclude for @tailwindcss/oxide, tailwindcss, @tailwindcss/vite, @tailwindcss/node, lightningcss, and a setup file without vitest-axe and ./overlays (test/utils/setup.ts and Table.spec.ts's vitest-axe and component-render imports need Node's createRequire). pnpm add also edits pnpm-workspace.yaml's catalog: restore it, package.json and pnpm-lock.yaml, then rerun the setup script's install, so the harness checkout stays clean.",
+  "nuxt-ui's vitest config sets silent: true; pass --silent=false to see console output from a probe test.",
+  "A direct nuxt-ui run with NATIVE_DOM_REALWORLD_ENVIRONMENT=happy-dom uses nuxt-ui's own happy-dom 20.14.6, not the harness's 20.9.0."
+ ],
+ "wip_branch": "wip/perf-2-t487 (same content as d15b0b3; can be deleted)"
+}
