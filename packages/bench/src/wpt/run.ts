@@ -19,12 +19,13 @@ import { availableParallelism } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
-  createNames,
   createRecord,
   diffRecord,
+  harnessSubtest,
   isDrop,
   recordedPassCount,
   recordedSubtestCount,
+  runNames,
   type RecordDiff,
   type SubtestRecords,
   unnamedSubtest
@@ -73,8 +74,6 @@ const passCountsPath = join(compatRoot, "pass-counts.json");
 const subtestRecords: SubtestRecords = existsSync(passCountsPath)
   ? (JSON.parse(readFileSync(passCountsPath, "utf8")) as SubtestRecords)
   : {};
-// The pseudo-subtest a file with no subtests reports for its harness status.
-const harnessSubtest = "(harness)";
 const options = parseArguments(process.argv.slice(2));
 const wptRoot = join(projectRoot, ".cache", "wpt");
 // The committed report keeps its raw failures out of the tree; any other
@@ -87,6 +86,7 @@ const failureSampleLimit = 3;
 
 interface SummaryFile {
   file: string;
+  harness: string;
   subtests: number;
   pass: number;
   expectedPass?: number;
@@ -219,9 +219,10 @@ function currentRecord(file: SummaryFile) {
       `${file.file} has no passing subtest names: the raw report predates them, so rerun the tests.`
     );
   }
-  return createNames(
+  return runNames(
     file.passed,
-    (file.failures ?? []).filter((failure) => !failure.missing).map((failure) => failure.name)
+    (file.failures ?? []).filter((failure) => !failure.missing).map((failure) => failure.name),
+    file.harness
   );
 }
 

@@ -22,6 +22,9 @@ export type SubtestRecords = Record<string, SubtestRecord>;
 
 export const unnamedSubtest = "(a recorded subtest)";
 
+/** The pseudo-subtest a file with no subtests reports for its harness status. */
+export const harnessSubtest = "(harness)";
+
 export interface RecordDiff {
   /** Recorded passing subtests that ran and did not pass. */
   lost: string[];
@@ -35,6 +38,18 @@ export interface RecordDiff {
 
 export function createNames(pass: string[], fail: string[]): SubtestNames {
   return { pass: [...pass].sort(), fail: [...fail].sort() };
+}
+
+/**
+ * The subtests a run reached, leaving out recorded ones it did not. A harness
+ * error or timeout before any subtest reported reads as the failing
+ * `harnessSubtest`, whether or not other subtest names were known: otherwise
+ * such a file would be recorded as a count of 0, which its next run loses.
+ */
+export function runNames(pass: string[], fail: string[], harness: string): SubtestNames {
+  return pass.length === 0 && fail.length === 0 && harness !== "OK"
+    ? createNames([], [harnessSubtest])
+    : createNames(pass, fail);
 }
 
 export function createRecord(current: SubtestNames): SubtestRecord {
@@ -67,6 +82,7 @@ export function diffRecord(recorded: SubtestRecord, current: SubtestNames): Reco
   const currentPass = countNames(current.pass);
   const currentFail = countNames(current.fail);
   const diff: RecordDiff = { lost: [], missing: [], gained: [], added: [] };
+  const currentRuns = current.pass.length + current.fail.length > 0;
   const names = new Set([
     ...recordedPass.keys(),
     ...recordedFail.keys(),
@@ -78,6 +94,8 @@ export function diffRecord(recorded: SubtestRecord, current: SubtestNames): Reco
     const wasRun = wasPassing + (recordedFail.get(name) ?? 0);
     const passing = currentPass.get(name) ?? 0;
     const ran = passing + (currentFail.get(name) ?? 0);
+    // A recorded harness failure is gone, not missing, once real subtests run.
+    if (name === harnessSubtest && ran === 0 && currentRuns) continue;
     // A missing subtest that was passing counts once, as missing.
     const missing = Math.max(0, wasRun - ran);
     const lost = Math.max(0, wasPassing - passing - missing);

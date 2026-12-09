@@ -3,7 +3,9 @@ import {
   createNames,
   createRecord,
   diffRecord,
+  harnessSubtest,
   isDrop,
+  runNames,
   unnamedSubtest
 } from "./subtest-records.js";
 
@@ -55,5 +57,23 @@ describe("diffRecord", () => {
     expect(diff.missing).toEqual([unnamedSubtest]);
     expect(isDrop(diff)).toBe(true);
     expect(diffRecord(1, createNames(["a", "b"], [])).added).toEqual([unnamedSubtest]);
+  });
+
+  test("a harness failure before any subtest reported is recorded as one", () => {
+    // EventListener-incumbent-global-1.sub.html timed out before its one subtest
+    // reported; a count of 0 would read as a lost "(harness)" on the next run.
+    const current = runNames([], [], "TIMEOUT");
+    expect(current).toEqual({ pass: [], fail: [harnessSubtest] });
+    const record = createRecord(current);
+    expect(isDrop(diffRecord(record, runNames([], [], "TIMEOUT")))).toBe(false);
+    expect(isDrop(diffRecord(createRecord(runNames([], [], "OK")), current))).toBe(true);
+    expect(runNames(["a"], [], "TIMEOUT")).toEqual({ pass: ["a"], fail: [] });
+  });
+
+  test("a recorded harness failure whose subtests run now is not a drop", () => {
+    const record = createNames([], [harnessSubtest]);
+    const diff = diffRecord(record, createNames([], ["x"]));
+    expect(diff).toEqual({ lost: [], missing: [], gained: [], added: ["x"] });
+    expect(isDrop(diff)).toBe(false);
   });
 });
