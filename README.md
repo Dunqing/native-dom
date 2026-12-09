@@ -319,7 +319,7 @@ tests on its whole project
 ([reused workers in browser mode](packages/vitest/README.md#reused-workers-in-browser-mode)).
 
 **Web platform tests.** On the full selection in [`tests/compat/wpt`](tests/compat/wpt/README.md)
-(2,631 files), native-dom passes 99,462 of 106,663 subtests (93.2%) at `a06134b`, without
+(3,011 files), native-dom passes 111,043 of 126,684 subtests (87.7%) at `2ea2d75`, without
 layout. Every failure is classified: a known native-dom gap, or a test that needs
 layout, navigation or a harness feature the runner lacks.
 

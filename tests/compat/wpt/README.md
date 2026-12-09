@@ -21,7 +21,7 @@ pnpm --filter @native-dom/bench wpt -- --update-pass-counts   # also records the
 
 The runner makes a sparse checkout of the pinned commit in `.cache/wpt`, with the selected folders, `resources/`, and the helper scripts tests load by absolute path. Each testharness.js test (`.html`, `.any.js` and `.window.js`) runs in its own child process: the test page becomes a DOM window, its properties are installed on the process's global as Vitest environments do, and the page's scripts run in that global in document order. Results come from testharness.js's completion callbacks. As in browsers' WPT runs, testharness.js times a file out itself after 10 s, and each subtest that had not finished counts as TIMEOUT by name. A file gets at most `--timeout` (10 s by default), so a file with a long `timeout` meta, which testharness.js gives 60 s, stops at the runner's own timeout instead; pass `--timeout=60000` to give it the full 60 s (measured on `d129bd7`, the 32 such files that time out added about 390 s to a 1500 s run for 6 subtests). The runner's timeout, 2 s past the harness's or `--timeout`, also stops a file whose harness never completes (an `explicit_timeout`, or a test that keeps the event loop busy), and names the unfinished subtests the harness registered. A process that crashes counts as a harness error for that file only.
 
-With 4 jobs on 4 cores, the full selection takes about 23 minutes for native-dom and 17 each for jsdom and happy-dom. `--dom` also takes `jsdom` and `happy-dom`, which run through the same runner. Neither has layout or navigation, so their numbers show what is reachable without them. happy-dom runs with its own script evaluation and file loading turned off, as the runner executes the scripts.
+With 4 jobs on 4 cores, the full selection takes about 27 minutes for native-dom (at `2ea2d75`) and 17 each for jsdom and happy-dom. `--dom` also takes `jsdom` and `happy-dom`, which run through the same runner. Neither has layout or navigation, so their numbers show what is reachable without them. happy-dom runs with its own script evaluation and file loading turned off, as the runner executes the scripts.
 
 `report.json` keeps per-folder and per-file totals and the first failures of each native-dom file. The run also writes every failure to `tmp/wpt-raw-report.json`, which `--reclassify` re-reads to apply manifest changes without running the tests. With `--report=<path>`, for example on a focused run, the raw failures go next to that report as `<name>.raw.json` instead, so the full run's file is kept.
 
@@ -44,9 +44,9 @@ A file that throws before it defines its tests reports one harness error. When s
 
 ## Results
 
-The latest full-manifest run (3,011 files, release binding without layout, at `52c1484`):
-native-dom passes 104,748 of 120,440 subtests (87.0%) with 0 unexpected failures. Two
-generated folders, `dom/ranges` and `selection`, hold about 74,600 of those subtests.
+The latest full-manifest run (3,011 files, release binding without layout, at `2ea2d75`):
+native-dom passes 111,043 of 126,684 subtests (87.7%) with 0 unexpected failures. Two
+generated folders, `dom/ranges` and `selection`, hold about 78,800 of those subtests.
 `report.json` mixes folders from different runs (see `AGENTS.md`), so take totals from a
 full run, not from the file.
 

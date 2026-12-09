@@ -46,19 +46,19 @@
       "category": "harness-limitation",
       "reason": "Drives input through testdriver.js, which a Node runner cannot provide.",
       "source": "test_driver\\.(click|send_keys|Actions|bless|action_sequence)|new test_driver\\.Actions",
-      "exceptMessage": "^(?![\\s\\S]*(contentWindow|contentDocument|iframe|test_driver|\\bf is not a function|callback\\.handleEvent))[\\s\\S]*(is not a function|is not a constructor|is not defined|did not throw|is not a valid selector|threw object [\\s\\S]* expected)"
+      "exceptMessage": "^(?![\\s\\S]*(contentWindow|contentDocument|iframe|frames\\[|test_driver|\\bf is not a function|callback\\.handleEvent))[\\s\\S]*(is not a function|is not a constructor|is not defined|did not throw|is not a valid selector|threw object [\\s\\S]* expected)"
     },
     {
       "category": "harness-limitation",
       "reason": "Uses focusgroup-utils.js, which moves focus with arrow keys through test_driver.send_keys; a Node runner cannot send them.",
       "source": "focusgroup-utils\\.js",
-      "exceptMessage": "^(?![\\s\\S]*(contentWindow|contentDocument|iframe|test_driver|\\bf is not a function|callback\\.handleEvent))[\\s\\S]*(is not a function|is not a constructor|is not defined|did not throw|is not a valid selector|threw object [\\s\\S]* expected)"
+      "exceptMessage": "^(?![\\s\\S]*(contentWindow|contentDocument|iframe|frames\\[|test_driver|\\bf is not a function|callback\\.handleEvent))[\\s\\S]*(is not a function|is not a constructor|is not defined|did not throw|is not a valid selector|threw object [\\s\\S]* expected)"
     },
     {
       "category": "needs-navigation",
       "reason": "Loads a nested or auxiliary browsing context (iframe, object, window.open, workers) or navigates, which native-dom does not do.",
       "source": "<iframe|<object|<embed|\\.contentWindow|\\.contentDocument|window\\.open\\(|srcdoc|location\\.(href|assign|replace|reload)|history\\.(back|forward|go|pushState)|new (Shared)?Worker\\(|createHTMLDocument\\(.*\\)\\.defaultView",
-      "exceptMessage": "^(?![\\s\\S]*(contentWindow|contentDocument|iframe|test_driver|\\bf is not a function|callback\\.handleEvent))[\\s\\S]*(is not a function|is not a constructor|is not defined|did not throw|is not a valid selector|threw object [\\s\\S]* expected)"
+      "exceptMessage": "^(?![\\s\\S]*(contentWindow|contentDocument|iframe|frames\\[|test_driver|\\bf is not a function|callback\\.handleEvent))[\\s\\S]*(is not a function|is not a constructor|is not defined|did not throw|is not a valid selector|threw object [\\s\\S]* expected)"
     },
     {
       "category": "needs-navigation",
@@ -69,7 +69,7 @@
       "category": "needs-layout",
       "reason": "Reads geometry or hit testing (getBoundingClientRect, offset*, client*, scroll*, elementFromPoint, observers), which needs layout native-dom does not do.",
       "source": "getBoundingClientRect|getClientRects|\\boffset(Width|Height|Top|Left)\\b|\\bclient(Width|Height|Top|Left)\\b|\\bscroll(Top|Left|Width|Height|By|To|IntoView)\\b|elementsFromPoint|elementFromPoint|caretPositionFromPoint|caretRangeFromPoint|IntersectionObserver|ResizeObserver",
-      "exceptMessage": "^(?![\\s\\S]*(contentWindow|contentDocument|iframe|test_driver|\\bf is not a function|callback\\.handleEvent))[\\s\\S]*(is not a function|is not a constructor|is not defined|did not throw|is not a valid selector|threw object [\\s\\S]* expected)"
+      "exceptMessage": "^(?![\\s\\S]*(contentWindow|contentDocument|iframe|frames\\[|test_driver|\\bf is not a function|callback\\.handleEvent))[\\s\\S]*(is not a function|is not a constructor|is not defined|did not throw|is not a valid selector|threw object [\\s\\S]* expected)"
     }
   ],
   "realGaps": [
