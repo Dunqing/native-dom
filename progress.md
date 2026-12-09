@@ -1017,3 +1017,4 @@
 - 2026-12-09 t526 landed 00b3f37 (relayout on option label changes; list-box width from option labels). contenteditable item not a bug (Chromium also stale). Umbraco.UI rtl symbol-expand failure on main -> t535.
 - 2026-12-09 t528 landed 67f9ceb (form.action/formAction/anchor URL parts and input.src resolve against <base>; empty href gives the base URL; empty-Text-node and cross-document cache fixes). Rare items to backlog.
 - 2026-12-09 t534 research done (wip/perf-2-t534): setupVM for Vitest's vm pools gives 0.39-0.49x wall with identical pass counts (Preact, VueUse) but 1.8-2.5x peak PSS (1.5-1.6x with vmMemoryLimit) and cross-realm identity hazards. Go/no-go awaits the user.
+- 2026-12-09 t530 landed c23f490 (frame restyles' transition/animation events fire a frame later, as Chromium; the inserted-element transition was fixed by t513's cc769b6). WPT EventListener-incumbent-global-1/-2 lost on main -> t536 (regression).
