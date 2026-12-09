@@ -1,0 +1,12 @@
+{
+  "id": "t520c",
+  "status": "landed",
+  "sha": "8578eee",
+  "summary": "Full WPT manifest on 2ea2d75 (release binding without layout, md5 da789175bb1bea989979063e79a6ea75, 4 jobs, 1646 s): 111,043/126,684 subtests (87.7%), 3,011 files, 0 unexpected after one classification fix. Before (record at 2ea2d75): 110,928 recorded passes; after: 111,043. Lost recorded passes: 0 in every folder (written without --allow-pass-drops). Gains +115: domparsing +108 (DOMParser-parseFromString-url{,-base,-pushstate,-base-pushstate}.html 9 -> 36 each, t513's iframe load), dom/nodes +3 (moveBefore/iframe-document-preserve 0 -> 2, Node-parentNode 4 -> 5), intersection-observer +3 (client-rect 0 -> 2, fixed-position-iframe-scroll 0 -> 1), named-access-on-the-window-object +1 (named-objects 5 -> 6); every other folder unchanged. Record changes: 308 files swap '(harness)' for named subtests (2ea2d75's named timeouts; 139 in html/interaction/focus, 54 forms, 33 intersection-observer), 51 count records gain names, 28 gain names; subtests 121,423 -> 126,684, of which dom/ranges +4,174 (all needs-navigation timeouts). The 36 unexpected (the four DOMParser-parseFromString-url* files x 9, 'frames[0].doParse is not a function': the iframe's src document, which defines doParse, is never loaded) now classify as needs-navigation: manifest.json's four source rules' 'goes through an iframe' exception gained frames\\[; reclassify moved exactly those 36 and nothing else; a reclassify against the new record exits 0. NodeList-static-length-getter-tampered-1/2/3 passed this run, records unchanged (1 each). README (root) and tests/compat/wpt/README.md updated to 2ea2d75's numbers (WPT README run time 23 -> 27 min). Checks: pnpm -w fmt, pnpm -w docs:links, packages/bench pnpm test (97/97), WPT record check (reclassify, 0 unexpected). Raw report, both report.json versions and logs on wip/perf-2-t520c (ea8003f). Deviation from the brief: recorded with the release binding WITHOUT layout, as tests/compat/wpt/README.md requires for the record (a layout binding would make later default runs show drops).",
+  "follow_ups": [],
+  "gotchas": [
+    "The t520c brief asked for a release --features layout binding, but pass-counts.json must come from the release binding without layout (build:native; tests/compat/wpt/README.md); `pnpm -w build` already leaves that binding.",
+    "Unexpected failures don't show in report.json's per-file entries as an 'unexpected' field; read failureCounts.unexpected (folder totals have 'unexpected')."
+  ],
+  "wip_branch": "wip/perf-2-t520c"
+}
