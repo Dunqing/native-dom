@@ -1,0 +1,11 @@
+{
+  "task": "t544",
+  "status": "cancelled",
+  "sha": null,
+  "gate": "not run",
+  "summary": "cancelled by the user before landing",
+  "notes": "Stopped during design, before any code change: no commits, so wip/perf-2-t544 was not pushed. Nothing landed on main. Open design question found while reading the code, for anyone who revisits this: pre-bundling @testing-library/dom gives a second instance whenever a wrapper is CommonJS under Node's conditions (likely @testing-library/react and @testing-library/vue: no exports field, CJS main). A nested 'wrapper > @testing-library/dom' entry only keeps one instance for ESM wrappers, which dependency-copies.ts inlines (@solidjs/testing-library, @testing-library/svelte). CJS wrappers would need the wrapper pre-bundled with its framework peers kept external, or the dom pre-bundle skipped. Not verified.",
+  "follow_ups": [],
+  "gotchas": [],
+  "wip_branch": null
+}
