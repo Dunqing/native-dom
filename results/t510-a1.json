@@ -1,0 +1,25 @@
+{
+  "task": "t510",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "5629cc6",
+  "commits": "5629cc6 on main (1 commit, base 17a8e0d)",
+  "wip_branch": "wip/perf-2-t510",
+  "gate": "Full AGENTS.md gate (incl. release:packages:pack and the layout build + layout tests) passed on adb361e (base 463dd8d). Rebased onto 17a8e0d (20 commits, none touching register-globals.ts, register.test.ts or runtime/README.md); rechecked with pnpm -w build, check, typecheck and the runtime, jest-environment and vitest package tests, all passing. No native-core or workspace config files touched.",
+  "summary": {
+    "a_unregister_without_register": "Fixed (real bug). Repro on main 463dd8d: register(); unregister(); unregister() left globalThis.setTimeout, Event and Blob undefined (URL, fetch intact). unregister() walked nativeDomGlobalNames and deleted every name it had no saved original for, and the first call cleared the saved originals. It now restores only what register() recorded, so a repeated call is a no-op. /code-review found that the state was module-local, so an unregister() from another module copy (vi.resetModules()) left the first copy's window installed; the state now lives on the global under Symbol.for(\"@native-dom/runtime:register\") as location's does, and unregister() deletes it.",
+    "b_viewport_globals": "Fixed (real bug). Repro on main: after setViewport({width:500,height:400,devicePixelRatio:2}) the window read 500,400,500,400,2 and the globals 1024,768,1024,768,1; resetWindow likewise not followed. register() now forwards window members whose values are primitive or null (innerWidth, innerHeight, outerWidth, outerHeight, devicePixelRatio, plus the undefined GLOBAL/root) through a get/set accessor to the window, the same rule as jest-environment's forward(); assignment goes through the window's [Replaceable] setter as on a browser global.",
+    "tests": "register.test.ts: three new tests (double unregister keeps Node's setTimeout/Event/Blob/URL/fetch; unregister from a ?copy import of the module undoes register(); viewport globals follow setViewport and resetWindow, assignment is [Replaceable]). Each failed before its fix and passes after.",
+    "behavior_checks": "happy-dom upstream on adb361e: exit 0, 5073/5463 pass, 390 expected-fail, no unexpected (same as t505). react-hook-form (Jest) native-dom: exit 0, 2006/2012 with its 6 known failures skipped.",
+    "review": "/code-review medium on the diff: 1 important (module-local state, fixed as above), 3 nits, 1 pre-existing. Skipped: GLOBAL/root now accessors (same as jest-environment, and on a browser the global is the window); a [Replaceable] assignment persists on the window across resetWindow (same under jest-environment; resetWindow is internal, register() users can't call it). Pre-existing, see follow-ups: descriptor restore."
+  },
+  "follow_ups": [
+    "Pre-existing, possible bug: unregister() restores a saved original as a plain writable data property, so a Node accessor global (navigator on Node 21+) comes back as a data property. Saving Object.getOwnPropertyDescriptor in recordOriginalGlobal would restore it exactly and also avoid running lazy getters (the undici load README line 75 and decision D8 of the t258 audit describe); revisit D8 before changing.",
+    "Possible bug, low: resetWindow doesn't delete own innerWidth/innerHeight values a [Replaceable] assignment left on a reused window (jest-environment and register() both forward assignments to the window), so a Vitest reuseWorkers run that assigns innerWidth in one file sees it in the next. Check whether the Vitest environment reuses windows that way."
+  ],
+  "gotchas": [
+    "A test can load a second instance of a runtime module in Vitest with a query suffix (await import(\"./register-globals.js?copy\")) plus @ts-expect-error.",
+    "pnpm -w compat:happy-dom:upstream rewrites tests/compat/happy-dom/upstream-report.json; restore it afterwards (as t505 noted).",
+    "Don't edit the tree while a background gate runs on it: restart the gate after the edits."
+  ]
+}
