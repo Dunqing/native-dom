@@ -201,3 +201,114 @@ jobs:
 
       - name: Package dry run
         run: vp pm pack --filter @native-dom/native-core -- --dry-run
+
+  # Tier 1 of docs/design/regression-ci.md: the measurement screen, the push's base against
+  # its head. Each side's build is cached by commit, so the base usually comes from the
+  # previous push's run (or the nightly setup budget's). Fails on a counter CHANGED by more
+  # than 2%; time rows never block.
+  screen:
+    name: Measurement screen
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      HEAD_SHA: ${{ github.sha }}
+      # The commit before the push; a new branch has none, so its parent is used.
+      BEFORE_SHA: ${{ github.event.before }}
+      CARGO_TARGET_DIR: ${{ github.workspace }}/target
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 2
+
+      - name: Base commit
+        id: base
+        run: |
+          base=
+          if [ -n "$BEFORE_SHA" ] && [ "$BEFORE_SHA" != 0000000000000000000000000000000000000000 ]; then
+            # A force push can leave the previous tip unreachable on the remote.
+            git fetch --no-tags --depth=1 origin "$BEFORE_SHA" && base=$BEFORE_SHA
+          fi
+          [ -n "$base" ] || base=$(git rev-parse HEAD^)
+          echo "sha=$base" >> "$GITHUB_OUTPUT"
+
+      - name: Setup Vite+
+        uses: voidzero-dev/setup-vp@v1
+        with:
+          node-version: 24
+          cache: true
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      # Shared with setup-budget.yml: both build sides with layout,alloc-counter, which
+      # the other jobs don't.
+      - name: Cache cargo
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+            ~/.napi-rs
+            target/
+          key: screen-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: screen-${{ runner.os }}-
+
+      # Keyed by side.ts too, so a change to how sides are built doesn't reuse old builds.
+      - name: Restore the base build
+        uses: actions/cache/restore@v5
+        with:
+          path: ${{ runner.temp }}/screen/artifacts/base
+          key: screen-side-${{ hashFiles('packages/bench/src/screen/side.ts') }}-${{ steps.base.outputs.sha }}
+
+      - name: Restore the head build
+        id: head-cache
+        uses: actions/cache/restore@v5
+        with:
+          path: ${{ runner.temp }}/screen/artifacts/head
+          key: screen-side-${{ hashFiles('packages/bench/src/screen/side.ts') }}-${{ github.sha }}
+
+      - name: Install dependencies
+        run: vp install --frozen-lockfile
+
+      - name: Prepare the sides
+        working-directory: packages/bench
+        env:
+          BASE_SHA: ${{ steps.base.outputs.sha }}
+        run: |
+          SIDES=$RUNNER_TEMP/screen
+          command -v pnpm >/dev/null || corepack enable pnpm
+          for side in base head; do
+            commit=$BASE_SHA; [ "$side" = head ] && commit=$HEAD_SHA
+            vp exec tsx src/screen/side.ts --commit="$commit" \
+              --dir="$SIDES/$side" --artifacts="$SIDES/artifacts/$side"
+          done
+          binding() { ls "$SIDES/$1"/packages/native-core/*.node; }
+          echo "SCREEN_SIDES=base=$SIDES/base@$(binding base),head=$SIDES/head@$(binding head)" >> "$GITHUB_ENV"
+
+      # The next push's base, and the nightly setup budget's head.
+      - name: Save the head build
+        if: steps.head-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: ${{ runner.temp }}/screen/artifacts/head
+          key: screen-side-${{ hashFiles('packages/bench/src/screen/side.ts') }}-${{ github.sha }}
+
+      - name: Screen
+        working-directory: packages/bench
+        run: >
+          vp exec tsx src/screen/run.ts
+          --sides="$SCREEN_SIDES" --runs=3 --fail-on-changed --threshold=2
+          --json="$RUNNER_TEMP/screen.json" --markdown="$RUNNER_TEMP/screen.md"
+
+      - name: Summary
+        if: always()
+        run: cat "$RUNNER_TEMP/screen.md" >> "$GITHUB_STEP_SUMMARY" || true
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: screen
+          path: ${{ runner.temp }}/screen.json
+          retention-days: 30

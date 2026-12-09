@@ -1,0 +1,146 @@
+name: Setup budget
+
+# The per-file environment cost of main against a fixed baseline commit
+# (benchmarks/setup-budget.json); docs/design/regression-ci.md, "Setup budget". The
+# screen in ci.yml compares each push with its parent and can't see creep spread over many
+# small commits; this compares with one commit that moves only on purpose. A run over
+# budget fails, and GitHub mails the failure.
+
+on:
+  schedule:
+    - cron: "37 2 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+env:
+  CARGO_INCREMENTAL: "0"
+  CARGO_TARGET_DIR: ${{ github.workspace }}/target
+
+jobs:
+  # A scheduled run follows CI's switch: while CI is disabled (as before a release), so is
+  # this. A manual run always runs.
+  gate:
+    name: CI enabled
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    outputs:
+      run: ${{ steps.state.outputs.run }}
+    steps:
+      - id: state
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          state=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml" --jq .state)
+          echo "CI is $state"
+          if [ "$EVENT" != schedule ] || [ "$state" = active ]; then run=true; else run=false; fi
+          echo "run=$run" >> "$GITHUB_OUTPUT"
+
+  budget:
+    name: Setup budget
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Baseline commit
+        id: baseline
+        run: |
+          sha=$(jq -r .baseline.commit benchmarks/setup-budget.json)
+          git fetch --no-tags --depth=1 origin "$sha"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
+      - name: Setup Vite+
+        uses: voidzero-dev/setup-vp@v1
+        with:
+          node-version: 24
+          cache: true
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      # The screen job's cache (ci.yml): the same features, so the same build.
+      - name: Cache cargo
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+            ~/.napi-rs
+            target/
+          key: screen-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: screen-${{ runner.os }}-
+
+      # Each night restores the baseline, which keeps its cache entry from being evicted.
+      - name: Restore the baseline build
+        id: baseline-cache
+        uses: actions/cache/restore@v5
+        with:
+          path: ${{ runner.temp }}/screen/artifacts/baseline
+          key: screen-side-${{ hashFiles('packages/bench/src/screen/side.ts') }}-${{ steps.baseline.outputs.sha }}
+
+      # Usually saved by the screen job of the push that made this commit.
+      - name: Restore the head build
+        id: head-cache
+        uses: actions/cache/restore@v5
+        with:
+          path: ${{ runner.temp }}/screen/artifacts/head
+          key: screen-side-${{ hashFiles('packages/bench/src/screen/side.ts') }}-${{ github.sha }}
+
+      - name: Install dependencies
+        run: vp install --frozen-lockfile
+
+      - name: Prepare the sides
+        working-directory: packages/bench
+        env:
+          BASELINE_SHA: ${{ steps.baseline.outputs.sha }}
+        run: |
+          SIDES=$RUNNER_TEMP/screen
+          command -v pnpm >/dev/null || corepack enable pnpm
+          for side in baseline head; do
+            commit=$BASELINE_SHA; [ "$side" = head ] && commit=$GITHUB_SHA
+            vp exec tsx src/screen/side.ts --commit="$commit" \
+              --dir="$SIDES/$side" --artifacts="$SIDES/artifacts/$side"
+          done
+
+      - name: Save the baseline build
+        if: steps.baseline-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: ${{ runner.temp }}/screen/artifacts/baseline
+          key: screen-side-${{ hashFiles('packages/bench/src/screen/side.ts') }}-${{ steps.baseline.outputs.sha }}
+
+      - name: Save the head build
+        if: steps.head-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: ${{ runner.temp }}/screen/artifacts/head
+          key: screen-side-${{ hashFiles('packages/bench/src/screen/side.ts') }}-${{ github.sha }}
+
+      - name: Budget
+        working-directory: packages/bench
+        run: >
+          vp exec tsx src/screen/budget.ts
+          --baseline="$RUNNER_TEMP/screen/baseline" --head="$RUNNER_TEMP/screen/head"
+          --json="$RUNNER_TEMP/setup-budget.json" --markdown="$RUNNER_TEMP/setup-budget.md"
+
+      - name: Summary
+        if: always()
+        run: cat "$RUNNER_TEMP/setup-budget.md" >> "$GITHUB_STEP_SUMMARY" || true
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: setup-budget
+          path: ${{ runner.temp }}/setup-budget.json
+          retention-days: 90

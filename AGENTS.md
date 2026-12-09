@@ -115,6 +115,11 @@ Screen a change before timing it: `pnpm --filter @native-dom/bench screen` compa
 allocation and retention counters across two checkouts in under a minute (see "Measurement
 screen" in `docs/design/performance.md`). Time a change only when the screen can't see it:
 time changes under about 20% with no allocation change.
+The screen also runs in CI on every push to `main` and fails on a counter CHANGED by more
+than 2%; a change that moves one on purpose says so in its commit message. For per-file
+environment cost (a worker's import and `setup()`), `pnpm --filter @native-dom/bench
+bench:load` times sides with the code cache warm; the nightly setup budget runs it against
+the baseline in `benchmarks/setup-budget.json` (see `docs/design/regression-ci.md`).
 
 Reuse one Cargo target dir within a container: a release rebuild after a one-commit
 native change takes about 29 s, against about 140 s cold (measured on `c22bae0`). sccache isn't worth it here

@@ -1,7 +1,9 @@
 # Regression CI: three tiers
 
-Status (2026-12-09): tier 1 and tier 2 are drafted, not enabled (see "Enabling"). The
-harness parts they use are on `main`. The thresholds proposed below for the screen, paired
+Status (2026-12-09): tier 1's `screen` job is in `ci.yml` and runs on every push once CI
+is enabled again; CI is disabled for the paused release (see "Enabling"). The nightly
+setup budget (`setup-budget.yml`, below) checks per-file environment cost against a fixed
+baseline. Tier 2 is drafted, not enabled. The harness parts they use are on `main`. The thresholds proposed below for the screen, paired
 timing and memory budgets are adopted (see "Adopted thresholds"); the user left the choice
 to the coordinator of the ecosystem-harness sessions, which adopted them as proposed. Calibration numbers below were measured on
 `0c51efb` in a Claude Code cloud container (4 vCPU, 15 GiB).
@@ -16,6 +18,7 @@ paired, controlled measurement can resolve it.
 | ---- | -------------------------- | -------------------------------------- | -------------- | ------------------------------------ |
 | 1    | every push to `main`       | native-dom CI (`screen` job, CodSpeed) | about 5-10 min | a counter CHANGED past the threshold |
 | 2    | nightly                    | monitor-native-dom (matrix workflow)   | about 15 min   | nothing; alerts                      |
+| 2    | nightly                    | native-dom (`setup-budget.yml`)        | about 5-10 min | nothing; alerts                      |
 | 3    | weekly or before a release | a quiet machine, by hand               | hours          | nothing; recalibrates the budgets    |
 
 ## Tier 1: every push
@@ -26,8 +29,10 @@ Two jobs, both on push to `main`:
   or the parent for a new branch) against its head, with `--fail-on-changed`. Each side is
   built by `screen:side` (`packages/bench/src/screen/side.ts`): a detached worktree, a
   release binding with `layout,alloc-counter`, and the runtime, Vitest and Jest packages.
-  The built files are cached by commit (`screen-side-<sha>`), and each run saves its head,
-  so the next push finds its base in the cache and builds only its head. Both sides are
+  The built files are cached by commit (`screen-side-<side.ts hash>-<sha>`), and each run
+  saves its head, so the next push finds its base in the cache and builds only its head.
+  Cargo's registry and target directory are cached too (`screen-<Cargo.lock hash>`,
+  shared with the setup budget). Both sides are
   built the same way, so a difference in build flags can't show up as a change. The probes
   and their counters are in `performance.md`, "Measurement screen".
 - **CodSpeed** (`codspeed.yml`, already running): instruction counts of the microbenchmarks
@@ -58,7 +63,9 @@ Adopted: block on a counter row CHANGED by more than **2%** (`--threshold=2`, th
 with `--runs=3`. On the A/A, no counter got within the CHANGED rule, and only the one
 noisy counter (which the spread rule excludes) went past 2%. Revisit after the first
 weeks of CI runs. If a counter flakes on the runners, exclude it with `--ignore`
-rather than raising the threshold for all of them.
+rather than raising the threshold for all of them. No counter is ignored yet: the job's
+steps, run in the container on `50c5d3e` before enabling it, passed both on 2933998 →
+50c5d3e and on an A/A of two builds of 50c5d3e, with no counter CHANGED.
 
 ### Cost
 
@@ -67,6 +74,10 @@ and 45 s with them cached, and the screen itself takes about 35 s at `--runs=3`.
 the Cargo cache and the base from the cache, a push pays one side's build plus install
 and the screen: about 3-5 min locally, and 5-10 min on a standard runner. A cache miss on
 the base (the first push, or a push after the cache was evicted) adds one more build.
+Re-measured on `50c5d3e` (4 vCPU): a cold side 132 s with install, a side with Cargo warm
+38 s, a side restored from its cached build 1.4 s, the screen 29 s. While the repository
+is private its runners have 2 vCPU, so builds take up to twice as long; a push still fits
+in about 5-10 min with the caches, and the job times out at 25.
 
 ## Tier 2: nightly
 
@@ -187,6 +198,75 @@ On public repositories standard runners are free (4 vCPU, 16 GB). One nightly ru
 wall when the matrix runs in parallel (20 concurrent jobs on the free plan). Paired timing
 adds 3 runs per round to the fast suites' jobs, which stay under 15 min.
 
+## Setup budget: nightly, against a fixed baseline
+
+Tier 1 compares each push with its parent, so it can't see creep spread over many
+commits: perf-board task t516 found the per-file environment cost (what a Vitest worker
+pays to import `@native-dom/vitest` and run `environment.setup()`) grew from 40 to 49 ms
+over about 500 commits, no step of them large. The setup budget compares `main` every
+night with one baseline commit that moves only on purpose.
+
+It runs in native-dom (`.github/workflows/setup-budget.yml`, schedule plus
+`workflow_dispatch`), not in monitor-native-dom's nightly: it needs nothing but native-dom
+and its cached side builds, so it doesn't wait for native-dom to be public. A scheduled run
+skips itself while `ci.yml` is disabled, so turning CI back on before a release turns it
+on too; a manual run always runs.
+
+**What it runs** (`pnpm --filter @native-dom/bench screen:budget`, `packages/bench/src/screen/budget.ts`):
+both sides built by `screen:side` (the baseline's build is cached and restored every
+night, so it isn't evicted; the head's usually comes from its push's screen job), then:
+
+- the screen's `import-runtime` and `env-setup` probes, `--runs=3`: JS bytes allocated and
+  retained by loading the runtime, and by setup and teardown (first file and per file);
+- the load bench (`pnpm --filter @native-dom/bench bench:load`, `src/screen/load.ts`,
+  t516's method): a fresh worker thread per sample with Vitest 5's worker `execArgv`, so
+  the runtime's code cache hits as in a Vitest run, timing the import plus `setup()` with
+  a browser-mode project's options and with none (Node mode). After a warm-up per side,
+  100 rounds interleave the baseline, the head and the baseline again as an A/A control,
+  in a rotating order. Medians per side.
+
+**Alerts:** the run fails, and GitHub mails the failure, when
+
+- per-file load, in browser or Node mode, is more than **5%** over the baseline's and further
+  over it than the A/A control is from it, or
+- a bytes counter of those probes is more than **10%** over the baseline's. Time rows of the
+  probes aren't checked; they vary 15-130% between processes.
+
+The job summary lists every check. On a failure, find the commits with `screen` between the
+baseline and `main`, and fix them or move the baseline.
+
+**Baseline:** `benchmarks/setup-budget.json` names the commit, the date and the reason, with
+the thresholds. It is `50c5d3e` (t533, which cut per-file load to 51.8 ms in browser mode
+and 49.7 ms in Node mode with t516's script). To move it, change the file in a commit of
+its own whose message gives the reason (a feature that costs setup time on purpose, or a
+saving to lock in) and the load bench numbers of the old and new baselines. The workflow
+builds the new baseline once, then restores it from the cache.
+
+**Calibration** (on `50c5d3e`, 4-vCPU container, release `layout,alloc-counter` builds by
+`screen:side`, two separate builds of the commit as A/A):
+
+- Load bench A/A, 6 runs of 60 rounds: browser +1.3, +0.3, -0.9, +0.5, +0.5, +0.8%;
+  Node -1.8, -0.8, +0.1, +0.3, -0.5, +0.1%. The largest, 1.8%, is well inside 5%. Medians
+  were 38-40 ms in this container (t533's 51.8 ms came from another machine state and a
+  Vitest 5.0 install; only same-run ratios compare).
+- Screen A/A, 5 runs: every bytes counter within 0.25% (retained bytes identical).
+- Positive controls on one side's runtime `dist/index.js`: a 1.2 ms busy loop at load
+  showed +5.3% browser (flagged) and +4.9% Node (not flagged); a 2.5 ms loop +9.2% and
+  +8.7% (both flagged); 12,000 retained objects at load flagged `import-runtime`
+  allocated +17.7% and retained +19.9% (and load +6%). The A/A controls in those runs
+  stayed within 1.4%.
+
+5% is the smallest step this resolves reliably in the container. Shared runners are
+noisier; the in-run A/A guards against a noisy night, and the first weeks of runs
+re-check the A/A spread. If runner A/A medians reach 3%, raise the rounds before the
+threshold.
+
+**Cost:** `screen:budget` takes about 30 s with 60 rounds and about 45 s with 100. With the
+cached builds and Cargo cache, a night is setup, install and the budget, about 5 min;
+building the head when its push had no screen run adds about 1-2 min, and a cold baseline
+(the first night, or after the baseline moves) one more build. About 5-10 min a night on a
+2-vCPU runner, within the 15 min it was given.
+
 ## Adopted thresholds
 
 Adopted on 2026-12-09, as proposed above:
@@ -197,6 +277,8 @@ Adopted on 2026-12-09, as proposed above:
 - **Paired timing:** a suite alerts on a median slowdown over 10% that is outside every
   round's A/A and slower in every round, and only suites of about 8 s or more are timed.
 - **Memory budgets:** about 15% over the first week's nightly maximum, set after that week.
+- **Setup budget:** per-file load more than 5% over the fixed baseline (and past the in-run
+  A/A), or a setup bytes counter more than 10% over it.
 
 Each is revisited with the data its section names: the first weeks of CI runs for the
 screen, the first week of nightly runs for paired timing and memory.
@@ -218,12 +300,15 @@ else running), not automated:
 
 ## Enabling
 
-Nothing here runs yet. What each tier needs:
+Actions is enabled for the repository, but `ci.yml` and `codspeed.yml` were disabled by
+hand (state `disabled_manually`) while the release is paused. What each tier needs:
 
-- **Tier 1:** native-dom's CI turned back on (Actions enabled for the repository), and the
-  `screen` job from branch `wip/regression-ci` merged into `ci.yml`. It needs no secret:
-  the cache is the repository's. Its first push builds both sides (no cached base); after
-  that the base comes from the cache. CodSpeed already runs when CI does.
+- **Tier 1:** the `screen` job is in `ci.yml`; it runs once CI is enabled again. It needs
+  no secret: the cache is the repository's. Its first push builds both sides (no cached
+  base); after that the base comes from the cache. CodSpeed runs when its workflow is
+  enabled.
+- **Setup budget:** `setup-budget.yml` is on `main`; scheduled runs start when `ci.yml` is
+  enabled, and `workflow_dispatch` runs it any time.
 - **Tier 2:** native-dom public (decision 6 in `ecosystem-harness.md`: the workflow can't
   check out a private native-dom without a token, and public runs would publish builds
   first), then `nightly.yml` from monitor-native-dom's `wip/nightly` merged to its `main`.
