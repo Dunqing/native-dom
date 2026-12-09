@@ -1,10 +1,12 @@
 {
   "id": "t520a",
-  "status": "todo",
-  "attempts": 0,
+  "status": "running",
+  "attempts": 1,
   "depends_on": [],
   "files": [
     "README.md 'Test environments' section"
   ],
-  "brief": "Part (a)+(b) of t520: every Node-mode real-world suite with setups, own cost, wall time and peak PSS for native-dom vs happy-dom vs jsdom (bench:real:raw --compare --runs=3 --warmup=1, bench:real:guard, bench:real:paired/--shard where they help), plus 134257f vs 2ea2d75 for native-dom as an internal regression check (results only, not README). Update README 'Test environments' with own cost AND wall time ratios and peak PSS, measured on 2ea2d75. Report against the reference criteria in t520's brief. Pinned commit: 2ea2d75 (build it, release --features layout binding; name commit and binding md5 with every number). Rules from tasks/t520.json (read it whole): default isolation only, equal Vitest settings across sides, A/A control, numbers not a gate, README names no earlier version. Push raw data to wip/perf-2-<task id>. Land the README change on main yourself (rebase; docs gate: pnpm -w fmt and pnpm -w docs:links); commit as Dunqing."
+  "brief": "Part (a)+(b) of t520: every Node-mode real-world suite with setups, own cost, wall time and peak PSS for native-dom vs happy-dom vs jsdom (bench:real:raw --compare --runs=3 --warmup=1, bench:real:guard, bench:real:paired/--shard where they help), plus 134257f vs 2ea2d75 for native-dom as an internal regression check (results only, not README). Update README 'Test environments' with own cost AND wall time ratios and peak PSS, measured on 2ea2d75. Report against the reference criteria in t520's brief. Pinned commit: 2ea2d75 (build it, release --features layout binding; name commit and binding md5 with every number). Rules from tasks/t520.json (read it whole): default isolation only, equal Vitest settings across sides, A/A control, numbers not a gate, README names no earlier version. Push raw data to wip/perf-2-<task id>. Land the README change on main yourself (rebase; docs gate: pnpm -w fmt and pnpm -w docs:links); commit as Dunqing.",
+  "session": "session_018ogydb3AAtCsr2ua7qpbLU",
+  "wip_branch": "wip/perf-2-t520a"
 }
