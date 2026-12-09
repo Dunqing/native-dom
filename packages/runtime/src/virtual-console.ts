@@ -162,7 +162,7 @@ export class VirtualConsole {
     }
     this.#print(VirtualConsoleLogTypeEnum.assert, VirtualConsoleLogLevelEnum.error, [
       "Assertion failed:",
-      ...(message ? [message, ...args] : args)
+      ...messageArgs(message, args)
     ]);
   }
 
@@ -306,12 +306,11 @@ export class VirtualConsole {
       parent: this.#groups.at(-1) ?? null
     };
     this.#groups.push(group);
-    this.#printer.print({
-      group,
-      level: VirtualConsoleLogLevelEnum.log,
-      message: [label],
-      type: collapsed ? VirtualConsoleLogTypeEnum.groupCollapsed : VirtualConsoleLogTypeEnum.group
-    });
+    this.#print(
+      collapsed ? VirtualConsoleLogTypeEnum.groupCollapsed : VirtualConsoleLogTypeEnum.group,
+      VirtualConsoleLogLevelEnum.log,
+      [label]
+    );
   }
 
   #print(
@@ -333,10 +332,10 @@ function messageArgs(message: unknown, args: unknown[]): unknown[] {
 }
 
 function stringifyVirtualConsoleEntry(entry: VirtualConsoleLogEntry): string {
-  if (isCollapsed(entry)) {
+  const indent = groupIndent(entry);
+  if (indent === null) {
     return "";
   }
-  const indent = groupIndent(entry);
   let output = indent;
   for (const part of entry.message) {
     output += output !== "" && output !== indent ? " " : "";
@@ -358,21 +357,10 @@ function stringifyVirtualConsoleEntry(entry: VirtualConsoleLogEntry): string {
   return `${output}\n`;
 }
 
-function groupIndent(entry: VirtualConsoleLogEntry): string {
+/** The entry's indent, two spaces per enclosing group, or null inside a collapsed group. */
+function groupIndent(entry: VirtualConsoleLogEntry): string | null {
   let indent = "";
-  let group =
-    entry.type === VirtualConsoleLogTypeEnum.group ||
-    entry.type === VirtualConsoleLogTypeEnum.groupCollapsed
-      ? entry.group?.parent
-      : entry.group;
-  while (group) {
-    indent += "  ";
-    group = group.parent;
-  }
-  return indent;
-}
-
-function isCollapsed(entry: VirtualConsoleLogEntry): boolean {
+  // A group's own entry sits outside it.
   let group =
     entry.type === VirtualConsoleLogTypeEnum.group ||
     entry.type === VirtualConsoleLogTypeEnum.groupCollapsed
@@ -380,11 +368,12 @@ function isCollapsed(entry: VirtualConsoleLogEntry): boolean {
       : entry.group;
   while (group) {
     if (group.collapsed) {
-      return true;
+      return null;
     }
+    indent += "  ";
     group = group.parent;
   }
-  return false;
+  return indent;
 }
 
 function iconForEntry(entry: VirtualConsoleLogEntry): string {

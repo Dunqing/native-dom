@@ -12,32 +12,12 @@ export interface RuntimeStatsSnapshot {
   };
 }
 
-interface MutableRuntimeStats {
-  enabled: boolean;
-  nativeCalls: Record<string, number>;
-  operations: Record<string, number>;
-  wrappers: {
-    created: number;
-    cacheHits: number;
-    documentHits: number;
-    byKind: Record<string, number>;
-  };
-}
-
-export const runtimeStats: MutableRuntimeStats = createRuntimeStats(false);
+export const runtimeStats: RuntimeStatsSnapshot = createRuntimeStats(false);
 
 const nativeDocumentProxyCache = new WeakMap<object, NativeDocumentBinding>();
 
 export function resetRuntimeStats(enabled = true): RuntimeStatsSnapshot {
-  runtimeStats.enabled = enabled;
-  runtimeStats.nativeCalls = emptyCounterMap();
-  runtimeStats.operations = emptyCounterMap();
-  runtimeStats.wrappers = {
-    created: 0,
-    cacheHits: 0,
-    documentHits: 0,
-    byKind: emptyCounterMap()
-  };
+  Object.assign(runtimeStats, createRuntimeStats(enabled));
   return getRuntimeStats();
 }
 
@@ -86,7 +66,7 @@ export function prepareNativeDocument(native: NativeDocumentBinding): NativeDocu
   return runtimeStats.enabled ? instrumentNativeDocument(native) : native;
 }
 
-function createRuntimeStats(enabled: boolean): MutableRuntimeStats {
+function createRuntimeStats(enabled: boolean): RuntimeStatsSnapshot {
   return {
     enabled,
     nativeCalls: emptyCounterMap(),
