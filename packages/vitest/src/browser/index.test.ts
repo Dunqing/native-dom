@@ -11,6 +11,7 @@ import { bindingHasLayout, checkBrowserLayout, checkLayoutBinding } from "./layo
 import { resetOwnModules, type RunnerModule } from "./reuse.js";
 import {
   checkVitestVersions,
+  fetchEntriesAhead,
   keepProjectEnvironment,
   refreshWarmModulesAfterEntry,
   resolveVitestDist,
@@ -127,7 +128,7 @@ describe("nativeDomBrowser()", () => {
     );
   });
 
-  it("puts its setup file first and keeps the project's settings", () => {
+  it("puts its setup files first and keeps the project's settings", () => {
     const test = configured({
       setupFiles: "./setup.ts",
       pool: "forks",
@@ -138,9 +139,10 @@ describe("nativeDomBrowser()", () => {
       server: { deps: { inline: ["my-lib"] } },
       deps: { optimizer: { client: { enabled: false, include: ["dep"] } } }
     });
-    expect(test.setupFiles).toHaveLength(2);
-    expect(test.setupFiles[0]).toMatch(/setup\.(ts|js)$/);
-    expect(test.setupFiles[1]).toBe("./setup.ts");
+    expect(test.setupFiles).toHaveLength(3);
+    expect(test.setupFiles[0]).toMatch(/fetch-ahead\.(ts|js)$/);
+    expect(test.setupFiles[1]).toMatch(/setup\.(ts|js)$/);
+    expect(test.setupFiles[2]).toBe("./setup.ts");
     expect(test.pool).toBe("forks");
     expect(test.testTimeout).toBe(1000);
     expect(test.hookTimeout).toBe(2000);
@@ -512,6 +514,7 @@ describe("nativeDomBrowser() with reused workers", () => {
     expect(test.setupFiles.map((file: string) => basename(file))).toEqual([
       expect.stringMatching(/^reuse\.(ts|js)$/),
       expect.stringMatching(/^reset\.(ts|js)$/),
+      expect.stringMatching(/^fetch-ahead\.(ts|js)$/),
       expect.stringMatching(/^setup\.(ts|js)$/),
       "setup.ts",
       expect.stringMatching(/^testing-library-cleanup\.(ts|js)$/)
@@ -535,6 +538,7 @@ describe("nativeDomBrowser() with reused workers", () => {
   it("leaves a project without reused workers as it was", async () => {
     const test = await configuredWith([nativeDomBrowser(), nativeDom({ youngGeneration: false })]);
     expect(test.setupFiles.map((file: string) => basename(file))).toEqual([
+      expect.stringMatching(/^fetch-ahead\.(ts|js)$/),
       expect.stringMatching(/^setup\.(ts|js)$/)
     ]);
     const inline = test.server.deps.inline.map(String);
@@ -711,6 +715,160 @@ describe("refreshWarmModulesAfterEntry()", () => {
       "warm client /test/a.test.ts",
       "warm client /test/b.test.ts"
     ]);
+  });
+
+  // A server whose modules import each other as Vite's SSR transform writes it; it answers
+  // each fetch when the test lets it (release()), and logs what it was asked.
+  function moduleServer(graph: Record<string, string[]>, failing = new Set<string>()) {
+    const calls: string[] = [];
+    const pending: (() => void)[] = [];
+    const code = (id: string) =>
+      (graph[id] ?? [])
+        .map(
+          (dep, i) =>
+            `const __vite_ssr_import_${i}__ = await __vite_ssr_import__(${JSON.stringify(dep)}, {importedNames:["x"]});`
+        )
+        .concat('const later = () => __vite_ssr_dynamic_import__("/src/lazy.ts");')
+        .join("\n");
+    const rpc = {
+      fetch: (id: string, importer: string | undefined, _environment: string, options?: any) => {
+        calls.push(`fetch ${id} ${importer ?? "-"}${options?.cached ? " cached" : ""}`);
+        return new Promise<any>((resolve, reject) =>
+          pending.push(() =>
+            failing.has(id)
+              ? reject(new Error(`failed ${id} from ${importer}`))
+              : resolve({
+                  code: code(id),
+                  file: `/p${id}`,
+                  id: `/p${id}`,
+                  url: id,
+                  invalidate: true
+                })
+          )
+        );
+      },
+      resolve: async (id: string, importer: string | undefined, _environment: string) => {
+        calls.push(`resolve ${id} ${importer ?? "-"}`);
+        return { id, file: id, url: id.replace(/^\/p/, "") };
+      },
+      fetchWarmModules: async (..._args: unknown[]) => ({
+        "/src/warm.ts": { externalize: "file:///p/src/warm.ts", type: "module" }
+      })
+    };
+    // Answers every fetch asked so far, and those they lead to, until none is left.
+    const release = async () => {
+      for (let i = 0; i < 50; i++) {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        pending.splice(0).forEach((answer) => answer());
+      }
+    };
+    return { calls, rpc, release };
+  }
+
+  it("fetches a module's static imports at once and answers the runner's fetch with them", async () => {
+    const server = moduleServer({
+      "/test/a.test.ts": ["/src/a.ts", "/src/b.ts", "/src/warm.ts", "node:fs", "vitest"],
+      "/src/a.ts": ["/src/c.ts", "/src/b.ts", "react"],
+      "/src/b.ts": ["/src/c.ts"]
+    });
+    const state = { rpc: server.rpc, ctx: { files: [{ filepath: "/p/test/a.test.ts" }] } };
+    refreshWarmModulesAfterEntry(state);
+    const entry = state.rpc.fetch("/test/a.test.ts", undefined, "client", { cached: false });
+    await server.release();
+    await entry;
+    // The entry's imports, in parallel, and theirs as each arrives; each module once, and
+    // neither the module in the snapshot nor what the runner answers itself.
+    expect(server.calls).toEqual([
+      "fetch /test/a.test.ts -",
+      "fetch /src/a.ts /p/test/a.test.ts",
+      "fetch /src/b.ts /p/test/a.test.ts",
+      "fetch /src/c.ts /p/src/a.ts",
+      "fetch react /p/src/a.ts"
+    ]);
+    const a = await state.rpc.fetch("/src/a.ts", "/p/test/a.test.ts", "client", { cached: false });
+    expect(a.id).toBe("/p/src/a.ts");
+    // Another importer of a `/` URL gets the same module; a bare specifier is resolved from
+    // its importer, so only that importer's request answers it.
+    await state.rpc.fetch("/src/c.ts", "/p/src/b.ts", "client", { cached: false });
+    await state.rpc.fetch("react", "/p/src/a.ts", "client", { cached: false });
+    expect(server.calls).toHaveLength(5);
+    const other = state.rpc.fetch("react", "/p/src/b.ts", "client", { cached: false });
+    // Asked for again (a reused module's importActual), or with `cached`: the server answers.
+    const again = state.rpc.fetch("/src/a.ts", "/p/test/a.test.ts", "client", { cached: false });
+    const cached = state.rpc.fetch("/src/b.ts", "/p/test/a.test.ts", "client", { cached: true });
+    await server.release();
+    await Promise.all([other, again, cached]);
+    expect(server.calls.slice(5)).toEqual([
+      "fetch react /p/src/b.ts",
+      "fetch /src/a.ts /p/test/a.test.ts",
+      "fetch /src/b.ts /p/test/a.test.ts cached"
+    ]);
+  });
+
+  it("fetches a module whose request ahead failed again, with the runner's arguments", async () => {
+    const server = moduleServer(
+      { "/test/a.test.ts": ["/src/a.ts"], "/src/b.ts": ["/src/a.ts"] },
+      new Set(["/src/a.ts"])
+    );
+    const state = { rpc: server.rpc, ctx: { files: [{ filepath: "/p/test/a.test.ts" }] } };
+    refreshWarmModulesAfterEntry(state);
+    const entry = state.rpc.fetch("/test/a.test.ts", undefined, "client");
+    await server.release();
+    await entry;
+    const fetched = state.rpc.fetch("/src/a.ts", "/p/src/b.ts", "client", { cached: false });
+    const failure = expect(fetched).rejects.toThrow("failed /src/a.ts from /p/src/b.ts");
+    await server.release();
+    await failure;
+    expect(server.calls).toEqual([
+      "fetch /test/a.test.ts -",
+      "fetch /src/a.ts /p/test/a.test.ts",
+      "fetch /src/a.ts /p/src/b.ts"
+    ]);
+  });
+
+  it("starts the later setup files and the test file as the runner imports them", async () => {
+    const server = moduleServer({ "/test/a.test.ts": ["/src/a.ts"] });
+    const state = {
+      rpc: server.rpc,
+      ctx: { files: [{ filepath: "/p/test/a.test.ts" }] },
+      config: { setupFiles: ["/p/reuse.js", "/p/fetch-ahead.js", "/p/setup.js", "/p/own.ts"] },
+      environment: { name: "native-dom", viteEnvironment: "client" }
+    };
+    refreshWarmModulesAfterEntry(state);
+    // Already fetched and evaluated by the runner before the test file's entry arrives.
+    await Promise.all([
+      state.rpc.fetch("/src/a.ts", "/p/setup.js", "client", { cached: false }),
+      server.release()
+    ]);
+    server.calls.length = 0;
+    // As fileURLToPath() gives it on Windows, where Vitest's setupFiles have forward slashes.
+    fetchEntriesAhead("\\p\\fetch-ahead.js", state);
+    await server.release();
+    expect(server.calls).toEqual([
+      "resolve /p/setup.js -",
+      "resolve /p/own.ts -",
+      "resolve /p/test/a.test.ts -",
+      "fetch /setup.js -",
+      "fetch /own.ts -",
+      "fetch /test/a.test.ts -"
+    ]);
+    // The runner's own resolve and fetch of each get those answers.
+    for (const file of ["/p/setup.js", "/p/own.ts", "/p/test/a.test.ts"]) {
+      const { url } = await state.rpc.resolve(file, undefined, "client");
+      await state.rpc.fetch(url, undefined, "client", { cached: false });
+    }
+    expect(server.calls).toHaveLength(6);
+    // A worker running several files (reused workers) starts none of them.
+    const several = moduleServer({});
+    const reused = {
+      ...state,
+      rpc: several.rpc,
+      ctx: { files: [...state.ctx.files, ...state.ctx.files] }
+    };
+    refreshWarmModulesAfterEntry(reused);
+    fetchEntriesAhead("/p/fetch-ahead.js", reused);
+    await several.release();
+    expect(several.calls).toEqual([]);
   });
 
   it("wraps the rpc once and forwards its other calls", () => {

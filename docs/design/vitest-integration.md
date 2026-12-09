@@ -123,14 +123,37 @@ say which of them native-dom sets, which it recommends, and which are upstream's
   `data/2026-12-03-t265/` on the research branch). Remove it if Vitest stops retaining the
   whole file (upstream issue: TODO, not filed yet).
 
-- The browser path's setup file asks Vitest's server for its warm-modules snapshot
-  (`fetchWarmModules`, vitest#10708) again once the test file's entry has been fetched, and
-  answers later dependency fetches from it (t197, wrapping the worker state's `rpc.fetch`).
-  Vitest requests the snapshot at the first dependency fetch, which comes from the setup files,
-  so it covers only their graph. base-ui-solid browser mode: fetch wait 89 → 30 ms/file, wall
-  −4.6%. The Node path has no workaround: a suite whose own setup files import local code pays
-  the cost under any environment (n8n, jsdom-style: fixing it saved 10-12% of wall time).
-  Remove it once Vitest requests the snapshot after the test file's entry (upstream
+- The browser path fetches a test file's modules ahead of Vitest's module runner (t197, t537;
+  `refreshWarmModulesAfterEntry()` in `browser/vitest-internals.ts` wraps the worker state's
+  `rpc`). The runner fetches a module, evaluates it and only then fetches its first import, so
+  each module it doesn't have is one round trip to Vitest's main process after the other.
+  - Every module the server returns as code has its static imports (`__vite_ssr_import__`)
+    fetched at once, in parallel; the runner's own fetch of one is answered with that request.
+  - A first setup file, `browser/fetch-ahead.ts`, resolves and fetches the later setup files
+    and the test file as soon as it runs, so the server's transform of the test file overlaps
+    the setup files instead of following them. Vitest's vm pools prewarm the same graph during
+    environment setup (`prewarmModuleGraph`); the threads pool doesn't. The environment can't
+    start it: a worker sets up its environment before it is told its test file.
+  - Once the test file has been fetched, the warm-modules snapshot (`fetchWarmModules`,
+    vitest#10708) is requested again and answers later fetches. Vitest requests it at the first
+    dependency fetch, which comes from the setup files, so it covers only their graph. It holds
+    only modules on disk (the fs module cache, off by default) and externals: Preact's holds
+    nothing it can use.
+
+  Preact browser mode (release `--features layout` binding, warmup + 6 interleaved rounds with
+  an A/A install): on main 251ebfe, fetch wait 80.4 → 49.7 ms per file (A/A 80.5), wall 13.68 →
+  13.37 s (A/A 13.93 s), Chromium/native 0.811 → 0.830; on main c23f490, fetch wait 89.5 →
+  55.7 ms, wall 15.71 → 14.92 s (A/A 16.28 s), faster in all 6 paired rounds.
+  base-ui-solid: fetch wait 48.5 → 40.5 ms per file (A/A 50.7), wall within the run's spread
+  (3 rounds). The snapshot alone took base-ui-solid's fetch wait from 89 to 30 ms per file,
+  wall −4.6% (bdd7af5). Peak PSS within the A/A spread on both. Data on the
+  `wip/perf-2-t537` branch. A module fetched ahead that the runner never asks for (mocked by a
+  module other than its importer, or after an import that threw) costs the server the
+  transforms of it and the static imports under it, which the runner would have skipped.
+
+  The Node path has no workaround: a suite whose own setup files import local code pays the
+  snapshot's cost under any environment (n8n, jsdom-style: fixing it saved 10-12% of wall time).
+  Remove the snapshot request once Vitest makes it after the test file's entry (upstream
   issue: drafted, to file once native-dom is public; reproduction
   https://stackblitz.com/edit/xwadyg6h; draft, prototype and measurements in
   `research/vitest/data/2026-12-02-warm-snapshot/` on the research branch).

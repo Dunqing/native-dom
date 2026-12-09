@@ -117,13 +117,13 @@ are what helps, measured on native-dom's real-world suites with 4 CPUs and Node 
 - **Browser mode's client optimizer:** leave it on, as `nativeDomBrowser()` sets it. The plugin
   also works around a Vitest 5.1 bug that drops `@testing-library/dom`'s exports from
   pre-bundled packages that re-export it (`@solidjs/testing-library`); nothing to configure.
-- Nothing to set for module fetching in browser mode. Vitest requests its warm-module
-  snapshot before the test file's imports, so the snapshot covers only the setup files;
-  `nativeDomBrowser()` requests it again once the test file's entry has been fetched
-  (bdd7af5), which cut base-ui-solid's fetch wait from 89 to 30 ms per file and its wall
-  time by 4.6%. Outside browser mode the wait remains: a suite whose setup files import
-  local code pays it under any environment. The workaround goes once Vitest requests the
-  snapshot after the entry (see `docs/design/vitest-integration.md`).
+- Nothing to set for module fetching in browser mode. `nativeDomBrowser()` fetches each test
+  file's modules ahead of Vitest's module runner: a module's static imports in parallel, the
+  test file while the setup files run, and Vitest's warm-module snapshot again once the test
+  file has been fetched (Vitest requests it before the test file's imports). On Preact this cut
+  the wait for module fetches from 80 to 50 ms per file and wall time by 2-5% (251ebfe, c23f490). Outside
+  browser mode a suite whose setup files import local code still waits for the snapshot's
+  misses under any environment (see `docs/design/vitest-integration.md`).
 
 ## Reused workers (`isolate: false`)
 

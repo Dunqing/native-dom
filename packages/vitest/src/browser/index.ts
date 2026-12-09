@@ -303,7 +303,8 @@ export function nativeDomBrowser(): Plugin {
       checkBrowserLayout(test.pool);
       // A browser loads the CSS a test imports; layout and hit testing need it.
       test.css ??= { include: /.+/ };
-      test.setupFiles = [ownModule("setup"), ...toArray(test.setupFiles)];
+      // fetch-ahead first: it starts fetching the other setup files and the test file.
+      test.setupFiles = [ownModule("fetch-ahead"), ownModule("setup"), ...toArray(test.setupFiles)];
       const deps = ((test.server ??= {}).deps ??= {});
       if (deps.inline !== true) deps.inline = [...inlineDependencies, ...toArray(deps.inline)];
       // A browser loads the dependencies Vite pre-bundles; in Node, Vitest's client

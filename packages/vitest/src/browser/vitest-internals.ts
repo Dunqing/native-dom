@@ -18,8 +18,9 @@
 // - The deadline Vitest's runner keeps on itself while a test or hook runs (`_deadline`,
 //   set by its withTimeout), which @vitest/browser's client reads from its runner to give an
 //   action the test's remaining time; followRunnerDeadline() hands it the worker's runner's.
-// - The worker state's rpc (its fetch and fetchWarmModules calls), wrapped by
-//   refreshWarmModulesAfterEntry(), and the format of the module files Vitest's
+// - The worker state's rpc (its fetch, resolve and fetchWarmModules calls), wrapped by
+//   refreshWarmModulesAfterEntry(), the way Vite's SSR transform writes a module's static
+//   imports (`__vite_ssr_import__("<id>"`), which it reads to fetch them ahead, and the format of the module files Vitest's
 //   fs module cache hands the worker (`tmp`: the code, "\n//# vitestSourceMap=",
 //   the map), which it reads (readCachedModule()).
 // - A test specification's `_docblock`, where Vitest's main process keeps the
@@ -31,7 +32,7 @@
 // one Vitest major this package supports (AGENTS.md: only the latest), and
 // checkVitestVersions() refuses any other with an error naming the package.
 import { existsSync, readFileSync } from "node:fs";
-import { createRequire } from "node:module";
+import { createRequire, isBuiltin } from "node:module";
 import { dirname, join } from "node:path";
 import type { TestProject } from "vitest/node";
 
@@ -210,6 +211,7 @@ type FetchArgs = [
 
 interface WorkerRpc {
   fetch(...args: FetchArgs): Promise<any>;
+  resolve(id: string, importer: string | undefined, environment: string): Promise<any>;
   fetchWarmModules(environment: string, files: string[]): Promise<Record<string, any> | null>;
 }
 
@@ -335,16 +337,62 @@ export function keepProjectEnvironment(project: TestProject): void {
   } satisfies TestProject["createSpecification"];
 }
 
+// The static imports of a module as Vite's SSR transform writes them
+// (`await __vite_ssr_import__("/src/a.ts", ...)`, the specifier JSON-quoted), not its dynamic
+// imports, which run only when the code reaches them and are rewritten by `vi.mock` hoisting.
+const STATIC_IMPORT = /__vite_ssr_import__\("((?:[^"\\]|\\.)*)"/g;
+
+function staticImports(code: string): string[] {
+  const ids: string[] = [];
+  for (const match of code.matchAll(STATIC_IMPORT)) {
+    try {
+      ids.push(JSON.parse(`"${match[1]}"`));
+    } catch {
+      // Not a specifier Vite wrote (the pattern inside a string of the module's own).
+    }
+  }
+  return ids;
+}
+
+// Whether the runner's transport sends `id` to the server as it is: it answers builtins,
+// `data:` and Vitest's own modules itself, strips `_vitest_original`, and rewrites Windows drive
+// paths (a scheme, like `node:` and `http:`).
+const sentToServer = (id: string) =>
+  !isBuiltin(id) &&
+  !/^[a-z][\w+.-]*:/i.test(id) &&
+  !id.includes("_vitest_original") &&
+  !/^(@vitest\/|vitest(\/|$))/.test(id);
+
 /**
- * Asks Vitest's server for its warm-modules snapshot a second time, once this
- * run's test file has been fetched, and answers later dependency fetches from
- * it. Vitest's module runner requests the snapshot at the first dependency
- * fetch, which comes from the setup files before the test file is fetched, so
- * it covers only the setup files' graph (about 16 of 240 modules a file on
- * base-ui-solid); the rest are fetched one round trip at a time. Only the final
- * server fetch is replaced: the runner's mock, builtin, `cached` and first
- * snapshot checks still run before it. Remove this once Vitest requests the
- * snapshot after the test file's entry (docs/design/vitest-integration.md).
+ * Wraps the worker state's rpc so that a test file's modules come from Vitest's server ahead of
+ * the module runner asking for them. The runner fetches a module, evaluates it, and only then
+ * fetches its first import, so each module it doesn't have costs one round trip after the
+ * other: about 20 a file on Preact, whose modules Vitest's warm-modules snapshot doesn't hold
+ * (it holds only modules on disk, and the fs module cache is off by default).
+ *
+ * - Every module the server returns as code has its static imports fetched at once, in
+ *   parallel, and the runner's own fetch of one is answered with that request when it comes.
+ *   A module whose import the runner never fetches (mocked by another module than its
+ *   importer, or after an import that threw) was fetched for nothing, with the static imports
+ *   under it: the server transforms modules the runner skips. A file that calls `vi.mock` has
+ *   its imports hoisted into dynamic ones, which aren't fetched ahead.
+ * - fetchEntriesAhead() starts the test file (and the setup files after this package's) as soon
+ *   as this package's setup file runs, instead of after the setup files have run: the
+ *   resolve and the fetch the runner makes for each, and so the server's transform of the test
+ *   file, overlap the setup files. Vitest's vm pools prewarm the same graph on the server during
+ *   environment setup (prewarmModuleGraph); the threads pool doesn't.
+ * - Once this run's test file has been fetched, it asks for Vitest's warm-modules snapshot
+ *   again and answers later dependency fetches from it. Vitest requests the snapshot at the
+ *   first dependency fetch, which comes from the setup files before the test file is fetched,
+ *   so it covers only the setup files' graph (about 16 of 240 modules a file on base-ui-solid).
+ *   Remove this part once Vitest requests the snapshot after the test file's entry
+ *   (docs/design/vitest-integration.md).
+ *
+ * A request made ahead answers only the runner's request with the same id, environment and,
+ * for an id the server resolves (not a `/` URL), importer, when the runner doesn't send
+ * `cached`; one that failed is made again with the runner's own arguments, so its error is the
+ * server's answer to those. Only the final server fetch is replaced: the runner's mock,
+ * builtin, `cached` and first snapshot checks still run before it.
  *
  * The wrapper also reads the modules Vitest's fs module cache answers, from the server and
  * from both snapshots, so that the module runner doesn't keep their source maps
@@ -361,41 +409,148 @@ export function refreshWarmModulesAfterEntry(
   let snapshotEnvironment: string | undefined;
   // The test file the snapshot was taken for. A reused worker's next file takes its own.
   let snapshotEntry: string | undefined;
+  // Requests made ahead of the runner, by aheadKey(); each answers one runner request. A
+  // request settles to undefined when it was left to the snapshot.
+  const fetchedAhead = new Map<string, Promise<any>>();
+  const resolvedAhead = new Map<string, Promise<any>>();
+  // Every module fetched so far, ahead or by the runner: the runner asks for a module once.
+  const requested = new Set<string>();
+
+  const aheadKey = (id: string, importer: string | undefined, environment: string) =>
+    id[0] === "/" ? `${environment}\0\0${id}` : `${environment}\0${importer ?? ""}\0${id}`;
+
+  async function inSnapshot(id: string, environment: string) {
+    if (!snapshot || environment !== snapshotEnvironment) return undefined;
+    const warm = await snapshot;
+    const rawId = unwrapId(id);
+    // The snapshot crosses the worker boundary without its null prototype.
+    return warm
+      ? Object.hasOwn(warm, id)
+        ? warm[id]
+        : Object.hasOwn(warm, rawId)
+          ? warm[rawId]
+          : undefined
+      : undefined;
+  }
+
+  async function serverFetch(args: FetchArgs) {
+    const [, importer, environment] = args;
+    const result = readCachedModule(await rpc!.fetch(...args));
+    if (importer == null && result?.file && result.file !== snapshotEntry) {
+      const entries = files();
+      if (entries.includes(result.file)) {
+        // A reused worker's next file evaluates its modules again, and doesn't ask for what
+        // the last one left.
+        if (snapshotEntry !== undefined) {
+          requested.clear();
+          fetchedAhead.clear();
+        }
+        snapshotEntry = result.file;
+        snapshotEnvironment = environment;
+        snapshot = rpc!.fetchWarmModules(environment, entries).then(readWarmModules, () => null);
+      }
+    }
+    // Code the server sent (not a `cached` file, which the snapshot covers, or an
+    // externalized module): its static imports are next.
+    const code = result && Object.getOwnPropertyDescriptor(result, "code")?.value;
+    if (typeof code === "string") {
+      // The importer the runner sends for this module's imports.
+      const from = result.file || result.id;
+      for (const dep of staticImports(code)) fetchAhead(dep, from, environment);
+    }
+    return result;
+  }
+
+  function fetchAhead(id: string, importer: string | undefined, environment: string) {
+    if (!sentToServer(id)) return;
+    const key = aheadKey(id, importer, environment);
+    if (requested.has(key)) return;
+    requested.add(key);
+    const request = inSnapshot(id, environment).then((hit) =>
+      hit ? undefined : serverFetch([id, importer, environment, { cached: false }])
+    );
+    request.catch(() => {});
+    fetchedAhead.set(key, request);
+  }
+
   async function fetch(...args: FetchArgs) {
-    const [id, importer, environment] = args;
-    if (snapshot && importer != null && environment === snapshotEnvironment) {
-      const warm = await snapshot;
-      const rawId = unwrapId(id);
-      // The snapshot crosses the worker boundary without its null prototype.
-      const hit =
-        warm &&
-        (Object.hasOwn(warm, id) ? warm[id] : Object.hasOwn(warm, rawId) ? warm[rawId] : undefined);
+    const [id, importer, environment, options] = args;
+    const key = aheadKey(id, importer, environment);
+    const ahead = fetchedAhead.get(key);
+    fetchedAhead.delete(key);
+    requested.add(key);
+    if (importer != null) {
+      const hit = await inSnapshot(id, environment);
       // A `cached` hit whose file is gone goes to the server, as Vitest's own snapshot path
       // falls back: Vitest reads the file of a `cached` fetch result without a fallback.
       if (hit && !(hit.cached && typeof hit.tmp === "string" && !existsSync(hit.tmp))) {
         return hit;
       }
     }
-    const result = readCachedModule(await rpc!.fetch(...args));
-    if (importer == null && result?.file && result.file !== snapshotEntry) {
-      const entries = files();
-      if (entries.includes(result.file)) {
-        snapshotEntry = result.file;
-        snapshotEnvironment = environment;
-        snapshot = rpc!.fetchWarmModules(environment, entries).then(readWarmModules, () => null);
-      }
+    if (ahead && !(options as { cached?: boolean } | undefined)?.cached) {
+      const result = await ahead.catch(() => undefined);
+      if (result !== undefined) return result;
     }
-    return result;
+    return serverFetch(args);
   }
+
+  async function resolve(...args: [id: string, importer: string | undefined, environment: string]) {
+    const key = args.join("\0");
+    const ahead = resolvedAhead.get(key);
+    resolvedAhead.delete(key);
+    if (ahead) {
+      const resolved = await ahead.catch(() => undefined);
+      if (resolved !== undefined) return resolved;
+    }
+    return rpc!.resolve(...args);
+  }
+
+  // Resolves and fetches a module the runner will import by its file path, as it does.
+  async function importAhead(file: string, environment: string) {
+    const args: [string, undefined, string] = [file, undefined, environment];
+    const resolved = rpc!.resolve(...args);
+    resolved.catch(() => {});
+    resolvedAhead.set(args.join("\0"), resolved);
+    const url = (await resolved.catch(() => null))?.url ?? file;
+    fetchAhead(url, undefined, environment);
+  }
+
   // Vitest's own first snapshot.
   const fetchWarmModules = async (...args: Parameters<WorkerRpc["fetchWarmModules"]>) =>
     readWarmModules(await rpc!.fetchWarmModules(...args));
   state.rpc = new Proxy(rpc, {
     get(target, key) {
       if (key === "fetch") return fetch;
+      if (key === "resolve") return resolve;
       if (key === "fetchWarmModules") return fetchWarmModules;
       return (target as any)[key];
     }
   });
   refreshedRpcs.add(state.rpc);
+  importsAhead.set(state.rpc, importAhead);
+}
+
+// Each wrapped rpc's importAhead().
+const importsAhead = new WeakMap<object, (file: string, environment: string) => Promise<void>>();
+
+/**
+ * Starts the test file, and the setup files after `setupFile`, the way the runner will import
+ * them (refreshWarmModulesAfterEntry()), while the setup files run. Only for a worker that runs
+ * one test file, as every worker does under Vitest's default isolation.
+ */
+export function fetchEntriesAhead(
+  setupFile: string,
+  state: any = (globalThis as any).__vitest_worker__
+): void {
+  const importAhead = state?.rpc && importsAhead.get(state.rpc);
+  const testFiles = state?.ctx?.files ?? [];
+  // Vitest's own name for the environment the runner fetches in.
+  const environment = state?.environment?.viteEnvironment || state?.environment?.name;
+  if (!importAhead || testFiles.length !== 1 || !environment) return;
+  const setupFiles: string[] = state.config?.setupFiles ?? [];
+  // Vitest normalizes the paths it resolves to forward slashes.
+  const slashes = (path: string) => path.replaceAll("\\", "/");
+  const at = setupFiles.map(slashes).indexOf(slashes(setupFile));
+  const later = at === -1 ? [] : setupFiles.slice(at + 1);
+  for (const file of [...later, testFiles[0].filepath]) void importAhead(file, environment);
 }

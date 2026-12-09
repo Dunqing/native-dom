@@ -1,4 +1,4 @@
-// The first setup file of a project using nativeDomBrowser(). Installs
+// The setup file of a project using nativeDomBrowser(), after fetch-ahead.ts. Installs
 // Vitest's real Playwright locators (page.getByRole etc.) and the real
 // expect.element matchers on top of the in-process `vitest/browser` module.
 import "./context.js";
@@ -7,10 +7,9 @@ import { Locator, selectorEngine } from "@vitest/browser/locators";
 import "@vitest/browser/dist/expect-element.js";
 import { beforeEach } from "vitest";
 import { installLocators, nativeWindowApi, resetUser } from "./commands.js";
-import { refreshWarmModulesAfterEntry, runnerConfig } from "./vitest-internals.js";
+import { runnerConfig } from "./vitest-internals.js";
 
 installLocators({ Locator, selectorEngine });
-refreshWarmModulesAfterEntry();
 
 // The style Vitest's browser tester page puts in <head>: with it, body fills
 // the viewport, so a click on document.body lands on body, not on whatever
