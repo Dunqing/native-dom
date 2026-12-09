@@ -1,0 +1,11 @@
+{
+  "status": "landed",
+  "sha": "54e0f1b",
+  "wip_branch": "wip/perf-2-t493",
+  "gate": "passed on 57dbce3 (full AGENTS.md gate incl. layout build + packages tests); after rebasing over 5 refactor commits (vitest, jest-environment, oxlint-plugin; none touch runtime) rechecked with pnpm -w check and the runtime html-element/window tests",
+  "summary": "An iframe with no src/srcdoc (or src=\"about:blank\") now gets its initial about:blank document created complete, with no readystatechange, as Chromium 158 does (checked in Playwright Chromium: complete synchronously, iframe load fires synchronously, no window DOMContentLoaded/load observable; a later src navigation goes loading -> interactive -> complete). src/srcdoc frames still start interactive and complete in a later task. Regression test in html-element.test.ts (fails on main with interactive + readystatechange). Svelte known-failure entry for transition-css-iframe removed; svelte suite exit 0, 8658/8805 passed, 107 known failures (5 runs, 88fe8d5 release binding). happy-dom upstream unchanged. Full WPT manifest: no lost passes; gains in dom/nodes (Node-removeChild frame-document cases, Node-appendChild) among others. /code-review medium: no must-fix; findings were nit/pre-existing (raw src string compare misses About:Blank/about:blank#x; setAttribute(src) after insertion does not renavigate or fire load; src setter back to about:blank fires no load; document.open() after the first task leaves readyState interactive forever since close() never completes).",
+  "gotchas": [
+    "WPT reports 6 unexpected failures on current main that come from t458 (window[i] frames, 596099e), not this change: 4 *-cross-realm-report-exception files went from (harness) error to real (failing) subtests, and dom/events/EventListener-incumbent-global-1/2 went from FAIL to TIMEOUT (pass 0 both). pass-counts.json refuses to record them without --allow-pass-drops; left unrecorded for the dispatcher to assign.",
+    "Follow-up candidate: Chromium completes a document.open()ed document synchronously on close() (and fires the iframe load); native-dom leaves it interactive when open() runs after the first task."
+  ]
+}
