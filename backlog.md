@@ -443,3 +443,11 @@ Follow-ups reported by workers after the finishing rule (decisions.md 2026-12-01
 - Perf idea: engine/sync.rs sync_node finds added children with Vec::contains, O(n*m) per child-list change.
 - Outside area: forms.rs following_below duplicates DocumentStore::following_within (document/node_iterators.rs, private; widening it to pub(crate) removes ~20 lines); stylo::is_connected duplicates DocumentStore::is_connected.
 - Outside area: the default (no layout) build warns that StyleEngine::viewport and forms::is_editing_host are unused (callers are layout-only); cfg-gate them.
+
+## From t502 (/simplify runtime layout/animations/css), 2026-12-09
+
+- Move nodeIdOf (layout/rendering.ts) next to documentOf in internal-symbols.ts and use it for top-layer.ts nativeId (outside area).
+- requireArguments exists in dom/node-helpers.ts and css/cssom.ts (plus missingArguments in style-declaration.ts, and the same message hand-written in dom-matrix setMatrixValue, CSS.supports and FontFaceSet.check): move one copy to errors.ts (a leaf module) and use it everywhere; css/ importing node-helpers risks a cycle.
+- Efficiency candidates, to screen/time before landing: usedStyleValue (layout.ts ~442) runs ~6 checks and a regex before returning null for most properties on every getComputedStyle read (one Map<name, kind>); observers layoutIntersectionEntry recomputes root bounds, the rootMargin split and the viewport clip per target per step; usedTransform runs layoutBindingFor twice and nativeFor allocates {binding, id, version} per call; StoredLayoutBox.transformed allocates a tuple per read; styloBindingFor builds a size string per call to compare.
+- runAnimationTick: syncCssAnimations(document, true, now) sorts its result (compareDocumentPosition per pair) though the frame discards it; skipping the sort is only observable to a compareDocumentPosition spy. Decide whether that counts as behavior.
+- Left deliberately: usedTransform local units vs layoutUnits (differ for -0), observers paddingBox vs scrolling scrollport (different size sources), the cssomClientSize/layoutClientSize prelude merge, the style-declaration missingArguments guards (hot path), the DOMMatrix 6/16 dispatch duplicate (private field vs valuesOf).
