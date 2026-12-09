@@ -599,3 +599,10 @@ User: "i don't want to ship it since user can't migrate it with some reasons". P
 
 - Style: a text or value change under a dir=auto element doesn't restyle what :dir() matched there (Chromium 158 restyles: prepending a Hebrew letter to <div dir=auto> turns #e:dir(rtl) red). It needs either an ancestor walk on each child-list change or a 'sheets use :dir()' flag; recorded in stylo-servo-gaps.md. No real project is known to hit it
 - Style: :dir() with an escaped identifier (:dir(r\74l)) isn't carried, so its rule is still dropped (Chromium accepts it). Rare
+
+## From t517 (Umbraco.UI perf), 2026-12-09
+
+- querySelectorAll overhead under Vitest's locators: the selector generator (locators' Wn) calls querySelectorAll repeatedly; about 0.35 s of native-dom self time per run goes to building the result (NodeCollection, _querySelectorAllResult, pinAll/pinWhileAlive, compileAndCacheSelector) rather than matching. A lighter result path for internal or short-lived lists could take part of it; measured-win only.
+- The per-file runtime load stays the largest native-dom item in Umbraco too (loadRuntime 2.7 s CPU over 87 files); see t516's follow-ups (top-level evaluation, installInterfaceTags, defineStyleAttributes).
+- Young generation in browser mode: on threads pools workers already start at 4 MB; 8-16 MB looked 1-4% faster for 23-34 MB peak PSS on Umbraco but within noise. If the user wants it pursued, it needs more rounds and Vuetify/base-ui-solid PSS (memory-first) before any default change.
+- Backlog (no real project known to hit it): ResizeObserver entries within one callback follow the order targets were marked dirty, not observation order as in Chromium and the spec (a target resized by its own style write comes before one resized through layout).
