@@ -377,3 +377,17 @@ Follow-ups reported by workers after the finishing rule (decisions.md 2026-12-01
 - 2026-12-08 t468 review minor findings (main 5f93e0aa87388a664f91ca42026b74c892e059a3): R1 CSS animation finish()/cancel()/currentTime leave computed style and layout stale until another style change
 - 2026-12-08 t469 review minor findings (main a4aeb6f): F3 A collapsible space before an out-of-flow child at the end of a line isn't trimmed; F4 elementFromPoint between two line fragments of an inline returns the block, not the inline; F5 layout-precision.md says rotateY() is taken as a rotation about z; rotateX()/rotateY() match Chromiu
 - 2026-12-09 jest-environment map-retention backstop (--retain-maps-for-n-gc=0): its benefit after t478+t482 is unmeasured (t478: ~8% before t482). Possible later task: same-container A/B on current main, Mattermost + Mantine, with/without, 3 runs; remove it if no measurable difference. User: not now (2026-12-09 ~05:00).
+
+## From t506 (/simplify test environments), 2026-12-09
+
+- OUTSIDE (runtime): nativeDom option validation (known names browser/layout/url/html, removed timers, defaults url/html) is written in jest-environment, vitest node/environment.ts and runtime createWindowGlobals; a runtime/internal checkNativeDomOptions/parseEnvironmentOptions would make it one place.
+- OUTSIDE (runtime): vitest node/environment.ts keeps a ~350-name global list (hostCompatKeys/additionalKeys) that duplicates runtime register-globals.ts; export the runtime's list. The ECMAScript built-ins in it look unused (skipped by hasSameOwnValue) - confirm by dumping installed keys before removing.
+- OUTSIDE (runtime): window install duplicated between jest-environment installWindow and vitest installWindowGlobals (defaultView redefinition, isClassLike/isClassLikeName, self-name lists differ: frames only in Jest, window/top only in Vitest; Jest defines location by hand vs installUnforgeableLocation).
+- Perf, needs screen/measurement: vitest-internals readCachedModule reads each fs-module-cache file at least twice (once to find the separator, again for code); keeping the first buffer until the first code read changes retention timing of a memory-tuned path (4.7 MB/worker note).
+- Perf: __vitest_hover resolves the selector twice (waitForSelector, then actionable); pass the found element to actionable's first attempt.
+- Perf: testing-library-cleanup adapterModules rescans the whole module graph whenever its size changes; scan only new entries.
+- Perf (main process): dependency-copies reads each package.json up to 4 times; reuse-pool isListedFile recompiles globs per call (isolatedFiles only).
+- Perf (lint): no-real-delay builds memberChain up to 3 times per call; weak-assertions-only runs calleeName + split + up to 5 regexes per non-expect call.
+- Timing, medium risk: hover/selectOptions/upload/wheel/drag/CDP input await providerLatency() and dispatchCommand awaits another - two real macrotask yields per action where click has one; needs browser-mode bench before changing.
+- Unverified simplification: browser/vitest-internals.ts installRunnerState's `w.window ?? w` and the second __vitest_browser_runner__ assignment look redundant (window === globalThis under the native-dom env), and currentTestPath's state.current.file.filepath fallback may never run under Vitest 5; left as is.
+- Tests: captureHostErrors is copied verbatim in vitest/src/index.test.ts, jest-environment/src/index.test.ts and runtime window.test.ts; ~12 vitest index tests repeat the setup/teardown try/finally (a withEnvironment helper).

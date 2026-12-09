@@ -985,3 +985,4 @@
 - 2026-12-09 06:58 r8 (dispatcher; own 06:57Z check): archived t486 ($13.4), t485 ($9.3), t488 ($9.6), t489 ($10.6), t490 ($5.8), t491 ($7.1). Ecosystem session takes /simplify for packages/bench after its screen-CI worker lands. Check trig_01FwUjDNs7p35oLaFUDFHaja at 08:18Z. Running t493, t495, t496 (3/3).
 - 2026-12-09 07:00 r8: run_limit 9 (user: start /simplify now). Claimed t497, t499, t502, t503, t505, t506.
 - 2026-12-09 07:01 r8 (dispatcher): started /simplify workers t497, t499, t502, t503, t505, t506. Running 9: t493, t495, t496 + those six; t498 (after t495), t500 (after t493), t501 (after t493, t496), t504 (after t496) queued.
+- 2026-12-09 t506 landed 68e9317..43f3a56 (/simplify test envs + lint plugin, 5 commits, +233/-245; gate pass, vueuse/mantine/preact browser ok). Follow-ups to backlog.
