@@ -5,16 +5,18 @@
 //
 // Only the runtime's own code is compiled with cached data: unlike Node's process-wide compile
 // cache, users' modules never are.
-import { randomBytes, createHash } from "node:crypto";
 import { lstatSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { dirname, join, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { Script } from "node:vm";
+// CRC-32, not node:crypto: Vitest's workers haven't loaded node:crypto when the runtime loads, and
+// loading it and hashing the cache with SHA-1 took about 2.6 ms per worker, zlib about 1 ms.
+import { crc32 } from "node:zlib";
 
-const magic = "native-dom code cache 1\n";
-const digestLength = 40;
+const magic = "native-dom code cache 2\n";
+const digestLength = 8;
 const firstWindowHook = Symbol.for("native-dom.codeCache.firstWindow");
 const windowClosedHook = Symbol.for("native-dom.codeCache.windowClosed");
 
@@ -71,22 +73,21 @@ function cacheDirectories(directory) {
 function findCache(directory, hash) {
   // V8 also checks its version, flags and the source length, but the file name keys on what
   // can change them so that differently configured processes don't overwrite each other.
-  const key = createHash("sha256")
-    .update(
-      [
-        hash,
-        process.version,
-        process.versions.v8,
-        process.arch,
-        process.platform,
-        process.execArgv.join(" "),
-        process.env.NODE_OPTIONS ?? ""
-      ].join("\0")
-    )
-    .digest("hex")
-    .slice(0, 32);
-  const header = Buffer.from(`${magic}${key}\n`, "latin1");
-  // Then the SHA-1 of the data: V8 checks the data's length but not its contents, and a
+  const material = JSON.stringify([
+    hash,
+    process.version,
+    process.versions.v8,
+    process.arch,
+    process.platform,
+    process.execArgv.join(" "),
+    process.env.NODE_OPTIONS ?? ""
+  ]);
+  // The header holds the key's material itself, compared in full, so a file name shared by two
+  // configurations (a CRC-32 collision) only makes them overwrite each other's cache.
+  const key = `${hash.slice(0, 24)}${hex32(crc32(material))}`;
+  // UTF-8: execArgv can hold paths with any character.
+  const header = Buffer.from(`${magic}${material}\n`, "utf8");
+  // Then the CRC-32 of the data: V8 checks the data's length but not its contents, and a
   // damaged cache crashes the process.
   const directories = cacheDirectories(directory);
   for (const candidate of directories) {
@@ -101,12 +102,16 @@ function findCache(directory, hash) {
     if (file.length > dataStart && file.subarray(0, header.length).equals(header)) {
       const data = file.subarray(dataStart);
       const digest = file.toString("latin1", header.length, dataStart - 1);
-      if (digest === createHash("sha1").update(data).digest("hex")) {
+      if (digest === hex32(crc32(data))) {
         return { directories, key, header, data };
       }
     }
   }
   return { directories, key, header, data: undefined };
+}
+
+function hex32(value) {
+  return value.toString(16).padStart(8, "0");
 }
 
 /**
@@ -164,9 +169,9 @@ function writeCache(script, cache) {
     if (!trustedDirectory(directory, true)) continue;
     const file = join(directory, `runtime-${cache.key}.cache`);
     // A temporary file renamed into place: concurrent workers read a whole file or none.
-    const temporary = `${file}.${process.pid}-${randomBytes(4).toString("hex")}.tmp`;
+    const temporary = `${file}.${process.pid}-${Math.random().toString(36).slice(2)}.tmp`;
     try {
-      const digest = Buffer.from(`${createHash("sha1").update(data).digest("hex")}\n`, "latin1");
+      const digest = Buffer.from(`${hex32(crc32(data))}\n`, "latin1");
       writeFileSync(temporary, Buffer.concat([cache.header, digest, data]), { mode: 0o600 });
       renameSync(temporary, file);
       return;

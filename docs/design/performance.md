@@ -272,13 +272,17 @@ since Vitest runs every test file in a fresh worker.
   `node_modules`), else `<tmpdir>/native-dom-<uid>/`. Cached data is
   executable code, so the temporary directory is used only when it is the
   user's own and writable by no one else.
-- **Key and checks.** The file name is a hash of the script's build hash, the
-  Node and V8 versions, the platform and architecture, `process.execArgv` and
-  `NODE_OPTIONS`, and the file repeats the key in its header. V8 itself rejects
-  data from another V8 version, flags or source length, but not damaged data:
-  a flipped byte crashed the process in the deserializer, so the file also
-  carries a SHA-1 of the data (about 0.7 ms per process), checked before V8
-  sees it. Missing, damaged or rejected data is ignored and rewritten.
+- **Key and checks.** The key is the script's build hash, the Node and V8
+  versions, the platform and architecture, `process.execArgv` and
+  `NODE_OPTIONS`. The file name holds the build hash and a CRC-32 of the whole key,
+  and the file's header holds the whole key, compared in full. V8 itself
+  rejects data from another V8 version, flags or source length, but not
+  damaged data: a flipped byte crashed the process in the deserializer, so the
+  file also carries a CRC-32 of the data, checked before V8 sees it. The
+  loader uses `node:zlib` for both rather than `node:crypto`: Vitest's workers
+  haven't loaded either when the runtime loads, and loading `node:crypto` and
+  hashing the 1.1 MB cache with SHA-1 cost about 2.6 ms per worker against
+  about 1 ms (t533). Missing, damaged or rejected data is ignored and rewritten.
 - **When.** A process without a usable cache writes one after the first
   `Window` is built (`code-cache-hook.ts`; the write runs on a timer after
   that), so the cache also holds the functions a window's construction

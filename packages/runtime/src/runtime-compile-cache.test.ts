@@ -149,7 +149,7 @@ describe("runtime code cache", () => {
     expectRuns(run({}, ["--no-lazy"]), "other flags");
     const otherFlags = cacheFiles().find((name) => name !== file)!;
     const foreign = readFileSync(join(cacheDir, otherFlags));
-    // The header is two lines (magic, key), then the digest line and the data.
+    // The header is two lines (magic, the key's material), then the digest line and the data.
     const headerEnd = (buffer: Buffer) => buffer.indexOf(10, buffer.indexOf(10) + 1) + 1;
     writeFileSync(
       path,
