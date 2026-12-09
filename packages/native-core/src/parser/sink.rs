@@ -1,5 +1,5 @@
 use crate::node::ElementNamespace;
-use crate::{DocumentStore, NodeId, NodeKind, StoreError};
+use crate::{DocumentStore, NodeData, NodeId, NodeKind, StoreError};
 use html5ever::tendril::StrTendril;
 use html5ever::tree_builder::{ElementFlags, NodeOrText, QuirksMode, TreeSink};
 use html5ever::{ns, Attribute, LocalName, Namespace, QualName};
@@ -122,6 +122,12 @@ impl<'store> HtmlSink<'store> {
         }
     }
 
+    /// `read` applied to `id`'s node, or `None` after recording the store's error.
+    fn read_node<T>(&self, id: NodeId, read: impl FnOnce(&NodeData) -> T) -> Option<T> {
+        let result = self.store().node(id).map(read);
+        self.record_result(result)
+    }
+
     fn record_result<T>(&self, result: Result<T, StoreError>) -> Option<T> {
         match result {
             Ok(value) => Some(value),
@@ -178,14 +184,14 @@ impl<'store> HtmlSink<'store> {
     fn set_element_name(&self, node: NodeId, name: QualName) {
         let slot = self.new_node_slot(node);
         let mut names = self.element_names.borrow_mut();
-        grow_options_to_slot(&mut names, slot);
+        grow_to_slot(&mut names, slot);
         names[slot] = Some((name, 0));
     }
 
     fn set_template_contents(&self, node: NodeId, contents: NodeId) {
         let slot = self.new_node_slot(node);
         let mut template_contents = self.template_contents.borrow_mut();
-        grow_options_to_slot(&mut template_contents, slot);
+        grow_to_slot(&mut template_contents, slot);
         template_contents[slot] = Some(contents);
     }
 
@@ -207,14 +213,14 @@ impl<'store> HtmlSink<'store> {
     fn set_mathml_annotation_xml_integration_point(&self, node: NodeId) {
         let slot = self.new_node_slot(node);
         let mut points = self.mathml_annotation_xml_integration_points.borrow_mut();
-        grow_bools_to_slot(&mut points, slot);
+        grow_to_slot(&mut points, slot);
         points[slot] = true;
     }
 
     fn mark_ignored(&self, node: NodeId) {
         let slot = self.new_node_slot(node);
         let mut ignored_nodes = self.ignored_nodes.borrow_mut();
-        grow_bools_to_slot(&mut ignored_nodes, slot);
+        grow_to_slot(&mut ignored_nodes, slot);
         ignored_nodes[slot] = true;
         self.has_ignored_nodes.set(true);
     }
@@ -342,17 +348,7 @@ impl<'store> HtmlSink<'store> {
         if self.is_ignored(sibling) || self.is_ignored(child) {
             return;
         }
-        let parent = {
-            let store = self.store();
-            match store.node(sibling) {
-                Ok(node) => node.parent,
-                Err(error) => {
-                    self.record_error(error);
-                    return;
-                }
-            }
-        };
-        let Some(parent) = parent else {
+        let Some(Some(parent)) = self.read_node(sibling, |node| node.parent) else {
             return;
         };
         // A foster-parented element is still pushed onto the stack of open elements.
@@ -367,15 +363,9 @@ impl<'store> HtmlSink<'store> {
     }
 }
 
-fn grow_options_to_slot<T>(values: &mut Vec<Option<T>>, slot: usize) {
+fn grow_to_slot<T: Default>(values: &mut Vec<T>, slot: usize) {
     if values.len() <= slot {
-        values.resize_with(slot + 1, || None);
-    }
-}
-
-fn grow_bools_to_slot(values: &mut Vec<bool>, slot: usize) {
-    if values.len() <= slot {
-        values.resize(slot + 1, false);
+        values.resize_with(slot + 1, T::default);
     }
 }
 
@@ -394,7 +384,7 @@ fn fill_selectedcontents(
             continue;
         };
         // Only the first selectedcontent of a select without `multiple` is enabled.
-        if selects.contains(&select) || store.get_attribute(select, "multiple")?.is_some() {
+        if selects.contains(&select) || store.attribute(select, "multiple")?.is_some() {
             continue;
         }
         selects.push(select);
@@ -406,7 +396,7 @@ fn fill_selectedcontents(
             let is_select = store.is_html_element_named(id, "select");
             if is_select {
                 // A nested select's descendants are its own.
-                current = next_skipping_children(store, select, id)?;
+                current = store.next_skipping_children(select, id)?;
                 continue;
             }
             if first_selectedcontent.is_none() && store.is_html_element_named(id, "selectedcontent")
@@ -414,7 +404,7 @@ fn fill_selectedcontents(
                 first_selectedcontent = Some(id);
             }
             if store.is_html_element_named(id, "option") {
-                if store.get_attribute(id, "selected")?.is_some() {
+                if store.attribute(id, "selected")?.is_some() {
                     last_selected = Some(id);
                 }
                 if first_enabled.is_none() && !option_is_disabled(store, select, id)? {
@@ -473,28 +463,6 @@ fn nearest_ancestor_select(store: &DocumentStore, id: NodeId) -> Option<NodeId> 
         current = store.node(parent).ok()?.parent;
     }
     None
-}
-
-/// The node after `id` in tree order within `root`, past `id`'s descendants.
-fn next_skipping_children(
-    store: &DocumentStore,
-    root: NodeId,
-    id: NodeId,
-) -> Result<Option<NodeId>, StoreError> {
-    let mut current = id;
-    loop {
-        if current == root {
-            return Ok(None);
-        }
-        let node = store.node(current)?;
-        if let Some(next) = node.next_sibling {
-            return Ok(Some(next));
-        }
-        match node.parent {
-            Some(parent) => current = parent,
-            None => return Ok(None),
-        }
-    }
 }
 
 fn element_namespace(namespace: &Namespace) -> ElementNamespace {
@@ -637,17 +605,9 @@ impl TreeSink for HtmlSink<'_> {
         prev_element: &Self::Handle,
         child: NodeOrText<Self::Handle>,
     ) {
-        let has_parent = {
-            let store = self.store();
-            match store.node(*element) {
-                Ok(node) => node.parent.is_some(),
-                Err(error) => {
-                    self.record_error(error);
-                    return;
-                }
-            }
+        let Some(has_parent) = self.read_node(*element, |node| node.parent.is_some()) else {
+            return;
         };
-
         if has_parent {
             self.append_before_sibling(element, child);
         } else {
@@ -704,10 +664,9 @@ impl TreeSink for HtmlSink<'_> {
         }
         for attr in attrs {
             let name = attribute_qualified_name(&attr.name);
-            let value = attr.value.to_string();
             let exists = {
                 let store = self.store();
-                match store.get_attribute(*target, &name) {
+                match store.attribute(*target, &name) {
                     Ok(value) => value.is_some(),
                     Err(error) => {
                         self.record_error(error);
@@ -716,7 +675,7 @@ impl TreeSink for HtmlSink<'_> {
                 }
             };
             if !exists {
-                let result = self.store_mut().set_attribute(*target, name, value);
+                let result = self.store_mut().set_attribute(*target, name, &*attr.value);
                 self.record_result(result);
             }
         }
@@ -771,17 +730,7 @@ impl TreeSink for HtmlSink<'_> {
         if self.is_ignored(*target) {
             return;
         }
-        let parent = {
-            let store = self.store();
-            match store.node(*target) {
-                Ok(node) => node.parent,
-                Err(error) => {
-                    self.record_error(error);
-                    return;
-                }
-            }
-        };
-        if let Some(parent) = parent {
+        if let Some(Some(parent)) = self.read_node(*target, |node| node.parent) {
             let result = self.store_mut().remove_child(parent, *target);
             self.record_result(result);
         }
@@ -789,17 +738,7 @@ impl TreeSink for HtmlSink<'_> {
 
     fn reparent_children(&self, node: &Self::Handle, new_parent: &Self::Handle) {
         loop {
-            let child = {
-                let store = self.store();
-                match store.node(*node) {
-                    Ok(node) => node.first_child,
-                    Err(error) => {
-                        self.record_error(error);
-                        return;
-                    }
-                }
-            };
-            let Some(child) = child else {
+            let Some(Some(child)) = self.read_node(*node, |node| node.first_child) else {
                 return;
             };
             let result = self.store_mut().append_child(*new_parent, child);
