@@ -197,6 +197,15 @@ cold, once per file, and count in full towards own cost.
   interface tagging read the host's `ErrorEvent` and loaded undici, about 21 ms
   per worker and 24% of Ariakit's environment time (its pnpm install runs Vitest
   on Node 26). Recheck the list against each new Node major.
+- **Tag interfaces from lists.** The first window gives each of its
+  interfaces' prototypes the `Symbol.toStringTag` Web IDL defines, where the
+  class doesn't already report it. Finding those on the window (its ~430
+  interface names, each prototype's current tag through
+  `Object.prototype.toString`) took about 2 ms per test file, so
+  `interface-tags.ts` keeps the result as three lists (tagged, exposed
+  `EventTarget` interfaces, per-window classes), and `interface-tags.test.ts`
+  finds them the old way and prints the lists when they no longer match (t533).
+  Later windows check only their per-window classes.
 - **Leave shared values as data properties.** The window's ECMAScript
   built-ins and the host classes it shares (`Math`, `Promise`, `Map`,
   `Reflect`, the typed arrays) are the global's own objects, so the

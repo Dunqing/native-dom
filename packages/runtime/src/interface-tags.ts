@@ -5,69 +5,434 @@
 // element's local name, keep working for subclasses.
 //
 // Most interfaces are module-level classes shared by every window, so the
-// first window tags them. A few are made per window (DOMParser,
-// DocumentFragment, FileReader, XMLHttpRequest, ...): the second window finds
-// which names those are, and later windows check only them.
+// first window tags them, from the lists below: finding them on the window
+// (reading its ~430 interface names and each prototype's current tag) took
+// about 2 ms per test file. interface-tags.test.ts checks the lists against the
+// window and prints them when they no longer match. A few interfaces are made
+// per window (DOMParser, DocumentFragment, FileReader, XMLHttpRequest, ...):
+// every window checks those.
 import { EventTarget, noteExposedInterface } from "./events/event.js";
-import { hostLazyGlobalNames } from "./host-globals.js";
 
-let firstWindowValues: Map<string, unknown> | undefined;
-let perWindowNames: string[] | undefined;
+/** The interfaces whose prototypes the first window gives a tag. */
+export const taggedInterfaceNames: readonly string[] = [
+  "CSSConditionRule",
+  "CSSContainerRule",
+  "CSSFontFaceRule",
+  "CSSGroupingRule",
+  "CSSImportRule",
+  "CSSKeyframeRule",
+  "CSSKeyframesRule",
+  "CSSKeywordValue",
+  "CSSLayerBlockRule",
+  "CSSLayerStatementRule",
+  "CSSMediaRule",
+  "CSSNamespaceRule",
+  "CSSNestedDeclarations",
+  "CSSPropertyRule",
+  "CSSRule",
+  "CSSScopeRule",
+  "CSSStartingStyleRule",
+  "CSSStyleDeclaration",
+  "CSSStyleRule",
+  "CSSStyleSheet",
+  "CSSStyleValue",
+  "CSSSupportsRule",
+  "CSSUnitValue",
+  "CanvasGradient",
+  "CanvasPattern",
+  "CanvasRenderingContext2D",
+  "Clipboard",
+  "ClipboardItem",
+  "CustomElementRegistry",
+  "CustomStateSet",
+  "DOMMatrix",
+  "DOMMatrixReadOnly",
+  "DOMParser",
+  "DOMPoint",
+  "DOMPointReadOnly",
+  "DOMQuad",
+  "DOMRect",
+  "DOMRectList",
+  "DOMRectReadOnly",
+  "DOMTokenList",
+  "DataTransfer",
+  "DataTransferItem",
+  "DataTransferItemList",
+  "ElementInternals",
+  "FileList",
+  "FormData",
+  "HTMLAudioElement",
+  "HTMLBRElement",
+  "HTMLBaseElement",
+  "HTMLBodyElement",
+  "HTMLButtonElement",
+  "HTMLCanvasElement",
+  "HTMLDListElement",
+  "HTMLDataElement",
+  "HTMLDataListElement",
+  "HTMLDirectoryElement",
+  "HTMLDivElement",
+  "HTMLEmbedElement",
+  "HTMLFieldSetElement",
+  "HTMLFontElement",
+  "HTMLFormElement",
+  "HTMLFrameElement",
+  "HTMLFrameSetElement",
+  "HTMLHRElement",
+  "HTMLHeadElement",
+  "HTMLHeadingElement",
+  "HTMLHtmlElement",
+  "HTMLIFrameElement",
+  "HTMLImageElement",
+  "HTMLInputElement",
+  "HTMLLIElement",
+  "HTMLLabelElement",
+  "HTMLLegendElement",
+  "HTMLLinkElement",
+  "HTMLMapElement",
+  "HTMLMarqueeElement",
+  "HTMLMediaElement",
+  "HTMLMenuElement",
+  "HTMLMetaElement",
+  "HTMLMeterElement",
+  "HTMLModElement",
+  "HTMLOListElement",
+  "HTMLObjectElement",
+  "HTMLOptGroupElement",
+  "HTMLOptionElement",
+  "HTMLOutputElement",
+  "HTMLParagraphElement",
+  "HTMLParamElement",
+  "HTMLPictureElement",
+  "HTMLPreElement",
+  "HTMLProgressElement",
+  "HTMLQuoteElement",
+  "HTMLScriptElement",
+  "HTMLSelectElement",
+  "HTMLSlotElement",
+  "HTMLSourceElement",
+  "HTMLSpanElement",
+  "HTMLStyleElement",
+  "HTMLTableCaptionElement",
+  "HTMLTableCellElement",
+  "HTMLTableColElement",
+  "HTMLTableElement",
+  "HTMLTableRowElement",
+  "HTMLTableSectionElement",
+  "HTMLTemplateElement",
+  "HTMLTextAreaElement",
+  "HTMLTimeElement",
+  "HTMLTitleElement",
+  "HTMLTrackElement",
+  "HTMLUListElement",
+  "HTMLUnknownElement",
+  "HTMLVideoElement",
+  "History",
+  "ImageBitmap",
+  "ImageData",
+  "IntersectionObserver",
+  "IntersectionObserverEntry",
+  "Location",
+  "MediaList",
+  "MimeType",
+  "MimeTypeArray",
+  "MutationObserver",
+  "MutationRecord",
+  "Navigator",
+  "NodeIterator",
+  "OffscreenCanvas",
+  "PerformanceObserverEntryList",
+  "Permissions",
+  "Plugin",
+  "PluginArray",
+  "PromiseRejectionEvent",
+  "Range",
+  "ResizeObserver",
+  "ResizeObserverEntry",
+  "ResizeObserverSize",
+  "SVGAngle",
+  "SVGAnimatedAngle",
+  "SVGAnimatedBoolean",
+  "SVGAnimatedEnumeration",
+  "SVGAnimatedInteger",
+  "SVGAnimatedLength",
+  "SVGAnimatedLengthList",
+  "SVGAnimatedNumber",
+  "SVGAnimatedNumberList",
+  "SVGAnimatedPreserveAspectRatio",
+  "SVGAnimatedRect",
+  "SVGAnimatedString",
+  "SVGAnimatedTransformList",
+  "SVGLength",
+  "SVGLengthList",
+  "SVGMatrix",
+  "SVGNumber",
+  "SVGNumberList",
+  "SVGPoint",
+  "SVGPointList",
+  "SVGPreserveAspectRatio",
+  "SVGRect",
+  "SVGStringList",
+  "SVGTransform",
+  "SVGTransformList",
+  "SVGUnitTypes",
+  "Selection",
+  "StaticRange",
+  "Storage",
+  "StylePropertyMap",
+  "StylePropertyMapReadOnly",
+  "StyleSheet",
+  "TextMetrics",
+  "TextTrackCueList",
+  "Touch",
+  "TreeWalker",
+  "ValidityState",
+  "XMLSerializer"
+];
 
-export function installInterfaceTags(window: object, host: object = globalThis): void {
+/** The EventTarget interfaces the first window exposes, for EventTarget's tag. */
+export const exposedEventTargetNames: readonly string[] = [
+  "Animation",
+  "Attr",
+  "CDATASection",
+  "CSSAnimation",
+  "CSSTransition",
+  "CanvasCaptureMediaStreamTrack",
+  "CharacterData",
+  "Comment",
+  "Document",
+  "DocumentFragment",
+  "DocumentType",
+  "Element",
+  "FileReader",
+  "HTMLAnchorElement",
+  "HTMLAreaElement",
+  "HTMLAudioElement",
+  "HTMLBRElement",
+  "HTMLBaseElement",
+  "HTMLBodyElement",
+  "HTMLButtonElement",
+  "HTMLCanvasElement",
+  "HTMLDListElement",
+  "HTMLDataElement",
+  "HTMLDataListElement",
+  "HTMLDetailsElement",
+  "HTMLDialogElement",
+  "HTMLDirectoryElement",
+  "HTMLDivElement",
+  "HTMLElement",
+  "HTMLEmbedElement",
+  "HTMLFieldSetElement",
+  "HTMLFontElement",
+  "HTMLFormElement",
+  "HTMLFrameElement",
+  "HTMLFrameSetElement",
+  "HTMLHRElement",
+  "HTMLHeadElement",
+  "HTMLHeadingElement",
+  "HTMLHtmlElement",
+  "HTMLIFrameElement",
+  "HTMLImageElement",
+  "HTMLInputElement",
+  "HTMLLIElement",
+  "HTMLLabelElement",
+  "HTMLLegendElement",
+  "HTMLLinkElement",
+  "HTMLMapElement",
+  "HTMLMarqueeElement",
+  "HTMLMediaElement",
+  "HTMLMenuElement",
+  "HTMLMetaElement",
+  "HTMLMeterElement",
+  "HTMLModElement",
+  "HTMLOListElement",
+  "HTMLObjectElement",
+  "HTMLOptGroupElement",
+  "HTMLOptionElement",
+  "HTMLOutputElement",
+  "HTMLParagraphElement",
+  "HTMLParamElement",
+  "HTMLPictureElement",
+  "HTMLPreElement",
+  "HTMLProgressElement",
+  "HTMLQuoteElement",
+  "HTMLScriptElement",
+  "HTMLSelectElement",
+  "HTMLSlotElement",
+  "HTMLSourceElement",
+  "HTMLSpanElement",
+  "HTMLStyleElement",
+  "HTMLTableCaptionElement",
+  "HTMLTableCellElement",
+  "HTMLTableColElement",
+  "HTMLTableElement",
+  "HTMLTableRowElement",
+  "HTMLTableSectionElement",
+  "HTMLTemplateElement",
+  "HTMLTextAreaElement",
+  "HTMLTimeElement",
+  "HTMLTitleElement",
+  "HTMLTrackElement",
+  "HTMLUListElement",
+  "HTMLUnknownElement",
+  "HTMLVideoElement",
+  "MathMLElement",
+  "MediaQueryList",
+  "MediaStream",
+  "MediaStreamTrack",
+  "Node",
+  "PermissionStatus",
+  "ProcessingInstruction",
+  "RemotePlayback",
+  "SVGAElement",
+  "SVGAnimateElement",
+  "SVGAnimateMotionElement",
+  "SVGAnimateTransformElement",
+  "SVGAnimationElement",
+  "SVGCircleElement",
+  "SVGClipPathElement",
+  "SVGComponentTransferFunctionElement",
+  "SVGDefsElement",
+  "SVGDescElement",
+  "SVGElement",
+  "SVGEllipseElement",
+  "SVGFEBlendElement",
+  "SVGFEColorMatrixElement",
+  "SVGFEComponentTransferElement",
+  "SVGFECompositeElement",
+  "SVGFEConvolveMatrixElement",
+  "SVGFEDiffuseLightingElement",
+  "SVGFEDisplacementMapElement",
+  "SVGFEDistantLightElement",
+  "SVGFEDropShadowElement",
+  "SVGFEFloodElement",
+  "SVGFEFuncAElement",
+  "SVGFEFuncBElement",
+  "SVGFEFuncGElement",
+  "SVGFEFuncRElement",
+  "SVGFEGaussianBlurElement",
+  "SVGFEImageElement",
+  "SVGFEMergeElement",
+  "SVGFEMergeNodeElement",
+  "SVGFEMorphologyElement",
+  "SVGFEOffsetElement",
+  "SVGFEPointLightElement",
+  "SVGFESpecularLightingElement",
+  "SVGFESpotLightElement",
+  "SVGFETileElement",
+  "SVGFETurbulenceElement",
+  "SVGFilterElement",
+  "SVGForeignObjectElement",
+  "SVGGElement",
+  "SVGGeometryElement",
+  "SVGGradientElement",
+  "SVGGraphicsElement",
+  "SVGImageElement",
+  "SVGLineElement",
+  "SVGLinearGradientElement",
+  "SVGMPathElement",
+  "SVGMarkerElement",
+  "SVGMaskElement",
+  "SVGMetadataElement",
+  "SVGPathElement",
+  "SVGPatternElement",
+  "SVGPolygonElement",
+  "SVGPolylineElement",
+  "SVGRadialGradientElement",
+  "SVGRectElement",
+  "SVGSVGElement",
+  "SVGScriptElement",
+  "SVGSetElement",
+  "SVGStopElement",
+  "SVGStyleElement",
+  "SVGSwitchElement",
+  "SVGSymbolElement",
+  "SVGTSpanElement",
+  "SVGTextContentElement",
+  "SVGTextElement",
+  "SVGTextPathElement",
+  "SVGTextPositioningElement",
+  "SVGTitleElement",
+  "SVGUseElement",
+  "SVGViewElement",
+  "Screen",
+  "ScreenDetailed",
+  "ScreenDetails",
+  "ScreenOrientation",
+  "ShadowRoot",
+  "Text",
+  "TextTrack",
+  "TextTrackCue",
+  "TextTrackList",
+  "VTTCue",
+  "VisualViewport",
+  "Window",
+  "XMLHttpRequest",
+  "XMLHttpRequestEventTarget",
+  "XMLHttpRequestUpload"
+];
+
+/** The interfaces each window makes its own (and legacy factories, which aren't tagged). */
+export const perWindowInterfaceNames: readonly string[] = [
+  "Audio",
+  "DOMParser",
+  "DocumentFragment",
+  "FileReader",
+  "Image",
+  "Option",
+  "XMLHttpRequest"
+];
+
+let firstWindowTagged = false;
+
+export function installInterfaceTags(window: object): void {
   const own = window as Record<string, unknown>;
-  if (perWindowNames) {
-    for (const name of perWindowNames) {
+  if (firstWindowTagged) {
+    for (const name of perWindowInterfaceNames) {
       tagInterface(name, own[name]);
     }
     return;
   }
-  const names = Object.keys(window).filter((name) => {
-    const first = name.charCodeAt(0);
-    return first >= 65 && first <= 90;
-  });
-  if (!firstWindowValues) {
-    firstWindowValues = new Map();
-    for (const name of names) {
-      const value = Object.getOwnPropertyDescriptor(window, name)?.value as unknown;
-      firstWindowValues.set(name, value);
-      // Host built-ins such as Date or URL already behave as the host defines.
-      // Node's lazy globals are not read here: reading one loads its module.
-      // The window's accessors for them are host classes, already tagged, and
-      // its own classes of those names (FormData, MessageEvent) get tagged.
-      if (
-        value !== undefined &&
-        (hostLazyGlobalNames.has(name) || value !== (host as Record<string, unknown>)[name])
-      ) {
-        tagInterface(name, value);
-      }
-    }
-    return;
+  firstWindowTagged = true;
+  for (const name of exposedEventTargetNames) {
+    noteExposedInterface(name);
   }
-  perWindowNames = names.filter(
-    (name) => Object.getOwnPropertyDescriptor(window, name)?.value !== firstWindowValues!.get(name)
-  );
-  firstWindowValues = undefined;
-  for (const name of perWindowNames) {
-    tagInterface(name, own[name]);
+  for (const name of taggedInterfaceNames) {
+    const value = own[name];
+    // Only the runtime's own class: never a host class a window might take instead.
+    if (isInterfaceClass(name, value)) {
+      Object.defineProperty(value.prototype, Symbol.toStringTag, {
+        configurable: true,
+        value: name
+      });
+    }
   }
 }
 
-function tagInterface(name: string, value: unknown): void {
+// Whether `value` is the class of the interface `name`. Legacy factories (Image, Audio,
+// Option) share another interface's prototype; aliases (GamepadEvent = Event) name
+// another class.
+function isInterfaceClass(
+  name: string,
+  value: unknown
+): value is { name: string; prototype: object } {
   if (typeof value !== "function") {
-    return;
+    return false;
   }
   const prototype = (value as { prototype?: unknown }).prototype;
-  // Legacy factories (Image, Audio, Option) share another interface's
-  // prototype; aliases (GamepadEvent = Event) name another class.
-  if (
-    typeof prototype !== "object" ||
-    prototype === null ||
-    (prototype as { constructor?: unknown }).constructor !== value ||
-    !sameInterfaceName(value as { name: string }, name)
-  ) {
+  return (
+    typeof prototype === "object" &&
+    prototype !== null &&
+    (prototype as { constructor?: unknown }).constructor === value &&
+    sameInterfaceName(value as { name: string }, name)
+  );
+}
+
+function tagInterface(name: string, value: unknown): void {
+  if (!isInterfaceClass(name, value)) {
     return;
   }
+  const prototype = value.prototype;
   if (prototype instanceof EventTarget) {
     noteExposedInterface(name);
   }

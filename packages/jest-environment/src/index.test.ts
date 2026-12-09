@@ -697,8 +697,7 @@ describe("@native-dom/jest-environment", () => {
        method.call(receiver, argument);`
     ) as (method: Function, receiver: object, argument?: unknown) => void;
     setFlagsFromString("--no-allow-natives-syntax");
-    // The runtime keeps the process's first window until it makes a second one, which
-    // shows it the interfaces made per window (interface-tags.ts).
+    // Two windows first, so state the runtime sets up once per process isn't counted.
     await (async () => {
       for (let window = 0; window < 2; window++) {
         const environment = createEnvironment();
