@@ -1,0 +1,12 @@
+{
+  "task": "t481",
+  "status": "landed",
+  "sha": "5a81174",
+  "gate": "pass (full AGENTS.md gate incl. layout build and release:packages:pack) on 75eeb10, same tree as 5a81174 (main had not moved); happy-dom upstream: no unexpected failures (only generatedAt and a timing value differ, report not committed); WPT not run: the manifest has no UI events folder, and toElement/fromElement are legacy members checked against Chromium directly; element-plus not run: no event timing change",
+  "summary": "Cause: React's enter/leave plugin takes a pointerout's destination from relatedTarget || toElement. fireEvent.pointerLeave (Testing Library) dispatches pointerleave plus a pointerout with no relatedTarget; native-dom's MouseEvent.toElement returned the target for every type but mouseout, so React saw from == to and skipped onPointerLeave. jsdom and happy-dom have no toElement, so the fallback is undefined and the leave fires. Chromium (Playwright's Chromium, checked with constructed MouseEvent/PointerEvent/WheelEvent/DragEvent of each type): PointerEvent's toElement and fromElement are always null (the getters stay on MouseEvent.prototype); on other MouseEvents mouseout and mouseleave give to=relatedTarget, from=target, every other type the reverse. Fix (packages/runtime/src/events/ui-events.ts): getters follow that table, use a private-field brand for PointerEvent, return null for a non-node (Chromium's ToNode), and read the internal type and related target (/code-review medium findings, both fixed). Regression test in ui-events.test.ts (fails without the fix). tldraw-ui (native-dom, release stylo+layout binding, layout off): before on 1420438 394/396 with 1 unexpected (this test); after on 75eeb10 395/396, exit 0, only the existing known failure skipped.",
+  "gotchas": [
+    "A force-push of the wip branch (after amending) was refused by the auto-mode classifier; add commits to a wip branch instead of amending, and squash only when landing.",
+    "Testing Library's fireEvent.pointerLeave/mouseLeave also dispatch pointerout/mouseout with no relatedTarget, so any MouseEvent getter React reads as a fallback (toElement, fromElement, srcElement) decides whether React's onPointerLeave/onMouseLeave fires."
+  ],
+  "wip_branch": "wip/perf-2-t481"
+}
