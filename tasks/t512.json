@@ -1,11 +1,13 @@
 {
   "id": "t512",
-  "status": "todo",
-  "attempts": 0,
+  "status": "running",
+  "attempts": 1,
   "depends_on": [],
   "files": [
     "packages/runtime/src/layout/",
     "packages/runtime/src/animations/"
   ],
-  "brief": "Standing fix approval (12-03). Three possible bugs t502's /simplify read found in packages/runtime/src/layout/ and animations/ (results/t502-a1.json follow_ups 4-6), unverified: Possible bug (unverified): scrollIntoViewAligned (scrolling.ts ~810) aligns outer containers to the unsnapped target for smooth scrolls while scrollElement animates to the snapped one; the instant path uses the snapped position. | Possible bug (unverified): isRendered (rendering.ts, used by commitStyles) walks parentElement, so an element in the shadow tree of a display:none host counts as rendered; Chromium checks for a layout object. | Possible bug (low confidence): runAnimationTick, noteMayAnimate and commitStyles restyle without _syncSelectorFocusForStyle, so a :focus-driven transition may start a frame late. Confirm each in Playwright Chromium with a small page first; fix the real ones following Chromium with regression tests (layout-gated where needed), record the evidence for the rest. Checks: full gate (its layout build runs the layout tests); WPT for the css/cssom-view folders the change reaches; element-plus bench:real (frame/animation timing, AGENTS.md); /code-review medium."
+  "brief": "Standing fix approval (12-03). Three possible bugs t502's /simplify read found in packages/runtime/src/layout/ and animations/ (results/t502-a1.json follow_ups 4-6), unverified: Possible bug (unverified): scrollIntoViewAligned (scrolling.ts ~810) aligns outer containers to the unsnapped target for smooth scrolls while scrollElement animates to the snapped one; the instant path uses the snapped position. | Possible bug (unverified): isRendered (rendering.ts, used by commitStyles) walks parentElement, so an element in the shadow tree of a display:none host counts as rendered; Chromium checks for a layout object. | Possible bug (low confidence): runAnimationTick, noteMayAnimate and commitStyles restyle without _syncSelectorFocusForStyle, so a :focus-driven transition may start a frame late. Confirm each in Playwright Chromium with a small page first; fix the real ones following Chromium with regression tests (layout-gated where needed), record the evidence for the rest. Checks: full gate (its layout build runs the layout tests); WPT for the css/cssom-view folders the change reaches; element-plus bench:real (frame/animation timing, AGENTS.md); /code-review medium.",
+  "session": "session_018ogydbvAGeHRFVqsVP2PSR",
+  "wip_branch": "wip/perf-2-t512"
 }
