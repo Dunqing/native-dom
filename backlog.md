@@ -655,3 +655,9 @@ User: "i don't want to ship it since user can't migrate it with some reasons". P
 ## From t542, 2026-12-09
 
 - The explicit youngGeneration: false in packages/vitest/src/browser/index.test.ts and fixtures/reuse is now redundant; left untouched (t537's area) and harmless.
+
+## From t537, 2026-12-09
+
+- base-ui-solid's per-file cost is load, not fetch: summed setup 258 ms/file vs Chromium 49 ms, of which fetch wait is only 5-13 ms (matches t518's finding that @testing-library/dom and aria-query are required through Node's CJS loader uncached, ~95 ms/file). A code cache for Node-required externals or loading them through Vite is a separate task; both need a drop-in check (module instances, the V8 < 13.7 class hazard).
+- Preact's remaining fetch wait (~50 ms/file) is mostly the test file's own server transform, now overlapped with setup; with 4 workers the main process transforms serially, so the next lever there is server-side (fsModuleCache, which nativeDomBrowser can't turn on as a drop-in: it writes a persistent cache).
+- fetch-ahead only starts entries for one-file workers (default isolation); reused workers still get the parallel static-import fetches but not the early entry.

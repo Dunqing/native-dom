@@ -1030,3 +1030,4 @@
 - 2026-12-09 t541 stopped at the user's decision (young generation is the user's setting); partial data on wip/perf-2-t541.
 - 2026-12-09 t542 landed 251ebfe (feat(vitest)!: nativeDom()'s youngGeneration opt-in; docs and defaults.md updated). Release notes must call out the breaking default.
 - 2026-12-09 12:00 ecosystem WPT timeout-naming fix ETA ~13:15Z (harness times out first; 474/533 files now name subtests or finish; no pass lost). t520 held for it; domparsing records stay with t520.
+- 2026-12-09 t537 landed 5aa0e93 (browser-mode fetch-ahead: setup files and test entry fetched at once, static imports in parallel): Preact fetch wait 80.4 -> 49.7 ms/file, wall -2.3% (within A/A) and -5.0% (6/6 rounds) in two runs; Chromium/native 0.81 -> 0.83. base-ui-solid: fetch wait 48.5 -> 40.5, wall unchanged (its cost is Node-required testing-library loads). All code tasks done; t520 waits for the ecosystem WPT fix.
