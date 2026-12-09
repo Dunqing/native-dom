@@ -1,3 +1,4 @@
+import { beginPrototypeSetup } from "../prototype-setup.js";
 import { getAttributeOf, setAttributeOf } from "../attribute-access.js";
 import { DOMMatrix } from "../layout/dom-matrix.js";
 import { hasNativeLayout } from "../layout/layout.js";
@@ -615,6 +616,7 @@ export function defineSVGConstants(
   constructor: { prototype: object },
   constants: Record<string, number>
 ): void {
+  beginPrototypeSetup(constructor.prototype);
   for (const target of [constructor, constructor.prototype]) {
     for (const [name, value] of Object.entries(constants)) {
       Object.defineProperty(target, name, {
@@ -646,6 +648,7 @@ export function installSVGElementAccessors(
   }
   for (const [name, members] of Object.entries(SVG_INTERFACE_MEMBERS)) {
     const prototype = interfaces[name].prototype;
+    beginPrototypeSetup(prototype);
     for (const member of members) {
       const descriptor = Object.getOwnPropertyDescriptor(holder, member);
       if (descriptor && !Object.prototype.hasOwnProperty.call(prototype, member)) {

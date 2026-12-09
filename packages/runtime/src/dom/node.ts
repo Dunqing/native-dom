@@ -1,4 +1,5 @@
 // Node: the tree, insertion and removal, and the members every node shares.
+import { beginPrototypeSetup } from "../prototype-setup.js";
 import {
   LINK_FIRST_CHILD,
   LINK_LAST_CHILD,
@@ -2243,6 +2244,7 @@ export const nonDocumentTypeChildNodeMembers = takeNodeMembers([
 
 /** Gives `prototype` the mixins' members it doesn't define itself. */
 export function installNodeMixins(prototype: object, ...mixins: PropertyDescriptorMap[]): void {
+  beginPrototypeSetup(prototype);
   for (const members of mixins) {
     for (const [name, descriptor] of Object.entries(members)) {
       if (!Object.prototype.hasOwnProperty.call(prototype, name)) {

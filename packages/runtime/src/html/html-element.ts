@@ -1,4 +1,5 @@
 // HTMLElement and the members its subclasses share.
+import { beginPrototypeSetup } from "../prototype-setup.js";
 import { activeDocument } from "../character-data-utils.js";
 import {
   cachedCollection,
@@ -1621,6 +1622,7 @@ for (const name of SHARED_HTML_ELEMENT_MEMBERS) {
 }
 
 export function defineHTMLElementForwarders(prototype: object, names: readonly string[]): void {
+  beginPrototypeSetup(prototype);
   const descriptors: PropertyDescriptorMap = {};
   for (const name of names) {
     const descriptor =

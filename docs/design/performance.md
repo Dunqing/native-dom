@@ -98,12 +98,10 @@ profile says otherwise.
   are non-enumerable data properties, defined once per document in one order, so
   documents still share one fast shape. Interface constants (`HAVE_ENOUGH_DATA`)
   belong on the prototype, not in instance fields.
-- **Add many properties to a prototype in dictionary mode.** V8 copies a
-  fast-mode prototype's descriptor array on every new property, so a loop of
-  hundreds of `defineProperty` calls is quadratic; adding and deleting one
-  property first makes it cheap (`css/style-declaration.ts`, the `CSSStyleDeclaration`
-  accessors). Below about 200 properties it doesn't matter: the 150 event
-  handler attributes cost 0.4 ms per import.
+- **Add members to a prototype in dictionary mode.** V8 copies a fast-mode
+  prototype's descriptor array on every new property, so a loop of `defineProperty`
+  calls is quadratic. An installer calls `beginPrototypeSetup` (`prototype-setup.ts`)
+  first, which defines and deletes one property; see [Runtime load](#runtime-load).
 - **Put a declaration's CSS attributes on the prototype.** Chromium answers
   `style["margin-top"]` and `style.WebkitTransition` as named properties of each
   declaration, own and enumerable (`Object.keys(el.style)` lists about 1,000 names).
@@ -383,6 +381,19 @@ keeps out instead:
   readline). A Vitest worker has already imported most of them; node:os and node:zlib
   it hasn't, and the loader's import fell from 1.10 to 0.92 ms there (t545, against
   59b7b5d).
+- **Prototype property tables.** V8 keeps a class prototype in fast mode and copies its
+  property table on every property added, about 24 bytes per member already there, so
+  installing members one by one on an interface (ARIA reflection on Element, legacy
+  reflected attributes, event handler attributes, SVG members) allocated hundreds of
+  KB of copies. The installers call `beginPrototypeSetup` (`prototype-setup.ts`), which
+  switches the prototype to dictionary mode first, as V8 itself does for a prototype a
+  subclass extends. V8 makes it fast again once a property access site has used it a
+  few times, so hot lookups are unchanged; an interface a file never uses stays in
+  dictionary mode. The property is defined, not assigned: an assignment's inline cache
+  makes a dictionary-mode prototype fast. Import allocation fell from 7.50 to 6.96 MB
+  and the top level by about 0.6 ms (t545, against 59b7b5d, release binding with
+  layout); creating and using one element of each tag afterwards allocates no more.
+  Own keys, their order and descriptors are the same either way.
 
 ## Garbage collection
 

@@ -4,6 +4,7 @@
 // shadow-including ancestors; otherwise the content attribute's IDs are
 // looked up in the element's tree. Elements and ElementInternals share this.
 
+import { beginPrototypeSetup } from "./prototype-setup.js";
 import { getAttributeOf, removeAttributeOf, setAttributeOf } from "./attribute-access.js";
 import type { Element, Node } from "./index.js";
 
@@ -264,6 +265,7 @@ export function ariaReferenceAttributeChanged(element: Element, attribute: strin
 
 /** Installs the element reference properties on Element.prototype. */
 export function installAriaElementReferenceProperties(prototype: object): void {
+  beginPrototypeSetup(prototype);
   for (const property of ariaElementReferencePropertyNames) {
     const attribute = ariaElementReferenceAttribute(property);
     const single = isSingleElementReference(property);

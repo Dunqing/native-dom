@@ -3,6 +3,7 @@
 // the obsolete presentational attributes of the "Obsolete features" section,
 // which Chromium still exposes. Each one is an accessor on its interface's
 // prototype, enumerable as Web IDL attributes are.
+import { beginPrototypeSetup } from "./prototype-setup.js";
 import { getAttributeOf, hasAttributeOf, setAttributeOf } from "./attribute-access.js";
 import { HTML_NAMESPACE } from "./dom/node-helpers.js";
 import { resolveUrlAgainst } from "./dom-utils.js";
@@ -216,6 +217,7 @@ function accessorNames<
 
 /** Defines the table's reflected attributes on `prototype`, keeping members it already has. */
 export function defineReflectedAttributes(prototype: object, table: ReflectionTable): void {
+  beginPrototypeSetup(prototype);
   for (const [name, entry] of Object.entries(table)) {
     if (!Object.prototype.hasOwnProperty.call(prototype, name)) {
       Object.defineProperty(prototype, name, descriptorFor(name, entry));
@@ -419,6 +421,7 @@ export function installHTMLElementIDLAttributes(
   prototype: object,
   formOwner: (element: HTMLElementLike) => Element | null
 ): void {
+  beginPrototypeSetup(prototype);
   const define = (name: string, { get, set }: PropertyDescriptor) =>
     Object.defineProperty(prototype, name, {
       configurable: true,

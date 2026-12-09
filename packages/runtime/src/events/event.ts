@@ -1,3 +1,4 @@
+import { beginPrototypeSetup } from "../prototype-setup.js";
 import { getAttributeNSOf } from "../attribute-access.js";
 import { DOMException } from "../errors.js";
 import { happyDOMApiOf, NODE_DOCUMENT } from "../internal-symbols.js";
@@ -2119,6 +2120,7 @@ export function defineEventHandlerAttributes(
   prototype: object,
   attributes: readonly string[]
 ): void {
+  beginPrototypeSetup(prototype);
   for (const attribute of attributes) {
     const type = legacyHandlerEventTypes[attribute] ?? attribute;
     eventHandlerTypes.add(type);

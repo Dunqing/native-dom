@@ -1,3 +1,4 @@
+import { beginPrototypeSetup } from "../prototype-setup.js";
 import { setAttributeOf } from "../attribute-access.js";
 import { DOMException } from "../errors.js";
 import type { Element } from "../index.js";
@@ -804,12 +805,8 @@ defineStyleAttributes(CSSStyleDeclaration.prototype as unknown as Record<string,
 // the function it runs in with Sparkplug, which for the bundle's top level is about
 // 540 KB of machine code kept for the process.
 function defineStyleAttributes(prototype: Record<string, unknown>): void {
-  // V8 keeps a class prototype in fast mode and copies its property table on every
-  // addition, so adding ~1,600 accessors one by one costs tens of ms per import.
-  // Deleting a property first switches the prototype to dictionary mode, where each
-  // addition is cheap.
-  prototype.__nativeDomDictionaryMode = true;
-  delete prototype.__nativeDomDictionaryMode;
+  // Adding ~1,600 accessors to a fast-mode prototype one by one costs tens of ms.
+  beginPrototypeSetup(prototype);
   for (const attribute of cssStyleDeclarationPropertyNames) {
     const property = cssPropertyNameForIDLAttribute(attribute);
     const descriptor: PropertyDescriptor = {

@@ -1,3 +1,4 @@
+import { beginPrototypeSetup } from "./prototype-setup.js";
 import { getAttributeOf } from "./attribute-access.js";
 import { HTML_NAMESPACE } from "./dom/node-helpers.js";
 import { isShadowIncludingInclusiveAncestor } from "./dom-utils.js";
@@ -397,6 +398,7 @@ function normalizeFormValue(
 }
 
 function installElementInternalsReflectionProperties(): void {
+  beginPrototypeSetup(ElementInternals.prototype);
   for (const property of ariaPropertyNames) {
     Object.defineProperty(ElementInternals.prototype, property, {
       configurable: true,

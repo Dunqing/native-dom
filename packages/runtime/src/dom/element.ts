@@ -1,4 +1,5 @@
 // Element: attributes, shadow roots, selectors, geometry and the ARIA reflection.
+import { beginPrototypeSetup } from "../prototype-setup.js";
 import {
   Attr,
   attrForElement,
@@ -1932,6 +1933,7 @@ export interface Element extends AriaReflectedProperties {}
 
 // ARIAMixin: each aria* property reflects its aria-* attribute as a nullable
 // string, as role does above; ariaAutoComplete reflects aria-autocomplete.
+beginPrototypeSetup(Element.prototype);
 for (const property of ariaPropertyNames) {
   if (property === "role") {
     continue;
