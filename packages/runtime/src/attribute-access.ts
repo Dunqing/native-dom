@@ -13,28 +13,28 @@ interface AttributeMethods {
   setAttribute(this: unknown, name: string, value: string): void;
 }
 
-let methods: AttributeMethods | null = null;
+function notCaptured(): never {
+  throw new Error("Element attribute methods are not captured yet");
+}
+
+// Module-level, so each reflected read or write makes one call.
+let getAttribute: AttributeMethods["getAttribute"] = notCaptured;
+let getAttributeNS: AttributeMethods["getAttributeNS"] = notCaptured;
+let hasAttribute: AttributeMethods["hasAttribute"] = notCaptured;
+let removeAttribute: AttributeMethods["removeAttribute"] = notCaptured;
+let setAttribute: AttributeMethods["setAttribute"] = notCaptured;
 
 /** Captures Element.prototype's attribute methods; called once Element is defined. */
 export function captureAttributeMethods(prototype: AttributeMethods): void {
-  methods = {
-    getAttribute: prototype.getAttribute,
-    getAttributeNS: prototype.getAttributeNS,
-    hasAttribute: prototype.hasAttribute,
-    removeAttribute: prototype.removeAttribute,
-    setAttribute: prototype.setAttribute
-  };
-}
-
-function captured(): AttributeMethods {
-  if (!methods) {
-    throw new Error("Element attribute methods are not captured yet");
-  }
-  return methods;
+  getAttribute = prototype.getAttribute;
+  getAttributeNS = prototype.getAttributeNS;
+  hasAttribute = prototype.hasAttribute;
+  removeAttribute = prototype.removeAttribute;
+  setAttribute = prototype.setAttribute;
 }
 
 export function getAttributeOf(element: object, name: string): string | null {
-  return captured().getAttribute.call(element, name);
+  return getAttribute.call(element, name);
 }
 
 /** The value of the attribute named `localName` in `namespace` (null for no namespace). */
@@ -43,17 +43,17 @@ export function getAttributeNSOf(
   namespace: string | null,
   localName: string
 ): string | null {
-  return captured().getAttributeNS.call(element, namespace, localName);
+  return getAttributeNS.call(element, namespace, localName);
 }
 
 export function hasAttributeOf(element: object, name: string): boolean {
-  return captured().hasAttribute.call(element, name);
+  return hasAttribute.call(element, name);
 }
 
 export function removeAttributeOf(element: object, name: string): void {
-  captured().removeAttribute.call(element, name);
+  removeAttribute.call(element, name);
 }
 
 export function setAttributeOf(element: object, name: string, value: string): void {
-  captured().setAttribute.call(element, name, value);
+  setAttribute.call(element, name, value);
 }
