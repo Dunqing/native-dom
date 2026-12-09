@@ -944,10 +944,14 @@ export function detachStoredAttributeNode(
   localName: string
 ): void {
   const attributes = elementAttributeNodes.get(element);
-  const attribute = attributes?.get(attributeNodeKey(namespaceURI, localName));
+  if (!attributes) {
+    return;
+  }
+  const key = attributeNodeKey(namespaceURI, localName);
+  const attribute = attributes.get(key);
   if (attribute) {
     attribute[attrOwnerElementSymbol] = null;
-    attributes?.delete(attributeNodeKey(namespaceURI, localName));
+    attributes.delete(key);
     attributeNodesVersion++;
   }
 }
@@ -1035,7 +1039,8 @@ export function attrForElement(
   const { localName } =
     normalizedNamespace === null ? { localName: name } : parseQualifiedAttributeName(name);
   const key = attributeNodeKey(normalizedNamespace, localName);
-  const stored = storedAttributeNodesFor(element).get(key);
+  const attributes = storedAttributeNodesFor(element);
+  const stored = attributes.get(key);
   if (stored) {
     stored[attrValueSymbol] = value;
     stored[attrOwnerElementSymbol] = element;
@@ -1043,6 +1048,6 @@ export function attrForElement(
   }
   const attribute = new Attr(name, normalizedNamespace, value, element.ownerDocument);
   attribute[attrOwnerElementSymbol] = element;
-  storedAttributeNodesFor(element).set(key, attribute);
+  attributes.set(key, attribute);
   return attribute;
 }

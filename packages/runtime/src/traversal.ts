@@ -166,8 +166,9 @@ export class TreeWalker {
       while (sibling) {
         node = sibling;
         let result = this.#filter(node, "previousNode");
-        while (result !== FILTER_REJECT && node.lastChild) {
-          node = node.lastChild;
+        let child: Node | null;
+        while (result !== FILTER_REJECT && (child = node.lastChild) !== null) {
+          node = child;
           result = this.#filter(node, "previousNode");
         }
         if (result === FILTER_ACCEPT) {
@@ -193,9 +194,10 @@ export class TreeWalker {
     const root = this.#state.root;
     let node: Node = this.#currentNode;
     let result: number = FILTER_ACCEPT;
+    let child: Node | null;
     for (;;) {
-      while (result !== FILTER_REJECT && node.firstChild) {
-        node = node.firstChild;
+      while (result !== FILTER_REJECT && (child = node.firstChild) !== null) {
+        node = child;
         result = this.#filter(node, "nextNode");
         if (result === FILTER_ACCEPT) {
           this.#currentNode = node;

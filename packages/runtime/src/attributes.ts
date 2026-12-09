@@ -222,16 +222,18 @@ export class DOMTokenList {
     return true;
   }
 
+  // The iterators and forEach() walk the current token array without a copy: token arrays
+  // are never modified in place, so a change while iterating swaps in a new one.
   values(): IterableIterator<string> {
-    return DOMTokenList.#target(this).#tokens().slice()[Symbol.iterator]();
+    return DOMTokenList.#target(this).#tokens()[Symbol.iterator]();
   }
 
   entries(): IterableIterator<[number, string]> {
-    return DOMTokenList.#target(this).#tokens().slice().entries();
+    return DOMTokenList.#target(this).#tokens().entries();
   }
 
   keys(): IterableIterator<number> {
-    return DOMTokenList.#target(this).#tokens().slice().keys();
+    return DOMTokenList.#target(this).#tokens().keys();
   }
 
   supports(token: string): boolean {
@@ -250,10 +252,10 @@ export class DOMTokenList {
   ): void {
     const self = DOMTokenList.#target(this);
     const callbackThis = thisArg ?? self.#element.ownerDocument?.defaultView;
-    self
-      .#tokens()
-      .slice()
-      .forEach((token, index) => callback.call(callbackThis, token, index, this));
+    const tokens = self.#tokens();
+    for (let index = 0; index < tokens.length; index++) {
+      callback.call(callbackThis, tokens[index]!, index, this);
+    }
   }
 
   toString(): string {
@@ -261,7 +263,7 @@ export class DOMTokenList {
   }
 
   [Symbol.iterator](): Iterator<string> {
-    return DOMTokenList.#target(this).#tokens().slice()[Symbol.iterator]();
+    return DOMTokenList.#target(this).#tokens()[Symbol.iterator]();
   }
 
   // The tokens are shared until the attribute value changes: callers must not modify them.
