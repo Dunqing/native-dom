@@ -1,0 +1,60 @@
+{
+  "task": "t503",
+  "status": "landed",
+  "sha": "0e7b40f",
+  "commits": [
+    "d548583",
+    "042828d",
+    "078907f",
+    "0e7b40f"
+  ],
+  "gate": "passed on 85f1ef0 (full AGENTS.md gate incl. layout build + packages tests + release:packages:pack). After the rebase onto 54e0f1b (no new main commits touch svg/ or events/): typecheck, fmt, runtime tests (905 pass) and runtime-layout + svg tests with a layout binding (71 pass) on 0e7b40f",
+  "summary": {
+    "lines": "svg/ +268 -449, events/ +99 -144; total +346 -593 (vs 0c51efb)",
+    "cleanups": {
+      "reuse": "SVG value cache, onbegin/onend handler map and SVGAElement.relList use cachedCollection() under svg: keys (three per-element WeakMaps gone); geometry uses transforms' multiplyMatrices/rotationMatrix/skew helpers; requireModifierKey and initEvent's inline check -> requireArgument; UIEvent view check and isWindowTarget -> isWindowLike; event toStringTags -> defineToStringTags; active-state HTML_NAMESPACE from node-helpers",
+      "simplification": "one shared Proxy handler per SVG*List class (was five copies, one handler per instance); members.ts animated*() helpers through one animated() + a table of seven attribute-backed getters + numberDefaults table; SVGTransform setters share #setTo, SVGMatrix ops share #times, _serialize merged; ALIGN_NAMES table replaces switch + array; SVGAngle unit suffix helper; Event/KeyboardEvent/WheelEvent constants via defineEventConstants; addEventListener builds its record in one place; MediaQueryList #currentMatches fallback param dropped",
+      "dead_code": "crossOrigin/decoding defineGetter calls always replaced by defineSVGMethods; formatNumber identical branches; geometry selfTransform (= ownTransform); Event _composedFlag (unused); MouseEvent/PointerEvent _fractionalCoordinates -> the PointerEvent brand t481 uses",
+      "efficiency": "geometry length() reads font-size only for em/ex and keeps its unit table at module scope; svgHitTest keeps its skip list in a module Set (was an array literal per child)",
+      "docs": "misplaced doc comments in ui-events.ts and geometry.ts; stale 'index.ts' reference in members.ts"
+    },
+    "screen": "base 0c51efb vs head f051745 (same code as landed 0e7b40f), --runs=3, release binding without layout: every counter within spread; import-runtime jsAllocatedBytes 7.66M->7.68M (+0.3%), retainedBytes 4.46M->4.47M (+0.1%), dist runtime:dist-js -0.3%, env-setup retainedBytesPerFile 29.6k->29.5k, jest-file-cycle retainedBytesPerFile -45.7k both, events jsBytesPerOp 522->523; layout probes skipped (no layout binding)",
+    "behavior_checks": "happy-dom upstream on f051745: 5073/5463 pass, 390 expected-fail, report identical to main's apart from timestamp and one timeStamp() message. WPT not run (behavior-preserving). element-plus not run: no change to rAF, microtasks, timers or dispatch timing (addEventListener restructure only).",
+    "code_review": "/code-review medium on 0c51efb..85f1ef0: no correctness findings; two doc-comment nits fixed in 0e7b40f; one pre-existing finding listed as a follow-up"
+  },
+  "deliberately_left": [
+    "SVG constants as static class fields + SVG_CONSTANTS/defineSVGConstants (duplicated): replacing statics with declare static changes the constructor's own-key order/timing; medium confidence, left",
+    "Shared base for SVG*List item methods: changes the prototype chain (observable); a class factory could do it",
+    "Per-interface member specs in members.ts (localName branches in x/y/dx/dy getters, enumOptions): larger redesign",
+    "MediaQueryList's super.addEventListener/removeEventListener: not an element interface; a captured parent method would stop seeing a test's patch of EventTarget.prototype, so left as is",
+    "Dispatch: reading each path entry's root once for isInShadowTree/retarget (changes window.event when a listener moves nodes across shadow boundaries mid-dispatch); composedPath closure/some() scan",
+    "geometry outlineOf reads 15 attributes before checking the shape type; screenCtm per shape in svgHitTest (O(shapes x depth)); SVGRect re-parses viewBox per read",
+    "SVG list proxies bind methods on every read (performance.md rule): caching makes list.getItem === list.getItem true, an observable change",
+    "Symbol.for('attributeValue') writes are never read but visible through getOwnPropertySymbols",
+    "dead fecomposite branch in enumOptions only reachable by .call on another interface's getter"
+  ],
+  "follow_ups": [
+    "svg/transforms.ts parseTransform: scale(1 2) parses to the identity (x === 1 check ignores y)",
+    "SVGTransformList lacks consolidate() and createSVGTransformFromMatrix() (d3-interpolate's parseSvg calls consolidate())",
+    "SVGLength pt/pc factors wrong in SVGLength.value and lengthFromPx (pt x72, pc x6; CSS is 4/3 and 16; geometry.ts has the right ones)",
+    "parseTransform (transforms.ts) and SVGPoint parse pass the array index to numberValue as the fallback: 'a b' reads [0, 1]",
+    "SVG onbegin/onend/onrepeat (members.ts): re-set adds a listener without removing the old, null removes nothing, attribute handler compiled with new Function per call and never registered; use defineEventHandlerAttributes",
+    "MediaQueryList onchange has no listener slot (always runs after addEventListener('change') listeners); MediaQueryListEvent drops bubbles/cancelable/composed and throws on a null init; an AbortSignal removal doesn't call #watchResize",
+    "SVGAngle newValueSpecifiedUnits/convertToSpecifiedUnits write a 'turn' suffix for UNKNOWN/UNSPECIFIED (Chromium: no suffix / NotSupportedError)",
+    "SVGMatrix.inverse() doesn't throw InvalidStateError for a singular matrix",
+    "ownerSVGElement/viewportElement accept any element named svg in any namespace, case-insensitively",
+    "init*Event methods (initStorageEvent, initMessageEvent, initMutationEvent, initTextEvent, initTimeEvent) set fields during dispatch; initMutationEvent skips & 0xffff, initTimeEvent skips | 0",
+    "MutationEvent constants are own instance fields plus writable statics",
+    "SVGAnimatedNumber/Integer error messages start with a literal 'TypeError: ' and the integer one says 'float'",
+    "parseLength rejects negatives and exponents ('-5' reads UNKNOWN, 0)",
+    "geometry length(): a unit named like an Object.prototype member ('5constructor') gives NaN, not scale 1 (pre-existing; use a null-prototype table)",
+    "handlerOutsideSlot runs target['on'+type] for any type on non-node targets (custom EventTarget subclasses' onfoo properties run as handlers; Chromium runs only IDL handlers)",
+    "SVG crossOrigin setter writes 'null' for null and the getter isn't normalized as an enumerated attribute",
+    "BlobEvent doesn't require its data member"
+  ],
+  "gotchas": [
+    "pnpm -w compat:happy-dom:upstream rewrites tests/compat/happy-dom/upstream-report.json (timestamp and a timeStamp() message) even when nothing changed: restore it before committing",
+    "geometry.ts runs only with a layout binding; the gate's runtime tests skip it until the layout build step"
+  ],
+  "wip_branch": "wip/perf-2-t503 (at f051745, pre-rebase; everything landed)"
+}
