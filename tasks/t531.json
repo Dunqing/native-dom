@@ -1,0 +1,13 @@
+{
+  "id": "t531",
+  "status": "todo",
+  "attempts": 0,
+  "depends_on": [
+    "t530"
+  ],
+  "files": [
+    "packages/runtime/src/layout/rendering.ts",
+    "packages/native-core/src/stylo/engine (flat_parent)"
+  ],
+  "brief": "Standing fix approval (12-03). Chromium-verified by t512 (results/t512-a1.json follow_ups 0, 1): content-visibility: hidden and display: Chromium 158 applies it to table-cell (commitStyles throws, checkVisibility false) and exempts table-caption (commits, checkVisibility true); native-dom has it the other way round in uncontainedDisplays (now layout/rendering.ts, used by checkVisibility, focus and commitStyles) and in native-core's can_skip_contents (check_visibility). The code review also flagged the ruby displays as missing; unverified in Chromium. | checkVisibility() without layout returns true for a shadow host's unslotted light child (Chromium false; with layout native-dom is right): native-core's StyleEngine::flat_parent maps an unassigned child of a host to the host. Same for a slot's fallback content while the slot has assigned nodes (Chromium false, native-dom true). Fix following Chromium with regression tests. Checks: full gate (layout tests); WPT css-transitions / css-contain / cssom-view folders reached; element-plus bench:real (frame timing, AGENTS.md); /code-review medium. Land on main yourself; commit as Dunqing. Plus the native-core-layout and native-core-package jobs if native-core changes."
+}
