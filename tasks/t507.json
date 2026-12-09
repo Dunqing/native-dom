@@ -8,5 +8,6 @@
   ],
   "brief": "Standing fix approval (12-03). Found by t503's /simplify read of packages/runtime/src/svg/ (results/t503-a1.json follow_ups); not yet checked in Chromium. One coherent item: SVG length and transform value parsing. Candidates: svg/transforms.ts parseTransform: scale(1 2) parses to the identity (x === 1 check ignores y) | SVGLength pt/pc factors wrong in SVGLength.value and lengthFromPx (pt x72, pc x6; CSS is 4/3 and 16; geometry.ts has the right ones) | parseTransform (transforms.ts) and SVGPoint parse pass the array index to numberValue as the fallback: 'a b' reads [0, 1] | parseLength rejects negatives and exponents ('-5' reads UNKNOWN, 0) | geometry length(): a unit named like an Object.prototype member ('5constructor') gives NaN, not scale 1 (pre-existing; use a null-prototype table). First confirm each in Playwright Chromium (and the spec); fix the ones that are real, follow Chromium, drop the rest with the evidence. Regression tests per fix. Checks: full gate per AGENTS.md; WPT for the svg folders the change reaches (behavior change); happy-dom upstream (runtime DOM API); /code-review medium. Out of scope: missing APIs (consolidate, createSVGTransformFromMatrix) and event-handler items; those are backlogged.",
   "session": "session_018ogydZDtHuuQ39eacM4UFk",
-  "wip_branch": "wip/perf-2-t507"
+  "wip_branch": "wip/perf-2-t507",
+  "archived": true
 }
