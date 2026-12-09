@@ -1,0 +1,24 @@
+{
+  "id": "t520",
+  "status": "todo",
+  "attempts": 0,
+  "depends_on": [
+    "t498",
+    "t501",
+    "t504",
+    "t509",
+    "t511",
+    "t512",
+    "t513",
+    "t514",
+    "t515",
+    "t516",
+    "t517",
+    "t518"
+  ],
+  "files": [
+    "README.md (benchmarks section)",
+    "benchmarks/realworld-baselines.json only if the user approves new baselines"
+  ],
+  "brief": "User request relayed by the t508 session 2026-12-09 ~08:00, quoted: \"yes, do 1 now and file 2\" (2 = re-measure the README benchmarks on current main). Also the user, in the report session: \"from performance, i don't have a confident to ship it\". Runs once the code queue drains, on one settled main commit. Measure in one container, interleaved, with an A/A control, release --features layout binding per AGENTS.md: (a) Node-mode suites: own cost, wall time and peak PSS against happy-dom and jsdom for every suite with setups (bench:real:raw --compare --runs=3 --warmup=1, then bench:real:guard); (b) the same against 0.0.10 (the published version) and 134257f, to rule out regressions for current users; (c) browser mode against Chromium 158 for every browser project (bench:browser), whole project and both-pass list; (d) the full WPT manifest pass count. Say whether the 3ed8b2a own-cost regression is still there. Report each number with commit and build. Then evaluate against these PROPOSED release criteria (not yet approved by the user; report pass/fail per row, don't change them): Node suites own cost lower than happy-dom and jsdom on every suite and wall time no worse; no suite slower or heavier than 0.0.10 or 134257f beyond A/A noise; peak PSS at most 10% above happy-dom or explained; browser mode no project below 0.9 of Chromium speed, memory below Chromium. Update the README benchmark section with the new numbers and their commit (wall time added). Push raw data to the research branch or wip/perf-2-t520. Expensive: hours; detach long chains (setsid nohup). Land the README change on main yourself; commit as Dunqing."
+}

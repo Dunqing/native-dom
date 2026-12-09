@@ -567,3 +567,5 @@ The user, for the Fable review team and the fixes after it: "additions: i don't 
 - 2026-12-09 ~07:35 docs refresh + agent migration guide approved and started now: "run a session for this now" (t508).
 
 - 2026-12-09 ~08:00 "yes to both, start with the Preact A/B": queue the browser-mode perf tasks t516 (Preact A/B first), t517 (Umbraco.UI), t518 (base-ui-solid), and add docs:links to CI and the gate (t519).
+
+- 2026-12-09 ~08:00 relayed from the t508 session: "yes, do 1 now and file 2" -> t508 landed bccc775 (slow-suite docs) and t520 filed (re-measure README benchmarks on settled main; also evaluates the proposed release perf criteria, which the user hasn't approved yet).

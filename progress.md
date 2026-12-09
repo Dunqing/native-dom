@@ -998,3 +998,4 @@
 - 2026-12-09 t508 landed 76bd616 + dea52de (docs refresh, 'Migrate in five steps', docs/agents.md, llms.txt, docs:links check; closes backlog t205 and t179 docs item). CI docs:links step proposed to the user (process change).
 - 2026-12-09 t496 landed 4bb7a33 (clean textarea runs children-changed steps on every child mutation; selection clamped). No follow-ups. Unblocks t501, t504.
 - 2026-12-09 t495 landed df03343 (list-box select options get layout rows, Chromium 158 match). No follow-ups. Unblocks t498.
+- 2026-12-09 t519 landed ef24fe7 (docs:links in CI workspace job and gate). t508 extra: bccc775 (docs on slower migrated suites). t520 filed (benchmark re-measure after the queue drains).
