@@ -120,44 +120,27 @@ export function normalizeWindowOptions(
   htmlOrOptions: string | WindowOptions | undefined,
   url: string
 ): NormalizedWindowOptions {
-  if (isWindowOptions(htmlOrOptions)) {
-    checkRemovedWindowOptions(htmlOrOptions);
-    const viewport = htmlOrOptions.settings?.viewport;
-    const width = numberOption(htmlOrOptions.width ?? viewport?.width, 1024);
-    const height = numberOption(htmlOrOptions.height ?? viewport?.height, 768);
-    return {
-      browser: checkBrowserOption(htmlOrOptions.browser, "Window option `browser`"),
-      console: htmlOrOptions.console ?? globalThis.console,
-      consoleProvided: "console" in htmlOrOptions && htmlOrOptions.console !== undefined,
-      height,
-      html: htmlOrOptions.html ?? "",
-      layout: htmlOrOptions.layout === true,
-      navigatorUserAgent: htmlOrOptions.settings?.navigator?.userAgent,
-      settings: htmlOrOptions.settings,
-      timers:
-        (htmlOrOptions as Record<symbol, unknown>)[integerTimerIdsOption] === true
-          ? "window"
-          : "node",
-      images: (htmlOrOptions as Record<symbol, unknown>)[imageLoadingOption] === true,
-      uncaughtErrors: htmlOrOptions.uncaughtErrors === "host" ? "host" : "console",
-      url: htmlOrOptions.url ?? url,
-      width
-    };
-  }
-
+  // Markup alone takes every default.
+  const options: WindowOptions = isRecord(htmlOrOptions) ? htmlOrOptions : { html: htmlOrOptions };
+  checkRemovedWindowOptions(options);
+  const viewport = options.settings?.viewport;
+  const width = numberOption(options.width ?? viewport?.width, 1024);
+  const height = numberOption(options.height ?? viewport?.height, 768);
   return {
-    browser: "chromium",
-    console: globalThis.console,
-    consoleProvided: false,
-    height: 768,
-    html: htmlOrOptions ?? "",
-    layout: false,
-    settings: undefined,
-    timers: "node",
-    images: false,
-    uncaughtErrors: "console",
-    url,
-    width: 1024
+    browser: checkBrowserOption(options.browser, "Window option `browser`"),
+    console: options.console ?? globalThis.console,
+    consoleProvided: options.console !== undefined,
+    height,
+    html: options.html ?? "",
+    layout: options.layout === true,
+    navigatorUserAgent: options.settings?.navigator?.userAgent,
+    settings: options.settings,
+    timers:
+      (options as Record<symbol, unknown>)[integerTimerIdsOption] === true ? "window" : "node",
+    images: (options as Record<symbol, unknown>)[imageLoadingOption] === true,
+    uncaughtErrors: options.uncaughtErrors === "host" ? "host" : "console",
+    url: options.url ?? url,
+    width
   };
 }
 
@@ -183,10 +166,6 @@ function checkRemovedWindowOptions(options: WindowOptions): void {
   }
 }
 
-function isWindowOptions(value: unknown): value is WindowOptions {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 function numberOption(value: unknown, fallback: number): number {
   if (value === undefined) {
     return fallback;
@@ -198,14 +177,16 @@ function numberOption(value: unknown, fallback: number): number {
 export function createHappyDOMApi(
   window: HappyDOMWindowLike,
   options: NormalizedWindowOptions,
-  closeWindow: () => void = () => window.close(),
-  waitForAsync: () => Promise<void> = () =>
-    new Promise<void>((resolve) => {
-      globalThis.setTimeout(resolve, 0);
-    })
+  closeWindow: () => void,
+  waitForAsync: () => Promise<void>
 ): HappyDOMDetachedWindowAPI {
   const virtualConsolePrinter = new VirtualConsolePrinter();
   const settings = normalizeHappyDOMSettings(window, options);
+  const resize = (size: { height?: number; width?: number }) => {
+    applyWindowSize(window, size);
+    syncViewportSetting(settings, window);
+    dispatchResize(window);
+  };
   return {
     async abort() {
       closeWindow();
@@ -217,14 +198,10 @@ export function createHappyDOMApi(
       closeWindow();
     },
     setInnerHeight(height: number) {
-      applyWindowSize(window, { height });
-      syncViewportSetting(settings, window);
-      dispatchResize(window);
+      resize({ height });
     },
     setInnerWidth(width: number) {
-      applyWindowSize(window, { width });
-      syncViewportSetting(settings, window);
-      dispatchResize(window);
+      resize({ width });
     },
     setURL(url: string) {
       setLocationHref(window.location as Location, String(url));
@@ -241,9 +218,7 @@ export function createHappyDOMApi(
       dispatchResize(window);
     },
     setWindowSize(size: { height?: number; width?: number }) {
-      applyWindowSize(window, size);
-      syncViewportSetting(settings, window);
-      dispatchResize(window);
+      resize(size);
     },
     whenAsyncComplete() {
       return this.waitUntilComplete();
