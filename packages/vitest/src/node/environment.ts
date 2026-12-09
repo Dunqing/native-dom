@@ -393,9 +393,32 @@ const additionalKeys = [
  * hit testing and scrolling, with a binding built with the `layout` feature. Off by default,
  * so tests written against jsdom's zero geometry keep passing.
  */
-function layoutOption(options: unknown): boolean {
-  const nativeDom = (options as { nativeDom?: { layout?: unknown } } | undefined)?.nativeDom;
+function layoutOption(nativeDom: NativeDomOptions | undefined): boolean {
   return nativeDom?.layout === true;
+}
+
+/** `environmentOptions.nativeDom`, the user's options. */
+interface NativeDomOptions {
+  browser?: unknown;
+  layout?: unknown;
+  url?: unknown;
+  html?: unknown;
+  timers?: unknown;
+}
+
+function nativeDomOptions(options: unknown): NativeDomOptions | undefined {
+  return (options as { nativeDom?: NativeDomOptions } | undefined)?.nativeDom;
+}
+
+/**
+ * An internal `environmentOptions["@native-dom/vitest/browser"]` flag, which
+ * nativeDomBrowser() sets.
+ */
+function browserModeFlag(options: unknown, name: "integerTimerIds" | "images"): boolean {
+  const browser = (options as Record<string, Record<string, unknown> | undefined> | undefined)?.[
+    "@native-dom/vitest/browser"
+  ];
+  return browser?.[name] === true;
 }
 
 /**
@@ -405,18 +428,12 @@ function layoutOption(options: unknown): boolean {
  * as Chromium returns; it isn't a user option (docs/design/defaults.md, "Timer handles").
  */
 function integerTimerIds(options: unknown): boolean {
-  const browser = (
-    options as Record<string, { integerTimerIds?: unknown } | undefined> | undefined
-  )?.["@native-dom/vitest/browser"];
-  return browser?.integerTimerIds === true;
+  return browserModeFlag(options, "integerTimerIds");
 }
 
 /** Images load only in browser mode, which sets this internal option (image-loading.md). */
 function imageLoading(options: unknown): boolean {
-  const browser = (options as Record<string, { images?: unknown } | undefined> | undefined)?.[
-    "@native-dom/vitest/browser"
-  ];
-  return browser?.images === true;
+  return browserModeFlag(options, "images");
 }
 
 type NativeDocument = Window["document"];
@@ -428,15 +445,12 @@ const DEFAULT_HTML = "<!DOCTYPE html>";
  * `environmentOptions: { nativeDom: { browser } }`: the browser to emulate, `"chromium"` by
  * default. nativeDomBrowser() sets it from the browser-mode instance it replaces.
  */
-function browserOption(options: unknown): "chromium" | "firefox" {
-  const nativeDom = (options as { nativeDom?: { browser?: unknown } } | undefined)?.nativeDom;
+function browserOption(nativeDom: NativeDomOptions | undefined): "chromium" | "firefox" {
   return checkBrowserOption(nativeDom?.browser, "environmentOptions.nativeDom.browser");
 }
 
 /** `environmentOptions: { nativeDom: { url, html } }`: the test document's URL and markup. */
-function documentOptions(options: unknown): { url: string; html: string } {
-  const nativeDom = (options as { nativeDom?: { url?: unknown; html?: unknown } } | undefined)
-    ?.nativeDom;
+function documentOptions(nativeDom: NativeDomOptions | undefined): { url: string; html: string } {
   return {
     url: nativeDom?.url === undefined ? "http://localhost:3000" : String(nativeDom.url),
     // A doctype keeps the test document in standards mode, as app pages are
@@ -450,18 +464,14 @@ function documentOptions(options: unknown): { url: string; html: string } {
  * option or environment variable that was removed, naming its replacement (docs/migration.md,
  * "Removed options").
  */
-function checkRemovedOptions(options: unknown): void {
-  const nativeDom = (options as { nativeDom?: { timers?: unknown } } | undefined)?.nativeDom;
+function checkRemovedOptions(nativeDom: NativeDomOptions | undefined): void {
   checkOptionNames(
     nativeDom,
     "environmentOptions.nativeDom",
     ["browser", "layout", "url", "html"],
     ["timers"]
   );
-  checkBooleanOption(
-    (nativeDom as { layout?: unknown } | undefined)?.layout,
-    "environmentOptions.nativeDom.layout"
-  );
+  checkBooleanOption(nativeDom?.layout, "environmentOptions.nativeDom.layout");
   if (nativeDom?.timers !== undefined && nativeDom.timers !== "node") {
     throw new Error(
       `@native-dom/vitest: environmentOptions.nativeDom.timers ${JSON.stringify(nativeDom.timers)} ` +
@@ -469,13 +479,10 @@ function checkRemovedOptions(options: unknown): void {
         "(@native-dom/vitest/browser) returns integer timer ids."
     );
   }
-  if (typeof process === "undefined") {
-    return;
-  }
   // Only the values that turned the old switches on (0.0.10 read them as /^(1|true|yes)$/i), so a
   // CI config that sets them to 0 or leaves them empty keeps working.
   for (const [name, replacement] of removedEnvironmentVariables) {
-    if (/^(1|true|yes)$/i.test(process.env[name] ?? "")) {
+    if (envFlag(name)) {
       throw new Error(`@native-dom/vitest: ${name} was removed; ${replacement}`);
     }
   }
@@ -515,13 +522,14 @@ export const environment: Environment = {
       resetRuntimeStats(true);
     }
 
-    checkRemovedOptions(options);
+    const nativeDom = nativeDomOptions(options);
+    checkRemovedOptions(nativeDom);
     const createWindowStart = mark(profile);
-    const document = documentOptions(options);
+    const document = documentOptions(nativeDom);
     const window = new Window({
       ...document,
-      browser: browserOption(options),
-      layout: layoutOption(options),
+      browser: browserOption(nativeDom),
+      layout: layoutOption(nativeDom),
       [integerTimerIdsOption]: integerTimerIds(options),
       [imageLoadingOption]: imageLoading(options),
       // Uncaught errors fail the test, as under jsdom and happy-dom.
@@ -539,13 +547,11 @@ export const environment: Environment = {
 
     // The descriptors of the globals setup replaces, which teardown restores.
     const globalDescriptors = new Map<string | symbol, PropertyDescriptor | undefined>();
-    const installed = installWindowGlobals(global, window, {
-      profile,
-      originals: globalDescriptors,
-      keysLeftOff: environmentKeysLeftOff
-    });
-    const { hostCompatKeyCount, restoreNamedProperties } = installed;
-    const keys: Set<string | symbol> = installed.keys;
+    const { keys, hostCompatKeyCount, restoreNamedProperties } = installWindowGlobals(
+      global,
+      window,
+      { profile, originals: globalDescriptors, keysLeftOff: environmentKeysLeftOff }
+    );
     // For `@native-dom/vitest/reset`, which setup files load in every test file.
     captureOriginal(global, fileResetKey, globalDescriptors);
     defineProperty(global, fileResetKey, {
@@ -766,7 +772,6 @@ export function installWindowGlobals(
   const keys = populateWindowGlobals(
     global as Record<string | symbol, unknown>,
     window,
-    additionalKeys,
     leftToHost,
     keysLeftOff,
     originals
@@ -858,7 +863,6 @@ function installGlobalEventTarget(
 function populateWindowGlobals(
   global: Record<string | symbol, unknown>,
   window: Window,
-  additionalKeys: readonly string[],
   leftToHost: ReadonlySet<string>,
   keysLeftOff: ReadonlySet<string>,
   originals: Map<string | symbol, PropertyDescriptor | undefined> | undefined
@@ -1193,18 +1197,20 @@ function emitProfile(
   console.error(
     `[native-dom:vitest-profile] ${JSON.stringify({
       phase,
-      pid: typeof process === "undefined" ? undefined : process.pid,
+      pid: process.pid,
       ...profile,
       ...extra
     })}`
   );
 }
 
+/** Whether an environment variable is set to 1, true or yes. */
+function envFlag(name: string): boolean {
+  return /^(1|true|yes)$/i.test(process.env[name] ?? "");
+}
+
 function isProfileEnabled(): boolean {
-  return (
-    typeof process !== "undefined" &&
-    /^(1|true|yes)$/i.test(process.env.NATIVE_DOM_VITEST_PROFILE ?? "")
-  );
+  return envFlag("NATIVE_DOM_VITEST_PROFILE");
 }
 
 /**
@@ -1212,17 +1218,11 @@ function isProfileEnabled(): boolean {
  * line for most files of real suites (t117: 83-110 of VueUse's 131 under reuseWorkers).
  */
 function isLeftoverReportEnabled(): boolean {
-  return (
-    typeof process !== "undefined" &&
-    /^(1|true|yes)$/i.test(process.env.NATIVE_DOM_VITEST_LEFTOVERS ?? "")
-  );
+  return envFlag("NATIVE_DOM_VITEST_LEFTOVERS");
 }
 
 function isRuntimeStatsEnabled(): boolean {
-  return (
-    typeof process !== "undefined" &&
-    /^(1|true|yes)$/i.test(process.env.NATIVE_DOM_RUNTIME_STATS ?? "")
-  );
+  return envFlag("NATIVE_DOM_RUNTIME_STATS");
 }
 
 function emitRuntimeStats(): void {
