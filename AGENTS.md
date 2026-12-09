@@ -223,7 +223,9 @@ Vitest and Jest:
 - Vitest's client optimizer caches a `__vite-optional-peer-dep` stub for an optional peer
   that is missing; installing the peer later changes nothing until `node_modules/.vite`
   and the `fsModuleCache` are deleted.
-- `NODE_OPTIONS=--cpu-prof` doesn't reach forked workers; pass it with `--execArgv`. To
+- `NODE_OPTIONS=--cpu-prof` doesn't reach forked workers; pass it with `--execArgv`. In a
+  config with inline projects (base-ui-solid's browser config), the command line's
+  `--execArgv` reaches no worker either: set `execArgv` in each project. To
   see whether semi-space flags took effect, count scavenges, not new-space size. Vitest's
   error for V8 flags in a threads pool's `execArgv` says "bug in Vitest"; the real cause
   is under "Caused by". Jest worker profiles over about 100 MB are lost: rotate them in
