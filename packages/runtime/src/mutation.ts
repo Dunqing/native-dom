@@ -2,7 +2,7 @@ import { reportException } from "./events/event.js";
 import { recordOperation, runtimeStats } from "./stats.js";
 import { LINK_PARENT } from "./tree-links.js";
 import type { Document, Node } from "./index.js";
-import { NODE_DOCUMENT } from "./internal-symbols.js";
+import { documentOf, NODE_DOCUMENT } from "./internal-symbols.js";
 
 export type MutationRecordType = "attributes" | "characterData" | "childList";
 
@@ -89,11 +89,6 @@ export interface NodeRegistrations {
 // Chromium does, so a removal costs no weak reference.
 const registrationsByNode = new WeakMap<Node, NodeRegistrations>();
 
-/** The document whose store holds `node` (a document's own is itself). */
-function documentOf(node: Node): Document {
-  return (node as unknown as { [NODE_DOCUMENT]: Document })[NODE_DOCUMENT];
-}
-
 /** Whether a mutation of a node of `document` may queue a record for some observer. */
 export function hasMutationObservers(document: Document): boolean {
   if (runtimeStats.enabled) {
@@ -145,31 +140,22 @@ function listObservedNode(document: Document, id: number, entry: NodeRegistratio
   }
 }
 
-/** Removes `node`'s registrations that `remove` picks; true if any of `observer`'s remain. */
-function removeRegistrations(
-  node: Node,
-  observer: MutationObserver,
-  remove: (registration: Registration) => boolean
-): boolean {
+/** Removes `observer`'s registrations of `node`. */
+function removeObserverRegistrations(node: Node, observer: MutationObserver): void {
   const entry = registrationsByNode.get(node);
   if (entry === undefined) {
-    return false;
+    return;
   }
   const list = entry.list;
-  let kept = false;
   for (let index = list.length - 1; index >= 0; index--) {
-    const registration = list[index];
-    if (remove(registration)) {
+    if (list[index].observer === observer) {
       list.splice(index, 1);
-    } else if (registration.observer === observer) {
-      kept = true;
     }
   }
   if (list.length === 0) {
     registrationsByNode.delete(node);
     unlistObservedNode(documentOf(node), entry.id);
   }
-  return kept;
 }
 
 function unlistObservedNode(document: Document, id: number): void {
@@ -287,9 +273,13 @@ export class MutationObserver {
     if (!isNode) {
       return;
     }
-    const existing = registrationsByNode
-      .get(target)
-      ?.list.find((registration) => registration.observer === this);
+    let existing: Registration | undefined;
+    for (const registration of registrationsByNode.get(target)?.list ?? []) {
+      if (registration.observer === this) {
+        existing = registration;
+        break;
+      }
+    }
     if (existing !== undefined) {
       if (this.#transientNodes.length > 0) {
         this.#removeTransients(existing);
@@ -323,7 +313,7 @@ export class MutationObserver {
     for (const ref of this.#nodes) {
       const node = ref.deref();
       if (node !== undefined) {
-        removeRegistrations(node, this, (registration) => registration.observer === this);
+        removeObserverRegistrations(node, this);
       }
     }
     this.#nodes.clear();
@@ -419,10 +409,7 @@ export class MutationObserver {
       index--;
     }
     pendingObservers.splice(index, 0, this);
-    if (!deliveryQueued) {
-      deliveryQueued = true;
-      queueMicrotask(notifyMutationObservers);
-    }
+    queueDelivery();
   }
 
   /** @internal Leaves the pending list, which a delivery just took. */
@@ -452,6 +439,10 @@ export class MutationObserver {
  */
 export function queueSlotChangeSteps(take: () => (() => void) | null): void {
   slotChangeSteps.push(take);
+  queueDelivery();
+}
+
+function queueDelivery(): void {
   if (!deliveryQueued) {
     deliveryQueued = true;
     queueMicrotask(notifyMutationObservers);
@@ -930,7 +921,7 @@ function isInclusiveAncestor(document: Document, candidate: Node, target: Node):
   if (candidate === target) {
     return true;
   }
-  if (!("_native" in document) || documentOf(candidate) !== document) {
+  if (documentOf(candidate) !== document) {
     return candidate.contains(target);
   }
   // A short walk over the link mirror costs less than the native ancestor list.

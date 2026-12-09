@@ -1,3 +1,4 @@
+import type { Document, Node } from "./index.js";
 import type { HappyDOMDetachedWindowAPI } from "./window-options.js";
 
 export const ILLEGAL_CONSTRUCTOR_SYMBOL = Symbol.for("illegalConstructor");
@@ -67,4 +68,9 @@ export function assertIllegalConstructor(symbol: symbol | undefined): void {
   if (symbol !== ILLEGAL_CONSTRUCTOR_SYMBOL) {
     throw new TypeError("Illegal constructor");
   }
+}
+
+/** The document whose store holds `node` (a document's own is itself). */
+export function documentOf(node: Node): Document {
+  return (node as unknown as { [NODE_DOCUMENT]: Document })[NODE_DOCUMENT];
 }

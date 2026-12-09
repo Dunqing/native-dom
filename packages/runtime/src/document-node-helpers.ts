@@ -7,7 +7,7 @@ import { flushPendingElementInit } from "./pending-element-init.js";
 import { adoptAttributeNodes } from "./attribute-nodes.js";
 import { Element, HTMLElement, ShadowRoot, type Document, type Node } from "./index.js";
 import type { NodeId } from "./node-id.js";
-import { NODE_DOCUMENT, NODE_ID } from "./internal-symbols.js";
+import { documentOf, NODE_DOCUMENT, NODE_ID } from "./internal-symbols.js";
 
 /**
  * Adopts `node`, from another document, into `document`: the store copies its subtree, shadow
@@ -63,8 +63,4 @@ function moveWrapper(document: Document, oldDocument: Document, wrapper: Node, i
     wrapper._adopted();
     noteShadowRootAdopted(wrapper);
   }
-}
-
-function documentOf(node: Node): Document {
-  return (node as unknown as { [NODE_DOCUMENT]: Document })[NODE_DOCUMENT];
 }
