@@ -1,0 +1,36 @@
+{
+  "task": "t507",
+  "status": "landed",
+  "sha": "4d12b3e",
+  "commits": ["4d12b3e"],
+  "gate": "full AGENTS.md gate passed on 93557a3 (same diff, pre-rebase): fmt, check, typecheck, test, build, pack:js:check, test:consumer, layout build + packages tests (runtime 1033 pass with layout), release:packages:pack. After the rebase onto 17a8e0d (20 commits, none in svg/ or runtime-layout.test.ts): fmt, typecheck, build, layout debug binding, runtime tests 1033/1033 on e50fb4f. After the rebase onto 5629cc6 (register-globals only): typecheck and svg/register tests on 4d12b3e; svg + runtime-layout tests with a layout binding on 4d12b3e: 79/79",
+  "summary": {
+    "candidates": {
+      "scale(1 2) parses to the identity": "FIXED. Chromium 158 (Playwright): transform=\"scale(1 2)\" -> one SVG_TRANSFORM_SCALE item, matrix [1 0 0 2 0 0]; getCTM of a child [1,0,0,2,0,0]. native-dom read [1 0 0 1 0 0].",
+      "SVGLength pt/pc factors": "FIXED. Chromium: 1pt.value 1.333, 3pt 4, 1pc 16; 96px convertToSpecifiedUnits(PT) -> \"72pt\", (PC) -> \"6pc\"; 1pt with value=8 -> \"6pt\"; getBBox width 3pt=4, 1pc=16. native-dom used x72/x6. SVGLength and geometry now share one LENGTH_UNIT_PX table in values.ts.",
+      "parseTransform/SVGPoint pass the index as numberValue's fallback": "FIXED (transforms). Chromium: any invalid number makes the whole transform list empty (translate(a b), translate(1 b), rotate(10 a b) -> 0 items, CTM identity). native-dom read translate(a b) as [0, 1]. The SVGPoint case (coordinates.ts #syncFromAttribute) is unreachable, as no caller constructs an attribute-backed SVGPoint; changed to an arrow anyway, with no test.",
+      "parseLength rejects negatives and exponents": "FIXED. Chromium: -5 -> NUMBER -5; -5px, +5, 1e2 (100), 1.5e-1px, .5, ' 5 ', 5PX/5Pt (units case-insensitive) all valid; 5., 5e, 0x10, '5 px', trailing NBSP invalid; invalid and missing lengths read as unitType NUMBER(1), value 0 (native-dom read UNKNOWN). Also accepts every CSS length unit as Chromium does (2rem, 10vw, 1Q, ch, cq*: unitType UNKNOWN(0), valueInSpecifiedUnits the number); unitType no longer throws for em (Chromium 3).",
+      "geometry length(): unit named like an Object.prototype member": "FIXED. Chromium: x=\"5constructor\", \"5toString\", \"5__proto__\", \"5foo\" are invalid -> attribute default (getBBox x 0). native-dom gave NaN (constructor) or 5px (foo). geometry length() now uses values.ts parseLength (only known units) and Object.hasOwn on the table."
+    },
+    "also_changed": "Transform lists follow Chromium's grammar via one strict parser (parseTransformList in transforms.ts) that geometry.ts also uses: unknown function, wrong argument count, trailing/leading/double comma, '1.', '1px', non-finite numbers -> empty list (native-dom threw TypeError from baseVal reads for unknown functions/counts). Geometry resolves rem (root font-size) and viewport units (v*, s/l/d variants, cq* falling back to viewport) against the window, all checked in Chromium (2rem=32, 10vw=80, 1vmin=6 at 800x600). Diff: svg/ +172 -170 incl. tests.",
+    "tests": "packages/runtime/src/svg/parsing.test.ts (new: transform lists, SVGLength units/grammar/invalid); runtime-layout.test.ts 'drops invalid lengths and transforms, and scales by both axes' (layout-gated). All 6 new non-layout tests fail on the old code.",
+    "behavior_checks": "happy-dom upstream on 93557a3: 5073/5463 pass, 390 expected-fail, 0 unexpected; report identical to main's apart from the timestamp/timeStamp() lines (restored). WPT: the manifest has no svg folders and no manifest folder file uses baseVal/SVGLength/SVGTransform/getBBox/getCTM (grep of the checkout); ran css/cssom (the folder with SVG files) with the release binding: 1805/2129, 0 unexpected, same as main's record. element-plus not run (no timing change).",
+    "code_review": "/code-review medium on the first commit: 1 important (other CSS units such as rem/vw collapsed to the attribute default in geometry after the stricter parser) fixed in the amended commit by accepting all CSS length units and resolving rem/viewport units; 1 nit and 3 pre-existing findings listed as follow-ups.",
+    "post_land_check": "layout debug binding + svg and runtime-layout tests on 4d12b3e: 79/79 pass, none skipped"
+  },
+  "follow_ups": [
+    "SVGLength.valueAsString returns the raw attribute; Chromium reserializes the parsed length ('+5' -> '5', '1e2' -> '100', '5PX' -> '5px', 'abc' -> '0', calc(10px + 5px) -> 'calc(15px)')",
+    "SVGLength.value throws 'Could not resolve relative length' for em/ex/%/rem/vw/...; Chromium resolves them for an element in a document (-0.5em -> -8, 2rem -> 32, 10vw -> 80)",
+    "calc() in SVG length attributes is rejected (read as the default); Chromium accepts it (width=calc(10px + 5px) -> 15)",
+    "geometry length() doesn't resolve ch, ic, lh, cap and their root forms (falls back to the attribute default; Chromium 2ch=16, 1lh=18, 1cap=10.48 at 16px); ex uses font-size/2, not the font's x-height",
+    "A rect with zero width or height has no getBBox in geometry (all zeros); Chromium reports its box, e.g. width=0 height=10 -> [0,0,0,10]",
+    "SVGTransform serialization keeps parsed params as written: translate(5) stays 'translate(5)' and rotate(45 0 0) keeps its centre; Chromium writes 'translate(5 0)' and drops a zero centre (pre-existing)",
+    "Attribute-backed SVGPoint/SVGMatrix/SVGTransform sync paths (#syncFromAttribute with getAttribute) have no callers that pass getAttribute: dead code"
+  ],
+  "gotchas": [
+    "pnpm -w typecheck rebuilds a debug binding WITHOUT layout (build:native:debug), so layout tests run after it skip silently; rebuild with napi build --features layout first",
+    "The WPT manifest has no svg/ folders, so SVG DOM-value changes have no WPT coverage; WPT also runs without layout, so geometry is never exercised there",
+    "A Bash heredoc/node -e with backtick template literals and an apostrophe tripped the shell (and once the rm safety check); use the Edit/Write tools for TS edits containing template literals"
+  ],
+  "wip_branch": "wip/perf-2-t507 (at 4d12b3e, everything landed)"
+}
