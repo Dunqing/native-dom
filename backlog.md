@@ -391,3 +391,18 @@ Follow-ups reported by workers after the finishing rule (decisions.md 2026-12-01
 - Timing, medium risk: hover/selectOptions/upload/wheel/drag/CDP input await providerLatency() and dispatchCommand awaits another - two real macrotask yields per action where click has one; needs browser-mode bench before changing.
 - Unverified simplification: browser/vitest-internals.ts installRunnerState's `w.window ?? w` and the second __vitest_browser_runner__ assignment look redundant (window === globalThis under the native-dom env), and currentTestPath's state.current.file.filepath fallback may never run under Vitest 5; left as is.
 - Tests: captureHostErrors is copied verbatim in vitest/src/index.test.ts, jest-environment/src/index.test.ts and runtime window.test.ts; ~12 vitest index tests repeat the setup/teardown try/finally (a withEnvironment helper).
+
+## From t503 (/simplify svg + events), 2026-12-09 (unverified against Chromium)
+
+- SVGTransformList lacks consolidate() and createSVGTransformFromMatrix() (d3-interpolate's parseSvg calls consolidate())
+- SVG onbegin/onend/onrepeat (members.ts): re-set adds a listener without removing the old, null removes nothing, attribute handler compiled with new Function per call and never registered; use defineEventHandlerAttributes
+- MediaQueryList onchange has no listener slot (always runs after addEventListener('change') listeners); MediaQueryListEvent drops bubbles/cancelable/composed and throws on a null init; an AbortSignal removal doesn't call #watchResize
+- SVGAngle newValueSpecifiedUnits/convertToSpecifiedUnits write a 'turn' suffix for UNKNOWN/UNSPECIFIED (Chromium: no suffix / NotSupportedError)
+- SVGMatrix.inverse() doesn't throw InvalidStateError for a singular matrix
+- ownerSVGElement/viewportElement accept any element named svg in any namespace, case-insensitively
+- init*Event methods (initStorageEvent, initMessageEvent, initMutationEvent, initTextEvent, initTimeEvent) set fields during dispatch; initMutationEvent skips & 0xffff, initTimeEvent skips | 0
+- MutationEvent constants are own instance fields plus writable statics
+- SVGAnimatedNumber/Integer error messages start with a literal 'TypeError: ' and the integer one says 'float'
+- handlerOutsideSlot runs target['on'+type] for any type on non-node targets (custom EventTarget subclasses' onfoo properties run as handlers; Chromium runs only IDL handlers)
+- SVG crossOrigin setter writes 'null' for null and the getter isn't normalized as an enumerated attribute
+- BlobEvent doesn't require its data member
