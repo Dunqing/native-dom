@@ -583,3 +583,5 @@ The user, for the Fable review team and the fixes after it: "additions: i don't 
 - 2026-12-09 ~09:08 user: "reuseWorkers performance gains from Vitest rather than native-dom, i can't convince them to use" then "yes, do all three": (1) t520 measures default isolation only, no reuseWorkers comparison; (2) t517/t518 drop their reuseWorkers side; (3) t533 queued: make runtime load and Window setup lazy/cheaper (native-dom's own ~22 ms per file). Speed claims compare equal Vitest settings only.
 
 - 2026-12-09 ~09:12 "yes, propose the budget after t533": once t533 lands, the dispatcher proposes (does not add) a per-file setup budget (runtime load + setup ms and allocated bytes, via the screen's env-setup counters and --fail-on-changed), with its time cost, for the user to approve.
+
+- 2026-12-09 ~09:18 "yes, queue the realm spike after t533": t534 research spike (fresh vm realm per test file instead of a fresh worker), time-boxed, prototype only, go/no-go for the user. Queued after t533; does not block t520.

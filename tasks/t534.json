@@ -1,0 +1,13 @@
+{
+  "id": "t534",
+  "status": "todo",
+  "attempts": 0,
+  "depends_on": [
+    "t533"
+  ],
+  "kind": "research",
+  "files": [
+    "research only: wip/perf-2-t534 (prototype), docs/design/ note if adopted later"
+  ],
+  "brief": "User decision 2026-12-09 ~09:18, quoted: \"yes, queue the realm spike after t533\". Time-boxed research spike (about 3-4 hours of work; stop and report at the box): can native-dom give each test file a fresh JS realm (a vm context with a fresh Window and fresh module state, like Chromium's iframe per file) while keeping the worker, its isolate, compiled code and native-core alive, instead of a fresh worker per file? Goal: Chromium-like per-file isolation semantics (unlike reuseWorkers, which shares module state) with most of the per-file startup cost removed, so the gain is native-dom's. Questions to answer with a prototype on wip/perf-2-t534 (no landing on main): (1) how it would plug into Vitest 5 from native-dom's side (our pool wrapper already wraps threads/forks for reuseWorkers; Vitest's vm pools are currently refused for lack of setupVM; see docs/design/vitest-integration.md); (2) per-file cost with it vs default isolation on Preact browser mode and one Node suite (vueuse), interleaved with an A/A control, release layout binding; (3) pass counts over 3+ runs vs default; (4) memory growth over a whole suite (the known weakness of vm-context pools); (5) cross-realm hazards (instanceof, Node built-ins, Error/Promise identity, native-core per-realm state). Report a go/no-go recommendation with the numbers and the main risks; the user decides whether to build it. Not a Vitest upstream proposal. Commit as Dunqing."
+}
