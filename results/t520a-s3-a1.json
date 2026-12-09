@@ -1,0 +1,19 @@
+{
+  "id": "t520a-s3",
+  "attempt": 1,
+  "status": "done",
+  "data_branch": "wip/perf-2-t520a-s3",
+  "data_head": "f11d791",
+  "commit": "2ea2d75 + research/t520a/scripts/harness.patch",
+  "binding_md5": {
+    "a": "03e5d83c7536f536b847d1c309b81e95",
+    "b": "03e5d83c7536f536b847d1c309b81e95"
+  },
+  "binding_build": "release, --features layout",
+  "machine": { "nproc": 4, "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz" },
+  "suites": {
+    "svelte": "ok",
+    "n8n": "partial: warm (main, aa) and aa r1 ok; main r1 try 1 kept as main-r1.json.try1 with all three timed --compare runs (exit 0, 27409/27843) and native-dom own cost, but no happy-dom own cost (profiled run exit 1: 1 Vitest worker wrote no CPU profile) and no jsdom own cost; try 2 stopped on the dispatcher's call; aa r1 ran alone after main with suite.sh's run() command (data/n8n/aa-r1.sh)",
+    "mattermost": "not run: moved to shard s4 by the dispatcher"
+  }
+}
