@@ -33,16 +33,23 @@ export class File extends Blob {
   }
 }
 
+// Converts a slice() index as WebIDL's [Clamp] long long does, as Chromium
+// does: NaN is 0, infinities clamp, and fractions round half to even.
 function normalizeSliceIndex(value: number | undefined, size: number, fallback: number): number {
   if (value === undefined) {
     return fallback;
   }
-  const integer = Math.trunc(Number(value));
-  if (!Number.isFinite(integer)) {
+  let index = Number(value);
+  if (Number.isNaN(index)) {
     return 0;
   }
-  if (integer < 0) {
-    return Math.max(size + integer, 0);
+  if (Number.isFinite(index)) {
+    const floor = Math.floor(index);
+    const fraction = index - floor;
+    index = fraction > 0.5 || (fraction === 0.5 && floor % 2 !== 0) ? floor + 1 : floor;
   }
-  return Math.min(integer, size);
+  if (index < 0) {
+    return Math.max(size + index, 0);
+  }
+  return Math.min(index, size);
 }

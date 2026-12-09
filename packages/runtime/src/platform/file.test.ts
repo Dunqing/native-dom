@@ -23,7 +23,16 @@ it("slices a Blob into the window's Blob", async () => {
   expect(await slice.text()).toBe("678");
   expect(blob.slice().type).toBe("");
   expect(await blob.slice(6, 2).text()).toBe("");
+  // Indices convert as [Clamp] long long, as in Chromium 158.
   expect(await blob.slice(Number.NaN, 3).text()).toBe("012");
+  expect(await blob.slice(0, Infinity).text()).toBe("0123456789");
+  expect(await blob.slice(Infinity).text()).toBe("");
+  expect(await blob.slice(-Infinity, 3).text()).toBe("012");
+  expect(await blob.slice(1.5).text()).toBe("23456789");
+  expect(await blob.slice(2.5).text()).toBe("23456789");
+  expect(await blob.slice(-1.5).text()).toBe("89");
+  expect(await blob.slice(0, -2.5).text()).toBe("01234567");
+  expect(await blob.slice("2" as unknown as number).text()).toBe("23456789");
   const file = new window.File(["abc"], "a.txt");
   expect(await file.slice(1).text()).toBe("bc");
   expect(file.slice(1)).not.toBeInstanceOf(window.File);
