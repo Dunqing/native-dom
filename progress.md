@@ -974,3 +974,4 @@
 - 2026-12-09 06:17 r8 (dispatcher): t489 landed (node internals non-enumerable; see result). Warm rerun at d15b0b3 (ecosystem): vueuse 18.0 s, gitbutler 9.7 s, mattermost 439 s / 3.97 GB, all within budget: cold-start noise. Claimed t492.
 - 2026-12-09 06:18 r8 (dispatcher): t489 on main 13cd46b (node internals moved to Symbol.for keys / non-enumerable; Object.keys(document) = ['location'], nodes []; fast maps kept; worker-reported). Started t492 (session_018ogydaec7KZWDiq4iaoe8y). Running t490, t491, t492 (3/3); next t493-t496.
 - 2026-12-09 06:21 r8 (dispatcher): t490 landed (indexed-getter interfaces iterable; see result). Claimed t493.
+- 2026-12-09 06:21 r8 (dispatcher): t490 on main 37999d9 (@@iterator for select, form, CSSKeyframesRule, MimeTypeArray, PluginArray, Plugin; worker-reported). Started t493 (session_018ogydZkCgUKCxfrHSTvvWW). Running t491, t492, t493 (3/3); next t494-t496.
