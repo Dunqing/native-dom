@@ -502,6 +502,9 @@ import { structuredClone } from "./structured-clone.js";
 // getComputedStyle's declarations read computed styles and used values from here.
 enableComputedDeclarations(computedStyleFor, usedStyleValue);
 
+// The arguments of a callback that takes none; the spread call never exposes the array.
+const NO_ARGUMENTS: readonly unknown[] = [];
+
 export class Window extends EventTarget {
   #animationFrameHandle = 0;
   /** The named properties objects of environment globals (`_installNamedPropertiesObject`). */
@@ -1275,7 +1278,7 @@ export class Window extends EventTarget {
       if (this.#closed) {
         return;
       }
-      this.#runTimerHandler(callback, []);
+      this.#runTimerHandler(callback, NO_ARGUMENTS);
     });
   }
 
@@ -1563,7 +1566,7 @@ export class Window extends EventTarget {
 
   readonly #invokeObserverCallback = (callback: () => void): void => {
     if (!this.#closed) {
-      this.#runTimerHandler(callback, []);
+      this.#runTimerHandler(callback, NO_ARGUMENTS);
     }
   };
 
@@ -2040,7 +2043,7 @@ export class Window extends EventTarget {
   // Chromium reports an exception a callback throws (an `error` event), and leaves a
   // promise the callback returns alone: one that rejects unhandled is reported as
   // an unhandled rejection, and one handled elsewhere isn't reported.
-  #runTimerHandler(handler: TimerHandler, arguments_: unknown[]): void {
+  #runTimerHandler(handler: TimerHandler, arguments_: readonly unknown[]): void {
     let result: unknown;
     try {
       result =

@@ -1545,7 +1545,12 @@ export class Node extends EventTarget {
       if (!parent) {
         return;
       }
-      if (this[NODE_DOCUMENT]._native.previousSibling(this[NODE_ID]) !== only._nativeId) {
+      const document = this[NODE_DOCUMENT];
+      let previousId = document._links.read(this[NODE_ID], LINK_PREVIOUS_SIBLING);
+      if (previousId === undefined) {
+        previousId = document._native.previousSibling(this[NODE_ID]);
+      }
+      if (previousId !== only._nativeId) {
         parent.#assertInsertable(only, "before");
         parent._insertBefore(only, this);
         return;
