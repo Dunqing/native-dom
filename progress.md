@@ -1028,3 +1028,4 @@
 - 2026-12-09 t540 landed 56e9c7e (window WritableStream/TransformStream are Node's WHATWG classes under Vitest and new Window(); Jest and register() were already right). domparsing record mismatch sent to the ecosystem session (WPT runner).
 - 2026-12-09 t539 landed ab490b0: bundle split not worth it (at most 2-3.6 ms/worker before chunk costs); instead one direct native binding load (3.3 -> ~2 ms), array exports, lazy Unicode regex: per-file load browser 51.9 -> 50.9 ms, Node 51.4 -> 48.6 ms (A/A within 0.6).
 - 2026-12-09 t541 stopped at the user's decision (young generation is the user's setting); partial data on wip/perf-2-t541.
+- 2026-12-09 t542 landed 251ebfe (feat(vitest)!: nativeDom()'s youngGeneration opt-in; docs and defaults.md updated). Release notes must call out the breaking default.

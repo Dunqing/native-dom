@@ -651,3 +651,8 @@ User: "i don't want to ship it since user can't migrate it with some reasons". P
 - Resolving @native-dom/native-core (0.6-1.6 ms per worker, partly first-use CJS resolver setup and realpath of pnpm symlinks) is now most of the binding load besides the 0.67 ms dlopen. Avoiding it needs the binary's path without resolution (for example recorded next to the code cache, validated by stat), which trades exactness for about 1 ms; not done.
 - Scavenges during the runtime's top level (about 3 ms, 4 scavenges of 3.8 MB that all survives) remain the largest item native-dom controls in import; the per-statement allocation list is in t539/data/alloc-st-base.txt (binding 432 KB, legacy reflection 245 KB, style attributes 141 KB + 47 KB names, aria members 133 KB, indexed collection accessors 92+75 KB).
 - The ESM wrapper and the code-cache loader run before the runtime: preLoader about 5-7 ms in a bare worker (ESM import of node:fs loads fs/promises, streams, readline via the namespace; node:module loads source_map; zlib). In a real Vitest worker most are already loaded; measuring that split in a real worker would show whether importing fs/module through createRequire would save anything.
+
+## From t542, 2026-12-09
+
+- RELEASE NOTES: Release notes for the next release must call out the breaking default: a bare nativeDom() no longer adds the semi-space flags; add youngGeneration: true to keep them. There is no CHANGELOG file to put it in now.
+- The explicit youngGeneration: false in packages/vitest/src/browser/index.test.ts and fixtures/reuse is now redundant; left untouched (t537's area) and harmless.
