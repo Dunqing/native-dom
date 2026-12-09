@@ -359,7 +359,7 @@ fn attribute_reads_and_value_updates_do_not_allocate() {
 }
 
 #[test]
-fn window_named_properties_of_unnamed_subtrees_do_not_allocate() {
+fn inserted_nodes_without_names_or_steps_do_not_allocate() {
     let store = parse_html_document(
         "<!doctype html><html><body><div><p><span></span>text</p><b></b></div>\
          <section id=\"named\"><form><i id=\"inner\"></i></form></section></body></html>",
@@ -371,19 +371,30 @@ fn window_named_properties_of_unnamed_subtrees_do_not_allocate() {
 
     let calls = allocator_calls(|| {
         for _ in 0..ITERATIONS {
-            assert!(store.window_named_properties(div).unwrap().is_none());
+            assert!(store
+                .inserted_nodes(body, Some(div), Some(div))
+                .unwrap()
+                .is_none());
         }
     });
     assert_eq!(calls, 0);
 
-    let subtree = store.window_named_properties(section).unwrap().unwrap();
-    assert_eq!(subtree.names, ["named", "inner"]);
-    assert!(subtree.name_values.is_empty());
-    assert_eq!(subtree.forms.len(), 1);
-    assert!(!subtree.has_frames);
-    // The walk stays inside the root: `section`'s siblings and ancestors aren't visited.
-    let subtree = store.window_named_properties(body).unwrap().unwrap();
-    assert_eq!(subtree.names, ["named", "inner"]);
+    let inserted = store
+        .inserted_nodes(body, Some(section), Some(section))
+        .unwrap()
+        .unwrap();
+    assert_eq!(inserted.names, ["named", "inner"]);
+    assert!(inserted.name_values.is_empty());
+    assert_eq!(inserted.forms.len(), 1);
+    assert!(!inserted.has_frames);
+    assert!(inserted.step_elements.is_empty());
+    // The walk stays inside the range: the html element's other children aren't visited.
+    let html = store.node(body).unwrap().parent.unwrap();
+    let inserted = store
+        .inserted_nodes(html, Some(body), Some(body))
+        .unwrap()
+        .unwrap();
+    assert_eq!(inserted.names, ["named", "inner"]);
 }
 
 #[test]

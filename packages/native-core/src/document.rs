@@ -26,7 +26,7 @@ mod ranges;
 mod sheet_owners;
 mod slots;
 mod traversal;
-pub(crate) use traversal::{NamedSubtree, TreeOrder};
+pub(crate) use traversal::{InsertedNodes, TreeOrder};
 mod window_names;
 
 pub(crate) use link_mirror::LinkChunk;

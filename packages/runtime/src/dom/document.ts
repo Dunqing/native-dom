@@ -1,13 +1,18 @@
 // Document: element creation, wrappers and their lifetime, query caches, focus and the
 // document's own state. HTMLDocument and XMLDocument are Document itself.
-import type { DocumentImages } from "../html/image-loading.js";
+import { loadParsedImages, type DocumentImages } from "../html/image-loading.js";
 import { queueSlotChangeSteps, type Registration } from "../mutation.js";
 import { takeSlotChanges } from "../slots.js";
 import type {
-  NativeDocument as NativeDocumentBinding,
-  WindowNamedProperties
+  InsertedNodes,
+  NativeDocument as NativeDocumentBinding
 } from "@native-dom/native-core";
-import { LINK_FIRST_CHILD, TreeLinks } from "../tree-links.js";
+import {
+  LINK_FIRST_CHILD,
+  LINK_NEXT_SIBLING,
+  LINK_PREVIOUS_SIBLING,
+  TreeLinks
+} from "../tree-links.js";
 import { WrapperGroup } from "../wrapper-groups.js";
 import { adoptAttr, Attr } from "../attribute-nodes.js";
 import { activeDocument, isValidXmlName } from "../character-data-utils.js";
@@ -221,6 +226,15 @@ const NODE_CACHE_ENTRIES = 256;
 const SELECTOR_CACHE_ENTRIES = 256;
 /** Accessor pairs for window named properties kept for reuse across windows. */
 const WINDOW_NAMED_DESCRIPTORS = 1024;
+
+/**
+ * An element whose HTML insertion steps `_runInsertionSteps` runs: an iframe gets its browsing
+ * context, a link its style sheet, a style element its load event, a meta element its pragma.
+ */
+interface ElementWithInsertionSteps {
+  /** `moved` when moveBefore() moved the element, which keeps an iframe's browsing context. */
+  _insertionSteps(moved: boolean): void;
+}
 
 // document.location is [LegacyUnforgeable] (HTML, "The Document object"): an own,
 // non-configurable accessor of each document, as in Chromium. It is null for a document
@@ -1825,8 +1839,9 @@ export class Document extends Node {
       if (!this.#openedForWriting) {
         this.#openForWriting();
       }
-      this._replaceWithHtml(html);
+      // Set first: the parsed elements' insertion steps can run script that writes again.
       this.#hasWritten = true;
+      this._replaceWithHtml(html);
       return;
     }
 
@@ -2179,7 +2194,7 @@ export class Document extends Node {
     this.#tagNameCache.clear();
     this.#resetForNewTree();
     this.#resetWindowNamedProperties();
-    this._installWindowNamedPropertiesForSubtree(this);
+    this._runInsertionSteps(this._noteInsertedNodes(this._documentNodeId(), null, null));
   }
 
   _replaceWithXml(xml: string, contentType = "application/xml"): void {
@@ -3000,43 +3015,111 @@ export class Document extends Node {
     return definition?.extends === undefined ? definition : undefined;
   }
 
-  _installWindowNamedPropertiesForSubtree(node: Node): void {
-    this.#installWindowNamedPropertiesForSubtreeId(node._nativeId);
+  /**
+   * The first part of the HTML insertion steps for the children of `parentId` from `firstId`
+   * through `lastId` (null for the first or the last child), just inserted: the window's named
+   * properties. Returns the inserted iframe, link, style and meta elements in shadow-including
+   * tree order, wrapped so they stay alive, for `_runInsertionSteps` once the insertion's own
+   * bookkeeping is done (an iframe's steps fire load synchronously, which runs page script).
+   * Null when there are none or `parentId` isn't connected.
+   */
+  _noteInsertedNodes(
+    parentId: NodeId,
+    firstId: NodeId | null,
+    lastId: NodeId | null
+  ): Element[] | null {
+    let inserted: InsertedNodes | null;
+    try {
+      // Null, without allocating, when they have no ids, forms or elements with steps.
+      inserted = this._native.connectedInsertedNodes(parentId, firstId, lastId);
+    } catch {
+      return null;
+    }
+    if (inserted === null) {
+      return null;
+    }
+    this.#installWindowNamedProperties(inserted);
+    const ids = inserted.stepElementIds;
+    return ids.length === 0 ? null : ids.map((id) => this._wrap(id) as Element);
   }
 
-  /** `_installWindowNamedPropertiesForSubtree` for `rootId` just inserted under `parentId`. */
-  _installWindowNamedPropertiesForInsertion(parentId: NodeId, rootId: NodeId): void {
-    let properties: WindowNamedProperties | null;
-    try {
-      // Null when the parent isn't connected.
-      properties = this._native.connectedWindowNamedProperties(parentId, rootId);
-    } catch {
+  /**
+   * Runs the insertion steps of `elements` (from `_noteInsertedNodes`), as Chromium runs them
+   * for every inserted element, not only the inserted root: the link and style elements' first,
+   * as each is inserted, then the iframe and meta elements', once all of them are, each in tree
+   * order. An element that an earlier step's script disconnected is skipped. `moved` when
+   * moveBefore() moved them.
+   */
+  _runInsertionSteps(elements: readonly Element[] | null, moved = false): void {
+    if (elements === null) {
       return;
     }
-    if (properties !== null) {
-      this.#installWindowNamedProperties(properties);
+    for (const late of [false, true]) {
+      for (const element of elements) {
+        const localName = element.localName;
+        if ((localName === "iframe" || localName === "meta") === late && element.isConnected) {
+          (element as Element & Partial<ElementWithInsertionSteps>)._insertionSteps?.(moved);
+        }
+      }
     }
   }
 
-  #installWindowNamedPropertiesForSubtreeId(rootId: NodeId): void {
-    let properties: WindowNamedProperties | null;
-    try {
-      // Null, without allocating, when the subtree has no ids and no forms.
-      properties = this._native.windowNamedProperties(rootId);
-    } catch {
-      return;
+  /**
+   * The steps after parsing `markup` inserted the children of `parentId` between
+   * `previousSiblingId` and `referenceId` (null for the start or the end), shared by
+   * innerHTML, outerHTML, insertAdjacentHTML, a shadow root's innerHTML and a new window's
+   * document: the window's named properties, the wrapped forms' named properties, the
+   * radios a checked one unchecks, and the images to load. Returns the elements whose own
+   * insertion steps the caller runs with `_runInsertionSteps` once its bookkeeping is done.
+   */
+  _finishParsedInsertion(
+    parentId: NodeId,
+    previousSiblingId: NodeId | null,
+    referenceId: NodeId | null,
+    markup: string
+  ): Element[] | null {
+    const firstId =
+      previousSiblingId === null ? null : this._siblingId(previousSiblingId, LINK_NEXT_SIBLING);
+    const lastId =
+      referenceId === null ? null : this._siblingId(referenceId, LINK_PREVIOUS_SIBLING);
+    // Nothing was inserted between the two.
+    if (
+      (previousSiblingId !== null && (firstId === null || firstId === referenceId)) ||
+      (referenceId !== null && (lastId === null || lastId === previousSiblingId))
+    ) {
+      return null;
     }
-    if (properties !== null) {
-      this.#installWindowNamedProperties(properties);
+    const steps = this._noteInsertedNodes(parentId, firstId, lastId);
+    if (this.#hasFormWrappers) {
+      this._addFormNamedPropertiesForInsertion(
+        parentId,
+        this.#childIdsBetween(parentId, previousSiblingId, referenceId)
+      );
     }
+    if (this._native.mayHaveCheckedElements()) {
+      this._uncheckRadiosForInsertion(parentId, firstId, lastId);
+    }
+    loadParsedImages(this._wrap(parentId), markup);
+    return steps;
   }
 
-  #installWindowNamedProperties({
-    names,
-    nameValues,
-    formIds,
-    hasFrames
-  }: WindowNamedProperties): void {
+  /** `id`'s next or previous sibling (`slot`), from the link mirror when it has the node. */
+  _siblingId(
+    id: NodeId,
+    slot: typeof LINK_NEXT_SIBLING | typeof LINK_PREVIOUS_SIBLING
+  ): NodeId | null {
+    const linked = this._links.read(id, slot);
+    if (linked !== undefined) {
+      return linked;
+    }
+    return (
+      (slot === LINK_NEXT_SIBLING
+        ? this._native.nextSibling(id)
+        : this._native.previousSibling(id)) ?? null
+    );
+  }
+
+  #installWindowNamedProperties({ names, nameValues, formIds, hasFrames }: InsertedNodes): void {
     for (const name of names) {
       this._installWindowNamedProperty(name);
     }
@@ -3151,64 +3234,9 @@ export class Document extends Node {
     return ids;
   }
 
-  /** `_uncheckRadiosForInsertion` for children inserted from HTML between two siblings. */
-  _uncheckRadiosForInsertedRange(
-    parentId: NodeId,
-    previousSiblingId: NodeId | null,
-    referenceId: NodeId | null
-  ): void {
-    if (!this._native.mayHaveCheckedElements()) {
-      return;
-    }
-    const firstId =
-      previousSiblingId == null ? null : (this._native.nextSibling(previousSiblingId) ?? null);
-    const lastId = referenceId == null ? null : (this._native.previousSibling(referenceId) ?? null);
-    if (
-      (previousSiblingId != null && (firstId == null || firstId === referenceId)) ||
-      (referenceId != null && (lastId == null || lastId === previousSiblingId))
-    ) {
-      return;
-    }
-    this._uncheckRadiosForInsertion(parentId, firstId, lastId);
-  }
-
-  /**
-   * Installs named properties on the wrapped forms at or above `parentId` for the controls in
-   * its children after `previousSiblingId` and before `referenceId`, just inserted from HTML.
-   */
-  _addFormNamedPropertiesForInsertedRange(
-    parentId: NodeId,
-    previousSiblingId: NodeId | null,
-    referenceId: NodeId | null
-  ): void {
-    if (!this.#hasFormWrappers) {
-      return;
-    }
-    this._addFormNamedPropertiesForInsertion(
-      parentId,
-      this.#childIdsBetween(parentId, previousSiblingId, referenceId)
-    );
-  }
-
   /** Whether some form has a wrapper, so insertions may need to update its named properties. */
   _hasFormWrappers(): boolean {
     return this.#hasFormWrappers;
-  }
-
-  _installWindowNamedPropertiesForInsertedRange(
-    parentId: NodeId,
-    previousSiblingId: NodeId | null,
-    referenceId: NodeId | null
-  ): void {
-    let current: NodeId | null =
-      previousSiblingId == null
-        ? (this._native.firstChild(parentId) ?? null)
-        : (this._native.nextSibling(previousSiblingId) ?? null);
-    // Pass ids: wrapping the inserted nodes here would create wrappers nothing asked for.
-    while (current != null && current !== referenceId) {
-      this.#installWindowNamedPropertiesForSubtreeId(current);
-      current = this._native.nextSibling(current) ?? null;
-    }
   }
 
   _installWindowNamedProperty(name: string, fromNameAttribute = false): void {

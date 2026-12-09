@@ -26,9 +26,7 @@ mod query;
 
 #[cfg(feature = "stylo")]
 pub use cssom::{StyloDeclarations, StyloStyleSheet};
-pub use document::{
-    parse_html_document_native, NativeDocument, WindowNamedObjects, WindowNamedProperties,
-};
+pub use document::{parse_html_document_native, InsertedNodes, NativeDocument, WindowNamedObjects};
 pub use query::{
     compile_selector, release_selector, selector_specificity, FormControlNames,
     InsertedFormControlNames,

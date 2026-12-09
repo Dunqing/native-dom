@@ -69,7 +69,7 @@ pub use serializer::{serialize_children, serialize_node, text_content};
 pub use self::napi::{
     compile_selector, parse_html_document_native, release_selector, selector_specificity,
     set_browser_profile as set_browser_profile_native, set_pattern_evaluator, FormControlNames,
-    InsertedFormControlNames, NativeDocument, WindowNamedObjects, WindowNamedProperties,
+    InsertedFormControlNames, InsertedNodes, NativeDocument, WindowNamedObjects,
 };
 #[cfg(feature = "stylo")]
 pub use self::napi::{

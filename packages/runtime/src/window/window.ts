@@ -1,5 +1,5 @@
 // Window.
-import { abortImageLoads, loadParsedImages } from "../html/image-loading.js";
+import { abortImageLoads } from "../html/image-loading.js";
 import { Attr, NamedNodeMap } from "../attribute-nodes.js";
 import { DOMStringMap, DOMTokenList } from "../attributes.js";
 import { HTMLCollection, NativeNodeList, RadioNodeList } from "../collections.js";
@@ -1151,25 +1151,12 @@ export class Window extends EventTarget {
     Object.defineProperties(this, windowReplaceableProperties);
     installInterfaceTags(this);
     this.document._adoptDeclarativeShadowRoots();
-    this.document._installWindowNamedPropertiesForSubtree(this.document);
-    // Style sheet links in the initial markup load as the parser inserts them.
-    // (Internal: the public method can be patched, as the happy-dom compat shim does.)
+    // The initial markup's elements take their insertion steps as the parser inserts them.
+    // (Internal: the public methods can be patched, as the happy-dom compat shim does.)
     const document = this.document;
-    for (const link of document._elementsByQualifiedName(document._documentNodeId(), "link")) {
-      (link as HTMLLinkElement)._processStylesheet();
-    }
-    for (const meta of document._elementsByQualifiedName(document._documentNodeId(), "meta")) {
-      if (meta instanceof HTMLMetaElement) {
-        meta._processPragma();
-      }
-    }
-    for (const style of document._elementsByQualifiedName(document._documentNodeId(), "style")) {
-      if (style instanceof HTMLStyleElement) {
-        style._queueLoadEvent();
-      }
-    }
-    // Images in the initial markup load as the parser creates them.
-    loadParsedImages(document, options.html ?? "");
+    document._runInsertionSteps(
+      document._finishParsedInsertion(document._documentNodeId(), null, null, options.html ?? "")
+    );
     notifyWindowCreated();
   }
 

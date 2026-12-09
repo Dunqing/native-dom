@@ -52,20 +52,22 @@ export class HTMLBaseElement extends HTMLElement {
 
 export class HTMLMetaElement extends HTMLElement {
   /**
-   * Internal: applies the element's pragma directive when it is inserted into a
-   * document, and lets the document track its color scheme (`#syncPageColorScheme`).
+   * Internal: the insertion steps (Document's `_runInsertionSteps`), which apply the
+   * element's pragma directive and let the document track its color scheme
+   * (`#syncPageColorScheme`).
    * Of the pragmas only content-language has an effect: as in Chromium, its content,
-   * taken as it is, becomes the language `:lang()` matches without a lang attribute.
+   * taken as it is, becomes the language `:lang()` matches without a lang attribute. Only a
+   * meta element in the document tree counts, not one in a shadow tree (Chromium).
    */
-  _processPragma(): void {
-    if (this.isConnected) {
-      this[NODE_DOCUMENT]._noteMetaElement();
+  _insertionSteps(): void {
+    if (this.getRootNode() !== this[NODE_DOCUMENT]) {
+      return;
     }
+    this[NODE_DOCUMENT]._noteMetaElement();
     const content = getAttributeOf(this, "content");
     if (
       content !== null &&
-      getAttributeOf(this, "http-equiv")?.toLowerCase() === "content-language" &&
-      this.isConnected
+      getAttributeOf(this, "http-equiv")?.toLowerCase() === "content-language"
     ) {
       this[NODE_DOCUMENT]._native.setContentLanguage(content);
       // Which elements :lang() matches changed, though the tree didn't.
@@ -237,6 +239,11 @@ export class HTMLLinkElement extends HTMLElement {
     this._processStylesheet();
     this.#sheet?._syncOwnerAttributes(getAttributeOf(this, "media"), getAttributeOf(this, "title"));
     return this.#sheet;
+  }
+
+  /** Internal: the insertion steps (Document's `_runInsertionSteps`). */
+  _insertionSteps(): void {
+    this._processStylesheet();
   }
 
   /**
@@ -414,6 +421,11 @@ export class HTMLStyleElement extends HTMLElement {
     }
     this.#sheet._syncOwnerAttributes(getAttributeOf(this, "media"), getAttributeOf(this, "title"));
     return this.#sheet;
+  }
+
+  /** Internal: the insertion steps (Document's `_runInsertionSteps`). */
+  _insertionSteps(): void {
+    this._queueLoadEvent();
   }
 
   /**

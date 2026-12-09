@@ -246,7 +246,11 @@ fn only_html_elements_are_forms_options_and_labels() {
         None
     );
     // Window named properties sync HTML forms only.
-    assert!(store.window_named_properties(lone).unwrap().is_none());
+    let body = store.body();
+    assert!(store
+        .inserted_nodes(body, Some(lone), Some(lone))
+        .unwrap()
+        .is_none());
 
     // An SVG label labels nothing.
     let control = store.create_element("input");
@@ -729,15 +733,63 @@ fn reports_iframes_among_a_subtrees_window_named_properties() {
          <section><template><iframe></iframe></template><frame></section></body></html>",
     )
     .unwrap();
+    let body = store.body();
     let div = store.elements_by_tag_name("div")[0];
     let section = store.elements_by_tag_name("section")[0];
+    let iframe = store.elements_by_tag_name("iframe")[0];
 
-    // An unnamed iframe alone makes the subtree worth reporting: it gives the window an index.
-    let subtree = store.window_named_properties(div).unwrap().unwrap();
-    assert!(subtree.has_frames);
-    assert!(subtree.names.is_empty() && subtree.name_values.is_empty());
-    // Template contents and frame elements give no child navigable.
-    assert!(store.window_named_properties(section).unwrap().is_none());
+    // An unnamed iframe alone makes the subtree worth reporting: it gives the window an
+    // index, and it has insertion steps.
+    let inserted = store
+        .inserted_nodes(body, Some(div), Some(div))
+        .unwrap()
+        .unwrap();
+    assert!(inserted.has_frames);
+    assert!(inserted.names.is_empty() && inserted.name_values.is_empty());
+    assert_eq!(inserted.step_elements, [iframe]);
+    // Template contents and frame elements give no child navigable and have no steps.
+    assert!(store
+        .inserted_nodes(body, Some(section), Some(section))
+        .unwrap()
+        .is_none());
+}
+
+#[test]
+fn reports_inserted_elements_with_insertion_steps_in_shadow_including_tree_order() {
+    let mut store = crate::parse_html_document(
+        "<!doctype html><html><head></head><body><div id=a><style></style><p><link></p></div>\
+         <svg><style></style></svg><meta><span></span></body></html>",
+    )
+    .unwrap();
+    let body = store.body();
+    let div = store.elements_by_tag_name("div")[0];
+    let p = store.elements_by_tag_name("p")[0];
+    let meta = store.elements_by_tag_name("meta")[0];
+    let span = store.elements_by_tag_name("span")[0];
+    let style = store.elements_by_tag_name("style")[0];
+    let link = store.elements_by_tag_name("link")[0];
+    // A shadow tree's elements come after its host and before the host's children.
+    let shadow = store.create_document_fragment();
+    store.attach_shadow_root(p, shadow).unwrap();
+    let shadow_iframe = store.create_element("iframe");
+    store.append_child(shadow, shadow_iframe).unwrap();
+
+    let inserted = store.inserted_nodes(body, None, None).unwrap().unwrap();
+    // The SVG style element has no HTML insertion steps.
+    assert_eq!(inserted.step_elements, [style, shadow_iframe, link, meta]);
+    assert_eq!(inserted.names, ["a"]);
+    // Window names and frames come from the tree, not from shadow trees.
+    assert!(!inserted.has_frames);
+    // A range stops at its last node.
+    let inserted = store
+        .inserted_nodes(body, Some(div), Some(div))
+        .unwrap()
+        .unwrap();
+    assert_eq!(inserted.step_elements, [style, shadow_iframe, link]);
+    assert!(store
+        .inserted_nodes(body, Some(span), None)
+        .unwrap()
+        .is_none());
 }
 
 #[test]

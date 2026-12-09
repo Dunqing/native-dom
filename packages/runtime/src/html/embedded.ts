@@ -226,11 +226,16 @@ export class HTMLIFrameElement extends HTMLElement {
   }
 
   /**
-   * The iframe's insertion steps: it gets a browsing context and loads its
-   * document. Chromium fires load synchronously for the initial about:blank
-   * document, and in a task for srcdoc and src documents.
+   * The iframe's insertion steps (Document's `_runInsertionSteps`): it gets a browsing
+   * context and loads its document. Chromium fires load synchronously for the initial
+   * about:blank document, and in a task for srcdoc and src documents. moveBefore() keeps
+   * the frame (`moved`).
    */
-  _loadInitialDocument(): void {
+  _insertionSteps(moved: boolean): void {
+    // Only a document with a browsing context gives the frame one (see contentWindow).
+    if (moved || this[NODE_DOCUMENT].defaultView === null) {
+      return;
+    }
     const fireLoad = (): void => {
       if (this.isConnected && this.contentWindow) {
         this.dispatchEvent(new Event("load"));

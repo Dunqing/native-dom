@@ -55,13 +55,7 @@ import {
   type PendingElementInit,
   setPendingElementTextContent
 } from "../pending-element-init.js";
-import {
-  HTMLIFrameElement,
-  HTMLInputElement,
-  HTMLLinkElement,
-  HTMLMetaElement,
-  HTMLStyleElement
-} from "../index.js";
+import { HTMLInputElement, HTMLStyleElement } from "../index.js";
 import {
   assignedSlotFor,
   childListRecord,
@@ -107,7 +101,7 @@ export function removeNode(node: Node | null | undefined): void {
   node?.parentNode?._removeChild(node);
 }
 
-/** The node moveBefore() is moving: it keeps focus. */
+/** The node moveBefore() is moving: it keeps focus, and its iframes keep their frames. */
 let nodeMovingWithFocus: Node | null = null;
 
 /**
@@ -537,13 +531,12 @@ export class Node extends EventTarget {
         const connected = this.isConnected;
         const scripts =
           connected && scriptEvaluationEnabledForNode(this) ? scriptElementsInSubtree(child) : [];
-        if (connected) {
-          this[NODE_DOCUMENT]._installWindowNamedPropertiesForSubtree(child);
-        }
-        // Read the fragment's controls before the insertion empties it.
+        // Read the fragment's controls and children before the insertion empties it.
         const formInsertion = this[NODE_DOCUMENT]._formNamedPropertiesForInsertion(this[NODE_ID], [
           child._nativeId
         ]);
+        const firstId = connected ? child.#childId(LINK_FIRST_CHILD) : null;
+        const lastId = connected ? child.#childId(LINK_LAST_CHILD) : null;
         // False when nothing moved, else true or the radios the insertion unchecks.
         let moved: boolean | NodeId[] = false;
         try {
@@ -556,6 +549,10 @@ export class Node extends EventTarget {
         }
         if (moved !== false) {
           this[NODE_DOCUMENT]._bumpMutationVersion();
+          const steps =
+            firstId === null
+              ? null
+              : this[NODE_DOCUMENT]._noteInsertedNodes(this[NODE_ID], firstId, lastId);
           if (formInsertion) {
             addFormNamedProperties(formInsertion);
           }
@@ -566,6 +563,7 @@ export class Node extends EventTarget {
             markCustomElementCandidateSubtree(this);
             queueCustomElementUpgradesInSubtree(this);
           }
+          this[NODE_DOCUMENT]._runInsertionSteps(steps);
           runConnectedScripts(scripts);
         }
         return child;
@@ -599,7 +597,7 @@ export class Node extends EventTarget {
       } catch (error) {
         this.#rethrowAppendMutationError(child, error);
       }
-      this.#finishInsertion(child, uncheckedRadios, appendedPendingInit);
+      const steps = this.#finishInsertion(child, uncheckedRadios, appendedPendingInit);
       if (childMayHaveCustomElementCandidates) {
         markCustomElementCandidateSubtree(this);
       }
@@ -609,6 +607,7 @@ export class Node extends EventTarget {
       ) {
         queueCustomElementUpgradesInSubtree(child);
       }
+      this.#runInsertionSteps(child, steps);
       return child;
     }
     // A child that deferred its init while observers were active (it had no parent, so
@@ -632,7 +631,7 @@ export class Node extends EventTarget {
     } catch (error) {
       this.#rethrowAppendMutationError(child, error);
     }
-    this.#finishInsertion(child, uncheckedRadios, appendedPendingInit);
+    const steps = this.#finishInsertion(child, uncheckedRadios, appendedPendingInit);
     if (hasCustomElements) {
       notifyCustomElementReparented(child, oldParent, wasConnected);
     }
@@ -646,6 +645,7 @@ export class Node extends EventTarget {
       notifyMutation(childListRecord(this, [child], [], child.previousSibling, null));
     }
     queueCustomElementUpgradesInSubtree(child);
+    this.#runInsertionSteps(child, steps);
     return child;
   }
 
@@ -911,13 +911,12 @@ export class Node extends EventTarget {
         const connected = this.isConnected;
         const scripts =
           connected && scriptEvaluationEnabledForNode(this) ? scriptElementsInSubtree(child) : [];
-        if (connected) {
-          this[NODE_DOCUMENT]._installWindowNamedPropertiesForSubtree(child);
-        }
-        // Read the fragment's controls before the insertion empties it.
+        // Read the fragment's controls and children before the insertion empties it.
         const formInsertion = this[NODE_DOCUMENT]._formNamedPropertiesForInsertion(this[NODE_ID], [
           child._nativeId
         ]);
+        const firstId = connected ? child.#childId(LINK_FIRST_CHILD) : null;
+        const lastId = connected ? child.#childId(LINK_LAST_CHILD) : null;
         // False when nothing moved, else true or the radios the insertion unchecks.
         const moved = this[NODE_DOCUMENT]._native.insertDocumentFragment(
           this[NODE_ID],
@@ -926,12 +925,17 @@ export class Node extends EventTarget {
         );
         if (moved !== false) {
           this[NODE_DOCUMENT]._bumpMutationVersion();
+          const steps =
+            firstId === null
+              ? null
+              : this[NODE_DOCUMENT]._noteInsertedNodes(this[NODE_ID], firstId, lastId);
           if (formInsertion) {
             addFormNamedProperties(formInsertion);
           }
           if (moved !== true) {
             this[NODE_DOCUMENT]._uncheckRadios(moved);
           }
+          this[NODE_DOCUMENT]._runInsertionSteps(steps);
           runConnectedScripts(scripts);
         }
         return child;
@@ -960,7 +964,7 @@ export class Node extends EventTarget {
         child._nativeId,
         referenceNode?._nativeId ?? null
       );
-      this.#finishInsertion(child, uncheckedRadios, false);
+      this.#runInsertionSteps(child, this.#finishInsertion(child, uncheckedRadios, false));
       return child;
     }
     const oldParent = hasCustomElements ? child.parentNode : null;
@@ -971,7 +975,7 @@ export class Node extends EventTarget {
       child._nativeId,
       referenceNode?._nativeId ?? null
     );
-    this.#finishInsertion(child, uncheckedRadios, false);
+    const steps = this.#finishInsertion(child, uncheckedRadios, false);
     if (hasCustomElements) {
       notifyCustomElementReparented(child, oldParent, wasConnected);
     }
@@ -990,6 +994,7 @@ export class Node extends EventTarget {
         )
       );
     }
+    this.#runInsertionSteps(child, steps);
     return child;
   }
 
@@ -1142,13 +1147,14 @@ export class Node extends EventTarget {
       newChild._nativeId,
       oldChild._nativeId
     );
-    this.#finishInsertion(newChild, uncheckedRadios, false);
+    const steps = this.#finishInsertion(newChild, uncheckedRadios, false);
     if (oldWasConnected) {
       notifyCustomElementDisconnected(oldChild);
     }
     if (hasCustomElements) {
       notifyCustomElementReparented(newChild, newOldParent, newWasConnected);
     }
+    this.#runInsertionSteps(newChild, steps);
     return oldChild;
   }
 
@@ -1985,21 +1991,23 @@ export class Node extends EventTarget {
   /**
    * The steps after a native call inserted `child` here: named properties, and the radios
    * a checked radio in it unchecks, which the call returned or, when `appendedPendingInit`,
-   * the child's applied init holds.
+   * the child's applied init holds. Returns the elements whose own insertion steps the
+   * caller runs with `#runInsertionSteps` once its bookkeeping is done.
    */
   #finishInsertion(
     child: Node,
     uncheckedRadios: NodeId[] | null,
     appendedPendingInit: boolean
-  ): void {
+  ): Element[] | null {
     this[NODE_DOCUMENT]._bumpMutationVersion();
-    this.#installWindowNamedPropertiesForInsertedNode(child);
+    const steps = this.#noteInsertedNode(child);
     this.#addInsertedFormNamedProperties(child);
     if (appendedPendingInit) {
       this.#uncheckRadiosForInitAppend(child);
     } else if (uncheckedRadios !== null) {
       this[NODE_DOCUMENT]._uncheckRadios(uncheckedRadios);
     }
+    return steps;
   }
 
   /**
@@ -2011,12 +2019,20 @@ export class Node extends EventTarget {
       return;
     }
     this[NODE_DOCUMENT]._bumpMutationVersion();
+    let steps: Element[] | null = null;
     for (const child of children) {
-      this.#installWindowNamedPropertiesForInsertedNode(child);
+      const childSteps = this.#noteInsertedNode(child);
+      if (childSteps !== null) {
+        steps = steps === null ? childSteps : steps.concat(childSteps);
+      }
     }
     this.#addInsertedFormNamedPropertiesForAll(children);
     if (moved !== true) {
       this[NODE_DOCUMENT]._uncheckRadios(moved);
+    }
+    this[NODE_DOCUMENT]._runInsertionSteps(steps);
+    for (const child of children) {
+      this.#runScriptsIn(child);
     }
   }
 
@@ -2041,6 +2057,20 @@ export class Node extends EventTarget {
       this[NODE_ID],
       inserted._nativeId,
       inserted._nativeId
+    );
+  }
+
+  /** This node's first or last child (`slot`), from the link mirror when it has the node. */
+  #childId(slot: typeof LINK_FIRST_CHILD | typeof LINK_LAST_CHILD): NodeId | null {
+    const document = this[NODE_DOCUMENT];
+    const linked = document._links.read(this[NODE_ID], slot);
+    if (linked !== undefined) {
+      return linked;
+    }
+    return (
+      (slot === LINK_FIRST_CHILD
+        ? document._native.firstChild(this[NODE_ID])
+        : document._native.lastChild(this[NODE_ID])) ?? null
     );
   }
 
@@ -2090,47 +2120,48 @@ export class Node extends EventTarget {
     throw error;
   }
 
-  #installWindowNamedPropertiesForInsertedNode(node: Node): void {
-    if (!(node instanceof Element) && !(node instanceof DocumentFragment)) {
+  /**
+   * The first insertion steps for `node`, just inserted here, over its subtree: the window's
+   * named properties (Document's `_noteInsertedNodes`), and the load a style element fires
+   * for new text. Returns the elements whose own steps `#runInsertionSteps` runs.
+   */
+  #noteInsertedNode(node: Node): Element[] | null {
+    if (!(node instanceof Element)) {
       // Text inserted into a style element updates its sheet, which fires load.
       if (this instanceof HTMLStyleElement) {
         this._queueLoadEvent((node as CharacterData).data ?? "");
       }
-      return;
+      return null;
     }
     const document = this[NODE_DOCUMENT];
-    const runsScripts = scriptEvaluationEnabledForDocument(document);
+    // Frameworks build detached subtrees bottom-up before inserting the root, so the link
+    // mirror answers most insertions without a native call. Otherwise one native call, which
+    // also asks whether this node is connected and returns null, allocating nothing, for the
+    // many insertions with no ids, forms or elements with insertion steps.
+    if (document._links.isConnected(this[NODE_ID]) === false) {
+      return null;
+    }
+    return document._noteInsertedNodes(this[NODE_ID], node._nativeId, node._nativeId);
+  }
+
+  /**
+   * The rest of `node`'s insertion steps, once the insertion's bookkeeping is done: the own
+   * steps of `steps` (from `#noteInsertedNode`), then the scripts in its subtree, the HTML
+   * Standard's post-connection steps, which follow every insertion step.
+   */
+  #runInsertionSteps(node: Node, steps: Element[] | null): void {
+    this[NODE_DOCUMENT]._runInsertionSteps(steps, node === nodeMovingWithFocus);
+    this.#runScriptsIn(node);
+  }
+
+  /** Runs the scripts in `node`'s subtree, just connected here, with script evaluation on. */
+  #runScriptsIn(node: Node): void {
     if (
-      !runsScripts &&
-      !(node instanceof HTMLIFrameElement) &&
-      !(node instanceof HTMLLinkElement) &&
-      !(node instanceof HTMLStyleElement) &&
-      !(node instanceof HTMLMetaElement)
+      node instanceof Element &&
+      scriptEvaluationEnabledForDocument(this[NODE_DOCUMENT]) &&
+      this.isConnected
     ) {
-      // Frameworks build detached subtrees bottom-up before inserting the root, so the
-      // link mirror answers most insertions without a native call. Otherwise one native
-      // call, which also asks whether this node is connected and returns null, allocating
-      // nothing, for the many insertions with no ids or forms.
-      if (document._links.isConnected(this[NODE_ID]) !== false) {
-        document._installWindowNamedPropertiesForInsertion(this[NODE_ID], node._nativeId);
-      }
-      return;
-    }
-    if (!this.isConnected) {
-      return;
-    }
-    document._installWindowNamedPropertiesForSubtree(node);
-    if (runsScripts) {
       runConnectedScripts(scriptElementsInSubtree(node));
-    }
-    if (node instanceof HTMLIFrameElement) {
-      node._loadInitialDocument();
-    } else if (node instanceof HTMLLinkElement) {
-      node._processStylesheet();
-    } else if (node instanceof HTMLStyleElement) {
-      node._queueLoadEvent();
-    } else if (node instanceof HTMLMetaElement) {
-      node._processPragma();
     }
   }
 }

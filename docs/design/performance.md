@@ -50,10 +50,11 @@ profile says otherwise.
 - **Walk the tree in Rust, not through wrappers.** A JavaScript loop over
   `parentNode` or `getRootNode()` costs a napi call and a wrapper per
   ancestor. Insertion's host-including ancestor check is one
-  `hostIncludingContains` call, and the window named-property lookup for an
-  inserted subtree is one `connectedWindowNamedProperties` call, which also
-  answers whether the parent is connected and returns null, allocating
-  nothing, when the subtree has no ids or forms.
+  `hostIncludingContains` call, and what an inserted subtree updates (window
+  named properties, forms, and the elements whose insertion steps run) is one
+  `connectedInsertedNodes` call, which also answers whether the parent is
+  connected and returns null, allocating nothing, when the subtree has no ids,
+  forms, iframes, links, style or meta elements.
 - **Keep one live object per node for collection getters.** `attributes`,
   `children` and `childNodes` return the same object on every access, as the
   DOM Standard requires, and refill it only when the document's version (and,

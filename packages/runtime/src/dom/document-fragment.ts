@@ -97,7 +97,7 @@ export class DocumentFragment extends Node {
         this[NODE_DOCUMENT]._recordParsedOtherNamespaces(this[NODE_ID], namespace);
       }
       this[NODE_DOCUMENT]._bumpMutationVersion();
-      this[NODE_DOCUMENT]._uncheckRadiosForInsertion(this[NODE_ID], null, null);
+      const steps = this[NODE_DOCUMENT]._finishParsedInsertion(this[NODE_ID], null, null, html);
       for (const child of previousChildren) {
         notifyCustomElementDisconnected(child);
       }
@@ -106,7 +106,7 @@ export class DocumentFragment extends Node {
           notifyCustomElementConnected(child);
         }
       }
-      loadParsedImages(this, html);
+      this[NODE_DOCUMENT]._runInsertionSteps(steps);
       return;
     }
     while (this.firstChild) {

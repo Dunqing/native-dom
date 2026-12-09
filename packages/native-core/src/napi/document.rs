@@ -15,23 +15,31 @@ use crate::parser::parse_html_document_cached;
 #[cfg(feature = "stylo")]
 use crate::stylo;
 
-/// The non-empty `id` values, the non-empty `name` values the window exposes and the
-/// `form` elements of a subtree, each in tree order, and whether it has an iframe.
+/// What an insertion updates: the non-empty `id` values, the non-empty `name` values the
+/// window exposes and the `form` elements of the inserted subtrees, each in tree order,
+/// whether they have an iframe, and the elements with HTML insertion steps in
+/// shadow-including tree order (see `InsertedNodes`).
 #[napi(object)]
-pub struct WindowNamedProperties {
+pub struct InsertedNodes {
     pub names: Vec<String>,
     pub name_values: Vec<String>,
     pub form_ids: Vec<i64>,
     pub has_frames: bool,
+    pub step_element_ids: Vec<i64>,
 }
 
-impl From<crate::document::NamedSubtree> for WindowNamedProperties {
-    fn from(subtree: crate::document::NamedSubtree) -> Self {
+impl From<crate::document::InsertedNodes> for InsertedNodes {
+    fn from(inserted: crate::document::InsertedNodes) -> Self {
         Self {
-            names: subtree.names,
-            name_values: subtree.name_values,
-            form_ids: subtree.forms.into_iter().map(encode_node_id).collect(),
-            has_frames: subtree.has_frames,
+            names: inserted.names,
+            name_values: inserted.name_values,
+            form_ids: inserted.forms.into_iter().map(encode_node_id).collect(),
+            has_frames: inserted.has_frames,
+            step_element_ids: inserted
+                .step_elements
+                .into_iter()
+                .map(encode_node_id)
+                .collect(),
         }
     }
 }
@@ -485,15 +493,6 @@ impl NativeDocument {
             .map_err(to_napi_error)
     }
 
-    #[napi]
-    pub fn window_named_properties(&self, root_id: i64) -> Result<Option<WindowNamedProperties>> {
-        let properties = self
-            .store
-            .window_named_properties(decode_node_id(root_id)?)
-            .map_err(to_napi_error)?;
-        Ok(properties.map(WindowNamedProperties::from))
-    }
-
     /// The window's named objects for `name`; `includeNameAttributes` is false when
     /// no element whose `name` the window exposes has had this one.
     #[napi]
@@ -538,49 +537,66 @@ impl NativeDocument {
         Ok((!names.is_empty()).then(|| names.into_iter().map(String::from).collect()))
     }
 
-    /// `windowNamedProperties(rootId)` for a subtree just inserted under
-    /// `parentId`, or null when `parentId` is not connected: an insertion asks
-    /// both in one call.
+    /// What inserting the children of `parentId` from `firstId` through `lastId` updates
+    /// (see `InsertedNodes`; null for either end means the first or the last child), with
+    /// no ids or names when `parentId` is in a shadow tree, or null when there is nothing to
+    /// update or `parentId` is not connected: an insertion asks both in one call.
     #[napi]
-    pub fn connected_window_named_properties(
+    pub fn connected_inserted_nodes(
         &self,
         parent_id: i64,
-        root_id: i64,
-    ) -> Result<Option<WindowNamedProperties>> {
-        // A childless root without names, the usual insertion, answers without the walk up
-        // from the parent that tells whether it is connected. A larger subtree is walked
-        // only when it is connected.
-        let root = decode_node_id(root_id)?;
-        let childless = self
-            .store
-            .node(root)
-            .map_err(to_napi_error)?
-            .first_child
-            .is_none();
-        let mut properties = None;
-        if childless {
-            properties = self
+        first_id: Option<i64>,
+        last_id: Option<i64>,
+    ) -> Result<Option<InsertedNodes>> {
+        let parent = decode_node_id(parent_id)?;
+        let first = first_id.map(decode_node_id).transpose()?;
+        let last = last_id.map(decode_node_id).transpose()?;
+        // A childless node without names or insertion steps, the usual insertion, answers
+        // without the walk up from the parent that tells whether it is connected. A larger
+        // subtree is walked only when it is connected.
+        let single_childless = match first {
+            Some(root) if first == last => self
                 .store
-                .window_named_properties(root)
+                .node(root)
+                .map_err(to_napi_error)?
+                .first_child
+                .is_none(),
+            _ => false,
+        };
+        let mut inserted = None;
+        if single_childless {
+            inserted = self
+                .store
+                .inserted_nodes(parent, first, last)
                 .map_err(to_napi_error)?;
-            if properties.is_none() {
+            if inserted.is_none() {
                 return Ok(None);
             }
         }
-        if !self
-            .store
-            .is_connected(decode_node_id(parent_id)?)
-            .map_err(to_napi_error)?
-        {
+        // Only the document tree's ids and names are the window's; a shadow tree's elements
+        // still take their insertion steps.
+        let root = self.store.root_node(parent).map_err(to_napi_error)?;
+        let in_document_tree = root == self.store.document_node();
+        // From the root, the walk up through shadow hosts doesn't repeat the one to it.
+        if !in_document_tree && !self.store.is_connected(root).map_err(to_napi_error)? {
             return Ok(None);
         }
-        if properties.is_none() {
-            properties = self
+        if !single_childless {
+            inserted = self
                 .store
-                .window_named_properties(root)
+                .inserted_nodes(parent, first, last)
                 .map_err(to_napi_error)?;
         }
-        Ok(properties.map(WindowNamedProperties::from))
+        if !in_document_tree {
+            if let Some(found) = &mut inserted {
+                found.names.clear();
+                found.name_values.clear();
+                if found.is_empty() {
+                    inserted = None;
+                }
+            }
+        }
+        Ok(inserted.map(InsertedNodes::from))
     }
 
     #[napi]

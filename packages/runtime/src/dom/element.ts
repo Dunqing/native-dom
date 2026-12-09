@@ -174,7 +174,7 @@ import {
 } from "./node.js";
 import type { Document } from "./document.js";
 import { styleRelevantAttribute } from "../html/resource-loading.js";
-import { loadParsedImages } from "../html/image-loading.js";
+import { LINK_NEXT_SIBLING, LINK_PREVIOUS_SIBLING } from "../tree-links.js";
 import { liveElementChildren } from "../html/script-running.js";
 import type { ShadowRootInit } from "./shadow-root.js";
 import { HTMLElement, ShadowRoot } from "../index.js";
@@ -471,12 +471,7 @@ export class Element extends Node {
       this[NODE_DOCUMENT]._recordParsedOtherNamespaces(this[NODE_ID], namespace);
     }
     this[NODE_DOCUMENT]._bumpMutationVersion();
-    if (connected) {
-      this[NODE_DOCUMENT]._installWindowNamedPropertiesForSubtree(this);
-    }
-    this[NODE_DOCUMENT]._addFormNamedPropertiesForInsertion(this[NODE_ID], [this[NODE_ID]]);
-    this[NODE_DOCUMENT]._uncheckRadiosForInsertion(this[NODE_ID], null, null);
-    loadParsedImages(this, html);
+    const steps = this[NODE_DOCUMENT]._finishParsedInsertion(this[NODE_ID], null, null, html);
     if (disconnected !== null) {
       notifyCustomElementsDisconnected(disconnected);
     }
@@ -498,6 +493,7 @@ export class Element extends Node {
         oldValue: null
       });
     }
+    this[NODE_DOCUMENT]._runInsertionSteps(steps);
   }
 
   /** The children, wrapped without running custom element constructors. */
@@ -566,42 +562,25 @@ export class Element extends Node {
       !hasMutationObservers(this[NODE_DOCUMENT]) &&
       !this[NODE_DOCUMENT]._hasCustomElementDefinitions()
     ) {
-      // The replacement lands between these siblings, which only matter to wrapped forms and
-      // to checked radios.
-      const hasFormsAbove = this[NODE_DOCUMENT]._hasFormWrappers();
-      const mayUncheckRadios = this[NODE_DOCUMENT]._native.mayHaveCheckedElements();
-      const previousSiblingId =
-        hasFormsAbove || mayUncheckRadios
-          ? (this[NODE_DOCUMENT]._native.previousSibling(this[NODE_ID]) ?? null)
-          : null;
-      const nextSiblingId =
-        hasFormsAbove || mayUncheckRadios
-          ? (this[NODE_DOCUMENT]._native.nextSibling(this[NODE_ID]) ?? null)
-          : null;
+      // The replacement lands between these siblings.
+      const previousSiblingId = this[NODE_DOCUMENT]._siblingId(
+        this[NODE_ID],
+        LINK_PREVIOUS_SIBLING
+      );
+      const nextSiblingId = this[NODE_DOCUMENT]._siblingId(this[NODE_ID], LINK_NEXT_SIBLING);
       if (this[NODE_DOCUMENT]._native.replaceWithHtmlFragment(this[NODE_ID], html, namespace)) {
         if (namespace !== undefined) {
           this[NODE_DOCUMENT]._recordParsedOtherNamespaces(parentId, namespace);
         }
         this[NODE_DOCUMENT]._bumpMutationVersion();
-        const parent = this[NODE_DOCUMENT]._wrap(parentId);
-        if (parent.isConnected) {
-          this[NODE_DOCUMENT]._installWindowNamedPropertiesForSubtree(parent);
-        }
-        if (hasFormsAbove) {
-          this[NODE_DOCUMENT]._addFormNamedPropertiesForInsertedRange(
+        this[NODE_DOCUMENT]._runInsertionSteps(
+          this[NODE_DOCUMENT]._finishParsedInsertion(
             parentId,
             previousSiblingId,
-            nextSiblingId
-          );
-        }
-        if (mayUncheckRadios) {
-          this[NODE_DOCUMENT]._uncheckRadiosForInsertedRange(
-            parentId,
-            previousSiblingId,
-            nextSiblingId
-          );
-        }
-        loadParsedImages(parent, html);
+            nextSiblingId,
+            html
+          )
+        );
       }
       return;
     }
@@ -1796,21 +1775,9 @@ export class Element extends Node {
       this[NODE_DOCUMENT]._recordParsedOtherNamespaces(contextId, namespace);
     }
     this[NODE_DOCUMENT]._bumpMutationVersion();
-    const installRoot = this[NODE_DOCUMENT]._wrap(contextId);
-    if (installRoot.isConnected) {
-      this[NODE_DOCUMENT]._installWindowNamedPropertiesForInsertedRange(
-        contextId,
-        previousSiblingId,
-        referenceId
-      );
-    }
-    this[NODE_DOCUMENT]._addFormNamedPropertiesForInsertedRange(
-      contextId,
-      previousSiblingId,
-      referenceId
+    this[NODE_DOCUMENT]._runInsertionSteps(
+      this[NODE_DOCUMENT]._finishParsedInsertion(contextId, previousSiblingId, referenceId, markup)
     );
-    this[NODE_DOCUMENT]._uncheckRadiosForInsertedRange(contextId, previousSiblingId, referenceId);
-    loadParsedImages(installRoot, markup);
   }
 
   insertAdjacentText(position: string, data: string): void {

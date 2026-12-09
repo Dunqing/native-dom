@@ -9,15 +9,40 @@ pub(crate) enum TreeOrder {
     Mixed,
 }
 
-/// The `id`s, the window-exposed `name`s and the forms of a subtree, each in tree order,
-/// and whether it has an iframe, which `window_named_properties` returns.
+/// What an insertion updates, which `inserted_nodes` returns: the `id`s, the window-exposed
+/// `name`s and the forms of the inserted subtrees, each in tree order, whether they have an
+/// iframe, and the elements with HTML insertion steps.
 #[derive(Debug, Default)]
-pub struct NamedSubtree {
+pub struct InsertedNodes {
     pub names: Vec<String>,
     pub name_values: Vec<String>,
     pub forms: Vec<NodeId>,
     /// An iframe in the subtree gives the window a child navigable, and so an index.
     pub has_frames: bool,
+    /// The HTML `iframe`, `link`, `style` and `meta` elements, whose insertion steps
+    /// (a browsing context, a style sheet, a load event, a pragma) the runtime runs, in
+    /// shadow-including tree order: unlike the names, these include shadow trees.
+    pub step_elements: Vec<NodeId>,
+}
+
+impl InsertedNodes {
+    pub(crate) fn is_empty(&self) -> bool {
+        self.names.is_empty()
+            && self.name_values.is_empty()
+            && self.forms.is_empty()
+            && !self.has_frames
+            && self.step_elements.is_empty()
+    }
+}
+
+/// Whether the runtime runs insertion steps for this element (see
+/// `InsertedNodes::step_elements`).
+fn has_insertion_steps(element: &ElementData) -> bool {
+    element.namespace == ElementNamespace::Html
+        && (element.local_name == html5ever::local_name!("iframe")
+            || element.local_name == html5ever::local_name!("link")
+            || element.local_name == html5ever::local_name!("style")
+            || element.local_name == html5ever::local_name!("meta"))
 }
 
 /// Whether the window's named properties include this element's `name`: the
@@ -441,21 +466,44 @@ impl DocumentStore {
         }
     }
 
-    /// The window named properties, forms and child navigables to update when `root`'s
-    /// subtree is inserted (see `NamedSubtree`), or `None` when it has no ids, exposed
-    /// names, forms or iframes, so the many insertions without them allocate nothing.
-    pub fn window_named_properties(
+    /// What inserting the children of `parent` from `first` through `last` updates (see
+    /// `InsertedNodes`); `None` for either end means the first or the last child. `None`
+    /// when they have no ids, exposed names, forms or elements with insertion steps, so the
+    /// many insertions without them allocate nothing.
+    pub fn inserted_nodes(
+        &self,
+        parent: NodeId,
+        first: Option<NodeId>,
+        last: Option<NodeId>,
+    ) -> Result<Option<InsertedNodes>, StoreError> {
+        let mut inserted = InsertedNodes::default();
+        let mut next = match first {
+            Some(first) => Some(first),
+            None => self.node(parent)?.first_child,
+        };
+        while let Some(root) = next {
+            self.collect_inserted(root, &mut inserted)?;
+            if Some(root) == last {
+                break;
+            }
+            next = self.node(root)?.next_sibling;
+        }
+        Ok((!inserted.is_empty()).then_some(inserted))
+    }
+
+    fn collect_inserted(
         &self,
         root: NodeId,
-    ) -> Result<Option<NamedSubtree>, StoreError> {
-        let mut subtree = NamedSubtree::default();
+        inserted: &mut InsertedNodes,
+    ) -> Result<(), StoreError> {
+        let has_shadow_roots = !self.shadow_roots.is_empty();
         // A preorder walk through the sibling links, which needs no stack.
         let mut id = root;
         loop {
             let node = self.node(id)?;
             if let NodeKind::Element(element) = &node.kind {
                 if let Some(name) = element.attributes.get("id").filter(|name| !name.is_empty()) {
-                    subtree.names.push(name.to_owned());
+                    inserted.names.push(name.to_owned());
                 }
                 if exposes_window_name(element) {
                     if let Some(name) = element
@@ -463,32 +511,62 @@ impl DocumentStore {
                         .get("name")
                         .filter(|name| !name.is_empty())
                     {
-                        subtree.name_values.push(name.to_owned());
+                        inserted.name_values.push(name.to_owned());
                     }
                 }
                 if is_html_form(element) {
-                    subtree.forms.push(id);
+                    inserted.forms.push(id);
                 }
-                // Frame elements get no browsing context (see `HTMLFrameElement`).
-                if element.namespace == ElementNamespace::Html
-                    && element.local_name == html5ever::local_name!("iframe")
-                {
-                    subtree.has_frames = true;
+                if has_insertion_steps(element) {
+                    inserted.step_elements.push(id);
+                    // Frame elements get no browsing context (see `HTMLFrameElement`).
+                    if element.local_name == html5ever::local_name!("iframe") {
+                        inserted.has_frames = true;
+                    }
+                }
+                if has_shadow_roots {
+                    if let Some(&shadow) = self.shadow_roots.get(&id) {
+                        self.collect_step_elements(shadow, &mut inserted.step_elements)?;
+                    }
                 }
             }
             id = match node.first_child {
                 Some(child) => child,
                 None => match self.next_skipping_children(root, id)? {
                     Some(next) => next,
-                    None => break,
+                    None => return Ok(()),
                 },
             };
         }
-        let found = !subtree.names.is_empty()
-            || !subtree.name_values.is_empty()
-            || !subtree.forms.is_empty()
-            || subtree.has_frames;
-        Ok(found.then_some(subtree))
+    }
+
+    /// The elements with insertion steps in `root`'s shadow-including inclusive
+    /// descendants, in shadow-including tree order: a host's shadow tree comes before its
+    /// children.
+    fn collect_step_elements(
+        &self,
+        root: NodeId,
+        elements: &mut Vec<NodeId>,
+    ) -> Result<(), StoreError> {
+        let mut id = root;
+        loop {
+            let node = self.node(id)?;
+            if let NodeKind::Element(element) = &node.kind {
+                if has_insertion_steps(element) {
+                    elements.push(id);
+                }
+                if let Some(&shadow) = self.shadow_roots.get(&id) {
+                    self.collect_step_elements(shadow, elements)?;
+                }
+            }
+            id = match node.first_child {
+                Some(child) => child,
+                None => match self.next_skipping_children(root, id)? {
+                    Some(next) => next,
+                    None => return Ok(()),
+                },
+            };
+        }
     }
 
     /// The window's named objects for `name` (see `WindowNamedObjects`), read from
