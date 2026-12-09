@@ -26,8 +26,9 @@ mod ranges;
 mod sheet_owners;
 mod slots;
 mod traversal;
-pub(crate) use traversal::TreeOrder;
+pub(crate) use traversal::{NamedSubtree, TreeOrder};
 
+pub(crate) use link_mirror::LinkChunk;
 pub use node_iterators::{IteratorPointer, NodeIterators};
 pub use ranges::{BoundaryPoint, LiveRanges};
 

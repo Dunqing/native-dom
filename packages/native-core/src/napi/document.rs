@@ -25,6 +25,17 @@ pub struct WindowNamedProperties {
     pub has_frames: bool,
 }
 
+impl From<crate::document::NamedSubtree> for WindowNamedProperties {
+    fn from(subtree: crate::document::NamedSubtree) -> Self {
+        Self {
+            names: subtree.names,
+            name_values: subtree.name_values,
+            form_ids: subtree.forms.into_iter().map(encode_node_id).collect(),
+            has_frames: subtree.has_frames,
+        }
+    }
+}
+
 /// The window's named objects for one name: the first frame with that name, whose
 /// window the property returns, and otherwise the matching elements in tree order.
 #[napi(object)]
@@ -64,22 +75,7 @@ pub struct NativeDocument {
 impl NativeDocument {
     #[napi(constructor)]
     pub fn new() -> Self {
-        Self {
-            store: DocumentStore::new(),
-            external_memory: 0,
-            #[cfg(feature = "stylo")]
-            stylo: None,
-            #[cfg(feature = "stylo")]
-            stylo_queued_sheets: Vec::new(),
-            #[cfg(feature = "stylo")]
-            stylo_time: 0.0,
-            #[cfg(feature = "layout")]
-            layout: None,
-            #[cfg(feature = "layout")]
-            geometry: Default::default(),
-            #[cfg(feature = "layout")]
-            layout_style_version: None,
-        }
+        Self::from_store(DocumentStore::new())
     }
 
     #[napi]
@@ -391,28 +387,7 @@ impl NativeDocument {
         env: &'env napi::Env,
         chunk: u32,
     ) -> Result<Option<napi::bindgen_prelude::Uint32ArraySlice<'env>>> {
-        use std::{cell::Cell, rc::Rc};
-        let chunk = self.store.link_chunk(chunk as usize);
-        let (data, len) = (chunk.as_ptr(), chunk.len());
-        let copied = Rc::new(Cell::new(false));
-        let hint = (chunk, copied.clone());
-        // SAFETY: `data` points to `len` u32s owned by the chunk, which the hint keeps alive
-        // until the array is collected; chunks never move.
-        let array = unsafe {
-            napi::bindgen_prelude::Uint32ArraySlice::from_external(
-                env,
-                data,
-                len,
-                hint,
-                |_, hint| {
-                    hint.1.set(true);
-                    drop(hint.0);
-                },
-            )
-        }?;
-        // Without external buffers napi-rs copies the data and finalizes at once; a copy
-        // would go stale.
-        Ok(if copied.get() { None } else { Some(array) })
+        external_chunk(env, self.store.link_chunk(chunk as usize))
     }
 
     /// The runtime's held marks for nodes `chunk * 1024 ..`, one bit per node, as a
@@ -424,28 +399,7 @@ impl NativeDocument {
         env: &'env napi::Env,
         chunk: u32,
     ) -> Result<Option<napi::bindgen_prelude::Uint32ArraySlice<'env>>> {
-        use std::{cell::Cell, rc::Rc};
-        let chunk = self.store.held_chunk(chunk as usize);
-        let (data, len) = (chunk.as_ptr(), chunk.len());
-        let copied = Rc::new(Cell::new(false));
-        let hint = (chunk, copied.clone());
-        // SAFETY: `data` points to `len` u32s owned by the chunk, which the hint keeps alive
-        // until the array is collected; chunks never move.
-        let array = unsafe {
-            napi::bindgen_prelude::Uint32ArraySlice::from_external(
-                env,
-                data,
-                len,
-                hint,
-                |_, hint| {
-                    hint.1.set(true);
-                    drop(hint.0);
-                },
-            )
-        }?;
-        // Without external buffers napi-rs copies the data and finalizes at once; a copy
-        // would go stale.
-        Ok(if copied.get() { None } else { Some(array) })
+        external_chunk(env, self.store.held_chunk(chunk as usize))
     }
 
     #[napi]
@@ -537,12 +491,7 @@ impl NativeDocument {
             .store
             .window_named_properties(decode_node_id(root_id)?)
             .map_err(to_napi_error)?;
-        Ok(properties.map(|subtree| WindowNamedProperties {
-            names: subtree.names,
-            name_values: subtree.name_values,
-            form_ids: subtree.forms.into_iter().map(encode_node_id).collect(),
-            has_frames: subtree.has_frames,
-        }))
+        Ok(properties.map(WindowNamedProperties::from))
     }
 
     /// The window's named objects for `name`; `includeNameAttributes` is false when
@@ -582,14 +531,15 @@ impl NativeDocument {
             .map_err(to_napi_error)?
             .first_child
             .is_none();
-        if childless
-            && self
+        let mut properties = None;
+        if childless {
+            properties = self
                 .store
                 .window_named_properties(root)
-                .map_err(to_napi_error)?
-                .is_none()
-        {
-            return Ok(None);
+                .map_err(to_napi_error)?;
+            if properties.is_none() {
+                return Ok(None);
+            }
         }
         if !self
             .store
@@ -598,7 +548,13 @@ impl NativeDocument {
         {
             return Ok(None);
         }
-        self.window_named_properties(root_id)
+        if properties.is_none() {
+            properties = self
+                .store
+                .window_named_properties(root)
+                .map_err(to_napi_error)?;
+        }
+        Ok(properties.map(WindowNamedProperties::from))
     }
 
     #[napi]
@@ -650,21 +606,17 @@ impl NativeDocument {
 
     #[napi]
     pub fn element_children(&self, node_id: i64) -> Result<Vec<i64>> {
-        self.store
-            .children(decode_node_id(node_id)?)
-            .map(|nodes| {
-                nodes
-                    .into_iter()
-                    .filter(|id| {
-                        matches!(
-                            self.store.node(*id).map(|node| &node.kind),
-                            Ok(NodeKind::Element(_))
-                        )
-                    })
-                    .map(encode_node_id)
-                    .collect()
-            })
-            .map_err(to_napi_error)
+        let mut elements = Vec::new();
+        let parent = self.store.node(decode_node_id(node_id)?);
+        let mut current = parent.map_err(to_napi_error)?.first_child;
+        while let Some(id) = current {
+            let node = self.store.node(id).map_err(to_napi_error)?;
+            if matches!(node.kind, NodeKind::Element(_)) {
+                elements.push(encode_node_id(id));
+            }
+            current = node.next_sibling;
+        }
+        Ok(elements)
     }
 }
 
@@ -676,29 +628,59 @@ pub fn parse_html_document_native(
     html: String,
     scripting: Option<bool>,
 ) -> Result<NativeDocument> {
-    let mut document = NativeDocument {
-        store: parse_html_document_cached(&html, scripting.unwrap_or(true))
-            .map_err(to_napi_error)?,
-        external_memory: 0,
-        #[cfg(feature = "stylo")]
-        stylo: None,
-        #[cfg(feature = "stylo")]
-        stylo_queued_sheets: Vec::new(),
-        #[cfg(feature = "stylo")]
-        stylo_time: 0.0,
-        #[cfg(feature = "layout")]
-        layout: None,
-        #[cfg(feature = "layout")]
-        geometry: Default::default(),
-        #[cfg(feature = "layout")]
-        layout_style_version: None,
-    };
+    let mut document = NativeDocument::from_store(
+        parse_html_document_cached(&html, scripting.unwrap_or(true)).map_err(to_napi_error)?,
+    );
     document.report_external_memory(&env);
     Ok(document)
+}
+
+impl NativeDocument {
+    fn from_store(store: DocumentStore) -> Self {
+        Self {
+            store,
+            external_memory: 0,
+            #[cfg(feature = "stylo")]
+            stylo: None,
+            #[cfg(feature = "stylo")]
+            stylo_queued_sheets: Vec::new(),
+            #[cfg(feature = "stylo")]
+            stylo_time: 0.0,
+            #[cfg(feature = "layout")]
+            layout: None,
+            #[cfg(feature = "layout")]
+            geometry: Default::default(),
+            #[cfg(feature = "layout")]
+            layout_style_version: None,
+        }
+    }
 }
 
 impl Default for NativeDocument {
     fn default() -> Self {
         Self::new()
     }
+}
+
+/// `chunk` as a `Uint32Array` over its memory, or `None` where the runtime doesn't allow
+/// external buffers.
+fn external_chunk(
+    env: &napi::Env,
+    chunk: std::sync::Arc<crate::document::LinkChunk>,
+) -> Result<Option<napi::bindgen_prelude::Uint32ArraySlice<'_>>> {
+    use std::{cell::Cell, rc::Rc};
+    let (data, len) = (chunk.as_ptr(), chunk.len());
+    let copied = Rc::new(Cell::new(false));
+    let hint = (chunk, copied.clone());
+    // SAFETY: `data` points to `len` u32s owned by the chunk, which the hint keeps alive
+    // until the array is collected; chunks never move.
+    let array = unsafe {
+        napi::bindgen_prelude::Uint32ArraySlice::from_external(env, data, len, hint, |_, hint| {
+            hint.1.set(true);
+            drop(hint.0);
+        })
+    }?;
+    // Without external buffers napi-rs copies the data and finalizes at once; a copy
+    // would go stale.
+    Ok(if copied.get() { None } else { Some(array) })
 }
