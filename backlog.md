@@ -669,3 +669,7 @@ User: "i don't want to ship it since user can't migrate it with some reasons". P
 ## Testing-library pre-bundling (t543 option B, t544): not doing — 2026-12-09
 
 User: "no, don't do this". Data: results/t543-a1.json (base-ui-solid -8..-12% wall, setup 328 -> 220 ms/file, PSS -8..-15%), prototype wip/perf-2-t543.
+
+## From t520b, 2026-12-09
+
+- packages/bench/README.md ('Browser-mode suites') still says the latest numbers are in the 134257f shared baseline and points to the research branch's rotating scripts. It is outside t520b's file area; the t520b scripts (scripts/bm.sh, bothpass.cjs, summ.cjs, mem-run.mjs on the research branch) could replace that pointer.
