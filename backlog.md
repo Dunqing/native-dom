@@ -626,3 +626,10 @@ User: "i don't want to ship it since user can't migrate it with some reasons". P
 - Decision for the user: item 4 (code cache for @native-dom/vitest/browser's worker chunks) is worth about 1.4 ms per browser-mode worker (~0.3% of Preact's wall) and needs a build change (a code-cached script for the commands/support/vitest-internals chunks, loaded by Node instead of Vite) in t537's area. Recommend not pursuing alone; reconsider if t537 moves these chunks out of Vite's module fetching anyway.
 - register() loads undici (~20 ms per process) only to record Node's MessageEvent/CloseEvent/ErrorEvent/FormData for unregister(). Avoiding it would change what unregister() restores, so it isn't a drop-in change; no task proposed.
 - Unexplained: skipping the web streams load moved most of its ~2 ms from setup to the worker's exit after terminate() (load bench, both modes). If a later task chases the exit-time cost (t516 follow-up 2), note that it isn't a builtin load at exit.
+
+## From t536 (WPT runner), 2026-12-09
+
+- The worker's runner timeout (input.timeoutMs) and testharness's own timeout are both 10 s, and the runner's timer starts first, so a timed-out async test never reports by name (559 runner-timeout files in report.json). Letting testharness time out first, or having the worker report the harness's registered but unfinished tests as TIMEOUT, would keep names; either rewrites the records of those files across the manifest.
+- A count-recorded file that times out before any subtest now reports '(harness)' as lost plus N-1 missing (before: N missing); still a drop, only the label differs.
+- Pre-existing: a timeout that drops some (not all) of a file's subtests still shrinks the record when accepted with --allow-pass-drops; the unreached names come back as 'added'.
+- EventListener-incumbent-global-1/-2 now spend the full runner timeout on every dom/events run (no cross-origin subframe loading).
