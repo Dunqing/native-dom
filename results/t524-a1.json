@@ -1,0 +1,22 @@
+{
+  "task": "t524",
+  "status": "done",
+  "sha": "6aed6c9",
+  "wip_branch": "wip/perf-2-t524",
+  "gate": "Full gate (incl. release:packages:pack) passed on 93191e6 (all three fixes, on ab7225f); rerun on 6aed6c9 (rebased on 126f186): all steps passed except one layout-gated runtime test, animations.test.ts \"keeps the timeline's time through a frame's callbacks\" (2.27e-13 vs 0), which passed 6/6 alone and in two reruns of the layout step (1051/1051). WPT dom/nodes, dom/ranges, custom-elements, selection, html/semantics/forms on 93191e6 with the release binding: 90652/94897, 2 unexpected = pass-count drift unrelated to this change (custom-elements/cross-realm-callback-report-exception.html and dom/nodes/MutationObserver-cross-realm-callback-report-exception.html lost their \"(harness)\" error and now run and pass 5 and 1 real subtests; neither uses DOMTokenList/StaticRange/translate). happy-dom upstream: no status changes. /code-review medium: 1 important (StaticRange valueOf exception wrapping) fixed in the wip commit; nits fixed (values === @@iterator, comment); see follow_ups.",
+  "summary": [
+    "Fixed and landed (6aed6c9): DOMTokenList iterators/forEach walked a snapshot. Chromium 158: className=\"a b c\"; for (t of classList) classList.remove(t) -> \"b\" (native-dom gave \"\"); forEach same; forEach reads length once and each token live (\"a0,r1,s2\" after value=\"q r s t\" at index 0); exhausted iterator stays done; keys/entries/values/@@iterator/forEach are Array.prototype's. Now keys()/entries() are Array.prototype's, values() === @@iterator returns a live index iterator (prototype chain under %ArrayIteratorPrototype%, toString \"[object Array Iterator]\"), forEach reads the length once and rejects non-callables with V8's message. Cost (Node microbench, 3-token list, dist builds): for-of 51 -> 71 ns, forEach 65-74 -> 67-69 ns, spread 169-178 -> 166-176 ns; Array.prototype.values through the proxy would be 286 ns.",
+    "Real Chromium mismatch, not landed per the user's \"only the ones real projects hit\" (relayed by r8): idl-reflection keyword maps. Chromium 158: translate/spellcheck/autocorrect/writingsuggestions=\"constructor\"|\"__proto__\"|\"toString\" -> true,true,true,\"true\"; native-dom returns a function/object. Fix (null-prototype maps) + test ready as e237a86 on wip/perf-2-t524.",
+    "Real Chromium mismatch, not landed for the same reason: StaticRange constructor. Chromium 158 reads members in lexicographic order (ec,eo,sc,so), converts each as read, rejects null/undefined/primitives (\"The provided value is not of type 'StaticRangeInit'.\"), non-Node -> \"Failed to read the 'startContainer' property from 'StaticRangeInit': Failed to convert value to 'Node'.\", Symbol/BigInt offsets wrapped likewise, a valueOf exception propagates unwrapped, Doctype/Attr -> \"Neither startContainer nor endContainer can be a DocumentType or Attribute node.\". Fix + test ready as 93191e6 on wip/perf-2-t524."
+  ],
+  "follow_ups": [
+    "Optional (only if a real project hits it): land e237a86 (keyword maps) and 93191e6 (StaticRangeInit conversion) from wip/perf-2-t524; both passed the full gate and WPT with 6aed6c9's parent fix.",
+    "Pre-existing (review): DOMTokenList.forEach and NodeList.forEach replace an undefined/null thisArg with the window, so a strict-mode callback sees window (Chromium: undefined / null).",
+    "Pre-existing (review): Range/StaticRange Node checks duck-type nodeType, so {nodeType: 1} passes where Chromium throws.",
+    "WPT pass-count drift: custom-elements/cross-realm-callback-report-exception.html and dom/nodes/MutationObserver-cross-realm-callback-report-exception.html need --update-pass-counts (the (harness) record is gone; real subtests pass), plus gains in Node-removeChild/appendChild and two no-browsing-context files; from some other landed change."
+  ],
+  "gotchas": [
+    "The gate's layout step (pnpm exec vp run --filter ... test) printed \"vp run: 1/2 successful\" with a failed runtime test yet exited 0 inside a set -e chain, so check the log for FAIL, not the exit code.",
+    "animations.test.ts \"keeps the timeline's time through a frame's callbacks\" can fail under gate load with 2.2737e-13 instead of 0 (float residue); passes alone."
+  ]
+}
