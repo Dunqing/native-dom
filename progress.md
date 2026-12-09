@@ -952,3 +952,4 @@
 - 2026-12-09 02:50 r8 (dispatcher): started t481 (session_018ogydaUpzRmUMcqzYbQEko) and t482 (session_018ogydbwmzops3TTP3S8mLq). Running t481, t482 (2/3); queue otherwise empty (t190, t245 blocked: release paused).
 - 2026-12-09 02:54 r8 (dispatcher; own 02:53Z check): archived t478 attempt 1 ($17.8). Confirmation run started by the ecosystem session at main 1420438 (pinned). Check trig_01NDcJf8wkTWrYnbwLWad5P1 at 04:14Z. Running t481, t482 (2/3).
 - 2026-12-09 03:07 r8 (dispatcher): t481 landed (see result). Running t482 (1/3).
+- 2026-12-09 03:16 r8: queued t483-t487 (classify the 69 unclassified real-world known failures against Chromium; fix small native-dom bugs) per the user.

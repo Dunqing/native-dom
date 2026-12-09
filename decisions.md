@@ -557,3 +557,5 @@ The user, for the Fable review team and the fixes after it: "additions: i don't 
 - 2026-12-08 ~23:30, Jest map retention. The user (relayed by the ecosystem harness session), quoted: "Yes, fix root cause rather than work around by a flag". -> t478: fix what makes long-lived runtime code retain finished files' contexts so V8's default map retention suffices; then remove 5f93e0a's flag or keep it as a documented backstop (decision in defaults.md).
 
 - 2026-12-09 ~01:37, built-in module restore in jest-environment. The user (in t478's worker session, relayed), quoted: "yes, file the built-in modules restore as a board task". -> t482, depends on t478.
+
+- 2026-12-09 ~03:15, real-project failures. The user, quoted: "queue the 69 unclassified failures" (after r8's summary: of 2,576 native-dom known failures across 15 suites, ~63% Chromium-correct, ~31% need layout, 17 confirmed native-dom bugs, 69 unclassified). -> t483 n8n (24), t484 element-web (17), t485 mattermost (14), t486 ariakit (12), t487 mui-material + nuxt-ui (2).

@@ -1,0 +1,20 @@
+{
+  "id": "t486",
+  "title": "Classify ariakit's 12 unclassified known failures against Chromium; fix native-dom bugs",
+  "depends_on": [],
+  "files": [
+    "benchmarks/realworld-known-failures/ariakit.json",
+    "small runtime/native-core fixes as found (tell the dispatcher which files before editing outside the runtime events or forms areas)"
+  ],
+  "brief": "User decision 2026-12-09 ~03:15, quoted: \"queue the 69 unclassified failures\". From a classification of benchmarks/realworld-known-failures/*.json on main (native-dom groups only), ariakit has 12 tests whose reasons don't say whether native-dom or the test is at fault: 8 'isBrowser misdetection, symptom not triaged', 2 layout-on 'no auxclick and shift-click selectedOptions', 1 mention listbox doesn't reopen after backspaces, 1 layout-on context menu stays open after an outside click. Do: for each group, reproduce on current main (bench:real --suite=<suite>, native-dom, release stylo+layout binding, plus jsdom/happy-dom), and compare with real Chromium (Playwright's Chromium 158; for Vitest suites browser mode on Chromium works, else a minimal reproduction). Then: (a) native-dom differs from Chromium: fix it if it's small and in one area, with a regression test, and remove the tests from the known-failure list; if a fix is large or in an area another running task owns, write it up as a follow-up (title, repro, Chromium behavior, files) in your result instead; (b) Chromium behaves the same (the test relies on jsdom/happy-dom behavior): rewrite the group's reason with the evidence; (c) test or environment issue: say so with evidence. Done when every one of these groups has a classified reason or a fix, and the suite exits 0 on native-dom. One finding per worker: keep fixes small; past ~350k context, push and write status failed with a handoff. Gate per AGENTS.md for any runtime/native-core change; happy-dom upstream for runtime DOM API changes; WPT only for behavior changes it reaches; /code-review medium on code changes. Land on main yourself; commit as Dunqing. Don't edit harness code (ecosystem session's area), only this suite's known-failure entries.",
+  "model": "claude-opus-5-5",
+  "effort": "high",
+  "review_task": null,
+  "status": "todo",
+  "session": null,
+  "attempts": 0,
+  "wip_branch": null,
+  "approval": "Report session r8 under the user's standing \"Please automatically approve your recommendations for fixing\" (12-03 ~20:15): option B, record n8n's 4 InstanceAiDataTablePreview tests as known failures (cause 3cd84a0 + no-layout computed widths). Option A (no-layout resolved widths, prototype wip/perf-2-t459 ced1750) offered to the user separately.",
+  "blocked_by": null,
+  "archived": false
+}
