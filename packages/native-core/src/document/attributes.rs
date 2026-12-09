@@ -73,6 +73,19 @@ impl DocumentStore {
             self.parser_form_owners.remove(&element_id);
         }
 
+        self.note_attribute_written(element_id, name, slot_attribute, Some(value));
+        Ok(())
+    }
+
+    /// The notifications every attribute write sends: `slot_attribute` is what
+    /// [`Self::slot_attribute_before`] returned, and `new` the value after the write.
+    fn note_attribute_written(
+        &mut self,
+        element_id: NodeId,
+        name: &str,
+        slot_attribute: Option<Option<CompactString>>,
+        new: Option<&str>,
+    ) {
         self.bump_mutation();
         self.note_attribute_changed(name);
         self.note_sheet_owner_attribute(element_id);
@@ -82,9 +95,8 @@ impl DocumentStore {
         #[cfg(feature = "stylo")]
         self.note_style_attributes(element_id);
         if let Some(old) = slot_attribute {
-            self.note_slot_attribute_changed(element_id, name, old.as_deref(), Some(value));
+            self.note_slot_attribute_changed(element_id, name, old.as_deref(), new);
         }
-        Ok(())
     }
 
     /// The old value of `name` when changing it may signal a slot change: a `slot` or
@@ -173,17 +185,7 @@ impl DocumentStore {
             self.parser_form_owners.remove(&element_id);
         }
 
-        self.bump_mutation();
-        self.note_attribute_changed(name);
-        self.note_sheet_owner_attribute(element_id);
-        if name == "slot" || name == "name" {
-            self.slot_attribute_changes += 1;
-        }
-        #[cfg(feature = "stylo")]
-        self.note_style_attributes(element_id);
-        if let Some(old) = slot_attribute {
-            self.note_slot_attribute_changed(element_id, name, old.as_deref(), None);
-        }
+        self.note_attribute_written(element_id, name, slot_attribute, None);
         Ok(())
     }
 

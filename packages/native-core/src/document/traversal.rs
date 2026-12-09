@@ -846,17 +846,16 @@ impl DocumentStore {
         let form_id = form_element
             .attributes
             .get("id")
-            .filter(|id| !id.is_empty())
-            .map(str::to_owned);
+            .filter(|id| !id.is_empty());
         let form_id = match form_id {
-            Some(id) if connected && self.element_by_id(root, &id)? == Some(form) => Some(id),
+            Some(id) if connected && self.element_by_id(root, id)? == Some(form) => Some(id),
             _ => None,
         };
         let mut result = Vec::new();
         let walk = FormControlWalk {
             form,
             connected,
-            form_id: form_id.as_deref(),
+            form_id,
         };
         // Controls that name the form by ID can be anywhere in its tree; the others are its
         // descendants.
@@ -1079,7 +1078,7 @@ impl DocumentStore {
             return Err(StoreError::InvalidNode(control));
         }
 
-        let control_id = control_element.attributes.get("id").map(str::to_owned);
+        let control_id = control_element.attributes.get("id");
         let root = self.root_node(control)?;
         let mut labels = |id: NodeId, element: &ElementData| {
             if element.local_name != html5ever::local_name!("label") {
@@ -1087,7 +1086,7 @@ impl DocumentStore {
             }
             if let Some(for_id) = element.attributes.get("for") {
                 return !for_id.is_empty()
-                    && control_id.as_deref() == Some(for_id)
+                    && control_id == Some(for_id)
                     && self.element_by_id(root, for_id).ok().flatten() == Some(control);
             }
             self.first_labelable_descendant(id).ok().flatten() == Some(control)
