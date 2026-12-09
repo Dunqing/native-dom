@@ -15,11 +15,10 @@ import {
 } from "./index.js";
 import type { NodeId } from "./node-id.js";
 import { FileList } from "./platform/platform.js";
+import { elementIsValueSymbol } from "./element-symbols.js";
 import { documentOf } from "./internal-symbols.js";
 
-const elementIsValueSymbol = Symbol.for("isValue");
-
-export function copyHTMLElementState(source: Node, clone: Node): void {
+function copyHTMLElementState(source: Node, clone: Node): void {
   if (!(source instanceof HTMLElement) || !(clone instanceof HTMLElement)) {
     return;
   }
@@ -30,13 +29,18 @@ export function copyHTMLElementState(source: Node, clone: Node): void {
   // As in Chromium, a clone gets the value and checkedness but a fresh
   // selection, at the start of its value. Options and selects have no cloning steps: a
   // clone's selectedness starts from its `selected` attributes.
-  const copied = { ...state, files: state.files ? new FileList(...state.files) : undefined };
-  delete copied.selected;
-  delete copied.selectedIndex;
-  delete copied.selectionDirection;
-  delete copied.selectionEnd;
-  delete copied.selectionStart;
-  delete copied.selectionValueLength;
+  // Left out by destructuring rather than deleted, which would turn the copy into a
+  // dictionary-mode object.
+  const {
+    selected: _selected,
+    selectedIndex: _selectedIndex,
+    selectionDirection: _selectionDirection,
+    selectionEnd: _selectionEnd,
+    selectionStart: _selectionStart,
+    selectionValueLength: _selectionValueLength,
+    ...copied
+  } = state;
+  copied.files = state.files ? new FileList(...state.files) : undefined;
   htmlElementState.set(clone, copied);
   syncSelectorFormState(clone);
 }
@@ -163,11 +167,6 @@ function copyElementCloneState(source: Node, clone: Node): void {
       delegatesFocus: sourceShadowRoot.delegatesFocus,
       serializable: sourceShadowRoot.serializable,
       slotAssignment: sourceShadowRoot.slotAssignment
-    } as ShadowRootInit & {
-      clonable?: boolean;
-      delegatesFocus?: boolean;
-      serializable?: boolean;
-      slotAssignment?: "manual" | "named";
     });
   }
   // The shadow tree is copied whole even by a shallow clone, as the DOM Standard and

@@ -5,7 +5,7 @@ import {
   setCustomElementDefinition
 } from "./custom-element-definitions.js";
 import type { CustomElementConstructor, CustomElementDefinition } from "./custom-elements.js";
-import { elementShadowRootSymbol } from "./element-symbols.js";
+import { elementIsValueSymbol, elementShadowRootSymbol } from "./element-symbols.js";
 import {
   DocumentFragment,
   Element,
@@ -20,7 +20,7 @@ import { customElementSubtreeMayHaveCandidates } from "./custom-element-candidat
 import { reportException } from "./events/event.js";
 import { isDisabledFormElement, resyncUpgradedFormNamedProperties } from "./forms.js";
 import { isFormAssociatedCustomElement } from "./element-internals.js";
-import { SHADOW_REGISTRY } from "./internal-symbols.js";
+import { documentOf, SHADOW_REGISTRY } from "./internal-symbols.js";
 
 interface CustomElementConstruction {
   readonly document: Document;
@@ -51,7 +51,7 @@ export function currentCustomElementConstruction(): CustomElementConstruction | 
   return customElementConstruction;
 }
 
-export function constructCustomElement(
+function constructCustomElement(
   document: Document,
   id: NodeId,
   nodeName: string,
@@ -230,7 +230,16 @@ export function customElementRegistryAt(document: Document, id: NodeId) {
 /** The HTML Standard's look up a custom element definition for `element`. */
 export function customElementDefinitionFor(element: Element): CustomElementDefinition | undefined {
   const document = element.ownerDocument;
-  const registry = document && customElementRegistryAt(document, element._nativeId);
+  return lookUpCustomElementDefinition(
+    document && customElementRegistryAt(document, element._nativeId),
+    element
+  );
+}
+
+function lookUpCustomElementDefinition(
+  registry: ReturnType<typeof customElementRegistryAt>,
+  element: Element
+): CustomElementDefinition | undefined {
   if (typeof registry?._definitionFor !== "function") {
     return undefined;
   }
@@ -263,8 +272,6 @@ function customElementDefinitionNameFor(element: Element): string | null {
   }
   return element.localName.includes("-") ? element.localName : null;
 }
-
-const elementIsValueSymbol = Symbol.for("isValue");
 
 // Custom element reactions (HTML Standard, "custom element reactions").
 //
@@ -396,17 +403,17 @@ function customElementCandidateIds(document: Document, node: Node): readonly Nod
   return document._native.customElementCandidateIds(node._nativeId) ?? [];
 }
 
-function nodeDocument(node: Node): Document {
-  return node.nodeType === Node.DOCUMENT_NODE
-    ? (node as unknown as Document)
-    : (node.ownerDocument as Document);
-}
-
 /**
  * Wraps the candidates `ids` names that have no wrapper as un-upgraded elements, and
  * returns every candidate's wrapper. The ids are held while reactions that may remove them
  * run.
  */
+/** The candidates among `node`'s descendants: the inclusive ones, which list `node` first. */
+function candidateIdsBelow(document: Document, node: Node): readonly NodeId[] {
+  const ids = customElementCandidateIds(document, node);
+  return ids.length !== 0 && ids[0] === node._nativeId ? ids.slice(1) : ids;
+}
+
 function wrapCandidates(document: Document, ids: readonly NodeId[]): Node[] {
   if (ids.length > 1) {
     document._holdIds(ids);
@@ -424,10 +431,7 @@ function wrapCandidates(document: Document, ids: readonly NodeId[]): Node[] {
  * upgrades, and customElements.upgrade().
  */
 export function upgradeCustomElementsInSubtree(node: Node): void {
-  const document = nodeDocument(node);
-  if (!document) {
-    return;
-  }
+  const document = documentOf(node);
   for (const candidate of wrapCandidates(document, customElementCandidateIds(document, node))) {
     if (candidate instanceof HTMLElement && customElementDefinitionOf(candidate) === undefined) {
       enqueueUpgradeReaction(candidate);
@@ -441,10 +445,8 @@ export function upgradeCustomElementsInSubtree(node: Node): void {
  * elements are upgraded once inserted where a registry applies, as in Chromium.
  */
 export function wrapCustomElementCandidatesUnupgraded(node: Node): void {
-  const document = nodeDocument(node);
-  if (document) {
-    wrapCandidates(document, customElementCandidateIds(document, node));
-  }
+  const document = documentOf(node);
+  wrapCandidates(document, customElementCandidateIds(document, node));
 }
 
 /** Insertion's upgrade reactions for `node`'s subtree, where no reaction walk ran. */
@@ -548,8 +550,12 @@ function tryToUpgrade(node: Node): void {
   ) {
     return;
   }
-  // An element without a definition yet waits for define(), which finds it in the store.
-  if (customElementDefinitionFor(node) === undefined) {
+  // An element without a definition yet waits for define(), which finds it in the store. A
+  // connected element isn't in template contents, so its registry is its window's.
+  if (
+    !document._hasCustomElementDefinitions() ||
+    lookUpCustomElementDefinition(document._associatedWindow.customElements, node) === undefined
+  ) {
     return;
   }
   enqueueUpgradeReaction(node);
@@ -564,12 +570,6 @@ function upgradeCustomElement(element: HTMLElement): void {
   }
   const definition = customElementDefinitionFor(element);
   if (!definition) {
-    return;
-  }
-  if (definition.extends === undefined && !element.localName.includes("-")) {
-    return;
-  }
-  if (definition.extends !== undefined && definition.extends !== element.localName) {
     return;
   }
   if (element instanceof definition.constructor) {
@@ -654,7 +654,7 @@ export function notifyCustomElementReparented(
   }
   const disconnects = wasConnected && (removedFirst || !isConnected);
   const connects = isConnected && (!wasConnected || removedFirst);
-  const document = nodeDocument(node);
+  const document = documentOf(node);
   if (document._hasAdoptedCustomElements) {
     if (node === movingNode && wasConnected && isConnected) {
       walkWrappers(node, enqueueMoved);
@@ -747,10 +747,22 @@ function forEachCustomElement(
  * tree.
  */
 function walkWrappers(node: Node, visit: (element: Element) => void): void {
-  if (node instanceof Element && isCustomElementCandidate(node)) {
-    visit(node);
+  if (node instanceof Element) {
+    if (isCustomElementCandidate(node)) {
+      visit(node);
+    }
+    const shadowRoot = (node as unknown as Record<symbol, unknown>)[elementShadowRootSymbol];
+    if (shadowRoot instanceof Node) {
+      walkWrappers(shadowRoot, visit);
+    }
+    // Template contents are not descendants.
+    if (node instanceof HTMLTemplateElement) {
+      return;
+    }
   }
-  forEachShadowIncludingChild(node, (child) => walkWrappers(child, visit));
+  for (const child of node.childNodes) {
+    walkWrappers(child, visit);
+  }
 }
 
 /**
@@ -866,7 +878,7 @@ export function notifyCustomElementConnected(node: Node): void {
 }
 
 export function notifyCustomElementDisconnected(node: Node): void {
-  const document = nodeDocument(node);
+  const document = documentOf(node);
   if (document._hasAdoptedCustomElements) {
     walkWrappers(node, enqueueDisconnected);
     return;
@@ -883,7 +895,7 @@ export function notifyCustomElementDisconnected(node: Node): void {
  * once they are gone.
  */
 export function customElementsBelow(node: Node): Element[] {
-  const document = nodeDocument(node);
+  const document = documentOf(node);
   const elements: Element[] = [];
   if (document._hasAdoptedCustomElements) {
     // The store may not hold an adopted host's shadow tree.
@@ -921,13 +933,9 @@ export function notifyCustomElementsDisconnected(elements: readonly Element[]): 
  * creates, which run when innerHTML returns.
  */
 export function notifyCustomElementChildrenParsed(node: Node, connected: boolean): void {
-  const document = nodeDocument(node);
+  const document = documentOf(node);
   if (!connected) {
-    const ids = customElementCandidateIds(document, node);
-    for (const candidate of wrapCandidates(
-      document,
-      ids.length !== 0 && ids[0] === node._nativeId ? ids.slice(1) : ids
-    )) {
+    for (const candidate of wrapCandidates(document, candidateIdsBelow(document, node))) {
       if (
         candidate instanceof HTMLElement &&
         customElementDefinitionOf(candidate) === undefined &&
@@ -945,12 +953,7 @@ export function notifyCustomElementChildrenParsed(node: Node, connected: boolean
     }
     return;
   }
-  const ids = customElementCandidateIds(document, node);
-  connectOrUpgradeCandidates(
-    document,
-    ids.length !== 0 && ids[0] === node._nativeId ? ids.slice(1) : ids,
-    true
-  );
+  connectOrUpgradeCandidates(document, candidateIdsBelow(document, node), true);
 }
 
 /**
