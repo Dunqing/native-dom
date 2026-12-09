@@ -1,0 +1,37 @@
+{
+  "task": "t498",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "0c0851dd",
+  "commits": [
+    "30acc049 parser sink: reuse store helpers",
+    "c1d967e1 layout: dead code and unused parameters",
+    "6c7ed732 layout: reuse store, Stylo and taffy helpers",
+    "2d3c62fd layout: share repeated computations",
+    "0c0851dd perf: skip repeated work when building and laying out boxes"
+  ],
+  "gate": "pass: full gate plus native-core-layout and native-core-package jobs and release:packages:pack on 3849ec52 (= the landed tree before a doc-comment move and a rebase onto 10 main commits that touch neither layout/ nor parser/); after the rebase fmt, clippy -D warnings and cargo test --features layout (389 passed) on 0c0851dd",
+  "screen": "d35effd8 -> a8febf57 (layout,alloc-counter release, 3 runs): no counter changed by more than 2%; layout rustCallsPerOp 782 -> 773 (-1.2%), no JS bytes or retained-bytes change",
+  "browser_mode": "bootstrap: 1656/1664 passed, 8 failed on both a8febf57 and d35effd8 (wall 16.7s vs 17.6s, single runs)",
+  "code_review": "/code-review medium on the diff: no correctness findings; 2 nits (a misplaced doc comment, fixed; is_replaced_name duplicates classify's name list, guarded by a debug_assert in replaced_kind)",
+  "summary": "Cleanups by kind. Reuse: parser sink calls DocumentStore::next_skipping_children (a copy removed), store.attribute instead of get_attribute copies, one read_node helper for 4 read-or-record blocks, one grow_to_slot; layout calls is_html_element_named (7 sites), store.attribute, Float::is_floating / PositionProperty::is_absolutely_positioned (8 sites), a shared is_scroll_container (3 copies), taffy Rect::union and Overflow::is_scroll_container, Affine::translate, Reuse::default, text::snap. Dead code: an unused atom scan per inline layout, has_atoms_with_height, 4 unused parameters, 5 allow(unused_imports), 3 local imports, a misplaced doc comment, a needless mut. Shared computations: propagated body computed once per placing pass (was 3 ways and once per clipping box), push_children helper, replaced::compute resolves padding/border once and reuses natural_ratio, span_edge helper, reuse of relative_basis. Efficiency: is_span tests the element name instead of classifying it (classify parsed attributes, up to 3 classifies per inline replaced element), box arrays keep the previous tree's capacity, anonymous block runs keep their buffer, inline layout reuses 4 per-line buffers. Lines: layout +172 -253, parser +23 -84 (total +195 -337).",
+  "follow_ups": [
+    "Possible bug: reuse::same_inputs ignores LBox::line_if_empty, and contenteditable isn't in document.rs layout_reads_attribute; toggling contenteditable on an empty element without a restyle may keep a stale empty-line height (try NATIVE_DOM_LAYOUT_VERIFY=1)",
+    "Possible bug: placeholder, label and multiple aren't in layout_reads_attribute; changing the placeholder of an empty field-sizing: content input may not relayout",
+    "Possible bug: float_hazard's `shares` (reuse.rs) excludes children of replaced boxes, but list-box rows (df03343) lay out in the select's BFC, so a floated element among rows isn't tracked",
+    "Possible bug: replaced::classify(\"select\") measures option widths over DOM children (counts display:none options, doesn't flatten display:contents) while rows come from flat-tree children; check against Chromium",
+    "Possible bug: fieldset.rs legend offset: with direction rtl, justify-self end/flex-end/self-end takes `free` through the `_ if rtl` arm, i.e. the start edge; check Chromium's ComputeLegendInlineOffset",
+    "Possible panic (likely unreachable for HTML): sink create_pi whose fragment takes a freed slot would panic in mark_ignored's new_node_slot",
+    "Cleanup: compute a Tag enum once per element in build::collect and carry it in Child::Element (replaces repeated local_name lookups and makes is_replaced_name/classify share one list)",
+    "Cleanup: fold LBox bools (out_of_flow, line_if_empty, fieldset, rendered_legend) into a BoxFlags bitset and have same_inputs compare build outputs as a whole",
+    "Cleanup: Rect helpers (border_box, offset_rect, client/padding-box size) for ~10 hand-built rects in mod.rs/hit.rs/inline.rs; a space_and_border_box helper for span geometry in mod.rs/hit.rs; named LayoutUnit rounding helpers (trunc_unit, floor_unit, ...) in text.rs keeping each epsilon; Replaced::is_list_box/is_text_control/ratio_only methods; tests helpers (Doc::hit, parser tests select/id)",
+    "Perf (needs a measured A/B per performance.md): memoize anonymous_box_style and without_aspect_ratio per build keyed by Arc pointer; store field_sizing_content per box instead of interning a Name and serializing per replaced::compute; pool children_of Vecs and avoid collecting a span's children twice (has_block_descendant then inline_walk); reuse float_hazard and scratch Vecs across carry_over; a VMetrics stack in inline compute; a reusable break_lines buffer for min/max-content; Cow control_text; flatten table compute's per-call child clones; skip compute_origins when root_clean and the viewport is unchanged; input type lowercase and viewBox Vec allocations in classify",
+    "Outside scope: document.rs layout_reads_attribute could be a const list defined in layout/ with debug_asserts in attribute reads; stylo/forms.rs attr duplicates DocumentStore::attribute; stylo/engine/values.rs hard-codes ua.css option 1.2em/1px and replaced.rs +18.0 mirrors ua.css indent (label them); parser.rs ParseOutput wraps one Option<StoreError>; computed_values sets three Cells per call"
+  ],
+  "gotchas": [
+    "Stylo 0.24's ComputedValues::is_floating/is_absolutely_positioned exist only on StyleBuilder; on computed values use style.clone_float().is_floating() and style.clone_position().is_absolutely_positioned()",
+    "The cloud stop hook compares a local branch with a remote branch of the same name: name the local work branch like its wip remote (wip/perf-2-<task>) or it keeps asking to push already-pushed commits",
+    "The container's local main can be a stale divergent branch; branch from origin/main"
+  ],
+  "wip_branch": "wip/perf-2-t498"
+}
