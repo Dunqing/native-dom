@@ -624,7 +624,11 @@ impl DocumentStore {
         if !matches!(self.node(id)?.kind, NodeKind::Element(_)) {
             return Err(StoreError::InvalidNode(id));
         }
-        if self.control_states.get(&id).cloned().unwrap_or_default() == state {
+        let unchanged = match self.control_states.get(&id) {
+            Some(current) => *current == state,
+            None => state == ControlState::default(),
+        };
+        if unchanged {
             return Ok(false);
         }
         if state == ControlState::default() {
@@ -709,11 +713,8 @@ impl DocumentStore {
         #[cfg(feature = "stylo")]
         if self.selector_focus != focus {
             // :focus and :focus-within change on the old and new focus chains.
-            for id in self
-                .selector_focus_ids()
-                .into_iter()
-                .chain(focus.iter().copied())
-            {
+            let old = std::mem::take(&mut self.selector_focus);
+            for &id in old.iter().chain(&focus) {
                 let mut current = Some(id);
                 while let Some(node) = current {
                     self.note_style_state(node);
@@ -1032,7 +1033,11 @@ impl DocumentStore {
         // clears the mark for any other. Validity is checked on the name as
         // given: an uppercase name (from createElementNS) is no custom element name.
         let undefined = self.starts_undefined(local_name, None);
-        let element = ElementData::new(local_name);
+        self.insert_element(ElementData::new(local_name), undefined)
+    }
+
+    /// Inserts a new element and adds it to the indexes and side tables.
+    fn insert_element(&mut self, element: ElementData, undefined: bool) -> NodeId {
         let id = self.insert_node(NodeKind::Element(element));
         if undefined {
             self.undefined_custom_elements.insert(id);
@@ -1065,14 +1070,7 @@ impl DocumentStore {
         // The parser takes the is value from the token's `is` attribute.
         let undefined = namespace == ElementNamespace::Html
             && self.starts_undefined(&element.local_name, element.attributes.get("is"));
-
-        let id = self.insert_node(NodeKind::Element(element));
-        if undefined {
-            self.undefined_custom_elements.insert(id);
-        }
-        self.index_node(id);
-        self.ensure_template_content(id);
-        id
+        self.insert_element(element, undefined)
     }
 
     pub fn create_text(&mut self, value: impl Into<CompactString>) -> NodeId {

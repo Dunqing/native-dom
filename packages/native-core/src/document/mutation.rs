@@ -12,6 +12,15 @@ impl DocumentStore {
             self.detach(child)?;
         }
 
+        self.link_last_child(parent, child)?;
+        self.bump_mutation();
+        self.note_children_changed(parent);
+        self.note_child_inserted(parent, child);
+        Ok(child)
+    }
+
+    /// Links the detached `child` as `parent`'s last child and shifts live ranges.
+    fn link_last_child(&mut self, parent: NodeId, child: NodeId) -> Result<(), StoreError> {
         let old_last = self.node(parent)?.last_child;
         {
             let mut child_node = self.links_mut(child)?;
@@ -27,10 +36,7 @@ impl DocumentStore {
         }
         self.links_mut(parent)?.last_child = Some(child);
         self.live_ranges.children_inserted(parent, 1);
-        self.bump_mutation();
-        self.note_children_changed(parent);
-        self.note_child_inserted(parent, child);
-        Ok(child)
+        Ok(())
     }
 
     pub fn append_children(
@@ -52,21 +58,7 @@ impl DocumentStore {
                 self.detach_without_bump(*child)?;
             }
 
-            let old_last = self.node(parent)?.last_child;
-            {
-                let mut child_node = self.links_mut(*child)?;
-                child_node.parent = Some(parent);
-                child_node.previous_sibling = old_last;
-                child_node.next_sibling = None;
-            }
-
-            if let Some(old_last) = old_last {
-                self.links_mut(old_last)?.next_sibling = Some(*child);
-            } else {
-                self.links_mut(parent)?.first_child = Some(*child);
-            }
-            self.links_mut(parent)?.last_child = Some(*child);
-            self.live_ranges.children_inserted(parent, 1);
+            self.link_last_child(parent, *child)?;
         }
 
         self.bump_mutation();

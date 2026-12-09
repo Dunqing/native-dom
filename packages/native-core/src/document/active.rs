@@ -12,18 +12,10 @@ impl DocumentStore {
         #[cfg(feature = "stylo")]
         if self.selector_active != active {
             // Only elements whose membership changes restyle.
-            let changed: Vec<NodeId> = self
-                .selector_active
-                .iter()
-                .filter(|id| !active.contains(id))
-                .chain(
-                    active
-                        .iter()
-                        .filter(|id| !self.selector_active.contains(id)),
-                )
-                .copied()
-                .collect();
-            for id in changed {
+            let old = std::mem::take(&mut self.selector_active);
+            let removed = old.iter().filter(|id| !active.contains(id));
+            let added = active.iter().filter(|id| !old.contains(id));
+            for &id in removed.chain(added) {
                 self.note_style_state(id);
             }
         }
