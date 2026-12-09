@@ -654,5 +654,4 @@ User: "i don't want to ship it since user can't migrate it with some reasons". P
 
 ## From t542, 2026-12-09
 
-- RELEASE NOTES: Release notes for the next release must call out the breaking default: a bare nativeDom() no longer adds the semi-space flags; add youngGeneration: true to keep them. There is no CHANGELOG file to put it in now.
 - The explicit youngGeneration: false in packages/vitest/src/browser/index.test.ts and fixtures/reuse is now redundant; left untouched (t537's area) and harmless.
