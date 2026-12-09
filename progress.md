@@ -983,3 +983,4 @@
 - 2026-12-09 06:53 r8 (dispatcher): t494 on main 0c51efb (native-core Stylo declarations.rs: border shorthands serialize '' when all longhands initial, cssText falls back as Chromium 158 on 30 inputs; worker-reported). Started t496 (session_018ogyda6iDTmSV1AuCSiA7P). Running t493, t495, t496 (3/3); queue then empty.
 - 2026-12-09 06:56 r8: queued t497-t506 (/simplify the whole repo, by area; user request). packages/bench offered to the ecosystem session.
 - 2026-12-09 06:58 r8 (dispatcher; own 06:57Z check): archived t486 ($13.4), t485 ($9.3), t488 ($9.6), t489 ($10.6), t490 ($5.8), t491 ($7.1). Ecosystem session takes /simplify for packages/bench after its screen-CI worker lands. Check trig_01FwUjDNs7p35oLaFUDFHaja at 08:18Z. Running t493, t495, t496 (3/3).
+- 2026-12-09 07:00 r8: run_limit 9 (user: start /simplify now). Claimed t497, t499, t502, t503, t505, t506.
