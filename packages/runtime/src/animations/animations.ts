@@ -1,6 +1,7 @@
 import { DOMException } from "../errors.js";
 import { defineEventHandlerAttributes, Event, EventTarget, trustedEvent } from "../events/event.js";
 import type { EventListenerCallback, EventListenerOptions } from "../events/event.js";
+import { hostClearTimeout, hostSetTimeout } from "../window/host-timers.js";
 
 // A Web Animations API. Animations keep time on their document's timeline and follow
 // the spec's timing model (play, pause, seek, playback rate updates, the finished state)
@@ -15,8 +16,6 @@ import type { EventListenerCallback, EventListenerOptions } from "../events/even
 // alive: like CSS animation frames (rendering.ts), an animation nobody waits for keeps no
 // process alive.
 
-const hostSetTimeout = globalThis.setTimeout.bind(globalThis);
-const hostClearTimeout = globalThis.clearTimeout.bind(globalThis);
 type HostTimer = ReturnType<typeof hostSetTimeout> & { ref?(): void; unref?(): void };
 
 type AnimationPlayState = "idle" | "running" | "paused" | "finished";
@@ -174,11 +173,22 @@ function enumValue<T extends string>(
 function finiteNumber(value: unknown, member: string): number {
   const number = Number(value);
   if (!Number.isFinite(number)) {
-    throw new TypeError(
-      `Failed to read the '${member}' property: The provided double value is non-finite.`
-    );
+    throw nonFinite(`Failed to read the '${member}' property`);
   }
   return number;
+}
+
+/** `value` as a finite double, or the TypeError a setter or method (`context`) throws. */
+function finiteArgument(value: unknown, context: string): number {
+  const number = Number(value);
+  if (!Number.isFinite(number)) {
+    throw nonFinite(context);
+  }
+  return number;
+}
+
+function nonFinite(context: string): TypeError {
+  return new TypeError(`${context}: The provided double value is non-finite.`);
 }
 
 // While CSS animation objects are built from native-core's state: its easings are valid.
@@ -883,13 +893,7 @@ function keyframeOffset(value: unknown): number | null {
   if (value === undefined || value === null) {
     return null;
   }
-  const offset = Number(value);
-  if (!Number.isFinite(offset)) {
-    throw new TypeError(
-      "Failed to read the 'offset' property: The provided double value is non-finite."
-    );
-  }
-  return offset;
+  return finiteNumber(value, "offset");
 }
 
 function compositeValue(value: unknown): CompositeOperationOrAuto {
@@ -1295,12 +1299,10 @@ export class Animation extends EventTarget {
 
   set startTime(value: number | null) {
     this._scriptTimed();
-    const startTime = value === null ? null : Number(value);
-    if (startTime !== null && !Number.isFinite(startTime)) {
-      throw new TypeError(
-        "Failed to set the 'startTime' property on 'Animation': The provided double value is non-finite."
-      );
-    }
+    const startTime =
+      value === null
+        ? null
+        : finiteArgument(value, "Failed to set the 'startTime' property on 'Animation'");
     const timelineTime = this.#timeline?.currentTime ?? null;
     if (timelineTime === null && startTime !== null) {
       this.#holdTime = null;
@@ -1341,12 +1343,7 @@ export class Animation extends EventTarget {
       }
       return;
     }
-    const time = Number(value);
-    if (!Number.isFinite(time)) {
-      throw new TypeError(
-        "Failed to set the 'currentTime' property on 'Animation': The provided double value is non-finite."
-      );
-    }
+    const time = finiteArgument(value, "Failed to set the 'currentTime' property on 'Animation'");
     this.#seek(time);
     this._timingChanged(true);
   }
@@ -1387,12 +1384,10 @@ export class Animation extends EventTarget {
 
   set playbackRate(rate: number) {
     this._scriptTimed();
-    const playbackRate = Number(rate);
-    if (!Number.isFinite(playbackRate)) {
-      throw new TypeError(
-        "Failed to set the 'playbackRate' property on 'Animation': The provided double value is non-finite."
-      );
-    }
+    const playbackRate = finiteArgument(
+      rate,
+      "Failed to set the 'playbackRate' property on 'Animation'"
+    );
     this.#pendingPlaybackRate = null;
     const previous = this.currentTime;
     this.#playbackRate = playbackRate;
@@ -1615,12 +1610,10 @@ export class Animation extends EventTarget {
 
   updatePlaybackRate(rate: number): void {
     this._scriptTimed();
-    const playbackRate = Number(rate);
-    if (!Number.isFinite(playbackRate)) {
-      throw new TypeError(
-        "Failed to execute 'updatePlaybackRate' on 'Animation': The provided double value is non-finite."
-      );
-    }
+    const playbackRate = finiteArgument(
+      rate,
+      "Failed to execute 'updatePlaybackRate' on 'Animation'"
+    );
     const previous = this.playState;
     this.#pendingPlaybackRate = playbackRate;
     // A pending play or pause applies it as it completes.
@@ -2187,6 +2180,11 @@ function documentOf(target: AnimationTarget | null): object | null {
 
 const documentTimelines = new WeakMap<object, DocumentTimeline>();
 
+/** The default timeline of the document `target` is in. */
+function targetTimeline(target: AnimationTarget): DocumentTimeline {
+  return documentTimeline(documentOf(target) ?? target);
+}
+
 /** The timeline of `document`, created on first use. */
 export function documentTimeline(document: object): DocumentTimeline {
   let timeline = documentTimelines.get(document);
@@ -2421,7 +2419,7 @@ export function animateElement(
   const timeline =
     members !== null && "timeline" in members
       ? ((members.timeline as AnimationTimeline | null | undefined) ?? null)
-      : documentTimeline(documentOf(target) ?? target);
+      : targetTimeline(target);
   const animation = new Animation(effect, timeline);
   if (members?.id !== undefined) {
     animation.id = String(members.id);
@@ -2546,14 +2544,10 @@ export class CSSTransition extends Animation {
   _canceled = false;
 
   constructor() {
-    const item = pendingCssItem;
-    if (!item) {
-      throw new TypeError("Illegal constructor");
-    }
-    pendingCssItem = null;
+    const item = takePendingCssItem();
     super(
       cssEffect(item, cssHost?.transitionEasing(item.target, item.pseudo, item.name) ?? "ease"),
-      documentTimeline(documentOf(item.target) ?? item.target)
+      targetTimeline(item.target)
     );
     this.#property = item.name;
     this._native = item;
@@ -2574,8 +2568,7 @@ export class CSSTransition extends Animation {
 
   override cancel(): void {
     const active = this.playState !== "idle";
-    super.cancel();
-    this._canceled = true;
+    cancelCssAnimation(this);
     if (active) {
       cssHost?.control(this, false);
     }
@@ -2607,13 +2600,9 @@ export class CSSAnimation extends Animation {
   _index: number;
 
   constructor() {
-    const item = pendingCssItem;
-    if (!item) {
-      throw new TypeError("Illegal constructor");
-    }
-    pendingCssItem = null;
+    const item = takePendingCssItem();
     // animation-timing-function applies per keyframe: the effect's own easing is linear.
-    super(cssEffect(item, "linear"), documentTimeline(documentOf(item.target) ?? item.target));
+    super(cssEffect(item, "linear"), targetTimeline(item.target));
     this.#name = item.name;
     this._native = item;
     this._index = cssHost?.animationIndex(item.target, item.pseudo, item.name) ?? 0;
@@ -2634,8 +2623,7 @@ export class CSSAnimation extends Animation {
 
   override cancel(): void {
     const active = this.playState !== "idle";
-    super.cancel();
-    this._canceled = true;
+    cancelCssAnimation(this);
     if (active) {
       cssHost?.control(this, false);
     }
@@ -2653,6 +2641,25 @@ export class CSSAnimation extends Animation {
   get [Symbol.toStringTag](): string {
     return "CSSAnimation";
   }
+}
+
+/** The item a CSSTransition or CSSAnimation is being built for; script can't construct one. */
+function takePendingCssItem(): NativeCssAnimation {
+  const item = pendingCssItem;
+  if (!item) {
+    throw new TypeError("Illegal constructor");
+  }
+  pendingCssItem = null;
+  return item;
+}
+
+/**
+ * Cancels a CSS animation object through the base class, which rejects `finished` and
+ * fires `cancel` without asking native-core again, and marks it canceled.
+ */
+function cancelCssAnimation(animation: CSSTransition | CSSAnimation): void {
+  Animation.prototype.cancel.call(animation);
+  animation._canceled = true;
 }
 
 // Set while native-core's state is copied to the objects, which isn't script's timing.
@@ -2793,10 +2800,8 @@ function endCssAnimation(animation: CssOwnedAnimation, now: number): void {
     animation._cssSetTimes(item.created, cssEnd(item), false);
     return;
   }
-  // Canceled by a style change or the element's removal: the base class's cancel()
-  // rejects `finished` and fires `cancel`, without asking native-core again.
-  Animation.prototype.cancel.call(animation);
-  animation._canceled = true;
+  // Canceled by a style change or the element's removal.
+  cancelCssAnimation(animation);
 }
 
 /**
@@ -2869,8 +2874,7 @@ export function syncCssAnimations(
           result.push(animation);
           continue;
         }
-        Animation.prototype.cancel.call(animation);
-        animation._canceled = true;
+        cancelCssAnimation(animation);
       }
       live.delete(key);
       continue;
