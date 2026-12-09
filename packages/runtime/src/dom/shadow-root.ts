@@ -21,6 +21,12 @@ import type { Element } from "./element.js";
 import { DocumentFragment } from "./document-fragment.js";
 import { fragmentFromHtml, markupFromNullable } from "../html-fragment.js";
 import { serializeChildHTMLWithShadowRoots } from "./serialization.js";
+import {
+  NODE_DOCUMENT,
+  SHADOW_DECLARATIVE,
+  SHADOW_AVAILABLE_TO_INTERNALS,
+  SHADOW_REGISTRY
+} from "../internal-symbols.js";
 
 export interface ShadowRootInit {
   clonable?: boolean;
@@ -122,15 +128,15 @@ export class ShadowRoot extends DocumentFragment {
   readonly #serializable: boolean;
   readonly #slotAssignment: "manual" | "named";
   /** Attached by the parser and not yet claimed by `attachShadow()`. */
-  _declarative = false;
+  [SHADOW_DECLARATIVE] = false;
   /** Set for declarative shadow roots, which ElementInternals.shadowRoot returns when closed. */
-  _availableToElementInternals = false;
+  [SHADOW_AVAILABLE_TO_INTERNALS] = false;
   /**
    * The registry attachShadow() was given, or null for the window's. Scoped
    * registries aren't implemented; the window's define() skips such a tree, as
    * Chromium does.
    */
-  readonly _customElementRegistry: unknown;
+  readonly [SHADOW_REGISTRY]: unknown;
 
   constructor(document: Document, id: NodeId, host: Element, init: ShadowRootInit) {
     super(document, id, "#document-fragment");
@@ -143,9 +149,9 @@ export class ShadowRoot extends DocumentFragment {
     this.#serializable = Boolean(options.serializable);
     this.#slotAssignment = options.slotAssignment === "manual" ? "manual" : "named";
     const registry = options.customElementRegistry ?? null;
-    this._customElementRegistry =
+    this[SHADOW_REGISTRY] =
       registry === document._associatedWindow?.customElements ? null : registry;
-    if (this._customElementRegistry !== null) {
+    if (this[SHADOW_REGISTRY] !== null) {
       document._hasScopedShadowRoots = true;
     }
   }
@@ -153,11 +159,11 @@ export class ShadowRoot extends DocumentFragment {
   declare onslotchange: ((event: Event) => unknown) | null;
 
   elementFromPoint(x: number, y: number): Element | null {
-    return hitElements(this._document, this, x, y, false)[0] ?? null;
+    return hitElements(this[NODE_DOCUMENT], this, x, y, false)[0] ?? null;
   }
 
   elementsFromPoint(x: number, y: number): Element[] {
-    return hitElements(this._document, this, x, y, true);
+    return hitElements(this[NODE_DOCUMENT], this, x, y, true);
   }
 
   get clonable(): boolean {
@@ -176,7 +182,7 @@ export class ShadowRoot extends DocumentFragment {
   _adopted(): void {
     this.#styleSheetOwnersVersion = -1;
     // The new document now holds a shadow tree: event paths retarget, slots signal.
-    this._document._noteShadowRoot();
+    this[NODE_DOCUMENT]._noteShadowRoot();
   }
 
   /** Points the root at a new wrapper for its host, which an upgrade creates. */
@@ -211,7 +217,7 @@ export class ShadowRoot extends DocumentFragment {
   }
 
   #ownedStyleSheets(): readonly CSSStyleSheet[] {
-    const version = this._document._treeVersion();
+    const version = this[NODE_DOCUMENT]._treeVersion();
     if (version !== this.#styleSheetOwnersVersion) {
       this.#styleSheetOwners = [...this.querySelectorAll("style,link")];
       this.#styleSheetOwnersVersion = version;
@@ -242,7 +248,7 @@ export class ShadowRoot extends DocumentFragment {
     }
     // The focused element retargeted against this root: it, or the shadow
     // host in this tree whose shadow tree, at any depth, holds it.
-    let node: Element | null = this._document._activeElementRaw();
+    let node: Element | null = this[NODE_DOCUMENT]._activeElementRaw();
     while (node) {
       const root = node.getRootNode();
       if (root === this) {
@@ -263,7 +269,7 @@ export class ShadowRoot extends DocumentFragment {
 
   /** The pointer-lock element retargeted against this root, as activeElement is. */
   get pointerLockElement(): Element | null {
-    let node = this.host.isConnected ? this._document._pointerLockElementRaw() : null;
+    let node = this.host.isConnected ? this[NODE_DOCUMENT]._pointerLockElementRaw() : null;
     while (node) {
       const root = node.getRootNode();
       if (root === this) {
@@ -275,13 +281,13 @@ export class ShadowRoot extends DocumentFragment {
   }
 
   getAnimations(): Animation[] {
-    return animationsOf(this._document, (target) => this.contains(target as unknown as Node));
+    return animationsOf(this[NODE_DOCUMENT], (target) => this.contains(target as unknown as Node));
   }
 
   /** Replaces the children with `html` parsed in the host's context, declarative shadow roots included. */
   setHTMLUnsafe(html: string): void {
     this.replaceChildren(
-      fragmentFromHtml(this._document, String(html), this.#host._nativeId, true)
+      fragmentFromHtml(this[NODE_DOCUMENT], String(html), this.#host._nativeId, true)
     );
   }
 

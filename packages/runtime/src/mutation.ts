@@ -2,6 +2,7 @@ import { reportException } from "./events/event.js";
 import { recordOperation, runtimeStats } from "./stats.js";
 import { LINK_PARENT } from "./tree-links.js";
 import type { Document, Node } from "./index.js";
+import { NODE_DOCUMENT } from "./internal-symbols.js";
 
 export type MutationRecordType = "attributes" | "characterData" | "childList";
 
@@ -90,7 +91,7 @@ const registrationsByNode = new WeakMap<Node, NodeRegistrations>();
 
 /** The document whose store holds `node` (a document's own is itself). */
 function documentOf(node: Node): Document {
-  return (node as unknown as { _document: Document })._document;
+  return (node as unknown as { [NODE_DOCUMENT]: Document })[NODE_DOCUMENT];
 }
 
 /** Whether a mutation of a node of `document` may queue a record for some observer. */
@@ -275,7 +276,7 @@ export class MutationObserver {
   }
 
   observe(target: Node, options?: MutationObserverInit): void {
-    const isNode = typeof target === "object" && target !== null && "_document" in target;
+    const isNode = typeof target === "object" && target !== null && NODE_DOCUMENT in target;
     // An Attr (not a Node subclass here) is observable but never a record's target.
     if (!isNode && (target as { nodeType?: unknown } | null)?.nodeType !== 2) {
       throw new TypeError(

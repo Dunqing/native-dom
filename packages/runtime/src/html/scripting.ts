@@ -21,6 +21,7 @@ import {
   setManualSlotAssignment,
   signalSlotChanges
 } from "../slots.js";
+import { NODE_DOCUMENT, NODE_ID } from "../internal-symbols.js";
 
 export class HTMLSlotElement extends HTMLElement {
   declare onslotchange: ((event: Event) => unknown) | null;
@@ -70,7 +71,7 @@ export class HTMLSlotElement extends HTMLElement {
       // Node.DOCUMENT_POSITION_FOLLOWING
       changed.sort((a, b) => (a.compareDocumentPosition(b) & 4 ? -1 : 1));
     }
-    signalSlotChanges(this._document, changed);
+    signalSlotChanges(this[NODE_DOCUMENT], changed);
   }
 
   assignedNodes(options: { flatten?: boolean } = {}): Node[] {
@@ -266,8 +267,8 @@ export class HTMLTemplateElement extends HTMLElement {
   constructor(document?: Document, id?: NodeId, nodeName: string | null = null) {
     super(document, id, nodeName);
     // `new` on a customized built-in passes no arguments; the node comes from the HTMLElement constructor.
-    document = this._document;
-    const contentId = document._native.templateContent(this._id);
+    document = this[NODE_DOCUMENT];
+    const contentId = document._native.templateContent(this[NODE_ID]);
     document._links.noteTemplateContents();
     this.#content =
       contentId == null
@@ -284,7 +285,7 @@ export class HTMLTemplateElement extends HTMLElement {
   }
 
   set innerHTML(html: string) {
-    this.#content._setInnerHTMLWithContext(markupFromNullable(html), this._id);
+    this.#content._setInnerHTMLWithContext(markupFromNullable(html), this[NODE_ID]);
   }
 
   getInnerHTML(_options?: { includeShadowRoots?: boolean }): string {
@@ -293,7 +294,9 @@ export class HTMLTemplateElement extends HTMLElement {
 
   /** As on other elements, but into the template's contents. */
   setHTMLUnsafe(html: string): void {
-    this.#content.replaceChildren(fragmentFromHtml(this._document, String(html), this._id, true));
+    this.#content.replaceChildren(
+      fragmentFromHtml(this[NODE_DOCUMENT], String(html), this[NODE_ID], true)
+    );
   }
 
   getHTML(_options?: { serializableShadowRoots?: boolean; shadowRoots?: ShadowRoot[] }): string {

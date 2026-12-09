@@ -41,9 +41,9 @@ describe("@native-dom/jest-environment", () => {
         environment,
         `[window === globalThis, self === window, top === window, parent === window,
           document.defaultView === window, typeof window.addEventListener,
-          document.createElement("div") instanceof HTMLElement]`
+          document.createElement("div") instanceof HTMLElement, Object.keys(document).join()]`
       )
-    ).toEqual([true, true, true, true, true, "function", true]);
+    ).toEqual([true, true, true, true, true, "function", true, "location"]);
     await environment.teardown();
   });
 

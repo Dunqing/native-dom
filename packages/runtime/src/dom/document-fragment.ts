@@ -21,6 +21,7 @@ import type { Element } from "./element.js";
 import { liveElementChildren } from "../html/script-running.js";
 import { Document } from "../index.js";
 import { removeActiveChildren } from "../events/active-state.js";
+import { NODE_DOCUMENT, NODE_ID } from "../internal-symbols.js";
 
 export class DocumentFragment extends Node {
   #children: HTMLCollection<Element> | null = null;
@@ -38,23 +39,23 @@ export class DocumentFragment extends Node {
 
   get children(): HTMLCollection<Element> {
     this.#children ??= liveElementChildren(this, () =>
-      this._document._native.elementChildren(this._id)
+      this[NODE_DOCUMENT]._native.elementChildren(this[NODE_ID])
     );
     return this.#children;
   }
 
   get childElementCount(): number {
-    return this._document._native.childElementCount(this._id);
+    return this[NODE_DOCUMENT]._native.childElementCount(this[NODE_ID]);
   }
 
   get firstElementChild(): Element | null {
-    const id = this._document._native.firstElementChild(this._id);
-    return id == null ? null : (this._document._wrap(id) as Element);
+    const id = this[NODE_DOCUMENT]._native.firstElementChild(this[NODE_ID]);
+    return id == null ? null : (this[NODE_DOCUMENT]._wrap(id) as Element);
   }
 
   get lastElementChild(): Element | null {
-    const id = this._document._native.lastElementChild(this._id);
-    return id == null ? null : (this._document._wrap(id) as Element);
+    const id = this[NODE_DOCUMENT]._native.lastElementChild(this[NODE_ID]);
+    return id == null ? null : (this[NODE_DOCUMENT]._wrap(id) as Element);
   }
 
   /**
@@ -62,7 +63,7 @@ export class DocumentFragment extends Node {
    * and a template's read this.
    */
   _serializeChildren(): string {
-    return this._document._native.serializeChildren(this._id);
+    return this[NODE_DOCUMENT]._native.serializeChildren(this[NODE_ID]);
   }
 
   /**
@@ -82,16 +83,21 @@ export class DocumentFragment extends Node {
     // A pressed element among the old children stops being :active.
     removeActiveChildren(this);
     const namespace =
-      contextId === null ? undefined : this._document._fragmentContextNamespace(contextId);
-    if (!hasMutationObservers(this._document)) {
+      contextId === null ? undefined : this[NODE_DOCUMENT]._fragmentContextNamespace(contextId);
+    if (!hasMutationObservers(this[NODE_DOCUMENT])) {
       const wasConnected = this.isConnected;
       const previousChildren = wasConnected ? [...this.childNodes] : [];
-      this._document._native.setInnerHtmlWithContext(this._id, html, contextId, namespace);
+      this[NODE_DOCUMENT]._native.setInnerHtmlWithContext(
+        this[NODE_ID],
+        html,
+        contextId,
+        namespace
+      );
       if (namespace !== undefined) {
-        this._document._recordParsedOtherNamespaces(this._id, namespace);
+        this[NODE_DOCUMENT]._recordParsedOtherNamespaces(this[NODE_ID], namespace);
       }
-      this._document._bumpMutationVersion();
-      this._document._uncheckRadiosForInsertion(this._id, null, null);
+      this[NODE_DOCUMENT]._bumpMutationVersion();
+      this[NODE_DOCUMENT]._uncheckRadiosForInsertion(this[NODE_ID], null, null);
       for (const child of previousChildren) {
         notifyCustomElementDisconnected(child);
       }
@@ -106,11 +112,11 @@ export class DocumentFragment extends Node {
     while (this.firstChild) {
       this._removeChild(this.firstChild);
     }
-    const fragment = this._document._wrap(
-      this._document._native.createHtmlFragment(html, contextId, namespace)
+    const fragment = this[NODE_DOCUMENT]._wrap(
+      this[NODE_DOCUMENT]._native.createHtmlFragment(html, contextId, namespace)
     ) as DocumentFragment;
     if (namespace !== undefined) {
-      this._document._recordParsedOtherNamespaces(fragment._id, namespace);
+      this[NODE_DOCUMENT]._recordParsedOtherNamespaces(fragment[NODE_ID], namespace);
     }
     this._appendChild(fragment);
     loadParsedImages(this, html);
@@ -127,11 +133,11 @@ export class DocumentFragment extends Node {
     );
     let id: NodeId | null;
     try {
-      id = this._document._querySelector(this._id, normalizedSelector);
+      id = this[NODE_DOCUMENT]._querySelector(this[NODE_ID], normalizedSelector);
     } catch {
       throw invalidSelectorError("querySelector", "DocumentFragment", normalizedSelector);
     }
-    return id == null ? null : (this._document._wrap(id) as Element);
+    return id == null ? null : (this[NODE_DOCUMENT]._wrap(id) as Element);
   }
 
   querySelectorAll(selector: string): NativeNodeList<Element> {
@@ -145,11 +151,11 @@ export class DocumentFragment extends Node {
     );
     let result: NodeIdRange | readonly NodeId[];
     try {
-      result = this._document._querySelectorAllResult(this._id, normalizedSelector);
+      result = this[NODE_DOCUMENT]._querySelectorAllResult(this[NODE_ID], normalizedSelector);
     } catch {
       throw invalidSelectorError("querySelectorAll", "DocumentFragment", normalizedSelector);
     }
-    return new NativeNodeList(this._document, result, undefined, { keep: this });
+    return new NativeNodeList(this[NODE_DOCUMENT], result, undefined, { keep: this });
   }
 
   getElementById(id: string): Element | null {
@@ -157,8 +163,8 @@ export class DocumentFragment extends Node {
     if (value === "") {
       return null;
     }
-    const nativeId = this._document._native.elementById(this._id, value);
-    return nativeId == null ? null : (this._document._wrap(nativeId) as Element);
+    const nativeId = this[NODE_DOCUMENT]._native.elementById(this[NODE_ID], value);
+    return nativeId == null ? null : (this[NODE_DOCUMENT]._wrap(nativeId) as Element);
   }
 }
 

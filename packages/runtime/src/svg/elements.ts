@@ -13,6 +13,7 @@ import { installSVGElementAccessors } from "./members.js";
 import { SVGAngle, SVGUnitTypes } from "./coordinates.js";
 import { SVGLength } from "./values.js";
 import { SVGPreserveAspectRatio, SVGTransform } from "./transforms.js";
+import { NODE_DOCUMENT, NODE_ID, CREATION_ORDER } from "../internal-symbols.js";
 
 export class SVGElement extends Element {}
 
@@ -156,7 +157,7 @@ export class SVGViewElement extends SVGElement {}
 
 export class SVGStyleElement extends SVGElement {
   /** When the wrapper was made, which orders style sheets by owner (`activeSheets`). */
-  readonly _creationOrder = nextStyleOwnerOrder();
+  readonly [CREATION_ORDER] = nextStyleOwnerOrder();
   #sheet: CSSStyleSheet | null = null;
   #sheetText = "";
   #sheetStamp = -1;
@@ -210,8 +211,8 @@ export class SVGStyleElement extends SVGElement {
     // The text changes only with the element's children, so skip reading it
     // (all of a framework's stylesheet, often) after unrelated mutations.
     flushPendingElementInit(this);
-    const store = this._document._native;
-    const stamp = store.childrenStamp(this._id);
+    const store = this[NODE_DOCUMENT]._native;
+    const stamp = store.childrenStamp(this[NODE_ID]);
     if (stamp !== this.#sheetStamp || store !== this.#sheetStore) {
       this.#sheetStamp = stamp;
       this.#sheetStore = store;

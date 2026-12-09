@@ -28,6 +28,7 @@ import {
   popoverAutofocusDelegate
 } from "./html-interaction.js";
 import { HTMLElement, type Document, type Element, type Node } from "./index.js";
+import { NODE_DOCUMENT, NODE_ID } from "./internal-symbols.js";
 
 const hostSetTimeout = globalThis.setTimeout.bind(globalThis);
 const hostClearTimeout = globalThis.clearTimeout.bind(globalThis);
@@ -164,11 +165,11 @@ function documentState(document: Document): TopLayerDocumentState {
 }
 
 function nativeId(element: Element): number {
-  return (element as unknown as { _id: number })._id;
+  return (element as unknown as { [NODE_ID]: number })[NODE_ID];
 }
 
 function nativeOf(element: Element) {
-  return (element as unknown as { _document: Document })._document._native;
+  return (element as unknown as { [NODE_DOCUMENT]: Document })[NODE_DOCUMENT]._native;
 }
 
 const HTML_NAMESPACE = "http://www.w3.org/1999/xhtml";

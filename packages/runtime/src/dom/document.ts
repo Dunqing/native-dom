@@ -86,7 +86,12 @@ import { asciiLowercase, asciiUppercase } from "../element-names.js";
 import { SelectorMatchCache, SelectorResultCache } from "../selector-cache.js";
 import { fragmentFromHtml } from "../html-fragment.js";
 import { designModeDocuments } from "../html-helpers.js";
-import { USER_INPUT_SYMBOL } from "../internal-symbols.js";
+import {
+  USER_INPUT_SYMBOL,
+  NODE_ID,
+  LIFETIME_GROUP,
+  RECORDED_NAMESPACE
+} from "../internal-symbols.js";
 import { reflectedKeyword } from "../idl-reflection.js";
 import {
   controlStateFlags,
@@ -240,27 +245,48 @@ const documentLocationDescriptor: PropertyDescriptor = {
 /** The next `Document._serial`. */
 let nextDocumentSerial = 0;
 
+/**
+ * A document's internal fields are own, non-enumerable data properties: Chromium's document
+ * has no own members but `location`, and code walks documents with `Object.keys`, for-in
+ * and `JSON.stringify`. Each document defines them once, in one order, so documents share
+ * one shape; a node's internals, set per node, are symbol keys instead (internal-symbols.ts).
+ * `defaultView` and `implementation` are prototype accessors in Chromium; as own data
+ * properties they stay a field load, and a Proxy of a document can still read them.
+ */
+const internalField: PropertyDescriptor = {
+  value: undefined,
+  writable: true,
+  enumerable: false,
+  configurable: true
+};
+
+function defineInternal(document: Document, key: string, value: unknown): void {
+  internalField.value = value;
+  Object.defineProperty(document, key, internalField);
+  internalField.value = undefined;
+}
+
 export class Document extends Node {
   /**
    * A number no other document of the process has, for caches that must tell documents
    * apart without holding one: a list whose owner was adopted keeps its old document's
    * serial, not the old document (collections.ts).
    */
-  readonly _serial = nextDocumentSerial++;
+  declare readonly _serial: number;
   #children: HTMLCollection<Element> | null = null;
-  readonly defaultView: Window;
-  readonly _associatedWindow: Window;
-  readonly implementation: DOMImplementation;
-  _native: NativeDocumentBinding;
+  declare readonly defaultView: Window;
+  declare readonly _associatedWindow: Window;
+  declare readonly implementation: DOMImplementation;
+  declare _native: NativeDocumentBinding;
   /** The native tree links, read without a napi call; replaced with `_native`. */
-  _links: TreeLinks;
+  declare _links: TreeLinks;
   /**
    * The nodes of this document with MutationObserver registrations, by native id and held
    * weakly, or null while there are none: the check every mutation path makes (mutation.ts).
    */
-  _mutationObservedNodes: Map<number, WeakRef<Node>> | null = null;
+  declare _mutationObservedNodes: Map<number, WeakRef<Node>> | null;
   /** Transient registered observers on this document's nodes, by native id (mutation.ts). */
-  _mutationTransients: Map<number, Registration[]> | null = null;
+  declare _mutationTransients: Map<number, Registration[]> | null;
   /** Wrappers by slot index (`#wrapperFor`); a wrapper whose id differs is another node's. */
   #wrappers: (Node | undefined)[] = [];
   /** Wrappers of ids past the mirrored range, which have no dense slot. */
@@ -331,11 +357,11 @@ export class Document extends Node {
   #mayHaveEventHandlerAttributes = true;
   // CSS animation frame state, which rendering.ts keeps (see noteStyleMutation there).
   /** Internal: some CSS text this document took mentions transitions or animations. */
-  _mayAnimate = false;
+  declare _mayAnimate: boolean;
   /** Internal: a listener, handler or getAnimations() can see CSS animation frames. */
-  _animationObserved = false;
+  declare _animationObserved: boolean;
   /** Internal: counts animation frames, whose restyles no mutation caused. */
-  _animationEpoch = 0;
+  declare _animationEpoch: number;
   /** Element namespaces; null for elements in no namespace. */
   #namespaces = new Map<NodeId, string | null>();
   #localNames = new Map<NodeId, string>();
@@ -416,22 +442,32 @@ export class Document extends Node {
     Object.defineProperty(this, "location", documentLocationDescriptor);
     const window = constructed ? activeDocument()._associatedWindow : defaultView;
     const withoutBrowsingContext = constructed || !browsingContext;
-    this.defaultView = withoutBrowsingContext ? (null as unknown as Window) : window;
-    this._associatedWindow = window;
-    this._native = native;
-    this._links = new TreeLinks(native, documentNodeId);
+    defineInternal(this, "defaultView", withoutBrowsingContext ? null : window);
+    defineInternal(this, "_serial", nextDocumentSerial++);
+    defineInternal(this, "_associatedWindow", window);
+    defineInternal(this, "_native", native);
+    defineInternal(this, "_links", new TreeLinks(native, documentNodeId));
+    defineInternal(this, "_mutationObservedNodes", null);
+    defineInternal(this, "_mutationTransients", null);
+    defineInternal(this, "_mayAnimate", false);
+    defineInternal(this, "_animationObserved", false);
+    defineInternal(this, "_animationEpoch", 0);
+    defineInternal(this, "_urlOverride", constructed ? "about:blank" : null);
+    defineInternal(this, "_withoutBrowsingContext", withoutBrowsingContext);
+    defineInternal(this, "_images", null);
+    defineInternal(this, "_customElementConstructionSuppressed", 0);
+    defineInternal(this, "_hasAdoptedCustomElements", false);
+    defineInternal(this, "_hasScopedShadowRoots", false);
     this.#documentNodeId = documentNodeId;
     this.#documentElementId = native.documentElement();
     this.#headId = native.head();
     this.#bodyId = native.body();
     this.#cacheHtmlDocumentNamespaces();
-    this.implementation = new DOMImplementation(this);
+    defineInternal(this, "implementation", new DOMImplementation(this));
     if (runtimeStats.enabled) {
       recordWrapperCreated("#document");
     }
     if (withoutBrowsingContext) {
-      this._withoutBrowsingContext = true;
-      this._urlOverride = constructed ? "about:blank" : null;
       this.#readyState = "complete";
     }
     if (constructed) {
@@ -508,21 +544,21 @@ export class Document extends Node {
   }
 
   get children(): HTMLCollection<Element> {
-    this.#children ??= liveElementChildren(this, () => this._native.elementChildren(this._id));
+    this.#children ??= liveElementChildren(this, () => this._native.elementChildren(this[NODE_ID]));
     return this.#children;
   }
 
   get childElementCount(): number {
-    return this._native.childElementCount(this._id);
+    return this._native.childElementCount(this[NODE_ID]);
   }
 
   get firstElementChild(): Element | null {
-    const id = this._native.firstElementChild(this._id);
+    const id = this._native.firstElementChild(this[NODE_ID]);
     return id == null ? null : (this._wrap(id) as Element);
   }
 
   get lastElementChild(): Element | null {
-    const id = this._native.lastElementChild(this._id);
+    const id = this._native.lastElementChild(this[NODE_ID]);
     return id == null ? null : (this._wrap(id) as Element);
   }
 
@@ -590,7 +626,7 @@ export class Document extends Node {
   }
 
   /** The URL of a document whose URL isn't its window's (about:blank for a created one). */
-  _urlOverride: string | null = null;
+  declare _urlOverride: string | null;
 
   get URL(): string {
     return this._urlOverride ?? this._associatedWindow.location.href;
@@ -1201,7 +1237,7 @@ export class Document extends Node {
       return element;
     }
     const wrapper = this._wrapCreatedHTMLElement(id, nodeName);
-    wrapper._recordedNamespace = HTML_NAMESPACE;
+    wrapper[RECORDED_NAMESPACE] = HTML_NAMESPACE;
     const element = storeElementIsValue(wrapper, options?.is) as HTMLElement;
     if (scoped) {
       noteScopedRegistryElement(element);
@@ -1269,7 +1305,7 @@ export class Document extends Node {
       // An SVG or MathML element whose local name is its node name in lowercase keeps its
       // namespace on the wrapper, as #createHTMLElement does, not in this document's maps.
       const element = this.#createElementWrapper(id, nodeName, namespaceURI) as Element;
-      element._recordedNamespace = namespaceURI;
+      element[RECORDED_NAMESPACE] = namespaceURI;
       this.#remember(id, element);
       if (runtimeStats.enabled) {
         recordWrapperCreated(nodeName);
@@ -2230,7 +2266,7 @@ export class Document extends Node {
     this.#lastCompareRightId = null;
     this.#customElementRegistryVersion = -1;
     this.#hasCustomElementDefinitions = false;
-    (this as unknown as { _id: NodeId })._id = this.#documentNodeId;
+    (this as unknown as { [NODE_ID]: NodeId })[NODE_ID] = this.#documentNodeId;
     this.#resetWindowNamedProperties();
   }
 
@@ -2416,7 +2452,7 @@ export class Document extends Node {
       this.#weakCount !== 0 &&
       !this.#wrappingNewTree &&
       id <= MAX_DENSE_NODE_ID &&
-      node._lifetimeGroup === null
+      node[LIFETIME_GROUP] === null
     ) {
       const group = this.#groupOfTree(id);
       if (group !== null) {
@@ -2446,7 +2482,7 @@ export class Document extends Node {
     if (this.#wrapperFor(id) !== node) {
       return;
     }
-    const group = node._lifetimeGroup;
+    const group = node[LIFETIME_GROUP];
     if (group !== null) {
       this._dissolveWrapperGroup(group, node);
     }
@@ -2472,8 +2508,8 @@ export class Document extends Node {
    */
   _keepWithTree(anchor: Node, node: Node): void {
     if (
-      anchor._lifetimeGroup !== null &&
-      node._lifetimeGroup === null &&
+      anchor[LIFETIME_GROUP] !== null &&
+      node[LIFETIME_GROUP] === null &&
       this.#wrapperFor(node._nativeId) === node
     ) {
       this.#joinGroup(this.#groupFor(anchor), node._nativeId, node);
@@ -2486,12 +2522,12 @@ export class Document extends Node {
    * does, and a node joining a strongly held tree goes back to strong entries.
    */
   _keepTreesForInsertion(parent: Node, node: Node | null): void {
-    const parentGroup = parent._lifetimeGroup;
+    const parentGroup = parent[LIFETIME_GROUP];
     if (node === null) {
       // A string: `#toNode` makes its text node join the parent's group.
       return;
     }
-    const nodeGroup = node._lifetimeGroup;
+    const nodeGroup = node[LIFETIME_GROUP];
     if (parentGroup !== null && parentGroup.document === this && node.ownerDocument === this) {
       if (nodeGroup !== null) {
         this.#groupFor(parent).link(this.#groupFor(node));
@@ -2578,7 +2614,7 @@ export class Document extends Node {
       }
       const weak = this.#weakCount === 0 ? undefined : this.#weakWrapperFor(id, index);
       const group =
-        weak === undefined || weak._lifetimeGroup === null ? null : this.#groupFor(weak);
+        weak === undefined || weak[LIFETIME_GROUP] === null ? null : this.#groupFor(weak);
       if (group === null) {
         // Marked without a wrapper here (a wrapper adopted into another document, or
         // collected and not yet released): leave the tree as it is.
@@ -2629,7 +2665,7 @@ export class Document extends Node {
   /** Holds `node`, the only wrapper in its detached tree, weakly without a group object. */
   #holdAlone(id: NodeId, node: Node): void {
     const index = (id & NODE_ID_INDEX_MASK) - 1;
-    node._lifetimeGroup = this.#singleGroup ??= new WrapperGroup(this, [], [], true);
+    node[LIFETIME_GROUP] = this.#singleGroup ??= new WrapperGroup(this, [], [], true);
     this.#wrappers[index] = undefined;
     const groups = this.#weakGroups;
     while (groups.length < index) {
@@ -2644,7 +2680,7 @@ export class Document extends Node {
 
   /** The group of `node`, which the document holds weakly: its own once it is alone no more. */
   #groupFor(node: Node): WrapperGroup {
-    const group = node._lifetimeGroup!;
+    const group = node[LIFETIME_GROUP]!;
     if (!group.single) {
       return group;
     }
@@ -2660,7 +2696,7 @@ export class Document extends Node {
   /** Moves `node`, at `position` in `group`, from its strong entry to a weak one. */
   #holdWeakly(id: NodeId, node: Node, group: WrapperGroup, position: number): void {
     const index = (id & NODE_ID_INDEX_MASK) - 1;
-    node._lifetimeGroup = group;
+    node[LIFETIME_GROUP] = group;
     this.#wrappers[index] = undefined;
     const groups = this.#weakGroups;
     const positions = this.#weakPositions;
@@ -2764,8 +2800,8 @@ export class Document extends Node {
   _dissolveWrapperGroup(group: WrapperGroup, node: Node): void {
     if (group.single) {
       this.#groupRegistry?.unregister(node);
-      if (node._lifetimeGroup === group) {
-        node._lifetimeGroup = null;
+      if (node[LIFETIME_GROUP] === group) {
+        node[LIFETIME_GROUP] = null;
         const id = node._nativeId;
         const index = (id & NODE_ID_INDEX_MASK) - 1;
         if (this.#weakWrapperFor(id, index) === node) {
@@ -2789,10 +2825,10 @@ export class Document extends Node {
       const nodes = current.nodes as Node[];
       for (let position = 0; position < nodes.length; position++) {
         const node = nodes[position]!;
-        if (node._lifetimeGroup !== current) {
+        if (node[LIFETIME_GROUP] !== current) {
           continue;
         }
-        node._lifetimeGroup = null;
+        node[LIFETIME_GROUP] = null;
         const id = ids[position]!;
         const index = (id & NODE_ID_INDEX_MASK) - 1;
         if (this.#weakWrapperFor(id, index) === node) {
@@ -2853,19 +2889,19 @@ export class Document extends Node {
     // A new wrapper for the same element, as an upgrade makes, keeps the namespace the
     // old one recorded.
     const previous = this.#wrapperFor(id);
-    if (previous !== undefined && previous._lifetimeGroup !== null) {
-      this._dissolveWrapperGroup(previous._lifetimeGroup, previous);
+    if (previous !== undefined && previous[LIFETIME_GROUP] !== null) {
+      this._dissolveWrapperGroup(previous[LIFETIME_GROUP], previous);
     }
-    if (node._lifetimeGroup !== null) {
-      node._lifetimeGroup.document._dissolveWrapperGroup(node._lifetimeGroup, node);
+    if (node[LIFETIME_GROUP] !== null) {
+      node[LIFETIME_GROUP].document._dissolveWrapperGroup(node[LIFETIME_GROUP], node);
     }
     if (
       previous !== node &&
       previous instanceof Element &&
       node instanceof Element &&
-      node._recordedNamespace === undefined
+      node[RECORDED_NAMESPACE] === undefined
     ) {
-      node._recordedNamespace = previous._recordedNamespace;
+      node[RECORDED_NAMESPACE] = previous[RECORDED_NAMESPACE];
     }
     this.#rememberFound(id, node);
     if (node instanceof HTMLFormElement) {
@@ -2878,18 +2914,18 @@ export class Document extends Node {
    * DOMParser's do: it has no custom element registry, so nothing in it is
    * upgraded.
    */
-  _withoutBrowsingContext = false;
+  declare _withoutBrowsingContext: boolean;
   /** Its images' available sizes and loads in flight (image-loading.ts), made on first load. */
-  _images: DocumentImages | null = null;
+  declare _images: DocumentImages | null;
 
   /** Above zero while nodes are copied, when custom elements are not constructed. */
-  _customElementConstructionSuppressed = 0;
+  declare _customElementConstructionSuppressed: number;
 
   /** Set once a node is adopted from a document with custom element definitions. */
-  _hasAdoptedCustomElements = false;
+  declare _hasAdoptedCustomElements: boolean;
 
   /** Set once a shadow root here is attached with its own custom element registry. */
-  _hasScopedShadowRoots = false;
+  declare _hasScopedShadowRoots: boolean;
 
   /**
    * Whether mutations here may run custom element reactions: the document has
@@ -3469,7 +3505,7 @@ export class Document extends Node {
   /** The namespace an element created by createElement keeps on its wrapper. */
   #wrapperNamespace(id: NodeId): string | null | undefined {
     const wrapper = this.#wrapperFor(id);
-    return wrapper instanceof Element ? wrapper._recordedNamespace : undefined;
+    return wrapper instanceof Element ? wrapper[RECORDED_NAMESPACE] : undefined;
   }
 
   _localNameFor(id: NodeId, nodeName: string): string {

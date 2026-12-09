@@ -1,6 +1,6 @@
 import { getAttributeNSOf } from "../attribute-access.js";
 import { DOMException } from "../errors.js";
-import { happyDOMApiOf } from "../internal-symbols.js";
+import { happyDOMApiOf, NODE_DOCUMENT } from "../internal-symbols.js";
 import type { Window } from "../index.js";
 import {
   type TypeTable,
@@ -990,7 +990,7 @@ function clickActivationTarget(
 }
 type EventHandler = (event: Event) => unknown;
 type EventTargetWithAttributeHandler = EventTarget & {
-  _document?: { _mayHaveEventHandlerAttribute(target: object | null): boolean };
+  [NODE_DOCUMENT]?: { _mayHaveEventHandlerAttribute(target: object | null): boolean };
   document?: { defaultView?: unknown };
   getAttribute?: (name: string) => string | null;
   localName?: string;
@@ -1545,7 +1545,7 @@ function invokeLegacyType(target: EventTarget, event: Event, capture: boolean): 
  * (MediaQueryList's onchange) answer through their property.
  */
 function handlerOutsideSlot(target: EventTarget, type: string): unknown {
-  const document = (target as EventTargetWithAttributeHandler)._document;
+  const document = (target as EventTargetWithAttributeHandler)[NODE_DOCUMENT];
   if (document !== undefined) {
     return eventHandlerTypes.has(type) && document._mayHaveEventHandlerAttribute(target)
       ? eventHandlerOf(target, type)
@@ -2203,7 +2203,7 @@ function eventHandlerAttributeValue(
 ): string | null {
   if (
     typeof target.getAttribute !== "function" ||
-    target._document?._mayHaveEventHandlerAttribute(target) === false
+    target[NODE_DOCUMENT]?._mayHaveEventHandlerAttribute(target) === false
   ) {
     return null;
   }
@@ -2262,7 +2262,7 @@ function attributeEventHandlerFor(target: EventTarget, type: string): EventHandl
   // Most documents have no `on*` attributes; skip the per-target attribute lookup then.
   if (
     typeof withAttribute.getAttribute !== "function" ||
-    withAttribute._document?._mayHaveEventHandlerAttribute(target) === false
+    withAttribute[NODE_DOCUMENT]?._mayHaveEventHandlerAttribute(target) === false
   ) {
     return null;
   }

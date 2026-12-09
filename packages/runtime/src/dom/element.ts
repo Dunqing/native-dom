@@ -94,7 +94,15 @@ import {
 } from "../html-interaction.js";
 import { popoverAttributeChanged } from "../top-layer.js";
 import type { NodeId } from "../node-id.js";
-import { ILLEGAL_CONSTRUCTOR_SYMBOL } from "../internal-symbols.js";
+import {
+  ILLEGAL_CONSTRUCTOR_SYMBOL,
+  NODE_DOCUMENT,
+  NODE_ID,
+  PENDING_INIT,
+  RECORDED_NAMESPACE,
+  SHADOW_DECLARATIVE,
+  SHADOW_AVAILABLE_TO_INTERNALS
+} from "../internal-symbols.js";
 import {
   deliverAttributeMutation,
   hasMutationObservers,
@@ -208,7 +216,7 @@ export class Element extends Node {
    * The namespace of an element made by createElement, which keeps it here rather than in
    * its document's maps; undefined when the document records or infers it.
    */
-  _recordedNamespace: string | null | undefined = undefined;
+  [RECORDED_NAMESPACE]: string | null | undefined = undefined;
   #tagName = "";
   /** The `_serial` of the document `#tagName` was computed in: a serial, so an adopted element doesn't keep its old document. */
   #tagNameDocumentSerial = -1;
@@ -223,36 +231,36 @@ export class Element extends Node {
     // One live collection per element, as the DOM Standard requires: el.children === el.children.
     this.#children ??= liveElementChildren(this, () => {
       flushPendingElementInit(this);
-      return this._document._native.elementChildren(this._id);
+      return this[NODE_DOCUMENT]._native.elementChildren(this[NODE_ID]);
     });
     return this.#children;
   }
 
   get childElementCount(): number {
     flushPendingElementInit(this);
-    return this._document._native.childElementCount(this._id);
+    return this[NODE_DOCUMENT]._native.childElementCount(this[NODE_ID]);
   }
 
   get firstElementChild(): Element | null {
     flushPendingElementInit(this);
-    const id = this._document._native.firstElementChild(this._id);
-    return id == null ? null : (this._document._wrap(id) as Element);
+    const id = this[NODE_DOCUMENT]._native.firstElementChild(this[NODE_ID]);
+    return id == null ? null : (this[NODE_DOCUMENT]._wrap(id) as Element);
   }
 
   get lastElementChild(): Element | null {
     flushPendingElementInit(this);
-    const id = this._document._native.lastElementChild(this._id);
-    return id == null ? null : (this._document._wrap(id) as Element);
+    const id = this[NODE_DOCUMENT]._native.lastElementChild(this[NODE_ID]);
+    return id == null ? null : (this[NODE_DOCUMENT]._wrap(id) as Element);
   }
 
   get previousElementSibling(): Element | null {
-    const id = this._document._native.previousElementSibling(this._id);
-    return id == null ? null : (this._document._wrap(id) as Element);
+    const id = this[NODE_DOCUMENT]._native.previousElementSibling(this[NODE_ID]);
+    return id == null ? null : (this[NODE_DOCUMENT]._wrap(id) as Element);
   }
 
   get nextElementSibling(): Element | null {
-    const id = this._document._native.nextElementSibling(this._id);
-    return id == null ? null : (this._document._wrap(id) as Element);
+    const id = this[NODE_DOCUMENT]._native.nextElementSibling(this[NODE_ID]);
+    return id == null ? null : (this[NODE_DOCUMENT]._wrap(id) as Element);
   }
 
   get nodeName(): string {
@@ -269,7 +277,7 @@ export class Element extends Node {
     if (typeof tagName === "string") {
       return tagName;
     }
-    const document = this._document;
+    const document = this[NODE_DOCUMENT];
     if (this.#tagNameDocumentSerial === document._serial) {
       return this.#tagName;
     }
@@ -287,7 +295,7 @@ export class Element extends Node {
   }
 
   get localName(): string {
-    this.#localName ??= this._document._localNameFor(this._id, this._nativeNodeName);
+    this.#localName ??= this[NODE_DOCUMENT]._localNameFor(this[NODE_ID], this._nativeNodeName);
     return this.#localName;
   }
 
@@ -296,15 +304,15 @@ export class Element extends Node {
     if (typeof namespaceURI === "string") {
       return namespaceURI;
     }
-    const recorded = this._recordedNamespace;
+    const recorded = this[RECORDED_NAMESPACE];
     if (recorded !== undefined) {
       return recorded;
     }
-    return this._document._namespaceFor(this._id);
+    return this[NODE_DOCUMENT]._namespaceFor(this[NODE_ID]);
   }
 
   get prefix(): string | null {
-    return this._document._prefixFor(this._id);
+    return this[NODE_DOCUMENT]._prefixFor(this[NODE_ID]);
   }
 
   get shadowRoot(): ShadowRoot | null {
@@ -343,42 +351,42 @@ export class Element extends Node {
     if (current) {
       // A declarative shadow root the element's own script hydrates: the DOM Standard's
       // attach a shadow root empties it and hands it back.
-      if (current._declarative && current.mode === mode) {
-        current._declarative = false;
+      if (current[SHADOW_DECLARATIVE] && current.mode === mode) {
+        current[SHADOW_DECLARATIVE] = false;
         current.replaceChildren();
         return current;
       }
       throw new DOMException("Shadow root has already been attached.", "NotSupportedError");
     }
     const root = new ShadowRoot(
-      this._document,
-      this._document._native.createDocumentFragment(),
+      this[NODE_DOCUMENT],
+      this[NODE_DOCUMENT]._native.createDocumentFragment(),
       this,
       init
     );
     this.#installShadowRoot(root, true);
     if (root.slotAssignment === "manual") {
-      this._document._native.setManualSlotAssignment(root._nativeId);
+      this[NODE_DOCUMENT]._native.setManualSlotAssignment(root._nativeId);
     }
     return root;
   }
 
   /** Wraps `rootId`, a shadow root the parser attached from `<template shadowrootmode>`. */
   _adoptDeclarativeShadowRoot(rootId: NodeId, init: ShadowRootInit): void {
-    const root = new ShadowRoot(this._document, rootId, this, init);
-    root._declarative = true;
-    root._availableToElementInternals = true;
+    const root = new ShadowRoot(this[NODE_DOCUMENT], rootId, this, init);
+    root[SHADOW_DECLARATIVE] = true;
+    root[SHADOW_AVAILABLE_TO_INTERNALS] = true;
     this.#installShadowRoot(root, false);
   }
 
   #installShadowRoot(root: ShadowRoot, attachNative: boolean): void {
-    this._document._storeWrapper(root._nativeId, root);
+    this[NODE_DOCUMENT]._storeWrapper(root._nativeId, root);
     // Selectors run in the shadow tree see the host's attributes (:host(.a)).
     flushPendingElementInit(this);
     if (attachNative) {
-      this._document._native.attachShadowRoot(this._id, root._nativeId);
+      this[NODE_DOCUMENT]._native.attachShadowRoot(this[NODE_ID], root._nativeId);
     }
-    this._document._keepWithTree(this, root);
+    this[NODE_DOCUMENT]._keepWithTree(this, root);
     noteShadowRootForStyle(root);
     this.#shadowRoot = root;
     Object.defineProperty(this, elementShadowRootSymbol, {
@@ -390,7 +398,7 @@ export class Element extends Node {
   /** ElementInternals.shadowRoot: an open shadow root, or a declarative one in either mode. */
   _shadowRootForInternals(): ShadowRoot | null {
     const root = this.#shadowRoot;
-    return root && (root.mode === "open" || root._availableToElementInternals) ? root : null;
+    return root && (root.mode === "open" || root[SHADOW_AVAILABLE_TO_INTERNALS]) ? root : null;
   }
 
   override _isIsolated(): boolean {
@@ -407,7 +415,7 @@ export class Element extends Node {
 
   get innerHTML(): string {
     flushPendingElementInit(this);
-    return this._document._native.serializeChildren(this._id);
+    return this[NODE_DOCUMENT]._native.serializeChildren(this[NODE_ID]);
   }
 
   set innerHTML(value: string) {
@@ -424,20 +432,20 @@ export class Element extends Node {
     blurRemovedFocusInChildren(this);
     // The parser takes the context's namespace from the store, except another namespace's
     // URI, which only the document keeps.
-    const namespace = this._document._fragmentContextNamespace(this._id);
-    const hasObservers = hasMutationObservers(this._document);
-    const hasCustomElements = this._document._hasCustomElementDefinitions();
+    const namespace = this[NODE_DOCUMENT]._fragmentContextNamespace(this[NODE_ID]);
+    const hasObservers = hasMutationObservers(this[NODE_DOCUMENT]);
+    const hasCustomElements = this[NODE_DOCUMENT]._hasCustomElementDefinitions();
     if (!hasObservers && !hasCustomElements) {
-      this._document._native.setInnerHtml(this._id, html, namespace);
+      this[NODE_DOCUMENT]._native.setInnerHtml(this[NODE_ID], html, namespace);
       if (namespace !== undefined) {
-        this._document._recordParsedOtherNamespaces(this._id, namespace);
+        this[NODE_DOCUMENT]._recordParsedOtherNamespaces(this[NODE_ID], namespace);
       }
-      this._document._bumpMutationVersion();
+      this[NODE_DOCUMENT]._bumpMutationVersion();
       if (this.isConnected) {
-        this._document._installWindowNamedPropertiesForSubtree(this);
+        this[NODE_DOCUMENT]._installWindowNamedPropertiesForSubtree(this);
       }
-      this._document._addFormNamedPropertiesForInsertion(this._id, [this._id]);
-      this._document._uncheckRadiosForInsertion(this._id, null, null);
+      this[NODE_DOCUMENT]._addFormNamedPropertiesForInsertion(this[NODE_ID], [this[NODE_ID]]);
+      this[NODE_DOCUMENT]._uncheckRadiosForInsertion(this[NODE_ID], null, null);
       loadParsedImages(this, html);
       return;
     }
@@ -446,16 +454,16 @@ export class Element extends Node {
     const removedNodes = hasObservers ? [...this.childNodes] : [];
     // The custom elements that leave, read from the store before the children go.
     const disconnected = hasCustomElements && connected ? customElementsBelow(this) : null;
-    this._document._native.setInnerHtml(this._id, html, namespace);
+    this[NODE_DOCUMENT]._native.setInnerHtml(this[NODE_ID], html, namespace);
     if (namespace !== undefined) {
-      this._document._recordParsedOtherNamespaces(this._id, namespace);
+      this[NODE_DOCUMENT]._recordParsedOtherNamespaces(this[NODE_ID], namespace);
     }
-    this._document._bumpMutationVersion();
+    this[NODE_DOCUMENT]._bumpMutationVersion();
     if (connected) {
-      this._document._installWindowNamedPropertiesForSubtree(this);
+      this[NODE_DOCUMENT]._installWindowNamedPropertiesForSubtree(this);
     }
-    this._document._addFormNamedPropertiesForInsertion(this._id, [this._id]);
-    this._document._uncheckRadiosForInsertion(this._id, null, null);
+    this[NODE_DOCUMENT]._addFormNamedPropertiesForInsertion(this[NODE_ID], [this[NODE_ID]]);
+    this[NODE_DOCUMENT]._uncheckRadiosForInsertion(this[NODE_ID], null, null);
     loadParsedImages(this, html);
     if (disconnected !== null) {
       notifyCustomElementsDisconnected(disconnected);
@@ -482,11 +490,11 @@ export class Element extends Node {
 
   /** The children, wrapped without running custom element constructors. */
   #childrenWithoutConstruction(): Node[] {
-    this._document._customElementConstructionSuppressed++;
+    this[NODE_DOCUMENT]._customElementConstructionSuppressed++;
     try {
       return [...this.childNodes];
     } finally {
-      this._document._customElementConstructionSuppressed--;
+      this[NODE_DOCUMENT]._customElementConstructionSuppressed--;
     }
   }
 
@@ -498,7 +506,7 @@ export class Element extends Node {
 
   /** Replaces the children with `html` parsed in this element's context, declarative shadow roots included. */
   setHTMLUnsafe(html: string): void {
-    this.replaceChildren(fragmentFromHtml(this._document, String(html), this._id, true));
+    this.replaceChildren(fragmentFromHtml(this[NODE_DOCUMENT], String(html), this[NODE_ID], true));
   }
 
   getHTML(options: { serializableShadowRoots?: boolean; shadowRoots?: ShadowRoot[] } = {}): string {
@@ -509,7 +517,7 @@ export class Element extends Node {
 
   get outerHTML(): string {
     flushPendingElementInit(this);
-    return this._document._native.serializeNode(this._id);
+    return this[NODE_DOCUMENT]._native.serializeNode(this[NODE_ID]);
   }
 
   set outerHTML(value: string) {
@@ -523,57 +531,64 @@ export class Element extends Node {
   #setOuterHTML(value: string): void {
     const html = markupFromNullable(value);
     flushPendingElementInit(this);
-    const parentId = this._document._native.parentNode(this._id);
+    const parentId = this[NODE_DOCUMENT]._native.parentNode(this[NODE_ID]);
     if (parentId == null) {
       return;
     }
-    if (parentId === this._document._nativeId) {
+    if (parentId === this[NODE_DOCUMENT]._nativeId) {
       throw new DOMException(
         "Failed to set the 'outerHTML' property on 'Element': This element's parent is of type '#document', which is not an element node.",
         "NoModificationAllowedError"
       );
     }
     // The replacement is parsed in the parent's context (a body element for a fragment).
-    const namespace = this._document._fragmentContextNamespace(parentId);
+    const namespace = this[NODE_DOCUMENT]._fragmentContextNamespace(parentId);
     blurRemovedFocus(this);
-    if (!hasMutationObservers(this._document) && !this._document._hasCustomElementDefinitions()) {
+    if (
+      !hasMutationObservers(this[NODE_DOCUMENT]) &&
+      !this[NODE_DOCUMENT]._hasCustomElementDefinitions()
+    ) {
       // The replacement lands between these siblings, which only matter to wrapped forms and
       // to checked radios.
-      const hasFormsAbove = this._document._hasFormWrappers();
-      const mayUncheckRadios = this._document._native.mayHaveCheckedElements();
+      const hasFormsAbove = this[NODE_DOCUMENT]._hasFormWrappers();
+      const mayUncheckRadios = this[NODE_DOCUMENT]._native.mayHaveCheckedElements();
       const previousSiblingId =
         hasFormsAbove || mayUncheckRadios
-          ? (this._document._native.previousSibling(this._id) ?? null)
+          ? (this[NODE_DOCUMENT]._native.previousSibling(this[NODE_ID]) ?? null)
           : null;
       const nextSiblingId =
         hasFormsAbove || mayUncheckRadios
-          ? (this._document._native.nextSibling(this._id) ?? null)
+          ? (this[NODE_DOCUMENT]._native.nextSibling(this[NODE_ID]) ?? null)
           : null;
-      if (this._document._native.replaceWithHtmlFragment(this._id, html, namespace)) {
+      if (this[NODE_DOCUMENT]._native.replaceWithHtmlFragment(this[NODE_ID], html, namespace)) {
         if (namespace !== undefined) {
-          this._document._recordParsedOtherNamespaces(parentId, namespace);
+          this[NODE_DOCUMENT]._recordParsedOtherNamespaces(parentId, namespace);
         }
-        this._document._bumpMutationVersion();
-        const parent = this._document._wrap(parentId);
+        this[NODE_DOCUMENT]._bumpMutationVersion();
+        const parent = this[NODE_DOCUMENT]._wrap(parentId);
         if (parent.isConnected) {
-          this._document._installWindowNamedPropertiesForSubtree(parent);
+          this[NODE_DOCUMENT]._installWindowNamedPropertiesForSubtree(parent);
         }
         if (hasFormsAbove) {
-          this._document._addFormNamedPropertiesForInsertedRange(
+          this[NODE_DOCUMENT]._addFormNamedPropertiesForInsertedRange(
             parentId,
             previousSiblingId,
             nextSiblingId
           );
         }
         if (mayUncheckRadios) {
-          this._document._uncheckRadiosForInsertedRange(parentId, previousSiblingId, nextSiblingId);
+          this[NODE_DOCUMENT]._uncheckRadiosForInsertedRange(
+            parentId,
+            previousSiblingId,
+            nextSiblingId
+          );
         }
         loadParsedImages(parent, html);
       }
       return;
     }
-    const parent = this._document._wrap(parentId);
-    const fragment = fragmentFromHtml(this._document, html, parentId);
+    const parent = this[NODE_DOCUMENT]._wrap(parentId);
+    const fragment = fragmentFromHtml(this[NODE_DOCUMENT], html, parentId);
     parent._replaceChild(fragment, this);
   }
 
@@ -685,7 +700,7 @@ export class Element extends Node {
   // Without native layout, the root element's client area is still the
   // viewport.
   #viewportWindow(): Window | null {
-    const document = this._document;
+    const document = this[NODE_DOCUMENT];
     return document.documentElement === this && document._isShownInWindow()
       ? document._associatedWindow
       : null;
@@ -977,7 +992,7 @@ export class Element extends Node {
       asciiLowercase(name) === "disabled"
     ) {
       blurFocusInDisabledFieldset(this);
-    } else if (this._document._activeElementRaw() === this) {
+    } else if (this[NODE_DOCUMENT]._activeElementRaw() === this) {
       blurAfterFocusAttributeChange(this, asciiLowercase(String(name)), false);
     }
   }
@@ -1003,8 +1018,8 @@ export class Element extends Node {
     const windowNameFromAttribute = normalizedName === "name" && exposesWindowName(this);
     const shouldSyncWindowName =
       (normalizedName === "id" || windowNameFromAttribute) && stringValue !== "";
-    const hasObservers = hasMutationObservers(this._document);
-    const hasCustomElements = this._document._hasCustomElementDefinitions();
+    const hasObservers = hasMutationObservers(this[NODE_DOCUMENT]);
+    const hasCustomElements = this[NODE_DOCUMENT]._hasCustomElementDefinitions();
     // Only an observed attribute of a custom element (or `disabled`) enqueues a reaction,
     // which needs the old value; the definition is on the element, so no lookup by name.
     const customElementReacts =
@@ -1021,7 +1036,7 @@ export class Element extends Node {
     // other nodes can't see a parentless element, so it defers with them too.
     const deferred =
       !hasCustomElements &&
-      (this._pendingInit !== null || this._isIsolated()) &&
+      (this[PENDING_INIT] !== null || this._isIsolated()) &&
       !(hasObservers && mayObserveParentlessNode(this));
     if (deferred || (!hasObservers && !customElementReacts)) {
       const connected = !deferred && this.isConnected;
@@ -1029,23 +1044,24 @@ export class Element extends Node {
         setPendingElementAttribute(this, normalizedName, stringValue);
         this.#syncStyleObjectFromAttribute(normalizedName, stringValue);
         // A deferred element has no parent, so it is not rendered and asking costs a napi call.
-        this._document._bumpMutationVersion(false, false);
+        this[NODE_DOCUMENT]._bumpMutationVersion(false, false);
         runAttributeChangeSteps(this, normalizedName);
         return;
       }
       flushPendingElementInit(this);
-      this._document._native.setAttribute(this._id, normalizedName, stringValue);
+      this[NODE_DOCUMENT]._native.setAttribute(this[NODE_ID], normalizedName, stringValue);
       this.#syncStyleObjectFromAttribute(normalizedName, stringValue);
       // An element without a parent (one with children, which doesn't defer) isn't rendered;
       // the mirror says so without the napi call behind getRootNode().
-      this._document._bumpMutationVersion(
+      this[NODE_DOCUMENT]._bumpMutationVersion(
         styleRelevantAttribute(normalizedName, this) &&
-          (connected || (this._parentId() !== null && this._document._isRenderedForStyle(this))),
+          (connected ||
+            (this._parentId() !== null && this[NODE_DOCUMENT]._isRenderedForStyle(this))),
         false
       );
       runAttributeChangeSteps(this, normalizedName);
       if (shouldSyncWindowName && (connected || this.isConnected)) {
-        this._document._installWindowNamedProperty(stringValue, windowNameFromAttribute);
+        this[NODE_DOCUMENT]._installWindowNamedProperty(stringValue, windowNameFromAttribute);
       }
       if (shouldSyncFormNames) {
         syncAssociatedFormNamedProperties(this);
@@ -1062,15 +1078,15 @@ export class Element extends Node {
       customElementReacts || mutationPlan?.needsOldValue
         ? getAttributeOf(this, normalizedName)
         : null;
-    this._document._native.setAttribute(this._id, normalizedName, stringValue);
+    this[NODE_DOCUMENT]._native.setAttribute(this[NODE_ID], normalizedName, stringValue);
     this.#syncStyleObjectFromAttribute(normalizedName, stringValue);
-    this._document._bumpMutationVersion(
-      styleRelevantAttribute(normalizedName, this) && this._document._isRenderedForStyle(this),
+    this[NODE_DOCUMENT]._bumpMutationVersion(
+      styleRelevantAttribute(normalizedName, this) && this[NODE_DOCUMENT]._isRenderedForStyle(this),
       false
     );
     runAttributeChangeSteps(this, normalizedName);
     if (shouldSyncWindowName && this.isConnected) {
-      this._document._installWindowNamedProperty(stringValue, windowNameFromAttribute);
+      this[NODE_DOCUMENT]._installWindowNamedProperty(stringValue, windowNameFromAttribute);
     }
     if (shouldSyncFormNames) {
       syncAssociatedFormNamedProperties(this);
@@ -1090,7 +1106,7 @@ export class Element extends Node {
     const normalizedName = this.#normalizeAttributeName(name);
     const pendingValue = pendingElementAttribute(this, normalizedName);
     return pendingValue === undefined
-      ? this._document._native.getAttribute(this._id, normalizedName)
+      ? this[NODE_DOCUMENT]._native.getAttribute(this[NODE_ID], normalizedName)
       : pendingValue;
   }
 
@@ -1100,8 +1116,8 @@ export class Element extends Node {
     }
     const cssText = value ?? "";
     // Before the mutation's style change is noted: an inline transition starts with it.
-    if (!this._document._mayAnimate) {
-      this._document._noteAnimationText(cssText);
+    if (!this[NODE_DOCUMENT]._mayAnimate) {
+      this[NODE_DOCUMENT]._noteAnimationText(cssText);
     }
     if (this.#style && this.#style.cssText !== cssText) {
       this.#style._setCssTextFromAttribute(cssText);
@@ -1189,20 +1205,24 @@ export class Element extends Node {
     if (normalizedNamespace !== null) {
       flushPendingElementInit(this);
       const localName = normalizedName.slice(normalizedName.indexOf(":") + 1);
-      const mutationPlan = hasMutationObservers(this._document)
+      const mutationPlan = hasMutationObservers(this[NODE_DOCUMENT])
         ? planAttributeMutation(this, localName, normalizedNamespace)
         : null;
-      this._document._native.setAttribute(this._id, normalizedName, String(value));
+      this[NODE_DOCUMENT]._native.setAttribute(this[NODE_ID], normalizedName, String(value));
       if (normalizedNamespace === XML_NAMESPACE && normalizedName === "xml:lang") {
         // The store keys attributes by qualified name; `:lang()` reads xml:lang only in the
         // XML namespace, which it can't tell on an HTML element of an HTML document.
-        this._document._native.setXmlLangNamespaced(this._id);
+        this[NODE_DOCUMENT]._native.setXmlLangNamespaced(this[NODE_ID]);
       }
       if (shouldPreserveNullNamespaceAttribute && previousNullNamespaceValue !== null) {
-        this._document._native.setAttribute(this._id, normalizedName, previousNullNamespaceValue);
+        this[NODE_DOCUMENT]._native.setAttribute(
+          this[NODE_ID],
+          normalizedName,
+          previousNullNamespaceValue
+        );
       }
-      this._document._bumpMutationVersion();
-      if (this._document._hasCustomElementDefinitions()) {
+      this[NODE_DOCUMENT]._bumpMutationVersion();
+      if (this[NODE_DOCUMENT]._hasCustomElementDefinitions()) {
         notifyCustomElementAttributeChanged(
           this,
           localName,
@@ -1333,7 +1353,7 @@ export class Element extends Node {
     const pendingValue = pendingElementAttribute(this, normalizedName);
     // Native answers without making the value a string.
     return pendingValue === undefined
-      ? this._document._native.hasAttribute(this._id, normalizedName)
+      ? this[NODE_DOCUMENT]._native.hasAttribute(this[NODE_ID], normalizedName)
       : pendingValue !== null;
   }
 
@@ -1342,8 +1362,8 @@ export class Element extends Node {
   }
 
   getAttributeNames(): string[] {
-    const nextNames = this._document._native.attributeNames(this._id);
-    const pendingInit = this._pendingInit;
+    const nextNames = this[NODE_DOCUMENT]._native.attributeNames(this[NODE_ID]);
+    const pendingInit = this[PENDING_INIT];
     if (pendingInit) {
       for (const name of pendingInit.attributeNames) {
         if (!nextNames.includes(name)) {
@@ -1398,7 +1418,9 @@ export class Element extends Node {
    * NamedNodeMap refills only when this changes (or an Attr record does).
    */
   _attributeNamesKey(): string | null {
-    return this._pendingInit === null ? this._document._native.attributeNamesKey(this._id) : null;
+    return this[PENDING_INIT] === null
+      ? this[NODE_DOCUMENT]._native.attributeNamesKey(this[NODE_ID])
+      : null;
   }
 
   /** The element's attributes as Attr nodes, in order, which its live NamedNodeMap holds. */
@@ -1442,7 +1464,7 @@ export class Element extends Node {
     const normalizedSelector = normalizeSelectorForMethod(selector, "matches", this);
     try {
       flushPendingElementInit(this);
-      return this._document._matchesSelector(this._id, normalizedSelector);
+      return this[NODE_DOCUMENT]._matchesSelector(this[NODE_ID], normalizedSelector);
     } catch {
       throw invalidSelectorError("matches", selectorReceiverName(this), normalizedSelector);
     }
@@ -1482,7 +1504,7 @@ export class Element extends Node {
       return;
     }
     this.#removeAttribute(name);
-    if (this._document._activeElementRaw() === this) {
+    if (this[NODE_DOCUMENT]._activeElementRaw() === this) {
       blurAfterFocusAttributeChange(this, asciiLowercase(String(name)), true);
     }
   }
@@ -1498,8 +1520,8 @@ export class Element extends Node {
       isFormAssociatedElement(this);
     // Observers and custom elements see the old value; otherwise only whether there was one
     // matters, which native answers without making the value a string.
-    const hasObservers = hasMutationObservers(this._document);
-    const hasCustomElements = this._document._hasCustomElementDefinitions();
+    const hasObservers = hasMutationObservers(this[NODE_DOCUMENT]);
+    const hasCustomElements = this[NODE_DOCUMENT]._hasCustomElementDefinitions();
     const customElementReacts =
       hasCustomElements && customElementReactsToAttribute(this, normalizedName);
     const oldValue =
@@ -1519,10 +1541,10 @@ export class Element extends Node {
         // Removals aren't deferred: a removed attribute set again goes last (Chromium and
         // the DOM Standard), which a pending entry kept in place can't express.
         removePendingElementAttribute(this, normalizedName);
-        this._document._native.removeAttribute(this._id, normalizedName);
+        this[NODE_DOCUMENT]._native.removeAttribute(this[NODE_ID], normalizedName);
         this.#syncStyleObjectFromAttribute(normalizedName, null);
         // Not rendered: a deferred element has no parent.
-        this._document._bumpMutationVersion(false, false);
+        this[NODE_DOCUMENT]._bumpMutationVersion(false, false);
         runAttributeChangeSteps(this, normalizedName);
         if (shouldSyncFormNames) {
           syncAssociatedFormNamedProperties(this);
@@ -1530,10 +1552,11 @@ export class Element extends Node {
         return;
       }
       flushPendingElementInit(this);
-      this._document._native.removeAttribute(this._id, normalizedName);
+      this[NODE_DOCUMENT]._native.removeAttribute(this[NODE_ID], normalizedName);
       this.#syncStyleObjectFromAttribute(normalizedName, null);
-      this._document._bumpMutationVersion(
-        styleRelevantAttribute(normalizedName, this) && this._document._isRenderedForStyle(this),
+      this[NODE_DOCUMENT]._bumpMutationVersion(
+        styleRelevantAttribute(normalizedName, this) &&
+          this[NODE_DOCUMENT]._isRenderedForStyle(this),
         false
       );
       runAttributeChangeSteps(this, normalizedName);
@@ -1544,11 +1567,12 @@ export class Element extends Node {
       return;
     }
     flushPendingElementInit(this);
-    if (!hasMutationObservers(this._document)) {
-      this._document._native.removeAttribute(this._id, normalizedName);
+    if (!hasMutationObservers(this[NODE_DOCUMENT])) {
+      this[NODE_DOCUMENT]._native.removeAttribute(this[NODE_ID], normalizedName);
       this.#syncStyleObjectFromAttribute(normalizedName, null);
-      this._document._bumpMutationVersion(
-        styleRelevantAttribute(normalizedName, this) && this._document._isRenderedForStyle(this),
+      this[NODE_DOCUMENT]._bumpMutationVersion(
+        styleRelevantAttribute(normalizedName, this) &&
+          this[NODE_DOCUMENT]._isRenderedForStyle(this),
         false
       );
       runAttributeChangeSteps(this, normalizedName);
@@ -1559,10 +1583,10 @@ export class Element extends Node {
       return;
     }
 
-    this._document._native.removeAttribute(this._id, normalizedName);
+    this[NODE_DOCUMENT]._native.removeAttribute(this[NODE_ID], normalizedName);
     this.#syncStyleObjectFromAttribute(normalizedName, null);
-    this._document._bumpMutationVersion(
-      styleRelevantAttribute(normalizedName, this) && this._document._isRenderedForStyle(this),
+    this[NODE_DOCUMENT]._bumpMutationVersion(
+      styleRelevantAttribute(normalizedName, this) && this[NODE_DOCUMENT]._isRenderedForStyle(this),
       false
     );
     runAttributeChangeSteps(this, normalizedName);
@@ -1610,11 +1634,11 @@ export class Element extends Node {
     flushPendingElementInit(this);
     let id: NodeId | null;
     try {
-      id = this._document._querySelector(this._id, normalizedSelector);
+      id = this[NODE_DOCUMENT]._querySelector(this[NODE_ID], normalizedSelector);
     } catch {
       throw invalidSelectorError("querySelector", selectorReceiverName(this), normalizedSelector);
     }
-    return id == null ? null : (this._document._wrap(id) as Element);
+    return id == null ? null : (this[NODE_DOCUMENT]._wrap(id) as Element);
   }
 
   querySelectorAll(selector: string): NativeNodeList<Element> {
@@ -1625,7 +1649,7 @@ export class Element extends Node {
     flushPendingElementInit(this);
     let result: NodeIdRange | readonly NodeId[];
     try {
-      result = this._document._querySelectorAllResult(this._id, normalizedSelector);
+      result = this[NODE_DOCUMENT]._querySelectorAllResult(this[NODE_ID], normalizedSelector);
     } catch {
       throw invalidSelectorError(
         "querySelectorAll",
@@ -1633,7 +1657,7 @@ export class Element extends Node {
         normalizedSelector
       );
     }
-    return new NativeNodeList(this._document, result, undefined, { keep: this });
+    return new NativeNodeList(this[NODE_DOCUMENT], result, undefined, { keep: this });
   }
 
   closest(selector: string): Element | null {
@@ -1644,11 +1668,11 @@ export class Element extends Node {
     const normalizedSelector = normalizeSelectorForMethod(selector, "closest", this);
     let id: NodeId | null;
     try {
-      id = this._document._closest(this._id, normalizedSelector);
+      id = this[NODE_DOCUMENT]._closest(this[NODE_ID], normalizedSelector);
     } catch {
       throw invalidSelectorError("closest", selectorReceiverName(this), normalizedSelector);
     }
-    return id == null ? null : (this._document._wrap(id) as Element);
+    return id == null ? null : (this[NODE_DOCUMENT]._wrap(id) as Element);
   }
 
   // getElementsBy*() return one live list per name, as Chromium caches them per node.
@@ -1662,8 +1686,8 @@ export class Element extends Node {
       `t\u0000${name}`,
       () =>
         new HTMLCollection(
-          this._document,
-          () => this._document._elementsByQualifiedNameIds(this._id, name),
+          this[NODE_DOCUMENT],
+          () => this[NODE_DOCUMENT]._elementsByQualifiedNameIds(this[NODE_ID], name),
           undefined,
           { namedItemMode: "first", treeOnly: true, owner: this }
         )
@@ -1679,8 +1703,8 @@ export class Element extends Node {
       `n\u0000${namespaceKey}\u0000${name}`,
       () =>
         new HTMLCollection(
-          this._document,
-          () => this._document._elementsByNamespaceIds(this._id, namespace, name),
+          this[NODE_DOCUMENT],
+          () => this[NODE_DOCUMENT]._elementsByNamespaceIds(this[NODE_ID], namespace, name),
           undefined,
           { namedItemMode: "first", treeOnly: true, owner: this }
         )
@@ -1697,8 +1721,8 @@ export class Element extends Node {
       `c\u0000${names}`,
       () =>
         new HTMLCollection(
-          this._document,
-          () => this._document._elementsByClassName(this._id, names),
+          this[NODE_DOCUMENT],
+          () => this[NODE_DOCUMENT]._elementsByClassName(this[NODE_ID], names),
           undefined,
           { owner: this }
         )
@@ -1734,8 +1758,8 @@ export class Element extends Node {
     switch (where) {
       case "beforebegin":
       case "afterend": {
-        const parentId = this._document._native.parentNode(this._id);
-        if (parentId == null || parentId === this._document._nativeId) {
+        const parentId = this[NODE_DOCUMENT]._native.parentNode(this[NODE_ID]);
+        if (parentId == null || parentId === this[NODE_DOCUMENT]._nativeId) {
           throw new DOMException(
             parentId == null
               ? "Failed to execute 'insertAdjacentHTML' on 'Element': The element has no parent."
@@ -1748,7 +1772,7 @@ export class Element extends Node {
       }
       case "afterbegin":
       case "beforeend":
-        contextId = this._id;
+        contextId = this[NODE_ID];
         break;
       default:
         throw new DOMException(
@@ -1756,59 +1780,64 @@ export class Element extends Node {
           "SyntaxError"
         );
     }
-    if (hasMutationObservers(this._document) || this._document._hasCustomElementDefinitions()) {
-      this.#insertAdjacentNode(where, fragmentFromHtml(this._document, markup, contextId));
+    if (
+      hasMutationObservers(this[NODE_DOCUMENT]) ||
+      this[NODE_DOCUMENT]._hasCustomElementDefinitions()
+    ) {
+      this.#insertAdjacentNode(where, fragmentFromHtml(this[NODE_DOCUMENT], markup, contextId));
       return;
     }
-    const namespace = this._document._fragmentContextNamespace(contextId);
+    const namespace = this[NODE_DOCUMENT]._fragmentContextNamespace(contextId);
     let previousSiblingId: NodeId | null;
     let referenceId: NodeId | null;
     switch (where) {
       case "beforebegin":
-        previousSiblingId = this._document._native.previousSibling(this._id) ?? null;
-        referenceId = this._id;
+        previousSiblingId = this[NODE_DOCUMENT]._native.previousSibling(this[NODE_ID]) ?? null;
+        referenceId = this[NODE_ID];
         break;
       case "afterbegin":
         previousSiblingId = null;
-        referenceId = this._document._native.firstChild(this._id) ?? null;
+        referenceId = this[NODE_DOCUMENT]._native.firstChild(this[NODE_ID]) ?? null;
         break;
       case "beforeend":
-        previousSiblingId = this._document._native.lastChild(this._id) ?? null;
+        previousSiblingId = this[NODE_DOCUMENT]._native.lastChild(this[NODE_ID]) ?? null;
         referenceId = null;
         break;
       default:
-        previousSiblingId = this._id;
-        referenceId = this._document._native.nextSibling(this._id) ?? null;
+        previousSiblingId = this[NODE_ID];
+        referenceId = this[NODE_DOCUMENT]._native.nextSibling(this[NODE_ID]) ?? null;
         break;
     }
     // The native call parses in the context of the parent it inserts into, contextId.
-    if (!this._document._native.insertHtmlFragment(contextId, referenceId, markup, namespace)) {
+    if (
+      !this[NODE_DOCUMENT]._native.insertHtmlFragment(contextId, referenceId, markup, namespace)
+    ) {
       return;
     }
     if (namespace !== undefined) {
-      this._document._recordParsedOtherNamespaces(contextId, namespace);
+      this[NODE_DOCUMENT]._recordParsedOtherNamespaces(contextId, namespace);
     }
-    this._document._bumpMutationVersion();
-    const installRoot = this._document._wrap(contextId);
+    this[NODE_DOCUMENT]._bumpMutationVersion();
+    const installRoot = this[NODE_DOCUMENT]._wrap(contextId);
     if (installRoot.isConnected) {
-      this._document._installWindowNamedPropertiesForInsertedRange(
+      this[NODE_DOCUMENT]._installWindowNamedPropertiesForInsertedRange(
         contextId,
         previousSiblingId,
         referenceId
       );
     }
-    this._document._addFormNamedPropertiesForInsertedRange(
+    this[NODE_DOCUMENT]._addFormNamedPropertiesForInsertedRange(
       contextId,
       previousSiblingId,
       referenceId
     );
-    this._document._uncheckRadiosForInsertedRange(contextId, previousSiblingId, referenceId);
+    this[NODE_DOCUMENT]._uncheckRadiosForInsertedRange(contextId, previousSiblingId, referenceId);
     loadParsedImages(installRoot, markup);
   }
 
   insertAdjacentText(position: string, data: string): void {
     const where = String(position);
-    this.#insertAdjacentNode(where, this._document.createTextNode(String(data)));
+    this.#insertAdjacentNode(where, this[NODE_DOCUMENT].createTextNode(String(data)));
   }
 
   scroll(options?: ScrollToOptions): void;
@@ -1877,7 +1906,7 @@ export class Element extends Node {
     let lowercase = this.#lowercasesAttributeNames;
     if (lowercase === null) {
       lowercase =
-        this._document.contentType === "text/html" && this.namespaceURI === HTML_NAMESPACE;
+        this[NODE_DOCUMENT].contentType === "text/html" && this.namespaceURI === HTML_NAMESPACE;
       // An element's namespace is fixed when it is created (the native store records it).
       if (!Object.hasOwn(this, elementNamespaceURISymbol)) {
         this.#lowercasesAttributeNames = lowercase;

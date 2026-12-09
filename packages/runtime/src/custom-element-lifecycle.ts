@@ -20,6 +20,7 @@ import { customElementSubtreeMayHaveCandidates } from "./custom-element-candidat
 import { reportException } from "./events/event.js";
 import { isDisabledFormElement, resyncUpgradedFormNamedProperties } from "./forms.js";
 import { isFormAssociatedCustomElement } from "./element-internals.js";
+import { SHADOW_REGISTRY } from "./internal-symbols.js";
 
 interface CustomElementConstruction {
   readonly document: Document;
@@ -505,7 +506,7 @@ export function usesScopedRegistry(element: Node): boolean {
 /** Whether `node` is in a shadow tree, or nested in one, that has its own registry. */
 function inScopedShadowTree(node: Node): boolean {
   for (let root = node.getRootNode(); root instanceof ShadowRoot; root = root.host.getRootNode()) {
-    if (root._customElementRegistry !== null) {
+    if (root[SHADOW_REGISTRY] !== null) {
       return true;
     }
   }

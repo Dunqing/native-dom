@@ -1,5 +1,6 @@
 import { Element, Node } from "./index.js";
 import { hasMutationObservers, mayObserveParentlessNode } from "./mutation.js";
+import { PENDING_INIT } from "./internal-symbols.js";
 
 export interface PendingElementInit {
   // Parallel arrays rather than a Map: most elements get a few attributes before insertion.
@@ -11,14 +12,14 @@ export interface PendingElementInit {
   textContent: string;
 }
 
-// A node keeps its pending init in its `_pendingInit` field, not in a WeakMap: a side-table
+// A node keeps its pending init in its `PENDING_INIT` field, not in a WeakMap: a side-table
 // entry per created element is an ephemeron that outlives scavenges, and the field read is
 // cheaper on every tree read. Applied inits go back to a small pool, as trees are built
 // one element at a time and each init is applied before the next is needed.
 const initPool: PendingElementInit[] = [];
 
 function pendingElementInitFor(element: Element): PendingElementInit {
-  let init = element._pendingInit;
+  let init = element[PENDING_INIT];
   if (init === null) {
     init = initPool.pop() ?? {
       attributeNames: [],
@@ -26,13 +27,13 @@ function pendingElementInitFor(element: Element): PendingElementInit {
       hasTextContent: false,
       textContent: ""
     };
-    element._pendingInit = init;
+    element[PENDING_INIT] = init;
   }
   return init;
 }
 
 function releasePendingElementInit(node: Node, init: PendingElementInit): void {
-  node._pendingInit = null;
+  node[PENDING_INIT] = null;
   if (initPool.length < 8) {
     init.attributeNames.length = 0;
     init.attributeValues.length = 0;
@@ -44,7 +45,7 @@ function releasePendingElementInit(node: Node, init: PendingElementInit): void {
 
 /** Whether `target`, any object, is a node with a deferred init. */
 export function hasPendingElementInit(target: object): boolean {
-  return (target as { _pendingInit?: PendingElementInit | null })._pendingInit != null;
+  return (target as { [PENDING_INIT]?: PendingElementInit | null })[PENDING_INIT] != null;
 }
 
 /**
@@ -64,7 +65,7 @@ export function canDeferElementInit(
     node instanceof Element &&
     document !== null &&
     !hasCustomElements &&
-    (node._pendingInit !== null || node._isIsolated()) &&
+    (node[PENDING_INIT] !== null || node._isIsolated()) &&
     !(hasObservers && mayObserveParentlessNode(node))
   );
 }
@@ -88,7 +89,7 @@ export function setPendingElementAttribute(element: Element, name: string, value
 
 /** Drops `name` from `element`'s pending init; the caller removes it from the store too. */
 export function removePendingElementAttribute(element: Element, name: string): void {
-  const init = element._pendingInit;
+  const init = element[PENDING_INIT];
   if (init === null) {
     return;
   }
@@ -100,7 +101,7 @@ export function removePendingElementAttribute(element: Element, name: string): v
 }
 
 export function pendingElementAttribute(element: Element, name: string): string | undefined {
-  const init = element._pendingInit;
+  const init = element[PENDING_INIT];
   if (init === null) {
     return undefined;
   }
@@ -109,7 +110,7 @@ export function pendingElementAttribute(element: Element, name: string): string 
 }
 
 export function appendPendingElementInit(parent: Node, child: Node): boolean {
-  const init = child._pendingInit;
+  const init = child[PENDING_INIT];
   if (init === null) {
     return false;
   }
@@ -146,7 +147,7 @@ export function appendPendingElementInit(parent: Node, child: Node): boolean {
 
 export function flushPendingElementInit(node: Node): void {
   // Only elements get an init, so this needs no type check first; it runs on every tree read.
-  const init = node._pendingInit;
+  const init = node[PENDING_INIT];
   if (init === null) {
     return;
   }

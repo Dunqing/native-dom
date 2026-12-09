@@ -2,6 +2,7 @@ import { getAttributeOf } from "./attribute-access.js";
 import { Element, HTMLElement, HTMLInputElement, type Document, type Node } from "./index.js";
 import type { NodeId } from "./node-id.js";
 import { NodeIdRange } from "./query-results.js";
+import { NODE_DOCUMENT } from "./internal-symbols.js";
 
 type NativeNodeListNamedItemMode = "none" | "first" | "radio";
 
@@ -33,7 +34,7 @@ interface NativeNodeListOptions {
 let collectionHandler: ProxyHandler<NodeCollection<Node>>;
 
 /** A node's document, which `Node` keeps protected; a document's is itself. */
-type NodeWithDocument = { readonly _document: Document };
+type NodeWithDocument = { readonly [NODE_DOCUMENT]: Document };
 
 /**
  * The live or static list of nodes behind NodeList and HTMLCollection, which
@@ -285,7 +286,7 @@ export class NodeCollection<T extends Node = Node> {
   }
 
   #document(): Document {
-    return this.#owner === null ? this.#initialDocument! : this.#owner._document;
+    return this.#owner === null ? this.#initialDocument! : this.#owner[NODE_DOCUMENT];
   }
 
   #version(document: Document): number {

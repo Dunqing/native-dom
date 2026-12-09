@@ -9,6 +9,7 @@ import {
   unsignedLongAttributeValue
 } from "../idl-reflection.js";
 import { normalizeTableIndex, tablePartCollection } from "../table-helpers.js";
+import { NODE_DOCUMENT } from "../internal-symbols.js";
 
 export class HTMLTableCaptionElement extends HTMLElement {}
 
@@ -65,7 +66,7 @@ export class HTMLTableElement extends HTMLElement {
     if (existing) {
       return existing;
     }
-    const section = this._document.createElement("thead") as HTMLTableSectionElement;
+    const section = this[NODE_DOCUMENT].createElement("thead") as HTMLTableSectionElement;
     this.tHead = section;
     return section;
   }
@@ -79,7 +80,7 @@ export class HTMLTableElement extends HTMLElement {
     if (existing) {
       return existing;
     }
-    const section = this._document.createElement("tfoot") as HTMLTableSectionElement;
+    const section = this[NODE_DOCUMENT].createElement("tfoot") as HTMLTableSectionElement;
     this.tFoot = section;
     return section;
   }
@@ -89,7 +90,7 @@ export class HTMLTableElement extends HTMLElement {
   }
 
   createTBody(): HTMLTableSectionElement {
-    const body = this._document.createElement("tbody") as HTMLTableSectionElement;
+    const body = this[NODE_DOCUMENT].createElement("tbody") as HTMLTableSectionElement;
     const bodies = [...this.tBodies];
     const lastBody = bodies[bodies.length - 1];
     if (lastBody?.nextSibling) {
@@ -105,7 +106,7 @@ export class HTMLTableElement extends HTMLElement {
     if (existing) {
       return existing;
     }
-    const caption = this._document.createElement("caption") as HTMLTableCaptionElement;
+    const caption = this[NODE_DOCUMENT].createElement("caption") as HTMLTableCaptionElement;
     this.caption = caption;
     return caption;
   }
@@ -122,7 +123,7 @@ export class HTMLTableElement extends HTMLElement {
       deleteCollection: "rows in the table",
       method: "insertRow"
     });
-    const row = this._document.createElement("tr") as HTMLTableRowElement;
+    const row = this[NODE_DOCUMENT].createElement("tr") as HTMLTableRowElement;
     if (normalizedIndex === rows.length) {
       const bodies = [...this.tBodies];
       const container = bodies[bodies.length - 1] ?? this.createTBody();
@@ -189,7 +190,7 @@ export class HTMLTableSectionElement extends HTMLElement {
       deleteCollection: "rows in the table",
       method: "insertRow"
     });
-    const row = this._document.createElement("tr") as HTMLTableRowElement;
+    const row = this[NODE_DOCUMENT].createElement("tr") as HTMLTableRowElement;
     if (normalizedIndex === rows.length) {
       this._appendChild(row);
       return row;
@@ -241,7 +242,7 @@ export class HTMLTableRowElement extends HTMLElement {
       deleteCollection: "cells in the row",
       method: "insertCell"
     });
-    const cell = this._document.createElement("td") as HTMLTableCellElement;
+    const cell = this[NODE_DOCUMENT].createElement("td") as HTMLTableCellElement;
     if (normalizedIndex === cells.length) {
       this._appendChild(cell);
       return cell;

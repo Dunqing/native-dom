@@ -457,7 +457,8 @@ function installWindow(
 
   Object.defineProperty(document, "defaultView", {
     configurable: true,
-    enumerable: true,
+    // Not enumerable, as Chromium's document has no own members but `location`.
+    enumerable: false,
     get: () => global
   });
 }

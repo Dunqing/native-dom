@@ -1,9 +1,10 @@
+import { LIFETIME_GROUP } from "./internal-symbols.js";
 // Wrappers of a detached tree, which its document holds weakly (docs/design/node-lifetime.md,
 // "Wrappers of detached trees").
 //
 // A document holds the wrapper of every connected node strongly. Once a tree is detached and
 // the document sweeps it, the tree's wrappers move into one group: the group holds them
-// strongly, each of them holds the group (`Node._lifetimeGroup`), and the document keeps only
+// strongly, each of them holds the group (`Node[LIFETIME_GROUP]`), and the document keeps only
 // a `WeakRef` to the group, with each wrapper's position in it. So the wrappers live as long as script reaches any one of them, and
 // go together: a node never loses its wrapper, with its expandos and listeners, while
 // another wrapper of its tree lives. When the group is collected, its finalizer clears the

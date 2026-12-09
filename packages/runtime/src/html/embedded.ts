@@ -13,7 +13,7 @@ import { defineHTMLElementForwarders, HTMLElement } from "./html-element.js";
 import { parseNonNegativeInteger, resolveElementUrl } from "../dom-utils.js";
 import { defineEventHandlerAttributes, Event } from "../events/event.js";
 import { toggleBooleanAttribute } from "../html-helpers.js";
-import { HAPPY_DOM_API } from "../internal-symbols.js";
+import { HAPPY_DOM_API, NODE_DOCUMENT, NODE_ID } from "../internal-symbols.js";
 import { hasNativeLayout, layoutBoxOf } from "../layout/layout.js";
 import { HTMLAnchorElement } from "./text-level.js";
 import {
@@ -182,13 +182,14 @@ export class HTMLIFrameElement extends HTMLElement {
   get contentWindow(): Window | null {
     // Only an iframe in a document with a browsing context gets one (not one from DOMParser
     // or createHTMLDocument()).
-    if (!this.isConnected || this._document.defaultView === null) {
+    if (!this.isConnected || this[NODE_DOCUMENT].defaultView === null) {
       return null;
     }
     if (!this.#contentWindow) {
       this.#contentWindow = new Window(this.srcdoc || "", this.src || "about:blank");
       // A frame's documents lay out like its parent's.
-      this.#contentWindow._nativeLayout = this._document._associatedWindow?._nativeLayout ?? false;
+      this.#contentWindow._nativeLayout =
+        this[NODE_DOCUMENT]._associatedWindow?._nativeLayout ?? false;
     }
     // With layout, the frame's viewport is the iframe's content box (300x150 by default).
     const frame = this.#contentWindow;
@@ -212,11 +213,11 @@ export class HTMLIFrameElement extends HTMLElement {
    * nothing, so the document's URL is what a test can read.
    */
   _navigate(url: string): void {
-    if (!this.isConnected || this._document.defaultView === null) {
+    if (!this.isConnected || this[NODE_DOCUMENT].defaultView === null) {
       return;
     }
     const frame = new Window("", url);
-    frame._nativeLayout = this._document._associatedWindow?._nativeLayout ?? false;
+    frame._nativeLayout = this[NODE_DOCUMENT]._associatedWindow?._nativeLayout ?? false;
     this.#contentWindow = frame;
     this.dispatchEvent(new Event("load"));
   }
@@ -237,7 +238,7 @@ export class HTMLIFrameElement extends HTMLElement {
       fireLoad();
       return;
     }
-    this._document._associatedWindow.setTimeout(fireLoad, 0);
+    this[NODE_DOCUMENT]._associatedWindow.setTimeout(fireLoad, 0);
   }
 }
 
@@ -497,8 +498,8 @@ export class HTMLMapElement extends HTMLElement {
       "areas",
       () =>
         new HTMLCollection<HTMLAreaElement>(
-          this._document,
-          () => this._document._querySelectorAll(this._id, "area"),
+          this[NODE_DOCUMENT],
+          () => this[NODE_DOCUMENT]._querySelectorAll(this[NODE_ID], "area"),
           undefined,
           { treeOnly: true, owner: this }
         )

@@ -2,6 +2,7 @@
 import type { NodeId } from "../node-id.js";
 import { installNodeMixins, childNodeMembers, Node } from "./node.js";
 import type { Document } from "./document.js";
+import { NODE_DOCUMENT, NODE_ID } from "../internal-symbols.js";
 
 export class DocumentType extends Node {
   constructor(document: Document, id: NodeId, nodeName: string | null = null) {
@@ -13,15 +14,15 @@ export class DocumentType extends Node {
   }
 
   get name(): string {
-    return this._document._native.documentTypeName(this._id);
+    return this[NODE_DOCUMENT]._native.documentTypeName(this[NODE_ID]);
   }
 
   get publicId(): string {
-    return this._document._native.documentTypePublicId(this._id);
+    return this[NODE_DOCUMENT]._native.documentTypePublicId(this[NODE_ID]);
   }
 
   get systemId(): string {
-    return this._document._native.documentTypeSystemId(this._id);
+    return this[NODE_DOCUMENT]._native.documentTypeSystemId(this[NODE_ID]);
   }
 
   get nodeType(): number {
@@ -42,7 +43,7 @@ export class DocumentType extends Node {
   set textContent(_value: string) {}
 
   get outerHTML(): string {
-    return this._document._native.serializeNode(this._id);
+    return this[NODE_DOCUMENT]._native.serializeNode(this[NODE_ID]);
   }
 }
 

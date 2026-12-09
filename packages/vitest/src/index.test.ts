@@ -516,6 +516,9 @@ describe("native-dom Vitest environment", () => {
     const { global, teardown } = await setupEnvironment();
     try {
       expect(global.document.compatMode).toBe("CSS1Compat");
+      // Chromium: the document's only own enumerable member is location.
+      expect(global.document.defaultView).toBe(global);
+      expect(Object.keys(global.document)).toEqual(["location"]);
       expect(global.document.doctype?.name).toBe("html");
       expect(global.document.documentElement.outerHTML).toBe(
         "<html><head></head><body></body></html>"

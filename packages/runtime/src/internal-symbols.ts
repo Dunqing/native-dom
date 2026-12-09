@@ -15,6 +15,34 @@ export const USER_INPUT_SYMBOL = Symbol.for("nativeDom.userInput");
 /** Dispatches automation's input events as trusted (see Window). */
 export const USER_EVENT_SYMBOL = Symbol.for("nativeDom.userEvent");
 
+// A node's internal fields. Chromium's nodes have no own enumerable members (a document
+// has only `location`), and code walks nodes with `Object.keys`, for-in and
+// `JSON.stringify`, which skip symbol keys. A symbol key costs what a string key does: the
+// same in-object field, read through the same inline cache, so node shapes don't change.
+// The fields stay enumerable, so `{ ...node }`, `Object.assign` and
+// `Object.getOwnPropertySymbols` still see them, where Chromium's node has none: making
+// them non-enumerable takes a defineProperty per field and node.
+/** The node's document (`Node`); a document's own. */
+export const NODE_DOCUMENT: unique symbol = Symbol.for("nativeDom.nodeDocument");
+/** The node's native id (`Node`). */
+export const NODE_ID: unique symbol = Symbol.for("nativeDom.nodeId");
+/** Attributes and text an element without a parent hasn't sent to native-core yet (`Node`). */
+export const PENDING_INIT: unique symbol = Symbol.for("nativeDom.pendingInit");
+/** The group the document holds the wrapper's detached tree in (`Node`, wrapper-groups.ts). */
+export const LIFETIME_GROUP: unique symbol = Symbol.for("nativeDom.lifetimeGroup");
+/** The namespace `createElement` or `createElementNS` recorded (`Element`). */
+export const RECORDED_NAMESPACE: unique symbol = Symbol.for("nativeDom.recordedNamespace");
+/** The order style sheet owners were created in (`<style>`, `<link>`, SVG `<style>`). */
+export const CREATION_ORDER: unique symbol = Symbol.for("nativeDom.creationOrder");
+/** A shadow root the parser attached that `attachShadow()` hasn't claimed yet (`ShadowRoot`). */
+export const SHADOW_DECLARATIVE: unique symbol = Symbol.for("nativeDom.shadowDeclarative");
+/** A declarative shadow root, which ElementInternals.shadowRoot returns when closed (`ShadowRoot`). */
+export const SHADOW_AVAILABLE_TO_INTERNALS: unique symbol = Symbol.for(
+  "nativeDom.shadowAvailableToInternals"
+);
+/** A shadow root's custom element registry (`ShadowRoot`). */
+export const SHADOW_REGISTRY: unique symbol = Symbol.for("nativeDom.shadowRegistry");
+
 /**
  * Where a Window keeps its happy-dom-style API (settings, virtual console, viewport and
  * URL helpers). Chromium has no `window.happyDOM`, and libraries that find one assume

@@ -7,6 +7,7 @@ import { flushPendingElementInit } from "./pending-element-init.js";
 import { adoptAttributeNodes } from "./attribute-nodes.js";
 import { Element, HTMLElement, ShadowRoot, type Document, type Node } from "./index.js";
 import type { NodeId } from "./node-id.js";
+import { NODE_DOCUMENT, NODE_ID } from "./internal-symbols.js";
 
 /**
  * Adopts `node`, from another document, into `document`: the store copies its subtree, shadow
@@ -47,11 +48,11 @@ export function adoptNodeIntoDocument<T extends Node>(document: Document, node: 
 
 /** Points `wrapper`, of a node `oldDocument` holds, at `id`, its copy in `document`. */
 function moveWrapper(document: Document, oldDocument: Document, wrapper: Node, id: NodeId): void {
-  const mutable = wrapper as unknown as { _document: Document; _id: NodeId };
+  const mutable = wrapper as unknown as { [NODE_DOCUMENT]: Document; [NODE_ID]: NodeId };
   oldDocument._wrapperAdoptedAway(wrapper);
   adoptMutationRegistrations(wrapper, oldDocument, document, id);
-  mutable._document = document;
-  mutable._id = id;
+  mutable[NODE_DOCUMENT] = document;
+  mutable[NODE_ID] = id;
   document._storeWrapper(id, wrapper);
   if (wrapper instanceof Element) {
     adoptAttributeNodes(wrapper, document);
@@ -65,5 +66,5 @@ function moveWrapper(document: Document, oldDocument: Document, wrapper: Node, i
 }
 
 function documentOf(node: Node): Document {
-  return (node as unknown as { _document: Document })._document;
+  return (node as unknown as { [NODE_DOCUMENT]: Document })[NODE_DOCUMENT];
 }

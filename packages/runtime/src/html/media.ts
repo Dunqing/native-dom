@@ -59,15 +59,15 @@ export class HTMLMediaElement extends HTMLElement {
   static readonly HAVE_FUTURE_DATA = 3;
   static readonly HAVE_ENOUGH_DATA = 4;
 
-  readonly NETWORK_EMPTY = HTMLMediaElement.NETWORK_EMPTY;
-  readonly NETWORK_IDLE = HTMLMediaElement.NETWORK_IDLE;
-  readonly NETWORK_LOADING = HTMLMediaElement.NETWORK_LOADING;
-  readonly NETWORK_NO_SOURCE = HTMLMediaElement.NETWORK_NO_SOURCE;
-  readonly HAVE_NOTHING = HTMLMediaElement.HAVE_NOTHING;
-  readonly HAVE_METADATA = HTMLMediaElement.HAVE_METADATA;
-  readonly HAVE_CURRENT_DATA = HTMLMediaElement.HAVE_CURRENT_DATA;
-  readonly HAVE_FUTURE_DATA = HTMLMediaElement.HAVE_FUTURE_DATA;
-  readonly HAVE_ENOUGH_DATA = HTMLMediaElement.HAVE_ENOUGH_DATA;
+  declare readonly NETWORK_EMPTY: typeof HTMLMediaElement.NETWORK_EMPTY;
+  declare readonly NETWORK_IDLE: typeof HTMLMediaElement.NETWORK_IDLE;
+  declare readonly NETWORK_LOADING: typeof HTMLMediaElement.NETWORK_LOADING;
+  declare readonly NETWORK_NO_SOURCE: typeof HTMLMediaElement.NETWORK_NO_SOURCE;
+  declare readonly HAVE_NOTHING: typeof HTMLMediaElement.HAVE_NOTHING;
+  declare readonly HAVE_METADATA: typeof HTMLMediaElement.HAVE_METADATA;
+  declare readonly HAVE_CURRENT_DATA: typeof HTMLMediaElement.HAVE_CURRENT_DATA;
+  declare readonly HAVE_FUTURE_DATA: typeof HTMLMediaElement.HAVE_FUTURE_DATA;
+  declare readonly HAVE_ENOUGH_DATA: typeof HTMLMediaElement.HAVE_ENOUGH_DATA;
 
   #controlsList: DOMTokenList | null = null;
   #currentTime = 0;
@@ -381,6 +381,18 @@ export class HTMLMediaElement extends HTMLElement {
     return new MediaStream();
   }
 }
+
+Object.defineProperties(HTMLMediaElement.prototype, {
+  NETWORK_EMPTY: { value: HTMLMediaElement.NETWORK_EMPTY },
+  NETWORK_IDLE: { value: HTMLMediaElement.NETWORK_IDLE },
+  NETWORK_LOADING: { value: HTMLMediaElement.NETWORK_LOADING },
+  NETWORK_NO_SOURCE: { value: HTMLMediaElement.NETWORK_NO_SOURCE },
+  HAVE_NOTHING: { value: HTMLMediaElement.HAVE_NOTHING },
+  HAVE_METADATA: { value: HTMLMediaElement.HAVE_METADATA },
+  HAVE_CURRENT_DATA: { value: HTMLMediaElement.HAVE_CURRENT_DATA },
+  HAVE_FUTURE_DATA: { value: HTMLMediaElement.HAVE_FUTURE_DATA },
+  HAVE_ENOUGH_DATA: { value: HTMLMediaElement.HAVE_ENOUGH_DATA }
+});
 
 export class HTMLAudioElement extends HTMLMediaElement {}
 
@@ -908,10 +920,10 @@ export class HTMLTrackElement extends HTMLElement {
 
   declare oncuechange: ((event: Event) => unknown) | null;
 
-  readonly NONE = HTMLTrackElement.NONE;
-  readonly LOADING = HTMLTrackElement.LOADING;
-  readonly LOADED = HTMLTrackElement.LOADED;
-  readonly ERROR = HTMLTrackElement.ERROR;
+  declare readonly NONE: typeof HTMLTrackElement.NONE;
+  declare readonly LOADING: typeof HTMLTrackElement.LOADING;
+  declare readonly LOADED: typeof HTMLTrackElement.LOADED;
+  declare readonly ERROR: typeof HTMLTrackElement.ERROR;
   #track: TextTrack | null = null;
 
   get kind(): string {
@@ -963,6 +975,13 @@ export class HTMLTrackElement extends HTMLElement {
     return this.#track;
   }
 }
+
+Object.defineProperties(HTMLTrackElement.prototype, {
+  NONE: { value: HTMLTrackElement.NONE },
+  LOADING: { value: HTMLTrackElement.LOADING },
+  LOADED: { value: HTMLTrackElement.LOADED },
+  ERROR: { value: HTMLTrackElement.ERROR }
+});
 
 defineEventHandlerAttributes(HTMLTrackElement.prototype, ["cuechange"]);
 

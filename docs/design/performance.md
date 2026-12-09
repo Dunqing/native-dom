@@ -83,6 +83,20 @@ profile says otherwise.
   A class field set in the constructor (`EventTarget`'s `#listeners`) keeps
   every instance on one shape; a fallback covers objects that borrow the
   methods without the field, such as a `Proxy` of a node.
+- **Keep a node's internal fields out of its own enumerable keys.** Chromium's
+  nodes have none (a document has only `location`), and libraries walk nodes with
+  `Object.keys` and `JSON.stringify` (Svelte's custom-renderer tests; a
+  `_document` key led them into the document's cycles). A field every node has is
+  keyed by a symbol from `internal-symbols.ts` (`NODE_DOCUMENT`, `NODE_ID`, ...),
+  or private when only its class reads it: either costs what a string key does,
+  where a prototype getter over a private field cost about 12 ns more per read in
+  unoptimized code (a `Proxy` of the node can't read it either). Symbol keys are
+  still enumerable, so a spread or `Object.getOwnPropertySymbols` sees them; a
+  non-enumerable field takes a `defineProperty` per node, about 90 ns. A
+  document's own internals (`_native`, `_associatedWindow`, `defaultView`, ...)
+  are non-enumerable data properties, defined once per document in one order, so
+  documents still share one fast shape. Interface constants (`HAVE_ENOUGH_DATA`)
+  belong on the prototype, not in instance fields.
 - **Add many properties to a prototype in dictionary mode.** V8 copies a
   fast-mode prototype's descriptor array on every new property, so a loop of
   hundreds of `defineProperty` calls is quadratic; adding and deleting one
@@ -127,10 +141,10 @@ profile says otherwise.
   handle.
 - **Keep per-element state on the wrapper, not in a document map.** An element
   made by `createElement` or `createElementNS` (SVG and MathML with a lowercase
-  name) keeps its namespace on the wrapper (`_recordedNamespace`), and its local
+  name) keeps its namespace on the wrapper (`RECORDED_NAMESPACE`), and its local
   name is its node name in lowercase, so `Document`'s namespace and local-name
   maps hold only the elements that need them; a deferred element's pending
-  attributes and text are a field on the node (`_pendingInit`), not a `WeakMap`
+  attributes and text are a field on the node (`PENDING_INIT`), not a `WeakMap`
   entry, and applied inits are reused. A `createElement` + `setAttribute` +
   `appendChild` loop retains 287 instead of 344 bytes per element, and builds a
   row 25-30% faster. The insertion that applies a pending init passes its last

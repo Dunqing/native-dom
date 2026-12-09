@@ -25,6 +25,7 @@ import { installNumericElementAccessors } from "../numeric-elements.js";
 import { flushPendingElementInit } from "../pending-element-init.js";
 import { FileList } from "../platform/platform.js";
 import { optionElementsFor, ownerSelectOf, selectSize } from "../select-options.js";
+import { NODE_DOCUMENT, NODE_ID } from "../internal-symbols.js";
 
 const BUTTON_TYPES = ["submit", "reset", "button"] as const;
 
@@ -41,7 +42,7 @@ export class HTMLButtonElement extends HTMLElement {
   }
 
   get type(): string {
-    const mutationVersion = this._document._mutationVersion();
+    const mutationVersion = this[NODE_DOCUMENT]._mutationVersion();
     if (this.#typeCacheVersion === mutationVersion) {
       return this.#typeCache;
     }
@@ -95,8 +96,8 @@ export class HTMLDataListElement extends HTMLElement {
       "options",
       () =>
         new HTMLCollection<HTMLOptionElement>(
-          this._document,
-          () => this._document._native.optionElementIds(this._id),
+          this[NODE_DOCUMENT],
+          () => this[NODE_DOCUMENT]._native.optionElementIds(this[NODE_ID]),
           undefined,
           { treeOnly: true, owner: this }
         )
@@ -121,10 +122,10 @@ export class HTMLFieldSetElement extends HTMLElement {
       "elements",
       () =>
         new HTMLCollection<HTMLElement>(
-          this._document,
+          this[NODE_DOCUMENT],
           () =>
-            this._document._querySelectorAll(
-              this._id,
+            this[NODE_DOCUMENT]._querySelectorAll(
+              this[NODE_ID],
               "button,fieldset,input,object,output,select,textarea"
             ),
           undefined,
@@ -335,7 +336,7 @@ export class HTMLInputElement extends HTMLElement {
   }
 
   get type(): string {
-    const document = this._document;
+    const document = this[NODE_DOCUMENT];
     const mutationVersion = document._mutationVersion();
     if (
       this.#typeCacheVersion === mutationVersion &&
@@ -645,9 +646,9 @@ export class HTMLSelectElement extends HTMLElement {
       removeNode(options[index]);
     }
     if (options.length < nextLength) {
-      const fragment = this._document.createDocumentFragment();
+      const fragment = this[NODE_DOCUMENT].createDocumentFragment();
       for (let count = options.length; count < nextLength; count++) {
-        fragment._appendChild(this._document.createElement("option"));
+        fragment._appendChild(this[NODE_DOCUMENT].createElement("option"));
       }
       this._appendChild(fragment);
     }

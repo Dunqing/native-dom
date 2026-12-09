@@ -16,6 +16,7 @@ import {
   Node
 } from "./node.js";
 import { Document } from "../index.js";
+import { NODE_DOCUMENT, NODE_ID } from "../internal-symbols.js";
 
 export class CharacterData extends Node {
   constructor(document: Document, id: NodeId, nodeName: string | null = null) {
@@ -155,18 +156,18 @@ export class Text extends CharacterData {
     requireArguments(arguments.length, 1, "splitText", "Text");
     const data = this.data;
     const start = normalizeCharacterDataOffset(data, offset);
-    const nextText = this._document.createTextNode(data.slice(start));
+    const nextText = this[NODE_DOCUMENT].createTextNode(data.slice(start));
     const split = () => {
       const parent = this.parentNode;
       if (parent) {
         parent._insertBefore(nextText, this.nextSibling);
-        this._document._native.splitTextRanges(this._id, nextText._nativeId, start);
+        this[NODE_DOCUMENT]._native.splitTextRanges(this[NODE_ID], nextText._nativeId, start);
       }
       replaceCharacterData(this, start, data.length - start, "");
     };
     // Live ranges split as the DOM Standard has it, while observers get Chromium's record
     // order: the shortened data, then the inserted node.
-    if (hasMutationObservers(this._document)) {
+    if (hasMutationObservers(this[NODE_DOCUMENT])) {
       characterDataRecordsFirst(split);
     } else {
       split();

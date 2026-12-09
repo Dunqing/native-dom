@@ -11,7 +11,7 @@ import { createOwnedStyleSheet, type CSSStyleSheet } from "../css/cssom.js";
 import { resolveElementUrl, resolveUrlAgainst } from "../dom-utils.js";
 import { defineEventHandlerAttributes, Event } from "../events/event.js";
 import { toggleBooleanAttribute } from "../html-helpers.js";
-import { happyDOMApiOf } from "../internal-symbols.js";
+import { happyDOMApiOf, NODE_DOCUMENT, NODE_ID, CREATION_ORDER } from "../internal-symbols.js";
 import { flushPendingElementInit } from "../pending-element-init.js";
 import { titleTextContent } from "../title-text.js";
 
@@ -59,7 +59,7 @@ export class HTMLMetaElement extends HTMLElement {
    */
   _processPragma(): void {
     if (this.isConnected) {
-      this._document._noteMetaElement();
+      this[NODE_DOCUMENT]._noteMetaElement();
     }
     const content = getAttributeOf(this, "content");
     if (
@@ -67,9 +67,9 @@ export class HTMLMetaElement extends HTMLElement {
       getAttributeOf(this, "http-equiv")?.toLowerCase() === "content-language" &&
       this.isConnected
     ) {
-      this._document._native.setContentLanguage(content);
+      this[NODE_DOCUMENT]._native.setContentLanguage(content);
       // Which elements :lang() matches changed, though the tree didn't.
-      this._document._bumpMutationVersion(true, false);
+      this[NODE_DOCUMENT]._bumpMutationVersion(true, false);
     }
   }
 
@@ -112,7 +112,7 @@ export class HTMLTitleElement extends HTMLElement {
 
 export class HTMLLinkElement extends HTMLElement {
   /** When the wrapper was made, which orders style sheets by owner (`activeSheets`). */
-  readonly _creationOrder = nextStyleOwnerOrder();
+  readonly [CREATION_ORDER] = nextStyleOwnerOrder();
   declare onerror: ((event: Event) => unknown) | null;
   declare onload: ((event: Event) => unknown) | null;
 
@@ -248,7 +248,7 @@ export class HTMLLinkElement extends HTMLElement {
    * and whenever its sheet is read (the document's sheets are collected for styles).
    */
   _processStylesheet(): void {
-    const document = this._document;
+    const document = this[NODE_DOCUMENT];
     const version = document._mutationVersion();
     if (document._serial === this.#sheetCheckedIn && version === this.#sheetCheckedAt) {
       return;
@@ -317,7 +317,7 @@ export class HTMLLinkElement extends HTMLElement {
    * href.
    */
   #stylesheetSource(): string | null {
-    if (!this.isConnected || !this._document.defaultView) {
+    if (!this.isConnected || !this[NODE_DOCUMENT].defaultView) {
       return null;
     }
     const rel = getAttributeOf(this, "rel");
@@ -347,7 +347,7 @@ defineEventHandlerAttributes(HTMLLinkElement.prototype, ["error", "load"]);
 
 export class HTMLStyleElement extends HTMLElement {
   /** When the wrapper was made, which orders style sheets by owner (`activeSheets`). */
-  readonly _creationOrder = nextStyleOwnerOrder();
+  readonly [CREATION_ORDER] = nextStyleOwnerOrder();
   #sheet: CSSStyleSheet | null = null;
   #sheetStamp = -1;
   #sheetStore: NativeDocumentBinding | null = null;
@@ -402,8 +402,8 @@ export class HTMLStyleElement extends HTMLElement {
     // The text changes only with the element's children, so skip reading it
     // (all of a framework's stylesheet, often) after unrelated mutations.
     flushPendingElementInit(this);
-    const store = this._document._native;
-    const stamp = store.childrenStamp(this._id);
+    const store = this[NODE_DOCUMENT]._native;
+    const stamp = store.childrenStamp(this[NODE_ID]);
     if (this.#sheet === null || stamp !== this.#sheetStamp || store !== this.#sheetStore) {
       // The HTML Standard's "update a style block", which Chromium follows: a change to
       // the children replaces the sheet, even one that leaves the text as it was.
@@ -427,13 +427,13 @@ export class HTMLStyleElement extends HTMLElement {
       return;
     }
     // The text applies to the document now (the sheet is parsed when styles are read).
-    if (!this._document._mayAnimate) {
-      this._document._noteAnimationText(text ?? this.textContent);
+    if (!this[NODE_DOCUMENT]._mayAnimate) {
+      this[NODE_DOCUMENT]._noteAnimationText(text ?? this.textContent);
     }
     if (this.#loadQueued) {
       return;
     }
-    const window = this._document.defaultView;
+    const window = this[NODE_DOCUMENT].defaultView;
     if (!window) {
       return;
     }

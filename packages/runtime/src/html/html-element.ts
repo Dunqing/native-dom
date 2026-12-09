@@ -168,6 +168,7 @@ import {
 } from "./form-controls.js";
 import type { Document } from "../dom/document.js";
 import { Element, focusWithOptions } from "../dom/element.js";
+import { NODE_DOCUMENT, NODE_ID } from "../internal-symbols.js";
 
 /** Element.autocapitalize's own state for an attribute value: "" when missing or empty. */
 function autocapitalizeState(value: string | null): string {
@@ -845,7 +846,7 @@ export class HTMLElement extends Element {
   set selected(value: boolean) {
     const selected = Boolean(value);
     setSelectorFormState(this, "selected", selected);
-    if (this._document._ownsWrapper(this) && this.localName === "option") {
+    if (this[NODE_DOCUMENT]._ownsWrapper(this) && this.localName === "option") {
       syncOwnerSelectAfterOptionSelected(this, selected);
     }
   }
@@ -892,8 +893,8 @@ export class HTMLElement extends Element {
     }
     // The list of options depends on the tree only: selectedness changes keep it.
     const list = new HTMLCollection(
-      this._document,
-      () => this._document._native.optionElementIds(this._id),
+      this[NODE_DOCUMENT],
+      () => this[NODE_DOCUMENT]._native.optionElementIds(this[NODE_ID]),
       undefined,
       { setIndex: (index, value) => setOptionAtIndex(this, index, value), treeOnly: true }
     ) as HTMLCollection<HTMLElement> & { selectedIndex: number };
@@ -943,7 +944,7 @@ export class HTMLElement extends Element {
     let list = selectedOptionsLists.get(this);
     if (!list) {
       list = new HTMLCollection(
-        this._document,
+        this[NODE_DOCUMENT],
         () => {
           const options = optionElementsFor(this);
           const selected = hasAttributeOf(this, "multiple")
@@ -1223,7 +1224,7 @@ export class HTMLElement extends Element {
     if (!isFormAssociatedElement(this)) {
       return null;
     }
-    const mutationVersion = this._document._mutationVersion();
+    const mutationVersion = this[NODE_DOCUMENT]._mutationVersion();
     if (this.#formOwnerCacheVersion === mutationVersion) {
       return this.#formOwnerCache;
     }
@@ -1233,13 +1234,13 @@ export class HTMLElement extends Element {
     // form attribute takes the form with that ID (none for an empty one);
     // any other takes its nearest ancestor form.
     if (formId !== null && this.isConnected) {
-      const candidate = formId === "" ? null : this._document.getElementById(formId);
+      const candidate = formId === "" ? null : this[NODE_DOCUMENT].getElementById(formId);
       form = candidate instanceof HTMLElement && candidate.localName === "form" ? candidate : null;
     } else {
       // The form the parser associated the control with (`<table><form><tr><td><input>`),
       // while that holds, or else the nearest form ancestor.
-      const formNode = this._document._native.formOwnerWithoutFormAttribute(this._id);
-      const candidate = formNode == null ? null : this._document._wrap(formNode);
+      const formNode = this[NODE_DOCUMENT]._native.formOwnerWithoutFormAttribute(this[NODE_ID]);
+      const candidate = formNode == null ? null : this[NODE_DOCUMENT]._wrap(formNode);
       form = candidate instanceof HTMLElement ? candidate : null;
     }
     this.#formOwnerCache = form;
@@ -1260,8 +1261,8 @@ export class HTMLElement extends Element {
       "elements",
       () =>
         new HTMLCollection<HTMLElement>(
-          this._document,
-          () => this._document._formControlIds(this._id),
+          this[NODE_DOCUMENT],
+          () => this[NODE_DOCUMENT]._formControlIds(this[NODE_ID]),
           undefined,
           { namedItemMode: "radio", owner: this }
         )
@@ -1273,8 +1274,8 @@ export class HTMLElement extends Element {
       return null;
     }
     flushPendingElementInit(this);
-    const id = this._document._native.labelControlId(this._id);
-    const control = id == null ? null : this._document._wrap(id);
+    const id = this[NODE_DOCUMENT]._native.labelControlId(this[NODE_ID]);
+    const control = id == null ? null : this[NODE_DOCUMENT]._wrap(id);
     return control instanceof Element && isLabelableElement(control) ? control : null;
   }
 
@@ -1290,8 +1291,11 @@ export class HTMLElement extends Element {
       return cached as NativeNodeList<HTMLElement>;
     }
     const list = new NativeNodeList<HTMLElement>(
-      this._document,
-      () => (isLabelableElement(this) ? this._document._native.labelIdsForControl(this._id) : []),
+      this[NODE_DOCUMENT],
+      () =>
+        isLabelableElement(this)
+          ? this[NODE_DOCUMENT]._native.labelIdsForControl(this[NODE_ID])
+          : [],
       undefined,
       { namedItemMode: "none" }
     );

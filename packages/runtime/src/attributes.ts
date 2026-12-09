@@ -7,6 +7,7 @@ import {
 import { elementAttributeNodes } from "./attribute-nodes.js";
 import { DOMException } from "./errors.js";
 import type { Element } from "./index.js";
+import { NODE_DOCUMENT } from "./internal-symbols.js";
 
 // oxlint-disable-next-line prefer-const
 let domStringMapHandler: ProxyHandler<DOMStringMap>;
@@ -306,7 +307,7 @@ interface OwnerDocument {
 }
 
 function ownerDocument(element: Element): OwnerDocument {
-  return (element as unknown as { readonly _document: OwnerDocument })._document;
+  return (element as unknown as { readonly [NODE_DOCUMENT]: OwnerDocument })[NODE_DOCUMENT];
 }
 
 /**

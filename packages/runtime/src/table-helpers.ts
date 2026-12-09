@@ -2,6 +2,7 @@ import { cachedCollection, HTMLCollection } from "./collections.js";
 import { DOMException } from "./errors.js";
 import type { Document, Element } from "./index.js";
 import type { NodeId } from "./node-id.js";
+import { NODE_DOCUMENT } from "./internal-symbols.js";
 
 const HTML_NAMESPACE = "http://www.w3.org/1999/xhtml";
 
@@ -13,7 +14,7 @@ const HTML_NAMESPACE = "http://www.w3.org/1999/xhtml";
  */
 /** An element's document, which `Node` keeps protected; adoption changes it. */
 function ownerDocument(element: Element): Document {
-  return (element as unknown as { readonly _document: Document })._document;
+  return (element as unknown as { readonly [NODE_DOCUMENT]: Document })[NODE_DOCUMENT];
 }
 
 export function tablePartCollection<T extends Element>(

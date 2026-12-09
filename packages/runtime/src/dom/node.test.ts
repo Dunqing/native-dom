@@ -4,8 +4,10 @@ import {
   DocumentFragment,
   Element,
   HTMLElement,
+  HTMLMediaElement,
   HTMLTableElement,
   HTMLTemplateElement,
+  HTMLTrackElement,
   Text,
   Window
 } from "../index.js";
@@ -54,6 +56,49 @@ it("identifies wrappers as DOM host objects", () => {
   expect(Object.prototype.toString.call(window.document.body)).toBe("[object HTMLBodyElement]");
   expect(Object.prototype.toString.call(window.document)).toBe("[object Document]");
   expect(Object.prototype.toString.call(window)).toBe("[object Window]");
+});
+
+it("keeps internal fields out of own enumerable keys, as Chromium does", () => {
+  const window = new Window();
+  const { document } = window;
+  document.body.innerHTML =
+    '<div id="a">t<!--c--><style></style><link rel="stylesheet"><svg><style></style></svg></div>';
+  const div = document.getElementById("a")!;
+  const host = document.createElement("span");
+  host.setAttribute("title", "pending");
+  const shadow = document.createElement("section").attachShadow({ mode: "open" });
+  const nodes = [
+    div,
+    host,
+    shadow,
+    document.documentElement,
+    document.createDocumentFragment(),
+    document.implementation.createDocumentType("html", "", ""),
+    ...div.childNodes,
+    div.querySelector("svg style")!,
+    document.createElement("video"),
+    document.createElement("audio"),
+    document.createElement("track")
+  ];
+
+  // Chromium: a document's only own member is the [LegacyUnforgeable] location.
+  for (const doc of [
+    document,
+    document.implementation.createHTMLDocument("t"),
+    new window.DOMParser().parseFromString("<a/>", "application/xml")
+  ]) {
+    expect(Object.keys(doc)).toEqual(["location"]);
+  }
+  for (const node of nodes) {
+    expect(Object.keys(node)).toEqual([]);
+  }
+  // A JSON.stringify over a tree used to reach the document and its cycles.
+  expect(JSON.stringify(div)).toBe("{}");
+  expect(JSON.stringify({ node: div, parent: div.parentNode })).toBe('{"node":{},"parent":{}}');
+  expect(document.defaultView).toBe(window);
+  expect(new Proxy(document, {}).defaultView).toBe(window);
+  expect((document.createElement("video") as HTMLMediaElement).HAVE_ENOUGH_DATA).toBe(4);
+  expect((document.createElement("track") as HTMLTrackElement).ERROR).toBe(3);
 });
 
 it("supports structural child and sibling APIs", () => {

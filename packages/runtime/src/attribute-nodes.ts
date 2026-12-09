@@ -1,6 +1,7 @@
 import { getAttributeOf } from "./attribute-access.js";
 import { DOMException } from "./errors.js";
 import type { Document, Element } from "./index.js";
+import { NODE_DOCUMENT, PENDING_INIT } from "./internal-symbols.js";
 
 const HTML_NAMESPACE = "http://www.w3.org/1999/xhtml";
 const SVG_NAMESPACE = "http://www.w3.org/2000/svg";
@@ -576,7 +577,7 @@ export class NamedNodeMap {
     this.#filledVersion = filled._mutationVersion();
     this.#filledNodesVersion = attributeNodesVersion;
     this.#fill(attributes);
-    this.#filledNamesKey = owner._pendingInit === null ? namesKeyOf(this.#items) : null;
+    this.#filledNamesKey = owner[PENDING_INIT] === null ? namesKeyOf(this.#items) : null;
   }
 
   #fill(attributes: Iterable<Attr>): void {
@@ -766,7 +767,7 @@ interface OwnerDocumentVersion {
 
 /** An element's document, which `Node` keeps protected; adoption changes it. */
 function ownerDocumentVersion(element: Element): OwnerDocumentVersion {
-  return (element as unknown as { readonly _document: OwnerDocumentVersion })._document;
+  return (element as unknown as { readonly [NODE_DOCUMENT]: OwnerDocumentVersion })[NODE_DOCUMENT];
 }
 
 /** Whether `property` is an array index: a canonical non-negative integer. */

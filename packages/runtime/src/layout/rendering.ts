@@ -22,7 +22,7 @@ import {
   setSheetsParseMediaSettings
 } from "../css/css-namespace.js";
 import { createRequire } from "node:module";
-import { happyDOMApiOf } from "../internal-symbols.js";
+import { happyDOMApiOf, CREATION_ORDER } from "../internal-symbols.js";
 import {
   controlStateFlags,
   enableStyloControlTracking,
@@ -418,7 +418,7 @@ function activeSheets(
       let first = Infinity;
       for (const sheet of owned) {
         const id =
-          (sheet.ownerNode as unknown as { _creationOrder?: number } | null)?._creationOrder ??
+          (sheet.ownerNode as unknown as { [CREATION_ORDER]?: number } | null)?.[CREATION_ORDER] ??
           Infinity;
         if (sheet.title !== null && !sheet._isAlternate() && (preferred === null || id < first)) {
           preferred = sheet.title;

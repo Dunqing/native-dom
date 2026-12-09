@@ -18,6 +18,7 @@ import type { Document } from "../dom/document.js";
 import type { NodeId } from "../node-id.js";
 import type { Element } from "../dom/element.js";
 import type { HTMLImageElement } from "./embedded.js";
+import { NODE_ID } from "../internal-symbols.js";
 
 const unavailable = 0;
 const completelyAvailable = 1;
@@ -64,7 +65,7 @@ function browsingContextDocument(element: Element): Document | null {
   return document !== null &&
     document.defaultView !== null &&
     !document._withoutBrowsingContext &&
-    !document._native.isInTemplateContents((element as unknown as { _id: NodeId })._id)
+    !document._native.isInTemplateContents((element as unknown as { [NODE_ID]: NodeId })[NODE_ID])
     ? document
     : null;
 }

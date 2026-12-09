@@ -15,6 +15,7 @@ import {
 } from "./index.js";
 import type { NodeId } from "./node-id.js";
 import { FileList } from "./platform/platform.js";
+import { NODE_DOCUMENT } from "./internal-symbols.js";
 
 const elementIsValueSymbol = Symbol.for("isValue");
 
@@ -86,7 +87,7 @@ export function copyCloneState(
 }
 
 function documentOf(node: Node): Document {
-  return (node as unknown as { _document: Document })._document;
+  return (node as unknown as { [NODE_DOCUMENT]: Document })[NODE_DOCUMENT];
 }
 
 function copyNodeCloneState(source: Node, clone: Node): void {

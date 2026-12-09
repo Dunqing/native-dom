@@ -938,7 +938,8 @@ function populateWindowGlobals(
     // Code reads the window as document.defaultView; give it the global.
     defineProperty(document, "defaultView", {
       get: () => global,
-      enumerable: true,
+      // Not enumerable, as Chromium's document has no own members but `location`.
+      enumerable: false,
       configurable: true
     });
   }
