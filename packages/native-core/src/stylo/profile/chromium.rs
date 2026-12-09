@@ -780,8 +780,10 @@ pub(in crate::stylo) fn chromium_transform_arguments(
     let mut index = 0;
     let mut at = 0;
     while let Some(open) = stylo[at..].find('(').map(|i| at + i) {
-        let name_start = stylo[..open]
-            .rfind(|c: char| !(c.is_ascii_alphanumeric() || c == '-'))
+        // Bytes, not chars: `+ 1` past a non-ASCII char would land inside it.
+        let name_start = stylo.as_bytes()[..open]
+            .iter()
+            .rposition(|b| !(b.is_ascii_alphanumeric() || *b == b'-'))
             .map_or(0, |i| i + 1);
         let name = &stylo[name_start..open];
         // The `)` that closes it.

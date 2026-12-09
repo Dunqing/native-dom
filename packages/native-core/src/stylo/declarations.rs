@@ -1592,6 +1592,17 @@ mod tests {
     }
 
     #[test]
+    fn keeps_two_argument_transforms_next_to_non_ascii_text() {
+        // With `var()` the value stays as written, so a non-ASCII character can end the
+        // text before a function's `(`.
+        let block = parsed("transform: translate(1px, 0) var(--a) é(1)");
+        assert_eq!(
+            block.property_value("transform"),
+            "translate(1px, 0) var(--a) é(1)"
+        );
+    }
+
+    #[test]
     fn keeps_quoted_family_names_that_read_as_keywords() {
         let block = parsed("font-family: 'sans-serif', 'Arial', 'inherit', 'emoji'");
         assert_eq!(
