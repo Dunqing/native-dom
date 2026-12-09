@@ -1,0 +1,21 @@
+{
+  "id": "t504",
+  "title": "/simplify the whole repo: runtime top-level: forms, attributes, ranges and collections",
+  "depends_on": [
+    "t496"
+  ],
+  "files": [
+    "packages/runtime/src/{range,html-interaction,forms,input-values,select-options,html-state,collections,attributes,attribute-nodes,idl-reflection,numeric-elements,aria-element-references,element-names,character-data-utils,table-helpers,html-helpers,media-helpers,query-results,selector-cache,traversal,dom-utils}.ts"
+  ],
+  "brief": "User request 2026-12-09 ~06:55, quoted: \"Do a /simplify  in session\" then, asked for the scope, \"The whole repo\". Split by area; this task: runtime top-level: forms, attributes, ranges and collections. Run the /simplify skill (review for reuse, simplification, efficiency and altitude cleanups, then apply the fixes) over the files below as they are on current main, not only a diff: read them, find duplicated helpers, dead code, needless indirection, copy-pasted branches, over-general abstractions and obvious inefficiencies, and apply the cleanups. Behavior-preserving only: no behavior change, no API change, no change to Chromium-matching semantics; keep Chromium labels (AGENTS.md 'Browser behavior') and the rules in docs/design/performance.md (hot paths, no super member reads in element-interface methods (t478), flat key tables (t443), symbol-keyed node internals (t489)). If a cleanup would change behavior, or a bug turns up, don't fix it here: list it in your result as a follow-up. Keep each commit focused (one kind of cleanup per commit, by topic). Checks: the full gate per AGENTS.md (plus the native-core-layout and native-core-package jobs for native-core files); the screen (pnpm --filter @native-dom/bench screen) before/after for runtime or native-core hot-path files, with no allocation or retained-bytes regression; WPT not needed (behavior-preserving, AGENTS.md); happy-dom upstream for runtime DOM files as a behavior check. /code-review medium on your diff before landing. Report lines removed/added per area and anything you deliberately left. One coherent area per worker; past ~350k context, push and write status failed with wip_branch and a handoff. Land on main yourself; commit as Dunqing. ",
+  "model": "claude-opus-5-5",
+  "effort": "high",
+  "review_task": null,
+  "status": "todo",
+  "session": null,
+  "attempts": 0,
+  "wip_branch": null,
+  "approval": null,
+  "blocked_by": null,
+  "archived": false
+}
