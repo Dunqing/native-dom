@@ -7137,7 +7137,7 @@
   "dom/events/event-global-is-still-set-when-coercing-beforeunload-result.html": {
     "pass": [],
     "fail": [
-      "(harness)"
+      "window.event is still set when 'beforeunload' result is coerced to string"
     ]
   },
   "dom/events/event-global-is-still-set-when-reporting-exception-onerror.html": {
@@ -7231,13 +7231,13 @@
   "dom/events/EventListener-incumbent-global-1.sub.html": {
     "pass": [],
     "fail": [
-      "Check the incumbent global EventListeners  are called with"
+      "(harness)"
     ]
   },
   "dom/events/EventListener-incumbent-global-2.sub.html": {
     "pass": [],
     "fail": [
-      "Check the incumbent global EventListeners  are called with"
+      "(harness)"
     ]
   },
   "dom/events/EventListener-invoke-legacy.html": 6,
