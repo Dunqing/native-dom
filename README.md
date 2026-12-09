@@ -66,8 +66,10 @@ pnpm exec vitest run
 ```
 
 Testing Library, Vue Test Utils and the framework adapters work as they do under
-jsdom. Moving an existing suite? The [migration guide](docs/migration.md) lists what
-changes coming from jsdom, happy-dom or browser mode, with the fix for each.
+jsdom. Moving an existing suite? The [migration guide](docs/migration.md) starts with five
+steps and lists what changes coming from jsdom, happy-dom or browser mode, with the fix
+for each. A coding agent doing the migration should read
+[`docs/agents.md`](docs/agents.md); [`llms.txt`](llms.txt) lists the docs for LLM tools.
 
 ### Browser mode
 
@@ -357,8 +359,11 @@ style engine doesn't support.
 
 ## Documentation
 
-- [Migration guide](docs/migration.md): differences from jsdom, happy-dom and browser
-  mode, notes per library, errors for unsupported APIs.
+- [Migration guide](docs/migration.md): five steps, then the differences from jsdom,
+  happy-dom and browser mode, notes per library, errors for unsupported APIs.
+- [Migration guide for coding agents](docs/agents.md): the commands, a table from failure
+  messages to fixes, and what not to change. [`llms.txt`](llms.txt) indexes the docs for
+  LLM tools.
 - [Options and environment variables](docs/options.md).
 - [Design decisions](docs/design/): browser behavior, performance rules, the public API
   and the engine internals.

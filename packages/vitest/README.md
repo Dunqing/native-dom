@@ -3,7 +3,7 @@
 The Vitest 5 environment for [native-dom](https://github.com/Dunqing/native-dom), its
 config plugin, and browser mode in Node ([Browser mode](#browser-mode)).
 
-Moving a suite from jsdom, happy-dom or browser mode? See the [migration guide](https://github.com/Dunqing/native-dom/blob/main/docs/migration.md).
+Moving a suite from jsdom, happy-dom or browser mode? See the [migration guide](https://github.com/Dunqing/native-dom/blob/main/docs/migration.md); coding agents, the [agent guide](https://github.com/Dunqing/native-dom/blob/main/docs/agents.md).
 
 ## Usage
 

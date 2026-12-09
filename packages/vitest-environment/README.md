@@ -5,7 +5,7 @@ environment name by loading a package named `vitest-environment-${name}`; this o
 re-exports the environment of [`@native-dom/vitest`](https://www.npmjs.com/package/@native-dom/vitest),
 which has the documentation.
 
-Moving a suite from jsdom, happy-dom or browser mode? See the [migration guide](https://github.com/Dunqing/native-dom/blob/main/docs/migration.md).
+Moving a suite from jsdom, happy-dom or browser mode? See the [migration guide](https://github.com/Dunqing/native-dom/blob/main/docs/migration.md); coding agents, the [agent guide](https://github.com/Dunqing/native-dom/blob/main/docs/agents.md).
 
 ## Usage
 

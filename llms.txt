@@ -1,0 +1,24 @@
+# native-dom
+
+> A DOM for Vitest and Jest tests, with the tree, parser, selectors and styles in Rust. It replaces jsdom or happy-dom as the test environment and runs Vitest browser-mode tests in Node without a browser. Where browsers, jsdom and happy-dom disagree, it does what Chromium does.
+
+Pre-release: Vitest 5 and Jest 30 only, on Node ^22.12.0 || ^24.0.0 || >=26.0.0; until 0.0.11 is released, packages install from npm's `next` tag. A test that fails after switching usually relied on behavior Chromium doesn't have, and the fix is in the test; a difference from Chromium is a native-dom bug to report, not to work around.
+
+## Docs
+
+- [Migration guide for coding agents](https://github.com/Dunqing/native-dom/blob/main/docs/agents.md): commands, a table from failure messages to fixes, how to report a gap, what not to do
+- [Migration guide](https://github.com/Dunqing/native-dom/blob/main/docs/migration.md): five steps, then each difference from jsdom, happy-dom and Vitest browser mode with its fix (stable `#fix-…` anchors), notes per library, errors for unsupported APIs
+- [Options and environment variables](https://github.com/Dunqing/native-dom/blob/main/docs/options.md): every option of the environments, `nativeDom()`, `register()` and `new Window()`
+- [README](https://github.com/Dunqing/native-dom/blob/main/README.md): install, configuration, layout, benchmarks, what isn't supported
+
+## Packages
+
+- [@native-dom/vitest](https://github.com/Dunqing/native-dom/blob/main/packages/vitest/README.md): the Vitest environment, the `nativeDom()` plugin, reused workers and browser mode (`@native-dom/vitest/browser`)
+- [vitest-environment-native-dom](https://github.com/Dunqing/native-dom/blob/main/packages/vitest-environment/README.md): the package Vitest loads for `environment: "native-dom"`
+- [@native-dom/jest-environment](https://github.com/Dunqing/native-dom/blob/main/packages/jest-environment/README.md): the Jest environment
+- [@native-dom/runtime](https://github.com/Dunqing/native-dom/blob/main/packages/runtime/README.md): `Window` and `register()` outside a test runner
+
+## Optional
+
+- [Design decisions](https://github.com/Dunqing/native-dom/tree/main/docs/design): why each default and deviation from Chromium is what it is (`defaults.md`), editing, CSS gaps in the style engine (`stylo-servo-gaps.md`)
+- [Contributing](https://github.com/Dunqing/native-dom/blob/main/docs/contributing.md): building and testing native-dom itself

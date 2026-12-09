@@ -10,6 +10,10 @@ per library.
 Each fix has its own heading, so a link to it stays stable: `#fix-…` anchors are referred
 to from tooling and issue reports. Rename one only together with its references.
 
+Migrating with a coding agent? Point it at [`docs/agents.md`](agents.md), which has the
+same steps as commands and a table from failure messages to the fixes below.
+
+- [Migrate in five steps](#migrate-in-five-steps)
 - [From jsdom](#from-jsdom)
 - [From happy-dom](#from-happy-dom)
 - [From Vitest browser mode](#from-vitest-browser-mode)
@@ -23,21 +27,60 @@ to from tooling and issue reports. Rename one only together with its references.
 
 Every option and environment variable is listed in [`docs/options.md`](options.md).
 
-Switching the environment is one line:
+## Migrate in five steps
 
-```ts
-// vitest.config.ts, with vitest-environment-native-dom installed
-export default defineConfig({
-  test: { environment: "native-dom" }
-});
-```
+1. **Install.** Only Vitest 5 and Jest 30 are supported; upgrade an older Vitest first.
+   Until 0.0.11 is released, the packages are on the `next` tag:
 
-```js
-// jest.config.js, with @native-dom/jest-environment installed
-export default { testEnvironment: "@native-dom/jest-environment" };
-```
+   ```sh
+   pnpm add -D @native-dom/vitest@next vitest-environment-native-dom@next  # Vitest
+   pnpm add -D @native-dom/jest-environment@next                           # Jest
+   pnpm add -D @native-dom/vitest@next @vitest/browser-playwright          # Vitest browser mode
+   ```
 
-Only Vitest 5 is supported.
+2. **Switch the environment.** One line in the config:
+
+   ```ts
+   // vitest.config.ts
+   export default defineConfig({
+     test: { environment: "native-dom" }
+   });
+   ```
+
+   ```js
+   // jest.config.js
+   export default { testEnvironment: "@native-dom/jest-environment" };
+   ```
+
+   For browser mode, add `nativeDomBrowser()` to the browser project's `plugins` and keep
+   its `browser` config ([From Vitest browser mode](#from-vitest-browser-mode)). Keep
+   options such as `layout` at their defaults for the first run.
+
+3. **Run the suite, and compare.** Only the failures that the old environment didn't have
+   count. Run the suite once before step 2 and keep the result, or, when every project used
+   the same environment, rerun it with Vitest's `--environment` flag, which overrides the
+   environment of every project without editing the config:
+
+   ```sh
+   pnpm exec vitest run                          # native-dom
+   pnpm exec vitest run --environment=happy-dom  # or jsdom: the old environment
+   ```
+
+4. **Match each new failure to a fix.** Most are Chromium behavior the old environment
+   lacked. The `Fix:` sections below are grouped by where you come from
+   ([jsdom](#from-jsdom), [happy-dom](#from-happy-dom),
+   [browser mode](#from-vitest-browser-mode)), [Notes per library](#notes-per-library)
+   lists what real suites of popular libraries hit, and an error from native-dom itself
+   links to [Errors for unsupported APIs](#errors-for-unsupported-apis). The
+   [failure table in `docs/agents.md`](agents.md#classify-each-failure) goes from a
+   failure's message to its section.
+
+5. **Change the test, or report a native-dom gap.** When Chromium does what native-dom
+   does, change the test as the section says. When native-dom differs from Chromium, or
+   throws for something Chromium supports, that is a native-dom bug: open an
+   [issue](https://github.com/Dunqing/native-dom/issues) with a minimal test, and keep
+   the file on its old environment meanwhile ([per-file environment](#fix-per-file-environment);
+   in browser mode, a [Chromium project](#fix-split-by-file-name)).
 
 ## From jsdom
 
@@ -179,6 +222,18 @@ tests do). For code that also runs in a browser, use
 which works in both. Until one is assigned, `navigator` has no own properties, as in
 Chromium: its attributes are accessors on `Navigator.prototype`.
 
+### Assigning read-only members in tests
+
+The Vitest and Jest environments, browser mode included, let a test assign a few members
+that Chromium makes read-only and that real suites mock by assignment: `document.fonts`,
+`document.fullscreenElement` and an `InputEvent`'s `dataTransfer`. The assignment defines
+the value on the object assigned to; other objects keep native-dom's value. They also make
+`CanvasRenderingContext2D` constructible, so `vitest-canvas-mock` and `jest-canvas-mock`
+load. In Chromium each of these throws in strict code. Other read-only members still throw,
+and `register()` and windows made outside the test environments keep Chromium's behavior.
+The list and the reasons:
+[`docs/design/defaults.md`](design/defaults.md#test-assignments-to-read-only-members).
+
 ### Fix: ResizeObserver and IntersectionObserver deliver
 
 `ResizeObserver` and `IntersectionObserver` exist and deliver an initial observation, as
@@ -205,13 +260,22 @@ Chromium. Code that checks for it takes its animated path; tests that expect it 
 
 ### Fix: document.execCommand exists
 
-`document.execCommand()` exists. It runs `insertText`, `delete`, `forwardDelete`, `undo`,
-`redo` and `selectAll` (see [Editing](#editing-and-keyboard-events-follow-chromium));
-every other command, `copy` included, returns `false`, as Chromium does when a command
-can't run. `queryCommandSupported()` gives Chromium's answers (`true` for `copy` and
-`bold`, `false` for `paste` and unknown commands), so copy helpers that check it call
-`execCommand("copy")`, get `false` and take their fallback: mock `navigator.clipboard` or
-`document.execCommand` to assert on what was copied.
+`document.execCommand()` exists and edits as Chromium 158 does
+([Editing](design/editing.md)): text edits (`insertText`, `delete`, `forwardDelete`,
+`insertParagraph`, `insertLineBreak`, `insertHTML`) in the focused text control or
+editing host; `bold`, `italic`, `underline`, `strikeThrough`, `createLink`, `unlink`,
+`formatBlock`, the list commands, `indent` and `outdent` in an editing host; `undo`,
+`redo`, `selectAll`, and `copy` and `cut`. Other commands (`paste`, `removeFormat`, …)
+return `false`. `queryCommandSupported()` gives Chromium's answers (`true` for `copy` and
+`bold`, `false` for `paste` and unknown commands). jsdom has no `execCommand`, so code
+that checks for it takes another path there.
+
+`copy` with a selection fires the `copy` event, writes the selected text to the window's
+clipboard and returns `true`; with nothing selected it returns `false`. Copy helpers that
+select text and call `execCommand("copy")` therefore succeed: read what was copied with
+`await navigator.clipboard.readText()`, or mock `document.execCommand` to assert on the
+call. The copy goes to the window's own clipboard, which stands for the system's, so a
+mock assigned to `navigator.clipboard` doesn't see it.
 
 ### Fix: window.event
 
@@ -339,9 +403,8 @@ needs browser mode, or `dialog.requestClose()` / `hidePopover()`.
 ### Editing and keyboard events follow Chromium
 
 Text edits behave as in Chromium 158 (see [Editing](design/editing.md)):
-`document.execCommand()` runs `insertText`, `delete`, `forwardDelete`, `undo`, `redo` and
-`selectAll` in the focused text control or contenteditable and returns `true`, with an
-undo history of the user's edits; a
+`document.execCommand()` runs the editing commands listed under
+[execCommand](#fix-documentexeccommand-exists), with an undo history of the user's edits; a
 `KeyboardEvent`'s `which` is its `keyCode` and a `MouseEvent`'s is its `button` plus one,
 whatever the init passes (jsdom and happy-dom honour an init's `which`); and
 `form.requestSubmit()` without a submitter fires `submit` with a null `submitter`. In browser mode, keys are Playwright's: `userEvent.keyboard('A')` has `keyCode`

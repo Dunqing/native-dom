@@ -8,7 +8,7 @@ For tests, use the environment packages, `@native-dom/vitest` or
 `@native-dom/jest-environment`, which create a window per test file. Use this package
 directly for a window outside a test runner, or for `./register`.
 
-Moving a suite from jsdom, happy-dom or browser mode? See the [migration guide](https://github.com/Dunqing/native-dom/blob/main/docs/migration.md).
+Moving a suite from jsdom, happy-dom or browser mode? See the [migration guide](https://github.com/Dunqing/native-dom/blob/main/docs/migration.md); coding agents, the [agent guide](https://github.com/Dunqing/native-dom/blob/main/docs/agents.md).
 
 ## Usage
 
