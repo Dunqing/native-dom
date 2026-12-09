@@ -1015,3 +1015,4 @@
 - 2026-12-09 t513 landed cc769b6 (HTML insertion steps for every inserted element on every insertion and parse path; one shared routine replaces 8 copies; +112 WPT subtests in its A/B folders). Pass counts to be recorded by t520's full WPT run.
 - 2026-12-09 t525 landed fd13bb8 (details toggles only from its main summary; option sync only for its own select), Chromium-checked. 4 parsing differences confirmed, below the real-project bar -> backlog.
 - 2026-12-09 t526 landed 00b3f37 (relayout on option label changes; list-box width from option labels). contenteditable item not a bug (Chromium also stale). Umbraco.UI rtl symbol-expand failure on main -> t535.
+- 2026-12-09 t528 landed 67f9ceb (form.action/formAction/anchor URL parts and input.src resolve against <base>; empty href gives the base URL; empty-Text-node and cross-document cache fixes). Rare items to backlog.
