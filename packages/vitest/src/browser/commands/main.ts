@@ -12,7 +12,6 @@
 // stack and own properties, and other values become what JSON makes of them.
 // Unlike flatted, JSON refuses cyclic values. A command's error reaches the
 // test as an Error with the command's error name and message.
-import { randomUUID } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";
 import { createConnection, createServer, type Server, type Socket } from "node:net";
 import { tmpdir } from "node:os";
@@ -169,9 +168,16 @@ export function serveMainCommands(
   };
 }
 
+// node:crypto on first use: a browser-mode worker imports this module whether or not its
+// tests run a command, and loading node:crypto there took about 1.4 ms per test file.
+function randomUUID(): string {
+  return process.getBuiltinModule("node:crypto").randomUUID();
+}
+
 /** A worker's connection to the main process's commands. */
 export function connectMainCommands(info: MainCommandsInfo) {
-  const sessionId = randomUUID();
+  // One per worker, made by its first call.
+  let sessionId: string | undefined;
   const pending = new Map<
     number,
     { resolve: (v: unknown) => void; reject: (e: unknown) => void; error: Error }
@@ -214,6 +220,7 @@ export function connectMainCommands(info: MainCommandsInfo) {
     has: (name: string) => info.names.includes(name),
     call(name: string, args: unknown[], testPath: string | undefined): Promise<unknown> {
       const id = nextId++;
+      sessionId ??= randomUUID();
       const line = encode({ id, name, testPath, sessionId, args });
       socket ??= connect();
       return new Promise((resolve, reject) => {
