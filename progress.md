@@ -1004,3 +1004,4 @@
 - 2026-12-09 t521 landed 0a2bc08 (removed-option checks and env switches dropped; timers is now an unknown option that throws, removed from WindowOptions and options.md).
 - 2026-12-09 t504 landed 088781b..ab7225f (/simplify runtime forms/attributes/ranges/collections, +275/-399; gate pass). Bugs -> t524 (token lists, reflection, StaticRange) and t525 (focus/forms parsing); perf ideas to backlog.
 - 2026-12-09 t498 landed ..0c0851d (/simplify native-core layout and parser; gate + native-core jobs pass). Possible layout bugs -> t526; cleanups/perf to backlog.
+- 2026-12-09 ecosystem session's packages/bench /simplify landed 7bf2186 (+172/-282, reports and guard verdicts unchanged). t520's wait on it is cleared.
