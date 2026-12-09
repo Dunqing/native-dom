@@ -1865,3 +1865,49 @@ fn import_node_from_copies_a_subtree_from_another_store() {
     assert_eq!(target.children(adopted_root).unwrap().len(), 1);
     assert_eq!(target.children(adopted).unwrap().len(), 2);
 }
+
+/// Releasing a free tail keeps each released index's generation: one slot reused many
+/// times (a counter re-rendered on every update) doesn't make every later slot start at
+/// its generation and retire after a few reuses, which made the arena grow by a whole list
+/// on every other render of it.
+#[test]
+fn a_hot_slot_does_not_age_the_slots_after_a_released_tail() {
+    let mut store = DocumentStore::new();
+    store.enable_node_freeing();
+    let body = store.body();
+    let counter = store.create_element("span");
+    let list = store.create_element("ul");
+    store.append_child(body, counter).unwrap();
+    store.append_child(body, list).unwrap();
+    // The counter's text slot reaches generation 121.
+    for i in 0..120 {
+        let text = store.create_text(i.to_string());
+        store.append_child(counter, text).unwrap();
+        store.remove_child(counter, text).unwrap();
+        store.reclaim_detached();
+    }
+    let mut lengths = Vec::new();
+    let mut first_ids = Vec::new();
+    for round in 0..30 {
+        for _ in 0..5_000 {
+            let item = store.create_element("li");
+            store.append_child(list, item).unwrap();
+            if round == 0 {
+                first_ids.push(item);
+            }
+        }
+        // Ids of freed nodes never name a new one.
+        if round > 0 {
+            assert!(first_ids.iter().all(|&id| store.node(id).is_err()));
+        }
+        store.clear_children(list).unwrap();
+        store.reclaim_detached();
+        lengths.push(store.arena_len());
+    }
+    // The hot slot itself retires once its generations run out and stays in the arena;
+    // no other slot does.
+    assert!(
+        lengths.iter().all(|&len| len <= lengths[0] + 1),
+        "{lengths:?}"
+    );
+}

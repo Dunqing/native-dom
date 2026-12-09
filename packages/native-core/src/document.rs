@@ -269,10 +269,9 @@ pub struct DocumentStore {
     wrapped_detached: Vec<NodeId>,
     reclaim_scratch: Vec<NodeId>,
     reclaim_keys: Vec<(u8, CompactString, NodeId)>,
-    /// The generation a slot appended to the arena starts at: 1, or above the generations
-    /// of the slots `release_free_tail` dropped, so ids of their old nodes never name a
-    /// new one.
-    new_slot_generation: u32,
+    /// The generations of the slots `release_free_tail` dropped, which slots appended at
+    /// their indexes continue from.
+    released_generations: lifetime::ReleasedGenerations,
     /// Scratch for class index updates: each token of the old and new values, as its
     /// range in its value and whether it is in the new one (`update_class_index`).
     class_tokens: Vec<attributes::ClassToken>,
@@ -430,7 +429,7 @@ impl DocumentStore {
             wrapped_detached: Vec::new(),
             reclaim_scratch: Vec::new(),
             reclaim_keys: Vec::new(),
-            new_slot_generation: 1,
+            released_generations: lifetime::ReleasedGenerations::default(),
             class_tokens: Vec::new(),
             node_freeing: FreeingSwitch(false),
         };
@@ -516,7 +515,7 @@ impl DocumentStore {
             wrapped_detached: Vec::new(),
             reclaim_scratch: Vec::new(),
             reclaim_keys: Vec::new(),
-            new_slot_generation: 1,
+            released_generations: lifetime::ReleasedGenerations::default(),
             class_tokens: Vec::new(),
             node_freeing: FreeingSwitch(false),
         };
@@ -595,6 +594,7 @@ impl DocumentStore {
         const PER_NODE_BEYOND_SLOT: usize = 64;
         self.nodes.capacity() * std::mem::size_of::<NodeSlot>()
             + self.nodes.len() * PER_NODE_BEYOND_SLOT
+            + self.released_generations.capacity()
             + self.string_bytes
     }
 
@@ -1450,8 +1450,9 @@ impl DocumentStore {
             return NodeId::new(index, slot.generation);
         }
         let index = self.nodes.len();
-        // Past a released tail, new slots start above the generations its ids used.
-        let generation = self.new_slot_generation;
+        // A slot appended where a released tail was continues the released slot's
+        // generations.
+        let generation = self.released_generations.take(index);
         let id = NodeId::new(index, generation);
         self.nodes.push(NodeSlot {
             generation,

@@ -104,10 +104,14 @@ of a slot (about 20 bytes per `innerHTML` replace of a 31-node component, from a
 2.9 KB). Slots past 2^24 - 1 use the
 wide form `generation * 2^32 + index`, aren't mirrored, and count as held.
 
-Dropping the arena's free tail loses those slots' generations, so slots appended after
-it start at the highest generation the dropped ones reached (`new_slot_generation`): an
-id of a freed node never names a new one. A retired slot, or one at generation 128,
-ends the tail, so appended slots keep Smi ids.
+Dropping the arena's free tail keeps each dropped slot's generation, a byte per index
+(`ReleasedGenerations`), so a slot appended at that index later continues from it: an id
+of a freed node never names a new one, and each index keeps the reuses it had left. The
+table goes once the arena grows past it. Starting every appended slot at the highest
+dropped generation instead made one hot slot (a counter's text node) age every later
+slot, so a list rendered again and again retired its slots after a few renders and grew
+the arena by the whole list. A retired slot, or one at generation 128, ends the tail, so
+appended slots keep Smi ids.
 
 ## Raw ids the runtime keeps (audit at ba1598c)
 

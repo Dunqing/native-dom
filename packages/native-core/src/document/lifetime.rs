@@ -28,6 +28,58 @@ const SWEEP_STRING_BYTES: usize = 4 * 1024 * 1024;
 /// shorter than this stays in the arena, so churn doesn't shrink and regrow them.
 const MIN_RELEASED_SLOTS: usize = 4096;
 
+// A released slot's generation is below MAX_SMI_GENERATION, so a byte holds it.
+const _: () = assert!(MAX_SMI_GENERATION <= u8::MAX as u32);
+
+/// The generations of the slots [`DocumentStore::release_free_tail`] dropped, by index from
+/// `start`, so a slot appended at one of those indexes continues from its old slot's
+/// generation: no id of a freed node names a new one, and each index keeps the reuses it
+/// had left. Entries below the arena's length are used up; the table is dropped once the
+/// arena grows past its end, and an index past it starts at generation 1.
+#[derive(Clone, Debug, Default)]
+pub(super) struct ReleasedGenerations {
+    start: usize,
+    generations: Vec<u8>,
+}
+
+impl ReleasedGenerations {
+    /// The generation for a slot appended at `index`, the arena's length.
+    pub(super) fn take(&mut self, index: usize) -> u32 {
+        let Some(offset) = index.checked_sub(self.start) else {
+            return 1;
+        };
+        let generation = self
+            .generations
+            .get(offset)
+            .map_or(1, |&generation| u32::from(generation));
+        if offset + 1 == self.generations.len() {
+            *self = Self::default();
+        }
+        generation
+    }
+
+    /// Records the slots dropped from index `start`, keeping the entries an earlier release
+    /// left past them.
+    fn release(&mut self, start: usize, dropped: &[super::NodeSlot]) {
+        let end = start + dropped.len();
+        let kept = if self.generations.is_empty() {
+            &[][..]
+        } else {
+            // The arena is at least `self.start` long, so `end` is too.
+            &self.generations[(end - self.start).min(self.generations.len())..]
+        };
+        let mut generations = Vec::with_capacity(dropped.len() + kept.len());
+        // Below MAX_SMI_GENERATION: a tail ends at a slot that reached it.
+        generations.extend(dropped.iter().map(|slot| slot.generation as u8));
+        generations.extend_from_slice(kept);
+        *self = Self { start, generations };
+    }
+
+    pub(super) fn capacity(&self) -> usize {
+        self.generations.capacity()
+    }
+}
+
 impl DocumentStore {
     /// Lets the store free removed subtrees. The runtime calls it once it can mark the
     /// nodes it holds (`held_chunk`); until then every node counts as held.
@@ -376,26 +428,24 @@ impl DocumentStore {
     }
 
     /// Drops the free slots at the end of the arena (a document emptied after it held a
-    /// large tree), so the arena gives their memory back. A dropped slot's generation is
-    /// lost, so slots appended later start above every generation the dropped ones
-    /// reached: no id of a freed node names a new one. A retired slot, or one past the Smi
-    /// generations, ends the tail, since new slots must keep Smi ids.
+    /// large tree), so the arena gives their memory back. Their generations stay in
+    /// [`ReleasedGenerations`], a byte each, so slots appended there later continue from
+    /// them. A retired slot, or one past the Smi generations, ends the tail, since new slots
+    /// must keep Smi ids.
     fn release_free_tail(&mut self) {
         let mut len = self.nodes.len();
-        let mut generation = self.new_slot_generation;
         while let Some(slot) = len.checked_sub(1).map(|last| &self.nodes[last]) {
             // A free slot's generation is the next one its ids would use; a retired slot's
             // is its last node's.
             if slot.node.is_some() || slot.generation >= MAX_SMI_GENERATION {
                 break;
             }
-            generation = generation.max(slot.generation);
             len -= 1;
         }
         if self.nodes.len() - len < MIN_RELEASED_SLOTS {
             return;
         }
-        self.new_slot_generation = generation;
+        self.released_generations.release(len, &self.nodes[len..]);
         self.nodes.truncate(len);
         self.nodes.shrink_to_fit();
         self.free_slots.retain(|&index| (index as usize) < len);
@@ -694,6 +744,32 @@ mod tests {
         store.append_child(card, span).unwrap();
         store.append_child(parent, card).unwrap();
         card
+    }
+
+    #[test]
+    fn a_shorter_release_keeps_the_generations_an_earlier_one_left() {
+        let slots = |generations: std::ops::Range<u32>| {
+            generations
+                .map(|generation| crate::document::NodeSlot {
+                    generation,
+                    node: None,
+                })
+                .collect::<Vec<_>>()
+        };
+        let mut released = ReleasedGenerations::default();
+        // Indexes 10..30 released at generations 10..30.
+        released.release(10, &slots(10..30));
+        // The arena grows back to 20, then 5..20 is released at generations 100..115.
+        for index in 10..20 {
+            assert_eq!(released.take(index), index as u32);
+        }
+        released.release(5, &slots(100..115));
+        let taken: Vec<u32> = (5..30).map(|index| released.take(index)).collect();
+        let expected: Vec<u32> = (100..115).chain(20..30).collect();
+        assert_eq!(taken, expected);
+        // Past its end, the table is gone and slots start at 1.
+        assert_eq!(released.capacity(), 0);
+        assert_eq!(released.take(30), 1);
     }
 
     #[test]
