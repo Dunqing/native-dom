@@ -1,0 +1,15 @@
+{
+  "task": "t541",
+  "attempt": 1,
+  "status": "done",
+  "sha": null,
+  "summary": "stopped at the user's decision; partial data on the wip branch (no timed run had started: main ab490b0's release layout binding was still building; only scripts and file lists were pushed)",
+  "recommendation": "None: per the user's decision the young-generation size stays the user's setting and nativeDomBrowser()'s default is unchanged.",
+  "follow_ups": [
+    "If the measurement is ever wanted for documentation, t541/scripts/chain.sh on the wip branch runs it as briefed (default, 4 MB, 8 MB, A/A on Vuetify's 51-file list, Umbraco.UI, base-ui-solid, Vuetify's whole project; gcprobe.cjs checks scavenge counts in warmup runs)."
+  ],
+  "gotchas": [
+    "No rsync in the container; the chain script copies with cp and gzips report JSON before committing."
+  ],
+  "wip_branch": "wip/perf-2-t541 (tip 68dc390: scripts, file lists, NOTES.md; no data). Can be deleted."
+}
