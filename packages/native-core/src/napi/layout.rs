@@ -162,6 +162,77 @@ impl NativeDocument {
         ))
     }
 
+    /// For `Selection.modify(..., "line")`: where the caret at (`node_id`, `offset`) is on
+    /// its line, as `[x, 1 if it starts the line else 0]`, with x relative to the initial
+    /// containing block. Empty when the caret is on no laid-out line; `null` when styles
+    /// were never pushed. `downstream` places a caret before a space that hangs at a line's
+    /// end at the next line's start (a range's start).
+    #[napi]
+    pub fn layout_caret_line(
+        &mut self,
+        node_id: i64,
+        offset: u32,
+        downstream: bool,
+        version: f64,
+    ) -> Result<Option<Vec<f64>>> {
+        let id = decode_node_id(node_id)?;
+        if !self.layout_flush(version) {
+            return Ok(None);
+        }
+        let (Some(engine), Some(styles)) = (self.layout.as_mut(), self.stylo.as_ref()) else {
+            return Ok(None);
+        };
+        Ok(Some(
+            engine
+                .caret_line(&self.store, styles, id, offset, downstream)
+                .map(|c| vec![c.x as f64, if c.line_start { 1.0 } else { 0.0 }])
+                .unwrap_or_default(),
+        ))
+    }
+
+    /// For `Selection.modify(..., "line")`: the caret position nearest `x` (NaN: the
+    /// caret's own x) on the line after (`forward`) or before the one with the caret at
+    /// (`node_id`, `offset`), as `[node id, offset, x, 0, 0]`, or when there is no such line
+    /// `[0, 0, x, node id, offset]` with the start (or end) of the caret's own line, or
+    /// `[0, 0, x, 0, 0]`. Empty when the caret is on no laid-out line; `null` when styles were never
+    /// pushed. Nothing is kept: the caret's inline formatting context is rebuilt and broken
+    /// into lines again for each call.
+    #[napi]
+    pub fn layout_line_move(
+        &mut self,
+        node_id: i64,
+        offset: u32,
+        forward: bool,
+        x: f64,
+        downstream: bool,
+        version: f64,
+    ) -> Result<Option<Vec<f64>>> {
+        let id = decode_node_id(node_id)?;
+        if !self.layout_flush(version) {
+            return Ok(None);
+        }
+        let (Some(engine), Some(styles)) = (self.layout.as_mut(), self.stylo.as_ref()) else {
+            return Ok(None);
+        };
+        let x = (!x.is_nan()).then_some(x as f32);
+        let moved = engine.line_move(&self.store, styles, id, offset, forward, x, downstream);
+        let point = |p: Option<(crate::NodeId, u32)>| match p {
+            Some((node, offset)) => [encode_node_id(node) as f64, offset as f64],
+            None => [0.0, 0.0],
+        };
+        Ok(Some(match moved {
+            Some((layout::LineMove::To(node, offset), x)) => {
+                let [n, o] = point(Some((node, offset)));
+                vec![n, o, x as f64, 0.0, 0.0]
+            }
+            Some((layout::LineMove::Edge(edge), x)) => {
+                let [n, o] = point(edge);
+                vec![0.0, 0.0, x as f64, n, o]
+            }
+            None => Vec::new(),
+        }))
+    }
+
     /// The document's scrollable overflow size, `[scrollWidth, scrollHeight]`.
     #[napi]
     pub fn layout_document_size(&mut self, version: f64) -> Vec<f64> {

@@ -7,7 +7,7 @@ use style::values::specified::box_::{DisplayInside, DisplayOutside};
 use stylo_taffy::CopyStyleGetters as _;
 use stylo_taffy::StyleFlags;
 
-use super::inline::ContentBuilder;
+use super::inline::{Atom, ContentBuilder, TextSource};
 use super::replaced;
 use super::{Kind, LBox, LayoutEngine, NONE};
 use crate::stylo::StyleEngine;
@@ -28,8 +28,41 @@ pub(super) fn build(engine: &mut LayoutEngine, store: &DocumentStore, styles: &S
         styles,
         engine,
         scratch: Default::default(),
+        query: false,
     };
     builder.element_box(root, style, NONE);
+}
+
+/// The atoms of inline formatting context root `root` as [`build`] made them, rebuilt with
+/// each atom's [`TextSource`], for caret queries. `None` when `root` is no such root, or
+/// when the box tree no longer matches the document (the rebuilt atoms differ).
+pub(super) fn inline_sources(
+    engine: &mut LayoutEngine,
+    store: &DocumentStore,
+    styles: &StyleEngine,
+    root: u32,
+) -> Option<(Vec<Atom>, Vec<Option<TextSource>>)> {
+    let expected = engine
+        .boxes
+        .get(root as usize)?
+        .inline
+        .as_ref()?
+        .atoms
+        .len();
+    let mut builder = Builder {
+        store,
+        styles,
+        engine,
+        scratch: Default::default(),
+        query: true,
+    };
+    let children = builder.run_of(root)?;
+    let mut content = ContentBuilder::recording();
+    let wrap = wraps(&builder.box_style(root));
+    builder.inline_walk(root, &mut content, &children, wrap);
+    let sources = content.sources.take()?;
+    let atoms = content.finish().atoms;
+    (atoms.len() == expected && sources.len() == expected).then_some((atoms, sources))
 }
 
 enum Child {
@@ -53,6 +86,9 @@ struct Builder<'a> {
     /// A spare buffer for [`Builder::collect`]'s flat-tree children, so each element
     /// doesn't grow a new one.
     scratch: std::cell::Cell<Vec<NodeId>>,
+    /// Whether this rebuilds one inline formatting context's atoms for a query
+    /// ([`inline_sources`]): boxes are looked up, not created.
+    query: bool,
 }
 
 impl Builder<'_> {
@@ -354,20 +390,7 @@ impl Builder<'_> {
             return;
         }
         let parent_style = self.box_style(parent);
-        let preserves = !matches!(
-            parent_style.get_inherited_text().white_space_collapse,
-            style::computed_values::white_space_collapse::T::Collapse
-                | style::computed_values::white_space_collapse::T::PreserveBreaks
-        );
-        let only_space = run.iter().all(|c| match c {
-            Child::Text(t, _) => {
-                !preserves
-                    && matches!(&self.store.node(*t).map(|n| &n.kind), Ok(NodeKind::Text(text))
-                        if text.chars().all(|c| matches!(c, ' ' | '\t' | '\n' | '\r' | '\u{c}')))
-            }
-            Child::Element(..) => false,
-        });
-        if only_space {
+        if self.is_blank_run(&parent_style, run) {
             run.clear();
             return;
         }
@@ -377,6 +400,76 @@ impl Builder<'_> {
         let content = self.inline_content(anon, &children);
         self.engine.boxes[anon as usize].inline = Some(Box::new(content));
         self.engine.boxes[parent as usize].children.push(anon);
+    }
+
+    /// Whether a run of inline content in a box with `parent_style` is only collapsible
+    /// white space, which generates no anonymous box.
+    fn is_blank_run(&self, parent_style: &ComputedValues, run: &[Child]) -> bool {
+        let preserves = !matches!(
+            parent_style.get_inherited_text().white_space_collapse,
+            style::computed_values::white_space_collapse::T::Collapse
+                | style::computed_values::white_space_collapse::T::PreserveBreaks
+        );
+        run.iter().all(|c| match c {
+            Child::Text(t, _) => {
+                !preserves
+                    && matches!(&self.store.node(*t).map(|n| &n.kind), Ok(NodeKind::Text(text))
+                        if text.chars().all(|c| matches!(c, ' ' | '\t' | '\n' | '\r' | '\u{c}')))
+            }
+            Child::Element(..) => false,
+        })
+    }
+
+    /// The box of element `id` that [`build`] made, or `NONE`.
+    fn built_box(&self, id: NodeId) -> u32 {
+        self.engine.box_of(id).unwrap_or(NONE)
+    }
+
+    /// The children inline formatting context root `root` was built from: an element's
+    /// children, or for an anonymous block, its run of its parent's children (runs are
+    /// separated by the parent's other child boxes, and blank runs make no box).
+    fn run_of(&self, root: u32) -> Option<Vec<Child>> {
+        let b = &self.engine.boxes[root as usize];
+        if b.kind == Kind::Element {
+            return Some(self.children_of(b.node?, &b.style));
+        }
+        if b.kind != Kind::Anonymous {
+            return None;
+        }
+        let parent = b.parent;
+        let p = self.engine.boxes.get(parent as usize)?;
+        let index = p
+            .children
+            .iter()
+            .filter(|&&c| self.engine.boxes[c as usize].kind == Kind::Anonymous)
+            .position(|&c| c == root)?;
+        let parent_style = p.style.clone();
+        let mut runs = 0;
+        let mut run = Vec::new();
+        let mut children = self.children_of(p.node?, &parent_style).into_iter();
+        loop {
+            let child = children.next();
+            let ends_run = match &child {
+                None => true,
+                Some(Child::Text(..)) => false,
+                Some(Child::Element(e, _)) => {
+                    let own = self.built_box(*e);
+                    own != NONE && self.engine.boxes[own as usize].parent == parent
+                }
+            };
+            if !ends_run {
+                run.push(child.unwrap());
+                continue;
+            }
+            if !run.is_empty() && !self.is_blank_run(&parent_style, &run) {
+                if runs == index {
+                    return Some(run);
+                }
+                runs += 1;
+            }
+            run.clear();
+            child.as_ref()?;
+        }
     }
 
     fn inline_content(&mut self, root: u32, children: &[Child]) -> super::inline::InlineContent {
@@ -403,13 +496,17 @@ impl Builder<'_> {
                     let NodeKind::Text(text) = &node.kind else {
                         continue;
                     };
-                    content.push_text(text, parent_style);
+                    content.push_text(*t, text, parent_style);
                 }
                 Child::Element(e, s) => {
                     if matches!(self.local_name(*e), Some(("br", ElementNamespace::Html))) {
-                        let mut b = LBox::new(Some(*e), Kind::Span, s.clone(), root);
-                        b.inline_root = root;
-                        let br = self.push_box(b);
+                        let br = if self.query {
+                            self.built_box(*e)
+                        } else {
+                            let mut b = LBox::new(Some(*e), Kind::Span, s.clone(), root);
+                            b.inline_root = root;
+                            self.push_box(b)
+                        };
                         content.push_break(br);
                         continue;
                     }
@@ -420,17 +517,26 @@ impl Builder<'_> {
                         continue;
                     }
                     if !is_out_of_flow(s) && self.is_span(*e, s) {
-                        let mut b = LBox::new(Some(*e), Kind::Span, s.clone(), root);
-                        b.inline_root = root;
-                        let span = self.push_box(b);
+                        let span = if self.query {
+                            self.built_box(*e)
+                        } else {
+                            let mut b = LBox::new(Some(*e), Kind::Span, s.clone(), root);
+                            b.inline_root = root;
+                            self.push_box(b)
+                        };
                         content.push_span_start(span);
                         let kids = self.children_of(*e, s);
                         self.inline_walk(root, content, &kids, wraps(s));
                         content.push_span_end(span);
                     } else {
                         let in_flow = !is_out_of_flow(s);
-                        let b = self.element_box(*e, s.clone(), root);
-                        self.engine.boxes[root as usize].children.push(b);
+                        let b = if self.query {
+                            self.built_box(*e)
+                        } else {
+                            let b = self.element_box(*e, s.clone(), root);
+                            self.engine.boxes[root as usize].children.push(b);
+                            b
+                        };
                         content.push_atomic(b, in_flow, wrap);
                     }
                 }

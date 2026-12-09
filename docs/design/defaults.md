@@ -40,15 +40,24 @@ zero positions and breaks comparisons that pass on jsdom.
 
 ### Selection.modify
 
-`Selection.modify()` does not use layout, even when it is on
-(`packages/runtime/src/editing/selection-modify.ts`). It moves over a text model of the
-editing host or the body: rendered text with collapsible white space
-collapsed, and a break for each `<br>`, preserved newline and block boundary.
-Character, word, line-boundary, paragraph-boundary and document-boundary moves
-follow Chromium on that model. A line ends only at a hard break, as on an
-infinitely wide page; `line`, `paragraph` and `sentence` moves do nothing, and
-`left`/`right` move in logical order by the block's `direction`, not in visual
-order across bidi text.
+`Selection.modify()` moves over a text model of the editing host or the body
+(`packages/runtime/src/editing/selection-modify.ts`), not layout, even when layout is on:
+rendered text with collapsible white space collapsed, and a break for each `<br>`,
+preserved newline and block boundary. Character, word, line-boundary, paragraph-boundary
+and document-boundary moves follow Chromium on that model. A line ends only at a hard
+break, as on an infinitely wide page; `paragraph` and `sentence` moves do nothing, and
+`left`/`right` move in logical order by the block's `direction`, not in visual order
+across bidi text.
+
+`line` moves need layout and do nothing without it. With layout they follow Chromium:
+the caret goes to the caret position nearest its x on the next or previous laid-out line
+(into the next block's lines, and into and out of inline-blocks), keeping that x across
+consecutive line moves, and past the editing host's last (first) line to the end (start)
+of its own line. Layout stores no line boxes and no map from text to atoms, so each move
+asks native-core to rebuild the caret's inline formatting context with each atom's text
+node and offset and break it into lines again (`layout/caret.rs`), which keeps nothing
+afterwards. Positions over an image go before it, as Chromium's hit test places a point
+above a replaced box shorter than the line.
 
 ## Browser mode
 

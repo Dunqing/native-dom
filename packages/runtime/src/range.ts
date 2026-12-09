@@ -4,7 +4,13 @@ import { DOMRect, DOMRectList } from "./layout/geometry.js";
 import { fragmentFromHtml } from "./html-fragment.js";
 import { activeDocument, isTextNode, toUnsignedLong } from "./character-data-utils.js";
 import { ILLEGAL_CONSTRUCTOR_SYMBOL } from "./internal-symbols.js";
-import { isLeftToRight, modifyGranularity, moveCaret } from "./editing/selection-modify.js";
+import {
+  caretLine,
+  isLeftToRight,
+  modifyGranularity,
+  moveByLine,
+  moveCaret
+} from "./editing/selection-modify.js";
 import { clearTypingStyle } from "./editing/formatting.js";
 import type { Document, DocumentFragment, Node } from "./index.js";
 
@@ -53,6 +59,13 @@ export class Selection {
   // collapsed live ranges hold them so mutations move them; null otherwise.
   #composedStart: Range | null = null;
   #composedEnd: Range | null = null;
+  // The x that consecutive modify(..., "line") calls keep, as Chromium's
+  // FrameSelection keeps x_pos_for_vertical_arrow_navigation_: set by a line
+  // move, cleared when the selection changes otherwise or moves by another
+  // granularity.
+  #lineX: number | null = null;
+  // The focus that x belongs to: a mutation that moves the focus drops the x.
+  #lineXFocus: [Node | null, number] = [null, 0];
 
   constructor(ownerDocument: Document) {
     this.#ownerDocument = ownerDocument;
@@ -341,7 +354,8 @@ export class Selection {
       return;
     }
     const unit = modifyGranularity(String(granularity));
-    if (unit === null || unit === "layout") {
+    const byLine = unit === "layout" && String(granularity).toLowerCase() === "line";
+    if (unit === null || (unit === "layout" && !byLine)) {
       return;
     }
     const focusNode = this.focusNode!;
@@ -362,6 +376,12 @@ export class Selection {
       default:
         return;
     }
+    if (unit === "layout") {
+      // A line: the other layout granularities returned above.
+      this.#modifyByLine(alterValue === "extend", forward);
+      return;
+    }
+    this.#lineX = null;
     const [startNode, startOffset, endNode, endOffset] = this.#composedPoints();
     if (alterValue === "move" && !this.#range.collapsed) {
       // A move collapses a range to the side it moves to; by a character
@@ -388,6 +408,61 @@ export class Selection {
     const backwards = this.#direction === SELECTION_DIRECTION_BACKWARDS;
     const [anchorNode, anchorOffset] = backwards ? [endNode, endOffset] : [startNode, startOffset];
     this.#select(anchorNode, anchorOffset, target.node, target.offset);
+  }
+
+  // modify(alter, direction, "line") with layout, as Chromium's SelectionModifier: the
+  // caret keeps the focus's x (or the x a run of line moves keeps). Moving a range
+  // forward starts from its end, which stays put when it starts a line; moving it back
+  // starts from its start, before any space hanging at a line's end.
+  #modifyByLine(extend: boolean, forward: boolean): void {
+    const focusNode = this.focusNode!;
+    const focusOffset = this.focusOffset;
+    let x =
+      this.#lineXFocus[0] === focusNode && this.#lineXFocus[1] === focusOffset ? this.#lineX : null;
+    if (x === null) {
+      const focus = caretLine(focusNode, focusOffset, false);
+      if (!focus) {
+        return;
+      }
+      x = focus.x;
+    }
+    let from: [Node, number] = [focusNode, focusOffset];
+    let downstream = false;
+    if (!extend && !this.#range!.collapsed) {
+      const [startNode, startOffset, endNode, endOffset] = this.#composedPoints();
+      if (forward) {
+        from = [endNode, endOffset];
+        if (caretLine(endNode, endOffset, false)?.lineStart) {
+          this.#select(endNode, endOffset, endNode, endOffset);
+          this.#keepLineX(x);
+          return;
+        }
+      } else {
+        from = [startNode, startOffset];
+        downstream = true;
+      }
+    }
+    const moved = moveByLine(this.#ownerDocument, from[0], from[1], forward, x, downstream);
+    if (!moved) {
+      return;
+    }
+    const { node, offset } = moved.point;
+    if (extend) {
+      const backwards = this.#direction === SELECTION_DIRECTION_BACKWARDS;
+      const [startNode, startOffset, endNode, endOffset] = this.#composedPoints();
+      const [anchorNode, anchorOffset] = backwards
+        ? [endNode, endOffset]
+        : [startNode, startOffset];
+      this.#select(anchorNode, anchorOffset, node, offset);
+    } else {
+      this.#select(node, offset, node, offset);
+    }
+    this.#keepLineX(moved.x);
+  }
+
+  #keepLineX(x: number): void {
+    this.#lineX = x;
+    this.#lineXFocus = [this.focusNode, this.focusOffset];
   }
 
   // Selects from anchor to focus with a direction. In one tree that is the
@@ -422,6 +497,10 @@ export class Selection {
     this.#associateRange(range, direction, startNode, startOffset, endNode, endOffset);
   }
 
+  #anchorAndFocus(): RangePoints {
+    return [this.anchorNode!, this.anchorOffset, this.focusNode!, this.focusOffset];
+  }
+
   #keptDirection(): number {
     return this.#directional ? SELECTION_DIRECTION_FORWARDS : SELECTION_DIRECTION_DIRECTIONLESS;
   }
@@ -448,6 +527,13 @@ export class Selection {
       return;
     }
     const [startNode, startOffset, endNode, endOffset] = this.#composedPoints();
+    if (
+      isStart
+        ? node !== startNode || offset !== startOffset
+        : node !== endNode || offset !== endOffset
+    ) {
+      this.#lineX = null;
+    }
     let composed: RangePoints | null = null;
     if (isStart) {
       if (
@@ -497,12 +583,16 @@ export class Selection {
     const oldRange = this.#range;
     const oldDirection = this.#direction;
     const hadComposed = this.#composedStart !== null;
+    const linePoints = this.#lineX === null ? null : this.#anchorAndFocus();
     this.#range = range;
     this.#direction = range ? direction : SELECTION_DIRECTION_DIRECTIONLESS;
     if (!range) {
       this.#directional = false;
     }
     this.#setComposed(composed.length === 4 ? (composed as RangePoints) : null);
+    if (linePoints && !samePoints(linePoints, this.#anchorAndFocus())) {
+      this.#lineX = null;
+    }
     if (oldRange !== range) {
       // A typing style (execCommand("bold") at a caret) lasts until the selection moves.
       clearTypingStyle(this.#ownerDocument);

@@ -85,9 +85,26 @@ pub(crate) struct InlineContent {
     pub atoms: Vec<Atom>,
 }
 
+/// The text an atom comes from: a text node and the UTF-16 range of its data, with the style
+/// the text was measured in. Only caret queries record these ([`ContentBuilder::recording`]);
+/// laid-out content keeps none.
+#[derive(Clone)]
+pub(crate) struct TextSource {
+    pub node: crate::NodeId,
+    pub start: u32,
+    pub end: u32,
+    pub style: style::servo_arc::Arc<ComputedValues>,
+}
+
 /// Builds an inline formatting context's atoms.
 pub(crate) struct ContentBuilder {
     pub content: InlineContent,
+    /// When recording, the source of each atom: `Some` for text, `None` for boxes.
+    pub sources: Option<Vec<Option<TextSource>>>,
+    /// The source of the next text atom pushed, when recording.
+    pending: Option<TextSource>,
+    /// Where the current word starts in the text node being pushed, in UTF-16 units.
+    word_start: u32,
     /// Whether the last atom emitted ends in a collapsible space, or the content is at the
     /// start of the formatting context, so that further collapsible spaces collapse.
     space_pending: bool,
@@ -100,9 +117,20 @@ impl ContentBuilder {
     pub(crate) fn new() -> Self {
         Self {
             content: InlineContent::default(),
+            sources: None,
+            pending: None,
+            word_start: 0,
             space_pending: true,
             in_run: false,
             word: String::new(),
+        }
+    }
+
+    /// A builder that records each atom's [`TextSource`].
+    pub(crate) fn recording() -> Self {
+        Self {
+            sources: Some(Vec::new()),
+            ..Self::new()
         }
     }
 
@@ -117,20 +145,56 @@ impl ContentBuilder {
             break_after,
             target,
         });
+        if let Some(sources) = &mut self.sources {
+            sources.push(self.pending.take());
+        }
     }
 
-    fn flush_word(&mut self, font: &FontMetrics, break_after: BreakAfter) {
+    /// When recording, makes `start..end` of the text node being pushed the next atom's
+    /// source.
+    fn source(
+        &mut self,
+        text: Option<(crate::NodeId, &style::servo_arc::Arc<ComputedValues>)>,
+        start: u32,
+        end: u32,
+    ) {
+        if let Some((node, style)) = text {
+            self.pending = Some(TextSource {
+                node,
+                start,
+                end,
+                style: style.clone(),
+            });
+        }
+    }
+
+    /// Ends the current word at `end` (a UTF-16 offset in the text node being pushed).
+    fn flush_word(
+        &mut self,
+        font: &FontMetrics,
+        break_after: BreakAfter,
+        text: Option<(crate::NodeId, &style::servo_arc::Arc<ComputedValues>)>,
+        end: u32,
+    ) {
         if self.word.is_empty() {
             return;
         }
         let width = font.advance_of(&self.word);
         self.word.clear();
+        self.source(text, self.word_start, end);
         self.push(AtomKind::Word, width, break_after, NONE);
         self.space_pending = false;
     }
 
-    /// Appends text whose parent element has `style`.
-    pub(crate) fn push_text(&mut self, text: &str, style: &ComputedValues) {
+    /// Appends text node `node`'s text, whose parent element has `style`.
+    pub(crate) fn push_text(
+        &mut self,
+        node: crate::NodeId,
+        text: &str,
+        style: &style::servo_arc::Arc<ComputedValues>,
+    ) {
+        // Sources are recorded only for caret queries.
+        let source = self.sources.is_some().then_some((node, style));
         let font = FontMetrics::from_style(style);
         self.in_run = false;
         let inherited = style.get_inherited_text();
@@ -150,46 +214,53 @@ impl ContentBuilder {
                 _ => BreakAfter::No,
             }
         };
-        let transformed;
-        let text = {
-            use style::values::specified::text::TextTransform;
-            let transform = inherited.text_transform;
-            if transform.contains(TextTransform::UPPERCASE) {
-                transformed = text.to_uppercase();
-                transformed.as_str()
-            } else if transform.contains(TextTransform::LOWERCASE) {
-                transformed = text.to_lowercase();
-                transformed.as_str()
-            } else if transform.contains(TextTransform::CAPITALIZE) {
-                transformed = capitalize(text);
-                transformed.as_str()
-            } else {
-                text
-            }
-        };
+        let original = text;
+        let text = transform_text(style, text);
         let space = font.advance(' ') + font.letter_spacing + font.word_spacing;
-        for c in text.chars() {
+        // When recording, the UTF-16 offset in the DOM text of each transformed character
+        // (`text-transform: uppercase` makes one "ß" two "S").
+        let offsets = match (&text, source) {
+            (std::borrow::Cow::Owned(transformed), Some(_)) => {
+                Some(transformed_offsets(style, original, transformed))
+            }
+            _ => None,
+        };
+        // The UTF-16 offset of the current character and of the next one.
+        let mut next = 0u32;
+        for (i, c) in text.chars().enumerate() {
+            let at;
+            if let Some(offsets) = &offsets {
+                at = offsets[i];
+                next = offsets[i + 1];
+            } else {
+                at = next;
+                next += c.len_utf16() as u32;
+            }
             let is_space = matches!(c, ' ' | '\t' | '\n' | '\r' | '\u{c}');
             if is_space {
-                self.flush_word(&font, BreakAfter::No);
+                self.flush_word(&font, BreakAfter::No, source, at);
                 match collapse {
                     WhiteSpaceCollapse::Collapse | WhiteSpaceCollapse::PreserveBreaks => {
                         if c == '\n' && collapse == WhiteSpaceCollapse::PreserveBreaks {
                             self.trim_trailing_space();
+                            self.source(source, at, next);
                             self.push(AtomKind::Break, 0.0, BreakAfter::No, NONE);
                             self.space_pending = true;
                         } else if !self.space_pending {
                             let soft = BreakAfter::soft(wrap);
+                            self.source(source, at, next);
                             self.push(AtomKind::Space { collapsible: true }, space, soft, NONE);
                             self.space_pending = true;
                         }
                     }
                     _ => {
                         if c == '\n' {
+                            self.source(source, at, next);
                             self.push(AtomKind::Break, 0.0, BreakAfter::No, NONE);
                         } else if c != '\r' {
                             let width = if c == '\t' { space * 8.0 } else { space };
                             let soft = BreakAfter::soft(wrap);
+                            self.source(source, at, next);
                             self.push(AtomKind::Space { collapsible: false }, width, soft, NONE);
                         }
                         self.space_pending = false;
@@ -198,25 +269,32 @@ impl ContentBuilder {
                 continue;
             }
             if breaks_around(c) && wrap {
-                self.flush_word(&font, BreakAfter::Yes);
+                self.flush_word(&font, BreakAfter::Yes, source, at);
                 self.word.push(c);
-                self.flush_word(&font, BreakAfter::Yes);
+                self.word_start = at;
+                self.flush_word(&font, BreakAfter::Yes, source, next);
                 continue;
+            }
+            if self.word.is_empty() {
+                self.word_start = at;
             }
             self.word.push(c);
             if c == '-' && wrap {
-                self.flush_word(&font, BreakAfter::Yes);
+                self.flush_word(&font, BreakAfter::Yes, source, next);
             } else if in_word != BreakAfter::No {
-                self.flush_word(&font, in_word);
+                self.flush_word(&font, in_word, source, next);
             }
         }
-        self.flush_word(&font, BreakAfter::No);
+        self.flush_word(&font, BreakAfter::No, source, next);
     }
 
     fn trim_trailing_space(&mut self) {
         if let Some(last) = self.content.atoms.last() {
             if last.kind == (AtomKind::Space { collapsible: true }) {
                 self.content.atoms.pop();
+                if let Some(sources) = &mut self.sources {
+                    sources.pop();
+                }
             }
         }
     }
@@ -255,6 +333,50 @@ impl ContentBuilder {
     pub(crate) fn finish(self) -> InlineContent {
         self.content
     }
+}
+
+/// `text` as `style`'s `text-transform` renders it.
+pub(crate) fn transform_text<'a>(
+    style: &ComputedValues,
+    text: &'a str,
+) -> std::borrow::Cow<'a, str> {
+    use style::values::specified::text::TextTransform;
+    let transform = style.get_inherited_text().text_transform;
+    if transform.contains(TextTransform::UPPERCASE) {
+        text.to_uppercase().into()
+    } else if transform.contains(TextTransform::LOWERCASE) {
+        text.to_lowercase().into()
+    } else if transform.contains(TextTransform::CAPITALIZE) {
+        capitalize(text).into()
+    } else {
+        text.into()
+    }
+}
+
+/// For each character of `transformed` (`original` with `style`'s `text-transform`), and
+/// its end, the UTF-16 offset in `original` it comes from: the characters a case mapping
+/// makes from one character all come from its start.
+fn transformed_offsets(style: &ComputedValues, original: &str, transformed: &str) -> Vec<u32> {
+    use style::values::specified::text::TextTransform;
+    let count = transformed.chars().count();
+    let transform = style.get_inherited_text().text_transform;
+    let mut offsets = Vec::with_capacity(count + 1);
+    let mut at = 0u32;
+    for c in original.chars() {
+        let pieces = if transform.contains(TextTransform::UPPERCASE) {
+            c.to_uppercase().count()
+        } else if transform.contains(TextTransform::LOWERCASE) {
+            c.to_lowercase().count()
+        } else {
+            1
+        };
+        offsets.extend(std::iter::repeat_n(at, pieces));
+        at += c.len_utf16() as u32;
+    }
+    // A mapping that doesn't line up (capitalize changing a length) keeps offsets in range.
+    offsets.resize(count, at);
+    offsets.push(at);
+    offsets
 }
 
 fn capitalize(text: &str) -> String {
@@ -448,6 +570,116 @@ fn line_width(atoms: &[Atom], measured: &[Measured], line: LineRange) -> f32 {
         pen.advance(atom, measured[line.start + k].advance);
     }
     pen.position()
+}
+
+/// Where a line of width `line_w` starts in a content box `width` wide.
+fn align_offset(align: TextAlign, rtl: bool, width: f32, line_w: f32) -> f32 {
+    match align {
+        TextAlign::Right | TextAlign::MozRight => (width - line_w).max(0.0),
+        TextAlign::End if !rtl => (width - line_w).max(0.0),
+        TextAlign::Start if rtl => (width - line_w).max(0.0),
+        TextAlign::Center | TextAlign::MozCenter => ((width - line_w) / 2.0).max(0.0),
+        _ => 0.0,
+    }
+}
+
+/// Sets `xs` to where each atom of a line starting at `offset` starts; returns whether the
+/// line has content.
+fn place_line(slice: &[Atom], measured: &[Measured], offset: f32, xs: &mut [f32]) -> bool {
+    let mut pen = Pen {
+        x: offset,
+        run: 0.0,
+    };
+    let mut has_content = false;
+    for (k, atom) in slice.iter().enumerate() {
+        xs[k] = pen.position();
+        if hangs(slice, k, has_content) {
+            continue;
+        }
+        if counts_as_content(atom, &measured[k]) {
+            has_content = true;
+        }
+        pen.advance(atom, measured[k].advance);
+    }
+    has_content
+}
+
+/// An inline formatting context's lines as the last layout placed them, for caret queries:
+/// `lines` holds each line's atom range; `xs` and `advances` each atom's start and advance,
+/// relative to the root's content box; `hanging` the collapsible spaces that vanish at the
+/// start or end of a line, and `out_of_flow` the atomic inlines out of flow.
+pub(crate) struct PlacedLines {
+    pub lines: Vec<(usize, usize)>,
+    pub xs: Vec<f32>,
+    pub advances: Vec<f32>,
+    pub hanging: Vec<bool>,
+    pub out_of_flow: Vec<bool>,
+}
+
+/// Breaks and places `atoms`, the content of inline formatting context root `root`, as
+/// [`compute`] did, from the final sizes of the root and its atomic inlines. Keeps nothing.
+pub(crate) fn place_lines(boxes: &[super::LBox], root: u32, atoms: &[Atom]) -> PlacedLines {
+    let root_box = &boxes[root as usize];
+    let layout = &root_box.layout;
+    let width = (layout.size.width
+        - layout.padding.left
+        - layout.padding.right
+        - layout.border.left
+        - layout.border.right)
+        .max(0.0);
+    let basis = Some(width);
+    let mut measured = vec![Measured::default(); atoms.len()];
+    for (m, atom) in measured.iter_mut().zip(atoms) {
+        match atom.kind {
+            AtomKind::Word | AtomKind::Space { .. } => m.advance = atom.width,
+            AtomKind::Break => {}
+            AtomKind::SpanStart | AtomKind::SpanEnd => {
+                let b = &boxes[atom.target as usize];
+                let style = super::tree::BoxStyle::new(b.layout_style(), b.flags);
+                let margin = style.margin().resolve_or_zero(basis, resolve_calc);
+                let padding = style.padding().resolve_or_zero(basis, resolve_calc);
+                let border = style.border().resolve_or_zero(basis, resolve_calc);
+                m.advance = if atom.kind == AtomKind::SpanStart {
+                    margin.left + border.left + padding.left
+                } else {
+                    margin.right + border.right + padding.right
+                };
+            }
+            AtomKind::Atomic => {
+                let b = &boxes[atom.target as usize];
+                m.out_of_flow = b.out_of_flow;
+                if !b.out_of_flow {
+                    m.advance = b.layout.margin.left + b.layout.size.width + b.layout.margin.right;
+                }
+            }
+        }
+    }
+    let style = &root_box.style;
+    let rtl = style.get_inherited_box().direction == style::computed_values::direction::T::Rtl;
+    let align = style.get_inherited_text().text_align;
+    let lines = break_lines(atoms, &measured, width, false);
+    let mut xs = vec![0.0f32; atoms.len()];
+    let mut hanging = vec![false; atoms.len()];
+    for line in &lines {
+        let slice = &atoms[line.start..line.end];
+        let offset = align_offset(align, rtl, width, line_width(atoms, &measured, *line));
+        let placed = &measured[line.start..line.end];
+        place_line(slice, placed, offset, &mut xs[line.start..line.end]);
+        let mut has_content = false;
+        for (k, atom) in slice.iter().enumerate() {
+            hanging[line.start + k] = hangs(slice, k, has_content);
+            if !hanging[line.start + k] && counts_as_content(atom, &placed[k]) {
+                has_content = true;
+            }
+        }
+    }
+    PlacedLines {
+        lines: lines.iter().map(|l| (l.start, l.end)).collect(),
+        xs,
+        advances: measured.iter().map(|m| m.advance).collect(),
+        hanging,
+        out_of_flow: measured.iter().map(|m| m.out_of_flow).collect(),
+    }
 }
 
 /// Whether the atom at `k` is a collapsible space that vanishes: at the start of the line
@@ -812,32 +1044,12 @@ pub(crate) fn compute(
     for line in &lines {
         let line_w = line_width(&content.atoms, &measured, *line);
         let slice = &content.atoms[line.start..line.end];
-        let offset = match align {
-            TextAlign::Right | TextAlign::MozRight => (width - line_w).max(0.0),
-            TextAlign::End if !direction.is_rtl() => (width - line_w).max(0.0),
-            TextAlign::Start if direction.is_rtl() => (width - line_w).max(0.0),
-            TextAlign::Center | TextAlign::MozCenter => ((width - line_w) / 2.0).max(0.0),
-            _ => 0.0,
-        };
+        let offset = align_offset(align, direction.is_rtl(), width, line_w);
         content_width = content_width.max(line_w);
 
         // Horizontal positions.
-        let mut pen = Pen {
-            x: offset,
-            run: 0.0,
-        };
-        let mut has_content = false;
         let mut xs = vec![0.0f32; slice.len()];
-        for (k, atom) in slice.iter().enumerate() {
-            xs[k] = pen.position();
-            if hangs(slice, k, has_content) {
-                continue;
-            }
-            if counts_as_content(atom, &measured[line.start + k]) {
-                has_content = true;
-            }
-            pen.advance(atom, measured[line.start + k].advance);
-        }
+        let has_content = place_line(slice, &measured[line.start..line.end], offset, &mut xs);
         let line_has_content = has_content
             || slice.iter().any(|a| a.kind == AtomKind::Break)
             || slice.iter().enumerate().any(|(k, a)| {

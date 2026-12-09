@@ -11,6 +11,7 @@
 
 mod build;
 mod cache;
+mod caret;
 mod clip_path;
 mod fieldset;
 mod hit;
@@ -36,6 +37,7 @@ use taffy::{AvailableSpace, DetailedLayoutInfo, Layout, Point, Rect, Size};
 use crate::stylo::StyleEngine;
 use crate::{DocumentStore, NodeId};
 
+pub use self::caret::LineMove;
 use self::inline::InlineContent;
 use self::replaced::Replaced;
 use self::transform::Affine;

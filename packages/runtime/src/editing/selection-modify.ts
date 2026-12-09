@@ -5,11 +5,13 @@
 // word to the end (forward) or start (backward) of a word, where a run of
 // symbols is one word, and by line, paragraph or document boundary to the
 // edge of the hard line or the scope. With no layout there is no wrapping,
-// so a line ends only at a hard break; "line", "paragraph" and "sentence"
-// moves, which need positions on a laid-out line, do nothing.
+// so a line ends only at a hard break; "paragraph" and "sentence" moves,
+// which need positions on a laid-out line, do nothing. "line" moves use
+// layout when it is on (`moveByLine`) and do nothing without it.
 import { getAttributeOf } from "../attribute-access.js";
 import { isTextNode } from "../character-data-utils.js";
 import type { Document, Element, Node } from "../index.js";
+import { caretLineOf, lineMoveOf } from "../layout/layout.js";
 
 const ELEMENT_NODE = 1;
 const TEXT_NODE = 3;
@@ -376,6 +378,63 @@ export function moveCaret(
   const index = model.indexOf(node, offset);
   const target = moveIndex(model, index, forward, granularity);
   return model.pointAt(target, forward && granularity === "character");
+}
+
+/**
+ * Where the caret at (node, offset) is on its laid-out line, or null without layout or
+ * when it is on no line; see `caretLineOf`.
+ */
+export function caretLine(
+  node: Node,
+  offset: number,
+  downstream: boolean
+): { x: number; lineStart: boolean } | null {
+  return caretLineOf(node, offset, downstream) ?? null;
+}
+
+/**
+ * Where a caret at (node, offset) moves by a laid-out line, to the caret position nearest
+ * `x` (null: its own x) on the next or previous line, and the x used; null without layout
+ * or when the caret is on no line. As in Chromium, past the last line in the editing host
+ * (or the body) the caret goes to the end of its line, and before the first to its start;
+ * when that line's position is outside the host (an inline host), to the host's end (start).
+ */
+export function moveByLine(
+  document: Document,
+  node: Node,
+  offset: number,
+  forward: boolean,
+  x: number | null,
+  downstream: boolean
+): { point: ModifyPoint; x: number } | null {
+  const moved = lineMoveOf(node, offset, forward, x, downstream);
+  const editing = editingScope(document, node);
+  if (!moved || !editing) {
+    return null;
+  }
+  const scope = editing[0];
+  const wrap = (id: number) => (document as unknown as { _wrap(id: number): Node })._wrap(id);
+  // The next (previous) line's position is outside the scope (an inline editing host):
+  // the scope's end (start).
+  const toScopeEdge = () => {
+    const end = moveCaret(document, node, offset, forward, "documentboundary");
+    return end ? { point: end, x: moved.x } : null;
+  };
+  if (moved.node !== 0) {
+    const target = wrap(moved.node);
+    return scope.contains(target)
+      ? { point: { node: target, offset: moved.offset }, x: moved.x }
+      : toScopeEdge();
+  }
+  // No line after (before) the caret's: the end (start) of its own line.
+  if (moved.edgeNode !== 0) {
+    const edge = wrap(moved.edgeNode);
+    return scope.contains(edge)
+      ? { point: { node: edge, offset: moved.edgeOffset }, x: moved.x }
+      : toScopeEdge();
+  }
+  const end = moveCaret(document, node, offset, forward, "lineboundary");
+  return end ? { point: end, x: moved.x } : null;
 }
 
 function moveIndex(

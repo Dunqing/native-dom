@@ -1474,3 +1474,91 @@ fn font_family_lists_resolve_to_their_first_known_face() {
         assert_eq!(face("NoSuchFont"), Face::Serif);
     }
 }
+
+#[test]
+fn caret_queries_rebuild_the_atoms_layout_built() {
+    // Anonymous runs between blocks (and a blank one), display: contents, spans, <br>,
+    // <wbr>, atomic and out-of-flow inlines, preserved newlines and flex items.
+    let mut doc = layout(
+        "<div>one <b>two</b><p>block</p>  <p>x</p>three<span style=display:contents>four \
+         <i>five</i></span><br>six<wbr>seven<img style=width:10px><span \
+         style=position:absolute>abs</span></div><pre>a\nb  c</pre><div \
+         style=display:flex>item<span>span</span>tail</div><p>caf\u{e9} \u{1f600} x</p>",
+        "",
+    );
+    let roots: Vec<u32> = (0..doc.layout.boxes.len() as u32)
+        .filter(|&b| doc.layout.boxes[b as usize].inline.is_some())
+        .collect();
+    assert!(roots.len() >= 7, "{roots:?}");
+    for root in roots {
+        let (atoms, sources) =
+            super::build::inline_sources(&mut doc.layout, &doc.store, &doc.styles, root)
+                .unwrap_or_else(|| panic!("root {root} rebuilt"));
+        let built = &doc.layout.boxes[root as usize]
+            .inline
+            .as_ref()
+            .unwrap()
+            .atoms;
+        assert_eq!(atoms.len(), built.len());
+        for (a, b) in atoms.iter().zip(built) {
+            assert_eq!(
+                (a.kind, a.width, a.joins, a.break_after, a.target),
+                (b.kind, b.width, b.joins, b.break_after, b.target)
+            );
+        }
+        // Text atoms map back to text in their nodes.
+        for (atom, source) in atoms.iter().zip(&sources) {
+            let Some(source) = source else {
+                continue;
+            };
+            let crate::NodeKind::Text(text) = &doc.store.node(source.node).unwrap().kind else {
+                panic!("a text node");
+            };
+            let units = text.encode_utf16().count() as u32;
+            assert!(source.start < source.end && source.end <= units, "{atom:?}");
+        }
+    }
+}
+
+#[test]
+fn line_moves_keep_the_caret_x() {
+    let mut doc = layout(
+        r#"<div id=d style="width: 100px; font: 16px/20px 'Courier New'">one two three four five</div>"#,
+        "body { margin: 8px }",
+    );
+    let text = doc.store.node(doc.id("d")).unwrap().first_child.unwrap();
+    // "one two " / "three four " / "five": the caret 2 characters into each line.
+    let caret = doc
+        .layout
+        .caret_line(&doc.store, &doc.styles, text, 2, false)
+        .unwrap();
+    // In 1/64 px layout units.
+    assert!(
+        (caret.x - (8.0 + 2.0 * 9.6)).abs() < 1.0 / 64.0,
+        "{}",
+        caret.x
+    );
+    assert!(!caret.line_start);
+    let mut at = 2;
+    for expected in [10, 21] {
+        let (moved, x) = doc
+            .layout
+            .line_move(&doc.store, &doc.styles, text, at, true, None, false)
+            .unwrap();
+        assert_eq!(moved, super::LineMove::To(text, expected));
+        assert_eq!(x, caret.x);
+        at = expected;
+    }
+    // Past the last line: the end of the caret's own line.
+    let (moved, _) = doc
+        .layout
+        .line_move(&doc.store, &doc.styles, text, at, true, None, false)
+        .unwrap();
+    assert_eq!(moved, super::LineMove::Edge(Some((text, 23))));
+    // A range's start before the space that ends a line is on the next line.
+    let start = doc
+        .layout
+        .caret_line(&doc.store, &doc.styles, text, 7, true)
+        .unwrap();
+    assert!(start.line_start);
+}

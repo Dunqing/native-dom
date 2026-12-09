@@ -14,7 +14,7 @@ import {
   type StyloBinding
 } from "./rendering.js";
 import { styloDirtyControls } from "../html-state.js";
-import type { Element } from "../index.js";
+import type { Element, Node } from "../index.js";
 
 interface LayoutBinding extends StyloBinding {
   layoutBox(id: number, version: number): number[] | null;
@@ -36,6 +36,20 @@ interface LayoutBinding extends StyloBinding {
   layoutTextMetrics(id: number, text: string, version: number): number[] | null;
   layoutGeneration?(version: number): number | null;
   layoutInsets?(id: number, version: number): number[] | null;
+  layoutCaretLine?(
+    id: number,
+    offset: number,
+    downstream: boolean,
+    version: number
+  ): number[] | null;
+  layoutLineMove?(
+    id: number,
+    offset: number,
+    forward: boolean,
+    x: number,
+    downstream: boolean,
+    version: number
+  ): number[] | null;
   styloTransform?(id: number, version: number, width: number, height: number): string | null;
 }
 
@@ -841,6 +855,73 @@ export function layoutFragmentsOf(element: Element): number[] | undefined {
     return hasNativeLayout(element) && !element.isConnected ? [] : undefined;
   }
   return native.binding.layoutFragments(native.id, native.version) ?? undefined;
+}
+
+// The layout binding of the document with `node`, for a caret query on it.
+function caretNative(node: Node): { native: Native; id: number } | null {
+  const root = node.ownerDocument?.documentElement;
+  const native = root ? nativeFor(root) : null;
+  if (!native || typeof native.binding.layoutLineMove !== "function") {
+    return null;
+  }
+  return { native, id: (node as unknown as { _nativeId: number })._nativeId };
+}
+
+/**
+ * Where the caret at (`node`, `offset`) is on its laid-out line: its x and whether it is the
+ * line's first caret position. Undefined without native layout or when it is on no line.
+ * `downstream` puts a caret before a space hanging at a line's end on the next line.
+ */
+export function caretLineOf(
+  node: Node,
+  offset: number,
+  downstream: boolean
+): { x: number; lineStart: boolean } | undefined {
+  const caret = caretNative(node);
+  if (!caret) {
+    return undefined;
+  }
+  const { native, id } = caret;
+  const line = native.binding.layoutCaretLine!(id, offset, downstream, native.version);
+  return line && line.length === 2 ? { x: line[0], lineStart: line[1] === 1 } : undefined;
+}
+
+/**
+ * Where the caret at (`node`, `offset`) moves on the next (`forward`) or previous laid-out
+ * line, nearest `x` (null: its own x): the native id of the node and the offset, or node 0
+ * when it is on the last (first) line, with the x used, and the end (start) of the caret's
+ * own line (edge node 0 when it has none). Undefined without native layout or when the
+ * caret is on no line.
+ */
+export function lineMoveOf(
+  node: Node,
+  offset: number,
+  forward: boolean,
+  x: number | null,
+  downstream: boolean
+): { node: number; offset: number; x: number; edgeNode: number; edgeOffset: number } | undefined {
+  const caret = caretNative(node);
+  if (!caret) {
+    return undefined;
+  }
+  const { native, id } = caret;
+  const moved = native.binding.layoutLineMove!(
+    id,
+    offset,
+    forward,
+    x ?? Number.NaN,
+    downstream,
+    native.version
+  );
+  return moved && moved.length === 5
+    ? {
+        node: moved[0],
+        offset: moved[1],
+        x: moved[2],
+        edgeNode: moved[3],
+        edgeOffset: moved[4]
+      }
+    : undefined;
 }
 
 /** The document's scrollable overflow size, or undefined without native layout. */
