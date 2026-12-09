@@ -59,16 +59,18 @@ function headerSize(bytes: Uint8Array): ImageSize | null {
   return svgSize(bytes);
 }
 
+// The first bytes of PNG, GIF, JPEG, RIFF (WebP), BMP and ICO/CUR images.
+const imageSignatures: readonly (readonly number[])[] = [
+  [0x89, 0x50, 0x4e, 0x47],
+  [0x47, 0x49, 0x46],
+  [0xff, 0xd8],
+  [0x52, 0x49, 0x46, 0x46],
+  [0x42, 0x4d],
+  [0x00, 0x00]
+];
+
 function mayStartImage(bytes: Uint8Array): boolean {
-  const signatures = [
-    [0x89, 0x50, 0x4e, 0x47],
-    [0x47, 0x49, 0x46],
-    [0xff, 0xd8],
-    [0x52, 0x49, 0x46, 0x46],
-    [0x42, 0x4d],
-    [0x00, 0x00]
-  ];
-  for (const signature of signatures) {
+  for (const signature of imageSignatures) {
     let matches = true;
     for (let index = 0; index < Math.min(signature.length, bytes.length); index++) {
       if (bytes[index] !== signature[index]) {
@@ -154,8 +156,10 @@ const svgLengthUnits: Record<string, number> = {
 // An SVG image's size from the root element's width and height, or one of them and the
 // viewBox's ratio. Without both an absolute size the image has no natural size, and
 // Chromium reports 0 for each dimension it lacks (spec: naturalWidth "or else 0").
+const utf8Decoder = new TextDecoder();
+
 function svgSize(bytes: Uint8Array): ImageSize | null {
-  const text = new TextDecoder().decode(bytes.subarray(0, Math.min(bytes.length, 4096)));
+  const text = utf8Decoder.decode(bytes.subarray(0, Math.min(bytes.length, 4096)));
   const start = text.search(/<svg[\s>]/);
   if (start === -1) {
     // Text before the root element (an XML declaration, comments) may still be arriving.

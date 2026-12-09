@@ -2,6 +2,7 @@
 import { isStyleRelevantAttribute } from "../css/css-namespace.js";
 import { setImportedSheetReader } from "../css/cssom.js";
 import { getAttributeOf } from "../attribute-access.js";
+import { reflectedKeyword } from "../idl-reflection.js";
 import { happyDOMApiOf } from "../internal-symbols.js";
 import { URL } from "../platform/platform.js";
 import { HTMLMetaElement } from "../index.js";
@@ -20,18 +21,13 @@ export function styleRelevantAttribute(name: string, element: Element): boolean 
   );
 }
 
+const FETCH_PRIORITIES = ["high", "low", "auto"];
+
 /** The fetchpriority attribute as its enumerated IDL value, "auto" when invalid. */
 export function fetchPriorityOf(element: Element): string {
-  const value = getAttributeOf(element, "fetchpriority")?.toLowerCase();
-  return value === "high" || value === "low" || value === "auto" ? value : "auto";
+  return reflectedKeyword(getAttributeOf(element, "fetchpriority"), FETCH_PRIORITIES, "auto");
 }
 
-/**
- * The text of a linked style sheet the environment can read without the network:
- * a `data:` URL, or a `file:` URL in a `file:` document (same origin). Like Chromium in
- * no-quirks mode, a resource that isn't text/css (a `data:` URL's type, a file's `.css`
- * extension) is refused. Null when it can't be read; network URLs never are.
- */
 // An @import rule in a style or link element's sheet loads like a <link> sheet.
 setImportedSheetReader((url, root) => {
   const document = (root.ownerNode as Node | null)?.ownerDocument;
@@ -47,6 +43,12 @@ setImportedSheetReader((url, root) => {
     : readLinkedStylesheet(url, document.URL, document.compatMode === "BackCompat");
 });
 
+/**
+ * The text of a linked style sheet the environment can read without the network:
+ * a `data:` URL, or a `file:` URL in a `file:` document (same origin). Like Chromium in
+ * no-quirks mode, a resource that isn't text/css (a `data:` URL's type, a file's `.css`
+ * extension) is refused. Null when it can't be read; network URLs never are.
+ */
 export function readLinkedStylesheet(
   url: string,
   documentUrl: string,
@@ -88,18 +90,25 @@ export function readLinkedStylesheet(
 
 export function percentDecode(text: string): Buffer {
   const encoded = Buffer.from(text, "utf8");
-  const bytes: number[] = [];
-  for (let index = 0; index < encoded.length; index++) {
-    const high = hexDigit(encoded[index + 1]);
-    const low = hexDigit(encoded[index + 2]);
-    if (encoded[index] === 0x25 && high !== -1 && low !== -1) {
-      bytes.push(high * 16 + low);
-      index += 2;
-    } else {
-      bytes.push(encoded[index]);
-    }
+  if (!encoded.includes(0x25)) {
+    return encoded;
   }
-  return Buffer.from(bytes);
+  const bytes = Buffer.allocUnsafe(encoded.length);
+  let length = 0;
+  for (let index = 0; index < encoded.length; index++) {
+    const byte = encoded[index];
+    if (byte === 0x25) {
+      const high = hexDigit(encoded[index + 1]);
+      const low = hexDigit(encoded[index + 2]);
+      if (high !== -1 && low !== -1) {
+        bytes[length++] = high * 16 + low;
+        index += 2;
+        continue;
+      }
+    }
+    bytes[length++] = byte;
+  }
+  return bytes.subarray(0, length);
 }
 
 function hexDigit(byte: number | undefined): number {

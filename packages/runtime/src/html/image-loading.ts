@@ -19,6 +19,7 @@ import type { NodeId } from "../node-id.js";
 import type { Element } from "../dom/element.js";
 import type { HTMLImageElement } from "./embedded.js";
 import { NODE_ID } from "../internal-symbols.js";
+import { VALID_REFERRER_POLICIES } from "../html-constants.js";
 
 const unavailable = 0;
 const completelyAvailable = 1;
@@ -116,7 +117,7 @@ export function imageSourceChanged(element: HTMLImageElement, name: string): voi
  * The element's request, started if the parser created the element and nothing has yet,
  * and fetched if it is a deferred lazy image that may load now.
  */
-export function ensureImageRequest(element: HTMLImageElement): ImageRequest | null {
+function ensureImageRequest(element: HTMLImageElement): ImageRequest | null {
   if (!loadsImages(element)) {
     return null;
   }
@@ -147,20 +148,9 @@ function corsState(element: Element): string {
       : "anonymous";
 }
 
-const referrerPolicies = new Set([
-  "no-referrer",
-  "no-referrer-when-downgrade",
-  "same-origin",
-  "origin",
-  "strict-origin",
-  "origin-when-cross-origin",
-  "strict-origin-when-cross-origin",
-  "unsafe-url"
-]);
-
 function referrerPolicyState(element: Element): string {
   const value = getAttributeOf(element, "referrerpolicy")?.toLowerCase() ?? "";
-  return referrerPolicies.has(value) ? value : "";
+  return VALID_REFERRER_POLICIES.has(value) ? value : "";
 }
 
 // Chromium defers a loading=lazy image until it nears the viewport. Without a viewport
@@ -227,13 +217,18 @@ export function imageComplete(element: HTMLImageElement): boolean {
 
 /** The natural width and height in CSS pixels, 0 until the image is available. */
 export function naturalImageWidth(element: HTMLImageElement): number {
-  const request = ensureImageRequest(element);
-  return request?.state === completelyAvailable ? Math.round(request.width / request.density) : 0;
+  return naturalImageSize(element, "width");
 }
 
 export function naturalImageHeight(element: HTMLImageElement): number {
+  return naturalImageSize(element, "height");
+}
+
+function naturalImageSize(element: HTMLImageElement, dimension: "width" | "height"): number {
   const request = ensureImageRequest(element);
-  return request?.state === completelyAvailable ? Math.round(request.height / request.density) : 0;
+  return request?.state === completelyAvailable
+    ? Math.round(request[dimension] / request.density)
+    : 0;
 }
 
 export function imageCurrentSrc(element: HTMLImageElement): string {

@@ -1,6 +1,7 @@
 // Table elements.
 import { getAttributeOf, setAttributeOf } from "../attribute-access.js";
 import type { HTMLCollection } from "../collections.js";
+import type { Element } from "../dom/element.js";
 import { removeNode } from "../dom/node.js";
 import { HTMLElement } from "./html-element.js";
 import {
@@ -10,6 +11,37 @@ import {
 } from "../idl-reflection.js";
 import { normalizeTableIndex, tablePartCollection } from "../table-helpers.js";
 import { NODE_DOCUMENT } from "../internal-symbols.js";
+import { requireArguments } from "../dom/node-helpers.js";
+
+const TABLE_INSERT_ROW = {
+  context: "HTMLTableElement",
+  collection: "rows",
+  deleteCollection: "rows in the table",
+  method: "insertRow"
+};
+const TABLE_DELETE_ROW = { ...TABLE_INSERT_ROW, method: "deleteRow" };
+const SECTION_INSERT_ROW = { ...TABLE_INSERT_ROW, context: "HTMLTableSectionElement" };
+const SECTION_DELETE_ROW = { ...SECTION_INSERT_ROW, method: "deleteRow" };
+const ROW_INSERT_CELL = {
+  context: "HTMLTableRowElement",
+  collection: "cells",
+  deleteCollection: "cells in the row",
+  method: "insertCell"
+};
+const ROW_DELETE_CELL = { ...ROW_INSERT_CELL, method: "deleteCell" };
+const CELL_SCOPES = ["row", "col", "rowgroup", "colgroup"];
+
+// The index of `item` in `collection`, or -1.
+function indexIn<T extends Element>(collection: HTMLCollection<T>, item: Element): number {
+  let index = 0;
+  for (const element of collection) {
+    if (element === item) {
+      return index;
+    }
+    index++;
+  }
+  return -1;
+}
 
 export class HTMLTableCaptionElement extends HTMLElement {}
 
@@ -91,7 +123,7 @@ export class HTMLTableElement extends HTMLElement {
 
   createTBody(): HTMLTableSectionElement {
     const body = this[NODE_DOCUMENT].createElement("tbody") as HTMLTableSectionElement;
-    const bodies = [...this.tBodies];
+    const bodies = this.tBodies;
     const lastBody = bodies[bodies.length - 1];
     if (lastBody?.nextSibling) {
       this._insertBefore(body, lastBody.nextSibling);
@@ -117,15 +149,10 @@ export class HTMLTableElement extends HTMLElement {
 
   insertRow(index = -1): HTMLTableRowElement {
     const rows = [...this.rows];
-    const normalizedIndex = normalizeTableIndex(index, rows.length, true, {
-      context: "HTMLTableElement",
-      collection: "rows",
-      deleteCollection: "rows in the table",
-      method: "insertRow"
-    });
+    const normalizedIndex = normalizeTableIndex(index, rows.length, true, TABLE_INSERT_ROW);
     const row = this[NODE_DOCUMENT].createElement("tr") as HTMLTableRowElement;
     if (normalizedIndex === rows.length) {
-      const bodies = [...this.tBodies];
+      const bodies = this.tBodies;
       const container = bodies[bodies.length - 1] ?? this.createTBody();
       container._appendChild(row);
       return row;
@@ -135,18 +162,9 @@ export class HTMLTableElement extends HTMLElement {
   }
 
   deleteRow(index: number): void {
-    if (arguments.length === 0) {
-      throw new TypeError(
-        "Failed to execute 'deleteRow' on 'HTMLTableElement': 1 argument required, but only 0 present."
-      );
-    }
+    requireArguments(arguments.length, 1, "deleteRow", "HTMLTableElement");
     const rows = [...this.rows];
-    const normalizedIndex = normalizeTableIndex(index, rows.length, false, {
-      context: "HTMLTableElement",
-      collection: "rows",
-      deleteCollection: "rows in the table",
-      method: "deleteRow"
-    });
+    const normalizedIndex = normalizeTableIndex(index, rows.length, false, TABLE_DELETE_ROW);
     removeNode(rows[normalizedIndex]);
   }
 
@@ -164,15 +182,17 @@ export class HTMLTableElement extends HTMLElement {
         `Failed to set the '${property}' property on 'HTMLTableElement': Failed to convert value to 'HTMLTableSectionElement'.`
       );
     }
-    const current = localName === "thead" ? this.tHead : this.tFoot;
-    removeNode(current);
+    removeNode(this[property]);
     if (!value) {
       return;
     }
-    const reference =
-      [...this.children].find(
-        (child) => child instanceof HTMLElement && !skipLocalNames.includes(child.localName)
-      ) ?? null;
+    let reference = this.firstElementChild;
+    while (
+      reference !== null &&
+      !(reference instanceof HTMLElement && !skipLocalNames.includes(reference.localName))
+    ) {
+      reference = reference.nextElementSibling;
+    }
     this._insertBefore(value, reference);
   }
 }
@@ -184,12 +204,7 @@ export class HTMLTableSectionElement extends HTMLElement {
 
   insertRow(index = -1): HTMLTableRowElement {
     const rows = [...this.rows];
-    const normalizedIndex = normalizeTableIndex(index, rows.length, true, {
-      context: "HTMLTableSectionElement",
-      collection: "rows",
-      deleteCollection: "rows in the table",
-      method: "insertRow"
-    });
+    const normalizedIndex = normalizeTableIndex(index, rows.length, true, SECTION_INSERT_ROW);
     const row = this[NODE_DOCUMENT].createElement("tr") as HTMLTableRowElement;
     if (normalizedIndex === rows.length) {
       this._appendChild(row);
@@ -200,18 +215,9 @@ export class HTMLTableSectionElement extends HTMLElement {
   }
 
   deleteRow(index: number): void {
-    if (arguments.length === 0) {
-      throw new TypeError(
-        "Failed to execute 'deleteRow' on 'HTMLTableSectionElement': 1 argument required, but only 0 present."
-      );
-    }
+    requireArguments(arguments.length, 1, "deleteRow", "HTMLTableSectionElement");
     const rows = [...this.rows];
-    const normalizedIndex = normalizeTableIndex(index, rows.length, false, {
-      context: "HTMLTableSectionElement",
-      collection: "rows",
-      deleteCollection: "rows in the table",
-      method: "deleteRow"
-    });
+    const normalizedIndex = normalizeTableIndex(index, rows.length, false, SECTION_DELETE_ROW);
     removeNode(rows[normalizedIndex]);
   }
 }
@@ -223,25 +229,20 @@ export class HTMLTableRowElement extends HTMLElement {
 
   get rowIndex(): number {
     const table = this.closest("table") as HTMLTableElement | null;
-    return table ? [...table.rows].indexOf(this) : -1;
+    return table ? indexIn(table.rows, this) : -1;
   }
 
   get sectionRowIndex(): number {
     const parent = this.parentElement;
     if (parent instanceof HTMLTableSectionElement) {
-      return [...parent.rows].indexOf(this);
+      return indexIn(parent.rows, this);
     }
     return -1;
   }
 
   insertCell(index = -1): HTMLTableCellElement {
     const cells = [...this.cells];
-    const normalizedIndex = normalizeTableIndex(index, cells.length, true, {
-      context: "HTMLTableRowElement",
-      collection: "cells",
-      deleteCollection: "cells in the row",
-      method: "insertCell"
-    });
+    const normalizedIndex = normalizeTableIndex(index, cells.length, true, ROW_INSERT_CELL);
     const cell = this[NODE_DOCUMENT].createElement("td") as HTMLTableCellElement;
     if (normalizedIndex === cells.length) {
       this._appendChild(cell);
@@ -253,12 +254,7 @@ export class HTMLTableRowElement extends HTMLElement {
 
   deleteCell(index: number): void {
     const cells = [...this.cells];
-    const normalizedIndex = normalizeTableIndex(index, cells.length, false, {
-      context: "HTMLTableRowElement",
-      collection: "cells",
-      deleteCollection: "cells in the row",
-      method: "deleteCell"
-    });
+    const normalizedIndex = normalizeTableIndex(index, cells.length, false, ROW_DELETE_CELL);
     removeNode(cells[normalizedIndex]);
   }
 }
@@ -275,7 +271,7 @@ export class HTMLTableCellElement extends HTMLElement {
   get cellIndex(): number {
     const parent = this.parentElement;
     if (parent instanceof HTMLTableRowElement) {
-      return [...parent.cells].indexOf(this);
+      return indexIn(parent.cells, this);
     }
     return -1;
   }
@@ -305,7 +301,7 @@ export class HTMLTableCellElement extends HTMLElement {
   }
 
   get scope(): string {
-    return reflectedKeyword(getAttributeOf(this, "scope"), ["row", "col", "rowgroup", "colgroup"]);
+    return reflectedKeyword(getAttributeOf(this, "scope"), CELL_SCOPES);
   }
 
   set scope(value: string) {

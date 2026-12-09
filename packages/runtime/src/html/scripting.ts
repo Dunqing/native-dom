@@ -23,6 +23,13 @@ import {
 } from "../slots.js";
 import { NODE_DOCUMENT, NODE_ID } from "../internal-symbols.js";
 
+// Whether two lists of assigned nodes differ.
+function nodeListsDiffer(left: readonly Node[], right: readonly Node[]): boolean {
+  return left.length !== right.length || left.some((node, at) => node !== right[at]);
+}
+
+const SCRIPT_TYPES = ["classic", "module", "importmap"];
+
 export class HTMLSlotElement extends HTMLElement {
   declare onslotchange: ((event: Event) => unknown) | null;
 
@@ -57,14 +64,12 @@ export class HTMLSlotElement extends HTMLElement {
     for (const node of nodes) {
       setManualSlotAssignment(node, this);
     }
-    const differ = (left: readonly Node[], right: readonly Node[]) =>
-      left.length !== right.length || left.some((node, at) => node !== right[at]);
     // Chromium (158) also signals this slot when its list of manually assigned nodes
     // changes, even with nodes another host holds; the DOM Standard compares assigned nodes.
     const changed = slots.filter(
       (slot, index) =>
-        (slot === this && differ(previousList, nodes)) ||
-        differ(before[index]!, slot.assignedNodes())
+        (slot === this && nodeListsDiffer(previousList, nodes)) ||
+        nodeListsDiffer(before[index]!, slot.assignedNodes())
     );
     // In tree order, as the DOM Standard's assign slottables for a tree signals them.
     if (changed.length > 1) {
@@ -86,9 +91,7 @@ export class HTMLSlotElement extends HTMLElement {
 
   /** @internal Whether children of `host` are manually assigned to this slot. */
   _hasManualNodesOf(host: Element): boolean {
-    return this.#manualAssignedNodes.some(
-      (node) => node.parentNode === host && manualSlotForNode(node) === this
-    );
+    return this.#manualAssignedNodes.some((node) => this.#assignedChildOf(node, host));
   }
 
   assignedElements(options: { flatten?: boolean } = {}): Element[] {
@@ -100,18 +103,18 @@ export class HTMLSlotElement extends HTMLElement {
     if (!host) {
       return [];
     }
-    return this.#manualAssignedNodes.filter(
-      (node) => node.parentNode === host && manualSlotForNode(node) === this
-    );
+    return this.#manualAssignedNodes.filter((node) => this.#assignedChildOf(node, host));
+  }
+
+  // Whether `node` is a child of `host` manually assigned to this slot.
+  #assignedChildOf(node: Node, host: Element): boolean {
+    return node.parentNode === host && manualSlotForNode(node) === this;
   }
 
   #namedNodes(): Node[] {
-    const host = this.#host();
-    if (!host) {
-      return [];
-    }
     const root = this.getRootNode();
-    if (root instanceof ShadowRoot && root.slotAssignment === "manual") {
+    const host = root instanceof ShadowRoot ? root.host : null;
+    if (!host || (root as ShadowRoot).slotAssignment === "manual") {
       return [];
     }
     // Only the first slot of a name in tree order is assigned its
@@ -125,11 +128,17 @@ export class HTMLSlotElement extends HTMLElement {
         break;
       }
     }
-    return Array.from(host.childNodes).filter((node) =>
-      node instanceof Element
-        ? (getAttributeOf(node, "slot") ?? "") === name
-        : node instanceof Text && name === ""
-    );
+    const nodes: Node[] = [];
+    for (let node = host.firstChild; node !== null; node = node.nextSibling) {
+      if (
+        node instanceof Element
+          ? (getAttributeOf(node, "slot") ?? "") === name
+          : node instanceof Text && name === ""
+      ) {
+        nodes.push(node);
+      }
+    }
+    return nodes;
   }
 
   #host(): Element | null {
@@ -142,7 +151,7 @@ defineEventHandlerAttributes(HTMLSlotElement.prototype, ["slotchange"]);
 
 export class HTMLScriptElement extends HTMLElement {
   static supports(type: string): boolean {
-    return ["classic", "module", "importmap"].includes(String(type));
+    return SCRIPT_TYPES.includes(String(type));
   }
 
   declare onerror: ((event: Event) => unknown) | null;

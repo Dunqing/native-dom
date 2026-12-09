@@ -35,9 +35,6 @@ export function scriptElementsInSubtree(node: Node): HTMLScriptElement[] {
 }
 
 export function runConnectedScripts(scripts: readonly HTMLScriptElement[]): void {
-  if (scripts.length === 0) {
-    return;
-  }
   for (const script of scripts) {
     runConnectedScript(script);
   }
@@ -58,11 +55,7 @@ function runConnectedScript(script: HTMLScriptElement): void {
     return;
   }
   const window = script.ownerDocument?._associatedWindow;
-  if (!window) {
-    return;
-  }
-  const settings = window[HAPPY_DOM_API]?.settings;
-  if (!settings?.enableJavaScriptEvaluation || settings.disableJavaScriptEvaluation) {
+  if (!window || !scriptEvaluationEnabledForDocument(script.ownerDocument)) {
     return;
   }
   const type = script.type.trim().toLowerCase();
@@ -75,14 +68,18 @@ function runConnectedScript(script: HTMLScriptElement): void {
   ) {
     return;
   }
-  if (script.src || !script.textContent) {
+  if (script.src) {
+    return;
+  }
+  const text = script.textContent;
+  if (!text) {
     return;
   }
 
   evaluatedScriptElements.add(script);
   script.ownerDocument._setCurrentScript(script);
   try {
-    window[evaluateScriptSymbol](script.textContent);
+    window[evaluateScriptSymbol](text);
     script.dispatchEvent(new Event("load"));
   } catch {
     script.dispatchEvent(new Event("error"));

@@ -18,8 +18,8 @@ import {
 import { DOMException } from "../errors.js";
 import { defineEventHandlerAttributes, type Event, EventTarget } from "../events/event.js";
 import { toggleBooleanAttribute } from "../html-helpers.js";
+import { requireArguments } from "../dom/node-helpers.js";
 import { getHTMLElementState } from "../html-state.js";
-import { defineIDLConstants } from "../idl-reflection.js";
 import {
   CAPABILITIES_SYMBOL,
   assertIllegalConstructor,
@@ -228,18 +228,20 @@ export class HTMLMediaElement extends HTMLElement {
   }
 
   get textTracks(): TextTrackList {
-    const elementTracks = Array.from(this.querySelectorAll("track"), (track) =>
-      track instanceof HTMLTrackElement ? track.track : null
-    );
-    return new TextTrackList(ILLEGAL_CONSTRUCTOR_SYMBOL, [
-      ...this.#textTracks,
-      ...elementTracks.filter((track): track is TextTrack => track !== null)
-    ]);
+    const tracks = this.#textTracks.slice();
+    for (const element of this.querySelectorAll("track")) {
+      const track = element instanceof HTMLTrackElement ? element.track : null;
+      if (track !== null) {
+        tracks.push(track);
+      }
+    }
+    return new TextTrackList(ILLEGAL_CONSTRUCTOR_SYMBOL, tracks);
   }
 
   get currentSrc(): string {
-    if (this.src) {
-      return this.src;
+    const src = this.src;
+    if (src) {
+      return src;
     }
     const source = this.querySelector("source");
     return source instanceof HTMLSourceElement ? source.src : "";
@@ -314,11 +316,7 @@ export class HTMLMediaElement extends HTMLElement {
   }
 
   addTextTrack(kind?: string, label = "", language = ""): TextTrack {
-    if (arguments.length === 0) {
-      throw new TypeError(
-        "Failed to execute 'addTextTrack' on 'HTMLMediaElement': 1 argument required, but only 0 present."
-      );
-    }
+    requireArguments(arguments.length, 1, "addTextTrack", "HTMLMediaElement");
     const normalizedKind = String(kind);
     if (!isValidTrackKind(normalizedKind)) {
       throw new TypeError(
@@ -507,16 +505,12 @@ export class TextTrack extends EventTarget {
     if (kindOrElement === undefined) {
       throw new TypeError("Illegal constructor");
     }
-    if (kindOrElement instanceof HTMLTrackElement) {
-      this.#trackElement = kindOrElement;
-      this.#kind = "subtitles";
-      this.#label = "";
-      this.#language = "";
-      return;
-    }
-    if (typeof kindOrElement === "symbol") {
-      assertIllegalConstructor(kindOrElement);
-      this.#trackElement = null;
+    const element = kindOrElement instanceof HTMLTrackElement ? kindOrElement : null;
+    if (element !== null || typeof kindOrElement === "symbol") {
+      if (typeof kindOrElement === "symbol") {
+        assertIllegalConstructor(kindOrElement);
+      }
+      this.#trackElement = element;
       this.#kind = "subtitles";
       this.#label = "";
       this.#language = "";
@@ -558,12 +552,15 @@ export class TextTrack extends EventTarget {
   }
 
   get cues(): TextTrackCueList | null {
-    return this.mode === "showing"
-      ? new TextTrackCueList(ILLEGAL_CONSTRUCTOR_SYMBOL, this.#cues)
-      : null;
+    return this.#shownCues();
   }
 
   get activeCues(): TextTrackCueList | null {
+    return this.#shownCues();
+  }
+
+  // Both lists hold every cue while the track is showing; no cue times are tracked.
+  #shownCues(): TextTrackCueList | null {
     return this.mode === "showing"
       ? new TextTrackCueList(ILLEGAL_CONSTRUCTOR_SYMBOL, this.#cues)
       : null;
@@ -591,43 +588,46 @@ export class TextTrackList extends EventTarget {
   [index: number]: TextTrack | undefined;
   readonly #items: TextTrack[];
 
+  // One handler for every list: its traps reach the list through `target`.
+  static readonly #handler: ProxyHandler<TextTrackList> = {
+    get(target, property) {
+      const index = numericProxyIndex(property);
+      if (index !== null) {
+        return target.#items[index];
+      }
+      const value = Reflect.get(target, property, target);
+      // Object.prototype's methods, such as hasOwnProperty(), see the proxy, so
+      // index and named properties count as own; the class's own methods get
+      // the target, for its private fields.
+      return typeof value === "function" && !isObjectPrototypeMethod(property, value)
+        ? value.bind(target)
+        : value;
+    },
+    has(target, property) {
+      const index = numericProxyIndex(property);
+      return index !== null ? index < target.#items.length : Reflect.has(target, property);
+    },
+    ownKeys(target) {
+      return [...target.#items.map((_, index) => String(index)), ...Reflect.ownKeys(target)];
+    },
+    getOwnPropertyDescriptor(target, property) {
+      const index = numericProxyIndex(property);
+      if (index !== null && index < target.#items.length) {
+        return {
+          configurable: true,
+          enumerable: true,
+          value: target.#items[index]
+        };
+      }
+      return Reflect.getOwnPropertyDescriptor(target, property);
+    }
+  };
+
   constructor(symbol?: symbol, items: TextTrack[] = []) {
     super();
     assertIllegalConstructor(symbol);
     this.#items = items;
-    return new Proxy(this, {
-      get(target, property, receiver) {
-        const index = numericProxyIndex(property);
-        if (index !== null) {
-          return target.#items[index];
-        }
-        const value = Reflect.get(target, property, target);
-        // Object.prototype's methods, such as hasOwnProperty(), see the proxy, so
-        // index and named properties count as own; the class's own methods get
-        // the target, for its private fields.
-        return typeof value === "function" && !isObjectPrototypeMethod(property, value)
-          ? value.bind(target)
-          : value;
-      },
-      has(target, property) {
-        const index = numericProxyIndex(property);
-        return index !== null ? index < target.#items.length : Reflect.has(target, property);
-      },
-      ownKeys(target) {
-        return [...target.#items.map((_, index) => String(index)), ...Reflect.ownKeys(target)];
-      },
-      getOwnPropertyDescriptor(target, property) {
-        const index = numericProxyIndex(property);
-        if (index !== null && index < target.#items.length) {
-          return {
-            configurable: true,
-            enumerable: true,
-            value: target.#items[index]
-          };
-        }
-        return Reflect.getOwnPropertyDescriptor(target, property);
-      }
-    });
+    return new Proxy(this, TextTrackList.#handler);
   }
 
   get length(): number {
@@ -982,17 +982,3 @@ Object.defineProperties(HTMLTrackElement.prototype, {
 });
 
 defineEventHandlerAttributes(HTMLTrackElement.prototype, ["cuechange"]);
-
-defineIDLConstants(HTMLMediaElement, {
-  NETWORK_EMPTY: 0,
-  NETWORK_IDLE: 1,
-  NETWORK_LOADING: 2,
-  NETWORK_NO_SOURCE: 3,
-  HAVE_NOTHING: 0,
-  HAVE_METADATA: 1,
-  HAVE_CURRENT_DATA: 2,
-  HAVE_FUTURE_DATA: 3,
-  HAVE_ENOUGH_DATA: 4
-});
-
-defineIDLConstants(HTMLTrackElement, { NONE: 0, LOADING: 1, LOADED: 2, ERROR: 3 });
