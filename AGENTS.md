@@ -185,7 +185,12 @@ Real-world harness and timing:
 - `bench:real` stops at the first failing suite, so when several may fail, run them one at
   a time.
 - `bench:real:install` wipes the per-suite install copies
-  (`.native-dom-install/suites/<suite>`).
+  (`.native-dom-install/suites/<suite>`), so an ad-hoc Vitest run against one needs a
+  harness run of that suite first.
+- A pnpm Jest suite needs its Jest packages hoisted (`publicHoistPattern` `*jest*` in its
+  setup), or the harness can't find `jest-environment-node` or the `@jest/*` peers.
+- vite-plus bundles its own Vitest (5.0.5 in TipTap's pin): a setup that runs such a
+  project on plain Vitest adds that version at the root so `pnpm exec vitest` finds it.
 - `bench:real` refuses an install that differs from the checkout it was installed from,
   so the parent side of an A/B needs its own git worktree (built packages, copied
   binding). Install it with `bench:real:install -- --native-dom=<worktree>`, or pack it
