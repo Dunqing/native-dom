@@ -1,5 +1,5 @@
 import { Element, Node } from "./index.js";
-import { hasMutationObservers, mayObserveParentlessNode } from "./mutation.js";
+import { mayObserveParentlessNode } from "./mutation.js";
 import { PENDING_INIT } from "./internal-symbols.js";
 
 export interface PendingElementInit {
@@ -57,8 +57,8 @@ export function hasPendingElementInit(target: object): boolean {
  */
 export function canDeferElementInit(
   node: Node,
-  hasObservers = node.ownerDocument !== null && hasMutationObservers(node.ownerDocument),
-  hasCustomElements = node.ownerDocument?._hasCustomElementDefinitions() ?? false
+  hasObservers: boolean,
+  hasCustomElements: boolean
 ): boolean {
   const document = node.ownerDocument;
   return (

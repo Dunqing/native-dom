@@ -1,4 +1,5 @@
 import { getAttributeOf } from "./attribute-access.js";
+import { HTML_NAMESPACE } from "./dom/node-helpers.js";
 import { isShadowIncludingInclusiveAncestor } from "./dom-utils.js";
 import {
   ariaElementReferencePropertyNames,
@@ -27,7 +28,6 @@ type FormDataEntryValue = File | string;
 interface ElementInternalsState {
   aria: Record<string, string | null>;
   elementReferences: Record<string, ExplicitElementReferences | null>;
-  readonly internals: ElementInternals;
   formValue: FormDataEntryValue | FormDataLike | null;
   readonly states: CustomStateSet;
   validationAnchor: HTMLElement | null;
@@ -95,8 +95,12 @@ export class CustomStateSet extends Set<string> {
 
   // Chromium accepts any string as a custom state; :state() matches it.
   override add(value: string): this {
-    super.add(String(value));
-    this.#mirror();
+    const state = String(value);
+    // Adding a state it has changes nothing native-core or style sees.
+    if (!super.has(state)) {
+      super.add(state);
+      this.#mirror();
+    }
     return this;
   }
 
@@ -258,8 +262,6 @@ export class ElementInternals {
   }
 }
 
-const HTML_NAMESPACE = "http://www.w3.org/1999/xhtml";
-
 const validityStateFlagNames = [
   "badInput",
   "customError",
@@ -321,7 +323,6 @@ export function attachElementInternals(element: HTMLElement): ElementInternals {
     aria: Object.create(null) as Record<string, string | null>,
     elementReferences: Object.create(null) as Record<string, ExplicitElementReferences | null>,
     formValue: null,
-    internals,
     states: new CustomStateSet(element),
     validationAnchor: null,
     validationMessage: "",
