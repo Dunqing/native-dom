@@ -563,6 +563,49 @@ it("supports common reflected attributes on element, area, base, source, meter, 
   }).toThrow(TypeError);
 });
 
+it("keeps a media element's muted state apart from the muted attribute, as Chromium does", () => {
+  const window = new Window();
+  const { document } = window;
+
+  // Setting the state leaves the attribute, which is defaultMuted, alone.
+  const video = document.createElement("video") as HTMLVideoElement;
+  video.muted = true;
+  expect([video.muted, video.hasAttribute("muted"), video.defaultMuted]).toEqual([
+    true,
+    false,
+    false
+  ]);
+  video.defaultMuted = true;
+  video.muted = false;
+  expect([video.muted, video.getAttribute("muted"), video.defaultMuted]).toEqual([false, "", true]);
+  video.defaultMuted = false;
+  expect([video.muted, video.hasAttribute("muted")]).toEqual([false, false]);
+
+  // Script changes to the attribute don't change the state.
+  const audio = document.createElement("audio") as HTMLAudioElement;
+  audio.setAttribute("muted", "");
+  expect([audio.muted, audio.defaultMuted]).toEqual([false, true]);
+
+  // The parser and cloning start the state from the attribute.
+  const host = document.createElement("div");
+  host.innerHTML = "<video muted></video><audio></audio>";
+  const parsed = host.firstChild as HTMLVideoElement;
+  expect(parsed.muted).toBe(true);
+  parsed.removeAttribute("muted");
+  expect(parsed.muted).toBe(true);
+  expect((host.lastChild as HTMLAudioElement).muted).toBe(false);
+  expect((audio.cloneNode() as HTMLAudioElement).muted).toBe(true);
+  expect((video.cloneNode() as HTMLVideoElement).muted).toBe(false);
+  expect(host.outerHTML).toBe("<div><video></video><audio></audio></div>");
+
+  // volume and the playback rates are state only, with no content attribute.
+  video.volume = 0.5;
+  video.playbackRate = 2;
+  video.defaultPlaybackRate = 0.5;
+  expect(video.outerHTML).toBe("<video></video>");
+  expect([video.volume, video.playbackRate, video.defaultPlaybackRate]).toEqual([0.5, 2, 0.5]);
+});
+
 it("supports reflected attributes on secondary HTML element wrappers", () => {
   const window = new Window({ url: "https://www.somesite.com/path/" });
   const embed = window.document.createElement("embed") as HTMLEmbedElement;

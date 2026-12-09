@@ -4,7 +4,7 @@
     "license": "MIT",
     "commit": "cd6f87ff6bcf9636294272e49c8265d12d8439ec"
   },
-  "generatedAt": "2026-12-09T04:43:37.755Z",
+  "generatedAt": "2026-12-09T06:37:15.849Z",
   "runner": {
     "command": "scripts/happy-dom-upstream-compat.mjs",
     "areas": [
@@ -40,8 +40,8 @@
     "areas": 21,
     "files": 211,
     "total": 5463,
-    "pass": 5076,
-    "expectedFail": 387,
+    "pass": 5073,
+    "expectedFail": 390,
     "outOfScope": 0,
     "unexpectedFail": 0,
     "skipped": 0
@@ -53,8 +53,8 @@
       "files": 167,
       "tests": {
         "total": 4020,
-        "pass": 3826,
-        "expectedFail": 194,
+        "pass": 3823,
+        "expectedFail": 197,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
@@ -327,7 +327,7 @@
         "area": "packages/happy-dom/test/nodes",
         "status": "expected-fail",
         "category": "behavior-mismatch",
-        "count": 155
+        "count": 158
       },
       {
         "area": "packages/happy-dom/test/dom",
@@ -626,6 +626,12 @@
         "count": 3
       },
       {
+        "file": "packages/happy-dom/test/nodes/html-media-element/HTMLMediaElement.test.ts",
+        "status": "expected-fail",
+        "category": "behavior-mismatch",
+        "count": 3
+      },
+      {
         "file": "packages/happy-dom/test/nodes/html-meter-element/HTMLMeterElement.test.ts",
         "status": "expected-fail",
         "category": "behavior-mismatch",
@@ -744,12 +750,6 @@
         "status": "expected-fail",
         "category": "behavior-mismatch",
         "count": 2
-      },
-      {
-        "file": "packages/happy-dom/test/dom-implementation/DOMImplementation.test.ts",
-        "status": "expected-fail",
-        "category": "runtime-error",
-        "count": 1
       }
     ]
   },
@@ -1138,7 +1138,7 @@
           "fullName": "Event get timeStamp() Returns the value returned by performance.now() at the time it was created.",
           "status": "expected-fail",
           "category": "behavior-mismatch",
-          "message": "AssertionError: expected 310.765 to be 12345 // Object.is equality"
+          "message": "AssertionError: expected 246.47 to be 12345 // Object.is equality"
         }
       ]
     },
@@ -2469,17 +2469,36 @@
     {
       "path": "packages/happy-dom/test/nodes/html-media-element/HTMLMediaElement.test.ts",
       "area": "packages/happy-dom/test/nodes",
-      "status": "pass",
+      "status": "expected-fail",
       "tests": {
         "total": 154,
-        "pass": 154,
-        "expectedFail": 0,
+        "pass": 151,
+        "expectedFail": 3,
         "outOfScope": 0,
         "unexpectedFail": 0,
         "skipped": 0
       },
-      "failureCount": 0,
-      "failureSamples": []
+      "failureCount": 3,
+      "failureSamples": [
+        {
+          "fullName": "HTMLMediaElement get muted() Returns value.",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected false to be true // Object.is equality"
+        },
+        {
+          "fullName": "HTMLMediaElement set muted() Sets attribute value.",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected null to be '' // Object.is equality"
+        },
+        {
+          "fullName": "HTMLMediaElement set muted() Remove attribute value.",
+          "status": "expected-fail",
+          "category": "behavior-mismatch",
+          "message": "AssertionError: expected '' to be null"
+        }
+      ]
     },
     {
       "path": "packages/happy-dom/test/nodes/html-media-element/MediaStream.test.ts",
@@ -3467,7 +3486,7 @@
           "fullName": "ShadowRoot get activeElement() Returns the first custom element when the active element is not a child of the ShadowRoot, but is a child of a custom element within it.",
           "status": "expected-fail",
           "category": "behavior-mismatch",
-          "message": "AssertionError: expected null to be HTMLElement{ …(5), …(1) } // Object.is equality"
+          "message": "AssertionError: expected null to be HTMLElement{ …(6) } // Object.is equality"
         },
         {
           "fullName": "ShadowRoot toString() Returns the innerHTML of the shadow root.",
@@ -5876,7 +5895,7 @@
       "test": "Event get timeStamp() Returns the value returned by performance.now() at the time it was created.",
       "status": "expected-fail",
       "category": "behavior-mismatch",
-      "message": "AssertionError: expected 310.765 to be 12345 // Object.is equality"
+      "message": "AssertionError: expected 246.47 to be 12345 // Object.is equality"
     },
     {
       "area": "packages/happy-dom/test/event",
@@ -6800,6 +6819,30 @@
     },
     {
       "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-media-element/HTMLMediaElement.test.ts",
+      "test": "HTMLMediaElement get muted() Returns value.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected false to be true // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-media-element/HTMLMediaElement.test.ts",
+      "test": "HTMLMediaElement set muted() Sets attribute value.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected null to be '' // Object.is equality"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
+      "file": "packages/happy-dom/test/nodes/html-media-element/HTMLMediaElement.test.ts",
+      "test": "HTMLMediaElement set muted() Remove attribute value.",
+      "status": "expected-fail",
+      "category": "behavior-mismatch",
+      "message": "AssertionError: expected '' to be null"
+    },
+    {
+      "area": "packages/happy-dom/test/nodes",
       "file": "packages/happy-dom/test/nodes/html-meter-element/HTMLMeterElement.test.ts",
       "test": "HTMLMeterElement get max() Should return 1 when value is greater than 1.",
       "status": "expected-fail",
@@ -7244,7 +7287,7 @@
       "test": "ShadowRoot get activeElement() Returns the first custom element when the active element is not a child of the ShadowRoot, but is a child of a custom element within it.",
       "status": "expected-fail",
       "category": "behavior-mismatch",
-      "message": "AssertionError: expected null to be HTMLElement{ …(5), …(1) } // Object.is equality"
+      "message": "AssertionError: expected null to be HTMLElement{ …(6) } // Object.is equality"
     },
     {
       "area": "packages/happy-dom/test/nodes",

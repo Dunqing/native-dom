@@ -2388,6 +2388,21 @@
       "file": "packages/happy-dom/test/xml-serializer/XMLSerializer.test.ts",
       "test": "XMLSerializer serializeToString() Doesn't escape text in <script> and <style> elements for #1564.",
       "reason": "XMLSerializer escapes the text of an HTML script or style element, as XML serialization requires and Chromium 158 does; happy-dom writes it raw."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-media-element/HTMLMediaElement.test.ts",
+      "test": "HTMLMediaElement get muted() Returns value.",
+      "reason": "setAttribute(\"muted\") on a script-created element leaves muted false: the attribute is defaultMuted, and in Chromium 158 it sets the muted state only for an element the parser or cloning creates; happy-dom reads muted from the attribute."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-media-element/HTMLMediaElement.test.ts",
+      "test": "HTMLMediaElement set muted() Sets attribute value.",
+      "reason": "Setting muted changes the muted state only, not the muted content attribute (defaultMuted), as in Chromium 158 and the HTML Standard; happy-dom adds the attribute."
+    },
+    {
+      "file": "packages/happy-dom/test/nodes/html-media-element/HTMLMediaElement.test.ts",
+      "test": "HTMLMediaElement set muted() Remove attribute value.",
+      "reason": "Setting muted to false leaves the muted content attribute (defaultMuted), as in Chromium 158 and the HTML Standard; happy-dom removes it."
     }
   ],
   "knownGaps": [

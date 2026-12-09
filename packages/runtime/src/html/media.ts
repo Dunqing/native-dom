@@ -71,10 +71,9 @@ export class HTMLMediaElement extends HTMLElement {
 
   #controlsList: DOMTokenList | null = null;
   #currentTime = 0;
-  #defaultMutedPreserve = false;
   #defaultPlaybackRate = 1;
   #mediaKeys: unknown = null;
-  #muted: boolean | null = null;
+  #muted = hasAttributeOf(this, "muted");
   #paused = true;
   #playbackRate = 1;
   #preservesPitch = true;
@@ -186,17 +185,17 @@ export class HTMLMediaElement extends HTMLElement {
     return this.#mediaKeys;
   }
 
+  // `muted` is IDL state; the muted content attribute is `defaultMuted`. As in Chromium 158
+  // (MediaElementMutedDefaultState is experimental there), the state starts from the
+  // attribute only for an element the parser or cloning creates, then neither changes the
+  // other. Such an element has its attributes before its wrapper is made; createElement()'s
+  // has none yet, so it starts unmuted and a later setAttribute("muted") leaves it so.
   get muted(): boolean {
-    return this.#muted ?? hasAttributeOf(this, "muted");
+    return this.#muted;
   }
 
   set muted(value: boolean) {
     this.#muted = Boolean(value);
-    if (this.#muted) {
-      setAttributeOf(this, "muted", "");
-    } else if (!this.#defaultMutedPreserve) {
-      removeAttributeOf(this, "muted");
-    }
   }
 
   get defaultMuted(): boolean {
@@ -204,8 +203,7 @@ export class HTMLMediaElement extends HTMLElement {
   }
 
   set defaultMuted(value: boolean) {
-    this.#defaultMutedPreserve = Boolean(value);
-    toggleBooleanAttribute(this, "muted", this.#defaultMutedPreserve);
+    toggleBooleanAttribute(this, "muted", Boolean(value));
   }
 
   get disableRemotePlayback(): boolean {
