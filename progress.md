@@ -979,3 +979,4 @@
 - 2026-12-09 06:25 r8 (dispatcher): t491 on main 5cd5538 (cause: the global's named-properties Proxy got set traps for undeclared strict assignments; fixed in runtime window.ts/document.ts; worker-reported). Started t494 (session_018ogydZz6bcuG9PJmJTUd6r). Running t492, t493, t494 (3/3); next t495, t496.
 - 2026-12-09 06:44 r8 (dispatcher): t492 landed (media muted no longer reflects; see result). Claimed t495.
 - 2026-12-09 06:45 r8 (dispatcher): t492 on main d3eb07a (muted is IDL state only, as Chromium 158; worker-reported). Started t495 (session_018ogydYod35L7QUUvD6zhgW). Running t493, t494, t495 (3/3); next t496 (last).
+- 2026-12-09 06:53 r8 (dispatcher): t494 landed (border shorthand serialization; see result). Claimed t496 (last queued).
