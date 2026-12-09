@@ -1,0 +1,61 @@
+{
+  "task": "t483",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "f659703 test(bench): classify n8n's unclassified known failures against Chromium (on 5a81174)",
+  "gate": "Known-failures-only change (benchmarks/realworld-known-failures/n8n.json), so the suite run was the check: bench:real:raw --suite=n8n --dom=native-dom on 5a81174 + this change, release stylo+layout binding, layout off: exit 0, 27756/27939 passed, 191 known failures skipped (was 202). vp fmt --check on the file passed. main had no new commits at push time, so no rebase.",
+  "summary": {
+    "outcome": "All 24 classified; no native-dom bug found and no runtime change made. 11 tests now pass on main and were removed; 13 were reclassified with evidence. Checked against Chromium 158.0.8127.88: Playwright for the DOM checks, and plain chrome --headless over CDP (default profile, no Playwright context) for the clipboard permission.",
+    "groups": [
+      {
+        "group": "Tab from an autofocused field (9: SigninView x8, ForgotMyPasswordView x1)",
+        "class": "fixed on main already",
+        "evidence": "All 9 pass on native-dom at 5a81174 (whole files, layout off and on); removed. Not bisected; ca1d4e5 (blur a focused element that append() moves) is a likely cause, but that is unverified."
+      },
+      {
+        "group": "shouldIgnoreCanvasShortcut (child of a contenteditable parent), SkillSourceMoveDialog 'names both select triggers and focuses them' (2)",
+        "class": "fixed on main already",
+        "evidence": "Both pass at 5a81174; removed."
+      },
+      {
+        "group": "ColumnHeader > onNameSubmit (6)",
+        "class": "Chromium-same (the test relies on jsdom)",
+        "evidence": "userEvent.clear() on reka-ui's EditableInput, which auto-resize styles 'all: unset; visibility: hidden' until editing starts. In Chromium 158, focus() on such an input leaves activeElement on body; native-dom does the same, so user-event throws 'could not be focused'. jsdom focuses it. New group."
+      },
+      {
+        "group": "AgentBudgetPanel embedded summary, InstanceAiWorkflowPreview 'does not open the panel for a failed run of a hidden tab' (2)",
+        "class": "Chromium-same (the test relies on jsdom)",
+        "evidence": "@vue/test-utils mount() without attachTo leaves the element detached. The tests then read visibility through getComputedStyle: VTU isVisible() on v-show content, and n8n's isPaneVisible checking visibility: hidden. For a detached div with inline 'display: none; visibility: hidden', Chromium 158 and native-dom both return '' for display and visibility, so the element reads as visible. jsdom computes inline styles. New group."
+      },
+      {
+        "group": "ChatHubMessage copy code block (1)",
+        "class": "Chromium-same (test or environment)",
+        "evidence": "The test mocks document.execCommand, which VueUse's useClipboard({legacy:true}) uses only when navigator.clipboard is missing or clipboard-write is not granted/prompt, or when clipboard.write rejects. In plain Chromium 158 (default profile, focused localhost page, new and old headless), clipboard-write is 'granted' and clipboard.write([ClipboardItem]) resolves; native-dom behaves the same, so the mock is never called. jsdom has no navigator.clipboard. Caveat: a Playwright browser context reports 'prompt' and rejects the write, so the test would pass in Vitest browser mode. Recorded in the reason; native-dom's grant-by-default stays. New group."
+      },
+      {
+        "group": "AssistantAtMentionPicker group/node icons (1)",
+        "class": "Chromium-same; moved into the existing inline-display accessible-name group",
+        "evidence": "Both DOMs render the same two menuitems. dom-accessibility-api 0.5.16 names them 'Orders>If checks' on native-dom ('display: inline' spans, as Chromium 158 reports for a connected span) and 'Orders > If checks' on jsdom (display '' is treated as block). The separator is a role=img span with aria-label ' > '. The group reason now mentions the separator."
+      },
+      {
+        "group": "HtmlEditor and JsonEditor 'emits update:model-value events' (2)",
+        "class": "needs layout",
+        "evidence": "Without layout the typed text lands after CodeMirror's initial value instead of before it; both pass with NATIVE_DOM_LAYOUT=1 on the release layout binding. New group with withoutBindingFeatures ['layout']. The exact geometry path in CodeMirror was not traced."
+      },
+      {
+        "group": "InstanceAiDataTablePreview 'cancels an active cell edit on lock' (1)",
+        "class": "needs layout (same as the existing AG Grid group)",
+        "evidence": "TypeError reading getBoundingClientRect of an undefined cell with layout off; passes with NATIVE_DOM_LAYOUT=1. Added to the AG Grid group, whose reason now also covers the missing cell element."
+      }
+    ],
+    "fixes_landed": [],
+    "follow_ups": []
+  },
+  "gotchas": [
+    "Console output from inside n8n's tests doesn't reach the terminal (n8n's setup silences console); use process.stdout.write in ad-hoc debug copies of tests.",
+    "To run a known-failure test in place, run the harness once with --runner-arg=<one file> so it creates .native-dom-install/suites/n8n, then run 'pnpm exec vitest run --environment <that copy>/@native-dom/vitest/dist/index.js <files>' in editor-ui. The harness skips known failures by name, so a harness run can't reproduce them.",
+    "For permission checks, Playwright's chromium.launch()/newPage() context isn't Chromium's default: it reports clipboard-write 'prompt'. Launch chrome yourself with --remote-debugging-port and connectOverCDP to see the default profile ('granted').",
+    "bench:real:setup n8n takes about 25 minutes in a fresh container; a full native-dom n8n run takes about 24 minutes (1426 s wall)."
+  ],
+  "wip_branch": "wip/perf-2-t483 (f659703, now on main; can be deleted)"
+}
