@@ -6,6 +6,7 @@ use napi_derive::napi;
 use crate::napi_helpers::{decode_node_id, encode_node_id, NodeIdBuffer, StrArg};
 #[cfg(feature = "stylo")]
 use crate::stylo;
+use style::selector_parser::PseudoElement;
 
 use super::cssom::StyloStyleSheet;
 use super::document::NativeDocument;
@@ -80,10 +81,9 @@ impl NativeDocument {
     /// name or property, elapsed seconds, pseudo-element, ...]`.
     #[napi]
     pub fn stylo_tick_animations(&mut self) -> Vec<String> {
-        let Some(engine) = self.stylo.as_mut() else {
+        let Some((engine, _)) = self.flushed_stylo(0.0) else {
             return Vec::new();
         };
-        engine.flush(&mut self.store, 0.0);
         let mut out = Vec::new();
         for event in engine.take_animation_events() {
             out.push(event.kind.event_type().to_owned());
@@ -115,17 +115,18 @@ impl NativeDocument {
         let Some(engine) = self.stylo.as_mut() else {
             return false;
         };
-        let keyframes = keyframes
-            .chunks_exact(4)
-            .map(|k| {
-                (
-                    k[0].parse().unwrap_or(0.0),
-                    k[1].clone(),
-                    k[2].clone(),
-                    k[3].clone(),
-                )
-            })
-            .collect();
+        let mut fields = keyframes.into_iter();
+        let mut keyframes = Vec::with_capacity(fields.len() / 4);
+        while let (Some(offset), Some(easing), Some(composite), Some(declarations)) =
+            (fields.next(), fields.next(), fields.next(), fields.next())
+        {
+            keyframes.push((
+                offset.parse().unwrap_or(0.0),
+                easing,
+                composite,
+                declarations,
+            ));
+        }
         engine.set_web_effect(id, &easing, &composite, keyframes)
     }
 
@@ -154,9 +155,9 @@ impl NativeDocument {
                 progress: e[2],
                 before: e[3] != 0.0,
                 pseudo: match e[4] as u32 {
-                    1 => stylo::pseudo_element("::before"),
-                    2 => stylo::pseudo_element("::after"),
-                    3 => stylo::pseudo_element("::marker"),
+                    1 => Some(PseudoElement::Before),
+                    2 => Some(PseudoElement::After),
+                    3 => Some(PseudoElement::Marker),
                     _ => None,
                 },
             });
@@ -175,10 +176,9 @@ impl NativeDocument {
         version: f64,
     ) -> Result<Option<String>> {
         let id = decode_node_id(element_id)?;
-        let Some(engine) = self.stylo.as_mut() else {
+        let Some((engine, _)) = self.flushed_stylo(version) else {
             return Ok(None);
         };
-        engine.flush(&mut self.store, version);
         Ok(Some(engine.web_effect_values(id, effect)))
     }
 
@@ -212,12 +212,11 @@ impl NativeDocument {
     /// events wait for the next `styloTickAnimations()`.
     #[napi]
     pub fn stylo_css_animations(&mut self) -> Vec<String> {
-        let Some(engine) = self.stylo.as_mut() else {
+        let Some((engine, store)) = self.flushed_stylo(0.0) else {
             return Vec::new();
         };
-        engine.flush(&mut self.store, 0.0);
         let mut out = Vec::new();
-        for item in engine.css_animations(&self.store) {
+        for item in engine.css_animations(store) {
             let (state, paused) = match item.state {
                 stylo::CssAnimationState::Running => ("running", 0.0),
                 stylo::CssAnimationState::Paused(time) => ("paused", time),
@@ -275,13 +274,8 @@ impl NativeDocument {
         let Some(engine) = self.stylo.as_mut() else {
             return Ok(false);
         };
-        let pseudo = if pseudo.is_empty() {
-            None
-        } else {
-            match stylo::pseudo_element(&pseudo) {
-                Some(pseudo) => Some(pseudo),
-                None => return Ok(false),
-            }
+        let Some(pseudo) = optional_pseudo_element(&pseudo) else {
+            return Ok(false);
         };
         let control = if finish {
             stylo::CssAnimationControl::Finish
@@ -319,13 +313,8 @@ impl NativeDocument {
         let Some(engine) = self.stylo.as_mut() else {
             return Ok(false);
         };
-        let pseudo = if pseudo.is_empty() {
-            None
-        } else {
-            match stylo::pseudo_element(&pseudo) {
-                Some(pseudo) => Some(pseudo),
-                None => return Ok(false),
-            }
+        let Some(pseudo) = optional_pseudo_element(&pseudo) else {
+            return Ok(false);
         };
         Ok(engine.hold_css_animation(
             &self.store,
@@ -351,13 +340,12 @@ impl NativeDocument {
         #[napi(ts_arg_type = "string | undefined | null")] pseudo: Option<StrArg>,
     ) -> Result<Option<String>> {
         let id = decode_node_id(element_id)?;
-        let Some(engine) = self.stylo.as_mut() else {
+        let Some((engine, store)) = self.flushed_stylo(version) else {
             return Ok(None);
         };
-        engine.flush(&mut self.store, version);
         Ok(match pseudo.as_deref() {
-            Some(pseudo) => engine.pseudo_value(&self.store, id, pseudo, &property),
-            None => engine.value(&self.store, id, &property),
+            Some(pseudo) => engine.pseudo_value(store, id, pseudo, &property),
+            None => engine.value(store, id, &property),
         })
     }
 
@@ -373,11 +361,10 @@ impl NativeDocument {
         height: f64,
     ) -> Result<Option<String>> {
         let id = decode_node_id(element_id)?;
-        let Some(engine) = self.stylo.as_mut() else {
+        let Some((engine, store)) = self.flushed_stylo(version) else {
             return Ok(None);
         };
-        engine.flush(&mut self.store, version);
-        Ok(engine.transform_value(&self.store, id, width as f32, height as f32))
+        Ok(engine.transform_value(store, id, width as f32, height as f32))
     }
 
     /// [`Self::stylo_computed_value`] for several properties in one call: `properties`
@@ -393,15 +380,14 @@ impl NativeDocument {
         #[napi(ts_arg_type = "string | undefined | null")] pseudo: Option<StrArg>,
     ) -> Result<Option<String>> {
         let id = decode_node_id(element_id)?;
-        let Some(engine) = self.stylo.as_mut() else {
+        let Some((engine, store)) = self.flushed_stylo(version) else {
             return Ok(None);
         };
-        engine.flush(&mut self.store, version);
         let mut values = String::new();
         for (index, property) in properties.split(' ').enumerate() {
             let value = match pseudo.as_deref() {
-                Some(pseudo) => engine.pseudo_value(&self.store, id, pseudo, property),
-                None => engine.value(&self.store, id, property),
+                Some(pseudo) => engine.pseudo_value(store, id, pseudo, property),
+                None => engine.value(store, id, property),
             };
             let Some(value) = value else {
                 return Ok(None);
@@ -425,17 +411,10 @@ impl NativeDocument {
         flags: u32,
     ) -> Result<bool> {
         let id = decode_node_id(element_id)?;
-        let Some(engine) = self.stylo.as_mut() else {
+        let Some((engine, store)) = self.flushed_stylo(version) else {
             return Ok(true);
         };
-        engine.flush(&mut self.store, version);
-        Ok(engine.check_visibility(
-            &self.store,
-            id,
-            flags & 1 != 0,
-            flags & 2 != 0,
-            flags & 4 != 0,
-        ))
+        Ok(engine.check_visibility(store, id, flags & 1 != 0, flags & 2 != 0, flags & 4 != 0))
     }
 
     /// Whether the element's box contains absolutely positioned boxes without being
@@ -443,11 +422,10 @@ impl NativeDocument {
     #[napi]
     pub fn stylo_contains_absolutes(&mut self, element_id: i64, version: f64) -> Result<bool> {
         let id = decode_node_id(element_id)?;
-        let Some(engine) = self.stylo.as_mut() else {
+        let Some((engine, store)) = self.flushed_stylo(version) else {
             return Ok(false);
         };
-        engine.flush(&mut self.store, version);
-        Ok(engine.contains_absolutes(&self.store, id))
+        Ok(engine.contains_absolutes(store, id))
     }
 
     /// Spike: every longhand of `element_id` as `[name, value, ...]`.
@@ -459,13 +437,12 @@ impl NativeDocument {
         pseudo: Option<String>,
     ) -> Result<Option<Vec<String>>> {
         let id = decode_node_id(element_id)?;
-        let Some(engine) = self.stylo.as_mut() else {
+        let Some((engine, store)) = self.flushed_stylo(version) else {
             return Ok(None);
         };
-        engine.flush(&mut self.store, version);
         Ok(match pseudo.as_deref() {
-            Some(pseudo) => engine.pseudo_all_values(&self.store, id, pseudo),
-            None => engine.all_values(&self.store, id),
+            Some(pseudo) => engine.pseudo_all_values(store, id, pseudo),
+            None => engine.all_values(store, id),
         })
     }
 
@@ -485,6 +462,17 @@ impl NativeDocument {
 }
 
 impl NativeDocument {
+    /// The style engine after a flush at `version`, with the store it styles; `None`
+    /// before the engine is created.
+    fn flushed_stylo(
+        &mut self,
+        version: f64,
+    ) -> Option<(&mut stylo::StyleEngine, &crate::DocumentStore)> {
+        let engine = self.stylo.as_mut()?;
+        engine.flush(&mut self.store, version);
+        Some((engine, &self.store))
+    }
+
     /// The document's style engine for a `width` x `height` viewport. A new one starts
     /// at the timeline's time, and a viewport change keeps it, with its animations.
     pub(super) fn stylo_engine(&mut self, width: u32, height: u32) -> &mut stylo::StyleEngine {
@@ -535,4 +523,14 @@ pub fn stylo_media_matches(
             settings: settings as u8,
         },
     )
+}
+
+/// A pseudo-element argument: `Some(None)` for the empty string (the element itself),
+/// `None` when it doesn't parse.
+fn optional_pseudo_element(text: &str) -> Option<Option<PseudoElement>> {
+    if text.is_empty() {
+        Some(None)
+    } else {
+        stylo::pseudo_element(text).map(Some)
+    }
 }
