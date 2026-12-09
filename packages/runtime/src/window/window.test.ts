@@ -104,15 +104,14 @@ it("gives an environment global the window's named objects, live", () => {
   expect(bare("host")).toBe(host);
   expect("host" in global).toBe(true);
 
-  // Removal and renaming update the values. The names stay, reading undefined, as the
-  // window's own named properties do.
+  // Removal and renaming update the names, with no stale property left behind.
   container.innerHTML = "";
-  expect(global.host).toBeUndefined();
+  expect("host" in global).toBe(false);
   expect(bare("host")).toBeUndefined();
   container.insertAdjacentHTML("beforeend", "<p id=one></p>");
   const one = document.getElementById("one")!;
   one.id = "two";
-  expect(global.one).toBeUndefined();
+  expect("one" in global).toBe(false);
   expect(global.two).toBe(one);
   // A name no element has had isn't there.
   expect("never" in global).toBe(false);
@@ -149,6 +148,83 @@ it("gives an environment global the window's named objects, live", () => {
 
   restore();
   expect("fresh" in global).toBe(false);
+});
+
+it("drops a named property when its last element goes, as Chromium", () => {
+  const window = new Window("<div id=app></div>");
+  const document = window.document;
+  const app = document.getElementById("app")!;
+  const global: Record<string, unknown> = {};
+  const restore = window._installNamedPropertiesObject(global);
+  const named = window as unknown as Record<string, unknown>;
+  const has = (name: string): [boolean, boolean] => [name in global, name in window];
+
+  // Removing the element, by any path.
+  const img = document.createElement("img");
+  app.append(img);
+  img.id = "removed";
+  expect(named.removed).toBe(img);
+  img.remove();
+  expect(has("removed")).toEqual([false, false]);
+  app.innerHTML = "<span><b id=nested></b></span>";
+  app.textContent = "";
+  expect(has("nested")).toEqual([false, false]);
+
+  // Changing or removing the id or exposed name.
+  app.innerHTML = "<img id=old name=old-name>";
+  const image = app.firstElementChild!;
+  image.id = "new";
+  image.setAttribute("name", "new-name");
+  expect(has("old")).toEqual([false, false]);
+  expect(has("old-name")).toEqual([false, false]);
+  expect([named.new, named["new-name"]]).toEqual([image, image]);
+  image.removeAttribute("id");
+  image.removeAttribute("name");
+  expect(has("new")).toEqual([false, false]);
+  expect(has("new-name")).toEqual([false, false]);
+
+  // A name another element, or another attribute, still has stays.
+  app.innerHTML = "<p id=twice></p><img id=both name=both><p id=twice></p>";
+  app.firstElementChild!.remove();
+  expect(named.twice).toBe(app.lastElementChild);
+  app.firstElementChild!.id = "other";
+  expect(named.both).toBe(app.firstElementChild);
+
+  // A non-HTML element's id counts; its name doesn't keep the name.
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "img");
+  svg.setAttribute("id", "svg-name");
+  svg.setAttribute("name", "svg-name");
+  app.append(svg);
+  expect(named["svg-name"]).toBe(svg);
+  svg.setAttribute("id", "svg-other");
+  expect(has("svg-name")).toEqual([false, false]);
+
+  // A moved element keeps its name, and a name that comes back is found again.
+  const moved = document.createElement("div");
+  moved.id = "moved";
+  app.append(moved);
+  app.prepend(moved);
+  expect(named.moved).toBe(moved);
+  moved.remove();
+  expect(has("moved")).toEqual([false, false]);
+  app.append(moved);
+  expect(has("moved")).toEqual([true, true]);
+  expect([global.moved, named.moved]).toEqual([moved, moved]);
+
+  // Once gone, a strict assignment to the name throws again.
+  moved.remove();
+  expect(() =>
+    new Function("global", 'with (global) { return (() => { "use strict"; moved = 1; })(); }')(
+      global
+    )
+  ).toThrow(ReferenceError);
+
+  // An element removed from a detached tree had no name to drop.
+  const detached = document.createElement("div");
+  detached.innerHTML = "<p id=detached></p>";
+  detached.textContent = "";
+  expect(has("detached")).toEqual([false, false]);
+  restore();
 });
 
 it("lists the document-tree iframes' windows as window.frames, without cycles", () => {

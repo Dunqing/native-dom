@@ -12,6 +12,7 @@ impl DocumentStore {
     ) -> Result<(), StoreError> {
         let (name, value) = (name.as_ref(), value.as_ref());
         let slot_attribute = self.slot_attribute_before(element_id, name)?;
+        let window_name = self.window_name_before(element_id, name)?;
         // Exactly `id` and `class`, as indexing and freeing read them: an `ID` attribute
         // (on an SVG element, say) isn't the element's id.
         let is_id = name == "id";
@@ -73,6 +74,7 @@ impl DocumentStore {
             self.parser_form_owners.remove(&element_id);
         }
 
+        self.note_window_name_written(window_name, Some(value));
         self.note_attribute_written(element_id, name, slot_attribute, Some(value));
         Ok(())
     }
@@ -157,6 +159,7 @@ impl DocumentStore {
     ) -> Result<(), StoreError> {
         let name = name.as_ref();
         let slot_attribute = self.slot_attribute_before(element_id, name)?;
+        let window_name = self.window_name_before(element_id, name)?;
         let old_value = match &mut self.node_mut(element_id)?.kind {
             NodeKind::Element(element) => element.attributes.remove(name),
             _ => return Err(StoreError::InvalidNode(element_id)),
@@ -185,6 +188,7 @@ impl DocumentStore {
             self.parser_form_owners.remove(&element_id);
         }
 
+        self.note_window_name_written(window_name, None);
         self.note_attribute_written(element_id, name, slot_attribute, None);
         Ok(())
     }

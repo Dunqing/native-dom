@@ -508,7 +508,11 @@ const NO_ARGUMENTS: readonly unknown[] = [];
 export class Window extends EventTarget {
   #animationFrameHandle = 0;
   /** The named properties objects of environment globals (`_installNamedPropertiesObject`). */
-  #namedPropertiesObjects: Set<{ add(name: string): void; reset(): void }> | null = null;
+  #namedPropertiesObjects: Set<{
+    add(name: string): void;
+    remove(name: string): void;
+    reset(): void;
+  }> | null = null;
   /** Callbacks waiting for the next animation frame, by handle, in request order. */
   readonly #animationFrames = new Map<number, (time: number) => void>();
   #cancelAnimationFrameTask: (() => void) | null = null;
@@ -1837,12 +1841,13 @@ export class Window extends EventTarget {
    * Gives `global`, a test environment's global that this window's properties were
    * copied onto, the window's named properties: a named properties object, as the HTML
    * Standard's, between the global and its prototype. It has an accessor for each name an
-   * element of the document has had as an id or exposed name and for each frame index,
-   * added as the document first sees the name; the accessor looks the name up when read,
-   * so bare identifiers and `global[name]` find elements live, including after renaming.
-   * A name no element has had isn't on it, so assigning it in strict code throws a
-   * ReferenceError, as in Chromium. A Proxy would answer `in` for removed names too,
-   * but V8 doesn't call a `has` trap in the global's prototype chain for an assignment
+   * element of the document has as an id or exposed name and for each frame index,
+   * added as the document first sees the name and removed when its last element goes
+   * (`_removeNamedPropertyName`); the accessor looks the name up when read, so bare
+   * identifiers and `global[name]` find elements live, including after renaming.
+   * A name no element has isn't on it, so assigning it in strict code throws a
+   * ReferenceError, as in Chromium. A Proxy would answer `in` for removed names without
+   * the removal, but V8 doesn't call a `has` trap in the global's prototype chain for an assignment
    * to an undeclared name, so every such assignment would create a global. A name the
    * global has itself shadows it, as an own property of the window does. Returns a
    * function that restores the prototype.
@@ -1898,7 +1903,10 @@ export class Window extends EventTarget {
         add(String(index));
       }
     };
-    const entry = { add, reset };
+    const remove = (name: string): void => {
+      delete namedProperties[name];
+    };
+    const entry = { add, remove, reset };
     (this.#namedPropertiesObjects ??= new Set()).add(entry);
     reset();
     Reflect.setPrototypeOf(global, namedProperties);
@@ -1919,6 +1927,19 @@ export class Window extends EventTarget {
     if (objects !== null) {
       for (const { add } of objects) {
         add(name);
+      }
+    }
+  }
+
+  /**
+   * Removes `name`, which no element of the document has any more, from the named
+   * properties objects of the environment globals.
+   */
+  _removeNamedPropertyName(name: string): void {
+    const objects = this.#namedPropertiesObjects;
+    if (objects !== null) {
+      for (const { remove } of objects) {
+        remove(name);
       }
     }
   }

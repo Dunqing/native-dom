@@ -1977,3 +1977,80 @@ fn a_hot_slot_does_not_age_the_slots_after_a_released_tail() {
         "{lengths:?}"
     );
 }
+
+#[test]
+fn records_window_names_connected_elements_lose() {
+    use crate::node::ElementNamespace;
+    let mut store = DocumentStore::new();
+    let body = store.body();
+    let img = store.create_element("img");
+    store.set_attribute(img, "id", "image").unwrap();
+    store.set_attribute(img, "name", "picture").unwrap();
+    let wrapper = store.create_element("div");
+    let nested = store.create_element("p");
+    store.set_attribute(nested, "id", "nested").unwrap();
+    store.append_child(wrapper, nested).unwrap();
+    store.append_child(body, img).unwrap();
+    store.append_child(body, wrapper).unwrap();
+    let take = |store: &mut DocumentStore| -> Vec<String> {
+        let mut names: Vec<String> = store
+            .take_lost_window_names()
+            .unwrap()
+            .into_iter()
+            .map(String::from)
+            .collect();
+        names.sort();
+        names
+    };
+
+    // Nothing is recorded until the runtime watches.
+    store.remove_child(body, wrapper).unwrap();
+    assert!(take(&mut store).is_empty());
+    store.append_child(body, wrapper).unwrap();
+
+    store.watch_window_names();
+    let flag = store.removed_window_names_flag();
+    // SAFETY: the flag is one word the store owns, read between store calls.
+    let raised = |flag: &super::LinkChunk| unsafe { flag.as_ptr().read() };
+    assert_eq!(raised(&flag), 0);
+
+    // A removed subtree's ids and exposed names, and the flag until they're taken.
+    store.remove_child(body, wrapper).unwrap();
+    assert_eq!(raised(&flag), 1);
+    assert_eq!(take(&mut store), ["nested"]);
+    assert_eq!(raised(&flag), 0);
+    // Names another element in the document tree still has, by id or exposed name, aren't lost.
+    let other = store.create_element("form");
+    store.set_attribute(other, "name", "image").unwrap();
+    store.append_child(body, other).unwrap();
+    store.remove_child(body, img).unwrap();
+    assert_eq!(take(&mut store), ["picture"]);
+    store.remove_child(body, other).unwrap();
+    assert_eq!(take(&mut store), ["image"]);
+
+    // Removals from a detached tree have none to lose.
+    store.remove_child(wrapper, nested).unwrap();
+    assert!(take(&mut store).is_empty());
+
+    // A changed or removed id or exposed name, but not a write that keeps it.
+    store.append_child(body, img).unwrap();
+    store.set_attribute(img, "id", "image").unwrap();
+    store.set_attribute(img, "id", "renamed").unwrap();
+    store.remove_attribute(img, "name").unwrap();
+    assert_eq!(take(&mut store), ["image", "picture"]);
+    assert_eq!(raised(&flag), 0);
+
+    // A div's name isn't exposed; an SVG img's isn't either.
+    let div = store.create_element("div");
+    store.set_attribute(div, "name", "plain").unwrap();
+    let svg = store.create_element("img");
+    store
+        .set_element_namespace(svg, ElementNamespace::Svg)
+        .unwrap();
+    store.set_attribute(svg, "name", "vector").unwrap();
+    store.append_child(body, div).unwrap();
+    store.append_child(body, svg).unwrap();
+    store.set_attribute(div, "name", "other").unwrap();
+    store.set_attribute(svg, "name", "other").unwrap();
+    assert!(take(&mut store).is_empty());
+}

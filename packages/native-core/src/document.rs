@@ -27,6 +27,7 @@ mod sheet_owners;
 mod slots;
 mod traversal;
 pub(crate) use traversal::{NamedSubtree, TreeOrder};
+mod window_names;
 
 pub(crate) use link_mirror::LinkChunk;
 pub use node_iterators::{IteratorPointer, NodeIterators};
@@ -237,6 +238,8 @@ pub struct DocumentStore {
     sheet_owners: sheet_owners::SheetOwners,
     /// How many times a `slot` or `name` attribute changed, which slot assignment reads.
     slot_attribute_changes: u64,
+    /// Window names that may have lost their last element; see `window_names`.
+    removed_window_names: window_names::RemovedWindowNames,
     /// Advances on changes layout reads outside computed styles: child lists and text
     /// data in connected trees, control values, element namespaces and the attributes in
     /// `layout_reads_attribute`. Attribute writes no style or layout reads (`aria-*`,
@@ -451,6 +454,7 @@ impl DocumentStore {
             children_stamp_counter: 0,
             sheet_owners: sheet_owners::SheetOwners::default(),
             slot_attribute_changes: 0,
+            removed_window_names: window_names::RemovedWindowNames::default(),
             layout_version: 0,
             layout_version_read: Cell::new(false),
             rendered_style_changes: 0,

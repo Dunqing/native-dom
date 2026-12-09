@@ -512,6 +512,32 @@ impl NativeDocument {
         })
     }
 
+    /// Starts recording window names that may lose their last element, for
+    /// `takeLostWindowNames` (see `document/window_names.rs`).
+    #[napi]
+    pub fn watch_window_names(&mut self) {
+        self.store.watch_window_names();
+    }
+
+    /// A one-word `Uint32Array` over the store's memory whose word is 1 while names that
+    /// may be lost are recorded, or `null` where the runtime doesn't allow external
+    /// buffers (the runtime then calls `takeLostWindowNames` after every mutation).
+    #[napi]
+    pub fn removed_window_names_flag<'env>(
+        &mut self,
+        env: &'env napi::Env,
+    ) -> Result<Option<napi::bindgen_prelude::Uint32ArraySlice<'env>>> {
+        external_chunk(env, self.store.removed_window_names_flag())
+    }
+
+    /// The ids and exposed names that no element in the document tree has any more and
+    /// that one had since the last call, each once, or null when there are none.
+    #[napi]
+    pub fn take_lost_window_names(&mut self) -> Result<Option<Vec<String>>> {
+        let names = self.store.take_lost_window_names().map_err(to_napi_error)?;
+        Ok((!names.is_empty()).then(|| names.into_iter().map(String::from).collect()))
+    }
+
     /// `windowNamedProperties(rootId)` for a subtree just inserted under
     /// `parentId`, or null when `parentId` is not connected: an insertion asks
     /// both in one call.

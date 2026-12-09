@@ -721,6 +721,7 @@ impl DocumentStore {
         }
         self.note_children_changed(parent);
         self.note_child_removed(parent, child);
+        self.note_window_names_removed(parent, child)?;
         self.note_detached(child);
         if !self.parser_form_owners.is_empty() {
             self.parser_form_owners_after_remove(child);

@@ -42,7 +42,7 @@ impl LinkChunk {
         Self::with_len(CHUNK_LEN)
     }
 
-    fn with_len(len: usize) -> Self {
+    pub(super) fn with_len(len: usize) -> Self {
         let data: Box<[u32]> = vec![0; len].into_boxed_slice();
         // SAFETY: a boxed slice's pointer is non-null.
         let data = unsafe { NonNull::new_unchecked(Box::into_raw(data).cast::<u32>()) };
@@ -65,7 +65,7 @@ impl LinkChunk {
         unsafe { self.data.as_ptr().add(offset).read() }
     }
 
-    fn write(&self, offset: usize, value: u32) {
+    pub(super) fn write(&self, offset: usize, value: u32) {
         debug_assert!(offset < self.len);
         // SAFETY: in bounds; no Rust reference into the chunk exists, and JavaScript only
         // reads it between native calls on this thread.

@@ -412,13 +412,24 @@ export class Document extends Node {
   #windowNamedProperties = new Set<string>();
   /**
    * Every name an element in this document has had as an id or exposed name while
-   * connected, whether or not the window got a property for it: the names the
-   * environment global's named properties object (`_installNamedPropertiesObject`)
-   * has accessors for. A superset; the lookup reads the tree.
+   * connected, whether or not the window got a property for it, until no element has it
+   * (`#dropLostWindowNames`): the names the environment global's named properties
+   * object (`_installNamedPropertiesObject`) has accessors for. A superset; the lookup
+   * reads the tree.
    */
   readonly #windowNamedCandidates = new Set<string>();
   /** The candidates that came from a `name` attribute, which the lookup also checks. */
   readonly #windowNameAttributeNames = new Set<string>();
+  /**
+   * Whether the native store records the names that may lose their last element
+   * (`watchWindowNames`), which it does from the first candidate on.
+   */
+  #windowNamesWatched = false;
+  /**
+   * The store's one-word flag, 1 while it has recorded names that may be lost; null
+   * without external buffers, when every check calls `takeLostWindowNames`.
+   */
+  #removedWindowNamesFlag: Uint32Array | null = null;
   static readonly #windowNamedPropertyDescriptors = new Map<string, PropertyDescriptor>();
   #hasWritten = false;
   /** Between `open()` (or the first `write()`) and `close()`. */
@@ -3210,6 +3221,11 @@ export class Document extends Node {
       this.#windowNameAttributeNames.add(property);
     }
     if (!this.#windowNamedCandidates.has(property)) {
+      if (!this.#windowNamesWatched) {
+        this._native.watchWindowNames();
+        this.#removedWindowNamesFlag = this._native.removedWindowNamesFlag();
+        this.#windowNamesWatched = true;
+      }
       this.#windowNamedCandidates.add(property);
       this._associatedWindow._addNamedPropertyName(property);
     }
@@ -3228,6 +3244,35 @@ export class Document extends Node {
       Document.#windowNamedPropertyDescriptor(property)
     );
     this.#windowNamedProperties.add(property);
+  }
+
+  /**
+   * Drops the window's named properties for the names no element in the document tree
+   * has any more, which the native store reports once lost (`takeLostWindowNames`):
+   * Chromium's `"name" in window` is false then. Called after mutations while the store's
+   * flag is up.
+   */
+  #dropLostWindowNames(): void {
+    const names = this._native.takeLostWindowNames();
+    if (names === null) {
+      return;
+    }
+    const window = this._associatedWindow;
+    const windowObject = window as unknown as Record<PropertyKey, unknown>;
+    for (const name of names) {
+      if (!this.#windowNamedCandidates.has(name)) {
+        continue;
+      }
+      this.#windowNamedCandidates.delete(name);
+      this.#windowNameAttributeNames.delete(name);
+      if (this.#windowNamedProperties.delete(name)) {
+        delete windowObject[name];
+      }
+      // A frame index's accessor stays while the window has that frame.
+      if (window._indexedFrame(name) === undefined) {
+        window._removeNamedPropertyName(name);
+      }
+    }
   }
 
   /** Whether the window has an own property for `name` that this document installed. */
@@ -3369,6 +3414,13 @@ export class Document extends Node {
     if (this.#activeElement !== null && !this.#focusFixupQueued) {
       this.#focusFixupQueued = true;
       queueFocusFixup(this);
+    }
+    // An element left the tree or lost an id or name: the window may lose named properties.
+    if (
+      this.#windowNamesWatched &&
+      (this.#removedWindowNamesFlag === null || this.#removedWindowNamesFlag[0] !== 0)
+    ) {
+      this.#dropLostWindowNames();
     }
     if (treeChanged) {
       this.#treeVersion++;

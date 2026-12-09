@@ -455,19 +455,21 @@ index, added when the document first sees the name. The accessor looks the name
 up in the tree when it is read: the window of the first frame with that name,
 otherwise the elements with that id or with that name on an HTML embed, form,
 img or object element, in tree order, outside shadow trees, as Chromium does.
-Bare identifiers then follow insertion by any path, removal and renaming. A name
-stays on the object after its last element goes and reads undefined (Chromium's
-`"name" in window` is false then), as the window's own named properties do,
-until the document is replaced (as Vitest resets it between files). Dropping it
-when its last element goes would need the removal path to report such names.
+Bare identifiers then follow insertion by any path, removal and renaming.
 Inserting an element adds its id or name to a set, and a name new to the
-document also adds an accessor. The object isn't a Proxy, which could answer
-`in` for removed names: V8 doesn't call a `has` trap in the global's prototype
+document also adds an accessor. When the last element with a name goes (it
+leaves the tree, or its id or name changes or is removed), the accessor goes too,
+so `"name" in window` is false again, as in Chromium: once the document has a
+name, native-core records the names connected elements lose
+(`document/window_names.rs`) and raises a flag in a one-word buffer, which the
+runtime reads after each mutation (a typed-array read when nothing was lost) and
+then looks each recorded name up. The object isn't a Proxy, which could answer
+`in` without that: V8 doesn't call a `has` trap in the global's prototype
 chain for an assignment to an undeclared name, so with a Proxy there strict code
 creates a global instead of throwing a ReferenceError. The global's own
-properties shadow named ones. The `Window` object itself still gets an own
-accessor per name, which stays after its last element goes (it then reads
-undefined) and costs about 300 B per distinct name for the window's life. The
+properties shadow named ones. The `Window` object itself gets an own accessor
+per name, dropped the same way, which costs about 300 B per name while it has
+an element. The
 accessor pairs are shared by every window through a process-wide cache of 1024
 names, cleared when full, so generated ids (`useId`, uuid labels) don't keep a pair
 each for the life of a worker. A named properties object in the `Window`'s own

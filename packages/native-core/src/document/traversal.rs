@@ -25,11 +25,12 @@ pub struct NamedSubtree {
 /// is their browsing context's (the HTML Standard's named objects).
 pub(crate) fn exposes_window_name(element: &ElementData) -> bool {
     element.namespace == ElementNamespace::Html
-        && matches!(
-            element.local_name.as_str(),
-            "embed" | "form" | "img" | "object" | "iframe" | "frame"
-        )
+        && WINDOW_NAME_TAGS.contains(&element.local_name.as_str())
 }
+
+/// The local names of the HTML elements whose `name` the window exposes.
+pub(crate) const WINDOW_NAME_TAGS: [&str; 6] =
+    ["embed", "form", "img", "object", "iframe", "frame"];
 
 fn is_html_form(element: &ElementData) -> bool {
     element.namespace == ElementNamespace::Html
@@ -510,7 +511,7 @@ impl DocumentStore {
             }
         }
         if include_name_attributes {
-            for tag in ["embed", "form", "img", "object", "iframe", "frame"] {
+            for tag in WINDOW_NAME_TAGS {
                 for &candidate in self.indexed_elements_by_tag_name(tag) {
                     let NodeKind::Element(element) = &self.node(candidate)?.kind else {
                         continue;
