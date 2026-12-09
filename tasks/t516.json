@@ -1,0 +1,11 @@
+{
+  "id": "t516",
+  "status": "todo",
+  "attempts": 0,
+  "depends_on": [],
+  "files": [
+    "packages/runtime (per-file load and Window setup)",
+    "packages/vitest/src/browser"
+  ],
+  "brief": "User decision 2026-12-09 ~08:00, quoted: \"yes to both, start with the Preact A/B\" (to queueing the three browser-mode performance proposals from the ecosystem session's retiming vs Chromium, and to adding the docs link check to CI and the gate). This task: Preact browser mode. Chromium/native-dom was 0.75 whole project at d15b0b3 vs 0.82 at 134257f (different runs). Step 1: A/B 134257f vs current main on Preact browser mode in one interleaved run with an A/A control (separate worktrees and target dirs). If a regression is real, bisect it and fix the cause (or report why it is accepted, e.g. a correctness fix that costs time). Step 2: reduce the fixed per-file cost the profile shows (loadRuntime vm.Script from the code cache ~39 ms/file, Window setup; module loading 40% of CPU), screening allocations first. Report before/after ratios against Chromium from one run. Data: research branch research/browser-mode/data/baselines/d15b0b30f1d4a77e71364e43322d3fd83dfee1a3.json and its profiles.md (63d66db0, 8ee330fd). Rules: docs/design/performance.md (screen first; time only what the screen can't see), AGENTS.md \"Performance measurements\" (release layout binding, A/A control, interleaved runs, same-run comparisons only, commit and build per number), memory-first, no regressions. Run with bench:browser (packages/bench/README.md). Land each verified improvement on main yourself; commit as Dunqing."
+}

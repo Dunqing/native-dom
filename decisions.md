@@ -565,3 +565,5 @@ The user, for the Fable review team and the fixes after it: "additions: i don't 
 - 2026-12-09 ~07:00, start /simplify now. The user, quoted: "Can we start now without waiting for the queue?" -> run_limit 9 for the /simplify batch: the six areas with no file overlap with running t493/t495/t496 start now (t497, t499, t502, t503, t505, t506); t498, t500, t501, t504 start when their dependency lands.
 
 - 2026-12-09 ~07:35 docs refresh + agent migration guide approved and started now: "run a session for this now" (t508).
+
+- 2026-12-09 ~08:00 "yes to both, start with the Preact A/B": queue the browser-mode perf tasks t516 (Preact A/B first), t517 (Umbraco.UI), t518 (base-ui-solid), and add docs:links to CI and the gate (t519).
