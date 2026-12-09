@@ -1,0 +1,13 @@
+{
+  "id": "t514",
+  "status": "todo",
+  "attempts": 0,
+  "depends_on": [
+    "t513"
+  ],
+  "files": [
+    "packages/runtime/src/dom/",
+    "packages/runtime/src/window/"
+  ],
+  "brief": "Standing fix approval (12-03). From t500 (results/t500-a1.json follow_ups 1, 2, 4), verify each in Playwright Chromium first: Bug: insertBefore() with 0 arguments reports 'but only 1 present' (hard-coded); Chromium reports 0. requireArguments would fix it. | Bug (pre-existing, from /code-review): window.queueMicrotask accepts a non-function or no argument (a string runs through Function()); Chromium throws TypeError (argument count, then 'parameter 1 is not of type Function'). | Possible bug: selector methods (document.ts, element.ts, document-fragment.ts) catch every error from #syncSelectorState and native into 'not a valid selector'; _eventPath's catch-all can swallow a _wrap throw and wrap the path twice. Fix following Chromium with regression tests. Checks: full gate; WPT for the dom/html folders the change reaches (behavior change); happy-dom upstream; one Vitest and one Jest real-world suite; /code-review medium. Land on main yourself; commit as Dunqing."
+}

@@ -992,3 +992,4 @@
 - 2026-12-09 t505 landed 54f8e9b..463dd8d (/simplify runtime top-level files, +373/-709; gate pass). register()/unregister() bugs -> t510; other follow-ups to backlog.
 - 2026-12-09 t497 landed e365402..cd5624d (/simplify native-core stylo, +390/-795; full gate + native-core jobs pass). Stylo bugs (may_animate, non-ASCII transform panic, option text in script, restyle_self id) -> t511; rest to backlog.
 - 2026-12-09 t502 landed ..0b3e820 (/simplify runtime layout/animations/css, +254/-307; gate pass). Possible layout/animation bugs -> t512; rest to backlog.
+- 2026-12-09 t500 landed 8767d75..17a8e0d (/simplify runtime dom/window, +317/-474; gate pass, screen flat). Descendant insertion steps bug -> t513; argument/selector error bugs -> t514; rest to backlog.

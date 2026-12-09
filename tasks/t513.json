@@ -1,0 +1,14 @@
+{
+  "id": "t513",
+  "status": "todo",
+  "attempts": 0,
+  "depends_on": [],
+  "files": [
+    "packages/runtime/src/dom/node.ts",
+    "packages/runtime/src/dom/document.ts",
+    "packages/runtime/src/dom/element.ts",
+    "packages/runtime/src/dom/document-fragment.ts",
+    "packages/runtime/src/window/window.ts"
+  ],
+  "brief": "Standing fix approval (12-03). From t500 (results/t500-a1.json follow_ups 0, 3, 8). Confirmed bug: Bug: insertion steps for iframe load, link stylesheet, style load and meta pragma run only when the inserted node itself is that element, not for descendants (node.ts insertion-steps block; window.ts constructor has a third per-tag copy). Reviewer confirmed on dist: an <iframe> inside an appended <div> fires no load. General fix: a per-tag insertion-steps table run over the inserted subtree, as scriptElementsInSubtree does. Related, same mechanism: Larger refactor left: post-parse insertion steps are hand-copied 6 times (innerHTML, outerHTML, insertAdjacentHTML, DocumentFragment) and already diverge (outerHTML guards forms with _hasFormWrappers, insertAdjacentHTML doesn't, the fragment path skips window named properties) -> one Document method over the *ForInsertedRange helpers; merging _appendChild into _insertBefore; per-tag hooks in set/removeAttribute into runAttributeChangeSteps. Possible: Possible bug, unverified: Node._insertBefore's fragment fast path lacks markCustomElementCandidateSubtree/queueCustomElementUpgradesInSubtree and #rethrowAppendMutationError, which _appendChild's has. Fix following Chromium (HTML insertion steps run for every inserted element in the subtree): one per-tag insertion-steps routine run over the inserted subtree and shared by the DOM insertion and post-parse paths, keeping hot paths cheap per docs/design/performance.md (screen before/after). Regression tests per path. Checks: full gate; WPT for the dom/html folders the change reaches (behavior change); happy-dom upstream; one Vitest and one Jest real-world suite; /code-review medium. Land on main yourself; commit as Dunqing."
+}
