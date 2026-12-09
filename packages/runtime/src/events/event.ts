@@ -173,17 +173,9 @@ export function modifierState(event: ModifierFields, key: string): boolean {
   }
 }
 
-export function requireModifierKey(count: number, interfaceName: string): void {
-  if (count === 0) {
-    throw new TypeError(
-      `Failed to execute 'getModifierState' on '${interfaceName}': 1 argument required, but only 0 present.`
-    );
-  }
-}
-
 function isHTMLFormElement(target: EventTarget): boolean {
   const element = target as { localName?: unknown; namespaceURI?: unknown };
-  return element.localName === "form" && element.namespaceURI === "http://www.w3.org/1999/xhtml";
+  return element.localName === "form" && element.namespaceURI === HTML_NAMESPACE;
 }
 
 // Event's isTrusted accessor, set by its static block.
@@ -339,11 +331,7 @@ export class Event {
   }
 
   initEvent(type: string, bubbles = false, cancelable = false): void {
-    if (arguments.length === 0) {
-      throw new TypeError(
-        "Failed to execute 'initEvent' on 'Event': 1 argument required, but only 0 present."
-      );
-    }
+    requireArgument(arguments.length, "initEvent", "Event");
     if (this.#dispatching) {
       return;
     }
@@ -404,10 +392,6 @@ export class Event {
 
   get _bubblesFlag(): boolean {
     return this.#bubbles;
-  }
-
-  get _composedFlag(): boolean {
-    return this.#composed;
   }
 
   get _trustedFlag(): boolean {
@@ -512,15 +496,23 @@ export class Event {
   }
 }
 
-for (const [name, value] of [
+/** Defines WebIDL constants on an interface object and its prototype. */
+export function defineEventConstants(
+  eventInterface: { prototype: object },
+  constants: ReadonlyArray<readonly [string, number]>
+): void {
+  for (const [name, value] of constants) {
+    Object.defineProperty(eventInterface, name, { enumerable: true, value });
+    Object.defineProperty(eventInterface.prototype, name, { enumerable: true, value });
+  }
+}
+
+defineEventConstants(Event, [
   ["NONE", 0],
   ["CAPTURING_PHASE", 1],
   ["AT_TARGET", 2],
   ["BUBBLING_PHASE", 3]
-] as const) {
-  Object.defineProperty(Event, name, { enumerable: true, value });
-  Object.defineProperty(Event.prototype, name, { enumerable: true, value });
-}
+]);
 
 export class ErrorEvent extends Event {
   #colno: number;
@@ -591,7 +583,7 @@ export class PromiseRejectionEvent extends Event {
   }
 }
 
-function isWindowLike(value: unknown): boolean {
+export function isWindowLike(value: unknown): boolean {
   return (
     typeof value === "object" && value !== null && (value as { window?: unknown }).window === value
   );
@@ -1086,24 +1078,7 @@ export class EventTarget {
       return;
     }
     let listeners = typeTableGet(eventListenersFor(this), type);
-    let record: ListenerRecord;
-    if (!listeners) {
-      // The first listener of a type: a list literal has a one-slot backing store, where
-      // `[]` followed by push() allocates room for 17, and nothing can be a duplicate.
-      record = {
-        callback: listener,
-        capture,
-        once,
-        passive: passive ?? defaultPassive(this, type),
-        removed: false,
-        handler: null
-      };
-      listeners = [record];
-      addListenerList(this, type, listeners);
-      if (animationEventTypes.has(type)) {
-        animationListenerHook?.(this);
-      }
-    } else {
+    if (listeners) {
       // On a long list, a callback never added to a long list (such as the
       // fresh closure each MediaQueryList adds to its window) cannot be a
       // duplicate, so skip the scan that made long lists quadratic to build.
@@ -1131,15 +1106,25 @@ export class EventTarget {
       if (long && isObject) {
         longListCallbacks.add(listener);
       }
-      record = {
-        callback: listener,
-        capture,
-        once,
-        passive: passive ?? defaultPassive(this, type),
-        removed: false,
-        handler: null
-      };
+    }
+    const record: ListenerRecord = {
+      callback: listener,
+      capture,
+      once,
+      passive: passive ?? defaultPassive(this, type),
+      removed: false,
+      handler: null
+    };
+    if (listeners) {
       listeners.push(record);
+    } else {
+      // The first listener of a type: a list literal has a one-slot backing store, where
+      // `[]` followed by push() allocates room for 17, and nothing can be a duplicate.
+      listeners = [record];
+      addListenerList(this, type, listeners);
+      if (animationEventTypes.has(type)) {
+        animationListenerHook?.(this);
+      }
     }
     if (signal !== undefined) {
       // The signal's abort removes this registration only, not one the same callback made
@@ -1568,7 +1553,7 @@ function runEventHandler(target: EventTarget, event: Event, name: string): void 
 function invokeEventHandler(target: EventTarget, event: Event, handler: Function): void {
   // A window's onerror is an OnErrorEventHandler: it gets the error's
   // fields as arguments, and returning true cancels the event.
-  if (event instanceof ErrorEvent && event._internalType === "error" && isWindowTarget(target)) {
+  if (event instanceof ErrorEvent && event._internalType === "error" && isWindowLike(target)) {
     const result: unknown = handler.call(
       target,
       event.message,
@@ -1994,10 +1979,6 @@ function throwToHost(error: unknown): void {
 }
 
 let reportingError = false;
-
-function isWindowTarget(target: EventTarget): boolean {
-  return (target as { window?: unknown }).window === target;
-}
 
 function windowForEventTarget(target: EventTarget): Window | null {
   const candidate = target as EventTarget & {

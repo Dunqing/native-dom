@@ -26,9 +26,10 @@ import type {
 } from "./event-init.js";
 import {
   Event,
+  defineEventConstants,
+  isWindowLike,
   requireArgument,
   recordExtraModifiers,
-  requireModifierKey,
   modifierState
 } from "./event.js";
 import type { EventTarget } from "./event.js";
@@ -50,10 +51,7 @@ export class UIEvent extends Event {
     super(type, init);
     const options = init ?? ({} as UIEventInit);
     const view = options.view ?? null;
-    if (
-      view !== null &&
-      (typeof view !== "object" || (view as { window?: unknown }).window !== view)
-    ) {
+    if (view !== null && !isWindowLike(view)) {
       throw new TypeError(
         `Failed to construct '${new.target.name}': Failed to read the 'view' property from 'UIEventInit': The provided value is not of type 'Window'.`
       );
@@ -70,15 +68,15 @@ export class UIEvent extends Event {
     return this.#view;
   }
 
-  /**
-   * The legacy which, on UIEvent.prototype as in Chromium, which ignores an init's which:
-   * a mouse event's button plus one, a keyboard event's keyCode, else 0.
-   */
   /** InputDeviceCapabilities of the device that fired it: none for a synthetic event. */
   get sourceCapabilities(): null {
     return null;
   }
 
+  /**
+   * The legacy which, on UIEvent.prototype as in Chromium, which ignores an init's which:
+   * a mouse event's button plus one, a keyboard event's keyCode, else 0.
+   */
   get which(): number {
     if (this instanceof MouseEvent) {
       return Math.max(0, this.button + 1);
@@ -181,12 +179,14 @@ export class MouseEvent extends UIEvent {
     return this.#buttons;
   }
 
+  // Chromium keeps a pointer event's coordinates fractional and gives a mouse event's
+  // whole: its clientX of 1.5 reads 1.
   get clientX(): number {
-    return this._fractionalCoordinates() ? this.#clientX : Math.trunc(this.#clientX);
+    return isPointerEvent(this) ? this.#clientX : Math.trunc(this.#clientX);
   }
 
   get clientY(): number {
-    return this._fractionalCoordinates() ? this.#clientY : Math.trunc(this.#clientY);
+    return isPointerEvent(this) ? this.#clientY : Math.trunc(this.#clientY);
   }
 
   get ctrlKey(): boolean {
@@ -206,11 +206,11 @@ export class MouseEvent extends UIEvent {
   }
 
   get screenX(): number {
-    return this._fractionalCoordinates() ? this.#screenX : Math.trunc(this.#screenX);
+    return isPointerEvent(this) ? this.#screenX : Math.trunc(this.#screenX);
   }
 
   get screenY(): number {
-    return this._fractionalCoordinates() ? this.#screenY : Math.trunc(this.#screenY);
+    return isPointerEvent(this) ? this.#screenY : Math.trunc(this.#screenY);
   }
 
   get shiftKey(): boolean {
@@ -229,16 +229,8 @@ export class MouseEvent extends UIEvent {
     this.#relatedTarget = relatedTarget;
   }
 
-  /**
-   * Chromium keeps a pointer event's coordinates fractional and gives a mouse event's
-   * whole: its clientX of 1.5 reads 1.
-   */
-  _fractionalCoordinates(): boolean {
-    return false;
-  }
-
   getModifierState(keyArg: string): boolean {
-    requireModifierKey(arguments.length, "MouseEvent");
+    requireArgument(arguments.length, "getModifierState", "MouseEvent");
     return modifierState(this, String(keyArg));
   }
 
@@ -512,7 +504,6 @@ export class PointerEvent extends MouseEvent {
     return this.#width;
   }
 
-  /** A synthetic event has no coalesced or predicted events, as in Chromium. */
   // Chromium's defaults for a pen held upright: the angles of a pointer with no tilt.
   get altitudeAngle(): number {
     return Math.PI / 2;
@@ -526,10 +517,7 @@ export class PointerEvent extends MouseEvent {
     return 0;
   }
 
-  override _fractionalCoordinates(): boolean {
-    return true;
-  }
-
+  /** A synthetic event has no coalesced or predicted events, as in Chromium. */
   getCoalescedEvents(): PointerEvent[] {
     return [];
   }
@@ -643,30 +631,24 @@ export class KeyboardEvent extends UIEvent {
   }
 
   getModifierState(keyArg: string): boolean {
-    requireModifierKey(arguments.length, "KeyboardEvent");
+    requireArgument(arguments.length, "getModifierState", "KeyboardEvent");
     return modifierState(this, String(keyArg));
   }
 }
 
 // The location constants, on the constructor and the prototype as in WebIDL.
-for (const [name, value] of [
+defineEventConstants(KeyboardEvent, [
   ["DOM_KEY_LOCATION_STANDARD", 0],
   ["DOM_KEY_LOCATION_LEFT", 1],
   ["DOM_KEY_LOCATION_RIGHT", 2],
   ["DOM_KEY_LOCATION_NUMPAD", 3]
-] as const) {
-  Object.defineProperty(KeyboardEvent, name, { enumerable: true, value });
-  Object.defineProperty(KeyboardEvent.prototype, name, { enumerable: true, value });
-}
+]);
 
-for (const [name, value] of [
+defineEventConstants(WheelEvent, [
   ["DOM_DELTA_PIXEL", 0],
   ["DOM_DELTA_LINE", 1],
   ["DOM_DELTA_PAGE", 2]
-] as const) {
-  Object.defineProperty(WheelEvent, name, { enumerable: true, value });
-  Object.defineProperty(WheelEvent.prototype, name, { enumerable: true, value });
-}
+]);
 
 export class InputEvent extends UIEvent {
   #data: string | null;
@@ -1046,7 +1028,7 @@ export class TouchEvent extends UIEvent {
   }
 
   getModifierState(keyArg: string): boolean {
-    requireModifierKey(arguments.length, "TouchEvent");
+    requireArgument(arguments.length, "getModifierState", "TouchEvent");
     return modifierState(this, String(keyArg));
   }
 }

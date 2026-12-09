@@ -12,7 +12,7 @@
 //   ActiveChainNodeDetached moves the chain to the parent).
 // The input comes from the browser-mode provider through the window's user-input hook.
 import { isShadowIncludingInclusiveAncestor } from "../dom-utils.js";
-import { assignedSlotFor } from "../dom/node-helpers.js";
+import { HTML_NAMESPACE, assignedSlotFor } from "../dom/node-helpers.js";
 import type { Document, Element, Node, ShadowRoot } from "../index.js";
 
 interface ActiveState {
@@ -92,7 +92,6 @@ export function pointerActiveRelease(document: Document): void {
   update(document, [], null);
 }
 
-const HTML_NAMESPACE = "http://www.w3.org/1999/xhtml";
 const SPACE_ACTIVE_INPUT_TYPES = new Set([
   "button",
   "submit",

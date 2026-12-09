@@ -1,5 +1,6 @@
 import type { Window } from "../index.js";
 import { typeTableGet } from "../type-table.js";
+import { defineToStringTags } from "../window/window-members.js";
 import { Event, EventTarget, eventListenersFor, ErrorEvent } from "./event.js";
 import type { EventListenerCallback, EventListenerOptions } from "./event.js";
 import {
@@ -76,7 +77,7 @@ export class MediaQueryList extends EventTarget {
     }
     this.#media = String(media);
     this.#evaluate = typeof matches === "function" ? matches : undefined;
-    this.#matches = this.#currentMatches(matches);
+    this.#matches = this.#evaluate ? this.#evaluate() : Boolean(matches);
     this.#window = window;
   }
 
@@ -85,7 +86,7 @@ export class MediaQueryList extends EventTarget {
   }
 
   get matches(): boolean {
-    return this.#evaluate ? this.#evaluate() : this.#matches;
+    return this.#currentMatches();
   }
 
   get onchange(): ((event: MediaQueryListEvent) => void) | null {
@@ -127,11 +128,8 @@ export class MediaQueryList extends EventTarget {
     this.removeEventListener("change", listener);
   }
 
-  #currentMatches(fallback: boolean | (() => boolean) = this.#matches): boolean {
-    if (this.#evaluate) {
-      return this.#evaluate();
-    }
-    return typeof fallback === "function" ? fallback() : Boolean(fallback);
+  #currentMatches(): boolean {
+    return this.#evaluate ? this.#evaluate() : this.#matches;
   }
 
   /**
@@ -181,44 +179,39 @@ export class MediaQueryList extends EventTarget {
 // Object.prototype.toString reports "[object MouseEvent]". Libraries rely on
 // it: Vue only wraps plain objects in reactive proxies, telling them apart by
 // that string.
-for (const [name, eventInterface] of [
-  ["Event", Event],
-  ["CustomEvent", CustomEvent],
-  ["CloseEvent", CloseEvent],
-  ["BlobEvent", BlobEvent],
-  ["BeforeUnloadEvent", BeforeUnloadEvent],
-  ["ErrorEvent", ErrorEvent],
-  ["HashChangeEvent", HashChangeEvent],
-  ["PageTransitionEvent", PageTransitionEvent],
-  ["StorageEvent", StorageEvent],
-  ["AnimationEvent", AnimationEvent],
-  ["TransitionEvent", TransitionEvent],
-  ["PopStateEvent", PopStateEvent],
-  ["MessageEvent", MessageEvent],
-  ["UIEvent", UIEvent],
-  ["CompositionEvent", CompositionEvent],
-  ["MouseEvent", MouseEvent],
-  ["DragEvent", DragEvent],
-  ["WheelEvent", WheelEvent],
-  ["PointerEvent", PointerEvent],
-  ["KeyboardEvent", KeyboardEvent],
-  ["InputEvent", InputEvent],
-  ["BeforeInputEvent", BeforeInputEvent],
-  ["FocusEvent", FocusEvent],
-  ["ProgressEvent", ProgressEvent],
-  ["SubmitEvent", SubmitEvent],
-  ["FormDataEvent", FormDataEvent],
-  ["ClipboardEvent", ClipboardEvent],
-  ["MutationEvent", MutationEvent],
-  ["TextEvent", TextEvent],
-  ["TimeEvent", TimeEvent],
-  ["TrackEvent", TrackEvent],
-  ["WebGLContextEvent", WebGLContextEvent],
-  ["TouchEvent", TouchEvent],
-  ["MediaQueryListEvent", MediaQueryListEvent]
-] as const) {
-  Object.defineProperty(eventInterface.prototype, Symbol.toStringTag, {
-    configurable: true,
-    value: name
-  });
-}
+defineToStringTags({
+  Event,
+  CustomEvent,
+  CloseEvent,
+  BlobEvent,
+  BeforeUnloadEvent,
+  ErrorEvent,
+  HashChangeEvent,
+  PageTransitionEvent,
+  StorageEvent,
+  AnimationEvent,
+  TransitionEvent,
+  PopStateEvent,
+  MessageEvent,
+  UIEvent,
+  CompositionEvent,
+  MouseEvent,
+  DragEvent,
+  WheelEvent,
+  PointerEvent,
+  KeyboardEvent,
+  InputEvent,
+  BeforeInputEvent,
+  FocusEvent,
+  ProgressEvent,
+  SubmitEvent,
+  FormDataEvent,
+  ClipboardEvent,
+  MutationEvent,
+  TextEvent,
+  TimeEvent,
+  TrackEvent,
+  WebGLContextEvent,
+  TouchEvent,
+  MediaQueryListEvent
+});
