@@ -976,3 +976,4 @@
 - 2026-12-09 06:21 r8 (dispatcher): t490 landed (indexed-getter interfaces iterable; see result). Claimed t493.
 - 2026-12-09 06:21 r8 (dispatcher): t490 on main 37999d9 (@@iterator for select, form, CSSKeyframesRule, MimeTypeArray, PluginArray, Plugin; worker-reported). Started t493 (session_018ogydZkCgUKCxfrHSTvvWW). Running t491, t492, t493 (3/3); next t494-t496.
 - 2026-12-09 06:25 r8 (dispatcher): t491 landed (strict undeclared global under Vitest; see result). Claimed t494.
+- 2026-12-09 06:25 r8 (dispatcher): t491 on main 5cd5538 (cause: the global's named-properties Proxy got set traps for undeclared strict assignments; fixed in runtime window.ts/document.ts; worker-reported). Started t494 (session_018ogydZz6bcuG9PJmJTUd6r). Running t492, t493, t494 (3/3); next t495, t496.
