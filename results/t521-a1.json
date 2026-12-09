@@ -1,0 +1,11 @@
+{
+  "task": "t521",
+  "status": "done",
+  "sha": "0a2bc08",
+  "wip_branch": "wip/perf-2-t521",
+  "gate": "Full AGENTS.md gate (incl. docs:links, layout build + package tests, release:packages:pack) passed on 72ff2bd (same code); after squashing and rebasing over c99ef35/d35effd (bench/docs, not my files) reran fmt, docs:links, pnpm -w test and the layout package tests: all pass. Final rebase over cad9462 (native-core only, no overlap) before the push. No WPT (valid-option behavior unchanged, per brief).",
+  "summary": "Removed: Window checkRemovedWindowOptions (throws for innerWidth/innerHeight and timers other than \"node\"); the module-level NATIVE_DOM_CODE_CACHE/NATIVE_DOM_SHARE_SHEETS throw in window-options.ts; the Vitest environment timers check and NATIVE_DOM_VITEST_DISABLE_MATCH_MEDIA/RESIZE_OBSERVER checks (checkRemovedOptions renamed checkNativeDomOptions); the Jest environment timers check; checkOptionNames lost its `removed` parameter (no callers left); the tests expecting these errors and the empty env overrides in runtime-compile-cache.test.ts; comments citing migration.md \"Removed options\". timers: removed from the public WindowOptions type and docs/options.md (table row and the \"timers: node is also accepted\" paragraph). register()/createWindowGlobals() and the Vitest/Jest environments now reject it like any unknown option (\"... is not an option\"); new Window() ignores it like any unknown name (Window takes happy-dom-style options and has no unknown-option check). Nothing valid broke: no code, fixture or doc in the repo passed timers. The internal NormalizedWindowOptions.timers (integer ids for browser mode via integerTimerIdsOption) is unchanged. docs/design/defaults.md Options section reworded: no timers option, and removed options are not kept as errors because the project had no outside users.",
+  "follow_ups": [
+    "/code-review medium flagged that 0.0.10 users upgrading get silent ignores instead of errors (innerWidth, env switches) and that timers: \"node\" configs now throw; dismissed per the user decision (private project, no outside users, \"remove all of them\")."
+  ]
+}
