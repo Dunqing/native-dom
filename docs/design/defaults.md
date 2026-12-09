@@ -589,24 +589,66 @@ operations became own properties.
 
 ## Jest map retention
 
-`@native-dom/jest-environment` sets V8's `--retain-maps-for-n-gc=0` in the process that
-loads it (each worker, or Jest's own process in band), once, unless the command line or
-`NODE_OPTIONS` names that flag; a value set earlier with `v8.setFlagsFromString()` is
-replaced. V8 keeps a map that optimized
-code embeds alive for a few major collections (two by default) while the map's
-constructor lives, so that new objects can reuse its transitions. In a Jest worker the
-runtime and Jest's modules outlive every test file, and a map they optimized for can have
-a constructor that lives (the worker's `Object`, for `Object.create()`) and a prototype
-from a finished file, so it keeps that file's whole context alive; a map retained again
-keeps it longer. A full `gc()` and a heap snapshot don't retain maps, so neither shows it.
+`@native-dom/jest-environment` turns off V8's map retention (`--retain-maps-for-n-gc=0`)
+once per worker, unless Node's command line sets a value (`node --retain-maps-for-n-gc=2
+node_modules/jest/bin/jest.js`, which Jest's workers inherit; Node refuses the flag in
+`NODE_OPTIONS`). 5f93e0a added the flag; t478 fixed the runtime code that made retention
+costly and kept the flag as a backstop after a same-container comparison (below). The
+user's decision (2026-12-09): "keep the flag as a backstop".
 
-Found on Mattermost (t464), after 3c1c32e changed the shape of event dispatch: workers
-kept 25-30 finished files' contexts across major collections, live heap after a major
-collection reached 1.5-1.7 GB per worker on a 300-file slice (1.0 GB before it), major
-collections took 3-4 times as long, and the full suite's workers were killed for memory.
-With the flag the slice's live heap stays at or below b46150b9's. Jest's workers have no
-`execArgv` an environment could set, so the environment sets the flag at run time; V8
-reads it at each collection.
+V8 keeps a map that optimized code embeds alive while the map's constructor lives, and
+doesn't age it out while the map's prototype is alive either. The interface objects are
+shared by every test file in a worker, and test libraries patch them per file:
+`@testing-library/user-event` redefines `focus` and `blur` on `HTMLElement.prototype`, with
+a marker symbol that is new in each file. Each patch gives the shared prototype a new map
+whose descriptors hold the file's functions; the environment's teardown removes the patch
+(the interface baseline in `packages/jest-environment/src/index.ts`), but not that map. When
+optimized runtime code had embedded it, the map kept the finished file's whole context
+alive until a memory-reducing collection. Runtime code embedded it through `super`:
+TurboFan specializes `super.dispatchEvent(event)` on the home object's map (here the
+patched prototype) and checks it, where an ordinary property read on an element depends on
+the prototype chain without holding its maps. HTMLElement's `dispatchEvent` (input modality,
+a user edit's mark, a keydown's default actions) and `focus` read through `super` on every
+event and focus, and 3c1c32e (t338) made `dispatchEvent` small enough to optimize and
+inline everywhere, which raised it from about 11-15 to 25-32 finished files per worker.
+Those steps now run from `EventTarget.dispatchEvent` (`setElementDispatchSteps`), the
+pass-through `dispatchEvent` and `tabIndex` overrides are gone (Chromium has neither on
+these prototypes), and the remaining overrides on the element interfaces call the parent's method or accessor
+directly (`nodeTextContent`, `focusWithOptions`, Node's `_isIsolated`, EventTarget's
+`dispatchEvent` for `readystatechange`); HTMLAreaElement's URL accessors are copies of
+HTMLAnchorElement's. Runtime methods on the element
+interfaces don't read members through `super` (`docs/design/performance.md`).
+
+The fix alone: on t464's Mattermost worker probe (300 files, `--maxWorkers=2`, release
+binding without layout; live heap after a major collection per worker, then finished files'
+contexts alive after one), 883379f without the flag 1583/1611 MB and 28/26 contexts, with
+the flag 939/804 MB and 18/16; the fix without the flag 1204/1053 and 1041/959 MB (two runs)
+and 13-24 contexts, the fix with the flag 865/976 MB. Most contexts the fixed build still
+keeps are held by Mattermost's own patches of Node's shared `http` and `fs` modules (nock's
+`ClientRequest`, graceful-fs), with or without the flag (t482).
+
+Full suites, one container and one install of 74c55c4 (main 1e80a60 plus t478), default
+workers (3 on 4 cores), the flag preloaded with `v8.setFlagsFromString` on one side, runs
+alternated after a discarded warmup; peak tree PSS, largest process, wall:
+
+- Mattermost (18537/18605 on every run): without the flag 5749 and 5358 MB, 1937 and
+  1885 MB, 570 and 587 s; with it 5241 and 4999 MB, 1974 and 1806 MB, 553 and 568 s. The
+  flag still saves about 430 MB (8%) and 2% of wall time.
+- Mantine (15351/17275 on every run, as on main): without the flag 2065, 1938 and 2147 MB,
+  100, 97 and 98 s; with it 2086, 2017 and 2011 MB, 99, 93 and 99 s. No difference.
+
+Vitest isn't affected: its native-dom environment runs test files in the runtime's realm,
+and the retention needs the patch's functions to belong to another native context, as
+Jest's vm contexts make them. A probe of 12 files patching `HTMLElement.prototype` as
+user-event does kept none alive after major collections under `isolate: false` and
+`reuseWorkers`, on main and with the fix.
+
+A full `gc()` and a heap snapshot don't retain maps, so neither shows this; a snapshot
+written by `--heap-snapshot-on-gc=N` (N counts major collections; settable at run time)
+keeps the heap as a regular collection left it. The Jest test of this path
+(`packages/jest-environment/src/index.test.ts`) didn't reproduce the retention on Node 22.23
+or 24.22, so `html-element.test.ts` also checks that the element prototypes have no own
+`dispatchEvent`, as in Chromium.
 
 ## Jest export conditions
 

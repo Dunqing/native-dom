@@ -570,17 +570,20 @@ describe("@native-dom/jest-environment", () => {
     expect(document.deref()).toBeUndefined();
   });
 
-  // The environment leaves a value chosen on the command line alone.
-  const retentionChosen = [...process.execArgv, process.env.NODE_OPTIONS ?? ""].some((arg) =>
-    /retain[-_]maps[-_]for[-_]n[-_]gc|jitless/.test(arg)
-  );
+  // The environment leaves a value chosen on Node's command line alone.
+  const chosenRetention = process.execArgv
+    .map((arg) => /retain[-_]maps[-_]for[-_]n[-_]gc=(\d+)/.exec(arg)?.[1])
+    .find((value) => value !== undefined);
+  const retentionChosen =
+    chosenRetention !== undefined ||
+    [...process.execArgv, process.env.NODE_OPTIONS ?? ""].some((arg) => /jitless/.test(arg));
 
   it.skipIf(retentionChosen)(
     "lets a finished file's context go at the next major collection",
     async () => {
-      // V8 keeps a map that optimized code embeds for a few major collections while the map's
-      // constructor lives; Mattermost's workers held 25-30 finished files that way. The
-      // environment turns map retention off for the worker.
+      // V8 keeps a map that optimized code embeds while the map's constructor lives;
+      // Mattermost's workers held 25-30 finished files that way. The environment turns map
+      // retention off for the worker, as a backstop to the runtime avoiding the pattern.
       createEnvironment();
       setFlagsFromString("--allow-natives-syntax");
       const optimize = new Function(
@@ -605,6 +608,73 @@ describe("@native-dom/jest-environment", () => {
       expect(context.deref()).toBeUndefined();
     }
   );
+
+  it("lets a file that patched HTMLElement.prototype go with V8's default map retention", async () => {
+    // user-event redefines focus and blur on HTMLElement.prototype in every test file. A
+    // `super` read on that shared prototype (HTMLElement's dispatchEvent and focus did one)
+    // let optimized runtime code keep the prototype's map, which holds the file's functions,
+    // and with it the finished file (docs/design/defaults.md, "Jest map retention"). This
+    // checks that teardown releases such a file without the environment's backstop. It
+    // didn't reproduce the `super` retention on Node 22.23 or 24.22 (t478), so the
+    // prototypes' own members are checked in html-element.test.ts as well.
+    setFlagsFromString("--allow-natives-syntax");
+    const optimize = new Function(
+      "method",
+      "receiver",
+      "argument",
+      `%PrepareFunctionForOptimization(method); method.call(receiver, argument);
+       method.call(receiver, argument); %OptimizeFunctionOnNextCall(method);
+       method.call(receiver, argument);`
+    ) as (method: Function, receiver: object, argument?: unknown) => void;
+    setFlagsFromString("--no-allow-natives-syntax");
+    // The runtime keeps the process's first window until it makes a second one, which
+    // shows it the interfaces made per window (interface-tags.ts).
+    await (async () => {
+      for (let window = 0; window < 2; window++) {
+        const environment = createEnvironment();
+        await environment.setup();
+        await environment.teardown();
+      }
+    })();
+    // The patch's getter belongs to the file; only a map that kept the patched descriptors
+    // would hold it after teardown. (The file's vm context itself can outlive two
+    // collections in Node's own bookkeeping.) The WeakRef is made inside, so no register of
+    // this function holds the getter.
+    const patch = await (async (): Promise<WeakRef<Function>> => {
+      const environment = createEnvironment();
+      setFlagsFromString("--retain-maps-for-n-gc=2");
+      await environment.setup();
+      const [element, dispatchEvent, focus, event, getter] = run<
+        [object, Function, Function, object, Function]
+      >(
+        environment,
+        `const patched = Symbol("patched");
+           const { focus, blur } = HTMLElement.prototype;
+           Object.defineProperties(HTMLElement.prototype, {
+             focus: { configurable: true, get: () => function () { return focus.call(this); } },
+             blur: { configurable: true, get: () => function () { return blur.call(this); } },
+             [patched]: { configurable: true, get: () => ({ focus, blur }) }
+           });
+           const element = document.body.appendChild(document.createElement("button"));
+           [element, element.dispatchEvent, focus, new Event("ping"),
+            Object.getOwnPropertyDescriptor(HTMLElement.prototype, patched).get];`
+      );
+      optimize(dispatchEvent, element, event);
+      optimize(focus, element);
+      const patchGetter = new WeakRef(getter);
+      await environment.teardown();
+      return patchGetter;
+    })();
+    try {
+      for (let collection = 0; collection < 2; collection++) {
+        await new Promise((resolve) => setImmediate(resolve));
+        collectGarbage({ type: "major" });
+      }
+      expect(patch.deref()).toBeUndefined();
+    } finally {
+      setFlagsFromString(`--retain-maps-for-n-gc=${chosenRetention ?? 0}`);
+    }
+  });
 });
 
 /** All available garbage by default, or one collection of `options.type`. */

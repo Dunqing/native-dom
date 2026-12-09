@@ -31,20 +31,22 @@ let mapRetentionStopped = false;
 
 /**
  * Turns off V8's map retention (`--retain-maps-for-n-gc=0`) for the process that loads the
- * environment (each worker, or Jest's own process in band), once, unless the command line
- * or `NODE_OPTIONS` chose a value. V8 keeps a map that optimized code
- * embeds alive for a few major collections while the map's constructor lives. A worker's
- * runtime and Jest modules outlive every test file, so a map they optimized for whose
- * prototype belongs to a finished file, with a constructor that doesn't, keeps that file's
- * whole context alive, and a map retained again keeps it longer. See
- * docs/design/defaults.md, "Jest map retention".
+ * environment (each worker, or Jest's own process in band), once, unless Node's command
+ * line chose a value (`node --retain-maps-for-n-gc=2 node_modules/jest/bin/jest.js`; Jest's
+ * workers inherit it, and Node refuses the flag in `NODE_OPTIONS`). V8 keeps a map that
+ * optimized code embeds alive while the map's constructor lives, and doesn't age it out
+ * while its prototype lives. The runtime and Jest's modules outlive every test file, so
+ * such a map that holds a finished file's functions keeps the file's whole context alive.
+ * The runtime avoids the pattern that made this common (no `super` reads on the patched
+ * interface prototypes); this is the backstop for the rest. See docs/design/defaults.md,
+ * "Jest map retention".
  */
 function stopMapRetention(): void {
   if (mapRetentionStopped) {
     return;
   }
   mapRetentionStopped = true;
-  const chosen = [...process.execArgv, process.env.NODE_OPTIONS ?? ""].some((argument) =>
+  const chosen = process.execArgv.some((argument) =>
     /retain[-_]maps[-_]for[-_]n[-_]gc/.test(argument)
   );
   if (!chosen) {

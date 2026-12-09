@@ -56,6 +56,11 @@ environment (integer timer ids, as Chromium returns), which isn't a user option.
 `testEnvironmentOptions.nativeDom`: `browser`, `layout`, `url` and `html`, as for
 `@native-dom/vitest`.
 
+V8's map retention is off in each worker (`--retain-maps-for-n-gc=0`) unless Node's command
+line sets it, as in `node --retain-maps-for-n-gc=2 node_modules/jest/bin/jest.js`, which the
+workers inherit; Node refuses it in `NODE_OPTIONS`. See `docs/design/defaults.md`, "Jest map
+retention".
+
 ### `@native-dom/runtime/register`
 
 `register(options)` and `createWindowGlobals(options)`: `browser`, `layout`, `url` and `html`, as for
