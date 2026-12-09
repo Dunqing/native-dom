@@ -1040,6 +1040,11 @@ pub(crate) fn compute(
         height: available.height.into_option(),
     };
 
+    // Per-line buffers, kept across lines.
+    let mut xs: Vec<f32> = Vec::new();
+    let mut spans_on_line: Vec<(u32, f32, VMetrics)> = Vec::new();
+    let mut span_stack: Vec<u32> = Vec::new();
+    let mut atomics_on_line: Vec<(usize, f32, LineAlign)> = Vec::new();
     for line in &lines {
         let line_w = line_width(&content.atoms, &measured, *line);
         let slice = &content.atoms[line.start..line.end];
@@ -1047,7 +1052,8 @@ pub(crate) fn compute(
         content_width = content_width.max(line_w);
 
         // Horizontal positions.
-        let mut xs = vec![0.0f32; slice.len()];
+        xs.clear();
+        xs.resize(slice.len(), 0.0);
         let has_content = place_line(slice, &measured[line.start..line.end], offset, &mut xs);
         let line_has_content = has_content
             || slice.iter().any(|a| a.kind == AtomKind::Break)
@@ -1062,8 +1068,8 @@ pub(crate) fn compute(
             top = root_metrics.top;
             bottom = root_metrics.bottom;
         }
-        let mut spans_on_line: Vec<(u32, f32, VMetrics)> = Vec::new();
-        let mut span_stack: Vec<u32> = open_spans.clone();
+        spans_on_line.clear();
+        span_stack.clone_from(&open_spans);
         let shift_of = |pass: &LayoutPass<'_>, span: u32, stack: &[u32]| -> (f32, VMetrics) {
             let style = &pass.engine.boxes[span as usize].style;
             let parent = stack
@@ -1081,7 +1087,7 @@ pub(crate) fn compute(
                 spans_on_line.push((*span, shift, m));
             }
         }
-        let mut atomics_on_line: Vec<(usize, f32, LineAlign)> = Vec::new();
+        atomics_on_line.clear();
         for (k, atom) in slice.iter().enumerate() {
             match atom.kind {
                 AtomKind::SpanStart => {

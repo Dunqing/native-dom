@@ -71,6 +71,23 @@ fn attr<'a>(store: &'a DocumentStore, id: DomId, name: &str) -> Option<&'a str> 
     store.attribute(id, name).ok().flatten()
 }
 
+/// Whether [`classify`] classifies an HTML element named `local`.
+pub(crate) fn is_replaced_name(local: &str) -> bool {
+    matches!(
+        local,
+        "img"
+            | "svg"
+            | "canvas"
+            | "video"
+            | "iframe"
+            | "embed"
+            | "object"
+            | "textarea"
+            | "select"
+            | "input"
+    )
+}
+
 /// The replaced-content kind of element `id`, if it is a replaced element or a form
 /// control laid out as a leaf. Font metrics come from `style`, only for the controls
 /// whose size depends on their text.

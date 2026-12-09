@@ -358,8 +358,10 @@ impl LayoutEngine {
         self.stats.layouts += 1;
         let start = std::time::Instant::now();
         self.body = Some(store.body());
-        let mut old_boxes = std::mem::take(&mut self.boxes);
-        let old_node_box = std::mem::take(&mut self.node_box);
+        // The new tree is usually about as large as the old one.
+        let (box_count, slot_count) = (self.boxes.len(), self.node_box.len());
+        let mut old_boxes = std::mem::replace(&mut self.boxes, Vec::with_capacity(box_count));
+        let old_node_box = std::mem::replace(&mut self.node_box, Vec::with_capacity(slot_count));
         build::build(self, store, styles);
         // The viewport is the root's available space; a new one lays everything out again.
         let reuse = if same_viewport {

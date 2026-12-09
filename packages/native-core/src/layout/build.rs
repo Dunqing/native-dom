@@ -117,7 +117,7 @@ impl Builder<'_> {
 
     fn replaced_kind(&self, id: NodeId, style: &ComputedValues) -> Option<replaced::Replaced> {
         let (local, ns) = self.local_name(id)?;
-        match ns {
+        let kind = match ns {
             ElementNamespace::Html => replaced::classify(self.store, id, local, style),
             // An `<svg>` in HTML content is a replaced element; any other foreign element
             // lays out as a box of its own.
@@ -125,6 +125,17 @@ impl Builder<'_> {
                 replaced::classify(self.store, id, "svg", style)
             }
             _ => None,
+        };
+        debug_assert_eq!(kind.is_some(), self.is_replaced(id));
+        kind
+    }
+
+    /// Whether [`Self::replaced_kind`] is `Some`, from the element's name alone.
+    fn is_replaced(&self, id: NodeId) -> bool {
+        match self.local_name(id) {
+            Some((local, ElementNamespace::Html)) => replaced::is_replaced_name(local),
+            Some(("svg", ElementNamespace::Svg)) => true,
+            _ => false,
         }
     }
 
@@ -192,7 +203,7 @@ impl Builder<'_> {
         let display = style.clone_display();
         display.outside() == DisplayOutside::Inline
             && display.inside() == DisplayInside::Flow
-            && self.replaced_kind(id, style).is_none()
+            && !self.is_replaced(id)
             && !self.store.is_html_element_named(id, "button")
     }
 
@@ -431,8 +442,8 @@ impl Builder<'_> {
         }
         let style = self.styles.anonymous_box_style(&parent_style);
         let anon = self.push_box(LBox::new(None, Kind::Anonymous, style, parent));
-        let children = std::mem::take(run);
-        let content = self.inline_content(anon, &children);
+        let content = self.inline_content(anon, run);
+        run.clear();
         self.engine.boxes[anon as usize].inline = Some(Box::new(content));
         self.engine.boxes[parent as usize].children.push(anon);
     }
