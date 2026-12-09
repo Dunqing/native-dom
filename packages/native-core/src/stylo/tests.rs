@@ -611,6 +611,99 @@ fn styles_shadow_trees_through_slots() {
     assert_eq!(value(&engine, &store, a, "width"), "auto");
 }
 
+/// `:dir()`, which Stylo's Servo build doesn't parse, matches as in Chromium 158: in
+/// light and shadow trees (`:host(:dir(rtl))`, from the host's ancestors), ignoring
+/// the argument's case, never for an unknown direction, and again when an ancestor's
+/// `dir` changes.
+#[test]
+fn matches_dir_pseudo_class_like_chromium() {
+    let mut store = parse_html_document(
+        "<div id=outer dir=ltr><p id=a>a</p><div dir=rtl><p id=b>b</p></div>\
+         <div id=host></div></div><p id=c dir=ltr>c</p><p id=d dir=rtl>d</p>",
+    )
+    .unwrap();
+    let (c, d) = (by_id(&store, "c"), by_id(&store, "d"));
+    let (outer, a, b, host) = (
+        by_id(&store, "outer"),
+        by_id(&store, "a"),
+        by_id(&store, "b"),
+        by_id(&store, "host"),
+    );
+    let root = store.create_document_fragment();
+    let inner = store.create_element("span");
+    store.append_child(root, inner).unwrap();
+    store.attach_shadow_root(host, root).unwrap();
+
+    let mut engine = StyleEngine::new(1024, 768);
+    engine.set_author_sheets(vec![
+        "p:dir(rtl) { padding-left: 1px } p:DIR( Ltr ) { padding-top: 2px } \
+         p:dir(foo) { padding-right: 3px }"
+            .to_owned(),
+    ]);
+    engine.set_shadow_sheets(
+        root,
+        vec![":host(:dir(rtl)) span { width: 4px } span:dir(rtl) { height: 5px }".to_owned()],
+    );
+    engine.flush(&mut store, 0.0);
+    let value = |engine: &StyleEngine, store: &DocumentStore, id, p| {
+        engine.value(store, id, p).unwrap_or_default()
+    };
+    assert_eq!(value(&engine, &store, a, "padding-left"), "0px");
+    assert_eq!(value(&engine, &store, a, "padding-top"), "2px");
+    assert_eq!(value(&engine, &store, b, "padding-left"), "1px");
+    assert_eq!(value(&engine, &store, b, "padding-top"), "0px");
+    assert_eq!(value(&engine, &store, b, "padding-right"), "0px");
+    assert_eq!(value(&engine, &store, inner, "width"), "auto");
+
+    // The host's ancestor turns rtl: the host and its shadow tree restyle.
+    store.set_attribute(outer, "dir", "rtl").unwrap();
+    engine.flush(&mut store, 0.0);
+    assert_eq!(value(&engine, &store, a, "padding-left"), "1px");
+    assert_eq!(value(&engine, &store, inner, "width"), "4px");
+    assert_eq!(value(&engine, &store, inner, "height"), "5px");
+    // Siblings that differ only in `dir` don't share a style.
+    assert_eq!(value(&engine, &store, c, "padding-left"), "0px");
+    assert_eq!(value(&engine, &store, d, "padding-left"), "1px");
+}
+
+/// What tests `:dir()` outside the subtree whose direction changed restyles too, as
+/// in Chromium: later siblings, `:has()` subjects, an `<input>` whose `type` makes it
+/// ltr, and rules whose other conditions change while the direction doesn't.
+#[test]
+fn restyles_what_dir_reaches_when_direction_changes() {
+    const CSS: &str = "#x:dir(rtl) + p { width: 1px } \
+         .a:dir(ltr) ~ p { padding-left: 2px } \
+         div:has(> p:dir(rtl)) { outline-width: 3px } \
+         input:dir(rtl) { margin-left: 4px }";
+    let mut store = parse_html_document(
+        "<div id=w><div id=x class=a></div><p id=y></p></div>\
+         <section dir=rtl><input id=i></section>",
+    )
+    .unwrap();
+    let (x, y, i) = (by_id(&store, "x"), by_id(&store, "y"), by_id(&store, "i"));
+    let mut engine = StyleEngine::new(1024, 768);
+    engine.set_author_sheets(vec![CSS.to_owned()]);
+    engine.flush(&mut store, 0.0);
+    assert_eq!(engine.value(&store, y, "padding-left").unwrap(), "2px");
+    assert_eq!(engine.value(&store, i, "margin-left").unwrap(), "4px");
+
+    store.set_attribute(x, "dir", "rtl").unwrap();
+    assert_matches_fresh_with(&mut store, &mut engine, CSS, "x turns rtl");
+    assert_eq!(engine.value(&store, y, "width").unwrap(), "1px");
+    store.remove_attribute(x, "dir").unwrap();
+    assert_matches_fresh_with(&mut store, &mut engine, CSS, "x turns ltr again");
+    store.remove_attribute(x, "class").unwrap();
+    assert_matches_fresh_with(&mut store, &mut engine, CSS, "x loses .a");
+    assert_eq!(engine.value(&store, y, "padding-left").unwrap(), "0px");
+    store.set_attribute(y, "dir", "rtl").unwrap();
+    assert_matches_fresh_with(&mut store, &mut engine, CSS, "y turns rtl");
+    let w = by_id(&store, "w");
+    assert_eq!(engine.value(&store, w, "outline-width").unwrap(), "3px");
+    store.set_attribute(i, "type", "tel").unwrap();
+    assert_matches_fresh_with(&mut store, &mut engine, CSS, "a tel input is ltr");
+    assert_eq!(engine.value(&store, i, "margin-left").unwrap(), "0px");
+}
+
 #[test]
 fn forgets_the_shadow_sheets_of_a_freed_root() {
     let mut store = parse_html_document("<div id=host></div>").unwrap();

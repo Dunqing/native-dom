@@ -1140,9 +1140,9 @@ impl CssomSheet {
         let guard = self.lock().read();
         match self.resolve(path, &guard) {
             Some(RuleRef::Rule(rule)) => match &rule {
-                CssRule::Style(r) => {
-                    cssparser::ToCss::to_css_string(&r.read_with(&guard).selectors)
-                }
+                CssRule::Style(r) => super::uncarry_selectors(cssparser::ToCss::to_css_string(
+                    &r.read_with(&guard).selectors,
+                )),
                 CssRule::Media(r) => {
                     super::media::uncarry(r.media_queries.read_with(&guard).to_css_string())
                 }
@@ -1164,10 +1164,12 @@ impl CssomSheet {
                     // The bounds between `@scope` and the block.
                     let mut css = CssStringWriter::new();
                     let _ = rule.to_css(&guard, &mut css);
-                    css.strip_prefix("@scope")
+                    let bounds = css
+                        .strip_prefix("@scope")
                         .and_then(|rest| rest.split_once(" {"))
                         .map(|(bounds, _)| bounds.trim().to_owned())
-                        .unwrap_or_default()
+                        .unwrap_or_default();
+                    super::uncarry_selectors(bounds)
                 }
                 _ => String::new(),
             },
@@ -1209,7 +1211,8 @@ impl CssomSheet {
             url_data: &contents.url_data,
             for_supports_rule: false,
         };
-        let mut input = cssparser::Parser::new(text);
+        let text = super::carry_selectors(text);
+        let mut input = cssparser::Parser::new(&text);
         let Ok(selectors) = selectors::SelectorList::parse(&parser, &mut input, relative) else {
             return false;
         };
@@ -1539,6 +1542,36 @@ mod tests {
             sheet.rule_css_text(&[0]),
             ".z { pointer-events: visiblepainted; }"
         );
+    }
+
+    /// `:dir()` reaches Stylo carried in a custom state; CSSOM shows it as written,
+    /// as Chromium 158 does, and rejects the arguments Chromium rejects.
+    #[test]
+    fn serializes_dir_pseudo_classes_as_written() {
+        let mut sheet = CssomSheet::new(
+            ":host(:dir(rtl)) svg { transform: rotate(90deg) } a:DIR( RTL ) {} \
+             b:dir('rtl') {} @scope (:dir(ltr)) { c {} }",
+        );
+        assert_eq!(
+            sheet.rule_count(&[]),
+            3,
+            "the rule with a string argument is dropped"
+        );
+        assert_eq!(sheet.rule_prelude(&[0]), ":host(:dir(rtl)) svg");
+        assert_eq!(
+            sheet.rule_css_text(&[0]),
+            ":host(:dir(rtl)) svg { transform: rotate(90deg); }"
+        );
+        assert_eq!(sheet.rule_prelude(&[1]), "a:dir(RTL)");
+        assert_eq!(sheet.rule_prelude(&[2]), "(:dir(ltr))");
+        assert!(sheet.set_selector_text(&[1], ":is(:dir(foo))::before"));
+        assert_eq!(sheet.rule_prelude(&[1]), ":is(:dir(foo))::before");
+        assert!(!sheet.set_selector_text(&[1], ":dir(rtl, ltr)"));
+        assert_eq!(
+            sheet.insert_rule(&[], 0, "p:dir(ltr) { color: red }"),
+            Ok(0)
+        );
+        assert_eq!(sheet.rule_css_text(&[0]), "p:dir(ltr) { color: red; }");
     }
 
     #[test]

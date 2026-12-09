@@ -624,6 +624,9 @@ impl StyleEngine {
                 let group_members = self.group_members_synced;
                 match synced {
                     Some(synced) => {
+                        if synced.direction_changed {
+                            self.restyle_for_direction_change(store, id);
+                        }
                         if synced.affects_descendants {
                             self.sync_subtree(store, id, &focus_within);
                             self.restyle_subtree(store, id);

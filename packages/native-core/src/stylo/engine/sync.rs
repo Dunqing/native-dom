@@ -48,6 +48,9 @@ impl StyleEngine {
                     if synced.affects_descendants {
                         self.restyle_subtree(store, id);
                     }
+                    if synced.direction_changed {
+                        self.restyle_for_direction_change(store, id);
+                    }
                     let start = stack.len();
                     let mut child = store.node(id).ok().and_then(|n| n.first_child);
                     while let Some(c) = child {
@@ -197,6 +200,7 @@ impl StyleEngine {
             }
         }
         let mut affects_descendants = false;
+        let mut direction_changed = false;
         let custom_states: Vec<Atom> = if custom_states_changed_any {
             store
                 .custom_states(id)
@@ -262,6 +266,12 @@ impl StyleEngine {
             affects_descendants = changed
                 .iter()
                 .any(|n| matches!(&*n.0, "lang" | "dir" | "contenteditable"));
+            // An `<input type=tel>` is ltr whatever its ancestors' direction.
+            let is_input =
+                element.namespace == ElementNamespace::Html && &*element.local_name == "input";
+            direction_changed = changed
+                .iter()
+                .any(|n| &*n.0 == "dir" || (is_input && &*n.0 == "type"));
             if (attrs_changed || state_changed) && (sty.is_styled() || conservative_children) {
                 let named = |name: LocalName| changed.iter().any(|n| n.0 == name);
                 let snapshot = ServoElementSnapshot {
@@ -477,6 +487,7 @@ impl StyleEngine {
         Some(Synced {
             added,
             affects_descendants,
+            direction_changed,
         })
     }
 
@@ -760,6 +771,27 @@ impl StyleEngine {
     }
 
     #[inline]
+    /// `id`'s directionality changed, and its descendants' with it. `:dir()` reaches
+    /// Stylo as a custom state (`stylo/dir.rs`) that no snapshot records, so restyle
+    /// what can test it: the element's subtree, its siblings (`:dir(rtl) ~ b`,
+    /// `:nth-child(of :dir(rtl))`) through its parent's, and, when a sheet uses
+    /// `:has()`, the document, whose `:has()` subjects may test any of them. A
+    /// direction change is rare, so this doesn't track which sheets use `:dir()`.
+    pub(in crate::stylo) fn restyle_for_direction_change(&self, store: &DocumentStore, id: NodeId) {
+        if self.sheets_have_relative_selectors {
+            self.restyle_subtree(store, store.document_element());
+            return;
+        }
+        let parent = store.node(id).ok().and_then(|node| node.parent);
+        let parent = match parent.and_then(|p| store.node(p).ok().map(|node| (p, node))) {
+            Some((p, node)) if matches!(node.kind, NodeKind::Element(_)) => p,
+            // A shadow root's child: its siblings are restyled with the host's tree.
+            Some((p, _)) => store.shadow_host_of(p).unwrap_or(id),
+            None => id,
+        };
+        self.restyle_subtree(store, parent);
+    }
+
     pub(in crate::stylo) fn restyle_subtree(&self, store: &DocumentStore, id: NodeId) {
         if let Some(sty) = self.sty(id) {
             if let Some(mut data) = sty.element_data_mut() {

@@ -10,6 +10,7 @@ mod carried;
 mod css_animations;
 pub mod declarations;
 pub(crate) mod device;
+mod dir;
 mod dom;
 mod effects;
 mod engine;
@@ -56,6 +57,9 @@ struct Synced {
     /// An attribute that descendants' styles or states read changed (lang, dir,
     /// contenteditable, a table's cellpadding, border or rules).
     affects_descendants: bool,
+    /// The element's directionality, as `:dir()` reads it, may have changed with
+    /// its own and its descendants' (a `dir` attribute, an `<input>`'s `type`).
+    direction_changed: bool,
 }
 
 /// Whether `id` is in the document, counting shadow trees whose host is.
@@ -168,23 +172,44 @@ fn namespace(ns: ElementNamespace) -> Namespace {
     }
 }
 
-/// Rewrites declarations Stylo's Servo build drops into ones it keeps: SVG
-/// `pointer-events` keywords (`carry_pointer_events`) and the carried Gecko-only
-/// properties (`carried`). `uncarry_unsupported` reverses it for serialization.
+/// Rewrites what Stylo's Servo build drops into what it keeps: SVG `pointer-events`
+/// keywords (`carry_pointer_events`), the carried Gecko-only properties (`carried`)
+/// and `:dir()` (`dir`). `uncarry_unsupported` reverses it for serialization.
 pub(super) fn carry_unsupported(css: &str) -> std::borrow::Cow<'_, str> {
-    carried::carry(css, false)
+    with_dir_carried(css, |css| carried::carry(css, false))
+}
+
+/// `carry` applied to `css` after its `:dir()` pseudo-classes are carried (`dir`).
+fn with_dir_carried(
+    css: &str,
+    carry: impl for<'a> Fn(&'a str) -> std::borrow::Cow<'a, str>,
+) -> std::borrow::Cow<'_, str> {
+    match dir::carry(css) {
+        std::borrow::Cow::Borrowed(css) => carry(css),
+        std::borrow::Cow::Owned(dir) => std::borrow::Cow::Owned(carry(&dir).into_owned()),
+    }
 }
 
 /// `carry_unsupported` for a bare supports condition (`CSS.supports(condition)`), whose
 /// declarations are conditions wherever they start.
 pub(super) fn carry_unsupported_condition(css: &str) -> std::borrow::Cow<'_, str> {
-    carried::carry(css, true)
+    with_dir_carried(css, |css| carried::carry(css, true))
 }
 
 /// Serialized CSS with the carriers `carry_unsupported` adds turned back into the
 /// declarations they carry.
 pub(super) fn uncarry_unsupported(css: String) -> String {
-    carried::uncarry(css)
+    dir::uncarry(carried::uncarry(css))
+}
+
+/// A selector list's text with its `:dir()` pseudo-classes carried (see `dir`).
+pub(super) fn carry_selectors(css: &str) -> std::borrow::Cow<'_, str> {
+    dir::carry(css)
+}
+
+/// Serialized selectors with the `:dir()` carriers turned back.
+pub(super) fn uncarry_selectors(css: String) -> String {
+    dir::uncarry(css)
 }
 
 /// The custom property that carries each `pointer-events` keyword; see

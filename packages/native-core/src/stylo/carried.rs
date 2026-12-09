@@ -651,7 +651,7 @@ fn is_ident_char(b: u8) -> bool {
 }
 
 /// The index after the string that opens at `start`.
-fn string_end(bytes: &[u8], start: usize) -> usize {
+pub(super) fn string_end(bytes: &[u8], start: usize) -> usize {
     let quote = bytes[start];
     let mut i = start + 1;
     while i < bytes.len() {
@@ -666,7 +666,7 @@ fn string_end(bytes: &[u8], start: usize) -> usize {
 }
 
 /// The index after the comment that opens at `start`.
-fn comment_end(bytes: &[u8], start: usize) -> usize {
+pub(super) fn comment_end(bytes: &[u8], start: usize) -> usize {
     match bytes[start + 2..].windows(2).position(|w| w == b"*/") {
         Some(at) => start + 2 + at + 2,
         None => bytes.len(),

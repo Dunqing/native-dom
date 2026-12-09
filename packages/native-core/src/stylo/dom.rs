@@ -618,6 +618,17 @@ impl selectors::Element for SN<'_> {
             .is_some_and(|p| matches!(self.store().node(p).unwrap().kind, NodeKind::Document))
     }
     fn has_custom_state(&self, name: &AtomIdent) -> bool {
+        // `:dir()`, carried in a custom state (see `super::dir`). Stylo's snapshot
+        // matching asks here for the old state too: no snapshot records a direction,
+        // and a direction change restyles everything that can test it instead.
+        if let Some(direction) = super::dir::carried_argument(&name.0) {
+            let rtl = self.store().element_is_rtl(self.0.id);
+            return if direction.eq_ignore_ascii_case("rtl") {
+                rtl
+            } else {
+                direction.eq_ignore_ascii_case("ltr") && !rtl
+            };
+        }
         self.sty().custom_states.contains(&name.0)
     }
     fn add_element_unique_hashes(&self, filter: &mut BloomFilter) -> bool {

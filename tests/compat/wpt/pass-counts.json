@@ -5130,6 +5130,7 @@
       "\"::part(foo)::first-letter\" should be a valid selector",
       "\"::part(foo)::placeholder\" should be a valid selector",
       "\"::part(foo):checked\" should be a valid selector",
+      "\"::part(foo):dir(ltr)\" should be a valid selector",
       "\"::part(foo):disabled\" should be a valid selector",
       "\"::part(foo):focus\" should be a valid selector",
       "\"::part(foo):focus-within\" should be a valid selector",
@@ -5140,6 +5141,7 @@
       "\"::part(foo):is(ul)\" should be a valid selector",
       "\"::part(foo):where(nav ul)\" should be a valid selector",
       "\"::part(foo):where(ul)\" should be a valid selector",
+      "\":dir(ltr)::part(foo)\" should be a valid selector",
       "\":lang(en)::part(foo)\" should be a valid selector",
       "\":part('foo')\" should be an invalid selector",
       "\":part()\" should be an invalid selector",
@@ -5148,9 +5150,7 @@
     ],
     "fail": [
       "\"::part(foo)::first-line\" should be a valid selector",
-      "\"::part(foo):dir(ltr)\" should be a valid selector",
-      "\"::part(foo):lang(en)\" should be a valid selector",
-      "\":dir(ltr)::part(foo)\" should be a valid selector"
+      "\"::part(foo):lang(en)\" should be a valid selector"
     ]
   },
   "css/selectors/parsing/parse-sibling.html": 3,

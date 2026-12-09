@@ -206,8 +206,6 @@ results are brought to Chromium's values and what still differs.
   - collapsed borders (104×44 against 103×43 for two cells);
   - boxes the table pass doesn't visit (an absolutely positioned child, cells
     in an anonymous row) keep stale or zero geometry.
-- `:dir()` rules are dropped by Stylo's Servo build (see
-  `stylo-servo-gaps.md`).
 - A text field does not scroll its caret into view on Home, End or typing.
 - Hit testing honours `clip-path` basic shapes (`inset()`, `rect()`, `xywh()`,
   `circle()`, `ellipse()`, `polygon()`, `path()`) and lone `<geometry-box>`

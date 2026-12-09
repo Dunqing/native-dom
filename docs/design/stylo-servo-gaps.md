@@ -203,8 +203,18 @@ Limits:
   `insertRule()` and `selectorText` (`profile/chromium.rs`, `rejects_selectors`).
   `CSS.supports("selector(:host(:has(a)))")` and `@supports selector()` still
   answer from Stylo (true).
-- `:dir()` is Gecko-only in Stylo's cascade, so stylesheet rules that use it are
-  dropped. querySelector() and matches() support it (the native selector path).
+- `:dir()` is Gecko-only in Stylo's parser. Stylesheet text carries each
+  `:dir(<ident>)` in the custom state `:state(--_nd-dir-<ident>)` before Stylo
+  parses it, `stylo/dom.rs` matches that state with the element's directionality
+  (the same code as `matches()`), and CSSOM serialization turns it back
+  (`stylo/dir.rs`). As in Chromium 158, the identifier matches ignoring case,
+  serializes as written, and an unknown one matches nothing. No snapshot records
+  a direction, so a `dir` change (or an `<input>`'s `type`) restyles the
+  element's parent's subtree, or the document when a sheet uses `:has()`. Gaps: a
+  text or value change under a `dir=auto` element doesn't restyle what `:dir()`
+  matched there (Chromium does); an identifier with an escape (`:dir(r\74l)`)
+  isn't carried, so its rule is dropped; and the state names `--_nd-dir-*` are
+  reserved: an author `:state(--_nd-dir-rtl)` matches as `:dir(rtl)`.
 - Vendor pseudo-elements such as `::-webkit-scrollbar` do not parse, so their
   rules are dropped (Chromium keeps them; they only style scrollbars).
 - `::part()` parses and its rules are kept, but never match: native-core's
