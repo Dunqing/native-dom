@@ -1,0 +1,50 @@
+{
+  "task": "t504",
+  "attempt": 1,
+  "status": "landed",
+  "sha": "ab7225f",
+  "commits": [
+    "645764a",
+    "f219ead",
+    "aefcde7",
+    "c60db51",
+    "c79c682",
+    "088781b",
+    "7a50585",
+    "ab7225f"
+  ],
+  "base": "0a2bc08",
+  "gate": "pass: full AGENTS.md gate on the branch rebased onto cad9462 (cargo fmt, check, docs:links, typecheck, test, build, pack:js:check, test:consumer, layout build + package tests: runtime 1040/1040), plus release:packages:pack (on a90c9e1 base). After the final rebase onto 0a2bc08 (touches none of t504's files): pnpm -w check and runtime tests (917 passed, 122 layout-skipped) as the lighter recheck.",
+  "checks": {
+    "screen": "base main a90c9e1 vs head (t504 on a90c9e1), same release --features layout binding, 3 runs: no CHANGED row; retained bytes identical everywhere; import-runtime jsAllocatedBytes 7.70M -> 7.72M (+0.2%, within spread); runtime dist-js 1.63M -> 1.62M (-0.2%); per-op jsBytes for create-element/parse/style/layout/events unchanged.",
+    "happy_dom_upstream": "5073/5463 pass, 390 expected-fail, 0 new failures; the committed report changed only in generatedAt and a timeStamp message value (measured on the branch rebased onto a90c9e1).",
+    "code_review": "/code-review medium on origin/main...HEAD: no introduced bug; one nit (doubled JSDoc on #isVisibleName) fixed; one pre-existing finding filed as a follow-up.",
+    "wpt": "not run (behavior-preserving, per AGENTS.md)"
+  },
+  "summary": "/simplify over the 21 top-level runtime files (forms, attributes, ranges, collections) as on main, 8 commits, +275 -399 lines across 15 files (element-names, character-data-utils, aria-element-references, query-results, selector-cache, dom-utils needed no change worth making). By kind: (1) dead code: formDataEntryFor, isFormNamedPropertyDescriptor, parseReflectedInteger, normalizeReflectedInteger, rangeOwnerDocument, following()'s unused root, nodeLength/monthValueAsNumber aliases. (2) reuse: documentOf() replaces 5 hand-written NODE_DOCUMENT casts; one arrayIndex() (now in attribute-nodes.ts, an import-light module) replaces 3 array-index parsers and the re-parse with Number(); forms uses select-options' isOptionDisabled; mediaNumber calls finiteReflectedDouble; idl-reflection's boolean setter uses toggleBooleanAttribute; range.ts and html-interaction.ts import hostSetTimeout. (3) duplication: forms' successful-control filter folded into formDataEntriesFor (one fieldset walk per control instead of two); html-interaction shares isDisabledOrInert, shadowRootOf, one retargetInto; Range shares parentOrThrow, #collapseAt, cloneDataSlice; select-options shares unselectOtherOptions and the size parse. (4) per-call work: inherited keyword maps hoisted out of translate/spellcheck/autocorrect/writingSuggestions getters; reflectedKeyword without a closure; tabIndex default and input-type tests use module Sets; nodeIndex counts siblings instead of copying childNodes into an array; DOMTokenList iterators/forEach drop the copy; TreeWalker reads firstChild/lastChild once per step; Attr map/key looked up once; redundant Object.hasOwn guards dropped from collection proxy traps. Per file (+/-): attribute-nodes 40/39, attributes 25/39, collections 9/26, forms 6/54, html-helpers 3/3, html-interaction 60/69, html-state 1/5, idl-reflection 18/32, input-values 11/13, media-helpers 2/7, numeric-elements 6/1, range 56/76, select-options 27/21, table-helpers 3/8, traversal 8/6. Deliberately left: the larger efficiency items below (need screens/timing or behavior review), NodeIterator #pointer's which argument (names native's constant), the qualified-name split in attribute-nodes (Attr's constructor coerces with String()), aria shadowIncludingRoot (differs from node-helpers' for a fragment with a host expando).",
+  "follow_ups": [
+    "Bug (pre-existing, Chromium mismatch): DOMTokenList iterators and forEach walk a snapshot; Chromium/WebIDL iterate the live list by index (className='a b c'; for (t of classList) classList.remove(t) leaves class=\"b\" in Chromium, \"\" here). attributes.ts values/entries/keys/forEach/[Symbol.iterator].",
+    "Bug: idl-reflection inheritedKeyword/autocorrect index plain object maps, so translate=\"constructor\" or \"__proto__\" makes el.translate/spellcheck/autocorrect/writingSuggestions return a function/object; use null-prototype maps.",
+    "Bug: html-interaction isFocusableArea/sequentialTabIndex test tabindex with /^\\s*[+-]?\\d+/ (Unicode whitespace); HTML integer parsing and Chromium allow ASCII whitespace only (tabindex=\"\\u00A01\").",
+    "Bug: isFocusableArea trims the input type before comparing with \"hidden\"; forms.ts hasActivationBehavior/isInteractiveContent don't (type=\" hidden\").",
+    "Bug: select-options syncOwnerSelectAfterOptionSelected uses option.closest(\"select\") and page-overridable select.multiple, unlike ownerSelectOf (which since cad9462 also skips non-HTML ancestors) and hasAttributeOf; an option under select > datalist sets selectedIndex -1.",
+    "Bug: forms activateDetailsForClick toggles the parent details for any summary child, not only its first summary.",
+    "Bug: input-values allowedValueStep uses Number.parseFloat (Unicode leading whitespace) instead of the HTML float rules (numeric-elements parseHTMLFloat).",
+    "Bug: StaticRange's constructor errors say \"Failed to execute 'constructor' on 'Range'\" instead of \"Failed to construct 'StaticRange'\".",
+    "Bug: defaultTabIndexFor's first-summary test lacks the HTML-namespace check isFocusableArea's firstSummaryChild makes.",
+    "Perf (needs screen/timing): Range boundary comparisons make 2-3 native compareDocumentPosition calls per comparison (inSameTree + isFollowing + swapped recursion) and walk ancestors; one call's bits answer all, pass it from setStart/setEnd/Selection #select.",
+    "Perf: selectionStart/selectionEnd reads go through getHTMLElementState, which marks the element Stylo-dirty (queueMicrotask + native setControlState) though only selection fields change; add a no-style accessor for syncSelectionForCurrentValue/setSelectionToEnd/updateSelectionAtomically/textareaChildrenChanged.",
+    "Perf: proxy->target WeakMaps for DOMTokenList, NamedNodeMap and NodeList/HTMLCollection (one surviving ephemeron per list); a module symbol answered by each handler's get could replace them (screen it).",
+    "Perf (observable, matches Chromium): Range instances get 4 own constant fields plus an enumerable Symbol.for(\"ownerDocument\"); constants belong on Range.prototype.",
+    "Perf: optionSelectedness looks up the option-list cache twice per option.selected read (React updateOptions).",
+    "Perf: aria*Elements getters recompute the attribute name and create per-element state on a plain read.",
+    "Outside t504's area (t501's html/ and others): html/html-element.ts #toggleBooleanAttribute duplicates html-helpers' toggleBooleanAttribute; top-layer.ts captures its own hostSetTimeout; inputValueAsNumber's element parameter is unused (caller html/html-element.ts); mediaTimeRange only wraps createTimeRanges (callers html/media.ts); dom/character-data.ts isTextNode and dom/shadow-root.ts isShadowIncludingInclusiveAncestor duplicate character-data-utils/dom-utils; HTML/SVG namespace constants redefined in html-interaction, attributes, forms, table-helpers, collections."
+  ],
+  "gotchas": [
+    "The brief said the global guide was loaded, but ~/.agents/AGENTS.md was missing: Dunqing/dotfiles had to be attached and install-agents.sh run first.",
+    "`pnpm exec vp fmt <paths>` writes in place (unlike `pnpm -w fmt`, which checks); handy for formatting edits, but it also reformats any file in the path you didn't mean to touch.",
+    "cad9462 (landed mid-task) edited both copies of the option-disabled check identically; the rebase conflict resolves by keeping only select-options' isOptionDisabled.",
+    "For a JS-only change, the screen's base side needs no cargo build: check out the base commit in a worktree, copy the head's release layout .node/index.js/index.d.ts, and build only the JS packages (vp run --filter './packages/*' --filter '!@native-dom/native-core' build), about a minute."
+  ],
+  "wip_branch": "wip/perf-2-t504"
+}
